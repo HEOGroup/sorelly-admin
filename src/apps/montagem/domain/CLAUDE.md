@@ -24,7 +24,7 @@ Ordem das etapas: Condicionais → Remarcação → Crédito de garantia → Ven
 - Kit novo liberado se pago ≥ 80% do acerto; abaixo disso, só com autorização do financeiro.
 - Pagamento: Pix, Link, Crédito, Débito, Dinheiro, Acerto com loja. Descrição da conta obrigatória (lista editável em Configurações). Parcelas 1x a 6x só no crédito; o valor entra inteiro, sem dividir.
 - Falta de pagamento: as parcelas negociadas somam exatamente o valor em aberto (folga R$ 0,01) para liberar brinde. Se a revendedora não quiser negociar: sem brinde e nota promissória executada em 48 h úteis.
-- Brinde só libera após pagamento confirmado. Dois cartões: Normal e Select (código "BB" + 0 a 2 letras + 4 números). Brinde BB só no BB; Normal pode usar Normal ou BB. O que passar do liberado vira excedente e soma ao valor a pagar.
+- Brinde só libera após pagamento confirmado. Dois cartões: Normal e Select (código "BB" + 0 a 2 letras + 4 números). Brinde BB só no BB e Normal só no Normal: desde 28/11/2026 os dois saldos NUNCA se compensam (excedente Normal + excedente BB, cada um contra o seu direito; `conferirBrindes` em `consignado.js`). O que passar do liberado vira excedente e soma ao valor a pagar. Acerto finalizado antes disso não é recalculado.
 - Assinatura digital obrigatória ao finalizar o acerto e na entrega de kit novo.
 
 ### Tabela do Kit Padrão (venda líquida: comissão / brinde Normal / brinde Select). O teto da faixa inclui o centavo.

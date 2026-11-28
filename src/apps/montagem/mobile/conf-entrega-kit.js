@@ -3,9 +3,9 @@
 // ligada ao estado da conferência do kit que já existe (CONF_LIBERAR, CONF_INICIAR, CONF_BIPAR, CONF_QTD, CONF_FINALIZAR, CONF_NOTA, CONF_REINICIAR): nada de fluxo novo, só o desenho.
 // Todas as fases ficam aqui: liberar, escolher (câmera ou contagem), bipar, contar e resultado. Esta tela NÃO grava acerto, pagamento, assinatura nem entrega: só a conferência das peças.
 // Bipando: contadores Todas / Pendentes / Conferidas, câmera de 190 px que abre sozinha, uma coluna por padrão, bip só quando a peça é registrada, rodapé fixo.
-import { bipar, condicionaisDoKit, descBonita, itensDe, totaisDe, totaisKit, unir } from "@/apps/montagem/domain/conferencia-pecas";
+import { bipar, condicionaisDoKit, descBonita, itensDe, totaisDe, totaisKit, unidadesDe, unir } from "@/apps/montagem/domain/conferencia-pecas";
 import { nomeDe } from "@/apps/montagem/domain/equipe";
-import { AvisoBip, CameraBipagem, conhecido, indexar, useNomes } from "@/apps/montagem/mobile/bip-comum";
+import { AvisoBip, avisoUnidades, CameraBipagem, conhecido, indexar, useNomes } from "@/apps/montagem/mobile/bip-comum";
 import { useCondsReais } from "@/apps/montagem/mobile/conds-reais";
 import { bipeErro, bipeOk } from "@/apps/montagem/mobile/leitor-camera";
 import { e, useEffect, useState } from "@/shared/react";
@@ -103,8 +103,10 @@ function ConfEntregaKit(p){
         e("button",{type:"submit", className:BT+" bg-[#C9A13B] text-[#1F1B0E]"},"Bipar"),
         e("button",{type:"button", onClick:function(){ setColunas(colunas===1 ? 2 : 1); }, className:BT+" border border-[#C9A13B] bg-white text-[#3B2F0B]"}, colunas===1 ? "2 colunas" : "1 coluna")),
       (function(u){ if(!u) return null;
-        if(u.tipo==="ok") return e(AvisoBip,{aviso:{tipo:"ok", codigo:u.codigo, valor:u.valor, texto:descBonita(u.desc) || "Sem descrição"}});
-        if(u.tipo==="repetida") return e(AvisoBip,{aviso:{tipo:"repetida", codigo:u.codigo, texto:"Peça já conferida"}});
+        // código com 2 ou mais unidades (na mesma condicional ou em condicionais diferentes): mostra "1 de 2" e o botão da outra unidade (28/11/2026)
+        var un = unidadesDe(conds, conf, u.codigo);
+        if(u.tipo==="ok"){ var au = avisoUnidades(un, descBonita(u.desc) || "Sem descrição", function(){ ler(u.codigo); }); return e(AvisoBip,{aviso:{tipo:"ok", codigo:u.codigo, valor:u.valor, texto:au.texto, acao:au.acao}}); }
+        if(u.tipo==="repetida") return e(AvisoBip,{aviso:{tipo:"repetida", codigo:u.codigo, texto:un.total>1 ? "As "+un.total+" unidades já foram conferidas" : "Peça já conferida"}});
         var n = nome(u.codigo);
         return e(AvisoBip,{aviso: n.achou===null ? {tipo:"buscando", codigo:u.codigo, texto:"Identificando a peça"} : n.achou ? {tipo:"fora", codigo:n.codigo, texto:"Peça fora deste kit"} : {tipo:"nao", codigo:u.codigo, texto:"Código não localizado no cadastro"}}); })(ult)),
     e("div",{ref:listaRef, className:"flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto border border-[#C9A13B]/60 p-1", style:{overscrollBehavior:"contain"}},

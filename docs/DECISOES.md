@@ -3,6 +3,32 @@
 Uma linha por decisão, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema é como é e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisão nova entra aqui no mesmo dia. O que virou regra de tela também está em `design/PADRAO-VISUAL.md`; regras de negócio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 28/11/2026 (Correções da calculadora de acertos em produção, versão 0.21.284)
+
+Pedido do Marcus ("CORREÇÕES PRIORITÁRIAS — CALCULADORA DE ACERTOS EM PRODUÇÃO"), depois das reclamações das representantes Jéssica Castro e Letícia Alves no dia da 0.21.283. **Não publicado**: depende da autorização do Marcus.
+
+**Causa da diferença de R$ 24,00 (caso real, lido no banco só em leitura)**
+- Venda R$ 1.554,00, comissão 35% (R$ 543,90), valor do acerto R$ 1.010,10. Valor a pagar R$ 1.034,10. A diferença são **duas flanelas para semijoias (MP0062, R$ 12,00 cada)** da condicional 095301 que não foram bipadas como devolvidas. Pela regra de 28/11 ("material MP e MU não bipado = não devolvido = cobrado inteiro, sem comissão"), entram no acerto.
+- O registro gravado estava certo (valorAcerto 1.010,10, cobrancasAParte 24,00, totalAPagar 1.034,10, pago 1.034,10, conferência do servidor OK). O defeito era de tela: a calculadora somava o material no total sem mostrar a linha, e o cabeçalho mostrava só o valor do acerto.
+- Defeito de conta achado no caminho: o Consolidado dos representantes tinha uma soma própria que deixava o material de fora do "Total a pagar". Agora usa a mesma conta da Inadimplência (`devidoDe`) nos acertos da conta única.
+- **Decidido pelo Marcus (28/11/2026, mesmo dia):** a flanela (MP0062) que não volta ENTRA EM VENDAS (valor vendido, faixa e comissão do cálculo oficial), com descrição, quantidade e valor, e sai de Cobranças à parte. Origem do erro: a bipagem tratava todo código MP/MU como cobrança à parte (`ehMaterialCobrado` em `domain/conferencia-pecas.js`, lista `MATERIAL_VENDIDO`). No caso real: venda de R$ 1.554,00 para R$ 1.578,00. Os demais MP e MU seguem como cobrança. Acerto já fechado não muda (o registro guarda os valores).
+
+**Decisões do Marcus**
+- O cabeçalho da calculadora mostra o **total do acerto com as cobranças** (não o saldo depois dos pagamentos). Toda cobrança aparece discriminada.
+- **Valor vendido não é digitado.** Vem da bipagem das peças que voltaram. Exceção técnica: revendedora sem código na DevMaster não tem peças para bipar e continua com o campo.
+- **Código igual em duas peças:** a trava da câmera não pode impedir a segunda unidade. Controle por quantidade (1 de 2, 2 de 2, terceira recusada), com nova apresentação da etiqueta ou ação manual ("+1 igual"). Vale para devolução, brindes, peças do próximo mês e novo kit, na mesma condicional ou em condicionais diferentes.
+- **Excedente de brinde: Normal e BB nunca se compensam.** Excedente Normal = máx(0, escolhido Normal − direito Normal). Excedente BB = máx(0, escolhido BB − direito BB). Total = soma. Substitui a regra antiga "o que passa do BB é abatido do Normal". Acerto já finalizado não é recalculado (a memória do acerto guarda qual conta foi usada: `brindeSeparado`).
+- **Pagamentos no layout aprovado em 27/11/2026**, recuperado da pasta antiga `sorelly-admin` (nunca tinha sido publicado): menu das formas (`mobile/menu-forma.js`), tabela Forma de pagamento / Valor / Status, cartão por pagamento com conta e comprovante, Total pago e Falta pagar lado a lado, Cobranças à parte com código, descrição e valor. Não foi copiado o botão "Enviar ao financeiro" da versão antiga: o pedido de conta continua saindo na hora do lançamento, como está no ar.
+- **Liberar novo kit = entrega completa:** Finalizar acerto → Resumo do acerto → Liberar novo kit → conferência das peças → assinatura → entrega gravada. A conferência não volta mais para o Resumo sem registrar a entrega.
+- **Comissão na renovação:** continua a regra de 02/11/2026 ("Acerto + kit paga só a comissão do acerto; R$ 20,00 / R$ 35,00 é do kit novo de revendedora nova"). Por isso a entrega da renovação **não cria registro de kit novo**: fica no kit (`kitNovoEntregue`) e no próprio acerto (`entregaKit`, `kitNovoOk`). Revendedora do teste do novo fluxo segue a regra que já existia, pelo mesmo acerto, uma vez só.
+- O acerto financeiro fecha normalmente sem novo kit (representante sem kit, recusa, bloqueio, só acerto). Atendimento só de entrega (kit novo de revendedora nova, reposição) continua sem exigir acerto.
+- Lanterna desligada ao abrir, com acionamento manual. Câmera não mudou, só o tempo da mesma etiqueta (1 s para 0,8 s).
+
+**Pendências**
+- Fluxo novo não foi aberto na tela com revendedora real (regra de não testar em atendimento real). Conferido por 441 testes de conta e pelo build.
+- Acerto finalizado com "Confirmar próximo kit" e sem entrega depois (kit recusado na hora): fica com `kitNovoOk` sem `entregaKit`. Só pesa na comissão das revendedoras do teste do novo fluxo. Falta decidir se a recusa precisa de botão próprio.
+- A calculadora do atendimento interno não recebeu o layout novo (arquivo antigo, fora do padrão visual; não foi mexido).
+
 ## 28/11/2026 (Bipagem pela câmera: tecnologia única, finalização do acerto e novo kit)
 
 Pedidos do Marcus ("FINALIZAÇÃO DO ACERTO E ENTREGA DO NOVO KIT" e "PADRONIZAÇÃO DEFINITIVA DA TECNOLOGIA DE BIPAGEM"). Versões 0.21.282 e 0.21.283. **Não publicado**: depende da autorização do Marcus e do teste no iPhone real.

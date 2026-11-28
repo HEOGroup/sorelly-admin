@@ -21,9 +21,17 @@ function CameraBipagem(p){
 function AvisoBip(p){
   var u = p.aviso; if(!u) return null;
   var cor = u.tipo==="ok" ? "border-[#16A34A]/50 bg-[#F0FDF4] text-[#15803D]" : u.tipo==="repetida" || u.tipo==="buscando" ? "border-[#C9A13B] bg-[#FBF3DC] text-[#6B4A06]" : "border-[#DC2626] bg-[#FEF2F2] text-[#991B1B]";
-  return e("div",{role:"status", className:"flex shrink-0 flex-col border px-3 py-1 text-left text-[13px] leading-snug "+cor},
-    e("div",{className:"flex items-center justify-between gap-2 font-semibold"}, e("span",{className:"whitespace-nowrap"}, u.codigo), u.valor ? e("span",{className:"whitespace-nowrap"}, BR(u.valor)) : null),
-    e("span",null, u.texto));
+  // u.acao = {rotulo, aoTocar}: registrar outra unidade do MESMO código sem a câmera (a etiqueta é igual nas duas peças; a câmera só conta de novo quando a etiqueta sai da mira e volta).
+  return e("div",{role:"status", className:"flex shrink-0 items-center gap-2 border px-3 py-1 text-left text-[13px] leading-snug "+cor},
+    e("div",{className:"flex min-w-0 flex-1 flex-col"},
+      e("div",{className:"flex items-center justify-between gap-2 font-semibold"}, e("span",{className:"whitespace-nowrap"}, u.codigo), u.valor ? e("span",{className:"whitespace-nowrap"}, BR(u.valor)) : null),
+      e("span",null, u.texto)),
+    u.acao ? e("button",{type:"button", onClick:u.acao.aoTocar, className:"h-8 shrink-0 rounded-lg border border-[#16A34A] bg-white px-3 text-[13px] font-semibold text-[#15803D]"}, u.acao.rotulo) : null);
+}
+// Texto e ação do aviso quando o código tem mais de uma unidade (un = {lidas, total} de domain/conferencia-pecas unidadesDe): "1 de 2" e o botão da outra unidade.
+function avisoUnidades(un, texto, aoMais){
+  if(!un || un.total<2) return {texto:texto, acao:null};
+  return {texto:texto+" · "+un.lidas+" de "+un.total, acao:un.lidas<un.total && aoMais ? {rotulo:"+1 igual", aoTocar:aoMais} : null};
 }
 
 // ── Número de barras -> código comercial ──
@@ -62,4 +70,4 @@ function useNomes(){
   };
 }
 
-export { CameraBipagem, AvisoBip, indexar, conhecido, identificar, useNomes };
+export { CameraBipagem, AvisoBip, avisoUnidades, indexar, conhecido, identificar, useNomes };

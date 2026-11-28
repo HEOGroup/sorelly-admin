@@ -9,7 +9,7 @@ import { BlocoPainel, PADRAO_BLOCOS } from "@/apps/montagem/components/bloco-pai
 import { Janela, Pagina } from "@/apps/montagem/components/padrao";
 import { BarraMini, BarraTabela, CelulaBarra, BuscaMini, CLS_FINA_ESPACO, CampoMini, PAGINA_CHEIA } from "@/apps/montagem/components/planilha-cheia";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
-import { analisar, comisEfetiva, itensComissao, pagoDe, prazoPendente, statusDe, taxaDe } from "@/apps/montagem/domain/comissoes";
+import { analisar, comisEfetiva, devidoDe, itensComissao, pagoDe, prazoPendente, statusDe, taxaDe } from "@/apps/montagem/domain/comissoes";
 import { conferirBrindes } from "@/apps/montagem/domain/consignado";
 import { GRUPOS_CONTA, grupoDaConta } from "@/apps/montagem/domain/contas-grupos";
 import { AGENDAMENTO, BIPADORAS, BIPA_RETORNO_PADRAO, FINANCEIRO, SUPERVISORA, nomeDe, papelDe, podeAgendar, podeBipRetorno, veTotais } from "@/apps/montagem/domain/equipe";
@@ -36,7 +36,9 @@ var TIPOS = ["acerto","kit_novo_entrega","reposicao","reposicao_especial"];   //
 function linha(r, c){
   var pago = pagoDe(r);   // recebido de verdade (com o dinheiro contado e sem "acerto com loja")
   var ac = r.tipo==="acerto";
-  var devido = r2((r.valorDevido!=null ? r.valorDevido : r.valorAcerto||0) + (r.excedenteBrinde||0) + (r.tagsValor||0) + (r.multas||0));   // multas: regras de 27/10/2026, somam no total a pagar
+  // 28/11/2026: acerto da conta única (contaUnica) usa a MESMA conta da Inadimplência (devidoDe): joias, taxa, brinde a mais, multas, tags e materiais não devolvidos.
+  // Antes, o material cobrado ficava fora do "Total a pagar" e o acerto parecia pago a mais. Acerto antigo segue como sempre foi.
+  var devido = r.contaUnica ? devidoDe(r) : r2((r.valorDevido!=null ? r.valorDevido : r.valorAcerto||0) + (r.excedenteBrinde||0) + (r.tagsValor||0) + (r.multas||0));   // multas: regras de 27/10/2026, somam no total a pagar
   var falta = ac ? Math.max(0, r2(devido - pago)) : 0;
   var rec = r.recebimento || {};
   var an = analisar(c, r);
@@ -518,7 +520,7 @@ function AbaConsolidadoRep(){
       cond:(l.repos || saiu) ? "" : !nums.length ? "Sem número" : ass.every(function(a){ return a===true; }) ? "Assinada" : ass.some(function(a){ return a===false; }) ? "Não assinada" : "A conferir",
       retorno:!rec.ok ? "Aguarda recebimento" : rec.bip ? "Bipado por "+rec.bip.por : "Falta bipar",
       garantia:vc && ac && r.garantia>0 ? r.garantia : "", venda:vc && ac ? (r.vendaLiquida||0) : "", comissao:vc && ac ? r.comissaoPct : "", acerto:vc && ac ? (r.valorAcerto||0) : "",
-      taxa:vc && x.taxa>0 ? BK(x.taxa)+(x.paga ? " · paga" : " · não paga") : "", excedente:vc && ac && r.excedenteBrinde>0 ? r.excedenteBrinde : "", tags:vc && ac && r.tagsValor>0 ? r.tagsValor : "",
+      taxa:vc && x.taxa>0 ? BK(x.taxa)+(x.paga ? " · paga" : " · não paga") : "", excedente:vc && ac && r.excedenteBrinde>0 ? r.excedenteBrinde : "", tags:vc && ac && r.tagsValor>0 ? r.tagsValor : "", materiais:vc && ac && (r.memoria||{}).materiais>0 ? r.memoria.materiais : "",
       devido:vc && ac ? l.devido : "", pago:vc && ac ? l.pago : "", multa:multa.map(function(m){ return m.t; }).join(" · "), falta:vc && l.falta>0.009 ? l.falta : "",
       din:l.dinTot<=0 ? "" : !l.din.ok ? "Falta receber" : (l.din.contado!=null && Math.abs(l.din.contado-l.dinTot)>0.009) ? "Divergente" : l.repDinOk ? "Recebido" : "Aguarda representante",
       pecas:r.pecasCond||"", vendidas:r.pecasVendidas||"", trocas:r.pecasTrocas||"", qNormal:contaCat(r,"normal")||"", qBB:contaCat(r,"bb")||"",
@@ -542,7 +544,7 @@ function AbaConsolidadoRep(){
     {k:"cond", t:"Condicional · assinatura", render:function(v, row){ if(v==="") return ""; var ce = condEstado(row.l); return e("span",{className:"font-semibold "+ce.cor}, ce.resumo); }},
     ];   // quantas diferenças a bipadora registrou no card (26/11/2026)
   var g2 = [reais("garantia", "Desc. crédito"), reais("venda", "Vendas"), {k:"comissao", t:"Comissão", fmt:function(v){ return v+"%"; }}, reais("acerto", "Valor do acerto"),
-    {k:"taxa", t:"Taxa", cor:function(row){ return row.taxa ? (row.l.tx.paga ? "text-success" : "text-destructive") : ""; }}, reais("excedente", "Brinde a mais"), reais("tags", "Tags"), reais("devido", "Total a pagar", {cor:function(){ return "font-semibold"; }}),
+    {k:"taxa", t:"Taxa", cor:function(row){ return row.taxa ? (row.l.tx.paga ? "text-success" : "text-destructive") : ""; }}, reais("excedente", "Brinde a mais"), reais("tags", "Tags"), reais("materiais", "Materiais"), reais("devido", "Total a pagar", {cor:function(){ return "font-semibold"; }}),
     reais("pago", "Valor pago", {cor:function(){ return "text-success font-semibold"; }}),
     {k:"multa", t:"Multa (app)", render:function(v, row){ return !row.multaPartes.length ? "" : e("span",{className:"inline-flex items-center justify-center gap-2 whitespace-nowrap font-semibold"}, row.multaPartes.map(function(m, i){ return e("span",{key:i, title:m.d, className:m.c}, m.t); })); }}];
   var g3 = [reais("falta", "Inadimplente", {cor:function(){ return "text-destructive font-semibold"; }}),

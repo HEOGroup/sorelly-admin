@@ -3,9 +3,9 @@
 // e sem valores de venda, comissão e acerto. Fica fixo: nome da revendedora, contadores (Todas, Não devolvidas, Devolvidas), câmera de 190 px (mobile/bip-comum.js, a mesma das outras bipagens) e a linha Código/Bipar/colunas.
 // A lista rola no meio e "Concluir bipagem" fica no rodapé fixo. A conferência é gravada no acerto (acertoForm.devolucaoBip) a cada peça: voltar não perde nada.
 // As condicionais selecionadas formam UM kit só. O que não voltou foi vendido. Nada é gravado como erro de ninguém: peça de fora só fica registrada.
-import { bipar, descBonita, itensDe, totaisKit, unir } from "@/apps/montagem/domain/conferencia-pecas";
+import { bipar, descBonita, ehMaterialCobrado, ehMaterialVendido, itensDe, totaisKit, unidadesDe, unir } from "@/apps/montagem/domain/conferencia-pecas";
 import { chamar } from "@/apps/montagem/lib/api";
-import { AvisoBip, CameraBipagem, conhecido, indexar, useNomes } from "@/apps/montagem/mobile/bip-comum";
+import { AvisoBip, avisoUnidades, CameraBipagem, conhecido, indexar, useNomes } from "@/apps/montagem/mobile/bip-comum";
 import { bipeOk, bipeErro } from "@/apps/montagem/mobile/leitor-camera";
 import { MONO } from "@/apps/montagem/ui/input";
 import { e, useEffect, useState } from "@/shared/react";
@@ -48,7 +48,7 @@ function ConfDevolucao(p){
   var vendidas = conds.reduce(function(t, c){ return t+itensDe(c).reduce(function(x, i){ return x+cobrado(c, i); }, 0); }, 0);
   var valorVendido = conds.reduce(function(t, c){ return t+itensDe(c).reduce(function(x, i){ return x+cobrado(c, i)*i.valor; }, 0); }, 0);
   // Materiais MP (Suporte, grupo 08) e MU (Material de uso geral, grupo 14) não geram comissão nem desconto: o que é cobrado entra inteiro e soma ao acerto. (Os valores só alimentam o acerto; não aparecem aqui.)
-  var ehMat = function(i){ return /^(MP|MU)/i.test(String(i.codigo||"")); };
+  var ehMat = function(i){ return ehMaterialCobrado(i.codigo); };
   var valorMat = conds.reduce(function(t, c){ return t+itensDe(c).reduce(function(x, i){ return x+(ehMat(i) ? cobrado(c, i)*i.valor : 0); }, 0); }, 0), valorSemi = valorVendido-valorMat;
   var guardar = function(novo){ novo = Object.assign({}, novo, {confirmou:true}); setConf(novo); p.aoSalvar({lidos:novo.lidos||{}, erros:novo.erros||[], hist:novo.hist||[], maleta:!!novo.maleta, confirmou:true, ultimo:null}); };
   var ler = function(c0){
@@ -71,8 +71,11 @@ function ConfDevolucao(p){
   if(!(p.numeros||[]).length) return e("div",{className:"flex flex-col gap-2.5"},
     e("p",{className:"border border-[#C9A13B]/60 bg-[#F8F3E8] px-3 py-2 text-center text-[13px] font-semibold text-[#5B4410]"}, "Selecione as condicionais na calculadora."),
     e("button",{onClick:p.aoVoltar, className:BTN},"Voltar ao acerto"));
+  // 28/11/2026: o material cobrado vai para o acerto item a item (código, descrição, quantidade e valor), para a calculadora mostrar de onde vem a cobrança.
+  var matItens = []; conds.forEach(function(c){ itensDe(c).forEach(function(i){ var q = cobrado(c, i); if(ehMat(i) && q>0) matItens.push({codigo:i.codigo, desc:descBonita(i.desc)||"", qtd:q, valor:i.valor, cond:c.numero}); }); });
+  var vendaItens = []; conds.forEach(function(c){ itensDe(c).forEach(function(i){ var q = cobrado(c, i); if(ehMaterialVendido(i.codigo) && q>0) vendaItens.push({codigo:i.codigo, desc:descBonita(i.desc)||"", qtd:q, valor:i.valor, cond:c.numero}); }); });   // flanela não devolvida: já está em valorVendido (Vendas)
   var concluir = function(){ if(jaFim.current) return; jaFim.current = true;   // uma conclusão só: toque duplo não grava duas vezes
-    try{ p.aoSalvar({lidos:conf.lidos||{}, erros:(conf.erros||[]).map(function(x){ var c = conhecido(x.codigo); return c && c.codigo ? Object.assign({}, x, {codigo:c.codigo, barras:x.codigo}) : x; }), hist:conf.hist||[], maleta:!!conf.maleta, confirmou:true, ultimo:null, resumo:{voltaram:voltaram, saiu:tot.pecas, vendidas:vendidas, valorVendido:Math.round(valorSemi*100)/100, materiais:Math.round(valorMat*100)/100, conds:conds.map(function(c){ return c.numero; }), em:Date.now()}}); p.aoVoltar(); }catch(x){ jaFim.current = false; setConfirma(false); } };
+    try{ p.aoSalvar({lidos:conf.lidos||{}, erros:(conf.erros||[]).map(function(x){ var c = conhecido(x.codigo); return c && c.codigo ? Object.assign({}, x, {codigo:c.codigo, barras:x.codigo}) : x; }), hist:conf.hist||[], maleta:!!conf.maleta, confirmou:true, ultimo:null, resumo:{voltaram:voltaram, saiu:tot.pecas, vendidas:vendidas, valorVendido:Math.round(valorSemi*100)/100, materiais:Math.round(valorMat*100)/100, materiaisItens:matItens, vendaItens:vendaItens, conds:conds.map(function(c){ return c.numero; }), em:Date.now()}}); p.aoVoltar(); }catch(x){ jaFim.current = false; setConfirma(false); } };
   var pares = function(a, n){ var m = n===1 ? 1 : 2, o = []; for(var k = 0; k<a.length; k += m) o.push(a.slice(k, k+m)); return o; };
   var alternar = function(i, ok, l, ch){ if(ok){ var l2 = Object.assign({}, conf.lidos); delete l2[ch]; guardar(Object.assign({}, conf, {lidos:l2, hist:(conf.hist||[]).filter(function(k){ return k!==ch; }), ultimo:null})); return; } var falta = i.qtd-l, h = (conf.hist||[]).slice(), lid = Object.assign({}, conf.lidos); for(var q = 0; q<falta; q++) h.push(ch); lid[ch] = i.qtd; guardar(Object.assign({}, conf, {lidos:lid, hist:h, ultimo:null})); };
   // Lista unificada (só apresentação): cada categoria aparece uma vez; cada peça guarda a condicional de origem (chave numero|codigo).
@@ -95,8 +98,10 @@ function ConfDevolucao(p){
         e("button",{type:"submit", className:BT+" bg-[#C9A13B] text-[#1F1B0E]"},"Bipar"),
         e("button",{type:"button", onClick:function(){ setColunas(colunas===1 ? 2 : 1); }, className:BT+" border border-[#C9A13B] bg-white text-[#3B2F0B]"}, colunas===1 ? "2 colunas" : "1 coluna")),
       (function(u){ if(!u) return null;
-        if(u.tipo==="ok") return e(AvisoBip,{aviso:{tipo:"ok", codigo:u.codigo, valor:u.valor, texto:descBonita(u.desc) || "Sem descrição"}});
-        if(u.tipo==="repetida") return e(AvisoBip,{aviso:{tipo:"repetida", codigo:u.codigo, texto:"Peça já bipada"}});
+        // código com 2 ou mais unidades (na mesma condicional ou em condicionais diferentes): mostra "1 de 2" e o botão da outra unidade (28/11/2026)
+        var un = unidadesDe(conds, conf, u.codigo);
+        if(u.tipo==="ok"){ var au = avisoUnidades(un, descBonita(u.desc) || "Sem descrição", function(){ ler(u.codigo); }); return e(AvisoBip,{aviso:{tipo:"ok", codigo:u.codigo, valor:u.valor, texto:au.texto, acao:au.acao}}); }
+        if(u.tipo==="repetida") return e(AvisoBip,{aviso:{tipo:"repetida", codigo:u.codigo, texto:un.total>1 ? "As "+un.total+" unidades já foram bipadas" : "Peça já bipada"}});
         var n = nome(u.codigo);
         return e(AvisoBip,{aviso: n.achou===null ? {tipo:"buscando", codigo:u.codigo, texto:"Identificando a peça"} : n.achou ? {tipo:"fora", codigo:n.codigo, texto:"Peça fora destas condicionais"} : {tipo:"nao", codigo:u.codigo, texto:"Código não localizado no cadastro"}}); })(ult)),
     // LISTA: rola sozinha entre o topo e o rodapé

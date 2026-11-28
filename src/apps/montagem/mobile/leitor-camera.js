@@ -19,7 +19,7 @@ var ALTURA_CAMERA = 190;   // px no celular (28/11/2026, Marcus: era 144)
 var FORMATOS = ["code_128", "code_39", "code_93", "ean_13", "ean_8", "upc_a", "upc_e", "itf", "codabar"];
 var FORMATOS_ZX = ["Code128", "Code39", "Code93", "Codabar", "ITF", "EAN13", "EAN8", "UPCA", "UPCE"];
 var OPC_ZX = {formats:FORMATOS_ZX, tryHarder:true, tryRotate:true, tryDownscale:false, tryInvert:false, maxNumberOfSymbols:1};   // sem inverter e sem reduzir: etiqueta é preta no branco e pequena; cada opção a menos é tempo a menos por quadro
-var ENTRE_LEITURAS = 1000;   // ms: o mesmo número na mira não conta de novo antes disso (a peça só conta outra vez se sair da mira e voltar)
+var ENTRE_LEITURAS = 800;   // ms: o mesmo número na mira não conta de novo antes disso (a peça só conta outra vez se sair da mira e voltar). 28/11/2026: era 1000; duas peças de código igual trocadas depressa na mira não contavam a segunda
 var MAX_PONTOS = 2600000;    // teto de pontos lidos por quadro, para não sobrecarregar o celular
 var PEDIDO = {width:{ideal:3840}, height:{ideal:2160}, frameRate:{ideal:30}};
 

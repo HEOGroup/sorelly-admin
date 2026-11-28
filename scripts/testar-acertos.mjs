@@ -183,4 +183,82 @@ else {
   s2 = reducer(s2, {type:"REGRAS_CONSIGNADO_ATUALIZAR", campos:{faixas:[{min:300, pct:99, bn:0, bb:0}]}}); confere("regra não muda mais pelo navegador", (s2.regrasConsignado.versoes||[]).length, 1);
 }
 
+titulo("13. Correções de 28/11/2026: caso real dos R$ 24,00, brindes sem compensação, códigos iguais e entrega do novo kit");
+{
+  // Caso real (só os números, sem nome): venda R$ 1.554,00, 35%, dois materiais MP de R$ 12,00 não devolvidos, pago R$ 1.034,10 no Pix.
+  const fR = {vendaBruta:1554, materiaisValor:24, brindes:[{cat:"bb", valor:28, codigo:"BB0638"}, {cat:"bb", valor:88, codigo:"BB0627"}, {cat:"normal", valor:112, codigo:"A1849014"}], pagamentos:[pg(1034.10)]};
+  let x = derivarAcerto(base(V1, fR));
+  confere("caso real: comissão 35%", x.previaAcerto.comissaoPct, 35); confere("caso real: comissão R$ 543,90", x.previaAcerto.comissao, 543.90); confere("caso real: valor do acerto R$ 1.010,10", x.previaAcerto.valorAcerto, 1010.10);
+  confere("caso real: materiais R$ 24,00 à parte", x.materiaisValor, 24); confere("caso real: total a pagar R$ 1.034,10", x.totalAPagar, 1034.10); confere("caso real: total = valor do acerto + materiais", x.totalAPagar, x.previaAcerto.valorAcerto+x.materiaisValor);
+  confere("caso real: quitado, nada falta", x.restanteTotal, 0); confere("caso real: sem excedente de brinde", x.excedenteBrinde, 0); confere("caso real: brinde cheio (material fora da base)", x.libN, 118);
+  const ctR = contaDoRegistro(base(V1, fR)), rgR = reg(ctR, fR);
+  confere("caso real: cobranças à parte gravadas", ctR.cobrancasAParte, 24); confere("caso real: dívida do registro = total a pagar", devidoDe(Object.assign({}, rgR, ctR.res, {cobrancasAParte:ctR.cobrancasAParte})), 1034.10);
+  confere("caso real: comissão da representante não inclui o material", ctR.res.valorAcerto, 1010.10);
+
+  // Brindes: direito Normal R$ 118,00 e BB R$ 122,00 (venda R$ 1.554,00, acerto pago). Um saldo nunca cobre o excedente do outro.
+  const fb = (n, b, pago) => ({vendaBruta:1554, brindes:[{cat:"normal", valor:n, codigo:"N1"}, {cat:"bb", valor:b, codigo:"BB0001"}], pagamentos:[pg(pago)]});
+  x = derivarAcerto(base(V1, fb(50, 150, 1010.10))); confere("BB a mais com saldo no Normal: excedente BB R$ 28,00", x.excedenteSelect, 28); confere("BB a mais com saldo no Normal: Normal sem excedente", x.excedenteNormal, 0); confere("BB a mais: entra no total", x.totalAPagar, 1038.10);
+  x = derivarAcerto(base(V1, fb(150, 50, 1010.10))); confere("Normal a mais com saldo no BB: excedente Normal R$ 32,00", x.excedenteNormal, 32); confere("Normal a mais com saldo no BB: BB sem excedente", x.excedenteSelect, 0); confere("Normal a mais: entra no total", x.totalAPagar, 1042.10);
+  x = derivarAcerto(base(V1, fb(150, 150, 1010.10))); confere("os dois a mais: soma R$ 60,00", x.excedenteBrinde, 60); confere("os dois a mais: restante = só a diferença", x.restanteTotal, 60);
+  x = derivarAcerto(base(V1, fb(118, 122, 1010.10))); confere("no limite dos dois direitos: sem excedente", x.excedenteBrinde, 0);
+  x = derivarAcerto(base(V1, fb(50, 150, 800))); confere("pendência acima de 10%: brinde não sai e não é cobrado", x.excedenteBrinde, 0);
+  x = derivarAcerto(base(V1, fb(50, 150, 1010.10), {brindeCompensa:true})); confere("acerto antigo: revisto pela conta de antes (BB abatido do Normal)", x.excedenteBrinde, 0);
+  const fA = fb(50, 150, 1010.10), ctA = contaDoRegistro(base(V1, fA, {brindeCompensa:true})), rgA = reg(ctA, fA);
+  confere("acerto antigo gravado sem excedente continua conferindo", conferirRegistro(Object.assign({}, rgA, ctA.res, {memoria:Object.assign({}, ctA.memoria, {brindeSeparado:undefined})}), V1).ok, true);
+  const ctN = contaDoRegistro(base(V1, fA)); confere("acerto novo grava a regra nova na memória", ctN.memoria.brindeSeparado, true); confere("acerto novo: excedente BB gravado", ctN.excedenteBrinde, 28);
+
+  // Bipagem: duas unidades do mesmo código (duas linhas na mesma condicional e uma em cada condicional)
+  const P = await jiti.import("@/apps/montagem/domain/conferencia-pecas");
+  const it = (q) => ({codigo:"A2421016", desc:"ANEL", qtd:q, valor:50, barras:"00033139"});
+  const mesma = [{numero:"900001", grupos:[{cod:"01", nome:"Anéis", itens:[it(1), it(1)]}]}].map(P.unir);
+  let cf = {lidos:{}, erros:[]};
+  cf = P.bipar(mesma, cf, "A2421016"); confere("código igual: 1ª bipagem conta", P.unidadesDe(mesma, cf, "A2421016").lidas, 1); confere("código igual: total 2 unidades", P.unidadesDe(mesma, cf, "A2421016").total, 2);
+  cf = P.bipar(mesma, cf, "33139"); confere("código igual: 2ª bipagem (pelo número de barras) conta", P.unidadesDe(mesma, cf, "A2421016").lidas, 2); confere("código igual: 2ª é registrada", cf.ultimo.tipo, "ok");
+  cf = P.bipar(mesma, cf, "A2421016"); confere("código igual: 3ª é recusada", cf.ultimo.tipo, "repetida"); confere("código igual: 3ª não conta", P.unidadesDe(mesma, cf, "A2421016").lidas, 2); confere("código igual: recusa não vira peça de fora", cf.erros.length, 0);
+  const duas = [{numero:"900001", grupos:[{cod:"01", nome:"Anéis", itens:[it(1)]}]}, {numero:"900002", grupos:[{cod:"01", nome:"Anéis", itens:[it(1)]}]}].map(P.unir);
+  cf = {lidos:{}, erros:[]}; cf = P.bipar(duas, cf, "A2421016"); cf = P.bipar(duas, cf, "A2421016");
+  confere("condicionais diferentes: uma unidade em cada", (cf.lidos["900001|A2421016"]||0)+"/"+(cf.lidos["900002|A2421016"]||0), "1/1");
+  cf = P.bipar(duas, cf, "A2421016"); confere("condicionais diferentes: 3ª é recusada", cf.ultimo.tipo, "repetida");
+
+  // Entrega do novo kit na renovação: só depois do acerto, só com assinatura, uma vez só e sem comissão de kit novo
+  const { itensComissao, comisEfetiva } = await jiti.import("@/apps/montagem/domain/comissoes");
+  let s3 = comKit(); const k3 = s3.kits[0], fK = Object.assign({}, FORM_ACERTO_VAZIO, {vendaBruta:2000, pagamentos:[pg(1200)]});
+  const ent = (extra) => Object.assign({type:"KITNOVO_ENTREGAR", id:k3.id, renovacao:true, condicionais:["900010"], pecasTotal:120, pecasFaltaram:0, assinatura:"data:assinatura"}, extra||{});
+  const n0 = (s3.acertosConsignado||[]).length;
+  s3 = reducer(s3, ent()); confere("sem acerto finalizado não há entrega", !!s3.kits.find(k => k.id===k3.id).kitNovoEntregue, false);
+  s3 = reducer(s3, {type:"ACERTO_REGISTRAR", id:k3.id, vendaBruta:2000, valorPago:1200, pagamentos:fK.pagamentos, formSnapshot:fK});
+  let ac3 = s3.acertosConsignado.find(r0 => r0.kitId===k3.id && r0.tipo==="acerto");
+  confere("acerto sem novo kit: finalizado", !!ac3, true); confere("acerto sem novo kit: nenhuma entrega gravada", !!s3.kits.find(k => k.id===k3.id).kitNovoEntregue, false); confere("acerto sem novo kit: kitNovoOk falso", ac3.kitNovoOk, false);
+  const itAntes = itensComissao(comisEfetiva(s3), s3, Date.now()).filter(i => i.rev===k3.rev);
+  confere("acerto sem novo kit: comissão do acerto existe", itAntes.filter(i => i.tipo==="pag").length>0, true); confere("acerto sem novo kit: sem comissão de kit novo", itAntes.filter(i => i.tipo==="kitnovo").length, 0);
+  s3 = reducer(s3, ent({assinatura:null})); confere("entrega sem assinatura não é gravada (kit recusado ou não assinado)", !!s3.kits.find(k => k.id===k3.id).kitNovoEntregue, false);
+  s3 = reducer(s3, ent()); ac3 = s3.acertosConsignado.find(r0 => r0.kitId===k3.id && r0.tipo==="acerto");
+  confere("entrega com assinatura: gravada no kit", !!s3.kits.find(k => k.id===k3.id).kitNovoEntregue, true); confere("entrega com assinatura: gravada no acerto", !!(ac3.entregaKit && ac3.entregaKit.assinatura), true); confere("entrega com assinatura: kitNovoOk no acerto", ac3.kitNovoOk, true);
+  confere("entrega da renovação não cria outro registro", s3.acertosConsignado.length-n0, 1); confere("valores do acerto não mudam com a entrega", ac3.totalAPagar, 1200);
+  const idEnt = ac3.entregaKit.id; s3 = reducer(s3, ent()); s3 = reducer(s3, ent());
+  confere("entrega repetida não grava de novo", s3.acertosConsignado.find(r0 => r0.kitId===k3.id && r0.tipo==="acerto").entregaKit.id, idEnt); confere("entrega repetida não cria registro", s3.acertosConsignado.length-n0, 1);
+  const itDepois = itensComissao(comisEfetiva(s3), s3, Date.now()).filter(i => i.rev===k3.rev);
+  confere("renovação: sem comissão de kit novo (regra de 02/11/2026)", itDepois.filter(i => i.tipo==="kitnovo").length, 0);
+  confere("renovação: comissão do acerto igual antes e depois da entrega", itDepois.filter(i => i.tipo==="pag").reduce((a, i) => a+i.comissao, 0), itAntes.filter(i => i.tipo==="pag").reduce((a, i) => a+i.comissao, 0));
+  // Atendimento só de entrega (revendedora nova): sem acerto, com a comissão de kit novo, uma vez só
+  let s4 = comKit(); const k4 = s4.kits[0], n4 = (s4.acertosConsignado||[]).length;
+  const entNova = {type:"KITNOVO_ENTREGAR", id:k4.id, condicionais:["900011"], pecasTotal:120, pecasFaltaram:0, assinatura:"data:assinatura"};
+  s4 = reducer(s4, entNova); s4 = reducer(s4, entNova);
+  confere("só entrega: um registro de kit novo, sem acerto", s4.acertosConsignado.length-n4, 1); confere("só entrega: tipo kit_novo_entrega", s4.acertosConsignado[0].tipo, "kit_novo_entrega");
+  confere("só entrega: uma comissão de kit novo", itensComissao(comisEfetiva(s4), s4, Date.now()).filter(i => i.rev===k4.rev && i.tipo==="kitnovo").length, 1);
+}
+
+titulo("14. Flanela (MP0062) que não volta entra em Vendas; os demais MP e MU seguem como cobrança à parte");
+{
+  const P = await jiti.import("@/apps/montagem/domain/conferencia-pecas");
+  confere("MP0062 não é cobrança à parte", P.ehMaterialCobrado("MP0062"), false); confere("MP0062 é peça vendida", P.ehMaterialVendido("mp0062"), true);
+  confere("outro MP continua cobrança à parte", P.ehMaterialCobrado("MP0063"), true); confere("MU continua cobrança à parte", P.ehMaterialCobrado("MU0010"), true); confere("peça comum não é material", P.ehMaterialCobrado("A2421016"), false);
+  // caso real com as duas flanelas dentro de Vendas: venda R$ 1.578,00, sem cobrança à parte e cada unidade uma única vez
+  const f14 = {vendaBruta:1578, pagamentos:[pg(1025.70)]};
+  const x14 = derivarAcerto(base(V1, f14));
+  confere("venda bruta com as 2 flanelas", x14.vendaEfetiva, 1578); confere("flanela não vira cobrança à parte", x14.materiaisValor, 0);
+  confere("comissão do cálculo oficial sobre R$ 1.578,00", x14.previaAcerto.comissao, Math.round(1578*x14.previaAcerto.comissaoPct)/100);
+  confere("total = valor do acerto (flanela cobrada uma vez só)", x14.totalAPagar, x14.previaAcerto.valorAcerto);
+}
+
 console.log("\nRESUMO: "+ok+" certos, "+erro+" errados"); if(falhas.length){ console.log(falhas.map(x => "  ERRO "+x).join("\n")); process.exit(1); }

@@ -430,18 +430,25 @@ function codigoBrindeValido(cat, codigo){
   if(cat==="bb") return /^BB[A-Z]{0,2}\d{1,7}$/.test(c);
   return codigoPecaValido(c);
 }
-// Confere os brindes lançados contra o que foi liberado. O que passa do Select (BB) é abatido do Normal (o Normal aceita BB também);
-// o que passa do Normal inteiro é excedente e entra no total a pagar.
-function conferirBrindes(lancados, libNormal, libSelect){
+// Confere os brindes lançados contra o que foi liberado. O que passa do liberado é excedente e entra no total a pagar.
+// 28/11/2026 (Marcus): os dois saldos NUNCA se compensam. Excedente Normal = máx(0, Normal escolhido − direito Normal); Excedente BB = máx(0, BB escolhido − direito BB); total = soma dos dois.
+// compensa = true só para refazer a conta de acerto ANTIGO (gravado quando o que passava do BB era abatido do Normal): registro finalizado não muda.
+function conferirBrindes(lancados, libNormal, libSelect, compensa){
   var soma = function(cat){ return (lancados||[]).filter(function(b){return b.cat===cat;}).reduce(function(t,b){return t+(b.valor||0);}, 0); };
   var r2 = function(n){ return Math.round(n*100)/100; };
   var sumN = soma("normal"), sumB = soma("bb");
+  if(!compensa){
+    var exN = Math.max(0, sumN-libNormal), exB = Math.max(0, sumB-libSelect);
+    return {lancadoNormal:r2(sumN), lancadoSelect:r2(sumB), usadoNormal:r2(sumN), saldoNormal:r2(Math.max(0, libNormal-sumN)),
+      restanteNormal:r2(Math.max(0, libNormal-sumN)), restanteSelect:r2(Math.max(0, libSelect-sumB)),
+      excedenteNormal:r2(exN), excedenteSelect:r2(exB), excedente:r2(r2(exN)+r2(exB)), separado:true};
+  }
   var passouSelect = Math.max(0, sumB-libSelect);
   var usadoNormal = sumN + passouSelect;
   var saldoNormal = Math.max(0, libNormal - sumN);
   return {lancadoNormal:r2(sumN), lancadoSelect:r2(sumB), usadoNormal:r2(usadoNormal), saldoNormal:r2(saldoNormal),
     restanteNormal:r2(Math.max(0, libNormal-usadoNormal)), restanteSelect:r2(Math.max(0, libSelect+saldoNormal-sumB)),
-    excedente:r2(Math.max(0, usadoNormal-libNormal))};
+    excedenteNormal:r2(Math.max(0, usadoNormal-libNormal)), excedenteSelect:0, excedente:r2(Math.max(0, usadoNormal-libNormal)), separado:false};
 }
 
 // Regras em frases curtas, geradas da versão em vigor (nunca digitadas à mão): é o que a representante lê pra revendedora,

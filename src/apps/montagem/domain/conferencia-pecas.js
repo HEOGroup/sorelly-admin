@@ -40,6 +40,13 @@ function bipar(conds, conf, codigo){
   erros.push({codigo:cod, em:Date.now()});
   return Object.assign({}, conf, {erros:erros, ultimo:{tipo:"fora", codigo:cod, em:Date.now()}});
 }
+// UNIDADES DO MESMO CÓDIGO (28/11/2026): a etiqueta não identifica a unidade, só o produto. Quantas unidades deste código existem nas condicionais (somando todas) e quantas já foram conferidas.
+// A tela usa para mostrar "1 de 2" e para saber se ainda cabe outra unidade.
+function unidadesDe(conds, conf, codigo){
+  var cod = String(codigo||"").trim().toUpperCase(), o = {lidas:0, total:0};
+  (conds||[]).forEach(function(c){ itensDe(c).forEach(function(i){ if(!bate(i, cod)) return; o.total += i.qtd; o.lidas += Math.min(i.qtd, ((conf||{}).lidos||{})[c.numero+"|"+i.codigo]||0); }); });
+  return o;
+}
 // Resultado ao finalizar: o que faltou e o que veio a mais (peça que não é do kit)
 function resultado(conds, conf){
   var faltas = [], esperadas = 0, lidas = 0;
@@ -55,4 +62,10 @@ function resultado(conds, conf){
 // "folheado"/"banhado" saem da descrição: ocupam espaço (Marcus, 27/11/2026)
 function descBonita(t){ var s = String(t||"").toLowerCase().replace(/\b(folhead[oa]s?|banhad[oa]s?)\b/g, " ").replace(/\s+/g, " ").trim(); return s ? s.charAt(0).toUpperCase()+s.slice(1) : s; }
 
-export { condicionaisDoKit, unir, itensDe, totaisDe, totaisKit, bipar, resultado, descBonita };
+// 28/11/2026 (Marcus): código MP/MU = material de apoio, cobrado à parte e sem comissão. EXCEÇÃO: a flanela (MP0062, R$ 12,00, tipo "venda" no DevMaster) é peça vendida:
+// se não voltar, entra em Vendas (valor vendido, faixa e comissão do cálculo oficial) e NÃO em Cobranças à parte. Lista fechada: os demais MP e MU seguem como cobrança.
+var MATERIAL_VENDIDO = ["MP0062"];
+function ehMaterialCobrado(codigo){ var c = String(codigo||"").toUpperCase(); return /^(MP|MU)/.test(c) && MATERIAL_VENDIDO.indexOf(c)<0; }
+function ehMaterialVendido(codigo){ return MATERIAL_VENDIDO.indexOf(String(codigo||"").toUpperCase())>=0; }
+
+export { ehMaterialCobrado, ehMaterialVendido, condicionaisDoKit, unir, itensDe, totaisDe, totaisKit, bipar, unidadesDe, resultado, descBonita };

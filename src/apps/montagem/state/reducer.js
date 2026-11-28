@@ -1505,6 +1505,20 @@ function reducer(s, a){
     case "KITNOVO_ENTREGAR": {
       k = kitDe(s, a.id); if(!k) return s;
       if(k.kitNovoEntregue) return s;   // toque duplo: a entrega (e a comissão de kit novo) só vale uma vez
+      // RENOVAÇÃO (Marcus, 28/11/2026): novo kit entregue DEPOIS do acerto finalizado (Resumo do acerto › Liberar novo kit › conferência › assinatura).
+      // Comissão: vale a regra de 02/11/2026 (domain/comissoes.js): "Acerto + kit paga SÓ a comissão do acerto"; o valor de kit novo é só da revendedora nova. Por isso a entrega NÃO vira registro "kit_novo_entrega":
+      // fica gravada no kit e no próprio acerto (entregaKit + kitNovoOk). Quem já recebe pela regra do novo fluxo (acerto com kitNovoOk) continua recebendo uma vez só, pelo mesmo acerto.
+      if(a.renovacao){
+        var acRen = (s.acertosConsignado||[]).find(function(r0){ return r0.kitId===k.id && r0.tipo==="acerto" && !r0.cancelado; });
+        if(!acRen) return com(s, {}, "Finalize o acerto antes de entregar o novo kit", "alerta");
+        if(!a.assinatura) return com(s, {}, "O novo kit só sai com a assinatura da revendedora", "alerta");
+        var entRen = {id:"KR"+agora, kitId:k.id, acertoId:acRen.id, rev:k.rev, rep:acRen.rep||null, tipo:"renovacao_entrega", data:isoDia(new Date(agora)), hora:new Date(agora).toTimeString().slice(0,5), em:agora,
+          condicionais:a.condicionais||[], pecasTotal:a.pecasTotal||0, pecasFaltaram:a.pecasFaltaram||0, obsDivergencia:a.obsDivergencia||"", regrasLidas:a.regrasLidas||[], assinatura:a.assinatura};
+        return com(s, {perfisRev:carimboEntrega(s, k.rev), kits: mapKit(s, a.id, function(){ return {kitNovoEntregue:entRen}; }),
+          montadoras: (entRen.pecasFaltaram>0 && k.montId) ? ajustaDiv(s, k.montId, 1) : s.montadoras,
+          acertosConsignado:(s.acertosConsignado||[]).map(function(r0){ return r0.id===acRen.id ? Object.assign({}, r0, {kitNovoOk:true, entregaKit:entRen}) : r0; })},
+          "Novo kit de "+k.rev+" entregue e assinado"+(entRen.pecasFaltaram ? " · "+entRen.pecasFaltaram+" peça(s) em falta" : ""));
+      }
       var regEntrega = {id:"KN"+agora, kitId:k.id, rev:k.rev, rep:(function(){ var l = s.listagens.find(function(x){return x.id===k.lid;}); return l?l.rep:null; })(),
         tipo:"kit_novo_entrega", tipoKit:k.tipoKit||"kit_novo", data:isoDia(new Date(agora)), condicionais:a.condicionais||[], pecasTotal:a.pecasTotal||0,
         pecasFaltaram:a.pecasFaltaram||0, obsDivergencia:a.obsDivergencia||"", regrasLidas:a.regrasLidas||[], assinatura:a.assinatura||null,

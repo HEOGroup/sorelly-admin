@@ -110,11 +110,18 @@ function derivarAcerto(p){
   var previaCheia = previaAcerto && !form.recusouNegociar ? calcularAcerto(entrada(baseAcerto), versao) : null;
   var previaBrinde = escolhaProvisoria ? previaCheia : previaAcerto;
   var libN = previaBrinde ? Math.round(previaBrinde.brindeNormal*fatorBrinde) : 0, libS = previaBrinde ? Math.round(previaBrinde.brindeSelect*fatorBrinde) : 0;
-  var confBrinde = conferirBrindes(form.brindes, libN, libS);
+  // 28/11/2026 (Marcus): saldo de Normal não cobre excedente de BB, nem o contrário. p.brindeCompensa = true só para rever acerto ANTIGO, gravado pela conta de antes.
+  // Sem aviso de quem chama, acerto já finalizado com data anterior a 28/11/2026 é revisto pela conta daquele dia.
+  var brindeCompensa = p.brindeCompensa!=null ? !!p.brindeCompensa : !!(p.finalizado && p.dataAcerto && p.dataAcerto<"2026-11-28");
+  var confBrinde = conferirBrindes(form.brindes, libN, libS, brindeCompensa);
   // CONDIÇÕES DE 28/11/2026 (semExcedenteComPendencia): com valor pendente no acerto NÃO existe diferença de brinde. Os brindes têm de caber no direito (tirar ou trocar);
   // a diferença não vira cobrança nem dívida, e a tela não fecha o acerto enquanto a escolha não couber.
   var excProibido = !!(novas && versao.novas.semExcedenteComPendencia) && !!previaAcerto && !escolhaProvisoria && brindeLiberado && faltaAtual>0.009 && confBrinde.excedente>0.009;
-  var excedenteBrinde = (brindeLiberado || escolhaProvisoria) && !excProibido ? confBrinde.excedente : 0;   // brinde bloqueado não gera excedente: a peça não é liberada
+  var cobraExc = (brindeLiberado || escolhaProvisoria) && !excProibido;
+  var excedenteBrinde = cobraExc ? confBrinde.excedente : 0;   // brinde bloqueado não gera excedente: a peça não é liberada
+  var excedenteNormal = cobraExc ? confBrinde.excedenteNormal : 0, excedenteSelect = cobraExc ? confBrinde.excedenteSelect : 0;   // a diferença de cada saldo, para a tela mostrar uma a uma
+  // Cobranças que somam ao valor do acerto e não geram comissão: materiais (MP e MU) não devolvidos na bipagem. O valor vem da bipagem das peças que voltaram (form.materiaisValor).
+  var materiaisValor = Math.max(0, form.materiaisValor||0);
   // Aviso para a tela: o direito mudou depois do pagamento e ainda há brinde escolhido. "bloqueado" = não pode liberar (tirar os brindes); "reduzir" = diminuir os brindes ou pagar a diferença.
   var cheioN = previaCheia ? Math.round(previaCheia.brindeNormal*fatorBrinde) : 0, cheioS = previaCheia ? Math.round(previaCheia.brindeSelect*fatorBrinde) : 0, brindeAviso = null;
   if(previaAcerto && !escolhaProvisoria && form.brindes.length){
@@ -131,6 +138,7 @@ function derivarAcerto(p){
   var multasSoma = multaAplica ? (previaAcerto.multas||0) : 0;
   var totalAPagar = previaAcerto ? Math.round((previaAcerto.valorDevido+excedenteBrinde+tagsValor+multasSoma+kitApoio.valor+(form.materiaisValor||0))*100)/100 : 0;
   var restanteTotal = previaAcerto ? Math.max(0, Math.round((totalAPagar+dividaAnt-totalPagoAtual)*100)/100) : 0;
+  var restanteBruto = previaAcerto ? Math.round((totalAPagar+dividaAnt-totalPagoAtual)*100)/100 : 0;   // sem trava em zero: negativo = pagou a mais (só para a tela mostrar)
   // Não pode ficar devendo duas vezes seguidas: com dívida anterior, só sai kit novo se quitar tudo (dívida antiga e este acerto)
   var blocoDivida = dividaAnt>0.009 && !!previaAcerto && restanteTotal>0.009 ? "Dívida anterior de "+BK(dividaAnt)+": ela não pode ficar devendo duas vezes seguidas. Kit novo só com tudo quitado." : "";
   // regra de 11/11/2026: faltou pagar e não negociou na hora = kit novo não sai
@@ -142,7 +150,7 @@ function derivarAcerto(p){
   return {kitApoio:kitApoio, tagsValor:tagsValor, valorTag:valorTag, trocasAjuste:trocasAjuste, vendaEfetiva:vendaEfetiva, nTrocasMes:nTrocasMes, nTrocasAnt:nTrocasAnt, pecasProx:pecasProx, versao:versao, gerais:gerais, ehPrata:ehPrata, totalPagoAtual:totalPagoAtual, acordoSoma:acordoSoma, previaBase:previaBase, faltaAtual:faltaAtual, quitado:quitado,
     acordoExistente:acordoExistente, acordoValido:acordoValido, acordoFora:acordoFora, acordoFechado:acordoFechado, previaAcerto:previaAcerto, pecasCondSelecionadas:pecasCondSelecionadas, pecasADevolver:pecasADevolver,
     kitNovoMin:kitNovoMin, pctPagoAcerto:pctPagoAcerto, kitNovoLiberado:kitNovoLiberado, pagamentoParcial:pagamentoParcial, tetoFalta:tetoFalta, faixaMinBrinde:faixaMinBrinde,
-    brindeBloqueio:brindeBloqueio, brindeLiberado:brindeLiberado, escolhaProvisoria:escolhaProvisoria, brindeAviso:brindeAviso, brindeSemDireito:brindeSemDireito, brindeCheioN:cheioN, brindeCheioS:cheioS, libN:libN, libS:libS, confBrinde:confBrinde, excedenteBrinde:excedenteBrinde,
+    brindeBloqueio:brindeBloqueio, brindeLiberado:brindeLiberado, escolhaProvisoria:escolhaProvisoria, brindeAviso:brindeAviso, brindeSemDireito:brindeSemDireito, brindeCheioN:cheioN, brindeCheioS:cheioS, libN:libN, libS:libS, confBrinde:confBrinde, excedenteBrinde:excedenteBrinde, excedenteNormal:excedenteNormal, excedenteSelect:excedenteSelect, materiaisValor:materiaisValor, multasSoma:multasSoma, brindeSeparado:!brindeCompensa, restanteBruto:restanteBruto,
     totalAPagar:totalAPagar, multaAplica:multaAplica, restanteTotal:restanteTotal, dividaAnterior:dividaAnt, abateDivida:abateDivida, blocoDivida:blocoDivida, novas:novas, minimo:minimo, kitNovoRegra:kitNovoRegra,
     baseAcerto:baseAcerto, cobrancas:cobrancas, garantiaUsada:garantiaUsada, garantiaSobra:garantiaSobra, novaChanceDisponivel:novaChanceDisponivel, novaChanceAplicada:novaChanceAplicada, excedenteProibido:excProibido,
     dataAcerto:dataAcerto, condicoes:c2 ? 2 : 1, regras:versao ? {id:versao.id, condicoes:c2 ? 2 : 1, vigenciaDesde:versao.vigenciaDesde||null, modalidade:versao.modalidade||"padrao"} : null};
@@ -164,7 +172,7 @@ function contaDoRegistro(p){
     vendaLiquida:pa.vendaLiquida, faixaMin:pa.faixa ? pa.faixa.min : null, comissaoPctFaixa:pa.faixa ? pa.faixa.pct : 0, perdaRemarcacaoPct:pa.descontoRemarcacao.comissaoPct||0, perdaAtrasoPct:pa.atrasoPct||0, comissaoPct:pa.comissaoPct, comissao:pa.comissao,
     valorAcerto:pa.valorAcerto, taxaDeslocamento:pa.taxaDeslocamento, tags:dv.tagsValor, kitApoio:dv.kitApoio.valor||0, materiais:form.materiaisValor||0, cobrancas:r2(dv.tagsValor+(dv.kitApoio.valor||0)+(form.materiaisValor||0)),
     baseDaPendencia:dv.baseAcerto, pagoTotal:dv.totalPagoAtual, pagoNoAcerto:r2(dv.totalPagoAtual-dv.abateDivida), pendente:pa.pendente, pctPendente:pa.pctFaltante, fatorBrindePagamento:pa.fatorPagamento,
-    brindeNormal:dv.libN, brindeSelect:dv.libS, excedenteBrinde:dv.excedenteBrinde, multaPendente:dv.multaAplica ? pa.multaPendente : 0, multaAtrasoQuitacao:dv.multaAplica ? pa.multaAtrasoQuitacao : 0,
+    brindeNormal:dv.libN, brindeSelect:dv.libS, excedenteBrinde:dv.excedenteBrinde, excedenteNormal:dv.excedenteNormal, excedenteSelect:dv.excedenteSelect, brindeSeparado:dv.brindeSeparado, multaPendente:dv.multaAplica ? pa.multaPendente : 0, multaAtrasoQuitacao:dv.multaAplica ? pa.multaAtrasoQuitacao : 0,
     totalAPagar:dv.totalAPagar, restante:dv.restanteTotal, mediaVendas:dv.minimo ? {media:dv.minimo.media, qtd:dv.minimo.qtd, ref:dv.minimo.ref, abaixo:dv.minimo.abaixo} : null, novaChance:dv.novaChanceAplicada,
     pecasProximoMes:dv.pecasProx ? dv.pecasProx.liberadas : 0};
   return {res:dv.previaAcerto, totalAPagar:dv.totalAPagar, excedenteBrinde:dv.excedenteBrinde, tagsValor:dv.tagsValor,
@@ -180,7 +188,7 @@ function conferirRegistro(reg, versaoBase, extras){
   if(!reg || !reg.contaUnica || !reg.formSnapshot || !versaoBase) return {ok:true, semMemoria:true, divergencias:[]};
   var m = reg.memoria || {}, x = extras || {};
   var ct = contaDoRegistro({versaoBase:versaoBase, dataAcerto:m.dataAcerto || reg.data, modalidade:reg.modalidade, especial:m.comissaoEspecial || x.especial || null, vez:m.vez!=null ? m.vez : (reg.remarcacoes||[]).filter(function(r){ return !r.isenta; }).length,
-    semTaxa:m.semTaxa!=null ? m.semTaxa : !!x.semTaxa, regraAntiga:!!reg.regraAntiga, brindeFator:m.brindeFator, novaChanceUsada:m.novaChanceUsada!=null ? m.novaChanceUsada : !!x.novaChanceUsada,
+    semTaxa:m.semTaxa!=null ? m.semTaxa : !!x.semTaxa, regraAntiga:!!reg.regraAntiga, brindeFator:m.brindeFator, brindeCompensa:!m.brindeSeparado,   // acerto gravado antes de 28/11/2026: a conta de antes (o BB a mais era abatido do Normal) novaChanceUsada:m.novaChanceUsada!=null ? m.novaChanceUsada : !!x.novaChanceUsada,
     form:Object.assign({}, reg.formSnapshot, m.kitApoio===0 || x.semKitApoio ? {kitApoio:null} : {}), condicionais:[], autoPecas:m.autoPecas!=null ? m.autoPecas : !!x.autoPecas, dividaAnterior:m.dividaAnterior!=null ? m.dividaAnterior : (reg.abatidoDivida||0)});
   if(!ct) return {ok:false, divergencias:[{campo:"conta", gravado:"registro", conta:"sem venda ou sem regras"}]};
   var d = [], perto = function(a, b){ return Math.abs((a||0)-(b||0))<=0.011; }, ve = function(campo, gravado, conta){ if(!perto(gravado, conta)) d.push({campo:campo, gravado:gravado||0, conta:conta||0}); };
