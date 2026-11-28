@@ -45,6 +45,7 @@ import { CartaoPixConta } from "@/apps/montagem/mobile/cartao-pix-conta";
 import { creditoDisponivel, creditosDaRevendedora } from "@/apps/montagem/domain/garantias-rev";
 import { DEMO_REV, CENARIO_COMPLETO } from "@/apps/montagem/domain/acerto-exemplo";
 import { RecebimentoRep } from "@/apps/montagem/mobile/revendedora";
+var compDemo = function(forma, valor){ return "data:image/svg+xml;utf8,"+encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='320' height='200'><rect width='320' height='200' fill='#fff'/><text x='16' y='40' font-size='18' font-family='sans-serif'>COMPROVANTE FICTÍCIO</text><text x='16' y='80' font-size='16' font-family='sans-serif'>"+forma+" · R$ "+Number(valor||0).toFixed(2).replace(".", ",")+"</text><text x='16' y='120' font-size='13' font-family='sans-serif'>Exemplo da tela. Nada foi pago.</text></svg>"); };   // exemplo "Acerto completo": imagem simulada, nada é gravado
 import { Avatar, PONTO_CEL } from "@/apps/montagem/mobile/theme";
 import { use } from "@/apps/montagem/state/context";
 import { FUNDO_BARRA } from "@/apps/montagem/mobile/cores-app";
@@ -137,7 +138,7 @@ function carteiraRep(s, rep, reais){
 }
 function AppRepresentante(p){
   var cx = use(), s = cx.state, d = cx.dispatch, l = p.l;
-  var EXEMPLO = !!repCodDaConta() && String(l.rep||"").toLowerCase()==="sorelly", abrirEf = p.abrir || (EXEMPLO ? {rev:DEMO_REV, n:"exemplo", cenario:CENARIO_COMPLETO} : null);   // 26/11/2026 (Marcus): na conta de representante "Sorelly" a Karine Teste é a primeira revendedora e o acerto dela abre preenchido
+  var EXEMPLO = !!p.exemplo || (!!repCodDaConta() && String(l.rep||"").toLowerCase()==="sorelly"), abrirEf = p.abrir || (EXEMPLO ? {rev:DEMO_REV, n:"exemplo", cenario:CENARIO_COMPLETO} : null);   // 26/11/2026 (Marcus): na conta de representante "Sorelly" a Karine Teste é a primeira revendedora e o acerto dela abre preenchido
   var chatSt = useChat(), chatCid = contatoDaRepresentante(l.rep), chatNaoLidas = chatCid && chatSt.config.representantes ? totalNaoLidas(chatCid) : 0;
   var tb = useState("inicio"), tela = tb[0], setTela = tb[1];
   var kab = useState(false), kitAbertoConf = kab[0], setKitAbertoConf = kab[1];   // 26/11/2026 (Marcus): "Próximo Kit Liberado" fecha; ao tocar abre a confirmação das condicionais
@@ -313,7 +314,7 @@ function AppRepresentante(p){
   var envRasc = useRef({t:null, pend:null, enviado:false});
   function descarregarRasc(){ var r = envRasc.current.pend; if(!r || !apiAtiva()) return;
     chamar("PUT", "/representante/rascunho", {rep:l.rep, kitId:String(r.selId), rev:r.rev, dados:r, em:r.em}).then(function(){ envRasc.current.enviado = true; if(envRasc.current.pend===r) envRasc.current.pend = null; }).catch(function(){}); }
-  function enviarRasc(r){ if(!apiAtiva()) return; envRasc.current.pend = r; clearTimeout(envRasc.current.t); envRasc.current.t = setTimeout(descarregarRasc, 1000); }
+  function enviarRasc(r){ if(!apiAtiva() || r.rev===DEMO_REV) return; envRasc.current.pend = r; clearTimeout(envRasc.current.t); envRasc.current.t = setTimeout(descarregarRasc, 1000); }   // exemplo fictício (Karine Teste): o rascunho NUNCA sobe ao servidor, para não tocar no rascunho real da representante (28/11/2026)
   function encerrarRasc(){ clearTimeout(envRasc.current.t); envRasc.current.pend = null; if(!apiAtiva() || !envRasc.current.enviado) return; envRasc.current.enviado = false; chamar("DELETE", "/representante/rascunho?rep="+encodeURIComponent(l.rep)).catch(function(){}); }
   useEffect(function(){ var iv = setInterval(function(){ if(envRasc.current.pend) descarregarRasc(); }, 15000), on = function(){ if(envRasc.current.pend) descarregarRasc(); };
     window.addEventListener("online", on); return function(){ clearInterval(iv); window.removeEventListener("online", on); }; }, []);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -391,7 +392,8 @@ function AppRepresentante(p){
   }, [kitSel && kitSel.id, codDm]);
   // Depois de registrado, o acerto deste kit NÃO conta como dívida anterior (senão o pendente é contado duas vezes e a mensagem de fechamento sai errada)
   var regDoKit = kitSel ? (s.acertosConsignado||[]).find(function(r0){ return r0.kitId===kitSel.id && r0.tipo==="acerto"; }) : null;
-  var dv = derivarAcerto({finalizado:!!jaAcertado, versaoBase:versaoBaseSel, modalidade:modalidadeKit, especial:especialSel, vez:vezAtual, form:Object.assign({}, acertoForm, {kitApoio:null}), condicionais:condicionaisRev, autoPecas:true, novaChanceUsada:sel ? novaChanceUsada((s.acertosConsignado||[]).filter(function(r0){ return r0!==regDoKit; }), sel.rev) : false, dataAcerto:jaAcertado && regDoKit ? regDoKit.data : undefined, brindeCompensa:!!(jaAcertado && regDoKit && !(regDoKit.memoria && regDoKit.memoria.brindeSeparado)), dividaAnterior:sel ? totalDividaAnterior(s.acertosConsignado, sel.rev, regDoKit && regDoKit.id) : 0});
+  var cenDemo = abrirEf && abrirEf.cenario && sel && sel.rev===abrirEf.rev && !jaAcertado ? abrirEf.cenario : null;   // exemplo "Acerto completo" (28/11/2026): dívida anterior, materiais e estado dos Pix são SIMULADOS aqui, sem gravar nada
+  var dv = derivarAcerto({finalizado:!!jaAcertado, versaoBase:versaoBaseSel, modalidade:modalidadeKit, especial:especialSel, vez:vezAtual, form:Object.assign({}, acertoForm, {kitApoio:null}), condicionais:condicionaisRev, autoPecas:true, novaChanceUsada:sel ? novaChanceUsada((s.acertosConsignado||[]).filter(function(r0){ return r0!==regDoKit; }), sel.rev) : false, dataAcerto:jaAcertado && regDoKit ? regDoKit.data : undefined, brindeCompensa:!(jaAcertado && regDoKit && regDoKit.memoria && regDoKit.memoria.brindeSeparado), dividaAnterior:cenDemo ? (cenDemo.dividaAnterior||0) : sel ? totalDividaAnterior(s.acertosConsignado, sel.rev, regDoKit && regDoKit.id) : 0});
   var apoioDisp = condicionaisRev.filter(function(c){ return (acertoForm.condicionaisSelecionadas||[]).indexOf(c.numero)>=0; }).reduce(function(t0,c){ return t0+(c.apoioQtd||0); }, 0);   // kit apoio (MP0063) que veio nas condicionais deste acerto
   var totalPagoAtual = dv.totalPagoAtual, acordoSoma = dv.acordoSoma, previaBase = dv.previaBase, faltaAtual = dv.faltaAtual, quitado = dv.quitado,
     acordoExistente = dv.acordoExistente, acordoValido = dv.acordoValido, previaAcerto = dv.previaAcerto, pecasCondSelecionadas = dv.pecasCondSelecionadas, pecasADevolver = dv.pecasADevolver;
@@ -400,7 +402,11 @@ function AppRepresentante(p){
     return {vendas:dd.vendaEfetiva!=null ? dd.vendaEfetiva : (vb!=null ? vb : acertoForm.vendaBruta), aPagar:dd.totalAPagar, pagos:lista.filter(function(p){ return FM[p.forma]; }).map(function(p){ var m = /d+s*$/.exec(p.descricao||"");
       return {pid:p.pid||"", forma:FM[p.forma], valor:p.valor, cnpj:p.forma==="link" && m ? m[0].trim() : "", parc:p.parcelas>1 ? p.parcelas : 0, obs:p.forma==="pix_representante" ? "Pix representante" : (p.descricao||"")}; })}; };
   // Pagamento: a representante só informa FORMA + VALOR e o pedido de conta segue em segundo plano (Controle de pagamentos); o app nunca espera.
-  var estPag = function(pg){ return pg.pid && kitSel ? estadoPagRep(s.lancFin, kitSel.id, pg.pid) : null; };
+  var estPag = function(pg){
+    if(cenDemo && pg.pid && String(pg.pid).indexOf("dx_")===0){   // Pix do exemplo: o Financeiro "responde" só em memória (a: aguardando · b: conta e comprovante · c: pago)
+      var qd = String(pg.pid).charAt(3), cDx = (formaDe("pix").descricoes||[])[0] || "PIX - SAFRA - 34";
+      return qd==="a" ? {aguardando:true, conta:"", partes:[], auto:"", ts:0, pago:false, comp:!!pg.anexo} : {aguardando:false, conta:cDx, partes:[cDx], auto:"", ts:0, pago:qd==="c", comp:true}; }
+    return pg.pid && kitSel ? estadoPagRep(s.lancFin, kitSel.id, pg.pid) : null; };
   var rotPag = function(pg){ if(pg.forma==="acerto_loja") return "Inadimplência"; var es = estPag(pg); return es && es.aguardando ? formaDe(pg.forma).label+(pg.forma==="credito" && pg.parcelas>1 ? " "+pg.parcelas+"x" : "") : rotuloPagamento(es ? Object.assign({}, pg, {descricao:es.conta}) : pg); };
   // CARTÃO DO PAGAMENTO (layout aprovado em 27/11/2026, recuperado em 28/11/2026): abre ao tocar no status da linha. Traz a conta de recebimento e o comprovante DAQUELE pagamento.
   var contaCurta = function(c){ var pc = String(c||"").split(" - "); return pc.length>2 ? pc[1].charAt(0).toUpperCase()+pc[1].slice(1).toLowerCase()+" "+pc[pc.length-1] : String(c||""); };   // "Sicredi 59"
@@ -512,7 +518,7 @@ function AppRepresentante(p){
     if(!iguais){ d({type:"REV_COND_DEFINIR", rev:sel.rev, lista:cz.conds.map(function(c){ return {numero:c.n, pecas:c.p, manual:true}; })}); return; }   // exemplo: a revendedora fica com exatamente estas condicionais; roda de novo quando entrarem
     var conds = cz ? cz.conds.map(function(c){ return c.n; }) : condicionaisRev.slice(0,2).map(function(c){ return c.numero; }), hoje = isoDia(new Date());
     var conta = function(form){ return derivarAcerto({versaoBase:versaoBaseSel, modalidade:modalidadeKit, especial:especialSel, vez:vezAtual, form:form, condicionais:condicionaisRev, autoPecas:true, novaChanceUsada:novaChanceUsada(s.acertosConsignado, sel.rev), dividaAnterior:totalDividaAnterior(s.acertosConsignado, sel.rev)}); };
-    if(cz) conta = function(form){ return derivarAcerto({versaoBase:versaoBaseSel, modalidade:modalidadeKit, especial:especialSel, vez:1, form:form, condicionais:condicionaisRev, autoPecas:true, novaChanceUsada:novaChanceUsada(s.acertosConsignado, sel.rev), dividaAnterior:totalDividaAnterior(s.acertosConsignado, sel.rev)}); };   // exemplo: já conta com 1 multa de remarcação
+    if(cz) conta = function(form){ return derivarAcerto({versaoBase:versaoBaseSel, modalidade:modalidadeKit, especial:especialSel, vez:1, form:form, condicionais:condicionaisRev, autoPecas:true, novaChanceUsada:novaChanceUsada(s.acertosConsignado, sel.rev), dividaAnterior:cz.dividaAnterior||0}); };   // exemplo: já conta com 1 multa de remarcação
     var base = Object.assign({}, FORM_ACERTO_VAZIO, {vendaBruta:cz ? cz.venda : 3000, condicionaisSelecionadas:conds});
     var valor = conta(base).previaBase ? conta(base).previaBase.valorDevido : 0;
     var comPag = Object.assign({}, base, {pagamentos:[{forma:"pix", descricao:"PIX - POINT", parcelas:1, data:hoje, valor:cz ? cz.pago : valor, anexo:null}]});
@@ -528,9 +534,9 @@ function AppRepresentante(p){
         var descLink = (formaDe("link").descricoes||[])[0] || "LINK - SICREDI - SERENITY - 59";
         return [{forma:"link", descricao:descLink, parcelas:1, data:ontem, valor:lk, anexo:null, jaPagoLink:true},
           {forma:"link", descricao:descLink, parcelas:1, data:hoje, valor:lh, anexo:null, jaPagoLink:true},
-          {forma:"pix", descricao:"", pid:"pexemplo"+kitSel.id, parcelas:1, data:hoje, valor:px, anexo:null},
-          {forma:"pix", descricao:"", pid:"pexemplo2"+kitSel.id, parcelas:1, data:hoje, valor:px2, anexo:{nome:"comprovante-pix-2.jpg", tipo:"image/jpeg", dados:null, tamanho:0}},
-          {forma:"pix", descricao:"", pid:"pexemplo3"+kitSel.id, parcelas:1, data:hoje, valor:px3, anexo:{nome:"comprovante-pix-3.jpg", tipo:"image/jpeg", dados:null, tamanho:0}},
+          {forma:"pix", descricao:"", pid:"dx_a"+kitSel.id, parcelas:1, data:hoje, valor:px, anexo:null},
+          {forma:"pix", descricao:"", pid:"dx_b"+kitSel.id, parcelas:1, data:hoje, valor:px2, anexo:{nome:"comprovante-pix-2.svg", tipo:"image/svg+xml", dados:compDemo("Pix", px2), tamanho:0}},
+          {forma:"pix", descricao:"", pid:"dx_c"+kitSel.id, parcelas:1, data:hoje, valor:px3, anexo:{nome:"comprovante-pix-3.svg", tipo:"image/svg+xml", dados:compDemo("Pix", px3), tamanho:0}},
           {forma:"credito", descricao:"CRÉDITO - CIELO - P", parcelas:3, data:hoje, valor:cr, anexo:{nome:"comprovante-cartao.jpg", tipo:"image/jpeg", dados:null, tamanho:0}},
           {forma:"debito", descricao:(formaDe("debito").descricoes||[])[0] || "DÉBITO", parcelas:1, data:hoje, valor:db, anexo:{nome:"comprovante-debito.jpg", tipo:"image/jpeg", dados:null, tamanho:0}},
           {forma:"dinheiro", descricao:(formaDe("dinheiro").descricoes||[])[0] || "Dinheiro", parcelas:1, data:hoje, valor:dn, anexo:null}]; };
@@ -539,9 +545,9 @@ function AppRepresentante(p){
       pagoF = devidoF ? arred(devidoF.valorDevido*(1-(cz.pendentePct||0)/100)) : valor;
       comPag = Object.assign({}, fimF, {pagamentos:listaPag(pagoF)}); d1 = conta(comPag); }
     if(cz){ if(!(kitSel.remarcacoesLista||[]).length) d({type:"KIT_REMARCAR", id:kitSel.id, isenta:false, motivo:""}); if(!kitSel.preAcerto || kitSel.preAcerto.atrasoDias!==9) d({type:"KIT_PRE_ACERTO", id:kitSel.id, atrasoDias:9}); }   // exemplo Acerto completo: pré-acerto já preenchido com 1 multa e 9 dias de atraso (02/11/2026, Marcus)
-    if(cz) comPag.pagamentos.filter(function(x){ return x.pid && !estadoPagRep(s.lancFin, kitSel.id, x.pid); }).forEach(function(pxEx){ d({type:"REP_PAG", op:"pedir", kitId:kitSel.id, rev:sel.rev, rep:l.rep, pid:pxEx.pid, forma:"pix", valor:pxEx.valor, parcelas:1, data:hoje, anexo:pxEx.anexo, ctx:ctxPed(comPag.pagamentos, d1, comPag.vendaBruta)}); });
+    // exemplo (28/11/2026): os Pix NÃO viram pedido no Financeiro; a tela simula o estado deles (estPag)
     var prox = []; for(var q=0; q<Math.min(3, d1.pecasProx ? d1.pecasProx.liberadas : 0); q++) prox.push("P"+(2001+q));
-    setAcertoForm(Object.assign({}, comPag, {pagamentos:comPag.pagamentos.concat(pagamentosDoPedido(s.lancFin, kitSel.id, s).filter(function(x){ return !comPag.pagamentos.some(function(y){ return y.pid===x.pid; }); })), garantia:(function(){ var cg = creditoDisponivel(s, sel.rev); return cg>0 ? cg : (cz ? (cz.garantia||0) : 0); })(), pecasVendidas:cz ? cz.vendidas : null, brindes:brindes, pecasProxCodigos:prox}));
+    setAcertoForm(Object.assign({}, comPag, {pagamentos:comPag.pagamentos.concat(pagamentosDoPedido(s.lancFin, kitSel.id, s).filter(function(x){ return !comPag.pagamentos.some(function(y){ return y.pid===x.pid; }); })), garantia:(function(){ var cg = creditoDisponivel(s, sel.rev); return cg>0 ? cg : (cz ? (cz.garantia||0) : 0); })(), pecasVendidas:cz ? cz.vendidas : null, brindes:brindes, pecasProxCodigos:prox, materiaisValor:cz && cz.materiais ? Math.round(cz.materiais.reduce(function(t0, m){ return t0+m.valor*m.qtd; }, 0)*100)/100 : (comPag.materiaisValor||0)}));
     setRegEscolha(null); setBrindeIn(BRINDE_IN_VAZIO); setLancAberto(false); setNegociarAberto(false); setBlocoAberto(5); setTela("calcacerto"); setPendAbrir(null);
   }, [pendAbrir, selId, condicionaisRev.length]);
   var credGarantia = sel ? creditoDisponivel(s, sel.rev) : 0;
@@ -588,8 +594,8 @@ function AppRepresentante(p){
   var travaPre = !!(dv.novas && kitSel && !jaAcertado && !multasCarregando && !multasConferidas);
   var travaBrinde = !!dv.brindeSemDireito, avisoBrinde = dv.brindeAviso ? dv.brindeAviso.texto : "";   // 28/11/2026 (Marcus): a escolha antes do pagamento é provisória; sem direito, o acerto não fecha com o brinde escolhido
   // COBRANÇAS DO ACERTO, UMA A UMA (28/11/2026, Marcus): tudo que soma ao valor do acerto aparece com nome e valor na calculadora, na assinatura e no resumo. A soma fecha sempre no total a pagar (dv.totalAPagar).
-  var vendaMatItens = (((acertoForm.devolucaoBip||{}).resumo||{}).vendaItens) || [];   // flanela (MP0062) não devolvida: já soma no valor vendido, mostrada em Vendas
-  var matItens = (((acertoForm.devolucaoBip||{}).resumo||{}).materiaisItens) || [];   // materiais (MP e MU) não devolvidos, item a item: vêm da bipagem das peças que voltaram
+  var vendaMatItens = cenDemo && cenDemo.vendaItens ? cenDemo.vendaItens : (((acertoForm.devolucaoBip||{}).resumo||{}).vendaItens) || [];   // flanela (MP0062) não devolvida: já soma no valor vendido, mostrada em Vendas
+  var matItens = cenDemo && cenDemo.materiais ? cenDemo.materiais : (((acertoForm.devolucaoBip||{}).resumo||{}).materiaisItens) || [];   // materiais (MP e MU) não devolvidos, item a item: vêm da bipagem das peças que voltaram
   var cobrancasLinhas = !previaAcerto ? [] : [["tx","Taxa de deslocamento", previaAcerto.taxaDeslocamento||0], ["exn", dv.brindeSeparado ? "Brinde Normal a mais" : "Brinde a mais", dv.excedenteNormal||0], ["exb","Brinde BB a mais", dv.excedenteSelect||0], ["ka","Kit apoio bolsinhas", dv.kitApoio.valor||0],
     ["tg","Tags riscadas ("+(acertoForm.tagsDanificadas||0)+")", dv.tagsValor||0], ["mt","Materiais não devolvidos", dv.materiaisValor||0], ["mu","Multas", dv.multasSoma||0]].filter(function(x){ return x[2]>0.009; });
   // 27/11/2026 (Marcus): um campo só; o código decide a categoria (começa com BB = Select, o resto = Normal).
@@ -692,6 +698,12 @@ function AppRepresentante(p){
     var setF = function(patch){ var o = {}; o.normal = Object.assign({}, f, patch); setBrindeIn(Object.assign({}, brindeIn, o)); };
     var aberto = true;
     return e("div",{key:"bnovo", className:"flex flex-col gap-2"},
+      // Texto aprovado (redesenho de 27/11/2026, recuperado em 28/11/2026): UMA cópia, acima da bipagem e do campo Código da peça. O bloco antigo abaixo de "Brindes confirmados" saiu.
+      e("div",{key:"bav", className:"flex flex-col gap-[3px] rounded-lg border border-[#E4D3A3] bg-[#FDFBF5] p-2 text-[12px] leading-snug text-[#374151]"},
+        e("b",{className:"text-[12px] font-semibold text-[#8A6A12]"},"Atenção ao brinde"),
+        e("p",null,"• Quem continuar pode escolher do kit antigo ou ", e("b",null,"do kit novo"), ". Quem sair, apenas da maleta atual."),
+        e("p",null,"• Retirar com a representante, no acerto, após o pagamento."),
+        e("p",null,"• Peças ausentes serão consideradas vendidas, mesmo se retiradas como brinde.")),
       !jaAcertado && e(CameraBipagem,{aoLer:bipBrinde}),
       e(AvisoBip,{aviso:avisoBipB}),
       aberto && e("div",{className:"flex flex-col gap-2 rounded-xl bg-white/5 p-1.5"},
@@ -704,7 +716,7 @@ function AppRepresentante(p){
         codOk && !naCond && e("p",{className:"text-[12px] font-semibold text-red-400"}, pecasCondAtivas ? "Peça fora das condicionais ativas." : "Condicionais da revendedora não carregadas."),
         codOk && naCond && situ!=="Liberada" && e("p",{className:"text-[12px] font-semibold text-red-400"}, "Essa peça já está como "+situ.toLowerCase()+"."),
         codOk && naCond && situ==="Liberada" && e("p",{className:"text-[12px] font-semibold text-green-400"}, "Peça liberada. Toque nela na lista para lançar.")),
-        e("div",{key:"gradeBrindes", className:"grid grid-cols-2 items-stretch gap-1.5"}, [["normal","Normal",libN,confBrinde.lancadoNormal,confBrinde.restanteNormal],["bb","Brinde BB (Select)",libS,confBrinde.lancadoSelect,confBrinde.restanteSelect]].map(function(g){
+        e("div",{key:"gradeBrindes", className:"grid grid-cols-1 items-stretch gap-1.5"}, [["normal","Normal",libN,confBrinde.lancadoNormal,confBrinde.restanteNormal],["bb","Brinde BB (Select)",libS,confBrinde.lancadoSelect,confBrinde.restanteSelect]].map(function(g){
         var its = itens.filter(function(x){ return x.b.cat===g[0]; });
         return e("div",{key:"gb"+g[0], className:"flex h-full flex-col overflow-hidden rounded-xl border border-[#C9A13B]/20"},
           e("div",{className:"flex min-h-8 flex-col justify-center gap-0.5 bg-white/[.07] px-2 py-1 text-[13px]"}, e("b",{className:"text-[13px] font-bold"}, g[1])),
@@ -949,17 +961,9 @@ function AppRepresentante(p){
               +(previaAcerto.fatorPagamento<1 ? " · faltou "+N1(previaAcerto.pctFaltante)+"% do pagamento ("+N1(previaAcerto.fatorPagamento*100)+"% do brinde)" : "")+"."),
             avisoBrinde && e("p",{key:"bavi", className:"text-[13px] font-bold text-amber-200", role:"alert"}, avisoBrinde),
             blocoBrindesNovo(),
-            excedenteBrinde>0 && e("p",{key:"bexc", className:"text-[12.5px] font-bold text-amber-200"}, "Excedente de brinde de "+BK(excedenteBrinde)+" entrou no total a pagar."),
-            travaExcedente && e("p",{key:"btrava", className:"text-[13px] font-bold text-amber-200"}, "Pague a diferença do brinde para continuar."),
+            excedenteBrinde>0.009 && e("p",{key:"bexc", className:"text-[13px] font-bold text-amber-200", role:"status"}, "Excedente de brinde: "+BK(excedenteBrinde)+" entrou no total a pagar."+(travaExcedente ? " Toque em “OK, pagar a diferença” para continuar." : "")),
             e("button",{key:"bok", onClick:function(){ if(travaExcedente){ irPagar(); return; } setAcertoForm(Object.assign({}, acertoForm, {brindesOk:true})); setBlocoAberto(3); },
-              className:"h-9 w-full rounded-lg text-[13px] font-bold "+BR2, style:{background:"#C9A13B"}}, travaExcedente ? "OK, pagar a diferença" : acertoForm.brindesOk ? "✓ Brindes confirmados" : "OK, escolhi os brindes"),
-            e("div",{key:"bnota", className:"flex flex-col gap-1 rounded-xl bg-amber-400/15 p-2.5 text-[12px] leading-snug"},
-              e("b",null,"Atenção ao brinde"),
-              e("p",null,"• Existem dois brindes: o Normal e o Select (BB)."),
-              e("p",{className:"font-bold"},"• "+AVISO_BB),
-              e("p",null,"• O brinde só é entregue depois do pagamento e precisa ser retirado com a representante, NA HORA DO ACERTO."),
-              e("p",null,"• Qualquer peça que não estiver na hora do acerto é considerada VENDIDA, mesmo que a revendedora diga que pegou de brinde."),
-              e("p",null,"• Quem ficar com kit novo pode pegar o brinde do kit antigo ou do kit novo; quem sai do programa pega da maleta que está com ela.")))]),
+              className:"h-9 w-full rounded-lg text-[13px] font-bold "+BR2, style:{background:"#C9A13B"}}, travaExcedente ? "OK, pagar a diferença" : acertoForm.brindesOk ? "✓ Brindes confirmados" : "OK, escolhi os brindes"))]),
     // 26/11/2026 (Marcus): saiu o bloco Kit apoio bolsinhas. O MP0063 é peça como qualquer outra: vai no bip, e o que não voltar já conta como vendido.
     blocoAcordeao(3, "grafico", "#2563EB", "Vendas e pagamentos",
       !previaBase ? "Preencha o valor vendido" : quitado ? BK(acertoForm.vendaBruta)+" · quitado" : BK(acertoForm.vendaBruta)+" · restante "+BK(restanteTotal),
@@ -972,10 +976,10 @@ function AppRepresentante(p){
         // Cobranças à parte: tudo que a revendedora paga SEM comissão (soma depois da comissão). A lista fecha com o total: o que faltar vira "Outras cobranças" (nada oculto).
         var cob = [], r2f = function(n){ return Math.round(n*100)/100; };
         if(previaAcerto){
-          matItens.forEach(function(m, i){ var n = Math.max(1, m.qtd||1); for(var q = 0; q<n; q++) cob.push({k:"m"+i+"_"+q, cod:m.codigo, desc:m.desc||m.codigo, valor:m.valor}); });
+          matItens.forEach(function(m, i){ var n = Math.max(1, m.qtd||1); cob.push({k:"m"+i, cod:m.codigo, desc:m.desc||m.codigo, qtd:n, unit:m.valor, valor:r2f(m.valor*n), sd:true}); });   // cada unidade cobrada uma vez: quantidade × preço unitário = subtotal, sem desconto (28/11/2026)
           var difMat = r2f((dv.materiaisValor||0)-matItens.reduce(function(t0, m){ return t0+m.valor*Math.max(1, m.qtd||1); }, 0));
-          if(difMat>0.009) cob.push({k:"mx", cod:"MP/MU", desc:"Materiais não devolvidos", valor:difMat});
-          cobrancasLinhas.filter(function(x){ return x[0]!=="mt"; }).forEach(function(x){ cob.push({k:x[0], cod:"—", desc:x[1], valor:x[2], tira:x[0]==="tg"}); });
+          if(difMat>0.009) cob.push({k:"mx", cod:"MP/MU", desc:"Materiais não devolvidos", qtd:1, unit:difMat, valor:difMat, sd:true});
+          cobrancasLinhas.filter(function(x){ return x[0]!=="mt"; }).forEach(function(x){ cob.push({k:x[0], cod:"—", desc:x[1], qtd:1, unit:x[2], valor:x[2], sd:x[0]==="ka", tira:x[0]==="tg"}); });
           var difCob = r2f(totalAPagar-previaAcerto.valorAcerto-cob.reduce(function(t0, c){ return t0+c.valor; }, 0));
           if(Math.abs(difCob)>0.009) cob.push({k:"ou", cod:"—", desc:"Outras cobranças", valor:difCob});
         }
@@ -992,9 +996,12 @@ function AppRepresentante(p){
             previaAcerto && cobTotal>0.009 && e("button",{key:"cb", type:"button", "aria-expanded":cobAberta, onClick:function(){ setCobAberta(!cobAberta); }, className:"grid w-full grid-cols-2 border-t border-[#E4D3A3] text-left"},
               e("span",{className:"flex min-h-9 items-center gap-1 border-r border-[#E4D3A3] px-3 text-[13px]"}, "Cobranças à parte", e(Icon,{n:cobAberta ? "chevrondown" : "chevron", s:13, className:"shrink-0 text-[#8A6A12]"})),
               e("span",{className:"flex min-h-9 items-center justify-end px-3 text-[13px] text-[#8A6A12]"}, "+ "+BK(cobTotal))),
-            previaAcerto && cobTotal>0.009 && cobAberta && e("div",{key:"cbd", className:"grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1.2fr)] gap-px border-t border-[#E4D3A3] bg-[#E4D3A3] text-[11px]"},
-              ["Código","Descrição","Valor"].map(function(tt){ return e("span",{key:"h"+tt, className:"flex h-7 items-center justify-center bg-[#F3EAD3] px-1 text-[#8A6A12]"}, tt); }),
-              cob.map(function(c){ return e(React.Fragment,{key:c.k}, e("span",{className:"flex min-h-8 items-center justify-center break-all bg-[#FBF8F0] px-1 text-center"}, c.cod), e("span",{className:"flex min-h-8 items-center bg-[#FBF8F0] px-2"}, c.desc), e("span",{className:"flex min-h-8 items-center justify-end gap-1 bg-[#FBF8F0] px-2"}, BK(c.valor), c.tira && e("button",{type:"button", onClick:function(){ setAcertoForm(Object.assign({}, acertoForm, {tagsDanificadas:Math.max(0,(acertoForm.tagsDanificadas||0)-1)})); }, "aria-label":"Tirar uma tag", className:"grid size-6 place-items-center text-[13px]"}, "×"))); })),
+            previaAcerto && cobTotal>0.009 && cobAberta && e("div",{key:"cbd", className:"flex flex-col gap-px border-t border-[#E4D3A3] bg-[#E4D3A3] text-[13px]"},
+              e("p",{className:"bg-[#F3EAD3] px-3 py-1.5 text-[12px] leading-snug text-[#5B4410]"}, "Material de apoio e kit de bolsinhas (MP0063, R$ 10,00 cada, comissão zero) ficam fora de venda líquida, faixa, comissão, brinde, taxa de deslocamento e meta: somam inteiros no valor a pagar. Só a flanela (MP0062) que não voltar entra em Vendas."),
+              cob.map(function(c){ return e("div",{key:c.k, className:"flex flex-col gap-0.5 bg-[#FBF8F0] px-3 py-1.5"},
+                e("div",{className:"flex items-start justify-between gap-2"}, e("span",{className:"min-w-0 flex-1"}, c.desc, c.cod && c.cod!=="—" ? e("small",{className:"ml-1.5 text-[12px] text-[#6B7280]"}, c.cod) : null), e("b",{className:MONO+" shrink-0 whitespace-nowrap"}, BK(c.valor))),
+                e("div",{className:"flex items-center justify-between gap-2 text-[12px] text-[#374151]"}, e("span",null, c.sd || c.qtd>1 ? c.qtd+" × "+BK(c.unit) : "", c.sd ? " · " : "", c.sd ? e("b",{className:"text-[#8A6A12]"}, "Sem desconto") : null), c.tira && e("button",{type:"button", onClick:function(){ setAcertoForm(Object.assign({}, acertoForm, {tagsDanificadas:Math.max(0,(acertoForm.tagsDanificadas||0)-1)})); }, "aria-label":"Tirar uma tag", className:"grid size-8 place-items-center rounded-lg text-[15px] ring-1 ring-[#C9A13B]/50"}, "×"))); }),
+              e("div",{className:"flex min-h-8 items-center justify-between gap-2 bg-[#F3EAD3] px-3 font-semibold text-[#5B4410]"}, e("span",null,"Entrou no valor a pagar"), e("b",{className:MONO+" whitespace-nowrap"}, BK(cobTotal)))),
             previaAcerto && LIN("pg","Valor a pagar", BK(totalAPagar), "bg-[#EFE5CC] font-semibold text-[#5B4410]")]),
           previaAcerto && !jaAcertado && e("div",{key:"tagmais", className:"flex min-h-8 items-center justify-end px-3"}, e("button",{onClick:function(){ setAcertoForm(Object.assign({}, acertoForm, {tagsDanificadas:(acertoForm.tagsDanificadas||0)+1})); }, className:"h-8 text-[11px] underline"}, "+ Tag riscada"))); })(),
       
@@ -1072,21 +1079,26 @@ function AppRepresentante(p){
                       className:"h-8 min-w-0 flex-1 rounded-lg text-[13px] font-bold disabled:opacity-40 "+BR2, style:{background:"#C9A13B"}}, "Lançar pagamento"))) : null));
           })(),
           e("div",{key:"lanc0", id:"pag-tab", className:"flex flex-col"},
-            acertoForm.pagamentos.length>0 ? e("div",{className:"grid grid-cols-[minmax(0,43fr)_minmax(5.75rem,27fr)_minmax(0,26fr)_1.25rem] items-center border-b border-[#C9A13B]/40 pb-0.5 text-[11px]"}, e("span",{className:"whitespace-nowrap border-r border-[#C9A13B]/30 px-1.5"},"Forma de pagamento"), e("span",{className:"whitespace-nowrap border-r border-[#C9A13B]/30 px-1.5 text-center"},"Valor"), e("span",{className:"whitespace-nowrap border-r border-[#C9A13B]/30 px-1.5 text-center"},"Status"), e("span",null)) : null,
+            e("div",{key:"cabpag", className:"flex items-center justify-between border-b border-[#C9A13B]/40 pb-0.5 text-[12px]"}, e("span",null,"Pagamentos lançados"), e("span",null,"Valor")),
             acertoForm.pagamentos.map(function(p,i){ var es = estPag(p), aberto = !!p.pid && pagAberto===p.pid, hojeP = isoDia(new Date());
               var lkP = String(p.descricao||"").split(" - "), rotF = p.forma==="link" && p.jaPagoLink && lkP.length>2 ? "Link "+lkP[1].charAt(0)+lkP[1].slice(1).toLowerCase()+" "+lkP[lkP.length-1] : p.forma==="link" && p.pid ? "Link Representante" : p.pid && p.forma==="credito" ? "Crédito"+(p.parcelas>1 ? " "+p.parcelas+"x" : "") : p.pid && p.forma==="debito" ? "Débito" : p.jaPagoLink || !p.pid ? rotPag(p) : formaDe(p.forma).label+(p.forma==="credito" && p.parcelas>1 ? " "+p.parcelas+"x" : "");
               rotF = rotF || formaDe(p.forma).label || "Forma não informada";   // nunca uma linha sem descrição
               var ctP = es && !es.aguardando && es.conta ? contaCurta(es.conta) : "";   // origem: a conta de recebimento aparece na própria linha assim que o financeiro responde
               if(ctP && (rotF.indexOf(ctP)>=0 || ctP.length>28)) ctP = "";
-              var status = !p.pid ? null : !es ? "Aguardar conta" : es.aguardando ? "Aguardando" : "Pagamento";
+              var status = !p.pid ? null : !es ? "Aguardar conta" : es.aguardando ? "Aguardando" : es.pago ? "Pago" : "Conta recebida";
+              var ladoSt = "flex min-h-8 items-center gap-1 text-[12px] leading-tight ";
+              var stCor = es && es.aguardando ? "text-[#F59E0B] font-semibold" : "";
+              var rotSt = status==="Aguardando" ? "Aguardando confirmação" : status;
               return e(React.Fragment,{key:i},
-                e("div",{"data-pagaberto":aberto ? "1" : undefined, className:"grid min-h-8 grid-cols-[minmax(0,43fr)_minmax(5.75rem,27fr)_minmax(0,26fr)_1.25rem] items-center border-b border-[#C9A13B]/30"+(aberto ? " bg-[#F6EFDF] text-[#111827]" : "")},
-                  e("span",{className:"flex min-w-0 flex-wrap items-center self-stretch border-r border-[#C9A13B]/30 px-1.5 py-0.5 text-[13px] leading-tight"}, e("span",{className:"mr-1.5"}, (p.jaPagoLink ? "✓ " : "")+rotF+(p.linkSolId && (p.parcelas||1)>1 ? " "+p.parcelas+"x" : "")), ctP ? e("small",{className:"mr-1.5 text-[11px]"}, ctP) : null, p.data && (p.data!==hojeP || p.forma==="link") ? e("small",{className:"text-[11px]"}, p.data.split("-").reverse().slice(0,2).join("/")) : null),
-                  e("span",{className:MONO+" flex items-center justify-center self-stretch whitespace-nowrap border-r border-[#C9A13B]/30 px-1.5 text-[13px]"}, BK(p.valor)),
-                  status ? (es ? e("button",{type:"button", "aria-expanded":aberto, onClick:function(){ if(!aberto) setLancAberto(false); setPagAberto(aberto ? "" : p.pid); }, className:"flex min-h-8 items-center justify-center gap-1 self-stretch border-r border-[#C9A13B]/30 px-1.5 text-center text-[11px] leading-tight "+(aberto ? "text-[#7A5D12]" : "")}, e("span",{className:"min-w-0"}, status), e(Icon,{n:aberto ? "chevrondown" : "chevron", s:13, className:"shrink-0"})) : e("span",{className:"flex items-center justify-center self-stretch border-r border-[#C9A13B]/30 px-1.5 text-center text-[11px] leading-tight"}, status)) : e("span",{className:"flex items-center justify-center self-stretch border-r border-[#C9A13B]/30 px-1.5 text-center text-[11px] leading-tight "+(p.jaPagoLink ? "text-[#4ADE80]" : "")}, p.jaPagoLink ? "Pago" : "Lançado"),
-                  p.jaPagoLink ? e("span",{className:"size-5"}) : e("button",{onClick:function(){ if(p.pid && kitSel) d({type:"REP_PAG", op:"remover", kitId:kitSel.id, pid:p.pid, ctx:ctxPed(acertoForm.pagamentos.filter(function(x,j){return j!==i;}))});
-                      setAcertoForm(Object.assign({}, acertoForm, {pagamentos:acertoForm.pagamentos.filter(function(x,j){return j!==i;})})); },
-                    "aria-label":"Remover lançamento", className:"grid size-5 place-items-center text-[13px]"}, "×")),
+                e("div",{"data-pagaberto":aberto ? "1" : undefined, className:"flex flex-col gap-0.5 border-b border-[#C9A13B]/30 px-1.5 py-1"+(aberto ? " bg-[#F6EFDF] text-[#111827]" : "")},
+                  e("div",{className:"flex items-start justify-between gap-2"},
+                    e("span",{className:"flex min-w-0 flex-1 flex-wrap items-center text-[13px] leading-tight"}, e("span",{className:"mr-1.5"}, (p.jaPagoLink ? "✓ " : "")+rotF+(p.linkSolId && (p.parcelas||1)>1 ? " "+p.parcelas+"x" : "")), ctP ? e("small",{className:"mr-1.5 text-[12px]"}, ctP) : null, p.data && (p.data!==hojeP || p.forma==="link") ? e("small",{className:"text-[12px]"}, p.data.split("-").reverse().slice(0,2).join("/")) : null),
+                    e("span",{className:MONO+" shrink-0 whitespace-nowrap text-[13px] font-semibold"}, BK(p.valor))),
+                  e("div",{className:"flex items-center justify-between gap-2"},
+                    status ? (es ? e("button",{type:"button", "aria-expanded":aberto, onClick:function(){ if(!aberto) setLancAberto(false); setPagAberto(aberto ? "" : p.pid); }, className:ladoSt+"min-w-0 cursor-pointer pr-2 "+stCor+(aberto ? " text-[#7A5D12]" : "")}, e("span",{className:"min-w-0"}, rotSt), e(Icon,{n:aberto ? "chevrondown" : "chevron", s:13, className:"shrink-0"})) : e("span",{className:ladoSt+stCor}, rotSt)) : e("span",{className:ladoSt+(p.jaPagoLink ? "text-[#4ADE80]" : "")}, p.jaPagoLink ? "Pago" : "Lançado"),
+                    p.jaPagoLink ? e("span",{className:"size-8 shrink-0"}) : e("button",{onClick:function(){ if(p.pid && kitSel) d({type:"REP_PAG", op:"remover", kitId:kitSel.id, pid:p.pid, ctx:ctxPed(acertoForm.pagamentos.filter(function(x,j){return j!==i;}))});
+                        setAcertoForm(Object.assign({}, acertoForm, {pagamentos:acertoForm.pagamentos.filter(function(x,j){return j!==i;})})); },
+                      "aria-label":"Remover lançamento", className:"grid size-8 shrink-0 place-items-center rounded-lg text-[15px] ring-1 ring-white/20"}, "×"))),
                 aberto && cartaoPag(p)); }),
             acertoForm.pagamentos.filter(function(q){ var x = q.jaPagoLink && linkDaLinha(q); return x && x.saldo-(Number(q.valor)||0)>0.009; }).map(function(q){ var x = linkDaLinha(q);   // link maior que o acerto: o resto fica para o próximo (26/11/2026)
               return e("p",{key:"sobra"+x.id, className:"py-1 text-[13px]"}, "Sobram "+BK(x.saldo-q.valor)+" do link para o próximo acerto"); })),
@@ -1096,9 +1108,21 @@ function AppRepresentante(p){
               e("b",{className:"font-semibold"}, "Pix representante"),
               chave ? e("span",{className:"break-all"}, "Chave Pix: "+chave) : e("span",null,"Chave Pix da representante ainda não cadastrada."),
               chave && e("button",{type:"button", onClick:function(){ try{ navigator.clipboard.writeText(chave); }catch(x){} }, className:"mt-1 h-8 rounded-lg text-[13px] font-bold ring-1 ring-[#CA8A04]", style:{background:"#F6EFDF", color:"#7A5D12"}}, "Copiar chave")); }),
-          e("div",{key:"tot", className:"grid grid-cols-2 gap-px border border-[#E4D3A3] bg-[#E4D3A3]"},
-            e("span",{className:"flex min-h-8 min-w-0 items-center justify-between gap-2 bg-[#F8F3E8] px-3 text-[13px] text-[#111827]"}, e("span",null,"Total pago"), e("span",{className:"whitespace-nowrap text-[#15803D]"}, BK(totalPagoAtual))),
-            e("span",{className:"flex min-h-8 min-w-0 items-center justify-between gap-2 bg-[#F8F3E8] px-3 text-[13px] text-[#111827]"}, e("span",null, dv.restanteBruto<-0.009 ? "Pagou a mais" : "Falta pagar"), e("span",{className:"whitespace-nowrap "+(dv.restanteBruto<-0.009 ? "text-[#8A6A12]" : restanteTotal>0.009 ? "text-[#DC2626]" : "text-[#15803D]")}, BK(dv.restanteBruto<-0.009 ? -dv.restanteBruto : Math.max(0, restanteTotal)))))),
+          (function(){
+            // Total pago soma TUDO que foi lançado, inclusive Pix aguardando a conta do Financeiro. As linhas de baixo separam o que está confirmado do que aguarda (Marcus, 28/11/2026).
+            var aguardaV = acertoForm.pagamentos.reduce(function(t0, p){ var es0 = p.pid ? estPag(p) : null; return t0+(p.pid && (!es0 || es0.aguardando) ? (Number(p.valor)||0) : 0); }, 0);
+            var confV = Math.round((totalPagoAtual-aguardaV)*100)/100;
+            var LT = function(k, rot, val, cor, forte){ return e("div",{key:k, className:"flex min-h-8 items-center justify-between gap-2 bg-[#F8F3E8] px-3 text-[13px] text-[#111827]"+(forte ? " font-semibold" : "")}, e("span",{className:"min-w-0"}, rot), e("span",{className:MONO+" shrink-0 whitespace-nowrap "+cor}, val)); };
+            return e("div",{key:"tot", className:"flex flex-col gap-px border border-[#E4D3A3] bg-[#E4D3A3]"},
+              dv.dividaAnterior>0.009 && LT("da", "Acerto atual", BK(totalAPagar), ""),
+              dv.dividaAnterior>0.009 && LT("di", "Inadimplência anterior", BK(dv.dividaAnterior), "text-[#B45309]"),
+              dv.dividaAnterior>0.009 && LT("dt", "Total a pagar", BK(totalAPagar+dv.dividaAnterior), "", true),
+              LT("tp", aguardaV>0.009 ? "Total pago (inclui aguardando)" : "Total pago", BK(totalPagoAtual), "text-[#15803D]", true),
+              aguardaV>0.009 && LT("tc", "Confirmado", BK(confV), "text-[#15803D]"),
+              aguardaV>0.009 && LT("ta", "Aguardando confirmação", BK(aguardaV), "text-[#B45309]"),
+              dv.dividaAnterior>0.009 && LT("pi", "Quitou a inadimplência primeiro", BK(dv.abateDivida), "text-[#15803D]"),
+              dv.dividaAnterior>0.009 && LT("pa", "Foi para o acerto atual", BK(Math.round((totalPagoAtual-dv.abateDivida)*100)/100), "text-[#15803D]"),
+              LT("tf", dv.restanteBruto<-0.009 ? "Pagou a mais" : "Falta pagar", BK(dv.restanteBruto<-0.009 ? -dv.restanteBruto : Math.max(0, restanteTotal)), dv.restanteBruto<-0.009 ? "text-[#8A6A12]" : restanteTotal>0.009 ? "text-[#DC2626]" : "text-[#15803D]", true)); })()),
           !quitado && !acordoExistente && !negociarAberto && !acertoForm.recusouNegociar && !(lancAberto && lancForm.forma==="acerto_loja") && e("div",{key:"neg0", className:"grid grid-cols-2 gap-2"},
             e("button",{onClick:function(){ setNegociarAberto(true);
                 if(!acertoForm.acordoParcelas.length) setAcertoForm(Object.assign({}, acertoForm, {acordoParcelas:[{data:isoDia(new Date()), valor:null}]})); },
@@ -1218,7 +1242,7 @@ function AppRepresentante(p){
       ["Próximo kit", !acertoForm.pagamentos.length ? "—" : kitNovoLiberado ? "Liberado" : "Não liberado"]]),
     onVoltar:function(){ setTela("calcacerto"); },
     onAbrirRegras:function(){ setRegrasDaAssinatura("assinaracerto"); setTela("regrascom"); },
-    onConcluir:function(r){ d(payloadAcerto({assinatura:r.assinatura, regrasLidas:r.regrasLidas!==false, semAssinatura:r.semAssinatura||null})); if(kitSel){ if(apiAtiva()) chamar("DELETE", "/representante/rascunho?rep="+encodeURIComponent(l.rep)+"&kitId="+encodeURIComponent(kitSel.id)+"&final=1").catch(function(){}); } d({type:"GR", op:"credito_usar", revendedora:sel.rev, kitId:kitSel.id, por:"Acerto"}); setTela("resumoacerto"); }});
+    onConcluir:function(r){ d(payloadAcerto({assinatura:r.assinatura, regrasLidas:r.regrasLidas!==false, semAssinatura:r.semAssinatura||null})); if(kitSel){ if(apiAtiva() && sel.rev!==DEMO_REV) chamar("DELETE", "/representante/rascunho?rep="+encodeURIComponent(l.rep)+"&kitId="+encodeURIComponent(kitSel.id)+"&final=1").catch(function(){}); } d({type:"GR", op:"credito_usar", revendedora:sel.rev, kitId:kitSel.id, por:"Acerto"}); setTela("resumoacerto"); }});
   // Assinatura da reposição (03/11/2026): mesmo desenho do acerto: botão das regras, check de leitura e assinatura da revendedora
   var telaAssinarRepos = kitSel && kitSel.tipoKit==="reposicao" && (function(){ var tk = totaisKit(condicionaisDoKit(kitSel)), kcR = kitConfDe(kitSel.id);
     return e(TelaAssinatura,{titulo:"Assinatura da reposição", nome:sel.rev, modo:"unico", regras:[], rotuloBotao:"Concluir reposição",

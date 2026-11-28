@@ -197,7 +197,11 @@ titulo("13. Correções de 28/11/2026: caso real dos R$ 24,00, brindes sem compe
 
   // Brindes: direito Normal R$ 118,00 e BB R$ 122,00 (venda R$ 1.554,00, acerto pago). Um saldo nunca cobre o excedente do outro.
   const fb = (n, b, pago) => ({vendaBruta:1554, brindes:[{cat:"normal", valor:n, codigo:"N1"}, {cat:"bb", valor:b, codigo:"BB0001"}], pagamentos:[pg(pago)]});
-  x = derivarAcerto(base(V1, fb(50, 150, 1010.10))); confere("BB a mais com saldo no Normal: excedente BB R$ 28,00", x.excedenteSelect, 28); confere("BB a mais com saldo no Normal: Normal sem excedente", x.excedenteNormal, 0); confere("BB a mais: entra no total", x.totalAPagar, 1038.10);
+  x = derivarAcerto(base(V1, fb(50, 150, 1010.10))); confere("BB a mais com saldo no Normal: o Normal complementa, sem excedente", x.excedenteBrinde, 0); confere("BB a mais com saldo no Normal: total sem cobrança", x.totalAPagar, 1010.10);
+  x = derivarAcerto(base(V1, fb(50, 150, 1010.10), {brindeCompensa:false})); confere("regra separada (só acerto gravado assim): excedente BB R$ 28,00", x.excedenteSelect, 28);
+  // Caso Monica (venda R$ 4.000,00, Ouro: Normal 312, BB 188): Normal usado 276 (sobram 36), BB usado 218 (passa 30)
+  const fM = {vendaBruta:4000, brindes:[{cat:"normal", valor:188, codigo:"N1"}, {cat:"bb", valor:32, codigo:"B1"}, {cat:"bb", valor:28, codigo:"B2"}, {cat:"bb", valor:44, codigo:"B3"}, {cat:"bb", valor:44, codigo:"B4"}, {cat:"bb", valor:38, codigo:"B5"}, {cat:"normal", valor:44, codigo:"N2"}, {cat:"normal", valor:44, codigo:"N3"}, {cat:"bb", valor:32, codigo:"B6"}], pagamentos:[pg(2500)]};
+  x = derivarAcerto(base(V1, fM)); confere("Monica: BB passou R$ 30,00 e o Normal cobre", x.excedenteBrinde, 0); confere("Monica: restam R$ 6,00 no Normal", x.confBrinde.restanteNormal, 6); confere("Monica: Normal usado R$ 306,00", x.confBrinde.usadoNormal, 306);
   x = derivarAcerto(base(V1, fb(150, 50, 1010.10))); confere("Normal a mais com saldo no BB: excedente Normal R$ 32,00", x.excedenteNormal, 32); confere("Normal a mais com saldo no BB: BB sem excedente", x.excedenteSelect, 0); confere("Normal a mais: entra no total", x.totalAPagar, 1042.10);
   x = derivarAcerto(base(V1, fb(150, 150, 1010.10))); confere("os dois a mais: soma R$ 60,00", x.excedenteBrinde, 60); confere("os dois a mais: restante = só a diferença", x.restanteTotal, 60);
   x = derivarAcerto(base(V1, fb(118, 122, 1010.10))); confere("no limite dos dois direitos: sem excedente", x.excedenteBrinde, 0);
@@ -205,7 +209,7 @@ titulo("13. Correções de 28/11/2026: caso real dos R$ 24,00, brindes sem compe
   x = derivarAcerto(base(V1, fb(50, 150, 1010.10), {brindeCompensa:true})); confere("acerto antigo: revisto pela conta de antes (BB abatido do Normal)", x.excedenteBrinde, 0);
   const fA = fb(50, 150, 1010.10), ctA = contaDoRegistro(base(V1, fA, {brindeCompensa:true})), rgA = reg(ctA, fA);
   confere("acerto antigo gravado sem excedente continua conferindo", conferirRegistro(Object.assign({}, rgA, ctA.res, {memoria:Object.assign({}, ctA.memoria, {brindeSeparado:undefined})}), V1).ok, true);
-  const ctN = contaDoRegistro(base(V1, fA)); confere("acerto novo grava a regra nova na memória", ctN.memoria.brindeSeparado, true); confere("acerto novo: excedente BB gravado", ctN.excedenteBrinde, 28);
+  const ctN = contaDoRegistro(base(V1, fA)); confere("acerto novo grava a conta com compensação na memória", ctN.memoria.brindeSeparado, false); confere("acerto novo: sem excedente (Normal complementa o BB)", ctN.excedenteBrinde, 0);
 
   // Bipagem: duas unidades do mesmo código (duas linhas na mesma condicional e uma em cada condicional)
   const P = await jiti.import("@/apps/montagem/domain/conferencia-pecas");

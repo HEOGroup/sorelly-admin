@@ -7,6 +7,7 @@ import { nomeDe, papelDe, grupoDe, REPRESENTANTES_VER } from "@/apps/montagem/do
 import { mensagemDaVez, msAteTrocar } from "@/apps/montagem/domain/mensagens-fe";
 import { apiAtiva, chamar, ehAdmin, repCodDaConta, guardaNomeRep } from "@/apps/montagem/lib/api";
 import { AppRepresentante } from "@/apps/montagem/mobile/representante";
+import { ExemploRep } from "@/apps/montagem/mobile/exemplo-representante";
 import { ProtecaoRep } from "@/apps/montagem/mobile/protecao-rep";
 import { AvisoObrigatorioRep } from "@/apps/montagem/mobile/aviso-obrigatorio";
 import { AVISOS_LIGADOS } from "@/apps/montagem/domain/avisos-rep";
@@ -182,5 +183,5 @@ function InicioRepresentante(){
   return e("div",{className:cod ? "flex min-h-0 w-full flex-1 flex-col" : "mx-auto flex w-full max-w-[430px] flex-col items-center py-2"}, e(ProtecaoRep,{key:"prot-"+(cod || l.id)}, e(AppRepresentante,{key:cod ? "rep-"+cod : l.id, l:l, foto:cod ? (quem ? quem.foto : "") : (ver ? fotoDoServidor(ver.id) || "" : ""), semMoldura:cod ? "cheia" : true})),
     AVISOS_LIGADOS && cod && avisosPend && avisosPend.length>0 && e(AvisoObrigatorioRep,{key:"avisos", avisos:avisosPend, onConfirmar:function(id){ return chamar("POST", "/representante/avisos", {id:id}); }, onFim:function(){ setAvisosPend([]); }}));
 }
-function AbaInicioGeral(){ var cx = use(); return repCodDaConta() || grupoDe(cx.state.usuario)==="representante" ? e(InicioRepresentante) : e(AbaInicio); }
+function AbaInicioGeral(){ var cx = use(); if(typeof window!=="undefined" && new URLSearchParams(window.location.search).get("exemplo")==="1") return e(ExemploRep); return repCodDaConta() || grupoDe(cx.state.usuario)==="representante" ? e(InicioRepresentante) : e(AbaInicio); }
 export { AbaInicioGeral as AbaInicio };

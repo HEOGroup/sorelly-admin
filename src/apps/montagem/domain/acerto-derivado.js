@@ -110,9 +110,9 @@ function derivarAcerto(p){
   var previaCheia = previaAcerto && !form.recusouNegociar ? calcularAcerto(entrada(baseAcerto), versao) : null;
   var previaBrinde = escolhaProvisoria ? previaCheia : previaAcerto;
   var libN = previaBrinde ? Math.round(previaBrinde.brindeNormal*fatorBrinde) : 0, libS = previaBrinde ? Math.round(previaBrinde.brindeSelect*fatorBrinde) : 0;
-  // 28/11/2026 (Marcus): saldo de Normal não cobre excedente de BB, nem o contrário. p.brindeCompensa = true só para rever acerto ANTIGO, gravado pela conta de antes.
-  // Sem aviso de quem chama, acerto já finalizado com data anterior a 28/11/2026 é revisto pela conta daquele dia.
-  var brindeCompensa = p.brindeCompensa!=null ? !!p.brindeCompensa : !!(p.finalizado && p.dataAcerto && p.dataAcerto<"2026-11-28");
+  // 28/11/2026 (Marcus, decisão final): o saldo Normal complementa o BB (o BB que passar do seu crédito consome o saldo do Normal); o crédito BB só serve peça BB; peça Normal só usa o crédito Normal.
+  // p.brindeCompensa = false só para rever acerto gravado pela 0.21.284 com a conta separada (a memória do acerto guarda brindeSeparado).
+  var brindeCompensa = p.brindeCompensa!=null ? !!p.brindeCompensa : true;
   var confBrinde = conferirBrindes(form.brindes, libN, libS, brindeCompensa);
   // CONDIÇÕES DE 28/11/2026 (semExcedenteComPendencia): com valor pendente no acerto NÃO existe diferença de brinde. Os brindes têm de caber no direito (tirar ou trocar);
   // a diferença não vira cobrança nem dívida, e a tela não fecha o acerto enquanto a escolha não couber.
@@ -188,7 +188,7 @@ function conferirRegistro(reg, versaoBase, extras){
   if(!reg || !reg.contaUnica || !reg.formSnapshot || !versaoBase) return {ok:true, semMemoria:true, divergencias:[]};
   var m = reg.memoria || {}, x = extras || {};
   var ct = contaDoRegistro({versaoBase:versaoBase, dataAcerto:m.dataAcerto || reg.data, modalidade:reg.modalidade, especial:m.comissaoEspecial || x.especial || null, vez:m.vez!=null ? m.vez : (reg.remarcacoes||[]).filter(function(r){ return !r.isenta; }).length,
-    semTaxa:m.semTaxa!=null ? m.semTaxa : !!x.semTaxa, regraAntiga:!!reg.regraAntiga, brindeFator:m.brindeFator, brindeCompensa:!m.brindeSeparado,   // acerto gravado antes de 28/11/2026: a conta de antes (o BB a mais era abatido do Normal) novaChanceUsada:m.novaChanceUsada!=null ? m.novaChanceUsada : !!x.novaChanceUsada,
+    semTaxa:m.semTaxa!=null ? m.semTaxa : !!x.semTaxa, regraAntiga:!!reg.regraAntiga, brindeFator:m.brindeFator, brindeCompensa:!m.brindeSeparado, novaChanceUsada:m.novaChanceUsada!=null ? m.novaChanceUsada : !!x.novaChanceUsada,   // brinde: a memória diz qual conta foi usada (separada só nos acertos gravados pela 0.21.284 antes da decisão de 28/11/2026 à tarde)
     form:Object.assign({}, reg.formSnapshot, m.kitApoio===0 || x.semKitApoio ? {kitApoio:null} : {}), condicionais:[], autoPecas:m.autoPecas!=null ? m.autoPecas : !!x.autoPecas, dividaAnterior:m.dividaAnterior!=null ? m.dividaAnterior : (reg.abatidoDivida||0)});
   if(!ct) return {ok:false, divergencias:[{campo:"conta", gravado:"registro", conta:"sem venda ou sem regras"}]};
   var d = [], perto = function(a, b){ return Math.abs((a||0)-(b||0))<=0.011; }, ve = function(campo, gravado, conta){ if(!perto(gravado, conta)) d.push({campo:campo, gravado:gravado||0, conta:conta||0}); };
