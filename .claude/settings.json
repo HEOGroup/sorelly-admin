@@ -1,4 +1,10 @@
 {
+  "permissions": {
+    "ask": [
+      "Bash(npm run dev*)", "Bash(npm run build*)", "Bash(npm run start*)",
+      "PowerShell(npm run dev*)", "PowerShell(npm run build*)", "PowerShell(npm run start*)"
+    ]
+  },
   "hooks": {
     "UserPromptSubmit": [
       {

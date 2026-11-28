@@ -3,6 +3,17 @@
 Painel interno da Sorelly Joias (semijoias em consignação). Responda sempre em português do Brasil.
 Usuário: Marcus (dono, não programador): explique em linguagem simples e sem jargão.
 
+## REGRAS DE SESSÃO (28/11/2026, pedido do Marcus: valem em toda conversa, sem ele repetir)
+Complementam as regras gerais de `~/.claude/CLAUDE.md` (tokens, objetivo, Git paralelo, relatório). Não repetem o que está abaixo.
+- **Pasta:** a oficial é `C:/Sorelly/sorelly-acertos`; `C:/Sorelly/sorelly-admin` é backup. O hook de início de sessão mostra pasta, ramo, versão e quantos arquivos já estão alterados. `git fetch` antes de afirmar que algo não existe.
+- **Consulta (nesta ordem, só o trecho do assunto):** `docs/LEIA-ME.md` (roteador) → arquivo de REGRA do assunto → `Grep` em `docs/DECISOES.md` e no `decisoes.md` do setor → `LEIA-ME.md` do setor → ficha `*.local.md`. Tela: `docs/design/PADRAO-VISUAL.md` (o hook exige).
+- **Reuso:** peças de `components/padrao.js`, `padrao-fin.js`, `tabela-planilha.js`, `bloco-painel.js`, `planilha-cheia.js`. Antes de criar tela ou peça, `Grep` por uma que já exista.
+- **Paralelo:** várias conversas editam esta pasta e o servidor da porta 3000 lê dela. Arquivo já alterado no `git status` e não por você = de outra sessão: só Edit pontual, nunca reescrever. Tarefa grande ou nos mesmos arquivos = worktree. Nunca `npm run dev/build/start` (o Claude Code pede confirmação). Nunca ligar servidor.
+- **Teste pelo risco:** texto/docs = nenhum. Tela pequena = `npm run padrao` + ver na 3000 (`preview_start` com `sorelly-admin`). Dinheiro, acerto, comissão, brinde, estado salvo (`localStorage`) = `npm run lint` + `npm run padrao` + conferir com número real + limpar o teste. Antes de publicar = `npm run conferir` com "CONFERIDO".
+- **Dados protegidos:** nunca ler nem mostrar `.env*`; `*.local.*`, `docs/pessoas/`, `logs/` e `src/generated/` ficam fora do Git e fora das respostas. Teste em localhost grava no banco real: não gravar dado de teste. API 2 do DevMaster e API do app: só GET.
+- **Publicar:** commit, push, deploy e merge só com ordem do Marcus na conversa atual (`git push` pede confirmação). Mudou algo: registrar em `domain/versoes.js` e em `docs/DECISOES.md`.
+- **Fim da resposta:** relatório de até 6 linhas e, na última linha, o caminho pelo menu (o hook `hook-caminho.mjs` confere).
+
 ## Estilo de resposta (pedido do Marcus, 22/10/2026)
 - Escrever no padrão ASD-STE100 (Simplified Technical English), em português: frases curtas, uma ideia por frase, palavras simples, voz ativa.
 - Nunca entregar pela metade. Cada etapa sai pronta e testada, ou eu digo exatamente o que falta.
