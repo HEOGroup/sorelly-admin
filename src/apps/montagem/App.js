@@ -308,7 +308,8 @@ function App(){
   useEffect(function(){ if(aba!=="melhorias") window.__ultimaTela = loc.pathname; }, [aba, loc.pathname]);   // guarda a última tela aberta: a solicitação de melhoria já vem com ela preenchida
   var titulo = aba==="breve" ? (breveURL||s.breveNome||"Em breve") : ABAS.find(function(a){return a[0]===aba;})[1];
   var onde = ondeEsta(aba);
-  var donoTitulo = aba==="breve" ? null : setorDaAba(aba), setorTitulo = donoTitulo ? donoTitulo.nome : "Sorelly Admin";
+  var entradaTitulo = aba==="entradasetor" && entradaId ? SETORES.find(function(x){ return x.id===entradaId; }) : null;   // entrada do setor: o título segue o setor aberto (?setor=), 30/11/2026
+  var donoTitulo = aba==="breve" ? null : entradaTitulo || setorDaAba(aba), setorTitulo = donoTitulo ? donoTitulo.nome.replace(/\n/g, " ") : "Sorelly Admin";
   useEffect(function(){ document.title = titulo+" · "+setorTitulo; }, [titulo, setorTitulo]);   // título da aba do navegador: Tela · Setor (pedido do Marcus, 28/10/2026)
   // telas que este perfil pode abrir (as "em breve" só a supervisão vê)
   var visao = "admin";   // 23/11/2026 (Marcus): a visão separada "Marcus" acabou; ele é um setor comum do menu (id "marcus").   // três modos: Admin (a Sorelly), Marcus (sistema particular, só ele) e Pontual (admin da empresa de banho do Valdir, 06/11/2026: logo e menu próprios, nada da Sorelly)

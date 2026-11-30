@@ -6,7 +6,7 @@
 //  · a altura das linhas se ajusta para caber um número EXATO de linhas na janela, e a rolagem para sempre numa linha inteira (refCheia).
 // Estas medidas (10 px, 18 px) SÃO o padrão vigente desde 25/11/2026 (docs/design/PADRAO-VISUAL.md). O "padrao-ok" nas linhas abaixo é resto do tempo em que a trava exigia 30/32 px.
 import { PADRAO_BLOCOS } from "@/apps/montagem/components/bloco-painel";
-import { e } from "@/shared/react";
+import { e, useEffect, useRef, useState } from "@/shared/react";
 
 var PAGINA_CHEIA = PADRAO_BLOCOS+" -mx-4 -mb-4 -mt-4 md:-mx-6 md:-mb-6 md:-mt-6 [&>section]:!rounded-none [&>section]:!border-t-0 [&>section]:!border-l-[4px] [&>section]:!border-r-[4px] [&>section]:!border-b-[4px]";
 var CLS_FINA_BASE = "flex min-h-0 flex-1 flex-col [&_table_td]:!text-[10px] [&_table_th]:!text-[10px] [&_table_td]:!h-[var(--lh,18px)] [&_table_tbody_tr]:[scroll-snap-align:start] [&_table_th_button]:!px-0 [&_table_th_button]:!gap-0.5 [&_table_th_button]:!tracking-normal [&_table_th_span]:!tracking-normal [&_table_th_button>span]:!hidden [&_table_td]:!py-0 [&_table_td]:!leading-none [&_table_th]:!h-[16px] [&_table_th_button]:!h-[14px] [&_table_th_button]:!py-0 [&_table_th_button]:!leading-none [&_table_th_button]:!text-[10px] [&_table_th_span]:!text-[10px] [&_table_th_span]:!leading-none [&_table_th]:!py-0 [&_table_tr]:!h-[var(--lh,18px)] [&_table_td_button]:!text-[10px] [&_table_td_a]:!text-[10px] [&_.overflow-x-auto]:!cursor-default [&_table_tr]:!cursor-default [&_table_td]:!cursor-default [&_tbody_td]:!bg-[color-mix(in_srgb,var(--bloco-colunas)_38%,transparent)] [&_.overflow-x-auto]:!bg-[color-mix(in_srgb,var(--bloco-colunas)_38%,transparent)] [&_table_tfoot_td]:!bg-[var(--bloco-titulo)]";   // padrao-ok: tabela fina com o fundo azul-marinho do sistema, igual à Pagamentos a fornecedores (Marcus, 20/11/2026)
@@ -28,9 +28,18 @@ function CampoMini(p){
   return e("select",{value:p.valor, "aria-label":p.rotulo, title:p.rotulo, onChange:function(ev){ p.aoMudar(ev.target.value); }, style:{height:"18px", padding:"0 3px", lineHeight:"16px", textAlignLast:"center"}, className:"w-auto "+CLS_CAMPO},
     p.ops.map(function(o){ return e("option",{key:o[0], value:o[0], className:"bg-card text-foreground"}, o[1]); }));
 }
-/** Busca da barra (224 px de largura, igual à Contas a receber). */
+/** Texto da busca com espera (prop adiar, em ms; 30/11/2026, docs/PERFORMANCE.md): o texto fica só no campo enquanto a pessoa digita e vai para a tela
+ *  (p.aoMudar) depois da pausa. Sem isso, cada tecla redesenhava a tela inteira (Contas a receber: até 6.000 linhas). Devolve [valor, mudar] do campo. */
+function useTextoAdiado(p){
+  var st = useState(p.valor), txt = st[0], setTxt = st[1], ult = useRef(p.valor);
+  useEffect(function(){ if(p.adiar && p.valor!==ult.current){ ult.current = p.valor; setTxt(p.valor); } }, [p.valor, p.adiar, setTxt]);   // a tela mudou a busca por fora (ex.: lançou um Pix e buscou o nome): o campo acompanha
+  useEffect(function(){ if(!p.adiar || txt===ult.current) return undefined; var t = setTimeout(function(){ ult.current = txt; p.aoMudar(txt); }, p.adiar); return function(){ clearTimeout(t); }; }, [txt]);   // eslint-disable-line react-hooks/exhaustive-deps -- p.aoMudar é novo a cada desenho da tela
+  return p.adiar ? [txt, setTxt] : [p.valor, p.aoMudar];
+}
+/** Busca da barra (224 px de largura, igual à Contas a receber). adiar: ms de espera antes de mandar o texto à tela (useTextoAdiado). */
 function BuscaMini(p){
-  return e("input",{type:"search", value:p.valor, onChange:function(ev){ p.aoMudar(ev.target.value); }, placeholder:p.ph || "Buscar", "aria-label":p.rotulo || "Buscar", style:{height:"18px", padding:"0 4px"}, className:(p.larg || "w-56")+" "+CLS_CAMPO});
+  var t = useTextoAdiado(p);
+  return e("input",{type:"search", value:t[0], onChange:function(ev){ t[1](ev.target.value); }, placeholder:p.ph || "Buscar", "aria-label":p.rotulo || "Buscar", style:{height:"18px", padding:"0 4px"}, className:(p.larg || "w-56")+" "+CLS_CAMPO});
 }
 /** Texto de situação da barra (lido às, lendo, erro). */
 function AvisoMini(p){ return e("span",{role:p.erro ? "alert" : "status", className:"whitespace-nowrap text-[10px] font-semibold "+(p.erro ? "text-warning" : "text-white")}, p.children); }   // padrao-ok: aviso de 10 px na barra compacta (20/11/2026)

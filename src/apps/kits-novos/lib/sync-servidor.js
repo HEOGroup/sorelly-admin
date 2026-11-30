@@ -108,13 +108,15 @@ function useSyncKitsNovos(s, d){
     window.addEventListener("focus", voltou);
     // DISPARO DE RESERVA DOS ROBÔS (30/11/2026): os robôs (Kommo, app da representante, DevMaster) rodam no agendador da Vercel, que só funciona com CRON_SECRET configurado.
     // Medido em 30/11/2026: sem ele, só rodavam com esta tela aberta (8h às 18h). Enquanto o servidor disser agendador:false, a tela dispara como antes; com o CRON_SECRET na Vercel, para sozinha.
+    // Uma chamada só ao abrir (teste de 30/11/2026: eram duas): ?rodar=1 já devolve agendador; com agendador o servidor não roda pela tela.
     var reserva = [];
-    if(token()) chamar("GET", "/app-rep/sincronizar").then(function(st){
+    if(token()) chamar("GET", "/app-rep/sincronizar?rodar=1").then(function(st){
       if(!vivo || !st || st.agendador) return;
-      var appRep = function(){ if(vivo && token() && abaVisivel()){ chamar("GET", "/app-rep/sincronizar?rodar=1").catch(function(){}); chamar("GET", "/kits-novos-devmaster?rodar=1").catch(function(){}); } };
+      var devmaster = function(){ chamar("GET", "/kits-novos-devmaster?rodar=1").catch(function(){}); };
+      var appRep = function(){ if(vivo && token() && abaVisivel()){ chamar("GET", "/app-rep/sincronizar?rodar=1").catch(function(){}); devmaster(); } };
       var kommo = function(){ if(vivo && token() && abaVisivel()) chamar("GET", "/kommo/kits-novos?rodar=1").catch(function(){}); };
       reserva.push(setInterval(appRep, 60000), setInterval(kommo, 120000));   // performance-ok: reserva do agendador da Vercel enquanto não houver CRON_SECRET (o servidor limita a frequência)
-      appRep(); kommo();
+      devmaster(); kommo();
     }).catch(function(){});
     return function(){ vivo = false; desligar(); window.removeEventListener("focus", voltou); reserva.forEach(clearInterval); if(EXCLUIR_REF.current===ref) EXCLUIR_REF.current = null; };
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps

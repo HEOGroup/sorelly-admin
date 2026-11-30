@@ -11,6 +11,11 @@ Leonardo (30/11/2026: "não preciso disso de verificação a cada tempo, a pesso
 - Arquivos (comprovante, assinatura, PDF, foto) não ficam dentro dos módulos: o servidor guarda em `anexo_modulo` e o módulo fica com o link `/api/arquivo/...`. Os antigos saem com `npm run migrar-arquivos -- --gravar`.
 - O histórico de gravações (`estado_modulo_log`) não guarda mais os arquivos (chegou a 11 GB por dia). A cópia diária copia só o módulo que mudou.
 - Regras para todo desenvolvedor e IA: `docs/PERFORMANCE.md`, com a trava `npm run performance` no CI.
+- Teste no preview (30/11/2026, só navegando): tela parada sem chamadas, 88% menos chamadas e 94% menos dados ao navegar, 81% menos tempo travado, metade da memória. Correções do teste:
+  - Pós-vendas › Contatos: o uso do app passa a ser lido todo dia às 6h20 (`/api/automatico/uso-app`, `vercel.json`). Só a Diretoria abre a tela, e a leitura ao abrir deixava os números com dias de atraso.
+  - Kits novos: uma chamada só a `/api/app-rep/sincronizar?rodar=1` ao abrir. Com `CRON_SECRET`, a tela não roda robô.
+  - Busca da barra (`BuscaMini` com `adiar`): o texto fica no campo e vai para a tela depois da pausa. Contas a receber e Contas a pagar não se refazem a cada tecla.
+  - Ainda no navegador: a cópia do Kits novos (`sorelly_kits_novos_curitiba_v2`, 3,3 MB), com os mapas das representantes (`perfis`), que só existem lá. Próxima etapa: levar os mapas para o `kndados` e então tirar a cópia.
 
 ## 30/11/2026 (conta com código no nome, versão 0.21.306)
 
