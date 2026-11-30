@@ -4124,3 +4124,9 @@ Fila "Aguardando na fila" agrupa por acerto (kitId; Interno por id), soma pagame
 - Correção: GET /api/representante/pix-conta?kit=&pid= (src/server/rep-pix-conta.js): só a dona do kit, só com a conta definida e enviada pelo Financeiro, mesma leitura de lib/chave-da-parte.js. Sem conta alternativa e sem chave de reserva: conta não achada ou sem chave avisa o financeiro. O cartão da representante usa só o servidor; o pedido aparece sozinho (o módulo pag sincroniza a cada 5 s).
 - Teste: scripts/testar-pix-conta-representante.mjs (12 verificações, dados inventados).
 - Não validado: com login real de representante e um pedido recente (só leitura do pag foi feita: dp_ direcionado com destinoId confirmado).
+
+## 30/11/2026 · Direcionar: adiantar fornecedor ou prestador do próximo mês (Lucas, v0.21.298)
+- Pedido: "nessa parte de direcionar o pix, consiga escolher adiantar algum fornecedor. Pode ter uma opção adiantar próximo mês, aonde mostra os fornecedores/prestadores de serviços com dívidas em aberto".
+- Decisão: no menu da conta do Pix entra o grupo "Adiantar próximo mês". Ele lista cada data de pagamento com saldo em aberto depois do corte da lista normal (hoje + 15 dias) até o fim do mês seguinte, de fornecedores e de prestadores de serviço, com Nome, Devido e Prazo.
+- Escolher um item guarda a data de pagamento na divisão (campo janela). Ao confirmar, o Pix entra no fornecedor nessa data, com a conta "Adiantamento · vence dd/mm". Sem essa escolha, continua valendo a data mais antiga em aberto.
+- Simulado com dados reais (sem gravar): 15 datas para adiantar; Pix de teste para a Pontual caiu em 20/12, e não em 10/12 (a mais antiga em aberto).

@@ -712,3 +712,9 @@ Janela da Pontual: data do pedido com calendário (clicar abre o calendário; a 
 - Decisão: no bloco de cada sócio entram os campos Pago de e Pago até (data do PIX). Com qualquer filtro ligado, aparece "Total R$ ..." ao lado de "x de y PIX" e uma linha Total filtrado no fim da tabela.
 - O total soma os PIX que aparecem. Não identificado fica fora, como no total do cartão; se o filtro de conferência for Não identificado, ele entra.
 - Conferido com dados reais (só leitura): Marcus, novembro, conta Anamaria · Sicredi = 6 de 82 PIX, R$ 3.936,26.
+
+## 30/11/2026 · Direcionar: adiantar fornecedor ou prestador do próximo mês (Lucas, v0.21.298)
+- Pedido: "nessa parte de direcionar o pix, consiga escolher adiantar algum fornecedor. Pode ter uma opção adiantar próximo mês, aonde mostra os fornecedores/prestadores de serviços com dívidas em aberto".
+- Decisão: no menu da conta do Pix entra o grupo "Adiantar próximo mês". Ele lista cada data de pagamento com saldo em aberto depois do corte da lista normal (hoje + 15 dias) até o fim do mês seguinte, de fornecedores e de prestadores de serviço, com Nome, Devido e Prazo.
+- Escolher um item guarda a data de pagamento na divisão (campo janela). Ao confirmar, o Pix entra no fornecedor nessa data, com a conta "Adiantamento · vence dd/mm". Sem essa escolha, continua valendo a data mais antiga em aberto.
+- Simulado com dados reais (sem gravar): 15 datas para adiantar; Pix de teste para a Pontual caiu em 20/12, e não em 10/12 (a mais antiga em aberto).

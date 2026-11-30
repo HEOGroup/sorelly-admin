@@ -18,7 +18,7 @@ import { chavesDoDestino } from "@/apps/montagem/lib/chave-do-destino";
 import { PedidosKit } from "@/apps/montagem/pages/dp/PedidosKit";
 import { menuMini } from "@/apps/montagem/pages/ContasReceberLista";
 import { pagamentosDaProducao, hojeSP as hojeProd } from "@/apps/montagem/domain/producao";
-import { DIAS_FORN, descontoCartao, fornecedoresDoMesPf, geradoEm, limiteFornecedor, prestadoresAbertosPf } from "@/apps/montagem/domain/pf-mes";
+import { adiantaveisPf, DIAS_FORN, descontoCartao, fornecedoresDoMesPf, geradoEm, limiteFornecedor, prestadoresAbertosPf } from "@/apps/montagem/domain/pf-mes";
 import { vinculoDeRep } from "@/apps/montagem/domain/link-pagamento";
 import { nomeDe, podeConferirPag, podeFinanceiro } from "@/apps/montagem/domain/equipe";
 import { ACESSO_FF, CASAS_PIX, baixaDividas, contaDePrestador, diasEntre, parcelasDe, prazoDaDivida } from "@/apps/montagem/domain/financeiro-familiar";
@@ -182,6 +182,7 @@ function AbaDirecionar(){
   // TODO fornecedor com conta em aberto aparece na lista "Fornecedor" da conta (Lucas, 18/11/2026): quem ainda não tem destino (ex.: Madalosso, Ello Print) ganha o destino uma vez, com o nome do cadastro
   // e o PRESTADOR de serviço com conta em aberto no Lançamento de pagamentos também (Lucas, 18/11/2026: a Dávila, R$ 520,00, não aparecia para direcionar)
   var prestAbertos = prestadoresAbertosPf(s.pf, cp);
+  var adiant = adiantaveisPf(s.pf, cp, limForn);   // Adiantar próximo mês (Lucas, 30/11/2026): datas de pagamento depois de hoje+15 dias, até o fim do mês seguinte
   // PRODUÇÃO EXTERNA (Marcus, 25/11/2026: "tem valor a Leci e a Dávila a pagar, sempre integrado"): o que falta pagar de cada uma (Produção > Pagamento por produção) aparece aqui com a quinta-feira do pagamento
   var prodRows = (function(){
     if(!s.pr) return [];
@@ -195,6 +196,7 @@ function AbaDirecionar(){
   fornAbertos = fornAbertos.concat(prodRows.map(function(f){ return {id:f.id, nome:f.nome, total:f.saldo, dMin:f.ate, obs:f.obs, destinoId:f.destinoId}; })).filter(function(f){ return !f.dMin || f.dMin<=limForn; });
   var semDestino = c.edita ? fornAbertos.filter(function(f){ return !f.destinoId && String(f.id).indexOf("pr-")!==0; }).map(function(f){ return ["FORNECEDOR", String(f.nome).replace(/ \d{2}\/\d{2} à \d{2}\/\d{2}$/, "")]; })
     .concat(prestAbertos.filter(function(f){ return !f.destinoId; }).map(function(f){ return ["PRESTADOR", f.nome]; }))
+    .concat(adiant.filter(function(f){ return !f.destinoId; }).map(function(f){ return f.prestador ? ["PRESTADOR", f.nome] : ["FORNECEDOR", String(f.nome).replace(/ \d{2}\/\d{2} à \d{2}\/\d{2}$/, "")]; }))
     .filter(function(x, i, a){ return x[1] && a.findIndex(function(y){ return y[1]===x[1]; })===i && !DEST_CRIADOS[x[1]]; }) : [];
   useEffect(function(){ semDestino.forEach(function(x){ DEST_CRIADOS[x[1]] = true; c.d({type:"CP", op:"destino_add", nome:x[1], tipo:x[0]}); }); }, [semDestino.map(function(x){ return x[1]; }).join("|")]);   // eslint-disable-line react-hooks/exhaustive-deps
   var totalFalta = r2(fornAbertos.reduce(function(tt, f){ return tt+f.total; }, 0));
@@ -384,7 +386,9 @@ function AbaDirecionar(){
     var devedores = function(tp){ return cp.destinos.filter(function(d){ return d.ativo && d.tipo===tp && pend[d.id]; }).map(function(d){ return folhaDev(d.nome, pend[d.id].valor, pend[d.id].prazo, d.id, "", escritaDm(d) ? "DevMaster: "+escritaDm(d) : ""); }); };
     // REPRESENTANTE (Lucas, 26/11/2026: "não consigo direcionar as contas para as representantes"): toda representante ativa aparece, com ou sem meta aberta; o devido e o prazo só quando há orientação aberta
     var reps = function(){ return cp.destinos.filter(function(d){ return d.ativo && d.tipo==="REPRESENTANTE"; }).sort(function(x, y){ return String(x.nome).localeCompare(String(y.nome)); }).map(function(d){ return pend[d.id] ? folhaDev(d.nome, pend[d.id].valor, pend[d.id].prazo, d.id, "") : {nome:d.nome, cols:[d.nome, "—", "—"], w:[46, 30, 24], heads:["Nome", "Devido", "Prazo"], id:d.id, conta:""}; }); };
-    return Object.keys(TIPOS_DESTINO).map(function(tp){ return {nome:tp==="CNPJ" ? "Empresa" : tipoNome(tp), itens:tp==="CNPJ" ? cnpjs : tp==="FAMILIA" ? cp.destinos.filter(function(d){ return d.ativo && d.tipo===tp; }).map(socio) : tp==="REPRESENTANTE" ? reps() : devedores(tp)}; }).filter(function(g){ return g.itens.length; }); };
+    // ADIANTAR PRÓXIMO MÊS (Lucas, 30/11/2026): fornecedor ou prestador com data de pagamento mais à frente; o Pix cai nessa data (janela), não na mais antiga em aberto
+    var adiantar = adiant.filter(function(x){ return x.destinoId; }).map(function(x){ return Object.assign(folhaDev(x.nome, x.saldo, x.ate, x.destinoId, "Adiantamento · vence "+dm(x.ate)), {janela:x.chave}); });
+    return Object.keys(TIPOS_DESTINO).map(function(tp){ return {nome:tp==="CNPJ" ? "Empresa" : tipoNome(tp), itens:tp==="CNPJ" ? cnpjs : tp==="FAMILIA" ? cp.destinos.filter(function(d){ return d.ativo && d.tipo===tp; }).map(socio) : tp==="REPRESENTANTE" ? reps() : devedores(tp)}; }).concat([{nome:"Adiantar próximo mês", itens:adiantar}]).filter(function(g){ return g.itens.length; }); };
   var renderParte = function(p){
     var id = p.id, f = p.forma, ld = divDe(id), rest = restDe(id), pl = planos[id] || [], dest = optsDe(f), sug = !ld.length;
     var toDiv = function(x, valor){ return {destinoId:x.destinoId, valor:valor==null ? x.valor : valor, regra:x.regra, conta:x.conta, via:f, parte:id, motivo:x.motivo}; };
@@ -425,7 +429,7 @@ function AbaDirecionar(){
     var linhas = [];
     if(!dividir){
       var un = ld.length ? ld[0] : (pl.length ? pl[0] : null);
-      linhas.push(linha("u", celPag, seletor(un ? un.destinoId : "", un ? (un.conta||"") : "", function(v, cta){ setDivDe(id, [{destinoId:v, valor:p.valor, regra:0, conta:cta, via:f, parte:id, motivo:(un && un.destinoId===v && !cta) ? un.motivo : "Escolhida por você"}]); }, primeiroRot, "Conta para "+rotuloParte(p)),
+      linhas.push(linha("u", celPag, seletor(un ? un.destinoId : "", un ? (un.conta||"") : "", function(v, cta, no){ setDivDe(id, [{destinoId:v, valor:p.valor, regra:0, conta:cta, via:f, parte:id, janela:(no && no.janela) || "", motivo:(un && un.destinoId===v && !cta) ? un.motivo : "Escolhida por você"}]); }, primeiroRot, "Conta para "+rotuloParte(p)),
         txtValor(p.valor), txtSug(sugTxt), c.edita && (trava || ld.length || pl.length) ? grupoBtn(trava ? editarBtn() : aceitaBtn()) : null));
     } else {
       // Dividir: cada linha tem conta e valor editável; a linha nova já nasce com valor, mesmo sem conta. O + fica só na última linha.
@@ -439,8 +443,8 @@ function AbaDirecionar(){
         if(falta>0.004) a.push({val:falta}); else { var u = a[a.length-1], meio = r2(u.val/2); u.val = r2(u.val-meio); a.push({val:meio}); } grava(a); };
       var muda1 = function(k, v){ var a = copia(), nv = r2(Math.min(v || 0, p.valor)); a[k].val = nv; if(a.length===2) a[1-k].val = r2(p.valor-nv); grava(a); };
       rs.forEach(function(q, k){ var x = q.x, d = x ? destinoDe(x.destinoId) : null, ultima = k===rs.length-1, rotC = "Conta "+(k+1)+" de "+rotuloParte(p);
-        var contaCel = x ? seletor(x.destinoId, x.conta||"", function(v, cta){ var a = copia(); a[k].x = Object.assign({}, x, {destinoId:v, conta:cta, motivo:"Escolhida por você"}); grava(a); }, primeiroRot, rotC)
-          : seletor("", "", function(v, cta){ var a = copia(); a[k].x = {destinoId:v, valor:q.val, regra:0, conta:cta, via:f, parte:id, motivo:"Escolhida por você"}; grava(a); }, primeiroRot, rotC);
+        var contaCel = x ? seletor(x.destinoId, x.conta||"", function(v, cta, no){ var a = copia(); a[k].x = Object.assign({}, x, {destinoId:v, conta:cta, janela:(no && no.janela) || "", motivo:"Escolhida por você"}); grava(a); }, primeiroRot, rotC)
+          : seletor("", "", function(v, cta, no){ var a = copia(); a[k].x = {destinoId:v, valor:q.val, regra:0, conta:cta, via:f, parte:id, janela:(no && no.janela) || "", motivo:"Escolhida por você"}; grava(a); }, primeiroRot, rotC);
         var valCel = c.edita && !trava ? e(CampoDinheiro,{value:q.val || null, label:"Valor da conta "+(k+1), disabled:!c.edita, className:CAMPO+" text-right tabular-nums", onChange:function(v){ muda1(k, v); }}) : txtValor(q.val);
         var acoes = !c.edita ? null : trava ? (k===0 ? grupoBtn(editarBtn()) : null) : (sug && x && k===0) ? grupoBtn(aceitaBtn()) : grupoBtn(e("button",{key:"x", type:"button", "aria-label":"Tirar a conta "+(k+1), title:"Tirar esta conta", onClick:function(){ tira(k); }, className:"grid h-6 w-6 place-items-center text-[13px] hover:bg-white/10"}, "✕"),
           ultima ? e("button",{key:"m", type:"button", title:"Adicionar mais uma conta", "aria-label":"Adicionar mais uma conta", onClick:mais, className:"grid h-6 w-6 place-items-center text-[13px] text-primary hover:bg-primary/20"}, "+") : null, ultima && x ? aceitaBtn() : null);

@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.298", data:"2026-11-30", titulo:"Direcionar: adiantar fornecedor ou prestador do próximo mês", itens:[
+  {tipo:"novo", area:"Financeiro → Pagamentos → Direcionar", txt:"No menu da conta (Pix) entrou o grupo Adiantar próximo mês: fornecedores e prestadores de serviço com saldo em aberto numa data de pagamento depois de hoje + 15 dias, até o fim do mês seguinte, com o devido e o prazo. Escolher um deles lança o Pix nessa data de pagamento (Adiantamento · vence dd/mm), e não na mais antiga em aberto."},
+ ]},
  {v:"0.21.297", data:"2026-11-30", titulo:"Chave Pix da conta direcionada aparece na calculadora da representante (P0, não publicada)", itens:[
   {tipo:"correção", area:"Apps › Geral › App representante › Calculadora de acertos", txt:"A conta de representante não recebia os cadastros do Financeiro (cp, px, saldosContas) e a chave Pix nunca resolvia. Agora a rota /api/representante/pix-conta resolve a conta direcionada no servidor (mesma leitura do Financeiro, só do pagamento dela e só depois do Direcionar) e o cartão mostra conta, valor, banco, tipo de chave, beneficiário e chave, com Copiar Pix. Sem conta alternativa nem chave de reserva."}
  ]},
