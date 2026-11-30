@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.302", data:"2026-11-30", titulo:"Status comprador: proteção contra apagar status em uso", itens:[
+  {tipo:"correção", area:"Materiais e estoque → Estoque de material", txt:"Uma página desatualizada apagou a lista de Status comprador. O servidor agora devolve qualquer status que algum material ainda usa (vale mesmo com página antiga). Os 4 status foram restaurados com os mesmos códigos, nomes e cores, e a lista a caminho da Office Graf foi lançada (19 materiais com Aguardando entrega e Qtd. pedida)."}
+ ]},
  {v:"0.21.301", data:"2026-11-30", titulo:"Estoque de material: Qtd. pedida, crítico aguardando entrega e busca sem acento", itens:[
   {tipo:"novo", area:"Materiais e estoque → Estoque de material", txt:"Coluna Qtd. pedida (depois de Status comprador): quantidade informada à mão do pedido feito, com a unidade; vazio aparece como traço. Não mexe em saldo, compra nem entrada."},
   {tipo:"melhoria", area:"Materiais e estoque → Estoque de material", txt:"Material crítico com o Status comprador Aguardando entrega aparece como Crítico — aguardando entrega, em amarelo. Saldo, mínimo e a classificação crítica continuam iguais para contadores e filtros. A regra fica ligada ao status pelo código, não pelo nome."},

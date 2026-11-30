@@ -91,5 +91,15 @@ t("persiste após recarregar", D.ceMigrar(JSON.parse(JSON.stringify(s.ce))).mate
 r = run("mat_qtdped", { id:mc.id, qtd:null });
 t("limpa (volta a vazio)", passou(r) && mcAt().qtdPedida==null);
 
+console.log("6. Trava no servidor: página desatualizada não apaga status em uso");
+const T = await jiti.import("@/server/trava-status-comprador");
+const g = { statusComprador:[{ id:3366, nome:"A" }, { id:3368, nome:"B" }, { id:3369, nome:"C" }], materiais:[{ id:1, statusCompradorId:3368 }, { id:2, statusCompradorId:3366 }] };
+const n1 = { statusComprador:[], materiais:g.materiais };
+t("lista vazia vinda de página velha: os status EM USO voltam", T.protegerStatusComprador(g, n1)===2 && n1.statusComprador.map((x) => x.id).sort().join()==="3366,3368");
+const n2 = { statusComprador:[{ id:3366, nome:"A" }, { id:3368, nome:"B" }], materiais:g.materiais };
+t("excluir status SEM uso continua permitido", T.protegerStatusComprador(g, n2)===0 && n2.statusComprador.length===2);
+const n3 = { statusComprador:[{ id:3366, nome:"A novo" }, { id:3368, nome:"B" }, { id:3369, nome:"C" }], materiais:g.materiais };
+t("editar nome não é desfeito", T.protegerStatusComprador(g, n3)===0 && n3.statusComprador[0].nome==="A novo");
+
 console.log("\n"+ok+" OK, "+falha+" falha(s)");
 process.exit(falha ? 1 : 0);
