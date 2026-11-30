@@ -3,6 +3,10 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.293", data:"2026-11-30", titulo:"Lançar recebimento: modal compacto, Antes/Após o acerto e Obrigação paga pela revendedora", itens:[
+  {tipo:"melhoria", area:"Financeiro › Receber › Contas a receber", txt:"Modal Lançar recebimento refeito: 680 px, uma coluna, sem molduras por bloco. Aguardando recebimento abre com revendedora e representante, forma, conta de destino e valor, mensagem Pix com Copiar e rodapé curto. Recebido traz Momento (Antes ou Após o acerto), acerto aberto na DevMaster, destino (Conta bancária ou Obrigação paga), pagamento com comprovante dentro, Resumo da baixa e botão com o valor."},
+  {tipo:"regra", area:"Financeiro › Contas a pagar", txt:"Pix que a revendedora faz para pagar uma conta da Sorelly nasce uma vez só e aparece nos dois lados com o mesmo ID de pagamento (pgId): o recebimento em Contas a receber e a baixa em Contas a pagar, sem mexer na conta bancária. Repetir o clique não duplica. A coluna Comp. de Contas a pagar abre o comprovante pelo mesmo ID. A baixa na DevMaster continua manual."},
+ ]},
  {v:"0.21.292", data:"2026-11-30", titulo:"Aprovação de cadastros: fotos grandes e Aprovar/Reprovar nos detalhes", itens:[
   {tipo:"melhoria", area:"Cadastro de revendedoras → Aprovação de cadastros", txt:"Na janela de detalhes da candidata, as fotos aparecem inteiras e maiores (Instagram com mais espaço, Casa/Apartamento ao lado; em tela pequena, uma abaixo da outra). Clicar continua ampliando. Os botões Aprovar e Reprovar entram na janela e abrem as mesmas confirmações do cartão (nada é decidido direto)."}
  ]},

@@ -74,9 +74,14 @@ export async function lancar(eu, b, deps) {
     await gravarModulo("contasreceber", {}, "patch", por, (guardado, novo) => { const g = garantir(guardado); return Object.assign({}, novo, { antecipados: g.antecipados.concat([ped]), usados: g.usados, adotados: g.adotados }); });
     return { ok: true, id: ped.id, pedido: true };
   }
+  // PAGAMENTO LIGADO A UMA CONTA A PAGAR (Marcus, 30/11/2026): o mesmo pgId nas duas telas (Contas a receber e Contas a pagar). Segundo clique ou nova tentativa devolve o que já existe, nunca lança de novo.
+  const pgId = String(b.pgId || "").slice(0, 40);
+  if (pgId) { const jaPg = (((await lerModulo("contasreceber")) || {}).antecipados || []).find((x) => x && x.pgId === pgId); if (jaPg) return { ok: true, id: jaPg.id, jaExistia: true }; }
   const v = validarLancamento(Object.assign({}, b, { rev: rv.nome, destino: rd.destino, personaId: rd.personaId, contaId: rd.contaId, contaTxt: rd.contaTxt, destinoId: dCp ? dCp.id : "", destinoNome: rd.nome }), hojeIso(), ((await lerModulo("contasreceber")) || {}).antecipados);
   if (v.erro) return { erro: v.erro };
   const item = v.item; item.forma = forma; item.por = por; item.em = new Date().toISOString(); item.revCod = String(rv.cod);
+  if (pgId) { item.pgId = pgId; item.obrigacao = { chave: String((b.obrigacao || {}).chave || "").slice(0, 80), desc: String((b.obrigacao || {}).desc || "").slice(0, 120) }; }
+  if (item.tipo === "outro" && b.acerto && b.acerto.nota) item.acerto = { nota: String(b.acerto.nota).slice(0, 20), d: String(b.acerto.d || "").slice(0, 10) };   // "Após o acerto": o acerto que este Pix abate (a baixa na DevMaster segue manual)
   item.repNome = String(rv.representante || "");   // quem faz o acerto dela: "Sorelly" = atendimento interno; outro nome = representante
   item.pagador = String(b.pagador || "").replace(/\s+/g, " ").trim().slice(0, 80);   // vazio = o Pix veio no nome da própria revendedora; senão, o nome de quem fez o Pix (ex.: pai dela)
   if (b.key) {   // comprovante já enviado para o módulo contasreceber
@@ -99,7 +104,7 @@ export async function lancar(eu, b, deps) {
   }
   await gravarModulo("contasreceber", {}, "patch", por, (guardado, novo) => {
     const g = garantir(guardado);
-    if (g.antecipados.some((x) => x.id === item.id)) return novo;
+    if (g.antecipados.some((x) => x.id === item.id || (item.pgId && x.pgId === item.pgId))) return novo;
     return Object.assign({}, novo, { antecipados: g.antecipados.concat([item]), usados: g.usados, adotados: g.adotados });
   });
   return { ok: true, id: item.id };
