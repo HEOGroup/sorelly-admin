@@ -139,7 +139,7 @@ Ver pendencias.md (tabela de 30/11/2026).
 - Pendente de homologação com caso real: dívida lançada à mão ainda não aparece na tela Inadimplência; confirmação financeira do pagamento da dívida no Direcionar com Pix real; câmera na conferência do novo kit em celular; materiais, maletas e expositores na conferência da entrega seguem só as condicionais do kit; confirmação do servidor ao gravar o acerto (hoje a gravação é local e o envio segue em segundo plano).
 - Rollback: voltar a master para o commit 18ebe448 (antes desta publicação).
 
-### 30/11/2026 · Fluxo definitivo de finalização e entrega (v0.21.295, Marcus; em homologação, NÃO publicada)
+### 30/11/2026 · Fluxo definitivo de finalização e entrega (v0.21.296, Marcus; publicada)
 - Finalizar acerto: valida, grava e ESPERA o servidor confirmar (confirmarNoBanco em lib/sync-modulos.js: módulos rpf, rpo, aci, lst, pag, gr e lp, até 20 s) antes de abrir o Resumo geral. Falha de conexão: acerto salvo no aparelho, rascunho (aparelho e servidor) mantido, Tentar de novo só reconfere. Acerto, comissão e crédito de garantia entram uma vez.
 - Assinatura do acerto: tela removida do fluxo. Dependência verificada: ACERTO_REGISTRAR não exige assinatura e nada paga ou libera por causa dela (só o rótulo Acerto assinado); o registro guarda semAssinatura com o motivo. A assinatura fica na entrega do novo kit (sempre nova). Se o jurídico exigir assinatura específica do acerto, ela volta como passo do Resumo.
 - Resumo geral do acerto (domain/resumo-acerto.js): lê só o registro gravado e a memória de cálculo, nunca o formulário da tela. Botões Copiar para cliente (sem dado interno) e Copiar para empresa (com status dos pagamentos e entrega pendente). Continuar abre o Próximo kit.
@@ -147,4 +147,4 @@ Ver pendencias.md (tabela de 30/11/2026).
 - Cenários C e E do exemplo não mostram Finalizar liberado por regra legítima: C = brinde sem direito com pendência de R$ 600,00 (faltam R$ 300,00 para liberar os brindes); E = Pix aguardando conta ou sem comprovante e brindes. Os bloqueios foram mantidos; a tela agora diz o motivo.
 - Pendente: maletas e expositores em aberto não têm vínculo com o novo kit nos dados (ficam com a revendedora, fora da conferência); materiais MP e MU já entram porque vêm dentro das condicionais.
 - Exemplo na 3110: ?exemplo=1&cen=A&etapa=resumo|msgcliente|msgempresa|proxkit|selecao|bipagem|contagem|assinatura|concluido|sementrega; &falha=1 simula falha de conexão na primeira gravação.
-- Rollback: a base estável publicada é a 04ee9841 (v0.21.294).
+- Rollback: voltar a master para o commit antes desta publicação (última versão estável: 04ee9841, v0.21.294).

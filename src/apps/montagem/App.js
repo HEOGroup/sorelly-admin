@@ -267,6 +267,7 @@ function App(){
   if(permitidas && permitidas.indexOf("inicio")<0) permitidas = permitidas.concat(["inicio"]);   // a página inicial é de todo mundo
   if(permitidas && permitidas.indexOf("melhorias")<0) permitidas = permitidas.concat(["melhorias"]);
   if(permitidas && permitidas.indexOf("regrasguias")<0) permitidas = permitidas.concat(["regrasguias"]);
+  if(permitidas && permitidas.indexOf("consrep")<0) permitidas = permitidas.concat(["consrep"]);   // Consolidado dos representantes: de todo funcionário (Marcus, 30/11/2026); os totais seguem só para quem tem "valores"
   if(permitidas && permitidas.indexOf("segdocs")<0) permitidas = permitidas.concat(["segdocs"]);   // PGR e PCMSO: de todo colaborador, cada um vê só o do próprio CNPJ (17/11/2026)   // Regras (guias em PDF): de todo mundo (Marcus, 05/11/2026)
   if(permitidas && permitidas.indexOf("informativos")<0) permitidas = permitidas.concat(["informativos"]);   // Folders e informativos (Representantes) também são de todo mundo (Marcus, 04/11/2026)   // Folders (Cadastro de revendedoras) são de todo mundo (Marcus, 04/11/2026): PDFs e mensagens para qualquer pessoa mandar à candidata
   if(permitidas && permitidas.indexOf("aulas")<0) permitidas = permitidas.concat(["aulas"]);   // as aulas do setor são de todo mundo (cada um vê só as do seu setor)   // pedir melhorias é de todo mundo (28/10/2026)

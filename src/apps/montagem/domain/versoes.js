@@ -3,11 +3,14 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
- {v:"0.21.295", data:"2026-11-30", titulo:"Calculadora de acertos: fluxo definitivo de finalização e entrega (em homologação, não publicada)", itens:[
+ {v:"0.21.296", data:"2026-11-30", titulo:"Calculadora de acertos: fluxo definitivo de finalização e entrega", itens:[
   {tipo:"melhoria", area:"Apps › Geral › App representante › Calculadora de acertos", txt:"Finalizar acerto grava e espera a confirmação do servidor antes de abrir o Resumo geral do acerto. Sem tela de assinatura do acerto. Sem conexão: o acerto fica salvo no aparelho, o rascunho é mantido e Tentar de novo só confere a gravação (nunca grava duas vezes)."},
   {tipo:"melhoria", area:"Apps › Geral › App representante › Calculadora de acertos", txt:"Resumo geral do acerto lê só o acerto gravado (memória de cálculo) e traz os botões Copiar para cliente e Copiar para empresa (mensagem da empresa diz se a entrega do próximo kit está pendente). Continuar abre o Próximo kit."},
   {tipo:"melhoria", area:"Apps › Geral › App representante › Calculadora de acertos", txt:"Entrega do próximo kit: a representante escolhe as condicionais que saem e conferem por Bipar peças (só as escolhidas) ou Contagem manual por condicional (método gravado, sem bipagem individual). A assinatura só abre depois da conferência e a entrega só vale com a gravação confirmada pelo servidor."},
   {tipo:"melhoria", area:"Apps › Geral › App representante › Calculadora de acertos", txt:"Exemplo na 3110 (?exemplo=1&cen=A&etapa=...): Resumo, mensagens, Próximo kit, seleção, bipagem, contagem manual, assinatura e atendimento concluído, com e sem entrega. O botão Finalizar travado diz o motivo (brinde sem direito, Pix sem conta ou comprovante)."}
+ ]},
+ {v:"0.21.295", data:"2026-11-30", titulo:"Consolidado dos representantes aberto para todo funcionário", itens:[
+  {tipo:"melhoria", area:"Representantes & Kits › Consolidado dos representantes", txt:"A tela abre para todo funcionário (pedido do Marcus). Todos veem o acerto inteiro para conferir; os totais e a exportação seguem só para quem tem a permissão Ver totais em dinheiro."}
  ]},
  {v:"0.21.294", data:"2026-11-30", titulo:"Calculadora de acertos: finalizar sem o Próximo kit, dívida anterior à mão e telas finais no padrão claro", itens:[
   {tipo:"melhoria", area:"Apps › Geral › App representante › Calculadora de acertos", txt:"O bloco Próximo kit saiu da calculadora. Depois de gravar o acerto abre a tela independente Próximo kit: média das 4 vendas, percentual pago, liberação, condicionais e expositores em aberto, Entregar novo kit (conferência, assinatura, entrega) ou Não entregar (motivo gravado). O acerto nunca depende do kit novo; sem entrega não há comissão de entrega; retomar depois não duplica o acerto."},
