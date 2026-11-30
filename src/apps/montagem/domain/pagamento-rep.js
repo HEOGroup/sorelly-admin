@@ -57,7 +57,16 @@ function rotuloPixDaConta(st, desc){
     var ach = (fp.descricoes||[]).find(function(d){ var x = semAcento(d); return x.indexOf(banco)>=0 && (!re || re.test(x)); });
     return ach || parte; }).join(" + ");
 }
+// o rótulo já é um que o Consolidado reconhece? (todas as partes são "PIX - ..." ou estão na lista de descrições da forma Pix)
+function rotuloReconhecido(st, desc){
+  if(!desc) return false;
+  var fp = (st.formasPagamento||[]).find(function(f){ return f.k==="pix"; }), lista = (fp && fp.descricoes) || [];
+  return String(desc).split(" + ").every(function(p){ return /^PIX - /i.test(p) || lista.indexOf(p)>=0; });
+}
 // grava o nome da conta nos pagamentos já registrados do acerto (e liga o pedido ao acerto); devolve o estado (o mesmo objeto se nada mudou)
+// LOOP ENTRE NAVEGADORES (30/11/2026): cada navegador recalcula a descrição com as formas de pagamento e as contas que ELE tem. Quando dois navegadores tinham
+// dados diferentes, um gravava "PIX - Itaú Marco PJ" e o outro "Itaú Marco PJ · Itaú Marco PJ", sem parar: o acerto inteiro (com os PDFs) ia ao banco a cada 30 s
+// (cerca de 10 GB por dia no histórico). Regra: nunca trocar uma descrição já reconhecida por uma que este navegador não reconhece. Assim todos convergem para o rótulo certo.
 function sincContasRep(st){
   var mud = false, lfs = st.lancFin || [];
   var ac = (st.acertosConsignado||[]).map(function(r){
@@ -67,7 +76,9 @@ function sincContasRep(st){
       var l = lf.linhas.find(function(x){ return x.pid===p.pid; });
       if(!l || !(contasDefinidas(l) && contasEnviadas(l))) return p;
       var d = l.partes.map(function(q){ return q.descricao; }).join(" + "); if(l.forma==="pix") d = rotuloPixDaConta(st, d);
-      return p.descricao===d ? p : Object.assign({}, p, {descricao:d}); });
+      if(p.descricao===d) return p;
+      if(l.forma==="pix" && rotuloReconhecido(st, p.descricao) && !rotuloReconhecido(st, d)) return p;   // não piora o que já está certo (ver LOOP ENTRE NAVEGADORES)
+      return Object.assign({}, p, {descricao:d}); });
     if(ps.every(function(p, i){ return p===r.pagamentos[i]; })) return r;
     mud = true; return Object.assign({}, r, {pagamentos:ps});
   });

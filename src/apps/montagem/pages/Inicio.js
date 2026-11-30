@@ -6,10 +6,12 @@ import { rotDoDia, daPessoa, rotResumo } from "@/apps/montagem/domain/rotina";
 import { nomeDe, papelDe, grupoDe, REPRESENTANTES_VER } from "@/apps/montagem/domain/equipe";
 import { mensagemDaVez, msAteTrocar } from "@/apps/montagem/domain/mensagens-fe";
 import { apiAtiva, chamar, ehAdmin, repCodDaConta, guardaNomeRep } from "@/apps/montagem/lib/api";
-import { AppRepresentante } from "@/apps/montagem/mobile/representante";
-import { ExemploRep } from "@/apps/montagem/mobile/exemplo-representante";
-import { ProtecaoRep } from "@/apps/montagem/mobile/protecao-rep";
-import { AvisoObrigatorioRep } from "@/apps/montagem/mobile/aviso-obrigatorio";
+// App da representante (mobile/, ~1 MB de código): carregado SÓ para conta de representante (30/11/2026, docs/PERFORMANCE.md). Antes vinha no Início de todo mundo.
+var AppRepresentante = React.lazy(function(){ return import("@/apps/montagem/mobile/representante").then(function(m){ return {default:m.AppRepresentante}; }); });
+var ExemploRep = React.lazy(function(){ return import("@/apps/montagem/mobile/exemplo-representante").then(function(m){ return {default:m.ExemploRep}; }); });
+var ProtecaoRep = React.lazy(function(){ return import("@/apps/montagem/mobile/protecao-rep").then(function(m){ return {default:m.ProtecaoRep}; }); });
+var AvisoObrigatorioRep = React.lazy(function(){ return import("@/apps/montagem/mobile/aviso-obrigatorio").then(function(m){ return {default:m.AvisoObrigatorioRep}; }); });
+var carregandoRep = function(){ return e("p",{className:"py-10 text-center text-[13px]"}, "Carregando…"); };
 import { AVISOS_LIGADOS } from "@/apps/montagem/domain/avisos-rep";
 import { setoresInicio, visitados } from "@/apps/montagem/lib/inicio-setores";
 import { lerFavoritas } from "@/apps/montagem/lib/favoritas";
@@ -20,7 +22,7 @@ import { primeiraTelaDoSetor } from "@/apps/montagem/navigation/setores";
 import { caminhoDaAba } from "@/apps/montagem/router/slugs";
 import { use } from "@/apps/montagem/state/context";
 import { Icon } from "@/apps/montagem/ui/icon";
-import { e, useEffect, useRef, useState } from "@/shared/react";
+import { e, useEffect, useRef, useState, React } from "@/shared/react";
 import { useNavigate } from "react-router-dom";
 
 var pad = function(n){ return String(n).padStart(2, "0"); };
@@ -180,8 +182,8 @@ function InicioRepresentante(){
   var dela = cod ? todas : todas.filter(function(x){ return String(x.rep||"").trim().split(/ +/)[0].toLowerCase()===pn; });
   var repNome = cod ? (quem.nome || (dela[0] && dela[0].rep) || "Representante") : (ver ? ver.rep : String(nome||"").trim().split(/ +/).slice(0, 2).join(" "));
   var l = dela.find(function(x){ return !x.fechada; }) || dela[0] || {id:"rep-"+(cod || s.usuario), rep:repNome, data:"", horario:"", retiradas:[]};
-  return e("div",{className:cod ? "flex min-h-0 w-full flex-1 flex-col" : "mx-auto flex w-full max-w-[430px] flex-col items-center py-2"}, e(ProtecaoRep,{key:"prot-"+(cod || l.id)}, e(AppRepresentante,{key:cod ? "rep-"+cod : l.id, l:l, foto:cod ? (quem ? quem.foto : "") : (ver ? fotoDoServidor(ver.id) || "" : ""), semMoldura:cod ? "cheia" : true})),
-    AVISOS_LIGADOS && cod && avisosPend && avisosPend.length>0 && e(AvisoObrigatorioRep,{key:"avisos", avisos:avisosPend, onConfirmar:function(id){ return chamar("POST", "/representante/avisos", {id:id}); }, onFim:function(){ setAvisosPend([]); }}));
+  return e(React.Suspense,{fallback:carregandoRep()}, e("div",{className:cod ? "flex min-h-0 w-full flex-1 flex-col" : "mx-auto flex w-full max-w-[430px] flex-col items-center py-2"}, e(ProtecaoRep,{key:"prot-"+(cod || l.id)}, e(AppRepresentante,{key:cod ? "rep-"+cod : l.id, l:l, foto:cod ? (quem ? quem.foto : "") : (ver ? fotoDoServidor(ver.id) || "" : ""), semMoldura:cod ? "cheia" : true})),
+    AVISOS_LIGADOS && cod && avisosPend && avisosPend.length>0 && e(AvisoObrigatorioRep,{key:"avisos", avisos:avisosPend, onConfirmar:function(id){ return chamar("POST", "/representante/avisos", {id:id}); }, onFim:function(){ setAvisosPend([]); }})));
 }
-function AbaInicioGeral(){ var cx = use(); if(typeof window!=="undefined" && new URLSearchParams(window.location.search).get("exemplo")==="1") return e(ExemploRep); return repCodDaConta() || grupoDe(cx.state.usuario)==="representante" ? e(InicioRepresentante) : e(AbaInicio); }
+function AbaInicioGeral(){ var cx = use(); if(typeof window!=="undefined" && new URLSearchParams(window.location.search).get("exemplo")==="1") return e(React.Suspense,{fallback:carregandoRep()}, e(ExemploRep)); return repCodDaConta() || grupoDe(cx.state.usuario)==="representante" ? e(InicioRepresentante) : e(AbaInicio); }
 export { AbaInicioGeral as AbaInicio };

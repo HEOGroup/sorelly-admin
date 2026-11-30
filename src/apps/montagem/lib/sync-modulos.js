@@ -2,11 +2,11 @@
 // Mantém os módulos escolhidos iguais no servidor (tabela estado_modulo): a cada 20 s busca o que mudou e, 1 s depois de mexer, envia só as chaves que mudaram.
 // Só funciona com servidor ligado e pessoa logada (lib/api.js). Módulo ainda vazio no servidor: o que está no navegador de quem abrir primeiro sobe como ponto de partida.
 // Quais módulos: variável VITE_MODULOS_SERVIDOR (ex.: "rh,cf") ou, para testar, localStorage "sorelly_modulos". Por padrão todos (cada pessoa só recebe os que o servidor libera para o setor dela).
-import { apiAtiva, chamar, pessoaDaConta, token } from "@/apps/montagem/lib/api";
+import { apiAtiva, chamar, token } from "@/apps/montagem/lib/api";
 import { inadFatia } from "@/apps/montagem/domain/inadimplencia";
-import { useEffect, useRef, useState } from "@/shared/react";
+import { useEffect, useRef } from "@/shared/react";
 import { diff, aplicar } from "@/apps/montagem/lib/estado-patch";
-import { abaVisivel } from "@/apps/montagem/lib/aba-visivel";
+import { abaVisivel, aoVoltarParaAba } from "@/apps/montagem/lib/aba-visivel";
 
 // todos os módulos que têm estado próprio; o servidor devolve 403 para os que a pessoa não pode abrir (ignorado em silêncio)
 var PADRAO = ["nav", "rh", "eq", "cf", "ff", "ce", "pf", "cp", "px", "lp", "agend", "av", "cl", "ind", "pk", "pr", "ex", "er", "cpc", "mk", "tp", "fc", "gr", "revdia", "fatdia", "fd", "inicio", "chathor", "ri", "pfmes", "sc", "mel", "kn", "rhsol", "lst", "es", "pag", "int", "aci", "rpo", "rpf", "fx", "inad", "mod", "rc", "jp", "mr", "sg", "cpe", "dpc", "comis"];   // comis = comissões das representantes (23/11/2026): percentuais, datas, gasolina, km e os pagamentos lançados pelo Financeiro; antes ficava só no navegador de quem lançou   // cpe = Contas a pagar (baixas, CNPJ trocado, marca Empresa/Família, contas à mão) e dpc = configuração do Direcionar (contas fixas das representantes, regras, valor fora do normal): passaram a ficar no servidor em 18/11/2026; antes cada pessoa só via o que ela mesma lançava   // jp = Pagamento em joias (17/11/2026)   // es = Estoque Sorelly (Financeiro; 09/11/2026: passou a ficar no servidor, antes só no navegador)  // fx = Fiscal (notas de entrada, saídas, contas por CNPJ): passou a ficar no servidor em 09/11/2026   // cpe = Contas a pagar (baixas, CNPJ trocado, marca Empresa/Família, contas à mão) e dpc = configuração do Direcionar (contas fixas das representantes, regras, valor fora do normal): passaram a ficar no servidor em 18/11/2026; antes cada pessoa só via o que ela mesma lançava   // jp = Pagamento em joias (17/11/2026)   // es = Estoque Sorelly (Financeiro; 09/11/2026: passou a ficar no servidor, antes só no navegador)  // fx = Fiscal (notas de entrada, saídas, contas por CNPJ): passou a ficar no servidor em 09/11/2026
@@ -93,10 +93,10 @@ function chavesNoServidor(){
 // Cada item que o banco já confirmou (igual ao que está lá, SNAPS = a última versão vista/enviada de cada chave) NÃO é mais guardado no navegador: ao abrir, vem do banco.
 // Só fica guardado o que ainda não chegou ao banco (lançado sem internet, ou mudado e ainda não enviado). Assim nada se perde e o espaço não acaba.
 var SNAPS = {};
-// CONTA SÓ NO BANCO (25/11/2026, Nickolas: "só da minha conta, não salvar mais no navegador, salvar no banco"): nestas contas (pessoaId) o estado NÃO é guardado no navegador.
+// SÓ NO BANCO (25/11/2026, Nickolas, só a conta dele; 30/11/2026, Leonardo: TODAS as contas logadas): o estado NÃO é guardado no navegador.
 // Ao abrir, tudo vem do banco. A cópia antiga é apagada só quando o banco confirmou tudo (tudoNoBanco). Fechar a aba com algo ainda não enviado mostra o aviso do navegador.
-var CONTAS_SO_BANCO = ["17"];   // 17 = Nickolas
-function soBanco(){ return apiAtiva() && !!token() && CONTAS_SO_BANCO.indexOf(String(pessoaDaConta()))>=0; }
+// Sem servidor (modo de demonstração, sem login) continua como sempre: estado no navegador.
+function soBanco(){ return apiAtiva() && !!token(); }
 // havia cópia do estado neste navegador ao abrir? (sem cópia, o estado começa do padrão do código e NADA dele pode subir como item "só daqui")
 var TEM_COPIA = (function(){ try { return !!localStorage.getItem("sorelly_montagem_v9"); } catch(x){ return false; } })();
 var VIVO = null;   // o hook de sincronização aberto (mods + estado atual)
@@ -152,25 +152,30 @@ function semDoServidor(st){ if(!st) return st; var ks = chavesNoServidor(), o = 
 // todas as chaves que podem faltar no estado salvo (a tela completa com o padrão ao abrir)
 var CHAVES_SINCRONIZADAS = (function(){ var o = []; PADRAO.forEach(function(c){ (ESPELHO[c] || [c]).forEach(function(k){ o.push(k); }); }); return o; })();
 
-// Versão nova no ar (10/11/2026, Marcus: "é pra sair em tempo real"): a tela aberta desde antes de uma publicação roda o código antigo e NÃO manda os dados novos (ex.: atendimentos).
-// A versão do sistema que está no ar vem de /api/saude; se for diferente da versão desta tela, aparece o aviso "Atualizar agora". NEXT_PUBLIC_BUILD é gravado na hora do build (vazio no computador de teste: sem aviso).
-function mostraAvisoVersao(){
-  if(document.getElementById("aviso-versao")) return;
-  // 16/11/2026 (Edna, Emilli: o navegador ficou com a versão antiga e ela não viu o botão novo): o aviso fica no TOPO, impossível de perder.
-  // 25/11/2026 (Marcus): um botão só, de ponta a ponta no topo: "Nova atualização" e, menor, "Nada será perdido, pode atualizar a qualquer momento." (o rascunho do acerto volta sozinho depois de atualizar)
-  var b = document.createElement("button"); b.id = "aviso-versao"; b.type = "button"; b.setAttribute("role", "alert");
-  var t1 = document.createElement("span"); t1.textContent = "Nova atualização"; t1.style.cssText = "display:block;font:800 16px/1.3 Inter,system-ui,sans-serif";
-  var t2 = document.createElement("span"); t2.textContent = "Nada será perdido, pode atualizar a qualquer momento."; t2.style.cssText = "display:block;margin-top:2px;font:500 13px/1.3 Inter,system-ui,sans-serif";
-  b.appendChild(t1); b.appendChild(t2);
-  b.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:2147483000;padding:12px 16px;border:0;border-bottom:2px solid #1F1B12;border-radius:0;background:#D6B25C;color:#1F1B12;text-align:center;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.3)";
-  // atualiza de verdade: limpa o cache guardado pelo navegador e abre de novo com um carimbo novo no endereço
-  b.onclick = function(){ var fim = function(){ try{ var u = new URL(location.href); u.searchParams.set("v", String(Date.now())); location.replace(u.toString()); }catch(x){ location.reload(); } }; try{ var ps = []; if(window.caches && caches.keys) ps.push(caches.keys().then(function(ks){ return Promise.all(ks.map(function(k){ return caches.delete(k); })); })); if(navigator.serviceWorker && navigator.serviceWorker.getRegistrations) ps.push(navigator.serviceWorker.getRegistrations().then(function(rs){ return Promise.all(rs.map(function(r){ return r.unregister(); })); })); Promise.all(ps).then(fim, fim); }catch(x){ fim(); } };
-  document.body.appendChild(b);
+// Versão nova no ar: o aviso "Nova atualização" saiu daqui (30/11/2026). Toda resposta da API traz a versão (cabeçalho x-sorelly-versao) e lib/api.js confere: sem consulta a cada 30 s.
+
+// ASSINATURA POR IDENTIDADE (30/11/2026, docs/PERFORMANCE.md). Antes, a CADA render da casca, a tela fazia JSON.stringify de todos os módulos
+// (aci 21 MB, pag 13 MB...) só para saber se algo tinha mudado: era isso que travava a digitação. O reducer devolve objeto NOVO em tudo que muda (imutável),
+// então basta comparar a identidade das chaves de origem de cada módulo: microssegundos. A comparação pelo conteúdo continua dentro de empurrar(), só no módulo que mudou.
+var IDS = new WeakMap(), N_ID = 0;
+function marcaDe(v){ if(v===null || (typeof v!=="object" && typeof v!=="function")){ var t = String(v); return typeof v+":"+(t.length>4096 ? t.length+":"+t.slice(0, 256)+t.slice(-256) : t); } var i = IDS.get(v); if(i===undefined){ i = ++N_ID; IDS.set(v, i); } return "#"+i; }
+function fontesDe(c, s){
+  if(c==="nav"){ var fora = chavesDeOutros(); return Object.keys(s || {}).filter(function(k){ return !fora[k] && TELA.indexOf(k)<0 && FORA_DO_NAV.indexOf(k)<0; }); }
+  if(c==="aci") return ["acertosConsignado"];
+  if(c==="int") return ["internos"];
+  if(c==="pag") return ["lancFin", "dp"];
+  if(c==="dpc") return ["dp"];
+  return ESPELHO[c] || [c];
 }
-function vigiaVersao(){
-  var minha = String(process.env.NEXT_PUBLIC_BUILD || ""); if(!minha) return undefined;
-  var vivo = true, checa = function(){ if(!abaVisivel()) return; fetch("/api/saude", {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(j){ if(vivo && j && j.versao && j.versao!==minha) mostraAvisoVersao(); }).catch(function(){}); };
-  checa(); var iv = setInterval(checa, 30000); var vis = function(){ if(abaVisivel()) checa(); }; document.addEventListener("visibilitychange", vis); return function(){ vivo = false; clearInterval(iv); document.removeEventListener("visibilitychange", vis); };
+function assinaturaDe(s, c){ return fontesDe(c, s).map(function(k){ return k+"="+marcaDe(s[k]); }).join("|"); }
+
+// FORA_DO_NAV (menu da visão, telas simuladas de bipagem) não vai para o banco nem para o navegador: começa do padrão a cada abertura,
+// como na conta "só no banco" desde 25/11/2026 (trava "nunca no navegador", scripts/padrao-regras.mjs). Os erros de bipagem do app vêm do banco (rpo, domain/app-rep.js).
+// algo ainda não chegou ao banco? (barato: não compara conteúdo). Usado no aviso ao fechar a aba.
+function haPendencias(){
+  var r = VIVO; if(!r) return false;
+  if(r.sujos && Object.keys(r.sujos).length) return true;
+  return Object.keys(r.mods).some(function(c){ var m = r.mods[c]; return m && (m.enviando || m.deNovo); });
 }
 // s = estado; d = dispatch (a ação SYNC_MODULO troca as chaves vindas do servidor)
 function useSyncModulos(s, d){
@@ -241,40 +246,52 @@ function useSyncModulos(s, d){
     if(porDif && n && !Object.keys(patches).length){ Object.keys(mudou).forEach(function(k){ m.snaps[k] = json(mudou[k]); }); n = 0; }   // só mudou a ordem de uma lista: nada a gravar
     if(!n){ if(chave==="fc") m.ultFc = fcAgora; if(chave==="inad") m.ultInad = inAgora; return Promise.resolve(); }
     m.enviando = true;
-    var vAntes = m.versao;
+    var vAntes = m.versao, outraPessoaGravou = false;
     return chamar("PUT", "/estado/"+chave, porDif ? {patches:patches} : {chaves:mudou}).then(function(r){
       Object.keys(mudou).forEach(function(k){ m.snaps[k] = json(mudou[k]); });
       // conta de representante (rpo/rpf): o servidor devolve o que recusou ou carimbou; a tela fica igual ao que vale lá (23/11/2026)
-      if(r.devolver && Object.keys(r.devolver).length){ Object.keys(r.devolver).forEach(function(k){ m.snaps[k] = json(r.devolver[k]); }); d({type:"SYNC_MODULO", chave:chave, conteudo:r.devolver}); m.aguarda = ref.current.s; }
+      // 30/11/2026: nos outros módulos o servidor devolve as chaves em que trocou arquivo (data URL) por link /api/arquivo/... (src/server/arquivos-modulo.js).
+      // Só entra na tela a chave que a pessoa não mexeu desde o envio; a que mudou no meio fica com o que a pessoa fez e segue no próximo envio (o servidor troca o arquivo de novo, mesmo link).
+      if(r.devolver && Object.keys(r.devolver).length){
+        var porItemRep = chave==="rpo" || chave==="rpf", agora2 = porItemRep ? null : (fatia(ref.current.s, chave) || {}), aplica = {};
+        Object.keys(r.devolver).forEach(function(k){ m.snaps[k] = json(r.devolver[k]); if(porItemRep || agora2[k]===atual[k]) aplica[k] = r.devolver[k]; });
+        if(Object.keys(aplica).length){ d({type:"SYNC_MODULO", chave:chave, conteudo:aplica}); m.aguarda = ref.current.s; }
+      }
       if(r.avisos && r.avisos.length) d({type:"AVISO", txt:r.avisos.join(" "), tom:"alerta"});
-      // só avança a versão se ninguém mais gravou no meio; senão a próxima leitura traz o módulo de novo (com o que a outra pessoa gravou)
-      if(r.versao===vAntes+1 || !porDif) m.versao = r.versao;
+      // Só avança a versão se ninguém mais gravou no meio (versao+1) ou se nada mudou no servidor (mesma versão).
+      // Se outra pessoa gravou no meio, lê na hora só o que mudou desde a versão que a tela tinha (30/11/2026: sem consulta a cada 20 s, é assim que o trabalho dos outros chega).
+      // Módulos por item do app (rpo/rpf) seguem a regra deles: a versão é o seq da tabela estado_item.
+      if(chave==="rpo" || chave==="rpf" || r.versao===vAntes+1 || r.versao===vAntes) m.versao = r.versao;
+      else if(r.versao>vAntes) outraPessoaGravou = true;
       if(chave==="fc") m.ultFc = fcAgora; if(chave==="inad") m.ultInad = inAgora;
     }).catch(function(x){ if(/carga inicial/.test(x.message||"")) m.bloqueado = true; })   // módulo ainda sem carga inicial: só a Diretoria sobe; para de tentar até chegar dados do servidor
-      .then(function(){ m.enviando = false; if(m.deNovo){ m.deNovo = false; empurrar(chave); } });
+      .then(function(){ m.enviando = false; if(m.deNovo){ m.deNovo = false; empurrar(chave); } if(outraPessoaGravou) puxar([chave]); });
   };
   ref.current.empurrar = empurrar;   // confirmarNoBanco empurra sem esperar o 1 s
-  // busca ao entrar e a cada 20 s; aba escondida (outra aba, janela minimizada) NÃO busca e, ao voltar, busca na hora (11/11/2026: custo da Vercel)
+  // ATUALIZAÇÃO SEM RELÓGIO (30/11/2026, Leonardo; docs/PERFORMANCE.md): lê ao abrir e quando a pessoa volta para a aba (no máximo 1 vez a cada 30 s).
+  // Recarregar a página traz tudo. Antes: todos os módulos a cada 20 s e int/pag a cada 5 s em cada aba aberta (cerca de 37 chamadas por minuto por aba).
   useEffect(function(){
     if(!ativo) return undefined;
-    var vivo = true, tick = function(){ if(vivo && abaVisivel()) puxar(lista); }; tick();
-    var iv = setInterval(tick, 20000), volta = function(){ if(abaVisivel()) tick(); };
-    document.addEventListener("visibilitychange", volta);
-    return function(){ vivo = false; clearInterval(iv); document.removeEventListener("visibilitychange", volta); };
+    puxar(lista);
+    return aoVoltarParaAba(function(){ puxar(lista); }, 30000);
   }, [ativo, lista.join(",")]);
-  // tempo real (10/11/2026): atendimentos e pedidos de conta chegam em até 5 s; os outros módulos seguem a cada 20 s
+  // REDE DE SEGURANÇA: ao esconder a aba (no máximo 1 vez a cada 5 min) e ao fechar a página, confere TODOS os módulos pelo conteúdo,
+  // para nada ficar sem enviar caso alguma tela tenha mudado o estado sem trocar o objeto.
   useEffect(function(){
     if(!ativo) return undefined;
-    var vivo = true, rapidos = ["int", "pag"].filter(function(c){ return lista.indexOf(c)>=0; });
-    var iv = setInterval(function(){ if(vivo && abaVisivel()) puxar(rapidos); }, 5000); return function(){ vivo = false; clearInterval(iv); };
-  }, [ativo, lista.join(",")]);
-  useEffect(function(){ if(!ativo) return undefined; return vigiaVersao(); }, [ativo]);
-  // envia 1 s depois da última mudança
-  var assinatura = lista.map(function(c){ return c==="fc" ? sigFc(s) : c==="inad" ? sigInad(s) : json(fatia(s, c)); }).join("|");
+    var ult = 0, todos = function(){ var e2 = ref.current.empurrar; if(e2) modulosLigados().forEach(e2); };
+    var esconde = function(){ if(abaVisivel() || Date.now()-ult < 300000) return; ult = Date.now(); todos(); };
+    document.addEventListener("visibilitychange", esconde); window.addEventListener("pagehide", todos);
+    return function(){ document.removeEventListener("visibilitychange", esconde); window.removeEventListener("pagehide", todos); };
+  }, [ativo]);
+  // envia 1 s depois da última mudança, só os módulos que mudaram (assinatura por identidade, acima)
+  var marcas = ref.current.marcas || (ref.current.marcas = {}), sujos = ref.current.sujos || (ref.current.sujos = {}), algum = false;
+  if(ativo) lista.forEach(function(c){ var a = c==="fc" ? sigFc(s) : c==="inad" ? sigInad(s) : assinaturaDe(s, c); if(marcas[c]!==a){ marcas[c] = a; sujos[c] = 1; algum = true; } });
+  var gatilho = useRef(0); if(algum) gatilho.current++;
   useEffect(function(){
     if(!ativo) return undefined;
-    var t = setTimeout(function(){ lista.forEach(empurrar); }, 1000); return function(){ clearTimeout(t); };
-  }, [ativo, assinatura]);
+    var t = setTimeout(function(){ var l = Object.keys(ref.current.sujos); ref.current.sujos = {}; l.forEach(empurrar); }, 1000); return function(){ clearTimeout(t); };
+  }, [ativo, gatilho.current]);   // eslint-disable-line react-hooks/exhaustive-deps
   return modo;
 }
-export { semDoServidor, CHAVES_SINCRONIZADAS, useSyncModulos, modulosLigados, fatia as fatiaDoModulo, CHAVES_DPC, soNaoConfirmados, FORA_DO_NAV, TELA as TELA_DO_ESTADO, soBanco, tudoNoBanco, confirmarNoBanco, pendentesNoBanco };
+export { semDoServidor, CHAVES_SINCRONIZADAS, useSyncModulos, modulosLigados, fatia as fatiaDoModulo, CHAVES_DPC, soNaoConfirmados, FORA_DO_NAV, TELA as TELA_DO_ESTADO, soBanco, tudoNoBanco, confirmarNoBanco, pendentesNoBanco, haPendencias };
