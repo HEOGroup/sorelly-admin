@@ -14,7 +14,8 @@ import { BarraTabela, CelulaBarra, CLS_FINA_ESPACO, refCheia } from "@/apps/mont
 import { MenuDias, tituloAba } from "@/apps/montagem/components/menu-dias";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { apiAtiva } from "@/apps/montagem/lib/api";
-import { e, useEffect, useState } from "@/shared/react";
+import { useAoAbrirEVoltar } from "@/apps/montagem/lib/aba-visivel";
+import { e, useState } from "@/shared/react";
 
 var TIPOS = {acerto:"Acerto", kit_novo:"Kit novo", reposicao:"Reposição", premio:"Retirada de prêmio", indicacao:"Brinde de indicação", retornando:"Kit retornando", troca:"Troca de peça"};
 var SITUACAO = {agendado:"Agendado", atendendo:"Em atendimento", acertado:"Acertado", cancelado:"Cancelado", faltou:"Faltou"};
@@ -27,8 +28,8 @@ function AbaIntListagens(){
   var cx = use(), s = cx.state, d = cx.dispatch;
   var hoje = isoDia(new Date());
   var iv = useState(false), incluindo = iv[0], setIncluindo = iv[1];   // + Incluir cliente: quem chegou e não está na listagem (Marcus, 11/11/2026)
-  // as agendadas pela Tamara vêm da DevMaster: atualiza ao abrir e a cada 10 minutos (mesma busca da aba Revendedoras)
-  useEffect(function(){ var rodar = function(){ if(apiAtiva()) sincronizarDm(d, true).catch(function(){ /* sem servidor: segue com o que já está salvo */ }); }; rodar(); var t = setInterval(rodar, 600000); return function(){ clearInterval(t); }; }, []);
+  // as agendadas pela Tamara vêm da DevMaster: atualiza ao abrir e ao voltar para a aba, no máximo uma vez a cada 10 minutos (mesma busca da aba Revendedoras; 30/11/2026: sem relógio)
+  useAoAbrirEVoltar(function(){ if(apiAtiva()) sincronizarDm(d, true).catch(function(){ /* sem servidor: segue com o que já está salvo */ }); }, [], 600000);
   var ds = useState(null), diaSel = ds[0], setDiaSel = ds[1], fs = useState({}), fechadas = fs[0], setFechadas = fs[1];   // fechadas: dias fechados (tudo começa aberto, como na Listagens de Montagem)
 
   // agendadas pela Tamara (lista de Revendedoras) que ainda não viraram atendimento: aparecem aqui como linhas virtuais

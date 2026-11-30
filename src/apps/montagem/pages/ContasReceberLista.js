@@ -22,6 +22,7 @@ import { SeletorPeriodo, faixaDe, CNPJ_LETRA } from "@/apps/montagem/pages/Conta
 import { comprovantesDosRecebidos } from "@/apps/montagem/domain/comprovantes-receber";
 import { CASAS_PIX, hojeIso, hojeYm, nomeMes } from "@/apps/montagem/domain/financeiro-familiar";
 import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
+import { abaVisivel, aoVoltarParaAba, useAoAbrirEVoltar } from "@/apps/montagem/lib/aba-visivel";
 import { novoPgId, pedidoDaConta, pagarPorRevendedora } from "@/apps/montagem/lib/pago-por-revendedora";
 import { BKC } from "@/apps/montagem/lib/format";
 import { use } from "@/apps/montagem/state/context";
@@ -84,16 +85,15 @@ function AbaCtaReceber(){
   var sca = useState({}), cache = sca[0], setCache = sca[1], pedidos = useRef({}), ref = useRef({k:"", v:{}});
   var se = useState("recebidas"), escopo = se[0], setEscopo = se[1], sv = useState("lista"), vista = sv[0], setVista = sv[1], sq = useState("n"), quem = sq[0], setQuem = sq[1], sfo = useState("t"), fOrigem = sfo[0], setFOrigem = sfo[1], sfd = useState(String(s.usuario)==="29" ? "f" : "t"), fDest = sfd[0], setFDest = sfd[1];
   var sp = useState({modo:"meses", filtra:true, atras:false, dDe:hojeYm()+"-01", dAte:hoje0, mDe:hojeYm(), mAte:hojeYm(), aDe:anoAtual, aAte:anoAtual}), per = sp[0], setPerRaw = sp[1];
-  var sg0 = useState(""), agr = sg0[0], setAgr = sg0[1], sgf = useState({}), grAb = sgf[0], setGrAb = sgf[1], sa = useState(null), aberta = sa[0], setAberta = sa[1], sbt = useState(""), buscaTxt = sbt[0], setBuscaTxt = sbt[1], sbu = useState(""), busca = sbu[0], setBusca = sbu[1];
+  var sg0 = useState(""), agr = sg0[0], setAgr = sg0[1], sgf = useState({}), grAb = sgf[0], setGrAb = sgf[1], sa = useState(null), aberta = sa[0], setAberta = sa[1], sbu = useState(""), busca = sbu[0], setBusca = sbu[1];   // o texto em digitação fica no campo (BuscaMini adiar), 30/11/2026
   var chavePref = "sorelly_cre_colunas_v3_"+(s.usuario || "x");
   var scp = useState(function(){ try{ var g = JSON.parse(localStorage.getItem(chavePref) || "null"); if(g && typeof g==="object") return g; }catch(x){} return {}; }), prefCols = scp[0], setPrefCols = scp[1];
   var porPag = 6000;   // SEM páginas e sem "Mostrar mais" embaixo (Marcus, 21/11/2026): a lista corre inteira, igual à Contas a pagar
-  useEffect(function(){ var t = setTimeout(function(){ setBusca(buscaTxt); }, 300); return function(){ clearTimeout(t); }; }, [buscaTxt]);   // eslint-disable-line react-hooks/exhaustive-deps -- espera parar de digitar (0,3 s) antes de procurar
-  var setPer = function(mudanca){ setPerRaw(function(o){ return Object.assign({}, o, mudanca); }); };
+  var setPer =function(mudanca){ setPerRaw(function(o){ return Object.assign({}, o, mudanca); }); };
   // PIX ANTES DO ACERTO (Marcus, 20/11/2026): lançado aqui, mostrado junto com os pagamentos da DevMaster; o acerto o usa como "já pago". Dados no servidor (/api/contas-receber/antecipados).
   var sant = useState({itens:[], destinos:{pessoas:[], contas:[]}, verFf:false, lido:false}), ant = sant[0], setAnt = sant[1], slan = useState(false), lancando = slan[0], setLancando = slan[1], scmp = useState(null), completando = scmp[0], setCompletando = scmp[1];
   var recarregarAnt = function(){ return chamar("GET", "/contas-receber/antecipados").then(function(d){ setAnt(Object.assign({}, d, {lido:true})); }).catch(function(){ setAnt(function(o){ return Object.assign({}, o, {lido:true, falhou:true}); }); }); };
-  useEffect(function(){ if(!apiAtiva()) return undefined; recarregarAnt(); var iv = setInterval(recarregarAnt, 30000), foco = function(){ if(!document.hidden) recarregarAnt(); }; document.addEventListener("visibilitychange", foco); return function(){ clearInterval(iv); document.removeEventListener("visibilitychange", foco); }; }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- lê ao abrir, a cada 30 s e quando a aba volta ao foco: Pix lançado por outra pessoa ou em outra aba aparece sozinho
+  useAoAbrirEVoltar(function(){ if(apiAtiva()) recarregarAnt(); }, []);   // lê ao abrir e quando a aba volta ao foco (30/11/2026: sem o relógio de 30 s): Pix lançado por outra pessoa ou em outra aba aparece ao voltar; o que se lança aqui relê na hora
   var anexarAnt = function(a, arq){ if(!arq) return; lerAnexo(arq).then(function(f){ return enviarAnexo(a.compModulo, f); }).then(function(sv){ return chamar("POST", "/contas-receber/antecipados", {acao:"anexar", id:a.id, key:sv.key, nome:arq.name, tipo:arq.type}); }).then(recarregarAnt).catch(function(x){ window.alert((x && x.message) || "Não consegui anexar o comprovante."); }); };
   // COMPROVANTE DO PAGAMENTO DA DEVMASTER (Marcus, 21/11/2026): botão Anexar na coluna Comp.; o arquivo sobe por /api/anexos e a ligação com a linha fica em /api/contas-receber/comprovantes
   var scm = useState({}), cmap = scm[0], setCmap = scm[1];
@@ -121,13 +121,16 @@ function AbaCtaReceber(){
   }, [chavesTxt]);   // eslint-disable-line react-hooks/exhaustive-deps
   // CRUZAMENTO COM A FAMÍLIA (Marcus, 21/11/2026): a DevMaster só diz "PIX - MARCUS HESS - PF"; a Família sabe a conta de verdade (Truck Plaza, Higor, Nubank...). O servidor liga cada título de Pix ao Pix da Família (revendedora, valor, data e sócio) e devolve só o nome da conta.
   var scz = useState({mapa:{}, sem:[], verFf:false, pronto:false, atualizando:false, geradoEm:""}), cz = scz[0], setCz = scz[1];
-  // o servidor lê a DevMaster desde 2025-01 e GRAVA o resultado (não lê de novo a cada vez): a tela pede o gravado e, enquanto o servidor atualiza, pergunta de novo a cada 5 s
+  // o servidor lê a DevMaster desde 2025-01 e GRAVA o resultado (não lê de novo a cada vez): a tela pede o gravado ao abrir e ao voltar para a aba.
+  // 30/11/2026: enquanto o servidor atualiza, pergunta de novo com espera crescente (5, 10, 20, 40, 60 s...), no máximo 8 vezes e só com a aba à vista; falhou: tenta mais UMA vez em 15 s
   useEffect(function(){
     if(!apiAtiva()) return undefined;
-    var vivo = true, tm = null;
-    var ler = function(){ chamar("GET", "/contas-receber/cruzamento").then(function(d){ if(!vivo) return; setCz({mapa:d.mapa || {}, sem:d.semTitulo || [], verFf:!!d.verFf, pronto:!!d.pronto, atualizando:!!d.atualizando, geradoEm:d.geradoEm || ""}); if(d.atualizando || !d.pronto) tm = setTimeout(ler, 5000); }).catch(function(){ if(vivo) tm = setTimeout(ler, 15000); }); };
+    var vivo = true, tm = null, esperas = 0;
+    var ler = function(tentativa){ if(tm){ clearTimeout(tm); tm = null; } chamar("GET", "/contas-receber/cruzamento").then(function(d){ if(!vivo) return; setCz({mapa:d.mapa || {}, sem:d.semTitulo || [], verFf:!!d.verFf, pronto:!!d.pronto, atualizando:!!d.atualizando, geradoEm:d.geradoEm || ""});
+      if((d.atualizando || !d.pronto) && esperas<8 && abaVisivel()) tm = setTimeout(ler, Math.min(5000*Math.pow(2, esperas++), 60000)); }).catch(function(){ if(vivo && !tentativa) tm = setTimeout(function(){ ler(true); }, 15000); }); };
     ler();
-    return function(){ vivo = false; if(tm) clearTimeout(tm); };
+    var desligar = aoVoltarParaAba(function(){ esperas = 0; ler(); });
+    return function(){ vivo = false; if(tm) clearTimeout(tm); desligar(); };
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- lê o cruzamento gravado ao abrir; o servidor o mantém em dia
   if(!apiAtiva()) return e(Pagina,null, e("p",{className:"rounded-lg bg-warning/15 px-3 py-2 text-center text-[13px] font-semibold text-warning"}, "Esta tela lê a DevMaster pelo servidor. Entre no sistema com o servidor ligado."));
   var lendo = chaves.filter(function(k){ return cache[k]==="lendo" || cache[k]===undefined; }).length, falhou = chaves.filter(function(k){ return typeof cache[k]==="string" && cache[k].indexOf("erro")===0; });
@@ -231,13 +234,13 @@ function AbaCtaReceber(){
       compNode:aberta.ant ? (aberta.ant.compKey ? e("button",{type:"button", onClick:function(){ abrirAnexo(aberta.ant.compKey).catch(function(){ window.alert("Não consegui abrir o comprovante."); }); }, className:"cursor-pointer underline hover:bg-white/10"}, "Ver") : botaoAnexarAnt(aberta.ant)) : null,
       completar:aberta.ant && aberta.ant.tipo==="pedido" && aberta.ant.pedidoDest ? function(){ setCompletando(aberta.ant); setAberta(null); } : null,
       apagar:aberta.ant && aberta.ant.fonte==="rcb" && !aberta.ant.uso ? function(){ apagarAnt(aberta.ant); } : null}), document.body),
-    completando && e(LancarPix,{key:"c"+completando.id, pedido:completando, destinos:ant.destinos, verFf:ant.verFf, fechar:function(){ setCompletando(null); }, depois:recarregarAnt, aoLancar:function(nome){ setEscopo("todas"); setBuscaTxt(nome); setBusca(nome); }}),
-    lancando && e(LancarPix,{destinos:ant.destinos, verFf:ant.verFf, fechar:function(){ setLancando(false); }, depois:recarregarAnt, aoLancar:function(nome){ setEscopo("todas"); setBuscaTxt(nome); setBusca(nome); }}),
-    pedAguard.length>0 && e("div",{role:"button", tabIndex:0, title:"Mostrar os recebimentos lançados aqui (os que esperam ficam como Aguardando recebimento)", onClick:function(){ setEscopo("todas"); setFOrigem("a"); setBuscaTxt(""); setBusca(""); }, className:"flex min-h-[22px] cursor-pointer items-center justify-center gap-2 border-b border-white/40 bg-[#3f6bb8] px-2 text-[11px] font-semibold text-white hover:brightness-110"}, pedAguard.length+(pedAguard.length===1 ? " recebimento aguardando" : " recebimentos aguardando")+" · o mais antigo "+(diasDe(pedAguard[pedAguard.length-1])<=0 ? "é de hoje" : diasDe(pedAguard[pedAguard.length-1])===1 ? "espera há 1 dia" : "espera há "+diasDe(pedAguard[pedAguard.length-1])+" dias")),   // padrao-ok: aviso de 11 px, mesma altura das barras do Financeiro
+    completando && e(LancarPix,{key:"c"+completando.id, pedido:completando, destinos:ant.destinos, verFf:ant.verFf, fechar:function(){ setCompletando(null); }, depois:recarregarAnt, aoLancar:function(nome){ setEscopo("todas"); setBusca(nome); }}),
+    lancando && e(LancarPix,{destinos:ant.destinos, verFf:ant.verFf, fechar:function(){ setLancando(false); }, depois:recarregarAnt, aoLancar:function(nome){ setEscopo("todas"); setBusca(nome); }}),
+    pedAguard.length>0 && e("div",{role:"button", tabIndex:0, title:"Mostrar os recebimentos lançados aqui (os que esperam ficam como Aguardando recebimento)", onClick:function(){ setEscopo("todas"); setFOrigem("a"); setBusca(""); }, className:"flex min-h-[22px] cursor-pointer items-center justify-center gap-2 border-b border-white/40 bg-[#3f6bb8] px-2 text-[11px] font-semibold text-white hover:brightness-110"}, pedAguard.length+(pedAguard.length===1 ? " recebimento aguardando" : " recebimentos aguardando")+" · o mais antigo "+(diasDe(pedAguard[pedAguard.length-1])<=0 ? "é de hoje" : diasDe(pedAguard[pedAguard.length-1])===1 ? "espera há 1 dia" : "espera há "+diasDe(pedAguard[pedAguard.length-1])+" dias")),   // padrao-ok: aviso de 11 px, mesma altura das barras do Financeiro
     e(BlocoPainel,{titulo:escopo==="receber" ? "Contas a receber" : escopo==="recebidas" ? "Contas recebidas" : "Contas a receber e recebidas", compacto:true},
       // BARRA EM FORMA DE TABELA, IGUAL À CONTAS A PAGAR (Marcus, 21/11/2026): cada controle numa célula com o título em cima; Buscar à esquerda (peças de components/planilha-cheia.js)
       e(BarraTabela,null,
-        e(CelulaBarra,{rotulo:"Buscar"}, e(BuscaMini,{larg:"w-44", valor:buscaTxt, aoMudar:setBuscaTxt, ph:"Nome, valor...", rotulo:"Buscar nas contas"})),
+        e(CelulaBarra,{rotulo:"Buscar"}, e(BuscaMini,{larg:"w-44", valor:busca, aoMudar:setBusca, adiar:300, ph:"Nome, valor...", rotulo:"Buscar nas contas"})),
         e(CelulaBarra,{rotulo:"Situação"}, e(CampoMini,{valor:escopo, aoMudar:function(k){ setEscopo(k); setPer({atras:k==="receber"}); }, rotulo:"Situação", ops:[["receber", "A receber"], ["recebidas", "Recebidas"], ["todas", "Todas"]]})),
         e(CelulaBarra,{rotulo:"Período"}, e(SeletorPeriodo,{anoAtual:anoAtual, anos:[], carr:{}, per:per, setPer:setPer, comAtraso:escopo==="todas"})),
         e(CelulaBarra,{rotulo:"Visão"}, e(CampoMini,{valor:vista, aoMudar:setVista, rotulo:"Visão", ops:[["lista", "Separado"], ["dia", "Total"]]})),

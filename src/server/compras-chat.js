@@ -21,11 +21,22 @@ async function garantirConvPessoal(cid) {
 export const convDoPedido = (id) => "compra_" + String(id).replace(/[^A-Za-z0-9_.:-]/g, "");
 
 // contato do chat de uma pessoa do sistema (pessoa_id), pela conta ATIVA dela. Mais de uma conta ativa com contatos diferentes = ambíguo: não entrega.
+// 30/11/2026 (desempenho): pessoa_id é inteiro; antes a comparação era pessoa_id::text = $1. Só casava o texto de um inteiro sem zero à esquerda,
+// então qualquer outro texto continua sem casar (e nem vai ao banco). Várias pessoas = UMA consulta (cidsDasPessoas).
+const PESSOA = /^(0|-?[1-9]\d{0,9})$/;
+const chavePessoa = (v) => { if (v == null || v === "") return null; const t = String(v); return PESSOA.test(t) && Math.abs(Number(t)) <= 2147483647 ? t : null; };
+async function cidsDasPessoas(lista) {   // Map(texto do id -> cid ou null)
+  const ids = [...new Set(lista.map(chavePessoa).filter(Boolean))], out = new Map();
+  if (!ids.length) return out;
+  const r = await consulta("select cid, pessoa_id from sorelly.conta where pessoa_id = any($1::int[]) and status = 'ativo'", [ids.map(Number)]);
+  const por = new Map(); r.rows.forEach((x) => { const k = String(x.pessoa_id); (por.get(k) || por.set(k, []).get(k)).push(x); });
+  ids.forEach((k) => { const cids = [...new Set((por.get(k) || []).map((x) => contatoDaConta({ cid: x.cid, pessoaId: x.pessoa_id })).filter(Boolean))]; out.set(k, cids.length === 1 ? cids[0] : null); });
+  return out;
+}
 export async function cidDaPessoa(pessoaId) {
-  if (pessoaId == null || pessoaId === "") return null;
-  const r = await consulta("select cid, pessoa_id from sorelly.conta where pessoa_id::text = $1 and status = 'ativo'", [String(pessoaId)]);
-  const cids = [...new Set(r.rows.map((x) => contatoDaConta({ cid: x.cid, pessoaId: x.pessoa_id })).filter(Boolean))];
-  return cids.length === 1 ? cids[0] : null;
+  const k = chavePessoa(pessoaId);
+  if (!k) return null;
+  return (await cidsDasPessoas([k])).get(k) ?? null;
 }
 
 async function lerPedidos() {
@@ -69,22 +80,32 @@ export async function entregarAvisos(ids) {
     for (const [pid, evs] of porPedido) { const p = alvo.find((x) => x.id === pid); out[pid] = { vinculo: p.solicitanteId != null, entregues: [], pendentes: evs.map((ev) => ev.aviso.aid), erro: "Chat indisponível" }; }
     return out;
   }
+  // 30/11/2026 (desempenho): o contato de cada pessoa sai de UMA consulta (antes era uma por pessoa, repetida a cada aviso) e a conversa pessoal é garantida uma vez por pessoa
+  const pedidoDe = new Map(), precisa = [];
+  alvo.forEach((p) => { if (!pedidoDe.has(p.id)) pedidoDe.set(p.id, p); });
   for (const [pid, evs] of porPedido) {
-    const p = alvo.find((x) => x.id === pid), sol = await cidDaPessoa(p.solicitanteId), r = { vinculo: !!sol, entregues: [], pendentes: [] };
+    precisa.push(pedidoDe.get(pid).solicitanteId);
+    evs.forEach((ev) => precisa.push(ev.aviso.porId));
+    evs.filter((ev) => !ja.has(ev.aviso.aid)).forEach((ev) => (ev.aviso.pessoas || []).forEach((x) => precisa.push(x)));
+  }
+  const cids = await cidsDasPessoas(precisa), cidDe = (x) => { const k = chavePessoa(x); return k ? (cids.get(k) ?? null) : null; };
+  const convsP = new Map(), convPessoalUmaVez = (cid) => { if (!convsP.has(cid)) convsP.set(cid, garantirConvPessoal(cid).catch((e) => { convsP.delete(cid); throw e; })); return convsP.get(cid); };
+  for (const [pid, evs] of porPedido) {
+    const p = pedidoDe.get(pid), sol = cidDe(p.solicitanteId), r = { vinculo: !!sol, entregues: [], pendentes: [] };
     out[pid] = r;
     const falta = evs.filter((ev) => !ja.has(ev.aviso.aid));
     evs.filter((ev) => ja.has(ev.aviso.aid)).forEach((ev) => r.entregues.push(ev.aviso.aid));
     if (!falta.length) continue;
     if (!sol) { falta.forEach((ev) => r.pendentes.push(ev.aviso.aid)); continue; }   // sem vínculo: o aviso fica no pedido, sinalizado
     try {
-      const quem = await Promise.all([...new Set(evs.map((ev) => ev.aviso.porId).filter((x) => x != null))].map(cidDaPessoa));
+      const quem = [...new Set(evs.map((ev) => ev.aviso.porId).filter((x) => x != null))].map(cidDe);
       await garantirConv(p, [sol, ...quem]);
       for (const ev of falta) {
         const t = Date.parse(String(ev.em).replace(" ", "T")) || Date.now();
         // avisos pessoais ANTES do grupo: se falharem, o aviso fica pendente e tenta de novo (o id fixo evita duplicar)
         for (const pid2 of (ev.aviso.pessoas || [])) {
-          const cidP = await cidDaPessoa(pid2); if (!cidP) continue;
-          const convP = await garantirConvPessoal(cidP);
+          const cidP = cidDe(pid2); if (!cidP) continue;
+          const convP = await convPessoalUmaVez(cidP);
           const dP = { id: ev.aviso.aid + "_" + cidP, de: "sistema", t, tipo: "sistema", aviso: true, texto: ev.aviso.texto, compra: { id: p.id, titulo: p.titulo }, status: "lido", reacoes: {}, mencoes: [] };
           await consulta("insert into sorelly.chat_msg (id, conv, de, t, dados) values ($1, $2, 'sistema', $3, $4) on conflict (id) do nothing", [dP.id, convP, t, dP]);
         }

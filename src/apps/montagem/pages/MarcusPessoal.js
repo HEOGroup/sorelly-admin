@@ -11,6 +11,7 @@ import { MoneyInput } from "@/apps/montagem/ui/input";
 import { Kanban } from "@/shared/kanban";
 import { tabelaMeses } from "@/apps/montagem/domain/resumo-financeiro";
 import { use } from "@/apps/montagem/state/context";
+import { aoVoltarParaAba } from "@/apps/montagem/lib/aba-visivel";
 import { e, useState, useEffect } from "@/shared/react";
 
 var pct = function(v){ return v==null ? "—" : v.toFixed(2).replace(".", ",")+"%"; };
@@ -240,7 +241,7 @@ function Dados(p){
 }
 
 // Faturado do ano atual vem do admin (Visão geral → Faturamento mês a mês): meses fechados = real; mês atual = faturado até agora (oficial do dia anterior + "Hoje").
-// Atualiza ao abrir e a cada 10 min enquanto a tela estiver aberta. Sem servidor, não roda sozinho com o sistema fechado: a primeira abertura do dia já traz o número novo.
+// Atualiza ao abrir, a cada mudança do estado e ao voltar para a aba (30/11/2026: sem o relógio de 10 min; a conta é local, não busca nada). Sem servidor, não roda sozinho com o sistema fechado: a primeira abertura do dia já traz o número novo.
 function useFaturadoAuto(adm){
   useEffect(function(){
     var rodar = function(){
@@ -250,7 +251,7 @@ function useFaturadoAuto(adm){
         sincronizarFaturado(linhas, new Date().toISOString());
       } catch(x){}
     };
-    rodar(); var id = setInterval(rodar, 600000); return function(){ clearInterval(id); };
+    rodar(); return aoVoltarParaAba(rodar);
   }, [adm]);
 }
 // cada tela é um item do menu lateral (modo Marcus); mesma casca para todas

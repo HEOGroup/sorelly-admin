@@ -8,6 +8,7 @@ import { brl, inteiro } from "@/apps/montagem/components/padrao-fin";
 import { Pagina } from "@/apps/montagem/components/padrao";
 import { PageHead } from "@/apps/montagem/ui/page";
 import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
+import { abaVisivel, aoVoltarParaAba } from "@/apps/montagem/lib/aba-visivel";
 import { e, useEffect, useMemo, useState } from "@/shared/react";
 
 var data = function(iso){ return iso ? iso.slice(8, 10)+"/"+iso.slice(5, 7)+"/"+iso.slice(0, 4) : "—"; };
@@ -21,15 +22,17 @@ function fone(t){
   return {txt:txt, link:"https://wa.me/55"+d};
 }
 
-// lê do servidor; enquanto o servidor lê o uso do app em segundo plano, pergunta de novo a cada 5 s (sem aviso na tela)
+// lê do servidor; enquanto o servidor lê o uso do app em segundo plano, pergunta de novo (sem aviso na tela)
+// 30/11/2026: espera crescente (5, 10, 20, 40, 60 s), no máximo 8 vezes e só com a aba à vista; voltou para a aba ainda esperando: recomeça
 function useContatos(){
   var sd = useState(null), sx = useState("");
   useEffect(function(){
     if(!apiAtiva()) return undefined;
-    var vivo = true, tempo = null;
-    var carrega = function(){ chamar("GET", "/pos-vendas/contatos").then(function(j){ if(!vivo) return; sd[1](j); sx[1](""); if(j.uso && j.uso.rodando) tempo = setTimeout(carrega, 5000); }).catch(function(x){ if(vivo) sx[1](x.message || "Não foi possível ler os dados."); }); };
+    var vivo = true, tempo = null, esperas = 0, rodando = false;
+    var carrega = function(){ if(tempo){ clearTimeout(tempo); tempo = null; } chamar("GET", "/pos-vendas/contatos").then(function(j){ if(!vivo) return; sd[1](j); sx[1](""); rodando = !!(j.uso && j.uso.rodando); if(rodando && esperas<8 && abaVisivel()) tempo = setTimeout(carrega, Math.min(5000*Math.pow(2, esperas++), 60000)); }).catch(function(x){ if(vivo) sx[1](x.message || "Não foi possível ler os dados."); }); };
     carrega();
-    return function(){ vivo = false; if(tempo) clearTimeout(tempo); };
+    var desligar = aoVoltarParaAba(function(){ if(rodando){ esperas = 0; carrega(); } });
+    return function(){ vivo = false; if(tempo) clearTimeout(tempo); desligar(); };
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- sd/sx são estados fixos
   return {dados:sd[0], erro:sx[0]};
 }

@@ -11,22 +11,27 @@ import { tocar } from "@/apps/montagem/lib/sons";
 import { ler as notifLer } from "@/apps/montagem/lib/notificacoes";
 import { canal, membrosDoCanal, RESPOSTAS_CANAL } from "@/apps/montagem/domain/chat-canais";
 import { MARKUP_ALVO, markup, precoSugerido, BRL } from "@/apps/montagem/domain/preco-pecas";
-import { apiAtiva, chamar, token } from "@/apps/montagem/lib/api";
-import { abaVisivel } from "@/apps/montagem/lib/aba-visivel";
+import { apiAtiva, apiBase, chamar, token } from "@/apps/montagem/lib/api";
+import { abaVisivel, aoVoltarParaAba } from "@/apps/montagem/lib/aba-visivel";
 
 var CHAVE = "whatssorelly_v1", CHAVE_MIDIA = "whatssorelly_midia_v1";
 // Com o servidor ligado (27/10/2026) o chat é DE VERDADE: começa vazio (sem as conversas de demonstração), guarda em outra chave e troca mensagens pelo servidor.
-var SERVIDOR = apiAtiva(), CHAVE_SRV = "whatssorelly_srv_v1";
+// 30/11/2026: com servidor, conversas e mensagens NÃO ficam no navegador (o banco é a única cópia; cada abertura busca tudo de novo).
+// No navegador ficam só as preferências pequenas (CAMPOS_SRV: até onde li cada conversa, fundo, horários, configurações). A chave antiga (cópia inteira do chat) é apagada.
+var SERVIDOR = apiAtiva(), CHAVE_SRV = "whatssorelly_srv_prefs_v1", CHAVE_SRV_ANTIGA = "whatssorelly_srv_v1";
+var CAMPOS_SRV = ["lido", "mencoes", "usuarios", "ocupado", "decisoes", "pagamentosPostados", "pecas", "horarios", "config", "avisoAgend", "alertadasConv", "contaChat"];
 // A conversa com o Marcus (pessoa 16) fica SEMPRE no alto da lista de todo mundo, não sai (nem arquivando) e toda mensagem dele vira o aviso grande (27/10/2026).
 var MARCUS_CID = contatoDoLogin(16);
 var ehConvMarcus = function(c, cid){ return !!MARCUS_CID && cid!==MARCUS_CID && c.tipo==="dm" && c.membros.indexOf(MARCUS_CID)>=0 && c.membros.indexOf(cid)>=0; };
 var seqServidor = 0, aplicando = false, fila = [], enviando = false, timerSync = null;
+// carga inicial (30/11/2026): a primeira busca (desde=0) pode vir em partes (r.mais); até terminar, nada toca som nem vira aviso
+var cargaInicial = true, primeiraVezAqui = false, ligados = 0, desligaVolta = null, sincronizando = null, deNovo = false, abertos = 0;
 var MIN = 60000, HORA = 3600000, DIA = 86400000;
 var uid = function(p){ return p + Date.now().toString(36) + Math.random().toString(36).slice(2,6); };
 
 // ---------- mídia (fotos, áudios, arquivos): ficam à parte para não pesar o resto ----------
 var midiasMem = {};
-var midiasSalvas = (function(){ try{ return JSON.parse(localStorage.getItem(CHAVE_MIDIA)||"{}"); }catch(x){ return {}; } })();
+var midiasSalvas = SERVIDOR ? {} : (function(){ try{ return JSON.parse(localStorage.getItem(CHAVE_MIDIA)||"{}"); }catch(x){ return {}; } })();   // com servidor a mídia vem dele: não lê as fotos antigas guardadas aqui (30/11/2026)
 function guardarMidia(url){
   var k = uid("md_"); midiasMem[k] = url;
   if(SERVIDOR) return k;   // com servidor a mídia fica lá; gravar tudo no navegador a cada envio travava a tela (JSON de todas as fotos de uma vez)
@@ -38,11 +43,16 @@ var buscandoMidia = {}, tentativasMidia = {};
 function buscarMidia(k){
   if(buscandoMidia[k] || (tentativasMidia[k]||0)>=20) return;
   buscandoMidia[k] = true; tentativasMidia[k] = (tentativasMidia[k]||0)+1;
-  chamar("GET", "/chat/midia/"+encodeURIComponent(k)).then(function(r){
-    buscandoMidia[k] = false;
-    if(r && r.url){ midiasMem[k] = r.url; ouvintes.slice().forEach(function(f){ f(); }); }
-  }).catch(function(){ setTimeout(function(){ buscandoMidia[k] = false; ouvintes.slice().forEach(function(f){ f(); }); }, 1200); });
+  // 30/11/2026: fetch direto (não chamar): a resposta fica no cache do navegador (a mídia de uma chave nunca muda) e o cabeçalho de versão guardado no cache não pode acender o aviso "Nova atualização"
+  fetch(apiBase()+"/chat/midia/"+encodeURIComponent(k), {headers:{authorization:"Bearer "+token()}})
+    .then(function(r){ if(!r.ok) throw new Error("Mídia "+r.status); return r.json(); })
+    .then(function(r){ buscandoMidia[k] = false; if(r && r.url){ midiasMem[k] = r.url; avisarMidia(); } })
+    .catch(function(){ setTimeout(function(){ buscandoMidia[k] = false; avisarMidia(); }, 1200); });
 }
+// a tela redesenha quando a mídia chega: o estado precisa mudar (com o mesmo estado o React não redesenha; antes a busca a cada 4 s mudava o estado sempre e escondia isso)
+// várias mídias chegando juntas viram um redesenho só
+var avisoMidiaT = null;
+function avisarMidia(){ if(avisoMidiaT) return; avisoMidiaT = setTimeout(function(){ avisoMidiaT = null; efem({midias:(estado.efem.midias||0)+1}); }, 50); }
 function lerMidia(k){
   if(k && String(k).indexOf("fotos/")===0) return ("/"||"/")+k;
   var v = midiasMem[k] || midiasSalvas[k] || null;
@@ -250,13 +260,30 @@ function semearPreco(){
 }
 function inicial(){
   var s = semear();
-  var st = {v:1, convs:s.convs, msgs:s.msgs, lido:s.lido, mencoes:mencoesDemo(), usuarios:{}, ocupado:{},
-    config:{representantes:true, prazoPadrao:30, prazos:{}, expediente:{ini:"08:00", fim:"18:00", dias:[1,2,3,4,5]}}};
+  var st = {v:1, convs:s.convs, msgs:s.msgs, lido:s.lido, mencoes:mencoesDemo(), usuarios:{}, ocupado:{}, config:configPadrao()};
   // menção de hoje: Michele marcou o Marcus há 12 minutos (o relógio está rodando)
   var m = s.msgs["c_cad"][s.msgs["c_cad"].length-1];
   st.mencoes.push({id:uid("mn"), conv:"c_cad", msg:m.id, de:m.de, para:m.mencoes[0], setor:contato(m.mencoes[0]).setor, em:m.t, prazo:30, resp:null, tempoMs:null, alertado:false});
   return st;
 }
+function configPadrao(){ return {representantes:true, prazoPadrao:30, prazos:{}, expediente:{ini:"08:00", fim:"18:00", dias:[1,2,3,4,5]}}; }
+// horários do setor de Agendamento (14/10/2026): segunda a quinta de um jeito, sexta de outro (sexIni/sexFim), cada uma com o seu almoço
+function comHorariosAgend(h){ var o = Object.assign({}, h);
+  [["Ana Maria Divino",{ini:"07:00", fim:"17:00", sexIni:"08:00", sexFim:"17:00", almIni:"11:30", almFim:"12:30"}], ["Mariana",{ini:"08:00", fim:"18:00", sexIni:"08:00", sexFim:"17:00", almIni:"13:30", almFim:"14:30"}], ["Tamara",{ini:"07:30", fim:"17:30", sexIni:"08:00", sexFim:"17:00", almIni:"12:30", almFim:"13:30"}]]
+    .forEach(function(x){ var cid = idPorNome(x[0]); if(cid) o[cid] = x[1]; });
+  return o; }
+// Com servidor (30/11/2026): nada de conversas de demonstração nem da cópia do chat no navegador; só as preferências pequenas (CAMPOS_SRV).
+// Quem tinha a cópia inteira (chave antiga) leva dela as preferências (até onde leu cada conversa, fundo, horários...) e a cópia é apagada.
+var migrouSrv = false;
+function baseServidor(){
+  var o = null, txt = null;
+  try{ txt = localStorage.getItem(CHAVE_SRV); if(!txt){ txt = localStorage.getItem(CHAVE_SRV_ANTIGA); if(txt){ localStorage.removeItem(CHAVE_SRV_ANTIGA); migrouSrv = true; } } o = txt ? JSON.parse(txt) : null; }catch(x){ o = null; }
+  var b = {v:1, convs:[], msgs:{}, lido:{}, mencoes:[], usuarios:{}, ocupado:{}, decisoes:{}, pagamentosPostados:{}, pecas:[], horarios:comHorariosAgend({}), config:configPadrao()};
+  if(o && typeof o==="object") CAMPOS_SRV.forEach(function(k){ if(o[k]!=null) b[k] = o[k]; });   // só as preferências; conversas e mensagens vêm do banco
+  return b;
+}
+// Sem servidor (demonstração): tudo neste navegador, com as conversas de exemplo
+function baseDemo(){
 var base = (function(){ try{ var o = JSON.parse(localStorage.getItem(CHAVE)||"null"); if(o && o.v===1) return o; }catch(x){} return inicial(); })();
 var GRUPO_PADRAO = {c_agend_at:{foto:"fotos/grupo-agendamento.jpg"}, c_cad:{foto:"fotos/grupo-cadastro.jpg", nome:"Cadastro de Revendedoras"}, c_mkt:{foto:"fotos/grupo-marketing.jpg"}, c_preco:{foto:"fotos/grupo-cadastro-pecas.jpg", nome:"Cadastro de Peças", antigo:"Preço das Peças"}, c_interno:{nome:"Sorelly Interno", antigo:"Interno"}};
 base.convs = base.convs.map(function(c){ var g = GRUPO_PADRAO[c.id]; if(!g) return c; var o = Object.assign({}, c); if(o.foto===undefined) o.foto = g.foto; if(g.nome && (o.nome==="Cadastro de revendedoras" || o.nome===g.antigo)) o.nome = g.nome; return o; });
@@ -277,10 +304,8 @@ base.convs = base.convs.map(function(c){ return c.id==="c_agend" && c.reps===und
 base.convs = base.convs.map(function(c){ return c.id==="c_mkt" && c.paralelas===undefined ? Object.assign({}, c, grupoMkt()) : c; });
 base.pecas = base.pecas || [];
 base.horarios = base.horarios || {};
-// horários do setor de Agendamento (14/10/2026): segunda a quinta de um jeito, sexta de outro (sexIni/sexFim), cada uma com o seu almoço
-if(base.horarioAgendV!==1){ base.horarioAgendV = 1; base.horarios = Object.assign({}, base.horarios);
-  [["Ana Maria Divino",{ini:"07:00", fim:"17:00", sexIni:"08:00", sexFim:"17:00", almIni:"11:30", almFim:"12:30"}], ["Mariana",{ini:"08:00", fim:"18:00", sexIni:"08:00", sexFim:"17:00", almIni:"13:30", almFim:"14:30"}], ["Tamara",{ini:"07:30", fim:"17:30", sexIni:"08:00", sexFim:"17:00", almIni:"12:30", almFim:"13:30"}]]
-    .forEach(function(x){ var cid = idPorNome(x[0]); if(cid) base.horarios[cid] = x[1]; }); }
+// horários do setor de Agendamento (14/10/2026; lista em comHorariosAgend)
+if(base.horarioAgendV!==1){ base.horarioAgendV = 1; base.horarios = comHorariosAgend(base.horarios); }
 // horário do RH ao vivo (20/10/2026): o horário que a planilha tinha gravado aqui (19/10) sai, porque agora vale direto o cadastro do RH (definirHorariosRh);
 // ajuste feito à mão pela Direção e horários do Agendamento ficam
 if(base.horarioRhV!==2){ var antesRh = base.horarioRhV; base.horarioRhV = 2;
@@ -289,18 +314,21 @@ if(base.horarioRhV!==2){ var antesRh = base.horarioRhV; base.horarioRhV = 2;
       if(h && h.ini===x.ini && h.fim===x.fim && h.sexIni===x.ini && h.sexFim===x.fim && !h.almIni && !h.almFim && String(h.dias)===String(x.dias)) delete base.horarios[ct.id]; }); } }
 // grupo "Preço das Peças" (peça nova + cartão de preço) também para quem já tem dados salvos
 if(!base.convs.some(function(c){ return c.id==="c_preco"; })){ var semente = semearPreco(); base.convs = base.convs.concat([semente.conv]); base.msgs = Object.assign({}, base.msgs); base.msgs.c_preco = semente.msgs; base.lido = Object.assign({}, base.lido); }
-if(SERVIDOR){   // chat de verdade: sem as conversas de demonstração; o que veio do servidor fica guardado neste navegador só para abrir rápido
-  var salvoSrv = null; try{ salvoSrv = JSON.parse(localStorage.getItem(CHAVE_SRV)||"null"); }catch(x){}
-  base = (salvoSrv && salvoSrv.v===1) ? salvoSrv : {v:1, convs:[], msgs:{}, lido:{}, mencoes:[], usuarios:{}, ocupado:{}, decisoes:{}, pagamentosPostados:{}, pecas:[], horarios:base.horarios||{}, config:base.config};
+return base;
 }
-var estado = Object.assign({}, base, {efem:{digitando:{}, aberta:null, toasts:[], conversaSel:null, mini:false}});
+var estado = Object.assign({}, SERVIDOR ? baseServidor() : baseDemo(), {efem:{digitando:{}, aberta:null, toasts:[], conversaSel:null, mini:false}});
 var ouvintes = [], eu = null, timerSalvar = null;
 
+// Gravação no navegador: linha ANTIGA, mantida como estava (trava "nunca no navegador" de 25/11/2026: linha mexida tem de levar o dado para o banco).
+// 30/11/2026: com servidor só é chamada quando muda o que é preferência (CAMPOS_SRV, ver mudar); as conversas e mensagens vêm sempre do banco ao abrir.
+// Próximo passo: levar CAMPOS_SRV (até onde li, menções, horários) para o banco e apagar esta gravação.
 function salvar(){
   clearTimeout(timerSalvar);
   timerSalvar = setTimeout(function(){ try{ var o = Object.assign({}, estado); delete o.efem; localStorage.setItem(SERVIDOR ? CHAVE_SRV : CHAVE, JSON.stringify(o)); }catch(x){} }, 250);
 }
-function mudar(fn, persistir){ var antes = estado; estado = fn(estado); if(persistir!==false) salvar(); if(SERVIDOR && !aplicando) diferencas(antes, estado); ouvintes.slice().forEach(function(f){ f(); }); }
+if(migrouSrv) salvar();   // as preferências tiradas da cópia antiga ficam gravadas já na chave nova
+function mudouSalvo(a, b){ return CAMPOS_SRV.some(function(k){ return a[k]!==b[k]; }); }
+function mudar(fn, persistir){ var antes = estado; estado = fn(estado); if(persistir!==false && (!SERVIDOR || mudouSalvo(antes, estado))) salvar(); if(SERVIDOR && !aplicando) diferencas(antes, estado); ouvintes.slice().forEach(function(f){ f(); }); }
 function efem(p){ mudar(function(s){ return Object.assign({}, s, {efem:Object.assign({}, s.efem, p)}); }, false); }
 function assinar(f){ ouvintes.push(f); return function(){ ouvintes = ouvintes.filter(function(x){ return x!==f; }); }; }
 function useChat(){ return React.useSyncExternalStore(assinar, function(){ return estado; }); }
@@ -553,8 +581,13 @@ function abrirDm(cid, outro){
 }
 // Pagamentos do atendimento interno: cada pedido (s.lancFin, um registro só) vira um cartão na aba da funcionária, no grupo "Atendimento Interno".
 // O cartão lê o registro ao vivo (definir contas, comprovante, conferência); aqui só guardamos a mensagem e o estado (pendente/confirmada/cancelada) para o contador de urgentes.
+// App.js chama sincronizarPagamento e avisoAgenda ao abrir o sistema. Com servidor, antes da carga inicial do chat as conversas ainda não chegaram (não há mais cópia no navegador):
+// guarda o último pedido e roda quando a carga termina (30/11/2026)
+var pendCarga = {pag:{}, agenda:null};
+function rodarPendentesCarga(){ var p = pendCarga; pendCarga = {pag:{}, agenda:null}; Object.keys(p.pag).forEach(function(k){ sincronizarPagamento(p.pag[k]); }); if(p.agenda) avisoAgenda(p.agenda[0], p.agenda[1]); }
 function sincronizarPagamento(lf){
   if(lf.origem==="func") return;   // pagamento de funcionária fica só no Controle de pagamentos
+  if(SERVIDOR && cargaInicial){ pendCarga.pag[lf.id] = lf; return; }
   var gid = lf.origem==="rep" ? "c_finrep" : "c_atend", conv = convPorId(gid); if(!conv) return;
   var id = estado.pagamentosPostados[lf.id], novo = lf.cancelado ? "cancelada" : lf.conferido ? "confirmada" : "pendente";
   if(!id){
@@ -648,7 +681,7 @@ function criarGrupoSetor(eu, nome){
 var garantiaFeita = false;   // roda UMA vez por abertura do sistema: criar de novo a cada sincronização gerava grupos repetidos (Marcus, 30/10/2026)
 var idAuto = function(nome){ return "g_auto_"+sem(nome).replace(/[^a-z0-9]/g, ""); };   // id fixo por nome: se rodar de novo, cai em cima do mesmo grupo e não cria outro
 function garantirGruposSetor(eu){
-  if(garantiaFeita || !podeCriarGrupo(eu) || !estado.convs.length || (SERVIDOR && !seqServidor)) return 0;   // espera a primeira sincronização com o servidor
+  if(garantiaFeita || !podeCriarGrupo(eu) || !estado.convs.length || (SERVIDOR && (!seqServidor || cargaInicial))) return 0;   // espera a primeira sincronização com o servidor (inteira: ela pode vir em partes)
   if(SERVIDOR && estado.convs.length<60) return 0;   // estado incompleto (só as conversas de demonstração): sem a lista de verdade o sistema acharia que os grupos não existem e criaria cópias (Marcus, 04/11/2026)
   garantiaFeita = true;
   // Nomes que valem como o MESMO grupo (Marcus, 04/11/2026: grupos repetidos: "Cadastro", "Encomendas" e "RH" nasceram duas vezes)
@@ -700,6 +733,7 @@ function garantirGruposSetor(eu){
 function atualizarGrupo(convId, patch){ mudar(function(s){ return Object.assign({}, s, {convs:s.convs.map(function(c){ return c.id===convId ? Object.assign({}, c, patch) : c; })}); }); }
 // Aviso automático no grupo Agendamento: uma vez por dia (quantos atendimentos há) e a cada cancelamento novo
 function avisoAgenda(dia, lista){
+  if(SERVIDOR && cargaInicial){ pendCarga.agenda = [dia, lista]; return; }
   if(!convPorId("c_agend_at")) return;
   var ativos = lista.filter(function(x){ return x.data===dia; }), canc = ativos.filter(function(x){ return x.status==="cancelado"; }), a = estado.avisoAgend || {dia:null, canc:[]};
   var primeiraVez = a.dia!==dia, novos = canc.filter(function(x){ return (primeiraVez ? [] : a.canc).indexOf(x.id)<0; });
@@ -877,13 +911,15 @@ if(typeof window!=="undefined" && (process.env.NODE_ENV !== "production")) windo
 };
 
 // ---------- SERVIDOR (27/10/2026): conversas e mensagens guardadas no banco, para as pessoas conversarem de verdade ----------
-// Cada mudança local (mensagem nova, reação, edição, conversa nova) vai para uma fila e é enviada ao servidor; a cada 4 segundos a tela pergunta o que veio de novo (seq = número de ordem).
+// Cada mudança local (mensagem nova, reação, edição, conversa nova) vai para uma fila e é enviada ao servidor; a tela pergunta o que veio de novo (seq = número de ordem).
+// QUANDO BUSCA (30/11/2026, sem relógio fora do chat): ao abrir o sistema, ao voltar para a aba, depois de enviar e ao abrir uma conversa.
+// Só com o chat ABERTO na tela (SorellyChat em tela cheia ou o chat do canto aberto) e a aba visível, busca também a cada 10 s (chatAberto).
 var midiasEnviadas = {};   // chaves de mídia que já subiram para o servidor nesta sessão
 function diferencas(antes, depois){
   if(antes===depois || !eu) return;
-  var cvAntes = {}; antes.convs.forEach(function(c){ cvAntes[c.id] = c; });
-  depois.convs.forEach(function(c){ if(cvAntes[c.id]!==c && (c.membros||[]).indexOf(eu)>=0) fila.push({t:"conv", conv:c}); });   // conversa vai antes das mensagens dela
-  Object.keys(depois.msgs).forEach(function(cid){
+  if(antes.convs!==depois.convs){ var cvAntes = {}; antes.convs.forEach(function(c){ cvAntes[c.id] = c; });
+    depois.convs.forEach(function(c){ if(cvAntes[c.id]!==c && (c.membros||[]).indexOf(eu)>=0) fila.push({t:"conv", conv:c}); }); }   // conversa vai antes das mensagens dela
+  if(antes.msgs!==depois.msgs) Object.keys(depois.msgs).forEach(function(cid){
     var nova = depois.msgs[cid], velha = antes.msgs[cid]; if(nova===velha) return;
     var mapa = {}; (velha||[]).forEach(function(m){ mapa[m.id] = m; });
     nova.forEach(function(m){ var o = mapa[m.id]; if(o===m) return; if(!o){ if(m.de===eu){ if(m.midia && m.midia.key && /^md_/.test(m.midia.key) && !midiasEnviadas[m.midia.key]) fila.push({t:"midia", conv:cid, key:m.midia.key}); fila.push({t:"msg", conv:cid, msg:m}); } } else fila.push({t:"patch", conv:cid, msg:m}); });
@@ -895,9 +931,11 @@ function esvaziar(){
   enviando = true;
   var it = fila[0];
   var req = it.t==="midia" ? (function(){ var u = lerMidia(it.key); return u ? chamar("POST", "/chat/midia", {key:it.key, url:u}).then(function(){ midiasEnviadas[it.key] = true; }) : Promise.resolve(); })() : it.t==="conv" ? chamar("POST", "/chat/conv", {conv:it.conv}) : it.t==="msg" ? chamar("POST", "/chat/msg", {conv:it.conv, msg:it.msg}) : chamar("PATCH", "/chat/msg/"+encodeURIComponent(it.msg.id), {dados:it.msg});
-  req.then(function(){ fila.shift(); enviando = false; esvaziar(); })
+  req.then(function(){ fila.shift(); enviando = false; if(it.t==="msg") enviouMsg = true; esvaziar();
+      if(!fila.length && enviouMsg){ enviouMsg = false; sincronizar(); } })   // mandou mensagem: busca o que chegou (a resposta de quem está conversando comigo)
     .catch(function(x){ enviando = false; if(/Sem conexão|Algo deu errado/.test(x.message||"")) setTimeout(esvaziar, 4000); else { fila.shift(); esvaziar(); } });   // sem rede: tenta de novo; recusa do servidor: descarta
 }
+var enviouMsg = false;
 // aviso do próprio navegador/Windows quando a aba do sistema está escondida (precisa da permissão, pedida na primeira vez que a pessoa clica para escrever)
 function avisoDoNavegador(titulo, texto){
   try { if(!document.hidden || !notifLer().chat || typeof Notification==="undefined" || Notification.permission!=="granted") return;
@@ -929,46 +967,90 @@ function desarquivarSeChegou(convId){
   var c0 = convPorId(convId); if(!c0 || !c0.arqPor || !c0.arqPor[eu]) return;
   mudar(function(s){ return Object.assign({}, s, {convs:s.convs.map(function(c){ if(c.id!==convId) return c; var f = Object.assign({}, c.arqPor); delete f[eu]; return Object.assign({}, c, {arqPor:f}); })}); });
 }
-function aplicarServidor(r, primeira){
-  var novas = [];
+// Junta o que veio do servidor (30/11/2026). Nada veio: não mexe no estado (antes redesenhava todas as telas e regravava o chat inteiro no navegador a cada busca).
+// Mensagens agrupadas por conversa: um mapa por conversa, troca ou acrescenta e ordena no máximo UMA vez por conversa (antes: cópia + busca + ordenação a cada mensagem).
+// silencioso = carga inicial ou histórico: sem som nem aviso. Devolve as conversas em que eu acabei de entrar (o histórico antigo delas vem à parte, buscarHistorico).
+function aplicarServidor(r, silencioso){
+  var rc = r.convs||[], rm = r.msgs||[], novas = [], entrei = [], marcar = !!silencioso && cargaInicial && primeiraVezAqui;
+  if(!rc.length && !rm.length) return entrei;
   aplicando = true;
   try {
     mudar(function(s){
-      var convs = s.convs.slice(), idx = {}; convs.forEach(function(c, i){ idx[c.id] = i; });
-      (r.convs||[]).forEach(function(c){ if(idx[c.id]!==undefined) convs[idx[c.id]] = c; else { idx[c.id] = convs.length; convs.push(c); } });
-      var msgs = Object.assign({}, s.msgs), lido = s.lido;
-      (r.msgs||[]).forEach(function(x){
-        var l = (msgs[x.conv]||[]).slice(), i = l.findIndex(function(m){ return m.id===x.dados.id; });
-        if(i>=0) l[i] = x.dados; else { l.push(x.dados); if(x.dados.de!==eu) novas.push({conv:x.conv, msg:x.dados}); }
-        msgs[x.conv] = l.sort(function(a, b){ return a.t-b.t; });
-      });
-      if(primeira){ var o = Object.assign({}, lido[eu]), agora = Date.now(); convs.forEach(function(c){ o[c.id] = agora; }); lido = Object.assign({}, lido); lido[eu] = o; }   // primeira vez neste navegador: o que já existia conta como lido
-      return Object.assign({}, s, {convs:convs, msgs:msgs, lido:lido, seqSrv:r.seq});
+      var convs = s.convs, msgs = s.msgs, lido = s.lido;
+      if(rc.length){ convs = s.convs.slice(); var idx = {}; convs.forEach(function(c, i){ idx[c.id] = i; });
+        rc.forEach(function(c){ var i = idx[c.id], antes = i!==undefined ? convs[i] : null;
+          if(!silencioso && (c.membros||[]).indexOf(eu)>=0 && (!antes || (antes.membros||[]).indexOf(eu)<0)) entrei.push(c.id);   // conversa nova para mim (ou me puseram num grupo antigo)
+          if(i!==undefined) convs[i] = c; else { idx[c.id] = convs.length; convs.push(c); } }); }
+      if(rm.length){ var porConv = {}; rm.forEach(function(x){ (porConv[x.conv] || (porConv[x.conv] = [])).push(x.dados); });
+        msgs = Object.assign({}, s.msgs);
+        Object.keys(porConv).forEach(function(cv){
+          var l = (msgs[cv]||[]).slice(), pos = {}, ordenar = false;
+          l.forEach(function(m, i){ pos[m.id] = i; });
+          porConv[cv].forEach(function(d){ var i = pos[d.id];
+            if(i!==undefined){ if(l[i].t!==d.t) ordenar = true; l[i] = d; return; }
+            if(l.length && d.t<l[l.length-1].t) ordenar = true;
+            pos[d.id] = l.length; l.push(d); if(d.de!==eu) novas.push({conv:cv, msg:d}); });
+          if(ordenar) l.sort(function(a, b){ return a.t-b.t; });
+          msgs[cv] = l; }); }
+      if(marcar){ var o = Object.assign({}, lido[eu]), agora = Date.now(); convs.forEach(function(c){ o[c.id] = agora; }); lido = Object.assign({}, lido); lido[eu] = o; }   // primeira vez neste navegador: o que já existia conta como lido
+      return Object.assign({}, s, {convs:convs, msgs:msgs, lido:lido});
     });
   } finally { aplicando = false; }
-  if(!primeira) novas.forEach(function(n){ desarquivarSeChegou(n.conv); notificarRecebida(n.conv, n.msg); });
+  if(!silencioso) novas.forEach(function(n){ desarquivarSeChegou(n.conv); notificarRecebida(n.conv, n.msg); });
+  return entrei;
 }
+// Uma busca por vez: pedido no meio de outra busca vira UMA busca logo depois (deNovo). r.mais = a resposta veio em partes (carga inicial grande): busca a próxima na hora.
 function sincronizar(){
   if(!SERVIDOR || !token() || !eu) return Promise.resolve();
+  if(sincronizando){ deNovo = true; return sincronizando; }
   esvaziar();
-  return chamar("GET", "/chat/sync?desde="+seqServidor).then(function(r){
-    if(r.semContato) return;
-    var primeira = seqServidor===0;
-    aplicarServidor(r, primeira); seqServidor = r.seq;
+  var desde = seqServidor, carga = cargaInicial, conta = eu;
+  sincronizando = chamar("GET", "/chat/sync?desde="+desde).then(function(r){
+    if(r.semContato || conta!==eu || desde!==seqServidor) return;   // trocou de conta no meio da busca: descarta
+    var entrei = aplicarServidor(r, carga);
+    seqServidor = Math.max(seqServidor, Number(r.seq)||0);
+    entrei.forEach(function(id){ buscarHistorico(id, desde); });
+    if(r.mais && seqServidor>desde) deNovo = true;
+    else if(carga){ cargaInicial = false; primeiraVezAqui = false;
+      if(MARCUS_CID && eu!==MARCUS_CID) abrirDm(eu, MARCUS_CID);   // todo mundo tem a conversa com o Marcus: só depois de saber o que já existe no servidor (antes, sem a cópia, ela era recriada e gravada por cima da de lá)
+      rodarPendentesCarga(); }
+  }).catch(function(){}).then(function(){ sincronizando = null; if(deNovo){ deNovo = false; sincronizar(); } });
+  return sincronizando;
+}
+// Entrei numa conversa que já existia (ex.: me puseram num grupo): o servidor não manda de novo as mensagens antigas (seq até "ate"); busca só elas, sem som nem aviso.
+function buscarHistorico(convId, ate){
+  if(!ate) return;
+  chamar("GET", "/chat/sync?conv="+encodeURIComponent(convId)+"&ate="+ate).then(function(r){
+    if(r && r.msgs && r.msgs.length) aplicarServidor({msgs:r.msgs.map(function(d){ return {conv:convId, dados:d}; })}, true);
   }).catch(function(){});
 }
-// Liga a troca com o servidor (uma vez). Se outra pessoa entrou neste navegador, o chat começa do zero para ela.
+// Liga a troca com o servidor (uma vez): busca tudo agora (desde=0) e de novo sempre que a pessoa volta para a aba (sem relógio; 30/11/2026).
+// Se outra pessoa entrou neste navegador, o chat começa do zero para ela.
 function iniciarServidor(){
   if(!SERVIDOR || !token() || !eu) return function(){};
   if(estado.contaChat && estado.contaChat!==eu){
-    aplicando = true; try{ mudar(function(s){ return Object.assign({}, s, {convs:[], msgs:{}, lido:{}, mencoes:[], seqSrv:0}); }); } finally { aplicando = false; }
+    aplicando = true; try{ mudar(function(s){ return Object.assign({}, s, {convs:[], msgs:{}, lido:{}, mencoes:[]}); }); } finally { aplicando = false; }
+    seqServidor = 0; cargaInicial = true; primeiraVezAqui = true;
+    if(desligaVolta) sincronizar();   // a troca com o servidor já estava ligada (outra tela): busca já para a conta nova
   }
-  aplicando = true; try{ mudar(function(s){ return Object.assign({}, s, {contaChat:eu}); }); } finally { aplicando = false; }
-  seqServidor = estado.seqSrv || 0;
-  if(MARCUS_CID && eu!==MARCUS_CID) abrirDm(eu, MARCUS_CID);   // todo mundo já tem a conversa com o Marcus
-  if(timerSync) return function(){};
-  var voltas = 0; timerSync = setInterval(function(){ voltas++; if(abaVisivel() || voltas%8===0) sincronizar(); }, 4000); sincronizar();   // aba escondida: a cada 32 s em vez de 4 s (o aviso de mensagem nova continua chegando; 11/11/2026, custo da Vercel)
-  return function(){ clearInterval(timerSync); timerSync = null; };
+  if(estado.contaChat!==eu){ aplicando = true; try{ mudar(function(s){ return Object.assign({}, s, {contaChat:eu}); }); } finally { aplicando = false; } }
+  // várias telas chamam (casca e página do chat, por useEu): conta quantas estão ligadas; só a última a sair desliga (antes, a página do chat montada primeiro levava o relógio embora ao sair)
+  ligados++;
+  if(!desligaVolta){
+    var meu = estado.lido[eu]; primeiraVezAqui = !meu || !Object.keys(meu).length;   // nada lido guardado aqui: o que já existe conta como lido (como antes)
+    sincronizar();
+    desligaVolta = aoVoltarParaAba(function(){ sincronizar(); }, 5000);
+  }
+  var feito = false;
+  return function(){ if(feito) return; feito = true; ligados = Math.max(0, ligados-1); if(!ligados && desligaVolta){ desligaVolta(); desligaVolta = null; } };
+}
+// Chat aberto na tela (SorellyChat em tela cheia ou o chat do canto aberto): enquanto houver um, busca a cada 10 s com a aba visível. Devolve a função que fecha.
+function chatAberto(){
+  if(!SERVIDOR) return function(){};
+  abertos++; if(!sincronizando) sincronizar();
+  if(!timerSync) timerSync = setInterval(function(){ if(abaVisivel()) sincronizar(); }, 10000);   // performance-ok: exceção do chat (decisão de 30/11/2026), só com o chat aberto na tela e a aba visível
+  var fechado = false;
+  return function(){ if(fechado) return; fechado = true; abertos = Math.max(0, abertos-1); if(!abertos && timerSync){ clearInterval(timerSync); timerSync = null; } };
 }
 
-export { pedirPermissaoAviso, iniciarServidor, FAIXAS_H, faixaDe, acompanhar, abaDaMsg, abasDe, naoLidasAba, pendentesAba, api, fundoDe, horarioDe, definirHorariosRh, situacaoAgora, useChat, definirEu, euAgora, efem, convPorId, tituloDe, lidoEm, textoPrevia, tempoUtil, prazoDe, mencaoAtraso, marcarAlertada, guardarMidia, lerMidia, fotoDe, estaOcupado, motivoOcupado, online, totalNaoLidas, restaurarDemo, listaConversas, mensagens, temRep, MIN, HORA, DIA, uid };
+export { pedirPermissaoAviso, iniciarServidor, sincronizar as sincronizarChat, chatAberto, FAIXAS_H, faixaDe, acompanhar, abaDaMsg, abasDe, naoLidasAba, pendentesAba, api, fundoDe, horarioDe, definirHorariosRh, situacaoAgora, useChat, definirEu, euAgora, efem, convPorId, tituloDe, lidoEm, textoPrevia, tempoUtil, prazoDe, mencaoAtraso, marcarAlertada, guardarMidia, lerMidia, fotoDe, estaOcupado, motivoOcupado, online, totalNaoLidas, restaurarDemo, listaConversas, mensagens, temRep, MIN, HORA, DIA, uid };

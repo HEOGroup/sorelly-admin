@@ -43,8 +43,12 @@ export async function versaoItens(modulo) {
 // o que mudou no último minuto. Mandar de novo não faz mal: o navegador compara pelo conteúdo e só aplica o que é diferente.
 export async function lerItens(modulo, desde) {
   await garantirTabela();
+  // 30/11/2026 (desempenho): o "ou" (seq > desde OR mudou no último minuto) não usava índice e lia o módulo inteiro. Agora são duas partes que
+  // não se repetem (seq > desde; seq <= desde e mudou no último minuto), cada uma pelo seu índice: (modulo, seq) e (modulo, atualizado_em). Mesmo resultado.
   const r = desde != null && desde > 0
-    ? await consulta("select chave, valor, seq from sorelly.estado_item where modulo = $1 and (seq > $2 or atualizado_em > now() - interval '1 minute')", [modulo, desde])
+    ? await consulta(`select chave, valor, seq from sorelly.estado_item where modulo = $1 and seq > $2
+        union all
+        select chave, valor, seq from sorelly.estado_item where modulo = $1 and seq <= $2 and atualizado_em > now() - interval '1 minute'`, [modulo, desde])
     : await consulta("select chave, valor, seq from sorelly.estado_item where modulo = $1", [modulo]);
   const conteudo = {}; let versao = desde || 0;
   r.rows.forEach((l) => { conteudo[l.chave] = l.valor; versao = Math.max(versao, Number(l.seq)); });
@@ -70,15 +74,26 @@ export async function lerPrefixos(modulo, prefixos) {
 export async function gravarItens(modulo, chaves, dono, por, cli) {
   await garantirTabela();
   const q = cli ? (sql, p) => cli.query(sql, p) : consulta;
-  let versao = 0;
+  // 30/11/2026 (desempenho): várias chaves num INSERT só (antes era um por chave; a rodada das fichas fazia até 400 idas ao banco).
+  // Mesma regra de antes: chave nova ganha seq da sequência; chave existente troca valor/dono/quem e ganha seq nova; a versão devolvida é a maior seq.
+  // Lotes de até 500 chaves ou ~8 MB de texto, para nenhuma consulta ficar enorme. Sem transação (cli), cada lote vale sozinho (antes, cada chave).
+  const lotes = [];
+  let atual = null;
   for (const [chave, valor] of Object.entries(chaves)) {
+    const t = JSON.stringify(valor === undefined ? null : valor), tam = t ? t.length : 0;
+    if (!atual || atual.chaves.length >= 500 || (atual.tam + tam > 8 * 1024 * 1024 && atual.chaves.length)) { atual = { chaves: [], valores: [], tam: 0 }; lotes.push(atual); }
+    atual.chaves.push(chave); atual.valores.push(t); atual.tam += tam;
+  }
+  let versao = 0;
+  for (const l of lotes) {
     const r = await q(
-      `insert into sorelly.estado_item (modulo, chave, valor, dono, atualizado_por) values ($1, $2, $3::jsonb, $4, $5)
+      `insert into sorelly.estado_item (modulo, chave, valor, dono, atualizado_por)
+       select $1, t.chave, t.valor::jsonb, $4, $5 from unnest($2::text[], $3::text[]) as t(chave, valor)
        on conflict (modulo, chave) do update set valor = excluded.valor, dono = excluded.dono, seq = nextval('sorelly.estado_item_seq'),
          atualizado_por = excluded.atualizado_por, atualizado_em = now()
        returning seq`,
-      [modulo, chave, JSON.stringify(valor === undefined ? null : valor), dono, String(por || "")]);
-    versao = Math.max(versao, Number(r.rows[0].seq));
+      [modulo, l.chaves, l.valores, dono, String(por || "")]);
+    r.rows.forEach((x) => { versao = Math.max(versao, Number(x.seq)); });
   }
   return versao;
 }

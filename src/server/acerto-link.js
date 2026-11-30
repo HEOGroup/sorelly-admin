@@ -2,6 +2,7 @@
 // O link é /f/<código> (acerto de uma data de pagamento) ou /f/cartao/<código> (listagem da Maquininha Banho de um mês).
 // O código fica em pf.tokensAcerto (gerado ao abrir "Enviar acerto ao fornecedor"); sem o código certo, nada abre.
 // A página mostra só o fechamento daquela data (ou as passadas daquele mês): nenhuma outra informação do sistema.
+import { bytesDoArquivo, ehLinkArquivo } from "./arquivos-modulo.js";
 import { consulta } from "@/server/db";
 import { gravarModulo } from "@/server/estado-modulo";
 import { diff } from "@/apps/montagem/lib/estado-patch";
@@ -51,7 +52,7 @@ const PAGINA_ERRO = (titulo, texto) => '<!doctype html><html lang="pt-BR"><head>
 export async function paginaAcerto(codigo, origem) {
   const pf = await lerPf(), chave = await chaveDoCodigo(pf, codigo);
   if (!chave || chave.indexOf("mq|") === 0) return null;
-  const comp = (l) => (l.arqKey || String(l.arqData || "").indexOf("data:") === 0) ? origem + "/f/" + codigo + "/c/" + l.id : "";
+  const comp = (l) => (l.arqKey || String(l.arqData || "").indexOf("data:") === 0 || ehLinkArquivo(l.arqData)) ? origem + "/f/" + codigo + "/c/" + l.id : "";   // arquivo em data URL ou link /api/arquivo (30/11/2026)
   return htmlExtrato(pf, chave, comp);
 }
 export async function paginaCartao(codigo) {
@@ -66,6 +67,8 @@ export async function comprovanteAcerto(codigo, id) {
   if (!chave || chave.indexOf("mq|") === 0) return null;
   const l = lancDaJanela(pf, chave).find((x) => String(x.id) === String(id));
   if (!l) return null;
+  // 30/11/2026: o arquivo do Pix pode estar no próprio lançamento (data URL antigo) ou fora do JSON (link /api/arquivo, src/server/arquivos-modulo.js)
+  if (ehLinkArquivo(l.arqData)) { const b = await bytesDoArquivo(l.arqData); return b ? { mime: b.mime, nome: l.arqNome || "comprovante", dados: b.bytes } : null; }
   let url = String(l.arqData || "").indexOf("data:") === 0 ? l.arqData : "", nome = l.arqNome || "comprovante";
   if (!url && l.arqKey) {
     await garantirTabelaAnexo();

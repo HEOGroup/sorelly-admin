@@ -1,21 +1,27 @@
 // Sorelly Admin · montagem — components/chat/chat-app.js
 // Junta lista + conversa (tela cheia ou compacta), o chat flutuante no canto e os avisos globais (menção, atraso, mensagem nova).
-import { FAIXAS_H, api, efem, definirEu, marcarAlertada, mencaoAtraso, tempoUtil, tituloDe, totalNaoLidas, useChat, convPorId, MIN, DIA, iniciarServidor } from "@/apps/montagem/domain/chat-store";
-import { contato, contatoDoLogin, ehDirecao } from "@/apps/montagem/domain/chat-contatos";
+import { api, chatAberto, efem, definirEu, marcarAlertada, mencaoAtraso, tempoUtil, totalNaoLidas, useChat, convPorId, MIN, DIA, iniciarServidor } from "@/apps/montagem/domain/chat-store";
+import { contato, contatoDoLogin } from "@/apps/montagem/domain/chat-contatos";
 import { tocar } from "@/apps/montagem/lib/sons";
 import { useNotif } from "@/apps/montagem/lib/notificacoes";
-import { ListaConversas, OURO, OURO_TXT } from "@/apps/montagem/components/chat/chat-lista";
-import { Conversa } from "@/apps/montagem/components/chat/chat-conversa";
-import { Avatar, LogoChat, Ph, TemaChatClaro, W, tempoCurto } from "@/apps/montagem/components/chat/chat-ui";
+import { Avatar, Carregando, LogoChat, Ph, TemaChatClaro, W, useRelogioVisivel } from "@/apps/montagem/components/chat/chat-ui";
 import { usePerfil } from "@/apps/montagem/lib/perfil";
-import { e, useEffect, useState } from "@/shared/react";
+import { React, e, useEffect, useState } from "@/shared/react";
 import { createPortal } from "react-dom";
+
+// 30/11/2026: a casca do sistema (App.js) usa deste arquivo só as peças leves (useEu, ChatGlobal, ChatMini, BadgeNaoLidas).
+// A lista e a conversa (a parte pesada do chat: lista, conversa, anexos, cartões, dados do grupo) baixam só quando o chat abre na tela.
+var ListaConversas = React.lazy(function(){ return import("@/apps/montagem/components/chat/chat-lista").then(function(m){ return {default:m.ListaConversas}; }); });
+var Conversa = React.lazy(function(){ return import("@/apps/montagem/components/chat/chat-conversa").then(function(m){ return {default:m.Conversa}; }); });
 
 // quem sou eu no chat: o contato ligado a quem entrou no sistema
 function useEu(idLogin){ var cid = contatoDoLogin(idLogin); useEffect(function(){ definirEu(cid); }, [cid]); definirEu(cid); useEffect(function(){ if(cid) return iniciarServidor(); return undefined; }, [cid]); return cid; }
+// Chat aberto na tela: enquanto a tela que chama estiver montada (e ativo não for false), o chat busca mensagens novas a cada 10 s com a aba visível (chat-store, chatAberto)
+function useChatAberto(ativo){ var liga = ativo!==false; useEffect(function(){ if(!liga) return undefined; return chatAberto(); }, [liga]); }
 
 function ChatApp(p){
   usePerfil();   // traz as fotos do perfil de todos e redesenha quando chegam
+  useRelogioVisivel(30000, true);   // tempos na tela ("sem resposta há 2 h", "visto por último") seguem andando com o chat aberto; antes andavam porque a busca a cada 4 s redesenhava tudo (30/11/2026)
   var st = useChat(), euReal = p.eu, vc = st.efem.verComo, leitura = !!(p.direcao && vc), eu = leitura ? vc : euReal;
   var sel = st.efem.conversaSel, existe = sel && st.convs.some(function(c){ return c.id===sel; });
   var voltar = function(){ efem({conversaSel:null}); };
@@ -23,6 +29,8 @@ function ChatApp(p){
   var lista = e(ListaConversas,{eu:eu, euReal:euReal, leitura:leitura, direcao:p.direcao, compacto:p.compacto, paginas:p.paginas, abrirCompleto:p.abrirCompleto, aoVoltarApp:p.aoVoltarApp, ajuda:p.ajuda});
   var conversa = existe ? e(Conversa,{key:sel+"|"+eu, convId:sel, eu:eu, leitura:leitura, direcao:p.direcao, onVoltar:voltar, compacto:p.compacto,
     extra:p.compacto && p.abrirCompleto ? e("button",{onClick:p.abrirCompleto, title:"Abrir em tela cheia", "aria-label":"Abrir em tela cheia", className:"grid size-9 place-items-center rounded-full hover:bg-white/10"}, e(Ph,{n:"arrows-out-simple", s:19, style:{color:W.sec}})) : null}) : null;
+  // lista e conversa chegam sob demanda (React.lazy): enquanto baixam (só na primeira vez), aparece o "Carregando…" do chat
+  lista = e(React.Suspense,{fallback:e(Carregando)}, lista); if(conversa) conversa = e(React.Suspense,{fallback:e(Carregando)}, conversa);
   if(p.compacto) return e("div",{className:"h-full min-h-0"}, conversa || lista);
   return e("div",{className:"flex h-full min-h-0 flex-col overflow-hidden", style:{background:W.fundo, border:"1px solid #d4a63a"}},
     e("div",{className:"flex min-h-0 flex-1 overflow-hidden"},
@@ -53,22 +61,22 @@ function CartaoAviso(p){
 // avisos globais: atraso de resposta, mensagens novas (toasts) — fica montado o tempo todo
 function ChatGlobal(p){
   var st = useChat(), eu = p.eu, nt = useNotif();
+  // menção atrasada: conta só local (nada vai ao servidor). O relógio roda só com menção para vigiar e com a aba visível; ao voltar para a aba confere na hora (30/11/2026)
+  var vigiar = !!eu && !!nt.chat && st.mencoes.some(function(m){ return m.para===eu && !m.resp && !m.alertado && Date.now()-m.em<=DIA; });
+  var tick = useRelogioVisivel(10000, vigiar);
   useEffect(function(){
-    if(!eu || !nt.chat) return;   // notificações do chat desligadas: nem aviso na tela nem som
-    var checar = function(){
-      var agora = Date.now();
-      st.mencoes.forEach(function(m){
-        if(m.para!==eu || m.resp || m.alertado || agora-m.em>DIA) return;
-        if(mencaoAtraso(m)){
-          marcarAlertada(m.id); tocar("atraso");
-          var t = {id:"at"+m.id, conv:m.conv, titulo:"Resposta atrasada", sub:contato(m.de).nome+" marcou você há "+Math.round(tempoUtil(m.em, agora, eu)/MIN)+" min (prazo "+m.prazo+" min)", atraso:true};
-          efem({toasts:st.efem.toasts.concat([t]).slice(-3)});
-        }
-      });
-    };
+    if(!vigiar) return;   // notificações do chat desligadas: nem aviso na tela nem som
+    var agora = Date.now();
+    st.mencoes.forEach(function(m){
+      if(m.para!==eu || m.resp || m.alertado || agora-m.em>DIA) return;
+      if(mencaoAtraso(m)){
+        marcarAlertada(m.id); tocar("atraso");
+        var t = {id:"at"+m.id, conv:m.conv, titulo:"Resposta atrasada", sub:contato(m.de).nome+" marcou você há "+Math.round(tempoUtil(m.em, agora, eu)/MIN)+" min (prazo "+m.prazo+" min)", atraso:true};
+        efem({toasts:st.efem.toasts.concat([t]).slice(-3)});
+      }
+    });
     // "Sem resposta há Xh" saiu (Marcus, 29/10/2026)
-    checar(); var t = setInterval(function(){ checar(); }, 10000); return function(){ clearInterval(t); };
-  }, [eu, st.mencoes, nt.chat]);
+  }, [tick, vigiar, eu, st.mencoes]);   // eslint-disable-line react-hooks/exhaustive-deps
   if(!st.efem.toasts.length || !eu || !nt.chat) return null;
   // Avisos de mensagem nova (Marcus, 29/10/2026): balão empilhado DENTRO da conversa, no alto à direita. Uma pilha por pessoa (máx. 2 pessoas, regra em chat-store.js); o X tira a mensagem de cima; "Fechar todas" limpa tudo; clicar abre a conversa.
   var tira = function(t){ efem({toasts:st.efem.toasts.filter(function(x){ return x.id!==t.id; })}); };
@@ -97,6 +105,7 @@ function ChatMini(p){
   var st = useChat(), eu = p.eu, aberto = st.efem.mini, nl = eu ? totalNaoLidas(eu) : 0;
   var alternar = function(v){ efem({mini:v}); try{ localStorage.setItem("whatssorelly_mini", v ? "1" : "0"); }catch(x){} };
   useEffect(function(){ try{ if(localStorage.getItem("whatssorelly_mini")==="1") efem({mini:true}); }catch(x){} }, []);
+  useChatAberto(!!aberto && !!eu);   // chat do canto aberto: busca mensagens novas a cada 10 s; fechado, só ao abrir o sistema, ao voltar para a aba e depois de enviar
   if(!eu) return null;
   return e("div",{className:"fixed bottom-4 right-4 z-[65]", "data-sem-clique":true},
     aberto && e("div",{className:"mb-3 flex h-[min(34rem,calc(100vh-7rem))] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl shadow-2xl", style:{border:"1px solid #d4a63a", background:W.painel}},
@@ -115,4 +124,4 @@ function BadgeNaoLidas(p){
     e("style",null, "@keyframes sorelly-pulso{0%{box-shadow:0 0 0 0 rgba(232,184,75,.9)}100%{box-shadow:0 0 0 14px rgba(232,184,75,0)}}"),
     nl>0 && e("span",{className:"absolute -right-1.5 -top-1.5 grid min-w-[18px] place-items-center rounded-full px-1 text-[11px] font-bold text-white", style:{background:"#ef4444", height:18}}, nl>99 ? "99+" : nl));
 }
-export { ChatApp, ChatMini, ChatGlobal, BadgeNaoLidas, useEu };
+export { ChatApp, ChatMini, ChatGlobal, BadgeNaoLidas, useEu, useChatAberto };

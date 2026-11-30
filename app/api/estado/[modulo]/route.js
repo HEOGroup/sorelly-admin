@@ -9,7 +9,7 @@ import { json, erro, rota, corpo, invalido } from "@/server/http";
 import { consulta } from "@/server/db";
 import { podeModulo } from "@/server/permissoes";
 import { donoDaChave, ehModuloItens, gravarItens, versaoItens, respostaItens } from "@/server/estado-itens";
-import { gravarModulo } from "@/server/estado-modulo";
+import { diferencaModulo, gravarModulo } from "@/server/estado-modulo";
 import { protegerSaldos } from "@/server/trava-saldos";
 import { protegerProducao } from "@/server/trava-producao";
 import { protegerStatusComprador } from "@/server/trava-status-comprador";
@@ -47,6 +47,8 @@ export const GET = rota(async (req, { eu, params, url }) => {
   const v = await consulta("select versao from sorelly.estado_modulo where modulo = $1", [modulo]);
   const versao = v.rows[0] ? v.rows[0].versao : 0;
   if (desde !== undefined && versao > 0 && versao === desde) return json({ modulo, versao, igual: true });
+  const dif = desde > 0 ? await diferencaModulo(modulo, desde, versao) : null;   // 30/11/2026: só as chaves que mudaram depois de `desde`
+  if (dif) return json({ modulo, ...dif });
   const r = await consulta("select conteudo, versao, atualizado_em from sorelly.estado_modulo where modulo = $1", [modulo]);
   const l = r.rows[0];
   return json({ modulo, versao: l ? l.versao : 0, conteudo: l ? l.conteudo : {}, atualizadoEm: l ? l.atualizado_em : null });
@@ -110,11 +112,12 @@ export const PUT = rota(async (req, { eu, params }) => {
   // Status comprador (30/11/2026): página desatualizada não apaga status que algum material ainda usa (vale para todos, inclusive a Diretoria)
   const ajustarCe = modulo === "ce" ? (guardado, novo) => { const n = protegerStatusComprador(guardado, novo); if (n) console.warn("[trava ce] gravação de " + eu.id + " tirava " + n + " status comprador em uso; devolvido(s)"); return novo; } : undefined;
   const ajustar2 = ajustar || ajustarCe;
-  const versao = b.patches ? await gravarModulo(modulo, b.patches, "patch", eu.id, ajustar2) : await gravarModulo(modulo, b.chaves, "chaves", eu.id, ajustar2);
+  const saida = {};   // 30/11/2026: chaves em que o servidor trocou arquivo (data URL) por link /api/arquivo/... voltam para a tela em `devolver`
+  const versao = b.patches ? await gravarModulo(modulo, b.patches, "patch", eu.id, ajustar2, saida) : await gravarModulo(modulo, b.chaves, "chaves", eu.id, ajustar2, saida);
   // AVISOS DAS COMPRAS NO SORELLYCHAT (18/11/2026, src/server/compras-chat.js): DEPOIS de gravar, entrega os avisos novos dos pedidos. Nunca duplica (id fixo) e
   // nunca desfaz a gravação: se o chat falhar, o pedido continua salvo e o aviso fica pendente (o pedido mostra "Tentar de novo").
   if (modulo === "ce" && ((b.patches && b.patches.pedidos) || (b.chaves && b.chaves.pedidos))) {
     try { await entregarAvisos(null); } catch (e) { console.warn("[compras-chat] " + (e && e.message)); }
   }
-  return json({ ok: true, versao });
+  return json(saida.devolver ? { ok: true, versao, devolver: saida.devolver } : { ok: true, versao });
 });

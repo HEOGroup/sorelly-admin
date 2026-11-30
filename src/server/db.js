@@ -9,13 +9,23 @@ const SIMULA = () => String(process.env.SIMULACAO_ACERTOS || "").trim() === "1";
 const ESCRITA = /^\s*(insert|update|delete|truncate|alter|create|drop|merge|copy|with\b[\s\S]*\b(insert|update|delete)\b)/i;
 const texto = (a) => (typeof a === "string" ? a : a && a.text) || "";
 
+// Conexão "pooled" do Neon (host com -pooler, PgBouncer): ele RECUSA o parâmetro statement_timeout na abertura ("unsupported startup parameter").
+const ehPooler = (url) => { try { return /-pooler\./i.test(new URL(url).hostname); } catch { return false; } };
+
+// 30/11/2026 (desempenho): espera de no máximo 10 s por uma conexão livre, conexão parada fecha em 10 s, consulta que passa de 25 s é cancelada
+// pelo banco (só na conexão direta; na pooled o PgBouncer não aceita o parâmetro). Erro numa conexão parada só é registrado: antes derrubava o servidor.
 function criar() {
   if (!process.env.DATABASE_URL) throw Object.assign(new Error("Falta a variável DATABASE_URL (veja .env.exemplo)."), { statusCode: 503 });
-  return new pg.Pool({
+  const p = new pg.Pool({
     connectionString: process.env.DATABASE_URL,
     max: 5,
     ssl: process.env.DATABASE_SSL === "false" ? false : { rejectUnauthorized: true },
+    connectionTimeoutMillis: 10000,
+    idleTimeoutMillis: 10000,
+    ...(ehPooler(process.env.DATABASE_URL) ? {} : { statement_timeout: 25000 }),
   });
+  p.on("error", (e) => console.error("[db] conexão parada caiu:", (e && e.message) || e));
+  return p;
 }
 
 // cliente de transação: COMMIT vira ROLLBACK

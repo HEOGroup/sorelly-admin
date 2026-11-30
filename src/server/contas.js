@@ -60,7 +60,11 @@ export async function contaPorIdentificador(texto) {
   if (t.includes("@")) return contaPorEmail(t);
   try { return (await consulta("select * from sorelly.conta where login = $1", [normalizarLogin(t)])).rows[0]; } catch (e) { return undefined; }
 }
-export const contaPorId = async (id) => (await consulta("select * from sorelly.conta where id::text = $1", [String(id)])).rows[0];
+// 30/11/2026: id comparado como uuid (o id::text não usava a chave primária) e sem a foto nem as senhas (o select * trazia a foto, ~110 KB).
+// Texto que não é uuid em minúsculas nunca casava: devolve vazio sem ir ao banco. (Hoje ninguém chama esta função.)
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const COLS_CONTA = "id, nome, email, status, perfil, setores, pessoa_id, aprovado_por, criado_em, atualizado_em, situacao, perfil_em, login, abas, ocultar, grupo, cid, rep_cod, rep_extra";
+export const contaPorId = async (id) => (UUID.test(String(id)) ? (await consulta(`select ${COLS_CONTA} from sorelly.conta where id = $1::uuid`, [String(id)])).rows[0] : undefined);
 
 // Limite simples de cadastros por endereço (memória do servidor): 5 por hora.
 const G = globalThis;

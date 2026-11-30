@@ -19,7 +19,7 @@ function avisarAbas(){ try{ if(window.BroadcastChannel){ var c = new BroadcastCh
 
 // sirene curta e forte, feita pelo próprio navegador
 function sirene(){
-  try{ var C = window.AudioContext || window.webkitAudioContext; if(!C) return; var ac = new C(), t0 = ac.currentTime;
+  try{ var ac = sons.contextoAudio(); if(!ac) return; var t0 = ac.currentTime;   // um contexto de áudio só para o sistema todo (30/11/2026)
     [[880,0,0.22],[1175,0.24,0.22],[880,0.48,0.22],[1175,0.72,0.22],[1568,0.96,0.5]].forEach(function(n){ var o = ac.createOscillator(), g = ac.createGain(); o.type = "square"; o.frequency.value = n[0]; o.connect(g); g.connect(ac.destination);
       var ini = t0+n[1]; g.gain.setValueAtTime(0.0001, ini); g.gain.exponentialRampToValueAtTime(0.6, ini+0.02); g.gain.exponentialRampToValueAtTime(0.0001, ini+n[2]); o.start(ini); o.stop(ini+n[2]+0.05); });
   }catch(x){}

@@ -8,8 +8,9 @@ import { AbasTela, Botao, Bloco, BlocoFiltros, H, Segmentado, brl, inteiro } fro
 import { Faixa, Indicador, Pagina } from "@/apps/montagem/components/padrao";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
+import { abaVisivel, aoVoltarParaAba } from "@/apps/montagem/lib/aba-visivel";
 import { PageHead } from "@/apps/montagem/ui/page";
-import { e, useEffect, useMemo, useState } from "@/shared/react";
+import { e, useEffect, useMemo, useRef, useState } from "@/shared/react";
 
 var hojeIso = function(){ var d = new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
 var maisDias = function(n){ var d = new Date(); d.setDate(d.getDate()+n); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
@@ -137,8 +138,11 @@ function RevendedorasTela(props){
   var sv = useState(null), vis = sv[0], setVis = sv[1], sr = useState(false), todasRep = sr[0], setTodasRep = sr[1], sgb = useState({}), grAb = sgb[0], setGrAb = sgb[1];
   var carrega = function(forcar){ setErro(""); chamar("GET", "/revendedoras"+(forcar ? "?atualizar=1" : "")).then(setDados).catch(function(x){ setErro(x.message); }); };
   useEffect(function(){ if(apiAtiva()) carrega(false); }, []);
-  // enquanto a carga dos brindes não termina, pergunta de novo a cada 4 segundos (a lista já aparece com vendas brutas)
-  useEffect(function(){ if(!dados || !dados.brinde || dados.brinde.pronto) return; var id = setTimeout(function(){ carrega(false); }, 4000); return function(){ clearTimeout(id); }; }, [dados]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // enquanto a carga dos brindes não termina, pergunta de novo com espera crescente (4, 8, 16, 32, 60 s), no máximo 8 vezes e só com a aba à vista (a lista já aparece com vendas brutas); voltou para a aba ainda esperando: recomeça (30/11/2026)
+  var esp = useRef({n:0, x:null}); esp.current.x = dados;
+  var espera = function(x){ return !!(x && x.brinde && !x.brinde.pronto); };
+  useEffect(function(){ if(!espera(dados)){ esp.current.n = 0; return; } if(esp.current.n>=8 || !abaVisivel()) return; var id = setTimeout(function(){ carrega(false); }, Math.min(4000*Math.pow(2, esp.current.n++), 60000)); return function(){ clearTimeout(id); }; }, [dados]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(function(){ return aoVoltarParaAba(function(){ if(espera(esp.current.x) && apiAtiva()){ esp.current.n = 0; carrega(false); } }); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   var base = useMemo(function(){ return dados ? dados.itens.map(function(r){
     var conds = (r.conds || []).map(function(c){ var it = (c.it || []).filter(function(i){ return IGNORAR.indexOf(i.g)<0; }); return {t:tipoCurto(c.t), p:c.p, v:c.v, d:c.d, e:c.e || "", it:it, soDisplay:c.t==="Expositor" && (c.it || []).length>0 && it.length===0}; }).filter(function(c){ return !c.soDisplay; });
     var expC = conds.filter(function(c){ return c.t==="Expositor"; }), its = [].concat.apply([], expC.map(function(c){ return c.it; })), un = its.reduce(function(a, i){ return a+i.q; }, 0);

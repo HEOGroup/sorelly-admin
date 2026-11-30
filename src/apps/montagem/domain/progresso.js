@@ -4,7 +4,7 @@
 // então fechar a aba ou o computador dormir não perde tempo.
 import { useSyncExternalStore, useEffect } from "react";
 import { apiAtiva, chamar, token } from "@/apps/montagem/lib/api";
-import { abaVisivel } from "@/apps/montagem/lib/aba-visivel";
+import { aoVoltarParaAba } from "@/apps/montagem/lib/aba-visivel";
 
 var CHAVE = "sorelly_progresso_v1";
 var MOTIVOS = [["fumar","Fumar"],["almocar","Almoçar"],["treinar","Treinar"],["parado","Parado"],["outro","Outro"]];
@@ -81,15 +81,16 @@ async function sincronizar(){
     srv.pronto = true;
     var mudou = {}, n = 0;
     Object.keys(estado.dias).forEach(function(k){ var c = "d"+k, j = json(estado.dias[k]); if(j!==srv.snaps[c]){ mudou[c] = estado.dias[k]; n++; } });
-    if(n){ var p = await chamar("PUT", "/estado/"+MOD, {chaves:mudou}); Object.keys(mudou).forEach(function(c){ srv.snaps[c] = json(mudou[c]); }); srv.versao = p.versao; }
+    // 30/11/2026: a versão da resposta só vale se ninguém gravou no meio (versão = a anterior + 1); senão a leitura seguinte parte da anterior e traz o que o outro computador gravou
+    if(n){ var antes = srv.versao, p = await chamar("PUT", "/estado/"+MOD, {chaves:mudou}); Object.keys(mudou).forEach(function(c){ srv.snaps[c] = json(mudou[c]); }); if(antes>0 && p.versao>antes+1) srv.de_novo = true; else srv.versao = p.versao; }
   } catch(x){ if(/não tem acesso|carga inicial/.test(x.message||"")) srv.bloqueado = true; }   // sem acesso: segue só neste navegador
   srv.ocupado = false;
   if(srv.de_novo){ srv.de_novo = false; setTimeout(sincronizar, 300); }
 }
-// use uma vez (no relógio do topo): busca ao entrar e a cada 20 s, e envia 1 s depois de cada mudança
+// use uma vez (no relógio do topo): busca ao entrar e ao voltar para a aba (30/11/2026: sem relógio), e envia 1 s depois de cada mudança
 function useSincronizarProgresso(){
   var s = useProgresso();
-  useEffect(function(){ sincronizar(); var iv = setInterval(function(){ if(abaVisivel()) sincronizar(); }, 20000); return function(){ clearInterval(iv); }; }, []);
+  useEffect(function(){ sincronizar(); return aoVoltarParaAba(sincronizar); }, []);
   useEffect(function(){ var t = setTimeout(sincronizar, 1000); return function(){ clearTimeout(t); }; }, [s]);
 }
 

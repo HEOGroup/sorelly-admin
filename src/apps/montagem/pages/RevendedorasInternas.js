@@ -14,6 +14,7 @@ import { FileiraCampos, TabelaCampos } from "@/apps/montagem/components/padrao-f
 import { PageHead } from "@/apps/montagem/ui/page";
 import { CampoDinheiro } from "@/apps/montagem/mobile/campos";
 import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
+import { useAoAbrirEVoltar } from "@/apps/montagem/lib/aba-visivel";
 import { e, useEffect, useState } from "@/shared/react";
 import React from "react";
 
@@ -625,9 +626,9 @@ function AbaRevendedorasInternas(){
     }).catch(function(x){ setMsgDm(x.message); }).finally(function(){ setBuscandoDm(false); });
   };
   var todas = s.revInternas || [];
-  // atualização automática: ao abrir a tela e a cada 10 minutos; quem virar vendedor Sorelly (02) na DevMaster entra sozinha na lista
+  // atualização automática: ao abrir a tela e ao voltar para a aba, no máximo uma vez a cada 10 minutos (30/11/2026: sem relógio); quem virar vendedor Sorelly (02) na DevMaster entra sozinha na lista
   var refDm = React.useRef(null); refDm.current = buscarDm;
-  useEffect(function(){ refDm.current(true); var t = setInterval(function(){ refDm.current(true); }, 600000); return function(){ clearInterval(t); }; }, []);
+  useAoAbrirEVoltar(function(){ refDm.current(true); }, [], 600000);
   var vs = useState("lista"), visao = vs[0], setVisao = vs[1];
   var h0 = parteData(hojeIso), ms = useState([h0.getFullYear(), h0.getMonth()]), mes = ms[0], setMes = ms[1], mg = useState([h0.getFullYear(), h0.getMonth()]), mesG = mg[0], setMesG = mg[1];
   var ds = useState(hojeIso), dia = ds[0], setDia = ds[1], ab = useState(null), aberto = ab[0], setAberto = ab[1];

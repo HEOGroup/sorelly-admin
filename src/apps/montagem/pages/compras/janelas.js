@@ -14,6 +14,7 @@ import { e, useEffect, useState } from "@/shared/react";
 import { FotoMaterial } from "@/apps/montagem/components/foto-material";
 import { EQUIPE } from "@/apps/montagem/domain/equipe";
 import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
+import { useAoAbrirEVoltar } from "@/apps/montagem/lib/aba-visivel";
 
 var CAMPO = INPUT+" h-8! w-full text-center text-[13px]!";
 var r2 = function(n){ return Math.round((n || 0)*100)/100; };
@@ -612,7 +613,8 @@ function Conversa(p){
   var c = p.c, ped = p.ped, st = useState(""), t = st[0], sv = useState({msgs:null, membros:[], erro:"", enviando:false}), v = sv[0], antigas = ped.mensagens || [];
   var api = apiAtiva();
   var ler = function(){ if(!api) return; chamar("GET", "/compras/conversa?pedido="+encodeURIComponent(ped.id)).then(function(r){ sv[1](function(o){ return Object.assign({}, o, {msgs:r.msgs || [], membros:r.membros || [], erro:""}); }); }).catch(function(x){ sv[1](function(o){ return Object.assign({}, o, {erro:x.message}); }); }); };
-  useEffect(function(){ ler(); var tm = setInterval(ler, 8000); return function(){ clearInterval(tm); }; }, [ped.id]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // 30/11/2026: sem relógio de 8 s. Lê ao abrir o pedido, ao voltar para a aba (no máximo uma vez a cada 5 s) e logo depois de enviar
+  useAoAbrirEVoltar(ler, [ped.id], 5000);
   var enviar = function(){
     var tx = t.trim(); if(!tx) return c.aviso("Escreva a mensagem.");
     if(!api){ if(c.exec({op:"pedido_msg", id:ped.id, texto:tx})) st[1](""); return; }   // sem servidor (demonstração): fica só no pedido, como antes

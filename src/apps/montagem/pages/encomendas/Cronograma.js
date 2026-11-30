@@ -9,8 +9,9 @@ import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { DIAS_CRONOGRAMA, MODULO_CRONOGRAMA, SITUACOES } from "@/apps/montagem/domain/cronograma-ranking";
 import { formatarReais } from "@/apps/montagem/domain/encomendas";
 import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
+import { useAoAbrirEVoltar } from "@/apps/montagem/lib/aba-visivel";
 import { useRanking } from "@/apps/montagem/pages/encomendas/Ranking";
-import { e, useEffect, useState } from "@/shared/react";
+import { e, useState } from "@/shared/react";
 
 var FUNDO = "!bg-[#0f1729] [&_tbody_tr:hover]:!bg-[#1e2d4c]";   // azul-marinho da Home do Financeiro familiar
 var SEMANA = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
@@ -19,7 +20,7 @@ var br = function(iso){ var t = String(iso || "").slice(0, 10).split("-"); retur
 var diaSemana = function(iso){ var t = iso.split("-"); return SEMANA[new Date(Number(t[0]), Number(t[1])-1, Number(t[2])).getDay()]; };
 var hojeIso = function(){ var d = new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2, "0")+"-"+String(d.getDate()).padStart(2, "0"); };
 
-// situação de cada dia: lê do servidor ao abrir e a cada 30 s; grava só a chave do dia que mudou
+// situação de cada dia: lê do servidor ao abrir e ao voltar para a aba (30/11/2026: sem relógio); grava só a chave do dia que mudou
 function useSituacao(){
   var st = useState({}), mapa = st[0], setMapa = st[1];
   var lerTudo = function(){
@@ -30,7 +31,7 @@ function useSituacao(){
       setMapa(function(a){ return Object.assign({}, a, novo); });
     }).catch(function(){});
   };
-  useEffect(function(){ lerTudo(); var t = setInterval(lerTudo, 30000); return function(){ clearInterval(t); }; }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  useAoAbrirEVoltar(lerTudo, []);
   var mudar = function(data, s){
     var v = {s:s, em:Date.now()}, ch = {}; ch["d"+data] = v;
     setMapa(function(a){ var n = Object.assign({}, a); n[data] = v; return n; });

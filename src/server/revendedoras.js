@@ -7,7 +7,7 @@
 //    Kit novo (criado 20 dias ou mais depois do principal) e Reposição / peças do próximo mês (criado antes de 20 dias). A funcionária vai poder corrigir o tipo (etapa 3).
 import { consultarTabela, todasAsPaginas } from "./devmaster2.js";
 import { consulta } from "./db.js";
-import { composicaoDoCliente, composicaoGeral, iniciarCargaBrindes, resumoVendas, situacaoBrindes, ultimasVendasDaMedia } from "./vendas-brinde.js";
+import { composicaoDoCliente, composicaoGeral, iniciarCargaBrindes, resumoVendas, situacaoBrindes, ultimasVendasDaMedia, versaoComposicao } from "./vendas-brinde.js";
 
 const TTL = 10 * 60 * 1000;
 const DIAS_JANELA = 90;   // devolução prevista para até 90 dias à frente
@@ -119,7 +119,7 @@ async function vendasDe(clientes) {
 // A primeira leva: revendedoras com condicional aberto e previsão em 2026. Cache de 10 minutos.
 // CÓPIA NO BANCO (Marcus, 24/11/2026: "por que demora tanto para carregar as revendedoras?"): montar a lista lê 2.000+ clientes na DevMaster (~21 s). A memória some a cada partida a frio do
 // servidor da Vercel, então a representante esperava esses 21 s. Agora a lista pronta também fica no banco; quem chega a frio lê a cópia (menos de 1 hora) em milissegundos, e o agendador
-// (/api/automatico/aquecer-revendedoras, a cada 10 minutos) refaz a lista e a cópia.
+// (/api/automatico/aquecer-revendedoras, a cada 10 minutos) refaz a lista e a cópia quando ela passa de 30 minutos (aquecerRevendedoras, 30/11/2026).
 const CHAVE_CACHE = "revs_base_v11", IDADE_MAX_CACHE = 60 * 60 * 1000;
 async function lerCopia() {
   try {
@@ -128,15 +128,25 @@ async function lerCopia() {
     return l && Number(l.idade) < IDADE_MAX_CACHE ? l.valor : null;
   } catch { return null; }
 }
+// 30/11/2026: o "create table" que rodava a cada gravação saiu (a tabela já existe; banco novo: banco/migracoes/2026-11-30-performance.sql)
 async function gravarCopia(dados) {
   try {
-    await consulta("create table if not exists sorelly.cache_servidor (chave text primary key, valor jsonb not null, em timestamptz not null default now())");
     await consulta("insert into sorelly.cache_servidor (chave, valor, em) values ($1, $2::jsonb, now()) on conflict (chave) do update set valor = excluded.valor, em = now()", [CHAVE_CACHE, JSON.stringify(dados)]);
   } catch { /* sem cópia: a próxima partida a frio monta de novo */ }
 }
+// promessa compartilhada (30/11/2026): quem chega enquanto a mesma leitura está em andamento espera ela, em vez de abrir outra (igual a listaAgenda)
+function umaVez(nome, fn) {
+  if (G[nome]) return G[nome];
+  const p = fn().finally(() => { if (G[nome] === p) G[nome] = null; });
+  G[nome] = p;
+  return p;
+}
 async function listaBase({ forcar = false } = {}) {
   if (!forcar && G.__sorellyRevs && G.__sorellyRevs.v === 11 && Date.now() - G.__sorellyRevs.em < TTL) return G.__sorellyRevs.dados;
-  if (!forcar) { const c = await lerCopia(); if (c && c.itens) { G.__sorellyRevs = { dados: c, em: Date.now(), v: 11 }; return c; } }
+  if (!forcar) { const c = await umaVez("__sorellyRevsCopiaPend", lerCopia); if (c && c.itens) { G.__sorellyRevs = { dados: c, em: Date.now(), v: 11 }; return c; } }
+  return umaVez("__sorellyRevsPend", montarBase);   // forçada ou sem cópia: uma montagem por vez (a DevMaster leva ~21 s)
+}
+async function montarBase() {
   const campos = ["afi_codigo", "afi_cliente", "afi_vendedor", "afi_data", "afi_xreposicao", "afi_prevdevol", "afi_qtditens", "afi_valormerc", "afi_obs"];
   const [c26, cExp, vend] = await Promise.all([
     todasAsPaginas("dmafi", { filtro: { afi_status: "A", afi_prevdevol: { between: ["2026-01-01T00:00:00", "2026-12-31T23:59:59"] } }, campos }),
@@ -156,7 +166,10 @@ async function listaBase({ forcar = false } = {}) {
   const tiposPor = new Map(codigos.map((k) => [k, tiposDasCondicionais(porCliente.get(k))]));
   const expCods = [], comExp = [];
   codigos.forEach((k) => { const tp = tiposPor.get(k); let tem = false; porCliente.get(k).forEach((x) => { if (tp.get(x.afi_codigo) === "Expositor") { expCods.push(x.afi_codigo); tem = true; } }); if (tem) comExp.push(k); });
-  const [itensExp, vendas] = await Promise.all([itensDeExpositor(expCods), vendasDe(codigos)]);
+  // 30/11/2026 (desempenho): com a carga dos brindes pronta, listaRevendedoras troca as vendas de cada revendedora pelas do banco (sem brinde). Ler as vendas
+  // de 2.000+ clientes na DevMaster (vendasDe) era jogado fora: agora só lê quando a carga ainda não está pronta.
+  const brindesProntos = (await situacaoBrindes()).pronto;
+  const [itensExp, vendas] = await Promise.all([itensDeExpositor(expCods), brindesProntos ? Promise.resolve(null) : vendasDe(codigos)]);
   const itens = codigos.map((cod) => {
     const lista = porCliente.get(cod), tipos = tiposPor.get(cod), rep = representanteDe(lista), p = pessoas.get(cod) || {}, m = mun.get(String(p.aam_municipio || "")) || {};
     // conds: cada condicional aberto, compacto (t = tipo, p = peças, v = valor, d = previsão de devolução (vazio = sem previsão ou expositor), e = emissão, it = modelos do expositor)
@@ -164,7 +177,8 @@ async function listaBase({ forcar = false } = {}) {
     const item = { cod, repCod: rep, representante: rep ? (vend.get(rep) || rep) : "Sem representante", nome: nomeNormal(p.aam_nome), cidade: m.nome || "", uf: m.uf || String(p.aam_estado || "").toUpperCase(),
       celular: p.aam_celular || p.aam_whatsapp || "", situacao: p.aam_situacao === "A" ? "Ativa" : p.aam_situacao === "B" ? "Bloqueada" : "Inativa", conds,
       nasc: p.aam_pessoa === "J" ? "" : String(p.aam_nascimento || "").slice(0, 10), cadastro: String(p.aam_datacadastro || "").slice(0, 10), email: String(p.aam_email || "").toLowerCase(), instagram: p.aam_instagram || "", bairro: nomeNormal(p.aam_bairro), cep: p.aam_cep || "", app: p.aam_xenviaapp === "S" };
-    if (vendas.has(cod)) { item.vendas = vendas.get(cod).v; item.vm = vendas.get(cod).m; }
+    if (!vendas) { item.vendas = []; item.vm = {}; }   // a carga dos brindes preenche (listaRevendedoras)
+    else if (vendas.has(cod)) { item.vendas = vendas.get(cod).v; item.vm = vendas.get(cod).m; }
     return item;
   }).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
   const dados = { geradoEm: new Date().toISOString(), total: itens.length, itens };
@@ -174,14 +188,52 @@ async function listaBase({ forcar = false } = {}) {
 }
 
 // Lista final: base da DevMaster + vendas SEM brinde de 2026 (banco). Enquanto a carga dos brindes não termina, vão as vendas brutas e o aviso "brinde.pronto = false".
+// 30/11/2026 (desempenho): a junção com as vendas (composicaoGeral + resumoVendas: duas leituras da venda_composicao inteira, 22 mil linhas) era refeita
+// em TODA chamada, mesmo com a lista em cache. Agora fica guardada enquanto não mudam a lista base (geradoEm) nem a carga das vendas
+// (venda_composicao_estado.concluida_em), no máximo 20 minutos (a média depende do dia de hoje). Chamadas juntas esperam a mesma conta.
+// Os itens guardados são compartilhados entre as chamadas (como já eram os da lista base): quem usa não pode alterá-los.
+const VALE_JUNCAO = 20 * 60 * 1000;
 export async function listaRevendedoras({ forcar = false } = {}) {
   const base = await listaBase({ forcar });
   const st = await situacaoBrindes();
   iniciarCargaBrindes({ forcar });
   if (!st.pronto) return Object.assign({}, base, { brinde: st });
-  const comp = await composicaoGeral();
-  const itens = base.itens.map((i) => { const c = comp.get(i.cod); return Object.assign({}, i, { vendas: c ? c.v : [], vm: c ? c.vm : {}, bm: c ? c.bm : {}, tm: c ? c.tm : {}, nm: c ? c.nm : {}, am: c ? c.am : {}, liquida: true }); });
-  return Object.assign({}, base, { itens, vendasMes: await resumoVendas(), brinde: await situacaoBrindes() });
+  const marca = await versaoComposicao(), chave = marca ? base.geradoEm + "|" + base.total + "|" + marca : null;
+  const c = G.__sorellyRevsJuncao;
+  let j = !forcar && chave && c && c.chave === chave && Date.now() - c.em < VALE_JUNCAO ? c.v : null;
+  if (!j) {
+    const pend = G.__sorellyRevsJuncaoPend;
+    if (chave && pend && pend.chave === chave) j = await pend.p;   // a mesma conta já está sendo feita
+    else {
+      const p = (async () => {
+        const comp = await composicaoGeral();
+        const itens = base.itens.map((i) => { const x = comp.get(i.cod); return Object.assign({}, i, { vendas: x ? x.v : [], vm: x ? x.vm : {}, bm: x ? x.bm : {}, tm: x ? x.tm : {}, nm: x ? x.nm : {}, am: x ? x.am : {}, liquida: true }); });
+        const v = { itens, vendasMes: await resumoVendas() };
+        if (chave) G.__sorellyRevsJuncao = { chave, v, em: Date.now() };
+        return v;
+      })();
+      G.__sorellyRevsJuncaoPend = { chave, p };
+      try { j = await p; } finally { if (G.__sorellyRevsJuncaoPend && G.__sorellyRevsJuncaoPend.p === p) G.__sorellyRevsJuncaoPend = null; }
+    }
+  }
+  return Object.assign({}, base, { itens: j.itens, vendasMes: j.vendasMes, brinde: await situacaoBrindes() });
+}
+
+// AGENDADOR (/api/automatico/aquecer-revendedoras, a cada 10 minutos). 30/11/2026 (desempenho): antes refazia a lista na DevMaster (~21 s) a cada chamada.
+// Agora só refaz quando a cópia do banco tem mais de 30 minutos (a cópia vale 1 hora para quem chega a frio). A carga dos brindes segue a regra de sempre
+// (roda se a última tem mais de 20 minutos), sem ser forçada. forcar = refaz agora (Diretoria).
+const IDADE_REFAZER = 30 * 60 * 1000;
+export async function aquecerRevendedoras({ forcar = false } = {}) {
+  let idade = null, total = null;
+  try {
+    const r = await consulta("select extract(epoch from now() - em) * 1000 as idade, (valor->>'total')::int as total from sorelly.cache_servidor where chave = $1", [CHAVE_CACHE]);
+    if (r.rows[0]) { idade = Number(r.rows[0].idade); total = r.rows[0].total; }
+  } catch { /* sem cópia: refaz */ }
+  await situacaoBrindes();   // lê do banco se já houve carga (servidor novo)
+  iniciarCargaBrindes();
+  if (!forcar && idade !== null && idade < IDADE_REFAZER) return { refez: false, revendedoras: total, idadeCopiaS: Math.round(idade / 1000) };
+  const d = await listaBase({ forcar: true });
+  return { refez: true, revendedoras: d.itens.length };
 }
 
 // Ficha: cadastro + todas as condicionais abertas (da última para a primeira), com o tipo de cada uma.

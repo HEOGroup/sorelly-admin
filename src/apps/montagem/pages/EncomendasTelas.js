@@ -11,6 +11,7 @@ import { AbaErRegras } from "@/apps/montagem/pages/encomendas/Regras";
 import { useEr } from "@/apps/montagem/pages/encomendas/visual";
 import { Selo, Vazio } from "@/apps/montagem/pages/compras/visualCompras";
 import { avancarPedido } from "@/apps/montagem/pages/encomendas/Quadro";
+import { abaVisivel } from "@/apps/montagem/lib/aba-visivel";
 import { PageHead } from "@/apps/montagem/ui/page";
 import { e, useEffect, useState } from "@/shared/react";
 
@@ -21,7 +22,7 @@ var BTN_MINI = "h-6 rounded border border-border px-2 text-[12px] hover:bg-white
 // ---------- Ida na empresa ----------
 function AbaEncIda(){
   var E = useEr(), er = E.er, cfg = E.cfg, md = useState(null), tk = useState(0), lim = cfg.reposicao.minutosEscolha;
-  useEffect(function(){ var t = setInterval(function(){ tk[1](function(n){ return n+1; }); }, 30000); return function(){ clearInterval(t); }; }, []);
+  useEffect(function(){ var t = setInterval(function(){ if(abaVisivel()) tk[1](function(n){ return n+1; }); }, 30000); return function(){ clearInterval(t); }; }, []);   // performance-ok: só o cronômetro da tela (não busca nada); aba escondida não redesenha
   var agora = agoraSP(), hoje = hojeSP(), ir = function(m){ md[1](m); };
   var todos = er.pedidos.filter(function(x){ return x.tipo==="reposicao" && x.canal==="empresa"; });
   var abertos = todos.filter(function(x){ return !FINAIS[x.status]; }).sort(function(a, b){ return String(a.dataAgendada || "9")+(a.hora || "")<String(b.dataAgendada || "9")+(b.hora || "") ? -1 : 1; });

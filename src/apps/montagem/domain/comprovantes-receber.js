@@ -3,11 +3,12 @@
 // o mesmo pagamento aparece na Contas a receber (DevMaster, uma linha por título). Esta função liga um ao outro: mesma revendedora (nome parecido), mesmo valor, data até 3 dias de diferença.
 // Regra de segurança (a mesma da importação para o Financeiro familiar): só liga quando o par é ÚNICO dos dois lados; qualquer dúvida fica sem comprovante. Função pura: não lê banco e não grava nada.
 import { nomeParecido } from "./pix-adiantados.js";
+import { ehLinkArquivo, mimeDoArquivo } from "../lib/arquivo.js";
 
 var r2 = function(v){ return Math.round((Number(v)||0)*100)/100; };
 var diaDe = function(ts){ return new Date(Number(ts) - 3*3600*1000).toISOString().slice(0, 10); };   // dia em São Paulo (UTC−3)
 var dias = function(a, b){ return Math.round((new Date(a+"T12:00:00Z") - new Date(b+"T12:00:00Z"))/86400000); };
-var temArquivo = function(c){ return !!c && typeof c.url==="string" && /^data:(image\/(jpeg|png|webp)|application\/pdf);base64,/.test(c.url); };
+var temArquivo = function(c){ return !!c && typeof c.url==="string" && (/^data:(image\/(jpeg|png|webp)|application\/pdf);base64,/.test(c.url) || (ehLinkArquivo(c.url) && /^(image\/(jpeg|png|webp)|application\/pdf)$/.test(mimeDoArquivo(c.url)))); };   // 30/11/2026: ou o link /api/arquivo/... do mesmo tipo (lib/arquivo.js)
 
 // titulos = linhas da DevMaster ({id, rev, valor, d, forma, nao}); lancFin = s.lancFin (lista de acertos enviados). opc.tolerancia = dias (padrão 3).
 // Devolve {mapa: {idDoTitulo: {nome, url}}, ambiguos: N}

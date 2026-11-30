@@ -10,7 +10,7 @@ import { e, useEffect, useRef, useState } from "@/shared/react";
 
 function tocarAlerta(){
   if(sons.config().mudo) return;   // botão "Som" do menu da conta
-  try{ var C = window.AudioContext || window.webkitAudioContext; if(!C) return; var ac = new C(), t0 = ac.currentTime;
+  try{ var ac = sons.contextoAudio(); if(!ac) return; var t0 = ac.currentTime;   // um contexto de áudio só para o sistema todo (30/11/2026)
     [[988,0,0.28],[1319,0.3,0.28],[1760,0.6,0.5]].forEach(function(n){ var o = ac.createOscillator(), g = ac.createGain(); o.type = "square"; o.frequency.value = n[0]; o.connect(g); g.connect(ac.destination);
       var ini = t0+n[1]; g.gain.setValueAtTime(0.0001, ini); g.gain.exponentialRampToValueAtTime(0.35, ini+0.02); g.gain.exponentialRampToValueAtTime(0.0001, ini+n[2]); o.start(ini); o.stop(ini+n[2]+0.05); });
   }catch(x){}
@@ -23,7 +23,8 @@ function lembrarLido(chave){ if(!chave) return; try { var l = lidosNoNavegador()
 function AvisoAlertas(p){
   var cx = use(), s = cx.state, d = cx.dispatch;
   var nt = useNotif();   // notificações do admin desligadas: sem aviso na tela e sem som
-  var pend = (s.alertas||[]).filter(function(a){ return (a.para||[]).indexOf(s.usuario)>=0 && (a.lidoPor||[]).indexOf(s.usuario)<0 && !(a.chave && lidosNoNavegador().indexOf(a.chave)>=0); });
+  var lidos = null, jaLido = function(ch){ if(lidos===null) lidos = lidosNoNavegador(); return lidos.indexOf(ch)>=0; };   // lê a lista do navegador uma vez por desenho, e só se precisar (30/11/2026: antes lia uma vez por alerta)
+  var pend = (s.alertas||[]).filter(function(a){ return (a.para||[]).indexOf(s.usuario)>=0 && (a.lidoPor||[]).indexOf(s.usuario)<0 && !(a.chave && jaLido(a.chave)); });
   var ref = useRef({usuario:null, n:null}), oc = useState({}), ocultos = oc[0], setOcultos = oc[1];
   // some sozinho depois de um tempo (continua pendente: volta a aparecer ao recarregar até a pessoa dar "Entendi")
   useEffect(function(){ var ts = pend.filter(function(a){ return !ocultos[a.id]; }).map(function(a){ return setTimeout(function(){ setOcultos(function(o){ var n = Object.assign({}, o); n[a.id] = true; return n; }); }, 25000); }); return function(){ ts.forEach(clearTimeout); }; }, [pend.map(function(a){ return a.id; }).join(",")]);

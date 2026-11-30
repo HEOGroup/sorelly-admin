@@ -61,12 +61,23 @@ async function desfazerLancamentos(ids, cod) {
 }
 
 // leitura: só os pedidos dos kits dela
+// 30/11/2026 (desempenho): o módulo pag tem ~13 MB e era lido inteiro a cada consulta da representante. Agora: primeiro só a versão (igual = nada a mandar);
+// mudou = o banco já devolve só os pedidos dos kits dela (lf_LFR_P<kit> e dp_* com kitId dela, objeto com origem "rep"). A regra final continua em ehDela.
+// A versão sai da mesma leitura do conteúdo.
 export async function respostaPagRep(desde, repCod) {
   const cod = [].concat(repCod).map(String);
-  const r = await consulta("select conteudo, versao from sorelly.estado_modulo where modulo = 'pag'");
+  if (desde !== undefined) {
+    const v = await consulta("select versao from sorelly.estado_modulo where modulo = 'pag'");
+    const vv = v.rows[0] ? Number(v.rows[0].versao) : 0;
+    if (vv > 0 && vv === desde) return { modulo: "pag", versao: vv, igual: true };
+  }
+  const kits = await kitsDaRep(cod), ids = Object.keys(kits), conteudo = {};
+  const r = await consulta(`select (select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) from jsonb_each(conteudo) e
+      where jsonb_typeof(e.value) = 'object' and e.value->>'origem' = 'rep'
+        and (e.key = any($1::text[]) or (left(e.key, 3) = 'dp_' and e.value->>'kitId' = any($2::text[])))) as conteudo, versao
+    from sorelly.estado_modulo where modulo = 'pag'`, [ids.map((id) => "lf_LFR_P" + id), ids]);
   const l = r.rows[0], versao = l ? Number(l.versao) : 0;
   if (desde !== undefined && versao > 0 && versao === desde) return { modulo: "pag", versao, igual: true };
-  const kits = await kitsDaRep(cod), conteudo = {};
   Object.entries((l && l.conteudo) || {}).forEach(([k, v]) => { if (ehDela(k, v, kits)) conteudo[k] = v; });
   return { modulo: "pag", versao, conteudo };
 }
@@ -78,7 +89,8 @@ export async function gravarPagRep(chaves, eu) {
   const cod = String(eu.repCod || "").trim();   // principal (carimbo e nome)
   const nome = (await nomeDaRep(cod)) || String(eu.nome || "").trim().split(/ +/)[0] || cod;
   const kits = await kitsDaRep(eu.repCods && eu.repCods.length ? eu.repCods : cod);
-  const r = await consulta("select conteudo, versao from sorelly.estado_modulo where modulo = 'pag'");
+  // 30/11/2026 (desempenho): só as chaves que chegaram (o módulo pag inteiro tem ~13 MB; aqui só se olha at[k] das chaves recebidas)
+  const r = await consulta("select (select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) from jsonb_each(conteudo) e where e.key = any($1::text[])) as conteudo, versao from sorelly.estado_modulo where modulo = 'pag'", [Object.keys(chaves)]);
   const at = (r.rows[0] && r.rows[0].conteudo) || {};
   const gravar = {}, devolver = {}, avisos = [], desfazer = [], acertoDe = {};
   const pidsFechados = async (kid) => { if (!(kid in acertoDe)) acertoDe[kid] = await pidsDoAcerto(kid); return acertoDe[kid]; };

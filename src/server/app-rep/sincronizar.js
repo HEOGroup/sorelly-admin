@@ -1,12 +1,14 @@
-// Sincronização admin → app da representante (05/11/2026; contrato, seção 3). Roda no servidor a cada 60 s (instrumentation.js) e sob demanda
-// (POST /api/app-rep/sincronizar, Diretoria). Três passos, cada um independente (erro num não para os outros):
+// Sincronização admin → app da representante (05/11/2026; contrato, seção 3). Roda a cada 60 s pelo agendador da Vercel (vercel.json; o relógio do
+// instrumentation.js saiu em 30/11/2026, nunca era ligado) e sob demanda (POST /api/app-rep/sincronizar, Diretoria). Três passos, cada um independente (erro num não para os outros):
 //  1) Kits novos: o que a Michele direcionou (módulo kn, status "direcionada") vai para o app da representante (PUT /admin/kits-novos/:id);
 //     o que voltou para ela (status "aguardando", sem representante) sai do app (DELETE). Guarda o que já foi enviado em ks_<id> (módulo rpo).
 //  2) Respostas: puxa quem agendou ou recusou (GET /admin/kits-novos/respostas?desde=). Agendou e tem listagem aberta naquele dia: o kit novo
 //     entra na listagem (como NOVA_INCLUIR); sem listagem, fica "agendado para dd/mm" para a Michele incluir. Recusou: o kit volta para a Michele,
 //     com a recusa registrada (conta para o bloqueio de 2 recusas).
 //  3) Kit pronto: kit do app bipado = aviso no celular da representante (POST /admin/listagens/avisos), uma vez por kit.
+import { pool } from "../db.js";
 import { emTransacao, gravarItens, lerPrefixos, lerPrefixosCli } from "../estado-itens.js";
+import { gravarCache, lerCache, mesmoValor } from "../cache-servidor.js";
 import { gravarModulo, lerModulo, sem } from "./base.js";
 import { gravarModulo as gravarModuloSeguro } from "../estado-modulo.js";
 import { publicarFichas } from "./fichas-admin-rep.js";
@@ -183,10 +185,13 @@ async function puxarRespostas(r) {
 async function avisarProntos(r) {
   const rpo = await lerPrefixos("rpo", ["l_", "lx_", "k_", "kx_", "ke_", "ks_"]);
   const ls = new Map(montarListagens(rpo).map((l) => [l.id, l]));
-  for (const k of montarKits(rpo)) {
+  // 30/11/2026 (desempenho): os kits são montados UMA vez (antes, de novo para cada kit bipado: conta quadrática). O rpo não muda dentro do laço.
+  const kits = montarKits(rpo), porLista = new Map();
+  kits.forEach((x) => { (porLista.get(x.lid) || porLista.set(x.lid, []).get(x.lid)).push(x); });
+  for (const k of kits) {
     if (k.status !== "bipado" || rpo["ks_aviso_" + k.id] || !k.repCod) continue;
     const l = ls.get(k.lid); if (!l) continue;
-    const naLista = montarKits(rpo).filter((x) => x.lid === l.id), prontos = naLista.filter((x) => x.status === "bipado" || x.status === "retirado").length;
+    const naLista = porLista.get(l.id) || [], prontos = naLista.filter((x) => x.status === "bipado" || x.status === "retirado").length;
     const res = await chamarApp("POST", "/admin/listagens/avisos", {
       representanteCod: String(k.repCod), tipo: "kit_pronto", listagemId: l.id, titulo: "Kit pronto para retirar",
       mensagem: `${k.rev} está pronto · ${prontos} de ${naLista.length} da listagem das ${l.horario}.`.slice(0, 240),
@@ -197,35 +202,80 @@ async function avisarProntos(r) {
 
 // Resultado da última rodada guardado no banco (módulo knkommo, chave appsinc), para a equipe e o Claude verem o que o servidor publicado fez (26/11/2026).
 // A hora da última rodada (em) também serve de trava para a rodada puxada pela tela (app/api/app-rep/sincronizar, ?rodar=1).
+// 30/11/2026 (desempenho): a rodada a cada minuto regravava o knkommo SEMPRE (versão nova do módulo + linha no histórico), mesmo sem nada novo.
+// Agora a hora e o resumo de TODA rodada ficam em sorelly.cache_servidor (não muda módulo nenhum) e o knkommo só é gravado quando o resumo muda.
+const CHAVE_SINC = "sinc:appsinc";
+const semEm = (o) => { const c = Object.assign({}, o); delete c.em; return c; };
 async function guardarResultado(r) {
   try {
     const resumo = { enviados: r.enviados, retirados: r.retirados, respostas: r.respostas, avisos: r.avisos, fichas: r.fichas || null, erros: r.erros.slice(0, 5) };
-    await gravarModuloSeguro("knkommo", { appsinc: Object.assign({ em: r.em }, resumo) }, "chaves", "app-rep");
+    const atual = Object.assign({ em: r.em }, resumo);
+    const noCache = await gravarCache(CHAVE_SINC, atual).then(() => true, () => false);   // sem o cache (falha), a hora vai para o knkommo como antes
+    const ant = (await lerModulo("knkommo")).appsinc;
+    if (!noCache || !ant || !mesmoValor(semEm(ant), resumo)) await gravarModuloSeguro("knkommo", { appsinc: atual }, "chaves", "app-rep");
   } catch (e) { /* guardar o resultado nunca derruba a sincronização */ }
 }
+// última rodada guardada (a mais nova entre a linha do cache e o knkommo): trava da rodada puxada pela tela e "última rodada" da tela
+export async function rodadaGuardada() {
+  const [c, m] = await Promise.all([lerCache(CHAVE_SINC).catch(() => null), lerModulo("knkommo").then((x) => x.appsinc || null)]);
+  const v = c && c.valor && c.valor.em ? c.valor : null;
+  if (!v) return m;
+  if (!m || !m.em) return v;
+  return Date.parse(v.em) >= Date.parse(m.em) ? v : m;
+}
+
+// TRAVA ENTRE SERVIDORES (30/11/2026): a Vercel abre vários servidores e o agendador chama a cada minuto; uma rodada lenta (fichas, DevMaster) se sobrepunha
+// à seguinte (o "rodando" abaixo só vale dentro de um servidor). A trava é do banco (pg_try_advisory_xact_lock), numa conexão só dela, com uma transação
+// aberta durante a rodada: assim funciona também pela conexão "pooled" do Neon (PgBouncer em modo transação). Conexão que cai solta a trava sozinha;
+// transação parada por mais de 5 minutos (servidor congelado) é encerrada pelo banco e também solta.
+const TRAVA_SINC = "3011202601";   // número fixo, maior que 2^31: não colide com as travas hashtext() de emTransacao (estado-itens.js)
+async function pegarTrava() {
+  const cli = await pool().connect();
+  const aoErro = (e) => console.error("[app-rep] conexão da trava caiu:", (e && e.message) || e);
+  cli.on("error", aoErro);
+  const largar = (ruim) => { cli.removeListener("error", aoErro); cli.release(ruim ? true : undefined); };
+  let ok = false;
+  try {
+    await cli.query("begin");
+    await cli.query("set local idle_in_transaction_session_timeout = '5min'");
+    ok = (await cli.query("select pg_try_advisory_xact_lock(" + TRAVA_SINC + ") as ok")).rows[0].ok === true;
+  } catch (e) {
+    await cli.query("rollback").catch(() => {});
+    largar(true);
+    throw e;
+  }
+  if (!ok) { await cli.query("rollback").catch(() => {}); largar(false); return null; }
+  return {
+    async soltar() {
+      let ruim = false;
+      try { await cli.query("commit"); } catch (e) { ruim = true; }   // conexão com problema sai do pool (fechar a conexão também solta a trava)
+      largar(ruim);
+    },
+  };
+}
+
 let rodando = false;
 export async function sincronizarApp() {
   const r = { enviados: 0, retirados: 0, respostas: 0, avisos: 0, erros: [], em: new Date().toISOString() };
-  try { r.fichas = await publicarFichas(); if (r.fichas.erros.length) r.erros.push(...r.fichas.erros); } catch (e) { r.erros.push("fichas: " + e.message); }   // ficha das revendedoras no admin das representantes (endereço da casa, trabalho, referências)
-  if (!podeGravar()) { r.erros.push("Sincronização desligada (MOBILE_API_URL, MOBILE_API_KEY e APP_REP_SINCRONIZAR=1). configurado=" + configurado() + ", VERCEL_ENV=" + (process.env.VERCEL_ENV || "vazio") + ", NODE_ENV=" + (process.env.NODE_ENV || "vazio") + ", flag=" + (process.env.APP_REP_SINCRONIZAR || "vazio") + ", versao=1033a8c4"); await guardarResultado(r); return r; }
   if (rodando) { r.erros.push("Já está sincronizando."); return r; }
   rodando = true;
+  let trava = null;
   try {
+    try { trava = await pegarTrava(); } catch (e) { r.erros.push("trava: " + e.message); return r; }
+    if (!trava) { r.erros.push("Já está sincronizando (outra rodada em andamento)."); return r; }
+    try { r.fichas = await publicarFichas(); if (r.fichas.erros.length) r.erros.push(...r.fichas.erros); } catch (e) { r.erros.push("fichas: " + e.message); }   // ficha das revendedoras no admin das representantes (endereço da casa, trabalho, referências)
+    if (!podeGravar()) { r.erros.push("Sincronização desligada (MOBILE_API_URL, MOBILE_API_KEY e APP_REP_SINCRONIZAR=1). configurado=" + configurado() + ", VERCEL_ENV=" + (process.env.VERCEL_ENV || "vazio") + ", NODE_ENV=" + (process.env.NODE_ENV || "vazio") + ", flag=" + (process.env.APP_REP_SINCRONIZAR || "vazio") + ", versao=1033a8c4"); await guardarResultado(r); return r; }
     for (const passo of [enviarKitsNovos, puxarRespostas, avisarProntos]) {
       try { await passo(r); } catch (e) { r.erros.push(passo.name + ": " + e.message); }
     }
-  } finally { rodando = false; }
+  } finally {
+    if (trava) await trava.soltar();
+    rodando = false;
+  }
   globalThis.__appRepUltimaSinc = r;
   await guardarResultado(r);
   return r;
 }
 export function ultimaSincronizacao() { return globalThis.__appRepUltimaSinc || null; }
-
-// liga o relógio (instrumentation.js): a cada 60 s, só com APP_REP_SINCRONIZAR=1
-export function agendarSincronizacao() {
-  if (!podeGravar() || globalThis.__appRepRelogio) return;
-  globalThis.__appRepRelogio = setInterval(() => { sincronizarApp().catch((e) => console.error("[app-rep] sincronizar", e)); }, 60000);
-  setTimeout(() => sincronizarApp().catch(() => {}), 5000);
-}
 
 export { MAX_LISTAGEM, vivo, codigosDasReps };
