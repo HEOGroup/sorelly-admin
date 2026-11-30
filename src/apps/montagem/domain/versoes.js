@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.290", data:"2026-11-30", titulo:"Direcionar: linha branca entre este mês e os próximos", itens:[
+    {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Na lista de fornecedores, uma linha branca fina (igual à borda das células) separa os vencimentos deste mês dos dos meses seguintes."},
+ ]},
  {v:"0.21.289", data:"2026-11-30", titulo:"Direcionar: opção do fornecedor com favorecido e forma da DevMaster", itens:[
     {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"A opção do fornecedor mostra fornecedor, favorecido e a forma da DevMaster em campo próprio (ex.: Pontual · favorecido Nisis Joias Ltda · forma DevMaster: Pix - Banho). Fornecedor sem chave Pix cadastrada avisa o Financeiro antes de confirmar. O favorecido do cadastro salvo vale sobre o arquivo local de chaves."}
  ]},
