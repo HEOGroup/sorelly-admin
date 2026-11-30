@@ -1,0 +1,24 @@
+// Teste (30/11/2026): crédito de garantia consome SÓ o que o acerto usou; o saldo segue disponível; repetir não consome de novo. Dados INVENTADOS, em memória.
+import { createJiti } from "jiti"; import path from "node:path";
+globalThis.window = {localStorage:{getItem(){return null},setItem(){},removeItem(){}},addEventListener(){},location:{search:""}}; globalThis.localStorage = window.localStorage;
+const jiti = createJiti(path.join(process.cwd(),"x.js"),{alias:{"@":path.join(process.cwd(),"src")},interopDefault:true});
+const G = await jiti.import("@/apps/montagem/domain/garantias-rev");
+let ok=0,bad=0; const t=(n,c,x)=>{ if(c){ok++;console.log("  OK   "+n)} else {bad++;console.log("  FALHA "+n+" -> "+(x||""))} };
+const mk=()=>({gr:{seq:5,creditos:[{id:"CG1",em:1,revendedora:"R",valor:60,usado:null},{id:"CG2",em:2,revendedora:"R",valor:40,usado:null}],log:[]}});
+const aplica=(s,a)=>{ const r=G.grReduz(s,Object.assign({por:"Teste"},a)); return Object.assign({},s,r.patch); };
+console.log("1) usou tudo (R$ 100,00 de R$ 100,00)");
+let s=aplica(mk(),{op:"credito_usar",revendedora:"R",kitId:"K1",valorUsado:100});
+t("disponível zera", G.creditoDisponivel(s,"R")===0, G.creditoDisponivel(s,"R"));
+console.log("2) usou parte (R$ 70,00 de R$ 100,00)");
+s=aplica(mk(),{op:"credito_usar",revendedora:"R",kitId:"K2",valorUsado:70});
+t("sobram R$ 30,00", G.creditoDisponivel(s,"R")===30, G.creditoDisponivel(s,"R"));
+t("o total (usado + disponível) continua R$ 100,00", Math.round(s.gr.creditos.reduce((a,c)=>a+c.valor,0)*100)/100===100);
+t("repetir a mesma ação não consome de novo", G.creditoDisponivel(aplica(s,{op:"credito_usar",revendedora:"R",kitId:"K2",valorUsado:70}),"R")===30);
+t("o saldo é usado no acerto seguinte", G.creditoDisponivel(aplica(s,{op:"credito_usar",revendedora:"R",kitId:"K3",valorUsado:30}),"R")===0);
+console.log("3) sem valorUsado (acerto antigo): todos usados, como sempre");
+s=aplica(mk(),{op:"credito_usar",revendedora:"R",kitId:"K4"});
+t("disponível zera", G.creditoDisponivel(s,"R")===0);
+console.log("4) usou zero: nada é consumido");
+s=aplica(mk(),{op:"credito_usar",revendedora:"R",kitId:"K5",valorUsado:0});
+t("continua R$ 100,00", G.creditoDisponivel(s,"R")===100, G.creditoDisponivel(s,"R"));
+console.log("\n"+ok+" certos, "+bad+" falhas"); process.exit(bad?1:0);

@@ -84,7 +84,9 @@ function abaterDividas(s, rev, pagamentos, exceto){
 // Cada acerto antigo que foi quitado (em parte ou todo) ganha uma linha extra de pagamento, como o pagamento feito depois na Inadimplência.
 function aplicarAbatimento(lista, ab, pag0, novoId, agora){
   if(!ab.total) return lista;
-  return lista.map(function(r){ var v = ab.abat[r.id]; if(!v) return r;
+  return lista.map(function(r0){ var vm = ab.abat[r0.id+"#manual"], r = r0;
+    if(vm && r0.dividaManual) r = Object.assign({}, r0, {dividaManual:Object.assign({}, r0.dividaManual, {pago:Math.round(((r0.dividaManual.pago||0)+vm)*100)/100, pagamentos:(r0.dividaManual.pagamentos||[]).concat([{valor:vm, data:isoDia(new Date(agora)), ts:agora, deAcerto:novoId, forma:(pag0||{}).forma||"pix"}])})});   // dívida lançada à mão: o abatimento fica no próprio lançamento, sem criar pagamento no acerto antigo
+    var v = ab.abat[r.id]; if(!v) return r;
     return Object.assign({}, r, {pagamentos:(r.pagamentos||[]).concat([{forma:(pag0||{}).forma||"pix", descricao:(pag0||{}).descricao||"", parcelas:1, data:isoDia(new Date(agora)), valor:v, anexo:null, extra:true, ts:agora, por:"Abatido no acerto seguinte", deAcerto:novoId}])}); });
 }
 // Conferência das peças (05/11/2026): grava o resultado e o ERRO de quem BIPOU o kit na empresa (nunca de quem montou). Vale para a contagem por
@@ -1031,17 +1033,21 @@ function reducer(s, a){
       var versaoK0 = versaoDoKit(s, k); if(!versaoK0) return s;
       var modK = a.modalidade || modalidadeDe(s, k.rev), versaoK = versaoEfetiva(versaoK0, modK, comissaoEspecialDe(s, k.rev));   // comissão especial da revendedora (09/11/2026)
       var abK = abaterDividas(s, k.rev, a.pagamentos, null);
+      // DÍVIDA MANUAL deste acerto (30/11/2026): só vale sem dívida registrada; o que ela pagou para essa dívida sai do total pago do acerto (abatidoDivida) e a sobra vira dívida anterior do acerto seguinte.
+      var manK = a.formSnapshot && a.formSnapshot.dividaManual && a.formSnapshot.dividaManual.valor>0 ? a.formSnapshot.dividaManual : null, semDivReg = dividasAnteriores(s.acertosConsignado, k.rev).length===0;
+      var manAbat = 0;
       // CÁLCULO ÚNICO (Marcus, 28/11/2026): o registro sai da mesma conta da tela (contaDoRegistro = derivarAcerto finalizado, com o formulário do acerto). Sem formulário (chamada antiga), vale a conta de antes.
       var ctK = a.formSnapshot ? contaDoRegistro({versaoBase:versaoK0, modalidade:modK, especial:comissaoEspecialDe(s, k.rev), vez:vezCobravel(k.remarcacoesLista), form:Object.assign({}, a.formSnapshot, {kitApoio:null}), condicionais:[], autoPecas:true, novaChanceUsada:novaChanceUsada(s.acertosConsignado, k.rev),
         dividaAnterior:dividasAnteriores(s.acertosConsignado, k.rev).reduce(function(t, x){ return t+x.falta; }, 0)}) : null;
       if(ctK && ctK.bloqueio) return com(s, {}, ctK.bloqueio, "alerta");   // 28/11/2026: brinde escolhido sem direito não fecha o acerto (a tela já trava; aqui é a última conferência antes de gravar)
+      if(manK && semDivReg && ctK && ctK.memoria) manAbat = Math.min(Math.round(manK.valor*100)/100, Math.max(0, Number(ctK.memoria.abateDivida)||0));
       var vUsoK = ctK && ctK.versao ? ctK.versao : versaoK;   // versão realmente aplicada (a da DATA do acerto: condições de 28/11/2026 valem para os próximos acertos, não só para kits novos)
       var res = ctK ? ctK.res : calcularAcerto({vendaBruta:a.vendaBruta, devolvida:a.devolvida||0, garantia:a.garantia||0, vez:vezCobravel(k.remarcacoesLista),
         valorPago:(a.valorPago||0) > abK.pago+0.009 ? a.valorPago : Math.max(0, (a.valorPago||0)-abK.total), atrasoDias:(modK==="prata" || versaoK.novas) ? (a.atrasoDias||0) : 0, diasQuitacao:a.diasQuitacao||0}, versaoK);
       // Revendedora recusou negociar o que faltava: sem brinde de jeito nenhum, vira nota promissória (executada em 48h úteis).
       if(a.recusouNegociar) res = Object.assign({}, res, {brindeNormal:0, brindeSelect:0, fatorPagamento:0});
       var registro = Object.assign({id:"AC"+agora, kitId:k.id, rev:k.rev, rep:(function(){ var l = s.listagens.find(function(x){return x.id===k.lid;}); return l?l.rep:null; })(),
-        tipo:"acerto", tipoKit:k.tipoKit||"acerto_kit", data:isoDia(new Date(agora)), regrasVersaoId:vUsoK.id, regrasCondicoes:vUsoK.condicoes||1, modalidade:modK, atrasoDias:a.atrasoDias||0, diasQuitacao:a.diasQuitacao||0, abatidoDivida:abK.total, regrasNovas:vUsoK.novas ? copiaNovas(vUsoK.novas) : null, hora:new Date(agora).toTimeString().slice(0,5), vendaBruta:a.vendaBruta, garantia:a.garantia||0, pecasCond:a.pecasCond||0,
+        tipo:"acerto", tipoKit:k.tipoKit||"acerto_kit", data:isoDia(new Date(agora)), regrasVersaoId:vUsoK.id, regrasCondicoes:vUsoK.condicoes||1, modalidade:modK, atrasoDias:a.atrasoDias||0, diasQuitacao:a.diasQuitacao||0, abatidoDivida:Math.round((abK.total+manAbat)*100)/100, dividaManual:manK && semDivReg ? {valor:Math.round(manK.valor*100)/100, ref:manK.ref||"", obs:manK.obs||"", por:manK.por||"", em:manK.em||agora, pago:manAbat, pagamentos:[]} : null, regrasNovas:vUsoK.novas ? copiaNovas(vUsoK.novas) : null, hora:new Date(agora).toTimeString().slice(0,5), vendaBruta:a.vendaBruta, garantia:a.garantia||0, pecasCond:a.pecasCond||0,
         reagendamentos:(k.remarcacoesLista||[]).length, remarcacoes:(k.remarcacoesLista||[]).slice(), formSnapshot:a.formSnapshot||null, motivoVendaBaixa:a.motivoVendaBaixa||"", recebimento:null,
         vendaDigitada:a.vendaDigitada!=null ? a.vendaDigitada : a.vendaBruta, trocas:a.trocas||[], tagsDanificadas:a.tagsDanificadas||0, tagsValor:a.tagsValor||0,
         pecasVendidas:a.pecasVendidas||null, pecasBrinde:a.pecasBrinde||null, pecasTrocas:a.pecasTrocas||null,
@@ -1436,7 +1442,7 @@ function reducer(s, a){
       if(a.op==="pedir"){ if(!a.kitId || !a.pid || !(a.valor>0)) return s;
         var sPed = com(s, {lancFin:repPedirConta(s.lancFin, s.px, a, agora)});   // sem aviso de sucesso: o botão só vira "Aguardando" (Marcus, 27/11/2026)
         var fmL = {pix:"Pix", link:"Link de pagamento", credito:"Cartão de crédito", debito:"Cartão de débito"}[a.forma] || a.forma;
-        var sPed2 = Object.assign({}, sPed, dpReduz(sPed, {op:"rep_pedir", kitId:a.kitId, pid:a.pid, rev:a.rev, rep:a.rep, forma:a.forma, valor:a.valor, obs:"Pagamento"+(a.parcelas>1 ? " em "+a.parcelas+"x" : "")+" · pedido pelo admin das representantes", comprovante:a.anexo && a.anexo.nome ? {nome:a.anexo.nome} : null}).patch);
+        var sPed2 = Object.assign({}, sPed, dpReduz(sPed, {op:"rep_pedir", kitId:a.kitId, pid:a.pid, rev:a.rev, rep:a.rep, forma:a.forma, valor:a.valor, divida:a.divida||0, obs:"Pagamento"+(a.parcelas>1 ? " em "+a.parcelas+"x" : "")+" · pedido pelo admin das representantes", comprovante:a.anexo && a.anexo.nome ? {nome:a.anexo.nome} : null}).patch);
         return sincContasRep(Object.assign({}, sPed2, dpReduz(sPed2, {op:"rep_ctx", kitId:a.kitId, ctx:a.ctx}).patch)); }
       if(a.op==="ctx") return Object.assign({}, s, dpReduz(s, {op:"rep_ctx", kitId:a.kitId, ctx:a.ctx}).patch);
       if(a.op==="comprovante"){ var sCp = Object.assign({}, s, {lancFin:(s.lancFin||[]).map(function(x){ if(x.id!==idPedidoRep(a.kitId)) return x;
@@ -1530,7 +1536,7 @@ function reducer(s, a){
           condicionais:a.condicionais||[], pecasTotal:a.pecasTotal||0, pecasFaltaram:a.pecasFaltaram||0, obsDivergencia:a.obsDivergencia||"", regrasLidas:a.regrasLidas||[], assinatura:a.assinatura};
         return com(s, {perfisRev:carimboEntrega(s, k.rev), kits: mapKit(s, a.id, function(){ return {kitNovoEntregue:entRen}; }),
           montadoras: (entRen.pecasFaltaram>0 && k.montId) ? ajustaDiv(s, k.montId, 1) : s.montadoras,
-          acertosConsignado:(s.acertosConsignado||[]).map(function(r0){ return r0.id===acRen.id ? Object.assign({}, r0, {kitNovoOk:true, entregaKit:entRen}) : r0; })},
+          acertosConsignado:(s.acertosConsignado||[]).map(function(r0){ return r0.id===acRen.id ? Object.assign({}, r0, {kitNovoOk:true, entregaKit:entRen}, r0.semNovoKit ? {semNovoKit:Object.assign({}, r0.semNovoKit, {retomadoEm:agora})} : {}) : r0; })},
           "Novo kit de "+k.rev+" entregue e assinado"+(entRen.pecasFaltaram ? " · "+entRen.pecasFaltaram+" peça(s) em falta" : ""));
       }
       var regEntrega = {id:"KN"+agora, kitId:k.id, rev:k.rev, rep:(function(){ var l = s.listagens.find(function(x){return x.id===k.lid;}); return l?l.rep:null; })(),
@@ -1541,6 +1547,24 @@ function reducer(s, a){
         montadoras: (regEntrega.pecasFaltaram>0 && k.montId) ? ajustaDiv(s, k.montId, 1) : s.montadoras,
         acertosConsignado:[regEntrega].concat(s.acertosConsignado||[])},
         "Kit novo de "+k.rev+" entregue e assinado"+(regEntrega.pecasFaltaram ? " · "+regEntrega.pecasFaltaram+" peça(s) em falta" : ""));
+    }
+    // PRÓXIMO KIT (Marcus, 30/11/2026): decisões DEPOIS do acerto gravado, sempre no mesmo registro do acerto (nunca um acerto novo, nunca comissão sem entrega).
+    case "ACERTO_NOVA_CHANCE": {
+      k = kitDe(s, a.id); if(!k) return s;
+      var acNC = (s.acertosConsignado||[]).find(function(r0){ return r0.kitId===k.id && r0.tipo==="acerto" && !r0.cancelado; });
+      if(!acNC) return com(s, {}, "Finalize o acerto antes de dar a nova chance", "alerta");
+      if(acNC.novaChance) return s;
+      if(novaChanceUsada((s.acertosConsignado||[]).filter(function(r0){ return r0!==acNC; }), k.rev)) return com(s, {}, "Esta revendedora já usou a nova chance", "alerta");
+      return com(s, {acertosConsignado:(s.acertosConsignado||[]).map(function(r0){ return r0===acNC ? Object.assign({}, r0, {novaChance:true, formSnapshot:r0.formSnapshot ? Object.assign({}, r0.formSnapshot, {novaChance:true}) : r0.formSnapshot}) : r0; })}, "Nova chance dada a "+k.rev);
+    }
+    case "KITNOVO_NAO_ENTREGAR": {
+      k = kitDe(s, a.id); if(!k) return s;
+      if(k.kitNovoEntregue) return s;   // já entregue: nada a registrar
+      var acNK = (s.acertosConsignado||[]).find(function(r0){ return r0.kitId===k.id && r0.tipo==="acerto" && !r0.cancelado; });
+      if(!acNK) return com(s, {}, "Finalize o acerto antes de registrar o novo kit", "alerta");
+      if(!a.motivo || (a.motivo==="Outro" && !String(a.texto||"").trim())) return com(s, {}, "Informe o motivo de não entregar o novo kit", "alerta");
+      if(acNK.semNovoKit && acNK.semNovoKit.motivo===a.motivo && (acNK.semNovoKit.texto||"")===(a.texto||"") && !acNK.semNovoKit.retomadoEm) return s;   // toque duplo
+      return com(s, {acertosConsignado:(s.acertosConsignado||[]).map(function(r0){ return r0===acNK ? Object.assign({}, r0, {semNovoKit:{motivo:a.motivo, texto:a.texto||"", em:agora, por:a.por||""}}) : r0; })}, "Atendimento de "+k.rev+" concluído sem novo kit");
     }
     // Entrega do kit novo feita junto (app da representante + app da revendedora): a representante inicia; cada etapa só libera a próxima com o check das DUAS.
     case "KN_ENT_INICIAR": {
@@ -1672,6 +1696,13 @@ function reducer(s, a){
       var kB = kitDe(s, a.kitId), cfB = (s.confBip||{})[a.kitId]; if(!kB || !cfB || !cfB.ini || cfB.fim) return s;
       var cbB = Object.assign({}, s.confBip); cbB[a.kitId] = biparConf(condicionaisDoKit(kB), cfB, a.codigo);
       return com(s, {confBip:cbB}, null);
+    }
+    case "CONF_DESFAZER": {   // 30/11/2026: corrige UMA conferência equivocada da entrega (tira uma unidade de uma peça); só com a conferência aberta
+      var kD = kitDe(s, a.kitId), cfD = (s.confBip||{})[a.kitId], chD = a.cond+"|"+a.codigo; if(!kD || !cfD || !cfD.ini || cfD.fim) return s;
+      var nD = (cfD.lidos||{})[chD]||0; if(nD<=0) return s;
+      var lidosD = Object.assign({}, cfD.lidos); if(nD<=1) delete lidosD[chD]; else lidosD[chD] = nD-1;
+      var cbD = Object.assign({}, s.confBip); cbD[a.kitId] = Object.assign({}, cfD, {lidos:lidosD, ultimo:null});
+      return com(s, {confBip:cbD}, null);
     }
     case "CONF_FINALIZAR": {
       var kF = kitDe(s, a.kitId), cfF = (s.confBip||{})[a.kitId]; if(!kF || !cfF || !cfF.ini || cfF.fim) return s;

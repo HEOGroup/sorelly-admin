@@ -146,10 +146,14 @@ function prazoPendente(r, hoje){
 }
 function faltaDe(r){ return Math.max(0, r2(devidoDe(r) - pagoDe(r))); }
 // Dívidas abertas de acertos anteriores da mesma revendedora, da mais antiga para a mais nova: [{id, falta}]
+// Dívida lançada à mão (30/11/2026): fica no próprio acerto (dividaManual, id "ID#manual") e nunca soma com a dívida registrada do mesmo acerto.
+function faltaManual(r){ var m = r.dividaManual; return m && m.valor>0 ? Math.max(0, r2(m.valor - (m.pago||0))) : 0; }
 function dividasAnteriores(lista, rev, exceto){
-  return (lista||[]).filter(function(r){ return r.tipo==="acerto" && r.rev===rev && r.id!==exceto && faltaDe(r)>0.009; })
-    .sort(function(a,b){ return (a.data||"")<(b.data||"") ? -1 : (a.data||"")>(b.data||"") ? 1 : 0; })
-    .map(function(r){ return {id:r.id, falta:faltaDe(r)}; });
+  var out = [];
+  (lista||[]).forEach(function(r){ if(r.tipo!=="acerto" || r.rev!==rev || r.id===exceto) return;
+    if(faltaDe(r)>0.009) out.push({id:r.id, falta:faltaDe(r), data:r.data||""});
+    if(faltaManual(r)>0.009) out.push({id:r.id+"#manual", falta:faltaManual(r), data:r.data||"", manual:true}); });
+  return out.sort(function(a,b){ return a.data<b.data ? -1 : a.data>b.data ? 1 : 0; });
 }
 function totalDividaAnterior(lista, rev, exceto){ return r2(dividasAnteriores(lista, rev, exceto).reduce(function(t,x){ return t+x.falta; }, 0)); }
 

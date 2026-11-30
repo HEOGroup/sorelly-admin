@@ -95,13 +95,13 @@ function AssinaturaDigital(p){
     setTemTraco(false); p.onChange(null);
   };
   return e("div",{className:"flex flex-col gap-1.5"},
-    e("div",{className:"relative overflow-hidden rounded-2xl border-2 border-dashed border-[#D9C58A] bg-white"},
+    e("div",{className:"relative overflow-hidden rounded-lg border border-[#DCC99A] bg-white"},
       e("canvas",{ref:ref, "aria-label":"Assinatura digital", onPointerDown:ini, onPointerMove:mov, onPointerUp:fim, onPointerCancel:fim,
-        style:{touchAction:"none", width:"100%", height:150, display:"block", cursor:"crosshair"}}),
-      !temTraco && e("span",{className:"pointer-events-none absolute inset-0 grid place-items-center text-[13px] font-semibold text-[#B8A878]"},"Assine aqui com o dedo")),
+        style:{touchAction:"none", width:"100%", height:170, display:"block", cursor:"crosshair"}}),
+      !temTraco && e("span",{className:"pointer-events-none absolute inset-0 grid place-items-center text-[12px] font-medium text-[#64748B]"},"Assine aqui com o dedo")),
     e("div",{className:"flex items-center justify-between gap-2"},
-      e("span",{className:"text-[11px] text-[#6B7280]"}, p.legenda || ""),
-      e("button",{type:"button", onClick:limpar, className:"flex h-7 items-center gap-1 rounded-full bg-black/5 px-3 text-[11.5px] font-semibold text-[#4B5563]"},
+      e("span",{className:"text-[11px] text-[#64748B]"}, p.legenda || ""),
+      e("button",{type:"button", onClick:limpar, className:"flex h-7 items-center gap-1 rounded-lg border border-[#DCC99A] bg-white px-2 text-[11px] font-medium text-[#806421]"},
         e(Icon,{n:"trash", s:12}), "Limpar")));
 }
 

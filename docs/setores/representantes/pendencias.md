@@ -39,3 +39,35 @@ Fonte: o que foi feito e testado nesta sessão. As reclamações do WhatsApp **n
 | Finalização | Finalizar acerto | **Não verificado**: botão não testado com gravação real | Teste só no exemplo, sem gravar |
 
 Ainda sem teste no que foi publicado: 375 px, "Kit antigo" numa peça já nova, lançar pagamento pelo formulário, Copiar Pix, cenários A a F depois de todas as mudanças.
+
+## Rodada financeira (30/11/2026): o que funciona, o que estava incorreto, o que falta homologar
+Provas: testes em memória (dados inventados, sem rede, sem gravar) e leitura do código. Nenhum registro real foi gravado.
+
+| Tema | Estado | Evidência |
+|---|---|---|
+| Acerto prévio R$ 9.624,00 x R$ 9.569,00 (cenário G) | Explicado | Diferença de R$ 55,00 = crédito de garantia de R$ 100,00 (B3516 R$ 60,00 + CL2616 R$ 40,00) x 55% (comissão 45%). Com crédito: (17.280 − 100) × 55% + materiais R$ 120,00 = 9.569. Sem crédito: 17.280 × 55% + 120 = 9.624. A conta é a mesma; o crédito entra pelo efeito da tela depois da primeira montagem. Não consegui repetir o valor 9.624; em 5 aberturas seguidas deu sempre 9.569. |
+| Trocas do cenário A | Tela correta; minha explicação estava errada | Trocas: B2443 → CL2240 = + R$ 12,00 (100 − 88); CL2501 → B4588 = − R$ 22,00 (88 − 110); B4531 → B4724 = R$ 0,00. Soma = − R$ 10,00 = Ajuste na venda. Os R$ 100,00 são o preço da peça nova, não a diferença. |
+| Crédito de garantia: consumo e saldo | **Estava incorreto, corrigido (local)** | `credito_usar` marcava TODOS os créditos como usados, mesmo quando o acerto usou só parte; o saldo (`garantiaSobra`) ia para o registro e nunca voltava como crédito. Agora consome só `garantiaUsada`, do mais antigo ao mais novo; o resto vira crédito novo; repetir não consome de novo. Teste: `scripts/testar-credito-garantia.mjs` (7 certos). |
+| Solicitações de conta, Direcionar, chave Pix | Funciona | `testar-chave-da-parte` (4), `testar-pix-representante` (8). Teste do Direcionar com 1 falha: o teste 6 espera que Pix de conta de PRESTADOR do sócio NÃO entre como Pix do sócio, mas a decisão do Lucas de 25/11/2026 diz o contrário. O código segue a decisão; o teste está velho. |
+| Links duplicados (Letícia) | Funciona no domínio; **falta o caso real** | `testar-link-acerto` (17 certos): link pago entra uma vez e fica marcado. A reclamação da Letícia não está em nenhum arquivo. Falta o exemplo (revendedora, valor, data). |
+| Comprovantes e confirmação | Funciona nos testes; homologar com caso real | `testar-pix-confirmado` (8 certos): comprovante vira Pago e reenviar não duplica. Falta conferir um acerto real de revendedora. |
+| Dívida anterior e Inadimplência | Funciona; homologar | `testar-fluxo-5-revendedoras`: 46 de 47 (negociação, pagamento, comissão). Mallu: sem dívida no servidor. Falta o print da Thaina. |
+| Consolidado e comissões | Funciona; 1 teste a rever | A única falha do fluxo de 5 revendedoras é de TEXTO: o teste lê a tela sem interação e não acha os nomes. Cálculo e comissões passam. Não é prova de erro na tela. |
+| Entrega e assinatura do novo kit | Funciona | `testar-acertos`: 453 certos, 0 errados (inclui entrega do novo kit). |
+
+
+## Finalização, Próximo kit e dívida anterior (30/11/2026, Marcus)
+
+| Tema | Situação | Onde |
+|---|---|---|
+| Prévia com garantia carregando | Funciona: o crédito vale na mesma montagem da tela; a prévia nunca mostra o valor sem a garantia | `representante.js` (`garantiaCarregando`, `formBase`) |
+| Bloco Próximo kit dentro da calculadora | Retirado. A representante finaliza o acerto sem decidir o kit | `representante.js` |
+| Tela independente Próximo kit | Abre depois da gravação: média das 4 vendas, % pago, liberação, condicionais e expositores em aberto, nova chance | `representante.js` (`telaProxKit`) |
+| Entregar novo kit | Conferência, assinatura e entrega no mesmo acerto (`KITNOVO_ENTREGAR` renovacao). Sem assinatura não entrega | `reducer.js` |
+| Não entregar novo kit | Motivo obrigatório gravado no acerto (`semNovoKit`). Pode entregar depois; o acerto não duplica | `reducer.js` (`KITNOVO_NAO_ENTREGAR`) |
+| Comissão de entrega | Só com entrega efetiva (`kitNovoOk` nasce falso e só vira verdadeiro na entrega) | `reducer.js` |
+| Dívida anterior lançada à mão | Vale só quando o sistema não tem dívida registrada (nunca soma nem duplica). Pagamento, comprovante, Pix e saldo no bloco próprio. Fora de vendas, comissão, brindes, média e total pago | `acerto-derivado.js`, `comissoes.js`, `reducer.js` |
+| Pagamento da dívida no Direcionar | O pedido leva a parte da dívida (`divida`); o Direcionar mostra "dívida anterior R$ X" ao lado do nome | `pagamento-rep.js`, `direcionar-pix.js`, `DirecionarPix.js` |
+| Teste | `node scripts/testar-finalizacao-proximo-kit.mjs`: 35 certos, 0 falhas | `scripts/` |
+
+**Falta homologar com caso real:** a dívida lançada à mão ainda NÃO aparece na tela de Inadimplência (fica no acerto, `dividaManual`); confirmação financeira do pagamento da dívida no Direcionar com um Pix real; câmera na conferência do novo kit em celular.

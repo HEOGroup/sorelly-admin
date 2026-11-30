@@ -1,0 +1,112 @@
+// TESTE (30/11/2026): finalizar acerto com e sem novo kit, tela Próximo kit (motivo, nova chance, entrega depois) e dívida anterior lançada à mão.
+// Tudo em memória, com dados INVENTADOS. Não grava nada. Uso: node scripts/testar-finalizacao-proximo-kit.mjs (saída 1 = falha).
+import { createJiti } from "jiti"; import path from "node:path";
+const raiz = process.cwd(); const guard = {};
+globalThis.localStorage = { getItem(k){ return guard[k] ?? null; }, setItem(k, v){ guard[k] = v; }, removeItem(k){ delete guard[k]; } };
+globalThis.window = globalThis.window || { localStorage: globalThis.localStorage, addEventListener(){}, location:{ search:"" } };
+const jiti = createJiti(path.join(raiz, "x.js"), { alias: { "@": path.join(raiz, "src") }, interopDefault: true });
+const C = await jiti.import("@/apps/montagem/domain/consignado");
+const { derivarAcerto, novaChanceUsada, FORM_ACERTO_VAZIO } = await jiti.import("@/apps/montagem/domain/acerto-derivado");
+const { faltaDe, pagoDe, dividasAnteriores, totalDividaAnterior } = await jiti.import("@/apps/montagem/domain/comissoes");
+const { reducer } = await jiti.import("@/apps/montagem/state/reducer"); const { novo: inicial } = await jiti.import("@/apps/montagem/state/store");
+const { pagamentosDoPedido } = await jiti.import("@/apps/montagem/domain/pagamento-rep");
+let ok = 0, bad = 0; const t = (n, c, x) => { if(c){ ok++; console.log("  OK   "+n); } else { bad++; console.log("  FALHA "+n+" -> "+(x ?? "")); } };
+const hoje = C.hojeIso(), pg = (v, divida) => Object.assign({forma:"pix", valor:v, data:hoje}, divida!=null ? {divida} : {});
+const REV = "Revendedora de teste";
+const novoEstado = () => { const s0 = inicial(); return Object.assign({}, s0, {kits:[{id:"KT-A", rev:REV, status:"entregue", remarcacoesLista:[], vendas:[]}, {id:"KT-B", rev:REV, status:"entregue", remarcacoesLista:[], vendas:[]}].concat(s0.kits||[]), acertosConsignado:[]}); };
+const registrar = (s, id, form) => { const f = Object.assign({}, FORM_ACERTO_VAZIO, form); return reducer(s, {type:"ACERTO_REGISTRAR", id, vendaBruta:f.vendaBruta, pagamentos:f.pagamentos, formSnapshot:f, assinatura:"ok", regrasLidas:true}); };
+const acertoDe = (s, id) => (s.acertosConsignado||[]).find(x => x.kitId===id && x.tipo==="acerto");
+const conta = (s, form, extra) => { const k = s.kits.find(x => x.id==="KT-A"); return derivarAcerto(Object.assign({versaoBase:C.versaoDoKit(s, k), modalidade:"padrao", especial:null, vez:0, form:Object.assign({}, FORM_ACERTO_VAZIO, form), condicionais:[], autoPecas:true, dividaAnterior:0}, extra||{})); };
+
+console.log("1) Finalizar SEM novo kit: o acerto grava e não gera entrega nem comissão de entrega");
+let s = novoEstado();
+s = registrar(s, "KT-A", {vendaBruta:2000, pagamentos:[pg(1500)]});
+let a = acertoDe(s, "KT-A");
+t("acerto gravado", !!a);
+t("kitNovoOk falso (nada foi entregue)", a && a.kitNovoOk===false, a && a.kitNovoOk);
+t("sem registro de entrega de kit novo", !(s.acertosConsignado||[]).some(x => x.tipo==="kit_novo_entrega"));
+const n0 = s.acertosConsignado.length;
+let sx = reducer(s, {type:"KITNOVO_NAO_ENTREGAR", id:"KT-A", motivo:""});
+t("motivo vazio não registra", !acertoDe(sx, "KT-A").semNovoKit);
+sx = reducer(s, {type:"KITNOVO_NAO_ENTREGAR", id:"KT-A", motivo:"Outro", texto:"  "});
+t("'Outro' sem texto não registra", !acertoDe(sx, "KT-A").semNovoKit);
+s = reducer(s, {type:"KITNOVO_NAO_ENTREGAR", id:"KT-A", motivo:"Revendedora pediu outro dia", por:"Teste"});
+a = acertoDe(s, "KT-A");
+t("motivo gravado no acerto", a.semNovoKit && a.semNovoKit.motivo==="Revendedora pediu outro dia");
+t("kitNovoOk continua falso", a.kitNovoOk===false);
+t("nenhum acerto novo", s.acertosConsignado.length===n0);
+const sRep = reducer(s, {type:"KITNOVO_NAO_ENTREGAR", id:"KT-A", motivo:"Revendedora pediu outro dia"});
+t("toque duplo não muda nada", sRep===s || JSON.stringify(acertoDe(sRep, "KT-A").semNovoKit)===JSON.stringify(a.semNovoKit));
+
+console.log("2) Retomar a entrega depois: assinatura obrigatória, um só acerto, sem duplicar");
+let sy = reducer(s, {type:"KITNOVO_ENTREGAR", id:"KT-A", renovacao:true, condicionais:[], pecasTotal:10, pecasFaltaram:0});
+t("sem assinatura não entrega", !acertoDe(sy, "KT-A").kitNovoOk && !(sy.kits.find(k => k.id==="KT-A")||{}).kitNovoEntregue);
+s = reducer(s, {type:"KITNOVO_ENTREGAR", id:"KT-A", renovacao:true, condicionais:[], pecasTotal:10, pecasFaltaram:0, assinatura:"ass", regrasLidas:[]});
+a = acertoDe(s, "KT-A");
+t("com assinatura: entrega gravada no mesmo acerto", a.kitNovoOk===true && !!a.entregaKit);
+t("mesmo número de acertos", s.acertosConsignado.length===n0, s.acertosConsignado.length);
+t("histórico do motivo guarda a retomada", a.semNovoKit && !!a.semNovoKit.retomadoEm);
+const nEnt = s.acertosConsignado.length; s = reducer(s, {type:"KITNOVO_ENTREGAR", id:"KT-A", renovacao:true, condicionais:[], pecasTotal:10, pecasFaltaram:0, assinatura:"ass", regrasLidas:[]});
+t("entregar de novo não duplica", s.acertosConsignado.length===nEnt);
+
+console.log("3) Nova chance depois do acerto: uma vez só, no mesmo registro");
+s = novoEstado(); s = registrar(s, "KT-A", {vendaBruta:2000, pagamentos:[pg(1500)]});
+s = reducer(s, {type:"ACERTO_NOVA_CHANCE", id:"KT-A"});
+t("nova chance gravada", acertoDe(s, "KT-A").novaChance===true && novaChanceUsada(s.acertosConsignado, REV));
+const sNc = reducer(s, {type:"ACERTO_NOVA_CHANCE", id:"KT-A"});
+t("repetir não muda", sNc===s || sNc.acertosConsignado.length===s.acertosConsignado.length);
+s = registrar(s, "KT-B", {vendaBruta:1800, pagamentos:[pg(1300)]});
+const sNc2 = reducer(s, {type:"ACERTO_NOVA_CHANCE", id:"KT-B"});
+t("segundo acerto da mesma revendedora não ganha outra nova chance", !acertoDe(sNc2, "KT-B").novaChance);
+
+console.log("4) Dívida lançada à mão no motor: só vale sem dívida registrada e fica fora do acerto");
+s = novoEstado();
+const F = {vendaBruta:2000, pagamentos:[pg(1500, 300)]}, FM = Object.assign({}, F, {dividaManual:{valor:300, ref:"Cond. 123", obs:"Ficou de outro mês", por:"Rep", em:1}});
+const semM = conta(s, F), comM = conta(s, FM);
+t("a dívida manual aparece como dívida anterior (R$ 300,00)", comM.dividaAnterior===300 && comM.dividaManualAtiva===true, comM.dividaAnterior);
+t("o pagamento destinado à dívida abate R$ 300,00", comM.abateDivida===300, comM.abateDivida);
+t("comissão igual com e sem a dívida manual", comM.previaAcerto.comissao===semM.previaAcerto.comissao);
+t("valor a pagar do acerto igual com e sem a dívida manual", comM.totalAPagar===semM.totalAPagar);
+t("total pago do acerto não conta o pagamento da dívida", Math.round((comM.totalPagoAtual-comM.abateDivida)*100)/100===1200, comM.totalPagoAtual-comM.abateDivida);
+const comReg = conta(s, FM, {dividaAnterior:150});
+t("com dívida registrada (R$ 150,00) o valor manual NÃO soma", comReg.dividaAnterior===150 && comReg.dividaManualAtiva===false, comReg.dividaAnterior);
+
+console.log("5) Dívida manual gravada: pagamento separado, saldo e acerto seguinte");
+s = registrar(novoEstado(), "KT-A", {vendaBruta:2000, pagamentos:[pg(1300, 100)], dividaManual:{valor:300, ref:"Cond. 123", obs:"Ficou de outro mês", por:"Rep", em:1}});
+a = acertoDe(s, "KT-A");
+t("dívida manual guardada no acerto (R$ 300,00)", a.dividaManual && a.dividaManual.valor===300);
+t("pago para a dívida: R$ 100,00", a.dividaManual && a.dividaManual.pago===100, a.dividaManual && a.dividaManual.pago);
+t("o que pagou para a dívida não conta no total pago do acerto", pagoDe(a)===1200, pagoDe(a));
+t("a dívida do próprio acerto não duplica (falta só do acerto)", dividasAnteriores(s.acertosConsignado, REV).filter(x => !x.manual).every(x => x.id!==a.id || x.falta===faltaDe(a)));
+const dA = dividasAnteriores(s.acertosConsignado, REV).filter(x => x.manual);
+t("sobra da dívida manual vira dívida anterior: R$ 200,00", dA.length===1 && dA[0].falta===200, JSON.stringify(dA));
+const antes = totalDividaAnterior(s.acertosConsignado, REV);
+s = registrar(s, "KT-B", {vendaBruta:1800, pagamentos:[pg(1300, 200)]});
+const a1 = acertoDe(s, "KT-A");
+t("pagamento no acerto seguinte quita a dívida manual (R$ 300,00 pagos)", a1.dividaManual.pago===300, a1.dividaManual.pago);
+t("a dívida manual quitada some das dívidas anteriores", dividasAnteriores(s.acertosConsignado, REV, "KT-B").filter(x => x.manual).length===0);
+t("o acerto antigo não ganhou pagamento extra por causa da dívida manual", (a1.pagamentos||[]).length===1, (a1.pagamentos||[]).length);
+t("o acerto seguinte não conta esse pagamento no total pago", pagoDe(acertoDe(s, "KT-B"))===1100, pagoDe(acertoDe(s, "KT-B")));
+console.log("   (dívida anterior antes: R$ "+antes+")");
+
+console.log("6) Pagamento chega ao Direcionar identificado como dívida anterior");
+s = novoEstado();
+s = reducer(s, {type:"REP_PAG", op:"pedir", kitId:"KT-A", rev:REV, rep:"Sorelly", pid:"P1", divida:150, forma:"pix", valor:400, parcelas:1, data:hoje, anexo:null, ctx:{vendas:2000, aPagar:1500, pagos:[]}});
+const pix = ((s.dp||{}).pix||[]).find(x => x.pid==="P1");
+t("pedido na fila do Direcionar", !!pix);
+t("o pedido guarda R$ 150,00 de dívida anterior", pix && pix.divida===150, pix && pix.divida);
+const volta = pagamentosDoPedido(s.lancFin, "KT-A", s).find(p => p.pid==="P1");
+t("a parte da dívida volta ao formulário (não se perde ao sair da tela)", volta && volta.divida===150, volta && volta.divida);
+
+console.log("7) Corrigir uma conferência equivocada da entrega (CONF_DESFAZER)");
+s = novoEstado(); s = Object.assign({}, s, {confBip:{"KT-A":{lib:true, ini:true, lidos:{"990001|ABC":2, "990001|XYZ":1}}}});
+let sD = reducer(s, {type:"CONF_DESFAZER", kitId:"KT-A", cond:"990001", codigo:"ABC"});
+t("tira UMA unidade (2 viram 1)", sD.confBip["KT-A"].lidos["990001|ABC"]===1, JSON.stringify(sD.confBip["KT-A"].lidos));
+sD = reducer(sD, {type:"CONF_DESFAZER", kitId:"KT-A", cond:"990001", codigo:"XYZ"});
+t("unidade única some da lista (volta a não conferida)", !("990001|XYZ" in sD.confBip["KT-A"].lidos));
+const sD2 = reducer(sD, {type:"CONF_DESFAZER", kitId:"KT-A", cond:"990001", codigo:"XYZ"});
+t("não vai abaixo de zero", sD2===sD || !("990001|XYZ" in sD2.confBip["KT-A"].lidos));
+const sFim = Object.assign({}, s, {confBip:{"KT-A":{lib:true, ini:true, fim:true, lidos:{"990001|ABC":1}}}});
+t("conferência já concluída não muda", reducer(sFim, {type:"CONF_DESFAZER", kitId:"KT-A", cond:"990001", codigo:"ABC"}).confBip["KT-A"].lidos["990001|ABC"]===1);
+
+console.log("\n"+ok+" certos, "+bad+" falhas"); process.exit(bad ? 1 : 0);

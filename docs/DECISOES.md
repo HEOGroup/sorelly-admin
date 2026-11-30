@@ -4090,3 +4090,13 @@ Fila "Aguardando na fila" agrupa por acerto (kitId; Interno por id), soma pagame
 - Janela de detalhes da candidata (`pages/AprovacaoCadastros.js`, `DialogoDetalhe`): mais larga (max-w-5xl); fotos inteiras com `object-contain` até 60% da altura da tela, rede social primeiro e mais larga (3:2), uma abaixo da outra em tela pequena; clique continua ampliando.
 - Botões Aprovar e Reprovar nos detalhes (só cadastro em análise e quem já decide): chamam o mesmo `abrir(tipo, lead)` do cartão, abrindo "Confirmar aprovação" / "Reprovar cadastro" de sempre. A confirmação passou a abrir por cima dos detalhes (`z-[55]`); cancelar fecha só a confirmação.
 - Sem mudança em colunas, regras, kits, mensagens, Kommo, permissões ou dados. Não conferido na tela (navegador embutido sem login); conferência pelo Nickolas no sistema publicado.
+
+## 30/11/2026 (Calculadora de acertos: crédito de garantia consome só o usado)
+- `credito_usar` (domain/garantias-rev.js) agora recebe `valorUsado` (= `garantiaUsada` do motor) e consome só esse valor, do crédito mais antigo para o mais novo; o que sobra volta como crédito novo disponível. Sem `valorUsado` vale o jeito antigo. Repetir a ação para o mesmo acerto não consome de novo. Chamadores: app da representante e atendimento interno. Teste: `scripts/testar-credito-garantia.mjs`.
+- Cenário G é o padrão do exemplo (`cenarioAtual`). Venda prévia e Acerto prévio na bipagem usam o motor oficial (venda líquida = bruta + ajuste das trocas).
+
+
+### 30/11/2026 · Finalizar acerto separado do Próximo kit; dívida anterior à mão (Marcus)
+- O bloco Próximo kit saiu da calculadora. Depois de gravar o acerto, abre a tela independente Próximo kit: entregar (conferência, assinatura, entrega) ou não entregar (motivo gravado). O acerto nunca depende do kit novo; comissão de entrega só com entrega efetiva.
+- Dívida anterior lançada à mão vale só sem dívida registrada (nunca duplica), com pagamento, comprovante e saldo próprios; fora de vendas, comissão, brindes, média e total pago. O pagamento chega ao Direcionar com "dívida anterior R$ X".
+- A prévia aplica o crédito de garantia na mesma montagem da tela (sem valor incompleto). Teste: scripts/testar-finalizacao-proximo-kit.mjs.

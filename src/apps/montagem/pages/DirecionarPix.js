@@ -464,7 +464,7 @@ function AbaDirecionar(){
     e("div",{className:"grid grid-cols-1 gap-px bg-border @[60rem]:grid-cols-[18rem_minmax(0,1fr)] @[64rem]:col-span-9 @[64rem]:grid-cols-subgrid"},
       e("div",{className:"grid min-w-0 grid-cols-[minmax(0,1fr)_132px] content-start bg-card @[64rem]:col-span-2 @[64rem]:grid-cols-subgrid @[64rem]:gap-x-0"},
         !sel ? ROTS_VAZIO.map(function(r){ return RL(r, ""); }) : [
-                RL(sel.origem==="rep" ? "Revendedora" : "Nome", String(sel.origem==="rep" ? (sel.revendedora || sel.quem) : sel.quem)),   // só o nome completo da revendedora (Marcus, 30/11/2026): sem linha Representante, Atendimento nem Observação
+                RL(sel.origem==="rep" ? "Revendedora" : "Nome", String(sel.origem==="rep" ? (sel.revendedora || sel.quem) : sel.quem)+(sel.divida>0.009 ? " · dívida anterior "+BKC(sel.divida) : "")),   // 30/11/2026: pagamento de dívida anterior chega identificado (a parte da dívida pode ser só uma fatia do Pix)   // só o nome completo da revendedora (Marcus, 30/11/2026): sem linha Representante, Atendimento nem Observação
                 RL("Vendas", sel.vendas>0 ? BKC(sel.vendas) : "—"), RL("A pagar", sel.vendas>0 ? BKC(sel.aPagar) : "—"), RL("Já pago", BKC(soma(sel.pagos)), "var(--positivo)"),
         (function(){ var vb = r2(partes.filter(function(z){ return z.brinde; }).reduce(function(t, z){ return t+z.valor; }, 0));
           var vi = r2(irmaosDe(sel).filter(function(y){ return y.status==="fila"; }).reduce(function(t, y){ return t+y.valor; }, 0));   // 30/11/2026 (Marcus): outro pagamento do mesmo acerto que ainda espera (ex.: Pix de R$ 100,00 ao lado do cartão) entra em Falta pagar e A direcionar

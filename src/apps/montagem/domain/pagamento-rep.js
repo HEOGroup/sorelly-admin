@@ -16,7 +16,7 @@ var pedidoDe = function(lancFin, kitId){ return (lancFin||[]).find(function(x){ 
 // cria/atualiza o pedido do kit com mais um pagamento e já aplica o que as regras decidem sozinhas
 function repPedirConta(lancFin, px, a, agora){
   var lf0 = lancFin || [], id = idPedidoRep(a.kitId), ant = lf0.find(function(x){ return x.id===id; });
-  var linha = {tipo:"pagamento", forma:a.forma, valor:a.valor, isento:false, pid:a.pid, parcelas:a.parcelas||1, data:a.data||"", pedidoTs:agora, enviada:false,
+  var linha = {tipo:"pagamento", forma:a.forma, valor:a.valor, isento:false, pid:a.pid, parcelas:a.parcelas||1, data:a.data||"", pedidoTs:agora, enviada:false, divida:Math.round((Number(a.divida)||0)*100)/100,
     partes:[{descricao:"", valor:a.valor, comprovante:a.anexo && a.anexo.dados ? {nome:a.anexo.nome, url:a.anexo.dados} : null, ok:false}]};
   var base = ant ? Object.assign({}, ant, {linhas:ant.linhas.filter(function(l){ return l.pid!==a.pid; }).concat([linha]), conferido:false})
     : {id:id, origem:"rep", pedidoRep:a.kitId, repAcertoId:null, nome:a.rev, por:a.rep, enviadoTs:agora, etapaComprovantes:true, finalizado:true, conferido:false, linhas:[linha]};
@@ -42,7 +42,7 @@ function pagamentosDoPedido(lancFin, kitId, st){
   var lf = pedidoDe(lancFin, kitId); if(!lf) return [];
   return lf.linhas.filter(function(l){ return l.pid; }).map(function(l){ var q = (l.partes||[])[0] || {}, c = q.comprovante;
     var desc = contasDefinidas(l) && contasEnviadas(l) ? l.partes.map(function(z){ return z.descricao; }).join(" + ") : ""; if(st && l.forma==="pix") desc = rotuloPixDaConta(st, desc);   // o Consolidado só reconhece o rótulo da forma de pagamento
-    return {forma:l.forma, descricao:desc, parcelas:l.parcelas||1, data:l.data||"", valor:l.valor, anexo:c ? {nome:c.nome, tipo:"", dados:c.url, tamanho:0} : null, pid:l.pid}; });
+    return Object.assign({forma:l.forma, descricao:desc, parcelas:l.parcelas||1, data:l.data||"", valor:l.valor, anexo:c ? {nome:c.nome, tipo:"", dados:c.url, tamanho:0} : null, pid:l.pid}, l.divida!=null ? {divida:l.divida} : {}); });
 }
 // O Direcionar grava "Destino · conta" (ex.: "CNPJ 34 · Sorelly Atacadista · Safra 34"); o Consolidado e as Comissões só reconhecem o rótulo da forma de pagamento (ex.: "PIX - SAFRA - 34"). Esta função traduz um para o outro (banco + número do CNPJ); se não achar, mantém o texto (Marcus, 04/11/2026: o Pix tem que cair na coluna da conta).
 var semAcento = function(x){ return String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim(); };

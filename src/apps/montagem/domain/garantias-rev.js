@@ -100,8 +100,20 @@ function grReduz(s, a){
       g.creditos.splice(i, 1); return ok("Crédito excluído");
     }
     case "credito_usar": {   // o acerto da revendedora foi registrado: os créditos disponíveis dela ficam usados
-      var n = 0; g.creditos.forEach(function(c){ if(c.revendedora===a.revendedora && !c.usado){ c.usado = {em:agora, kitId:a.kitId||""}; n++; } });
-      return n ? ok(n+" crédito(s) de garantia usado(s) no acerto") : {patch:{}, msg:""};
+      // 30/11/2026: com a.valorUsado (o que o acerto consumiu de verdade, garantiaUsada), só esse valor é consumido, do crédito mais antigo para o mais novo; o que sobra volta como crédito novo.
+      // Sem a.valorUsado, vale o jeito antigo (todos usados). Repetir a mesma ação para o mesmo acerto não consome de novo.
+      if(a.kitId && g.creditos.some(function(c){ return c.revendedora===a.revendedora && c.usado && c.usado.kitId===a.kitId; })) return {patch:{}, msg:""};
+      var n = 0, falta = a.valorUsado!=null ? Math.max(0, Math.round(Number(a.valorUsado)*100)/100) : null, extras = [];
+      var lista = g.creditos.filter(function(c){ return c.revendedora===a.revendedora && !c.usado; }).sort(function(x, y){ return (x.em||0)-(y.em||0); });
+      lista.forEach(function(c){
+        if(falta===null){ c.usado = {em:agora, kitId:a.kitId||""}; n++; return; }
+        if(falta<=0.004) return;
+        var tira = Math.min(c.valor, falta); falta = Math.round((falta-tira)*100)/100;
+        var resto = Math.round((c.valor-tira)*100)/100;
+        if(resto>0.004){ extras.push({id:"CG"+(++g.seq), em:c.em, revendedora:c.revendedora, cod:c.cod||"", valor:resto, obs:("Saldo do crédito "+c.id+(c.obs ? " · "+c.obs : "")).slice(0, 300), por:c.por, origem:c.origem, usado:null}); c.valor = tira; }
+        c.usado = {em:agora, kitId:a.kitId||"", valor:tira}; n++; });
+      extras.forEach(function(x){ g.creditos.push(x); });
+      return n ? ok(n+" crédito(s) de garantia usado(s) no acerto"+(extras.length ? " · saldo de "+extras.reduce(function(t, x){ return t+x.valor; }, 0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})+" segue disponível" : "")) : {patch:{}, msg:""};
     }
     default: return recusa("Operação desconhecida.");
   }

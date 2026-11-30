@@ -20,7 +20,7 @@ var CENARIOS = {
   G:{id:"G", nome:"G · Conferência limpa", vendas:[2100, 1940, 2230, 1850], multas:null, pendencia:0, pix:"c", limpa:true}   // 30/11/2026: acerto novo, condicionais marcadas e nenhuma peça bipada
 };
 // O cenário fica no ENDEREÇO (?exemplo=1&cen=B): atualizar a página mantém o cenário, sem gravar nada no navegador.
-function cenarioAtual(){ try{ var m = String(window.location.search).match(/[?&]cen=([A-G])/i); return m ? m[1].toUpperCase() : "A"; }catch(x){ return "A"; } }
+function cenarioAtual(){ try{ var m = String(window.location.search).match(/[?&]cen=([A-G])/i); return m ? m[1].toUpperCase() : "G"; }catch(x){ return "G"; } }
 function guardarCenario(id){ if(typeof window==="undefined") return; window.__exemploCen = id; try{ var u = new URL(window.location.href); u.searchParams.set("cen", id); window.history.replaceState(null, "", u.pathname+u.search); }catch(x){} }
 // o "cz" que a calculadora usa para preencher o acerto (mesma estrutura do cenário antigo, com v2:true)
 function montarCz(id){

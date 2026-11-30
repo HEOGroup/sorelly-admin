@@ -95,7 +95,7 @@ function ConfEntregaKit(p){
   var ult = conf.ultimo;
   return e("div",{className:"flex h-full min-h-0 flex-col gap-1"},
     e("div",{className:"flex shrink-0 flex-col gap-1"},
-      topo(e("div",{className:"grid grid-cols-3 gap-px border-t border-[#E4D3A3] bg-[#E4D3A3]"}, [["todas","Todas",tot.pecas],["pendentes","Pendentes",pendentes],["conferidas","Conferidas",conferidas]].map(function(o){ var on = fil===o[0];
+      topo(e("div",{className:"grid grid-cols-3 gap-px border-t border-[#E4D3A3] bg-[#E4D3A3]"}, [["todas","Todas",tot.pecas],["pendentes","Não conferidas",pendentes],["conferidas","Conferidas",conferidas]].map(function(o){ var on = fil===o[0];
         return e("button",{key:o[0], type:"button", "aria-pressed":on, onClick:function(){ setFil(o[0]); }, className:"flex h-7 min-w-0 items-center justify-center gap-1.5 text-[13px] "+(on ? "bg-[#C9A13B] text-[#1F1B0E]" : "bg-white text-[#8A6A12]")}, e("span",null,o[1]), e("b",{className:"font-semibold"}, String(o[2]))); }))),
       e(CameraBipagem,{aoLer:ler}),
       e("form",{onSubmit:function(ev){ ev.preventDefault(); if(codigo.trim()) ler(codigo); setCodigo(""); setTimeout(function(){ var el = document.getElementById("conf-kit-codigo"); if(el) el.focus(); }, 0); }, className:"grid gap-[6px]", style:{gridTemplateColumns:"minmax(0, 3fr) repeat(2, minmax(0, 1fr))"}},
@@ -123,16 +123,17 @@ function ConfEntregaKit(p){
               aberto && (function(x){ var i = x.i;
                 return e("div",{className:"flex flex-col gap-1 border-t border-[#C9A13B]/60 bg-[#F8F4EA] px-3 py-2"},
                   e("div",{className:"flex items-center justify-between gap-2 text-[13px] font-semibold text-[#8A6A12]"}, e("span",null, i.codigo), e("span",null, BR(i.valor))),
-                  e("span",{className:"text-[13px] leading-snug text-[#374151]"}, descBonita(i.desc) || "Sem descrição")); })(aberto)); })); }),
+                  e("span",{className:"text-[13px] leading-snug text-[#374151]"}, descBonita(i.desc) || "Sem descrição"),
+                  lido(x.c, i)>0 && e("button",{type:"button", onClick:function(){ d({type:"CONF_DESFAZER", kitId:k.id, cond:x.c.numero, codigo:i.codigo}); }, className:"mt-1 h-9 w-full rounded-lg border border-[#DCC99A] bg-white text-[12px] font-medium text-[#806421]"}, "Corrigir: tirar uma unidade conferida")); })(aberto)); })); }),
       (conf.erros||[]).length>0 && e("div",{className:"flex shrink-0 flex-col gap-1 border border-[#DC2626]/50 bg-[#FEF2F2] px-3 py-1.5"},
         e("b",{className:"text-[13px] font-semibold text-[#991B1B]"},"Peças de outro kit, só registradas ("+conf.erros.length+")"), e("span",{className:"text-[13px] text-[#991B1B]"}, conf.erros.map(function(x){ return nome(x.codigo).codigo; }).join(", ")))),
     e("div",{className:"flex shrink-0 flex-col gap-1 border-t border-[#C9A13B]/60 bg-[#F0F1F3] pt-1"},
       confirma && e("div",{className:"flex flex-col gap-1.5 border border-[#C9A13B] bg-[#FBF7EC] px-3 py-2 text-[13px] text-[#3B2F0B]", role:"alertdialog"},
-        e("b",{className:"font-semibold"}, pendentes>0 ? "Ainda faltam "+pendentes+" peça(s). Ao finalizar, elas viram erro de quem bipou o kit." : "Tudo conferido. Finalizar a conferência?"),
+        e("b",{className:"font-semibold"}, pendentes>0 ? "Ainda faltam "+pendentes+" peça(s). Ao concluir, elas viram erro de quem bipou o kit." : "Tudo conferido. Concluir a conferência?"),
         e("div",{className:"grid grid-cols-2 gap-[6px]"},
           e("button",{type:"button", onClick:function(){ setConfirma(false); setFil("todas"); }, className:"h-10 rounded-lg border border-[#C9A13B] bg-white text-[13px] font-semibold"}, "Voltar à bipagem"),
-          e("button",{type:"button", onClick:function(){ setConfirma(false); d({type:"CONF_FINALIZAR", kitId:k.id}); }, className:"h-10 rounded-lg bg-[#C9A13B] text-[13px] font-semibold text-[#1F1B0E]"}, "Confirmar e finalizar"))),
-      !confirma && e("button",{type:"button", onClick:function(){ setConfirma(true); }, className:BT+" border border-[#C9A13B] bg-[#F3E9D0] text-[#3B2F0B]"}, "Finalizar conferência")));
+          e("button",{type:"button", onClick:function(){ setConfirma(false); d({type:"CONF_FINALIZAR", kitId:k.id}); }, className:"h-10 rounded-lg bg-[#C9A13B] text-[13px] font-semibold text-[#1F1B0E]"}, "Concluir conferência"))),
+      !confirma && e("button",{type:"button", onClick:function(){ setConfirma(true); }, className:"min-h-[40px] w-full rounded-lg bg-[#C9A13B] text-[13px] font-semibold text-[#101010]"}, "Concluir conferência")));
 }
 
 export { ConfEntregaKit };

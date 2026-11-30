@@ -36,6 +36,9 @@ function derivarAcerto(p){
   // Dívida de acertos anteriores (p.dividaAnterior): é OUTRA operação. Sem destino informado, o que ela paga quita primeiro a dívida mais antiga e o resto vai para este acerto (regra de sempre).
   // Com destino (pagamento com o campo "divida" = parte desse pagamento que vai para a dívida anterior, mesmo comprovante), só essa parte abate a dívida e o resto fica no acerto atual.
   var dividaAnt = Math.max(0, p.dividaAnterior||0), destinoExplicito = pagsEf.some(function(x){ return x.divida!=null; });
+  // DÍVIDA MANUAL (Marcus, 30/11/2026): a representante lança o valor de outro mês. Só vale quando NÃO existe dívida registrada no sistema (nunca soma nem duplica). É outra operação: nada disso entra em vendas, comissão, brindes, média ou total pago do acerto.
+  var dividaManual = form.dividaManual && form.dividaManual.valor>0 ? Math.round(form.dividaManual.valor*100)/100 : 0, dividaManualAtiva = dividaAnt<0.009 && dividaManual>0;
+  if(dividaManualAtiva) dividaAnt = dividaManual;
   var abateDivida = destinoExplicito ? Math.min(dividaAnt, Math.round(pagsEf.reduce(function(t, x){ return t+Math.min(Number(x.divida)||0, Number(x.valor)||0); }, 0)*100)/100) : Math.min(totalPagoAtual, dividaAnt), pagoAcerto = Math.round((totalPagoAtual-abateDivida)*100)/100;
   var acordoSoma = form.acordoParcelas.filter(function(x){return x.data && x.valor>0;}).reduce(function(t,x){return t+x.valor;},0);
   // Trocas (app da representante): peça deste kit = a nova entra na venda pelo valor cheio; peça de outro mês (já paga) = só a diferença (nova − antiga, pode ser negativa)
@@ -159,7 +162,7 @@ function derivarAcerto(p){
     acordoExistente:acordoExistente, acordoValido:acordoValido, acordoFora:acordoFora, acordoFechado:acordoFechado, previaAcerto:previaAcerto, pecasCondSelecionadas:pecasCondSelecionadas, pecasADevolver:pecasADevolver,
     kitNovoMin:kitNovoMin, pctPagoAcerto:pctPagoAcerto, kitNovoLiberado:kitNovoLiberado, pagamentoParcial:pagamentoParcial, tetoFalta:tetoFalta, faixaMinBrinde:faixaMinBrinde,
     brindeBloqueio:brindeBloqueio, brindeLiberado:brindeLiberado, escolhaProvisoria:escolhaProvisoria, brindeAviso:brindeAviso, brindeSemDireito:brindeSemDireito, brindeCheioN:cheioN, brindeCheioS:cheioS, libN:libN, libS:libS, confBrinde:confBrinde, excedenteBrinde:excedenteBrinde, excedenteNormal:excedenteNormal, excedenteSelect:excedenteSelect, materiaisValor:materiaisValor, multasSoma:multasSoma, brindeSeparado:!brindeCompensa, restanteBruto:restanteBruto, restanteAcerto:restanteAcerto, restanteAcertoBruto:restanteAcertoBruto,
-    totalAPagar:totalAPagar, multaAplica:multaAplica, restanteTotal:restanteTotal, libNAuto:libNAuto, libSAuto:libSAuto, dividaAnterior:dividaAnt, abateDivida:abateDivida, blocoDivida:blocoDivida, novas:novas, minimo:minimo, kitNovoRegra:kitNovoRegra,
+    totalAPagar:totalAPagar, multaAplica:multaAplica, restanteTotal:restanteTotal, libNAuto:libNAuto, libSAuto:libSAuto, dividaAnterior:dividaAnt, dividaManualAtiva:dividaManualAtiva, abateDivida:abateDivida, blocoDivida:blocoDivida, novas:novas, minimo:minimo, kitNovoRegra:kitNovoRegra,
     baseAcerto:baseAcerto, cobrancas:cobrancas, garantiaUsada:garantiaUsada, garantiaSobra:garantiaSobra, novaChanceDisponivel:novaChanceDisponivel, novaChanceAplicada:novaChanceAplicada, excedenteProibido:excProibido,
     dataAcerto:dataAcerto, condicoes:c2 ? 2 : 1, regras:versao ? {id:versao.id, condicoes:c2 ? 2 : 1, vigenciaDesde:versao.vigenciaDesde||null, modalidade:versao.modalidade||"padrao"} : null};
 }

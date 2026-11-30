@@ -128,3 +128,7 @@ O texto é o original. Para a decisão completa, abra o diário na linha indicad
 
 ## 27/11/2026 · Admin das representantes: × em toda peça da devolução; código digitado sem câmera
 - × em todas as peças (desmarca ou marca); campo de código refocado após cada peça (v0.21.272).
+
+
+### 30/11/2026 · Finalizar acerto separado do Próximo kit; dívida anterior à mão (Marcus)
+Ver pendencias.md (tabela de 30/11/2026).
