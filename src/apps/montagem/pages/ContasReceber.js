@@ -9,6 +9,7 @@ import { Pagina } from "@/apps/montagem/components/padrao";
 import { H, brl, inteiro } from "@/apps/montagem/components/padrao-fin";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
+import { abaVisivel, aoVoltarParaAba } from "@/apps/montagem/lib/aba-visivel";
 import { Painel, Sel } from "@/apps/montagem/pages/RevendedorasAtivas";
 import { e, useEffect, useRef, useState } from "@/shared/react";
 
@@ -88,8 +89,11 @@ function AbaContasReceber(){
   var sl = useState(null), lin = sl[0], setLin = sl[1], sc = useState(false), carregandoLin = sc[0], setCarregandoLin = sc[1], sgp = useState(false), agrupar = sgp[0], setAgrupar = sgp[1];
   var carrega = function(forcar){ chamar("GET", "/contas-receber"+(forcar ? "?atualizar=1" : "")).then(function(d){ setDados(d); setErro(d.erro && !d.pronto ? d.erro : ""); }).catch(function(x){ setErro(x.message); }); };
   useEffect(function(){ if(apiAtiva()) carrega(false); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
-  // enquanto o servidor lê a DevMaster (primeira vez ou atualização), pergunta de novo a cada 4 segundos
-  useEffect(function(){ if(!dados || (dados.pronto && !dados.atualizando)) return; var id = setTimeout(function(){ carrega(false); }, 4000); return function(){ clearTimeout(id); }; }, [dados]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // enquanto o servidor lê a DevMaster (primeira vez ou atualização), pergunta de novo com espera crescente (4, 8, 16, 32, 60 s), no máximo 8 vezes e só com a aba à vista; voltou para a aba ainda esperando: recomeça (30/11/2026)
+  var esp = useRef({n:0, x:null}); esp.current.x = dados;
+  var espera = function(x){ return !!x && !(x.pronto && !x.atualizando); };
+  useEffect(function(){ if(!espera(dados)){ esp.current.n = 0; return; } if(esp.current.n>=8 || !abaVisivel()) return; var id = setTimeout(function(){ carrega(false); }, Math.min(4000*Math.pow(2, esp.current.n++), 60000)); return function(){ clearTimeout(id); }; }, [dados]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(function(){ return aoVoltarParaAba(function(){ if(espera(esp.current.x) && apiAtiva()){ esp.current.n = 0; carrega(false); } }); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   // lista de pagamentos: do mês escolhido (com o ano inteiro, mostra o mês atual)
   // com o filtro "só acerto - loja" e o ano inteiro, a lista traz TODOS os meses (são poucas linhas); sem esse filtro, o ano inteiro mostra o mês atual
   var pronto = !!(dados && dados.pronto), soNao = fSit==="nao" || fSit==="aberto", mesLista = pronto ? (mes ? Number(mes) : (soNao ? 0 : dados.meses)) : 0;

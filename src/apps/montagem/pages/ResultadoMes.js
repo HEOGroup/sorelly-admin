@@ -11,10 +11,11 @@ import { filtrar, servidorEm, setBaixas, setClasse, setLancamentos, setPf, totai
 import { contasDoMes, fatEfetivo, projetarVariosAnos, QUEDA_JANEIRO, resumoMensalRevendedoras } from "@/apps/montagem/domain/financeiro";
 import { isoDia, provaDoMes } from "@/apps/montagem/domain/saldos-contas";
 import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
+import { abaVisivel, aoVoltarParaAba } from "@/apps/montagem/lib/aba-visivel";
 import { Lw } from "@/apps/montagem/pages/ContasReceber";
 import { Painel, Sel } from "@/apps/montagem/pages/RevendedorasAtivas";
 import { use } from "@/apps/montagem/state/context";
-import { e, useEffect, useState } from "@/shared/react";
+import { e, useEffect, useRef, useState } from "@/shared/react";
 import React from "react";
 
 var MES_LONGO = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
@@ -134,7 +135,11 @@ function AbaResultadoMes(){
   var sm = useState(String(hojeD.getMonth()+1)), mes = sm[0], setMes = sm[1], sd = useState(null), d = sd[0], setD = sd[1], se = useState(""), erro = se[0], setErro = se[1], sab = useState("res"), aba = sab[0], setAba = sab[1];
   var carrega = function(forcar){ chamar("GET", "/contas-receber"+(forcar ? "?atualizar=1" : "")).then(function(x){ setD(x); setErro(x.erro && !x.pronto ? x.erro : ""); }).catch(function(x){ setErro(x.message); }); };
   useEffect(function(){ if(apiAtiva()) carrega(false); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(function(){ if(!d || (d.pronto && !d.atualizando)) return; var id = setTimeout(function(){ carrega(false); }, 4000); return function(){ clearTimeout(id); }; }, [d]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // enquanto o servidor lê a DevMaster: pergunta de novo com espera crescente (4, 8, 16, 32, 60 s), no máximo 8 vezes e só com a aba à vista; voltou para a aba ainda esperando: recomeça (30/11/2026)
+  var esp = useRef({n:0, x:null}); esp.current.x = d;
+  var espera = function(x){ return !!x && !(x.pronto && !x.atualizando); };
+  useEffect(function(){ if(!espera(d)){ esp.current.n = 0; return; } if(esp.current.n>=8 || !abaVisivel()) return; var id = setTimeout(function(){ carrega(false); }, Math.min(4000*Math.pow(2, esp.current.n++), 60000)); return function(){ clearTimeout(id); }; }, [d]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(function(){ return aoVoltarParaAba(function(){ if(espera(esp.current.x) && apiAtiva()){ esp.current.n = 0; carrega(false); } }); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   var sn = useState(null), apN = sn[0], setApN = sn[1];
   useEffect(function(){ if(apiAtiva()) chamar("GET", "/acertos-previstos").then(setApN).catch(function(){ setApN({erro:true}); }); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   if(!apiAtiva()) return e(Pagina,null, e("p",{className:"rounded-lg bg-warning/15 px-3 py-2 text-center text-[13px] font-semibold text-warning"}, "Esta tela lê a DevMaster pelo servidor. Entre no sistema com o servidor ligado."));

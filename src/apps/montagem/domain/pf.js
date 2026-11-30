@@ -8,6 +8,7 @@ import { globLocal } from "@/lib/glob-local";
 
 import { impactoPedido, motivoImpacto, pendenteReal } from "@/apps/montagem/domain/pf-limite";
 import { temAutorizacao } from "@/apps/montagem/domain/autorizacoes";
+import { ehArquivo } from "@/apps/montagem/lib/arquivo";
 
 // pagamentos novos que estão na planilha "Pag. Fornecedores Nova 2026" e ainda não estavam no sistema (arquivo local gitignored)
 var ATU_PF = (function(){ try { var m = globLocal("apps/montagem/domain/pf-atualizacao.local.js"); var k = Object.keys(m)[0]; return k ? m[k].default : null; } catch(e){ return null; } })();
@@ -386,7 +387,7 @@ function janelasDoForn(pf, fid){
 }
 // CONFERIDO = TEM COMPROVANTE (Marcus, 20/11/2026: "se está com comprovante, já está conferido"). Não existe mais o passo de conferir à mão; o Pix do Direcionar só passa a valer depois de anexar o comprovante.
 // conferido = o FINANCEIRO conferiu na tela (botão Conferir). Ter o comprovante não basta (Lucas, 23/11/2026: "ali o financeiro vai verificar se está tudo correto")
-function temComprovante(l){ return !l.aguardaComp && !!(l.arqKey || l.arqId || l.arqNome || String(l.arqData || "").indexOf("data:")===0); }
+function temComprovante(l){ return !l.aguardaComp && !!(l.arqKey || l.arqId || l.arqNome || ehArquivo(l.arqData)); }   // arqData: data URL ou link /api/arquivo/... (30/11/2026)
 function conferidoDe(l){ return !!l.conferido; }
 function lancDaJanela(pf, chave){ return pf.lancamentos.filter(function(l){ return l.chave===chave; }).sort(function(a,b){ return a.data.localeCompare(b.data); }); }
 // Pix do Direcionar (17/11/2026): só conta como pago com o comprovante anexado (aguardaComp). Os lançamentos antigos não têm essa marca e contam como sempre.

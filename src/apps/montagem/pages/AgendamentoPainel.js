@@ -12,6 +12,7 @@ import { nomeDe, podeGerirAgend } from "@/apps/montagem/domain/equipe";
 import { sincronizarCotas } from "@/apps/montagem/pages/Agendamento";
 import { fatEfetivo } from "@/apps/montagem/domain/financeiro";
 import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
+import { useAoAbrirEVoltar } from "@/apps/montagem/lib/aba-visivel";
 import { BKC, isoDia } from "@/apps/montagem/lib/format";
 import { use } from "@/apps/montagem/state/context";
 import { ListagemLeitura } from "@/apps/montagem/pages/encomendas/ListagemDia";
@@ -36,10 +37,10 @@ function AbaAgPainel(){
     return function(){ vivo = false; };
   }, [setDatas]);
   // previsto de cada dia = kits abertos na DevMaster com data de acerto naquele dia (mesma leitura da tela Revendedoras, leva uns 20 s); dia que já passou só mostra o feito
-  // atualização automática (Marcus, 02/11/2026): quem gerencia o setor, ao abrir o Painel, faz o Admin ler a DevMaster e gravar a cota e o que falta de cada representante; repete em 25 s e a cada 10 minutos
+  // atualização automática (Marcus, 02/11/2026): quem gerencia o setor, ao abrir o Painel, faz o Admin ler a DevMaster e gravar a cota e o que falta de cada representante; repete ao voltar para a aba, no máximo uma vez a cada 10 minutos (30/11/2026: sem relógio)
   var mAberto = mesAberto(ag), ajustado = !!(ag.patches && ag.patches.nov===3);
   sRef.current = function(){ if(mAberto && gerente) sincronizarCotas({s:s, d:d, ag:ag, gerente:gerente, por:por}, mAberto, setSinc); };
-  useEffect(function(){ if(!ajustado || !gerente || !apiAtiva()) return undefined; sRef.current(); var t1 = setTimeout(function(){ sRef.current(); }, 25000), iv = setInterval(function(){ sRef.current(); }, 600000); return function(){ clearTimeout(t1); clearInterval(iv); }; }, [ajustado, gerente, mAberto]);
+  useAoAbrirEVoltar(function(){ if(ajustado && gerente && apiAtiva()) sRef.current(); }, [ajustado, gerente, mAberto], 600000);
   var agRef = useRef(ag); agRef.current = ag;   // sempre o Agendamento mais novo (a leitura da DevMaster demora uns 20 s)
   useEffect(function(){
     if(!apiAtiva()) return undefined; var vivo = true, hj = isoDia(new Date());

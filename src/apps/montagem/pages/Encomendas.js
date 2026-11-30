@@ -17,6 +17,7 @@ import { PlanilhaRev } from "@/apps/montagem/pages/encomendas/PlanilhaRev";
 import { Janelas } from "@/apps/montagem/pages/encomendas/janelas";
 import { FichaPedido } from "@/apps/montagem/pages/encomendas/FichaPedido";
 import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
+import { abaVisivel, aoVoltarParaAba } from "@/apps/montagem/lib/aba-visivel";
 import { LinkPedido } from "@/apps/montagem/pages/encomendas/LinkPedido";
 import { NovaSolicitacao } from "@/apps/montagem/pages/encomendas/NovaSolicitacao";
 import { Botao } from "@/apps/montagem/components/padrao-fin";
@@ -86,7 +87,7 @@ function CartaoE(p){
 
 function AbaEncomendas(){
   var E = useEr(), s = E.s, er = E.er, cfg = E.cfg, md = useState(null), modal = md[0], mo = useState("quadro"), modo = mo[0], ft = useState(VAZIO_F), f = ft[0], tk = useState(0), svm = useState({}), vermais = svm[0], oc = useState(function(){ try { return window.localStorage.getItem("sorelly_er_ocultar_vazias")==="1"; } catch(x){ return false; } }), ocultar = oc[0];
-  useEffect(function(){ var t = setInterval(function(){ tk[1](function(n){ return n+1; }); }, 30000); return function(){ clearInterval(t); }; }, []);
+  useEffect(function(){ var t = setInterval(function(){ if(abaVisivel()) tk[1](function(n){ return n+1; }); }, 30000); return function(){ clearInterval(t); }; }, []);   // performance-ok: só o relógio do tempo na etapa (não busca nada); aba escondida não redesenha
   var set = function(k, v){ ft[1](function(o){ var n = Object.assign({}, o); n[k] = v; return n; }); };
   var agora = agoraSP(), ind = indicadoresEr(s), ativo = !!(f.canal || f.resp || f.grupo || f.tipo);
   var repDe = function(x){ return (x.revendedoraId ? revDe(er, x.revendedoraId) : null) || revPorNome(er, x.revendedora); };
@@ -106,6 +107,7 @@ function AbaEncomendas(){
   var resps = Object.keys(er.pedidos.reduce(function(o, x){ if(x.responsavel) o[x.responsavel] = 1; return o; }, base)).sort();
   var refE = useRef(E); refE.current = E;
   // PEDIDO POR LINK (17/11/2026): o que a revendedora enviou pela página pública entra no Funil sozinho. "Reivindicar" garante que só uma tela cria o pedido; se o sistema recusar, devolve para a fila.
+  // 30/11/2026: sem relógio. Traz ao abrir o Funil e quando a pessoa volta para a aba (no máximo uma vez a cada 30 s).
   useEffect(function(){
     if(!apiAtiva()) return undefined; var vivo = true, rodando = false;
     var nomeCor = function(c){ return c ? c.charAt(0).toUpperCase()+c.slice(1) : ""; };
@@ -135,8 +137,8 @@ function AbaEncomendas(){
         }, Promise.resolve());
       }).catch(function(x){ if(typeof console!=="undefined") console.warn("[pedido por link] não consegui trazer:", x && x.message ? x.message : x); }).then(function(){ rodando = false; });
     };
-    trazer(); var t = setInterval(trazer, 20000);
-    return function(){ vivo = false; clearInterval(t); };
+    trazer(); var desligar = aoVoltarParaAba(trazer);
+    return function(){ vivo = false; desligar(); };
   }, []);
   var ir = function(m){ md[1](m); };
   var abre = function(x){ if(x.tipo==="separar") ir({tipo:"separar", id:x.id}); else ir({tipo:"ficha", id:x.id}); };   // todos os pedidos abrem a mesma ficha (Marcus, 17/11/2026)

@@ -17,6 +17,7 @@ import { INPUT, MONO } from "@/apps/montagem/ui/input";
 import { PageHead } from "@/apps/montagem/ui/page";
 import { ListagemLeitura } from "@/apps/montagem/pages/encomendas/ListagemDia";
 import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
+import { useAoAbrirEVoltar } from "@/apps/montagem/lib/aba-visivel";
 import { e, useEffect, useRef, useState } from "@/shared/react";
 import React from "react";
 
@@ -149,7 +150,7 @@ function AbaAgPainel(){
 
 // Representantes (Marcus, 01/11/2026): no padrão das outras telas do Agendamento. Sem faixa de caixas, sem textos de explicação, sem lista suspensa de ordem; botões, blocos e tabelas de components/padrao-fin.js.
 // COTAS E SALDOS DA DEVMASTER (Marcus, 01/11/2026): a cota do dia 1 e o saldo de cada dia vêm das revendedoras com kit aberto, sem digitar. Conta o que tem data de acerto até o último dia do mês, atrasados incluídos (02/11/2026).
-// Só quem gerencia o setor grava; roda no Painel e em Representantes ao abrir, 25 s depois e a cada 10 minutos.
+// Só quem gerencia o setor grava; roda no Painel e em Representantes ao abrir e ao voltar para a aba, no máximo uma vez a cada 10 minutos (30/11/2026: sem relógio).
 function sincronizarCotas(c, ym, setAuto){
   var ag = c.ag;
     if(!ym || !apiAtiva() || !c.gerente || ag.mes[ym].fechadoEm) return;
@@ -179,7 +180,7 @@ function AbaAgReps(){
   }, []);
   var trocaCuida = function(cod, nome){ var n = Object.assign({}, cuida.dono); if(nome) n[cod] = nome; else delete n[cod]; chamar("PUT", "/estado/agrev", {chaves:{atdono:n}}).then(function(){ setCuida(function(x){ return Object.assign({}, x, {dono:n}); }); }).catch(function(){}); };
   var ajustado = !!(ag.patches && ag.patches.nov===3);   // só puxa depois que o estado do servidor chegou e os ajustes fixos foram aplicados
-  useEffect(function(){ if(!ajustado) return undefined; refSinc.current(); var t1 = setTimeout(function(){ refSinc.current(); }, 25000), iv = setInterval(function(){ refSinc.current(); }, 600000); return function(){ clearTimeout(t1); clearInterval(iv); }; }, [ym, ajustado]);
+  useAoAbrirEVoltar(function(){ if(ajustado) refSinc.current(); }, [ym, ajustado], 600000);   // 30/11/2026: sem relógio; ao abrir e ao voltar para a aba (no máximo uma vez a cada 10 minutos)
   if(!ym) return e("p",{className:"text-[13px] text-foreground"}, "Nenhum mês aberto.");
   var p = painelDe(ag, ym, undefined, fatEfetivo(c.s)), fechado = p.fechado, rk = p.ranking, ant = pctPorCodigo(ag, mesAnterior(ym)), total = diasNoMes(ym), dias = []; for(var i=1; i<=total; i++) dias.push(i);
   var feitoDe = function(l){ return Math.max(0, l.cota-l.saldoAtual); };

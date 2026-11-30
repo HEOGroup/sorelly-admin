@@ -12,6 +12,7 @@ import { e, useEffect, useRef, useState } from "@/shared/react";
 import { bancoDeConta, junta, nomePropio, rotuloCnpj } from "@/apps/montagem/lib/nome-conta";
 import { filtrar, pixSemBaixa, servidorEm, setBaixas, setClasse, setLancamentos, setPf, totais } from "@/apps/montagem/domain/contas-empresa";
 import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
+import { abaVisivel, aoVoltarParaAba } from "@/apps/montagem/lib/aba-visivel";
 import { BlocoPainel, PADRAO_BLOCOS } from "@/apps/montagem/components/bloco-painel";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 
@@ -125,7 +126,11 @@ function AbaCaixa(){
   var sdr = useState(null), dr = sdr[0], setDr = sdr[1];
   var carregaDr = function(){ chamar("GET", "/contas-receber").then(setDr).catch(function(x){ setDr({erro:x.message}); }); };
   useEffect(function(){ if(apiAtiva()) carregaDr(); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(function(){ if(!dr || dr.pronto===undefined || (dr.pronto && !dr.atualizando)) return undefined; var id = setTimeout(carregaDr, 4000); return function(){ clearTimeout(id); }; }, [dr]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // enquanto o servidor lê a DevMaster: pergunta de novo com espera crescente (4, 8, 16, 32, 60 s), no máximo 8 vezes e só com a aba à vista; voltou para a aba ainda esperando: recomeça (30/11/2026)
+  var espDr = useRef({n:0, x:null}); espDr.current.x = dr;
+  var esperaDr = function(x){ return !!x && x.pronto!==undefined && !(x.pronto && !x.atualizando); };
+  useEffect(function(){ if(!esperaDr(dr)){ espDr.current.n = 0; return undefined; } if(espDr.current.n>=8 || !abaVisivel()) return undefined; var id = setTimeout(carregaDr, Math.min(4000*Math.pow(2, espDr.current.n++), 60000)); return function(){ clearTimeout(id); }; }, [dr]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(function(){ return aoVoltarParaAba(function(){ if(esperaDr(espDr.current.x) && apiAtiva()){ espDr.current.n = 0; carregaDr(); } }); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   var ds = datasLancadas(sc), pref = chaveMes(ano, mes), ehAtual = ano===hojeD.getFullYear() && mes===hojeD.getMonth();
   var baseData = isoDia(new Date(ano, mes, 0)), fm = sc.fechamentos || {};
   // colunas: o último dia do mês anterior (base) e TODOS os dias do mês até hoje (mês passado: até o fim)
