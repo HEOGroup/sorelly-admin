@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.292", data:"2026-11-30", titulo:"Aprovação de cadastros: fotos grandes e Aprovar/Reprovar nos detalhes", itens:[
+  {tipo:"melhoria", area:"Cadastro de revendedoras → Aprovação de cadastros", txt:"Na janela de detalhes da candidata, as fotos aparecem inteiras e maiores (Instagram com mais espaço, Casa/Apartamento ao lado; em tela pequena, uma abaixo da outra). Clicar continua ampliando. Os botões Aprovar e Reprovar entram na janela e abrem as mesmas confirmações do cartão (nada é decidido direto)."}
+ ]},
  {v:"0.21.291", data:"2026-11-30", titulo:"Kits novos: Nova revendedora busca na DevMaster e avisa quando ela já existe", itens:[
     {tipo:"novo", area:"Kits novos › Revendedoras novas", txt:"Nova revendedora ganhou o campo Buscar na DevMaster: nome, código, telefone ou CPF. Ao escolher, o formulário se preenche com nome, telefone, endereço com bairro e CEP, cidade e bairro, e mostra situação, data do cadastro, quantos kits ela já teve e o último (data e representante). Quem já teve kit entra como Retornando. Profissão, trabalho e 1º contato vêm do kit anterior dela, se houver (a DevMaster não guarda esses campos). O kit guarda o código da DevMaster. Rota /api/clientes-busca: Kits novos pode usar, busca por telefone e CPF e ficha completa (?ficha=código), só leitura."},
     {tipo:"correção", area:"Kits novos › Revendedoras novas", txt:"Ao cadastrar à mão, o sistema procura a revendedora pelo telefone (últimos 8 dígitos) e pelo nome completo. Com kit em andamento (Cadastrada a Bipado, inclusive o que veio da Kommo), o botão Cadastrar fica travado e aparece Abrir para ir ao cartão dela. Com kit entregue, devolvido ou cancelado, só avisa. Evita os cartões duplicados de 26/11 (Kommo + cadastro à mão)."},

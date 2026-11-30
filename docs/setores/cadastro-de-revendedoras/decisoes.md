@@ -54,3 +54,8 @@ Lista separada por palavras-chave em 01/11/2026: pode ter decisão de outro seto
 - **Kommo (só leitura):** `src/server/kommo.js` e `/api/kommo/cadastro` (só Diretoria) leem o funil Cadastro (id 14137091, 14 etapas, 5.727 leads, 5.614 em "Reprovada"). Variáveis `KOMMO_API_URL`, `KOMMO_ACCESS_TOKEN`, `KOMMO_WEBHOOK_SECRET` no `.env.local` e na Vercel (o Leonardo colocou em 17/11). Endereço certo: `sorelly.kommo.com` (não `api-c`). Nunca gravar no Kommo.
 - **Aviso de denúncia:** o alerta crítico do Canal de denúncias agora fica lembrado no navegador depois de "Entendi" ou "Abrir tela" (`localStorage sorelly_alertas_lidos`). O conteúdo das denúncias nunca é lido fora do RH.
 - **Teste de produção:** o localhost grava no banco real. Registros de teste ("Devmaster Teste") foram apagados de `ri` e `int` com cópia em `C:\Users\marcu\Downloads\sorelly-admin\backups-banco` (fora do Git, tem dados reais).
+
+## 30/11/2026 — Aprovação de cadastros: fotos grandes e Aprovar/Reprovar nos detalhes (Nickolas, v0.21.292)
+- Janela de detalhes da candidata (`pages/AprovacaoCadastros.js`, `DialogoDetalhe`): mais larga (max-w-5xl); fotos inteiras com `object-contain` até 60% da altura da tela, rede social primeiro e mais larga (3:2), uma abaixo da outra em tela pequena; clique continua ampliando.
+- Botões Aprovar e Reprovar nos detalhes (só cadastro em análise e quem já decide): chamam o mesmo `abrir(tipo, lead)` do cartão, abrindo "Confirmar aprovação" / "Reprovar cadastro" de sempre. A confirmação passou a abrir por cima dos detalhes (`z-[55]`); cancelar fecha só a confirmação.
+- Sem mudança em colunas, regras, kits, mensagens, Kommo, permissões ou dados. Não conferido na tela (navegador embutido sem login); conferência pelo Nickolas no sistema publicado.
