@@ -4100,3 +4100,9 @@ Fila "Aguardando na fila" agrupa por acerto (kitId; Interno por id), soma pagame
 - O bloco Próximo kit saiu da calculadora. Depois de gravar o acerto, abre a tela independente Próximo kit: entregar (conferência, assinatura, entrega) ou não entregar (motivo gravado). O acerto nunca depende do kit novo; comissão de entrega só com entrega efetiva.
 - Dívida anterior lançada à mão vale só sem dívida registrada (nunca duplica), com pagamento, comprovante e saldo próprios; fora de vendas, comissão, brindes, média e total pago. O pagamento chega ao Direcionar com "dívida anterior R$ X".
 - A prévia aplica o crédito de garantia na mesma montagem da tela (sem valor incompleto). Teste: scripts/testar-finalizacao-proximo-kit.mjs.
+
+### 30/11/2026 · Padronização final do acerto e publicação (v0.21.294, Marcus)
+- Resumo do acerto, Próximo kit, Fechar atendimento e Assinatura (acerto e entrega do kit) usam o mesmo desenho da calculadora e da bipagem (cabeçalho preto #101010 com título dourado #E5C66D, tabelas brancas com borda #DCC99A, barra bege #F0E7D0, botão dourado #C9A13B). Peças do próximo mês em tabela com preço da rota /precos-pecas (só informativo).
+- Assinatura da entrega é sempre nova: a assinatura do acerto não vale para entrega posterior. Conferência da entrega ganhou correção de uma unidade (CONF_DESFAZER) e o texto Concluir conferência.
+- Pendente de homologação com caso real: dívida lançada à mão ainda não aparece na tela Inadimplência; confirmação financeira do pagamento da dívida no Direcionar com Pix real; câmera na conferência do novo kit em celular; materiais, maletas e expositores na conferência da entrega seguem só as condicionais do kit; confirmação do servidor ao gravar o acerto (hoje a gravação é local e o envio segue em segundo plano).
+- Rollback: voltar a master para o commit 18ebe448 (antes desta publicação).
