@@ -128,7 +128,7 @@ function Td(p){
   var txt = typeof p.children==="string" ? p.children : undefined;
   return e("td",{title:p.title || txt, className:TD+(p.c ? "overflow-hidden text-ellipsis whitespace-nowrap text-center tabular-nums " : p.n ? "whitespace-nowrap text-right tabular-nums " : "truncate text-left ")+(p.cor||"")+(p.forte ? " font-semibold" : "")}, p.children);
 }
-function Tr(p){ return e("tr",{onClick:p.onClick, title:p.title, className:(p.total ? "border-t-2 border-border bg-white/5 font-semibold" : (p.alerta ? "bg-destructive/10" : (p.apagado ? "opacity-60" : "")))+(p.onClick ? " cursor-pointer hover:bg-white/10" : "")}, p.children); }
+function Tr(p){ return e("tr",{onClick:p.onClick, title:p.title, className:(p.total ? "border-t-2 border-border bg-white/5 font-semibold" : (p.alerta ? "bg-destructive/10" : (p.apagado ? "opacity-60" : "")))+(p.onClick ? " cursor-pointer hover:bg-white/10" : "")+(p.cls ? " "+p.cls : "")}, p.children); }
 
 // ── Peças vindas da calculadora do Atendimento interno (extraídas em 01/11/2026, visual IDÊNTICO ao que a calculadora já tinha) ──
 // Tile: caixa de uma linha, rótulo à esquerda e o conteúdo (valor, campo) à direita. Uso: e(Tile, {tit:"Valor a pagar"}, conteudo)

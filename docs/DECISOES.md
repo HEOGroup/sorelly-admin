@@ -3,6 +3,13 @@
 Uma linha por decisão, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema é como é e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisão nova entra aqui no mesmo dia. O que virou regra de tela também está em `design/PADRAO-VISUAL.md`; regras de negócio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 30/11/2026 (Kits novos: duplicadas e revendedoras que não aparecem, versão 0.21.291)
+
+Leonardo (30/11/2026, chamado da Michele: "revendedora não consta no admin" e "2 cadastros da mesma revendedora"):
+- **Duplicadas:** desde 25/11 a Kommo cria o kit sozinha (`LK<lead>`). Em 26/11 a mesma pessoa foi cadastrada à mão em "Nova revendedora" 3 vezes (Beatriz Marsolek, Tacila Abreu, Ana Paula Tavares). O cadastro à mão não conferia nada. Agora confere (telefone pelos últimos 8 dígitos ou nome completo): kit em andamento (Cadastrada a Bipado) trava o cadastro; entregue, devolvido ou cancelado só avisa. As outras 107 "repetidas" da planilha são novas tentativas da mesma pessoa (kit anterior devolvido) e estão certas.
+- **Buscar na DevMaster (Leonardo, 30/11/2026: "pode colocar um buscar"):** NÃO se importa a DevMaster inteira para os Kits novos (7.408 ativas viraria um quadro sem uso). No "Nova revendedora", a busca (nome, código, telefone ou CPF) preenche o formulário com a ficha da DevMaster e grava o código no kit (`dm.cod`). Profissão e trabalho não existem na DevMaster (0% preenchido): vêm do kit anterior. Quem já teve condicional entra como Retornando.
+- **Não aparece:** dos 211 cadastros da DevMaster em novembro, 207 estão nos Kits novos. Faltam poucas, e são casos fora do fluxo (ex.: Gabrielle Lima Oliveira Pinheiro, revendedora 006659 de 01/2025, voltou com condicional em 27/11 sem passar pela Kommo). Quem não passa pelo funil Aprovadas da Kommo nem é cadastrada à mão não entra.
+
 ## 28/11/2026 (Brindes: Normal complementa o BB, versão 0.21.285)
 
 Marcus (28/11/2026, depois da 0.21.284): **o saldo Normal pode complementar o BB. A revendedora pode usar os dois créditos inteiros em peças BB. O crédito exclusivo de BB só pode ser usado em peças BB.** Isso REVOGA a regra "Normal jamais compensa BB" da 0.21.284 (mesmo dia). Caso Monica: Normal R$ 36,00 disponíveis, BB R$ 30,00 acima do direito = restam R$ 6,00 e zero excedente. Código: `compensa=true` é o padrão em `acerto-derivado.js`; acerto gravado pela 0.21.284 com a conta separada continua conferindo pela conta dele (`memoria.brindeSeparado`). Também corrigido um comentário no meio da linha em `conferirRegistro` que engolia `novaChanceUsada`.

@@ -12,13 +12,13 @@ import { use } from "@/apps/kits-novos/state/context";
 import { quem } from "@/apps/kits-novos/state/store";
 import { recusasDosKits, repBloqueada } from "@/apps/kits-novos/domain/config";
 import { excluirNoServidor } from "@/apps/kits-novos/lib/sync-servidor";
-import { ehAdmin } from "@/apps/montagem/lib/api";
+import { apiAtiva, chamar, ehAdmin } from "@/apps/montagem/lib/api";
 import { badge } from "@/apps/kits-novos/ui/badge";
 import { Btn } from "@/apps/kits-novos/ui/button";
 import { Icon } from "@/apps/kits-novos/ui/icon";
 import { INPUT, MONO, MoneyInput } from "@/apps/kits-novos/ui/input";
 import { Modal } from "@/apps/kits-novos/ui/modal";
-import { e, useState } from "@/shared/react";
+import { e, useEffect, useRef, useState } from "@/shared/react";
 
 function Campo(p){ return e("label",{className:"flex flex-col gap-1.5 "+(p.className||"")}, e("span",{className:"text-sm font-medium"}, p.l), p.children); }
 function linkWhats(tel){ var d = (tel||"").replace(/\D/g,""); if(!d) return null; return "https://wa.me/55"+d; }
@@ -224,15 +224,76 @@ function DlgRecusa(p){
     outro && e(Campo,{l:"Descreva o motivo"}, e("input",{className:INPUT, autoFocus:true, value:f.outro, onChange:function(ev){ set({mot:f.mot, outro:ev.target.value}); }})),
     e("p",{className:"text-sm text-muted-foreground"},"A recusa entra na avaliação da representante e a revendedora volta a ficar sem representante, na mesma etapa. Ao atingir o limite de recusas, a representante deixa de receber kits novos."));
 }
+var semAcento = function(t){ return String(t||"").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim(); };
+var fim8 = function(t){ var dg = String(t||"").replace(/\D/g, ""); return dg.length>=10 ? dg.slice(-8) : ""; };
+function mesmaPessoa(dados, nome, tel, cod){
+  var n = semAcento(nome), t = fim8(tel), cd = String(cod||"").replace(/^0+/, "");
+  if(n.split(" ").length<2) n = "";   // só o primeiro nome não basta
+  if(!n && !t && !cd) return [];
+  return dados.filter(function(c){ return !c.excluido && ((t && fim8(c.tel)===t) || (n && semAcento(c.nome)===n) || (cd && c.dm && String(c.dm.cod||"").replace(/^0+/, "")===cd)); }).slice(0, 4);
+}
+// BUSCAR NA DEVMASTER (30/11/2026, Leonardo): nome, código, telefone ou CPF -> escolhe a revendedora -> o formulário se preenche com a ficha da DevMaster
+// (rota /api/clientes-busca, só leitura). Profissão, trabalho e 1º contato vêm do kit anterior dela, se houver (a DevMaster não guarda esses campos).
+function BuscaDevMaster(p){
+  var bs = useState(""), q = bs[0], setQ = bs[1], rs = useState({itens:[], buscando:false, aviso:""}), res = rs[0], setRes = rs[1], cont = useRef(0);
+  useEffect(function(){
+    var t0 = q.trim(), num = /^[\d\s().-]+$/.test(t0);
+    if(p.escolhida || (!num && t0.length<3) || !t0){ setRes({itens:[], buscando:false, aviso:""}); return undefined; }
+    if(!apiAtiva()){ setRes({itens:[], buscando:false, aviso:"Sem servidor: a busca na DevMaster não funciona aqui."}); return undefined; }
+    var minha = ++cont.current;
+    var t = setTimeout(function(){
+      setRes({itens:[], buscando:true, aviso:""});
+      chamar("GET", "/clientes-busca?q="+encodeURIComponent(t0)).then(function(r){ if(minha===cont.current) setRes({itens:r.itens||[], buscando:false, aviso:(r.itens||[]).length ? "" : "Nenhuma revendedora na DevMaster com esse nome, código, telefone ou CPF."}); })
+        .catch(function(x){ if(minha===cont.current) setRes({itens:[], buscando:false, aviso:x.message || "Não consegui buscar na DevMaster."}); });
+    }, 450);
+    return function(){ clearTimeout(t); };
+  }, [q, p.escolhida]);   // eslint-disable-line react-hooks/exhaustive-deps
+  var escolher = function(c){
+    setRes({itens:[], buscando:true, aviso:""});
+    chamar("GET", "/clientes-busca?ficha="+encodeURIComponent(c.cod)).then(function(r){ setQ(""); setRes({itens:[], buscando:false, aviso:""}); p.aoEscolher(r.ficha); })
+      .catch(function(x){ setRes({itens:[], buscando:false, aviso:x.message || "Não consegui abrir a ficha na DevMaster."}); });
+  };
+  var fx = p.escolhida;
+  if(fx) return e("div",{className:"flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-2 text-[13px]"},
+    e("span",null, e("b",null, fx.nome), " · cód. "+fx.cod+" · "+fx.situacao+(fx.cadastro ? " · cadastro "+dataBR(fx.cadastro) : "")+(fx.ultimoKit ? " · "+fx.kits+(fx.kits===1 ? " kit" : " kits")+", último "+dataBR(fx.ultimoKit.data)+" com "+fx.ultimoKit.rep : " · nunca teve kit")),
+    e(Btn,{ic:"x", onClick:p.aoLimpar}, "Trocar"));
+  return e("div",{className:"flex flex-col gap-1.5"},
+    e(Campo,{l:"Buscar na DevMaster"}, e("input",{type:"search", className:INPUT, value:q, autoFocus:true, placeholder:"Nome, código, telefone ou CPF", onChange:function(ev){ setQ(ev.target.value); }})),
+    (res.buscando || res.aviso || res.itens.length>0) && e("div",{className:"flex max-h-[220px] flex-col overflow-y-auto rounded-lg border border-border"},
+      res.buscando && e("p",{className:"px-2.5 py-1.5 text-[13px]"}, "Buscando na DevMaster…"),
+      !res.buscando && res.aviso && e("p",{className:"px-2.5 py-1.5 text-[13px] text-warning"}, res.aviso),
+      !res.buscando && res.itens.map(function(c){ return e("button",{key:c.cod, type:"button", onClick:function(){ escolher(c); }, className:"grid min-h-8 grid-cols-[minmax(0,1fr)_64px_minmax(0,140px)_70px] items-center gap-2 border-b border-border px-2.5 text-left text-[13px] last:border-b-0 hover:bg-muted/50"},
+        e("span",{className:"font-semibold"}, c.nome), e("span",{className:MONO}, c.cod), e("span",null, [c.bairro, c.cidade].filter(Boolean).join(", ") || "—"), e("span",{className:c.situacao==="Ativa" ? "text-success" : "text-destructive"}, c.situacao)); })));
+}
 function DlgNova(p){
   var cx = use(), s = cx.state, d = cx.dispatch, listas = p.listas;
   var st = useState({nome:"", tel:"", end:"", cid:"Curitiba", bai:"", prof:"", rep:"", mod:"Normal", val:s.cfg.valorPadrao, tipo:"Vendedora", ent:"", trab:"", trabEnd:"", disp:"", obs2:"", c1n:"", c1t:"", c1r:"", expositor:false, faltaLigar:false, vemEmpresa:false}), f = st[0], set = st[1], up = function(k,v){ var n = Object.assign({}, f); n[k]=v; set(n); };
   var marca = function(k, rot){ return e("label",{className:"flex h-8 items-center gap-2 text-[13px] font-medium"}, e("input",{type:"checkbox", checked:!!f[k], onChange:function(){ up(k, !f[k]); }, className:"size-4 accent-primary"}), rot); };
   var inp = function(k, ph){ return e("input",{className:INPUT, value:f[k], placeholder:ph||"", onChange:function(ev){up(k, ev.target.value);}}); };
-  var sel = function(k, ops){ return e("select",{className:INPUT, value:f[k], onChange:function(ev){up(k, ev.target.value);}}, e("option",{value:""},"\u2014"), ops.map(function(o){return e("option",{key:o, value:o}, o);})); };
-  return e(Modal,{open:true, titulo:"Nova revendedora", sub:"Entra como Cadastrada com a data de hoje", confirmar:"Cadastrar", icone:"plus", desabilitado:!f.nome.trim(), onClose:p.fechar, onConfirmar:function(){ d({type:"NOVA", dados:f}); }},
+  var sel = function(k, ops){ var lista = f[k] && ops.indexOf(f[k])<0 ? ops.concat([f[k]]) : ops;   // cidade que veio da DevMaster e ainda n\u00e3o est\u00e1 na lista
+    return e("select",{className:INPUT, value:f[k], onChange:function(ev){up(k, ev.target.value);}}, e("option",{value:""},"\u2014"), lista.map(function(o){return e("option",{key:o, value:o}, o);})); };
+  var fxs = useState(null), fx = fxs[0], setFx = fxs[1];
+  // escolheu na DevMaster: preenche o que a ficha tem; profiss\u00e3o, trabalho e 1\u00ba contato v\u00eam do kit anterior dela (se houver)
+  var daDevMaster = function(fi){
+    var ant = mesmaPessoa(s.dados, fi.nome, fi.tel, fi.cod).filter(function(c){ return c.prof || c.trab || c.c1n; })[0] || {};
+    var end = [fi.rua, fi.compl, fi.bai, fi.cep].filter(Boolean).join(" \u00b7 ");
+    set(Object.assign({}, f, {nome:fi.nome, tel:fi.tel || f.tel, end:end || f.end, cid:fi.cidade || f.cid, bai:fi.bai || f.bai, tipo:fi.kits>0 ? "Retornando" : "Vendedora", dmCod:fi.cod,
+      prof:f.prof || ant.prof || "", trab:f.trab || ant.trab || "", trabEnd:f.trabEnd || ant.trabEnd || "", c1n:f.c1n || ant.c1n || "", c1t:f.c1t || ant.c1t || "", c1r:f.c1r || ant.c1r || ""}));
+    setFx(fi);
+  };
+  var limparDm = function(){ setFx(null); set(Object.assign({}, f, {dmCod:""})); };
+  // Duplicada (30/11/2026): a Kommo j\u00e1 cria o kit sozinha; cadastro \u00e0 m\u00e3o da mesma pessoa virava 2 cart\u00f5es (Beatriz, Tacila, Ana Paula em 26/11).
+  // Mesma regra da Kommo: \u00faltimos 8 d\u00edgitos do telefone ou nome igual (sem acento). Kit em andamento (Cadastrada a Bipado) bloqueia; entregue, devolvido ou cancelado s\u00f3 avisa (nova tentativa vale).
+  var iguais = mesmaPessoa(s.dados, f.nome, f.tel, f.dmCod), emAndamento = iguais.filter(function(c){ return aberto(c) && c.st!=="entregue"; });
+  return e(Modal,{open:true, titulo:"Nova revendedora", sub:"Entra como Cadastrada com a data de hoje", confirmar:"Cadastrar", icone:"plus", desabilitado:!f.nome.trim() || emAndamento.length>0, onClose:p.fechar, onConfirmar:function(){ d({type:"NOVA", dados:f}); }},
+    e(BuscaDevMaster,{escolhida:fx, aoEscolher:daDevMaster, aoLimpar:limparDm}),
+    iguais.length>0 && e("div",{className:"flex flex-col gap-1.5 rounded-lg border p-3 "+(emAndamento.length ? "border-destructive/60 bg-destructive/10" : "border-warning/60 bg-warning/10")},
+      e("span",{className:"text-[13px] font-semibold"}, emAndamento.length ? "J\u00e1 est\u00e1 nos Kits novos. Abra o cart\u00e3o dela." : "J\u00e1 teve kit novo. Cadastre s\u00f3 se for uma nova tentativa."),
+      iguais.map(function(c){ var et = etapaDe(c); return e("div",{key:c.id, className:"flex items-center justify-between gap-2 text-[13px]"},
+        e("span",null, c.nome+" \u00b7 "+(et ? et.nome : c.st)+" \u00b7 cadastro "+dataBR(c.cad)+(c.kId ? " \u00b7 Kommo" : "")),
+        e(Btn,{ic:"arrowright", onClick:function(){ d({type:"DIALOGO", d:{tipo:"detalhe", id:c.id}}); }}, "Abrir")); })),
     e("div",{className:"grid grid-cols-1 gap-3 sm:grid-cols-2"},
-      e(Campo,{l:"Nome", className:"sm:col-span-2"}, e("input",{className:INPUT, value:f.nome, autoFocus:true, onChange:function(ev){up("nome", ev.target.value);}})),
+      e(Campo,{l:"Nome", className:"sm:col-span-2"}, e("input",{className:INPUT, value:f.nome, onChange:function(ev){up("nome", ev.target.value);}})),
       e(Campo,{l:"Telefone (WhatsApp)"}, inp("tel", "41999998888")), e(Campo,{l:"Endereço da casa"}, inp("end")),
       e(Campo,{l:"Cidade"}, sel("cid", listas.cids)), e(Campo,{l:"Bairro"}, inp("bai")),
       e(Campo,{l:"Representante (pode definir depois)"}, sel("rep", listas.reps)), e(Campo,{l:"Entrada"}, sel("ent", listas.ents)),
