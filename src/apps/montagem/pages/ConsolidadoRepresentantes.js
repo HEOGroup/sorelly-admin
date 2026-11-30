@@ -467,7 +467,7 @@ function AbaConsolidadoRep(){
   var pessoasRecebem = BIPADORAS.concat([SUPERVISORA], AGENDAMENTO, FINANCEIRO);
   var usuarioNome = (pessoasRecebem.find(function(x){ return x.id===s.usuario; })||{}).nome || "";   // quem confere é quem está logada (cada uma tem seu login)
   var podeBip = podeBiparRetorno(s, s.usuario, BIPA_RETORNO_PADRAO(), papelDe(s.usuario)==="supervisao");   // quem bipa (Configurador geral) e a diretoria; o agendamento NÃO bipa nem registra diferença (Marcus, 26/11/2026)
-  var vc = ver || podeBip || agenda;   // valores da linha: quem bipa o retorno e o agendamento precisam deles para conferir o acerto; os totais seguem só para quem tem "valores"
+  var vc = true;   // 30/11/2026 (Marcus): toda quem abre o Consolidado vê o acerto inteiro (valores da linha) para conferir; os totais seguem só para quem tem "valores"
   // permissões separadas (Marcus, 26/11/2026): peças e brindes só quem bipa; recebimento (condicionais e dinheiro) só o agendamento e a supervisão; a gravação também confere
   var receber = function(id, patch){ var bipa = "pecasOk" in patch || "condNova" in patch;
     if(bipa ? !(podeBip || podeBipRetorno(s.usuario)) : !agenda) return d({type:"AVISO", txt:bipa ? "Só quem bipa o retorno confere as peças e os brindes" : "Só o agendamento e a supervisão conferem os atendimentos"}); d({type:"CONSREP_RECEBER", id:id, patch:patch}); };
