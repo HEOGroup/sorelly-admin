@@ -390,7 +390,8 @@ function temComprovante(l){ return !l.aguardaComp && !!(l.arqKey || l.arqId || l
 function conferidoDe(l){ return !!l.conferido; }
 function lancDaJanela(pf, chave){ return pf.lancamentos.filter(function(l){ return l.chave===chave; }).sort(function(a,b){ return a.data.localeCompare(b.data); }); }
 // Pix do Direcionar (17/11/2026): só conta como pago com o comprovante anexado (aguardaComp). Os lançamentos antigos não têm essa marca e contam como sempre.
-function pagoPix(pf, chave){ return soma(lancDaJanela(pf, chave).filter(function(l){ return !l.aguardaComp; }), function(l){ return l.valor; }); }   // só o dinheiro que saiu por Pix
+// 30/11/2026 (Marcus): Pix direcionado já CONFIRMA e abate o saldo (aguardaComp = ainda sem comprovante); com o comprovante vira Pago sozinho. Só "retirado" (revisão do Financeiro) deixa de abater, sem apagar o histórico.
+function pagoPix(pf, chave){ return soma(lancDaJanela(pf, chave).filter(function(l){ return !l.retirado; }), function(l){ return l.valor; }); }   // só o dinheiro que saiu por Pix
 function fornDoDestino(pf, nomeDestino){   // destino do Direcionar (tipo FORNECEDOR) -> fornecedor do pf, pelo nome
   var n = normBusca(nomeDestino); if(!n) return null;
   var lista = pf.fornecedores.filter(function(f){ return f.tipo!=="prestador"; });
@@ -1203,7 +1204,7 @@ function pfReduz(s, a){
         pf.mqPassadas.push({id:pf.seq.mqP++, data:it.data, rev:String(it.rev||"").trim()||"Direcionar", valor:r2(it.valor), band:it.band||"A informar", parc:it.parc||"A informar", maq:it.via==="link" ? "Link de pagamento "+marca : marca, origemPix:it.origemPix, lf:it.lf||null});
         mqSincronizarBruto(pf, mesMq, antesMq); nMq++; });
       if(!nNovos && !nMq) return recusa("");
-      return ok([nNovos ? nNovos+" Pix virou(aram) pagamento de fornecedor · falta o comprovante" : "", nMq ? nMq+" cartão(ões) lançado(s) na Maquininha Banho" : ""].filter(Boolean).join(" · ")); }
+      return ok([nNovos ? nNovos+" Pix confirmado(s) · já abate(m) o saldo; o comprovante pode vir depois" : "", nMq ? nMq+" cartão(ões) lançado(s) na Maquininha Banho" : ""].filter(Boolean).join(" · ")); }
     // Pix reaberto no Direcionar: o pagamento que ainda não tem comprovante sai da lista
     case "pix_dir_desfaz": { var antes = pf.lancamentos.length;
       pf.lancamentos = pf.lancamentos.filter(function(x){ return !(x.origemPix && x.origemPix.indexOf(a.id+"#")===0 && x.aguardaComp); });
@@ -1213,7 +1214,13 @@ function pfReduz(s, a){
     // comprovante anexado: o pagamento passa a contar como pago
     case "lanc_comp": { var l3 = pf.lancamentos.find(function(x){ return x.id===a.id; }); if(!l3) return recusa("Pagamento não encontrado.");
       l3.arqNome = a.arqNome||""; l3.arqTipo = a.arqTipo||""; l3.arqKey = a.arqKey||""; l3.arqData = a.arqData || hojeIso(); if(l3.aguardaComp) l3.aguardaComp = false;
+      if(l3.retirado){ delete l3.retirado; (l3.hist = l3.hist||[]).push({em:hojeIso(), por:"comprovante", antes:"Confirmação retirada; comprovante chegou"}); }   // volta a abater, o mesmo lançamento (nunca em dobro)
       return ok("Comprovante anexado — pagamento de "+brl(l3.valor)+" agora conta como pago"); }
+    // Revisão do Financeiro (30/11/2026): constatou que o Pix ficou sem comprovante → retira a confirmação e devolve SÓ o valor dele ao saldo. Guarda o histórico; repetir não faz nada.
+    case "lanc_retirar": { var lR = pf.lancamentos.find(function(x){ return x.id===a.id; }); if(!lR) return recusa("Pagamento não encontrado.");
+      if(!lR.aguardaComp || lR.retirado) return recusa("");   // só Pix confirmado ainda sem comprovante, e só uma vez
+      lR.retirado = true; lR.retiradoEm = hojeIso(); lR.retiradoPor = a.por||""; (lR.hist = lR.hist||[]).push({em:hojeIso(), por:a.por||"", antes:"Confirmação retirada: sem comprovante · "+brl(lR.valor)});
+      return ok("Confirmação retirada — "+brl(lR.valor)+" voltou ao saldo em aberto"); }
     // comprovante que estava SÓ no navegador de quem lançou (arqId) sobe para o servidor (18/11/2026): assim o link do fornecedor mostra.
     // Só acrescenta a cópia do servidor (arqKey); não muda valor nem conferência. a.itens = [{id, arqKey}]
     case "lanc_comp_srv": { var nS = 0;
@@ -1629,7 +1636,7 @@ function resumoPedidoPf(pf, pedidoId){
 function acertoPorPedido(pf, chave){
   var j = janelaPorChave(pf, chave); if(!j) return null;
   var ids = []; j.itens.forEach(function(l){ if(!l.pd.ajusteChave && !l.pd.auto && ids.indexOf(l.pd.id)<0) ids.push(l.pd.id); });
-  var ls = lancDaJanela(pf, chave).filter(function(l){ return !l.aguardaComp; }), pago = r2(soma(ls, function(l){ return l.valor; })), ident = r2(soma(ls, alocado));
+  var ls = lancDaJanela(pf, chave).filter(function(l){ return !l.retirado; }), pago = r2(soma(ls, function(l){ return l.valor; })), ident = r2(soma(ls, alocado));
   var ajuste = r2(soma(j.itens.filter(function(l){ return l.pd.ajusteChave; }), function(l){ return l.p.valor; })), mq = r2(mqAplicado(pf, chave)), mqDe = (pf.ajustesPed||{})["mq|"+chave] || null;
   return {j:j, pedidos:ids.map(function(id){ var r = resumoPedidoPf(pf, id); r.nesteAcerto = r2(soma(j.itens.filter(function(l){ return l.pd.id===id; }), function(l){ return l.p.valor; })); return r; }),
     pago:pago, identificado:ident, naoIdentificado:r2(pago-ident), semPedido:ls.filter(function(l){ return semIdent(l)>0.005; }).length, ajuste:ajuste, mq:mq, mqDe:mqDe};

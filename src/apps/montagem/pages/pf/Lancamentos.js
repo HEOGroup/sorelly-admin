@@ -99,6 +99,10 @@ function AcoesLanc(p){
     // Conferir voltou (Lucas, 23/11/2026): o financeiro confere à mão se está tudo certo; dá para desfazer
     !l.auto && e(BtL,{ic:l.conferido ? "arrow-counter-clockwise" : "check", tipo:l.conferido ? "normal" : "conf", disabled:!c.edita, titulo:!c.edita ? "Só financeiro e diretoria" : l.conferido ? "Desfazer a conferência deste pagamento" : "Marcar este pagamento como conferido",
       onClick:function(){ if(l.conferido && !window.confirm("Desfazer a conferência deste pagamento de "+brl(l.valor)+"?")) return; op(c, "lanc_conferido", {id:l.id}); }}, l.conferido ? "Desfazer conferência" : "Conferir"),
+    // Revisão do Financeiro (30/11/2026): Pix confirmado que ficou sem comprovante pode ter a confirmação retirada; só devolve o valor dele ao saldo
+    l.aguardaComp && !l.retirado && !l.auto && e(BtL,{ic:"arrow-counter-clockwise", tipo:"perigo", disabled:!c.edita, titulo:c.edita ? "Retirar a confirmação: o valor volta ao saldo em aberto" : "Só financeiro e diretoria", onClick:function(){
+      if(!window.confirm("Retirar a confirmação do Pix de "+brl(l.valor)+" sem comprovante? O valor volta ao saldo em aberto.")) return;
+      op(c, "lanc_retirar", {id:l.id}); }}, "Retirar confirmação"),
     editando && e(JanelaEditarPag,{c:c, l:l, fechar:function(){ setEditando(false); }}),   // janela azul no padrão da Lançar recebimento, com a venda da revendedora (Marcus, 24/11/2026)
     // Estornar voltou (Lucas, 23/11/2026): apaga o Pix lançado errado, com confirmação; Pix dividido sai com todas as partes
     !l.auto && e(BtL,{ic:"trash", tipo:"perigo", disabled:!c.edita, titulo:c.edita ? "Estornar este pagamento" : "Só financeiro e diretoria", onClick:function(){
@@ -135,7 +139,7 @@ function ListaPagamentos(p){
   // ORIGEM (Lucas, 23/11/2026): só Automático (veio do Direcionar ou do próprio sistema) ou Manual
   var origemDe = function(l){ return (l.origemPix || l.auto) ? "Automático" : "Manual"; };
   var base = function(l){ return {l:l, data:dbr(l.data), rev:l.revendedora||"—", conta:l.conta||"—", chave:l.chavePix||"—", por:l.pagoPor||"---", origem:origemDe(l),
-    sit:conferidoDe(l) ? "Conferido"+(l.conferidoEm ? " "+dbr(l.conferidoEm) : "") : temComprovante(l) ? "Aguardando conferência" : "Falta o comprovante", comp:l.arqKey || l.arqId || l.arqNome || l.aguardaComp ? "com" : "sem"}; };
+    sit:l.retirado ? "Confirmação retirada" : conferidoDe(l) ? "Conferido"+(l.conferidoEm ? " "+dbr(l.conferidoEm) : "") : temComprovante(l) ? "Pago · aguardando conferência" : l.aguardaComp ? "Confirmado · sem comprovante" : "Falta o comprovante", comp:l.arqKey || l.arqId || l.arqNome || l.aguardaComp ? "com" : "sem"}; };
   // "nome · R$ 1.000,00 · 1/2": o Pix inteiro junto do nome e a parte no fim; a coluna Valor traz só o que fecha esta data
   var nomeParte = function(l, k, n){ return (l.revendedora||"—")+(n>=2 ? " · "+brl(l.valor)+" · "+k+"/"+n : ""); };
   var linhas = [];
