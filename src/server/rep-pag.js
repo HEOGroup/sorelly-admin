@@ -13,7 +13,7 @@ const obj = (v) => v && typeof v === "object" && !Array.isArray(v);
 const KIT = /^[A-Za-z0-9_-]{1,64}$/;
 
 // ids dos kits dela (kit do app com o código dela, ou kit da equipe numa listagem dela)
-async function kitsDaRep(codigos, rpo0) {
+export async function kitsDaRep(codigos, rpo0) {
   const cods = [].concat(codigos).map(String);   // conta com mais de um cadastro: kit de qualquer um deles
   const rpo = rpo0 || await lerPrefixos("rpo", ["l_", "k_", "kx_"]);
   const minhas = {}; Object.keys(rpo).forEach((c) => { if (c.startsWith("l_") && vivo(rpo[c]) && cods.includes(String(rpo[c].repCod || ""))) minhas[c.slice(2)] = 1; });

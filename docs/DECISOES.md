@@ -4118,3 +4118,9 @@ Fila "Aguardando na fila" agrupa por acerto (kitId; Interno por id), soma pagame
 - Pendente: maletas e expositores em aberto não têm vínculo com o novo kit nos dados (ficam com a revendedora, fora da conferência); materiais MP e MU já entram porque vêm dentro das condicionais.
 - Exemplo na 3110: ?exemplo=1&cen=A&etapa=resumo|msgcliente|msgempresa|proxkit|selecao|bipagem|contagem|assinatura|concluido|sementrega; &falha=1 simula falha de conexão na primeira gravação.
 - Rollback: voltar a master para o commit antes desta publicação (última versão estável: 04ee9841, v0.21.294).
+
+### 30/11/2026 · P0: chave Pix da conta direcionada não aparecia para a representante (v0.21.297, Marcus; não publicada)
+- Causa: o cartão (mobile/cartao-pix-conta.js) lia a chave NO NAVEGADOR (state.cp, state.px, state.saldosContas). A conta de representante só recebe rpo, rpf, pag, inicio, rc e comis (rep-filtro.js); a conta direcionada (partes da linha lf_LFR_P do pedido) nunca virava chave. O pedido dp_ chegava direcionado e com destinoId, mas a resolução ficava sem cadastro.
+- Correção: GET /api/representante/pix-conta?kit=&pid= (src/server/rep-pix-conta.js): só a dona do kit, só com a conta definida e enviada pelo Financeiro, mesma leitura de lib/chave-da-parte.js. Sem conta alternativa e sem chave de reserva: conta não achada ou sem chave avisa o financeiro. O cartão da representante usa só o servidor; o pedido aparece sozinho (o módulo pag sincroniza a cada 5 s).
+- Teste: scripts/testar-pix-conta-representante.mjs (12 verificações, dados inventados).
+- Não validado: com login real de representante e um pedido recente (só leitura do pag foi feita: dp_ direcionado com destinoId confirmado).
