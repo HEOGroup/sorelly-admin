@@ -28,8 +28,9 @@ var nomeIndicadora = function(l){ return !l.indicadora ? "" : typeof l.indicador
 
 // janela simples centralizada
 function Janela(p){
-  return e("div",{className:"fixed inset-0 z-50 grid place-items-center bg-black/65 p-3", onClick:p.fechar},
-    e("div",{className:"flex max-h-[92vh] w-full "+(p.largo ? "max-w-2xl" : "max-w-lg")+" flex-col gap-3 overflow-y-auto rounded-2xl bg-card p-4 text-center ring-2 ring-[#F97316]/50", onClick:function(ev){ ev.stopPropagation(); }},
+  // p.z: camada (a confirmação abre por cima dos detalhes); p.largo "xl" = janela de detalhes com as fotos grandes (30/11/2026)
+  return e("div",{className:"fixed inset-0 "+(p.z || "z-50")+" grid place-items-center bg-black/65 p-3", onClick:p.fechar},
+    e("div",{className:"flex max-h-[92vh] w-full "+(p.largo==="xl" ? "max-w-5xl" : p.largo ? "max-w-2xl" : "max-w-lg")+" flex-col gap-3 overflow-y-auto rounded-2xl bg-card p-4 text-center ring-2 ring-[#F97316]/50", onClick:function(ev){ ev.stopPropagation(); }},
       e("div",{className:"relative"}, e("h2",{className:"font-heading text-lg font-bold"}, p.t), p.sub && e("p",{className:"text-[12.5px] text-white/70"}, p.sub),
         e("button",{type:"button", onClick:p.fechar, "aria-label":"Fechar", className:"absolute right-0 top-0 grid size-8 place-items-center rounded-lg bg-muted/50 hover:bg-white/15"}, e(Ph,{n:"x", s:15}))),
       p.children));
@@ -55,7 +56,7 @@ function DialogoDecisao(p){
   var copiar = function(){ try{ navigator.clipboard.writeText(msg).then(function(){ set("copiado", true); }); }catch(x){} };
   var ok = tipo!=="aprovar" || !!v.opcao;
   var titulo = tipo==="aprovar" ? "Confirmar aprovação" : tipo==="reprovar" ? "Reprovar cadastro" : "Voltar à análise";
-  return e(Janela,{t:titulo, sub:tipo==="aprovar" ? null : l.nome, fechar:p.fechar, largo:tipo==="aprovar"},
+  return e(Janela,{t:titulo, sub:tipo==="aprovar" ? null : l.nome, fechar:p.fechar, largo:tipo==="aprovar", z:"z-[55]"},
     tipo==="desfazer" && e("p",{className:"text-[13.5px]"}, "O cadastro de "+l.nome+" ("+(l.reviewStatus==="APPROVED" ? "aprovado" : "reprovado")+") volta para a etapa Em análise."),
     tipo==="reprovar" && e("p",{className:"text-[13.5px]"}, "Confirma a reprovação do cadastro de "+l.nome+"?"),
     tipo==="aprovar" && e("div",{className:"flex flex-col gap-3 text-left"},
@@ -82,7 +83,10 @@ function DialogoDecisao(p){
 // ───────────── janela de detalhe: todos os dados, fotos e observações ─────────────
 function DialogoDetalhe(p){
   var l = p.lead, fotos = (l.fotos||[]).filter(function(f){ return f.url; }), dec = l.reviewStatus!=="PENDING", ap = l.reviewStatus==="APPROVED";
-  return e(Janela,{t:l.nome, sub:"Etapa: "+p.etapa, fechar:p.fechar, largo:true},
+  // FOTOS GRANDES (30/11/2026): rede social primeiro e mais larga, casa/apartamento depois; foto inteira (sem corte), clique continua ampliando
+  var social = function(f){ return /instagram|rede|social/i.test(String(f.campo||"")+" "+String(f.rotulo||"")); };
+  fotos = fotos.filter(social).concat(fotos.filter(function(f){ return !social(f); }));
+  return e(Janela,{t:l.nome, sub:"Etapa: "+p.etapa, fechar:p.fechar, largo:"xl"},
     e("div",{className:"flex flex-wrap items-center justify-center gap-1.5"},
       l.tags.length ? l.tags.map(function(t){ return e(Selo,{key:t.id, cor:corTag(t)}, t.name); }) : e(Selo,null, "Sem origem"),
       nomeIndicadora(l) && e(Selo,{cor:"#F59E0B"}, "Indicada por "+nomeIndicadora(l)),
@@ -94,10 +98,16 @@ function DialogoDetalhe(p){
       ap && l.kitOpcao && e(Dado,{ic:"package", t:"Kit", v:rotuloKit(l.kitOpcao)+" · casa "+formatarValorKit(l.kitValorCasa||0)+" · empresa "+formatarValorKit(l.kitValorEmpresa||0)})),
     l.observacoes && e("div",{className:"rounded-lg bg-black/25 px-3 py-2 text-center"}, e("span",{className:"text-[10.5px] font-bold uppercase tracking-wide text-white/60"}, "Observações"), e("p",{className:"whitespace-pre-wrap break-words text-[13.5px]"}, l.observacoes)),
     dec && l.reviewNote && e("div",{className:"rounded-lg bg-black/25 px-3 py-2 text-center"}, e("span",{className:"text-[10.5px] font-bold uppercase tracking-wide text-white/60"}, "Observação da decisão"), e("p",{className:"whitespace-pre-wrap break-words text-[13.5px]"}, l.reviewNote)),
-    fotos.length>0 && e("div",{className:"grid grid-cols-2 gap-2 sm:grid-cols-3"}, fotos.map(function(f, i){
-      return e("button",{key:i, type:"button", title:"Ampliar a foto", onClick:function(){ p.ampliar(f); }, className:"group relative overflow-hidden rounded-lg bg-black/30 ring-1 ring-white/15 hover:ring-white/40"},
-        e("img",{src:f.url, alt:f.rotulo||f.campo||"Foto", className:"h-28 w-full object-cover"}),
-        e("span",{className:"absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 bg-black/60 px-1 py-0.5 text-[11px] font-bold"}, e(Ph,{n:"magnifying-glass-plus", s:12}), f.rotulo||f.campo||"Foto")); })),
+    fotos.length>0 && e("div",{className:"flex flex-col gap-3 sm:flex-row sm:items-start"}, fotos.map(function(f, i){
+      return e("div",{key:i, className:"flex min-w-0 flex-col gap-1 "+(social(f) ? "sm:flex-[3]" : "sm:flex-[2]")},
+        e("span",{className:"flex items-center justify-center gap-1 text-[13px] font-bold"}, e(Ph,{n:social(f) ? "instagram-logo" : "house", s:12}), f.rotulo||f.campo||"Foto"),
+        e("button",{type:"button", title:"Ampliar a foto", onClick:function(){ p.ampliar(f); }, className:"group relative grid place-items-center overflow-hidden rounded-lg bg-black/30 ring-1 ring-white/15 hover:ring-white/40"},
+          e("img",{src:f.url, alt:f.rotulo||f.campo||"Foto", className:"max-h-[60vh] w-full object-contain"}),
+          e("span",{className:"absolute bottom-1 right-1 flex items-center gap-1 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] font-bold"}, e(Ph,{n:"magnifying-glass-plus", s:12}), "Ampliar"))); })),
+    // APROVAR / REPROVAR nos detalhes (30/11/2026): as MESMAS ações dos botões do cartão (abrem a confirmação de sempre; nada é decidido direto)
+    !dec && p.decidir && e("div",{className:"flex flex-wrap items-center justify-center gap-2"},
+      e(Bt,{tipo:"ok", ic:"check-circle", disabled:p.salvando, onClick:function(){ p.decidir("aprovar"); }}, "Aprovar"),
+      e(Bt,{tipo:"perigo", ic:"x-circle", disabled:p.salvando, onClick:function(){ p.decidir("reprovar"); }}, "Reprovar")),
     p.children);
 }
 // cadastro antigo vem resumido na lista: ao abrir, busca o completo (fotos e observações)
@@ -223,7 +233,7 @@ function AbaAprovacaoCadastros(){
     aviso && e("p",{role:"status", className:"mx-auto w-fit rounded-lg bg-[#F97316]/20 px-3 py-1.5 text-center text-[13px] font-bold text-[#FDBA74] ring-1 ring-[#F97316]/50"}, aviso),
     e(Kanban,{colunas:colunas, card:card, onMover:function(l, de, para){ mover(l, de, para); }, vazio:"Nenhum cadastro nesta etapa."}),
     dlg && leadDlg && e(DialogoDecisao,{key:dlg.tipo+dlg.id, tipo:dlg.tipo, lead:leadDlg, cfg:cl.config, fechar:function(){ setDlg(null); }, confirmar:confirmar}),
-    leadDet && e(DialogoDetalhe,{lead:leadDet, etapa:analisar && det==null ? "Em análise · "+fila.length+" na fila" : nomeCol(colDe(leadDet)), fechar:function(){ setDet(null); setAnalisar(false); }, ampliar:setFoto},
+    leadDet && e(DialogoDetalhe,{lead:leadDet, etapa:analisar && det==null ? "Em análise · "+fila.length+" na fila" : nomeCol(colDe(leadDet)), fechar:function(){ setDet(null); setAnalisar(false); }, ampliar:setFoto, salvando:salvando, decidir:det!=null && pode ? function(tipo){ abrir(tipo, leadDet); } : null},
       analisar && det==null && lf && pode && e("div",{className:"flex flex-wrap items-center justify-center gap-2"},
         e(Bt,{tipo:"ok", ic:"check-circle", disabled:salvando, onClick:function(){ abrir("aprovar", lf); }}, "Aprovar (A)"),
         e(Bt,{tipo:"perigo", ic:"x-circle", disabled:salvando, onClick:function(){ abrir("reprovar", lf); }}, "Reprovar (R)"),

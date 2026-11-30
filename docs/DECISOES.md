@@ -4085,3 +4085,8 @@ Pedido do Marcus: "deixa uma só, é pago por dia". As 3 contas Diarista da Casa
 
 ## 30/11/2026 · Direcionar: uma linha por acerto (pedido do Marcus)
 Fila "Aguardando na fila" agrupa por acerto (kitId; Interno por id), soma pagamentos, espera do mais antigo, detalhe com situação por pagamento. Demonstração (pid pexemplo) fora da fila e dos totais, registros preservados. Conferido: 52 linhas de pagamento = 41 acertos (38 operacionais + 3 demonstração), 0 sem vínculo, R$ 26.560,80. Pendente: impedir que o botão de exemplo grave pedidos reais na origem. Interruptor "mostrar demonstração" dispensado.
+
+## 30/11/2026 — Aprovação de cadastros: fotos grandes e Aprovar/Reprovar nos detalhes (Nickolas, v0.21.292)
+- Janela de detalhes da candidata (`pages/AprovacaoCadastros.js`, `DialogoDetalhe`): mais larga (max-w-5xl); fotos inteiras com `object-contain` até 60% da altura da tela, rede social primeiro e mais larga (3:2), uma abaixo da outra em tela pequena; clique continua ampliando.
+- Botões Aprovar e Reprovar nos detalhes (só cadastro em análise e quem já decide): chamam o mesmo `abrir(tipo, lead)` do cartão, abrindo "Confirmar aprovação" / "Reprovar cadastro" de sempre. A confirmação passou a abrir por cima dos detalhes (`z-[55]`); cancelar fecha só a confirmação.
+- Sem mudança em colunas, regras, kits, mensagens, Kommo, permissões ou dados. Não conferido na tela (navegador embutido sem login); conferência pelo Nickolas no sistema publicado.
