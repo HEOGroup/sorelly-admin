@@ -22,6 +22,7 @@ import { SeletorPeriodo, faixaDe, CNPJ_LETRA } from "@/apps/montagem/pages/Conta
 import { comprovantesDosRecebidos } from "@/apps/montagem/domain/comprovantes-receber";
 import { CASAS_PIX, hojeIso, hojeYm, nomeMes } from "@/apps/montagem/domain/financeiro-familiar";
 import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
+import { novoPgId, pedidoDaConta, pagarPorRevendedora } from "@/apps/montagem/lib/pago-por-revendedora";
 import { BKC } from "@/apps/montagem/lib/format";
 import { use } from "@/apps/montagem/state/context";
 import { createPortal } from "react-dom";
@@ -416,9 +417,27 @@ function LancarPix(p){
   // MODO PEDIDO (Marcus, 23/11/2026): o Lucas manda a conta à representante ANTES de o Pix existir; só a conta é obrigatória e o lançamento fica "Aguardando Pix". Depois, na ficha, "Completar pedido" abre esta janela já na conta escolhida, com revendedora, valor, data e comprovante.
   var ped = p.pedido || null, destInicial = ped && ped.pedidoDest ? (ped.pedidoDest.leaf || ped.pedidoDest.destinoId+(ped.pedidoDest.contaNome ? "|"+ped.pedidoDest.contaNome : ped.pedidoDest.contaId ? "|"+ped.pedidoDest.contaId : "")) : "";
   var smo = useState(ped ? "recebido" : "pedido"), modo = smo[0], setModo = smo[1], pedidoModo = modo==="pedido";
-  var sf = useState({data:hoje, valor:(ped && ped.valorCombinado>0 ? String(ped.valorCombinado) : ""), repPediu:"", forma:(ped && ped.forma) || "pix", rev:null, tipo:"antes", outro:false, pagador:"", destId:destInicial, casa:"", arq:null}), f = sf[0], setF0 = sf[1], sm = useState(""), msg = sm[0], setMsg = sm[1], ss = useState(false), salvando = ss[0], setSalvando = ss[1];
+  var sf = useState({data:hoje, valor:(ped && ped.valorCombinado>0 ? String(ped.valorCombinado) : ""), repPediu:"", forma:(ped && ped.forma) || "pix", rev:null, tipo:ped ? "antes" : "", destTipo:"conta", obrig:"", acNota:"", outro:false, pagador:"", destId:destInicial, casa:"", arq:null}), f = sf[0], setF0 = sf[1], sm = useState(""), msg = sm[0], setMsg = sm[1], ss = useState(false), salvando = ss[0], setSalvando = ss[1];
   var sl = useState({itens:null, erro:false}), lista = sl[0], setLista = sl[1], sq = useState(""), q = sq[0], setQ = sq[1];
   var setF = function(o){ setF0(function(a){ return Object.assign({}, a, o); }); };
+  var pgRef = useRef({id:novoPgId(), anexo:null});   // o mesmo pgId em toda tentativa desta janela
+  var sac = useState({itens:null, adv:null}), ac = sac[0], setAc = sac[1], revCod = f.rev ? f.rev.cod : "", revNome = f.rev ? f.rev.nome : "";
+  // "Após o acerto": os acertos da revendedora que ainda têm saldo na DevMaster (um por número de título); "Antes do acerto": o que ela já tem de adiantamento sem uso
+  useEffect(function(){
+    if(!revCod || !f.tipo){ return undefined; }
+    var vivo = true; setAc({itens:null, adv:null});
+    if(f.tipo==="apos"){
+      chamar("GET", "/contas-receber/titulos?nao=1").then(function(d){ if(!vivo) return; var g = {}, ls = [];
+        (d.linhas || []).filter(function(x){ return Number(x.cod)===Number(revCod) && x.saldo>0 && /^acerto/i.test(String(x.forma || "").trim()); }).forEach(function(x){ var k = g[x.nota]; if(!k){ k = g[x.nota] = {nota:x.nota, d:x.d, saldo:0}; ls.push(k); } k.saldo = r2(k.saldo+x.saldo); if(x.d<k.d) k.d = x.d; });
+        ls.sort(function(a, b){ return a.d<b.d ? 1 : -1; }); setAc({itens:ls, adv:null}); if(ls.length===1) setF({acNota:ls[0].nota}); }).catch(function(){ if(vivo) setAc({itens:[], adv:null, erro:true}); });
+    } else {
+      chamar("GET", "/contas-receber/antecipados").then(function(d){ if(vivo) setAc({itens:null, adv:r2((d.itens || []).filter(function(x){ return x.rev===revNome && x.tipo==="antes" && !x.uso && x.valor>0; }).reduce(function(t, x){ return t+x.valor; }, 0))}); }).catch(function(){ if(vivo) setAc({itens:null, adv:null}); });
+    }
+    return function(){ vivo = false; };
+  }, [revCod, f.tipo]);   // eslint-disable-line react-hooks/exhaustive-deps -- setF e revNome acompanham a revendedora
+  var foca = function(rot){ setTimeout(function(){ var el = document.querySelector('[role="dialog"] [aria-label="'+rot+'"]'); if(el) el.focus(); }, 30); };   // leva o foco ao campo que faltou
+  var baixadas = {}; (((cx.state.cpe || {}).baixas) || []).forEach(function(b){ baixadas[b.chave] = true; });
+  var obrigAbertas = (((cx.state.cpe || {}).lanc) || []).filter(function(l){ return l && l.status!=="pago" && !baixadas["l|"+l.id] && l.valor>0; }).map(function(l){ return {id:l.id, nome:l.nome, valor:Number(l.valor), forn:l.forn, venc:l.venc}; });   // contas lançadas à mão no Contas a pagar que ainda não têm baixa
   // a lista de revendedoras fecha ao clicar fora do campo ou ao apertar Esc (Marcus, 23/11/2026); volta a abrir ao digitar
   var sla = useState(true), listaAberta = sla[0], setListaAberta = sla[1], refRev = useRef(null);
   useEffect(function(){
@@ -434,7 +453,7 @@ function LancarPix(p){
   var CAMPO = "w-full rounded border border-white/30 bg-[var(--bloco-titulo)] px-1.5 text-center text-[11px] text-white outline-none placeholder:text-white/70 focus-visible:ring-1 focus-visible:ring-white [color-scheme:dark]";   // padrao-ok: janela compacta, letra de 11 px (pedido do Marcus, 20/11/2026), igual à barra de filtros
   var BTN = "rounded border border-white/40 bg-[var(--bloco-titulo)] px-3 text-center text-[11px] font-semibold text-white hover:brightness-125 active:brightness-90 focus-visible:ring-2 focus-visible:ring-white disabled:opacity-60";   // padrao-ok: botão da janela
   var BTN_AZ = "rounded border border-white/60 bg-[#3f6bb8] px-3 text-center text-[11px] font-semibold text-white hover:brightness-125 active:brightness-90 focus-visible:ring-2 focus-visible:ring-white disabled:opacity-60";   // padrao-ok: botão principal da janela
-  var ALTO = {height:"22px", lineHeight:"20px"};   // padrao-ok: 22 px, pedido do Marcus (20/11/2026: "fonte menor")
+  var ALTO = {height:"32px", lineHeight:"30px"};   // padrao-ok: 22 px, pedido do Marcus (20/11/2026: "fonte menor")
   var campo = function(rot, no, cls){ return e("label",{className:"flex flex-col items-center gap-0.5 text-center "+(cls || "")}, e("span",{className:"text-[11px] font-semibold leading-none text-white"}, rot), no); };   // padrao-ok: rótulo de 11 px
   var BLOCO = "mx-1.5 mt-1.5 rounded-md border-2 border-white/40";   // cada parte da janela é um bloco com a sua borda
   var faixa = function(t){ return e("div",{className:"flex items-center justify-center rounded-t-[4px] px-2 text-[11px] font-semibold text-white", style:{height:"18px", background:AZ}}, t); };   // padrao-ok: barra de seção de 18 px
@@ -444,10 +463,10 @@ function LancarPix(p){
   var achadas = (lista.itens && termos.length) ? lista.itens.filter(function(x){ var n = semAc(x.nome+" "+x.cod); return termos.every(function(t){ return n.indexOf(t)>=0; }); }).slice(0, 8) : [];
   var escolher = function(x){ setF({rev:x}); setQ(""); setMsg(""); };
   var campoRev = f.rev
-    ? e("div",{className:"flex w-full flex-wrap items-center justify-center gap-x-2 rounded border border-white/30 px-1.5 py-0.5 text-center text-[11px] text-white", style:{background:AZ, minHeight:"22px", lineHeight:"14px"}}, e("b",null, f.rev.nome), e("button",{type:"button", disabled:salvando, onClick:function(){ setF({rev:null}); }, className:"font-semibold underline hover:brightness-150"}, "Trocar"))   // padrao-ok: letra de 11 px da janela
+    ? e("div",{className:"flex w-full flex-wrap items-center justify-center gap-x-2 rounded border border-white/30 px-1.5 py-0.5 text-center text-[11px] text-white", style:{background:AZ, minHeight:"32px", lineHeight:"14px"}}, e("b",null, f.rev.nome), e("button",{type:"button", disabled:salvando, onClick:function(){ setF({rev:null}); }, className:"font-semibold underline hover:brightness-150"}, "Trocar"))   // padrao-ok: letra de 11 px da janela
     : e("div",{ref:refRev, className:"relative w-full"},
         e("input",{value:q, autoFocus:true, disabled:lista.itens===null, "aria-label":"Revendedora", placeholder:lista.erro ? "Não consegui ler as revendedoras" : lista.itens===null ? "Lendo as revendedoras ativas" : "Digite o nome ou o código e escolha", className:CAMPO+" block", style:ALTO, onChange:function(ev){ setQ(ev.target.value); setListaAberta(true); }, onFocus:function(){ setListaAberta(true); }, onKeyDown:function(ev){ if(ev.key==="Enter" && achadas.length) escolher(achadas[0]); }}),
-        termos.length>0 && listaAberta && e("div",{role:"listbox", className:"absolute left-0 top-[24px] z-30 max-h-[260px] w-[32rem] max-w-[80vw] overflow-y-auto rounded-md border-2 border-white/60 text-white shadow-lg", style:{background:FUNDO}},
+        termos.length>0 && listaAberta && e("div",{role:"listbox", className:"absolute left-0 top-[34px] z-30 max-h-[260px] w-[32rem] max-w-[80vw] overflow-y-auto rounded-md border-2 border-white/60 text-white shadow-lg", style:{background:FUNDO}},
           achadas.length ? [e("div",{key:"cab", className:"sticky top-0 z-10 grid h-5 w-full grid-cols-[3fr_2fr] border-b border-white/40 text-center text-[11px] text-white", style:{background:AZ}}, e("span",{className:"flex items-center justify-center border-r border-white/40"}, "Revendedora"), e("span",{className:"flex items-center justify-center"}, "Representante"))].concat(achadas.map(function(x){ return e("button",{type:"button", key:x.cod, role:"option", onClick:function(){ escolher(x); }, style:{minHeight:"22px"}, className:"grid w-full grid-cols-[3fr_2fr] items-stretch border-b border-white/40 text-center text-[11px] leading-tight last:border-b-0 hover:bg-[var(--bloco-titulo)] active:brightness-125"}, e("span",{className:"flex items-center justify-center border-r border-white/40 px-2 py-1"}, x.nome), e("span",{className:"flex items-center justify-center px-2 py-1 text-white/60"}, x.representante==="Sorelly" ? "Sorelly" : String(x.representante || "").split(/\s+/).filter(function(w){ return w!=="-"; }).slice(0, 2).join(" "))); }))   // padrao-ok: letra de 11 px da janela
             : e("div",{className:"flex items-center justify-start px-1.5 text-[11px]", style:{height:"17px"}}, "Nenhuma revendedora ativa com esse nome")));   // padrao-ok: letra de 11 px da janela
   // fornecedor, representante e funcionária da aba Chaves Pix: se existe um destino do Direcionar com o mesmo nome, vai o id dele (o servidor trata como antes); se não, vai só o nome (recebimento da empresa)
@@ -464,13 +483,30 @@ function LancarPix(p){
         .catch(function(x){ setSalvando(false); setMsg((x && x.message) || "Não consegui lançar o recebimento."); });
       return;
     }
-    if(!f.rev){ setMsg("Escolha a revendedora na lista."); return; }
-    if(f.outro && f.pagador.trim().length<3){ setMsg("Escreva o nome de quem fez o Pix."); return; }
-    if(!(Number(f.valor)>0)){ setMsg("Informe o valor do Pix."); return; }
-    if(!f.destId && f.forma!=="dinheiro"){ setMsg("Escolha para onde foi."); return; }
+    var falta = function(rot, texto){ setMsg(texto); foca(rot); };   // diz qual campo falta e leva o foco até ele; o arquivo e o resto ficam como estão
+    if(!f.rev){ falta("Revendedora", "Revendedora: escolha na lista."); return; }
+    if(!ped && !f.tipo){ falta("Antes do acerto", "Momento: escolha Antes do acerto ou Após o acerto."); return; }
+    var acE = f.tipo==="apos" ? (ac.itens || []).find(function(a){ return a.nota===f.acNota; }) : null;
+    if(f.tipo==="apos" && !acE){ falta("Acerto abatido", (ac.itens && !ac.itens.length) ? "Acerto: esta revendedora não tem acerto com saldo em aberto." : "Acerto: escolha o acerto que ela está pagando."); return; }
+    if(f.outro && f.pagador.trim().length<3){ falta("Nome de quem fez o Pix", "Pix em nome de: escreva o nome de quem fez o Pix."); return; }
+    if(!(Number(f.valor)>0)){ falta("Valor do Pix", "Valor: informe o valor do Pix."); return; }
+    if(acE && Number(f.valor)>acE.saldo+0.004){ falta("Valor do Pix", "Valor: passa do saldo do acerto ("+BKC(acE.saldo)+")."); return; }
+    var porObr = !ped && f.destTipo==="obrig", obr = porObr ? obrigAbertas.find(function(l){ return l.id===f.obrig; }) : null;
+    if(porObr && !obr){ falta("Obrigação paga", "Obrigação paga: escolha a obrigação."); return; }
+    if(porObr && f.forma!=="pix"){ falta("Forma", "Forma: a obrigação paga pela revendedora é só por Pix."); return; }
+    if(!porObr && !f.destId && f.forma!=="dinheiro"){ falta("Conta que recebeu", "Conta que recebeu: escolha a conta."); return; }
+    var tipoSv = (f.tipo==="apos" || f.tipo==="outro") ? "outro" : "antes", acSv = acE ? {nota:acE.nota, d:acE.d} : null;   // Após o acerto = Pix que não entra no próximo acerto e abate o acerto escolhido
+    if(obr){   // Pix que a revendedora fez para pagar uma conta da Sorelly: abate o acerto dela e a conta (mesmo pgId nas duas telas, nunca duas vezes)
+      if(Number(f.valor)>obr.valor+0.004){ falta("Valor do Pix", "Valor: passa do que falta na obrigação ("+BKC(obr.valor)+")."); return; }
+      setSalvando(true); setMsg("");
+      pagarPorRevendedora(cx, {pgId:pgRef.current.id, anexo:pgRef.current.anexo, arq:f.arq, lanc:obr, rev:f.rev, data:f.data, valor:Number(f.valor), tipo:tipoSv, acerto:acSv, pagador:f.outro ? f.pagador.trim() : ""})
+        .then(function(r){ pgRef.current.anexo = r.anexo; return p.depois(); }).then(function(){ p.aoLancar(f.rev.nome); p.fechar(); })
+        .catch(function(x){ setSalvando(false); setMsg((x && x.message) || "Não consegui lançar. Toque de novo: nada será lançado duas vezes."); });
+      return;
+    }
     setSalvando(true); setMsg("");
     var pre = f.arq ? lerAnexo(f.arq).then(function(a){ return enviarAnexo("contasreceber", a); }) : Promise.resolve(null);
-    pre.then(function(sv){ return chamar("POST", "/contas-receber/antecipados", {acao:ped ? "completar" : "lancar", id:ped ? ped.id : "", data:f.data, valor:Number(f.valor), cod:f.rev.cod, tipo:f.tipo, pagador:f.outro ? f.pagador.trim() : "", destinoId:alvo.destinoId, contaNome:alvo.contaNome, contaId:alvo.contaId, semDestino:alvo.semDestino, destinoNome:alvo.destinoNome, leaf:alvo.leaf, forma:f.forma, casa:ehFam(f.destId) ? f.casa : "", key:sv ? sv.key : "", nome:f.arq ? f.arq.name : "", compTipo:f.arq ? f.arq.type : ""}); })
+    pre.then(function(sv){ return chamar("POST", "/contas-receber/antecipados", {acao:ped ? "completar" : "lancar", id:ped ? ped.id : "", data:f.data, valor:Number(f.valor), cod:f.rev.cod, tipo:tipoSv, acerto:acSv, pagador:f.outro ? f.pagador.trim() : "", destinoId:alvo.destinoId, contaNome:alvo.contaNome, contaId:alvo.contaId, semDestino:alvo.semDestino, destinoNome:alvo.destinoNome, leaf:alvo.leaf, forma:f.forma, casa:ehFam(f.destId) ? f.casa : "", key:sv ? sv.key : "", nome:f.arq ? f.arq.name : "", compTipo:f.arq ? f.arq.type : ""}); })
       .then(function(){ return p.depois(); }).then(function(){ p.aoLancar(f.rev.nome); p.fechar(); })
       .catch(function(x){ setSalvando(false); setMsg((x && x.message) || "Não consegui lançar o Pix."); });
   };
@@ -512,44 +548,79 @@ function LancarPix(p){
   var Lr = function(rot, val){ return e("div",{key:rot, className:"flex justify-between gap-2 border-b border-white/15 py-0.5 text-[11px]"}, e("span",null, rot), e("b",{className:"text-right"}, val || "—")); };   // padrao-ok: linha de 11 px do resumo
   var contaTxt = !f.destId ? (f.forma==="dinheiro" ? "Dinheiro" : "") : orient ? orient.folha : String(f.destId).indexOf("f|")===0 ? rotuloForma(f.destId) : destSel ? nomeLeaf(destSel) : (f.forma==="dinheiro" ? "Dinheiro" : "");
   var valorOk = Number(f.valor)>0;
-  var esq = e("div",{className:"pb-1"},
-    !ped && e("div",{className:"mx-1.5 mt-1.5 grid grid-cols-5 gap-1"}, ["pix", "dinheiro", "credito", "debito", "link"].map(function(k){ return e("button",{key:k, type:"button", disabled:salvando, onClick:function(){ setF({forma:k, destId:k==="dinheiro" ? "f|DINHEIRO" : ""}); setMsg(""); }, style:ALTO, className:f.forma===k ? BTN_AZ : BTN}, NOME_FORMA[k]); })),
-    !ped && e("div",{className:"mx-1.5 mt-1.5 grid grid-cols-2 gap-1"}, [["pedido", "Aguardando recebimento"], ["recebido", "Recebido"]].map(function(o){ return e("button",{key:o[0], type:"button", disabled:salvando, onClick:function(){ setModo(o[0]); setMsg(""); }, style:ALTO, className:modo===o[0] ? BTN_AZ : BTN}, o[1]); })),
-    e("div",{className:BLOCO}, faixa(pedidoModo ? "1 · Revendedora (se já souber)" : "1 · Quem pagou"),
-      e("div",{className:"flex flex-col items-center gap-1 p-2"},
-        e("div",{className:"grid w-full grid-cols-2 items-start gap-1"},
-          campo(pedidoModo ? "Revendedora (opcional, só as ativas)" : "Revendedora (só as ativas)", campoRev, "w-full"),
-          (pedidoModo ? sel("Representante que pediu (opcional)", f.repPediu, function(v){ setF({repPediu:v}); }, opsRep, "Não informado") : sel(f.forma==="pix" ? "Pix em nome de" : "Pago em nome de", f.outro ? "outro" : "propria", function(v){ setF({outro:v==="outro", pagador:v==="outro" ? f.pagador : ""}); }, [["propria", "A própria revendedora"], ["outro", "Outra pessoa"]]))),
-        f.outro && !pedidoModo && campo("Nome de quem pagou", e("input",{value:f.pagador, "aria-label":"Nome de quem fez o Pix", placeholder:"Ex.: João, pai dela", className:CAMPO, style:ALTO, onChange:function(ev){ setF({pagador:ev.target.value}); }}), "w-full"))),
-    e("div",{className:BLOCO}, faixa("2 · Para onde foi"),
-      e("div",{className:"grid w-full grid-cols-2 items-start gap-1 p-2"},
-        campo("Conta que recebeu", ped ? e("div",{className:CAMPO+" flex items-center justify-center", style:{minHeight:"22px", lineHeight:"14px"}}, ped.conta || contaTxt) : f.forma==="dinheiro" ? e("div",{className:CAMPO+" flex items-center justify-center", style:{minHeight:"22px", lineHeight:"14px"}}, "Dinheiro") : e(CaixaArvore,{rot:"Conta que recebeu", valor:f.destId, arvore:(f.forma==="pix" ? arvore : arvoreForma(f.forma)), vazio:"Escolha a conta", aoMudar:function(v){ setF({destId:v}); }, cls:CAMPO, estilo:ALTO, fundo:FUNDO, campoCls:CAMPO}), "w-full"),
-        ehFam(f.destId) ? campo("Para qual casa?", e("select",{value:f.casa, "aria-label":"Para qual casa", className:CAMPO, style:ALTO, onChange:function(ev){ setF({casa:ev.target.value}); }}, e("option",{value:""}, "Sem casa (pessoal)"), CASAS_PIX.map(function(k){ return e("option",{key:k[0], value:k[0]}, k[1]); })), "w-full") : e("div",null))),
-    pedidoModo && e("div",{className:BLOCO}, faixa("3 · Valor combinado (opcional)"),
-      e("div",{className:"grid w-full grid-cols-2 gap-1 p-2"}, campo("Valor", e(Dinheiro,{value:f.valor, out:"ponto", label:"Valor combinado", className:"w-full h-[22px]! rounded! border-white/30! bg-[var(--bloco-titulo)]! text-center text-[11px]! text-white!", onChange:function(v){ setF({valor:v}); }}), "w-full"))),   // padrao-ok: campo de valor de 22 px
-    !pedidoModo && e("div",{className:BLOCO}, faixa("3 · Pagamento"),
-      e("div",{className:"grid w-full grid-cols-2 gap-1 p-2"},
-        campo("Data do recebimento", e("input",{type:"date", value:f.data, max:hoje, "aria-label":"Data do Pix", className:CAMPO, style:ALTO, onChange:function(ev){ setF({data:ev.target.value}); }}), "w-full"),
-        campo("Valor", e(Dinheiro,{value:f.valor, out:"ponto", label:"Valor do Pix", className:"w-full h-[22px]! rounded! border-white/30! bg-[var(--bloco-titulo)]! text-center text-[11px]! text-white!", onChange:function(v){ setF({valor:v}); }}), "w-full"),   // padrao-ok: campo de valor de 22 px
-        sel("Tipo", f.tipo, function(v){ setF({tipo:v}); }, [["antes", "Antes do acerto"], ["outro", "Outro recebimento"]]),
-        campo("Comprovante (opcional)", e("label",{className:"flex w-full cursor-pointer items-center justify-center rounded border border-white/30 px-1.5 text-center text-[11px] text-white hover:brightness-125 active:brightness-90", style:Object.assign({background:AZ}, ALTO)}, f.arq ? f.arq.name : "Escolher foto ou PDF", e("input",{type:"file", accept:"image/*,application/pdf", "aria-label":"Comprovante", className:"hidden", onChange:function(ev){ var a = ev.target.files && ev.target.files[0]; ev.target.value = ""; if(a) setF({arq:a}); }})), "w-full"))));   // padrao-ok: letra de 11 px da janela
-  var dir = e("div",{className:"flex flex-col border-l border-white/15 bg-[#223f74] px-2.5 py-2"},
-    e("div",{className:"pb-1 text-center text-[11px] font-semibold"}, "O que vai acontecer"),   // padrao-ok: título de 11 px
-    Lr("Revendedora", f.rev ? f.rev.nome : (pedidoModo ? "Ainda não sabe" : "")), f.rev && Lr("Representante", repRotulo(f.rev.representante)), !pedidoModo && Lr("Pix em nome de", f.outro ? f.pagador.trim() : (f.rev ? "A própria revendedora" : "")), Lr("Forma", NOME_FORMA[f.forma]), Lr("Conta que recebeu", contaTxt), pedidoModo && f.repPediu && Lr("Representante que pediu", f.repPediu), pedidoModo && valorOk && Lr("Valor combinado", BKC(Number(f.valor))), !pedidoModo && Lr("Valor", valorOk ? BKC(Number(f.valor)) : ""), !pedidoModo && Lr("Data", f.data ? dm(f.data) : ""),
-    Lr("Situação", pedidoModo ? "Aguardando recebimento" : f.arq ? "Com comprovante" : "Pendente: falta o comprovante"),
-    f.forma==="pix" && e("div",{className:"pt-2 text-center text-[11px] font-semibold"}, "Mensagem para pagamento"),   // padrao-ok: título de 11 px
-    f.forma==="pix" && !orient && e("p",{className:"pt-1 text-center text-[11px]"}, "Escolha a conta que recebeu para ver a mensagem com a chave Pix."),   // padrao-ok: aviso de 11 px
-    orient && (orient.texto ? e("textarea",{readOnly:true, rows:12, value:orient.texto, "aria-label":"Mensagem para pagamento", onFocus:function(ev){ ev.target.select(); }, className:CAMPO+" mt-1 resize-none py-1 text-left leading-tight"}) : e("p",{className:"pt-1 text-center text-[11px] font-semibold text-warning"}, (destSel && destSel.cnpjId && ks && ks.length>1 && !wn.length) ? "Escolha a conta do banco em Conta que recebeu (Sicredi, Itaú...)." : "Este destino ainda não tem chave Pix cadastrada.")),   // padrao-ok: letra de 11 px da janela
-    orient && orient.texto && e("div",{className:"flex justify-center pt-1"}, e("button",{type:"button", onClick:copiarMsg, style:ALTO, className:BTN+" min-w-24"}, copiado===1 ? "Copiado ✓" : copiado===2 ? "Não copiou" : "Copiar mensagem")));
+  // MODAL NOVO (Marcus, 30/11/2026): uma coluna só. Momento (antes/após o acerto) no topo, quem pagou, UM lugar para o destino (conta bancária ou obrigação paga), pagamento com o comprovante, e o resumo da baixa acima do botão.
+  var vl = Number(f.valor) || 0, apos = f.tipo==="apos", antes = f.tipo==="antes";
+  var acs = ac.itens || [], acSel = apos ? acs.find(function(a){ return a.nota===f.acNota; }) : null;
+  var obrSel = f.destTipo==="obrig" && f.obrig ? obrigAbertas.find(function(l){ return l.id===f.obrig; }) : null, pedObr = obrSel ? pedidoDaConta(cx.state.pf, obrSel) : null;
+  var dmy = function(iso){ return iso ? iso.slice(8, 10)+"/"+iso.slice(5, 7)+"/"+iso.slice(0, 4) : "—"; };
+  var rotObr = function(l){ var pd = pedidoDaConta(cx.state.pf, l); return l.nome+(pd ? " · Pedido "+pd.id : "")+" · vence "+dmy(l.venc)+" · "+BKC(l.valor); };
+  var primeiro = function(n){ return String(n || "").split(/\s+/)[0]; };
+  var linhasRes = [];
+  if(f.rev && f.tipo){
+    if(apos) linhasRes.push([primeiro(f.rev.nome)+" · Acerto "+(acSel ? acSel.nota : "(escolha o acerto)"), acSel ? acSel.saldo : null, vl, acSel ? r2(acSel.saldo-vl) : null]);
+    else linhasRes.push([primeiro(f.rev.nome)+" · Adiantamento para o próximo acerto", ac.adv, vl, ac.adv===null ? null : r2(ac.adv+vl)]);
+  }
+  if(obrSel) linhasRes.push([(obrSel.forn ? obrSel.forn+" · " : "")+(pedObr ? "Pedido "+pedObr.id : obrSel.nome), obrSel.valor, vl, r2(obrSel.valor-vl)]);
+  var movCaixa = obrSel ? "R$ 0,00" : (f.destTipo==="conta" && f.destId ? BKC(vl)+" em "+contaTxt : "—");
+  var TD = "flex items-center border-b border-white/15 px-1.5 text-[11px] ";   // padrao-ok: linha do resumo de 11 px
+  var celR = function(v){ return v===null || v===undefined ? "—" : BKC(v); };
+  var verArq = function(){ if(!f.arq) return; var u = URL.createObjectURL(f.arq); window.open(u, "_blank"); setTimeout(function(){ URL.revokeObjectURL(u); }, 60000); };
+  var entArq = e("input",{type:"file", accept:"image/*,application/pdf", "aria-label":"Comprovante", className:"hidden", onChange:function(ev){ var a = ev.target.files && ev.target.files[0]; ev.target.value = ""; if(a) setF({arq:a}); }});
+  // APRESENTAÇÃO (Marcus, 30/11/2026): modal de 680 px, sem molduras por bloco; rótulo à esquerda em cima do campo; faixa fina só para separar assunto; controles de 32 px; valores à direita.
+  var CAMPOE = CAMPO.replace("text-center", "text-left");
+  var campoE = function(rot, no, cls){ return e("label",{className:"flex min-w-0 flex-col items-stretch gap-1 text-left "+(cls || "")}, e("span",{className:"text-[11px] font-semibold leading-none text-white"}, rot), no); };   // padrao-ok: rótulo de 11 px
+  var selE = function(rot, valor, aoMudar, ops, vazio){ return campoE(rot, e(CaixaEscolha,{rot:rot, valor:valor, ops:ops, vazio:vazio || "Escolha", aoMudar:aoMudar, cls:CAMPOE, estilo:ALTO, fundo:FUNDO, campoCls:CAMPOE})); };
+  var fx = function(t){ return e("div",{className:"border-y border-white/30 px-2 text-left text-[11px] font-semibold text-white", style:{height:"20px", lineHeight:"18px", background:AZ}}, t); };   // padrao-ok: faixa fina de 20 px
+  var duo = function(itens, atual, aoClicar){ return e("div",{className:"grid grid-cols-2 gap-1"}, itens.map(function(o){ return e("button",{key:o[0], type:"button", "aria-label":o[1], "aria-pressed":atual===o[0], disabled:salvando, onClick:function(){ aoClicar(o[0]); }, style:ALTO, className:atual===o[0] ? BTN_AZ : BTN}, o[1]); })); };
+  var fixo = function(t){ return e("div",{className:CAMPOE+" flex items-center", style:ALTO}, t); };
+  var dinE = function(rot, v, aoMudar){ return campoE(rot, e(Dinheiro,{value:v, out:"ponto", label:rot, className:"w-full h-[32px]! rounded! border-white/30! bg-[var(--bloco-titulo)]! text-right text-[11px]! text-white!", onChange:aoMudar})); };   // padrao-ok: campo de valor de 32 px
+  var contaCtl = ped ? fixo(ped.conta || contaTxt) : f.forma==="dinheiro" ? fixo("Dinheiro") : e(CaixaArvore,{rot:"Conta que recebeu", valor:f.destId, arvore:(f.forma==="pix" ? arvore : arvoreForma(f.forma)), vazio:"Selecione a conta", aoMudar:function(v){ setF({destId:v}); }, cls:CAMPOE, estilo:ALTO, fundo:FUNDO, campoCls:CAMPOE});
+  var formaSel = function(rot){ return selE(rot, f.forma, function(v){ setF({forma:v, destId:v==="dinheiro" ? "f|DINHEIRO" : "", destTipo:v==="pix" ? f.destTipo : "conta"}); setMsg(""); }, Object.keys(NOME_FORMA).map(function(k){ return [k, NOME_FORMA[k]]; })); };
+  var casaSel = ehFam(f.destId) ? campoE("Para qual casa?", e("select",{value:f.casa, "aria-label":"Para qual casa", className:CAMPOE, style:ALTO, onChange:function(ev){ setF({casa:ev.target.value}); }}, e("option",{value:""}, "Sem casa (pessoal)"), CASAS_PIX.map(function(k){ return e("option",{key:k[0], value:k[0]}, k[1]); }))) : null;
+  var msgPix = f.forma==="pix" && orient && orient.texto ? e("div",{className:"flex w-full flex-col gap-1"}, e("textarea",{readOnly:true, rows:6, value:orient.texto, "aria-label":"Mensagem para pagamento", onFocus:function(ev){ ev.target.select(); }, className:CAMPOE+" resize-none py-1 leading-tight"}), e("div",{className:"flex justify-end"}, e("button",{type:"button", onClick:copiarMsg, style:ALTO, className:BTN+" min-w-24"}, copiado===1 ? "Copiado ✓" : copiado===2 ? "Não copiou" : "Copiar"))) : null;
+  var G2 = "grid grid-cols-1 gap-2 sm:grid-cols-2", G3 = "grid grid-cols-1 gap-2 sm:grid-cols-3";
+  var corpoAguardando = e("div",{className:"flex flex-col gap-2"},
+    e("div",{className:"grid grid-cols-1 gap-2 sm:grid-cols-[3fr_2fr]"}, campoE("Revendedora (opcional)", campoRev), selE("Representante (opcional)", f.repPediu, function(v){ setF({repPediu:v}); }, opsRep, "Não informado")),
+    e("div",{className:"grid grid-cols-1 gap-2 sm:grid-cols-[22fr_52fr_26fr]"}, formaSel("Forma"), campoE("Conta de destino", contaCtl), dinE("Valor combinado (opcional)", f.valor, function(v){ setF({valor:v}); })),
+    casaSel,
+    msgPix);
+  var corpoRecebido = e("div",{className:"flex flex-col gap-2"},
+    campoE("Momento do pagamento", duo([["antes", "Antes do acerto"], ["apos", "Após o acerto"]], f.tipo, function(k){ setF({tipo:k, acNota:""}); setMsg(""); })),
+    e("div",{className:G2}, campoE("Revendedora", campoRev),
+      apos ? selE("Acerto", f.acNota, function(v){ setF({acNota:v}); }, acs.map(function(a){ return [a.nota, dmy(a.d)+" · Título "+a.nota+" · "+BKC(a.saldo)]; }), !f.rev ? "Escolha a revendedora" : ac.itens===null ? "Lendo os acertos" : acs.length ? "Escolha o acerto" : "Sem acerto em aberto")
+        : campoE("Acerto", fixo(antes ? "Adiantamento para o próximo acerto" : "Escolha o momento"))),
+    e("div",{className:G2}, selE(f.forma==="pix" ? "Pix em nome de" : "Pago em nome de", f.outro ? "outro" : "propria", function(v){ setF({outro:v==="outro", pagador:v==="outro" ? f.pagador : ""}); }, [["propria", "A própria revendedora"], ["outro", "Outra pessoa"]]),
+      f.outro ? campoE("Nome de quem pagou", e("input",{value:f.pagador, "aria-label":"Nome de quem fez o Pix", placeholder:"Ex.: João, pai dela", className:CAMPOE, style:ALTO, onChange:function(ev){ setF({pagador:ev.target.value}); }})) : null),
+    fx("Destino do pagamento"),
+    !ped && duo([["conta", "Conta bancária"], ["obrig", "Obrigação paga"]], f.destTipo, function(k){ setF(k==="obrig" ? {destTipo:"obrig", forma:"pix"} : {destTipo:"conta"}); setMsg(""); }),
+    (ped || f.destTipo==="conta")
+      ? e("div",{className:G2}, campoE("Conta que recebeu", contaCtl), casaSel)
+      : [selE("Obrigação paga", f.obrig, function(v){ setF({obrig:v}); }, obrigAbertas.map(function(l){ return [l.id, rotObr(l)]; }), obrigAbertas.length ? "Escolha a obrigação" : "Nenhuma obrigação aberta"),
+        obrSel && e("div",{key:"ob", className:"flex items-start justify-between gap-2 rounded border border-white/30 px-2 py-1 text-left text-[11px]", style:{background:AZ}}, e("div",null, e("b",null, (obrSel.forn ? obrSel.forn+" · " : "")+obrSel.nome), e("div",null, (pedObr ? "Pedido "+pedObr.id+" · " : "")+"Vencimento "+dmy(obrSel.venc))), e("b",{className:"text-right"}, BKC(obrSel.valor)))],   // padrao-ok: leitura de 11 px
+    fx("Pagamento"),
+    e("div",{className:G3}, formaSel("Forma"), campoE("Data do recebimento", e("input",{type:"date", value:f.data, max:hoje, "aria-label":"Data do Pix", className:CAMPOE, style:ALTO, onChange:function(ev){ setF({data:ev.target.value}); }})), dinE("Valor", f.valor, function(v){ setF({valor:v}); })),
+    e("div",{className:"flex flex-col gap-1"}, e("span",{className:"text-left text-[11px] font-semibold leading-none text-white"}, "Comprovante deste pagamento"),   // padrao-ok: rótulo de 11 px
+      f.arq
+        ? e("div",{className:"flex w-full items-center justify-between gap-3 rounded border border-white/30 px-2 text-[11px]", style:Object.assign({background:AZ}, ALTO)}, e("b",null, f.arq.name), e("span",{className:"flex gap-3"}, e("button",{type:"button", onClick:verArq, className:"font-semibold underline hover:brightness-150"}, "Ver"), e("label",{className:"cursor-pointer font-semibold underline hover:brightness-150"}, "Trocar", entArq)))   // padrao-ok: letra de 11 px
+        : e("label",{className:"flex w-full cursor-pointer items-center justify-center rounded border border-white/30 px-2 text-[11px] text-white hover:brightness-125 active:brightness-90", style:Object.assign({background:AZ}, ALTO)}, "Anexar comprovante", entArq)),   // padrao-ok: letra de 11 px
+    f.destTipo==="conta" && !f.arq ? msgPix : null,
+    fx("Resumo da baixa"),
+    e("div",null,
+      e("div",{className:"grid w-full grid-cols-[3fr_1fr_1fr_1fr] rounded-t border border-white/30 font-semibold", style:{background:AZ}}, ["Obrigação", "Saldo atual", "Abatimento", "Saldo final"].map(function(t, i){ return e("div",{key:t, className:TD+(i ? "justify-end" : "justify-start")}, t); })),
+      linhasRes.length ? linhasRes.map(function(l, ri){ return e("div",{key:ri, className:"grid w-full grid-cols-[3fr_1fr_1fr_1fr] border-x border-white/30"}, e("div",{className:TD+"justify-start"}, l[0]), e("div",{className:TD+"justify-end"}, celR(l[1])), e("div",{className:TD+"justify-end text-success"}, celR(l[2])), e("div",{className:TD+"justify-end font-semibold"}, celR(l[3]))); }) : e("div",{className:TD+"justify-center border-x border-white/30"}, "Escolha a revendedora e o momento para ver o efeito."),
+      e("div",{className:"flex justify-between rounded-b border border-white/30 px-1.5 py-0.5 text-[11px]"}, e("span",null, "Movimento no caixa bancário da Sorelly"), e("b",null, movCaixa))));   // padrao-ok: resumo de 11 px
+  var corpoNovo = e("div",{className:"flex flex-col gap-2 p-3"},
+    !ped && duo([["pedido", "Aguardando recebimento"], ["recebido", "Recebido"]], modo, function(k){ setModo(k); setMsg(""); }),
+    pedidoModo ? corpoAguardando : corpoRecebido);
   return createPortal(e("div",{role:"dialog", "aria-modal":"true", "aria-label":"Lançar recebimento", onMouseDown:function(ev){ if(ev.target===ev.currentTarget && !salvando) p.fechar(); }, className:"fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"},
-    e("div",{className:"flex max-h-[92vh] w-full max-w-5xl flex-col rounded-lg border-2 pb-1.5 text-center text-white shadow-xl", style:{background:FUNDO, borderColor:AZ}},
+    e("div",{className:"flex w-full flex-col rounded-lg border-2 text-white shadow-xl", style:{background:FUNDO, borderColor:AZ, maxWidth:"680px"}},
       e("div",{className:"relative flex items-center justify-center rounded-t-md px-2 py-1 text-white", style:{background:AZ}}, e("b",{className:"text-[11px]"}, ped ? "Completar recebimento" : "Lançar recebimento"), e("button",{type:"button", "aria-label":"Fechar", disabled:salvando, onClick:p.fechar, className:"absolute right-1 rounded px-1 text-[11px] font-semibold underline hover:bg-white/20 active:bg-white/30"}, "Fechar")),   // padrao-ok: título de 11 px e botão de 11 px
-      e("div",{className:"grid", style:{gridTemplateColumns:"1.6fr 1fr"}}, esq, dir),   // sem rolagem aqui: ela cortava a lista da conta que recebeu
-      e("div",{className:"flex flex-wrap items-center gap-1.5 border-t border-white/15 px-3 py-1.5"},
-        msg && e("span",{role:"alert", className:"text-[11px] font-semibold text-warning"}, msg),   // padrao-ok: aviso de 11 px da janela
+      corpoNovo,
+      e("div",{className:"flex flex-wrap items-center gap-2 border-t border-white/30 px-3 py-2"},
+        msg ? e("span",{role:"alert", className:"text-left text-[11px] font-semibold text-warning"}, msg) : pedidoModo ? e("span",{className:"text-left text-[11px]"}, "O saldo será abatido quando o pagamento for recebido.") : null,   // padrao-ok: aviso de 11 px
         e("span",{className:"ml-auto"}),
         e("button",{type:"button", disabled:salvando, onClick:p.fechar, style:ALTO, className:BTN+" min-w-20"}, "Cancelar"),
-        e("button",{type:"button", disabled:salvando, onClick:enviar, style:ALTO, className:BTN_AZ+" min-w-20"}, salvando ? "Lançando" : ped ? "Completar recebimento" : pedidoModo ? "Lançar aguardando" : (f.arq ? "Lançar" : "Lançar sem comprovante"))))), document.body);
+        e("button",{type:"button", disabled:salvando, onClick:enviar, style:ALTO, className:BTN_AZ+" min-w-20"}, salvando ? "Salvando…" : ped ? "Completar recebimento" : pedidoModo ? "Lançar aguardando" : vl>0 ? "Lançar "+BKC(vl) : "Lançar")))), document.body);
 }
 
 export { AbaCtaReceber, CLS_GRUPO, menuMini };   // a tela Contas bancárias (Caixa.js) usa a mesma faixa e o mesmo grupo azul
