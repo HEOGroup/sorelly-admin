@@ -72,3 +72,9 @@ Lista separada por palavras-chave em 01/11/2026: pode ter decisão de outro seto
 - Ações: `stc_add`/`stc_set` (nome, cor #RRGGBB, ativo), `stc_del` (só sem uso; em uso pede para desativar), `mat_stc` (status ativo ou null = Sem status).
 - Permissões existentes: cadastro = permissão dos Cadastros do módulo; escolher no material = permissão de "Editar material" (pode.compra); sem permissão vê só a etiqueta.
 - Independente: não muda a coluna Compra, saldo, mínimo, situação, compras, solicitações, movimentos, histórico do material nem avisos. Teste: `scripts/testar-status-comprador.mjs` (17).
+
+## 30/11/2026 — Estoque de material: Qtd. pedida, crítico aguardando entrega, busca (Nickolas, v0.21.301)
+- `m.qtdPedida` (ação `mat_qtdped`, null limpa): quantidade informada do pedido feito; não mexe em saldo, compra nem entrada.
+- `config.stcAguardandoEntregaId`: ligado UMA vez ao status existente "AGUARDANDO ENTREGA" (id 3368) pelo nome e depois só pelo id (`stcAguardandoLigado`). Material CRÍTICO com esse status: coluna Estoque mostra "Crítico — aguardando entrega" em amarelo; `statusMaterial` continua CRITICO (contadores, filtros e cálculos iguais).
+- Busca e filtro: decisão do Nickolas = filtro das COLUNAS (regra fixa do Marcus, sem busca no topo). Coluna Material com `semAcento` (opção nova por coluna em `TabelaPlanilha`, só onde pedida); status desativado em uso aparece "(inativo)" no filtro da coluna.
+- Os 4 status cadastrados (Aguardando aprovação, Não solicitar, Aguardando entrega, Verificando) ficam iguais. Teste: `scripts/testar-status-comprador.mjs` (32).

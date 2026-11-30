@@ -3,6 +3,11 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.301", data:"2026-11-30", titulo:"Estoque de material: Qtd. pedida, crítico aguardando entrega e busca sem acento", itens:[
+  {tipo:"novo", area:"Materiais e estoque → Estoque de material", txt:"Coluna Qtd. pedida (depois de Status comprador): quantidade informada à mão do pedido feito, com a unidade; vazio aparece como traço. Não mexe em saldo, compra nem entrada."},
+  {tipo:"melhoria", area:"Materiais e estoque → Estoque de material", txt:"Material crítico com o Status comprador Aguardando entrega aparece como Crítico — aguardando entrega, em amarelo. Saldo, mínimo e a classificação crítica continuam iguais para contadores e filtros. A regra fica ligada ao status pelo código, não pelo nome."},
+  {tipo:"melhoria", area:"Materiais e estoque → Estoque de material", txt:"Filtro da coluna Material busca sem diferenciar acentos; filtro da coluna Status comprador mostra status desativados em uso como (inativo)."}
+ ]},
  {v:"0.21.300", data:"2026-11-30", titulo:"Estoque de material: coluna Status comprador", itens:[
   {tipo:"novo", area:"Materiais e estoque → Estoque de material", txt:"Coluna Status comprador, logo depois de Compra: marcação manual em cada material, escolhida num menu suspenso e mostrada como etiqueta na cor do status. Sem status = vazio. Não mexe em compra, saldo, mínimo, situação nem avisos."},
   {tipo:"novo", area:"Materiais e estoque → Cadastros", txt:"Cadastro Status comprador: nome e cor livres, editar, ativar e desativar. Status em uso não é excluído: desative (continua aparecendo nos materiais, mas sai das escolhas novas). Começa vazio."}

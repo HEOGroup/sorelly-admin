@@ -6,6 +6,7 @@ import { BlocoPainel, PADRAO_BLOCOS } from "@/apps/montagem/components/bloco-pai
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { Ph } from "@/apps/montagem/components/chat/chat-ui";
 import { ehCategoriaGrafica } from "@/apps/montagem/domain/material-grafico";
+import { aguardandoEntrega } from "@/apps/montagem/domain/compras-estoque";
 import { ANDAMENTOS, ROTULO_ANDAMENTO, ROTULO_SITUACAO, ROTULO_UNIDADE, UNIDADES, agruparPorStatus, alertasDoTipo, formatarDataHora, formatarDia, formatarReais, hojeSP, historicoMaterial, materialVisto, proximaContagem, resumoAba } from "@/apps/montagem/domain/compras-estoque";
 import { Bt, BtMini, Editor, Ic, Nivel, Num, Painel, Selo, Vazio, useCe } from "@/apps/montagem/pages/compras/visualCompras";
 import { BotaoFoto, EscolherFoto, FotoMaterial } from "@/apps/montagem/components/foto-material";
@@ -174,6 +175,15 @@ function JanelaHistorico(p){
 // Os números que ficavam em cartões (críticos, em atenção, esperando decisão, compras chegando) foram para dentro das opções dos filtros; a próxima contagem fica na barra azul.
 // Do Nickolas continuam: o Andamento da compra (coluna; clicar abre a compra em Compras), a foto (coluna Foto: ícone que amplia), o carrinho (Pedir compra) e as janelas de contar, mover, editar e histórico.
 var num = function(n){ return Number(n || 0).toLocaleString("pt-BR"); };
+// campo da Qtd. pedida: digita e grava ao sair do campo ou com Enter; apagar tudo limpa (volta "—")
+function QtdPedida(p){
+  var m = p.m, st = useState(m.qtdPedida==null ? "" : String(m.qtdPedida).replace(".", ",")), v = st[0];
+  var grava = function(){ var t = String(v).trim(), atual = m.qtdPedida==null ? "" : String(m.qtdPedida).replace(".", ","); if(t===atual) return; var r = p.x.exec("mat_qtdped", {id:m.id, qtd:t==="" ? null : Number(t.replace(/\./g, "").replace(",", "."))}); if(!r) st[1](atual); };
+  return e("span",{className:"inline-flex items-center justify-center gap-1", onClick:function(ev){ ev.stopPropagation(); }},
+    e("input",{value:v, inputMode:"decimal", placeholder:"—", "aria-label":"Quantidade pedida de "+m.material, onChange:function(ev){ st[1](ev.target.value.replace(/[^0-9.,]/g, "")); }, onBlur:grava, onKeyDown:function(ev){ if(ev.key==="Enter") ev.target.blur(); },
+      className:"h-7 w-20 rounded-md bg-white/10 px-1.5 text-center text-[11px] font-semibold text-white ring-1 ring-white/30 placeholder:text-white"}),
+    e("span",{className:"text-[11px]"}, m.unidade || ""));
+}
 var CLASSE_STATUS = {CRITICO:"text-destructive", ATENCAO:"text-warning", OK:"text-success"};
 var CLASSE_AND = {alerta:"text-warning", ok:"text-success", info:"", neutro:""};   // andamento da compra na tabela: texto simples, sem pílula (cor só para estado)
 function AbaEstoqueMaterial(pr){
@@ -227,10 +237,10 @@ function AbaEstoqueMaterial(pr){
   var stcLista = (s.ce.statusComprador || []).slice().sort(function(a, b){ return String(a.nome).localeCompare(String(b.nome), "pt-BR"); });
   var stcDe = function(id){ return id==null ? null : stcLista.filter(function(z){ return String(z.id)===String(id); })[0] || null; };
   var linhas = mats.map(function(o){ var m = o.m, a = m.andamento || {rotulo:"—", extra:0};
-    return {id:m.id, _m:m, forn:o.forn, material:normal(m.material), cat:normal(o.cat), un:m.unidade || "—", saldo:num(m.estoqueAtual), min:num(m.estoqueMinimo), estoque:m.parado ? "Parado" : ({CRITICO:"Crítico", ATENCAO:"Atenção", OK:"OK"})[m.status], st:m.parado ? "" : m.status,
-      compra:a.rotulo+(a.extra ? " +"+a.extra : "")+(m.nota ? " · "+m.nota : ""), stc:(stcDe(m.statusCompradorId) || {}).nome || "Sem status", contagem:m.ultimaContagem || ""}; });
-  var cols = [{k:"forn", t:"Fornecedor"}, {k:"material", t:"Material"}, {k:"foto", t:"Foto", render:function(v, l){ return l._m.foto ? e(BotaoFoto,{foto:l._m.foto, rot:l._m.material}) : ""; }}, {k:"cat", t:"Categoria"}, {k:"un", t:"Unidade"},
-    {k:"saldo", t:"Saldo", cor:function(l){ return CLASSE_STATUS[l.st] || ""; }}, {k:"min", t:"Mínimo"}, {k:"estoque", t:"Estoque", cor:function(l){ return CLASSE_STATUS[l.st] || ""; }},
+    return {id:m.id, _m:m, forn:o.forn, material:normal(m.material), cat:normal(o.cat), un:m.unidade || "—", saldo:num(m.estoqueAtual), min:num(m.estoqueMinimo), estoque:m.parado ? "Parado" : m.status==="CRITICO" && aguardandoEntrega(m, s.ce.config) ? "Crítico — aguardando entrega" : ({CRITICO:"Crítico", ATENCAO:"Atenção", OK:"OK"})[m.status], st:m.parado ? "" : m.status, stEst:m.parado ? "" : m.status==="CRITICO" && aguardandoEntrega(m, s.ce.config) ? "ATENCAO" : m.status,
+      compra:a.rotulo+(a.extra ? " +"+a.extra : "")+(m.nota ? " · "+m.nota : ""), stc:(function(z){ return z ? z.nome+(z.ativo===false ? " (inativo)" : "") : "Sem status"; })(stcDe(m.statusCompradorId)), qtdped:m.qtdPedida!=null ? num(m.qtdPedida)+" "+(m.unidade || "") : "—", contagem:m.ultimaContagem || ""}; });
+  var cols = [{k:"forn", t:"Fornecedor"}, {k:"material", t:"Material", semAcento:true}, {k:"foto", t:"Foto", render:function(v, l){ return l._m.foto ? e(BotaoFoto,{foto:l._m.foto, rot:l._m.material}) : ""; }}, {k:"cat", t:"Categoria"}, {k:"un", t:"Unidade"},
+    {k:"saldo", t:"Saldo", cor:function(l){ return CLASSE_STATUS[l.st] || ""; }}, {k:"min", t:"Mínimo"}, {k:"estoque", t:"Estoque", cor:function(l){ return CLASSE_STATUS[l.stEst] || ""; }},   // crítico aguardando entrega = amarelo (só a apresentação)
     {k:"compra", t:"Compra", render:function(v, l){ var a = l._m.andamento; return a && a.etapa ? e("button",{type:"button", title:"Abrir a compra", onClick:function(ev){ ev.stopPropagation(); verCompra(l._m); }, className:"cursor-pointer font-semibold hover:underline "+(CLASSE_AND[COR_AND[a.etapa]] || "")}, v) : v; }},
     // STATUS COMPRADOR (30/11/2026): marcação manual; menu suspenso para quem pode editar material, etiqueta para os outros
     {k:"stc", t:"Status comprador", render:function(v, l){ var m = l._m, sel = stcDe(m.statusCompradorId);
@@ -239,6 +249,10 @@ function AbaEstoqueMaterial(pr){
       return e("select",{value:sel ? String(sel.id) : "", "aria-label":"Status comprador de "+m.material, onClick:function(ev){ ev.stopPropagation(); }, onChange:function(ev){ x.exec("mat_stc", {id:m.id, statusId:ev.target.value || null}); },
         className:"h-7 cursor-pointer rounded-md px-1.5 text-center text-[11px] font-bold text-white ring-1 ring-white/30", style:{background:sel ? sel.cor+"55" : "transparent"}},
         e("option",{value:""}, "Sem status"), ops.map(function(z){ return e("option",{key:z.id, value:String(z.id), disabled:z.ativo===false}, z.nome+(z.ativo===false ? " (desativado)" : "")); })); }},
+    // QTD. PEDIDA (30/11/2026): quantidade informada à mão do pedido feito (opcional); vazio = "—", nunca zero. Não mexe em saldo, compra nem entrada
+    {k:"qtdped", t:"Qtd. pedida", render:function(v, l){ var m = l._m;
+      if(!pode.compra) return v;
+      return e(QtdPedida,{key:m.id+"-"+(m.qtdPedida==null ? "" : m.qtdPedida), m:m, x:x}); }},
     {k:"contagem", t:"Última contagem", fmt:formatarDia},
     {k:"acoes", t:"Ações", render:function(v, l){ var m = l._m;
       // um menu suspenso com o nome de cada ação (antes eram 6 ícones sem nome); a opção sem autorização aparece desligada

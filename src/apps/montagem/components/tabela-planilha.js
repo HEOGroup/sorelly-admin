@@ -92,7 +92,8 @@ function MenuColuna(p){
   // 17/11/2026 (Marcus: "ele se mexe tudo"): o menu abre JÁ na posição final e não se mexe mais. Altura máxima reservada = 480 px (itens + lista de 256 px + "Limpar o filtro desta coluna"); se a tela for mais baixa, o menu encosta no topo e rola por dentro.
 
   var todos = p.valores, marc = p.filtro;   // marc = Set dos valores marcados, ou null = todos
-  var vis = todos.filter(function(v){ return !busca || texto(v, c).toLowerCase().indexOf(busca.toLowerCase())>=0; });
+  var semAc = function(t){ return c.semAcento ? String(t).normalize("NFD").replace(/[̀-ͯ]/g, "") : String(t); };   // cols[].semAcento (30/11/2026): a busca ignora acentos nessa coluna
+  var vis = todos.filter(function(v){ return !busca || semAc(texto(v, c)).toLowerCase().indexOf(semAc(busca).toLowerCase())>=0; });
   var tudoMarcado = !marc || vis.every(function(v){ return marc.has(v); });
   var alterna = function(v){ var s = new Set(marc || todos); if(s.has(v)) s.delete(v); else s.add(v); p.aoFiltrar(s.size===todos.length ? null : s); };
   // COM BUSCA escrita, "Selecionar o que aparece" deixa marcado SÓ o que a busca achou (igual ao Google Planilhas): escreveu "marcus" e clicou = só as linhas do Marcus. Clicar de novo, já só com elas marcadas, volta a mostrar tudo (Marcus, 12/11/2026).

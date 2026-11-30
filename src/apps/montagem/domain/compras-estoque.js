@@ -181,7 +181,8 @@ var CONFIG_PADRAO = {
   toleranciaPlano:0.01,                                      // a soma do plano de pagamento pode diferir do total em até R$ 0,01
   orcFaixa1Min:500, orcFaixa2Min:2000,                       // 500–2.000 = 2 orçamentos · acima de 2.000 = 3 (só informativo, como no original; antes o texto era fixo na tela)
   slaHoras:24, parcelasMax:12, opcaoSemNota:"Sem Nota Fiscal", motivoMax:300, paginaPedidos:50,
-  retiradaPor:"João",                                        // quem retira compras (Em transporte › "Retirada por ..."): nomes separados por vírgula, editável em Configurações (26/11/2026)
+  retiradaPor:"João",
+  stcAguardandoEntregaId:null,                               // id do Status comprador "Aguardando entrega" (30/11/2026): material CRÍTICO com esse status aparece "Crítico — aguardando entrega" em amarelo (só a apresentação)                                        // quem retira compras (Em transporte › "Retirada por ..."): nomes separados por vírgula, editável em Configurações (26/11/2026)
   // estoque
   atencaoPct:130,                                            // Atenção: até 130% do mínimo
   diasContagem:[1, 3, 5],                                    // seg/qua/sex (0 = domingo); só lembrete para a tela
@@ -216,6 +217,8 @@ function ceMigrar(ce){
   Object.keys(base).forEach(function(k){ if(ce[k]===undefined) ce[k] = base[k]; });
   Object.keys(CONFIG_PADRAO).forEach(function(k){ if(ce.config[k]===undefined) ce.config[k] = clone(CONFIG_PADRAO[k]); });
   ce.acessos = ce.acessos||{}; ce.acessos.compras = ce.acessos.compras||{}; ce.acessos.estoque = ce.acessos.estoque||{};
+  // 30/11/2026: liga UMA VEZ a regra "crítico aguardando entrega" ao status já cadastrado com esse nome; depois vale o id (trocar o nome não quebra)
+  if(ce.config.stcAguardandoEntregaId==null && !ce.config.stcAguardandoLigado){ var ae = (ce.statusComprador||[]).filter(function(x){ return norm(x.nome)==="aguardando entrega"; })[0]; if(ae){ ce.config.stcAguardandoEntregaId = ae.id; ce.config.stcAguardandoLigado = true; } }
   // v3 (16/10/2026): etapa "Liberada para compra". Pedidos antigos em APROVADA continuam APROVADA (o financeiro libera); só ganham o campo liberacao vazio
   (ce.pedidos||[]).forEach(function(p){ if(p.liberacao===undefined) p.liberacao = null; });
   // carga do admin antigo (arquivo local, 21/10/2026): entra uma vez no estado salvo, sem apagar o que já foi lançado aqui
@@ -467,6 +470,9 @@ function ajustarPlanoAoValor(rows, valor){
   if(rows.filter(function(x){ return !x.pago; }).length===1 && livres.length===1) return {rows:rows.map(function(x, i){ return i===livres[0] ? Object.assign({}, x, {valor:(cent(x.valor)-sobra)/100}) : x; }), sobra:sobra/100};
   return {escolher:true, sobra:sobra/100};
 }
+// apresentação da coluna Estoque (30/11/2026): CRÍTICO + Status comprador "Aguardando entrega" (pelo id em config) = "Crítico — aguardando entrega" em amarelo.
+// Só o texto e a cor mudam: o status do material continua CRITICO para contadores, filtros e cálculos
+function aguardandoEntrega(m, cfg){ return !!(m && cfg && cfg.stcAguardandoEntregaId!=null && m.statusCompradorId!=null && String(m.statusCompradorId)===String(cfg.stcAguardandoEntregaId)); }
 function limiteDe(p){ var v = p.limiteAprovado!=null ? p.limiteAprovado : p.decisao && p.decisao.total!=null ? p.decisao.total : null; return v>0 ? r2(v) : null; }   // sem valor na solicitação (A definir) = sem limite
 function acoesDoPedido(p){ return Object.keys(TRANSICOES).filter(function(k){ return permitidaNoPedido(p, k); }).map(function(k){ return {op:k, rotulo:TRANSICOES[k].rotulo, cap:TRANSICOES[k].cap, decide:TRANSICOES[k].decide||false}; }); }
 function podeAcaoPedido(p, op){ return permitidaNoPedido(p, op); }
@@ -922,6 +928,11 @@ function ceReduz(s, a){
       var lsd = ce.statusComprador || [], xt = porId(lsd, a.id); if(!xt) return recusa("Status não encontrado.");
       var usoT = ce.materiais.filter(function(m){ return mesmoId(m.statusCompradorId, xt.id); }).length; if(usoT) return emUso("Status em uso em "+usoT+(usoT===1 ? " material" : " materiais")+": desative em vez de excluir.");
       ce.statusComprador = lsd.filter(function(x){ return x!==xt; }); return ok("Status excluído.");
+    }
+    case "mat_qtdped": {   // QTD. PEDIDA (30/11/2026): quantidade informada à mão do pedido feito; null limpa. Não mexe em saldo, compra nem entrada
+      var mQ = mat(); if(!mQ) return recusa("Material não encontrado.");
+      if(a.qtd==null || a.qtd===""){ if(mQ.qtdPedida==null) return ok("Nada mudou."); mQ.qtdPedida = null; return ok("Quantidade pedida limpa."); }
+      var qP = num(a.qtd); if(!isFinite(qP) || qP<=0) return recusa("A quantidade pedida precisa ser maior que zero."); mQ.qtdPedida = r2(qP); return ok("Quantidade pedida: "+mQ.qtdPedida+".");
     }
     case "mat_stc": {
       var mT = mat(); if(!mT) return recusa("Material não encontrado.");
@@ -1401,7 +1412,7 @@ function ceReduz(s, a){
 export { ehCategoriaGrafica, ceDemo, ceMigrar, ceReduz, hojeSP, agoraSP, somaDias, diasEntre,
   CONFIG_PADRAO, STATUS_PEDIDO, ROTULO_STATUS, TOM_STATUS, FUNIL_STATUS, HISTORICO_STATUS, PAGAVEL_STATUS, ETIQUETA_ELEGIVEL, ETIQUETAS, ROTULO_ETIQUETA, UNIDADES, ROTULO_UNIDADE, URGENCIAS, ROTULO_URGENCIA, TIPOS_ENTREGA, ROTULO_ENTREGA,
   FORMAS_PAGAMENTO, ROTULO_FORMA, FORMAS_PLANO, ROTULO_FORMA_PLANO, MOTIVOS_ORCAMENTO, ROTULO_MOTIVO_ORC, PAPEIS_COMPRAS, ROTULO_PAPEL, CAPS_COMPRAS, TRANSICOES,
-  FORMAS_DISP, ROTULO_FORMA_DISP, FORMAS_SEM_NF, REF_PRAZO, ETAPA_ANALISE, etapaFinanceira, rotuloStatusDe, faltaItem, limiteDe, rowsDe, linhasDoPlano, planoDoEnvio, ajustarPlanoAoValor, nfPendente, semNotaFiscal, MODOS_TRANSPORTE, ROTULO_TRANSPORTE, quemRetira, textoTransporte, textoFormaDisp, pendenciasAnalise, rotuloRefPrazo, avisosDoPedido,
+  FORMAS_DISP, ROTULO_FORMA_DISP, FORMAS_SEM_NF, REF_PRAZO, ETAPA_ANALISE, etapaFinanceira, rotuloStatusDe, faltaItem, limiteDe, aguardandoEntrega, rowsDe, linhasDoPlano, planoDoEnvio, ajustarPlanoAoValor, nfPendente, semNotaFiscal, MODOS_TRANSPORTE, ROTULO_TRANSPORTE, quemRetira, textoTransporte, textoFormaDisp, pendenciasAnalise, rotuloRefPrazo, avisosDoPedido,
   SITUACOES, ROTULO_SITUACAO, ANDAMENTOS, ROTULO_ANDAMENTO, ANDAMENTO_DO_PEDIDO, andamentoMaterial, comprasDoMaterial, STATUS_SOLICITACAO, ROTULO_SOL, STATUS_MATERIAL, ROTULO_STATUS_MAT, TIPOS_MOV, ROTULO_MOV, CAPS_ESTOQUE, ROTULO_CAP_ESTOQUE,
   formatarReais, formatarDia, formatarDataHora, formatarHoras, padronizarUnidade, padronizarFornecedor, estoqueDaSolicitacao,
   papelCompras, podeCompras, veFunilCompleto, podeAprovarCompra, podeEfetuarCompra, podeEditarPlano, capacidadesEstoque, podeEstoque,
