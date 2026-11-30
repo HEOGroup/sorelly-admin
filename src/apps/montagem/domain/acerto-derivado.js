@@ -113,6 +113,10 @@ function derivarAcerto(p){
   var previaCheia = previaAcerto && !form.recusouNegociar ? calcularAcerto(entrada(baseAcerto), versao) : null;
   var previaBrinde = escolhaProvisoria ? previaCheia : previaAcerto;
   var libN = previaBrinde ? Math.round(previaBrinde.brindeNormal*fatorBrinde) : 0, libS = previaBrinde ? Math.round(previaBrinde.brindeSelect*fatorBrinde) : 0;
+  // EDIÇÃO DO DIREITO DE BRINDE (30/11/2026, pedido das representantes): o automático continua; ela corrige o Liberado de cada categoria. Guarda o automático para mostrar a diferença.
+  var libNAuto = libN, libSAuto = libS, edBr = form.brindeLibEdit || {};
+  if(edBr.normal!=null && edBr.normal>=0) libN = Math.round(edBr.normal*100)/100;
+  if(edBr.bb!=null && edBr.bb>=0) libS = Math.round(edBr.bb*100)/100;
   // 28/11/2026 (Marcus, decisão final): o saldo Normal complementa o BB (o BB que passar do seu crédito consome o saldo do Normal); o crédito BB só serve peça BB; peça Normal só usa o crédito Normal.
   // p.brindeCompensa = false só para rever acerto gravado pela 0.21.284 com a conta separada (a memória do acerto guarda brindeSeparado).
   var brindeCompensa = p.brindeCompensa!=null ? !!p.brindeCompensa : true;
@@ -155,7 +159,7 @@ function derivarAcerto(p){
     acordoExistente:acordoExistente, acordoValido:acordoValido, acordoFora:acordoFora, acordoFechado:acordoFechado, previaAcerto:previaAcerto, pecasCondSelecionadas:pecasCondSelecionadas, pecasADevolver:pecasADevolver,
     kitNovoMin:kitNovoMin, pctPagoAcerto:pctPagoAcerto, kitNovoLiberado:kitNovoLiberado, pagamentoParcial:pagamentoParcial, tetoFalta:tetoFalta, faixaMinBrinde:faixaMinBrinde,
     brindeBloqueio:brindeBloqueio, brindeLiberado:brindeLiberado, escolhaProvisoria:escolhaProvisoria, brindeAviso:brindeAviso, brindeSemDireito:brindeSemDireito, brindeCheioN:cheioN, brindeCheioS:cheioS, libN:libN, libS:libS, confBrinde:confBrinde, excedenteBrinde:excedenteBrinde, excedenteNormal:excedenteNormal, excedenteSelect:excedenteSelect, materiaisValor:materiaisValor, multasSoma:multasSoma, brindeSeparado:!brindeCompensa, restanteBruto:restanteBruto, restanteAcerto:restanteAcerto, restanteAcertoBruto:restanteAcertoBruto,
-    totalAPagar:totalAPagar, multaAplica:multaAplica, restanteTotal:restanteTotal, dividaAnterior:dividaAnt, abateDivida:abateDivida, blocoDivida:blocoDivida, novas:novas, minimo:minimo, kitNovoRegra:kitNovoRegra,
+    totalAPagar:totalAPagar, multaAplica:multaAplica, restanteTotal:restanteTotal, libNAuto:libNAuto, libSAuto:libSAuto, dividaAnterior:dividaAnt, abateDivida:abateDivida, blocoDivida:blocoDivida, novas:novas, minimo:minimo, kitNovoRegra:kitNovoRegra,
     baseAcerto:baseAcerto, cobrancas:cobrancas, garantiaUsada:garantiaUsada, garantiaSobra:garantiaSobra, novaChanceDisponivel:novaChanceDisponivel, novaChanceAplicada:novaChanceAplicada, excedenteProibido:excProibido,
     dataAcerto:dataAcerto, condicoes:c2 ? 2 : 1, regras:versao ? {id:versao.id, condicoes:c2 ? 2 : 1, vigenciaDesde:versao.vigenciaDesde||null, modalidade:versao.modalidade||"padrao"} : null};
 }
@@ -176,7 +180,7 @@ function contaDoRegistro(p){
     vendaLiquida:pa.vendaLiquida, faixaMin:pa.faixa ? pa.faixa.min : null, comissaoPctFaixa:pa.faixa ? pa.faixa.pct : 0, perdaRemarcacaoPct:pa.descontoRemarcacao.comissaoPct||0, perdaAtrasoPct:pa.atrasoPct||0, comissaoPct:pa.comissaoPct, comissao:pa.comissao,
     valorAcerto:pa.valorAcerto, taxaDeslocamento:pa.taxaDeslocamento, tags:dv.tagsValor, kitApoio:dv.kitApoio.valor||0, materiais:form.materiaisValor||0, cobrancas:r2(dv.tagsValor+(dv.kitApoio.valor||0)+(form.materiaisValor||0)),
     baseDaPendencia:dv.baseAcerto, pagoTotal:dv.totalPagoAtual, pagoNoAcerto:r2(dv.totalPagoAtual-dv.abateDivida), pendente:pa.pendente, pctPendente:pa.pctFaltante, fatorBrindePagamento:pa.fatorPagamento,
-    brindeNormal:dv.libN, brindeSelect:dv.libS, excedenteBrinde:dv.excedenteBrinde, excedenteNormal:dv.excedenteNormal, excedenteSelect:dv.excedenteSelect, brindeSeparado:dv.brindeSeparado, multaPendente:dv.multaAplica ? pa.multaPendente : 0, multaAtrasoQuitacao:dv.multaAplica ? pa.multaAtrasoQuitacao : 0,
+    brindeNormal:dv.libN, brindeSelect:dv.libS, brindeAuto:{normal:dv.libNAuto, bb:dv.libSAuto}, brindeEditado:form.brindeLibEdit && (form.brindeLibEdit.normal!=null || form.brindeLibEdit.bb!=null) ? form.brindeLibEdit : null, excedenteBrinde:dv.excedenteBrinde, excedenteNormal:dv.excedenteNormal, excedenteSelect:dv.excedenteSelect, brindeSeparado:dv.brindeSeparado, multaPendente:dv.multaAplica ? pa.multaPendente : 0, multaAtrasoQuitacao:dv.multaAplica ? pa.multaAtrasoQuitacao : 0,
     totalAPagar:dv.totalAPagar, restante:dv.restanteTotal, mediaVendas:dv.minimo ? {media:dv.minimo.media, qtd:dv.minimo.qtd, ref:dv.minimo.ref, abaixo:dv.minimo.abaixo} : null, novaChance:dv.novaChanceAplicada,
     pecasProximoMes:dv.pecasProx ? dv.pecasProx.liberadas : 0};
   return {res:dv.previaAcerto, totalAPagar:dv.totalAPagar, excedenteBrinde:dv.excedenteBrinde, tagsValor:dv.tagsValor,
