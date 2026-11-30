@@ -3,6 +3,15 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.307", data:"2026-11-30", titulo:"Sistema mais leve: sem consulta a cada poucos segundos e nada guardado no navegador", itens:[
+    {tipo:"correção", area:"Representantes › Acertos", txt:"Dois navegadores regravavam os mesmos acertos (com os PDFs) a cada 30 s porque calculavam a descrição do Pix de jeitos diferentes. Agora a descrição já reconhecida não é trocada por uma que o navegador não reconhece."},
+    {tipo:"melhoria", area:"Todo o sistema", txt:"Sem consulta automática a cada 5, 20 ou 30 s: os dados vêm ao abrir a tela e ao voltar para a aba; recarregar a página traz tudo. Quem grava recebe a resposta na hora."},
+    {tipo:"melhoria", area:"Todo o sistema", txt:"Nada de dado da empresa fica no navegador (todas as contas, antes só a do Nickolas). Só preferências do aparelho (menu, bipagem)."},
+    {tipo:"melhoria", area:"Todo o sistema", txt:"Digitar e trocar de tela não trava mais: a tela deixou de transformar todos os módulos em texto a cada tecla e de comprimir e gravar o estado inteiro no navegador."},
+    {tipo:"melhoria", area:"Banco", txt:"O servidor lê e grava só as partes que mudaram (antes o módulo inteiro, até 21 MB) e devolve só o que mudou desde a versão que a tela tem. Comprovantes, assinaturas e PDFs saem de dentro dos módulos e viram link."},
+    {tipo:"melhoria", area:"Todo o sistema", txt:"Abertura mais leve: ícones só os usados (44 KB no lugar de 468 KB), app da representante e produção automática carregados só para quem usa."},
+    {tipo:"melhoria", area:"Tecnologia", txt:"Regras de performance em docs/PERFORMANCE.md e trava npm run performance (também no CI)."},
+ ]},
  {v:"0.21.306", data:"2026-11-30", titulo:"Conta com código no nome: PF · Marcus M2 · Itaú", itens:[
     {tipo:"melhoria", area:"Financeiro › Família › PIX revendedoras", txt:"Conta da família cujo nome termina em letra + número (ex.: \"Itaú Black M2\") mostra o código junto da pessoa na lista Conta que recebeu: \"PF · Marcus M2 · Itaú\". As outras contas não mudam."},
  ]},

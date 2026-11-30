@@ -3,6 +3,15 @@
 Uma linha por decisão, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema é como é e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisão nova entra aqui no mesmo dia. O que virou regra de tela também está em `design/PADRAO-VISUAL.md`; regras de negócio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 30/11/2026 (performance: sem relógio, nada no navegador, versão 0.21.307)
+
+Leonardo (30/11/2026: "não preciso disso de verificação a cada tempo, a pessoa reinicia a página e daí atualiza, padrão de mercado"; "é 100% no banco de dados"):
+- Sem consulta automática por tempo. A tela busca ao abrir e ao voltar para a aba (`useAoAbrirEVoltar`, `lib/aba-visivel.js`); recarregar traz tudo. Única exceção: o chat aberto na tela. O "tempo real" de 5 s de atendimentos e pedidos de conta (10/11/2026) saiu; se algum setor precisar de chegada sozinha, o caminho é push (SSE), nunca relógio.
+- Nada de dado da empresa no navegador, para todas as contas logadas (antes só a conta 17). A cópia diária do navegador para o banco (fase 1 de 17/11/2026) saiu.
+- Arquivos (comprovante, assinatura, PDF, foto) não ficam dentro dos módulos: o servidor guarda em `anexo_modulo` e o módulo fica com o link `/api/arquivo/...`. Os antigos saem com `npm run migrar-arquivos -- --gravar`.
+- O histórico de gravações (`estado_modulo_log`) não guarda mais os arquivos (chegou a 11 GB por dia). A cópia diária copia só o módulo que mudou.
+- Regras para todo desenvolvedor e IA: `docs/PERFORMANCE.md`, com a trava `npm run performance` no CI.
+
 ## 30/11/2026 (conta com código no nome, versão 0.21.306)
 
 Lucas (30/11/2026: "PF · Marcus M2 · Itaú preciso que fique assim"; "não mude nada de regra"):

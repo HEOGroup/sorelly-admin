@@ -7,6 +7,7 @@ Tudo o que explica o negócio, o padrão visual e as decisões do sistema. O có
 | Pasta / arquivo | O que tem |
 |---|---|
 | [`DECISOES.md`](DECISOES.md) | Diário de decisões (mais recente no topo). Toda decisão nova entra aqui E na pasta do setor, no mesmo dia. |
+| [`PERFORMANCE.md`](PERFORMANCE.md) | **Obrigatório** antes de criar tela, hook, rota ou robô: regras de performance (trava `npm run performance`). |
 | [`setores/`](setores/) | **Uma pasta por setor (17 + Geral)**: `LEIA-ME.md` (o que é, quem, telas, recebe de, entrega para, regras), `decisoes.md`, `pendencias.md` e, no RH e em Representantes, `pessoas.local.md` (fora do Git). Leia o `LEIA-ME.md` do setor primeiro. |
 | [`ideias/`](ideias/) | Uma ideia por arquivo, com a situação (só ideia, planejado, em andamento, pausado). |
 | [`negocio/`](negocio/) | Regras e fluxos da empresa, um arquivo por assunto. Comece por `INTEGRACAO-ENTRE-SETORES.md` (quem recebe o quê de quem). |

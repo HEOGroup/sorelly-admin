@@ -46,9 +46,9 @@ Navegador                                             Servidor (o mesmo Next.js)
 
 ## Estado e dados
 
-- **No navegador:** cada app tem um reducer (`state/reducer.js`) e salva o estado no `localStorage` (`sorelly_montagem_v9`). Mudou o formato do estado? Suba a versão salva e migre o que já existe.
+- **No navegador:** cada app tem um reducer (`state/reducer.js`). Com login, NADA de dado fica no navegador (30/11/2026): os módulos vêm do banco ao abrir e voltam para ele 1 s depois de cada mudança. Sem servidor (modo de demonstração) o estado fica no `localStorage` (`sorelly_montagem_v9`). Preferências do aparelho (bipagem, menu) ficam em chaves pequenas do navegador. Regras: [`PERFORMANCE.md`](PERFORMANCE.md).
 - **Dados reais fora do Git:** arquivos `*.local.js` (ex.: `domain/pf-dados.local.js`) ficam só na máquina de quem tem os dados. `scripts/gerar-locais.mjs` lista os que existem em `src/generated/locais.js` antes do dev e do build; `lib/glob-local.js` entrega cada um à tela. Sem o arquivo, a tela usa os dados de demonstração.
-- **No servidor (quando ligado):** `NEXT_PUBLIC_API_URL=/api` liga o login e a sincronização. Cada módulo (`rh`, `cf`, `ce`...) é guardado como um JSON na tabela `sorelly.estado_modulo` (`app/api/estado/[modulo]`): o navegador manda só as chaves que mudaram e consulta a cada 20 s. Os módulos sincronizados vêm de `lib/sync-modulos.js` (ou `NEXT_PUBLIC_MODULOS_SERVIDOR`).
+- **No servidor (quando ligado):** `NEXT_PUBLIC_API_URL=/api` liga o login e a sincronização. Cada módulo (`rh`, `cf`, `ce`...) é guardado como um JSON na tabela `sorelly.estado_modulo` (`app/api/estado/[modulo]`). Sem relógio (30/11/2026): a tela lê ao abrir e ao voltar para a aba, e quem já tem uma versão recebe só as chaves que mudaram (`diferencaModulo`, pelo histórico `estado_modulo_log`). O navegador manda só a diferença; o servidor grava só as chaves que mudaram e troca arquivos (data URL) por link `/api/arquivo/...` (`src/server/arquivos-modulo.js`). Os módulos sincronizados vêm de `lib/sync-modulos.js` (ou `NEXT_PUBLIC_MODULOS_SERVIDOR`).
 
 ## Login e permissões
 
