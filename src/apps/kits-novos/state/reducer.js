@@ -70,7 +70,8 @@ function reducer(s, a){
         nome:d.nome.trim(), cid:d.cid||"", bai:d.bai||"", end:d.end||"", tel:String(d.tel||"").replace(/\D/g, ""), prof:d.prof||"", rep:d.vemEmpresa ? "Sorelly" : (d.rep||""), mod:d.mod||"Normal", val:d.val||s.cfg.valorPadrao, retirada:"", trab:d.trab||"", trabEnd:d.trabEnd||"",
         disp:d.disp||"", obs:obsN, c1:false, c2:false, c3:false, c1n:d.c1n||"", c1t:d.c1t||"", c1r:d.c1r||"", c2n:"", c2t:"", c2r:"", c3n:"", c3t:"", c3r:"",
         tipo:d.tipo||"Vendedora", op:quem(s), ent:d.ent||"", entId:d.entId||"", obs2:d.obs2||"", desm:0,
-        hist:[{em:Date.now(), quem:quem(s), txt:"Cadastrada no sistema"}]};
+        hist:[{em:Date.now(), quem:quem(s), txt:"Cadastrada no sistema"+(d.dmCod ? " (dados da DevMaster, cód. "+d.dmCod+")" : "")}]};
+      if(d.dmCod) n.dm = {cod:String(d.dmCod), em:hojeISO()};   // Buscar na DevMaster (30/11/2026): o código liga o kit à DevMaster (Bipado sozinho, trava de duplicada)
       return com(s, {dados:[n].concat(s.dados), dialogo:null}, n.nome+" cadastrada");
     }
     // Representante recusou a revendedora (WhatsApp): tira a representante e mantém a etapa; a recusa em si é gravada pelo diálogo (lib/bridge-montagem)
