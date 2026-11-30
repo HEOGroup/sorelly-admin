@@ -730,8 +730,9 @@ function AppRepresentante(p){
     var cats = [["normal","Normal",libN,confBrinde.lancadoNormal,dv.excedenteNormal||0], ["bb","BB (Select)",libS,confBrinde.lancadoSelect,dv.excedenteSelect||0]].map(function(g){ return {k:g[0], nome:g[1], dir:g[2], sel:g[3], efet:g[4], nom:g[3]-g[2]}; });
     var RB = "grid grid-cols-2 border-t border-[#C9A13B]/40", CL = function(i){ return "flex min-h-7 min-w-0 items-center justify-between gap-2 px-2 text-[13px] "+(i ? "border-l border-[#C9A13B]/40" : ""); };
     var linha = function(k, rot, fn, forte){ return e("div",{key:k, className:RB+(forte ? " bg-[#F8F3E8] font-semibold" : "")}, cats.map(function(c, i){ var r = fn(c); return e("div",{key:c.k, className:CL(i)}, e("span",null, rot(c)), e("span",{className:MONO+" whitespace-nowrap "+(r[1]||"")}, r[0])); })); };
-    var excede = cats.filter(function(c){ return c.nom>0.009 && c.efet<c.nom-0.009; })[0], outro = excede ? cats.filter(function(c){ return c.k!==excede.k; })[0] : null;
-    var nota = !excede ? "" : outro && outro.dir-outro.sel>0.009 ? "Excedente de "+excede.nome+" coberto pelo saldo de "+outro.nome+"." : "Sem saldo para cobrir. O que passa do direito não deve ser entregue.";
+    var exMot = function(c){ return c.k==="bb" ? (dv.excedenteSelect||0) : (dv.excedenteNormal||0); };   // 30/11/2026: Restante e Excedente vêm do motor (conferirBrindes), nunca de conta feita na tela
+    var coberto = Math.round(((confBrinde.usadoNormal||0)-(confBrinde.lancadoNormal||0))*100)/100, excede = cats.filter(function(c){ return exMot(c)>0.009; })[0], outro = excede ? cats.filter(function(c){ return c.k!==excede.k; })[0] : null;
+    var nota = excede ? "Sem saldo para cobrir. O que passa do direito não deve ser entregue." : coberto>0.009 ? "Saldo do Normal cobriu "+BK(coberto)+" do BB (Select)." : "";
     var bipar = function(){ if(!f.codigo) return; bipBrinde(f.codigo); setF({codigo:"", valor:null}); };
     return e("div",{key:"bnovo", className:"flex flex-col gap-1.5"},
       !jaAcertado && e(CameraBipagem,{aoLer:bipBrinde, altura:130}),
@@ -760,7 +761,7 @@ function AppRepresentante(p){
         e("div",{key:"sepbr", role:"separator", className:"h-0 border-t-2 border-[#C9A13B]"}),
         linha("lib", function(){ return dv.escolhaProvisoria ? "Liberado provisório" : "Liberado"; }, function(c){ return [dv.escolhaProvisoria && c.dir<0.009 ? "A definir" : BK(c.dir)]; }),
         linha("lan", function(){ return "Lançado"; }, function(c){ return [BK(c.sel)]; }),
-        linha("sal", function(c){ return c.nom>0.009 ? "Excedente" : "Restante"; }, function(c){ return [BK(Math.abs(c.nom)), c.nom>0.009 ? "text-[#B45309]" : ""]; }, true),
+        linha("sal", function(c){ return exMot(c)>0.009 ? "Excedente" : "Restante"; }, function(c){ var x = exMot(c); return x>0.009 ? [BK(x), "text-[#B45309]"] : [BK(c.k==="bb" ? confBrinde.restanteSelect : confBrinde.restanteNormal)]; }, true),
         nota && e("p",{className:"border-t border-[#C9A13B]/40 px-2 py-1 text-[11px] text-[#5B4410]"}, nota),
       ));
   };
