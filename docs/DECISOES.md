@@ -15,6 +15,7 @@ Leonardo (30/11/2026: "não preciso disso de verificação a cada tempo, a pesso
   - Pós-vendas › Contatos: o uso do app passa a ser lido todo dia às 6h20 (`/api/automatico/uso-app`, `vercel.json`). Só a Diretoria abre a tela, e a leitura ao abrir deixava os números com dias de atraso.
   - Kits novos: uma chamada só a `/api/app-rep/sincronizar?rodar=1` ao abrir. Com `CRON_SECRET`, a tela não roda robô.
   - Busca da barra (`BuscaMini` com `adiar`): o texto fica no campo e vai para a tela depois da pausa. Contas a receber e Contas a pagar não se refazem a cada tecla.
+  - Publicado em 30/11/2026, à noite, com a ordem do Leonardo: merge do PR #11, `CRON_SECRET` na Vercel (os robôs rodam pelo agendador), arquivos migrados (692; módulos 44,5 MB → 3,7 MB), limpeza do histórico (37 GB → 4 GB) e índices. Passos 3 a 5 da limpeza não rodaram.
   - Ainda no navegador: a cópia do Kits novos (`sorelly_kits_novos_curitiba_v2`, 3,3 MB), com os mapas das representantes (`perfis`), que só existem lá. Próxima etapa: levar os mapas para o `kndados` e então tirar a cópia.
 
 ## 30/11/2026 (conta com código no nome, versão 0.21.306)

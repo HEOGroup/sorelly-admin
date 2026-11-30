@@ -93,7 +93,7 @@ Cole no começo do pedido:
 
 - **Estado único.** O estado da empresa inteira ainda é um reducer só, carregado ao abrir. O padrão de mercado é cada tela buscar o que usa, com cache por consulta (TanStack Query ou SWR), e o servidor ter tabelas por assunto em vez de blocos JSON. Faça um módulo por vez, começando por aci e pag, que já são "uma chave por item" (`estado_item` serve de modelo).
 - **Next.js como casca.** Hoje é uma casca com React Router dentro, renderizada só no navegador. Migrar para as rotas do próprio Next dá divisão de código e prefetch nativos.
-- **Arquivos antigos.** Os arquivos gravados antes de 30/11/2026 continuam em base64 até rodar `npm run migrar-arquivos -- --gravar` (sem `--gravar` ele só mostra o que faria).
+- **Arquivos antigos.** Migrados em 30/11/2026 (`npm run migrar-arquivos -- --gravar`: 692 arquivos, módulos de 44,5 MB para 3,7 MB). Rode de novo só se aparecer módulo grande com base64 (sem `--gravar` ele só mostra o que faria).
 - **Tempo real.** Se algum setor precisar de "chegar sozinho" sem recarregar, o caminho é push (SSE ou serviço de tempo real), nunca um relógio de consulta.
 - **Kits novos no navegador.** `src/apps/kits-novos/App.js` ainda grava o estado inteiro em `sorelly_kits_novos_curitiba_v2` (3,3 MB) a cada mudança. Nele estão os mapas das representantes (`perfis`), que não vão para o banco. Ordem: levar `perfis` para o `kndados` (como o `cfg`), depois tirar a gravação e ler a Base de revendedoras do servidor.
 - **Lista inteira na tela.** Contas a receber e Contas a pagar desenham até 6.000 linhas (regra do Marcus de 21/11/2026, sem páginas). Apagar a busca leva cerca de 2,5 s. O padrão de mercado é desenhar só as linhas visíveis (virtualização) na `TabelaPlanilha`.

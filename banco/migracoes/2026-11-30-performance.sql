@@ -4,6 +4,7 @@
 -- fica um índice INVALID: apague com DROP INDEX CONCURRENTLY <nome> e rode a linha de novo.
 -- Conferido no banco em 30/11/2026 (pg_indexes): nenhum destes índices existia. Já existiam e não entram aqui: estado_modulo_log (modulo, em),
 -- estado_item (modulo, seq), chat_msg (conv, t), venda_composicao (cliente).
+-- APLICADO no banco de produção em 30/11/2026: todos os índices abaixo existem e estão válidos (os 2 do estado_modulo_log depois da limpeza da noite).
 
 -- Tabela das linhas pequenas do servidor (src/server/cache-servidor.js). Já existe no banco de produção; o "create" saiu do código do servidor (regra P8), fica aqui para banco novo.
 CREATE TABLE IF NOT EXISTS sorelly.cache_servidor (chave text PRIMARY KEY, valor jsonb NOT NULL, em timestamptz NOT NULL DEFAULT now());

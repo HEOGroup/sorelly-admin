@@ -2,6 +2,8 @@
 -- Medido em 30/11/2026: estado_modulo_log 36 GB (11 GB só em 30/11, quase tudo do loop dos acertos), copia_navegador 316 MB,
 -- estado_modulo_copia 308 MB, estado_modulo 424 MB para 68 linhas (inchaço de tanto regravar), tabelas bkp_* e módulos *_bkp*.
 -- Antes de rodar: o deploy de 30/11/2026 (versão 0.21.307) precisa estar no ar, senão o histórico volta a crescer.
+-- APLICADO em 30/11/2026, à noite, depois do deploy: passo 1 (20.253 linhas) e passo 2 (histórico 37 GB → 4 GB, 146 s travado; módulos 331 MB → 7,9 MB).
+-- Passos 3 a 5 NÃO foram rodados (esperam a ordem do Leonardo).
 
 -- 1) HISTÓRICO: troca o conteúdo das linhas grandes (os PDFs e fotos repetidos) por uma marca, mantendo quem, quando, módulo, versão e QUAIS chaves mudaram
 --    (a leitura por diferença usa só as chaves). Rode o UPDATE várias vezes até afetar 0 linhas (lotes de 2.000 para não travar a tabela).
