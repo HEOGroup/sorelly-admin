@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.287", data:"2026-11-30", titulo:"Direcionar: uma linha por acerto na fila", itens:[
+    {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"A fila Aguardando na fila mostra uma linha por acerto (vínculo pelo código do acerto), com soma dos pagamentos, espera do mais antigo e detalhe Direcionado/A direcionar por pagamento. Rodapé com nº de acertos e soma. Fila com rolagem própria e total fixo. Valores de Direcionados em uma linha. Pedidos de demonstração (pexemplo) ficam fora da fila e dos totais, sem apagar."},
+ ]},
  {v:"0.21.285", data:"2026-11-28", titulo:"Brindes: o saldo Normal complementa o BB (decisão final de 28/11/2026)", itens:[
     {tipo:"correção", area:"Representantes & Kits › Admin das representantes › Calculadora de acertos", txt:"Brindes: o que passar do crédito BB consome o saldo do Normal (só nesse sentido). O crédito BB serve só peça BB, e peça Normal usa só o crédito Normal. Só há excedente quando o Normal inteiro não cobre. Exemplo: Normal com R$ 36,00 disponíveis e BB R$ 30,00 acima do direito = restam R$ 6,00 e nenhum excedente. Substitui a regra de nunca compensar da 0.21.284."},
     {tipo:"correção", area:"Representantes & Kits › Conferência do acerto gravado", txt:"A conferência do registro perdia a informação de nova chance usada (comentário no meio da linha engolia o código). Corrigido."},

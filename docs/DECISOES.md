@@ -4074,3 +4074,7 @@ Pedido do Marcus: "deixa uma só, é pago por dia". As 3 contas Diarista da Casa
 - Decisão: no bloco de cada sócio entram os campos Pago de e Pago até (data do PIX). Com qualquer filtro ligado, aparece "Total R$ ..." ao lado de "x de y PIX" e uma linha Total filtrado no fim da tabela.
 - O total soma os PIX que aparecem. Não identificado fica fora, como no total do cartão; se o filtro de conferência for Não identificado, ele entra.
 - Conferido com dados reais (só leitura): Marcus, novembro, conta Anamaria · Sicredi = 6 de 82 PIX, R$ 3.936,26.
+
+
+## 30/11/2026 · Direcionar: uma linha por acerto (pedido do Marcus)
+Fila "Aguardando na fila" agrupa por acerto (kitId; Interno por id), soma pagamentos, espera do mais antigo, detalhe com situação por pagamento. Demonstração (pid pexemplo) fora da fila e dos totais, registros preservados. Conferido: 52 linhas de pagamento = 41 acertos (38 operacionais + 3 demonstração), 0 sem vínculo, R$ 26.560,80. Pendente: impedir que o botão de exemplo grave pedidos reais na origem. Interruptor "mostrar demonstração" dispensado.
