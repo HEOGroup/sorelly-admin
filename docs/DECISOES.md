@@ -4170,3 +4170,7 @@ Fila "Aguardando na fila" agrupa por acerto (kitId; Interno por id), soma pagame
 - Pedido repetido: caso real Mallu Ferreira Littig (Thainá, 30/11): dois pedidos de Pix de R$ 1.074,00 com 53 s de diferença, o segundo com o comprovante; o acerto travou. A tela agora pergunta antes de criar pedido igual a um que está sem comprovante.
 - Testes: scripts/testar-pix-conta-representante.mjs (20 verificações), scripts/testar-finalizacao-proximo-kit.mjs (65), lint sem erro, npm run padrao OK. A pergunta do pedido repetido não foi exercitada na tela.
 - Achados sem correção (dependem do Marcus ou de outra sessão): relatório em docs/setores/representantes/AUDITORIA-30-11-2026.local.md (pasta sorelly-acertos, fora do Git).
+
+## 30/11/2026 — Painel de compras: coluna "Solicitada estoque" (Nickolas, v0.21.305)
+- Coluna sem número antes da "1 · Solicitada" (`pages/compras/Compras.js`, chave `solestoque`): pedido com `origem.tipo === "estoque"` (Pedir compra do Estoque de material) nos status da etapa 1 (solicitada, em espera, aguardando autorização). Pedidos de setor continuam na 1. Pedidos antigos do estoque mudam de coluna sozinhos (nada é regravado).
+- Mesmas ações e regras da etapa 1; arrastar entre as duas colunas mostra aviso (a coluna vem da origem). Indicador "Solicitadas" conta as duas.
