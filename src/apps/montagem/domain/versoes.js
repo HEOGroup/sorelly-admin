@@ -3,6 +3,10 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.300", data:"2026-11-30", titulo:"Estoque de material: coluna Status comprador", itens:[
+  {tipo:"novo", area:"Materiais e estoque → Estoque de material", txt:"Coluna Status comprador, logo depois de Compra: marcação manual em cada material, escolhida num menu suspenso e mostrada como etiqueta na cor do status. Sem status = vazio. Não mexe em compra, saldo, mínimo, situação nem avisos."},
+  {tipo:"novo", area:"Materiais e estoque → Cadastros", txt:"Cadastro Status comprador: nome e cor livres, editar, ativar e desativar. Status em uso não é excluído: desative (continua aparecendo nos materiais, mas sai das escolhas novas). Começa vazio."}
+ ]},
  {v:"0.21.299", data:"2026-11-30", titulo:"Direcionar: prestadores com conta até hoje + 15 dias", itens:[
   {tipo:"correção", area:"Financeiro → Pagamentos → Direcionar", txt:"O grupo Prestador do menu da conta parava no fim do mês atual: em 30/11 ficou vazio, e o Madalosso (R$ 9.844,40, vence 07/12) não aparecia. Agora usa o mesmo corte dos fornecedores: vencidos + até hoje + 15 dias. Depois disso, eles ficam em Adiantar próximo mês."},
  ]},

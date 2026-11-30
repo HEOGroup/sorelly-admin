@@ -190,7 +190,7 @@ var CONFIG_PADRAO = {
   permitirSaldoNegativo:false, topConsumo:10,
   tipos:[{id:"materiais_embalagens", nome:"Materiais e Embalagens", aprovador:"Financeiro"}, {id:"limpeza", nome:"Limpeza", aprovador:"Financeiro"}, {id:"materiais_producao", nome:"Materiais de Produção", aprovador:"Diretoria"}]};   // no original: Anamaria nas duas primeiras, Marcus em Produção (só exibição)
 function ceDemo(){
-  var s = {v:3, seq:0, config:clone(CONFIG_PADRAO), acessos:{compras:{}, estoque:{}}, regras:"", fornecedores:[], setores:[], categorias:[], catalogo:[], contas:[], motivosNegativa:[],
+  var s = {v:3, seq:0, config:clone(CONFIG_PADRAO), acessos:{compras:{}, estoque:{}}, regras:"", fornecedores:[], setores:[], categorias:[], catalogo:[], contas:[], motivosNegativa:[], statusComprador:[],
     pedidos:[], matCategorias:[], materiais:[], movimentos:[], solicitacoes:[], logMateriais:[], precos:[], logPrecos:[], orcamentos:[], catalogoLig:{}};   // orcamentos: funil do Material gráfico (17/11/2026, domain/material-grafico.js); precos/logPrecos: Tabela de preços (16/11/2026, domain/tabela-precos.js)
   if(LOCAL){
     if(LOCAL.config) Object.assign(s.config, LOCAL.config);
@@ -907,6 +907,27 @@ function ceReduz(s, a){
       var ns = trim(novoS || a.nome!==undefined ? a.nome : it.nome); if(!ns) return recusa("Informe o nome."); if(nomeRepetido(lista, ns, novoS ? null : it.id)) return recusa("Já existe com esse nome.");
       if(novoS){ it = {id:proximoId(ce, a), nome:ns, ordem:lista.length}; if(ehSetor) it.cor = null; lista.push(it); } it.nome = ns; if(a.ordem!==undefined) it.ordem = Math.round(num(a.ordem)); if(ehSetor && a.cor!==undefined) it.cor = trim(a.cor)||null;
       return ok(novoS ? ns+" criado." : "Salvo.");
+    }
+    // STATUS COMPRADOR (30/11/2026, Nickolas): marcação MANUAL do comprador em cada material (nome e cor livres). Não mexe em compra, saldo, mínimo, situação, movimentos nem avisos.
+    // stc_add / stc_set {nome, cor, ativo}; stc_del só sem uso (em uso: desativar); mat_stc {id, statusId|null}: só status ativo (null = Sem status)
+    case "stc_add": case "stc_set": {
+      var lstc = ce.statusComprador = ce.statusComprador || [], novoT = a.op==="stc_add", itT = novoT ? null : porId(lstc, a.id); if(!novoT && !itT) return recusa("Status não encontrado.");
+      var nt = trim(novoT || a.nome!==undefined ? a.nome : itT.nome); if(!nt) return recusa("Informe o nome do status."); if(nomeRepetido(lstc, nt, novoT ? null : itT.id)) return recusa("Já existe um status com esse nome.");
+      var corT = a.cor!==undefined ? trim(a.cor) : (itT ? itT.cor : ""); if(corT && !/^#[0-9a-f]{6}$/i.test(corT)) return recusa("Cor inválida."); if(!corT) return recusa("Escolha a cor do status.");
+      if(novoT){ itT = {id:proximoId(ce, a), nome:nt, cor:corT, ativo:true}; lstc.push(itT); }
+      itT.nome = nt; itT.cor = corT; if(a.ativo!==undefined) itT.ativo = !!a.ativo;
+      return ok(novoT ? "Status "+nt+" criado." : "Status salvo.");
+    }
+    case "stc_del": {
+      var lsd = ce.statusComprador || [], xt = porId(lsd, a.id); if(!xt) return recusa("Status não encontrado.");
+      var usoT = ce.materiais.filter(function(m){ return mesmoId(m.statusCompradorId, xt.id); }).length; if(usoT) return emUso("Status em uso em "+usoT+(usoT===1 ? " material" : " materiais")+": desative em vez de excluir.");
+      ce.statusComprador = lsd.filter(function(x){ return x!==xt; }); return ok("Status excluído.");
+    }
+    case "mat_stc": {
+      var mT = mat(); if(!mT) return recusa("Material não encontrado.");
+      if(a.statusId==null || a.statusId===""){ if(mT.statusCompradorId==null) return ok("Nada mudou."); mT.statusCompradorId = null; return ok("Sem status."); }
+      var sT = porId(ce.statusComprador || [], a.statusId); if(!sT) return recusa("Status não encontrado."); if(sT.ativo===false) return recusa("Esse status está desativado.");
+      mT.statusCompradorId = sT.id; return ok("Status: "+sT.nome+".");
     }
     case "setor_del": case "cat_del": {
       var ehS = a.op==="setor_del", lst = ehS ? ce.setores : ce.categorias, xd = porId(lst, a.id); if(!xd) return recusa("Não encontrado.");

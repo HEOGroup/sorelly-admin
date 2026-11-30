@@ -66,3 +66,9 @@ Lista separada por palavras-chave em 01/11/2026: pode ter decisão de outro seto
 - Causa: na janela "Compra efetuada", o plano só ia junto da confirmação com `edita` (quem aprova) ou no modo "só valores". O ajuste automático de UMA parte mudava a tela sem ligar esse modo; para quem só efetua (Helen) o plano ajustado não era enviado, e a regra conferia o plano gravado (R$ 111,81) contra o valor final (R$ 109,47): "Passou R$ 2,34".
 - Correção: `planoDoEnvio` manda o plano sempre que a tela mudou (a regra `soValores` decide o que pode mudar); `ajustarPlanoAoValor` em centavos; `rowsDe`/`linhasDoPlano` passaram para o domínio (a tela e o teste usam as mesmas funções).
 - Teste: `scripts/testar-fluxo-compras.mjs` seção 10 reproduz o print (aceita, salva, reabre com R$ 109,47, histórico com R$ 111,81 e R$ 2,34; acima do limite e plano divergente continuam bloqueados). Tela conferida sem confirmar compra real.
+
+## 30/11/2026 — Estoque de material: Status comprador (Nickolas, v0.21.300)
+- Marcação MANUAL do comprador em cada material (`m.statusCompradorId`), com cadastro próprio `ce.statusComprador` [{id, nome, cor, ativo}] em Cadastros (mesmo editor com cor dos Setores). Começa vazio; nada é preenchido sozinho.
+- Ações: `stc_add`/`stc_set` (nome, cor #RRGGBB, ativo), `stc_del` (só sem uso; em uso pede para desativar), `mat_stc` (status ativo ou null = Sem status).
+- Permissões existentes: cadastro = permissão dos Cadastros do módulo; escolher no material = permissão de "Editar material" (pode.compra); sem permissão vê só a etiqueta.
+- Independente: não muda a coluna Compra, saldo, mínimo, situação, compras, solicitações, movimentos, histórico do material nem avisos. Teste: `scripts/testar-status-comprador.mjs` (17).

@@ -4136,3 +4136,9 @@ Fila "Aguardando na fila" agrupa por acerto (kitId; Interno por id), soma pagame
 - Causa: o Madalosso está cadastrado como prestador. A lista de prestadores do Direcionar parava no fim do mês atual, e a dos fornecedores já usava o corte por data (hoje + 15 dias) desde 30/11/2026. No último dia do mês, todas as contas dos prestadores eram de dezembro e a lista ficou vazia.
 - Decisão: prestadores usam o mesmo corte dos fornecedores: vencidos + até hoje + 15 dias. Depois disso, aparecem em "Adiantar próximo mês".
 - Conferido com dados reais (só leitura): antes, 0 prestadores; depois, 7 (Leci, Higor, Madalosso R$ 9.844,40 com vencimento em 07/12, Som Confraternização, Dávila, Lucas Castilho, Ana Decorações).
+
+## 30/11/2026 — Estoque de material: Status comprador (Nickolas, v0.21.300)
+- Marcação MANUAL do comprador em cada material (`m.statusCompradorId`), com cadastro próprio `ce.statusComprador` [{id, nome, cor, ativo}] em Cadastros (mesmo editor com cor dos Setores). Começa vazio; nada é preenchido sozinho.
+- Ações: `stc_add`/`stc_set` (nome, cor #RRGGBB, ativo), `stc_del` (só sem uso; em uso pede para desativar), `mat_stc` (status ativo ou null = Sem status).
+- Permissões existentes: cadastro = permissão dos Cadastros do módulo; escolher no material = permissão de "Editar material" (pode.compra); sem permissão vê só a etiqueta.
+- Independente: não muda a coluna Compra, saldo, mínimo, situação, compras, solicitações, movimentos, histórico do material nem avisos. Teste: `scripts/testar-status-comprador.mjs` (17).

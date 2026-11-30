@@ -11,6 +11,7 @@ import { Bt, BtMini, Editor, Ic, Nivel, Num, Painel, Selo, Vazio, useCe } from "
 import { BotaoFoto, EscolherFoto, FotoMaterial } from "@/apps/montagem/components/foto-material";
 import { normal, useCompras } from "@/apps/montagem/pages/compras/pecas";
 import { useAcoes } from "@/apps/montagem/pages/compras/janelas";
+import { EtiquetaStatus } from "@/apps/montagem/pages/compras/CompraCadastros";
 import { MONO } from "@/apps/montagem/ui/input";
 import { e, useState } from "@/shared/react";
 
@@ -223,12 +224,21 @@ function AbaEstoqueMaterial(pr){
     filtro && e("button",{type:"button", onClick:limpar, className:BTN_P}, "Limpar"),
     e("button",{type:"button", disabled:!pode.compra, onClick:function(){ abrir("novo", null); }, title:pode.compra ? "Cadastrar um material" : "Sem autorização", className:"ml-auto h-7 shrink-0 whitespace-nowrap rounded-md border border-white/50 bg-white px-2 text-[11px] font-semibold text-[#14233f] disabled:opacity-40"}, "Novo material"));   // padrao-ok: botão menor na faixa azul (Marcus, 17/11/2026)
 
+  var stcLista = (s.ce.statusComprador || []).slice().sort(function(a, b){ return String(a.nome).localeCompare(String(b.nome), "pt-BR"); });
+  var stcDe = function(id){ return id==null ? null : stcLista.filter(function(z){ return String(z.id)===String(id); })[0] || null; };
   var linhas = mats.map(function(o){ var m = o.m, a = m.andamento || {rotulo:"—", extra:0};
     return {id:m.id, _m:m, forn:o.forn, material:normal(m.material), cat:normal(o.cat), un:m.unidade || "—", saldo:num(m.estoqueAtual), min:num(m.estoqueMinimo), estoque:m.parado ? "Parado" : ({CRITICO:"Crítico", ATENCAO:"Atenção", OK:"OK"})[m.status], st:m.parado ? "" : m.status,
-      compra:a.rotulo+(a.extra ? " +"+a.extra : "")+(m.nota ? " · "+m.nota : ""), contagem:m.ultimaContagem || ""}; });
+      compra:a.rotulo+(a.extra ? " +"+a.extra : "")+(m.nota ? " · "+m.nota : ""), stc:(stcDe(m.statusCompradorId) || {}).nome || "Sem status", contagem:m.ultimaContagem || ""}; });
   var cols = [{k:"forn", t:"Fornecedor"}, {k:"material", t:"Material"}, {k:"foto", t:"Foto", render:function(v, l){ return l._m.foto ? e(BotaoFoto,{foto:l._m.foto, rot:l._m.material}) : ""; }}, {k:"cat", t:"Categoria"}, {k:"un", t:"Unidade"},
     {k:"saldo", t:"Saldo", cor:function(l){ return CLASSE_STATUS[l.st] || ""; }}, {k:"min", t:"Mínimo"}, {k:"estoque", t:"Estoque", cor:function(l){ return CLASSE_STATUS[l.st] || ""; }},
     {k:"compra", t:"Compra", render:function(v, l){ var a = l._m.andamento; return a && a.etapa ? e("button",{type:"button", title:"Abrir a compra", onClick:function(ev){ ev.stopPropagation(); verCompra(l._m); }, className:"cursor-pointer font-semibold hover:underline "+(CLASSE_AND[COR_AND[a.etapa]] || "")}, v) : v; }},
+    // STATUS COMPRADOR (30/11/2026): marcação manual; menu suspenso para quem pode editar material, etiqueta para os outros
+    {k:"stc", t:"Status comprador", render:function(v, l){ var m = l._m, sel = stcDe(m.statusCompradorId);
+      if(!pode.compra) return sel ? e(EtiquetaStatus,{nome:sel.nome, cor:sel.cor}) : v;
+      var ops = stcLista.filter(function(z){ return z.ativo!==false || (sel && String(z.id)===String(sel.id)); });
+      return e("select",{value:sel ? String(sel.id) : "", "aria-label":"Status comprador de "+m.material, onClick:function(ev){ ev.stopPropagation(); }, onChange:function(ev){ x.exec("mat_stc", {id:m.id, statusId:ev.target.value || null}); },
+        className:"h-7 cursor-pointer rounded-md px-1.5 text-center text-[11px] font-bold text-white ring-1 ring-white/30", style:{background:sel ? sel.cor+"55" : "transparent"}},
+        e("option",{value:""}, "Sem status"), ops.map(function(z){ return e("option",{key:z.id, value:String(z.id), disabled:z.ativo===false}, z.nome+(z.ativo===false ? " (desativado)" : "")); })); }},
     {k:"contagem", t:"Última contagem", fmt:formatarDia},
     {k:"acoes", t:"Ações", render:function(v, l){ var m = l._m;
       // um menu suspenso com o nome de cada ação (antes eram 6 ícones sem nome); a opção sem autorização aparece desligada
