@@ -1,0 +1,28 @@
+// Teste (30/11/2026): Pix de fornecedor confirmado abate na hora; comprovante vira Pago; retirada devolve só o valor, sem duplicar. Dados INVENTADOS. Uso: node scripts/testar-pix-confirmado.mjs
+import { createJiti } from "jiti";
+import path from "node:path";
+const raiz = process.cwd();
+const jiti = createJiti(path.join(raiz, "x.js"), { alias: { "@": path.join(raiz, "src") }, interopDefault: true });
+const pfm = await jiti.import("@/apps/montagem/domain/pf");
+let ok = 0, falha = 0;
+const t = (n, c, x) => { if(c){ ok++; console.log("  OK   "+n); } else { falha++; console.log("  FALHA "+n+(x ? " -> "+x : "")); } };
+const CH = "9|2026-11-30";
+const base = (id, valor, extra) => Object.assign({ id, chave:CH, fornId:9, mes:"2026-11", limite:"2026-11-30", data:"2026-11-30", revendedora:"Teste", valor, conta:"—", arqNome:"", arqTipo:"", arqData:"", conferido:false, origemPix:"x"+id+"#0" }, extra || {});
+let s = { pf: Object.assign(pfm.pfVazio(), { lancamentos:[base(1, 100, { aguardaComp:true }), base(2, 50, { aguardaComp:true }), base(3, 30, { arqNome:"c.pdf", arqKey:"an_abcdef12" })] }) };
+const pago = () => pfm.pagoPix(s.pf, CH);
+t("1) Confirmado sem comprovante já abate (100+50+30)", pago()===180, pago());
+let r = pfm.pfReduz(s, { op:"lanc_retirar", id:1, por:"Financeiro" }); s = { pf:r.patch.pf || s.pf };
+t("3) retirar devolve SÓ o valor dele (180-100=80)", pago()===80, pago());
+const l1 = () => s.pf.lancamentos.find((x) => x.id===1);
+t("3) histórico preservado", l1().retirado===true && l1().hist.length===1 && l1().valor===100);
+r = pfm.pfReduz(s, { op:"lanc_retirar", id:1, por:"Financeiro" });
+t("3) repetir a retirada não devolve de novo", !r.patch.pf && pago()===80, pago());
+r = pfm.pfReduz(s, { op:"lanc_retirar", id:3 });
+t("3) Pix com comprovante não pode ser retirado", !r.patch.pf);
+r = pfm.pfReduz(s, { op:"lanc_comp", id:2, arqNome:"a.pdf", arqKey:"an_abcdef12" }); s = { pf:r.patch.pf };
+t("2) comprovante: vira Pago, sem mudar o saldo (80)", pago()===80 && !s.pf.lancamentos.find((x) => x.id===2).aguardaComp, pago());
+r = pfm.pfReduz(s, { op:"lanc_comp", id:2, arqNome:"a.pdf", arqKey:"an_abcdef12" }); s = { pf:r.patch.pf };
+t("2) reenviar o comprovante não duplica (80)", pago()===80, pago());
+r = pfm.pfReduz(s, { op:"lanc_comp", id:1, arqNome:"b.pdf", arqKey:"an_abcdef12" }); s = { pf:r.patch.pf };
+t("comprovante em Pix retirado: volta a abater uma vez (180)", pago()===180 && !l1().retirado, pago());
+console.log(ok+" ok, "+falha+" falha"); process.exit(falha ? 1 : 0);

@@ -39,17 +39,18 @@ function fornecedoresDoMes(cp, todos){   // todos = true: também os já pagos d
 }
 // AO VIVO (12/11/2026, chamado do Marcus: o Direcionar mostrava outubro vencido e nenhum fornecedor de novembro): a lista de Contas a pagar sai dos pedidos e pagamentos do próprio sistema (pf), a mesma conta da tela Pagamentos a fornecedores. O resumo da planilha (acima) fica só como reserva quando o pf ainda não chegou.
 // Mostra as janelas do mês atual e as dos 3 meses anteriores que ainda têm saldo (atrasadas). todos = true: também as já pagas do mês atual.
-function fornecedoresDoMesPf(pf, cp, todos){
+// 30/11/2026 (Marcus): ateDias (ex.: 15) troca o corte por mês pelo corte por DATA da Negociações: tudo que já venceu e ainda falta + o que vence de hoje até hoje+ateDias (inclusive); só o saldo que falta de cada janela
+function fornecedoresDoMesPf(pf, cp, todos, ateDias){
   if(!pf || !pf.fornecedores || !pf.pedidos) return fornecedoresDoMes(cp, todos);
-  var atual = mesAtual(), desde = mesMais(atual, -3), out = [];
+  var atual = mesAtual(), desde = mesMais(atual, -3), out = [], porData = typeof ateDias==="number", limiteIso = porData ? addDias(hojeIso(), ateDias) : "";
   pf.fornecedores.forEach(function(f){
     if(f.tipo!=="fornecedor" || ehPrestador(f)) return;
     var al = ALIAS.filter(function(a){ return a[0].test(f.nome); })[0], base = al ? al[1] : f.nome, dest = cp && cp.destinos ? cp.destinos.filter(function(z){ return z.ativo && z.nome.toLowerCase().indexOf(base.toLowerCase())===0; })[0] : null;
-    var js = janelasDoForn(pf, f.id).filter(function(j){ return j.mes<=atual && j.mes>=desde; }).sort(function(a, b){ return a.limite.localeCompare(b.limite); });
+    var js = janelasDoForn(pf, f.id).filter(function(j){ return porData ? j.limite<=limiteIso : (j.mes<=atual && j.mes>=desde); }).sort(function(a, b){ return a.limite.localeCompare(b.limite); });
     js.forEach(function(j){
       var pago = Math.min(pagoJanela(pf, j.chave), j.total), falta = Math.max(0, j.total-pago), doMes = j.mes===atual;
-      if(!(falta>0.005) && !(todos && doMes)) return;
-      var doMesJs = js.filter(function(x){ return x.mes===j.mes; });
+      if(!(falta>0.005) && !(todos && doMes && !porData)) return;
+      var doMesJs = (porData ? janelasDoForn(pf, f.id) : js).filter(function(x){ return x.mes===j.mes; });
       out.push({id:"fp"+f.id+"-"+j.limite, nome:nomeJanela(base, doMesJs, j), aPagar:j.total, pago:pago, saldo:falta, ate:j.limite, obs:"", destinoId:dest ? dest.id : "", pontual:/pontual/i.test(f.nome)});
     });
   });
@@ -89,4 +90,6 @@ var mesDosDados = function(){ trazer(); return LOCAL ? LOCAL.mes : ""; };
 var geradoEm = function(){ trazer(); return LOCAL ? LOCAL.geradoEm : ""; };
 // desconto estimado do cartão da Pontual (média dos 3 últimos meses da aba de negociações)
 var descontoCartao = function(){ trazer(); return LOCAL && LOCAL.cartao ? LOCAL.cartao.mediaUltimos3 : 10; };
-export { nomeJanela, definirPfMes, devedoresDoMes, fornecedoresDoMes, fornecedoresDoMesPf, prestadoresAbertosPf, descontoCartao, mesDosDados, geradoEm };
+var DIAS_FORN = 15;   // Pagamentos para fornecedores: vencidos + de hoje até hoje+15 dias (inclusive), 30/11/2026
+function limiteFornecedor(){ return addDias(hojeIso(), DIAS_FORN); }
+export { DIAS_FORN, limiteFornecedor, nomeJanela, definirPfMes, devedoresDoMes, fornecedoresDoMes, fornecedoresDoMesPf, prestadoresAbertosPf, descontoCartao, mesDosDados, geradoEm };

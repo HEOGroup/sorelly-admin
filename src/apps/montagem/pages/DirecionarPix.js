@@ -9,13 +9,16 @@ import { extrasSeed } from "@/apps/montagem/domain/pix-regras";
 import { bancoDeConta, nomeCurto, nomePropio, rotuloDestino, rotuloPrestadorFamilia } from "@/apps/montagem/lib/nome-conta";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { orientacaoCaixa } from "@/apps/montagem/domain/orientacao-pix";
-import { Botao, CAMPO, FaixaTotais, Rotulo, Segmentado, TabelaP, Td, Tr } from "@/apps/montagem/components/padrao-fin";
+import { Botao, CAMPO, FaixaTotais, Rotulo, TabelaP, Td, Tr } from "@/apps/montagem/components/padrao-fin";
+import { BarraTabela, CelulaBarra, CampoMini } from "@/apps/montagem/components/planilha-cheia";
 import { setBaixas, setClasse, setLancamentos, setPf, filtrar } from "@/apps/montagem/domain/contas-empresa";
 import { TIPOS_DESTINO, direcionado, faltaDe, hojeIsoCp, numerarioDoDestino } from "@/apps/montagem/domain/controle-pagamentos";
 import { sugerir, LIMITE_ALTO_PADRAO } from "@/apps/montagem/domain/direcionar-pix";
+import { chavesDoDestino } from "@/apps/montagem/lib/chave-do-destino";
 import { PedidosKit } from "@/apps/montagem/pages/dp/PedidosKit";
+import { menuMini } from "@/apps/montagem/pages/ContasReceberLista";
 import { pagamentosDaProducao, hojeSP as hojeProd } from "@/apps/montagem/domain/producao";
-import { descontoCartao, fornecedoresDoMesPf, geradoEm, prestadoresAbertosPf } from "@/apps/montagem/domain/pf-mes";
+import { DIAS_FORN, descontoCartao, fornecedoresDoMesPf, geradoEm, limiteFornecedor, prestadoresAbertosPf } from "@/apps/montagem/domain/pf-mes";
 import { vinculoDeRep } from "@/apps/montagem/domain/link-pagamento";
 import { nomeDe, podeConferirPag, podeFinanceiro } from "@/apps/montagem/domain/equipe";
 import { ACESSO_FF, CASAS_PIX, baixaDividas, contaDePrestador, diasEntre, parcelasDe, prazoDaDivida } from "@/apps/montagem/domain/financeiro-familiar";
@@ -72,7 +75,6 @@ var Secao = function(t, dir, filhos, p){ return e(BlocoBarra,{t:dir ? t+" · "+d
 var doisNomes = function(n){ var w = String(n||"").trim().split(/\s+/); var k = (w.length>2 && /^(de|da|do|dos|das|e)$/i.test(w[1])) ? 3 : 2; return w.slice(0, k).join(" "); };
 
 // Nome da revendedora: no máximo os 4 primeiros nomes ("de/da/do" não conta como nome), regra do Marcus de 12/11/2026
-var ateNomes = function(n, k){ var w = String(n||"").trim().split(/s+/), q = 0, out = [], part = /^(de|da|do|dos|das|e)$/i; for(var i = 0; i<w.length; i++){ var nome = !part.test(w[i]); if(nome && q===k) break; if(nome) q++; out.push(w[i]); } while(out.length && part.test(out[out.length-1])) out.pop(); return out.join(" "); };
 
 function useDP(){ var cx = use(), s = cx.state; return {s:s, d:cx.dispatch, dp:s.dp, cp:s.cp, por:nomeDe(s.usuario), edita:podeConferirPag(s.usuario) || podeFinanceiro(s.usuario)}; }
 
@@ -141,6 +143,7 @@ function AbaDirecionar(){
   var c = useDP(), s = c.s, cp = c.cp, dp = c.dp, ctxCnpj = contextoCnpj(s);
   var so = useState("todos"), orig = so[0], setOrig = so[1], ss = useState(null), selId = ss[0], setSelId = ss[1], sd = useState({}), drafts = sd[0], setDrafts = sd[1], se = useState("");
   var erro = se[0], setErro = se[1];
+  var spr = useState("hoje"), perSol = spr[0], setPerSol = spr[1];   // período das Solicitações de pagamento (Marcus, 30/11/2026): abre em Hoje
   var vcs = useState(null), verComp = vcs[0], setVerComp = vcs[1];   // comprovante aberto para conferir (Marcus, 12/11/2026: a conferência fica no Direcionar)
   // H&O também recebe Pix (Marcus, 26/10/2026): cria o destino uma vez, se ainda não existir (o estado vem do servidor e não passa pela migração)
   var semHO = c.edita && !cp.destinos.some(function(d){ return d.cnpjId==="HO"; });
@@ -161,14 +164,21 @@ function AbaDirecionar(){
     g.itens.push(x); g.valor = r2(g.valor + x.valor); if(x.recebidoEm<g.recebidoEm) g.recebidoEm = x.recebidoEm; });
   grupos.sort(function(a, b){ var ra = a.itens[0].origem==="rep", rb = b.itens[0].origem==="rep"; if(ra!==rb) return ra ? -1 : 1; var ha = a.valor>=limAlto, hb = b.valor>=limAlto; if(ha!==hb) return ha ? -1 : 1; return a.recebidoEm-b.recebidoEm; });
   grupos.forEach(function(g){ g.itens.sort(function(a, b){ return a.recebidoEm-b.recebidoEm; }); });
+  // 30/11/2026 (Marcus): a fila não tem lote nem botão de encaminhar; o encaminhamento dos acertos antigos será combinado à parte (a ação "encaminhar" do estado continua pronta)
+  // 30/11/2026: o acerto aberto em cima mostra TODOS os pagamentos dele (já direcionados e os que ainda esperam); a fila tem uma linha só por acerto
+  var chaveDe = function(x){ return x.origem==="rep" && x.kitId ? "K"+x.kitId : x.id; };
+  var irmaosDe = function(a){ return a.origem==="rep" && a.kitId ? dp.pix.filter(function(y){ return y.id!==a.id && y.origem==="rep" && y.kitId===a.kitId && (y.status==="fila" || y.status==="direcionado") && !/^pexemplo/.test(y.pid || "") === !/^pexemplo/.test(a.pid || ""); }).sort(function(x, y){ return x.recebidoEm-y.recebidoEm; }) : []; };   // outros pagamentos do MESMO acerto (kitId): já direcionados e os que ainda esperam; encaminhados ao Agendamento saem
+  var irmaosSel = sel ? fila.filter(function(y){ return y.id!==sel.id && chaveDe(y)===chaveDe(sel); }) : [];
   var ehDemoPix = function(x){ return /^pexemplo/.test(x.pid || ""); };   // pedido criado pelo botão "Abrir acerto já preenchido" (demonstração), não por uma revendedora real
   var hojeDir = r2(feitos.filter(function(x){ return (x.confirmadoEm||0) > new Date().setHours(0, 0, 0, 0); }).reduce(function(t, x){ return t+x.valor; }, 0));
   var destinoDe = function(id){ return cp.destinos.filter(function(d){ return d.id===id; })[0] || {nome:"(removido)", tipo:"CNPJ"}; };
   var escritaDm = function(d){ var nu = numerarioDoDestino(d); if(nu) return nu.nome; return d && d.tipo==="FORNECEDOR" && /^Pontual/i.test(d.nome || "") ? "PIX - BANHO" : ""; };   // como a DevMaster escreve este destino (a forma PIX - BANHO baixa em CAIXA PIX PONTUAL): a funcionária precisa dessa palavra para lançar o acerto lá
-  var comDica = function(txt, d){ var w = escritaDm(d); return w ? txt+" · DevMaster: "+w : txt; };
+  // 30/11/2026 (Marcus): a opção do fornecedor diz FORNECEDOR · FAVORECIDO · FORMA da DevMaster (campo próprio); sem chave Pix cadastrada, avisa o Financeiro antes de confirmar
+  var comDica = function(txt, d){ var w = escritaDm(d), ch = d && d.tipo==="FORNECEDOR" ? (chavesDoDestino(s, d)[0] || null) : null, fav = ch && ch.fav ? " · favorecido "+ch.fav : (d && d.tipo==="FORNECEDOR" && !/^Pontual/i.test(d.nome||"") && !ch ? " · sem chave Pix cadastrada" : ""); return txt+fav+(w ? " · forma DevMaster: "+w : ""); };   // 30/11/2026: "Pontual" é o fornecedor; "Pix - Banho" é só a forma de pagamento da DevMaster, não outro fornecedor
   var optDest = [["", "Escolha para quem enviar"]]; Object.keys(TIPOS_DESTINO).forEach(function(t){ cp.destinos.filter(function(d){ return d.ativo && d.tipo===t; }).forEach(function(d){ optDest.push([d.id, comDica(rotuloDestino(d, ""), d)]); }); });
   // fornecedores: o que FALTA para fechar o mês atual e a data limite (planilha, aba RESUMO MÊS; Marcus 24/10/2026). Clicar adiciona o fornecedor como destino.
-  var fornAbertos = fornecedoresDoMesPf(s.pf, cp).map(function(f){ return {id:f.id, nome:f.nome, total:f.saldo, dMin:f.ate, obs:f.obs, destinoId:f.destinoId}; });
+  var limForn = limiteFornecedor();   // vencidos + até hoje+15 dias (inclusive)
+  var fornAbertos = fornecedoresDoMesPf(s.pf, cp, false, DIAS_FORN).map(function(f){ return {id:f.id, nome:f.nome, total:f.saldo, dMin:f.ate, obs:f.obs, destinoId:f.destinoId}; });
   // TODO fornecedor com conta em aberto aparece na lista "Fornecedor" da conta (Lucas, 18/11/2026): quem ainda não tem destino (ex.: Madalosso, Ello Print) ganha o destino uma vez, com o nome do cadastro
   // e o PRESTADOR de serviço com conta em aberto no Lançamento de pagamentos também (Lucas, 18/11/2026: a Dávila, R$ 520,00, não aparecia para direcionar)
   var prestAbertos = prestadoresAbertosPf(s.pf, cp);
@@ -182,7 +192,7 @@ function AbaDirecionar(){
       return {id:"pr-"+n, nome:((s.pf && s.pf.fornecedores || []).filter(function(f0){ return f0.cat==="Produção externa" && sa(f0.nome).split(" ")[0]===pri; })[0] || {nome:n}).nome+" - Prod. Exter.", aPagar:porNome[n].valor, pago:0, saldo:porNome[n].valor, ate:porNome[n].ate, obs:"", destinoId:d ? d.id : "", pontual:false};
     });
   })();
-  fornAbertos = fornAbertos.concat(prodRows.map(function(f){ return {id:f.id, nome:f.nome, total:f.saldo, dMin:f.ate, obs:f.obs, destinoId:f.destinoId}; })).filter(function(f){ return !f.dMin || f.dMin.slice(0, 7)===hojeIsoCp().slice(0, 7); });
+  fornAbertos = fornAbertos.concat(prodRows.map(function(f){ return {id:f.id, nome:f.nome, total:f.saldo, dMin:f.ate, obs:f.obs, destinoId:f.destinoId}; })).filter(function(f){ return !f.dMin || f.dMin<=limForn; });
   var semDestino = c.edita ? fornAbertos.filter(function(f){ return !f.destinoId && String(f.id).indexOf("pr-")!==0; }).map(function(f){ return ["FORNECEDOR", String(f.nome).replace(/ \d{2}\/\d{2} à \d{2}\/\d{2}$/, "")]; })
     .concat(prestAbertos.filter(function(f){ return !f.destinoId; }).map(function(f){ return ["PRESTADOR", f.nome]; }))
     .filter(function(x, i, a){ return x[1] && a.findIndex(function(y){ return y[1]===x[1]; })===i && !DEST_CRIADOS[x[1]]; }) : [];
@@ -215,14 +225,15 @@ function AbaDirecionar(){
     if(aberta){ var rr = restDe(aberta.id); setErro("Falta definir "+rotuloParte(aberta)+": "+(rr>0 ? "falta "+BKC(rr) : "passou "+BKC(-rr))+"."); return; }
     c.d({type:"DP", op:"divisao", id:sel.id, divisoes:div}); c.d({type:"DP", op:"confirma", id:sel.id, por:c.por});
     div.forEach(function(x){ if((x.via||"pix")!=="pix") return; var o = cp.orientacoes.filter(function(z){ return z.destinoId===x.destinoId && z.status==="aberta" && faltaDe(z)>0; })[0]; if(o) c.d({type:"CP", op:"orient_lanc", id:o.id, valor:Math.min(x.valor, faltaDe(o)), origem:sel.quem, por:c.por}); });
-    var n = Object.assign({}, drafts); delete n[sel.id]; setDrafts(n); setSelId(null); setErro("");
+    var n = Object.assign({}, drafts); delete n[sel.id]; setDrafts(n); setSelId(irmaosSel[0] ? irmaosSel[0].id : null); setErro("");
   };
   // destinos que ainda faltam: orientações abertas + CNPJs com contas vencendo
   var faltam = cp.orientacoes.filter(function(o){ return o.status==="aberta" && faltaDe(o)>0; }).map(function(o){ var d = destinoDe(o.destinoId); return {id:d.id, nome:d.nome, tipo:d.tipo, falta:faltaDe(o), atrasada:!!(o.ate && o.ate<hojeIsoCp())}; });
   ctxCnpj.forEach(function(x){ var d = cp.destinos.filter(function(z){ return z.cnpjId===x.id; })[0]; if(d && (x.hoje+x.amanha)>0) faltam.push({id:d.id, nome:d.nome, tipo:"CNPJ", falta:r2(x.hoje+x.amanha), info:"vencem hoje e amanhã"}); });
   var sfm = useState("falta"), modoForn = sfm[0], setModoForn = sfm[1];
   var veFam = ACESSO_FF.indexOf(s.usuario)>=0 && !!(s.ff && s.ff.dividas), dividasFam = veFam ? dividasDaFamilia(s.ff, cp, hojeIsoCp()) : [], totalFam = r2(dividasFam.reduce(function(tt, x){ return tt+x.falta; }, 0)), famVenc = dividasFam.filter(function(x){ return x.dias<0; }).length;
-  var fornLista = fornecedoresDoMesPf(s.pf, cp, modoForn==="mes").concat(prodRows).filter(function(x){ return !x.ate || x.ate.slice(0, 7)===hojeIsoCp().slice(0, 7); }).sort(function(x, y){ return (x.ate||"9999").localeCompare(y.ate||"9999") || y.saldo-x.saldo; }), negativas = contasNegativas(s), todasC = contasTodas(s), totalNeg = r2(negativas.reduce(function(tt, x){ return tt+x.saldo; }, 0));
+  var fornLista = fornecedoresDoMesPf(s.pf, cp, modoForn==="mes", modoForn==="mes" ? undefined : DIAS_FORN).concat(prodRows).filter(function(x){ return !x.ate || (modoForn==="mes" ? x.ate.slice(0, 7)===hojeIsoCp().slice(0, 7) : x.ate<=limForn); }).sort(function(x, y){ return (x.ate||"9999").localeCompare(y.ate||"9999") || y.saldo-x.saldo; }), negativas = contasNegativas(s), todasC = contasTodas(s), totalNeg = r2(negativas.reduce(function(tt, x){ return tt+x.saldo; }, 0));
+  totalFalta = r2(fornLista.reduce(function(tt, x){ return tt+(x.saldo>0.005 ? x.saldo : 0); }, 0));   // o rodapé soma exatamente o que a lista mostra
   var stt = useState({}), travados = stt[0], setTravados = stt[1];   // pagamentos confirmados (travados) até apertar Editar (Marcus, 12/11/2026)
   var sdv = useState(""), dividindo = sdv[0], setDividindo = sdv[1], sek = useState(""), edKey = sek[0], setEdKey = sek[1], spv = useState({}), pendV = spv[0], setPendV = spv[1], sva = useState(false), verTodas = sva[0], setVerTodas = sva[1], sab = useState({}), abertosC = sab[0], setAbertosC = sab[1];   // dividindo = forma que está dividindo; edKey = linha aberta para editar o valor
   var optsDe = function(f){ var l = [["", f==="pix" ? "Escolha a conta" : "Escolha o CNPJ", ""]];
@@ -272,20 +283,13 @@ function AbaDirecionar(){
   // o Total fica GRUDADO NO FUNDO do bloco (Marcus, 12/11/2026): uma linha de enchimento (altura 100%) absorve a sobra e empurra o Total para baixo
   var linhaTotal = function(cels){ return [e("tr",{key:"enche", style:{height:"100%"}}, e("td",{colSpan:cels.length, className:"p-0"})), e(Tr,{key:"total", total:true}, cels.map(function(c, i){ return e(Td,{key:i, n:c.d, forte:true}, c.t); }))]; };
   // Vendas: linhas aparecem conforme os pedidos chegam
-  var blocoVendas = Painel("Aguardando na Fila", "", "", "var(--positivo)", grupos.length ? e("div",{className:"flex min-w-0 flex-1 flex-col [&_.overflow-x-auto]:flex-1 [&_.overflow-x-auto]:!max-h-[26rem] [&_.overflow-x-auto]:!overflow-y-auto [&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_tr:last-child_td]:sticky [&_tr:last-child_td]:bottom-0 [&_tr:last-child_td]:z-10 [&_tr:last-child_td]:!bg-[#1F3358] [&_table]:h-full"}, e(TabelaT,{rodape:linhaTotal([{t:"Total"}, {t:grupos.length+(grupos.length===1 ? " acerto" : " acertos")}, {t:BKC(soma(fila.map(function(x){ return {valor:x.valor}; }))), d:true}, {t:""}]), minW:0, cols:[{t:"Revendedora"},{t:"Origem", w:"24%"},{t:"Direcionar", w:"24%"},{t:"Espera", w:"18%"}]}, grupos.map(function(g){ var x = Object.assign({}, g.itens[0], {valor:g.valor, recebidoEm:g.recebidoEm}), on = !!sel && g.itens.some(function(i){ return i.id===sel.id; }), esp = COR_ESPERA[nivelEspera(x.recebidoEm)];
+  var blocoVendas = Painel("Aguardando na Fila", "", "", "var(--positivo)", grupos.length ? e("div",{className:"flex min-w-0 flex-1 flex-col [&_.overflow-x-auto]:flex-1 [&_table]:h-full"}, e(TabelaT,{rodape:linhaTotal([{t:"Total"}, {t:grupos.length+(grupos.length===1 ? " acerto" : " acertos")}, {t:BKC(soma(fila.map(function(x){ return {valor:x.valor}; }))), d:true}, {t:""}]), minW:0, cols:[{t:"Revendedora"},{t:"Origem", w:"24%"},{t:"Direcionar", w:"24%"},{t:"Espera", w:"18%"}]}, grupos.map(function(g){ var x = Object.assign({}, g.itens[0], {valor:g.valor, recebidoEm:g.recebidoEm}), on = !!sel && g.itens.some(function(i){ return i.id===sel.id; }), esp = COR_ESPERA[nivelEspera(x.recebidoEm)];
     var semVinculo = x.origem==="rep" && !x.kitId, demoG = g.itens.every(ehDemoPix);
-    var antes = x.origem==="rep" && x.kitId ? feitos.filter(function(y){ return y.kitId===x.kitId; }) : [];
-    var subsG = on && (g.itens.length>1 || antes.length) ? antes.map(function(y){ return {id:y.id, forma:y.forma, valor:y.valor, sit:"Direcionado", ant:true}; }).concat(g.itens.map(function(y){ return {id:y.id, forma:y.forma, valor:y.valor, sit:"A direcionar", cur:sel && sel.id===y.id}; })).map(function(y){
-      return e("tr",{key:"sub"+y.id, onClick:y.ant ? undefined : function(){ setSelId(y.id); setErro(""); }, className:(y.ant ? "" : "cursor-pointer hover:bg-white/10 ")+(y.cur ? "bg-[#1f3a6e]/60" : "bg-[#19263D]")},
-        e("td",{className:"h-8 whitespace-nowrap border-b border-border px-2.5 text-center"}, "↳ "+(y.forma==="link" ? "Link de pagamento" : y.forma==="maquininha" ? "Maquininha" : "Pix")),
-        e("td",{className:"h-8 whitespace-nowrap border-b border-border px-2.5 text-center", style:{color:y.ant ? "var(--positivo)" : "#f5c14b"}}, y.sit),
-        e("td",{className:"h-8 whitespace-nowrap border-b border-border px-2.5 text-center tabular-nums"}, BKC(y.valor)),
-        e("td",{className:"h-8 border-b border-border px-2.5"}, "")); }) : [];
     var linhaG = e("tr",{key:g.chave, onClick:function(){ if(!on){ setSelId(g.itens[0].id); setErro(""); } },className:"cursor-pointer "+(on ? "bg-[#1f3a6e]" : "hover:bg-white/10"), title:"Chegou às "+hm(x.recebidoEm)+" · "+(x.origem==="interno" ? "Interno Sorelly · atendida por "+x.atendente : "Representante"+(x.maq ? " · "+x.maq : ""))+(x.vendas>0 ? " · vendas "+BKC(x.vendas) : "")+(x.valor>=limAlto ? " · valor alto" : "")},
-      e("td",{className:"h-8 whitespace-normal break-words border-b border-border px-2.5 py-1 text-center font-semibold leading-snug"}, (x.origem==="rep" ? (x.revendedora ? doisNomes(x.revendedora) : "—") : doisNomes(x.quem))+(x.valor>=limAlto ? " ↑" : "")+(g.itens.length>1 ? " · "+g.itens.length+" pagamentos" : "")+(demoG ? " · demonstração" : "")+(semVinculo ? " · verificar vínculo" : "")),
+      e("td",{className:"h-8 whitespace-nowrap border-b border-border px-2.5 text-center font-semibold", title:g.itens.length>1 ? g.itens.length+" pagamentos" : undefined}, (x.origem==="rep" ? (x.revendedora ? doisNomes(x.revendedora) : "—") : doisNomes(x.quem))+(x.valor>=limAlto ? " ↑" : "")+(demoG ? " · demonstração" : "")+(semVinculo ? " · verificar vínculo" : "")),
       e("td",{className:"h-8 whitespace-nowrap border-b border-border px-2.5 text-center font-semibold", title:x.origem==="rep" ? "Representante "+(x.repOrigem||"") : "Interno Sorelly"}, x.origem==="rep" ? doisNomes(x.repOrigem || String(x.quem).replace(/^Representante\s+/, "")) : "Interno"),
       e("td",{className:"h-8 whitespace-nowrap border-b border-border px-2.5 text-center font-bold tabular-nums", style:{color:"#f5c14b"}}, BKC(x.valor)),
-      e("td",{className:"h-8 whitespace-nowrap border-b border-border px-2.5 text-center font-semibold tabular-nums", style:{color:esp}}, curto(x.recebidoEm))); return [linhaG].concat(subsG); }).reduce(function(a, b){ return a.concat(b); }, [])))
+      e("td",{className:"h-8 whitespace-nowrap border-b border-border px-2.5 text-center font-semibold tabular-nums", style:{color:esp}}, curto(x.recebidoEm))); return linhaG; })))
     : e("p",{className:"px-3 py-4 text-center text-[13px] text-foreground"}, "Nenhuma venda na fila."));
   // Contas a pagar (fornecedores): no modo "o que falta" só Falta, Limite e Situação; em "todos do mês" entram A pagar e Pago
   var ddmm = function(iso){ return iso ? iso.slice(8,10)+"/"+iso.slice(5,7) : "—"; };
@@ -402,7 +406,7 @@ function AbaDirecionar(){
       else { var m1 = r2(p.valor/2); setPv([m1, r2(p.valor-m1)]); }
       setDividindo(id); };
     var chave = c.edita && !trava ? e(SeletorConta,{nos:[{nome:"Inteiro", id:"inteiro", conta:""}, {nome:"Dividir", id:"dividir", conta:""}], texto:dividir ? "Dividir" : "Inteiro", rotulo:"Inteiro ou dividir "+rotuloParte(p), titulo:"Pagamento", centro:true, larg:150, compacto:true, onEscolher:function(v){ muda(v); }}) : e("span",{className:NOME}, dividir ? "Dividir" : "Inteiro");
-    var celPag = e("div",{className:"inline-flex flex-wrap items-center justify-center gap-x-1.5 text-center"}, e("span",{className:"whitespace-nowrap text-[13px] leading-snug"}, rotuloParte(p)), estadoP ? e("span",{className:"whitespace-nowrap text-[13px]", style:{color:corP}}, estadoP) : null);
+    var celPag = e("div",{className:"inline-flex flex-wrap items-center justify-center gap-x-1.5 text-center"}, e("span",{className:"whitespace-nowrap text-[13px] leading-snug"}, rotuloParte(p)), e("span",{className:"whitespace-nowrap text-[13px]", title:sel.obs||""}, "· "+(sel.origem==="rep" ? "Representante" : "Interno")), estadoP ? e("span",{className:"whitespace-nowrap text-[13px]", style:{color:corP}}, estadoP) : null);
     // Diferença do brinde: escolhe a forma (Pix, Cartão ou Link) e a lista de contas muda junto (Lucas, 19/11/2026)
     var FORMAS_BRINDE = {pix:"Pix", maquininha:"Cartão", link:"Link"};
     if(p.brinde) celPag = e("div",{className:"flex flex-col items-center gap-1"}, celPag,
@@ -445,23 +449,25 @@ function AbaDirecionar(){
     return e(Fragment,{key:id}, e("div",{className:CELP, style:span}, celPag), e("div",{className:CELP, style:span}, chave),
       linhas.map(function(L){ return [e("div",{key:L.k+"c", className:CELP}, L.b), e("div",{key:L.k+"v", className:CELP}, L.c2), e("div",{key:L.k+"t", className:CELP, style:{color:trava ? "var(--positivo)" : "#f5c14b"}}, trava ? "Direcionada" : "A direcionar"), e("div",{key:L.k+"s", className:CELP}, L.d2), e("div",{key:L.k+"a", className:CELP+" right-0 z-10 border-l @[40rem]:sticky border-border"}, L.e2)]; }));   // coluna Confirmar fixa à direita: em tela estreita o botão nunca some (Marcus, 12/11/2026)
   };
-  var RL = function(rot, val, cor){ return e(Fragment,{key:"rl"+rot}, e("div",{className:CEL+" col-span-1 justify-start border-b border-border text-left"}, rot), e("div",{className:CEL+" justify-end border-b border-border text-right tabular-nums", style:cor ? {color:cor} : undefined}, val)); };   // Resumo: linhas todas da mesma espessura e Falta pagar na cor normal (Marcus, 12/11/2026)
+  var RL = function(rot, val, cor){ return e(Fragment,{key:"rl"+rot}, e("div",{className:CEL+" col-span-1 justify-start border-b border-border text-left"}, rot), e("div",{className:CEL+" justify-end whitespace-normal break-words border-b border-border text-right tabular-nums", style:cor ? {color:cor} : undefined}, val)); };
+  var FORMA_ROT = {pix:"Pix", link:"Link de pagamento", maquininha:"Maquininha"};   // Resumo: linhas todas da mesma espessura e Falta pagar na cor normal (Marcus, 12/11/2026)
   var corFalta = !div.length ? "#f5c14b" : fechado ? "var(--positivo)" : "#f5c14b";
   var avisoTxt = erro ? {t:erro, cor:"var(--negativo)"} : mistura ? {t:"Atenção: mistura conta que fatura (CNPJ) com conta que não fatura.", cor:"#f5c14b"} : {t:"—", cor:""};
   // PEDIDO ABERTO em grade com linhas (Marcus, 11/11/2026, layout A): tudo em células com título; nenhum texto solto. Quem e quando | Resumo e Pagamentos | Rodapé de envio.
   var BOTAO_OK = "h-6 whitespace-nowrap rounded-md border px-3 text-[13px] leading-none ";
   var botaoAtend = null;   // os botões Atendimentos e Testar alerta saíram do topo (Marcus, 26/11/2026)
-  var pedido = !sel ? Painel({t:"Direcionar pagamento", acao:botaoAtend}, "", "", "", e("div",{className:"flex min-h-8 items-center justify-center bg-card px-2.5 py-1 text-center text-[13px]"}, "Nenhum pedido aguardando")) : Painel({t:"Direcionar pagamento", acao:botaoAtend}, "", "", "", e("div",{className:"@container"}, e("div",{className:"flex flex-col gap-px bg-border @[64rem]:grid @[64rem]:[grid-template-columns:var(--gtopo)]", style:{"--gtopo":"minmax(7rem,1fr) minmax(6rem,.94fr) "+GR}},   // tela larga: cabeçalho, Resumo e Pagamento usam as MESMAS colunas, então toda linha vertical continua na de baixo (Marcus, 26/11/2026)
+  var ROTS_VAZIO = ["Revendedora", "Vendas", "A pagar", "Já pago", "Falta pagar", "A direcionar"];   // sem pedido selecionado o painel continua inteiro, com os campos em branco (Marcus, 30/11/2026)
+  var pedido = Painel({t:"Direcionar pagamento", acao:botaoAtend}, "", "", "", e("div",{className:"@container"}, e("div",{className:"flex flex-col gap-px bg-border @[64rem]:grid @[64rem]:[grid-template-columns:var(--gtopo)]", style:{"--gtopo":"minmax(7rem,1fr) minmax(6rem,.94fr) "+GR}},   // tela larga: cabeçalho, Resumo e Pagamento usam as MESMAS colunas, então toda linha vertical continua na de baixo (Marcus, 26/11/2026)
     e("div",{className:"grid grid-cols-2 gap-px bg-border @[64rem]:col-span-9 @[64rem]:grid-cols-subgrid"}, e("div",{className:CABC+" @[64rem]:col-span-2"}, "Resumo financeiro"), e("div",{className:CABC+" @[64rem]:col-span-7"}, "Pagamentos do acerto")),
     e("div",{className:"grid grid-cols-1 gap-px bg-border @[60rem]:grid-cols-[18rem_minmax(0,1fr)] @[64rem]:col-span-9 @[64rem]:grid-cols-subgrid"},
       e("div",{className:"grid min-w-0 grid-cols-[minmax(0,1fr)_132px] content-start bg-card @[64rem]:col-span-2 @[64rem]:grid-cols-subgrid @[64rem]:gap-x-0"},
-                RL("Representante", sel.origem==="rep" ? doisNomes(sel.repOrigem || String(sel.quem).replace(/^Representantes+/, "")) : "Interno"),
-                RL(sel.origem==="rep" ? "Revendedora" : "Nome", ateNomes(sel.origem==="rep" ? (sel.revendedora || sel.quem) : sel.quem, 4)),
-                sel.origem==="interno" && sel.atendente ? RL("Atendimento", "Atendida por "+sel.atendente) : (sel.origem!=="interno" && sel.maq ? RL("Atendimento", sel.maq) : null),
-                sel.obs ? RL("Observação", sel.obs) : null,
+        !sel ? ROTS_VAZIO.map(function(r){ return RL(r, ""); }) : [
+                RL(sel.origem==="rep" ? "Revendedora" : "Nome", String(sel.origem==="rep" ? (sel.revendedora || sel.quem) : sel.quem)),   // só o nome completo da revendedora (Marcus, 30/11/2026): sem linha Representante, Atendimento nem Observação
                 RL("Vendas", sel.vendas>0 ? BKC(sel.vendas) : "—"), RL("A pagar", sel.vendas>0 ? BKC(sel.aPagar) : "—"), RL("Já pago", BKC(soma(sel.pagos)), "var(--positivo)"),
-        (function(){ var vb = r2(partes.filter(function(z){ return z.brinde; }).reduce(function(t, z){ return t+z.valor; }, 0)); return vb>0 ? [RL("Falta pagar do acerto", BKC(r2(sel.valor-vb)), "#f5c14b"), RL("Diferença do brinde", BKC(vb), "#f5c14b"), RL("A direcionar", BKC(aDirecionar), "#f5c14b")] : [RL("Falta pagar", BKC(sel.valor), "#f5c14b"), RL("A direcionar", BKC(aDirecionar), "#f5c14b")]; })(),
-        e("div",{className:CEL+" col-span-2 flex-col gap-1 py-1.5"},
+        (function(){ var vb = r2(partes.filter(function(z){ return z.brinde; }).reduce(function(t, z){ return t+z.valor; }, 0));
+          var vi = r2(irmaosDe(sel).filter(function(y){ return y.status==="fila"; }).reduce(function(t, y){ return t+y.valor; }, 0));   // 30/11/2026 (Marcus): outro pagamento do mesmo acerto que ainda espera (ex.: Pix de R$ 100,00 ao lado do cartão) entra em Falta pagar e A direcionar
+          return vb>0 ? [RL("Falta pagar do acerto", BKC(r2(sel.valor-vb+vi)), "#f5c14b"), RL("Diferença do brinde", BKC(vb), "#f5c14b"), RL("A direcionar", BKC(r2(aDirecionar+vi)), "#f5c14b")] : [RL("Falta pagar", BKC(r2(sel.valor+vi)), "#f5c14b"), RL("A direcionar", BKC(r2(aDirecionar+vi)), "#f5c14b")]; })()],
+        sel && e("div",{className:CEL+" col-span-2 flex-col gap-1 py-1.5"},
           c.edita && temSugestao ? e("button",{type:"button", onClick:usarTodas, className:"h-6 w-full whitespace-nowrap rounded-md border border-border bg-card px-3 text-[13px] leading-none hover:bg-white/10"}, "Usar todas as sugestões") : null,
           c.edita && temSocio ? e("select",{value:casaDiv, "aria-label":"Para quê é o Pix do sócio", title:"Para quê é o Pix do sócio: uma das casas ou pessoal", onChange:function(ev){ setCasa(ev.target.value); }, className:CAMPO+" w-full text-center"}, e("option",{value:""}, "Escolha para quê"), e("option",{value:"pessoal"}, "Pessoal (sem casa)"), CASAS_PIX.map(function(k){ return e("option",{key:k[0], value:k[0]}, k[1]); })) : null,
           c.edita ? e("button",{type:"button", onClick:confirmar, disabled:!div.length, className:BOTAO_OK+"w-full "+(div.length ? "border-primary bg-primary/20 text-primary hover:bg-primary/30" : "border-border bg-card text-foreground opacity-60")}, "OK · enviar") : null,
@@ -469,10 +475,14 @@ function AbaDirecionar(){
       e("div",{className:"min-w-0 overflow-x-auto bg-[#0f1829] @[64rem]:col-span-7 @[64rem]:grid @[64rem]:grid-cols-subgrid @[64rem]:overflow-visible"}, e("div",{className:"grid min-w-[65rem] content-start gap-px bg-border pb-px [grid-template-columns:var(--gr)] @[64rem]:col-span-7 @[64rem]:!min-w-0 @[64rem]:grid-cols-subgrid", style:{"--gr":GR, gridTemplateRows:"30px"}},   // content-start (Marcus, 16/11/2026): 1 ou 2 pagamentos ficam em cima, do tamanho deles; 3, 4, 5... vão descendo
 
         ["Pagamento", "Modo", "Conta", "Valor", "Status", "Sugestão", "Confirmar"].map(function(t, i){ return e("div",{key:"p"+i, className:CABC+(i===6 ? " right-0 z-10 @[40rem]:sticky" : "")}, t); }),
-        partes.slice().sort(function(a, b){ return (travados[sel.id+"|"+a.id] ? 1 : 0)-(travados[sel.id+"|"+b.id] ? 1 : 0); }).map(renderParte),   // aguardando direcionamento primeiro
-        (sel.pagos||[]).map(function(q, n){ var lk = q.forma==="link", cel = "flex min-h-8 min-w-0 items-center justify-center bg-card px-2.5 py-1 text-center text-[13px]";   // já pagos (inclusive links): só consulta, sem pedir direcionamento
+        !sel ? null : partes.slice().sort(function(a, b){ return (travados[sel.id+"|"+a.id] ? 1 : 0)-(travados[sel.id+"|"+b.id] ? 1 : 0); }).map(renderParte),   // aguardando direcionamento primeiro
+        sel && (sel.pagos||[]).map(function(q, n){ var lk = q.forma==="link", cel = "flex min-h-8 min-w-0 items-center justify-center bg-card px-2.5 py-1 text-center text-[13px]";   // já pagos (inclusive links): só consulta, sem pedir direcionamento
           var nome = lk ? "Link · Sicredi"+(q.cnpj ? " · "+q.cnpj : "") : textoPago(q);
           return e(Fragment,{key:"pg"+n}, e("div",{className:cel}, nome), e("div",{className:cel}, q.parc ? q.parc+"x" : "—"), e("div",{className:cel}, lk ? "Sicredi"+(q.cnpj ? " "+q.cnpj : "") : "—"), e("div",{className:cel+" tabular-nums"}, BKC(q.valor)), e("div",{className:cel, style:{color:"var(--positivo)"}}, "Pago"), e("div",{className:cel}, "—"), e("div",{className:cel+" sticky right-0 z-10"}, "—")); }),
+        // mesmo acerto: pagamentos já direcionados (só consulta) e os que ainda esperam (um clique troca o pagamento aberto)
+        sel && irmaosDe(sel).map(function(y){ var ja = y.status==="direcionado", cel = "flex min-h-8 min-w-0 items-center justify-center bg-card px-2.5 py-1 text-center text-[13px]"+(ja ? "" : " cursor-pointer hover:bg-white/10");
+          var contas = ja ? (y.divisoes||[]).map(function(d){ return destinoDe(d.destinoId).nome+(d.conta ? " · "+d.conta : ""); }).join(", ") : "—", ab = ja ? undefined : function(){ setSelId(y.id); setErro(""); };
+          return e(Fragment,{key:"mesmo"+y.id}, e("div",{className:cel, onClick:ab}, (FORMA_ROT[y.forma] || "Pix")+" · "+(y.origem==="rep" ? "Representante" : "Interno")), e("div",{className:cel, onClick:ab}, "—"), e("div",{className:cel, onClick:ab}, contas || "—"), e("div",{className:cel+" tabular-nums", onClick:ab}, BKC(y.valor)), e("div",{className:cel, style:{color:ja ? "var(--positivo)" : "#f5c14b"}, onClick:ab}, ja ? "Direcionado" : "A direcionar"), e("div",{className:cel, onClick:ab}, ja || y.forma!=="pix" ? "—" : (function(){ var sg = sugerir(Object.assign({}, y, {forma:"maquininha"}), ctxSug) || []; return sg.length ? "Enviar para "+destinoDe(sg[0].destinoId).nome : "Enviar para o CNPJ da maquininha"; })()), e("div",{className:cel+" sticky right-0 z-10"}, "—")); }),
         ))),
     )));
   return e("div",{className:"[--topo-tabela:var(--bloco-colunas)] [--border:rgba(255,255,255,0.3)] [--color-border:rgba(255,255,255,0.3)] [--color-success:var(--positivo)] [--color-destructive:var(--negativo)] [--color-card:#15213a] -mx-4 -mb-4 -mt-4 flex flex-col gap-0 md:-mx-6 md:-mb-6 md:-mt-6 [&_section]:!rounded-none [&_section]:!border-x-0 [&_section]:!border-t-0 [&_section]:!border-b-2 [&_section]:!border-b-white [&_*]:!text-[11px] [&_td]:!text-center [&_th]:!text-center [&_input]:!text-center [&_select]:!text-center"},
@@ -480,7 +490,7 @@ function AbaDirecionar(){
     !c.edita && e("span",{className:"px-2 text-[13px] text-foreground"}, "Só quem direciona Pix confirma. Você pode ver."),
     pedido,
     (avisosCerebro(s), null),   // os Avisos do dia saíram da tela (Marcus, 25/11/2026); a chamada só carrega as contas no cálculo
-    e("div",{className:"grid grid-cols-1 items-start gap-0 min-[1280px]:grid-cols-3 min-[1280px]:[&>section:not(:last-child)]:!border-r-2 min-[1280px]:[&>section:not(:last-child)]:!border-r-white [&_table]:!min-w-0 [&_table]:!w-full [&_.overflow-x-auto]:!overflow-x-hidden [&_td]:!px-1 [&_th]:!px-1 [&_td]:!text-[11px] [&_th]:!text-[10px] [&_td_span]:!whitespace-normal [&_td_span]:!text-[11px] [&_td_span]:!leading-tight [&_td]:!font-normal [&_td_*]:!font-normal [&_td]:!h-5 [&_td]:!py-0 [&_td]:!leading-tight"}, blocoVendas, blocoNegativas, blocoContas),
+    e("div",{className:"grid grid-cols-1 items-stretch gap-0 min-[1280px]:grid-cols-3 min-[1280px]:[&>section:not(:last-child)]:!border-r-2 min-[1280px]:[&>section:not(:last-child)]:!border-r-white [&_table]:!min-w-0 [&_table]:!w-full [&_.overflow-x-auto]:!overflow-x-hidden [&_.overflow-x-auto]:!h-[352px] [&_.overflow-x-auto]:!max-h-[352px] [&_.overflow-x-auto]:!overflow-y-auto [&_th]:sticky [&_th]:top-0 [&_th]:z-20 [&_th]:!bg-[#1F3358] [&_th]:![background-image:none] [&_tr:last-child_td]:sticky [&_tr:last-child_td]:bottom-0 [&_tr:last-child_td]:z-10 [&_tr:last-child_td]:!bg-[#1F3358] [&_td]:!whitespace-nowrap [&_td_span]:!whitespace-nowrap [&_td_span]:!text-[11px] [&_td_span]:!leading-tight [&_td]:!font-normal [&_td_*]:!font-normal [&_td]:!h-5 [&_td]:!py-0 [&_td]:!leading-tight"}, blocoVendas, blocoNegativas, blocoContas),
     // 19/11/2026 (Marcus): o bloco "Pagamentos da Família" saiu do Direcionar da Sorelly (Financeiro familiar e empresa ficam separados; a família fica só no Financeiro familiar)
     // ── feitos
     (function(){
@@ -521,7 +531,10 @@ function AbaDirecionar(){
       var unicos = function(l){ l = l.filter(Boolean); return l.length ? l.filter(function(v, i){ return l.indexOf(v)===i; }).join(" + ") : "—"; };   // " + " separa duas contas (" · " já é usado dentro do nome)
       var contasDir = function(x){ return unicos((x.divisoes||[]).map(contaDiv)); };
       // mais de uma forma (Lucas, 23/11/2026): cada forma com o seu valor, ex.: "Link de pagamento R$ 188,00 + Pix R$ 112,90"
-      var linhas = feitos.map(function(x){ var st = situ(x), n = compsDe(x).length; return {id:x.id, sit:st[0], com:st[1], comp:n>0 ? "Ver" : "—", conf:(c.edita && st[0]!=="Conferido" && tudoComComp(x)) ? "Conferir" : (c.edita && st[0]==="Conferido" && lfDe(x) ? "Desfazer" : "—"), data:x.confirmadoEm ? dtx(x.confirmadoEm) : "—", hora:x.confirmadoEm ? hm(x.confirmadoEm) : "—", rev:ateNomes(x.origem==="rep" ? (x.revendedora || x.quem) : x.quem, 4), valor:BKC(x.valor), vn:Number(x.valor)||0, conta:contasDir(x), quem:x.confirmadoPor || "—", reabre:(c.edita && st[0]!=="Conferido") ? x.id : "", x:x, ts:x.confirmadoEm||0}; });
+      // SOLICITAÇÕES (Marcus, 30/11/2026): tudo o que foi pedido, na fila, encaminhado ou direcionado; a data e a hora são as do PEDIDO (recebidoEm), não as do direcionamento
+      var STAT = {fila:"Na fila", agendamento:"Encaminhado", direcionado:"Direcionado"}, COR_STAT = {fila:"#f5c14b", agendamento:"#38BDF8", direcionado:"var(--positivo)"};
+      var solicDe = function(x){ return x.origem==="rep" ? nomePropio(repDe(x)) : x.atendente ? "Atendimento · "+nomePropio(x.atendente) : "Atendimento interno"; };
+      var linhas = dp.pix.filter(function(x){ return STAT[x.status] && !/^pexemplo/.test(x.pid || ""); }).map(function(x){ var dir = x.status==="direcionado", st = dir ? situ(x) : ["—", "—"], n = dir ? compsDe(x).length : 0, ts = x.recebidoEm || x.confirmadoEm || 0; return {id:x.id, stt:x.status, sit:st[0], com:st[1], comp:n>0 ? "Ver" : "—", conf:(dir && c.edita && st[0]!=="Conferido" && tudoComComp(x)) ? "Conferir" : (dir && c.edita && st[0]==="Conferido" && lfDe(x) ? "Desfazer" : "—"), data:ts ? dtx(ts) : "—", hora:ts ? hm(ts) : "—", rev:ateNomes(x.origem==="rep" ? (x.revendedora || x.quem) : x.quem, 4), valor:BKC(x.valor), vn:Number(x.valor)||0, dirv:dir ? r2((x.divisoes||[]).reduce(function(t, d){ return t+(Number(d.valor)||0); }, 0)) : 0, fg:FORMA_ROT[x.forma] || "Pix", forma:(x.divisoes||[]).length ? formaDiv(x, x.divisoes[0]) : (FORMA_ROT[x.forma] || "Pix"), conta:dir ? contasDir(x) : x.status==="agendamento" ? "Agendamento" : "—", quem:dir ? (x.confirmadoPor || "—") : "—", reabre:(dir && c.edita && st[0]!=="Conferido") ? x.id : "", x:x, ts:ts}; });
       // AUTOMÁTICOS (Lucas, 24/11/2026: "nem tudo que é lançado aparece"): o que o sistema resolveu sozinho (dinheiro, maquininha única, Pix por conta fixa ou regra)
       // e o que o Financeiro resolveu direto no Controle de pagamentos não passa pela fila; entra aqui com "Automático" em Quem direcionou. Linha que já está na fila ou nos direcionados não repete.
       var cobertos = {}; dp.pix.forEach(function(x){ if(x.status!=="fila" && x.status!=="direcionado") return;
@@ -534,14 +547,16 @@ function AbaDirecionar(){
         var x = {id:"AUTO_"+lf.id, lf:lf, internoId:lf.internoId, origem:lf.origem || "interno"}, st = situ(x), ts = lf.enviadoTs || 0, ord = [], soma = {}, cts = [];
         ls.forEach(function(q){ var f = FORMA_LABEL[q.forma] || q.forma || "Pix"; if(!(f in soma)){ ord.push(f); soma[f] = 0; } soma[f] += Number(q.valor)||0; (q.partes||[]).forEach(function(p){ if(p.descricao) cts.push(contaAuto(p.descricao)); }); });
         linhas.push({id:x.id, sit:st[0], com:st[1], comp:compsDe(x).length>0 ? "Ver" : "—", conf:(c.edita && st[0]!=="Conferido" && tudoComComp(x)) ? "Conferir" : (c.edita && st[0]==="Conferido" ? "Desfazer" : "—"), data:ts ? dtx(ts) : "—", hora:ts ? hm(ts) : "—", rev:ateNomes(lf.nome || "", 4),
-          valor:BKC(r2(ls.reduce(function(t, q){ return t+(Number(q.valor)||0); }, 0))), vn:r2(ls.reduce(function(t, q){ return t+(Number(q.valor)||0); }, 0)), conta:unicos(cts),
-          quem:ls.every(function(q){ return q.auto; }) ? "Automático" : "Controle de pagamentos", reabre:"", x:x, ts:ts}); });
-      // mesma revendedora no mesmo dia: fica junta, com o nome e o valor total uma vez só (Marcus, 26/11/2026)
-      var gk = function(r){ return r.rev+"|"+r.data; }, gmax = {}, gsoma = {};
-      linhas.forEach(function(r){ var k = gk(r); gmax[k] = Math.max(gmax[k] || 0, r.ts); gsoma[k] = r2((gsoma[k] || 0)+r.vn); });
-      linhas.sort(function(a, b){ return (gmax[gk(b)]-gmax[gk(a)]) || (gk(a)<gk(b) ? -1 : gk(a)>gk(b) ? 1 : 0) || b.ts-a.ts; });
-      linhas.forEach(function(r){ r.vtot = BKC(gsoma[gk(r)]); });
-      if(!linhas.length) return null;
+          valor:BKC(r2(ls.reduce(function(t, q){ return t+(Number(q.valor)||0); }, 0))), vn:r2(ls.reduce(function(t, q){ return t+(Number(q.valor)||0); }, 0)), conta:unicos(cts), forma:ord.join(" + ") || "Pix",
+          quem:ls.every(function(q){ return q.auto; }) ? "Automático" : "Controle de pagamentos", reabre:"", x:x, ts:ts, stt:"direcionado", fg:ord[0] || "Pix"}); linhas[linhas.length-1].dirv = linhas[linhas.length-1].vn; });
+      // 30/11/2026 (Marcus): UM ACERTO = um identificador (kitId da representante, internoId do atendimento interno ou o lançamento); dois acertos da mesma revendedora ficam separados e cada pagamento entra na soma uma vez só
+      var repDe = function(x){ return x.origem==="rep" ? (x.repOrigem || String(x.quem||"").replace(/^Representante\s+/, "") || "—") : "Interno Sorelly"; };
+      var ridDe = function(x){ var kt = x.origem==="rep" && x.kitId ? (c.s.kits||[]).filter(function(z){ return String(z.id)===String(x.kitId); })[0] : null; if(kt && kt.codRev) return "R"+kt.codRev; return "N"+String(x.origem==="rep" ? (x.revendedora || x.quem) : (x.lf ? x.lf.nome : x.quem) || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/s+/g, " ").trim(); };   // identificador da revendedora: código dela no kit; sem kit, o nome inteiro sem acento
+      // período da faixa azul (Hoje, no começo): vale a data e a hora do pedido; agrupa só por revendedora, a solicitação mais recente primeiro
+      var ag = new Date(), d0 = new Date(ag.getFullYear(), ag.getMonth(), ag.getDate()).getTime();
+      var pDe = perSol==="hoje" ? d0 : perSol==="ontem" ? d0-864e5 : perSol==="7" ? d0-6*864e5 : perSol==="mes" ? new Date(ag.getFullYear(), ag.getMonth(), 1).getTime() : 0, pAte = perSol==="ontem" ? d0 : Infinity;
+      var porRep = {}, reps = []; linhas.filter(function(r){ return r.ts>=pDe && r.ts<pAte; }).forEach(function(r){ var rid = ridDe(r.x), q = porRep[rid]; if(!q){ q = {rid:rid, nome:r.rev, pags:[], total:0, ts:0}; porRep[rid] = q; reps.push(q); } q.pags.push(r); q.total = r2(q.total+r.vn); if(r.ts>q.ts) q.ts = r.ts; });
+      reps.sort(function(a, b){ return b.ts-a.ts; }); reps.forEach(function(q){ q.pags.sort(function(a, b){ return b.ts-a.ts; }); });
       // as linhas ficam sempre no mesmo lugar (mais novo em cima): conferir não muda a linha de posição (Marcus, 12/11/2026: "clicou e sumiu")
       var desfazerAqui = function(x){ var l = lfDe(x); if(!l) return;   // volta a conferência para pendente (o comprovante e as etapas da atendente ficam)
         l.linhas.forEach(function(q, i){ if(q.tipo!=="pagamento" || q.isento) return; c.d({type:"FIN_LINHA", id:l.id, i:i, patch:{partes:(q.partes||[]).map(function(p){ return Object.assign({}, p, {ok:false}); })}, por:c.por}); }); };
@@ -555,12 +570,29 @@ function AbaDirecionar(){
             /^data:image|^https?:/.test(cp.url||"") && !/pdf/i.test(cp.nome||"")
               ? e("img",{src:cp.url, alt:"Comprovante "+(k+1), className:"max-h-[75vh] w-full rounded-md object-contain"})
               : e("a",{href:cp.url, download:cp.nome||"comprovante", className:"text-center text-[13px] font-semibold text-primary underline"}, "Baixar "+(cp.nome||"comprovante"))); })));
-      return e(Fragment,null, modalComp, e(BlocoPainel,{titulo:"Direcionados", compacto:true, cls:"[&_table]:!w-full [&_td]:!whitespace-normal [&_th]:!whitespace-normal [&_td]:!px-1 [&_th]:!px-1"}, e(TabelaPlanilha,{semContagem:true, semFiltro:true, fina:true, grade:true, mesclar:{por:gk, cols:["rev", "vtot"]}, chave:"id", vazio:"Nada direcionado", linhas:linhas, cols:[{k:"data", t:"Data"}, {k:"hora", t:"Hora"}, {k:"rev", t:"Revendedora"}, {k:"vtot", t:"Valor total", render:function(v){ return e("span",{className:"whitespace-nowrap font-semibold"}, v); }}, {k:"valor", t:"Valor", render:function(v){ return e("span",{className:"whitespace-nowrap"}, v); }}, {k:"conta", t:"Conta"}, {k:"quem", t:"Quem direcionou"},
-        {k:"sit", t:"Situação", render:function(v){ return e("span",{className:"font-semibold", style:{color:COR_SIT[v]}}, v); }},
-        {k:"com", t:"Com"},
-        {k:"comp", t:"Comprovante", render:function(v, r){ return v==="Ver" ? e("button",{type:"button", onClick:function(){ setVerComp({nome:r.rev, lista:compsDe(r.x)}); }, className:BTN_CLARO}, compsDe(r.x).length>1 ? "Abrir comprovantes ("+compsDe(r.x).length+")" : "Abrir comprovante") : "—"; }},
-        {k:"conf", t:"Conferir", render:function(v, r){ return v==="Conferir" ? e(Botao,{principal:true, onClick:function(){ conferirAqui(r.x); }}, "Conferir") : v==="Desfazer" ? e("button",{type:"button", onClick:function(){ desfazerAqui(r.x); }, title:"Volta este pagamento para a conferência", className:BTN_CLARO}, "Desfazer") : "—"; }},
-        {k:"reabre", t:"Reabrir", render:function(v){ return v ? e("button",{type:"button", onClick:function(){ c.d({type:"DP", op:"reabre", id:v}); }, className:BTN_PEQ+"border-border"}, "Reabrir") : "—"; }}]})));
+      // 30/11/2026 (Marcus): Direcionados no padrão da Negociações (TabelaPlanilha escura, com grade, centralizada): uma linha por revendedora (nome, acertos, total); ao abrir, um acerto mostra os pagamentos direto e vários acertos listam-se por data, cada um abre os seus pagamentos. O nome aparece uma vez só.
+      var TPN = {escura:true, grade:true, semMao:true, centro:true, semContagem:true, semLimpar:true};
+      var sv = function(t){ return t==="—" || t==null ? "" : t; };
+      var DIR_ = function(v){ return e("span",{className:"block text-right tabular-nums"}, v===0 || v==null || v==="" ? "" : BKC(v)); };   // valores alinhados à direita
+      var COLS_PAG = [{k:"dh", t:"Data e hora"}, {k:"solic", t:"Solicitou"}, {k:"forma", t:"Modalidade"}, {k:"conta", t:"Conta"}, {k:"valor", t:"Valor solicitado", render:DIR_}, {k:"dirv", t:"Valor direcionado", render:DIR_},
+        {k:"stt", t:"Status", render:function(v){ return e("span",{className:"font-semibold", style:{color:COR_STAT[v]}}, STAT[v]); }}, {k:"quem", t:"Direcionou"},
+        {k:"sit", t:"Situação", render:function(v){ return e("span",{className:"font-semibold", style:{color:COR_SIT[v]}}, v); }}, {k:"resp", t:"Responsável"},
+        {k:"comp", t:"Comprovante", render:function(v, l){ return v ? e("button",{type:"button", onClick:function(ev){ ev.stopPropagation(); setVerComp({nome:l.nome, lista:compsDe(l.x)}); }, className:BTN_CLARO}, compsDe(l.x).length>1 ? "Abrir comprovantes ("+compsDe(l.x).length+")" : "Abrir comprovante") : ""; }},
+        {k:"acao", t:"Ações", render:function(v, l){ return e("span",{className:"inline-flex items-center justify-center gap-1"},
+          l.conf==="Conferir" && e(Botao,{key:"c", principal:true, onClick:function(){ conferirAqui(l.x); }}, "Conferir"),
+          l.conf==="Desfazer" && e("button",{key:"d", type:"button", onClick:function(){ desfazerAqui(l.x); }, title:"Volta este pagamento para a conferência", className:BTN_CLARO}, "Desfazer"),
+          l.reabre && e("button",{key:"r", type:"button", onClick:function(){ c.d({type:"DP", op:"reabre", id:l.reabre}); }, className:BTN_PEQ+"border-border"}, "Reabrir")); }}];
+      var linhasPag = function(q){ return q.pags.map(function(r){ return {id:r.id, dh:r.data+(r.hora && r.hora!=="—" ? " "+r.hora : ""), solic:solicDe(r.x), forma:r.forma, conta:sv(r.conta), valor:r.vn, dirv:r.dirv, stt:r.stt, quem:sv(r.quem), sit:r.sit==="—" ? "" : r.sit, resp:sv(r.com), comp:r.comp==="Ver", conf:r.conf, reabre:r.reabre, nome:r.rev, x:r.x}; }); };
+      var tabPag = function(q){ return e(TabelaPlanilha, Object.assign({}, TPN, {cols:COLS_PAG, linhas:linhasPag(q), chave:"id", semFiltro:true, limite:500})); };
+      // linha fechada: revendedora, quem pediu, horário, cada forma com o seu valor (Pix e link aparecem os dois), total pedido e situação
+      var linhasRev = reps.map(function(q){ var porF = {}, ordF = [], cont = {fila:0, agendamento:0, direcionado:0};
+        q.pags.forEach(function(r){ if(!(r.fg in porF)){ porF[r.fg] = 0; ordF.push(r.fg); } porF[r.fg] = r2(porF[r.fg]+r.vn); cont[r.stt]++; });
+        var sit = q.pags.length===1 ? STAT[q.pags[0].stt] : [cont.fila ? cont.fila+" na fila" : "", cont.agendamento ? cont.agendamento+" encaminhado"+(cont.agendamento>1 ? "s" : "") : "", cont.direcionado ? cont.direcionado+" direcionado"+(cont.direcionado>1 ? "s" : "") : ""].filter(Boolean).join(" · ");
+        return {rid:q.rid, rev:nomePropio(q.nome), solic:unicos(q.pags.map(function(r){ return solicDe(r.x); }).reverse()), hora:(perSol==="hoje" ? "" : dtx(q.ts)+" ")+hm(q.ts), forma:ordF.map(function(f){ return f+" "+BKC(porF[f]); }).join(" + "), total:q.total, sit:sit, cor:cont.fila ? COR_STAT.fila : cont.agendamento ? COR_STAT.agendamento : COR_STAT.direcionado, q:q}; });
+      var COLS_REV = [{k:"rev", t:"Revendedora"}, {k:"solic", t:"Solicitou"}, {k:"hora", t:"Horário"}, {k:"forma", t:"Forma de pagamento"}, {k:"total", t:"Total solicitado", render:DIR_},
+        {k:"sit", t:"Situação", render:function(v, l){ return e("span",{className:"font-semibold", style:{color:l.cor}}, v); }}];
+      var PERIODOS = [["hoje", "Hoje"], ["ontem", "Ontem"], ["7", "Últimos 7 dias"], ["mes", "Este mês"], ["tudo", "Tudo"]];
+      return e(Fragment,null, modalComp, e(BlocoPainel,{titulo:"Solicitações de pagamento", compacto:true, dir:menuMini(PERIODOS, perSol, setPerSol, "Período")}, e(TabelaPlanilha, Object.assign({}, TPN, {cols:COLS_REV, linhas:linhasRev, chave:"rid", limite:50, vazio:"Nenhuma solicitação neste período.", detalhe:function(l){ return tabPag(l.q); }}))));
     })());
 }
 
