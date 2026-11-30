@@ -27,7 +27,7 @@
     },
     {
       "path": "/api/automatico/fotos-dm?antigas=1",
-      "schedule": "*/30 * * * *"
+      "schedule": "5 9 * * *"
     },
     {
       "path": "/api/app-rep/sincronizar",

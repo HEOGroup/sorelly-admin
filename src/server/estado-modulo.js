@@ -9,6 +9,7 @@
 //   4. sorelly.estado_modulo_copia: cópia de todos os módulos uma vez por dia (chamada pela rotina diária), por 30 dias.
 import { consulta, pool } from "./db.js";
 import { aplicar, juntarSemApagar, seqNuncaVolta } from "../apps/montagem/lib/estado-patch.js";
+import { MODULOS_ARQUIVO_FORA, extrairArquivos, gravarArquivos } from "./arquivos-modulo.js";
 
 let pronta = null;
 export function garantirTabelas() {
@@ -42,22 +43,58 @@ function juntar(conteudo, chegou, modo) {
   return novo;
 }
 
+// mesmo conteúdo, qualquer ordem de campos (o jsonb do banco devolve os campos em outra ordem)
+function canonico(v) {
+  if (Array.isArray(v)) return v.map(canonico);
+  if (v && typeof v === "object") { const o = {}; Object.keys(v).sort().forEach((k) => { if (v[k] !== undefined) o[k] = canonico(v[k]); }); return o; }
+  return v;
+}
+const mesmoValor = (a, b) => JSON.stringify(canonico(a === undefined ? null : a)) === JSON.stringify(canonico(b === undefined ? null : b));
+
+// ARQUIVO NÃO VAI PARA O HISTÓRICO (30/11/2026): comprovantes, assinaturas e PDFs em data URL fazem parte do módulo, mas no histórico só fica a marca.
+// Antes cada gravação de um acerto repetia os PDFs no histórico: 11 GB por dia na tabela estado_modulo_log.
+function semArquivos(v) {
+  if (typeof v === "string") return v.length > 2048 && v.startsWith("data:") ? "[arquivo " + v.slice(5, Math.max(5, v.indexOf(";"))) + " · " + v.length + " caracteres]" : v;
+  if (Array.isArray(v)) return v.map(semArquivos);
+  if (v && typeof v === "object") { const o = {}; Object.keys(v).forEach((k) => { o[k] = semArquivos(v[k]); }); return o; }
+  return v;
+}
+
 // grava dentro de uma transação, com a linha do módulo travada. modo = "patch" (tela nova) | "chaves" (tela antiga). Devolve a versão nova.
-export async function gravarModulo(modulo, chegou, modo, por, ajustar) {
+// DESEMPENHO (30/11/2026):
+//   - lê e grava SÓ as chaves que chegaram (antes lia e regravava o módulo inteiro: o aci tem 21 MB). Com `ajustar` (travas de pr e ce) lê o módulo inteiro, porque a trava precisa dele.
+//   - chave que chegou igual ao que está guardado não conta: nada mudou = nada gravado, versão igual e nenhuma linha no histórico.
+//   - módulos de ARQUIVO_FORA (src/server/arquivos-modulo.js): data URL de imagem/PDF vira link /api/arquivo/... e o arquivo vai para anexo_modulo.
+//     As chaves trocadas voltam em `saida.devolver` (a rota manda para a tela, que passa a usar o link).
+export async function gravarModulo(modulo, chegou, modo, por, ajustar, saida) {
   await garantirTabelas();
+  const chaves = Object.keys(chegou);
   const c = await pool().connect();
   try {
     await c.query("begin");
     await c.query("insert into sorelly.estado_modulo (modulo, conteudo, versao, atualizado_por) values ($1, '{}'::jsonb, 0, $2) on conflict (modulo) do nothing", [modulo, por]);
-    const at = await c.query("select conteudo, versao from sorelly.estado_modulo where modulo = $1 for update", [modulo]);
-    const guardado = (at.rows[0] && at.rows[0].conteudo) || {};
+    const at = ajustar
+      ? await c.query("select conteudo as parte, versao from sorelly.estado_modulo where modulo = $1 for update", [modulo])
+      : await c.query("select (select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) from jsonb_each(conteudo) e where e.key = any($2::text[])) as parte, versao from sorelly.estado_modulo where modulo = $1 for update", [modulo, chaves]);
+    const guardado = (at.rows[0] && at.rows[0].parte) || {};
     let novo = juntar(guardado, chegou, modo);
     if (ajustar) novo = ajustar(guardado, novo);
-    const r = await c.query("update sorelly.estado_modulo set conteudo = $2::jsonb, versao = versao + 1, atualizado_por = $3, atualizado_em = now() where modulo = $1 returning versao", [modulo, JSON.stringify(novo), por]);
+    const achados = new Map();
+    if (MODULOS_ARQUIVO_FORA.includes(modulo)) chaves.forEach((k) => {
+      const antes = novo[k], depois = extrairArquivos(antes, achados);
+      if (depois !== antes) { novo[k] = depois; if (saida) (saida.devolver = saida.devolver || {})[k] = depois; }
+    });
+    await gravarArquivos(c, modulo, achados, por);
+    const mudou = {};
+    Object.keys(novo).forEach((k) => { if (novo[k] !== undefined && (!(k in guardado) || !mesmoValor(guardado[k], novo[k]))) mudou[k] = novo[k]; });
+    if (!Object.keys(mudou).length) { await c.query("commit"); return at.rows[0] ? at.rows[0].versao : 0; }
+    const r = await c.query("update sorelly.estado_modulo set conteudo = conteudo || $2::jsonb, versao = versao + 1, atualizado_por = $3, atualizado_em = now() where modulo = $1 returning versao", [modulo, JSON.stringify(mudou), por]);
     const versao = r.rows[0].versao;
-    await c.query("insert into sorelly.estado_modulo_log (modulo, versao, tipo, dados, por) values ($1, $2, $3, $4::jsonb, $5)", [modulo, versao, modo, JSON.stringify(chegou), por]);
+    const registro = {}; Object.keys(mudou).forEach((k) => { registro[k] = semArquivos(k in chegou ? chegou[k] : mudou[k]); });
+    await c.query("insert into sorelly.estado_modulo_log (modulo, versao, tipo, dados, por) values ($1, $2, $3, $4::jsonb, $5)", [modulo, versao, modo, JSON.stringify(registro), por]);
     await c.query("commit");
-    if (Math.random() < 0.005) consulta("delete from sorelly.estado_modulo_log where em < now() - interval '45 days'").catch(() => {});   // limpeza de vez em quando
+    // limpeza de vez em quando, por módulo (usa o índice (modulo, em); a limpeza da tabela inteira por data varria 36 GB)
+    if (Math.random() < 0.005) consulta("delete from sorelly.estado_modulo_log where modulo = $1 and em < now() - interval '45 days'", [modulo]).catch(() => {});
     return versao;
   } catch (e) {
     await c.query("rollback").catch(() => {});
@@ -67,10 +104,35 @@ export async function gravarModulo(modulo, chegou, modo, por, ajustar) {
   }
 }
 
-// cópia diária de todos os módulos (idempotente: uma por dia). Chamada pela rotina diária (automatico-dia.js).
+// LEITURA POR DIFERENÇA (30/11/2026): a tela que já tem a versão `desde` recebe só as chaves que mudaram depois dela (antes recebia o módulo inteiro, até 21 MB).
+// As chaves mudadas saem do histórico (estado_modulo_log). Se faltar alguma versão no histórico (robô que grava direto, limpeza, salto grande),
+// devolve null e quem chamou manda o módulo inteiro, como antes. `versao` é a versão atual do módulo, lida antes.
+export async function diferencaModulo(modulo, desde, versao) {
+  if (!(desde > 0) || !(versao > desde) || versao - desde > 500) return null;
+  const h = await consulta(
+    `select count(distinct l.versao)::int as n, coalesce(array_agg(distinct k) filter (where k is not null), '{}') as chaves
+       from sorelly.estado_modulo_log l
+       left join lateral jsonb_object_keys(case when jsonb_typeof(l.dados) = 'object' then l.dados else '{}'::jsonb end) k on true
+      where l.modulo = $1 and l.versao > $2 and l.versao <= $3`, [modulo, desde, versao]);
+  const x = h.rows[0];
+  if (!x || x.n !== versao - desde) return null;
+  if (!x.chaves.length) return { versao, conteudo: {}, parcial: true };
+  const r = await consulta("select (select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) from jsonb_each(conteudo) e where e.key = any($2::text[])) as parte from sorelly.estado_modulo where modulo = $1", [modulo, x.chaves]);
+  if (!r.rows[0]) return null;
+  // devolve a versão das chaves calculadas (não a do momento da leitura): se alguém gravou no meio, a próxima leitura traz o resto
+  return { versao, conteudo: r.rows[0].parte || {}, parcial: true };
+}
+
+// cópia diária dos módulos (idempotente: uma por dia). Chamada pela rotina diária (automatico-dia.js).
+// 30/11/2026: copia só o módulo que mudou desde a última cópia e nunca as cópias de segurança guardadas como módulo (*_bkp*, *_antes*): antes eram ~50 MB por dia, 30 dias.
 export async function copiaDiaria(dia) {
   await garantirTabelas();
-  const r = await consulta("insert into sorelly.estado_modulo_copia (dia, modulo, versao, conteudo) select $1::date, modulo, versao, conteudo from sorelly.estado_modulo on conflict do nothing", [dia]);
+  const r = await consulta(
+    `insert into sorelly.estado_modulo_copia (dia, modulo, versao, conteudo)
+     select $1::date, m.modulo, m.versao, m.conteudo from sorelly.estado_modulo m
+      where m.modulo not like '%\\_bkp%' and m.modulo not like '%\\_antes%'
+        and m.versao is distinct from (select c.versao from sorelly.estado_modulo_copia c where c.modulo = m.modulo order by c.dia desc limit 1)
+     on conflict do nothing`, [dia]);
   await consulta("delete from sorelly.estado_modulo_copia where dia < $1::date - 30", [dia]);
   return { modulos: r.rowCount ?? r.affectedRows ?? 0 };
 }

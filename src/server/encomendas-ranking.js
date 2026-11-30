@@ -69,9 +69,10 @@ export async function vendasDoApp(cods, nomes) {   // exportada em 24/11/2026: a
     const porFone = new Map(), porNome = new Map();
     const guarda = (m, k, id) => { if (!k) return; const a = m.get(k) || m.set(k, new Set()).get(k); a.add(id); };
     dados.forEach((u) => { guarda(porFone, fim8(u.telefone), u.id); guarda(porNome, chaveNome(u.nome), u.id); });
-    const idDe = {};
+    const idDe = {}, cadastro = new Map();
+    lista.forEach((x) => { if (!cadastro.has(x.aam_codigo)) cadastro.set(x.aam_codigo, x); });   // 30/11/2026: mapa (antes um find na lista para cada código)
     cods.forEach((c) => {
-      const p = lista.find((x) => x.aam_codigo === c) || {};
+      const p = cadastro.get(c) || {};
       const ids = new Set();
       [fim8(p.aam_celular), fim8(p.aam_whatsapp)].filter(Boolean).forEach((f) => (porFone.get(f) || []).forEach((id) => ids.add(id)));
       let id = ids.size === 1 ? [...ids][0] : undefined;
@@ -87,7 +88,7 @@ export async function vendasDoApp(cods, nomes) {   // exportada em 24/11/2026: a
 }
 
 const G = globalThis;
-const TTL = 60 * 1000;   // tempo real: a tela pede de novo a cada minuto
+const TTL = 10 * 60 * 1000;   // 30/11/2026: 10 minutos (era 1). As vendas (venda_composicao) só mudam a cada carga dos brindes, de 20 em 20 minutos; ?forcar refaz na hora
 const LIMITE = 200;   // quantas posições a tela mostra
 const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
@@ -102,11 +103,20 @@ function mesesAtras(iso, n) {
   return t.getUTCFullYear() + "-" + String(t.getUTCMonth() + 1).padStart(2, "0") + "-" + String(Math.min(d, ult)).padStart(2, "0");
 }
 
-async function classificar(ini, fim) {
-  const r = await consulta(`select cliente, to_char(coalesce(faturada, emissao), 'YYYY-MM-DD') as dia, vendedor, (venda_dm - (brinde + troca + indicacao + premiacao + outros)) as liq, case when (venda_dm - (brinde + troca + indicacao + premiacao + outros)) > 0.005 then coalesce(acerto_dm, 0) else 0 end as ace
-    from sorelly.venda_composicao where coalesce(faturada, emissao) between $1 and $2`, [ini, fim]);
+// 30/11/2026 (desempenho): antes cada janela (3 meses, 3 meses do mês anterior e cada mês do ano: até 14) era uma leitura inteira da venda_composicao.
+// Agora UMA leitura, já somada por revendedora e dia (sem o Leilão, vendedor EK), cobre o período todo; cada janela é recortada aqui pelo dia.
+// As janelas de 3 meses vão de um dia qualquer a outro, então a soma é por DIA (por mês não daria). Mesmas regras de antes.
+async function vendasPorDia(ini, fim) {
+  const r = await consulta(`select cliente, to_char(coalesce(faturada, emissao), 'YYYY-MM-DD') as dia,
+      sum(venda_dm - (brinde + troca + indicacao + premiacao + outros)) as liq,
+      sum(case when (venda_dm - (brinde + troca + indicacao + premiacao + outros)) > 0.005 then coalesce(acerto_dm, 0) else 0 end) as ace
+    from sorelly.venda_composicao where coalesce(faturada, emissao) between $1 and $2 and vendedor is distinct from 'EK'
+    group by 1, 2`, [ini, fim]);
+  return r.rows.map((x) => ({ cliente: x.cliente, dia: x.dia, liq: Number(x.liq), ace: Number(x.ace) }));
+}
+function classificar(linhas, ini, fim) {
   const por = new Map();
-  r.rows.forEach((x) => { if (x.vendedor === "EK") return; const m = por.get(x.cliente) || por.set(x.cliente, new Map()).get(x.cliente); const a = m.get(x.dia) || [0, 0]; m.set(x.dia, [a[0] + Number(x.liq), a[1] + Number(x.ace)]); });
+  linhas.forEach((x) => { if (x.dia < ini || x.dia > fim) return; const m = por.get(x.cliente) || por.set(x.cliente, new Map()).get(x.cliente); const a = m.get(x.dia) || [0, 0]; m.set(x.dia, [a[0] + x.liq, a[1] + x.ace]); });
   const lista = [];
   por.forEach((m, cod) => {
     const dias = [...m].filter(([, v]) => v[0] > 0.005).sort().map(([d, v]) => [d, v[0], v[1]]);
@@ -127,9 +137,17 @@ function mesesDoAno(hoje) {
 
 export async function rankingGeral({ forcar = false } = {}) {
   if (!forcar && G.__sorellyRanking && Date.now() - G.__sorellyRanking.em < TTL) return G.__sorellyRanking.dados;
+  // chamadas juntas esperam a mesma conta (30/11/2026)
+  if (G.__sorellyRankingPend) return G.__sorellyRankingPend;
+  const p = montarRanking();
+  G.__sorellyRankingPend = p;
+  try { return await p; } finally { if (G.__sorellyRankingPend === p) G.__sorellyRankingPend = null; }
+}
+async function montarRanking() {
   const fim = hojeSP(), ini = mesesAtras(fim, 3), fimAntes = mesesAtras(fim, 1), iniAntes = mesesAtras(fim, 4);
-  const mesesJanela = mesesDoAno(fim);
-  const [agora, antes, base, porMes, agenda] = await Promise.all([classificar(ini, fim), classificar(iniAntes, fimAntes), listaRevendedoras(), Promise.all(mesesJanela.map((m) => classificar(m.ini, m.fim))), listaAgenda().catch(() => null)]);
+  const mesesJanela = mesesDoAno(fim), desde = [iniAntes, mesesJanela[0].ini].sort()[0];
+  const [linhas, base, agenda] = await Promise.all([vendasPorDia(desde, fim), listaRevendedoras(), listaAgenda().catch(() => null)]);
+  const agora = classificar(linhas, ini, fim), antes = classificar(linhas, iniAntes, fimAntes), porMes = mesesJanela.map((m) => classificar(linhas, m.ini, m.fim));
   const posAntes = new Map(antes.map((x) => [x.cod, x.pos]));
   const topo = agora.slice(0, LIMITE), porCod = new Map(base.itens.map((i) => [i.cod, i]));
   const topoMes = porMes.map((l) => l.slice(0, 100)), vendaMes = porMes.map((l) => new Map(l.map((x) => [x.cod, x.total])));
@@ -137,6 +155,7 @@ export async function rankingGeral({ forcar = false } = {}) {
   const n = mesesJanela.length, tres = porMes.slice(Math.max(0, n - 4), n - 1), somaAc = new Map();
   tres.forEach((l) => l.forEach((x) => somaAc.set(x.cod, (somaAc.get(x.cod) || 0) + x.acerto)));
   const top50 = [...somaAc].sort((a, b) => b[1] - a[1]).slice(0, 50), atualMes = new Map(porMes[n - 1].map((x) => [x.cod, x]));
+  const tresPorCod = tres.map((l) => new Map(l.map((x) => [x.cod, x])));   // cada cod aparece uma vez por janela (classificar agrupa por revendedora)
   const top10Ac = [...porMes[n - 1]].filter((x) => x.acerto > 0).sort((a, b) => b.acerto - a.acerto || b.total - a.total).slice(0, 10);
   const faltam = [...new Set(topo.concat(...topoMes, top50.map(([cod]) => ({ cod })), top10Ac).filter((x) => !porCod.has(x.cod)).filter((x) => !porCod.has(x.cod)).map((x) => x.cod))], nomes = new Map();
   for (let i = 0; i < faltam.length; i += 100) {   // quem não tem condicional aberto: nome direto do cadastro
@@ -153,7 +172,7 @@ export async function rankingGeral({ forcar = false } = {}) {
   const meses3 = mesesJanela.slice(Math.max(0, n - 4), n - 1).map((m) => m.ym);
   const codsApp = [...new Set(top50.map(([c]) => c).concat(top10Ac.map((x) => x.cod)))];
   const noApp = await vendasDoApp(codsApp, new Map(codsApp.map((c) => [c, nomeDe(c)])));
-  const rankAcerto = { meses: meses3, mesAtual: mesesJanela[n - 1].ym, itens: top50.map(([cod, ac], i) => { const a = atualMes.get(cod), por = tres.map((l) => l.find((x) => x.cod === cod)); return { pos: i + 1, cod, vendaApp: noApp[cod] === undefined ? null : noApp[cod], rep: porCod.get(cod) ? porCod.get(cod).representante : "", mm: por.map((x) => (x ? [x.total, x.acerto] : [0, 0])), nome: nomeDe(cod), acerto: r2(ac), fezMes: !!a, acertoMes: a ? a.acerto : 0, dataMes: a ? a.ultimo : "", previsao: a ? "" : (prev.get(cod) || "") }; }) };
+  const rankAcerto = { meses: meses3, mesAtual: mesesJanela[n - 1].ym, itens: top50.map(([cod, ac], i) => { const a = atualMes.get(cod), por = tresPorCod.map((m) => m.get(cod)); return { pos: i + 1, cod, vendaApp: noApp[cod] === undefined ? null : noApp[cod], rep: porCod.get(cod) ? porCod.get(cod).representante : "", mm: por.map((x) => (x ? [x.total, x.acerto] : [0, 0])), nome: nomeDe(cod), acerto: r2(ac), fezMes: !!a, acertoMes: a ? a.acerto : 0, dataMes: a ? a.ultimo : "", previsao: a ? "" : (prev.get(cod) || "") }; }) };
   // PREMIAÇÃO DO MÊS: as 10 maiores somas de acerto do mês atual (desempate pelo maior valor de venda)
   const premiacao = { ym: mesesJanela[n - 1].ym, ate: mesesJanela[n - 1].fim, itens: top10Ac.map((x, i) => ({ pos: i + 1, cod: x.cod, nome: nomeDe(x.cod), rep: porCod.get(x.cod) ? porCod.get(x.cod).representante : "", acerto: x.acerto, venda: x.total })) };
   const dados = { pronto: true, meses, rankAcerto, premiacao, appErro: Object.keys(noApp).length ? "" : (G.__rankAppErro || "sem retorno do app"), geradoEm: new Date().toISOString(), janela: { ini, fim }, janelaAntes: { ini: iniAntes, fim: fimAntes }, limite: LIMITE, corte100: agora[99] ? agora[99].total : 0, corte150: agora[149] ? agora[149].total : 0, itens };

@@ -97,10 +97,3 @@ export async function sincronizarBipadoDevMaster({ simular = false } = {}) {
   globalThis.__kitsDmUltima = r;
   return r;
 }
-
-// relógio do servidor: a cada 10 minutos, só com KITS_NOVOS_DEVMASTER=1
-export function agendarBipadoDevMaster() {
-  if (process.env.KITS_NOVOS_DEVMASTER !== "1" || globalThis.__kitsDmRelogio) return;
-  globalThis.__kitsDmRelogio = setInterval(() => { sincronizarBipadoDevMaster().catch((e) => console.error("[kits-devmaster]", e)); }, 600000);
-  setTimeout(() => sincronizarBipadoDevMaster().catch(() => {}), 15000);
-}

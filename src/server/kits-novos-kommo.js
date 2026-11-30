@@ -2,16 +2,27 @@
 // (módulo kndados), como o admin antigo fazia ao aprovar (ReviewKommoLead → CriarKitNovoDeLead). As regras ficam em kits-novos-kommo-regras.js.
 // SÓ LÊ a Kommo (nunca escreve nela). Grava no kndados com gravarModulo (transação com o módulo travado + registro em estado_modulo_log).
 //
-// Quando roda: agendador da Vercel (vercel.json, a cada 2 minutos, rota /api/kommo/kits-novos) e, no servidor local, o relógio do instrumentation.js.
+// Quando roda: agendador da Vercel (vercel.json, a cada 2 minutos, rota /api/kommo/kits-novos) e a tela dos Kits novos (?rodar=1). O relógio do instrumentation.js saiu em 30/11/2026.
 // Liga só com KITS_NOVOS_KOMMO=1 e KOMMO_API_URL + KOMMO_ACCESS_TOKEN (o .env de desenvolvimento aponta para o banco de produção).
-// Onde parou fica no módulo knkommo (chave "estado": cursor = segundos da Kommo). Sem cursor, começa 2 horas antes; a carga do que veio antes
+// Onde parou fica em sorelly.cache_servidor (chave "sinc:kommo", toda rodada) e no módulo knkommo (chave "estado", só quando muda): cursor = segundos da Kommo. Sem cursor, começa 2 horas antes; a carga do que veio antes
 // é o script scripts/kits-novos-kommo-carga.mjs (mostra o relatório e só grava com --aplicar).
 import { kommoGet, kommoLigada } from "./kommo.js";
 import { lerModulo } from "./app-rep/base.js";
 import { gravarModulo } from "./estado-modulo.js";
+import { gravarCache, lerCache, mesmoValor } from "./cache-servidor.js";
 import { KOMMO, aplicarEventos, classificarEvento } from "./kits-novos-kommo-regras.js";
 
 export function kommoKitsLigado() { return kommoLigada() && process.env.KITS_NOVOS_KOMMO === "1"; }
+
+// onde parou ({cursor, em, ultima}): a linha do sorelly.cache_servidor, gravada a cada rodada (30/11/2026); sem ela (ou mais velha), o knkommo.estado de antes
+const CHAVE_KOMMO = "sinc:kommo";
+export async function estadoKommo() {
+  const [c, m] = await Promise.all([lerCache(CHAVE_KOMMO).catch(() => null), lerModulo("knkommo").then((x) => x.estado || null)]);
+  const v = c && c.valor && c.valor.em ? c.valor : null;
+  if (!v) return m;
+  if (!m || !m.em) return v;
+  return Date.parse(v.em) >= Date.parse(m.em) ? v : m;
+}
 
 async function lista(rota, chave) {
   const r = await kommoGet(rota);
@@ -67,7 +78,7 @@ export async function sincronizarKommoKitsNovos({ desde, ate: ateIn, simular = f
   if (rodando) { r.erros.push("Já está rodando."); return r; }
   rodando = true;
   try {
-    const st = (await lerModulo("knkommo")).estado || {};
+    const st = (await estadoKommo()) || {};
     const ate = ateIn || Math.floor(Date.now() / 1000);
     const de = desde || st.cursor || ate - 7200;
     Object.assign(r, { de, ate });
@@ -96,7 +107,11 @@ export async function sincronizarKommoKitsNovos({ desde, ate: ateIn, simular = f
     if (!simular) {
       // guarda onde parou com 2 minutos de folga (evento que a Kommo registra atrasado entra na próxima; repetir um evento não muda nada)
       const cursor = Math.max(de, ate - 120);
-      await gravarModulo("knkommo", { estado: { cursor, em: r.em, ultima: { eventos: r.eventos, criados: r.criados || 0, liberados: r.liberados || 0, vinculados: r.vinculados || 0, desfeitos: r.desfeitos || 0, erros: r.erros } } }, "chaves", "kommo");
+      const estado = { cursor, em: r.em, ultima: { eventos: r.eventos, criados: r.criados || 0, liberados: r.liberados || 0, vinculados: r.vinculados || 0, desfeitos: r.desfeitos || 0, erros: r.erros } };
+      // 30/11/2026 (desempenho): a rodada a cada 2 minutos regravava o knkommo SEMPRE (versão nova + linha no histórico), mesmo sem evento nenhum.
+      // Agora o cursor e a hora de TODA rodada ficam em sorelly.cache_servidor; o knkommo só é gravado quando houve evento ou o resumo mudou.
+      const noCache = await gravarCache(CHAVE_KOMMO, estado).then(() => true, () => false);   // sem o cache (falha), o cursor vai para o knkommo como antes
+      if (!noCache || r.eventos > 0 || !mesmoValor(st.ultima, estado.ultima)) await gravarModulo("knkommo", { estado }, "chaves", "kommo");
     }
   } catch (e) {
     r.erros.push(e.message);
@@ -107,10 +122,3 @@ export async function sincronizarKommoKitsNovos({ desde, ate: ateIn, simular = f
   return r;
 }
 export function ultimaKommoKits() { return globalThis.__kommoKitsUltima || null; }
-
-// relógio do servidor local (instrumentation.js): a cada 2 minutos, só com KITS_NOVOS_KOMMO=1
-export function agendarKommoKitsNovos() {
-  if (!kommoKitsLigado() || globalThis.__kommoKitsRelogio) return;
-  globalThis.__kommoKitsRelogio = setInterval(() => { sincronizarKommoKitsNovos().catch((e) => console.error("[kommo-kits]", e)); }, 120000);
-  setTimeout(() => sincronizarKommoKitsNovos().catch(() => {}), 8000);
-}

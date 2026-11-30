@@ -33,7 +33,6 @@ export async function respostaItensRep(modulo, desde, repCod) {
   const nomes = (await Promise.all(cods.map((c) => nomeDaRep(c)))).map(sem).filter(Boolean);
   const v = await versaoItens(modulo);
   const parcial = desde !== undefined && desde > 0 && desde <= v;
-  const seq = "($3::bigint is null or seq > $3::bigint or atualizado_em > now() - interval '1 minute')";   // $3 vazio = leitura completa
   const meu = `(valor->>'repCod' = any($1::text[]) or (coalesce(valor->>'repCod', '') = '' and cardinality($2::text[]) > 0 and lower(valor->>'rep') = any($2::text[])))`;
   const ids = (pref) => `(select substr(chave, ${pref.length + 1}) from sorelly.estado_item where modulo = $4 and left(chave, ${pref.length}) = '${pref}' and ${meu})`;
   const filtro = modulo === "rpo"
@@ -44,7 +43,13 @@ export async function respostaItensRep(modulo, desde, repCod) {
        or (left(chave,3) in ('km_','gv_') and valor->>'repCod' = any($1::text[]))`;
   const params = [cods, nomes, parcial ? desde : null, modulo];
   const lapides = modulo === "rpo" ? "left(chave,2) in ('l_','k_')" : "left(chave,2) = 'a_'";   // lápide não tem dono escrito: desce só a marca {_apagado}, sem dado nenhum
-  const r = await consulta(`select chave, case when valor->>'_apagado' = 'true' then '{"_apagado":true}'::jsonb else valor end as valor, seq from sorelly.estado_item where modulo = $4 and ${seq} and ((${filtro}) or (valor->>'_apagado' = 'true' and ${lapides}))`, params);
+  // 30/11/2026 (desempenho): a leitura parcial era "seq > desde OU mudou no último minuto" numa condição só, que não usava índice. Agora são duas partes
+  // que não se repetem (seq > desde; seq <= desde e mudou no último minuto), cada uma pelo seu índice. $3 vazio = leitura completa. Mesmo resultado.
+  const parte = (seq) => `select chave, case when valor->>'_apagado' = 'true' then '{"_apagado":true}'::jsonb else valor end as valor, seq from sorelly.estado_item where modulo = $4 and ${seq} and ((${filtro}) or (valor->>'_apagado' = 'true' and ${lapides}))`;
+  const sql = parcial
+    ? parte("seq > $3::bigint") + " union all " + parte("seq <= $3::bigint and atualizado_em > now() - interval '1 minute'")
+    : parte("$3::bigint is null");
+  const r = await consulta(sql, params);
   const conteudo = {}; let versao = desde || 0;
   // Mais de um cadastro: a tela dela compara o NOME ("Thalita Torazzi") para achar listagem, atendimento e kit dela. Os de CU e CV vêm com o nome do cadastro deles ("Thalita - SC"),
   // então entregam para ela com o nome principal (só na resposta; o banco não muda aqui). Sem isso o servidor mandava e a tela escondia.
@@ -62,7 +67,13 @@ export async function respostaItensRep(modulo, desde, repCod) {
 // (o percentual dela, o km e os pagamentos lançados para ela). Nunca o percentual nem o pagamento de outra representante.
 const GERAIS_COMIS = ["pctPadrao", "ciclos", "corteHora", "corteDias", "kitNovo", "kitNovoExpo", "reposicao", "exigirProm", "kmPorLitro", "fixoV", "v2", "gasolinaPR", "gasolina", "termos"];
 export async function respostaComisRep(desde, repCod) {
-  const r = await consulta("select conteudo, versao from sorelly.estado_modulo where modulo = 'comis'");
+  // 30/11/2026 (desempenho): primeiro só a versão; o conteúdo só é lido quando mudou, e só as chaves que a representante pode ver
+  if (desde !== undefined) {
+    const v = await consulta("select versao from sorelly.estado_modulo where modulo = 'comis'");
+    const vv = v.rows[0] ? Number(v.rows[0].versao) : 0;
+    if (vv > 0 && vv === desde) return { modulo: "comis", versao: vv, igual: true };
+  }
+  const r = await consulta("select (select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) from jsonb_each(conteudo) e where e.key = any($1::text[])) as conteudo, versao from sorelly.estado_modulo where modulo = 'comis'", [GERAIS_COMIS.concat(["reps", "fech"])]);
   const l = r.rows[0], versao = l ? Number(l.versao) : 0;
   if (desde !== undefined && versao > 0 && versao === desde) return { modulo: "comis", versao, igual: true };
   const c = (l && l.conteudo) || {}, conteudo = {};
