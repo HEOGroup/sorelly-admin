@@ -3,6 +3,12 @@
 Uma linha por decisão, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema é como é e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisão nova entra aqui no mesmo dia. O que virou regra de tela também está em `design/PADRAO-VISUAL.md`; regras de negócio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 30/11/2026 (conta com código no nome, versão 0.21.306)
+
+Lucas (30/11/2026: "PF · Marcus M2 · Itaú preciso que fique assim"; "não mude nada de regra"):
+- A conta "Itaú Black M2" (Pix das revendedoras recebidos na conta do Marco, lançados no bloco Marcus) aparecia como "PF · Marcus · Itaú", igual a outra conta Itaú.
+- `contaLabel` (`pages/FinFamiliar.js`): nome de conta que termina em letra maiúscula + 1 ou 2 números (ex.: M2) leva o código depois da pessoa. Resto da regra de 22/11/2026 igual; conta sem código não muda.
+
 ## 30/11/2026 (link direto abre a tela e Nova revendedora mais baixa, versão 0.21.304)
 
 Leonardo (30/11/2026: "Ele abre e volta para tela inicial", link de Kits novos na Vercel):

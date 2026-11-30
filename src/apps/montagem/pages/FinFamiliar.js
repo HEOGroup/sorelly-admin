@@ -54,7 +54,9 @@ var contaLabel = function(ff, id){ var c = ff.contasBanc.find(function(x){ retur
   if(/^a definir$/i.test(banco)) banco = "";
   if(!dono){ if(/itaú black|itau black/i.test(c.banco+" "+c.nome)) return junta(["Casa", cartao, banco]); if(cartao) return junta(["Cartão", banco, (String(c.nome).match(/\b(\d{2})\b/) || [])[1]]); return nomePropio(String(c.nome).replace(/^Conta\s+/i, "")); }
   var prefixo = ehCasa(dono.id) || dono.id==="familia" ? "Casa" : dono.id==="sorelly" ? "Sorelly" : "PF";
-  return junta([prefixo, prefixo==="PF" ? nomePropio(dono.nome) : "", cartao, banco]) || nomePropio(c.nome); };
+  // CÓDIGO NO FIM DO NOME (Lucas, 30/11/2026: "PF · Marcus M2 · Itaú"): nome da conta que termina em letra + número (ex.: "Itaú Black M2") leva o código junto da pessoa
+  var cod = (String(c.nome || "").match(/\s([A-Z]\d{1,2})$/) || [])[1];
+  return junta([prefixo, prefixo==="PF" ? nomePropio(dono.nome)+(cod ? " "+cod : "") : "", cartao, banco]) || nomePropio(c.nome); };
 // LISTA DE CONTA PAGADORA (Marcus, 22/11/2026): só as contas da família (sócios e Casa), ativas, cada conta UMA vez; as contas de prestadores ficam no cadastro de prestadores
 var contasPagadoras = function(ff){ var vistos = {}, out = []; ff.contasBanc.forEach(function(b){ if(!b.ativo || b.prestadorId) return; var n = contaLabel(ff, b.id); if(!n || vistos[n]) return; vistos[n] = 1; out.push(b); }); return out; };
 var corPessoa = function(ff, id){ var p = ff.personas.find(function(x){ return x.id===id; }); return p ? p.cor : "#EC4899"; };

@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.306", data:"2026-11-30", titulo:"Conta com código no nome: PF · Marcus M2 · Itaú", itens:[
+    {tipo:"melhoria", area:"Financeiro › Família › PIX revendedoras", txt:"Conta da família cujo nome termina em letra + número (ex.: \"Itaú Black M2\") mostra o código junto da pessoa na lista Conta que recebeu: \"PF · Marcus M2 · Itaú\". As outras contas não mudam."},
+ ]},
  {v:"0.21.305", data:"2026-11-30", titulo:"Painel de compras: coluna Solicitada estoque", itens:[
   {tipo:"melhoria", area:"Materiais e estoque → Painel de compras", txt:"Coluna nova Solicitada estoque, antes da 1 · Solicitada: as compras pedidas pelo Estoque de material (Pedir compra) ficam nela; as pedidas pelos setores continuam na 1. Mesmas ações; ao aprovar, segue para 2 · Definição do CNPJ."}
  ]},
