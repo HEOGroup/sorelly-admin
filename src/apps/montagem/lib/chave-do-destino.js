@@ -83,7 +83,7 @@ function chavesDoDestinoBase(s, d){
   var mine = palavras(d.nome); if(!mine.length) return out;
   var casa = function(nome){ var o = palavras(nome); return o.length && mine.every(function(w){ return o.indexOf(w)>=0; }); };
   var cch = Object.assign({}, cp.chaves || {});
-  extrasSeed().forEach(function(x){ var cur = cch[x[0]] || {}; cch[x[0]] = Object.assign({}, cur, {nome:x[2] || cur.nome, banco:x[3] || cur.banco, favorecido:x[7] || cur.favorecido || ""}, cur.chave ? {} : {chaveTipo:x[5], chave:x[6]}); });   // arquivo local completa o que o estado salvo ainda não tem
+  extrasSeed().forEach(function(x){ var cur = cch[x[0]] || {}; cch[x[0]] = Object.assign({}, cur, {nome:x[2] || cur.nome, banco:x[3] || cur.banco, favorecido:cur.favorecido || x[7] || ""}, cur.chave ? {} : {chaveTipo:x[5], chave:x[6]}); });   // arquivo local completa o que o estado salvo ainda não tem
   Object.keys(cch).forEach(function(id){ var x = cch[id]; if(x && x.chave && casa(x.nome)) out.push({folha:x.folha || "", banco:x.banco || "", fav:x.favorecido || "", chave:String(x.chave).trim(), tipo:x.chaveTipo || tipoDe(x.chave), regra:x.regra || ""}); });   // 26/11/2026: fornecedor pode ter "folha" (numerário) e "regra" (fixa até segunda ordem)
   Object.keys(cp.func||{}).forEach(function(n){ var x = cp.func[n]; if(x && x.chave && casa(n)) out.push({folha:"", banco:x.banco || "", fav:"", chave:String(x.chave).trim(), tipo:x.chaveTipo || tipoDe(x.chave)}); });
   if(!out.length && (d.tipo==="FORNECEDOR" || d.tipo==="PRESTADOR")){   // nome escrito diferente ("Mega Sul" x "MegaSul")

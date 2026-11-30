@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.289", data:"2026-11-30", titulo:"Direcionar: opção do fornecedor com favorecido e forma da DevMaster", itens:[
+    {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"A opção do fornecedor mostra fornecedor, favorecido e a forma da DevMaster em campo próprio (ex.: Pontual · favorecido Nisis Joias Ltda · forma DevMaster: Pix - Banho). Fornecedor sem chave Pix cadastrada avisa o Financeiro antes de confirmar. O favorecido do cadastro salvo vale sobre o arquivo local de chaves."}
+ ]},
  {v:"0.21.288", data:"2026-11-30", titulo:"Direcionar: Pix confirmado abate o saldo, fornecedores em 15 dias", itens:[
     {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Pix de fornecedor direcionado já entra Confirmado e abate o saldo; com o comprovante vira Pago sozinho; o Financeiro pode retirar a confirmação (volta só o valor, histórico guardado). Painel de fornecedores: vencidos em aberto e vencimentos até 15 dias. Pagamentos do mesmo acerto somam em Falta pagar e A direcionar; o Pix mostra a conta da maquininha como orientação. Conta da Pontual escrita como conta DevMaster: Pix - Banho."}
  ]},

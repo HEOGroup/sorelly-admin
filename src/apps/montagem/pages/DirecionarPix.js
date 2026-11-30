@@ -14,6 +14,7 @@ import { BarraTabela, CelulaBarra, CampoMini } from "@/apps/montagem/components/
 import { setBaixas, setClasse, setLancamentos, setPf, filtrar } from "@/apps/montagem/domain/contas-empresa";
 import { TIPOS_DESTINO, direcionado, faltaDe, hojeIsoCp, numerarioDoDestino } from "@/apps/montagem/domain/controle-pagamentos";
 import { sugerir, LIMITE_ALTO_PADRAO } from "@/apps/montagem/domain/direcionar-pix";
+import { chavesDoDestino } from "@/apps/montagem/lib/chave-do-destino";
 import { PedidosKit } from "@/apps/montagem/pages/dp/PedidosKit";
 import { menuMini } from "@/apps/montagem/pages/ContasReceberLista";
 import { pagamentosDaProducao, hojeSP as hojeProd } from "@/apps/montagem/domain/producao";
@@ -172,7 +173,8 @@ function AbaDirecionar(){
   var hojeDir = r2(feitos.filter(function(x){ return (x.confirmadoEm||0) > new Date().setHours(0, 0, 0, 0); }).reduce(function(t, x){ return t+x.valor; }, 0));
   var destinoDe = function(id){ return cp.destinos.filter(function(d){ return d.id===id; })[0] || {nome:"(removido)", tipo:"CNPJ"}; };
   var escritaDm = function(d){ var nu = numerarioDoDestino(d); if(nu) return nu.nome; return d && d.tipo==="FORNECEDOR" && /^Pontual/i.test(d.nome || "") ? "PIX - BANHO" : ""; };   // como a DevMaster escreve este destino (a forma PIX - BANHO baixa em CAIXA PIX PONTUAL): a funcionária precisa dessa palavra para lançar o acerto lá
-  var comDica = function(txt, d){ var w = escritaDm(d); return w ? txt+" · conta DevMaster: "+w : txt; };   // 30/11/2026: "Pontual" é o fornecedor; "Pix - Banho" é só a forma de pagamento da DevMaster, não outro fornecedor
+  // 30/11/2026 (Marcus): a opção do fornecedor diz FORNECEDOR · FAVORECIDO · FORMA da DevMaster (campo próprio); sem chave Pix cadastrada, avisa o Financeiro antes de confirmar
+  var comDica = function(txt, d){ var w = escritaDm(d), ch = d && d.tipo==="FORNECEDOR" ? (chavesDoDestino(s, d)[0] || null) : null, fav = ch && ch.fav ? " · favorecido "+ch.fav : (d && d.tipo==="FORNECEDOR" && !/^Pontual/i.test(d.nome||"") && !ch ? " · sem chave Pix cadastrada" : ""); return txt+fav+(w ? " · forma DevMaster: "+w : ""); };   // 30/11/2026: "Pontual" é o fornecedor; "Pix - Banho" é só a forma de pagamento da DevMaster, não outro fornecedor
   var optDest = [["", "Escolha para quem enviar"]]; Object.keys(TIPOS_DESTINO).forEach(function(t){ cp.destinos.filter(function(d){ return d.ativo && d.tipo===t; }).forEach(function(d){ optDest.push([d.id, comDica(rotuloDestino(d, ""), d)]); }); });
   // fornecedores: o que FALTA para fechar o mês atual e a data limite (planilha, aba RESUMO MÊS; Marcus 24/10/2026). Clicar adiciona o fornecedor como destino.
   var limForn = limiteFornecedor();   // vencidos + até hoje+15 dias (inclusive)
