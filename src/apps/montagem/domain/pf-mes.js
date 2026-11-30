@@ -62,12 +62,12 @@ function fornecedoresDoMesPf(pf, cp, todos, ateDias){
 var semAcento = function(t){ return String(t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[()]/g, " ").replace(/s+/g, " ").trim(); };
 function prestadoresAbertosPf(pf, cp){
   if(!pf || !pf.fornecedores || !pf.pedidos) return [];
-  var atual = mesAtual(), desde = mesMais(atual, -3), out = [];
+  var atual = mesAtual(), desde = mesMais(atual, -3), corte = limiteFornecedor(), out = [];
   pf.fornecedores.forEach(function(f){
     if(!ehPrestador(f)) return;
     var falta = 0, ate = "";
     janelasDoForn(pf, f.id).forEach(function(j){
-      if(j.mes>atual || j.mes<desde) return;
+      if(j.limite>corte || j.mes<desde) return;   // 30/11/2026 (Lucas: "por que não aparece o Madalosso?"): mesmo corte dos fornecedores, vencidos + até hoje+15 dias; antes parava no fim do mês atual e a parcela de 07/12 do Madalosso (prestador) sumia
       var fl = Math.max(0, j.total-Math.min(pagoJanela(pf, j.chave), j.total)); if(!(fl>0.005)) return;
       falta += fl; if(!ate || j.limite<ate) ate = j.limite;
     });

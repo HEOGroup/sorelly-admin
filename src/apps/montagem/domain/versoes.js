@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.299", data:"2026-11-30", titulo:"Direcionar: prestadores com conta até hoje + 15 dias", itens:[
+  {tipo:"correção", area:"Financeiro → Pagamentos → Direcionar", txt:"O grupo Prestador do menu da conta parava no fim do mês atual: em 30/11 ficou vazio, e o Madalosso (R$ 9.844,40, vence 07/12) não aparecia. Agora usa o mesmo corte dos fornecedores: vencidos + até hoje + 15 dias. Depois disso, eles ficam em Adiantar próximo mês."},
+ ]},
  {v:"0.21.298", data:"2026-11-30", titulo:"Direcionar: adiantar fornecedor ou prestador do próximo mês", itens:[
   {tipo:"novo", area:"Financeiro → Pagamentos → Direcionar", txt:"No menu da conta (Pix) entrou o grupo Adiantar próximo mês: fornecedores e prestadores de serviço com saldo em aberto numa data de pagamento depois de hoje + 15 dias, até o fim do mês seguinte, com o devido e o prazo. Escolher um deles lança o Pix nessa data de pagamento (Adiantamento · vence dd/mm), e não na mais antiga em aberto."},
  ]},

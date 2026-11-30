@@ -718,3 +718,9 @@ Janela da Pontual: data do pedido com calendário (clicar abre o calendário; a 
 - Decisão: no menu da conta do Pix entra o grupo "Adiantar próximo mês". Ele lista cada data de pagamento com saldo em aberto depois do corte da lista normal (hoje + 15 dias) até o fim do mês seguinte, de fornecedores e de prestadores de serviço, com Nome, Devido e Prazo.
 - Escolher um item guarda a data de pagamento na divisão (campo janela). Ao confirmar, o Pix entra no fornecedor nessa data, com a conta "Adiantamento · vence dd/mm". Sem essa escolha, continua valendo a data mais antiga em aberto.
 - Simulado com dados reais (sem gravar): 15 datas para adiantar; Pix de teste para a Pontual caiu em 20/12, e não em 10/12 (a mais antiga em aberto).
+
+## 30/11/2026 · Direcionar: prestadores com conta até hoje + 15 dias (Lucas, v0.21.299)
+- Pedido: "Porque não aparece a opção do Madalosso?"
+- Causa: o Madalosso está cadastrado como prestador. A lista de prestadores do Direcionar parava no fim do mês atual, e a dos fornecedores já usava o corte por data (hoje + 15 dias) desde 30/11/2026. No último dia do mês, todas as contas dos prestadores eram de dezembro e a lista ficou vazia.
+- Decisão: prestadores usam o mesmo corte dos fornecedores: vencidos + até hoje + 15 dias. Depois disso, aparecem em "Adiantar próximo mês".
+- Conferido com dados reais (só leitura): antes, 0 prestadores; depois, 7 (Leci, Higor, Madalosso R$ 9.844,40 com vencimento em 07/12, Som Confraternização, Dávila, Lucas Castilho, Ana Decorações).
