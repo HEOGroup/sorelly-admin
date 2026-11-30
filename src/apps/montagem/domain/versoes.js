@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.295", data:"2026-11-30", titulo:"Consolidado dos representantes aberto para todo funcionário", itens:[
+  {tipo:"melhoria", area:"Representantes & Kits › Consolidado dos representantes", txt:"A tela abre para todo funcionário (pedido do Marcus). Todos veem o acerto inteiro para conferir; os totais e a exportação seguem só para quem tem a permissão Ver totais em dinheiro."}
+ ]},
  {v:"0.21.294", data:"2026-11-30", titulo:"Calculadora de acertos: finalizar sem o Próximo kit, dívida anterior à mão e telas finais no padrão claro", itens:[
   {tipo:"melhoria", area:"Apps › Geral › App representante › Calculadora de acertos", txt:"O bloco Próximo kit saiu da calculadora. Depois de gravar o acerto abre a tela independente Próximo kit: média das 4 vendas, percentual pago, liberação, condicionais e expositores em aberto, Entregar novo kit (conferência, assinatura, entrega) ou Não entregar (motivo gravado). O acerto nunca depende do kit novo; sem entrega não há comissão de entrega; retomar depois não duplica o acerto."},
   {tipo:"melhoria", area:"Apps › Geral › App representante › Calculadora de acertos", txt:"Resumo do acerto, Próximo kit, Fechar atendimento e Assinatura (acerto e entrega) no mesmo desenho da calculadora e da bipagem: cabeçalho preto com título dourado, tabelas compactas, blocos com barra bege e botão dourado. Peças do próximo mês em tabela (Código, Qtd., Valor unit., Total) com câmera e Bipar como em Brindes; o valor é só informativo e não entra no total do acerto. Botão Finalizar trava no primeiro toque."},

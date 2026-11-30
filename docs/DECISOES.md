@@ -4106,3 +4106,5 @@ Fila "Aguardando na fila" agrupa por acerto (kitId; Interno por id), soma pagame
 - Assinatura da entrega é sempre nova: a assinatura do acerto não vale para entrega posterior. Conferência da entrega ganhou correção de uma unidade (CONF_DESFAZER) e o texto Concluir conferência.
 - Pendente de homologação com caso real: dívida lançada à mão ainda não aparece na tela Inadimplência; confirmação financeira do pagamento da dívida no Direcionar com Pix real; câmera na conferência do novo kit em celular; materiais, maletas e expositores na conferência da entrega seguem só as condicionais do kit; confirmação do servidor ao gravar o acerto (hoje a gravação é local e o envio segue em segundo plano).
 - Rollback: voltar a master para o commit 18ebe448 (antes desta publicação).
+
+- **30/11/2026 (Marcus): Consolidado dos representantes (`consrep`) abre para TODO funcionário** (`App.js`, junto das telas de todo mundo). Todos veem o acerto inteiro para conferir; totais e exportar seguem só com a permissão "valores". Versão 0.21.295.
