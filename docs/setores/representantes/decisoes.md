@@ -155,7 +155,7 @@ Ver pendencias.md (tabela de 30/11/2026).
 - Teste: scripts/testar-pix-conta-representante.mjs (12 verificações, dados inventados).
 - Não validado: com login real de representante e um pedido recente (só leitura do pag foi feita: dp_ direcionado com destinoId confirmado).
 
-### 30/11/2026 · Auditoria operacional e financeira da calculadora (v0.21.298, Marcus ausente; LOCAL, não publicada)
+### 30/11/2026 · Auditoria operacional e financeira da calculadora (v0.21.303; feita com o Marcus ausente e publicada com a ordem dele no mesmo dia; nasceu local como 0.21.298)
 - P0 Pix, erro na 0.21.297 publicada: a rota /api/representante/pix-conta passava o módulo sc inteiro como saldosContas (o módulo guarda {saldosContas:{...}}). Nenhuma conta da empresa resolvia. Medido com os rótulos reais do pag (chaves mascaradas): 50 de 110 pagamentos Pix direcionados ficavam "sem chave" (Itaú Marco PJ 25, Sicredi Serenity 13, Sicredi Sorelly 34 6...). Correção: estadoDosModulos() em src/server/rep-pix-conta.js, única função que monta o estado da rota, com teste no formato real.
 - A rota agora lê sempre sc, px, cp, ff (prest, contasBanc) e pf (fornecedores, pedidos). Antes, ff e pf só entravam quando a primeira leitura falhava e a resposta podia ser diferente da do Financeiro.
 - Conta da família ("Sócio · Conta"): a leitura comum (lib/chave-da-parte.js) olha só o sócio e pega a primeira chave com o nome dele. Na rota da representante vale só a conta escolhida: chave da própria conta (ff.contasBanc.chavePix) ou do prestador ligado (ff.prest). Sem chave: "sem chave", nunca outra conta. A lib comum NÃO foi mexida (é do Financeiro/Direcionar): fica como pendência para a sessão do Direcionar.

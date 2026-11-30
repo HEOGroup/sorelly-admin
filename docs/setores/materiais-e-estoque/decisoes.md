@@ -66,3 +66,21 @@ Lista separada por palavras-chave em 01/11/2026: pode ter decisão de outro seto
 - Causa: na janela "Compra efetuada", o plano só ia junto da confirmação com `edita` (quem aprova) ou no modo "só valores". O ajuste automático de UMA parte mudava a tela sem ligar esse modo; para quem só efetua (Helen) o plano ajustado não era enviado, e a regra conferia o plano gravado (R$ 111,81) contra o valor final (R$ 109,47): "Passou R$ 2,34".
 - Correção: `planoDoEnvio` manda o plano sempre que a tela mudou (a regra `soValores` decide o que pode mudar); `ajustarPlanoAoValor` em centavos; `rowsDe`/`linhasDoPlano` passaram para o domínio (a tela e o teste usam as mesmas funções).
 - Teste: `scripts/testar-fluxo-compras.mjs` seção 10 reproduz o print (aceita, salva, reabre com R$ 109,47, histórico com R$ 111,81 e R$ 2,34; acima do limite e plano divergente continuam bloqueados). Tela conferida sem confirmar compra real.
+
+## 30/11/2026 — Estoque de material: Status comprador (Nickolas, v0.21.300)
+- Marcação MANUAL do comprador em cada material (`m.statusCompradorId`), com cadastro próprio `ce.statusComprador` [{id, nome, cor, ativo}] em Cadastros (mesmo editor com cor dos Setores). Começa vazio; nada é preenchido sozinho.
+- Ações: `stc_add`/`stc_set` (nome, cor #RRGGBB, ativo), `stc_del` (só sem uso; em uso pede para desativar), `mat_stc` (status ativo ou null = Sem status).
+- Permissões existentes: cadastro = permissão dos Cadastros do módulo; escolher no material = permissão de "Editar material" (pode.compra); sem permissão vê só a etiqueta.
+- Independente: não muda a coluna Compra, saldo, mínimo, situação, compras, solicitações, movimentos, histórico do material nem avisos. Teste: `scripts/testar-status-comprador.mjs` (17).
+
+## 30/11/2026 — Estoque de material: Qtd. pedida, crítico aguardando entrega, busca (Nickolas, v0.21.301)
+- `m.qtdPedida` (ação `mat_qtdped`, null limpa): quantidade informada do pedido feito; não mexe em saldo, compra nem entrada.
+- `config.stcAguardandoEntregaId`: ligado UMA vez ao status existente "AGUARDANDO ENTREGA" (id 3368) pelo nome e depois só pelo id (`stcAguardandoLigado`). Material CRÍTICO com esse status: coluna Estoque mostra "Crítico — aguardando entrega" em amarelo; `statusMaterial` continua CRITICO (contadores, filtros e cálculos iguais).
+- Busca e filtro: decisão do Nickolas = filtro das COLUNAS (regra fixa do Marcus, sem busca no topo). Coluna Material com `semAcento` (opção nova por coluna em `TabelaPlanilha`, só onde pedida); status desativado em uso aparece "(inativo)" no filtro da coluna.
+- Os 4 status cadastrados (Aguardando aprovação, Não solicitar, Aguardando entrega, Verificando) ficam iguais. Teste: `scripts/testar-status-comprador.mjs` (32).
+
+## 30/11/2026 — Status comprador apagado por página desatualizada: restaurado e travado no servidor (Nickolas, v0.21.302)
+- 16:41: a conta b18ac315 gravou `statusComprador: {$set: []}` no módulo ce (versão 1668) e apagou os 4 status (os materiais mantiveram `statusCompradorId`). Antes, 16:08, duas gravações iguais com a lista ainda vazia.
+- Restaurado na versão 1669 (gravação direta no banco, aprovada pelo Nickolas): 3366 Aguardando aprovação, 3367 Não solicitar, 3368 Aguardando entrega, 3369 Verificando (mesmos ids, nomes e cores); `config.stcAguardandoEntregaId` = 3368.
+- Lista "Compras solicitadas — a caminho" (Office Graf): 19 materiais com status 3368 e Qtd. pedida. Fora: Bolsinha almofadinha Natal (modelo novo, sem cadastro) e Compufix (o Nickolas lança).
+- Trava no servidor (`src/server/trava-status-comprador.js`, rota `/api/estado/ce`): status que algum material usa não some numa gravação; volta como estava guardado. Excluir status sem uso continua valendo. Teste em `scripts/testar-status-comprador.mjs` (35).

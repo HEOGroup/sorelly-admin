@@ -1194,7 +1194,7 @@ function pfReduz(s, a){
         if(!it.origemPix || !(it.valor>0) || pf.lancamentos.some(function(x){ return x.origemPix===it.origemPix; })) return;
         var primD = function(t){ return normBusca(t).split(" ")[0]; }, diasD = function(a, b){ return Math.abs((Date.parse(a+"T12:00:00")-Date.parse(b+"T12:00:00"))/864e5); };
         if(pf.lancamentos.some(function(x){ return !x.origemPix && x.fornId===it.fornId && Math.abs(x.valor-it.valor)<0.01 && diasD(x.data, it.data||hojeIso())<=5 && primD(x.revendedora)===primD(it.revendedora); })) return;   // já lançado à mão: vale o manual (Lucas, 26/11/2026)
-        invalidar(pf); var jn2 = janelaMaisAntigaAberta(pf, it.fornId); if(!jn2) return;
+        invalidar(pf); var jEsc = it.chave ? janelaPorChave(pf, it.chave) : null, jn2 = jEsc && jEsc.fornId===it.fornId ? jEsc : janelaMaisAntigaAberta(pf, it.fornId); if(!jn2) return;   // adiantamento: cai na data escolhida no Direcionar (30/11/2026)
         pf.lancamentos.push({id:pf.seq.L++, chave:jn2.chave, fornId:it.fornId, mes:jn2.mes, limite:jn2.limite, data:it.data||hojeIso(), revendedora:String(it.revendedora||"").trim()||"Pix do Direcionar", valor:r2(it.valor), conta:String(it.conta||"").trim()||"—", lf:it.lf||null,
           arqNome:"", arqTipo:"", arqData:"", chavePix:"", conferido:false, conferidoEm:"", origemPix:it.origemPix, aguardaComp:true, direcionadoPor:it.por||""});
         nNovos++; invalidar(pf); });

@@ -3,10 +3,28 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
- {v:"0.21.298", data:"2026-11-30", titulo:"Auditoria da calculadora: chave Pix das contas da empresa, conta da família e pedido de Pix repetido (local, não publicada)", itens:[
+ {v:"0.21.303", data:"2026-11-30", titulo:"Auditoria da calculadora: chave Pix das contas da empresa, conta da família e pedido de Pix repetido", itens:[
   {tipo:"correção", area:"Apps › Geral › App representante › Calculadora de acertos", txt:"A rota da chave Pix (0.21.297) lia o cadastro de contas no formato errado e nenhuma conta da empresa resolvia: 50 de 110 pagamentos Pix reais ficavam sem chave. Agora lê o formato real do banco e sempre os cinco cadastros (igual ao Financeiro)."},
   {tipo:"correção", area:"Apps › Geral › App representante › Calculadora de acertos", txt:"Conta da família (ex.: Marcus · Conta Rebel Mode): vale só a conta escolhida pelo Financeiro (chave da conta ou do prestador ligado a ela). Sem chave cadastrada, a tela avisa o financeiro; nunca mostra a chave de outra conta do sócio."},
   {tipo:"melhoria", area:"Apps › Geral › App representante › Calculadora de acertos", txt:"Pedido de pagamento repetido: mesmo meio e mesmo valor de um pedido ainda sem comprovante. A tela pergunta antes de criar outro e oferece anexar o comprovante no pedido que já existe."}
+ ]},
+ {v:"0.21.302", data:"2026-11-30", titulo:"Status comprador: proteção contra apagar status em uso", itens:[
+  {tipo:"correção", area:"Materiais e estoque → Estoque de material", txt:"Uma página desatualizada apagou a lista de Status comprador. O servidor agora devolve qualquer status que algum material ainda usa (vale mesmo com página antiga). Os 4 status foram restaurados com os mesmos códigos, nomes e cores, e a lista a caminho da Office Graf foi lançada (19 materiais com Aguardando entrega e Qtd. pedida)."}
+ ]},
+ {v:"0.21.301", data:"2026-11-30", titulo:"Estoque de material: Qtd. pedida, crítico aguardando entrega e busca sem acento", itens:[
+  {tipo:"novo", area:"Materiais e estoque → Estoque de material", txt:"Coluna Qtd. pedida (depois de Status comprador): quantidade informada à mão do pedido feito, com a unidade; vazio aparece como traço. Não mexe em saldo, compra nem entrada."},
+  {tipo:"melhoria", area:"Materiais e estoque → Estoque de material", txt:"Material crítico com o Status comprador Aguardando entrega aparece como Crítico — aguardando entrega, em amarelo. Saldo, mínimo e a classificação crítica continuam iguais para contadores e filtros. A regra fica ligada ao status pelo código, não pelo nome."},
+  {tipo:"melhoria", area:"Materiais e estoque → Estoque de material", txt:"Filtro da coluna Material busca sem diferenciar acentos; filtro da coluna Status comprador mostra status desativados em uso como (inativo)."}
+ ]},
+ {v:"0.21.300", data:"2026-11-30", titulo:"Estoque de material: coluna Status comprador", itens:[
+  {tipo:"novo", area:"Materiais e estoque → Estoque de material", txt:"Coluna Status comprador, logo depois de Compra: marcação manual em cada material, escolhida num menu suspenso e mostrada como etiqueta na cor do status. Sem status = vazio. Não mexe em compra, saldo, mínimo, situação nem avisos."},
+  {tipo:"novo", area:"Materiais e estoque → Cadastros", txt:"Cadastro Status comprador: nome e cor livres, editar, ativar e desativar. Status em uso não é excluído: desative (continua aparecendo nos materiais, mas sai das escolhas novas). Começa vazio."}
+ ]},
+ {v:"0.21.299", data:"2026-11-30", titulo:"Direcionar: prestadores com conta até hoje + 15 dias", itens:[
+  {tipo:"correção", area:"Financeiro → Pagamentos → Direcionar", txt:"O grupo Prestador do menu da conta parava no fim do mês atual: em 30/11 ficou vazio, e o Madalosso (R$ 9.844,40, vence 07/12) não aparecia. Agora usa o mesmo corte dos fornecedores: vencidos + até hoje + 15 dias. Depois disso, eles ficam em Adiantar próximo mês."},
+ ]},
+ {v:"0.21.298", data:"2026-11-30", titulo:"Direcionar: adiantar fornecedor ou prestador do próximo mês", itens:[
+  {tipo:"novo", area:"Financeiro → Pagamentos → Direcionar", txt:"No menu da conta (Pix) entrou o grupo Adiantar próximo mês: fornecedores e prestadores de serviço com saldo em aberto numa data de pagamento depois de hoje + 15 dias, até o fim do mês seguinte, com o devido e o prazo. Escolher um deles lança o Pix nessa data de pagamento (Adiantamento · vence dd/mm), e não na mais antiga em aberto."},
  ]},
  {v:"0.21.297", data:"2026-11-30", titulo:"Chave Pix da conta direcionada aparece na calculadora da representante (P0, não publicada)", itens:[
   {tipo:"correção", area:"Apps › Geral › App representante › Calculadora de acertos", txt:"A conta de representante não recebia os cadastros do Financeiro (cp, px, saldosContas) e a chave Pix nunca resolvia. Agora a rota /api/representante/pix-conta resolve a conta direcionada no servidor (mesma leitura do Financeiro, só do pagamento dela e só depois do Direcionar) e o cartão mostra conta, valor, banco, tipo de chave, beneficiário e chave, com Copiar Pix. Sem conta alternativa nem chave de reserva."}

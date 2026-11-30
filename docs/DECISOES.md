@@ -4125,7 +4125,37 @@ Fila "Aguardando na fila" agrupa por acerto (kitId; Interno por id), soma pagame
 - Teste: scripts/testar-pix-conta-representante.mjs (12 verificações, dados inventados).
 - Não validado: com login real de representante e um pedido recente (só leitura do pag foi feita: dp_ direcionado com destinoId confirmado).
 
-### 30/11/2026 · Auditoria operacional e financeira da calculadora (v0.21.298, Marcus ausente; LOCAL, não publicada)
+## 30/11/2026 · Direcionar: adiantar fornecedor ou prestador do próximo mês (Lucas, v0.21.298)
+- Pedido: "nessa parte de direcionar o pix, consiga escolher adiantar algum fornecedor. Pode ter uma opção adiantar próximo mês, aonde mostra os fornecedores/prestadores de serviços com dívidas em aberto".
+- Decisão: no menu da conta do Pix entra o grupo "Adiantar próximo mês". Ele lista cada data de pagamento com saldo em aberto depois do corte da lista normal (hoje + 15 dias) até o fim do mês seguinte, de fornecedores e de prestadores de serviço, com Nome, Devido e Prazo.
+- Escolher um item guarda a data de pagamento na divisão (campo janela). Ao confirmar, o Pix entra no fornecedor nessa data, com a conta "Adiantamento · vence dd/mm". Sem essa escolha, continua valendo a data mais antiga em aberto.
+- Simulado com dados reais (sem gravar): 15 datas para adiantar; Pix de teste para a Pontual caiu em 20/12, e não em 10/12 (a mais antiga em aberto).
+
+## 30/11/2026 · Direcionar: prestadores com conta até hoje + 15 dias (Lucas, v0.21.299)
+- Pedido: "Porque não aparece a opção do Madalosso?"
+- Causa: o Madalosso está cadastrado como prestador. A lista de prestadores do Direcionar parava no fim do mês atual, e a dos fornecedores já usava o corte por data (hoje + 15 dias) desde 30/11/2026. No último dia do mês, todas as contas dos prestadores eram de dezembro e a lista ficou vazia.
+- Decisão: prestadores usam o mesmo corte dos fornecedores: vencidos + até hoje + 15 dias. Depois disso, aparecem em "Adiantar próximo mês".
+- Conferido com dados reais (só leitura): antes, 0 prestadores; depois, 7 (Leci, Higor, Madalosso R$ 9.844,40 com vencimento em 07/12, Som Confraternização, Dávila, Lucas Castilho, Ana Decorações).
+
+## 30/11/2026 — Estoque de material: Status comprador (Nickolas, v0.21.300)
+- Marcação MANUAL do comprador em cada material (`m.statusCompradorId`), com cadastro próprio `ce.statusComprador` [{id, nome, cor, ativo}] em Cadastros (mesmo editor com cor dos Setores). Começa vazio; nada é preenchido sozinho.
+- Ações: `stc_add`/`stc_set` (nome, cor #RRGGBB, ativo), `stc_del` (só sem uso; em uso pede para desativar), `mat_stc` (status ativo ou null = Sem status).
+- Permissões existentes: cadastro = permissão dos Cadastros do módulo; escolher no material = permissão de "Editar material" (pode.compra); sem permissão vê só a etiqueta.
+- Independente: não muda a coluna Compra, saldo, mínimo, situação, compras, solicitações, movimentos, histórico do material nem avisos. Teste: `scripts/testar-status-comprador.mjs` (17).
+
+## 30/11/2026 — Estoque de material: Qtd. pedida, crítico aguardando entrega, busca (Nickolas, v0.21.301)
+- `m.qtdPedida` (ação `mat_qtdped`, null limpa): quantidade informada do pedido feito; não mexe em saldo, compra nem entrada.
+- `config.stcAguardandoEntregaId`: ligado UMA vez ao status existente "AGUARDANDO ENTREGA" (id 3368) pelo nome e depois só pelo id (`stcAguardandoLigado`). Material CRÍTICO com esse status: coluna Estoque mostra "Crítico — aguardando entrega" em amarelo; `statusMaterial` continua CRITICO (contadores, filtros e cálculos iguais).
+- Busca e filtro: decisão do Nickolas = filtro das COLUNAS (regra fixa do Marcus, sem busca no topo). Coluna Material com `semAcento` (opção nova por coluna em `TabelaPlanilha`, só onde pedida); status desativado em uso aparece "(inativo)" no filtro da coluna.
+- Os 4 status cadastrados (Aguardando aprovação, Não solicitar, Aguardando entrega, Verificando) ficam iguais. Teste: `scripts/testar-status-comprador.mjs` (32).
+
+## 30/11/2026 — Status comprador apagado por página desatualizada: restaurado e travado no servidor (Nickolas, v0.21.302)
+- 16:41: a conta b18ac315 gravou `statusComprador: {$set: []}` no módulo ce (versão 1668) e apagou os 4 status (os materiais mantiveram `statusCompradorId`). Antes, 16:08, duas gravações iguais com a lista ainda vazia.
+- Restaurado na versão 1669 (gravação direta no banco, aprovada pelo Nickolas): 3366 Aguardando aprovação, 3367 Não solicitar, 3368 Aguardando entrega, 3369 Verificando (mesmos ids, nomes e cores); `config.stcAguardandoEntregaId` = 3368.
+- Lista "Compras solicitadas — a caminho" (Office Graf): 19 materiais com status 3368 e Qtd. pedida. Fora: Bolsinha almofadinha Natal (modelo novo, sem cadastro) e Compufix (o Nickolas lança).
+- Trava no servidor (`src/server/trava-status-comprador.js`, rota `/api/estado/ce`): status que algum material usa não some numa gravação; volta como estava guardado. Excluir status sem uso continua valendo. Teste em `scripts/testar-status-comprador.mjs` (35).
+
+### 30/11/2026 · Auditoria operacional e financeira da calculadora (v0.21.303; feita com o Marcus ausente e publicada com a ordem dele no mesmo dia; nasceu local como 0.21.298)
 - P0 Pix, erro na 0.21.297 publicada: a rota /api/representante/pix-conta passava o módulo sc inteiro como saldosContas (o módulo guarda {saldosContas:{...}}). Nenhuma conta da empresa resolvia. Medido com os rótulos reais do pag (chaves mascaradas): 50 de 110 pagamentos Pix direcionados ficavam "sem chave" (Itaú Marco PJ 25, Sicredi Serenity 13, Sicredi Sorelly 34 6...). Correção: estadoDosModulos() em src/server/rep-pix-conta.js, única função que monta o estado da rota, com teste no formato real.
 - A rota agora lê sempre sc, px, cp, ff (prest, contasBanc) e pf (fornecedores, pedidos). Antes, ff e pf só entravam quando a primeira leitura falhava e a resposta podia ser diferente da do Financeiro.
 - Conta da família ("Sócio · Conta"): a leitura comum (lib/chave-da-parte.js) olha só o sócio e pega a primeira chave com o nome dele. Na rota da representante vale só a conta escolhida: chave da própria conta (ff.contasBanc.chavePix) ou do prestador ligado (ff.prest). Sem chave: "sem chave", nunca outra conta. A lib comum NÃO foi mexida (é do Financeiro/Direcionar): fica como pendência para a sessão do Direcionar.

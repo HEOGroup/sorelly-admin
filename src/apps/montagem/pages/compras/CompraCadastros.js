@@ -13,6 +13,8 @@ import { e, useState } from "@/shared/react";
 var norm = function(t){ return String(t==null ? "" : t).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim(); };
 var idv = function(s){ return s==="" || s==null ? null : isNaN(Number(s)) ? s : Number(s); };
 var digitos = function(v){ return String(v||"").replace(/\D/g, ""); };
+// etiqueta do status comprador: fundo na cor escolhida (clara), borda e texto brancos para ler em qualquer cor
+function EtiquetaStatus(p){ return e("span",{className:"inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-bold text-white ring-1 ring-white/30", style:{background:(p.cor || "#3B82F6")+"55"}}, e("span",{"aria-hidden":true, className:"size-2.5 rounded-full", style:{background:p.cor || "#3B82F6"}}), p.nome); }
 var IC_FORMA = {CARTAO:"credit-card", PIX:"qr-code", DINHEIRO:"coins", BOLETO:"barcode"};
 
 // estatística do fornecedor: compras efetuadas, total no ano e última compra (pedidos do módulo de compras)
@@ -22,6 +24,7 @@ function statsForn(ce, f){
   return {n:doAno.length, total:doAno.reduce(function(t, p){ return t+(totalDaCompra(p)||0); }, 0), ultima:ult||""};
 }
 
+export { EtiquetaStatus };
 function AbaCompraCadastros(pr){
   var x = useCe(), ce = x.ce, cfg = x.cfg, sJ = useState((pr && pr.janIni) || null), sCad = useState("forn");
   var jan = sJ[0], ok = x.cadastros, fechar = function(){ sJ[1](null); }, abrir = function(k, id, extra){ sJ[1](Object.assign({k:k, id:id==null ? null : id}, extra)); };
@@ -30,7 +33,7 @@ function AbaCompraCadastros(pr){
 
   // ----- um cadastro por vez, cada um numa tabela (colunas = o que antes aparecia nos cartões)
   var CADASTROS = [["forn", "Fornecedores", ce.fornecedores.length, "Novo fornecedor"], ["conta", "Contas por CNPJ", ce.contas.length, "Nova conta"], ["catalogo", "Catálogo de itens", ce.catalogo.length, "Novo item"],
-    ["setor", "Setores solicitantes", ce.setores.length, "Novo setor"], ["cat", "Categorias de compra", ce.categorias.length, "Nova categoria"], ["mcat", "Categorias do estoque", ce.matCategorias.length, "Nova categoria"]];
+    ["setor", "Setores solicitantes", ce.setores.length, "Novo setor"], ["cat", "Categorias de compra", ce.categorias.length, "Nova categoria"], ["mcat", "Categorias do estoque", ce.matCategorias.length, "Nova categoria"], ["stc", "Status comprador", (ce.statusComprador || []).length, "Novo status"]];
   var tela = CADASTROS.some(function(c){ return c[0]===sCad[0]; }) ? sCad[0] : "forn", atual = CADASTROS.filter(function(c){ return c[0]===tela; })[0];
   var porNome = function(a, b){ return String(a.nome).localeCompare(String(b.nome), "pt-BR"); };
   var porOrdem = function(a, b){ return (a.ordem-b.ordem) || porNome(a, b); };
@@ -52,6 +55,9 @@ function AbaCompraCadastros(pr){
     var ehS = tela==="setor";
     cols = [{k:"nome", t:ehS ? "Setor" : "Categoria"}].concat(ehS ? [{k:"cor", t:"Cor", render:function(v, l){ return e("span",{className:"inline-flex items-center justify-center gap-1.5"}, e("span",{"aria-hidden":true, className:"size-3 rounded-sm border border-white/40", style:{background:l.corHex}}), v); }}] : [], [{k:"ordem", t:"Ordem"}]);
     linhas = (ehS ? ce.setores : ce.categorias).slice().sort(porOrdem).map(function(it){ return {id:it.id, nome:normal(it.nome), cor:it.cor || "#3B82F6", corHex:it.cor || "#3B82F6", ordem:String(it.ordem)}; });
+  } else if(tela==="stc"){   // STATUS COMPRADOR (30/11/2026): nome e cor livres; em uso não exclui, desativa
+    cols = [{k:"nome", t:"Status", render:function(v, l){ return e(EtiquetaStatus,{nome:v, cor:l.corHex}); }}, {k:"cor", t:"Cor"}, {k:"uso", t:"Materiais"}, colSit];
+    linhas = (ce.statusComprador || []).slice().sort(porNome).map(function(it){ return {id:it.id, nome:it.nome, cor:it.cor, corHex:it.cor, uso:String(ce.materiais.filter(function(m){ return String(m.statusCompradorId)===String(it.id); }).length), sit:it.ativo===false ? "Inativo" : "Ativo"}; });
   } else {
     cols = [{k:"nome", t:"Categoria"}, {k:"aba", t:"Aba do estoque"}, {k:"qtd", t:"Materiais"}, {k:"ordem", t:"Ordem"}];
     linhas = ce.matCategorias.slice().sort(function(a, b){ return String(a.tipoId).localeCompare(String(b.tipoId)) || porOrdem(a, b); }).map(function(c){ var t = cfg.tipos.filter(function(z){ return z.id===c.tipoId; })[0];
@@ -87,6 +93,12 @@ function AbaCompraCadastros(pr){
         campos:[{k:"nome", rot:"Nome", tipo:"texto", obrig:true}].concat(ehS ? [{k:"cor", rot:"Cor", tipo:"cor"}] : [], [{k:"ordem", rot:"Ordem de exibição", tipo:"num", min:0}]),
         onSalvar:function(v){ var d = {nome:v.nome, ordem:Number(v.ordem)||0}; if(ehS) d.cor = v.cor; if(!novo) d.id = it.id; return x.exec(op+(novo ? "_add" : "_set"), d); },
         onExcluir:novo ? null : function(){ return x.exec(op+"_del", {id:it.id}); }}); }
+    if(k==="stc"){ var sc = novo ? null : acha(ce.statusComprador || [], jan.id);
+      janela = (novo || sc) && e(Editor,{t:novo ? "Novo status comprador" : "Status comprador", sub:sc ? sc.nome : "Marcação manual do comprador em cada material", fechar:fechar, semAut:!ok, salvarRot:novo ? "Cadastrar status" : "Salvar alterações",
+        ini:{nome:novo ? "" : sc.nome, cor:novo ? "#3B82F6" : sc.cor, ativo:novo ? true : sc.ativo!==false},
+        campos:[{k:"nome", rot:"Nome", tipo:"texto", obrig:true}, {k:"cor", rot:"Cor", tipo:"cor"}, {k:"ativo", rot:"Ativo", tipo:"bool", dica:"Desativado não aparece para escolher; os materiais que já têm continuam mostrando"}],
+        onSalvar:function(v){ return x.exec(novo ? "stc_add" : "stc_set", {id:novo ? undefined : sc.id, nome:v.nome, cor:v.cor, ativo:v.ativo}); },
+        onExcluir:novo ? null : function(){ return x.exec("stc_del", {id:sc.id}); }}); }
     if(k==="catalogo"){ var ci = novo ? null : acha(ce.catalogo, jan.id);
       janela = (novo || ci) && e(Editor,{t:novo ? "Novo item do catálogo" : "Item do catálogo", sub:ci ? ci.nome : "Cadastro de item de compra", fechar:fechar, semAut:!ok, salvarRot:novo ? "Cadastrar item" : "Salvar alterações", titulos:["Item", "Classificação e ligações"],
         ini:{nome:novo ? "" : ci.nome, unidade:novo ? "UNID" : ci.unidade, classificacao:novo ? (classOps[0] ? classOps[0][0] : "") : ci.classificacao, categoriaId:novo || ci.categoriaId==null ? "" : String(ci.categoriaId), materialId:novo || ci.materialId==null ? "" : String(ci.materialId), precoRef:novo || ci.precoRef==null ? 0 : ci.precoRef, apelidos:novo ? "" : (ci.apelidos||[]).join(", ")},

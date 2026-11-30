@@ -22,7 +22,7 @@ function SeletorConta(p){
   var atual = aberto ? (aberto.caminho.length ? aberto.caminho[aberto.caminho.length-1] : {nome:p.titulo || "Escolha a conta", itens:p.nos || []}) : null;
   var lista = atual ? atual.itens : [], muitos = lista.length>10;
   var q = aberto ? norm(aberto.q) : "", filtrada = muitos && q ? lista.filter(function(n){ return norm(n.nome).indexOf(q)>=0; }) : lista;
-  var entra = function(no){ if(no.itens){ setAberto(Object.assign({}, aberto, {caminho:aberto.caminho.concat([no]), q:""})); return; } setAberto(null); p.onEscolher(no.id, no.conta || ""); };
+  var entra = function(no){ if(no.itens){ setAberto(Object.assign({}, aberto, {caminho:aberto.caminho.concat([no]), q:""})); return; } setAberto(null); p.onEscolher(no.id, no.conta || "", no); };
   var volta = function(){ setAberto(Object.assign({}, aberto, {caminho:aberto.caminho.slice(0, -1), q:""})); };
   // Lista do "Nova conta" (centro): fundo azul, cantos retos, colunas alinhadas e linhas brancas que se encontram (Marcus, 26/11/2026)
   var gradeC = function(ws){ return {gridTemplateColumns:ws.map(function(w){ return "minmax(0,"+w+"fr)"; }).join(" ")}; };
@@ -49,7 +49,7 @@ function SeletorConta(p){
     muitos && e("div",{className:"border-t border-border bg-white/[0.04] px-3 py-1 text-[11px]"}, "Mostrando "+filtrada.length+" de "+lista.length));
   // tudo: true (Direcionar, 11/11/2026, pedido do Marcus e do Lucas): a lista abre COMPLETA, todos os grupos e todas as contas ao mesmo tempo, em colunas com linhas, sem entrar de nível em nível. Busca em cima.
   var casaTudo = function(no){ return !q || norm(no.nome).indexOf(q)>=0 || (no.cols || []).some(function(t){ return norm(t).indexOf(q)>=0; }); };
-  var folhaTudo = function(no, k){ return e("button",{key:k, type:"button", onClick:function(){ setAberto(null); p.onEscolher(no.id, no.conta || ""); }, className:"flex min-h-8 w-full items-center justify-center gap-2 border-b border-border px-3 py-0.5 text-center text-[13px] leading-snug last:border-b-0 hover:bg-[#B8862B]"},
+  var folhaTudo = function(no, k){ return e("button",{key:k, type:"button", onClick:function(){ setAberto(null); p.onEscolher(no.id, no.conta || "", no); }, className:"flex min-h-8 w-full items-center justify-center gap-2 border-b border-border px-3 py-0.5 text-center text-[13px] leading-snug last:border-b-0 hover:bg-[#B8862B]"},
     no.cols ? no.cols.map(function(t, j){ return e("span",{key:j, className:"min-w-0 flex-1"+(j===0 ? " font-semibold" : ""), title:t}, t); }) : e("span",{className:"min-w-0 flex-1 font-semibold"}, no.nome)); };
   var corpoTudo = function(nos, nivel){ var out = []; (nos || []).forEach(function(n, i){
     if(n.itens){ var sub = corpoTudo(n.itens, nivel+1); if(sub.length){ out.push(e("div",{key:"t"+nivel+"-"+i, className:"flex h-8 items-center justify-center border-b border-border bg-white/5 px-3 text-[11px] font-semibold uppercase tracking-[.05em]"}, n.nome)); out = out.concat(sub); } }

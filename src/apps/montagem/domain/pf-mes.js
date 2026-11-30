@@ -62,12 +62,12 @@ function fornecedoresDoMesPf(pf, cp, todos, ateDias){
 var semAcento = function(t){ return String(t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[()]/g, " ").replace(/s+/g, " ").trim(); };
 function prestadoresAbertosPf(pf, cp){
   if(!pf || !pf.fornecedores || !pf.pedidos) return [];
-  var atual = mesAtual(), desde = mesMais(atual, -3), out = [];
+  var atual = mesAtual(), desde = mesMais(atual, -3), corte = limiteFornecedor(), out = [];
   pf.fornecedores.forEach(function(f){
     if(!ehPrestador(f)) return;
     var falta = 0, ate = "";
     janelasDoForn(pf, f.id).forEach(function(j){
-      if(j.mes>atual || j.mes<desde) return;
+      if(j.limite>corte || j.mes<desde) return;   // 30/11/2026 (Lucas: "por que não aparece o Madalosso?"): mesmo corte dos fornecedores, vencidos + até hoje+15 dias; antes parava no fim do mês atual e a parcela de 07/12 do Madalosso (prestador) sumia
       var fl = Math.max(0, j.total-Math.min(pagoJanela(pf, j.chave), j.total)); if(!(fl>0.005)) return;
       falta += fl; if(!ate || j.limite<ate) ate = j.limite;
     });
@@ -90,6 +90,24 @@ var mesDosDados = function(){ trazer(); return LOCAL ? LOCAL.mes : ""; };
 var geradoEm = function(){ trazer(); return LOCAL ? LOCAL.geradoEm : ""; };
 // desconto estimado do cartão da Pontual (média dos 3 últimos meses da aba de negociações)
 var descontoCartao = function(){ trazer(); return LOCAL && LOCAL.cartao ? LOCAL.cartao.mediaUltimos3 : 10; };
+// ADIANTAR PRÓXIMO MÊS (Lucas, 30/11/2026: "consiga escolher adiantar algum fornecedor"): datas de pagamento com saldo em aberto DEPOIS do corte da lista normal (hoje+15 dias) até o fim do mês seguinte.
+// Fornecedores e prestadores de serviço; um item por data de pagamento (chave da janela), para o Pix cair nessa data e não na mais antiga em aberto.
+function adiantaveisPf(pf, cp, depoisDe){
+  if(!pf || !pf.fornecedores || !pf.pedidos) return [];
+  var ate = mesMais(mesAtual(), 1), out = [];
+  pf.fornecedores.forEach(function(f){
+    var prest = ehPrestador(f); if(f.tipo!=="fornecedor" && !prest) return;
+    var dest = null;
+    if(prest){ var pri = semAcento(f.nome).split(" ")[0]; dest = cp && cp.destinos ? cp.destinos.filter(function(z){ return z.ativo && z.tipo==="PRESTADOR" && semAcento(z.nome).split(" ")[0]===pri; })[0] : null; }
+    else { var al = ALIAS.filter(function(a){ return a[0].test(f.nome); })[0], base0 = al ? al[1] : f.nome; dest = cp && cp.destinos ? cp.destinos.filter(function(z){ return z.ativo && z.nome.toLowerCase().indexOf(base0.toLowerCase())===0; })[0] : null; }
+    var base = prest ? f.nome : ((ALIAS.filter(function(a){ return a[0].test(f.nome); })[0] || [0, f.nome])[1]), todas = janelasDoForn(pf, f.id);
+    todas.filter(function(j){ return j.limite>depoisDe && j.mes<=ate; }).forEach(function(j){
+      var falta = Math.max(0, j.total-Math.min(pagoJanela(pf, j.chave), j.total)); if(!(falta>0.005)) return;
+      out.push({nome:nomeJanela(base, todas.filter(function(x){ return x.mes===j.mes; }), j), saldo:Math.round(falta*100)/100, ate:j.limite, chave:j.chave, destinoId:dest ? dest.id : "", prestador:prest});
+    });
+  });
+  return out.sort(function(a, b){ return a.ate.localeCompare(b.ate) || a.nome.localeCompare(b.nome); });
+}
 var DIAS_FORN = 15;   // Pagamentos para fornecedores: vencidos + de hoje até hoje+15 dias (inclusive), 30/11/2026
 function limiteFornecedor(){ return addDias(hojeIso(), DIAS_FORN); }
-export { DIAS_FORN, limiteFornecedor, nomeJanela, definirPfMes, devedoresDoMes, fornecedoresDoMes, fornecedoresDoMesPf, prestadoresAbertosPf, descontoCartao, mesDosDados, geradoEm };
+export { adiantaveisPf, DIAS_FORN, limiteFornecedor, nomeJanela, definirPfMes, devedoresDoMes, fornecedoresDoMes, fornecedoresDoMesPf, prestadoresAbertosPf, descontoCartao, mesDosDados, geradoEm };
