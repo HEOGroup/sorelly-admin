@@ -21,6 +21,10 @@ var CENARIOS = {
 };
 // O cenário fica no ENDEREÇO (?exemplo=1&cen=B): atualizar a página mantém o cenário, sem gravar nada no navegador.
 function cenarioAtual(){ try{ var m = String(window.location.search).match(/[?&]cen=([A-G])/i); return m ? m[1].toUpperCase() : "G"; }catch(x){ return "G"; } }
+// ETAPA do exemplo (30/11/2026, Marcus): ?etapa=resumo|msgcliente|msgempresa|proxkit|selecao|bipagem|contagem|assinatura|concluido e ?entrega=0 (sem entrega). Só no exemplo; nada é gravado.
+var ETAPAS = [["", "Calculadora (início)"], ["resumo", "Resumo geral do acerto"], ["msgcliente", "Mensagem para cliente"], ["msgempresa", "Mensagem para empresa"], ["proxkit", "Próximo kit"], ["selecao", "Seleção das condicionais"], ["bipagem", "Bipagem da entrega"], ["contagem", "Contagem manual"], ["assinatura", "Assinatura da entrega"], ["concluido", "Atendimento concluído (com entrega)"], ["sementrega", "Atendimento concluído (sem entrega)"]];
+function etapaAtual(){ try{ var m = String(window.location.search).match(/[?&]etapa=([a-z]+)/i); var v = m ? m[1].toLowerCase() : ""; return ETAPAS.some(function(x){ return x[0]===v; }) ? v : ""; }catch(x){ return ""; } }
+function guardarEtapa(v){ if(typeof window==="undefined") return; try{ var u = new URL(window.location.href); if(v) u.searchParams.set("etapa", v); else u.searchParams.delete("etapa"); window.history.replaceState(null, "", u.pathname+u.search); }catch(x){} }
 function guardarCenario(id){ if(typeof window==="undefined") return; window.__exemploCen = id; try{ var u = new URL(window.location.href); u.searchParams.set("cen", id); window.history.replaceState(null, "", u.pathname+u.search); }catch(x){} }
 // o "cz" que a calculadora usa para preencher o acerto (mesma estrutura do cenário antigo, com v2:true)
 function montarCz(id){
@@ -28,4 +32,4 @@ function montarCz(id){
   return {v2:true, id:c.id, nome:c.nome, vendas:c.vendas, multas:c.multas, pendencia:c.pendencia, pix:c.pix, negocia:!!c.negocia, semKit:c.id==="C", garantias:GARANTIAS, garantia:100, trocas:TROCAS, brindes:BRINDES, proxCodigos:PROX,
     conds:conds.map(function(x){ return {n:x.numero, p:x.pecas}; }), devolucao:dev, vendidas:dev.resumo.vendidas, venda:dev.resumo.valorVendido, dividaAnterior:c.dividaAnterior||0, pagList:!!c.pagList, limpa:!!c.limpa, extra:c.extra||0, pendentePct:0};
 }
-export { CENARIOS, cenarioAtual, guardarCenario, montarCz };
+export { CENARIOS, ETAPAS, cenarioAtual, etapaAtual, guardarCenario, guardarEtapa, montarCz };

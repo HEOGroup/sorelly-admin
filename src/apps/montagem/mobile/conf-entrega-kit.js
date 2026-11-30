@@ -3,7 +3,7 @@
 // ligada ao estado da conferência do kit que já existe (CONF_LIBERAR, CONF_INICIAR, CONF_BIPAR, CONF_QTD, CONF_FINALIZAR, CONF_NOTA, CONF_REINICIAR): nada de fluxo novo, só o desenho.
 // Todas as fases ficam aqui: liberar, escolher (câmera ou contagem), bipar, contar e resultado. Esta tela NÃO grava acerto, pagamento, assinatura nem entrega: só a conferência das peças.
 // Bipando: contadores Todas / Pendentes / Conferidas, câmera de 190 px que abre sozinha, uma coluna por padrão, bip só quando a peça é registrada, rodapé fixo.
-import { bipar, condicionaisDoKit, descBonita, itensDe, totaisDe, totaisKit, unidadesDe, unir } from "@/apps/montagem/domain/conferencia-pecas";
+import { bipar, condicionaisConf, descBonita, itensDe, totaisDe, totaisKit, unidadesDe, unir } from "@/apps/montagem/domain/conferencia-pecas";
 import { nomeDe } from "@/apps/montagem/domain/equipe";
 import { AvisoBip, avisoUnidades, CameraBipagem, conhecido, indexar, useNomes } from "@/apps/montagem/mobile/bip-comum";
 import { useCondsReais } from "@/apps/montagem/mobile/conds-reais";
@@ -19,7 +19,7 @@ var CAIXA = "flex flex-col border border-[#C9A13B]/60 bg-white", LIN = "flex min
 function ConfEntregaKit(p){
   var s = p.s, d = p.d, k = p.k, conf = (s.confBip||{})[k.id] || {};
   var real = useCondsReais(s, d, k);   // busca as condicionais reais do kit na DevMaster (só leitura)
-  var reais = condicionaisDoKit(k), conds = React.useMemo(function(){ return reais.map(unir); }, [reais]), tot = totaisKit(conds);
+  var reais = React.useMemo(function(){ return condicionaisConf(k, conf); }, [k.condsReais, conf.sel]), conds = React.useMemo(function(){ return reais.map(unir); }, [reais]), tot = totaisKit(conds);
   React.useMemo(function(){ indexar(reais); }, [reais]);   // número de barras -> código comercial das peças deste kit
   var nome = useNomes();
   var cd = useState(""), codigo = cd[0], setCodigo = cd[1];

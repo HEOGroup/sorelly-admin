@@ -24,6 +24,9 @@ function condicionaisBase(){ return RAW.map(function(r, i){ return montar(r[0], 
 // kit novo fictício: 60 peças para a conferência da entrega (rota com ?recente=1)
 function kitNovoBase(){ var d1 = RAW[0][1].split(" ").filter(function(t){ return !/^(MP|MU)/.test(t); }), d3 = RAW[2][1].split(" ").filter(function(t){ return !/^(MP|MU)/.test(t); });
   return montar("990004", d1.slice(0, 40).concat(d3.slice(0, 20)), iso(-1), iso(30), "Ana Maria"); }
+// o mesmo novo kit dividido em 3 condicionais (990004: 25 peças · 990005: 20 · 990006: 15), para a seleção da entrega mostrar mais de uma (30/11/2026)
+function kitNovoCondicionais(){ var d1 = RAW[0][1].split(" ").filter(function(t){ return !/^(MP|MU)/.test(t); }), d3 = RAW[2][1].split(" ").filter(function(t){ return !/^(MP|MU)/.test(t); }), tags = d1.slice(0, 40).concat(d3.slice(0, 20));
+  return [["990004", tags.slice(0, 25)], ["990005", tags.slice(25, 45)], ["990006", tags.slice(45, 60)]].map(function(x){ return montar(x[0], x[1], iso(-1), iso(30), "Ana Maria"); }); }
 // conferência da bipagem já feita: tudo voltou, exceto as peças de NAO_DEV. Mesma conta da tela de bipagem (mobile/conf-devolucao.js): o valor vendido NASCE das peças.
 function devolucaoBase(numeros){
   var conds = condicionaisBase().filter(function(c){ return !numeros || numeros.indexOf(c.numero)>=0; }).map(unir), lidos = {}, hist = [];
@@ -34,4 +37,4 @@ function devolucaoBase(numeros){
     if(q>0 && ehMaterialVendido(i.codigo)) vendaItens.push({codigo:i.codigo, desc:descBonita(i.desc)||"", qtd:q, valor:i.valor, cond:c.numero}); }); });
   return {lidos:lidos, erros:[], hist:hist, maleta:false, confirmou:true, ultimo:null, resumo:{voltaram:voltaram, saiu:tot.pecas, vendidas:vendidas, valorVendido:Math.round((vv-vm)*100)/100, materiais:Math.round(vm*100)/100, materiaisItens:matItens, vendaItens:vendaItens, conds:conds.map(function(c){ return c.numero; }), em:Date.now()}};
 }
-export { condicionaisBase, kitNovoBase, devolucaoBase, iso };
+export { condicionaisBase, kitNovoBase, kitNovoCondicionais, devolucaoBase, iso };

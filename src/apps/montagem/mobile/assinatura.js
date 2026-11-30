@@ -4,7 +4,7 @@
 import { AssinaturaDigital } from "@/apps/montagem/mobile/campos";
 import { Icon } from "@/apps/montagem/ui/icon";
 import { MONO } from "@/apps/montagem/ui/input";
-import { e, useState } from "@/shared/react";
+import { e, useEffect, useState } from "@/shared/react";
 import React from "react";
 
 // PADRÃO CLARO (30/11/2026, Marcus): mesmo desenho da calculadora e da bipagem: cabeçalho preto #101010 com título dourado, blocos brancos com borda #DCC99A e barra bege #F0E7D0.
@@ -40,6 +40,7 @@ function TelaAssinatura(p){
   var nAntes = (p.passosAntes || []).length;
   var pronto = semA.ligado ? semOk : (antesOk && regrasOk && !!assinatura);
   var gr = useState(false), gravando = gr[0], setGravando = gr[1];   // processamento: o botão trava no primeiro toque (sem clique duplo)
+  useEffect(function(){ if(p.erro) setGravando(false); }, [p.erro]);   // 30/11/2026: gravação sem confirmação do servidor: o botão destrava para tentar de novo (quem chama não grava duas vezes)
   var alterna = function(i){ var o = Object.assign({}, checks); o[i] = !o[i]; setChecks(o); };
   return e(React.Fragment,null,
     e("div",{className:"sticky -top-2 z-20 !-mx-2 !mb-1 !flex !flex-col !gap-1 !rounded-none !bg-[#EFF0F2] !px-2 !pb-1 !pt-2 !text-[#171717] !shadow-none"},
@@ -79,6 +80,7 @@ function TelaAssinatura(p){
           e("select",{value:semA.entregou, "aria-label":"Quem entregou a maleta", onChange:function(ev){ setSemA("entregou", ev.target.value); }, className:CAMPO_SA}, [e("option",{key:"", value:""}, "Quem entregou a maleta")].concat(ENTREGOU.map(function(n){ return e("option",{key:n, value:n}, n); }))),
           e("input",{value:semA.nome, placeholder:"Nome de quem entregou", onChange:function(ev){ setSemA("nome", ev.target.value); }, className:CAMPO_SA}),
           e("input",{value:semA.motivo, placeholder:"Motivo (obrigatório)", onChange:function(ev){ setSemA("motivo", ev.target.value); }, className:CAMPO_SA}))),
+      p.erro && e("p",{role:"alert", className:"rounded-lg border border-[#B91C1C]/40 bg-[#FBEAEA] px-2 py-1.5 text-[12px] font-medium text-[#B91C1C]"}, p.erro),
       e("button",{disabled:!pronto || gravando, onClick:function(){ if(gravando) return; setGravando(true); if(semA.ligado) p.onConcluir({assinatura:null, regrasLidas:false, semAssinatura:{autorizadoPor:semA.quem, entreguePor:semA.entregou, entregueNome:semA.nome.trim(), motivo:semA.motivo.trim(), em:new Date().toISOString()}}); else p.onConcluir({assinatura:assinatura, regrasLidas:regras.map(function(r){return r.t;})}); },
         className:BT_OURO}, gravando ? "Gravando..." : (p.rotuloBotao || "Concluir")),
       !pronto && e("p",{className:"text-center text-[11px] text-[#64748B]"},

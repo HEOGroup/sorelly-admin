@@ -3,7 +3,7 @@
 // A revendedora é achada pelo código da DevMaster (kit.codRev, vem da lista real da representante) ou pelo CPF (revendedora nova, digitado na etapa 1 da entrega).
 // Devolve {est, aviso}: est = "ok" | "carregando" | "semcpf" | "vazio" | "erro".
 import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
-import { useEffect, useState } from "@/shared/react";
+import { e, useEffect, useState } from "@/shared/react";
 
 function useCondsReais(s, d, k){
   var perfil = (s.perfisRev||{})[k.rev] || {};
@@ -26,4 +26,7 @@ function useCondsReais(s, d, k){
     : busca.est==="carregando" ? "Buscando as condicionais na DevMaster..." : (busca.aviso || "Sem condicional da DevMaster para este kit.")};
 }
 
-export { useCondsReais };
+// Componente sem tela própria: busca as condicionais do kit e mostra o aviso enquanto não chegam (seleção da entrega, 30/11/2026)
+function CarregaConds(p){ var r = useCondsReais(p.s, p.d, p.k); return r.tem || !r.aviso ? null : e("p",{className:"rounded-lg border border-[#DCC99A] bg-[#F5F1E6] px-2 py-1.5 text-[12px] font-medium text-[#806421]"}, r.aviso); }
+
+export { useCondsReais, CarregaConds };

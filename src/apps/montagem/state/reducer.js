@@ -21,7 +21,7 @@ import { passoAtual, TOTAL_PASSOS } from "@/apps/montagem/domain/kit-novo-entreg
 import { aplicarAppNoEstado } from "@/apps/montagem/domain/app-rep";
 import { repCodDaConta } from "@/apps/montagem/lib/api";
 import { aplicaFila, codigoRetirada } from "@/apps/montagem/domain/retornos";
-import { bipar as biparConf, condicionaisDoKit, totaisDe, resultado as resultadoConf } from "@/apps/montagem/domain/conferencia-pecas";
+import { bipar as biparConf, condicionaisDoKit, condicionaisConf, totaisDe, resultado as resultadoConf } from "@/apps/montagem/domain/conferencia-pecas";
 import { BK, N1, hora, isoDia } from "@/apps/montagem/lib/format";
 import { agendReduz, sincPrevistosAcertos } from "@/apps/montagem/domain/agendamento";
 import { p45Reduz } from "@/apps/montagem/domain/plano45-60";
@@ -1533,7 +1533,8 @@ function reducer(s, a){
         if(!acRen) return com(s, {}, "Finalize o acerto antes de entregar o novo kit", "alerta");
         if(!a.assinatura) return com(s, {}, "O novo kit só sai com a assinatura da revendedora", "alerta");
         var entRen = {id:"KR"+agora, kitId:k.id, acertoId:acRen.id, rev:k.rev, rep:acRen.rep||null, tipo:"renovacao_entrega", data:isoDia(new Date(agora)), hora:new Date(agora).toTimeString().slice(0,5), em:agora,
-          condicionais:a.condicionais||[], pecasTotal:a.pecasTotal||0, pecasFaltaram:a.pecasFaltaram||0, obsDivergencia:a.obsDivergencia||"", regrasLidas:a.regrasLidas||[], assinatura:a.assinatura};
+          condicionais:a.condicionais||[], pecasTotal:a.pecasTotal||0, pecasFaltaram:a.pecasFaltaram||0, obsDivergencia:a.obsDivergencia||"", regrasLidas:a.regrasLidas||[], assinatura:a.assinatura,
+          metodoConferencia:a.metodo||"", valorTotal:a.valorTotal||0};   // metodoConferencia: bipagem ou contagem_manual (30/11/2026)
         return com(s, {perfisRev:carimboEntrega(s, k.rev), kits: mapKit(s, a.id, function(){ return {kitNovoEntregue:entRen}; }),
           montadoras: (entRen.pecasFaltaram>0 && k.montId) ? ajustaDiv(s, k.montId, 1) : s.montadoras,
           acertosConsignado:(s.acertosConsignado||[]).map(function(r0){ return r0.id===acRen.id ? Object.assign({}, r0, {kitNovoOk:true, entregaKit:entRen}, r0.semNovoKit ? {semNovoKit:Object.assign({}, r0.semNovoKit, {retomadoEm:agora})} : {}) : r0; })},
@@ -1606,7 +1607,7 @@ function reducer(s, a){
       var cb0 = Object.assign({}, s.confBip||{}), anC = cb0[a.kitId] || {};
       if(a.type==="CONF_LIBERAR") cb0[a.kitId] = Object.assign({}, anC, {lib:agora});
       else if(a.type==="CONF_INICIAR") cb0[a.kitId] = Object.assign({}, anC, {ini:agora, lidos:{}, erros:[], ultimo:null});
-      else delete cb0[a.kitId];
+      else if(anC.sel) cb0[a.kitId] = {sel:anC.sel}; else delete cb0[a.kitId];   // conferir de novo mantém só a escolha das condicionais
       return com(s, {confBip:cb0}, a.type==="CONF_LIBERAR" ? "Kit liberado: pode começar a bipar" : null);
     }
     // 05/11/2026: condicionais REAIS do kit, lidas da DevMaster (rota /api/representante/condicionais). Sem dado falso.
@@ -1616,9 +1617,9 @@ function reducer(s, a){
     }
     case "CONF_QTD": {   // 03/11/2026: conferência só por QUANTIDADE (ainda sem bipagem): contagem = {numeroDaCondicional: quantidade}
       var kQ = kitDe(s, a.kitId); if(!kQ) return s;
-      if(!condicionaisDoKit(kQ).length) return com(s, {}, "Sem condicional da DevMaster para este kit: não dá para conferir", "alerta");
+      if(!condicionaisConf(kQ, (s.confBip||{})[a.kitId]).length) return com(s, {}, "Sem condicional da DevMaster para este kit: não dá para conferir", "alerta");
       if(((s.confBip||{})[a.kitId]||{}).fim) return s;   // já contada: para contar de novo, primeiro "Contar de novo" (CONF_REINICIAR)
-      var condsQ = condicionaisDoKit(kQ), esperQ = 0, lidasQ = 0, faltasQ = [], sobrasQ = [];   // a representante conta tudo junto (as peças das condicionais vêm misturadas): compara só o TOTAL
+      var condsQ = condicionaisConf(kQ, (s.confBip||{})[a.kitId]), esperQ = 0, lidasQ = 0, faltasQ = [], sobrasQ = [];   // a representante conta tudo junto (as peças das condicionais vêm misturadas): compara só o TOTAL
       condsQ.forEach(function(c){ esperQ += totaisDe(c).pecas; });
       var ctQ = Math.max(0, parseInt(a.total, 10)||0); lidasQ = Math.min(esperQ, ctQ);
       if(ctQ<esperQ) faltasQ.push({cond:"", codigo:"Total do kit", desc:"", qtd:esperQ-ctQ}); else if(ctQ>esperQ) sobrasQ.push({codigo:"Total do kit", qtd:ctQ-esperQ});
@@ -1627,6 +1628,27 @@ function reducer(s, a){
       var anQ = (s.confBip||{})[a.kitId]||{};
       var ptQ = gravaConferencia(s, kQ, resQ, Object.assign({}, anQ, {lib:anQ.lib||agora, ini:agora, fim:agora, total:ctQ, resultado:resQ, erros:[]}), agora), bipQ = ptQ._bipadora; delete ptQ._bipadora;
       return com(s, ptQ, nFQ>0 ? "Quantidade conferida: faltaram "+nFQ+" peça(s), erro de bipagem de "+bipQ : "Quantidade conferida: "+lidasQ+" de "+esperQ+" peças");
+    }
+    // ENTREGA DO PRÓXIMO KIT (30/11/2026, Marcus): a representante escolhe quais condicionais saem. Só antes de começar a conferir.
+    case "CONF_SELECIONAR": {
+      var kS = kitDe(s, a.kitId), cfS = (s.confBip||{})[a.kitId] || {}; if(!kS || cfS.ini || cfS.fim) return s;
+      var existeS = condicionaisDoKit(kS).map(function(c){ return c.numero; }), selS = (a.sel||[]).filter(function(n, i, v){ return existeS.indexOf(n)>=0 && v.indexOf(n)===i; });
+      var cbS = Object.assign({}, s.confBip||{}); cbS[a.kitId] = Object.assign({}, cfS, {sel:selS});
+      return com(s, {confBip:cbS}, null);
+    }
+    // CONTAGEM MANUAL por condicional (30/11/2026): a representante informa quantas peças contou em cada condicional. Não cria bipagem individual (lidos vazio); o método fica gravado como contagem manual.
+    // Diferença: falta vira erro de quem bipou o kit (mesma regra da conferência por quantidade); sobra fica só registrada.
+    case "CONF_CONTAGEM": {
+      var kM = kitDe(s, a.kitId), cfM = (s.confBip||{})[a.kitId] || {}; if(!kM || cfM.fim) return s;
+      var condsM = condicionaisConf(kM, cfM); if(!condsM.length) return com(s, {}, "Escolha as condicionais antes de contar", "alerta");
+      var ctM = a.contagem||{}, esperM = 0, lidasM = 0, faltasM = [], sobrasM = [], porCondM = [];
+      condsM.forEach(function(c){ var ex = totaisDe(c).pecas, ct = Math.max(0, parseInt(ctM[c.numero], 10)||0); esperM += ex; lidasM += Math.min(ex, ct);
+        if(ct<ex) faltasM.push({cond:c.numero, codigo:"Condicional "+c.numero, desc:"", qtd:ex-ct}); else if(ct>ex) sobrasM.push({codigo:"Condicional "+c.numero, qtd:ct-ex});
+        porCondM.push({cond:c.numero, esperado:ex, contado:ct}); });
+      var nFM = faltasM.reduce(function(t,f){ return t+f.qtd; },0), nSM = sobrasM.reduce(function(t,x){ return t+x.qtd; },0);
+      var resM = {esperadas:esperM, lidas:lidasM, faltas:faltasM, nFaltas:nFM, sobras:sobrasM, nSobras:nSM, erros:nFM, conds:condsM.map(function(c){ return c.numero; }), porQuantidade:true, metodo:"contagem_manual", porCondicional:porCondM};
+      var ptM = gravaConferencia(s, kM, resM, Object.assign({}, cfM, {lib:cfM.lib||agora, ini:agora, fim:agora, lidos:{}, erros:[], metodo:"contagem_manual", contagem:porCondM, resultado:resM}), agora), bipM = ptM._bipadora; delete ptM._bipadora;
+      return com(s, ptM, nFM>0 ? "Contagem manual registrada: faltaram "+nFM+" peça(s), erro de bipagem de "+bipM : "Contagem manual registrada: "+lidasM+" de "+esperM+" peças");
     }
     case "CONF_NOTA": {   // a representante anota as peças que faltaram (conferência por quantidade); fica no registro da conferência
       var cbN = Object.assign({}, s.confBip||{}), anN = cbN[a.kitId]; if(!anN || !anN.fim) return s;
@@ -1694,7 +1716,7 @@ function reducer(s, a){
     }
     case "CONF_BIPAR": {
       var kB = kitDe(s, a.kitId), cfB = (s.confBip||{})[a.kitId]; if(!kB || !cfB || !cfB.ini || cfB.fim) return s;
-      var cbB = Object.assign({}, s.confBip); cbB[a.kitId] = biparConf(condicionaisDoKit(kB), cfB, a.codigo);
+      var cbB = Object.assign({}, s.confBip); cbB[a.kitId] = biparConf(condicionaisConf(kB, cfB), cfB, a.codigo);
       return com(s, {confBip:cbB}, null);
     }
     case "CONF_DESFAZER": {   // 30/11/2026: corrige UMA conferência equivocada da entrega (tira uma unidade de uma peça); só com a conferência aberta
@@ -1706,7 +1728,7 @@ function reducer(s, a){
     }
     case "CONF_FINALIZAR": {
       var kF = kitDe(s, a.kitId), cfF = (s.confBip||{})[a.kitId]; if(!kF || !cfF || !cfF.ini || cfF.fim) return s;
-      var resF = resultadoConf(condicionaisDoKit(kF), cfF);
+      var resF = resultadoConf(condicionaisConf(kF, cfF), cfF);
       var ptF = gravaConferencia(s, kF, resF, Object.assign({}, cfF, {fim:agora, resultado:resF}), agora), bipF = ptF._bipadora; delete ptF._bipadora;
       return com(s, ptF, resF.erros>0 ? "Conferência registrada: "+resF.erros+" erro(s) de bipagem de "+bipF : "Conferência concluída sem erros");
     }

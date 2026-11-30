@@ -111,6 +111,35 @@ function tudoNoBanco(){
   try { window.__sorellyPendentes = falta; } catch(x){}
   return !falta.length;
 }
+// CONFIRMAÇÃO DO SERVIDOR (30/11/2026, Marcus: "não informar acerto finalizado antes da confirmação da gravação"): espera o servidor ter o que a tela tem, só nos módulos pedidos.
+// vistoNoEstado(estado) = a ação já entrou no estado (o React atualiza depois do toque); sem isso a conferência rodaria antes e daria "ok" falso. Devolve {ok, falta, motivo}.
+// Sem servidor (exemplo, sem login ou conta sem módulos): {ok:true, local:true}. Nunca grava nada por conta própria além do envio normal da sincronização.
+function confirmarNoBanco(mods, ms, vistoNoEstado){
+  if(!apiAtiva() || !token()) return Promise.resolve({ok:true, local:true});
+  return new Promise(function(resolve){
+    var t0 = Date.now(), n = 0, achou = !vistoNoEstado;
+    var tick = function(){
+      var r = VIVO, agora = Date.now()-t0;
+      if(r && r.s && !achou){ try { achou = !!vistoNoEstado(r.s); } catch(x){ achou = false; } }
+      if(!achou){ if(agora>4000){ resolve({ok:false, motivo:"nao-gravou", falta:[]}); return; } setTimeout(tick, 150); return; }
+      var falta = [];
+      mods.forEach(function(c){ var m = r.mods[c]; if(!m || m.semAcesso) return; if(!m.pronto || m.bloqueado){ falta.push(c+":"+(m.pronto ? "bloqueado" : "lendo")); return; } if(m.enviando){ falta.push(c+":enviando"); return; }
+        var at = fatia(r.s, c) || {}; Object.keys(at).forEach(function(k){ var j = json(at[k]); if(j!==m.snaps[k] && !mesmaOrdemLivre(j, m.snaps[k])) falta.push(c+"."+k); }); });
+      if(!falta.length){ resolve({ok:true, falta:[]}); return; }
+      if(agora>ms){ resolve({ok:false, motivo:"sem-confirmacao", falta:falta}); return; }
+      if(r.empurrar && n++%3===0) mods.forEach(function(c){ r.empurrar(c); });   // não espera o 1 s do envio normal
+      setTimeout(tick, 400);
+    };
+    tick();
+  });
+}
+// o estado do servidor ainda tem pendência nestes módulos? (consulta rápida, sem enviar nada): usada pelo aviso do Resumo
+function pendentesNoBanco(mods){
+  if(!apiAtiva() || !token()) return [];
+  var r = VIVO, falta = []; if(!r || !r.s) return ["sem-sincronizacao"];
+  mods.forEach(function(c){ var m = r.mods[c]; if(!m || m.semAcesso) return; if(!m.pronto || m.enviando || m.bloqueado){ falta.push(c); return; } var at = fatia(r.s, c) || {}; Object.keys(at).forEach(function(k){ var j = json(at[k]); if(j!==m.snaps[k] && !mesmaOrdemLivre(j, m.snaps[k])) falta.push(c+"."+k); }); });
+  return falta;
+}
 var LEVES = [["pag", "lancFin", "lf_"], ["aci", "acertosConsignado", "a_"]];
 function soNaoConfirmados(st, snaps){
   var o = st;
@@ -224,6 +253,7 @@ function useSyncModulos(s, d){
     }).catch(function(x){ if(/carga inicial/.test(x.message||"")) m.bloqueado = true; })   // módulo ainda sem carga inicial: só a Diretoria sobe; para de tentar até chegar dados do servidor
       .then(function(){ m.enviando = false; if(m.deNovo){ m.deNovo = false; empurrar(chave); } });
   };
+  ref.current.empurrar = empurrar;   // confirmarNoBanco empurra sem esperar o 1 s
   // busca ao entrar e a cada 20 s; aba escondida (outra aba, janela minimizada) NÃO busca e, ao voltar, busca na hora (11/11/2026: custo da Vercel)
   useEffect(function(){
     if(!ativo) return undefined;
@@ -247,4 +277,4 @@ function useSyncModulos(s, d){
   }, [ativo, assinatura]);
   return modo;
 }
-export { semDoServidor, CHAVES_SINCRONIZADAS, useSyncModulos, modulosLigados, fatia as fatiaDoModulo, CHAVES_DPC, soNaoConfirmados, FORA_DO_NAV, TELA as TELA_DO_ESTADO, soBanco, tudoNoBanco };
+export { semDoServidor, CHAVES_SINCRONIZADAS, useSyncModulos, modulosLigados, fatia as fatiaDoModulo, CHAVES_DPC, soNaoConfirmados, FORA_DO_NAV, TELA as TELA_DO_ESTADO, soBanco, tudoNoBanco, confirmarNoBanco, pendentesNoBanco };

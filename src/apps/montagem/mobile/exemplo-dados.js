@@ -2,7 +2,7 @@
 // Duas travas, só no endereço com ?exemplo=1: (1) qualquer chamada que não seja GET é bloqueada e responde "ok" sem gravar nada
 // (nem estado, nem Financeiro, nem rascunho, nem DevMaster); (2) as consultas de condicionais, multas, links e peça do código 999999
 // são respondidas aqui, sem ir ao servidor. Só roda no navegador e some ao sair do exemplo.
-import { condicionaisBase, kitNovoBase } from "@/apps/montagem/mobile/exemplo-base";
+import { condicionaisBase, kitNovoBase, kitNovoCondicionais } from "@/apps/montagem/mobile/exemplo-base";
 import { CENARIOS } from "@/apps/montagem/mobile/exemplo-cenarios";
 import { diasUteisDeAtraso } from "@/apps/montagem/domain/ocorrencias-acerto";
 var COD = "999999", REV = "Karine Teste";
@@ -13,7 +13,7 @@ function resposta(url){
   var u = new URL(url, window.location.origin), p = u.pathname, q = u.searchParams;
   var ehEx = String(q.get("cod")||"").replace(/\D/g,"")===COD || q.get("rev")===REV;
   if(!ehEx) return null;
-  if(p==="/api/representante/condicionais"){ var cs = q.get("recente")==="1" ? [kitNovoBase()] : condicionaisBase(); return {cod:COD, total:cs.length, condicionais:q.get("resumo")==="1" ? cs.map(function(x){ return Object.assign({}, x, {grupos:[]}); }) : cs}; }   // 30/11/2026: as 3 condicionais reais anonimizadas (exemplo-base.js); ?recente=1 = kit novo fictício de 60 peças
+  if(p==="/api/representante/condicionais"){ var cs = q.get("recente")==="1" ? kitNovoCondicionais() : condicionaisBase(); return {cod:COD, total:cs.length, condicionais:q.get("resumo")==="1" ? cs.map(function(x){ return Object.assign({}, x, {grupos:[]}); }) : cs}; }   // 30/11/2026: as 3 condicionais reais anonimizadas (exemplo-base.js); ?recente=1 = kit novo fictício de 60 peças
   if(p==="/api/representante/multas"){ var mu = (CENARIOS[window.__exemploCen||"A"]||CENARIOS.A).multas; return mu ? {achou:true, atrasoDias:mu.atrasoDias, referencia:refAtraso(mu.atrasoDias), remarcacoes:{total:mu.cobraveis+mu.isentas, cobraveis:mu.cobraveis, isentas:mu.isentas}} : {achou:true, atrasoDias:0, referencia:"", remarcacoes:{total:0, cobraveis:0, isentas:0}}; }   // D = 2 remarcações com multa, 1 isenta e 7 dias úteis; os outros cenários não têm multa
   if(p==="/api/representante/links") return (["B", "C", "E"].indexOf(window.__exemploCen)>=0) ? {itens:[]} : {itens:[{id:"LEXEMPLO1", valor:1500, saldo:1500, usavel:true, parcelas:3, bandeira:"Visa", pagoEm:iso(-1), cnpjId:"", meio:"Link", acertoId:"", comprovante:null}]};
   if(p==="/api/representante/peca"){ var cq = String(q.get("q")||"").toUpperCase(), ach = null; condicionaisBase().concat([kitNovoBase()]).forEach(function(c){ c.grupos.forEach(function(g){ g.itens.forEach(function(i){ if(!ach && (i.codigo===cq || i.barras===cq)) ach = i; }); }); }); return ach ? {achou:true, codigo:ach.codigo, desc:ach.desc, valor:ach.valor, historico:[{numero:"990001", emissao:iso(-60), status:"A", enviada:1, vendida:0, devolvida:1}]} : {achou:true, codigo:cq||"CL1001", desc:"PEÇA DE EXEMPLO", valor:49.9, historico:[]}; }   // preço real da peça quando o código está nas condicionais da simulação

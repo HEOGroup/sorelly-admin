@@ -39,13 +39,14 @@ var P = {
   trash:["M3 6h18","M8 6V4h8v2","M19 6l-1 14H6L5 6","M10 11v6","M14 11v6"],
   history:["M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8","M3 3v5h5","M12 7v5l4 2"],
   save:["M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z","M17 21v-8H7v8","M7 3v5h8"],
+  copy:["M9 9h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V11a2 2 0 0 1 2-2z","M5 15H4a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v1"],
   book:["M4 19.5A2.5 2.5 0 0 1 6.5 17H20","M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"]
 };
 var PH = {gem:"diamond", grid:"clipboard-text", chart:"chart-bar", wallet:"wallet", list:"list-checks", settings:"gear-six", clock:"clock",
   star:"star", check:"check-circle", x:"x-circle", pause:"pause-circle", play:"play-circle", undo:"arrow-counter-clockwise", sunmoon:"moon-stars",
   menu:"list", inbox:"archive", chevron:"caret-right", chevrondown:"caret-down", chevronup:"caret-up", alert:"warning", scan:"barcode", phone:"device-mobile",
   plus:"plus-circle", search:"magnifying-glass", lock:"lock-simple", unlock:"lock-simple-open", user:"user-circle", send:"paper-plane-tilt",
-  box:"package", coins:"coins", pencil:"pencil-simple", trash:"trash", history:"clock-counter-clockwise", save:"floppy-disk", book:"book-open-text",
+  box:"package", coins:"coins", pencil:"pencil-simple", trash:"trash", history:"clock-counter-clockwise", save:"floppy-disk", copy:"copy", book:"book-open-text",
   users:"users-three", equipe:"users-three", trofeu:"trophy", registro:"notebook", novas:"user-plus", montadora:"hand-heart", bipagem:"barcode",
   representante:"briefcase", revendedora:"handbag", calendario:"calendar-dots", whats:"whatsapp-logo", presente:"gift", grafico:"chart-line-up",
   lista:"clipboard-text", arquivo:"archive", config:"gear-six", celular:"device-mobile", kitnovo:"sparkle", caixa:"package",

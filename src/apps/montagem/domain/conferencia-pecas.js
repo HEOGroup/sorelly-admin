@@ -5,6 +5,8 @@
 // Formato de cada condicional: {numero, emissao, previsao, vendedor, pecas, valor, grupos:[{cod, nome, itens:[{codigo, desc, valor, qtd}]}]}
 
 function condicionaisDoKit(k){ return (k && k.condsReais) || []; }
+// FLUXO DA ENTREGA (30/11/2026, Marcus): a representante escolhe quais condicionais saem de fato (conf.sel = números). Sem escolha gravada, vale o kit inteiro (conferência antiga, bipagem na montagem).
+function condicionaisConf(k, conf){ var todas = condicionaisDoKit(k), sel = conf && conf.sel; return Array.isArray(sel) ? todas.filter(function(c){ return sel.indexOf(c.numero)>=0; }) : todas; }
 
 // 25/11/2026 (Marcus: "bipou as primeiras e depois não bipou mais"): a DevMaster grava UMA linha por peça, então o mesmo código aparece em duas linhas da mesma condicional (ex.: MU0031 e BB0747 na 098029, cada linha com qtd 1).
 // Com duas linhas, a 2ª unidade nunca contava ("Já bipada", digitando também). Aqui o mesmo código na mesma condicional vira UM item só, com a quantidade somada.
@@ -68,4 +70,4 @@ var MATERIAL_VENDIDO = ["MP0062"];
 function ehMaterialCobrado(codigo){ var c = String(codigo||"").toUpperCase(); return /^(MP|MU)/.test(c) && MATERIAL_VENDIDO.indexOf(c)<0; }
 function ehMaterialVendido(codigo){ return MATERIAL_VENDIDO.indexOf(String(codigo||"").toUpperCase())>=0; }
 
-export { ehMaterialCobrado, ehMaterialVendido, condicionaisDoKit, unir, itensDe, totaisDe, totaisKit, bipar, unidadesDe, resultado, descBonita };
+export { ehMaterialCobrado, ehMaterialVendido, condicionaisDoKit, condicionaisConf, unir, itensDe, totaisDe, totaisKit, bipar, unidadesDe, resultado, descBonita };
