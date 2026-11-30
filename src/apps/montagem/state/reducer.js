@@ -170,6 +170,7 @@ function reducer(s, a){
     case "LOGIN": {
       var pp = papelDe(a.id);
       var abaIni = !a.atuando && (pp==="montadora" || pp==="bipadora") ? "whats" : "inicio";   // "atuar como" (a.atuando) sempre começa no Início   // todo mundo começa na página inicial (27/10/2026); montadora e bipadora, no SorellyChat (28/10/2026)
+      if(a.manterAba) abaIni = s.aba || abaIni;   // conferência da sessão ao abrir (30/11/2026): fica na tela do link; a trava de acesso do App corrige se a pessoa não puder abrir
       return com(s, {usuario:a.id, logado:true, aba:abaIni, celular: pp==="montadora" ? a.id : s.celular, telaCel:"inicio"}, "Acesso de "+nomeDe(a.id));
     }
     case "SAIR": return com(s, {logado:false});

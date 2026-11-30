@@ -3,6 +3,13 @@
 Uma linha por decisão, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema é como é e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisão nova entra aqui no mesmo dia. O que virou regra de tela também está em `design/PADRAO-VISUAL.md`; regras de negócio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 30/11/2026 (link direto abre a tela e Nova revendedora mais baixa, versão 0.21.304)
+
+Leonardo (30/11/2026: "Ele abre e volta para tela inicial", link de Kits novos na Vercel):
+- Causa: ao abrir, o sistema confere a conta em `/auth/eu`. Se a pessoa salva no navegador é outra, ele refazia a entrada (`LOGIN`), que sempre manda ao Início. A conta "só no banco" (Nickolas, `CONTAS_SO_BANCO`) não guarda nada no navegador, então TODO link direto dela caía no Início. O mesmo acontecia ao recarregar depois de "atuar como".
+- Nova revendedora (Kits novos), pedido do Leonardo "deixe menor a altura do modal": janela mais larga (`medio` no `ui/modal.js`), 4 colunas, campos de 32 px (`IN8`) e rótulos pequenos (`Cp`), 1º contato numa linha.
+- Correção: essa conferência manda `LOGIN` com `manterAba`; a tela do link fica. A trava de acesso do `App.js` continua: tela sem permissão vai ao Início. A entrada pela tela de senha não mudou.
+
 ## 30/11/2026 (Kits novos: duplicadas e revendedoras que não aparecem, versão 0.21.291)
 
 Leonardo (30/11/2026, chamado da Michele: "revendedora não consta no admin" e "2 cadastros da mesma revendedora"):

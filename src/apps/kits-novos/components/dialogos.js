@@ -25,6 +25,7 @@ function linkWhats(tel){ var d = (tel||"").replace(/\D/g,""); if(!d) return null
 // Campo compacto (rótulo pequeno) para a janela de detalhe.
 function Cp(p){ return e("label",{className:"flex flex-col gap-1 "+(p.className||"")}, e("span",{className:"text-[12px] font-medium text-muted-foreground"}, p.l), p.children); }
 var IN = INPUT+" h-9! text-sm!";
+var IN8 = INPUT+" h-8! text-[13px]! px-2!";   // campo de 32 px (padrão): Nova revendedora compacta (30/11/2026)
 // Seção que abre e fecha ao clicar no título.
 function Sec(p){
   var vm = useState(p.aberta!==false), on = vm[0];
@@ -258,7 +259,7 @@ function BuscaDevMaster(p){
     e("span",null, e("b",null, fx.nome), " · cód. "+fx.cod+" · "+fx.situacao+(fx.cadastro ? " · cadastro "+dataBR(fx.cadastro) : "")+(fx.ultimoKit ? " · "+fx.kits+(fx.kits===1 ? " kit" : " kits")+", último "+dataBR(fx.ultimoKit.data)+" com "+fx.ultimoKit.rep : " · nunca teve kit")),
     e(Btn,{ic:"x", onClick:p.aoLimpar}, "Trocar"));
   return e("div",{className:"flex flex-col gap-1.5"},
-    e(Campo,{l:"Buscar na DevMaster"}, e("input",{type:"search", className:INPUT, value:q, autoFocus:true, placeholder:"Nome, código, telefone ou CPF", onChange:function(ev){ setQ(ev.target.value); }})),
+    e(Cp,{l:"Buscar na DevMaster"}, e("input",{type:"search", className:IN8, value:q, autoFocus:true, placeholder:"Nome, código, telefone ou CPF", onChange:function(ev){ setQ(ev.target.value); }})),
     (res.buscando || res.aviso || res.itens.length>0) && e("div",{className:"flex max-h-[220px] flex-col overflow-y-auto rounded-lg border border-border"},
       res.buscando && e("p",{className:"px-2.5 py-1.5 text-[13px]"}, "Buscando na DevMaster…"),
       !res.buscando && res.aviso && e("p",{className:"px-2.5 py-1.5 text-[13px] text-warning"}, res.aviso),
@@ -269,9 +270,9 @@ function DlgNova(p){
   var cx = use(), s = cx.state, d = cx.dispatch, listas = p.listas;
   var st = useState({nome:"", tel:"", end:"", cid:"Curitiba", bai:"", prof:"", rep:"", mod:"Normal", val:s.cfg.valorPadrao, tipo:"Vendedora", ent:"", trab:"", trabEnd:"", disp:"", obs2:"", c1n:"", c1t:"", c1r:"", expositor:false, faltaLigar:false, vemEmpresa:false}), f = st[0], set = st[1], up = function(k,v){ var n = Object.assign({}, f); n[k]=v; set(n); };
   var marca = function(k, rot){ return e("label",{className:"flex h-8 items-center gap-2 text-[13px] font-medium"}, e("input",{type:"checkbox", checked:!!f[k], onChange:function(){ up(k, !f[k]); }, className:"size-4 accent-primary"}), rot); };
-  var inp = function(k, ph){ return e("input",{className:INPUT, value:f[k], placeholder:ph||"", onChange:function(ev){up(k, ev.target.value);}}); };
+  var inp = function(k, ph){ return e("input",{className:IN8, value:f[k], placeholder:ph||"", onChange:function(ev){up(k, ev.target.value);}}); };
   var sel = function(k, ops){ var lista = f[k] && ops.indexOf(f[k])<0 ? ops.concat([f[k]]) : ops;   // cidade que veio da DevMaster e ainda n\u00e3o est\u00e1 na lista
-    return e("select",{className:INPUT, value:f[k], onChange:function(ev){up(k, ev.target.value);}}, e("option",{value:""},"\u2014"), lista.map(function(o){return e("option",{key:o, value:o}, o);})); };
+    return e("select",{className:IN8, value:f[k], onChange:function(ev){up(k, ev.target.value);}}, e("option",{value:""},"\u2014"), lista.map(function(o){return e("option",{key:o, value:o}, o);})); };
   var fxs = useState(null), fx = fxs[0], setFx = fxs[1];
   // escolheu na DevMaster: preenche o que a ficha tem; profiss\u00e3o, trabalho e 1\u00ba contato v\u00eam do kit anterior dela (se houver)
   var daDevMaster = function(fi){
@@ -285,29 +286,26 @@ function DlgNova(p){
   // Duplicada (30/11/2026): a Kommo j\u00e1 cria o kit sozinha; cadastro \u00e0 m\u00e3o da mesma pessoa virava 2 cart\u00f5es (Beatriz, Tacila, Ana Paula em 26/11).
   // Mesma regra da Kommo: \u00faltimos 8 d\u00edgitos do telefone ou nome igual (sem acento). Kit em andamento (Cadastrada a Bipado) bloqueia; entregue, devolvido ou cancelado s\u00f3 avisa (nova tentativa vale).
   var iguais = mesmaPessoa(s.dados, f.nome, f.tel, f.dmCod), emAndamento = iguais.filter(function(c){ return aberto(c) && c.st!=="entregue"; });
-  return e(Modal,{open:true, titulo:"Nova revendedora", sub:"Entra como Cadastrada com a data de hoje", confirmar:"Cadastrar", icone:"plus", desabilitado:!f.nome.trim() || emAndamento.length>0, onClose:p.fechar, onConfirmar:function(){ d({type:"NOVA", dados:f}); }},
+  return e(Modal,{open:true, medio:true, titulo:"Nova revendedora", sub:"Entra como Cadastrada com a data de hoje", confirmar:"Cadastrar", icone:"plus", desabilitado:!f.nome.trim() || emAndamento.length>0, onClose:p.fechar, onConfirmar:function(){ d({type:"NOVA", dados:f}); }},
     e(BuscaDevMaster,{escolhida:fx, aoEscolher:daDevMaster, aoLimpar:limparDm}),
     iguais.length>0 && e("div",{className:"flex flex-col gap-1.5 rounded-lg border p-3 "+(emAndamento.length ? "border-destructive/60 bg-destructive/10" : "border-warning/60 bg-warning/10")},
       e("span",{className:"text-[13px] font-semibold"}, emAndamento.length ? "J\u00e1 est\u00e1 nos Kits novos. Abra o cart\u00e3o dela." : "J\u00e1 teve kit novo. Cadastre s\u00f3 se for uma nova tentativa."),
       iguais.map(function(c){ var et = etapaDe(c); return e("div",{key:c.id, className:"flex items-center justify-between gap-2 text-[13px]"},
         e("span",null, c.nome+" \u00b7 "+(et ? et.nome : c.st)+" \u00b7 cadastro "+dataBR(c.cad)+(c.kId ? " \u00b7 Kommo" : "")),
         e(Btn,{ic:"arrowright", onClick:function(){ d({type:"DIALOGO", d:{tipo:"detalhe", id:c.id}}); }}, "Abrir")); })),
-    e("div",{className:"grid grid-cols-1 gap-3 sm:grid-cols-2"},
-      e(Campo,{l:"Nome", className:"sm:col-span-2"}, e("input",{className:INPUT, value:f.nome, onChange:function(ev){up("nome", ev.target.value);}})),
-      e(Campo,{l:"Telefone (WhatsApp)"}, inp("tel", "41999998888")), e(Campo,{l:"Endereço da casa"}, inp("end")),
-      e(Campo,{l:"Cidade"}, sel("cid", listas.cids)), e(Campo,{l:"Bairro"}, inp("bai")),
-      e(Campo,{l:"Representante (pode definir depois)"}, sel("rep", listas.reps)), e(Campo,{l:"Entrada"}, sel("ent", listas.ents)),
-      e("div",{className:"flex flex-wrap items-center gap-4 sm:col-span-2"}, marca("expositor", "Expositor"), marca("vemEmpresa", "Vem na empresa"), marca("faltaLigar", "Falta ligar")),
-      e(Campo,{l:"Modelo do kit"}, sel("mod", ["Normal","Prata"])), e(Campo,{l:"Valor do kit"}, e(MoneyInput,{value:f.val, onChange:function(v){up("val", v);}, label:"Valor do kit"})),
-      e(Campo,{l:"Tipo"}, sel("tipo", ["Vendedora","Retornando"])), e(Campo,{l:"Profiss\u00e3o"}, inp("prof")),
-      e(Campo,{l:"Trabalho (nome do local)"}, inp("trab")), e(Campo,{l:"Endere\u00e7o do trabalho"}, inp("trabEnd")),
-      e(Campo,{l:"Disponibilidade", className:"sm:col-span-2"}, inp("disp", "Kit novo - Disponibilidade 24/09 a 02/10 ou VEM NA EMPRESA")),
-      e(Campo,{l:"Indica\u00e7\u00e3o / origem", className:"sm:col-span-2"}, inp("obs2"))),
-    e("div",{className:"flex flex-col gap-2 rounded-lg bg-muted/40 p-3"},
-      e("span",{className:"text-sm font-semibold"},"1\u00ba contato de refer\u00eancia"),
-      e("div",{className:"grid grid-cols-1 gap-2 sm:grid-cols-3"},
-        inp("c1n","Nome"), inp("c1t","Telefone"), inp("c1r","O que \u00e9 da pessoa")),
-      e("p",{className:"text-[12px] text-muted-foreground"},"O 2\u00ba e 3\u00ba contato d\u00e3o pra completar depois, no detalhe da revendedora.")));
+    // 30/11/2026 (Leonardo: "deixe menor a altura do modal"): 4 colunas, campo de 32 px e rótulo pequeno, como a janela de detalhe
+    e("div",{className:"grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-4"},
+      e(Cp,{l:"Nome", className:"sm:col-span-2"}, e("input",{className:IN8, value:f.nome, onChange:function(ev){up("nome", ev.target.value);}})),
+      e(Cp,{l:"Telefone (WhatsApp)"}, inp("tel", "41999998888")), e(Cp,{l:"Cidade"}, sel("cid", listas.cids)),
+      e(Cp,{l:"Endereço da casa", className:"sm:col-span-2"}, inp("end")), e(Cp,{l:"Bairro"}, inp("bai")), e(Cp,{l:"Entrada"}, sel("ent", listas.ents)),
+      e(Cp,{l:"Representante (pode definir depois)"}, sel("rep", listas.reps)), e(Cp,{l:"Modelo do kit"}, sel("mod", ["Normal","Prata"])),
+      e(Cp,{l:"Valor do kit"}, e(MoneyInput,{sm:true, value:f.val, onChange:function(v){up("val", v);}, label:"Valor do kit"})), e(Cp,{l:"Tipo"}, sel("tipo", ["Vendedora","Retornando"])),
+      e(Cp,{l:"Profissão"}, inp("prof")), e(Cp,{l:"Trabalho (nome do local)"}, inp("trab")), e(Cp,{l:"Endereço do trabalho", className:"sm:col-span-2"}, inp("trabEnd")),
+      e(Cp,{l:"Disponibilidade", className:"sm:col-span-2"}, inp("disp", "Kit novo - Disponibilidade 24/09 a 02/10 ou VEM NA EMPRESA")),
+      e(Cp,{l:"Indicação / origem", className:"sm:col-span-2"}, inp("obs2")),
+      e(Cp,{l:"1º contato de referência (o 2º e o 3º vão no detalhe da revendedora)", className:"sm:col-span-4"},
+        e("div",{className:"grid grid-cols-1 gap-2 sm:grid-cols-3"}, inp("c1n","Nome"), inp("c1t","Telefone"), inp("c1r","O que é da pessoa"))),
+      e("div",{className:"flex flex-wrap items-center gap-4 sm:col-span-4"}, marca("expositor", "Expositor"), marca("vemEmpresa", "Vem na empresa"), marca("faltaLigar", "Falta ligar"))));
 }
 function Dialogos(p){
   var cx = use(), s = cx.state, d = cx.dispatch, dg = s.dialogo; if(!dg) return null;

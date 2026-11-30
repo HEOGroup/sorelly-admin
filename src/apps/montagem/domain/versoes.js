@@ -3,6 +3,10 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.304", data:"2026-11-30", titulo:"Link direto abre a tela, não o Início; Nova revendedora mais baixa", itens:[
+    {tipo:"melhoria", area:"Kits novos › Revendedoras novas", txt:"Janela Nova revendedora mais baixa: 4 colunas, campos de 32 px e rótulos pequenos (como a janela de detalhe); o 1º contato de referência ficou numa linha só."},
+    {tipo:"correção", area:"Entrada", txt:"Ao abrir o sistema por um link (ex.: /cadastro-de-revendedoras/revendedoras-novas), a conferência da conta trocava a pessoa e levava ao Início. Acontecia na conta que não guarda nada no navegador (Nickolas) e depois de \"atuar como\". Agora a tela do link fica aberta; se a pessoa não tiver acesso a ela, vai ao Início como antes."},
+ ]},
  {v:"0.21.303", data:"2026-11-30", titulo:"Auditoria da calculadora: chave Pix das contas da empresa, conta da família e pedido de Pix repetido", itens:[
   {tipo:"correção", area:"Apps › Geral › App representante › Calculadora de acertos", txt:"A rota da chave Pix (0.21.297) lia o cadastro de contas no formato errado e nenhuma conta da empresa resolvia: 50 de 110 pagamentos Pix reais ficavam sem chave. Agora lê o formato real do banco e sempre os cinco cadastros (igual ao Financeiro)."},
   {tipo:"correção", area:"Apps › Geral › App representante › Calculadora de acertos", txt:"Conta da família (ex.: Marcus · Conta Rebel Mode): vale só a conta escolhida pelo Financeiro (chave da conta ou do prestador ligado a ela). Sem chave cadastrada, a tela avisa o financeiro; nunca mostra a chave de outra conta do sócio."},
