@@ -7,15 +7,15 @@ import { consulta } from "@/server/db";
 import { erro, json, rota } from "@/server/http";
 import { codigosDe } from "@/server/rep-codigos";
 import { kitsDaRep } from "@/server/rep-pag";
-import { contasPixDaLinha } from "@/server/rep-pix-conta";
+import { contasPixDaLinha, estadoDosModulos } from "@/server/rep-pix-conta";
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
-const MODULOS = ["sc", "px", "cp"], MAIS = ["ff", "pf"];   // ff e pf só se o cadastro básico não achar (destino de prestador da família, fornecedor)
-const ler = async (mods) => {
-  const r = await consulta("select modulo, conteudo from sorelly.estado_modulo where modulo = any($1::text[])", [mods]);
+// 30/11/2026 (auditoria): lê SEMPRE os cinco cadastros, para a chave sair igual à do Financeiro (antes, ff e pf só entravam quando a primeira leitura falhava, e a resposta podia mudar).
+// De ff e pf vêm só as listas que a leitura da chave usa (pf inteiro tem 4 MB de lançamentos).
+const ler = async () => {
+  const r = await consulta("select modulo, case when modulo = 'ff' then jsonb_build_object('prest', conteudo->'prest', 'contasBanc', conteudo->'contasBanc') when modulo = 'pf' then jsonb_build_object('fornecedores', conteudo->'fornecedores', 'pedidos', conteudo->'pedidos') else conteudo end as conteudo from sorelly.estado_modulo where modulo = any($1::text[])", [["sc", "px", "cp", "ff", "pf"]]);
   const o = {}; r.rows.forEach((x) => { o[x.modulo] = x.conteudo || {}; }); return o;
 };
-const estadoDe = (m) => ({ saldosContas: m.sc || {}, px: m.px || {}, cp: m.cp || {}, ff: m.ff || {}, pf: m.pf || {} });
 
 export const GET = rota(async (req, { eu, url }) => {
   const kit = String(url.searchParams.get("kit") || ""), pid = String(url.searchParams.get("pid") || "");
@@ -26,7 +26,5 @@ export const GET = rota(async (req, { eu, url }) => {
   const r = await consulta("select conteudo->$1::text as v from sorelly.estado_modulo where modulo = 'pag'", ["lf_LFR_P" + kit]);
   const lf = r.rows[0] && r.rows[0].v, linha = lf && (lf.linhas || []).find((l) => l && l.pid === pid);
   if (!linha) return json({ aguardando: true, contas: [] });
-  let res = contasPixDaLinha(linha, estadoDe(await ler(MODULOS)));
-  if (res.contas.some((c) => c.naoAchou || c.semChave)) res = contasPixDaLinha(linha, estadoDe(await ler(MODULOS.concat(MAIS))));
-  return json(res);
+  return json(contasPixDaLinha(linha, estadoDosModulos(await ler())));
 });

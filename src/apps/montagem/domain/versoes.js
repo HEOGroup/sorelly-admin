@@ -3,6 +3,11 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.298", data:"2026-11-30", titulo:"Auditoria da calculadora: chave Pix das contas da empresa, conta da família e pedido de Pix repetido (local, não publicada)", itens:[
+  {tipo:"correção", area:"Apps › Geral › App representante › Calculadora de acertos", txt:"A rota da chave Pix (0.21.297) lia o cadastro de contas no formato errado e nenhuma conta da empresa resolvia: 50 de 110 pagamentos Pix reais ficavam sem chave. Agora lê o formato real do banco e sempre os cinco cadastros (igual ao Financeiro)."},
+  {tipo:"correção", area:"Apps › Geral › App representante › Calculadora de acertos", txt:"Conta da família (ex.: Marcus · Conta Rebel Mode): vale só a conta escolhida pelo Financeiro (chave da conta ou do prestador ligado a ela). Sem chave cadastrada, a tela avisa o financeiro; nunca mostra a chave de outra conta do sócio."},
+  {tipo:"melhoria", area:"Apps › Geral › App representante › Calculadora de acertos", txt:"Pedido de pagamento repetido: mesmo meio e mesmo valor de um pedido ainda sem comprovante. A tela pergunta antes de criar outro e oferece anexar o comprovante no pedido que já existe."}
+ ]},
  {v:"0.21.297", data:"2026-11-30", titulo:"Chave Pix da conta direcionada aparece na calculadora da representante (P0, não publicada)", itens:[
   {tipo:"correção", area:"Apps › Geral › App representante › Calculadora de acertos", txt:"A conta de representante não recebia os cadastros do Financeiro (cp, px, saldosContas) e a chave Pix nunca resolvia. Agora a rota /api/representante/pix-conta resolve a conta direcionada no servidor (mesma leitura do Financeiro, só do pagamento dela e só depois do Direcionar) e o cartão mostra conta, valor, banco, tipo de chave, beneficiário e chave, com Copiar Pix. Sem conta alternativa nem chave de reserva."}
  ]},

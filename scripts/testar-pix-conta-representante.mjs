@@ -45,4 +45,30 @@ t("conta definida mas ainda não enviada: aguardando e nenhuma chave", r.aguarda
 t("conta pendente de confirmação no Financeiro (pend): aguardando", contasPixDaLinha(linha("PIX - SICREDI - SERENITY - 59", {partes:[{descricao:"PIX - SICREDI - SERENITY - 59", valor:300, pend:true}]}), estado).aguardando===true);
 t("pagamento que não é Pix não devolve chave", contasPixDaLinha(linha("Link 59", {forma:"link"}), estado).naoPix===true);
 
+console.log("6) Formato REAL dos módulos do banco (auditoria de 30/11/2026: a 0.21.297 passava o módulo sc inteiro e nenhuma conta da empresa resolvia)");
+const { estadoDosModulos } = await jiti.import("@/server/rep-pix-conta");
+const banco = {sc:{saldosContas:estado.saldosContas}, px:estado.px, cp:estado.cp, ff:{prest:[], contasBanc:[]}, pf:{fornecedores:[], pedidos:[]}};
+r = contasPixDaLinha(linha("CNPJ 34 · Sorelly Atacadista · Safra 34"), estadoDosModulos(banco));
+t("módulo sc = {saldosContas:{...}}: a conta da empresa resolve", r.contas[0] && r.contas[0].chave==="beta-34@exemplo.com", JSON.stringify(r.contas));
+t("estado montado tem as contas no lugar certo", Array.isArray(estadoDosModulos(banco).saldosContas.contas) && estadoDosModulos({}).saldosContas.contas===undefined);
+
+console.log("7) Conta da família: vale só a conta escolhida, nunca a primeira chave com o nome do sócio");
+const fam = JSON.parse(JSON.stringify(estado));
+fam.cp.destinos.push({id:"ds", nome:"Socio Teste", tipo:"FAMILIA", personaId:"socio", numerarioNome:"Pix - Socio"});
+fam.cp.chaves = {"pes|Socio Teste|Banco A":{nome:"Socio Teste", grupo:"pes", banco:"Banco A", chave:"chave-do-socio-banco-a"}, "ffp|oficina":{nome:"Oficina Teste", grupo:"ffp", chave:"chave-central-oficina"}};
+fam.ff = {prest:[{id:"pr1", nome:"Oficina Teste", chavePix:"11999990000"}, {id:"pr2", nome:"Sem Chave Teste"}],
+  contasBanc:[{id:"c1", nome:"Conta Oficina", personaId:"socio", prestadorId:"pr1", banco:"Banco B"}, {id:"c2", nome:"Conta Propria", personaId:"socio", banco:"Banco C", chavePix:"propria@exemplo.com"}, {id:"c3", nome:"Conta Sem Chave", personaId:"socio", banco:"Banco A"}, {id:"c4", nome:"Conta Prestador Sem Chave", personaId:"socio", prestadorId:"pr2"}]};
+r = contasPixDaLinha(linha("Socio Teste · Conta Oficina"), fam);
+t("conta ligada a prestador: sai a chave DO PRESTADOR", r.contas[0].chave==="11999990000" && r.contas[0].empresa==="Oficina Teste", JSON.stringify(r.contas));
+r = contasPixDaLinha(linha("Socio Teste · Conta Propria"), fam);
+t("conta própria com chave: sai a chave da conta", r.contas[0].chave==="propria@exemplo.com" && r.contas[0].banco==="Banco C", JSON.stringify(r.contas));
+r = contasPixDaLinha(linha("Socio Teste · Conta Sem Chave"), fam);
+t("conta própria sem chave: semChave, nunca a chave de outra conta do sócio", !r.contas[0].chave && r.contas[0].semChave===true, JSON.stringify(r.contas));
+r = contasPixDaLinha(linha("Socio Teste · Conta Prestador Sem Chave"), fam);
+t("prestador sem chave: semChave", !r.contas[0].chave && r.contas[0].semChave===true, JSON.stringify(r.contas));
+r = contasPixDaLinha(linha("Socio Teste · Conta Que Nao Existe"), fam);
+t("conta da família fora do cadastro: naoAchou", !r.contas[0].chave && r.contas[0].naoAchou===true, JSON.stringify(r.contas));
+r = contasPixDaLinha(linha("Socio Teste · Oficina Teste"), fam);
+t("nome do prestador no lugar da conta: chave do prestador", r.contas[0].chave==="11999990000", JSON.stringify(r.contas));
+
 console.log("\n"+ok+" certos, "+bad+" falhas"); process.exit(bad ? 1 : 0);

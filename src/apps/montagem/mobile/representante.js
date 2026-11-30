@@ -923,6 +923,14 @@ function AppRepresentante(p){
                     faltaDiv>0.009 && e("div",{key:"alocdiv", className:"flex basis-full items-center justify-between gap-2 text-[11px] text-[#5B4410]"}, e("span",null,"Parte para a dívida anterior (máx. "+BK(faltaDiv)+")"),
                       e(CampoDinheiro,{value:ehDiv && lancForm.divida==null ? Math.min(lancForm.valor||0, faltaDiv) : lancForm.divida, label:"Parte do pagamento para a dívida anterior", onChange:function(v){ setLancForm(Object.assign({}, lancForm, {divida:v==null ? 0 : v})); }, className:campoValor+" w-[6rem]! min-w-0"})),
                     e("button",{disabled:!pronto, onClick:function(){
+                        // PEDIDO REPETIDO (30/11/2026, auditoria: Mallu Ferreira, dois pedidos de Pix de R$ 1.074,00 com 53 s de diferença; o segundo só levava o comprovante e o acerto travou com "pagou a mais").
+                        // Mesmo meio e mesmo valor de um pedido que ainda está sem comprovante: a tela pergunta antes de criar outro. Nada muda em pedido de valor diferente.
+                        var igualAb = pedeCta ? acertoForm.pagamentos.filter(function(q){ return q.pid && q.forma===lancForm.forma && !q.anexo && !q.jaPagoLink && Math.abs((Number(q.valor)||0)-(Number(lancForm.valor)||0))<0.005; })[0] : null;
+                        if(igualAb && lancForm.anexo && window.confirm("Já existe um pedido de "+BK(lancForm.valor)+" sem comprovante. Usar este comprovante nele?\n\nOK: anexa no pedido que já existe.\nCancelar: lança outro pagamento.")){
+                          var anI = lancForm.anexo; setAcertoForm(function(f0){ return Object.assign({}, f0, {pagamentos:f0.pagamentos.map(function(x){ return x.pid===igualAb.pid ? Object.assign({}, x, {anexo:anI}) : x; })}); });
+                          if(kitSel) d({type:"REP_PAG", op:"comprovante", kitId:kitSel.id, pid:igualAb.pid, anexo:anI});
+                          setPagAberto(igualAb.pid); setLancAberto(false); setLancForm(LANC_VAZIO); return; }
+                        if(igualAb && !lancForm.anexo && !window.confirm("Já existe um pedido de "+BK(lancForm.valor)+" sem comprovante. Lançar outro pedido do mesmo valor?")) return;
                         var pid = pedeCta ? "p"+Date.now().toString(36)+Math.floor(Math.random()*1296).toString(36) : null;
                         var parteDiv = Math.max(0, Math.min(Number(lancForm.valor)||0, faltaDiv, ehDiv && lancForm.divida==null ? faltaDiv : (Number(lancForm.divida)||0)));   // parte da dívida anterior; o resto é do acerto atual (mesmo comprovante, um só pedido ao Financeiro)
                         var novoPag = Object.assign({}, lancForm, {divida:Math.round(parteDiv*100)/100}, pedeCta ? {descricao:"", pid:pid} : {descricao:(formaDe(fm).descricoes||[])[0] || formaDe(fm).label});   // Pix, link e cartão: o sistema usa a conta fixa dela ou pergunta à empresa; dinheiro e inadimplência não pedem conta
