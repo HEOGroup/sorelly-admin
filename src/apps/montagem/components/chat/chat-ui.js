@@ -4,7 +4,8 @@ import { contato, iniciais, sem } from "@/apps/montagem/domain/chat-contatos";
 import { SETORES } from "@/apps/montagem/navigation/setores";
 import { Icon } from "@/apps/montagem/ui/icon";
 import { fotoDe, lerMidia, online, textoPrevia } from "@/apps/montagem/domain/chat-store";
-import { e, useEffect } from "@/shared/react";
+import { abaVisivel } from "@/apps/montagem/lib/aba-visivel";
+import { e, useEffect, useState } from "@/shared/react";
 
 // paleta do WhatsApp (tema escuro)
 var W = {fundo:"#0b141a", painel:"#111b21", cab:"#202c33", entrada:"#202c33", saida:"#005c4b", texto:"#e9edef", sec:"#8696a0", verde:"#00a884", azul:"#53bdeb", borda:"#222d34", campo:"#2a3942", hover:"#202c33", sel:"#2a3942", vermelho:"#f15c6d", ouro:"#E8B84B"};
@@ -95,4 +96,18 @@ function LogoChat(p){ var t = p.s || 30;
     e("path",{d:"M30.5 15.5c-1.6-1.8-4-2.7-6.6-2.7-3.6 0-6 1.8-6 4.5 0 6.2 12.4 3.2 12.4 9.4 0 2.8-2.6 4.6-6.2 4.6-2.8 0-5.4-1-7-3", fill:"none", stroke:"#24180a", strokeWidth:3.2, strokeLinecap:"round"}),
     e("path",{d:"M36 7l1.4 3.4 3.4 1.4-3.4 1.4L36 16.6l-1.4-3.4-3.4-1.4 3.4-1.4z", fill:"#fffbe8"}));
 }
-export { LogoChat, TemaChatClaro, CORES_ESPERA, EtiquetaEspera, textoPreviaMsg, W, Ph, Avatar, Tique, hora, diaRotulo, horaLista, duracao, tempoCurto, tamanho, mesmoDia, Janela, Popover, ItemMenu, Vazio, Carregando, p2 };
+// Relógio SÓ DE TELA (30/11/2026): devolve um número que sobe a cada ms enquanto "ativo" e a aba está visível; com a aba escondida para, e ao voltar sobe na hora.
+// Serve para refazer contas locais (tempo de espera, menção atrasada); nunca busca nada no servidor.
+function useRelogioVisivel(ms, ativo){
+  var st = useState(0), tick = st[0], setTick = st[1];
+  useEffect(function(){
+    if(!ativo || typeof document==="undefined") return undefined;
+    var t = null, sobe = function(){ setTick(function(n){ return n+1; }); };
+    var liga = function(){ if(!t && abaVisivel()) t = setInterval(sobe, ms); }, desliga = function(){ clearInterval(t); t = null; };   // performance-ok: relógio só de tela, não busca nada e para com a aba escondida
+    var mudou = function(){ if(abaVisivel()){ sobe(); liga(); } else desliga(); };
+    liga(); document.addEventListener("visibilitychange", mudou);
+    return function(){ desliga(); document.removeEventListener("visibilitychange", mudou); };
+  }, [ms, !!ativo]);   // eslint-disable-line react-hooks/exhaustive-deps
+  return tick;
+}
+export { LogoChat, TemaChatClaro, CORES_ESPERA, EtiquetaEspera, textoPreviaMsg, W, Ph, Avatar, Tique, hora, diaRotulo, horaLista, duracao, tempoCurto, tamanho, mesmoDia, Janela, Popover, ItemMenu, Vazio, Carregando, p2, useRelogioVisivel };
