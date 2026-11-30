@@ -31,9 +31,12 @@ function derivarAcerto(p){
   var dataAcerto = p.dataAcerto || hojeIso(), vBase = versaoDoAcerto(p.versaoBase, dataAcerto), c2 = !!(vBase && vBase.condicoes===2);
   var versao = vBase ? versaoEfetiva(p.regraAntiga && !c2 && p.modalidade!=="prata" ? versaoComissaoAntiga(vBase) : vBase, p.modalidade, p.especial) : null;   // p.regraAntiga: a revendedora questionou e foi cobrada pela comissão antiga neste acerto   // p.especial: comissão especial da revendedora (Atendimento interno)
   var gerais = versao ? versao.gerais : {};
-  var totalPagoAtual = totalPago(form.pagamentos);
-  // Dívida de acertos anteriores (p.dividaAnterior): o que ela paga agora quita primeiro a dívida mais antiga, o resto vai para este acerto
-  var dividaAnt = Math.max(0, p.dividaAnterior||0), abateDivida = Math.min(totalPagoAtual, dividaAnt), pagoAcerto = Math.round((totalPagoAtual-abateDivida)*100)/100;
+  // 30/11/2026 (Marcus): "solicitação" de Pix (pedido de conta sem pagamento efetuado, p.solicitacao) nunca entra no total pago.
+  var pagsEf = form.pagamentos.filter(function(x){ return !x.solicitacao; }), totalPagoAtual = totalPago(pagsEf);
+  // Dívida de acertos anteriores (p.dividaAnterior): é OUTRA operação. Sem destino informado, o que ela paga quita primeiro a dívida mais antiga e o resto vai para este acerto (regra de sempre).
+  // Com destino (pagamento com o campo "divida" = parte desse pagamento que vai para a dívida anterior, mesmo comprovante), só essa parte abate a dívida e o resto fica no acerto atual.
+  var dividaAnt = Math.max(0, p.dividaAnterior||0), destinoExplicito = pagsEf.some(function(x){ return x.divida!=null; });
+  var abateDivida = destinoExplicito ? Math.min(dividaAnt, Math.round(pagsEf.reduce(function(t, x){ return t+Math.min(Number(x.divida)||0, Number(x.valor)||0); }, 0)*100)/100) : Math.min(totalPagoAtual, dividaAnt), pagoAcerto = Math.round((totalPagoAtual-abateDivida)*100)/100;
   var acordoSoma = form.acordoParcelas.filter(function(x){return x.data && x.valor>0;}).reduce(function(t,x){return t+x.valor;},0);
   // Trocas (app da representante): peça deste kit = a nova entra na venda pelo valor cheio; peça de outro mês (já paga) = só a diferença (nova − antiga, pode ser negativa)
   var trocas = form.trocas || [], r2c = function(n){ return Math.round(n*100)/100; };
@@ -138,6 +141,7 @@ function derivarAcerto(p){
   var multasSoma = multaAplica ? (previaAcerto.multas||0) : 0;
   var totalAPagar = previaAcerto ? Math.round((previaAcerto.valorDevido+excedenteBrinde+tagsValor+multasSoma+kitApoio.valor+(form.materiaisValor||0))*100)/100 : 0;
   var restanteTotal = previaAcerto ? Math.max(0, Math.round((totalAPagar+dividaAnt-totalPagoAtual)*100)/100) : 0;
+  var restanteAcertoBruto = previaAcerto ? Math.round((totalAPagar-pagoAcerto)*100)/100 : 0, restanteAcerto = Math.max(0, restanteAcertoBruto);   // só o ACERTO ATUAL (negativo = pagou a mais); a dívida anterior tem a conta dela (abateDivida)
   var restanteBruto = previaAcerto ? Math.round((totalAPagar+dividaAnt-totalPagoAtual)*100)/100 : 0;   // sem trava em zero: negativo = pagou a mais (só para a tela mostrar)
   // Não pode ficar devendo duas vezes seguidas: com dívida anterior, só sai kit novo se quitar tudo (dívida antiga e este acerto)
   var blocoDivida = dividaAnt>0.009 && !!previaAcerto && restanteTotal>0.009 ? "Dívida anterior de "+BK(dividaAnt)+": ela não pode ficar devendo duas vezes seguidas. Kit novo só com tudo quitado." : "";
@@ -150,7 +154,7 @@ function derivarAcerto(p){
   return {kitApoio:kitApoio, tagsValor:tagsValor, valorTag:valorTag, trocasAjuste:trocasAjuste, vendaEfetiva:vendaEfetiva, nTrocasMes:nTrocasMes, nTrocasAnt:nTrocasAnt, pecasProx:pecasProx, versao:versao, gerais:gerais, ehPrata:ehPrata, totalPagoAtual:totalPagoAtual, acordoSoma:acordoSoma, previaBase:previaBase, faltaAtual:faltaAtual, quitado:quitado,
     acordoExistente:acordoExistente, acordoValido:acordoValido, acordoFora:acordoFora, acordoFechado:acordoFechado, previaAcerto:previaAcerto, pecasCondSelecionadas:pecasCondSelecionadas, pecasADevolver:pecasADevolver,
     kitNovoMin:kitNovoMin, pctPagoAcerto:pctPagoAcerto, kitNovoLiberado:kitNovoLiberado, pagamentoParcial:pagamentoParcial, tetoFalta:tetoFalta, faixaMinBrinde:faixaMinBrinde,
-    brindeBloqueio:brindeBloqueio, brindeLiberado:brindeLiberado, escolhaProvisoria:escolhaProvisoria, brindeAviso:brindeAviso, brindeSemDireito:brindeSemDireito, brindeCheioN:cheioN, brindeCheioS:cheioS, libN:libN, libS:libS, confBrinde:confBrinde, excedenteBrinde:excedenteBrinde, excedenteNormal:excedenteNormal, excedenteSelect:excedenteSelect, materiaisValor:materiaisValor, multasSoma:multasSoma, brindeSeparado:!brindeCompensa, restanteBruto:restanteBruto,
+    brindeBloqueio:brindeBloqueio, brindeLiberado:brindeLiberado, escolhaProvisoria:escolhaProvisoria, brindeAviso:brindeAviso, brindeSemDireito:brindeSemDireito, brindeCheioN:cheioN, brindeCheioS:cheioS, libN:libN, libS:libS, confBrinde:confBrinde, excedenteBrinde:excedenteBrinde, excedenteNormal:excedenteNormal, excedenteSelect:excedenteSelect, materiaisValor:materiaisValor, multasSoma:multasSoma, brindeSeparado:!brindeCompensa, restanteBruto:restanteBruto, restanteAcerto:restanteAcerto, restanteAcertoBruto:restanteAcertoBruto,
     totalAPagar:totalAPagar, multaAplica:multaAplica, restanteTotal:restanteTotal, dividaAnterior:dividaAnt, abateDivida:abateDivida, blocoDivida:blocoDivida, novas:novas, minimo:minimo, kitNovoRegra:kitNovoRegra,
     baseAcerto:baseAcerto, cobrancas:cobrancas, garantiaUsada:garantiaUsada, garantiaSobra:garantiaSobra, novaChanceDisponivel:novaChanceDisponivel, novaChanceAplicada:novaChanceAplicada, excedenteProibido:excProibido,
     dataAcerto:dataAcerto, condicoes:c2 ? 2 : 1, regras:versao ? {id:versao.id, condicoes:c2 ? 2 : 1, vigenciaDesde:versao.vigenciaDesde||null, modalidade:versao.modalidade||"padrao"} : null};

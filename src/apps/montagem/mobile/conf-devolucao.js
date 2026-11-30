@@ -7,7 +7,7 @@ import { bipar, descBonita, ehMaterialCobrado, ehMaterialVendido, itensDe, totai
 import { chamar } from "@/apps/montagem/lib/api";
 import { AvisoBip, avisoUnidades, CameraBipagem, conhecido, indexar, useNomes } from "@/apps/montagem/mobile/bip-comum";
 import { bipeOk, bipeErro } from "@/apps/montagem/mobile/leitor-camera";
-import { MONO } from "@/apps/montagem/ui/input";
+var MONO = "tabular-nums";   // 30/11/2026 (Marcus): números na mesma fonte do resto, sem monoespaçada
 import { e, useEffect, useState } from "@/shared/react";
 import React from "react";
 

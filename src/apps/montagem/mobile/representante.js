@@ -17,7 +17,7 @@ import { PedidoDataRep } from "@/apps/montagem/mobile/pedido-data-rep";
 import { NovaListagemRep } from "@/apps/montagem/mobile/nova-listagem-rep";
 import { ListagensRep } from "@/apps/montagem/mobile/listagens-rep";
 import { passouPrazo, prazoDaListagem } from "@/apps/montagem/domain/listagem-regras";
-import { PreAcertoRep } from "@/apps/montagem/mobile/pre-acerto-rep";
+import { PreAcertoRep, TabelaPenalidades } from "@/apps/montagem/mobile/pre-acerto-rep";
 import { TelaAssinatura } from "@/apps/montagem/mobile/assinatura";
 import { CampoReaisAuto, CampoReais, CampoDinheiro, rotuloPagamento } from "@/apps/montagem/mobile/campos";
 import { MenuForma } from "@/apps/montagem/mobile/menu-forma";
@@ -53,7 +53,7 @@ import { Icon } from "@/apps/montagem/ui/icon";
 import { apiAtiva, chamar, repCodDaConta, sair as sairDaConta } from "@/apps/montagem/lib/api";
 import { reduzirFoto } from "@/apps/montagem/lib/perfil";
 import { fotoPequena } from "@/apps/montagem/lib/comprovante";
-import { MONO } from "@/apps/montagem/ui/input";
+var MONO = "tabular-nums";   // 30/11/2026 (Marcus): números na mesma fonte do resto, sem monoespaçada
 import { e, useEffect, useRef, useState } from "@/shared/react";
 import { AVISO_KIT_APOIO, KIT_APOIO } from "@/apps/montagem/domain/kit-apoio";
 import React from "react";
@@ -151,13 +151,15 @@ function AppRepresentante(p){
   var bi = useState(BRINDE_IN_VAZIO), brindeIn = bi[0], setBrindeIn = bi[1];
   var ta = useState("inicio"), telaAntes = ta[0], setTelaAntes = ta[1];
   var rdS = useState(""), regrasDaAssinatura = rdS[0], setRegrasDaAssinatura = rdS[1];   // as regras da revendedora foram abertas a partir da assinatura do acerto: o voltar retorna para ela
-  var LANC_VAZIO = {forma:"", descricao:"", parcelas:1, data:isoDia(new Date()), valor:null, anexo:null};
+  var LANC_VAZIO = {forma:"", descricao:"", parcelas:1, data:isoDia(new Date()), valor:null, anexo:null, divida:null};   // divida = parte do pagamento que vai para a dívida anterior (30/11/2026)
+  var ldS = useState("acerto"), lancDest = ldS[0], setLancDest = ldS[1];   // "divida": o formulário de pagamento foi aberto pelo botão Pagar dívida anterior
   var mc = useState(null), msgCopiada = mc[0], setMsgCopiada = mc[1];
   var cpx = useState(""), codProx = cpx[0], setCodProx = cpx[1];
   var lf = useState(false), lancAberto = lf[0], setLancAberto = lf[1];
+  var dmS = useState(false), dmAberto = dmS[0], setDmAberto = dmS[1], dmfS = useState({valor:null, ref:"", obs:""}), dmf = dmfS[0], setDmf = dmfS[1];   // conferência manual da dívida anterior (30/11/2026)
   var pgA = useState(""), pagAberto = pgA[0], setPagAberto = pgA[1];   // pagamento com o cartão da conta e do comprovante aberto: um por vez; toque fora fecha (layout de 27/11/2026)
   useEffect(function(){ if(!pagAberto) return; var fora = function(ev){ var t0 = ev.target; if(!(t0 && t0.closest && t0.closest("[data-pagaberto]"))) setPagAberto(""); }; document.addEventListener("pointerdown", fora); return function(){ document.removeEventListener("pointerdown", fora); }; }, [pagAberto]);
-  var cobS = useState(true), cobAberta = cobS[0], setCobAberta = cobS[1];   // detalhe das cobranças à parte (Vendas e pagamentos): abre já aberto, para a cobrança nunca ficar escondida
+  var cobS = useState(""), cobAberta = cobS[0], setCobAberta = cobS[1];   // detalhe das cobranças à parte (Vendas e pagamentos): abre já aberto, para a cobrança nunca ficar escondida
   var lv = useState(LANC_VAZIO), lancForm = lv[0], setLancForm = lv[1];
   var ngA = useState(false), negociarAberto = ngA[0], setNegociarAberto = ngA[1];
   var riA = useState(false), regrasInadAberto = riA[0], setRegrasInadAberto = riA[1];
@@ -404,7 +406,7 @@ function AppRepresentante(p){
   // Pagamento: a representante só informa FORMA + VALOR e o pedido de conta segue em segundo plano (Controle de pagamentos); o app nunca espera.
   var estPag = function(pg){
     if(cenDemo && pg.pid && String(pg.pid).indexOf("dx_")===0){   // Pix do exemplo: o Financeiro "responde" só em memória (a: aguardando · b: conta e comprovante · c: pago)
-      var qd = String(pg.pid).charAt(3), cDx = (formaDe("pix").descricoes||[])[0] || "PIX - SAFRA - 34";
+      var qd = String(pg.pid).charAt(3), cDx = String(pg.pid).slice(-1)==="2" ? "PIX - SAFRA - 34" : "PIX - SICREDI - SERENITY - 59";
       return qd==="a" ? {aguardando:true, conta:"", partes:[], auto:"", ts:0, pago:false, comp:!!pg.anexo} : {aguardando:false, conta:cDx, partes:[cDx], auto:"", ts:0, pago:qd==="c", comp:true}; }
     return pg.pid && kitSel ? estadoPagRep(s.lancFin, kitSel.id, pg.pid) : null; };
   var rotPag = function(pg){ if(pg.forma==="acerto_loja") return "Inadimplência"; var es = estPag(pg); return es && es.aguardando ? formaDe(pg.forma).label+(pg.forma==="credito" && pg.parcelas>1 ? " "+pg.parcelas+"x" : "") : rotuloPagamento(es ? Object.assign({}, pg, {descricao:es.conta}) : pg); };
@@ -479,7 +481,7 @@ function AppRepresentante(p){
     anexo:x.comprovante ? {nome:x.comprovante.nome, tipo:x.comprovante.mime, link:x.id} : null, linkSolId:x.id, jaPagoLink:true}; };
   // põe o link no acerto (no lugar de "trocar", se vier): valor = saldo do link, até o que falta pagar
   var usarLink = function(x, trocar){
-    var resto = acertoForm.pagamentos.filter(function(q){ return q!==trocar; }), falta = Math.max(0, Math.round(((dv.restanteTotal||0)+(trocar ? Number(trocar.valor)||0 : 0))*100)/100), valor = Math.min(x.saldo, falta);
+    var resto = acertoForm.pagamentos.filter(function(q){ return q!==trocar; }), falta = Math.max(0, Math.round(((dv.restanteAcerto||0)+(trocar ? Number(trocar.valor)||0 : 0))*100)/100), valor = Math.min(x.saldo, falta);
     if(!(valor>0.009)) return;
     var novos = resto.concat([linhaDoLink(x, valor)]);
     if(trocar && trocar.pid && kitSel) d({type:"REP_PAG", op:"remover", kitId:kitSel.id, pid:trocar.pid, ctx:ctxPed(novos)}); else if(kitSel) d({type:"REP_PAG", op:"ctx", kitId:kitSel.id, ctx:ctxPed(novos)});
@@ -491,7 +493,7 @@ function AppRepresentante(p){
     var liga = linksDosPagamentos(lkPg.links, acertoForm.pagamentos);
     if(Object.keys(liga).length){ setAcertoForm(function(f0){ return Object.assign({}, f0, {pagamentos:f0.pagamentos.map(function(x){ var y = x.pid && liga[x.pid]; return y && !x.linkSolId ? Object.assign({}, x, {linkSolId:y.id}) : x; })}); }); return; }
     // 1. link pago até ontem entra sozinho (um por vez; não entra se ela já digitou uma linha Link sem link, para não duplicar)
-    var auto = dv.previaBase && (dv.restanteTotal||0)>0.009 && !acertoForm.pagamentos.some(linhaDivergente) ? linksLivres().find(function(x){ return x.usavel; }) : null;
+    var auto = dv.previaBase && (dv.restanteAcerto||0)>0.009 && !acertoForm.pagamentos.some(linhaDivergente) ? linksLivres().find(function(x){ return x.usavel; }) : null;
     if(auto){ usarLink(auto); return; }
     // comprovante anexado depois no setor de links: a linha do link já lançada recebe a marca
     if(acertoForm.pagamentos.some(function(q){ var x = q.jaPagoLink && !q.anexo && linkDaLinha(q); return x && x.comprovante; })) setAcertoForm(function(f0){ return Object.assign({}, f0, {pagamentos:f0.pagamentos.map(function(q){ var x = q.jaPagoLink && !q.anexo && linkDaLinha(q); return x && x.comprovante ? Object.assign({}, q, {anexo:{nome:x.comprovante.nome, tipo:x.comprovante.mime, link:x.id}}) : q; })}); });
@@ -507,7 +509,7 @@ function AppRepresentante(p){
   var abriuRef = useRef(null);
   useEffect(function(){ if(!EXEMPLO) return; var lg = s.listagens.find(function(x){ return x.rep===l.rep && !x.fechada; }) || s.listagens.find(function(x){ return x.rep===l.rep; });
     if(!lg){ d({type:"CRIAR_LISTAGEM", rep:l.rep, destino:"Curitiba", horario:"10:00"}); return; }
-    if(!s.kits.some(function(k){ return k.lid===lg.id && k.rev===DEMO_REV; })) d({type:"ADD_KIT", lid:lg.id, rev:DEMO_REV, bairro:"Curitiba", vendas:[], cod:"999999", fone:"41900000000", tipoKit:"acerto_kit", porApp:true, hora:null}); }, [EXEMPLO, s.listagens.length, s.kits.length]);
+    if(!s.kits.some(function(k){ return k.lid===lg.id && k.rev===DEMO_REV; })) d({type:"ADD_KIT", lid:lg.id, rev:DEMO_REV, bairro:"Curitiba", vendas:(p.vendasExemplo || [9800, 10400, 9100]), cod:"999999", vendasAnt:(p.vendasExemplo ? [p.vendasExemplo[1], p.vendasExemplo[2], p.vendasExemplo[3]] : undefined), fone:"41900000000", tipoKit:"acerto_kit", porApp:true, hora:null}); }, [EXEMPLO, s.listagens.length, s.kits.length]);
   useEffect(function(){ if(!EXEMPLO || !sel || sel.rev!==DEMO_REV || !kitSel || jaAcertado || pendAbrir || acertoForm.vendaBruta!=null || abriuRef.current==="ex:"+sel.id) return; abriuRef.current = "ex:"+sel.id; setPendAbrir("exemplo"); }, [EXEMPLO, selId, kitSel && kitSel.id, acertoForm.vendaBruta]);
   useEffect(function(){ if(!p.abrir || abriuRef.current===p.abrir.n) return; var alvo = cart.find(function(r){ return r.rev===p.abrir.rev && r.hoje; }); if(!alvo) return; abriuRef.current = p.abrir.n; setSel(alvo.id);
     if(p.abrir.destino==="kitnovo") setTela("entregakit"); else if(p.abrir.destino==="reposicao"){ setTela("reposicao"); } else setPendAbrir(p.abrir.n); }, [p.abrir && p.abrir.n, cart.length]);   // atalhos da aba Apps: Acerto completo, Kit novo e Reposição
@@ -519,7 +521,8 @@ function AppRepresentante(p){
     var conds = cz ? cz.conds.map(function(c){ return c.n; }) : condicionaisRev.slice(0,2).map(function(c){ return c.numero; }), hoje = isoDia(new Date());
     var conta = function(form){ return derivarAcerto({versaoBase:versaoBaseSel, modalidade:modalidadeKit, especial:especialSel, vez:vezAtual, form:form, condicionais:condicionaisRev, autoPecas:true, novaChanceUsada:novaChanceUsada(s.acertosConsignado, sel.rev), dividaAnterior:totalDividaAnterior(s.acertosConsignado, sel.rev)}); };
     if(cz) conta = function(form){ return derivarAcerto({versaoBase:versaoBaseSel, modalidade:modalidadeKit, especial:especialSel, vez:1, form:form, condicionais:condicionaisRev, autoPecas:true, novaChanceUsada:novaChanceUsada(s.acertosConsignado, sel.rev), dividaAnterior:cz.dividaAnterior||0}); };   // exemplo: já conta com 1 multa de remarcação
-    var base = Object.assign({}, FORM_ACERTO_VAZIO, {vendaBruta:cz ? cz.venda : 3000, condicionaisSelecionadas:conds});
+    if(cz && cz.v2) conta = function(form){ return derivarAcerto({versaoBase:versaoBaseSel, modalidade:modalidadeKit, especial:especialSel, vez:cz.multas ? cz.multas.cobraveis : 0, form:form, condicionais:condicionaisRev, autoPecas:true, novaChanceUsada:novaChanceUsada(s.acertosConsignado, sel.rev), dividaAnterior:cz.dividaAnterior||0}); };   // simulação v2 (30/11/2026): multas só no cenário D
+    var base = Object.assign({}, FORM_ACERTO_VAZIO, {vendaBruta:cz ? cz.venda : 3000, condicionaisSelecionadas:conds}, cz && cz.v2 && kitSel.vendasAnt ? {vendasAnteriores:[kitSel.vendasAnt[2]||null, kitSel.vendasAnt[1]||null, kitSel.vendasAnt[0]||null]} : {});   // a média das vendas entra já na conta que define as peças do próximo mês
     var valor = conta(base).previaBase ? conta(base).previaBase.valorDevido : 0;
     var comPag = Object.assign({}, base, {pagamentos:[{forma:"pix", descricao:"PIX - POINT", parcelas:1, data:hoje, valor:cz ? cz.pago : valor, anexo:null}]});
     var d1 = conta(comPag), brindes = [];
@@ -528,7 +531,25 @@ function AppRepresentante(p){
       if(d1.libN>0) brindes.push({cat:"normal", codigo:"N1287", valor:d1.libN, origem:"nova"});
       if(d1.libS>0) brindes.push({cat:"bb", codigo:"BB0001", valor:d1.libS, origem:"nova"});
     }
-    if(cz){   // exemplo Acerto completo (03/11/2026, Marcus): 4 formas de pagamento (link já pago, Pix, crédito em 3x e dinheiro), faltando R$ 200,00 para lançar um pagamento
+    if(cz && cz.v2){   // SIMULAÇÃO COMPLETA (30/11/2026, Marcus): peças, devolução bipada, garantias, trocas, brindes, materiais e pagamentos já preenchidos; os TOTAIS saem do motor, nunca são digitados
+      var arr2 = function(x){ return Math.round(x*100)/100; }, ontem2 = isoDia(new Date(Date.now()-86400000)), descLink2 = (formaDe("link").descricoes||[])[0] || "LINK - SICREDI - SERENITY - 59";
+      var listaV2 = function(pg){ var fixos = 400+350+150+300, ft = pg>=900 ? 1 : pg/fixos, vl = pg>=900 ? [400, arr2(350+Math.min(0, pg-fixos)), 150, Math.max(0, arr2(pg-fixos)), 300] : [arr2(400*ft), arr2(350*ft), arr2(150*ft), 0, arr2(pg-arr2(400*ft)-arr2(350*ft)-arr2(150*ft))]; return [{forma:"pix", descricao:"", pid:"dx_"+(cz.pix||"b")+kitSel.id, parcelas:1, data:hoje, valor:vl[0], anexo:cz.pix==="a" ? null : {nome:"comprovante-pix.svg", tipo:"image/svg+xml", dados:compDemo("Pix", vl[0]), tamanho:0}},
+        {forma:"credito", descricao:"CRÉDITO - CIELO - P", parcelas:3, data:hoje, valor:vl[1], anexo:{nome:"comprovante-cartao.jpg", tipo:"image/jpeg", dados:null, tamanho:0}},
+        {forma:"debito", descricao:(formaDe("debito").descricoes||[])[0] || "DÉBITO", parcelas:1, data:hoje, valor:vl[2], anexo:{nome:"comprovante-debito.jpg", tipo:"image/jpeg", dados:null, tamanho:0}},
+        {forma:"dinheiro", descricao:(formaDe("dinheiro").descricoes||[])[0] || "Dinheiro", parcelas:1, data:hoje, valor:vl[3], anexo:null},
+        {forma:"link", descricao:descLink2, parcelas:1, data:ontem2, valor:vl[4], anexo:null, jaPagoLink:true}].filter(function(x){ return x.valor>0; }); };   // Pix 400 · crédito 3x 350 · débito 150 · link 300 · dinheiro = o que falta para fechar o total do motor
+      var fimV = Object.assign({}, base, {garantia:cz.garantia, atrasoDias:cz.multas ? cz.multas.atrasoDias : 0, brindes:brindes, trocas:cz.trocas, pecasVendidas:cz.vendidas, devolucaoBip:cz.devolucao, materiaisValor:cz.devolucao.resumo.materiais});
+      var dvV = conta(Object.assign({}, fimV, {pagamentos:listaV2(1320)})), totV = dvV.totalAPagar;
+      comPag = Object.assign({}, fimV, {pagamentos:listaV2(Math.max(900, arr2(cz.pendencia ? dvV.baseAcerto-cz.pendencia : totV)))});
+      if(cz.pagList){ var pxE = function(q, n, v, an, ex){ return Object.assign({forma:"pix", descricao:"", pid:"dx_"+q+kitSel.id+n, parcelas:1, data:hoje, valor:v, anexo:an ? {nome:"comprovante-pix.svg", tipo:"image/svg+xml", dados:compDemo("Pix", v), tamanho:0} : null}, ex||{}); };
+        // E (30/11/2026): DUAS operações. Dívida anterior R$ 150 quitada por Pix confirmado (parte "divida"); acerto atual com Pix 200 pago, link 250 pago e Pix 100 aguardando confirmação; duas SOLICITAÇÕES de Pix (conta recebida e aguardando conta) fora do total.
+        comPag = Object.assign({}, comPag, {pagamentos:[pxE("c", "1", 150, true, {divida:150}), pxE("c", "2", 200, true, {divida:0}), {forma:"link", descricao:descLink2, parcelas:1, data:ontem2, valor:250, anexo:null, jaPagoLink:true, divida:0}, pxE("b", "3", 100, true, {divida:0}), pxE("b", "4", 80, false, {solicitacao:true}), pxE("a", "5", 50, false, {solicitacao:true})]}); }
+      if(cz.extra){ comPag = Object.assign({}, comPag, {pagamentos:comPag.pagamentos.map(function(q){ return q.forma==="dinheiro" ? Object.assign({}, q, {valor:arr2(q.valor+cz.extra)}) : q; })}); }
+      d1 = conta(comPag);   // B: a pendência de R$ 50,00 é do ACERTO (joias), que é o que decide brinde e novo kit
+      if(cz.negocia && d1.faltaAtual>0.009){ var pf = d1.faltaAtual, p1 = arr2(pf/2), dia = function(n){ return isoDia(new Date(Date.now()+n*86400000)); }; comPag = Object.assign({}, comPag, {acordoParcelas:[{data:dia(15), valor:p1}, {data:dia(30), valor:arr2(pf-p1)}], acordoSalvo:true}); }   // B: negociação fictícia já preenchida (2 parcelas que fecham o que falta do acerto)
+      cz.garantias.forEach(function(g){ if(!creditosDaRevendedora(s, sel.rev).some(function(c){ return c.cod===g.cod; })) d({type:"GR", op:"credito_add", revendedora:sel.rev, cod:g.cod, valor:g.valor, obs:g.obs, origem:"Garantias", por:"Garantias"}); });
+    }
+    else if(cz){   // exemplo Acerto completo (03/11/2026, Marcus): 4 formas de pagamento (link já pago, Pix, crédito em 3x e dinheiro), faltando R$ 200,00 para lançar um pagamento
       var arred = function(x){ return Math.round(x*100)/100; };
       var listaPag = function(pg){ var ontem = isoDia(new Date(Date.now()-86400000)), lk = arred(pg*.22), lh = arred(pg*.12), px = arred(pg*.15), px2 = arred(pg*.10), px3 = arred(pg*.06), cr = arred(pg*.20), db = arred(pg*.08), dn = arred(pg-lk-lh-px-px2-px3-cr-db);   // 26/11/2026 (Marcus): exemplo de 135 peças vendidas, 2 links (1 pago ontem e 1 pago hoje), 3 Pix, crédito, débito e dinheiro
         var descLink = (formaDe("link").descricoes||[])[0] || "LINK - SICREDI - SERENITY - 59";
@@ -544,14 +565,18 @@ function AppRepresentante(p){
       var devidoF = conta(Object.assign({}, fimF, {pagamentos:listaPag(valor)})).previaBase;   // 26/11/2026 (Marcus): a conta é sempre automática (comissão da tabela, atraso, remarcação, crédito, trocas); só o quanto ela pagou é do exemplo: falta 3% do valor devido
       pagoF = devidoF ? arred(devidoF.valorDevido*(1-(cz.pendentePct||0)/100)) : valor;
       comPag = Object.assign({}, fimF, {pagamentos:listaPag(pagoF)}); d1 = conta(comPag); }
-    if(cz){ if(!(kitSel.remarcacoesLista||[]).length) d({type:"KIT_REMARCAR", id:kitSel.id, isenta:false, motivo:""}); if(!kitSel.preAcerto || kitSel.preAcerto.atrasoDias!==9) d({type:"KIT_PRE_ACERTO", id:kitSel.id, atrasoDias:9}); }   // exemplo Acerto completo: pré-acerto já preenchido com 1 multa e 9 dias de atraso (02/11/2026, Marcus)
+    if(cz && cz.v2){ if(!cz.multas) d({type:"KIT_PRE_ACERTO", id:kitSel.id, atrasoDias:0, origem:"automatico", por:"Exemplo"}); }   // sem multas: pré-acerto já confirmado; com multas (D) fica pendente para conferir/editar
+    else if(cz){ if(!(kitSel.remarcacoesLista||[]).length) d({type:"KIT_REMARCAR", id:kitSel.id, isenta:false, motivo:""}); if(!kitSel.preAcerto || kitSel.preAcerto.atrasoDias!==9) d({type:"KIT_PRE_ACERTO", id:kitSel.id, atrasoDias:9}); }   // exemplo Acerto completo: pré-acerto já preenchido com 1 multa e 9 dias de atraso (02/11/2026, Marcus)
     // exemplo (28/11/2026): os Pix NÃO viram pedido no Financeiro; a tela simula o estado deles (estPag)
-    var prox = []; for(var q=0; q<Math.min(3, d1.pecasProx ? d1.pecasProx.liberadas : 0); q++) prox.push("P"+(2001+q));
-    setAcertoForm(Object.assign({}, comPag, {pagamentos:comPag.pagamentos.concat(pagamentosDoPedido(s.lancFin, kitSel.id, s).filter(function(x){ return !comPag.pagamentos.some(function(y){ return y.pid===x.pid; }); })), garantia:(function(){ var cg = creditoDisponivel(s, sel.rev); return cg>0 ? cg : (cz ? (cz.garantia||0) : 0); })(), pecasVendidas:cz ? cz.vendidas : null, brindes:brindes, pecasProxCodigos:prox, materiaisValor:cz && cz.materiais ? Math.round(cz.materiais.reduce(function(t0, m){ return t0+m.valor*m.qtd; }, 0)*100)/100 : (comPag.materiaisValor||0)}));
+    var prox = []; if(cz && cz.v2){ for(var q2=0; q2<Math.min(cz.proxCodigos.length, d1.pecasProx ? d1.pecasProx.liberadas : 0); q2++) prox.push(cz.proxCodigos[q2]); } else for(var q=0; q<Math.min(3, d1.pecasProx ? d1.pecasProx.liberadas : 0); q++) prox.push("P"+(2001+q));
+    setAcertoForm(cz && cz.limpa ? Object.assign({}, FORM_ACERTO_VAZIO, {condicionaisSelecionadas:conds}) : Object.assign({}, comPag, {pagamentos:comPag.pagamentos.concat(pagamentosDoPedido(s.lancFin, kitSel.id, s).filter(function(x){ return !comPag.pagamentos.some(function(y){ return y.pid===x.pid; }); })), garantia:(function(){ var cg = creditoDisponivel(s, sel.rev); return cg>0 ? cg : (cz ? (cz.garantia||0) : 0); })(), pecasVendidas:cz ? cz.vendidas : null, brindes:brindes, pecasProxCodigos:prox, devolucaoBip:cz && cz.v2 ? cz.devolucao : comPag.devolucaoBip, atrasoDias:cz && cz.v2 ? (cz.multas ? cz.multas.atrasoDias : 0) : comPag.atrasoDias, materiaisValor:cz && cz.v2 ? cz.devolucao.resumo.materiais : cz && cz.materiais ? Math.round(cz.materiais.reduce(function(t0, m){ return t0+m.valor*m.qtd; }, 0)*100)/100 : (comPag.materiaisValor||0)}));
     setRegEscolha(null); setBrindeIn(BRINDE_IN_VAZIO); setLancAberto(false); setNegociarAberto(false); setBlocoAberto(5); setTela("calcacerto"); setPendAbrir(null);
   }, [pendAbrir, selId, condicionaisRev.length]);
   var credGarantia = sel ? creditoDisponivel(s, sel.rev) : 0;
   useEffect(function(){ if(credGarantia>0 && acertoForm.garantia!==credGarantia) setAcertoForm(function(f0){ return Object.assign({}, f0, {garantia:credGarantia}); }); }, [credGarantia, selId, tela]);   // o crédito lançado pela Garantia vale sempre (a representante não digita) // eslint-disable-line react-hooks/exhaustive-deps
+  var autoSelRef = useRef({});   // 30/11/2026 (Marcus): todas as condicionais elegíveis já nascem selecionadas; roda uma vez por acerto e nunca desfaz escolha da representante
+  useEffect(function(){ if(!kitSel || jaAcertado || !condicionaisRev.length || autoSelRef.current[kitSel.id]) return; autoSelRef.current[kitSel.id] = true;
+    setAcertoForm(function(f){ return (f.condicionaisSelecionadas||[]).length || (f.devolucaoBip && Object.keys(f.devolucaoBip.lidos||{}).length) ? f : Object.assign({}, f, {condicionaisSelecionadas:condicionaisRev.map(function(c){ return c.numero; })}); }); }, [kitSel && kitSel.id, condicionaisRev.length]);   // eslint-disable-line react-hooks/exhaustive-deps
   var toggleCondicional = function(numero){ var o = acertoForm.condicionaisSelecionadas.slice(), i = o.indexOf(numero);
     if(i>=0) o.splice(i,1); else o.push(numero); setAcertoForm(Object.assign({}, acertoForm, {condicionaisSelecionadas:o})); };
   var expositoresRev = sel ? ((s.perfisRev[sel.rev]||{}).expositores || []) : [];
@@ -571,7 +596,7 @@ function AppRepresentante(p){
   }catch(x){} };
   var blocoAcordeao = function(idx, icone, cor, titulo, subtitulo, status, conteudo){
     var aberto = blocoAberto===idx;
-    return e("div",{key:idx, "data-bloco":idx, className:"overflow-hidden rounded-2xl bg-[#1C1C1E]"},
+    return e("div",{key:idx, "data-bloco":idx, className:"overflow-hidden rounded-xl bg-[#1C1C1E]"},
       e("button",{onClick:function(ev){ if(travaExcedente && (idx===5 || idx===6 || idx===7)){ irPagar(); return; } var alvo = ev.currentTarget.parentElement; setBlocoAberto(aberto?null:idx); if(!aberto) setTimeout(function(){ subirBloco(alvo); }, 90); }, className:"flex w-full items-center gap-2 px-3 py-1.5 text-left"},
         e("span",{className:"grid size-7 shrink-0 place-items-center rounded-lg", style:{background:"#CA8A0426", color:"#CA8A04"}}, e(Icon,{n:icone, s:15})),   // 02/11/2026 (Marcus): todos os blocos na mesma cor neutra do Condicionais
         e("div",{className:"min-w-0 flex-1"}, e("b",{className:"block text-[14px]"}, titulo)),   // sem minitexto embaixo do título (02/11/2026, Marcus)
@@ -584,7 +609,7 @@ function AppRepresentante(p){
   var campoGrande = "h-11 w-full rounded-xl bg-black/50 px-3 text-left text-[15px] font-semibold text-white outline-none ring-1 ring-white/10";
   var kitNovoMin = dv.kitNovoMin, pctPagoAcerto = dv.pctPagoAcerto, kitNovoLiberado = dv.kitNovoLiberado, pagamentoParcial = dv.pagamentoParcial;
   var tetoFalta = dv.tetoFalta, faixaMinBrinde = dv.faixaMinBrinde, brindeBloqueio = dv.brindeBloqueio, brindeLiberado = dv.brindeLiberado,
-    libN = dv.libN, libS = dv.libS, confBrinde = dv.confBrinde, excedenteBrinde = dv.excedenteBrinde, totalAPagar = dv.totalAPagar, restanteTotal = dv.restanteTotal;
+    libN = dv.libN, libS = dv.libS, confBrinde = dv.confBrinde, excedenteBrinde = dv.excedenteBrinde, totalAPagar = dv.totalAPagar, restanteTotal = dv.restanteAcerto;   // 30/11/2026: "falta" do ACERTO ATUAL (a dívida anterior tem a conta dela)
   var irPagar = function(){ setLancForm(Object.assign({}, LANC_VAZIO, {valor: restanteTotal>0.009 ? Math.round(restanteTotal*100)/100 : null})); setLancAberto(true); setBlocoAberto(3); };   // volta aos pagamentos com o valor da diferença já preenchido
   var travaExcedente = excedenteBrinde>0.009 && restanteTotal>0.009;   // brinde acima do liberado: a diferença precisa ser paga antes de seguir (Marcus, 03/11/2026)
   // MULTAS CONFERIDAS ANTES DE FINALIZAR (Marcus, 28/11/2026). Com histórico no sistema (maAuto.achou): a representante confirma o cálculo. Sem histórico: ela preenche o pré-acerto (fatos, não percentuais).
@@ -592,6 +617,13 @@ function AppRepresentante(p){
   var multasCarregando = tela==="calcacerto" && !!codMulta && apiAtiva() && !maAuto;
   var multasConferidas = maAuto && maAuto.achou ? !!paK.confirmada : !!paK.conferido;
   var travaPre = !!(dv.novas && kitSel && !jaAcertado && !multasCarregando && !multasConferidas);
+  // SIMULAÇÃO (30/11/2026): nos cenários de pagamento integral, quando as multas são confirmadas o total muda; o DINHEIRO cobre a diferença uma vez só (o motor define o total, nunca a tela)
+  var ajPagRef = useRef(null), difPag = Math.round(((dv.totalAPagar||0)-(dv.totalPagoAtual||0))*100)/100;
+  useEffect(function(){ var cz2 = abrirEf && abrirEf.cenario; if(!EXEMPLO || !cz2 || !cz2.v2 || cz2.pendencia || cz2.pagList || cz2.extra || !kitSel || travaPre || multasCarregando || tela!=="calcacerto" || ajPagRef.current===kitSel.id || !acertoForm.pagamentos.length) return;
+    ajPagRef.current = kitSel.id; if(Math.abs(difPag)<=0.009) return;
+    var ix = acertoForm.pagamentos.findIndex(function(x){ return x.forma==="dinheiro"; }); if(ix<0) return;
+    var novo = Math.round((acertoForm.pagamentos[ix].valor+difPag)*100)/100; if(!(novo>=0)) return;
+    setAcertoForm(function(f){ return Object.assign({}, f, {pagamentos:f.pagamentos.map(function(x, j){ return j===ix ? Object.assign({}, x, {valor:novo}) : x; })}); }); }, [travaPre, multasCarregando, tela, kitSel && kitSel.id, acertoForm.pagamentos.length, difPag]);   // eslint-disable-line react-hooks/exhaustive-deps
   var travaBrinde = !!dv.brindeSemDireito, avisoBrinde = dv.brindeAviso ? dv.brindeAviso.texto : "";   // 28/11/2026 (Marcus): a escolha antes do pagamento é provisória; sem direito, o acerto não fecha com o brinde escolhido
   // COBRANÇAS DO ACERTO, UMA A UMA (28/11/2026, Marcus): tudo que soma ao valor do acerto aparece com nome e valor na calculadora, na assinatura e no resumo. A soma fecha sempre no total a pagar (dv.totalAPagar).
   var vendaMatItens = cenDemo && cenDemo.vendaItens ? cenDemo.vendaItens : (((acertoForm.devolucaoBip||{}).resumo||{}).vendaItens) || [];   // flanela (MP0062) não devolvida: já soma no valor vendido, mostrada em Vendas
@@ -692,47 +724,43 @@ function AppRepresentante(p){
   };
   var blocoBrindesNovo = function(){
     var itens = acertoForm.brindes.map(function(b,i){ return {b:b, i:i}; });
-    var totalLanc = confBrinde.lancadoNormal + confBrinde.lancadoSelect;
-    var f = brindeIn.normal, cat = catDe(f.codigo), codOk = codigoBrindeValido(cat, f.codigo) && codigoCompleto(f.codigo), naCond = !codOk || (!!pecasCondAtivas && !!pecasCondAtivas[normalizarCodigo(f.codigo)]), situ = codOk && naCond ? situacaoPeca(f.codigo) : "", pronto = codOk && naCond && situ==="Liberada", origem = f.origem || null;
+    var f = brindeIn.normal, cat = catDe(f.codigo), codOk = codigoBrindeValido(cat, f.codigo) && codigoCompleto(f.codigo), naCond = !codOk || (!!pecasCondAtivas && !!pecasCondAtivas[normalizarCodigo(f.codigo)]), situ = codOk && naCond ? situacaoPeca(f.codigo) : "";
     var digitado = normalizarCodigo(f.codigo), sugestoes = (pecasCondAtivas && digitado.length>=1) ? Object.keys(pecasCondAtivas).filter(function(k){ return k.indexOf(digitado)===0; }).slice(0,30) : [], semResultado = !!pecasCondAtivas && digitado.length>=1 && sugestoes.length===0;
     var setF = function(patch){ var o = {}; o.normal = Object.assign({}, f, patch); setBrindeIn(Object.assign({}, brindeIn, o)); };
-    var aberto = true;
-    return e("div",{key:"bnovo", className:"flex flex-col gap-2"},
-      // Texto aprovado (redesenho de 27/11/2026, recuperado em 28/11/2026): UMA cópia, acima da bipagem e do campo Código da peça. O bloco antigo abaixo de "Brindes confirmados" saiu.
-      e("div",{key:"bav", className:"flex flex-col gap-[3px] rounded-lg border border-[#E4D3A3] bg-[#FDFBF5] p-2 text-[12px] leading-snug text-[#374151]"},
-        e("b",{className:"text-[12px] font-semibold text-[#8A6A12]"},"Atenção ao brinde"),
-        e("p",null,"• Quem continuar pode escolher do kit antigo ou ", e("b",null,"do kit novo"), ". Quem sair, apenas da maleta atual."),
-        e("p",null,"• Retirar com a representante, no acerto, após o pagamento."),
-        e("p",null,"• Peças ausentes serão consideradas vendidas, mesmo se retiradas como brinde.")),
-      !jaAcertado && e(CameraBipagem,{aoLer:bipBrinde}),
+    var cats = [["normal","Normal",libN,confBrinde.lancadoNormal,dv.excedenteNormal||0], ["bb","BB (Select)",libS,confBrinde.lancadoSelect,dv.excedenteSelect||0]].map(function(g){ return {k:g[0], nome:g[1], dir:g[2], sel:g[3], efet:g[4], nom:g[3]-g[2]}; });
+    var RB = "grid grid-cols-2 border-t border-[#C9A13B]/40", CL = function(i){ return "flex min-h-7 min-w-0 items-center justify-between gap-2 px-2 text-[13px] "+(i ? "border-l border-[#C9A13B]/40" : ""); };
+    var linha = function(k, rot, fn, forte){ return e("div",{key:k, className:RB+(forte ? " bg-[#F8F3E8] font-semibold" : "")}, cats.map(function(c, i){ var r = fn(c); return e("div",{key:c.k, className:CL(i)}, e("span",null, rot(c)), e("span",{className:MONO+" whitespace-nowrap "+(r[1]||"")}, r[0])); })); };
+    var excede = cats.filter(function(c){ return c.nom>0.009 && c.efet<c.nom-0.009; })[0], outro = excede ? cats.filter(function(c){ return c.k!==excede.k; })[0] : null;
+    var nota = !excede ? "" : outro && outro.dir-outro.sel>0.009 ? "Excedente de "+excede.nome+" coberto pelo saldo de "+outro.nome+"." : "Sem saldo para cobrir. O que passa do direito não deve ser entregue.";
+    var bipar = function(){ if(!f.codigo) return; bipBrinde(f.codigo); setF({codigo:"", valor:null}); };
+    return e("div",{key:"bnovo", className:"flex flex-col gap-1.5"},
+      !jaAcertado && e(CameraBipagem,{aoLer:bipBrinde, altura:130}),
       e(AvisoBip,{aviso:avisoBipB}),
-      aberto && e("div",{className:"flex flex-col gap-2 rounded-xl bg-white/5 p-1.5"},
-        e("div",{className:"relative grid grid-cols-1 gap-1.5"},
-          e("input",{value:f.codigo, placeholder:"BB0000", autoCapitalize:"characters", "aria-label":"Código da peça", onChange:function(ev){ var novoCod = limitarCodigo(ev.target.value); setF({codigo:novoCod, valor:null}); buscaPrecoBrinde(cat, novoCod); },
-            className:"h-9 min-w-0 rounded-lg border-2 border-[#C9A13B] bg-black/50 px-2 text-center text-[15px] font-bold tracking-wide text-white outline-none placeholder:text-[15px] placeholder:font-semibold placeholder:text-[#C4C8CF] "+MONO+" uppercase"}),
-                    sugestoes.length>0 && e("div",{className:"absolute inset-x-0 top-full z-30 mt-1 flex max-h-[216px] flex-col overflow-y-auto rounded-lg border-2 border-[#C9A13B] bg-white shadow-2xl"}, sugestoes.map(function(k){ var pc = pecasCondAtivas[k], st = situacaoPeca(k), livre = st==="Liberada";
-          return e("button",{key:"sg"+k, type:"button", onClick:function(){ if(livre) lancarBrinde(k); }, className:"grid min-h-9 cursor-pointer grid-cols-[1fr_1fr_1fr] items-center gap-2 border-b border-[#E5E7EB] bg-white px-2 text-[13px] last:border-b-0 hover:bg-[#FEF3C7]"}, e("b",{className:MONO+" text-left text-[#111827]"}, k), e("span",{className:MONO+" text-center text-[#111827]"}, BK(pc.valor)), e("b",{className:"text-right "+(livre ? "text-[#15803D]" : "text-[#B45309]")}, st)); }))),
-        semResultado && e("p",{className:"text-[12px] font-semibold text-red-400"}, "Nenhuma peça das condicionais ativas começa com "+digitado+"."),
-        codOk && !naCond && e("p",{className:"text-[12px] font-semibold text-red-400"}, pecasCondAtivas ? "Peça fora das condicionais ativas." : "Condicionais da revendedora não carregadas."),
-        codOk && naCond && situ!=="Liberada" && e("p",{className:"text-[12px] font-semibold text-red-400"}, "Essa peça já está como "+situ.toLowerCase()+"."),
-        codOk && naCond && situ==="Liberada" && e("p",{className:"text-[12px] font-semibold text-green-400"}, "Peça liberada. Toque nela na lista para lançar.")),
-        e("div",{key:"gradeBrindes", className:"grid grid-cols-1 items-stretch gap-1.5"}, [["normal","Normal",libN,confBrinde.lancadoNormal,confBrinde.restanteNormal],["bb","Brinde BB (Select)",libS,confBrinde.lancadoSelect,confBrinde.restanteSelect]].map(function(g){
-        var its = itens.filter(function(x){ return x.b.cat===g[0]; });
-        return e("div",{key:"gb"+g[0], className:"flex h-full flex-col overflow-hidden rounded-xl border border-[#C9A13B]/20"},
-          e("div",{className:"flex min-h-8 flex-col justify-center gap-0.5 bg-white/[.07] px-2 py-1 text-[13px]"}, e("b",{className:"text-[13px] font-bold"}, g[1])),
-          e("div",{className:"flex min-h-8 items-center justify-between gap-1 border-t border-white/10 px-2 text-[13px]"}, e("span",null,"Liberado"), e("b",{className:MONO+" whitespace-nowrap"}, BK(g[2]))),
-          
-          its.map(function(x){ var aberto = exclBrinde===x.i;
-            return e("div",{key:"br"+x.i, className:"flex flex-col border-t border-white/10 transition-all duration-500 "+(brilhoBrinde===x.b.codigo ? "bg-[#C9A13B]/30 ring-2 ring-inset ring-[#E8B84B] shadow-[0_0_14px_#E8B84B]" : "")},
-              e("div",{className:"flex items-center"},
-              e("button",{type:"button", onClick:function(){ setExclBrinde(aberto ? -1 : x.i); }, "aria-expanded":aberto, "aria-label":"Brinde "+x.b.codigo+": tocar para excluir", className:"flex min-h-8 min-w-0 flex-1 cursor-pointer flex-nowrap items-center justify-between gap-x-1.5 whitespace-nowrap px-2 py-0.5 text-left text-[13px]"},
-                e("span",{className:"flex shrink-0 items-center gap-1.5"}, e("span",{className:MONO}, x.b.codigo),
-                e("span",{className:"shrink-0 rounded-full px-1.5 py-px text-[10px] font-bold "+(x.b.origem==="antiga" ? "bg-[#FEF3C7] text-[#92400E]" : "bg-[#DCFCE7] text-[#166534]")}, x.b.origem==="antiga" ? "ANTIGO" : "NOVO")),
-                e("span",{className:MONO+" ml-auto shrink-0 whitespace-nowrap"}, BK(x.b.valor))),
-              ),
-              aberto && e("button",{type:"button", onClick:function(){ setExclBrinde(-1); setAcertoForm(Object.assign({}, acertoForm, {brindes:acertoForm.brindes.filter(function(y,j){return j!==x.i;})})); }, className:"mx-2 mb-1 h-8 rounded-lg bg-[#DC2626]/60 text-[13px] font-semibold text-white"}, "Excluir brinde")); }),
-          e("div",{className:"mt-auto flex min-h-8 items-center justify-between gap-1 border-t border-white/10 px-2 text-[13px]"}, e("span",null,"Lançado"), e("b",{className:MONO+" whitespace-nowrap"}, BK(g[3]))),
-          e("div",{className:"flex min-h-8 items-center justify-between gap-1 px-2 text-[13px] font-bold "+((g[2]-g[3])<-0.009 ? "bg-[#DC2626]/15 text-[#DC2626]" : "bg-[#C9A13B]/20")}, e("span",null,(g[2]-g[3])<-0.009 ? "Excedente" : "Restante"), e("b",{className:MONO+" whitespace-nowrap"}, BK(Math.abs(g[2]-g[3]))))); })));
+      !jaAcertado && e("div",{className:"relative grid grid-cols-[minmax(0,1fr)_auto] gap-1.5"},
+        e("input",{value:f.codigo, placeholder:"Código da peça", autoCapitalize:"characters", "aria-label":"Código da peça", onChange:function(ev){ var novoCod = limitarCodigo(ev.target.value); setF({codigo:novoCod, valor:null}); buscaPrecoBrinde(cat, novoCod); }, onKeyDown:function(ev){ if(ev.key==="Enter") bipar(); },
+          className:"h-8 min-w-0 rounded-lg border border-[#C9A13B] bg-white px-2 text-[13px] text-[#111827] outline-none placeholder:text-[13px] placeholder:text-[#7A5D12] uppercase"}),
+        e("button",{type:"button", disabled:!f.codigo, onClick:bipar, className:"h-8 cursor-pointer rounded-lg px-4 text-[13px] font-bold disabled:opacity-40 "+BR2, style:{background:"#C9A13B"}}, "Bipar"),
+        sugestoes.length>0 && e("div",{className:"absolute inset-x-0 top-full z-30 mt-1 flex max-h-[216px] flex-col overflow-y-auto rounded-lg border-2 border-[#C9A13B] bg-white shadow-2xl"}, sugestoes.map(function(k){ var pc = pecasCondAtivas[k], st = situacaoPeca(k), livre = st==="Liberada";
+          return e("button",{key:"sg"+k, type:"button", onClick:function(){ if(livre) lancarBrinde(k); }, className:"grid min-h-9 cursor-pointer grid-cols-[1fr_1fr_1fr] items-center gap-2 border-b border-[#E5E7EB] bg-white px-2 text-[13px] last:border-b-0 hover:bg-[#FEF3C7]"}, e("b",{className:"text-left text-[#111827]"}, k), e("span",{className:"text-center text-[#111827]"}, BK(pc.valor)), e("b",{className:"text-right "+(livre ? "text-[#15803D]" : "text-[#B45309]")}, st)); }))),
+      !jaAcertado && semResultado && e("p",{className:"text-[11px] font-semibold text-[#B91C1C]"}, "Nenhuma peça das condicionais ativas começa com "+digitado+"."),
+      !jaAcertado && codOk && !naCond && e("p",{className:"text-[11px] font-semibold text-[#B91C1C]"}, pecasCondAtivas ? "Peça fora das condicionais ativas." : "Condicionais da revendedora não carregadas."),
+      !jaAcertado && codOk && naCond && situ!=="Liberada" && e("p",{className:"text-[11px] font-semibold text-[#B91C1C]"}, "Essa peça já está como "+situ.toLowerCase()+"."),
+      e("div",{key:"resbr", className:"flex flex-col overflow-hidden rounded-lg border border-[#C9A13B]/60 bg-white text-[#111827]"},
+        e("div",{className:"grid grid-cols-2 bg-[#F3EAD3] text-[11px] font-semibold text-[#8A6A12]"}, cats.map(function(c, i){ return e("span",{key:c.k, className:"flex min-h-7 items-center px-2 "+(i ? "border-l border-[#C9A13B]/40" : "")}, c.nome); })),
+        e("div",{key:"pcsb", className:"grid grid-cols-2 border-t border-[#C9A13B]/40"}, cats.map(function(c, ci){
+          var its = itens.filter(function(x){ return x.b.cat===c.k; });
+          return e("div",{key:"col"+c.k, className:"flex min-w-0 flex-col "+(ci ? "border-l border-[#C9A13B]/40" : "")},
+            its.length===0 && e("span",{className:"px-2 py-1.5 text-[11px] text-[#8A6A12]"}, "Nenhuma peça"),
+            its.map(function(x){ var aberto = exclBrinde===x.i;
+              return e("div",{key:"br"+x.i, className:"flex flex-col border-b border-[#C9A13B]/30 last:border-b-0 transition-all duration-500 "+(brilhoBrinde===x.b.codigo ? "bg-[#C9A13B]/30" : "")},
+                e("button",{type:"button", onClick:function(){ setExclBrinde(aberto ? -1 : x.i); }, "aria-expanded":aberto, "aria-label":"Brinde "+x.b.codigo+": tocar para excluir", className:"flex min-h-7 min-w-0 cursor-pointer items-center justify-between gap-1 whitespace-nowrap px-2 text-left text-[13px]"},
+                  e("span",{className:"flex min-w-0 items-center gap-1"}, x.b.codigo, x.b.origem==="antiga" && e("span",{className:"rounded border border-[#C9A13B]/60 px-1 text-[11px] leading-4 text-[#8A6A12]"}, "ANTIGO")), e("span",{className:MONO+" shrink-0 text-right"}, BK(x.b.valor))),
+                aberto && !jaAcertado && e("button",{type:"button", onClick:function(){ setExclBrinde(-1); setAcertoForm(Object.assign({}, acertoForm, {brindes:acertoForm.brindes.filter(function(y,j){return j!==x.i;})})); }, className:"mx-2 mb-1 h-7 cursor-pointer rounded-lg bg-[#DC2626] text-[11px] font-semibold text-white"}, "Excluir")); })); })),
+        linha("lib", function(){ return dv.escolhaProvisoria ? "Liberado provisório" : "Liberado"; }, function(c){ return [dv.escolhaProvisoria && c.dir<0.009 ? "A definir" : BK(c.dir)]; }),
+        linha("lan", function(){ return "Lançado"; }, function(c){ return [BK(c.sel)]; }),
+        linha("sal", function(c){ return c.nom>0.009 ? "Excedente" : "Restante"; }, function(c){ return [BK(Math.abs(c.nom)), c.nom>0.009 ? "text-[#B45309]" : ""]; }, true),
+        nota && e("p",{className:"border-t border-[#C9A13B]/40 px-2 py-1 text-[11px] text-[#5B4410]"}, nota),
+      ));
   };
 
   // ── Cabeçalho fixo: título, ícone das regras, nome da revendedora e o consolidado padronizado (aparece quando preenche a venda) ──
@@ -749,16 +777,21 @@ function AppRepresentante(p){
   var modalidadeSel = sel ? modalidadeDe(s, sel.rev) : "padrao", histModalidade = sel ? ((s.perfisRev[sel.rev]||{}).modalidadeHist || []) : [];
   var trocarModalidade = function(m){ if(sel && m!==modalidadeSel) d({type:"SET_MODALIDADE", chave:sel.rev, modalidade:m, por:l.rep, origem:"representante"}); };
   var headerCalc = kitSel && e("div",{id:"hdr-calc", className:"sticky -top-2 z-20 !-mx-2 !mb-1 !flex !flex-col !gap-1 !rounded-none !bg-[#F0F1F3] !px-2 !pb-1 !pt-2 !text-[#111827] !shadow-none"},
-    e("div",{className:"flex items-center gap-2 rounded-2xl bg-[#0B0B0D] px-3 py-2"},
+    e("div",{className:"flex items-center gap-2 rounded-xl bg-[#0B0B0D] px-3 py-1.5"},
       e("button",{onClick:function(){setTela("rev");}, "aria-label":"Voltar pra Revendedora", className:"grid size-8 shrink-0 place-items-center text-amber-200"}, e(Icon,{n:"chevron", s:15, className:"rotate-180"})),
       e("b",{className:douradoTitulo+" min-w-0 flex-1 leading-tight"}, "Calculadora de Acertos"),
       e("button",{onClick:function(){ setTelaAntes("calcacerto"); setTela("regras"); }, "aria-label":"Ver as regras", title:"Regras", className:"grid size-8 shrink-0 place-items-center text-amber-200"}, e(Icon,{n:"book", s:16}))),
-    e("div",{className:"flex flex-col border border-[#C9A13B]/60 bg-white"},
+    e("div",{className:"flex flex-col overflow-hidden rounded-xl border border-[#C9A13B]/60 bg-white"},
       e("p",{className:"flex min-h-8 items-center justify-center bg-[#F8F3E8] px-3 text-center text-[18px] font-semibold text-[#5B4410]"}, sel.rev),
-      previaAcerto && e("div",{className:"grid grid-cols-3 gap-px border-t border-[#E4D3A3] bg-[#E4D3A3]"}, [["Vendas", BK(dv.vendaEfetiva!=null ? dv.vendaEfetiva : acertoForm.vendaBruta), ""], ["Comissão", previaAcerto.semFaixa ? "0%" : previaAcerto.comissaoPct+"%", ""], ["Total do acerto", BK(totalAPagar), "text-[#8A6A12]"]].map(function(x){ return e("div",{key:x[0], className:"flex min-w-0 flex-col items-center justify-center bg-white py-1 text-center"}, e("span",{className:"text-[11px] text-[#374151]"}, x[0]), e("b",{className:"text-[13px] font-semibold "+(x[2]||"text-[#111827]")}, x[1])); })),
-      e("div",{className:"grid grid-cols-2 gap-1.5 border-t border-[#E4D3A3] bg-white p-1.5"}, [["padrao","Ouro"],["prata","100% Prata"]].map(function(o){ var ativo = modalidadeSel===o[0];
-        return e("button",{key:o[0], type:"button", onClick:function(){ trocarModalidade(o[0]); }, "aria-pressed":ativo, title:"Troca de modalidade: avisar com no mínimo 10 dias",
-          className:"h-8 rounded-lg text-[13px] font-bold ring-1 "+(ativo ? (o[0]==="prata" ? "bg-[#334155] ring-[#334155] " : "bg-[#C9A13B] ring-[#C9A13B] ")+BR : "bg-white text-[#8A6A12] ring-[#C9A13B]/60")}, o[1]); }))));
+      previaAcerto && e("div",{className:"grid grid-cols-3 gap-px border-t border-[#E4D3A3] bg-[#E4D3A3]"}, [["Vendas", BK(dv.vendaEfetiva!=null ? dv.vendaEfetiva : acertoForm.vendaBruta), ""], ["Comissão", previaAcerto.semFaixa ? "0%" : previaAcerto.comissaoPct+"%", ""], ["Total do acerto", BK(totalAPagar), "text-[#8A6A12]"]].map(function(x){ return e("div",{key:x[0], className:"flex min-w-0 flex-col items-center justify-center bg-white py-1 text-center"}, e("span",{className:"text-[11px] text-[#374151]"}, x[0]), e("b",{className:"text-[13px] font-semibold "+(x[2]||"text-[#111827]")}, x[1])); })),));
+
+  // ETAPA 1 do acerto (30/11/2026, Marcus): enquanto o pré-acerto não é confirmado, a tela mostra SÓ o cabeçalho e as penalidades (sem vendas, comissão, modalidade, condicionais, brindes nem pagamentos).
+  var etapaPre = !!(kitSel && dv.novas && !jaAcertado && !multasConferidas);
+  var headerPre = kitSel && e("div",{id:"hdr-calc", className:"sticky -top-2 z-20 !-mx-2 !mb-1 !flex !flex-col !gap-1 !rounded-none !bg-[#F0F1F3] !px-2 !pb-1 !pt-2 !text-[#111827] !shadow-none"},
+    e("div",{className:"flex items-center gap-2 rounded-xl bg-[#0B0B0D] px-3 py-1.5"},
+      e("button",{onClick:function(){setTela("rev");}, "aria-label":"Voltar pra Revendedora", className:"grid size-8 shrink-0 place-items-center text-amber-200"}, e(Icon,{n:"chevron", s:15, className:"rotate-180"})),
+      e("b",{className:douradoTitulo+" min-w-0 flex-1 leading-tight"}, "Pré-acerto")),
+    e("p",{className:"flex min-h-8 items-center justify-center rounded-xl border border-[#C9A13B]/60 bg-[#F8F3E8] px-3 text-center text-[18px] font-semibold text-[#5B4410]"}, sel.rev));
 
   // Payload único do acerto (usado na assinatura)
   // venda abaixo do mínimo geral (R$ 500, domain/consignado.js): pede o motivo antes de confirmar o acerto
@@ -789,244 +822,21 @@ function AppRepresentante(p){
       .catch(function(x){ setPecasCarga({cod:cod, est:"erro", dados:null, msg:(x && x.message) || "Não consegui buscar as peças na DevMaster."}); });
   };
   var carregandoPecas = pecasCarga.est==="carregando" && pecasCarga.cod===codDm;
-  var calcAcertoScreen = kitSel && e("div",{"data-calc-acerto":"1", className:"-mx-2 flex flex-col gap-1.5 pb-72"},
-    blocoAcordeao(0, "lista", "#CA8A04", "Condicionais e bipagem",
-      acertoForm.condicionaisSelecionadas.length ? acertoForm.condicionaisSelecionadas.length+" marcada(s) · "+pecasCondSelecionadas+" peças" : "Marque as condicionais em aberto conferidas",
-      acertoForm.condicionaisSelecionadas.length ? badgeTxt(pecasCondSelecionadas+" peças","#CA8A04") : badgeTxt("Pendente","#64748B"),
-      [condicionaisRev.length===0
-        ? e("p",{key:"c0", className:"text-[13px] text-[#8E8E93]"},"Nenhuma condicional em aberto cadastrada para essa revendedora.")
-        : e("div",{key:"c1", className:"flex flex-col gap-1.5"}, condicionaisRev.map(function(c){ var on = acertoForm.condicionaisSelecionadas.indexOf(c.numero)>=0;
-            return e("label",{key:c.numero, className:"flex h-8 cursor-pointer items-center gap-2.5 border-b border-white/10 px-2.5 text-[13px]"},
-              e("input",{type:"checkbox", className:"sr-only", checked:on, onChange:function(){ toggleCondicional(c.numero); }}),
-              e("span",{className:"relative h-[22px] w-[38px] shrink-0 rounded-full transition-colors "+(on ? "bg-[#C9A13B]" : "bg-[#D9CFB3]")}, e("span",{className:"absolute top-[3px] size-4 rounded-full bg-white transition-all "+(on ? "left-[19px]" : "left-[3px]")})),
-              e("b",{className:"min-w-0 flex-1"}, "Condicional "+c.numero),
-              e("span",{className:MONO+" text-[13px] font-bold"}, c.pecas+" peças")); })),
-        // Bipar as peças que voltaram (Marcus, 24/11/2026): marcou as condicionais, o botão junta todas num kit só e abre a câmera (mobile/conf-devolucao.js)
-        acertoForm.condicionaisSelecionadas.length>0 && codDm && e("div",{key:"cb", className:"flex flex-col gap-1.5 border-t border-white/10 pt-2"},
-          acertoForm.devolucaoBip && acertoForm.devolucaoBip.resumo && e("p",{className:"text-center text-[13px] font-semibold text-amber-200"},
-            "Bipadas: "+acertoForm.devolucaoBip.resumo.voltaram+" de "+acertoForm.devolucaoBip.resumo.saiu+" voltaram · "+acertoForm.devolucaoBip.resumo.vendidas+" vendidas"),
-          pecasCarga.est==="erro" && pecasCarga.cod===codDm && e("p",{key:"cerr", role:"alert", className:"text-center text-[13px] font-semibold text-[#F87171]"}, pecasCarga.msg),
-          e("button",{onClick:abrirBipagem, disabled:carregandoPecas, "aria-busy":carregandoPecas, className:"flex h-10 w-full items-center justify-center gap-2 rounded-xl text-[13px] font-bold disabled:opacity-70 "+BR2, style:{background:"#C9A13B"}},
-            carregandoPecas && e("span",{className:"size-4 animate-spin rounded-full border-2 border-current border-t-transparent"}),
-            carregandoPecas ? "Carregando peças..." : pecasCarga.est==="erro" && pecasCarga.cod===codDm ? "Tentar novamente" : acertoForm.devolucaoBip && acertoForm.devolucaoBip.resumo ? "Continuar bipando as peças que voltaram" : "Bipar as peças que voltaram")),
-        expositoresRev.length>0 && e("div",{key:"cx", className:"flex flex-col gap-1.5 border-t border-white/10 pt-2"},
-          e("p",{className:"text-[11px] font-bold uppercase tracking-wide text-[#8E8E93]"},"Expositores com a revendedora"),
-          expositoresRev.map(function(x){ var on = (acertoForm.expositoresMarcados||[]).indexOf(x.id)>=0;
-            return e("label",{key:x.id, className:"flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 "+(on?"bg-amber-200/15":"bg-white/5")},
-              e("span",{className:"flex items-center gap-2 text-[13px]"}, e("input",{type:"checkbox", checked:on, onChange:function(){
-                var m = acertoForm.expositoresMarcados||[]; setAcertoForm(Object.assign({}, acertoForm, {expositoresMarcados: on ? m.filter(function(i){return i!==x.id;}) : m.concat([x.id])})); }}), x.qtd+" "+x.nome.toLowerCase()),
-              e("span",{className:"text-[11px] text-[#8E8E93]"}, on ? "conferido" : "com ela")); })),
-        e("div",{key:"ct", className:"flex items-center justify-between gap-2 border-t border-amber-200/40 px-2.5 pt-2 text-[13px]"},
-          e("button",{onClick:function(){ setCondFormAberto(!condFormAberto); }, className:"h-8 shrink-0 rounded-lg border border-dashed border-amber-200/60 px-3 text-[13px] font-semibold text-amber-200"}, "+ Condicional"),
-          e("span",{className:"min-w-0 flex-1 text-center font-semibold"},"Total selecionado"),   // rótulo no meio, número na ponta (02/11/2026, Marcus)
-          e("b",{className:MONO+" shrink-0 pr-1 text-right text-[15px] text-amber-200"}, String(pecasCondSelecionadas))),
-        condFormAberto && e("div",{key:"cm", className:"flex flex-col gap-1.5 rounded-xl bg-white/5 p-2.5"},   // só abre ao tocar em + Condicional (02/11/2026, Marcus): Código, Peças e Adicionar
-          e("div",{className:"flex items-center gap-1.5"},
-            e("input",{value:condManual.numero, inputMode:"numeric", placeholder:"Código", "aria-label":"Código da condicional", onChange:function(ev){ setCondManual(Object.assign({}, condManual, {numero:ev.target.value.replace(/[^0-9]/g,"").slice(0,8)})); },
-              className:"h-8 min-w-0 flex-1 rounded-lg bg-black/50 px-2 text-[13px] text-white outline-none ring-1 ring-white/10 "+MONO}),
-            e("input",{value:condManual.pecas, inputMode:"numeric", placeholder:"Peças", "aria-label":"Quantidade de peças", onChange:function(ev){ setCondManual(Object.assign({}, condManual, {pecas:ev.target.value.replace(/[^0-9]/g,"").slice(0,4)})); },
-              className:"h-8 w-[4.2rem] shrink-0 rounded-lg bg-black/50 px-2 text-center text-[13px] text-white outline-none ring-1 ring-white/10 "+MONO}),
-            e("button",{disabled:!condManual.numero || !(+condManual.pecas>0), onClick:function(){ d({type:"REV_COND_ADD", rev:sel.rev, numero:condManual.numero, pecas:+condManual.pecas});
-              setAcertoForm(Object.assign({}, acertoForm, {condicionaisSelecionadas:acertoForm.condicionaisSelecionadas.concat([condManual.numero])})); setCondManual({numero:"", pecas:""}); setCondFormAberto(false); },
-              className:"h-8 shrink-0 rounded-lg px-3 text-[13px] font-bold disabled:opacity-40 "+BR2, style:{background:"#C9A13B"}}, "Adicionar")))]),   // 26/11/2026 (Marcus): saiu o botão "Peças vendidas" (anotar na mão); agora o total de vendidas vem do bip (peças que voltaram)
-    blocoAcordeao(2, "star", "#D97706", "Crédito de garantia",
-      acertoForm.garantia>0 ? "Desconto de "+BK(acertoForm.garantia)+" na venda" : "Sem desconto de garantia",
-      checkOk,
-      [(function(){ var lista = creditosDaRevendedora(s, sel.rev).filter(function(c){ return !c.usado; }), CEL = "flex min-h-8 min-w-0 items-center bg-white px-2 text-[13px]", CAB = "flex h-7 items-center justify-center bg-[#F3EAD3] px-2 text-[11px] text-[#8A6A12]", CI = "h-8 min-w-0 rounded-lg bg-[#F4F5F7] px-2 text-[13px] text-[#111827] outline-none ring-1 ring-[#C9A13B]/50";
-        var ajusta = function(v){ setAcertoForm(function(f){ return Object.assign({}, f, {garantia:Math.max(0, Math.round(((f.garantia||0)+v)*100)/100)}); }); };
-        var lancar = function(){ var v = Math.round((gm.valor||0)*100)/100, cod = gm.cod.trim().toUpperCase(), mot = gm.motivo.trim();
-          if(!cod || !(v>0) || !mot){ setGm(Object.assign({}, gm, {erro:"Preencha referência, valor e motivo."})); return; }
-          if(lista.some(function(c){ return String(c.cod||"").toUpperCase()===cod && c.valor===v; })){ setGm(Object.assign({}, gm, {erro:"Este crédito já está lançado."})); return; }
-          d({type:"GR", op:"credito_add", revendedora:sel.rev, cod:cod, valor:v, obs:mot, origem:"Manual", por:l.rep||"Representante"}); ajusta(v); setGm({aberto:false, cod:"", valor:null, motivo:"", erro:""}); };
-        return e("div",{key:"g1", className:"flex flex-col gap-1.5"},
-          e("p",{className:"text-center text-[13px] text-[#8A6A12]"}, "Créditos enviados diretamente pelo setor de Garantias."),
-          e("div",{className:"grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)] gap-px border border-[#E4D3A3] bg-[#E4D3A3]"},
-            e("span",{className:CAB+" !justify-start"}, "Referência"), e("span",{className:CAB}, "Origem"), e("span",{className:CAB}, "Valor"),
-            lista.length ? lista.map(function(c){ var man = c.origem==="Manual";
-              return e(React.Fragment,{key:c.id},
-                e("span",{className:CEL+" break-all", title:c.obs||""}, c.cod || c.obs || c.id),
-                e("span",{className:CEL+" flex-col justify-center gap-0.5 text-center"}, e("span",null, man ? "Manual" : "Garantias"), man && e("button",{type:"button", onClick:function(){ d({type:"GR", op:"credito_del", id:c.id}); ajusta(-c.valor); }, "aria-label":"Excluir crédito manual", className:"text-[11px] text-[#B91C1C] underline"}, "Excluir")),
-                e("span",{className:CEL+" justify-center text-[#15803D]"}, BK(c.valor))); })
-              : e("span",{className:CEL+" col-span-3 justify-center text-[#374151]"}, "Nenhum crédito liberado pela Garantia.")),
-          e("div",{className:"flex min-h-8 items-center justify-between gap-2 bg-[#E7F6EC] px-2 text-[13px] text-[#15803D]"}, e("span",null,"Desconto na venda"), e("span",{className:"whitespace-nowrap"}, BK(acertoForm.garantia))),
-          e("button",{type:"button", "aria-expanded":gm.aberto, onClick:function(){ setGm(Object.assign({}, gm, {aberto:!gm.aberto, erro:""})); }, className:"flex h-8 w-full items-center justify-center rounded-lg border border-[#C9A13B] bg-[#F3E9D0] text-[13px] text-[#3B2F0B]"}, "+ Lançar crédito manual"),
-          gm.aberto && e("div",{className:"grid grid-cols-2 gap-[6px]"},
-            e("input",{value:gm.cod, placeholder:"Código ou referência", "aria-label":"Código ou referência da peça", onChange:function(ev){ setGm(Object.assign({}, gm, {cod:ev.target.value, erro:""})); }, className:CI}),
-            e(CampoReaisAuto,{value:gm.valor, label:"Valor do crédito", onChange:function(v){ setGm(Object.assign({}, gm, {valor:v, erro:""})); }, className:CI+" text-right"}),
-            e("input",{value:gm.motivo, placeholder:"Motivo do lançamento", "aria-label":"Motivo do lançamento", onChange:function(ev){ setGm(Object.assign({}, gm, {motivo:ev.target.value, erro:""})); }, className:CI+" col-span-2"}),
-            gm.erro && e("p",{className:"col-span-2 text-[13px] text-[#B91C1C]"}, gm.erro),
-            e("button",{type:"button", onClick:lancar, className:"col-span-2 h-8 rounded-lg bg-[#C9A13B] text-[13px] font-semibold text-[#1F1B0E]"}, "Lançar crédito"))); })()]),
-    // Trocas, layout 1 (aprovado pelo Marcus em 02/11/2026): lista das trocas lançadas, "+ Troca" abre um formulário em 3 passos (tipo → peça quebrada → peça nova) com a conta ao vivo.
-    blocoAcordeao(8, "undo", "#EA580C", "Trocas",
-      (acertoForm.trocas||[]).length ? acertoForm.trocas.length+" troca(s) · "+(dv.trocasAjuste>=0 ? "soma " : "desconta ")+BK(Math.abs(dv.trocasAjuste))+" na venda" : "Peça quebrada trocada por outra",
-      checkOk,
-      (function(){
-        var lista = acertoForm.trocas||[], formAberto = lista.length===0 || trocaFormAberto, tipoT = trocaIn.tipo;
-        var ajDe = function(t){ return t.tipo==="anterior" ? (t.novaValor||0)-(t.antigaValor||0) : (t.novaValor||0); };
-        var sinalT = function(v){ return (v>=0 ? "+ " : "− ")+BK(Math.abs(v)); };
-        var regraTxt = tipoT==="anterior" ? "Entra na venda só a diferença: nova menos quebrada. Se a nova for mais barata, desconta." : "A peça nova entra na venda pelo valor cheio e a quebrada volta para a empresa.";
-        var okA = codigoPecaValido(trocaIn.antigaCod) && trocaIn.antigaValor>0, okN = codigoPecaValido(trocaIn.novaCod) && trocaIn.novaValor>0;
-        var ajuste = ajDe({tipo:tipoT, antigaValor:trocaIn.antigaValor, novaValor:trocaIn.novaValor});
-        var btnT = "h-8 flex-1 rounded-lg text-[11px] font-bold disabled:opacity-40 ";
-        var fechaForm = function(){ setTrocaIn(TROCA_VAZIA); setPassoTroca(1); setTrocaFormAberto(false); };
-        var liberado = function(n){ return n===1 || (n===2 && !!tipoT) || (n===3 && !!tipoT && okA); };
-        var passos = e("div",{key:"tp", className:"flex items-center justify-center gap-4"}, ["Tipo","Quebrada","Nova"].map(function(nome, i){ var on = passoTroca===i+1, lib = liberado(i+1);
-          return e("button",{key:nome, type:"button", disabled:!lib, onClick:function(){ setPassoTroca(i+1); }, className:"flex h-8 items-center justify-center gap-1.5 text-[11px] font-bold uppercase "+(on ? "" : "opacity-50")},
-            e("i",{className:"grid size-5 place-items-center rounded-full bg-[#C9A13B] text-[11px] not-italic txt-branco"}, i+1), nome); }));
-        var corpo = passoTroca===1 ? [
-            e("p",{key:"p1q", className:"text-center text-[11px] font-bold uppercase"}, "A peça que voltou quebrada é…"),
-            e("div",{key:"p1", className:"grid grid-cols-2 gap-1.5"}, [["mes","Deste kit","comprada neste mês"],["anterior","De outro mês","já foi paga"]].map(function(o){ var on = tipoT===o[0];
-              return e("button",{key:o[0], onClick:function(){ setTrocaIn(Object.assign({}, trocaIn, {tipo:o[0]})); }, "aria-pressed":on,
-                className:"flex h-10 flex-col items-center justify-center rounded-lg text-[11px] font-bold leading-tight "+(on ? "bg-[#C9A13B] txt-branco" : "bg-white/10")}, e("span",null,o[1]), e("span",{className:"font-medium"}, o[2])); })),
-            tipoT && e("p",{key:"p1r", className:"text-[11px]"}, regraTxt),
-            e("div",{key:"p1b", className:"flex gap-2"},
-              lista.length>0 && e("button",{onClick:fechaForm, className:btnT+"bg-white/10"}, "Cancelar"),
-              e("button",{disabled:!tipoT, onClick:function(){ setPassoTroca(2); }, className:btnT+ouro}, "Continuar"))]
-          : passoTroca===2 ? [
-            e("p",{key:"p2t", className:"text-[11px] font-bold uppercase"}, "Peça que voltou quebrada"),
-            e("div",{key:"p2", className:"flex gap-1.5"},
-              e("input",{value:trocaIn.antigaCod, placeholder:"AB123", autoCapitalize:"characters", "aria-label":"Código da peça quebrada", onChange:function(ev){ setTrocaIn(Object.assign({}, trocaIn, {antigaCod:limitarCodigo(ev.target.value)})); },
-                className:"h-8 w-[6.2rem] shrink-0 rounded-lg bg-black/50 px-2 text-[13px] font-semibold text-white outline-none ring-1 ring-white/10 "+MONO+" uppercase"}),
-              e(CampoReais,{value:trocaIn.antigaValor, label:"Valor da peça quebrada", onChange:function(v){ setTrocaIn(Object.assign({}, trocaIn, {antigaValor:v})); }, className:"h-8 min-w-0 flex-1 rounded-lg bg-black/50 px-2 text-right text-[13px] text-white outline-none ring-1 ring-white/10 "+MONO})),
-            e("div",{key:"p2b", className:"flex gap-2"},
-              e("button",{onClick:function(){ setPassoTroca(1); }, className:btnT+"bg-white/10"}, "Voltar"),
-              e("button",{disabled:!okA, onClick:function(){ setPassoTroca(3); }, className:btnT+ouro}, "Continuar"))]
-          : [
-            e("p",{key:"p3t", className:"text-[11px] font-bold uppercase"}, "Peça nova que ela ficou"),
-            e("div",{key:"p3", className:"flex gap-1.5"},
-              e("input",{value:trocaIn.novaCod, placeholder:"CD456", autoCapitalize:"characters", "aria-label":"Código da peça nova", onChange:function(ev){ setTrocaIn(Object.assign({}, trocaIn, {novaCod:limitarCodigo(ev.target.value)})); },
-                className:"h-8 w-[6.2rem] shrink-0 rounded-lg bg-black/50 px-2 text-[13px] font-semibold text-white outline-none ring-1 ring-white/10 "+MONO+" uppercase"}),
-              e(CampoReais,{value:trocaIn.novaValor, label:"Valor da peça nova", onChange:function(v){ setTrocaIn(Object.assign({}, trocaIn, {novaValor:v})); }, className:"h-8 min-w-0 flex-1 rounded-lg bg-black/50 px-2 text-right text-[13px] text-white outline-none ring-1 ring-white/10 "+MONO})),
-            e("div",{key:"p3l", className:"flex min-h-8 items-center justify-between border-t-2 border-[#C9A13B] text-[11px]"},
-              e("span",null, tipoT==="anterior" ? "Entra na venda (nova − quebrada)" : "Entra na venda (valor da nova)"),
-              e("b",{className:MONO+" text-[13px]"}, sinalT(ajuste))),
-            e("div",{key:"p3b", className:"flex gap-2"},
-              e("button",{onClick:function(){ setPassoTroca(2); }, className:btnT+"bg-white/10"}, "Voltar"),
-              e("button",{disabled:!okN, onClick:function(){ setAcertoForm(Object.assign({}, acertoForm, {trocas:lista.concat([trocaIn])})); fechaForm(); }, className:btnT+ouro}, "Lançar troca"))];
-        return [
-          e("div",{key:"th", className:"flex min-h-8 items-center justify-between"},
-            e("p",{className:"text-[11px] font-bold uppercase tracking-wide"}, "Lançadas"),
-            e("button",{onClick:function(){ if(trocaFormAberto){ fechaForm(); } else { setTrocaIn(TROCA_VAZIA); setPassoTroca(1); setTrocaFormAberto(true); } }, className:"h-8 rounded-lg border border-dashed border-amber-200/60 px-3 text-[11px] font-semibold text-amber-200"}, trocaFormAberto ? "Cancelar" : "+ Trocar peça")),
-          lista.length===0 && !formAberto && e("p",{key:"t0", className:"text-[11px]"}, "Nenhuma troca lançada."),
-          lista.map(function(t,i){ var aj = ajDe(t);
-            return e("div",{key:"t"+i, className:"flex min-h-9 items-center justify-between gap-2 border-b border-white/10"},
-              e("div",{className:"min-w-0"},
-                e("p",{className:MONO+" text-[13px] font-semibold"}, t.antigaCod+" → "+t.novaCod),
-                e("p",{className:"text-[11px]"}, t.tipo==="anterior" ? "De outro mês · já foi paga" : "Deste kit · comprada neste mês")),
-              e("span",{className:"flex shrink-0 items-center gap-1"},
-                e("b",{className:MONO+" text-[13px] "+(aj>=0 ? "text-amber-200" : "text-amber-200")}, sinalT(aj)),
-                e("button",{onClick:function(){ setAcertoForm(Object.assign({}, acertoForm, {trocas:lista.filter(function(y,j){return j!==i;})})); }, "aria-label":"Remover troca", className:"grid size-8 place-items-center text-[13px]"}, "×"))); }),
-          formAberto && e("div",{key:"tf", className:"flex flex-col gap-2 rounded-xl bg-white/5 p-1.5"}, passos, corpo),
-          lista.length>0 && e("div",{key:"ttot", className:"flex min-h-9 items-center justify-between border-t-2 border-[#C9A13B]"},
-            e("span",{className:"text-[13px] font-semibold"}, "Ajuste na venda"),
-            e("b",{className:MONO+" text-[13px] text-amber-200"}, sinalT(dv.trocasAjuste)))];
-      })()),
-    // Multa por remarcação: SOMENTE LEITURA (02/11/2026, Marcus). Remarcações e dias de atraso vêm do Pré-acerto; aqui chegam travados ("é o sistema"). Valor pendente saiu: é da Inadimplência.
-    blocoAcordeao(1, "calendario", "#7C3AED", "Multas do acerto",
-      (kitSel.remarcacoesLista||[]).length ? (kitSel.remarcacoesLista.length)+" remarcação(ões) · "+vezCobravel(kitSel.remarcacoesLista)+" com multa" : "Nenhuma remarcação neste kit",
-      checkOk,
-      (function(){
-        var escR = versaoSel && versaoSel.remarcacao && vezAtual>0 ? versaoSel.remarcacao[Math.min(vezAtual, versaoSel.remarcacao.length)-1] : {comissaoPct:0, brindePct:0};
-        var dias = acertoForm.atrasoDias||0, at = versaoSel && versaoSel.novas ? atrasoAcerto(dias, versaoSel.novas) : {comissaoPct:0, brindePct:0, tudo:false};
-        var totC = at.tudo ? "Tudo" : "−"+Math.min(100, escR.comissaoPct+at.comissaoPct)+"%", totB = at.tudo ? "Tudo" : "−"+Math.min(100, escR.brindePct+at.brindePct)+"%";
-        return [dv.novas && !multasConferidas
-            ? e("p",{key:"pend", className:"text-[13px]"}, "Confirme o pré-acerto.")
-            : e("div",{key:"cel", className:"grid grid-cols-2 gap-px border border-[#C9A13B]/60 bg-[#E4D3A3]"}, [["Comissão", totC], ["Brinde", totB]].map(function(c){
-                return e("div",{key:c[0], className:"flex min-h-8 items-center justify-between gap-2 bg-white px-2 text-[13px] text-[#111827]"}, e("span",{className:"font-semibold"}, c[0]), e("b",{className:MONO}, c[1])); })),
-          at.tudo && e("p",{key:"jur", className:"text-[13px] font-bold"}, "60 dias ou mais: perde toda a comissão e todo o brinde. Vai para o jurídico (nota promissória).")];
-      })()),
-    blocoAcordeao(4, "presente", "#DB2777", "Brindes",
-      !previaAcerto ? "Disponível a partir de "+BK(faixaMinBrinde===Infinity?500:faixaMinBrinde)
-        : brindeBloqueio ? brindeBloqueio.curto
-        : acertoForm.brindes.length ? acertoForm.brindes.length+" peça(s) · "+(excedenteBrinde>0 ? "Excedente "+BK(excedenteBrinde) : "Normal "+BK(confBrinde.restanteNormal))
-        : "Normal "+BK(libN)+" · Select "+BK(libS),
-      !previaAcerto ? badgeTxt("—","#374151") : brindeBloqueio ? badgeTxt("Bloqueado","#DC2626") : excedenteBrinde>0 ? badgeTxt("Excedente","#F59E0B") : pagamentoParcial ? badgeTxt(N1(previaAcerto.fatorPagamento*100)+"%","#D97706") : checkOk,
-      [!previaAcerto ? e("p",{key:"b0", className:"text-[13px] text-[#8E8E93]"},"Preencha as vendas e os pagamentos para ver os brindes.")
-        : brindeBloqueio && brindeBloqueio.porPagamento ? e(React.Fragment,{key:"bp"},
-            e("div",{className:"flex flex-col gap-0.5 text-[12px] font-semibold text-amber-200"},
-              e("p",null,"Pode lançar os brindes, o sistema identifica o que é BB automático."),
-              e("p",null,"Só libere os brindes com o pagamento do acerto."+(faltaAtual>0.009 ? " Falta "+BK(faltaAtual) : ""))),
-            avisoBrinde && e("p",{className:"text-[13px] font-bold text-amber-200", role:"alert"}, avisoBrinde),
-            blocoBrindesNovo(),
-            e("button",{key:"bokp", disabled:true, className:"h-9 w-full cursor-not-allowed rounded-lg text-[13px] font-bold opacity-50 "+BR2, style:{background:"#C9A13B"}}, "Confirmar brindes depois do pagamento"))
-        : brindeBloqueio ? e("div",{key:"bl", className:"flex flex-col gap-1.5 rounded-xl bg-white/5 p-2.5 ring-1 ring-white/10"},
-            e("p",{className:"text-[13px] font-bold text-amber-200"},"Brinde bloqueado."),
-            e("p",{className:"text-[12.5px] text-amber-200"}, brindeBloqueio.frase),
-            avisoBrinde && e("p",{className:"text-[13px] font-bold text-amber-200", role:"alert"}, avisoBrinde),
-            faltaAtual>0.009 && e("div",{className:"mt-1 flex flex-col gap-0.5 border-t border-white/10 pt-1.5 text-[12.5px] font-semibold text-amber-200"},
-              e("p",null,"Falta do acerto: "+BK(faltaAtual)), e("p",null,"Em aberto: "+N1(previaAcerto.pctFaltante)+"%")))
-        : e(React.Fragment,{key:"br"},
-            (previaAcerto.descontoRemarcacao.brindePct>0 || previaAcerto.fatorPagamento<1) && e("p",{key:"bdesc", className:"text-[11.5px] text-amber-200"},
-              "Valores já com desconto, proporcional em Normal e Select"+(previaAcerto.descontoRemarcacao.brindePct>0 ? " · remarcação −"+previaAcerto.descontoRemarcacao.brindePct+"%" : "")
-              +(previaAcerto.fatorPagamento<1 ? " · faltou "+N1(previaAcerto.pctFaltante)+"% do pagamento ("+N1(previaAcerto.fatorPagamento*100)+"% do brinde)" : "")+"."),
-            avisoBrinde && e("p",{key:"bavi", className:"text-[13px] font-bold text-amber-200", role:"alert"}, avisoBrinde),
-            blocoBrindesNovo(),
-            excedenteBrinde>0.009 && e("p",{key:"bexc", className:"text-[13px] font-bold text-amber-200", role:"status"}, "Excedente de brinde: "+BK(excedenteBrinde)+" entrou no total a pagar."+(travaExcedente ? " Toque em “OK, pagar a diferença” para continuar." : "")),
-            e("button",{key:"bok", onClick:function(){ if(travaExcedente){ irPagar(); return; } setAcertoForm(Object.assign({}, acertoForm, {brindesOk:true})); setBlocoAberto(3); },
-              className:"h-9 w-full rounded-lg text-[13px] font-bold "+BR2, style:{background:"#C9A13B"}}, travaExcedente ? "OK, pagar a diferença" : acertoForm.brindesOk ? "✓ Brindes confirmados" : "OK, escolhi os brindes"))]),
-    // 26/11/2026 (Marcus): saiu o bloco Kit apoio bolsinhas. O MP0063 é peça como qualquer outra: vai no bip, e o que não voltar já conta como vendido.
-    blocoAcordeao(3, "grafico", "#2563EB", "Vendas e pagamentos",
-      !previaBase ? "Preencha o valor vendido" : quitado ? BK(acertoForm.vendaBruta)+" · quitado" : BK(acertoForm.vendaBruta)+" · restante "+BK(restanteTotal),
-      !previaBase ? badgeTxt("Pendente","#64748B") : quitado ? checkOk : acertoForm.recusouNegociar || acordoValido ? checkOk : badgeTxt("","#64748B"),
-      [(function(){
-        // QUADRO DE 27/11/2026 (recuperado em 28/11/2026): rótulo à esquerda, valor à direita, fundo claro. Valor vendido NÃO é digitado: vem da bipagem das peças que voltaram.
-        // Só a revendedora sem código na DevMaster (sem peças para bipar) continua com o campo.
-        var LIN = function(k, rot, val, cls){ return e("div",{key:k, className:"grid grid-cols-2 border-t border-[#E4D3A3] first:border-t-0 "+(cls||"")}, e("span",{className:"flex min-h-9 items-center border-r border-[#E4D3A3] px-3 text-[13px]"}, rot), e("span",{className:"flex min-h-9 items-center justify-end px-3 text-[13px]"}, val)); };
-        var campoV = "h-8 w-[7.5rem] rounded-lg bg-white px-2 text-right text-[13px] text-[#111827] outline-none ring-1 ring-[#C9A13B]/60";
-        // Cobranças à parte: tudo que a revendedora paga SEM comissão (soma depois da comissão). A lista fecha com o total: o que faltar vira "Outras cobranças" (nada oculto).
-        var cob = [], r2f = function(n){ return Math.round(n*100)/100; };
-        if(previaAcerto){
-          matItens.forEach(function(m, i){ var n = Math.max(1, m.qtd||1); cob.push({k:"m"+i, cod:m.codigo, desc:m.desc||m.codigo, qtd:n, unit:m.valor, valor:r2f(m.valor*n), sd:true}); });   // cada unidade cobrada uma vez: quantidade × preço unitário = subtotal, sem desconto (28/11/2026)
-          var difMat = r2f((dv.materiaisValor||0)-matItens.reduce(function(t0, m){ return t0+m.valor*Math.max(1, m.qtd||1); }, 0));
-          if(difMat>0.009) cob.push({k:"mx", cod:"MP/MU", desc:"Materiais não devolvidos", qtd:1, unit:difMat, valor:difMat, sd:true});
-          cobrancasLinhas.filter(function(x){ return x[0]!=="mt"; }).forEach(function(x){ cob.push({k:x[0], cod:"—", desc:x[1], qtd:1, unit:x[2], valor:x[2], sd:x[0]==="ka", tira:x[0]==="tg"}); });
-          var difCob = r2f(totalAPagar-previaAcerto.valorAcerto-cob.reduce(function(t0, c){ return t0+c.valor; }, 0));
-          if(Math.abs(difCob)>0.009) cob.push({k:"ou", cod:"—", desc:"Outras cobranças", valor:difCob});
-        }
-        var cobTotal = r2f(cob.reduce(function(t0, c){ return t0+c.valor; }, 0));
-        return e("div",{key:"fech", className:"flex flex-col gap-1"},
-          e("div",{className:"flex flex-col border border-[#E4D3A3] bg-white text-[#111827]"}, [
-            LIN("vv","Valor vendido", codDm ? (acertoForm.vendaBruta!=null ? BK(acertoForm.vendaBruta) : "Bipe as peças") : e(CampoReaisAuto,{value:acertoForm.vendaBruta, mostraZero:true, label:"Valor total vendido", onChange:function(v){ setAcertoForm(Object.assign({}, acertoForm, {vendaBruta:v})); }, className:campoV})),
-            codDm && vendaMatItens.map(function(m, i){ return LIN("vm"+i, "Inclui "+(m.desc||m.codigo)+" · "+m.qtd+" × "+BK(m.valor), BK(m.qtd*m.valor)); }),
-            previaAcerto && dv.trocasAjuste!==0 && LIN("tr","Trocas", (dv.trocasAjuste>0 ? "+ " : "− ")+BK(Math.abs(dv.trocasAjuste))),
-            previaAcerto && acertoForm.garantia>0 && LIN("gr","Crédito de garantia", e("span",{className:"text-[#15803D]"}, "− "+BK(acertoForm.garantia))),
-            previaAcerto && LIN("lq","Venda líquida", BK(previaAcerto.vendaLiquida)),
-            previaAcerto && LIN("cm","Comissão · "+(previaAcerto.semFaixa ? 0 : previaAcerto.comissaoPct)+"%", "− "+BK(previaAcerto.comissao)),
-            previaAcerto && LIN("va","Valor do acerto", BK(previaAcerto.valorAcerto)),
-            previaAcerto && cobTotal>0.009 && e("button",{key:"cb", type:"button", "aria-expanded":cobAberta, onClick:function(){ setCobAberta(!cobAberta); }, className:"grid w-full grid-cols-2 border-t border-[#E4D3A3] text-left"},
-              e("span",{className:"flex min-h-9 items-center gap-1 border-r border-[#E4D3A3] px-3 text-[13px]"}, "Cobranças à parte", e(Icon,{n:cobAberta ? "chevrondown" : "chevron", s:13, className:"shrink-0 text-[#8A6A12]"})),
-              e("span",{className:"flex min-h-9 items-center justify-end px-3 text-[13px] text-[#8A6A12]"}, "+ "+BK(cobTotal))),
-            previaAcerto && cobTotal>0.009 && cobAberta && e("div",{key:"cbd", className:"flex flex-col gap-px border-t border-[#E4D3A3] bg-[#E4D3A3] text-[13px]"},
-              e("p",{className:"bg-[#F3EAD3] px-3 py-1.5 text-[12px] leading-snug text-[#5B4410]"}, "Material de apoio e kit de bolsinhas (MP0063, R$ 10,00 cada, comissão zero) ficam fora de venda líquida, faixa, comissão, brinde, taxa de deslocamento e meta: somam inteiros no valor a pagar. Só a flanela (MP0062) que não voltar entra em Vendas."),
-              cob.map(function(c){ return e("div",{key:c.k, className:"flex flex-col gap-0.5 bg-[#FBF8F0] px-3 py-1.5"},
-                e("div",{className:"flex items-start justify-between gap-2"}, e("span",{className:"min-w-0 flex-1"}, c.desc, c.cod && c.cod!=="—" ? e("small",{className:"ml-1.5 text-[12px] text-[#6B7280]"}, c.cod) : null), e("b",{className:MONO+" shrink-0 whitespace-nowrap"}, BK(c.valor))),
-                e("div",{className:"flex items-center justify-between gap-2 text-[12px] text-[#374151]"}, e("span",null, c.sd || c.qtd>1 ? c.qtd+" × "+BK(c.unit) : "", c.sd ? " · " : "", c.sd ? e("b",{className:"text-[#8A6A12]"}, "Sem desconto") : null), c.tira && e("button",{type:"button", onClick:function(){ setAcertoForm(Object.assign({}, acertoForm, {tagsDanificadas:Math.max(0,(acertoForm.tagsDanificadas||0)-1)})); }, "aria-label":"Tirar uma tag", className:"grid size-8 place-items-center rounded-lg text-[15px] ring-1 ring-[#C9A13B]/50"}, "×"))); }),
-              e("div",{className:"flex min-h-8 items-center justify-between gap-2 bg-[#F3EAD3] px-3 font-semibold text-[#5B4410]"}, e("span",null,"Entrou no valor a pagar"), e("b",{className:MONO+" whitespace-nowrap"}, BK(cobTotal)))),
-            previaAcerto && LIN("pg","Valor a pagar", BK(totalAPagar), "bg-[#EFE5CC] font-semibold text-[#5B4410]")]),
-          previaAcerto && !jaAcertado && e("div",{key:"tagmais", className:"flex min-h-8 items-center justify-end px-3"}, e("button",{onClick:function(){ setAcertoForm(Object.assign({}, acertoForm, {tagsDanificadas:(acertoForm.tagsDanificadas||0)+1})); }, className:"h-8 text-[11px] underline"}, "+ Tag riscada"))); })(),
-      
-      previaAcerto && previaAcerto.semFaixa && e("p",{key:"v4", className:"text-[13px] font-semibold text-amber-200"},
-        "Abaixo de "+BK(versaoSel.gerais.minRenovar)+" de venda líquida não existe faixa: a comissão é zero."),
-      !previaBase ? null : e(React.Fragment,{key:"pg"},
-          e(LinksDoAcerto,{key:"lkacerto", rev:sel.rev, pagamentos:acertoForm.pagamentos, falta:faltaAtual}),
-          // Pagamentos (02/11/2026, Marcus): uma linha por pagamento (✓ = já pago por link, sem ×); "+ Lançar pagamento" é um acordeão com menus suspensos de forma e conta (a lista de contas é a do Financeiro; a revendedora define em qual pagou)
-          e("div",{key:"pagbox", className:"flex flex-col gap-1.5 rounded-xl border border-[#C9A13B]/70 p-1.5"},
-          // LAYOUT DE PAGAMENTOS APROVADO EM 27/11/2026 (recuperado da pasta antiga em 28/11/2026): primeiro "Lançar pagamento" (menu das formas; parcelas, valor e botão na mesma linha),
-          // depois a tabela Forma de pagamento / Valor / Status (tocar no status abre a conta e o comprovante DAQUELE pagamento) e, no fim, Total pago e Falta pagar lado a lado.
-          // Continua como está no ar: o pedido de conta segue na hora do lançamento, os links pagos entram sozinhos e o comprovante é obrigatório.
-          (function(){
+  var formLanc = function(modo){
             var fm = lancForm.forma, pedeCta = !!fm && pedeConta(fm);
             var campoSel = "h-8 w-full rounded-lg bg-white px-2 text-[13px] text-[#3B2F0B] outline-none ring-1 ring-[#C9A13B]/60", campoValor = "h-8 w-[7.5rem] rounded-lg bg-white px-2 text-right text-[13px] font-semibold text-[#3B2F0B] outline-none ring-1 ring-[#C9A13B]/60 "+MONO;   // 26/11/2026 (Marcus): seletor de forma no padrão claro de Vendas e pagamentos
             var pedeComp = !!fm && fm!=="dinheiro" && fm!=="acerto_loja" && !pedeCta;   // dinheiro e inadimplência não têm comprovante; Pix, link e cartão: o comprovante vem DEPOIS, quando o financeiro responder a conta (Marcus, 04/11/2026)
             var pronto = !!(fm && lancForm.data && lancForm.valor>0 && (!pedeComp || lancForm.anexo));
-            var abre = function(){ setPagAberto(""); if(lancAberto){ setLancAberto(false); setLancForm(LANC_VAZIO); } else { setLancForm(Object.assign({}, LANC_VAZIO, {valor: restanteTotal>0.009 ? Math.round(restanteTotal*100)/100 : null})); setLancAberto(true); } };
+            var faltaDiv = Math.max(0, Math.round((dv.dividaAnterior-dv.abateDivida)*100)/100), ehDiv = lancDest==="divida";
+            var abre = function(){ setPagAberto(""); if(lancAberto){ setLancAberto(false); setLancForm(LANC_VAZIO); } else { setLancDest("acerto"); setLancForm(Object.assign({}, LANC_VAZIO, {valor: restanteTotal>0.009 ? Math.round(restanteTotal*100)/100 : null})); setLancAberto(true); } };
             // ordem e nomes das formas do layout aprovado; qualquer outra forma cadastrada continua disponível, no fim da lista
             var ORD = [["pix","Pix"],["credito","Crédito"],["debito","Débito"],["dinheiro","Dinheiro"],["link","Link Representante"]];
             var opF = ORD.filter(function(o){ return formas.some(function(x){ return x.k===o[0]; }); }).map(function(o){ return {k:o[0], label:o[1]}; }).concat(formas.filter(function(x){ return !ORD.some(function(o){ return o[0]===x.k; }); }).map(function(x){ return {k:x.k, label:formaDe(x.k).label}; }));
+            if(modo==="divida" ? !(lancAberto && ehDiv) : (lancAberto && ehDiv)) return null;   // o formulário aparece no bloco da operação escolhida (dívida anterior ou acerto atual)
             return e("div",{key:"lanc1", className:"rounded-xl", style:{background:"#F6EFDF", color:"#3B2F0B"}},
-              e("button",{onClick:abre, "aria-expanded":lancAberto, className:"flex min-h-8 w-full items-center gap-2 px-2 text-left"},
-                e("span",{className:"grid size-6 shrink-0 place-items-center rounded-lg text-[13px] font-bold", style:{background:"#CA8A0426", color:"#CA8A04"}}, "+"),
-                e("b",{className:"min-w-0 flex-1 text-[13px]"}, "Lançar pagamento"),
+              e("button",{onClick:abre, "aria-expanded":lancAberto, className:"flex min-h-7 w-full items-center gap-2 px-2 text-left"},
+                e("span",{className:"grid size-5 shrink-0 place-items-center rounded-lg text-[12px] font-bold", style:{background:"#CA8A0426", color:"#CA8A04"}}, "+"),
+                e("b",{className:"min-w-0 flex-1 text-[12px]"}, lancAberto && ehDiv ? "Pagar dívida anterior" : "Lançar pagamento"),
                 e(Icon,{n: lancAberto ? "chevrondown" : "chevron", s:15, className:"text-[#7A5D12]"})),
               lancAberto && e("div",{className:"flex flex-col gap-2 border-t border-[#C9A13B]/40 p-1.5"},
                 e(MenuForma,{value:fm, label:"Forma de pagamento", opcoes:opF, onChange:function(k){ setLancForm(Object.assign({}, LANC_VAZIO, {forma:k, valor:lancForm.valor}));
@@ -1067,124 +877,388 @@ function AppRepresentante(p){
                   e("div",{className:"flex items-center gap-2"},
                     formaDe(fm).parcelas && e(MenuForma,{compacto:true, value:lancForm.parcelas||1, label:"Parcelas", opcoes:PARCELAS_CARTAO.filter(function(n){ var pm = versaoSel && versaoSel.gerais.parcelaMinimaCredito; return !pm || n===1 || !(lancForm.valor>0) || lancForm.valor/n>=pm-0.001; }).map(function(n){ return {k:n, label:n+"x"}; }), onChange:function(n){ setLancForm(Object.assign({}, lancForm, {parcelas:Number(n)})); }}),
                     e(CampoDinheiro,{value:lancForm.valor, label:"Valor do pagamento", onChange:function(v){ setLancForm(Object.assign({}, lancForm, {valor:v})); }, className:campoValor+" w-auto! min-w-0 flex-1"}),
+                    faltaDiv>0.009 && e("div",{key:"alocdiv", className:"flex basis-full items-center justify-between gap-2 text-[11px] text-[#5B4410]"}, e("span",null,"Parte para a dívida anterior (máx. "+BK(faltaDiv)+")"),
+                      e(CampoDinheiro,{value:ehDiv && lancForm.divida==null ? Math.min(lancForm.valor||0, faltaDiv) : lancForm.divida, label:"Parte do pagamento para a dívida anterior", onChange:function(v){ setLancForm(Object.assign({}, lancForm, {divida:v==null ? 0 : v})); }, className:campoValor+" w-[6rem]! min-w-0"})),
                     e("button",{disabled:!pronto, onClick:function(){
                         var pid = pedeCta ? "p"+Date.now().toString(36)+Math.floor(Math.random()*1296).toString(36) : null;
-                        var novoPag = Object.assign({}, lancForm, pedeCta ? {descricao:"", pid:pid} : {descricao:(formaDe(fm).descricoes||[])[0] || formaDe(fm).label});   // Pix, link e cartão: o sistema usa a conta fixa dela ou pergunta à empresa; dinheiro e inadimplência não pedem conta
+                        var parteDiv = Math.max(0, Math.min(Number(lancForm.valor)||0, faltaDiv, ehDiv && lancForm.divida==null ? faltaDiv : (Number(lancForm.divida)||0)));   // parte da dívida anterior; o resto é do acerto atual (mesmo comprovante, um só pedido ao Financeiro)
+                        var novoPag = Object.assign({}, lancForm, {divida:Math.round(parteDiv*100)/100}, pedeCta ? {descricao:"", pid:pid} : {descricao:(formaDe(fm).descricoes||[])[0] || formaDe(fm).label});   // Pix, link e cartão: o sistema usa a conta fixa dela ou pergunta à empresa; dinheiro e inadimplência não pedem conta
                         if(pedeCta && kitSel) d({type:"REP_PAG", op:"pedir", kitId:kitSel.id, rev:sel.rev, rep:l.rep, pid:pid, forma:lancForm.forma, valor:lancForm.valor, parcelas:lancForm.parcelas||1, data:lancForm.data, anexo:lancForm.anexo, ctx:ctxPed(acertoForm.pagamentos.concat([novoPag]))});
                         else if(kitSel) d({type:"REP_PAG", op:"ctx", kitId:kitSel.id, ctx:ctxPed(acertoForm.pagamentos.concat([novoPag]))});
                         setAcertoForm(Object.assign({}, acertoForm, {pagamentos:acertoForm.pagamentos.concat([novoPag])}));
-                        if(totalPagoAtual+lancForm.valor >= previaBase.valorDevido-0.009) setBlocoAberto(6);   // acerto quitado: abre os brindes
-                        if(pid) setPagAberto(pid);   // abre o cartão do pagamento lançado: a conta e o comprovante ficam à vista
+                        if(totalPagoAtual-dv.abateDivida+lancForm.valor-parteDiv >= previaBase.valorDevido-0.009) setBlocoAberto(6);   // acerto quitado: abre os brindes
+                        if(pid) setPagAberto(pid+(lancForm.valor-parteDiv>0.009 ? "" : "d"));   // abre o cartão do pagamento lançado: a conta e o comprovante ficam à vista
                         setLancAberto(false); setLancForm(LANC_VAZIO); },
                       className:"h-8 min-w-0 flex-1 rounded-lg text-[13px] font-bold disabled:opacity-40 "+BR2, style:{background:"#C9A13B"}}, "Lançar pagamento"))) : null));
-          })(),
-          e("div",{key:"lanc0", id:"pag-tab", className:"flex flex-col"},
-            e("div",{key:"cabpag", className:"flex items-center justify-between border-b border-[#C9A13B]/40 pb-0.5 text-[12px]"}, e("span",null,"Pagamentos lançados"), e("span",null,"Valor")),
-            acertoForm.pagamentos.map(function(p,i){ var es = estPag(p), aberto = !!p.pid && pagAberto===p.pid, hojeP = isoDia(new Date());
+  };
+  var pagUI = function(){
+            var pgs = acertoForm.pagamentos, vDiv = function(p){ return Math.round((Number(p.divida)||0)*100)/100; }, vAc = function(p){ return Math.round(((Number(p.valor)||0)-vDiv(p))*100)/100; };
+            var linhaPag = function(p,i,modo){ var vP = modo==="divida" ? vDiv(p) : modo==="acerto" ? vAc(p) : (Number(p.valor)||0), es = estPag(p), kP = (p.pid || "i"+i)+(modo==="divida" ? "d" : ""), aberto = pagAberto===kP, hojeP = isoDia(new Date());
               var lkP = String(p.descricao||"").split(" - "), rotF = p.forma==="link" && p.jaPagoLink && lkP.length>2 ? "Link "+lkP[1].charAt(0)+lkP[1].slice(1).toLowerCase()+" "+lkP[lkP.length-1] : p.forma==="link" && p.pid ? "Link Representante" : p.pid && p.forma==="credito" ? "Crédito"+(p.parcelas>1 ? " "+p.parcelas+"x" : "") : p.pid && p.forma==="debito" ? "Débito" : p.jaPagoLink || !p.pid ? rotPag(p) : formaDe(p.forma).label+(p.forma==="credito" && p.parcelas>1 ? " "+p.parcelas+"x" : "");
-              rotF = rotF || formaDe(p.forma).label || "Forma não informada";   // nunca uma linha sem descrição
-              var ctP = es && !es.aguardando && es.conta ? contaCurta(es.conta) : "";   // origem: a conta de recebimento aparece na própria linha assim que o financeiro responde
-              if(ctP && (rotF.indexOf(ctP)>=0 || ctP.length>28)) ctP = "";
-              var status = !p.pid ? null : !es ? "Aguardar conta" : es.aguardando ? "Aguardando" : es.pago ? "Pago" : "Conta recebida";
-              var ladoSt = "flex min-h-8 items-center gap-1 text-[12px] leading-tight ";
-              var stCor = es && es.aguardando ? "text-[#F59E0B] font-semibold" : "";
-              var rotSt = status==="Aguardando" ? "Aguardando confirmação" : status;
-              return e(React.Fragment,{key:i},
-                e("div",{"data-pagaberto":aberto ? "1" : undefined, className:"flex flex-col gap-0.5 border-b border-[#C9A13B]/30 px-1.5 py-1"+(aberto ? " bg-[#F6EFDF] text-[#111827]" : "")},
-                  e("div",{className:"flex items-start justify-between gap-2"},
-                    e("span",{className:"flex min-w-0 flex-1 flex-wrap items-center text-[13px] leading-tight"}, e("span",{className:"mr-1.5"}, (p.jaPagoLink ? "✓ " : "")+rotF+(p.linkSolId && (p.parcelas||1)>1 ? " "+p.parcelas+"x" : "")), ctP ? e("small",{className:"mr-1.5 text-[12px]"}, ctP) : null, p.data && (p.data!==hojeP || p.forma==="link") ? e("small",{className:"text-[12px]"}, p.data.split("-").reverse().slice(0,2).join("/")) : null),
-                    e("span",{className:MONO+" shrink-0 whitespace-nowrap text-[13px] font-semibold"}, BK(p.valor))),
-                  e("div",{className:"flex items-center justify-between gap-2"},
-                    status ? (es ? e("button",{type:"button", "aria-expanded":aberto, onClick:function(){ if(!aberto) setLancAberto(false); setPagAberto(aberto ? "" : p.pid); }, className:ladoSt+"min-w-0 cursor-pointer pr-2 "+stCor+(aberto ? " text-[#7A5D12]" : "")}, e("span",{className:"min-w-0"}, rotSt), e(Icon,{n:aberto ? "chevrondown" : "chevron", s:13, className:"shrink-0"})) : e("span",{className:ladoSt+stCor}, rotSt)) : e("span",{className:ladoSt+(p.jaPagoLink ? "text-[#4ADE80]" : "")}, p.jaPagoLink ? "Pago" : "Lançado"),
-                    p.jaPagoLink ? e("span",{className:"size-8 shrink-0"}) : e("button",{onClick:function(){ if(p.pid && kitSel) d({type:"REP_PAG", op:"remover", kitId:kitSel.id, pid:p.pid, ctx:ctxPed(acertoForm.pagamentos.filter(function(x,j){return j!==i;}))});
-                        setAcertoForm(Object.assign({}, acertoForm, {pagamentos:acertoForm.pagamentos.filter(function(x,j){return j!==i;})})); },
-                      "aria-label":"Remover lançamento", className:"grid size-8 shrink-0 place-items-center rounded-lg text-[15px] ring-1 ring-white/20"}, "×"))),
-                aberto && cartaoPag(p)); }),
-            acertoForm.pagamentos.filter(function(q){ var x = q.jaPagoLink && linkDaLinha(q); return x && x.saldo-(Number(q.valor)||0)>0.009; }).map(function(q){ var x = linkDaLinha(q);   // link maior que o acerto: o resto fica para o próximo (26/11/2026)
-              return e("p",{key:"sobra"+x.id, className:"py-1 text-[13px]"}, "Sobram "+BK(x.saldo-q.valor)+" do link para o próximo acerto"); })),
+              rotF = rotF || formaDe(p.forma).label || "Forma não informada";
+              var ctP = es && !es.aguardando && es.conta ? contaCurta(es.conta).replace(/^(PIX|LINK|CR[ÉE]DITO|D[ÉE]BITO)\s*-\s*/i, "") : "";
+              ctP = ctP.charAt(0).toUpperCase()+ctP.slice(1).toLowerCase();
+              if(ctP && (rotF.toLowerCase().indexOf(ctP.toLowerCase())>=0 || ctP.length>28)) ctP = "";
+              var dtP = p.data && (p.data!==hojeP || p.forma==="link") ? p.data.split("-").reverse().slice(0,2).join("/") : "";
+              var status = p.forma==="acerto_loja" ? "" : !p.pid ? "Pago" : !es || es.aguardando ? "Aguardar conta" : es.pago ? "Pago" : p.anexo ? "Aguardando" : "Conta recebida";
+              var faltaComp = !!p.pid && !p.anexo && !(es && es.aguardando) && (Number(p.valor)||0)>0 && !jaAcertado;
+              var stCor = status==="Pago" ? "text-[#15803D]" : status==="Aguardando" ? "text-[#B45309]" : status==="Aguardar conta" ? "text-[#1D4ED8]" : status==="Conta recebida" ? "text-[#8A6A12]" : "";
+              var lin2 = function(r, v){ return e("div",{key:r, className:"flex min-h-7 items-center justify-between gap-3 border-b border-[#C9A13B]/30 px-2 text-[12px]"}, e("span",{className:"shrink-0"}, r), e("span",{className:"min-w-0 text-right"}, v)); };
+              var TDB = "border-t border-[#C9A13B]/60 !text-[12px] ";
+              return e(React.Fragment,{key:kP+"-"+i},
+                e("tr",{"data-pagaberto":aberto ? "1" : undefined, role:"button", tabIndex:0, "aria-expanded":aberto, "aria-label":"Detalhes do pagamento", onClick:function(){ if(!aberto) setLancAberto(false); setPagAberto(aberto ? "" : kP); }, className:"h-7 cursor-pointer "+(aberto ? "bg-[#F8F3E8]" : "bg-white")},
+                  e("td",{className:TDB+"border-r px-2 py-1 leading-4"}, [rotF, ctP, dtP].filter(Boolean).join(" · ")),
+                  e("td",{className:TDB+"border-r px-2 py-1 text-right whitespace-nowrap "+MONO}, BK(vP)),
+                  e("td",{className:TDB+"px-2 py-1 text-right whitespace-nowrap leading-4 "+stCor}, status, faltaComp && e("b",{className:"ml-1 text-[#B91C1C]", "aria-label":"Falta o comprovante"}, "!"), e(Icon,{n:aberto ? "chevrondown" : "chevron", s:11, className:"ml-1 inline-block align-middle text-[#8A6A12]"}))),
+                aberto && e("tr",{key:"det"}, e("td",{colSpan:3, className:TDB+"bg-[#F6EFDF] p-0"}, e("div",{className:"flex flex-col"},
+                    dtP && lin2("Data", dtP),
+                    !p.pid && lin2("Forma", rotF),
+                    !p.pid && lin2("Comprovante", p.anexo ? "✓ Anexado" : "Não exigido"),
+                    faltaComp && lin2("Comprovante", e("span",{className:"font-semibold text-[#B91C1C]"}, "Falta anexar")),
+                    p.pid && cartaoPag(p),
+                    p.jaPagoLink ? null : e("button",{type:"button", onClick:function(){ if(p.pid && kitSel) d({type:"REP_PAG", op:"remover", kitId:kitSel.id, pid:p.pid, ctx:ctxPed(acertoForm.pagamentos.filter(function(x,j){return j!==i;}))});
+                        setPagAberto(""); setAcertoForm(Object.assign({}, acertoForm, {pagamentos:acertoForm.pagamentos.filter(function(x,j){return j!==i;})})); },
+                      className:"h-8 w-full cursor-pointer px-2 text-right text-[11px] font-semibold text-[#B91C1C] underline"}, "Excluir lançamento"))))); };
+            var CAIXA = "flex flex-col overflow-hidden rounded-lg border border-[#C9A13B]/60 bg-white text-[#111827]", BDRX = "border-t border-[#C9A13B]/40";
+            var CABP = function(ch, t1, t3){ var th = "bg-[#F3EAD3] px-2 py-1 text-[11px] font-semibold leading-4 text-[#8A6A12] "; return e("thead",{key:"cab"+ch}, e("tr",{className:"h-7"}, e("th",{className:th+"border-r border-[#C9A13B]/60 text-left"}, t1), e("th",{className:th+"border-r border-[#C9A13B]/60 text-right"}, "Valor"), e("th",{className:th+"text-right"}, t3||"Status"))); };
+            var TBL = function(k, id, head, rows){ return e("div",{key:k, id:id, className:"overflow-hidden rounded-lg ring-1 ring-[#C9A13B]/60 bg-white text-[12px] text-[#111827]"}, e("table",{className:"w-full table-fixed border-separate border-spacing-0 font-[Inter,sans-serif]"}, e("colgroup",null, e("col"), e("col",{style:{width:"5.5rem"}}), e("col",{style:{width:"7.25rem"}})), head, e("tbody",null, rows))); };
+            var LD = function(k, rot, val, cor, forte){ return e("div",{key:k, className:"grid min-h-7 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 bg-white px-2 text-[13px] "+BDRX+(forte ? " font-semibold" : "")}, e("span",{className:"min-w-0"}, rot), e("span",{className:MONO+" whitespace-nowrap text-right "+cor}, val)); };
+            return {pgs:pgs, vDiv:vDiv, vAc:vAc, linhaPag:linhaPag, CAIXA:CAIXA, BDRX:BDRX, CABP:CABP, LD:LD, TBL:TBL};
+  };
+  var calcAcertoScreen = kitSel && e("div",{"data-calc-acerto":"1", className:"flex flex-col gap-1.5 pb-72"},
+    // Multa por remarcação: SOMENTE LEITURA (02/11/2026, Marcus). Remarcações e dias de atraso vêm do Pré-acerto; aqui chegam travados ("é o sistema"). Valor pendente saiu: é da Inadimplência.
+    blocoAcordeao(1, "calendario", "#7C3AED", "Multas do acerto",
+      (kitSel.remarcacoesLista||[]).length ? (kitSel.remarcacoesLista.length)+" remarcação(ões) · "+vezCobravel(kitSel.remarcacoesLista)+" com multa" : "Nenhuma remarcação neste kit",
+      checkOk,
+      (function(){
+        var escR = versaoSel && versaoSel.remarcacao && vezAtual>0 ? versaoSel.remarcacao[Math.min(vezAtual, versaoSel.remarcacao.length)-1] : {comissaoPct:0, brindePct:0};
+        var dias = acertoForm.atrasoDias||0, at = versaoSel && versaoSel.novas ? atrasoAcerto(dias, versaoSel.novas) : {comissaoPct:0, brindePct:0, tudo:false};
+        var totC = at.tudo ? "Tudo" : "−"+Math.min(100, escR.comissaoPct+at.comissaoPct)+"%", totB = at.tudo ? "Tudo" : "−"+Math.min(100, escR.brindePct+at.brindePct)+"%";
+        return [dv.novas && !multasConferidas
+            ? e("p",{key:"pend", className:"text-[13px]"}, "Confirme o pré-acerto.")
+            : e("div",{key:"cel", className:"border border-[#C9A13B]/60"}, e(TabelaPenalidades,{rem:escR, at:at})),
+          at.tudo && e("p",{key:"jur", className:"text-[13px] font-bold"}, "60 dias ou mais: perde toda a comissão e todo o brinde. Vai para o jurídico (nota promissória).")];
+      })()),
+    blocoAcordeao(0, "lista", "#CA8A04", "Condicionais e bipagem",
+      acertoForm.condicionaisSelecionadas.length ? acertoForm.condicionaisSelecionadas.length+" marcada(s) · "+pecasCondSelecionadas+" peças" : "Marque as condicionais em aberto conferidas",
+      acertoForm.condicionaisSelecionadas.length ? badgeTxt(pecasCondSelecionadas+" peças","#CA8A04") : badgeTxt("Pendente","#64748B"),
+      [e("div",{key:"ctab", className:"overflow-hidden rounded-lg border border-[#C9A13B]/60 bg-white text-[#111827]"},
+        e("div",{className:"flex min-h-8 items-center justify-between gap-2 bg-[#F3EAD3] px-2.5"}, e("span",{className:"text-[11px] font-semibold text-[#8A6A12]"}, "Modalidade"), e("div",{className:"flex gap-1"}, [["padrao","Ouro"],["prata","100% Prata"]].map(function(o){ var ativo = modalidadeSel===o[0];
+          return e("button",{key:o[0], type:"button", onClick:function(){ trocarModalidade(o[0]); }, "aria-pressed":ativo, title:"Troca de modalidade: avisar com no mínimo 10 dias", className:"h-6 rounded-md px-2 text-[11px] font-semibold ring-1 "+(ativo ? (o[0]==="prata" ? "bg-[#334155] ring-[#334155] " : "bg-[#C9A13B] ring-[#C9A13B] ")+BR : "bg-white text-[#8A6A12] ring-[#C9A13B]/60")}, o[1]); }))),
+        condicionaisRev.length===0
+          ? e("p",{className:"border-t border-[#C9A13B]/40 px-2.5 py-1.5 text-[13px]"},"Nenhuma condicional em aberto cadastrada para essa revendedora.")
+          : condicionaisRev.map(function(c){ var on = acertoForm.condicionaisSelecionadas.indexOf(c.numero)>=0;
+              return e("label",{key:c.numero, className:"flex min-h-8 cursor-pointer items-center gap-2 border-t border-[#C9A13B]/40 px-2.5 text-[13px]"},
+                e("input",{type:"checkbox", className:"sr-only", checked:on, onChange:function(){ toggleCondicional(c.numero); }}),
+                e("span",{className:"relative h-4 w-7 shrink-0 rounded-full transition-colors "+(on ? "bg-[#C9A13B]" : "bg-[#D9CFB3]")}, e("span",{className:"absolute top-0.5 size-3 rounded-full bg-white transition-all "+(on ? "left-[14px]" : "left-0.5")})),
+                e("span",{className:"min-w-0 flex-1"}, "Condicional "+c.numero),
+                e("span",{className:MONO+" shrink-0 whitespace-nowrap text-right"}, c.pecas+" peças")); }),
+        e("div",{className:"flex min-h-8 items-center justify-between gap-2 border-t border-[#C9A13B]/60 bg-[#F8F3E8] px-2.5 text-[13px] font-semibold"}, e("span",null,"Total selecionado"), e("span",{className:MONO}, pecasCondSelecionadas+" peças"))),
+        // Conferência da bipagem (30/11/2026, Marcus): Total, Devolvidas e Não devolvidas. "Vendidas" só aparece depois, em Vendas e pagamentos.
+        acertoForm.devolucaoBip && acertoForm.devolucaoBip.resumo && e("div",{key:"cres", className:"grid grid-cols-3 overflow-hidden rounded-lg border border-[#C9A13B]/60 bg-white text-center text-[#111827]"}, [["Total", acertoForm.devolucaoBip.resumo.saiu],["Devolvidas", acertoForm.devolucaoBip.resumo.voltaram],["Não devolvidas", acertoForm.devolucaoBip.resumo.saiu-acertoForm.devolucaoBip.resumo.voltaram]].map(function(c, k){
+          return e("div",{key:c[0], className:"flex flex-col "+(k ? "border-l border-[#C9A13B]/40" : "")}, e("span",{className:"bg-[#F3EAD3] py-0.5 text-[11px] font-semibold text-[#8A6A12]"}, c[0]), e("b",{className:MONO+" py-1 text-[13px] font-semibold"}, String(c[1]))); })),
+        pecasCarga.est==="erro" && pecasCarga.cod===codDm && e("p",{key:"cerr", role:"alert", className:"text-center text-[13px] font-semibold text-[#B91C1C]"}, pecasCarga.msg),
+        expositoresRev.length>0 && e("div",{key:"cx", className:"flex flex-col gap-1.5 border-t border-white/10 pt-2"},
+          e("p",{className:"text-[11px] font-bold uppercase tracking-wide text-[#8E8E93]"},"Expositores com a revendedora"),
+          expositoresRev.map(function(x){ var on = (acertoForm.expositoresMarcados||[]).indexOf(x.id)>=0;
+            return e("label",{key:x.id, className:"flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 "+(on?"bg-amber-200/15":"bg-white/5")},
+              e("span",{className:"flex items-center gap-2 text-[13px]"}, e("input",{type:"checkbox", checked:on, onChange:function(){
+                var m = acertoForm.expositoresMarcados||[]; setAcertoForm(Object.assign({}, acertoForm, {expositoresMarcados: on ? m.filter(function(i){return i!==x.id;}) : m.concat([x.id])})); }}), x.qtd+" "+x.nome.toLowerCase()),
+              e("span",{className:"text-[11px] text-[#8E8E93]"}, on ? "conferido" : "com ela")); })),
+        e("div",{key:"cbt", className:"grid gap-1.5 "+(acertoForm.condicionaisSelecionadas.length>0 && codDm ? "grid-cols-2" : "grid-cols-1")},
+          e("button",{type:"button", onClick:function(){ setCondFormAberto(!condFormAberto); }, className:"h-8 min-w-0 rounded-lg border border-[#C9A13B] bg-[#F8F3E8] text-[12px] font-semibold text-[#8A6A12]"}, "+ Condicional"),
+          acertoForm.condicionaisSelecionadas.length>0 && codDm && e("button",{onClick:abrirBipagem, disabled:carregandoPecas, "aria-busy":carregandoPecas, className:"flex h-8 min-w-0 items-center justify-center gap-1.5 rounded-lg text-[12px] font-semibold disabled:opacity-70 "+BR2, style:{background:"#C9A13B"}},
+          carregandoPecas && e("span",{className:"size-4 animate-spin rounded-full border-2 border-current border-t-transparent"}),
+          carregandoPecas ? "Carregando peças..." : pecasCarga.est==="erro" && pecasCarga.cod===codDm ? "Tentar novamente" : acertoForm.devolucaoBip && (acertoForm.devolucaoBip.resumo || Object.keys(acertoForm.devolucaoBip.lidos||{}).length) ? "Continuar bipagem" : "Bipar peças")),
+        condFormAberto && e("div",{key:"cm", className:"flex flex-col gap-1.5 rounded-xl bg-white/5 p-2.5"},   // só abre ao tocar em + Condicional (02/11/2026, Marcus): Código, Peças e Adicionar
+          e("div",{className:"flex items-center gap-1.5"},
+            e("button",{type:"button", "aria-label":"Fechar sem adicionar", onClick:function(){ setCondFormAberto(false); setCondManual({numero:"", pecas:""}); }, className:"grid size-6 shrink-0 place-items-center text-[13px] text-[#8A6A12]"}, "×"),
+            e("input",{value:condManual.numero, inputMode:"numeric", placeholder:"Código", "aria-label":"Código da condicional", onChange:function(ev){ setCondManual(Object.assign({}, condManual, {numero:ev.target.value.replace(/[^0-9]/g,"").slice(0,8)})); },
+              className:"h-8 min-w-0 flex-1 rounded-lg bg-black/50 px-2 text-[13px] text-white outline-none ring-1 ring-white/10 "+MONO}),
+            e("input",{value:condManual.pecas, inputMode:"numeric", placeholder:"Peças", "aria-label":"Quantidade de peças", onChange:function(ev){ setCondManual(Object.assign({}, condManual, {pecas:ev.target.value.replace(/[^0-9]/g,"").slice(0,4)})); },
+              className:"h-8 w-[4.2rem] shrink-0 rounded-lg bg-black/50 px-2 text-center text-[13px] text-white outline-none ring-1 ring-white/10 "+MONO}),
+            e("button",{disabled:!condManual.numero || !(+condManual.pecas>0), onClick:function(){ d({type:"REV_COND_ADD", rev:sel.rev, numero:condManual.numero, pecas:+condManual.pecas});
+              setAcertoForm(Object.assign({}, acertoForm, {condicionaisSelecionadas:acertoForm.condicionaisSelecionadas.concat([condManual.numero])})); setCondManual({numero:"", pecas:""}); setCondFormAberto(false); },
+              className:"h-8 shrink-0 rounded-lg px-3 text-[13px] font-bold disabled:opacity-40 "+BR2, style:{background:"#C9A13B"}}, "Adicionar")))]),   // 26/11/2026 (Marcus): saiu o botão "Peças vendidas" (anotar na mão); agora o total de vendidas vem do bip (peças que voltaram)
+    blocoAcordeao(2, "star", "#D97706", "Crédito de garantia",
+      acertoForm.garantia>0 ? "Desconto de "+BK(acertoForm.garantia)+" na venda" : "Sem desconto de garantia",
+      checkOk,
+      [(function(){ var lista = creditosDaRevendedora(s, sel.rev).filter(function(c){ return !c.usado; }), usadosL = creditosDaRevendedora(s, sel.rev).filter(function(c){ return !!c.usado; }), CEL = "flex min-h-8 min-w-0 items-center bg-white px-2 text-[13px]", CAB = "flex h-7 items-center justify-center bg-[#F3EAD3] px-2 text-[11px] font-semibold text-[#8A6A12]", CI = "h-8 min-w-0 rounded-lg bg-[#F4F5F7] px-2 text-[13px] text-[#111827] outline-none ring-1 ring-[#C9A13B]/50";
+        var ajusta = function(v){ setAcertoForm(function(f){ return Object.assign({}, f, {garantia:Math.max(0, Math.round(((f.garantia||0)+v)*100)/100)}); }); };
+        var lancar = function(){ var v = Math.round((gm.valor||0)*100)/100, cod = gm.cod.trim().toUpperCase(), mot = gm.motivo.trim();
+          if(!cod || !(v>0) || !mot){ setGm(Object.assign({}, gm, {erro:"Preencha referência, valor e motivo."})); return; }
+          if(lista.some(function(c){ return String(c.cod||"").toUpperCase()===cod && c.valor===v; })){ setGm(Object.assign({}, gm, {erro:"Este crédito já está lançado."})); return; }
+          d({type:"GR", op:"credito_add", revendedora:sel.rev, cod:cod, valor:v, obs:mot, origem:"Manual", por:l.rep||"Representante"}); ajusta(v); setGm({aberto:false, cod:"", valor:null, motivo:"", erro:""}); };
+        return e("div",{key:"g1", className:"flex flex-col gap-1.5"},
+          e("div",{className:"grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)] gap-px overflow-hidden rounded-lg border border-[#C9A13B]/60 bg-[#C9A13B]/40"},
+            e("span",{className:CAB+" !justify-start"}, "Referência"), e("span",{className:CAB}, "Origem"), e("span",{className:CAB+" !justify-end"}, "Valor"),
+            lista.length ? lista.map(function(c){ var man = c.origem==="Manual";
+              return e(React.Fragment,{key:c.id},
+                e("span",{className:CEL+" break-all", title:c.obs||""}, c.cod || c.obs || c.id),
+                e("span",{className:CEL+" flex-col justify-center gap-0.5 text-center"}, e("span",null, man ? "Manual" : "Garantias"), man && e("button",{type:"button", onClick:function(){ d({type:"GR", op:"credito_del", id:c.id}); ajusta(-c.valor); }, "aria-label":"Excluir crédito manual", className:"text-[11px] text-[#B91C1C] underline"}, "Excluir")),
+                e("span",{className:CEL+" justify-end"}, BK(c.valor))); })
+              : e("span",{className:CEL+" col-span-3 justify-center text-[#374151]"}, "Nenhum crédito liberado pela Garantia."), usadosL.map(function(c){ return e(React.Fragment,{key:"u"+c.id}, e("span",{className:CEL+" break-all"}, c.cod || c.id), e("span",{className:CEL+" justify-center text-center"}, "Usado "+new Date(c.usado.em).toLocaleDateString("pt-BR",{day:"2-digit", month:"2-digit"})), e("span",{className:CEL+" justify-end line-through"}, BK(c.valor))); })),
+          e("div",{className:"flex min-h-8 items-center justify-between gap-2 rounded-lg border border-[#C9A13B]/60 bg-[#F8F3E8] px-2 text-[13px] font-semibold text-[#111827]"}, e("span",null,"Total dos créditos"), e("span",{className:MONO+" whitespace-nowrap"}, BK(acertoForm.garantia))),
+          e("button",{type:"button", "aria-expanded":gm.aberto, onClick:function(){ setGm(Object.assign({}, gm, {aberto:!gm.aberto, erro:""})); }, className:"flex h-8 w-full items-center justify-center rounded-lg border border-dashed border-[#C9A13B] text-[13px] font-semibold text-[#8A6A12]"}, "+ Lançar crédito manual"),
+          gm.aberto && e("div",{className:"grid grid-cols-2 gap-[6px]"},
+            e("input",{value:gm.cod, placeholder:"Código ou referência", "aria-label":"Código ou referência da peça", onChange:function(ev){ setGm(Object.assign({}, gm, {cod:ev.target.value, erro:""})); }, className:CI}),
+            e(CampoReaisAuto,{value:gm.valor, label:"Valor do crédito", onChange:function(v){ setGm(Object.assign({}, gm, {valor:v, erro:""})); }, className:CI+" text-right"}),
+            e("input",{value:gm.motivo, placeholder:"Motivo do lançamento", "aria-label":"Motivo do lançamento", onChange:function(ev){ setGm(Object.assign({}, gm, {motivo:ev.target.value, erro:""})); }, className:CI+" col-span-2"}),
+            gm.erro && e("p",{className:"col-span-2 text-[13px] text-[#B91C1C]"}, gm.erro),
+            e("button",{type:"button", onClick:lancar, className:"col-span-2 h-8 rounded-lg bg-[#C9A13B] text-[13px] font-semibold text-[#1F1B0E]"}, "Lançar crédito"))); })()]),
+    // Trocas, layout 1 (aprovado pelo Marcus em 02/11/2026): lista das trocas lançadas, "+ Troca" abre um formulário em 3 passos (tipo → peça quebrada → peça nova) com a conta ao vivo.
+    blocoAcordeao(8, "undo", "#EA580C", "Trocas",
+      (acertoForm.trocas||[]).length ? acertoForm.trocas.length+" troca(s) · "+(dv.trocasAjuste>=0 ? "soma " : "desconta ")+BK(Math.abs(dv.trocasAjuste))+" na venda" : "Peça quebrada trocada por outra",
+      checkOk,
+      (function(){
+        var lista = acertoForm.trocas||[], formAberto = lista.length===0 || trocaFormAberto, tipoT = trocaIn.tipo;
+        var ajDe = function(t){ return t.tipo==="anterior" ? (t.novaValor||0)-(t.antigaValor||0) : (t.novaValor||0); };
+        var sinalT = function(v){ return (v>=0 ? "+ " : "− ")+BK(Math.abs(v)); };
+        var regraTxt = tipoT==="anterior" ? "Entra na venda só a diferença: nova menos quebrada. Se a nova for mais barata, desconta." : "A peça nova entra na venda pelo valor cheio e a quebrada volta para a empresa.";
+        var okA = codigoPecaValido(trocaIn.antigaCod) && trocaIn.antigaValor>0, okN = codigoPecaValido(trocaIn.novaCod) && trocaIn.novaValor>0;
+        var ajuste = ajDe({tipo:tipoT, antigaValor:trocaIn.antigaValor, novaValor:trocaIn.novaValor});
+        var btnT = "h-8 flex-1 rounded-lg text-[11px] font-bold disabled:opacity-40 ";
+        var fechaForm = function(){ setTrocaIn(TROCA_VAZIA); setPassoTroca(1); setTrocaFormAberto(false); };
+        var liberado = function(n){ return n===1 || (n===2 && !!tipoT) || (n===3 && !!tipoT && okA); };
+        var passos = e("div",{key:"tp", className:"flex items-center justify-center gap-4"}, ["Tipo","Quebrada","Nova"].map(function(nome, i){ var on = passoTroca===i+1, lib = liberado(i+1);
+          return e("button",{key:nome, type:"button", disabled:!lib, onClick:function(){ setPassoTroca(i+1); }, className:"flex h-8 items-center justify-center gap-1.5 text-[11px] font-bold "+(on ? "" : "opacity-50")},
+            e("i",{className:"grid size-5 place-items-center rounded-full bg-[#C9A13B] text-[11px] not-italic txt-branco"}, i+1), nome); }));
+        var corpo = passoTroca===1 ? [
+            e("p",{key:"p1q", className:"text-center text-[11px] font-bold"}, "A peça que voltou quebrada é…"),
+            e("div",{key:"p1", className:"grid grid-cols-2 gap-1.5"}, [["mes","Deste kit","comprada neste mês"],["anterior","De outro mês","já foi paga"]].map(function(o){ var on = tipoT===o[0];
+              return e("button",{key:o[0], onClick:function(){ setTrocaIn(Object.assign({}, trocaIn, {tipo:o[0]})); }, "aria-pressed":on,
+                className:"flex h-10 flex-col items-center justify-center rounded-lg text-[11px] font-bold leading-tight "+(on ? "bg-[#C9A13B] txt-branco" : "bg-white/10")}, e("span",null,o[1]), e("span",{className:"font-medium"}, o[2])); })),
+            tipoT && e("p",{key:"p1r", className:"text-[11px]"}, regraTxt),
+            e("div",{key:"p1b", className:"flex gap-2"},
+              lista.length>0 && e("button",{onClick:fechaForm, className:btnT+"bg-white/10"}, "Cancelar"),
+              e("button",{disabled:!tipoT, onClick:function(){ setPassoTroca(2); }, className:btnT+ouro}, "Continuar"))]
+          : passoTroca===2 ? [
+            e("p",{key:"p2t", className:"text-[11px] font-bold"}, "Peça que voltou quebrada"),
+            e("div",{key:"p2", className:"flex gap-1.5"},
+              e("input",{value:trocaIn.antigaCod, placeholder:"AB123", autoCapitalize:"characters", "aria-label":"Código da peça quebrada", onChange:function(ev){ setTrocaIn(Object.assign({}, trocaIn, {antigaCod:limitarCodigo(ev.target.value)})); },
+                className:"h-8 w-[6.2rem] shrink-0 rounded-lg bg-black/50 px-2 text-[13px] font-semibold text-white outline-none ring-1 ring-white/10 "+MONO+" uppercase"}),
+              e(CampoReais,{value:trocaIn.antigaValor, label:"Valor da peça quebrada", onChange:function(v){ setTrocaIn(Object.assign({}, trocaIn, {antigaValor:v})); }, className:"h-8 min-w-0 flex-1 rounded-lg bg-black/50 px-2 text-right text-[13px] text-white outline-none ring-1 ring-white/10 "+MONO})),
+            e("div",{key:"p2b", className:"flex gap-2"},
+              e("button",{onClick:function(){ setPassoTroca(1); }, className:btnT+"bg-white/10"}, "Voltar"),
+              e("button",{disabled:!okA, onClick:function(){ setPassoTroca(3); }, className:btnT+ouro}, "Continuar"))]
+          : [
+            e("p",{key:"p3t", className:"text-[11px] font-bold"}, "Peça nova que ela ficou"),
+            e("div",{key:"p3", className:"flex gap-1.5"},
+              e("input",{value:trocaIn.novaCod, placeholder:"CD456", autoCapitalize:"characters", "aria-label":"Código da peça nova", onChange:function(ev){ setTrocaIn(Object.assign({}, trocaIn, {novaCod:limitarCodigo(ev.target.value)})); },
+                className:"h-8 w-[6.2rem] shrink-0 rounded-lg bg-black/50 px-2 text-[13px] font-semibold text-white outline-none ring-1 ring-white/10 "+MONO+" uppercase"}),
+              e(CampoReais,{value:trocaIn.novaValor, label:"Valor da peça nova", onChange:function(v){ setTrocaIn(Object.assign({}, trocaIn, {novaValor:v})); }, className:"h-8 min-w-0 flex-1 rounded-lg bg-black/50 px-2 text-right text-[13px] text-white outline-none ring-1 ring-white/10 "+MONO})),
+            e("div",{key:"p3l", className:"flex min-h-8 items-center justify-between border-t-2 border-[#C9A13B] text-[11px]"},
+              e("span",null, tipoT==="anterior" ? "Entra na venda (nova − quebrada)" : "Entra na venda (valor da nova)"),
+              e("b",{className:MONO+" text-[13px]"}, sinalT(ajuste))),
+            e("div",{key:"p3b", className:"flex gap-2"},
+              e("button",{onClick:function(){ setPassoTroca(2); }, className:btnT+"bg-white/10"}, "Voltar"),
+              e("button",{disabled:!okN, onClick:function(){ setAcertoForm(Object.assign({}, acertoForm, {trocas:lista.concat([trocaIn])})); fechaForm(); }, className:btnT+ouro}, "Lançar troca"))];
+        return [
+          e("div",{key:"tt", className:"overflow-hidden rounded-xl border border-[#C9A13B]/60 bg-white"},
+            e("div",{className:"flex h-8 items-center justify-between bg-[#F3EAD3] px-2.5"},
+              e("p",{className:"text-[11px] font-semibold text-[#8A6A12]"}, "Trocas lançadas"),
+              e("button",{onClick:function(){ if(trocaFormAberto){ fechaForm(); } else { setTrocaIn(TROCA_VAZIA); setPassoTroca(1); setTrocaFormAberto(true); } }, className:"h-6 rounded-md px-3 text-[11px] font-bold "+BR2, style:{background:"#C9A13B"}}, trocaFormAberto ? "Cancelar" : "+ Trocar peça")),
+            lista.length===0 && e("p",{className:"px-2.5 py-1.5 text-[13px]"}, "Nenhuma troca lançada."),
+            lista.map(function(t,i){ var aj = ajDe(t);
+              return e("div",{key:"t"+i, className:"flex min-h-9 items-center justify-between gap-2 border-t border-[#C9A13B]/40 px-2.5"},
+                e("div",{className:"min-w-0"},
+                  e("p",{className:MONO+" whitespace-nowrap text-[13px] font-semibold"}, t.antigaCod+" → "+t.novaCod),
+                  e("p",{className:"text-[11px]"}, t.tipo==="anterior" ? "De outro mês · já foi paga" : "Deste kit · comprada neste mês")),
+                e("span",{className:"flex shrink-0 items-center gap-1"},
+                  e("b",{className:MONO+" whitespace-nowrap text-right text-[13px]"}, sinalT(aj)),
+                  e("button",{onClick:function(){ setAcertoForm(Object.assign({}, acertoForm, {trocas:lista.filter(function(y,j){return j!==i;})})); }, "aria-label":"Remover troca", className:"grid size-7 place-items-center text-[13px]"}, "×"))); }),
+            lista.length>0 && e("div",{className:"flex min-h-8 items-center justify-between border-t border-[#C9A13B]/60 bg-[#F8F3E8] px-2.5"},
+              e("span",{className:"text-[13px] font-semibold"}, "Ajuste na venda"),
+              e("b",{className:MONO+" text-[13px]"}, sinalT(dv.trocasAjuste)))),
+          formAberto && e("div",{key:"tf", className:"flex flex-col gap-2 rounded-xl bg-white/5 p-1.5"}, passos, corpo),
+          ];
+      })()),
+    // DÍVIDA ANTERIOR (30/11/2026, Marcus): bloco próprio antes de Brindes. Só a dívida: valor em aberto, pagamentos, conferência manual e saldo. Nada disso entra em Vendas e pagamentos.
+    previaBase && (function(){
+      var U = pagUI(), pgs = U.pgs, temDiv0 = dv.dividaAnterior>0.009, faltaDiv0 = Math.max(0, Math.round((dv.dividaAnterior-dv.abateDivida)*100)/100), pagsDiv = pgs.filter(function(p){ return !p.solicitacao && U.vDiv(p)>0.009; });
+      var dm = acertoForm.dividaManual || null, CX = "h-8 w-full min-w-0 rounded-lg bg-white px-2 text-[13px] text-[#111827] outline-none ring-1 ring-[#C9A13B]/60", porQuem = (s.usuario && nomeDe(s.usuario)) || l.rep || "Representante";
+      return blocoAcordeao(9, "caixa", "#B91C1C", "Dívida anterior", temDiv0 ? "Falta "+BK(faltaDiv0) : "Sem dívida",
+        !temDiv0 ? badgeTxt("","#64748B") : faltaDiv0>0.009 ? badgeTxt("Em aberto","#DC2626") : checkOk,
+        [e("div",{key:"dvbox", className:U.CAIXA},
+            U.LD("dvab", "Valor em aberto", BK(dv.dividaAnterior), ""),
+            U.LD("dvpg", "Total pago", BK(dv.abateDivida), dv.abateDivida>0.009 ? "text-[#15803D]" : ""),
+            U.LD("dvfl", "Falta pagar", BK(faltaDiv0), faltaDiv0>0.009 ? "text-[#DC2626]" : "text-[#15803D]", true)),
+          pagsDiv.length>0 && U.TBL("dvpags", null, U.CABP("dv", "Pagamentos da dívida"), pgs.map(function(p,i){ return !p.solicitacao && U.vDiv(p)>0.009 ? U.linhaPag(p,i,"divida") : null; })),
+          faltaDiv0>0.009 && !jaAcertado && !lancAberto && e("button",{key:"pagdiv", type:"button", onClick:function(){ setPagAberto(""); setLancDest("divida"); setLancForm(Object.assign({}, LANC_VAZIO, {valor:faltaDiv0})); setLancAberto(true); }, className:"h-8 w-full cursor-pointer rounded-lg text-[13px] font-semibold ring-1 ring-[#C9A13B]/60", style:{background:"#F6EFDF", color:"#7A5D12"}}, "Pagar dívida anterior"),
+          formLanc("divida"),
+              dm && e("div",{key:"dgi", className:"rounded-lg border border-[#C9A13B]/60 bg-white px-2 py-1 text-[11px] text-[#8A6A12]"}, "Conferência manual da dívida anterior: "+BK(dm.valor)+(dm.ref ? " · "+dm.ref : "")+" · "+dm.obs+" · por "+dm.por+". Aguarda reconhecimento oficial: não entra no total."),
+              !jaAcertado && !dmAberto && e("button",{key:"dmb", type:"button", onClick:function(){ setDmAberto(true); }, className:"h-8 w-full cursor-pointer rounded-lg text-[13px] font-semibold ring-1 ring-[#C9A13B]/60", style:{background:"#F6EFDF", color:"#7A5D12"}}, dm ? "Corrigir dívida anterior manual" : "Conferir dívida anterior"),
+              dmAberto && e("div",{key:"dmf", className:"flex flex-col gap-1.5 rounded-lg border border-[#C9A13B]/60 bg-white p-2 text-[13px] text-[#111827]"},
+                e("b",{className:"text-[13px]"}, "Dívida anterior · conferência manual"),
+                e("span",{className:"text-[11px] text-[#8A6A12]"}, "Ainda não existe registro oficial para dívida manual: esta conferência fica identificada com seu nome, mas não entra no total, não gera cobrança e não vai ao Financeiro."),
+                e(CampoDinheiro,{value:dmf.valor, label:"Valor em aberto", onChange:function(v){ setDmf(Object.assign({}, dmf, {valor:v})); }, className:CX+" text-right font-semibold"}),
+                e("input",{value:dmf.ref, "aria-label":"Condicional ou referência", placeholder:"Condicional ou referência", onChange:function(ev){ setDmf(Object.assign({}, dmf, {ref:ev.target.value})); }, className:CX}),
+                e("input",{value:dmf.obs, "aria-label":"Justificativa", placeholder:"Justificativa", onChange:function(ev){ setDmf(Object.assign({}, dmf, {obs:ev.target.value})); }, className:CX}),
+                e("span",{className:"text-[11px] text-[#8A6A12]"}, "Responsável: "+porQuem),
+                e("div",{className:"grid grid-cols-2 gap-2"},
+                  e("button",{type:"button", disabled:!(dmf.valor>0 && dmf.obs.trim()), onClick:function(){ setAcertoForm(Object.assign({}, acertoForm, {dividaManual:{valor:Math.round(dmf.valor*100)/100, ref:dmf.ref.trim(), obs:dmf.obs.trim(), por:porQuem, em:Date.now()}})); setDmAberto(false); setDmf({valor:null, ref:"", obs:""}); }, className:"h-8 rounded-lg text-[13px] font-bold disabled:opacity-40 "+BR2, style:{background:"#C9A13B"}}, "Lançar"),
+                  e("button",{type:"button", onClick:function(){ if(dm) setAcertoForm(Object.assign({}, acertoForm, {dividaManual:null})); setDmAberto(false); }, className:"h-8 rounded-lg text-[13px] font-semibold ring-1 ring-[#C9A13B]/60", style:{background:"#F6EFDF", color:"#7A5D12"}}, dm ? "Remover manual" : "Cancelar")))]);
+    })(),
+    blocoAcordeao(4, "presente", "#DB2777", "Brindes",
+      !previaAcerto ? "Disponível a partir de "+BK(faixaMinBrinde===Infinity?500:faixaMinBrinde)
+        : brindeBloqueio ? brindeBloqueio.curto
+        : acertoForm.brindes.length ? acertoForm.brindes.length+" peça(s) · "+(excedenteBrinde>0 ? "Excedente "+BK(excedenteBrinde) : "Normal "+BK(confBrinde.restanteNormal))
+        : "Normal "+BK(libN)+" · Select "+BK(libS),
+      !previaAcerto ? badgeTxt("—","#374151") : brindeBloqueio ? badgeTxt("Bloqueado","#DC2626") : excedenteBrinde>0 ? badgeTxt("Excedente","#F59E0B") : pagamentoParcial ? badgeTxt(N1(previaAcerto.fatorPagamento*100)+"%","#D97706") : checkOk,
+      [!previaAcerto ? e("p",{key:"b0", className:"text-[13px] text-[#8E8E93]"},"Preencha as vendas e os pagamentos para ver os brindes.")
+        : brindeBloqueio && brindeBloqueio.porPagamento ? e(React.Fragment,{key:"bp"},
+            e("div",{key:"avc", role:"alert", className:"flex flex-col rounded-lg border border-[#C9A13B]/60 bg-white px-2 py-1 text-[13px] text-[#111827]"}, faltaAtual>0.009 && e("b",{className:"font-semibold text-[#B45309]"}, "Falta "+BK(faltaAtual)+" para liberar os brindes"), e("span",{className:"text-[11px] text-[#5B4410]"}, "Retire o excedente ou conclua o pagamento")),
+            blocoBrindesNovo(),
+            e("button",{key:"bokp", disabled:true, className:"h-9 w-full cursor-not-allowed rounded-lg text-[13px] font-bold opacity-50 "+BR2, style:{background:"#C9A13B"}}, "Confirmar brindes depois do pagamento"))
+        : brindeBloqueio ? e("div",{key:"bl", className:"flex flex-col gap-1.5 rounded-xl bg-white/5 p-2.5 ring-1 ring-white/10"},
+            e("p",{className:"text-[13px] font-bold text-amber-200"}, "Brinde bloqueado. "+brindeBloqueio.frase))
+        : e(React.Fragment,{key:"br"},
+            (previaAcerto.descontoRemarcacao.brindePct>0 || previaAcerto.fatorPagamento<1) && e("p",{key:"bdesc", className:"text-[11.5px] text-amber-200"},
+              "Valores já com desconto, proporcional em Normal e Select"+(previaAcerto.descontoRemarcacao.brindePct>0 ? " · remarcação −"+previaAcerto.descontoRemarcacao.brindePct+"%" : "")
+              +(previaAcerto.fatorPagamento<1 ? " · faltou "+N1(previaAcerto.pctFaltante)+"% do pagamento ("+N1(previaAcerto.fatorPagamento*100)+"% do brinde)" : "")+"."),
+            avisoBrinde && e("p",{key:"bavi", className:"rounded-lg border border-[#C9A13B]/60 bg-white px-2 py-1 text-[13px] font-semibold text-[#B45309]", role:"alert"}, "Retire o excedente ou conclua o pagamento"),
+            blocoBrindesNovo(),
+            excedenteBrinde>0.009 && e("p",{key:"bexc", className:"text-[13px] font-bold text-amber-200", role:"status"}, "Excedente de brinde: "+BK(excedenteBrinde)+" entrou no total a pagar."+(travaExcedente ? " Toque em “OK, pagar a diferença” para continuar." : "")),
+            e("button",{key:"bok", onClick:function(){ if(travaExcedente){ irPagar(); return; } setAcertoForm(Object.assign({}, acertoForm, {brindesOk:true})); setBlocoAberto(3); },
+              className:"h-9 w-full rounded-lg text-[13px] font-bold "+BR2, style:{background:"#C9A13B"}}, travaExcedente ? "OK, pagar a diferença" : acertoForm.brindesOk ? "✓ Brindes confirmados" : "OK, escolhi os brindes"))]),
+    // 26/11/2026 (Marcus): saiu o bloco Kit apoio bolsinhas. O MP0063 é peça como qualquer outra: vai no bip, e o que não voltar já conta como vendido.
+    blocoAcordeao(3, "grafico", "#2563EB", "Vendas e pagamentos",
+      !previaBase ? "Preencha o valor vendido" : quitado ? BK(acertoForm.vendaBruta)+" · quitado" : BK(acertoForm.vendaBruta)+" · restante "+BK(restanteTotal),
+      !previaBase ? badgeTxt("Pendente","#64748B") : quitado ? checkOk : acertoForm.recusouNegociar || acordoValido ? checkOk : badgeTxt("","#64748B"),
+      [(function(){
+        // QUADRO DE 27/11/2026 (recuperado em 28/11/2026): rótulo à esquerda, valor à direita, fundo claro. Valor vendido NÃO é digitado: vem da bipagem das peças que voltaram.
+        // Só a revendedora sem código na DevMaster (sem peças para bipar) continua com o campo.
+        var LIN = function(k, rot, val, cls){ return e("div",{key:k, className:"grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-t border-[#C9A13B]/40 px-2.5 first:border-t-0 "+(cls||"")}, e("span",{className:"flex min-h-8 items-center text-[13px]"}, rot), e("span",{className:MONO+" flex min-h-8 items-center justify-end whitespace-nowrap text-right text-[13px]"}, val)); };
+        var campoV = "h-7 w-[7.5rem] rounded-lg bg-white px-2 text-right text-[13px] text-[#111827] outline-none ring-1 ring-[#C9A13B]/60";
+        // Cobranças sem comissão, uma linha por tipo (30/11/2026, Marcus): Materiais de apoio e Bolsinhas somam inteiros depois da comissão; o detalhe das peças fica recolhido. A lista fecha com o total do motor.
+        var cob = [], r2f = function(n){ return Math.round(n*100)/100; };
+        if(previaAcerto){
+          var grp = {apo:{k:"apo", desc:"Materiais de apoio", itens:[], valor:0}, bol:{k:"bol", desc:"Bolsinhas", itens:[], valor:0}};
+          matItens.forEach(function(m){ var g = /^MP0063/i.test(m.codigo) ? grp.bol : grp.apo, n = Math.max(1, m.qtd||1); g.itens.push({codigo:m.codigo, qtd:n, unit:m.valor}); g.valor += m.valor*n; });
+          var difMat = r2f((dv.materiaisValor||0)-matItens.reduce(function(t0, m){ return t0+m.valor*Math.max(1, m.qtd||1); }, 0));
+          if(difMat>0.009) grp.apo.valor += difMat;
+          [grp.apo, grp.bol].forEach(function(g){ if(g.valor>0.009) cob.push({k:g.k, desc:g.desc, valor:r2f(g.valor), itens:g.itens}); });
+          cobrancasLinhas.filter(function(x){ return x[0]!=="mt"; }).forEach(function(x){ cob.push({k:x[0], desc:x[1], valor:x[2], tira:x[0]==="tg"}); });
+          var difCob = r2f(totalAPagar-previaAcerto.valorAcerto-cob.reduce(function(t0, c){ return t0+c.valor; }, 0));
+          if(Math.abs(difCob)>0.009) cob.push({k:"ou", desc:"Outras cobranças", valor:difCob});
+        }
+        return e("div",{key:"fech", className:"flex flex-col gap-1"},
+          e("div",{className:"flex flex-col overflow-hidden rounded-lg border border-[#C9A13B]/60 bg-white text-[#111827]"}, [
+            e("div",{key:"cab", className:"grid grid-cols-[minmax(0,1fr)_auto] gap-2 bg-[#F3EAD3] px-2.5 text-[11px] font-semibold text-[#8A6A12]"}, e("span",{className:"flex min-h-7 items-center"}, "Descrição"), e("span",{className:"flex min-h-7 items-center justify-end"}, "Valor")),
+            LIN("vv","Valor vendido", codDm ? (acertoForm.vendaBruta!=null ? BK(acertoForm.vendaBruta) : "Bipe as peças") : e(CampoReaisAuto,{value:acertoForm.vendaBruta, mostraZero:true, label:"Valor total vendido", onChange:function(v){ setAcertoForm(Object.assign({}, acertoForm, {vendaBruta:v})); }, className:campoV})),
+            previaAcerto && dv.trocasAjuste!==0 && LIN("tr","Trocas", (dv.trocasAjuste>0 ? "+ " : "− ")+BK(Math.abs(dv.trocasAjuste))),
+            previaAcerto && acertoForm.garantia>0 && LIN("gr","Crédito de garantia", "− "+BK(acertoForm.garantia)),
+            previaAcerto && LIN("lq","Venda líquida", BK(previaAcerto.vendaLiquida), "font-semibold"),
+            previaAcerto && LIN("cm","Comissão · "+(previaAcerto.semFaixa ? 0 : previaAcerto.comissaoPct)+"%", "− "+BK(previaAcerto.comissao)),
+            previaAcerto && LIN("va","Valor do acerto", BK(previaAcerto.valorAcerto)),
+            cob.map(function(c){ var aberto = cobAberta===c.k;
+              if(c.itens) return e(React.Fragment,{key:"cb"+c.k},
+                e("button",{type:"button", "aria-expanded":aberto, onClick:function(){ setCobAberta(aberto ? "" : c.k); }, className:"grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-t border-[#C9A13B]/40 px-2.5 text-left"},
+                  e("span",{className:"flex min-h-8 items-center gap-1 text-[13px]"}, c.desc, e(Icon,{n:aberto ? "chevrondown" : "chevron", s:12, className:"shrink-0 text-[#8A6A12]"})),
+                  e("span",{className:MONO+" whitespace-nowrap text-right text-[13px]"}, "+ "+BK(c.valor))),
+                aberto && c.itens.map(function(it, q){ return e("div",{key:"it"+c.k+q, className:"flex min-h-6 items-center justify-between gap-2 border-t border-[#C9A13B]/20 bg-[#FBF8F0] px-4 text-[11px]"}, e("span",null, it.codigo+" · "+it.qtd+" × "+BK(it.unit)), e("span",{className:MONO}, BK(it.qtd*it.unit))); }));
+              return LIN("cb"+c.k, c.tira ? e("span",{className:"flex items-center gap-1"}, c.desc, e("button",{type:"button", onClick:function(){ setAcertoForm(Object.assign({}, acertoForm, {tagsDanificadas:Math.max(0,(acertoForm.tagsDanificadas||0)-1)})); }, "aria-label":"Tirar uma tag", className:"grid size-6 place-items-center rounded-md text-[13px] ring-1 ring-[#C9A13B]/50"}, "×")) : c.desc, "+ "+BK(c.valor)); }),
+            previaAcerto && LIN("pg","Total do acerto", BK(totalAPagar), "bg-[#EFE5CC] font-semibold text-[#5B4410]")]),
+          previaAcerto && !jaAcertado && e("div",{key:"tagmais", className:"flex min-h-8 items-center justify-end px-3"}, e("button",{onClick:function(){ setAcertoForm(Object.assign({}, acertoForm, {tagsDanificadas:(acertoForm.tagsDanificadas||0)+1})); }, className:"h-8 text-[11px] underline"}, "+ Tag riscada"))); })(),
+      
+      previaAcerto && previaAcerto.semFaixa && e("p",{key:"v4", className:"text-[13px] font-semibold text-amber-200"},
+        "Abaixo de "+BK(versaoSel.gerais.minRenovar)+" de venda líquida não existe faixa: a comissão é zero."),
+      !previaBase ? null : e(React.Fragment,{key:"pg"},
+          e(LinksDoAcerto,{key:"lkacerto", rev:sel.rev, pagamentos:acertoForm.pagamentos, falta:faltaAtual}),
+          // Pagamentos (02/11/2026, Marcus): uma linha por pagamento (✓ = já pago por link, sem ×); "+ Lançar pagamento" é um acordeão com menus suspensos de forma e conta (a lista de contas é a do Financeiro; a revendedora define em qual pagou)
+          e("div",{key:"pagbox", className:"flex flex-col gap-1.5"},
+          // LAYOUT DE PAGAMENTOS APROVADO EM 27/11/2026 (recuperado da pasta antiga em 28/11/2026): primeiro "Lançar pagamento" (menu das formas; parcelas, valor e botão na mesma linha),
+          // depois a tabela Forma de pagamento / Valor / Status (tocar no status abre a conta e o comprovante DAQUELE pagamento) e, no fim, Total pago e Falta pagar lado a lado.
+          // Continua como está no ar: o pedido de conta segue na hora do lançamento, os links pagos entram sozinhos e o comprovante é obrigatório.
+          formLanc("acerto"),
+          // 30/11/2026 (Marcus): DÍVIDA ANTERIOR e ACERTO ATUAL são operações separadas. Cada pagamento pode ter uma parte "divida" (mesmo comprovante); a tabela da dívida mostra essa parte e a do acerto mostra o resto.
+          // "Solicitação" (p.solicitacao): pedido de conta sem pagamento efetuado; fica numa tabela à parte e nunca entra no total pago.
+          (function(){
+            var U = pagUI(), pgs = U.pgs, temLn = pgs.some(function(p){ return p.solicitacao || U.vAc(p)>0.009; });   // UMA tabela só: pagamentos e solicitações de Pix, com o status em cada linha (30/11/2026)
+            var pagoAc = Math.round((totalPagoAtual-dv.abateDivida)*100)/100;   // só o ACERTO ATUAL; a dívida anterior tem o bloco dela
+            var aguardaV = pgs.reduce(function(t0, p){ if(p.solicitacao) return t0; var es0 = p.pid ? estPag(p) : null; return t0+(p.pid && (!es0 || es0.aguardando || !es0.pago) ? Math.max(0, (Number(p.valor)||0)-(Number(p.divida)||0)) : 0); }, 0);
+            var confV = Math.round((pagoAc-aguardaV)*100)/100, sobra = dv.restanteAcertoBruto<-0.009;
+            var TB = "border-t border-[#C9A13B]/60 !text-[12px] px-2 py-1 leading-4 ";
+            var LT = function(k, rot, val, cor, forte){ return e("tr",{key:k, className:"h-7 bg-white"+(forte ? " font-semibold" : "")}, e("td",{className:TB+"border-r"}, rot), e("td",{className:TB+"border-r text-right whitespace-nowrap "+MONO+" "+cor}, val), e("td",{className:TB})); };   // totais na MESMA tabela, logo abaixo dos pagamentos, nas mesmas colunas
+            return U.TBL("lanc0", "pag-tab", U.CABP("pg", "Forma de pagamento"), [
+              !temLn && e("tr",{key:"vazio"}, e("td",{colSpan:3, className:TB}, "Nenhum pagamento lançado.")),
+              pgs.map(function(p,i){ return p.solicitacao ? U.linhaPag(p,i,"sol") : U.vAc(p)>0.009 ? U.linhaPag(p,i,"acerto") : null; }),
+              pgs.filter(function(q){ var x = q.jaPagoLink && linkDaLinha(q); return x && x.saldo-(Number(q.valor)||0)>0.009; }).map(function(q){ var x = linkDaLinha(q);   // link maior que o acerto: o resto fica para o próximo (26/11/2026)
+                return e("tr",{key:"sobra"+x.id}, e("td",{colSpan:3, className:TB}, "Sobram "+BK(x.saldo-q.valor)+" do link para o próximo acerto")); }),
+              LT("tp", "Total pago", BK(pagoAc), pagoAc>0.009 ? "text-[#15803D]" : ""),
+              LT("tc", "Confirmado", BK(confV), confV>0.009 ? "text-[#15803D]" : ""),
+              LT("ta", "Aguardando", BK(aguardaV), aguardaV>0.009 ? "text-[#B45309]" : ""),
+              LT("tf", "Falta pagar", BK(restanteTotal), restanteTotal>0.009 ? "text-[#DC2626]" : "text-[#15803D]", true),
+              sobra && LT("ps", "Pagou a mais", BK(-dv.restanteAcertoBruto), "text-[#8A6A12]", true)]);
+          })(),
           acertoForm.pagamentos.filter(function(p){ return p.forma==="pix_representante"; }).slice(0, 1).map(function(p){
             var chave = chavePixRep(s.cp && s.cp.chaves, l.rep);   // chave cadastrada em Financeiro › Chaves Pix › Representantes
             return e("div",{key:"chaveRep", className:"flex flex-col gap-0.5 rounded-xl border border-white/15 bg-white/[.07] px-3 py-1.5 text-[13px]"},
               e("b",{className:"font-semibold"}, "Pix representante"),
               chave ? e("span",{className:"break-all"}, "Chave Pix: "+chave) : e("span",null,"Chave Pix da representante ainda não cadastrada."),
               chave && e("button",{type:"button", onClick:function(){ try{ navigator.clipboard.writeText(chave); }catch(x){} }, className:"mt-1 h-8 rounded-lg text-[13px] font-bold ring-1 ring-[#CA8A04]", style:{background:"#F6EFDF", color:"#7A5D12"}}, "Copiar chave")); }),
-          (function(){
-            // Total pago soma TUDO que foi lançado, inclusive Pix aguardando a conta do Financeiro. As linhas de baixo separam o que está confirmado do que aguarda (Marcus, 28/11/2026).
-            var aguardaV = acertoForm.pagamentos.reduce(function(t0, p){ var es0 = p.pid ? estPag(p) : null; return t0+(p.pid && (!es0 || es0.aguardando) ? (Number(p.valor)||0) : 0); }, 0);
-            var confV = Math.round((totalPagoAtual-aguardaV)*100)/100;
-            var LT = function(k, rot, val, cor, forte){ return e("div",{key:k, className:"flex min-h-8 items-center justify-between gap-2 bg-[#F8F3E8] px-3 text-[13px] text-[#111827]"+(forte ? " font-semibold" : "")}, e("span",{className:"min-w-0"}, rot), e("span",{className:MONO+" shrink-0 whitespace-nowrap "+cor}, val)); };
-            return e("div",{key:"tot", className:"flex flex-col gap-px border border-[#E4D3A3] bg-[#E4D3A3]"},
-              dv.dividaAnterior>0.009 && LT("da", "Acerto atual", BK(totalAPagar), ""),
-              dv.dividaAnterior>0.009 && LT("di", "Inadimplência anterior", BK(dv.dividaAnterior), "text-[#B45309]"),
-              dv.dividaAnterior>0.009 && LT("dt", "Total a pagar", BK(totalAPagar+dv.dividaAnterior), "", true),
-              LT("tp", aguardaV>0.009 ? "Total pago (inclui aguardando)" : "Total pago", BK(totalPagoAtual), "text-[#15803D]", true),
-              aguardaV>0.009 && LT("tc", "Confirmado", BK(confV), "text-[#15803D]"),
-              aguardaV>0.009 && LT("ta", "Aguardando confirmação", BK(aguardaV), "text-[#B45309]"),
-              dv.dividaAnterior>0.009 && LT("pi", "Quitou a inadimplência primeiro", BK(dv.abateDivida), "text-[#15803D]"),
-              dv.dividaAnterior>0.009 && LT("pa", "Foi para o acerto atual", BK(Math.round((totalPagoAtual-dv.abateDivida)*100)/100), "text-[#15803D]"),
-              LT("tf", dv.restanteBruto<-0.009 ? "Pagou a mais" : "Falta pagar", BK(dv.restanteBruto<-0.009 ? -dv.restanteBruto : Math.max(0, restanteTotal)), dv.restanteBruto<-0.009 ? "text-[#8A6A12]" : restanteTotal>0.009 ? "text-[#DC2626]" : "text-[#15803D]", true)); })()),
+          null),
           !quitado && !acordoExistente && !negociarAberto && !acertoForm.recusouNegociar && !(lancAberto && lancForm.forma==="acerto_loja") && e("div",{key:"neg0", className:"grid grid-cols-2 gap-2"},
             e("button",{onClick:function(){ setNegociarAberto(true);
                 if(!acertoForm.acordoParcelas.length) setAcertoForm(Object.assign({}, acertoForm, {acordoParcelas:[{data:isoDia(new Date()), valor:null}]})); },
-                className:"h-8 w-full rounded-lg text-[13px] font-bold ring-1 ring-[#C9A13B]/60", style:{background:"#F6EFDF", color:"#7A5D12"}}, "Negociar o que falta"),
+                className:"h-7 w-full rounded-lg text-[12px] font-semibold ring-1 ring-[#C9A13B]/60", style:{background:"#F6EFDF", color:"#7A5D12"}}, "Negociar o que falta"),
             e("button",{onClick:function(){ setAcertoForm(Object.assign({}, acertoForm, {recusouNegociar:true})); setBlocoAberto(6); },
-                className:"h-8 w-full rounded-lg text-[13px] font-bold ring-1 ring-[#C9A13B]/60", style:{background:"#F6EFDF", color:"#7A5D12"}}, "Não quis negociar")),
-          acertoForm.recusouNegociar && e("div",{key:"recusou", className:"flex flex-col gap-1.5 rounded-xl bg-white/5 p-2.5 ring-1 ring-white/10"},
-            e("p",{className:"text-[13px] font-bold text-amber-200"},"Brinde bloqueado. Revendedora não quis negociar o valor em aberto."),
-            e("p",{className:"text-[12px] text-amber-200"},"Sem brinde. O jurídico entra em contato; sem negociação em 48 horas depois do aviso final, a nota promissória vai para execução no valor pendente."),
+                className:"h-7 w-full rounded-lg text-[12px] font-semibold ring-1 ring-[#C9A13B]/60", style:{background:"#F6EFDF", color:"#7A5D12"}}, "Não quis negociar")),
+          acertoForm.recusouNegociar && e("div",{key:"recusou", className:"flex flex-col gap-1.5 rounded-lg border border-[#C9A13B]/60 bg-white p-2 text-[#111827]"},
+            e("p",{className:"text-[13px] font-semibold text-[#8A6A12]"},"Brinde bloqueado. Revendedora não quis negociar o valor em aberto."),
+            e("p",{className:"text-[11px] text-[#5B4410]"},"Sem brinde. O jurídico entra em contato; sem negociação em 48 horas depois do aviso final, a nota promissória vai para execução no valor pendente."),
             e("button",{onClick:function(){ setAcertoForm(Object.assign({}, acertoForm, {recusouNegociar:false})); },
-              className:"h-7 w-full rounded-lg text-[11.5px] font-semibold text-[#8E8E93]"}, "Desfazer")),
-          (negociarAberto || acordoExistente) && e("div",{key:"neg1", className:"flex flex-col gap-2 rounded-xl bg-white/5 p-1.5"},
+              className:"h-8 w-full rounded-lg text-[11px] font-semibold text-[#8A6A12] underline"}, "Desfazer")),
+          (negociarAberto || acordoExistente) && e("div",{key:"neg1", className:"flex flex-col gap-1.5 rounded-lg border border-[#C9A13B]/60 bg-white p-2 text-[#111827]"},
             e("div",{className:"flex items-center justify-between gap-2"},
-              e("p",{className:"text-[12px] font-semibold text-white"},"Parcelas negociadas"),
+              e("p",{className:"text-[11px] font-semibold text-[#8A6A12]"},"Parcelas negociadas"),
               e("button",{onClick:function(){ setNegociarAberto(false); setAcertoForm(Object.assign({}, acertoForm, {acordoParcelas:[], acordoSalvo:false})); },
-                "aria-label":"Fechar negociação", className:"grid size-6 shrink-0 place-items-center rounded-full bg-white/10 text-[13px] font-bold text-white/70"}, "×")),
+                "aria-label":"Fechar negociação", className:"grid size-6 shrink-0 place-items-center text-[13px] text-[#B91C1C]"}, "×")),
             acertoForm.acordoParcelas.map(function(p,i){ return e("div",{key:i, className:"flex items-center gap-2"},
-              e("span",{className:"w-16 shrink-0 text-[11.5px] text-[#8E8E93]"}, "Parcela "+(i+1)),
+              e("span",{className:"w-14 shrink-0 text-[11px]"}, "Parcela "+(i+1)),
               e("input",{type:"date", value:p.data, onChange:function(ev){ var o = acertoForm.acordoParcelas.slice(); o[i] = Object.assign({}, o[i], {data:ev.target.value}); setAcertoForm(Object.assign({}, acertoForm, {acordoParcelas:o, acordoSalvo:false})); },
-                className:"h-8 flex-1 rounded-lg bg-black/50 px-2 text-[12.5px] text-white outline-none ring-1 ring-white/10 [color-scheme:dark]"}),
+                className:"h-8 w-0 min-w-0 flex-1 rounded-lg bg-white px-1.5 text-[13px] text-[#111827] outline-none ring-1 ring-[#C9A13B]/60 [color-scheme:light]"}),
               e(CampoReaisAuto,{value:p.valor, label:"Valor da parcela", onChange:function(v){ var o = acertoForm.acordoParcelas.slice(); o[i] = Object.assign({}, o[i], {valor:v}); setAcertoForm(Object.assign({}, acertoForm, {acordoParcelas:o, acordoSalvo:false})); },
-                className:"h-8 w-28 rounded-lg bg-black/50 px-2 text-right text-[13px] text-white outline-none ring-1 ring-white/10"})); }),
+                className:"h-8 w-24 min-w-0 shrink-0 rounded-lg bg-white px-2 text-right text-[13px] text-[#111827] outline-none ring-1 ring-[#C9A13B]/60"})); }),
             e("button",{onClick:function(){ setAcertoForm(Object.assign({}, acertoForm, {acordoParcelas:acertoForm.acordoParcelas.concat([{data:isoDia(new Date()), valor:null}])})); },
-              className:"h-8 w-full rounded-lg text-[12px] font-semibold text-white"}, "+ Adicionar parcela"),
-            e("div",{className:"flex items-center justify-between gap-2 border-t border-white/10 pt-2 text-[12.5px]"},
-              e("span",null,"Soma das parcelas / Falta cobrir"),
+              className:"h-8 w-full rounded-lg text-[11px] font-semibold text-[#8A6A12]"}, "+ Adicionar parcela"),
+            e("div",{className:"flex items-center justify-between gap-2 border-t border-[#C9A13B]/40 pt-1.5 text-[13px]"},
+              e("span",{className:"shrink-0"},"Soma / Falta"),
               e("span",{className:MONO+" font-bold "+(Math.abs(acordoSoma-faltaAtual)<=0.01?"text-amber-200":"text-amber-200")}, BK(acordoSoma)+" / "+BK(faltaAtual))),
             e("button",{onClick:function(){
                 var validas = acertoForm.acordoParcelas.filter(function(p){return p.data && p.valor>0;});
                 var soma = validas.reduce(function(t,p){return t+p.valor;},0);
                 setAcertoForm(Object.assign({}, acertoForm, {acordoParcelas:validas, acordoSalvo:validas.length>0}));
                 if(validas.length && Math.abs(soma-faltaAtual)<=0.01) setBlocoAberto(6);   // negociação fechou o valor: abre os brindes
-              }, className:"h-9 w-full rounded-lg text-[12.5px] font-bold "+BR2, style:{background:"#3F3F46"}}, "Salvar acordo"),
-            acertoForm.acordoSalvo && e("p",{className:"text-[11.5px] text-white"}, "Acordo salvo com "+acertoForm.acordoParcelas.length+" parcela(s). As parcelas precisam fechar exatamente o valor que falta para liberar brinde."),
-            acertoForm.acordoSalvo && e("p",{className:"text-[11px] text-[#8E8E93]"}, "Sem conta a receber."),
+              }, className:"h-8 w-full rounded-lg text-[13px] font-semibold "+BR2, style:{background:"#C9A13B"}}, "Salvar acordo"),
+            acertoForm.acordoSalvo && e("p",{className:"text-[11px]"}, "Acordo salvo com "+acertoForm.acordoParcelas.length+" parcela(s). As parcelas precisam fechar exatamente o valor que falta para liberar brinde."),
+            acertoForm.acordoSalvo && e("p",{className:"text-[11px]"}, "Sem conta a receber."),
             e("button",{onClick:function(){ setNegociarAberto(false); setAcertoForm(Object.assign({}, acertoForm, {acordoParcelas:[], acordoSalvo:false})); },
-              className:"h-8 w-full rounded-lg text-[11.5px] font-semibold text-amber-200"}, "Remover acordo")),
-          quitado && acordoExistente && e("p",{key:"avisoQuitado", className:"text-[12.5px] font-semibold text-amber-200"},
-            "O acerto já está quitado, mas ainda existe um acordo salvo. Remova o acordo para não gerar cobrança indevida."),
-          acordoValido && e("p",{key:"acordoOk", className:"text-[12px] text-amber-200"}, "Acordo cobre o valor que falta: libera o kit novo, não o brinde."))]),
+              className:"h-8 w-full rounded-lg text-[11px] font-semibold text-[#8A6A12] underline"}, "Remover acordo")),
+          quitado && acordoExistente && e("p",{key:"avisoQuitado", className:"text-[11px] font-semibold text-[#B45309]"},
+            "Acerto quitado, mas há um acordo salvo. Remova o acordo para não gerar cobrança indevida."),
+          acordoValido && e("p",{key:"acordoOk", className:"text-[11px] text-[#5B4410]"}, "Acordo cobre o valor que falta: libera o kit novo, não o brinde."))]),
     blocoAcordeao(6, "caixa", "#0891B2", "Peças próximo mês",
       dv.pecasProx ? "Liberadas: "+dv.pecasProx.liberadas+" peças" : "Preencha as vendas",
       dv.pecasProx ? checkOk : badgeTxt("","#64748B"),
       !dv.pecasProx ? [e("p",{key:"p0", className:"text-[13px] text-[#8E8E93]"},"Preencha o valor vendido para ver quantas peças ela pode pegar no próximo mês.")]
-      : [[["Valor da venda", BK(previaBase.vendaLiquida)],["Quantidade base", dv.pecasProx.base+" peças"],["Valor em aberto", BK(faltaAtual)],["% em aberto", N1(dv.pecasProx.pctAberto)+"%"],["% de liberação", Math.round(dv.pecasProx.fator*100)+"%"]].map(function(l,k){
-          return e("div",{key:"pl"+k, className:"flex min-h-8 items-center justify-between gap-2 border-t border-white/10 px-1 text-[13px]"}, e("span",null,l[0]), e("b",{className:MONO+" whitespace-nowrap"}, l[1])); }),
-        e("div",{key:"pfim", className:"flex min-h-8 items-center justify-between gap-2 rounded-lg bg-[#C9A13B]/20 px-2 text-[13px] font-bold"}, e("span",null,"Liberadas"), e("b",{className:MONO+" whitespace-nowrap text-[15px]"}, dv.pecasProx.liberadas+" peças")),
-        dv.pecasProx.liberadas>0 && e("div",{key:"p3", className:"flex flex-col gap-2"},
-          e("div",{className:"grid grid-cols-3 gap-px overflow-hidden rounded-lg bg-white/10 text-center text-[13px]"}, [["Liberadas", dv.pecasProx.liberadas],["Selecionadas", acertoForm.pecasProxCodigos.length],["Restantes", Math.max(0, dv.pecasProx.liberadas-acertoForm.pecasProxCodigos.length)]].map(function(x){
-            return e("div",{key:x[0], className:"flex min-h-8 items-center justify-center gap-1.5 bg-[#1C1C1E] px-1"}, e("span",null,x[0]), e("b",{className:MONO}, String(x[1]))); })),
+      : [e("div",{key:"ptab", className:"overflow-hidden rounded-lg border border-[#C9A13B]/60 bg-white text-[#111827]"}, [["Valor da venda", BK(previaBase.vendaLiquida)],["Quantidade base", dv.pecasProx.base+" peças"],["Valor em aberto", BK(faltaAtual)],["% em aberto", N1(dv.pecasProx.pctAberto)+"%"],["% de liberação", Math.round(dv.pecasProx.fator*100)+"%"]].map(function(l,k){
+          return e("div",{key:"pl"+k, className:"flex min-h-8 items-center justify-between gap-2 px-2.5 text-[13px] "+(k ? "border-t border-[#C9A13B]/40" : "")}, e("span",null,l[0]), e("span",{className:MONO+" whitespace-nowrap"}, l[1])); }).concat([
+          e("div",{key:"pfim", className:"flex min-h-8 items-center justify-between gap-2 border-t border-[#C9A13B]/60 bg-[#F8F3E8] px-2.5 text-[13px] font-semibold"}, e("span",null,"Liberadas"), e("span",{className:MONO+" whitespace-nowrap"}, dv.pecasProx.liberadas+" peças"))])),
+        dv.pecasProx.liberadas>0 && e("div",{key:"p3", className:"flex flex-col gap-1.5"},
+          e("div",{className:"grid grid-cols-3 overflow-hidden rounded-lg border border-[#C9A13B]/60 bg-white text-center text-[#111827]"}, [["Liberadas", dv.pecasProx.liberadas],["Selecionadas", acertoForm.pecasProxCodigos.length],["Restantes", Math.max(0, dv.pecasProx.liberadas-acertoForm.pecasProxCodigos.length)]].map(function(x, k){
+            return e("div",{key:x[0], className:"flex flex-col "+(k ? "border-l border-[#C9A13B]/40" : "")}, e("span",{className:"bg-[#F3EAD3] py-0.5 text-[11px] font-semibold text-[#8A6A12]"}, x[0]), e("b",{className:MONO+" py-1 text-[13px] font-semibold"}, String(x[1]))); })),
           !jaAcertado && acertoForm.pecasProxCodigos.length<dv.pecasProx.liberadas && e(CameraBipagem,{aoLer:bipProx}),
           e(AvisoBip,{aviso:avisoBipP}),
           acertoForm.pecasProxCodigos.length<dv.pecasProx.liberadas && e("div",{className:"flex gap-1.5"},
             e("input",{value:codProx, placeholder:"Código da peça", autoCapitalize:"characters", "aria-label":"Código da peça", onChange:function(ev){ setCodProx(limitarCodigo(ev.target.value)); },
-              className:"h-8 min-w-0 flex-1 rounded-lg bg-black/50 px-2 text-[13px] uppercase text-white outline-none ring-1 ring-white/10 "+MONO}),
+              className:"h-8 min-w-0 flex-1 rounded-lg border border-[#C9A13B]/60 bg-white px-2 text-[13px] uppercase text-[#111827] outline-none"}),
             e("button",{disabled:!codigoPecaValido(codProx), onClick:function(){ setAcertoForm(Object.assign({}, acertoForm, {pecasProxCodigos:acertoForm.pecasProxCodigos.concat([codProx])})); setCodProx(""); },
-              className:"h-8 shrink-0 rounded-lg px-3 text-[13px] font-bold disabled:opacity-40 "+BR2, style:{background:"#C9A13B"}}, "Adicionar")),
-          (acertoForm.pecasProxCodigos||[]).map(function(c,i){
-            return e("div",{key:"pc"+i, className:"flex min-h-9 items-center gap-2 rounded-xl border border-white/15 bg-white/[.07] px-2.5 text-[13px]"},
-              e("b",{className:MONO+" flex-1"}, c),
-              e("button",{onClick:function(){ setAcertoForm(Object.assign({}, acertoForm, {pecasProxCodigos:acertoForm.pecasProxCodigos.filter(function(x,j){return j!==i;})})); }, "aria-label":"Remover "+c, className:"grid size-6 place-items-center rounded-full bg-white/10 text-[13px] font-bold text-white/70"}, "×")); }),
-          null),
+              className:"h-8 shrink-0 rounded-lg px-3 text-[13px] font-semibold disabled:opacity-40 "+BR2, style:{background:"#C9A13B"}}, "Adicionar")),
+          (acertoForm.pecasProxCodigos||[]).length>0 && e("div",{key:"pcl", className:"overflow-hidden rounded-lg border border-[#C9A13B]/60 bg-white text-[#111827]"}, (acertoForm.pecasProxCodigos||[]).map(function(c,i){
+            return e("div",{key:"pc"+i, className:"flex min-h-8 items-center justify-between gap-2 px-2.5 text-[13px] "+(i ? "border-t border-[#C9A13B]/40" : "")},
+              e("span",null, c),
+              e("button",{onClick:function(){ setAcertoForm(Object.assign({}, acertoForm, {pecasProxCodigos:acertoForm.pecasProxCodigos.filter(function(x,j){return j!==i;})})); }, "aria-label":"Remover "+c, className:"grid size-6 place-items-center text-[13px] text-[#B91C1C]"}, "×")); }))),
         dv.pecasProx.liberadas===0 && e("p",{key:"p4", className:"text-[13px] font-semibold text-amber-200"},"Nenhuma peça liberada")]),
     blocoAcordeao(5, "novas", "#16A34A", "Próximo kit",
       !previaBase || !acertoForm.pagamentos.length ? "Aguardando pagamento" : kitNovoLiberado ? (acertoForm.kitNovoOk ? "Liberado · confirmado" : "Liberado") : "Não liberado",
@@ -1200,25 +1274,25 @@ function AppRepresentante(p){
       // NOVA CHANCE (Marcus, 28/11/2026): média abaixo do mínimo bloqueia o kit novo; a representante pode liberar UMA vez por revendedora. Fica gravado no acerto.
       dv.novaChanceDisponivel && !jaAcertado && e("button",{key:"knc", type:"button", "aria-pressed":!!acertoForm.novaChance, onClick:function(){ setAcertoForm(Object.assign({}, acertoForm, {novaChance:!acertoForm.novaChance})); },
         className:"h-8 rounded-xl border border-[#C9A13B] px-3 text-[13px] font-semibold txt-branco "+(acertoForm.novaChance ? "bg-[#C9A13B]" : "bg-transparent")}, acertoForm.novaChance ? "Nova chance dada · desfazer" : "Dar nova chance (uma vez só)"),
-      dv.novas && previaBase && dv.minimo.regra && e("div",{key:"kmed", className:"flex flex-col gap-2 rounded-xl bg-white/5 p-1.5"},
-        e("p",{className:"text-[12px] font-semibold text-white"},"Média das últimas 4 vendas"),
-        [["Antepenúltima venda",0],["Penúltima venda",1],["Última venda",2]].map(function(r){ var ant = acertoForm.vendasAnteriores||[];   // ordem (Marcus, 26/11/2026): antepenúltima, penúltima, última e a venda de hoje em outra cor; depois a média
-          return e("div",{key:"ka"+r[1], className:"flex min-h-8 items-center justify-between gap-2 border-t border-white/10 px-1 text-[13px]"}, e("span",null,r[0]), e("b",{className:MONO+" whitespace-nowrap"}, ant[r[1]]>0 ? BK(ant[r[1]]) : "—")); }),
-        e("div",{key:"kh", className:"flex min-h-8 items-center justify-between gap-2 rounded-lg bg-[#2D5190] px-2 text-[13px] font-bold"}, e("span",null,"Venda de hoje"), e("b",{className:MONO+" whitespace-nowrap"}, BK(dv.vendaEfetiva!=null ? dv.vendaEfetiva : acertoForm.vendaBruta))),
-        e("div",{className:"flex min-h-8 items-center justify-between gap-2 rounded-lg bg-[#C9A13B]/20 px-2 text-[13px] font-bold"},
+      dv.novas && previaBase && dv.minimo.regra && e("div",{key:"kmed", className:"overflow-hidden rounded-lg border border-[#C9A13B]/60 bg-white text-[#111827]"},
+        e("div",{className:"flex min-h-7 items-center bg-[#F3EAD3] px-2.5 text-[11px] font-semibold text-[#8A6A12]"}, "Média das últimas 4 vendas"),
+        [["Antepenúltima venda",0],["Penúltima venda",1],["Última venda",2]].map(function(r){ var ant = acertoForm.vendasAnteriores||[];   // ordem (Marcus, 26/11/2026): antepenúltima, penúltima, última e a venda de hoje; depois a média
+          return e("div",{key:"ka"+r[1], className:"flex min-h-8 items-center justify-between gap-2 border-t border-[#C9A13B]/40 px-2.5 text-[13px]"}, e("span",null,r[0]), e("span",{className:MONO+" whitespace-nowrap"}, ant[r[1]]>0 ? BK(ant[r[1]]) : "—")); }),
+        e("div",{key:"kh", className:"flex min-h-8 items-center justify-between gap-2 border-t border-[#C9A13B]/40 px-2.5 text-[13px] font-semibold"}, e("span",null,"Venda de hoje"), e("span",{className:MONO+" whitespace-nowrap"}, BK(dv.vendaEfetiva!=null ? dv.vendaEfetiva : acertoForm.vendaBruta))),
+        e("div",{className:"flex min-h-8 items-center justify-between gap-2 border-t border-[#C9A13B]/60 bg-[#F8F3E8] px-2.5 text-[13px] font-semibold"},
           e("span",null,"Média · mínimo "+BK(dv.minimo.ref)),
-          e("b",{className:MONO+" whitespace-nowrap text-[15px]"}, BK(dv.minimo.media)))),
-      kitNovoLiberado && previaBase && acertoForm.pagamentos.length>0 && !kitAbertoConf && e("button",{key:"kab", onClick:function(){ setKitAbertoConf(true); }, className:"h-11 rounded-xl text-[13.5px] font-bold "+BR2, style:{background:"#C9A13B"}}, "Próximo Kit Liberado"),
+          e("span",{className:MONO+" whitespace-nowrap"}, BK(dv.minimo.media)))),
+      kitNovoLiberado && previaBase && acertoForm.pagamentos.length>0 && !kitAbertoConf && e("button",{key:"kab", onClick:function(){ setKitAbertoConf(true); }, className:"h-8 rounded-lg text-[13px] font-semibold "+BR2, style:{background:"#C9A13B"}}, "Próximo Kit Liberado"),
       kitNovoLiberado && previaBase && acertoForm.pagamentos.length>0 && kitAbertoConf && e("div",{key:"kc", className:"flex flex-col gap-2 rounded-xl bg-white/5 p-1.5"},
         e("p",{className:"text-[12px] font-semibold text-white"},"Condicionais e expositores em aberto — ela continua com:"),
         condAbertasFicam.length+expFicam.length===0 ? e("p",{className:"text-[12.5px] text-[#8E8E93]"},"Nada em aberto: tudo foi conferido neste acerto.")
           : e("div",{className:"flex flex-col gap-1"}, condAbertasFicam.map(function(c){ return e("div",{key:c.numero, className:"flex justify-between rounded-lg bg-black/30 px-2.5 py-1.5 text-[12.5px]"}, e("span",null,"Condicional "+c.numero), e("span",{className:MONO+" text-[#8E8E93]"}, c.pecas+" peças")); }),
               expFicam.map(function(x){ return e("div",{key:x.id, className:"rounded-lg bg-black/30 px-2.5 py-1.5 text-[12.5px]"}, x.qtd+" "+x.nome.toLowerCase()); })),
         // 26/11/2026 (Marcus): só um alerta para contar as peças do próximo kit e assinar; a conferência é pela câmera ou só por contagem (tela "Conferir as peças")
-        e("p",{key:"kalerta", role:"alert", className:"rounded-xl bg-[#FEF3C7] px-3 py-2 text-[13px] font-bold text-[#92400E]"}, "⚠ Conte as peças do próximo kit e peça a assinatura da revendedora."),
+        e("p",{key:"kalerta", role:"alert", className:"rounded-lg bg-[#FEF3C7] px-2.5 py-1 text-[11px] font-semibold text-[#92400E]"}, "Conte as peças do próximo kit e peça a assinatura da revendedora."),
         ((s.confBip||{})[kitSel.id]||{}).fim
-          ? e("button",{onClick:function(){ setConfVolta("calcacerto"); setTela("confkit"); }, className:"h-10 rounded-xl text-[13px] font-bold "+BR2, style:{background:"#3F3F46"}}, "✓ Próximo kit confirmado e conferido (ver)")
-          : e("button",{onClick:function(){ setAcertoForm(Object.assign({}, acertoForm, {kitNovoOk:true})); setConfVolta("calcacerto"); setTela("confkit"); }, className:"h-11 rounded-xl text-[13.5px] font-bold "+BR2, style:{background:"#C9A13B"}}, "Confirmar próximo kit"))]),
+          ? e("button",{onClick:function(){ setConfVolta("calcacerto"); setTela("confkit"); }, className:"h-8 rounded-lg text-[13px] font-semibold "+BR2, style:{background:"#3F3F46"}}, "✓ Próximo kit confirmado e conferido (ver)")
+          : e("button",{onClick:function(){ setAcertoForm(Object.assign({}, acertoForm, {kitNovoOk:true})); setConfVolta("calcacerto"); setTela("confkit"); }, className:"h-8 rounded-lg text-[13px] font-semibold "+BR2, style:{background:"#C9A13B"}}, "Confirmar próximo kit"))]),
     jaAcertado
       ? e("div",{className:"flex flex-col gap-2"}, e("p",{className:"rounded-2xl bg-white/5 px-3 py-2 text-center text-[12.5px] font-bold text-amber-200"},"Acerto já registrado e assinado — só consulta."),
           e("button",{onClick:function(){ setTela("resumoacerto"); }, className:"h-11 rounded-2xl text-[14px] font-bold "+ouro},"Ver resumo do acerto"))
@@ -1231,13 +1305,13 @@ function AppRepresentante(p){
             onChange:function(ev){ setAcertoForm(Object.assign({}, acertoForm, {motivoVendaBaixaTexto:ev.target.value})); },
             className:"h-8 rounded-lg bg-black/50 px-3 text-[13px] text-white outline-none ring-1 ring-white/10"})),
         e("button",{key:"cf", disabled:acertoForm.vendaBruta==null || faltaMotivoVB || travaExcedente || travaBrinde || travaPre || aguardaContaN>0 || semCompN>0, onClick:function(){ reenviarComp(); setTela("assinaracerto"); },
-          className:"h-11 rounded-2xl text-[14px] font-bold disabled:opacity-40 "+ouro}, faltaMotivoVB ? "Informe o motivo da venda baixa" : travaExcedente ? "Pague a diferença do brinde" : travaBrinde ? "Brinde sem direito: pague ou retire" : travaPre ? "Confira as multas antes de finalizar" : aguardaContaN>0 ? "Anexe o comprovante do pagamento" : semCompN>0 ? "Anexe o comprovante do pagamento" : "Finalizar acerto")]);
+          className:"h-9 rounded-lg text-[13px] font-semibold disabled:opacity-40 "+ouro}, "Finalizar acerto")]);
 
   // Assinatura da revendedora ao finalizar o acerto (deixou o kit): resumo, check de "li e entendi as regras" e assinatura digital.
   var telaAssinarAcerto = kitSel && previaAcerto && e(TelaAssinatura,{titulo:"Assinatura do acerto", nome:sel.rev, modo:"unico",
     regras: versaoBaseSel ? textoRegras(versaoBaseSel, modalidadeKit) : [], rotuloBotao:"Finalizar acerto", semAssinatura:{permitido:!acertoForm.kitNovoOk && ((s.cfg||{}).minAcertosSemAssinatura||0)<=(s.acertosConsignado||[]).filter(function(r0){ return r0.rev===sel.rev && r0.tipo==="acerto"; }).length, bloqueio: acertoForm.kitNovoOk ? "Sem assinatura não leva kit novo: o kit novo só sai com a assinatura dela." : "Só para revendedora com pelo menos "+((s.cfg||{}).minAcertosSemAssinatura||0)+" acertos anteriores."},
     resumo:[["Vendas", BK(acertoForm.vendaBruta)], ["Comissão", previaAcerto.comissaoPct+"%"], ["Valor do acerto", BK(previaAcerto.valorAcerto)]].concat(cobrancasLinhas.map(function(x){ return [x[1], "+ "+BK(x[2])]; })).concat([["Total do acerto", BK(totalAPagar), "text-[#A67C12]"],
-      ["Pago", BK(totalPagoAtual)], ["Valor restante", restanteTotal>0.009 ? BK(restanteTotal) : "R$ 0,00 · quitado", restanteTotal>0.009 ? "text-[#B91C1C]" : "text-[#15803D]"],
+      ["Pago", BK(Math.round((totalPagoAtual-dv.abateDivida)*100)/100)], ["Valor restante", restanteTotal>0.009 ? BK(restanteTotal) : "R$ 0,00 · quitado", restanteTotal>0.009 ? "text-[#B91C1C]" : "text-[#15803D]"],
       ["Brindes", brindeBloqueio ? "Sem brinde" : acertoForm.brindes.length+" peça(s) lançada(s)"],
       ["Próximo kit", !acertoForm.pagamentos.length ? "—" : kitNovoLiberado ? "Liberado" : "Não liberado"]]),
     onVoltar:function(){ setTela("calcacerto"); },
@@ -1338,7 +1412,7 @@ function AppRepresentante(p){
   var linhaInfo = function(label, valor, opts){ opts = opts||{};
     return e("div",{key:label, className:"flex items-start justify-between gap-2 py-1.5"+(opts.primeiro?"":" border-t "+LINHA_CARD)},
       e("div",{className:"min-w-0 flex-1"},
-        e("p",{className:"text-[10px] font-bold uppercase tracking-wide", style:{color:opts.cor||"#9A8B63"}}, label),
+        e("p",{className:"text-[11px] font-bold uppercase tracking-wide", style:{color:opts.cor||"#9A8B63"}}, label),
         valor ? e("p",{className:"mt-0.5 text-[13.5px] font-semibold leading-snug text-[#111827]"}, valor)
               : e("p",{className:"mt-0.5 text-[12.5px] font-semibold text-amber-700"}, "Pendente")),
       e("div",{className:"flex shrink-0 items-center gap-1.5"},
@@ -1545,12 +1619,13 @@ function AppRepresentante(p){
   // Toque duplo no bloco abre a edição escondida: só dá para ZERAR os dias de atraso ou as remarcações (sem motivo); cada edição fica anotada em preAcerto.edicoes.
   var blocoPre = (function(){
     if(!kitSel || jaAcertado || tela!=="calcacerto" || !dv.novas || multasCarregando) return null;
-    var pend = !multasConferidas, aberto = pend || preAberto;   // pendente: abre sozinho. Confirmado: recolhe e não pede de novo.
-    return e("div",{key:"pre", className:"-mx-2 mb-1.5 border border-[#C9A13B]/60 bg-white text-[#1F1A10]"},
-      e("button",{type:"button", "aria-expanded":aberto, onClick:function(){ if(!pend) setPreAberto(function(v){ return !v; }); }, className:"flex h-8 w-full items-center justify-between bg-[#F3EAD3] px-3 text-[13px] font-semibold text-[#8A6A12]"},
+    var pend = !multasConferidas; if(!pend) return null;   // confirmado: nenhum bloco extra; o resultado fica em Multas do acerto, no começo da calculadora
+    var aberto = true;   // pendente: abre sozinho. Confirmado: recolhe e não pede de novo.
+    return e("div",{key:"pre", className:"mb-1.5 overflow-hidden rounded-xl border border-[#C9A13B]/60 bg-white text-[#1F1A10]"},
+      !pend && e("button",{type:"button", "aria-expanded":aberto, onClick:function(){ if(!pend) setPreAberto(function(v){ return !v; }); }, className:"flex h-8 w-full items-center justify-between bg-[#F3EAD3] px-3 text-[13px] font-semibold text-[#8A6A12]"},
         e("span",null,"Pré-acerto"), e("span",{className:pend ? "text-[#92400E]" : "text-[#15803D]"}, pend ? "Pendente" : "Confirmado")),
-      aberto && e(PreAcertoRep,{key:"pre"+kitSel.id, embutido:true, kit:kitSel, versao:versaoSel || versaoVigente(s), rev:sel.rev, prevista:previstaTxt, previstaIso:(l && l.data) || "", por:(l && l.rep) || "", d:d,
-        onVoltar:function(){}, onSalvar:function(){ setPreAberto(false); }, textoSalvar:"Confirmar pré-acerto"}));
+      aberto && e(PreAcertoRep,{key:"pre"+kitSel.id+(paK.auto ? "a" : ""), embutido:true, kit:kitSel, versao:versaoSel || versaoVigente(s), rev:sel.rev, prevista:previstaTxt, previstaIso:(l && l.data) || "", por:(l && l.rep) || "", d:d,
+        onVoltar:function(){}, onSalvar:function(){ setPreAberto(false); setBlocoAberto(0); }, textoSalvar:pend ? "Confirmar e iniciar acerto" : "Atualizar pré-acerto"}));
   })();
   var botaoPreAcerto = MOSTRAR_PRE_ACERTO && sel && sel.hoje && kitSel && !jaAcertado && !soRepos && !soKitNovo && e("button",{onClick:function(){ setTela("preacerto"); }, className:"flex h-8 w-full items-center justify-center gap-2 rounded-xl border border-[#C9A13B]/50 bg-white text-[13px] font-extrabold text-[#8A6A12]"},
     e(Icon,{n:"calendario", s:13}), "Pré-acerto", (kitSel.remarcacoesLista||[]).length>0 || (kitSel.preAcerto && kitSel.preAcerto.atrasoDias>0) ? e("span",{className:"rounded-full bg-[#C9A13B] px-2 text-[11px] font-bold txt-branco"}, "Preenchido") : null);
@@ -1719,12 +1794,13 @@ function AppRepresentante(p){
     tela==="preacerto" && kitSel && e(PreAcertoRep,{key:"pre"+kitSel.id, kit:kitSel, versao:versaoSel || versaoVigente(s), rev:sel.rev, prevista:previstaTxt, previstaIso:(l && l.data) || "", por:(l && l.rep) || "", d:d,
       onVoltar:function(){ if(preVolta.current){ preVolta.current = false; setTela("calcacerto"); } else setTela("rev"); },   // aberto de dentro do acerto: volta para o MESMO acerto, sem abrir outro
       onSalvar:function(){ if(preVolta.current){ preVolta.current = false; setTela("calcacerto"); } else abrirAcertoNovo(); }, textoSalvar:"Salvar e ir para o acerto"}),
-    tela==="calcacerto" && headerCalc,
+    tela==="calcacerto" && (etapaPre ? headerPre : headerCalc),
+    tela==="calcacerto" && multasCarregando && e("p",{key:"carregaPre", className:"py-3 text-center text-[11px] font-semibold text-[#1F1A10]"}, "Carregando as penalidades..."),
     tela==="calcacerto" && blocoPre,
     tela==="calcacerto" && avisoConta && e("button",{key:"avisoConta", type:"button", role:"alert", onClick:function(){ setAvisoConta(null); },
       className:"absolute inset-x-3 top-16 z-50 flex items-center gap-2 rounded-xl bg-[#16A34A] px-3 py-2 text-left text-white shadow-xl ring-1 ring-black/30"},
       e("span",{className:"text-[18px]"}, "💳"), e("span",{className:"min-w-0 flex-1 text-[12px] leading-tight"}, e("b",{className:"block"}, "Conta recebida: "+BK(avisoConta.valor)), e("span",{className:"block truncate"}, avisoConta.conta))),
-    tela==="calcacerto" && calcAcertoScreen,
+    tela==="calcacerto" && !etapaPre && calcAcertoScreen,
     tela==="assinaracerto" && telaAssinarAcerto,
     tela==="assinarrepos" && telaAssinarRepos,
     tela==="assinarentrega" && telaAssinarEntrega,

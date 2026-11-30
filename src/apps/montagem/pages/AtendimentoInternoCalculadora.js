@@ -19,7 +19,7 @@ import { CopiarChave } from "@/apps/montagem/components/copiar-chave";
 import { chaveDaParte } from "@/apps/montagem/lib/chave-da-parte";
 import { use } from "@/apps/montagem/state/context";
 import { Btn } from "@/apps/montagem/ui/button";
-import { agoraSP, formatarDia, linksParaAcertoPorNome, meioDe } from "@/apps/montagem/domain/link-pagamento";
+import { agoraSP, formatarDia, ligarLinksAosPagamentos, linhaLinkSemLigacao, linksParaAcertoPorNome, meioDe } from "@/apps/montagem/domain/link-pagamento";
 import { Icon } from "@/apps/montagem/ui/icon";
 import { INPUT, MONO } from "@/apps/montagem/ui/input";
 import { atrasoUteisDe, avaliarKit, condsDaDevmaster } from "@/apps/montagem/domain/revendedoras-internas";
@@ -1022,6 +1022,9 @@ function AtendimentoInterno(){
   var contaDoLink = function(sol){ var m = meioDe(s, sol.meioId), lista = formaDe("link").descricoes || [], dsc = m && m.cnpjId ? lista.find(function(c){ return String(c).replace(/\s+/g, " ").endsWith(" - "+m.cnpjId); }) : null; return dsc || (lista.length===1 ? lista[0] : (m ? m.nome : "LINK")); };
   autoLinks.current = function(){
     if(!sel || visor || jaFeito || sel.status==="acertado" || !dv.previaBase || form===FORM_ACERTO_VAZIO) return;
+    // 28/11/2026 (caso Bruna): linha "Link" digitada com o valor de um link já pago LIGA a esse link (uma cobrança só); sem link do mesmo valor, o sistema não lança outro link por cima dela
+    var ligadas = ligarLinksAosPagamentos(linksPagos.map(function(y){ return y.sol; }), form.pagamentos); if(ligadas!==form.pagamentos){ up({pagamentos:ligadas}); return true; }
+    if(form.pagamentos.some(linhaLinkSemLigacao)) return;
     var ja = form.linksAuto || [], falta = Math.max(0, Math.round((dv.restanteTotal||0)*100)/100); if(!(falta>0.009)) return;
     var x = linksPagos.find(function(y){ return y.usavel && ja.indexOf(y.sol.id)<0; }); if(!x) return;
     var sol = x.sol, valor = Math.min(sol.valor, falta); if(!(valor>0)) return;

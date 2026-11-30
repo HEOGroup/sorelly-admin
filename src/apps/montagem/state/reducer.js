@@ -75,7 +75,9 @@ function copiaNovas(N){ return {prazoAcertoDiasUteis:N.prazoAcertoDiasUteis, atr
 // Dívida de acertos anteriores (Marcus, 26/10/2026): o que a revendedora paga num acerto novo quita PRIMEIRO a dívida mais antiga; só o resto vale para o acerto novo.
 // Devolve {total, abat:{idDoAcertoAntigo: valor}}. "Acerto com loja" não é pagamento.
 function abaterDividas(s, rev, pagamentos, exceto){
-  var pago = Math.round((pagamentos||[]).reduce(function(t, p){ return p.forma==="acerto_loja" ? t : t+(p.valor||0); }, 0)*100)/100, resta = pago, abat = {}, total = 0;
+  // 30/11/2026 (Marcus): "solicitação" de Pix nunca é pagamento. Com destino informado (p.divida = parte do pagamento para a dívida anterior, mesmo comprovante), só essa parte abate a dívida; sem destino vale a regra de sempre (quita primeiro).
+  var efs = (pagamentos||[]).filter(function(p){ return p.forma!=="acerto_loja" && !p.solicitacao; }), explicito = efs.some(function(p){ return p.divida!=null; });
+  var pago = Math.round(efs.reduce(function(t, p){ return t+(p.valor||0); }, 0)*100)/100, resta = explicito ? Math.round(efs.reduce(function(t, p){ return t+Math.min(Number(p.divida)||0, p.valor||0); }, 0)*100)/100 : pago, abat = {}, total = 0;
   dividasAnteriores(s.acertosConsignado, rev, exceto).forEach(function(x){ var v = Math.min(resta, x.falta); if(v>0.009){ abat[x.id] = Math.round(v*100)/100; resta -= v; total += v; } });
   return {total:Math.round(total*100)/100, abat:abat, pago:pago};
 }
@@ -970,17 +972,29 @@ function reducer(s, a){
       // 28/11/2026 (Marcus): a representante informa QUEM causou a ocorrência (domain/ocorrencias-acerto.js). Só a causada pela revendedora pesa multa; o percentual é sempre o do regulamento.
       var isentaR = a.responsavel ? a.responsavel!=="revendedora" : !!a.isenta;
       return com(s, {kits: mapKit(s, a.id, function(x){
-          var lista = (x.remarcacoesLista||[]).concat([{em:agora, isenta:isentaR, motivo:a.motivo||"", responsavel:a.responsavel || (isentaR ? "" : "revendedora"), prova:!!a.prova, por:a.por||"", origem:"manual"}]), paR = x.preAcerto||{};
-          return {remarcacoesLista:lista, remarcacoes:lista.length, preAcerto:Object.assign({}, paR, {edicoes:(paR.edicoes||[]).concat([{em:agora, por:a.por||"", campo:"remarcacoes", de:lista.length-1, para:lista.length, justificativa:a.motivo||"", origem:"manual"}])})}; })},
+          var lista = (x.remarcacoesLista||[]).concat([{em:agora, data:a.data||"", isenta:isentaR, motivo:a.motivo||"", responsavel:a.responsavel || (isentaR ? "" : "revendedora"), prova:!!a.prova, por:a.por||"", origem:"manual"}]), paR = x.preAcerto||{};
+          return {remarcacoesLista:lista, remarcacoes:lista.length, preAcerto:Object.assign({}, paR, {editada:true, edicoes:(paR.edicoes||[]).concat([{em:agora, por:a.por||"", campo:"remarcacoes", de:lista.length-1, para:lista.length, justificativa:a.motivo||"", origem:"manual"}])})}; })},
         "Remarcação registrada para "+k.rev+(isentaR?" (isenta)":""), "atencao");
     }
     // Representante remove uma remarcação lançada por engano (botão X na lista).
     case "KIT_REMARCAR_REMOVER": {
       k = kitDe(s, a.id); if(!k) return s;
       return com(s, {kits: mapKit(s, a.id, function(x){
-          var antes = (x.remarcacoesLista||[]).length, lista = (x.remarcacoesLista||[]).filter(function(r,i){ return i!==a.indice; }), paX = x.preAcerto||{};
-          return {remarcacoesLista:lista, remarcacoes:lista.length, preAcerto:Object.assign({}, paX, {edicoes:(paX.edicoes||[]).concat([{em:agora, por:a.por||"", campo:"remarcacoes", de:antes, para:lista.length, justificativa:a.justificativa||"", origem:"manual"}])})}; })},
+          var antes = (x.remarcacoesLista||[]).length, lista = (x.remarcacoesLista||[]).filter(function(r,i){ return i!==a.indice; }), paX = x.preAcerto||{}, orig = (x.remarcacoesLista||[])[a.indice];
+          // 30/11/2026 (Marcus): excluir da conferência NÃO apaga o registro original: ele vai para preAcerto.removidas, com quem, quando e por quê.
+          return {remarcacoesLista:lista, remarcacoes:lista.length, preAcerto:Object.assign({}, paX, {editada:true, removidas:(paX.removidas||[]).concat(orig ? [Object.assign({}, orig, {removidaEm:agora, removidaPor:a.por||"", justificativa:a.justificativa||""})] : []), edicoes:(paX.edicoes||[]).concat([{em:agora, por:a.por||"", campo:"remarcacoes", de:antes, para:lista.length, justificativa:a.justificativa||"", origem:"manual"}])})}; })},
         "Remarcação removida");
+    }
+    // Corrige uma ocorrência (também as achadas pelo sistema): o original fica guardado em `original` e a correção entra no histórico com justificativa.
+    case "KIT_REMARCAR_EDITAR": {
+      k = kitDe(s, a.id); if(!k) return s;
+      return com(s, {kits: mapKit(s, a.id, function(x){
+          var lista = (x.remarcacoesLista||[]).slice(), o = lista[a.indice], paE = x.preAcerto||{};
+          if(!o) return {};
+          var resp = a.responsavel || o.responsavel || "revendedora", isn = resp!=="revendedora";
+          lista[a.indice] = Object.assign({}, o, {original:o.original || {isenta:o.isenta, motivo:o.motivo||"", responsavel:o.responsavel||"", data:o.data||"", auto:!!o.auto}, data:a.data!=null ? a.data : (o.data||""), responsavel:resp, isenta:isn, motivo:isn ? (a.motivo||"") : "", prova:!!a.prova, corrigidaEm:agora});
+          return {remarcacoesLista:lista, preAcerto:Object.assign({}, paE, {editada:true, edicoes:(paE.edicoes||[]).concat([{em:agora, por:a.por||"", campo:"remarcacao", indice:a.indice, de:o.isenta ? "isenta" : "com multa", para:isn ? "isenta" : "com multa", justificativa:a.justificativa||"", origem:"manual"}])})}; })},
+        "Remarcação corrigida");
     }
     // Pré-acerto (02/11/2026, Marcus): a representante preenche ANTES do acerto os dias de atraso (as remarcações já ficam em remarcacoesLista). No acerto os dois chegam travados.
     case "KIT_PRE_ACERTO": {

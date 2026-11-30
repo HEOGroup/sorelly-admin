@@ -5,6 +5,7 @@ import { dadosDaConta } from "@/apps/montagem/lib/chave-da-parte";
 import { use } from "@/apps/montagem/state/context";
 import { e, useState } from "@/shared/react";
 
+function BR(n){ return "R$ "+Number(n||0).toLocaleString("pt-BR",{minimumFractionDigits:2, maximumFractionDigits:2}); }
 var ROT_TIPO = {CNPJ:"CNPJ", CPF:"CPF", EMAIL:"E-mail", TELEFONE:"Telefone", ALEATORIA:"Aleatória"};
 var BTN = "h-8 flex-1 rounded-lg text-[13px] ring-1 ring-[#C9A13B]/60";
 
@@ -27,9 +28,11 @@ function CartaoPixConta(p){
   if(!d || d.semChave) return e("div",{className:"mt-1 flex flex-col gap-1 text-[13px]"}, e("span",null, "Conta: "+p.rotulo+". A chave Pix desta conta ainda não está cadastrada no Financeiro. Avise o financeiro."), p.lado && e("div",{className:"flex"}, p.lado));
   var msg = {conta:p.rotulo, numerario:d.numerario || "", valor:p.valor, favorecido:d.empresa, tipo:d.tipo, chave:d.chave};   // mesma mensagem padrão do Financeiro (lib/mensagem-pix.js)
   var pc = String(p.rotulo||"").split(" - "), contaCurta = contaPadrao(p.rotulo) || p.rotulo;
-  var lin = function(r, v, mono){ return e("div",{className:"box-border flex min-h-[26px] w-full items-center justify-between gap-3 border-b border-[#C9A13B]/30 px-2 text-[13px]"}, e("span",{className:"shrink-0 text-[#6B7280]"}, r), e("span",{className:"min-w-0 text-right text-[#111827]"+(mono ? " break-all font-mono" : "")}, v)); };
-  return e("div",{className:"box-border flex w-full min-w-0 flex-col bg-white text-[#111827]"},
-    lin("Conta", contaCurta), lin("Beneficiário", msg.favorecido || "—"), lin("Tipo de chave", ROT_TIPO[d.tipo] || "Pix"), lin("Chave Pix", d.chave, true),
+  var BD = "border-b border-[#C9A13B]/30", celula = function(r, v, extra){ return e("div",{className:"flex min-w-0 flex-col justify-center px-2 py-1 "+(extra||"")}, e("span",{className:"text-[11px] text-[#8A6A12]"}, r), e("span",{className:"min-w-0 break-words text-[13px]"}, v)); };
+  return e("div",{className:"box-border flex w-full min-w-0 flex-col bg-white text-[13px] text-[#111827]"},
+    e("div",{className:"grid grid-cols-2 "+BD}, celula("Conta", contaCurta, "border-r border-[#C9A13B]/30"), celula("Valor", p.valor>0 ? BR(p.valor) : "—")),
+    e("div",{className:"grid grid-cols-2 "+BD}, celula("Beneficiário", msg.favorecido || "—", "border-r border-[#C9A13B]/30"), celula("Tipo de chave", ROT_TIPO[d.tipo] || "Pix")),
+    e("div",{className:"flex min-h-8 items-center justify-between gap-2 px-2 py-1 "+BD}, e("span",{className:"min-w-0"}, e("span",{className:"block text-[11px] text-[#8A6A12]"}, "Chave Pix"), e("span",{className:"block break-all text-[13px]"}, d.chave))),
     !msg.numerario && e("span",{className:"px-2 py-1 text-[13px]"}, AVISO_SEM_NUM),
     e("div",{className:"box-border flex w-full min-w-0 items-stretch gap-1.5 p-1.5"},
       e(BotaoCopiar,{texto:mensagemPixPadrao(msg), rot:"Copiar Pix"}),

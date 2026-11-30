@@ -434,6 +434,22 @@ function linksDosPagamentos(links, pagamentos){
   });
   return o;
 }
+// MESMA LIGAÇÃO PARA O ATENDIMENTO INTERNO (28/11/2026, caso Bruna): a funcionária digita uma linha "Link" de R$ 200 e o link de R$ 200 já pago entra sozinho: eram DUAS cobranças.
+// Aqui a linha "Link" sem linkSolId (pid não é exigido) recebe o link livre de mesmo valor. Cada link serve a uma linha; dois links de mesmo valor ligam a duas linhas, nunca à mesma. Devolve a MESMA lista se nada mudou.
+// links = {id, saldo|valor, acertoId} (linksParaAcerto*.pagos[].sol ou o resumo do servidor).
+function ligarLinksAosPagamentos(links, pagamentos){
+  var lista = pagamentos || [], usados = {}, mudou = false;
+  lista.forEach(function(p){ if(p && p.linkSolId) usados[p.linkSolId] = 1; });
+  var nova = lista.map(function(p){
+    if(!p || p.forma!=="link" || p.linkSolId) return p;
+    var x = (links || []).find(function(y){ return !usados[y.id] && !y.acertoId && r2(y.saldo!=null ? y.saldo : y.valor)===r2(num(p.valor)); });
+    if(!x) return p; usados[x.id] = 1; mudou = true;
+    return Object.assign({}, p, {linkSolId:x.id, jaPagoLink:true});
+  });
+  return mudou ? nova : lista;
+}
+// Linha "Link" digitada que NÃO achou link pago do mesmo valor: o sistema não deve lançar outro link sozinho por cima dela.
+function linhaLinkSemLigacao(p){ return !!p && p.forma==="link" && !p.linkSolId && !p.jaPagoLink; }
 var mesDoLink = function(x){ return mesDe(x.geradoEm || x.criadoEm); };
 // mes = "2026-10" (padrão: o mês de hoje). Valor pago = links pagos (inclui comprovante enviado) no mês do pagamento.
 // geradosMes/pagosCoorte/valorCoorte: links gerados no mês e quantos deles viraram pagamento; conversao = pagos/gerados (%).
@@ -844,4 +860,4 @@ export { indicePorNome, nomeProprio, agruparTentativas, retentativa, esitefPlane
   opcoesCnpj, rotuloCnpj, resumoAluguel, isencaoDoMes, meioDe, nomeMeio, adquirenteVira, normalizarTaxas, taxaDe, validarMeio, calcularTaxa, passadaParaFornecedor, avisoFornecedor,
   vinculoDeRep, repDaRevendedora, resolverMeio, meioSugerido, validarSolicitacao, parcelasMaximas, parcelasPermitidas, textoFaixas, nTentativasDia, minutosRestantes, textoRestante, expirados, proximosStatus, proximaEtapa,
   creditoDoAcerto, situacaoParaRevendedora, linksDaRevendedora, linksParaAcerto, linksParaAcertoPorNome, usarLinksNoAcerto, comprovantesPendentes, aguardandoDiaSeguinte, textoComprovante, sugestaoContaPix, listaSolicitacoes, taxaDaSolicitacao, indicadoresLp, analiseLp, bonusDoValor, validarBonus, mesDe, foiGerado, foiPago,
-  temComprovante, linksPagosDaRevendedora, linksDosPagamentos, nomeParecido, linkUsavel };
+  temComprovante, linksPagosDaRevendedora, linksDosPagamentos, ligarLinksAosPagamentos, linhaLinkSemLigacao, nomeParecido, linkUsavel };
