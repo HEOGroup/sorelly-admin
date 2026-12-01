@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.329", data:"2026-12-02", titulo:"Produção: Fechamento por pessoa em oito blocos, quatro por linha", itens:[
+  {tipo:"melhoria", area:"Produção › Produção › Fechamento", txt:"Na visão Por pessoa, os blocos ficam em duas linhas de quatro: Resultado financeiro, Resultado da produção, Regras de remuneração e Calendário de pagamentos; Pagamentos anteriores, Pagamentos pendentes, Conferência dos lotes e Situação financeira e RH. A Produção detalhada ocupa a largura toda. Só o layout muda: regras, dados e cálculos continuam iguais. Clicar numa linha de pagamento abre os detalhes."}
+ ]},
  {v:"0.21.328", data:"2026-12-01", titulo:"Admin das representantes: vendido da revendedora pelo ciclo, não pelo mês", itens:[
   {tipo:"correção", area:"Admin das representantes → Revendedoras", txt:"O cartão da revendedora mostrava R$ 0,00 para quase todas no dia 1. Ele lia a venda do mês do calendário, que zera na virada. Agora lê a venda do ciclo (desde o último acerto), o mesmo valor da tela inicial do app da revendedora. O mês só entra se o ciclo não responder."}]},
  {v:"0.21.327", data:"2026-12-02", titulo:"Kits novos: cartão do quadro mais compacto", itens:[
