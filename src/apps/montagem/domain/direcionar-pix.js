@@ -162,6 +162,10 @@ function dpReduz(s, a){
       var velhaFm = (ptFm.forma||"pix")+"#"+nFm; if((ptFm.forma||"pix")===a.forma) return ok();
       ptFm.forma = a.forma; pFm.divisoes = (pFm.divisoes||[]).filter(function(d){ return d.parte!==velhaFm; }); pFm.forma = (pFm.partes[0] && pFm.partes[0].forma) || "pix";
       return ok(a.forma==="desconto" ? "Diferença do brinde em desconto" : "Diferença do brinde agora em "+(a.forma==="maquininha" ? "cartão" : a.forma==="link" ? "link" : "Pix")); }
+    // JUNTAR / SEPARAR (Marcus, 02/12/2026: "ela pagou junto, então tem que ter a opção de juntar ou dividir contas, mesmo depois"): os Pix do mesmo pedido (ex.: R$ 851,20 + R$ 5,00 da diferença do brinde)
+    // viram UM pagamento em uma conta só (junto) ou voltam a ter conta cada um. Só na fila; depois de direcionado, Reabrir e juntar de novo. As contas já escolhidas saem: a tela converte o rascunho.
+    case "junta": { var pJt = pix(a.id); if(!pJt) return recusa("Pix não encontrado."); if(pJt.status!=="fila") return recusa("Só pedido na fila junta ou separa os Pix. Reabra o pedido primeiro.");
+      pJt.junto = !!a.junto; pJt.divisoes = []; return ok(a.junto ? "Pix juntos em um pagamento" : "Pix separados de novo"); }
     // CANCELAR COM HISTÓRICO (Marcus, 01/12/2026): o pedido não some. Vira status "cancelado" com quem cancelou, quando e por quê; sai da fila e NÃO registra recebimento. Se é repetição de outro pedido (ref), o comprovante do cancelado passa para o mantido.
     case "cancelar": { var pC = pix(a.id); if(!pC) return recusa("Pix não encontrado."); if(pC.status!=="fila") return recusa("Só pedido que ainda espera na fila pode ser cancelado.");
       var motC = String(a.motivo||"").trim(); if(!motC) return recusa("Diga o motivo do cancelamento.");
@@ -204,6 +208,7 @@ function dpReduz(s, a){
       var valI = r2(a.abertas.reduce(function(t, l){ return t+l.valor; }, 0));
       var novoI = {id:idI, origem:"interno", internoId:a.internoId, atendente:a.atendente||"", quem:a.nome||"", vendas:a.vendas||0, aPagar:a.aPagar||valI, pagos:a.pagos||[], valor:valI,
         partes:a.abertas.map(function(l){ var bAnt = l.brinde && pI && pI.status==="fila" ? (pI.partes||[]).filter(function(z){ return z.brinde; })[0] : null; return l.brinde ? {forma:(l.forma||"pix")==="pix" && bAnt && bAnt.forma ? bAnt.forma : l.forma, valor:l.valor, brinde:true} : {forma:l.forma, valor:l.valor}; }), linhas:a.abertas.map(function(l){ return l.linha; }), obs:"", recebidoEm:pI ? pI.recebidoEm : Date.now(), status:"fila", divisoes:[], forma:a.abertas[0].forma};
+      if(pI && pI.junto) novoI.junto = true;   // reenviar o acerto não desfaz o "Pix juntos" escolhido no Direcionar
       dp.pix = pI ? dp.pix.map(function(x){ return x.id===idI ? novoI : x; }) : dp.pix.concat([novoI]); return ok(); }
     // Pedido de kit novo (11/11/2026): média das vendas abaixo do mínimo no atendimento interno. A atendente pede; o Financeiro aceita ou não no Direcionar.
     // Fica em dp.kits (chave kp_<id> no módulo pag): a atendente grava o pedido e o Financeiro grava a decisão, cada um a sua vez, sem um apagar o outro.

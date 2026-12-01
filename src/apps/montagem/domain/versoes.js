@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.346", data:"2026-12-02", titulo:"Direcionar: juntar e separar os Pix do pedido", itens:[
+  {tipo:"novo", area:"Financeiro › Direcionar", txt:"Pedido com mais de um Pix (ex.: R$ 851,20 do acerto + R$ 5,00 da diferença do brinde) ganha o botão Juntar os Pix: a revendedora pagou tudo em um Pix só, então vale uma conta para o valor somado. Separar os Pix volta a dar uma conta para cada um. As contas já escolhidas são convertidas. Depois de direcionado, os botões Juntar Pix e Separar Pix na lista reabrem o pedido já no modo novo. Ao enviar, cada linha do atendimento recebe a sua conta como antes."},
+  {tipo:"ajuste", area:"Financeiro › Direcionar", txt:"O botão Conferir aparece em todo pagamento ainda não conferido, mesmo sem comprovante anexado. A confirmação do financeiro vale como OK e fecha o pedido."}]},
  {v:"0.21.345", data:"2026-12-02", titulo:"Produção: Amanda de Miranda e Amanda de Oliveira são duas pessoas", itens:[
   {tipo:"correção", area:"Produção › Fechamento", txt:"A união das duas Amandas (01/12) estava errada. Agora cada uma tem a sua linha, o seu cadastro e o seu pagamento: Amanda de Miranda Gonçalves (787 peças, R$ 354,15) e Amanda de Oliveira Silva (666 peças, R$ 299,70). Só o nome Amanda Gonçalves continua sendo a Amanda de Miranda."},
   {tipo:"correção", area:"Financeiro › Negociações", txt:"O pedido de R$ 299,70 da Amanda de Oliveira estava ligado ao prestador e ao Pix da Amanda de Miranda. Agora tem prestador próprio (Amanda de Oliveira Silva), sem chave Pix até a Diretoria informar a dela."},
