@@ -145,7 +145,7 @@ function dpReduz(s, a){
       if(!p2.divisoes.length) return recusa("Escolha pelo menos um destino."); if(Math.abs(soma-p2.valor)>0.009) return recusa("A soma dos destinos precisa fechar com "+brl(p2.valor)+"."); p2.status = "direcionado"; p2.confirmadoPor = por; p2.confirmadoEm = Date.now(); return ok("Pix direcionado"); }
     // pedido de conta feito no app da representante (acerto): entra na fila do Direcionar; quando o financeiro confirma, a conta volta para o app (reducer DP)
     case "rep_pedir": { if(!a.pid || !(a.valor>0)) return recusa("Pedido sem valor."); if(dp.pix.some(function(x){ return x.pid===a.pid; })) return ok();
-      dp.pix.push({id:uid("p"), origem:"rep", atendente:"", quem:"Representante "+(a.rep||""), repOrigem:a.rep||"", revendedora:a.rev||"", kitId:a.kitId, pid:a.pid, vendas:0, aPagar:a.valor, pagos:[], valor:a.valor, divida:r2(a.divida||0), maq:"", obs:a.obs||"", recebidoEm:Date.now(), status:"fila", divisoes:[], forma:a.forma==="link" ? "link" : (a.forma==="credito" || a.forma==="debito") ? "maquininha" : "pix", comprovante:a.comprovante||null}); return ok(); }
+      dp.pix.push({id:"r"+a.pid, origem:"rep", atendente:"", quem:"Representante "+(a.rep||""), repOrigem:a.rep||"", revendedora:a.rev||"", kitId:a.kitId, pid:a.pid, vendas:0, aPagar:a.valor, pagos:[], valor:a.valor, divida:r2(a.divida||0), maq:"", obs:a.obs||"", recebidoEm:Date.now(), status:"fila", divisoes:[], forma:a.forma==="link" ? "link" : (a.forma==="credito" || a.forma==="debito") ? "maquininha" : "pix", comprovante:a.comprovante||null}); return ok(); }
     // vendas, valor a pagar e demais pagamentos do acerto (dinheiro, link, cartão, Pix já direcionado) para o financeiro ver tudo, como no Interno
     case "rep_ctx": { dp.pix.forEach(function(x){ if(x.kitId!==a.kitId || x.origem!=="rep") return; var ctx = a.ctx || {};
         x.vendas = ctx.vendas>0 ? ctx.vendas : 0; x.aPagar = ctx.aPagar>0 ? ctx.aPagar : x.valor;
@@ -160,6 +160,14 @@ function dpReduz(s, a){
       var velhaFm = (ptFm.forma||"pix")+"#"+nFm; if((ptFm.forma||"pix")===a.forma) return ok();
       ptFm.forma = a.forma; pFm.divisoes = (pFm.divisoes||[]).filter(function(d){ return d.parte!==velhaFm; }); pFm.forma = (pFm.partes[0] && pFm.partes[0].forma) || "pix";
       return ok("Diferença do brinde agora em "+(a.forma==="maquininha" ? "cartão" : a.forma==="link" ? "link" : "Pix")); }
+    // CANCELAR COM HISTÓRICO (Marcus, 01/12/2026): o pedido não some. Vira status "cancelado" com quem cancelou, quando e por quê; sai da fila e NÃO registra recebimento. Se é repetição de outro pedido (ref), o comprovante do cancelado passa para o mantido.
+    case "cancelar": { var pC = pix(a.id); if(!pC) return recusa("Pix não encontrado."); if(pC.status!=="fila") return recusa("Só pedido que ainda espera na fila pode ser cancelado.");
+      var motC = String(a.motivo||"").trim(); if(!motC) return recusa("Diga o motivo do cancelamento.");
+      var refC = a.ref ? pix(a.ref) : null; if(a.ref && !refC) return recusa("Pedido mantido não encontrado."); if(refC && refC.id===pC.id) return recusa("O pedido mantido não pode ser o mesmo que se cancela.");
+      var tsC = Date.now(); pC.historico = (pC.historico||[]).concat([{ts:tsC, por:por, acao:"cancelou", motivo:motC, mantido:refC ? refC.id : ""}]);
+      pC.status = "cancelado"; pC.canceladoEm = tsC; pC.canceladoPor = por; pC.motivoCancelamento = motC; delete pC.divisoes; pC.divisoes = [];
+      if(refC){ pC.duplicadoDe = refC.id; if(pC.comprovante && !refC.comprovante){ refC.comprovante = pC.comprovante; refC.historico = (refC.historico||[]).concat([{ts:tsC, por:por, acao:"recebeu o comprovante do pedido cancelado "+pC.id, motivo:motC}]); pC.comprovanteMovidoPara = refC.id; } }
+      return ok("Pedido cancelado. O histórico fica guardado"); }
     case "reabre": { var p3 = pix(a.id); if(!p3) return recusa("Pix não encontrado."); p3.status = "fila"; delete p3.confirmadoPor; delete p3.confirmadoEm; return ok("Pix voltou para a fila"); }
     case "regra": { var r = dp.regras.find(function(x){ return x.id===a.id; }); if(!r) return recusa("Regra não encontrada."); Object.assign(r, a.patch); return ok(); }
     case "fixa": { dp.contasRep = dp.contasRep || {}; dp.contasRepExtra = dp.contasRepExtra || {}; if(a.destinoId){ dp.contasRep[a.rep] = a.destinoId; dp.contasRepExtra[a.rep] = Object.assign({}, dp.contasRepExtra[a.rep] || {}, {conta:a.conta || ""}); } else { delete dp.contasRep[a.rep]; delete dp.contasRepExtra[a.rep]; } return ok(a.destinoId ? "Conta fixa de "+a.rep+" salva" : "Conta fixa de "+a.rep+" solta"); }
@@ -172,6 +180,7 @@ function dpReduz(s, a){
     // a.abertas = [{forma, valor, linha}] (linha = posição no lançamento s.lancFin), a.pagos = o que já está resolvido (dinheiro, cartão na maquininha única...)
     // a forma do brinde escolhida no Direcionar continua quando o Atendimento reenvia (19/11/2026)
     case "int_pedir": { var idI = a.idPedido || "PI"+a.internoId, pI = pix(idI);
+      if(pI && pI.status==="cancelado") return ok();   // 01/12/2026: pedido cancelado com histórico não volta para a fila quando o atendimento sincroniza de novo
       if(!(a.abertas||[]).length){ if(pI && pI.status==="fila") dp.pix = dp.pix.filter(function(x){ return x.id!==idI; }); return ok(); }
       var valI = r2(a.abertas.reduce(function(t, l){ return t+l.valor; }, 0));
       var novoI = {id:idI, origem:"interno", internoId:a.internoId, atendente:a.atendente||"", quem:a.nome||"", vendas:a.vendas||0, aPagar:a.aPagar||valI, pagos:a.pagos||[], valor:valI,

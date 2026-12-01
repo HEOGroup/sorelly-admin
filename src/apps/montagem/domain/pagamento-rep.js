@@ -30,6 +30,18 @@ function repRemoverPedido(lancFin, kitId, pid){
     var ls = x.linhas.filter(function(l){ return l.pid!==pid; });
     return ls.length ? Object.assign({}, x, {linhas:ls}) : null; }).filter(Boolean);
 }
+// CANCELAR COM HISTÓRICO (01/12/2026): a linha sai dos pagamentos do acerto (não conta como recebido) e fica guardada em cancelados, com motivo, quem e quando; o comprovante dela passa para a linha mantida (refPid), se essa ainda não tem
+function repCancelarPedido(lancFin, kitId, pid, refPid, motivo, por){
+  var id = idPedidoRep(kitId);
+  return (lancFin||[]).map(function(x){ if(x.id!==id) return x;
+    var l = (x.linhas||[]).filter(function(q){ return q.pid===pid; })[0]; if(!l) return x;
+    var comp = (l.partes||[]).map(function(p){ return p.comprovante; }).filter(Boolean)[0] || null;
+    var canc = Object.assign({}, l, {canceladaEm:Date.now(), canceladaPor:por||"", motivoCancelamento:motivo||"", duplicadaDe:refPid||""});
+    var ls = x.linhas.filter(function(q){ return q.pid!==pid; }).map(function(q){
+      if(!refPid || q.pid!==refPid || !comp) return q;
+      return Object.assign({}, q, {partes:(q.partes||[]).map(function(p, i){ return i===0 && !p.comprovante ? Object.assign({}, p, {comprovante:comp}) : p; })}); });
+    return Object.assign({}, x, {linhas:ls, cancelados:(x.cancelados||[]).concat([canc])}); });
+}
 // situação de um pagamento para a representante: aguardando a conta, conta recebida ou já pago (maquininha única)
 function estadoPagRep(lancFin, kitId, pid){
   var lf = pedidoDe(lancFin, kitId), l = lf && lf.linhas.find(function(x){ return x.pid===pid; });
@@ -85,4 +97,4 @@ function sincContasRep(st){
   return mud ? Object.assign({}, st, {acertosConsignado:ac}) : st;
 }
 
-export { rotuloPixDaConta, pedeConta, idPedidoRep, pedidoDe, repPedirConta, repRemoverPedido, estadoPagRep, pagamentosDoPedido, sincContasRep };
+export { rotuloPixDaConta, pedeConta, idPedidoRep, pedidoDe, repPedirConta, repRemoverPedido, repCancelarPedido, estadoPagRep, pagamentosDoPedido, sincContasRep };
