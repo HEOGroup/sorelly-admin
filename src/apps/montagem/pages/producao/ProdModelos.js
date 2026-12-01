@@ -71,16 +71,16 @@ function ProdModelos(props){
     var dm = c ? cacheDm[c] : null; g.dias[d] = 1; g.qtd += q; if(c) g.modelos[c] = 1; if(dm){ g.custoTotal += dm.custo*q; g.valorTotal += dm.preco*q; } else g.semPreco += q; }); });
   var titulo = modo==="mes" ? (sVis[0]==="tipo" ? "Produção por tipo · " : "Produção por modelo · ")+nomeMes(Number(mes.slice(0, 4)), Number(mes.slice(5, 7))) : (sVis[0]==="tipo" ? "Produção por tipo · " : "Produção por modelo · ")+formatarDia(dia)+" · "+diaDaSemana(dia);
   // ESTOQUE (Marcus, 24/11/2026: "um bloco para a direita com estoque total, valor de venda e valor de custo; abre sempre com o estoque de todos e no botão troco para o de cada uma"): peças que estão COM cada pessoa da produção externa (enviado menos devolvido), com custo e preço da DevMaster
-  var pessoaEst = sEst[0], sitEst = situacaoCasa(x.pr, pessoaEst || null);
+  var pessoaEst = props && props.pessoaFixa!==undefined ? props.pessoaFixa : sEst[0], sitEst = situacaoCasa(x.pr, pessoaEst || null);
   var linhasEst = sitEst.linhas.filter(function(l){ return l.comEla>0; }).map(function(l){
     var c = limpa(l.codigo), dm = cacheDm[c], ok = !!dm, q = l.comEla;
     return {id:c, codigo:c, modelo:ok ? tipoDaPeca(dm) : "Sem cadastro", qtd:q, ok:ok, custoTotal:ok ? Math.round(dm.custo*q*100)/100 : 0, valorTotal:ok ? Math.round(dm.preco*q*100)/100 : 0};
   }).sort(function(a, b){ return b.valorTotal-a.valorTotal || b.qtd-a.qtd; });
-  var colsEst = [{k:"codigo", t:"Código"}, {k:"modelo", t:"Tipo", cor:function(r){ return r.ok ? "" : "text-warning"; }}, {k:"qtd", t:"Estoque", fmt:formatarInteiro}, {k:"custoTotal", t:"Valor de custo", fmt:R}, {k:"valorTotal", t:"Valor de venda", fmt:R, cor:function(r){ return r.valorTotal>0 ? "text-success" : ""; }}];
+  var colsEst = [{k:"codigo", t:"Código", w:"20%"}, {k:"modelo", t:"Tipo", w:"20%", cor:function(r){ return r.ok ? "" : "text-warning"; }}, {k:"qtd", t:"Estoque", w:"15%", fmt:formatarInteiro}, {k:"custoTotal", t:"Valor de custo", w:"22%", fmt:R}, {k:"valorTotal", t:"Valor de venda", w:"23%", fmt:R, cor:function(r){ return r.valorTotal>0 ? "text-success" : ""; }}];
   var totalEst = function(ls){ var s = function(k){ return ls.reduce(function(t2, r){ return t2+(r[k]||0); }, 0); }; return ["TOTAL · "+ls.length+(ls.length===1 ? " código" : " códigos"), "", formatarInteiro(s("qtd")), formatarReais(s("custoTotal")), formatarReais(s("valorTotal"))]; };
   var opcoesEst = [{t:"", itens:[["", "Estoque de todos"]].concat(listaExternas(x.pr).map(function(n){ return [n, n]; }))}];
   var blocoEst = e(BlocoPainel,{key:"est", titulo:"Estoque · "+(pessoaEst || "todos"), dir:carregando ? "Buscando custos na DevMaster" : "", compacto:true},
-    e(FaixaAzul,null, e("label",{className:"flex items-center gap-2 text-[13px] font-semibold text-white"}, "Pessoa", e(MenuFaixa,{aria:"Estoque de", valor:pessoaEst, grupos:opcoesEst, onChange:function(v){ sEst[1](v); }}))),
+    props && props.pessoaFixa!==undefined ? null : e(FaixaAzul,null, e("label",{className:"flex items-center gap-2 text-[13px] font-semibold text-white"}, "Pessoa", e(MenuFaixa,{aria:"Estoque de", valor:pessoaEst, grupos:opcoesEst, onChange:function(v){ sEst[1](v); }}))),
     e(TabelaPlanilha,{fina:true, key:"est"+pessoaEst+sVer[0], cols:colsEst, linhas:linhasEst, chave:"id", grade:true, semContagem:true, semLimpar:true, totalRodape:totalEst, vazio:carregando ? "Buscando custos na DevMaster..." : "Nenhuma peça em estoque."}));
 
   if(parte==="estoque") return blocoEst;

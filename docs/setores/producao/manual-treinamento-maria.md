@@ -65,7 +65,7 @@ Sandra faz três trabalhos.
 4. Para o resumo do dia, clique em **Copiar resumo do dia**.
 
 **c) Conferir a produção domiciliar** — caminho: **Produção › Fechamento**.
-1. No menu "Visão", fique em "Conferência e liberação por pessoa".
+1. No menu "Visão", escolha **Por pessoa**. Escolha a pessoa no menu "Pessoa".
 2. A tela abre no mês que fechou (em dezembro/2026: **novembro**) e já mostra os dados reais. Para outro mês, use o menu "Mês". Escolha a pessoa.
 3. No bloco "trabalho realizado", confira cada lote com a nota de devolução.
 4. Clique em **Conferir pendentes**. Se errar, clique em **Reabrir conferidos**. Lote já pago não reabre.
@@ -79,13 +79,13 @@ Quem lança o próprio dia trava o dia com **Lançar**. Depois de travar, a corr
 
 ### 3.4 Deysiane (vistoria da interna e da Serenity)
 
-Caminho: **Produção › Fechamento**. A Deysiane vê só a visão "Conferência e liberação por pessoa".
+Caminho: **Produção › Fechamento**. A Deysiane vê só a visão "Por pessoa", sem os blocos de valores e de pagamentos.
 1. A tela abre no mês que fechou, com dados reais. Para outro mês, use o menu "Mês".
 2. Escolha a pessoa (ou "Todas as pessoas").
 3. Confira os lotes das frentes Serenity e Sorelly.
 4. Clique em **Conferir pendentes**.
 
-A Deysiane NÃO vê "Valores por dia e pagamentos" e NÃO libera pagamento.
+A Deysiane NÃO vê a visão "Consolidado" nem os pagamentos por ciclo e NÃO libera pagamento.
 
 ### 3.5 Maria Claudia (RH): fiscalização e liberação
 
@@ -97,9 +97,9 @@ Caminhos: **Produção › Estoque** (só leitura) e **Produção › Fechamento
 3. Maria vê as telas, mas não grava nada no Estoque.
 
 **Conferir e liberar o pagamento (todo ciclo)**
-1. Abra **Fechamento**. Em "Visão", fique em "Conferência e liberação por pessoa".
-2. A tabela mostra todas as colaboradoras: peças produzidas, valor devido, pagamentos anteriores, saldo a pagar, vencimento, conferência, liberação do RH e conferência do Financeiro. Escolha o mês no menu "Mês".
-3. Clique na pessoa para abrir.
+1. Abra **Fechamento**. Em "Visão", use **Consolidado** (todas) ou **Por pessoa**.
+2. Em "Visão", **Consolidado** mostra todas as colaboradoras juntas: totais, quem recebe, vencimentos e totais da produção externa. Escolha o mês no menu "Mês".
+3. Clique na pessoa (ou escolha **Por pessoa** e a pessoa no menu) para abrir: resultados, regra, calendário de pagamento, produção diária, pagamentos anteriores, saldo, conferência e liberação.
 4. Confira o resumo, "como chegou ao valor" e "trabalho realizado". Confira também se não há valor "sem conferência".
 5. Role até o bloco **Liberação para o Financeiro**. Veja o nome, a data de pagamento e o valor.
 6. Clique em **Liberar para o Financeiro (n)**. A situação muda para "Liberado por Maria Claudia".
@@ -112,7 +112,7 @@ Caminhos: **Produção › Estoque** (só leitura) e **Produção › Fechamento
 - **Diverge R$ x**: o sistema marca o dia como pago, mas o pedido no Financeiro continua pendente. Não pague nem libere antes de falar com o Marcus ou o Lucas.
 - O bloco **Vencimentos em aberto** soma, por data, o valor em aberto, o que o RH liberou, o que aguarda o RH e o que diverge.
 
-Para ver o valor por dia e o que já foi pago: em "Visão", escolha **Valores por dia e pagamentos**. Escolha a pessoa e o mês.
+Para ver o que já foi pago e o calendário de pagamento: em "Por pessoa", veja os blocos **Calendário de pagamento** e **Pagamentos anteriores**.
 
 Se a pessoa tem dois nomes (ex.: Amanda de Oliveira e Amanda de Miranda): a conta, o prestador e o Pix valem da Amanda de Miranda Gonçalves. Libere uma vez só.
 

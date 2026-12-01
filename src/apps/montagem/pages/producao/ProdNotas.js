@@ -57,7 +57,8 @@ function AbaProdNotas(props){
   // FILTROS DAS NOTAS (Marcus, 01/12/2026): mês, pessoa e tipo de movimentação. O histórico não muda: a Amanda aparece com um nome só (Oliveira e Miranda são a mesma pessoa), a nota guarda o nome original.
   var cap = function(t){ return t ? t.charAt(0).toUpperCase()+t.slice(1) : t; };
   var mesesN = notas.map(function(r){ return r.mes; }).filter(function(v, i, a){ return a.indexOf(v)===i; }).sort().reverse(), pessoasN = notas.map(function(r){ return r.func; }).filter(function(v, i, a){ return a.indexOf(v)===i; }).sort();
-  var fM = mesesN.indexOf(sFM[0])>=0 ? sFM[0] : "todos", fP = pessoasN.indexOf(sFP[0])>=0 ? sFP[0] : "todas", fT = sFT[0];
+  var fora = props && props.filtros;   // 02/12/2026: a barra de filtros da tela Estoque manda mês, pessoa e movimentação; aí a tabela não repete os filtros
+  var fM = fora ? fora.mes : mesesN.indexOf(sFM[0])>=0 ? sFM[0] : "todos", fP = fora ? fora.pessoa : pessoasN.indexOf(sFP[0])>=0 ? sFP[0] : "todas", fT = fora ? fora.tipo : sFT[0];
   var notasVistas = notas.filter(function(r){ return (fM==="todos" || r.mes===fM) && (fP==="todas" || r.func===fP) && (fT==="todos" || r.tipo===fT); });
   var copiar = function(n){ var t = textoNota(n); try{ navigator.clipboard.writeText(t).then(function(){ sCop[1](n.numero); setTimeout(function(){ sCop[1](""); }, 2500); }); }catch(er){ window.prompt("Copie a nota:", t); } };
   var colsNotas = [{k:"numero", t:"Nota", w:"6rem"}, {k:"tipo", t:"Tipo", w:"7rem"}, {k:"dia", t:"Data", w:"7rem"}, {k:"func", t:"Pessoa", w:"10rem"}, {k:"resp", t:"Responsável", w:"7rem"}, {k:"resumo", t:"Resumo", w:"22rem"}, {k:"itens", t:"Códigos"},
@@ -85,10 +86,10 @@ function AbaProdNotas(props){
         e(BtFaixa,{onClick:function(){ add(sDev, dev, linhaDev); }}, "+ Linha"), e(BtFaixa,{onClick:devolver}, "Registrar devolução")),
       e(TabelaPlanilha,{key:"tdev"+dev.linhas.length, fina:true, cols:colsDev, linhas:linhasDev, chave:"id", grade:true, semFiltro:true, semContagem:true, semLimpar:true, totalRodape:rodDev}))),
     e(BlocoPainel,{key:"notas", titulo:"Notas registradas", dir:notasVistas.length+(notasVistas.length===1 ? " nota" : " notas"), compacto:true},
-      e(FaixaAzul,null,
+      fora ? null : e(FaixaAzul,null,
         e("label",{className:"flex items-center gap-2 text-[11px] font-semibold text-white"}, "Mês", e(MenuFaixa,{aria:"Mês das notas", valor:fM, larg:"w-40", grupos:[{t:"", itens:[["todos", "Todos os meses"]].concat(mesesN.map(function(m){ return [m, cap(nomeMes(Number(m.slice(0, 4)), Number(m.slice(5, 7))))]; }))}], onChange:function(v){ sFM[1](v); }})),
         e("label",{className:"flex items-center gap-2 text-[11px] font-semibold text-white"}, "Pessoa", e(MenuFaixa,{aria:"Pessoa das notas", valor:fP, larg:"w-48", grupos:[{t:"", itens:[["todas", "Todas as pessoas"]].concat(pessoasN.map(function(n){ return [n, n]; }))}], onChange:function(v){ sFP[1](v); }})),
         e("label",{className:"flex items-center gap-2 text-[11px] font-semibold text-white"}, "Movimentação", e(MenuFaixa,{aria:"Tipo de movimentação", valor:fT, larg:"w-40", grupos:[{t:"", itens:[["todos", "Saída e devolução"], ["Saída", "Saída"], ["Devolução", "Devolução"]]}], onChange:function(v){ sFT[1](v); }}))),
-      e(TabelaPlanilha,{key:"tnotas", fina:true, cols:colsNotas, linhas:notasVistas, chave:"id", grade:true, semContagem:true, semLimpar:true, vazio:"Nenhuma nota registrada ainda."})));
+      e(TabelaPlanilha,{key:"tnotas", fina:true, semFiltro:!!fora, cols:colsNotas, linhas:notasVistas, chave:"id", grade:true, semContagem:true, semLimpar:true, vazio:"Nenhuma nota registrada ainda."})));
 }
 export { AbaProdNotas };

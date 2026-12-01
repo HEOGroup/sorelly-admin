@@ -14,9 +14,9 @@ var cap = function(t){ return t ? t.charAt(0).toUpperCase()+t.slice(1) : t; };
 var n0 = function(v){ return formatarInteiro(v); };
 
 function AbaProdPagamentoProducao(props){
-  var x = usePr(), pr = x.pr, hoje = hojeSP(), sP = useState("e|Davila Aline"), sM = useState(hoje.slice(0, 7));
+  var x = usePr(), pr = x.pr, hoje = hojeSP(), sP = useState(props && props.soTotal ? "t|"+props.soTotal : "e|Davila Aline"), sM = useState(hoje.slice(0, 7));   // props.soTotal ("ext" ou "int") e props.mes: o Fechamento (visão Consolidado) mostra só os totais do grupo, sem a barra
   if(!x.admin && !x.leitura) return e(Raiz,null, e(BlocoPainel,{titulo:"Fechamento", compacto:true}, e(Aviso,null, "Somente a diretoria acessa.")));
-  var externas = listaExternas(pr), mes = sM[0], ym = mes.split("-").map(Number), pm = premiacaoDoMes(pr, ym[0], ym[1]);
+  var externas = listaExternas(pr), mes = (props && props.mes) || sM[0], ym = mes.split("-").map(Number), pm = premiacaoDoMes(pr, ym[0], ym[1]);
   var internas = (pr.funcionarias || []).filter(function(f){ return f.ativa; }).sort(function(x1, x2){ return x1.posicao-x2.posicao; }).map(function(f){ return f.nome; }).filter(function(n){ return !ehExterna(n); });   // as funcionárias internas ativas do Cadastro (sem a Dávila, a Leci e o Didi, que só têm produção externa) (não os nomes soltos dos lançamentos); quem também faz produção externa (Crisbele...) aparece nos dois grupos
   // a chave tem o grupo na frente porque a mesma pessoa pode estar nos dois; "t|" = visão do TOTAL de todas (Marcus, 24/11/2026: "coloca também por total")
   var grupos = [{t:"Total", itens:[["t|ext", "Total · Produção externa"], ["t|int", "Total · Internas"]]}, {t:"Produção externa", itens:externas.map(function(n){ return ["e|"+n, n]; })}, internas.length>0 && {t:"Internas", itens:internas.map(function(n){ return ["i|"+n, n]; })}].filter(Boolean);
@@ -60,7 +60,7 @@ function AbaProdPagamentoProducao(props){
     }
     var somaT = function(ls, k){ return ls.reduce(function(t, r){ return t+(Number(r[k]) || 0); }, 0); };
     var rodapeT = function(ls){ return colsT.map(function(c, i){ return i===0 ? "TOTAL · "+ls.length : c.k==="pecas" || c.k==="comEla" ? formatarInteiro(somaT(ls, c.k)) : c.fmt ? formatarReais(somaT(ls, c.k)) : ""; }); };
-    return emCasca(props && props.semRaiz, MIUDA, barra,
+    return emCasca(props && props.semRaiz, MIUDA, props && props.semBarra ? null : barra,
       e(BlocoPainel,{titulo:ehExtT ? "Total da produção externa" : "Total das internas", compacto:true},
         e(TabelaPlanilha,{key:"tt"+func+mes, fina:true, cols:colsT, linhas:linhasT, chave:"id", grade:true, semContagem:true, semLimpar:true, totalRodape:rodapeT, vazio:"Nenhuma produção neste mês."})));
   }
