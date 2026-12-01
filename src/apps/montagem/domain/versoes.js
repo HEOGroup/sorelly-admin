@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.351", data:"2026-12-02", titulo:"Direcionar: Status muda para Confirmado", itens:[
+  {tipo:"correção", area:"Financeiro › Direcionar", txt:"Depois do Confirmar, a coluna Status e a linha fechada passam de Direcionado para Confirmado."}]},
  {v:"0.21.350", data:"2026-12-02", titulo:"Direcionar: botão Confirmar em todo pagamento direcionado", itens:[
   {tipo:"melhoria", area:"Financeiro › Direcionar", txt:"Todo pagamento direcionado e ainda não conferido tem o botão Confirmar, com ou sem comprovante. O Desfazer continua para voltar a situação."}]},
  {v:"0.21.349", data:"2026-12-02", titulo:"Direcionar: Conferir fecha também a diferença do brinde", itens:[

@@ -698,7 +698,7 @@ function AbaDirecionarReal(){
       var sv = function(t){ return t==="—" || t==null ? "" : t; };
       var DIR_ = function(v){ return e("span",{className:"block text-right tabular-nums"}, v===0 || v==null || v==="" ? "" : BKC(v)); };   // valores alinhados à direita
       var COLS_PAG = [{k:"dh", t:"Data e hora"}, {k:"solic", t:"Solicitou"}, {k:"forma", t:"Modalidade"}, {k:"conta", t:"Conta"}, {k:"valor", t:"Valor solicitado", render:DIR_}, {k:"dirv", t:"Valor direcionado", render:DIR_},
-        {k:"stt", t:"Status", render:function(v){ return e("span",{className:"font-semibold", style:{color:COR_STAT[v]}}, STAT[v]); }}, {k:"quem", t:"Direcionou"},
+        {k:"stt", t:"Status", render:function(v, l){ return e("span",{className:"font-semibold", style:{color:COR_STAT[v]}}, v==="direcionado" && l && l.sit==="Conferido" ? "Confirmado" : STAT[v]); }}, {k:"quem", t:"Direcionou"},
         {k:"sit", t:"Situação", render:function(v){ return e("span",{className:"font-semibold", style:{color:COR_SIT[v]}}, v); }}, {k:"resp", t:"Responsável"},
         {k:"comp", t:"Comprovante", render:function(v, l){ return v ? e("button",{type:"button", onClick:function(ev){ ev.stopPropagation(); setVerComp({nome:l.nome, lista:compsDe(l.x)}); }, className:BTN_CLARO}, compsDe(l.x).length>1 ? "Abrir comprovantes ("+compsDe(l.x).length+")" : "Abrir comprovante") : ""; }},
         {k:"acao", t:"Ações", render:function(v, l){ return e("span",{className:"inline-flex items-center justify-center gap-1"},
@@ -711,9 +711,9 @@ function AbaDirecionarReal(){
       var linhasPag = function(q){ return q.pags.map(function(r){ return {id:r.id, dh:r.data+(r.hora && r.hora!=="—" ? " "+r.hora : ""), solic:solicDe(r.x), forma:r.forma, conta:sv(r.conta), valor:r.vn, dirv:r.dirv, stt:r.stt, quem:sv(r.quem), sit:r.sit==="—" ? "" : r.sit, resp:sv(r.com), comp:r.comp==="Ver", conf:r.conf, reabre:r.reabre, nome:r.rev, x:r.x}; }); };
       var tabPag = function(q){ return e(TabelaPlanilha, Object.assign({}, TPN, {cols:COLS_PAG, linhas:linhasPag(q), chave:"id", semFiltro:true, limite:500})); };
       // linha fechada: revendedora, quem pediu, horário, cada forma com o seu valor (Pix e link aparecem os dois), total pedido e situação
-      var linhasRev = reps.map(function(q){ var porF = {}, ordF = [], cont = {fila:0, agendamento:0, direcionado:0};
-        q.pags.forEach(function(r){ if(!(r.fg in porF)){ porF[r.fg] = 0; ordF.push(r.fg); } porF[r.fg] = r2(porF[r.fg]+r.vn); cont[r.stt]++; });
-        var sit = q.pags.length===1 ? STAT[q.pags[0].stt] : [cont.fila ? cont.fila+" na fila" : "", cont.agendamento ? cont.agendamento+" encaminhado"+(cont.agendamento>1 ? "s" : "") : "", cont.direcionado ? cont.direcionado+" direcionado"+(cont.direcionado>1 ? "s" : "") : ""].filter(Boolean).join(" · ");
+      var linhasRev = reps.map(function(q){ var porF = {}, ordF = [], cont = {fila:0, agendamento:0, direcionado:0, confirmado:0};
+        q.pags.forEach(function(r){ if(!(r.fg in porF)){ porF[r.fg] = 0; ordF.push(r.fg); } porF[r.fg] = r2(porF[r.fg]+r.vn); if(r.stt==="direcionado" && r.sit==="Conferido") cont.confirmado++; else cont[r.stt]++; });
+        var sit = q.pags.length===1 ? (q.pags[0].stt==="direcionado" && q.pags[0].sit==="Conferido" ? "Confirmado" : STAT[q.pags[0].stt]) : [cont.fila ? cont.fila+" na fila" : "", cont.agendamento ? cont.agendamento+" encaminhado"+(cont.agendamento>1 ? "s" : "") : "", cont.direcionado ? cont.direcionado+" direcionado"+(cont.direcionado>1 ? "s" : "") : "", cont.confirmado ? cont.confirmado+" confirmado"+(cont.confirmado>1 ? "s" : "") : ""].filter(Boolean).join(" · ");
         return {rid:q.rid, rev:nomePropio(q.nome), solic:unicos(q.pags.map(function(r){ return solicDe(r.x); }).reverse()), hora:(perSol==="hoje" ? "" : dtx(q.ts)+" ")+hm(q.ts), forma:ordF.map(function(f){ return f+" "+BKC(porF[f]); }).join(" + "), total:q.total, sit:sit, cor:cont.fila ? COR_STAT.fila : cont.agendamento ? COR_STAT.agendamento : COR_STAT.direcionado, q:q}; });
       var COLS_REV = [{k:"rev", t:"Revendedora"}, {k:"solic", t:"Solicitou"}, {k:"hora", t:"Horário"}, {k:"forma", t:"Forma de pagamento"}, {k:"total", t:"Total solicitado", render:DIR_},
         {k:"sit", t:"Situação", render:function(v, l){ return e("span",{className:"font-semibold", style:{color:l.cor}}, v); }}];
