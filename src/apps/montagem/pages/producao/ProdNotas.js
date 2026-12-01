@@ -54,7 +54,7 @@ function AbaProdNotas(props){
   var notas = (x.pr.notas || []).slice().sort(function(a, b){ return a.dia<b.dia ? 1 : a.dia>b.dia ? -1 : b.id-a.id; }).map(function(n){
     return {id:String(n.id), n:n, numero:n.numero, tipo:n.tipo==="envio" ? "Saída" : "Devolução", dia:formatarDia(n.dia), mes:String(n.dia).slice(0, 7), func:pessoaDaProducao(n.func), resp:String(n.resp||"").split(" (")[0], resumo:n.tipo==="envio" ? n0(n.total)+" peças enviadas" : n0(n.produzidas)+" produzidas · "+n0(n.semProduzir)+" sem produzir · "+n0(n.defeito)+" com defeito", itens:(n.itens||[]).map(function(i){ return i.codigo; }).join(", ")};
   });
-  // FILTROS DAS NOTAS (Marcus, 01/12/2026): mês, pessoa e tipo de movimentação. O histórico não muda: a Amanda aparece com um nome só (Oliveira e Miranda são a mesma pessoa), a nota guarda o nome original.
+  // FILTROS DAS NOTAS (Marcus, 01/12/2026): mês, pessoa e tipo de movimentação. O histórico não muda: Amanda Gonçalves aparece como Amanda de Miranda; Amanda de Oliveira é outra pessoa, a nota guarda o nome original.
   var cap = function(t){ return t ? t.charAt(0).toUpperCase()+t.slice(1) : t; };
   var mesesN = notas.map(function(r){ return r.mes; }).filter(function(v, i, a){ return a.indexOf(v)===i; }).sort().reverse(), pessoasN = notas.map(function(r){ return r.func; }).filter(function(v, i, a){ return a.indexOf(v)===i; }).sort();
   var fora = props && props.filtros;   // 02/12/2026: a barra de filtros da tela Estoque manda mês, pessoa e movimentação; aí a tabela não repete os filtros

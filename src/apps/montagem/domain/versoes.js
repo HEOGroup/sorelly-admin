@@ -3,6 +3,10 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.345", data:"2026-12-02", titulo:"Produção: Amanda de Miranda e Amanda de Oliveira são duas pessoas", itens:[
+  {tipo:"correção", area:"Produção › Fechamento", txt:"A união das duas Amandas (01/12) estava errada. Agora cada uma tem a sua linha, o seu cadastro e o seu pagamento: Amanda de Miranda Gonçalves (787 peças, R$ 354,15) e Amanda de Oliveira Silva (666 peças, R$ 299,70). Só o nome Amanda Gonçalves continua sendo a Amanda de Miranda."},
+  {tipo:"correção", area:"Financeiro › Negociações", txt:"O pedido de R$ 299,70 da Amanda de Oliveira estava ligado ao prestador e ao Pix da Amanda de Miranda. Agora tem prestador próprio (Amanda de Oliveira Silva), sem chave Pix até a Diretoria informar a dela."},
+ ]},
  {v:"0.21.344", data:"2026-12-01", titulo:"Representantes & Kits: tela Preferências antigo (a Fila de montagem do admin antigo)", itens:[
   {tipo:"novo", area:"Representantes & Kits › Preferências antigo", txt:"Tela nova com TODAS as revendedoras do app, o resumo das preferências (categorias respondidas, ouro e prata), a data em que ela atualizou e a última montagem, com a situação: A montar, Já montado ou Sem preferências. Busca por revendedora ou cidade e menu de Visão. Clicar na revendedora abre a área de montar (preferências bloco a bloco, Iniciar e Concluir). É a mesma Fila de montagem do admin antigo, para a equipe de montagem deixar de usar o antigo. Abrem: setor Montagem e Diretoria."}
  ]},

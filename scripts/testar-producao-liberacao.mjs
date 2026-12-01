@@ -11,7 +11,7 @@ const lista = () => p.pagamentosDaProducao(pr, "2026-12-06");
 const ray = () => lista().find((x) => x.func === "Rayssa"), leci = () => lista().find((x) => x.func === "Leci Rosa");
 t("sem liberação não vai ao Financeiro", ray().noFinanceiro === false && !ray().liberado);
 t("pedido criado antes da regra TAMBÉM espera a liberação do RH", leci().noFinanceiro === false);
-t("Amanda de Oliveira e Amanda de Miranda são a mesma pessoa", p.pessoaDaProducao("Amanda de Oliveira") === "Amanda de Miranda" && p.pessoaDaProducao("Amanda de Miranda") === "Amanda de Miranda" && p.pessoaDaProducao("Rayssa") === "Rayssa");
+t("Amanda de Oliveira e Amanda de Miranda são DUAS pessoas (02/12/2026); Amanda Gonçalves = Amanda de Miranda", p.pessoaDaProducao("Amanda de Oliveira") === "Amanda de Oliveira" && p.pessoaDaProducao("Amanda Gonçalves") === "Amanda de Miranda" && p.pessoaDaProducao("Amanda de Miranda") === "Amanda de Miranda" && p.pessoaDaProducao("Rayssa") === "Rayssa");
 let r = p.prReduz({ pr }, { op: "pag_liberar", id: ray().id, por: "Maria Claudia", admin: false }); t("RH libera", !!(r.patch && r.patch.pr), r.msg); pr = r.patch.pr;
 t("depois de liberar vai ao Financeiro, com quem liberou", ray().noFinanceiro === true && ray().liberado.por === "Maria Claudia");
 t("valor da obrigação não muda", Math.abs(ray().valor - 30) < 0.005, "valor=" + ray().valor);

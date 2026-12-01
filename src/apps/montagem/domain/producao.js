@@ -29,8 +29,8 @@ var UNIDADES = ["SORELLY", "SERENITY", "CASA"];   // CASA = produção feita em 
 // quem NÃO ganha bônus nem aparece na Premiação (Marcus, 16/11/2026: "Taxa não ganha nada"); só se muda aqui, no código
 // 18/11/2026 (Marcus: "a Dávila está fora do bônus"): ela é da produção externa; mesmo se um dia dela voltar como Sorelly, não entra no bônus. Ela aparece PRIMEIRO na grade da Produção (só para a Diretoria).
 var NOME_LIGIA_DIDI = "Ligia (Didi)";   // 01/12/2026 (Marcus): Lígia e Didi são a MESMA pessoa; este é o nome único. "Didi" e "Ligia" antigos seguem reconhecidos como externa.
-// 01/12/2026 (Marcus): Amanda de Oliveira e Amanda de Miranda são a MESMA funcionária. Nas linhas antigas os dois nomes continuam; para cadastro, Pix e pagamento vale um nome só.
-var PESSOA_UNICA = {"amanda de oliveira":"Amanda de Miranda", "amanda goncalves":"Amanda de Miranda"};
+// 02/12/2026 (Marcus, CORREÇÃO): Amanda de Miranda Gonçalves e Amanda de Oliveira Silva são DUAS funcionárias diferentes (a união de 01/12 estava errada). Só "Amanda Gonçalves" (lançamento de 24/11) é a Amanda de Miranda; Amanda de Oliveira tem cadastro, Pix e pagamento próprios.
+var PESSOA_UNICA = {"amanda goncalves":"Amanda de Miranda"};
 function pessoaDaProducao(nome){ var n = trim(nome), k = n.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); return PESSOA_UNICA[k] || n; }
 var EXTERNAS = {"Davila Aline":1, "Ligia (Didi)":1, "Didi":1, "Ligia":1};   // só fazem produção em casa (Dávila e Didi, tia do Marcus); a Leci é funcionária e só tem as linhas de unidade Externa como casa
 var SEM_BONUS = {'Ingred "Taxa"':1, "Davila Aline":1, "Ligia (Didi)":1, "Didi":1, "Ligia":1};

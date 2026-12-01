@@ -16,7 +16,7 @@ var cap = function(t){ return t ? t.charAt(0).toUpperCase()+t.slice(1) : t; };
 var soma = function(ls, k){ return ls.reduce(function(t, r){ return t+(Number(r[k]) || 0); }, 0); };
 var cor$ = function(v){ return v>0 ? "text-success" : v<0 ? "text-danger" : ""; };
 
-// Amanda de Oliveira e Amanda de Miranda são a MESMA pessoa (Marcus, 01/12/2026): a tela mostra uma linha só; cada frente guarda o nome de origem (`origem`) para as contas e a conferência dos lotes continuarem iguais. O histórico não muda.
+// Amanda Gonçalves e Amanda de Miranda são a mesma pessoa; Amanda de Oliveira é OUTRA funcionária (Marcus, 02/12/2026): a tela mostra uma linha por pessoa; cada frente guarda o nome de origem (`origem`) para as contas e a conferência dos lotes continuarem iguais. O histórico não muda.
 function juntaPessoas(lista){
   var por = {}, ordem = [];
   lista.forEach(function(p){

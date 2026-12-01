@@ -1,4 +1,11 @@
 
+## 02/12/2026 (CORREÇÃO: Amanda de Miranda e Amanda de Oliveira são DUAS funcionárias, v0.21.345)
+- Marcus: Amanda de Miranda Gonçalves e Amanda de Oliveira Silva são pessoas diferentes. A união de 01/12 estava errada.
+- Amanda de Miranda Gonçalves: 787 peças (inclui o lançamento de "Amanda Gonçalves" de 24/11), R$ 354,15 de bônus = R$ 81,00 pago (pedido 190) + R$ 273,15 previsto para 08/12 (pedido 251).
+- Amanda de Oliveira Silva: 666 peças, R$ 299,70 de bônus (pedido 255, 08/12). O pedido estava ligado ao prestador e ao Pix da Amanda de Miranda: religado ao prestador novo (id 46, sem chave Pix). **Falta informar a chave Pix dela** antes de pagar; pagar sem isso não pode.
+- Código: `PESSOA_UNICA` em `domain/producao.js` agora só tem "amanda goncalves" → Amanda de Miranda. Teste: `scripts/testar-producao-liberacao.mjs`.
+- Substitui todo texto de 01/12 que dizia "Oliveira = Miranda".
+
 ## 30/11/2026 (Regra de dezembro e tela compacta, v0.21.287)
 - Externa: Dávila e Didi R$ 0,45; todas as outras R$ 0,30 para entrega de 01/12/2026 em diante. Entregue até 30/11 fica em R$ 0,45.
 - Entrega de 01/12 a 20/12/2026: um pagamento por pessoa, até 29/12/2026. Ciclo de 24/11 a 30/11 segue na quinta 03/12.
@@ -51,7 +58,7 @@
 
 ## 01/12/2026 (noite 2) — ajustes finais (v0.21.295)
 
-- **Amanda de Oliveira = Amanda de Miranda (Marcus).** Um nome só para cadastro, Pix e pagamento: `pessoaDaProducao` em `domain/producao.js` (campo `pessoa` em cada pagamento). Linhas, notas e dias antigos ficam com o nome de origem (não se renomeou dado). Prestador de Negociações: o da Amanda de Miranda (id 14). Removidos os cadastros que eu tinha criado para a Amanda de Oliveira (prestador 34 e destino do Direcionar; sem pedido pago, sem histórico). Pedido 255 (R$ 299,70) passou para o prestador 14: Amanda tem R$ 572,85 em aberto em 08/12 (273,15 + 299,70). Conta de acesso: a dela é a de Amanda de Miranda Gonçalves (perfil ADMIN); recebeu `producao_envio`. Há dois cadastros no RH (Amanda de Oliveira Silva e Amanda de Miranda Gonçalves): o RH decide qual fica.
+- **Amanda de Oliveira = Amanda de Miranda (Marcus).** [SUBSTITUÍDO em 02/12/2026: são DUAS funcionárias diferentes] Um nome só para cadastro, Pix e pagamento: `pessoaDaProducao` em `domain/producao.js` (campo `pessoa` em cada pagamento). Linhas, notas e dias antigos ficam com o nome de origem (não se renomeou dado). Prestador de Negociações: o da Amanda de Miranda (id 14). Removidos os cadastros que eu tinha criado para a Amanda de Oliveira (prestador 34 e destino do Direcionar; sem pedido pago, sem histórico). Pedido 255 (R$ 299,70) passou para o prestador 14: Amanda tem R$ 572,85 em aberto em 08/12 (273,15 + 299,70). Conta de acesso: a dela é a de Amanda de Miranda Gonçalves (perfil ADMIN); recebeu `producao_envio`. Há dois cadastros no RH (Amanda de Oliveira Silva e Amanda de Miranda Gonçalves): o RH decide qual fica.
 - **Vencimentos 08/12.** Os sete pedidos novos (Agatha, Amanda de Oliveira, Deysiane, Graziella, Ligia (Didi), Maria Claudia, Rayssa) e as contas a pagar deles passaram de 03/12 para 08/12/2026. Total em aberto em Negociações: R$ 5.350,65.
 - **Liberação do RH obrigatória para TODOS**, inclusive pedidos criados antes da regra: `noFinanceiro` agora só vale com `pr.liberados[id]`. Sem liberação o valor não aparece no Direcionar. Retirar a liberação vale sempre (só esconde do Direcionar; o pedido em Negociações não é mexido). Nenhum pagamento foi liberado ainda: a Maria Claudia libera em Fechamento por pessoa.
 - **Lançamento da produção** (`ProdEditorDia.js`): layout reorganizado, só visual; salvamento automático igual.

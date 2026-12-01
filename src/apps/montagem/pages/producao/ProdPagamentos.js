@@ -63,7 +63,7 @@ function AbaProdPagamentos(props){
   if(!x.admin && !x.leitura) return casca(props && props.semRaiz, e(BlocoPainel,{titulo:"Pagamentos da produção", compacto:true}, e(Aviso,null, "Somente a diretoria acessa.")));
   var lista = pagamentosDaProducao(x.pr, hoje).filter(function(q){ return !(props && props.func) || String(q.func).trim().toLowerCase()===String(props.func).trim().toLowerCase(); }).filter(function(q){ return !(props && props.modo) || (props.modo==="int") === (q.tipo==="Produção interna"); });   // uma pessoa por vez; modo ext = só produção externa, int = só o pagamento das internas (quem faz as duas, como a Crisbele, não mistura)
   // prestador do Financeiro com o mesmo nome (todas as palavras do nome da produção estão no nome do cadastro)
-  var prestadorDe = function(nome){ return ((cf.pf && cf.pf.fornecedores) || []).filter(function(f){ return f.tipo==="prestador" && mesmaPessoa(pessoaDaProducao(nome), f.nome); })[0] || null; };   // Amanda de Oliveira = Amanda de Miranda (01/12/2026): um prestador só
+  var prestadorDe = function(nome){ return ((cf.pf && cf.pf.fornecedores) || []).filter(function(f){ return f.tipo==="prestador" && mesmaPessoa(pessoaDaProducao(nome), f.nome); })[0] || null; };   // Amanda de Oliveira e Amanda de Miranda são DUAS pessoas, cada uma com seu prestador (02/12/2026)
 
   // CONTA A PAGAR (Marcus, 17/11/2026: "sempre sobe no Contas a pagar e na aba de fornecedores, igual dos outros"): cada envio vira uma conta a pagar na quarta (natureza 3.01.01.19 Freelancer, Folha e pessoal); marcar pago dá a baixa nela
   var idConta = function(p, n){ return "prod-"+p.id+(n===2 ? "-2" : ""); };   // n===2: conta do pedido complementar (ciclo com pedido já pago e dias novos, 30/11/2026)
