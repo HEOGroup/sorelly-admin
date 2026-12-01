@@ -113,6 +113,25 @@ function prestadoresProducaoPf(pf, cp, todos){
   });
   return out.sort(function(a, b){ return (a.ate||"9999").localeCompare(b.ate||"9999") || b.saldo-a.saldo; });
 }
+// PRESTADORES DE SERVIÇO NA ABA PAGAMENTOS DO DIRECIONAR (Lucas, 01/12/2026: "não aparece todos com conta em aberto para dezembro"): os prestadores que NÃO são da Produção externa
+// (segurança, serviço pontual, outros) entram com uma linha por data de pagamento (janela), com o que falta. Mesmo período dos fornecedores: mês atual e 3 meses antes.
+// janela = chave da data, para o Pix abater essa data (Higor tem 06/12 e 20/12). Destino PRESTADOR achado pelo nome (destinoDoPrestador; sem ele, pelo primeiro nome).
+function prestadoresServicoPf(pf, cp, todos){
+  if(!pf || !pf.fornecedores || !pf.pedidos) return [];
+  var atual = mesAtual(), desde = mesMais(atual, -3), out = [];
+  pf.fornecedores.forEach(function(f){
+    if(!ehPrestador(f) || f.cat==="Produção externa") return;
+    var d = destinoDoPrestador(cp, f.nome), pri = normNome(f.nome).split(" ")[0];
+    if(!d && cp && cp.destinos) d = cp.destinos.filter(function(z){ return z.ativo && z.tipo==="PRESTADOR" && normNome(z.nome).split(" ")[0]===pri; })[0] || null;
+    janelasDoForn(pf, f.id).forEach(function(j){
+      if(j.mes>atual || j.mes<desde) return;
+      var pago = Math.min(pagoJanela(pf, j.chave), j.total), falta = Math.round(Math.max(0, j.total-pago)*100)/100;
+      if(!(falta>0.005) && !(todos && j.mes===atual)) return;
+      out.push({id:"ps"+f.id+"-"+j.limite, nome:f.nome, aPagar:j.total, pago:pago, saldo:falta, ate:j.limite, obs:"", destinoId:d ? d.id : "", pontual:false, janela:j.chave, prestador:true});
+    });
+  });
+  return out.sort(function(a, b){ return (a.ate||"9999").localeCompare(b.ate||"9999") || b.saldo-a.saldo; });
+}
 // Devedores (24/10/2026): quem mais recebe da Sorelly no mês e ainda falta pagar — prestadores pequenos e sócios. Mesma planilha, linhas que não são fornecedor de peça.
 function devedoresDoMes(cp){
   trazer(); if(!LOCAL) return [];
@@ -152,4 +171,4 @@ function limiteFornecedor(hoje){
   var h = hoje || hojeSP(), a = h.split("-").map(Number), fim = a[0]+"-"+String(a[1]).padStart(2, "0")+"-"+String(new Date(a[0], a[1], 0).getDate()).padStart(2, "0"), mais = addDias(h, DIAS_FORN);
   return mais>fim ? mais : fim;
 }
-export { adiantaveisPf, DIAS_FORN, hojeSP, limiteFornecedor, nomeJanela, prestadoresProducaoPf, definirPfMes, devedoresDoMes, fornecedoresDoMes, fornecedoresDoMesPf, prestadoresAbertosPf, descontoCartao, mesDosDados, geradoEm };
+export { adiantaveisPf, DIAS_FORN, hojeSP, limiteFornecedor, nomeJanela, prestadoresProducaoPf, prestadoresServicoPf, definirPfMes, devedoresDoMes, fornecedoresDoMes, fornecedoresDoMesPf, prestadoresAbertosPf, descontoCartao, mesDosDados, geradoEm };

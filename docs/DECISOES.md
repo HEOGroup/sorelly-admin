@@ -3,6 +3,11 @@
 Uma linha por decisão, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema é como é e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisão nova entra aqui no mesmo dia. O que virou regra de tela também está em `design/PADRAO-VISUAL.md`; regras de negócio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 01/12/2026 — Direcionar: prestadores de serviço na aba Pagamentos, separados dos fornecedores (0.21.342)
+- Pedido do Lucas: "não aparece todos com conta em aberto para dezembro". A aba Pagamentos do seletor de conta não trazia os prestadores fora da Produção externa (15 pagamentos, R$ 25.173,30 em dezembro).
+- Agora entram, uma linha por data de pagamento; o Pix escolhido ali abate essa data (janela).
+- Mesma lista, dois blocos: fornecedores em cima, prestadores (Produção externa e serviço) embaixo, com uma linha "Prestadores" separando.
+
 ## 01/12/2026 — Admin das representantes: rótulos curtos no cartão (0.21.341)
 Marcus (WhatsApp, 16:48): "não precisava colocar aquele texto": rótulos do cartão da revendedora = **Vendas · Acerto · Prev. Dev. · Agendado**, para não quebrar linha. "Vendido no app" virou só "Vendas". Vale no lugar dos rótulos da 0.21.338. Abreviação "Prev. Dev." pedida por ele.
 

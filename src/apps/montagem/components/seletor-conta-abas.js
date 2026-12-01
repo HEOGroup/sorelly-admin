@@ -46,9 +46,13 @@ function SeletorContaAbas(p){
     var COLS = "grid w-full grid-cols-[minmax(0,1fr)_3rem_6rem] items-center border-b border-white/15 text-[11px] leading-tight ";
     var cab = e("div",{key:"cab", className:COLS+"bg-[#1F3358] font-semibold"}, e("span",{className:"px-2 py-px text-left"}, "Fornecedor / prestador"), ["Limite", "Restante"].map(function(t){ return e("span",{key:t, className:"whitespace-nowrap px-2 py-px text-right"}, t); }));
     if(!l.length) return [cab, e("p",{key:"v", className:"px-2 py-1 text-center text-[11px]"}, "Nenhuma obrigação pendente até o fim do mês.")];
-    return [cab].concat(l.map(function(x){ var pode = !!x.destinoId;
-      return e("button",{key:x.id, type:"button", disabled:!pode, title:pode ? "Enviar o Pix para "+x.nome : "Sem destino cadastrado para "+x.nome, onClick:function(){ escolhe(x.destinoId, "", {janela:"", obrigacaoId:x.id, motivo:"Conta a pagar · falta "+p.fmt(x.falta)}); }, className:COLS+"min-h-[18px] "+(pode ? "hover:bg-[#B8862B]/30" : "opacity-50")},
-        e("span",{className:"min-w-0 break-words px-2 py-px text-left"}, x.nome), e("span",{className:"whitespace-nowrap px-2 py-px text-right tabular-nums"}, x.limite || "—"), e("span",{className:"whitespace-nowrap px-2 py-px text-right tabular-nums"}, p.fmt(x.falta))); }));
+    var linhaPag = function(x){ var pode = !!x.destinoId;
+      return e("button",{key:x.id, type:"button", disabled:!pode, title:pode ? "Enviar o Pix para "+x.nome : "Sem destino cadastrado para "+x.nome, onClick:function(){ escolhe(x.destinoId, "", {janela:x.janela || "", obrigacaoId:x.id, motivo:"Conta a pagar · falta "+p.fmt(x.falta)}); }, className:COLS+"min-h-[18px] "+(pode ? "hover:bg-[#B8862B]/30" : "opacity-50")},
+        e("span",{className:"min-w-0 break-words px-2 py-px text-left"}, x.nome), e("span",{className:"whitespace-nowrap px-2 py-px text-right tabular-nums"}, x.limite || "—"), e("span",{className:"whitespace-nowrap px-2 py-px text-right tabular-nums"}, p.fmt(x.falta))); };
+    // Lucas, 01/12/2026: fornecedores em cima, prestadores embaixo, no mesmo lugar, com uma linha separando
+    var forn = l.filter(function(x){ return !x.prestador; }), prest = l.filter(function(x){ return x.prestador; });
+    var divisa = forn.length && prest.length ? [e("div",{key:"div", className:"w-full border-b-2 border-[#B8862B] bg-[#1F3358] px-2 py-px text-left text-[11px] font-semibold leading-tight"}, "Prestadores")] : [];
+    return [cab].concat(forn.map(linhaPag), divisa, prest.map(linhaPag));
   };
   // Contas em escada (Marcus, 01/12/2026): grupo sem valor; o saldo aparece só no destino final. Com busca, a escada abre inteira e fica só o caminho que bate.
   var rotFolha = function(no, trilha){

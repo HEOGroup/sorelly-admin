@@ -3,6 +3,10 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.342", data:"2026-12-01", titulo:"Direcionar: prestadores de serviço na aba Pagamentos", itens:[
+  {tipo:"correção", area:"Financeiro › Direcionar", txt:"A aba Pagamentos da conta do Pix só mostrava fornecedores e a Produção externa. Agora entram também os prestadores de serviço (segurança, serviço pontual, outros), uma linha por data de pagamento, e o Pix abate essa data."},
+  {tipo:"melhoria", area:"Financeiro › Direcionar", txt:"Na aba Pagamentos, fornecedores em cima e prestadores embaixo, com uma linha Prestadores separando."}
+ ]},
  {v:"0.21.341", data:"2026-12-01", titulo:"Admin das representantes: rótulos curtos no cartão da revendedora", itens:[
   {tipo:"melhoria", area:"Admin das representantes › Revendedoras", txt:"Os rótulos do cartão ficaram curtos, para não quebrar linha: Vendas, Acerto, Prev. Dev. e Agendado. \"Vendido no app\" virou só Vendas."}
  ]},
