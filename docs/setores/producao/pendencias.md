@@ -46,6 +46,8 @@ Números e tabelas: `fechamento-novembro-2026.local.md`. Fluxo e regras: `LEIA-M
 - No ar (v0.21.337, commit `768501de`): três telas (Produção, Estoque, Fechamento); Fechamento Geral e Por pessoa em oito blocos. Teste: `node scripts/testar-producao-telas-render.mjs` (17 ok; inclui a trava das três telas).
 - Servidor: a 3000 roda pela pasta oficial `C:Sorellysorelly-oficial`. As linhas antigas acima que citam `sorelly-pub-direcionar` e `sorelly-acertos` como servidor estão superadas.
 - Amanda de Oliveira = Amanda de Miranda (já tem cadastro e Pix; não criar outro cadastro).
-- Pendente (Marcus decide): valores maiores e mais espaço interno nos blocos; trocar ou não os botões de liberação do RH por um envio automático (hoje sem os botões o pagamento fica parado em "Aguardando o RH").
+- A IMPLEMENTAR (não é decisão pendente): encaminhamento automático ao Financeiro depois da liberação do RH. Até ficar pronto, os botões "Liberar para o Financeiro" e "Retirar liberação" continuam na tela.
+- Layout: o Fechamento permanece compacto (decisão do Marcus); não aumentar valores nem espaços internos.
 - Pendente (dados): divergência da Amanda (R$ 273,15 marcado pago na Produção, pedido pendente em 08/12); previsão de 08/12 = R$ 5.350,65.
-- Pendente (RH): Pix da Lígia e código das 4 peças a mais; confirmar a conta "Sandra Krefta".
+- As quatro peças da Lígia permanecem SEMCODIGO (decidido; não investigar de novo).
+- Pendente (RH): Pix da Lígia; confirmar a conta "Sandra Krefta".
