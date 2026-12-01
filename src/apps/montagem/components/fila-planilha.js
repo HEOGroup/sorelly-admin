@@ -26,6 +26,7 @@ import { SEM_KIT, STATUS_LB, TIPO_KIT } from "@/apps/montagem/domain/status";
 import { media3 } from "@/apps/montagem/domain/vendas";
 import { BK, minutos } from "@/apps/montagem/lib/format";
 import { prefDoApp, usePrefsApp } from "@/apps/montagem/lib/prefs-app";
+import { tudoNoBanco } from "@/apps/montagem/lib/sync-modulos";
 import { use } from "@/apps/montagem/state/context";
 import { MONO } from "@/apps/montagem/ui/input";
 import { Relogio, RelogioB } from "@/apps/montagem/ui/relogio";
@@ -40,6 +41,7 @@ function Bt(p){
   return e("button",{type:"button", onClick:p.onClick, disabled:p.off, title:p.titulo, "aria-label":p.rotulo, className:(p.estreito ? BTN.replace("min-w-16", "w-[18px] min-w-0").replace("px-2.5", "px-0") : BTN)+(p.principal ? "border-white bg-[var(--bloco-titulo)] hover:brightness-125" : "border-white/60 bg-transparent")}, p.children);
 }
 var vazio = e("span",null,"—");
+var POS_LISTA = 0;   // rolagem da tabela, guardada fora do componente: sobrevive a abrir e fechar a tela da montagem
 // "15:00" vira 15h e "15:30" vira 15h30 (Marcus, 24/11/2026: horário nunca quebra)
 function horaCurta(v){ var m = /^(\d{1,2}):(\d{2})$/.exec(String(v||"")); return m ? (+m[1])+"h"+(m[2]==="00" ? "" : m[2]) : String(v||"—"); }
 // chave do grupo de uma listagem: dia | horário | representante | id (a tabela ordena os grupos pela chave, então saem em ordem de data e de horário)
@@ -51,24 +53,72 @@ function andamentoCond(k){
   return {total:nums.length, feitas:feitas, faltas:faltas, fase:fase};
 }
 
-// FICHA do kit: abre ao clicar na revendedora. Mesmo desenho das fichas do Contas a pagar e das Condicionais: overlay, janela com barra azul, faixa de células, faixas de largura inteira e rodapé.
+// data e hora curtas ("22/10 · 08:42") de um carimbo (número ou texto ISO); "HH:MM" já vem pronto; vazio = ""
+function dataHora(v){
+  if(v===null || v===undefined || v==="" || v===false) return "";
+  if(typeof v==="string" && /^\d{1,2}:\d{2}$/.test(v)) return v;
+  var t = typeof v==="number" ? v : Date.parse(v); if(!isFinite(t)) return "";
+  var d0 = new Date(t), z = function(n){ return String(n).padStart(2, "0"); };
+  return z(d0.getDate())+"/"+z(d0.getMonth()+1)+" · "+z(d0.getHours())+":"+z(d0.getMinutes());
+}
+// LINHA DO TEMPO do kit (01/12/2026, Marcus): uma etapa por linha, na ordem do processo. {rot, feito, quando}. Etapa feita sem horário gravado = "Sem horário"; etapa que ainda não veio = "Pendente".
+// Só existem no kit: criação, liberação das condicionais, fim da bipagem, retirada e acerto. Devolução, bipagem do retorno e faturamento não são gravadas no kit: ficam "Pendente" até existir o registro.
+function etapasDoKit(k){
+  var st = k.status, c = k.cond || {};
+  var depois = function(lista){ return lista.indexOf(st)>=0; };
+  return [
+    {rot:"Solicitado na listagem", feito:true, quando:dataHora(k.criadoEm)},
+    {rot:"Condicionais confirmadas", feito:!!c.liberadoEm || !depois(["semvalor", "precond"]), quando:dataHora(c.liberadoEm)},
+    {rot:"Kit bipado para saída", feito:!!k.fimB || depois(["bipado", "retirado", "acertado"]), quando:dataHora(k.fimB)},
+    {rot:"Representante retirou na empresa", feito:!!k.retEm || depois(["retirado", "acertado"]), quando:dataHora(k.retEm)},
+    {rot:"Acerto feito pela representante", feito:!!k.acertadoEm || st==="acertado", quando:dataHora(k.acertadoEm)},
+    {rot:"Kit devolvido à empresa", feito:!!k.devolvidoEm, quando:dataHora(k.devolvidoEm)},
+    {rot:"Retorno bipado", feito:!!k.retornoBipadoEm, quando:dataHora(k.retornoBipadoEm)},
+    {rot:"Faturado", feito:!!k.faturadoEm, quando:dataHora(k.faturadoEm)}];
+}
+
+// FICHA do kit (01/12/2026, Marcus): card no centro, no estilo da ficha do Consolidado. Topo: nome, kit, etapa atual e o botão da próxima ação (abre o fluxo que já existe).
+// Esquerda: dados em tabelas (representante, atendimento, últimas vendas, média, venda do app). Direita: linha do tempo do kit. Abaixo: andamento, condicionais, finalizar bipagem (supervisão) e Ações.
 function FichaKit(p){
   var s = p.s, d = p.d, k = p.k, l = p.l, sup = p.sup, lista = p.lista, papel = sup ? "sup" : p.euBip ? "b" : "m";
   var idx = lista.findIndex(function(x){ return x.k.id===k.id; }), ant = idx>0 ? lista[idx-1] : null, prox = idx>=0 && idx<lista.length-1 ? lista[idx+1] : null;
   var tipo = TIPO_KIT[k.tipoKit] || TIPO_KIT.acerto_kit, semKit = !!SEM_KIT[k.tipoKit], sit = k.pausadoEm ? "Pausado" : STATUS_LB[k.status];
-  var cel = function(rot, valor){ return e("div",{key:rot, className:"min-w-0 border-b border-r border-border px-3 py-1 text-center"}, e("p",{className:"text-[10px] font-medium"}, rot), e("div",{className:"text-[10px] font-semibold"}, valor)); };
-  var celulas = [cel("Revendedora", k.rev), cel("Representante", l.rep), cel("Listagem", tituloAba(String(l.data||"sem-data").slice(0, 10))+" · "+l.horario+(l.viagem ? " · viagem para "+l.destino : "")), cel("Tipo", tipo[1]),
-    cel("Situação", e("span",{className:k.pausadoEm ? "text-white" : (COR_SIT[k.status] || "")}, sit)), cel("Montadora", k.montId ? nomeDe(k.montId) : "—"), cel("Bipadora", k.bipId ? nomeDe(k.bipId) : "—"), cel("Horário do atendimento", k.horaAtend || "—")];
-  if(sup && !semKit) celulas = celulas.concat([cel("Valor do kit", e(KitValor,{k:k, ro:false, key:k.id+":"+k.valor+":"+k.status})), cel("Média das vendas", k.vendas && k.vendas.length ? BK(media3(k.vendas)) : "Sem vendas")]);
-  var ev = eventosDoKit(s, k, sup), nums = condNums(k), novas = condNovas(k);
-  var faixa = function(t){ return e("p",{className:"border-b border-t border-border px-3 py-1 text-center text-[10px] font-semibold"}, t); };
-  var linha = function(a, b, i){ return e("div",{key:i, className:"grid grid-cols-[9rem_1fr] border-b border-border text-[10px]"}, e("div",{className:"border-r border-border px-3 py-1 font-semibold"}, a), e("div",{className:"px-3 py-1"}, b)); };
+  var et = p.etapa({k:k, l:l}), temAcao = !!et.fn;
+  var rotAcao = k.status==="precond" ? "Conferir condicionais" : String(et.txt).replace(/\s*›$/, "");
+  var dia = tituloAba(String(l.data||"sem-data").slice(0, 10));
+  var nums = condNums(k), novas = condNovas(k), ev = eventosDoKit(s, k, sup);
+  var linha = function(a, b, cor){ return e("div",{key:a, className:"flex items-center justify-between gap-3 border-b border-white/15 px-3 py-1 text-[10px]"}, e("span",{className:"font-normal opacity-80"}, a), e("span",{className:"font-semibold "+(cor || "")}, b)); };
+  var titulo = function(t){ return e("p",{className:"px-3 pb-0.5 pt-2 text-[10px] font-semibold"}, t); };
+  var daDev = !!(k.cond && k.cond.valorBuscaEm), vs = k.vendas || [];
+  var ROT_V = daDev ? ["Venda mais recente", "Venda anterior", "Venda mais antiga"] : ["Mês atual (app)", "Mês anterior", "2 meses atrás"];
+  var vApp = typeof k.vendeuMes==="number" && k.vendeuMes>0 ? k.vendeuMes : (!daDev && vs.length && vs[0]>0 ? vs[0] : null);
+  var esquerda = [titulo("Dados da revendedora"),
+    linha("Cadastro", k.codRev || "—"), linha("Representante", l.rep), linha("Listagem", dia+" · "+horaCurta(l.horario)+(l.viagem ? " · viagem para "+l.destino : "")), linha("Tipo", tipo[1]),
+    linha("Atendimento agendado", k.horaAtend ? dia.replace(/ ·.*$/, "")+" · "+horaCurta(k.horaAtend) : "—"),
+    linha("Montadora", k.montId ? nomeDe(k.montId) : "—"), linha("Bipadora", k.bipId ? nomeDe(k.bipId) : "—"),
+    linha("Tempo de montagem", k.status==="montando" ? e(Relogio,{k:k, curto:true, className:"font-semibold text-primary"}) : (tempoFim(k.tempoM, k.fimM) || "—")),
+    linha("Tempo de bipagem", k.status==="bipando" ? e(RelogioB,{desde:k.iniB, curto:true, className:"font-semibold text-primary"}) : (k.fimB ? tempoFim(k.fimB-k.iniB, k.fimB) : "—"))];
+  if(sup && !semKit) esquerda = esquerda.concat([titulo("Últimas vendas"),
+    vs.length ? vs.map(function(v, i){ return linha(ROT_V[i] || "Venda "+(i+1), BK(v)); }) : linha("Vendas", "Sem vendas"),
+    linha("Média das vendas", vs.length ? BK(media3(vs)) : "Sem vendas"), linha("Venda do app · ciclo atual", vApp!==null ? BK(vApp) : "Sem venda no app"),
+    linha("Valor do kit", e(KitValor,{k:k, ro:false, key:k.id+":"+k.valor+":"+k.status}))]);
+  var direita = [titulo("Linha do tempo · "+tipo[1])].concat(etapasDoKit(k).map(function(x, i, todas){
+    var ultimo = i===todas.length-1;
+    return e("div",{key:x.rot, className:"relative flex items-center gap-3 px-3 py-1.5 text-[10px]"},
+      !ultimo && e("span",{"aria-hidden":"true", className:"absolute left-[18px] top-[18px] h-full w-px bg-success/70"}),
+      e("span",{"aria-hidden":"true", className:"relative z-[1] h-[7px] w-[7px] shrink-0 rounded-full border "+(x.feito ? "border-success bg-success" : "border-white/60 bg-transparent")}),
+      e("span",{className:"flex-1 font-semibold"+(x.feito ? "" : " opacity-60")}, x.rot),
+      e("span",{className:MONO+" "+(x.feito ? "" : "opacity-60")}, x.feito ? (x.quando || "Sem horário") : "Pendente"));
+  }));
+  var botaoAcao = temAcao ? e(Bt,{principal:true, titulo:"Abrir o fluxo deste kit", onClick:function(){ if(et.dentro){ var alvo = document.getElementById("fin-"+k.id); if(alvo) alvo.scrollIntoView({block:"center"}); return; } p.fechar(); et.fn(); }}, rotAcao+" ›")
+    : e("span",{className:"text-[10px] font-semibold "+(et.cor || "")}, et.txt);
+  var cel = function(rot, valor){ return e("div",{key:rot, className:"min-w-0 border-b border-r border-white/25 px-3 py-1 text-center"}, e("p",{className:"text-[10px] font-normal opacity-80"}, rot), e("div",{className:"flex items-center justify-center text-[10px] font-semibold"}, valor)); };
+  var faixa = function(t){ return e("p",{className:"border-b border-t border-white/25 px-3 py-1 text-center text-[10px] font-semibold"}, t); };
   return e("div",{className:"fixed inset-0 z-[80] flex justify-center overflow-y-auto bg-black/70 p-3 md:p-6", onClick:function(ev0){ if(ev0.target===ev0.currentTarget) p.fechar(); }},
-    e("div",{className:PADRAO_BLOCOS+" m-auto w-full max-w-3xl rounded-lg bg-[#14171c] text-[10px] [&>section]:!bg-[#14171c]"},
-      e(BlocoPainel,{titulo:k.rev+" · "+l.rep+" · "+l.horario, dir:e("span",{className:k.pausadoEm ? "text-white" : (COR_SIT[k.status] || "")}, sit)},
-        e("div",{className:"grid grid-cols-2 md:grid-cols-4 [&>div:nth-child(4n)]:md:border-r-0"}, celulas),
-        faixa("Andamento"),
-        ev.length ? ev.map(function(x, i){ return linha(x[0], x[1], i); }) : e("p",{className:"px-3 py-2 text-center"}, "Ainda sem andamento."),
+    e("div",{className:PADRAO_BLOCOS+" m-auto w-full max-w-4xl rounded-lg bg-[#14171c] text-[10px] [&>section]:!bg-[#14171c]"},
+      e(BlocoPainel,{titulo:"Ficha da revendedora · "+k.rev, dir:e("span",{className:k.pausadoEm ? "text-white" : (COR_SIT[k.status] || "")}, sit)},
+        e("div",{className:"grid grid-cols-2 md:grid-cols-4 [&>div:nth-child(4n)]:md:border-r-0"}, cel("Revendedora", k.rev), cel("Kit", tipo[1]), cel("Etapa atual", e("span",{className:k.pausadoEm ? "text-white" : (COR_SIT[k.status] || "")}, sit)), cel("Próxima ação", botaoAcao)),
+        e("div",{className:"grid md:grid-cols-2"}, e("div",{className:"border-r border-white/25"}, esquerda), e("div",null, direita)),
         nums.length>0 && faixa("Condicionais"),
         nums.map(function(n){ var st = condEstado(k, n), feito = papel==="b" ? st.b : papel==="m" ? st.m : st.m && st.b;
           var marca = function(rot, pp, marcado){ return e("label",{className:"inline-flex cursor-pointer items-center gap-1.5"+(st.falta ? " opacity-60" : "")}, e("input",{type:"checkbox", checked:marcado, disabled:st.falta, onChange:function(){ d({type:"COND_CHK", id:k.id, num:n, papel:pp, v:!marcado, por:s.usuario}); }}), rot); };
@@ -80,10 +130,14 @@ function FichaKit(p){
             !st.falta && !st.imp && !feito && e(Bt,{onClick:function(){ d({type:"COND_FALTA", id:k.id, num:n, por:s.usuario}); }}, "Falta"),
             st.falta && sup && e(Bt,{onClick:function(){ d({type:"COND_IMPRESSA", id:k.id, num:n, por:s.usuario}); }}, "Imprimi")); }),
         novas.length>0 && e("p",{className:"border-b border-border px-3 py-1 text-center"}, novas.length>1 ? "Novas condicionais: " : "Nova condicional: ", e("b",{className:MONO+" font-semibold"}, novas.join("   "))),
-        sup && k.status==="bipando" && faixa("Finalizar a bipagem"),
-        sup && k.status==="bipando" && e("div",{className:"overflow-x-auto border-b border-border px-3 py-2"}, e(LinhaFinalizar,{k:k, fechar:null})),
+        ev.length>0 && faixa("Andamento"),
+        ev.map(function(x, i){ return e("div",{key:i, className:"grid grid-cols-[9rem_1fr] border-b border-border text-[10px]"}, e("div",{className:"border-r border-border px-3 py-1 font-semibold"}, x[0]), e("div",{className:"px-3 py-1"}, x[1])); }),
+        sup && k.status==="bipando" && e("div",{id:"fin-"+k.id},
+          faixa("Finalizar a bipagem"),
+          e("div",{className:"overflow-x-auto border-b border-border px-3 py-2"}, e(LinhaFinalizar,{k:k, fechar:null}))),
         e("div",{className:"flex flex-wrap items-center justify-between gap-2 px-3 py-1.5"},
-          e("div",{className:"flex gap-2"}, e(Bt,{off:!ant, onClick:function(){ p.ir(ant.k.id); }}, "‹ Anterior"), e(Bt,{off:!prox, onClick:function(){ p.ir(prox.k.id); }}, "Próxima ›")),
+          e("div",{className:"flex items-center gap-2"}, e(Bt,{off:!ant, onClick:function(){ p.ir(ant.k.id); }}, "‹ Anterior"), e(Bt,{off:!prox, onClick:function(){ p.ir(prox.k.id); }}, "Próxima ›"),
+            sup && e(MenuAcoes,{k:k, abrirRetirada:function(){ p.fechar(); p.abrirRet(); }, naLinha:function(){}})),
           e(Bt,{estreito:true, rotulo:"Fechar", titulo:"Fechar", onClick:p.fechar}, "✕")))));
 }
 
@@ -101,6 +155,8 @@ function FilaPlanilha(p){
   var fc = useState(null), fichaId = fc[0], setFichaId = fc[1];   // kit aberto na ficha (clique na revendedora)
   var cd = useState(null), condId = cd[0], setCondId = cd[1];   // kit aberto na ficha da conferência de condicionais (01/12/2026: a tela Condicionais virou parte desta)
   var fila = filaMontagem(s);
+  // POSIÇÃO DA LISTA (01/12/2026, Marcus): ao voltar da montagem ou das condicionais, a rolagem da tabela volta onde estava (a tela da montagem troca a página inteira)
+  var refLista = function(el){ refAjuste(17, true)(el); if(el && !el.__pos){ el.__pos = 1; setTimeout(function(){ var sc = el.querySelector(".overflow-x-auto"); if(sc && POS_LISTA) sc.scrollTop = POS_LISTA; }, 300); } };
   var sup = papelDe(s.usuario)==="supervisao", euBip = papelDe(s.usuario)==="bipadora" ? s.usuario : null;
   var euMont = papelDe(s.usuario)==="montadora", podeMontar = sup || euMont;
   var euBipando = euBip && s.kits.some(function(k){ return k.bipId===euBip && k.status==="bipando"; });
@@ -110,12 +166,33 @@ function FilaPlanilha(p){
     var rp = prefDoApp(k.rev); if(p.abrirMontar) p.abrirMontar(rp && rp.id!=null ? rp.id : null, k.id); else setFichaId(k.id); };   // sempre a tela nova (24/11/2026: o bloco antigo não existe mais); sem cadastro no app, a tela nova avisa
   // Montar direto na linha: abre a janela do kit (preferências, condicionais e iniciar). Texto vermelho = kit sem montador informado.
   // Quem montou: só o nome (Marcus, 24/11/2026). O botão fica na coluna "Fazer", logo depois da Situação.
-  var celMont = function(k){
-    if(semMontador(k)) return e("span",{className:"font-semibold text-destructive", title:"Este kit não tem montador informado. A bipagem e a comissão da bipadora só valem com montador."}, "Sem montador");
-    return k.montId ? nomeDe(k.montId) : vazio;
-  };
   // PASSO A PASSO (Marcus, 24/11/2026: "status, um botão Montar que vai para a outra tela; depois de montado fica Bipar; depois Liberar para a representante"):
   // pendente → Montar (abre a ficha) · montando → Abrir · montado → Bipar (bipadora) · bipado → Liberar (retirada da representante, supervisão)
+  // 01/12/2026 (Marcus): a ETAPA É A AÇÃO. Texto com "›" = clicável (abre o que falta fazer); texto colorido sem "›" = depende de outro perfil.
+  var etapaDe = function(l){
+    var k = l.k, st = k.status, grande = soEncomendas(k, s.cfg), proibido = euMont && grande && !ehEncomendas(s, s.usuario);
+    var acao = function(txt, titulo, fn, cor, dentro){ return {txt:txt, titulo:titulo, fn:fn, cor:cor || "text-primary", dentro:!!dentro}; };
+    var espera = function(t, cor){ return {txt:t, cor:cor || "text-warning"}; };
+    var abrirFicha = function(){ setFichaId(k.id); };
+    if(st==="precond") return p.pode ? acao("Pegar condicionais ›", "Abrir as condicionais deste kit: Achei e Falta", function(){ setCondId(k.id); }, condResumoPre(k).ok ? "text-success" : "text-primary") : espera("Aguarda condicionais");
+    if(st==="pendente" || st==="ajuste"){
+      var deOutra = st==="pendente" && !!k.designada && k.designada!==s.usuario && !sup;
+      if(!podeMontar) return espera("Aguarda montar");
+      if(proibido) return espera("Só o setor Encomendas monta", "text-destructive");
+      if(deOutra) return espera("Pedido para "+nomeDe(k.designada));
+      return acao("Montar kit ›", "Abrir a montagem deste kit", function(){ abrirKit(k); });
+    }
+    if(st==="montando") return (k.montId===s.usuario || sup) ? acao((k.pausadoEm ? "Retomar montagem ›" : "Continuar montagem ›"), "Abrir a montagem deste kit", function(){ abrirKit(k); }) : espera("Em montagem por "+(k.montId ? nomeDe(k.montId) : "—"), "text-primary");
+    if(st==="montado") return euBip ? (euBipando ? espera("Termine o kit atual") : acao("Bipar kit ›", "Iniciar a bipagem deste kit", function(){ d({type:"INICIAR_B", id:k.id, bipId:euBip}); })) : espera("Aguarda bipar");
+    if(st==="bipando") return (sup || k.bipId===euBip) ? acao("Finalizar bipagem ›", "Abrir a ficha e finalizar a bipagem", abrirFicha, "text-primary", true) : espera("Em bipagem", "text-primary");
+    if(st==="bipado") return sup ? acao("Liberar kit ›", "Fazer a retirada: liberar o kit para a representante", function(){ p.abrir("ret", l.l.id); }, "text-success") : espera("Pronto para liberar", "text-success");
+    if(st==="retirado") return espera("Liberado", "text-success");
+    if(st==="semvalor") return sup ? acao("Definir valor ›", "Abrir a ficha e definir o valor do kit", abrirFicha, "text-destructive", true) : espera("Falta valor", "text-destructive");
+    if(st==="supervisao") return sup ? acao("Conferir kit ›", "Abrir a ficha e conferir o kit", abrirFicha, "text-primary", true) : espera("Em conferência");
+    if(st==="condicional") return espera("Na condicional");
+    return {txt:"—"};
+  };
+  // coluna "Fazer" do layout anterior (botões pequenos); a ficha usa etapaDe para o botão do topo
   var celFazer = function(l){
     var k = l.k, st = k.status, grande = soEncomendas(k, s.cfg), proibido = euMont && grande && !ehEncomendas(s, s.usuario);
     var botao = function(txt, off, titulo, principal, fn){ return e("div",{onClick:parar}, e(Bt,{principal:principal, off:off, titulo:titulo, onClick:fn}, txt)); };
@@ -160,7 +237,7 @@ function FilaPlanilha(p){
         cond:k.status==="precond" ? (rp.faltas ? rp.sit : rp.nums.length ? rp.feitas+" de "+rp.nums.length : "—") : ac.total ? (ac.faltas ? ac.faltas+" falta" : ac.feitas+" de "+ac.total) : "—",
         condn:rp.nums.length ? rp.nums.join(" ") : "—",
         bip:k.bipId ? nomeDe(k.bipId) : "—", tbip:k.status==="bipando" ? "bipando" : (k.fimB ? tempoFim(k.fimB-k.iniB, k.fimB) : "—"),
-        nova:condNovas(k).length ? condNovas(k).join(", ") : "—", acao:""});
+        nova:condNovas(k).length ? condNovas(k).join(", ") : "—", acao:"", etapa:etapaDe({k:k, l:l}).txt});
     });
   });
 
@@ -172,6 +249,11 @@ function FilaPlanilha(p){
       k.atrasado && tag("Atrasado", "Pedido fora do prazo", "text-destructive"),
       modalidadeDe(s, k.rev)==="prata" && tag("Prata", "Kit 100% Prata", "text-primary"));
   };
+  // 01/12/2026 (Marcus): voltou o layout das colunas de ANTES da redução a 4 colunas (só a apresentação; dados, filtros, permissões e funções ficam). O Marcus revisa as colunas depois.
+  var celMont = function(k){
+    if(semMontador(k)) return e("span",{className:"font-semibold text-destructive", title:"Este kit não tem montador informado. A bipagem e a comissão da bipadora só valem com montador."}, "Sem montador");
+    return k.montId ? nomeDe(k.montId) : vazio;
+  };
   var cols = [
     {k:"hora", t:"Horário", render:function(v){ return e("span",{className:MONO+" whitespace-nowrap"}, horaCurta(v)); }},
     {k:"nome", t:"Nome", render:function(v, l){ return celNome(l); }},
@@ -181,10 +263,9 @@ function FilaPlanilha(p){
     .concat([
     {k:"sit", t:"Situação", cor:function(l){ return (l.k.pausadoEm ? "text-white" : (COR_SIT[l.k.status] || ""))+" font-semibold"; }},
     {k:"fazer", t:"Fazer", render:function(v, l){ return celFazer(l); }},
-    // 01/12/2026 (Marcus): as Condicionais entraram aqui. "Condicionais" = os números (✓ achada, ! falta, clique abre a ficha de conferir); "Conferência" = situação e quantas já foram conferidas.
     {k:"condn", t:"Condicionais", render:function(v, l){ var ns = condResumoPre(l.k).nums; if(!ns.length) return vazio;
       return e("span",{className:MONO+" cursor-pointer whitespace-nowrap tabular-nums", title:"Abrir a ficha das condicionais", onClick:function(ev){ parar(ev); setCondId(l.k.id); }}, ns.map(function(n, i){ var st = condEstado(l.k, n);
-        return e("span",{key:n, className:"inline-block w-[3.3rem] text-center "+(st.p ? "text-success" : st.falta ? "text-destructive" : "")}, (st.p ? "✓ " : st.falta ? "! " : "")+n); })); }},   // número em largura fixa: o 1º, o 2º... de cada revendedora ficam alinhados em coluna (01/12/2026)
+        return e("span",{key:n, className:"inline-block w-[3.3rem] text-center "+(st.p ? "text-success" : st.falta ? "text-destructive" : "")}, (st.p ? "✓ " : st.falta ? "! " : "")+n); })); }},
     {k:"cond", t:"Conferência", cor:function(l){ var k = l.k; if(k.status==="precond") return corSit(condResumoPre(k).sit); var ac = andamentoCond(k); return ac.faltas ? "text-destructive" : ac.total && ac.feitas===ac.total ? "text-success" : ""; }},
     {k:"mont", t:"Montadora", render:function(v, l){ return celMont(l.k); }},
     {k:"tmont", t:"Montagem", render:function(v, l){ var k = l.k; return k.status==="montando" ? (k.pausadoEm ? e("span",{className:"text-white"}, "pausado") : e(Relogio,{k:k, curto:true, className:"font-semibold text-primary"})) : e("span",{className:MONO}, v); }},
@@ -192,8 +273,7 @@ function FilaPlanilha(p){
     {k:"tbip", t:"Bipagem", render:function(v, l){ var k = l.k; return k.status==="bipando" ? e(RelogioB,{desde:k.iniB, curto:true, className:"font-semibold text-primary"}) : e("span",{className:MONO}, v); }},
     {k:"nova", t:"Nova cond."},
     {k:"acao", t:"Ações", render:function(v, l){ return sup ? e("div",{className:"flex justify-center", onClick:parar}, e(MenuAcoes,{k:l.k, abrirRetirada:function(){ p.abrir("ret", l.l.id); }, naLinha:function(){ setFichaId(l.k.id); }})) : vazio; }}]);
-
-  // 01/12/2026: coluna que está vazia em TODAS as linhas some (a tela cabe sem rolar de lado); aparece sozinha quando houver dado (montadora, bipadora e nova condicional)
+  // coluna vazia em TODAS as linhas some (montadora, bipadora e nova condicional)
   var temMont = linhas.some(function(x){ return x.mont!=="—" || x.tmont!=="—"; }), temBip = linhas.some(function(x){ return x.bip!=="—" || x.tbip!=="—"; }), temNova = linhas.some(function(x){ return x.nova!=="—"; });
   cols = cols.filter(function(c){ return !(c.k==="nova" && !temNova) && !((c.k==="mont" || c.k==="tmont") && !temMont) && !((c.k==="bip" || c.k==="tbip") && !temBip); });
 
@@ -212,14 +292,14 @@ function FilaPlanilha(p){
   var abertaCond = condId && linhas.find(function(x){ return x.id===condId; });
   return e("div",{className:"flex min-h-0 flex-1 flex-col"},
     janelaKit && e(JanelaMontar,{key:janelaKit, kitId:janelaKit, fechar:function(){ setJanelaKit(null); }}),
-    aberta && e(FichaKit,{key:aberta.id, s:s, d:d, k:aberta.k, l:aberta.l, sup:sup, euBip:euBip, lista:linhas, fechar:function(){ setFichaId(null); }, ir:setFichaId}),
+    aberta && e(FichaKit,{key:aberta.id, s:s, d:d, k:aberta.k, l:aberta.l, sup:sup, euBip:euBip, lista:linhas, abrirRet:function(){ p.abrir("ret", aberta.l.id); }, etapa:etapaDe, fechar:function(){ setFichaId(null); }, ir:setFichaId}),
     abertaCond && e(FichaCondicional,{key:"c"+abertaCond.id, k:abertaCond.k, l:abertaCond.l, lista:listaCond, d:d, kits:s.kits, usuario:s.usuario, pode:!!p.pode, fechar:function(){ setCondId(null); }, ir:setCondId}),
-    e("div",{ref:refAjuste(17, true), style:{"--lh":"22px"}, className:CLS_FINA_ESPACO+TAB_PAL+" [&_td[colspan]]:!bg-[var(--bloco-colunas)] [&_td[colspan]]:!text-white [&_tr]:!cursor-default [&_td]:!cursor-default"},
+    e("div",{ref:refLista, onScrollCapture:function(ev){ if(ev.target && ev.target.classList && ev.target.classList.contains("overflow-x-auto")) POS_LISTA = ev.target.scrollTop; }, style:{"--lh":"22px"}, className:CLS_FINA_ESPACO+TAB_PAL+" [&_td[colspan]]:!bg-[var(--bloco-colunas)] [&_td[colspan]]:!text-white [&_tr]:!cursor-default [&_td]:!cursor-default"},
       e(TabelaPlanilha,{key:"fila", fina:true, semFiltro:true, cols:cols, linhas:linhas, chave:"id", grade:true, semContagem:true, semLimpar:true, semCaixaAlta:true, semMao:true,
         agrupar:"grupo", linhaGrupo:linhaGrupo, grupoEsquerda:true,
         grupoAberto:function(g){ return !p.fechadas[g]; }, aoGrupo:function(g){ var o = Object.assign({}, p.fechadas); o[g] = !p.fechadas[g]; p.setFechadas(o); },
-        aoClicar:function(l){ abrirKit(l.k); },
-        vazio:"Nenhum kit nas listagens desse dia."})),
+        aoClicar:function(l){ setFichaId(l.k.id); },   // clicar na revendedora abre o card central (o botão da próxima ação está no topo dele)
+        vazio:tudoNoBanco() ? "Nenhum kit nas listagens." : "Carregando listagens…"})),
     e(Rodape));   // 01/12/2026 (Marcus): barra azul inferior SEM texto, colada no fim da tela
 }
 

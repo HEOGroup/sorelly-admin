@@ -3,6 +3,9 @@
 Uma linha por decisão, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema é como é e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisão nova entra aqui no mesmo dia. O que virou regra de tela também está em `design/PADRAO-VISUAL.md`; regras de negócio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 02/12/2026 — Representantes & Kits › Listagens: tabela de colunas e card da revendedora com linha do tempo (0.21.347)
+Marcus: a tabela de Listagens volta ao layout de colunas de antes das quatro colunas (só a apresentação; linhas de 22 px; colunas vazias continuam sumindo). Clicar no nome da revendedora abre um card central com a linha do tempo de 8 passos. Topo: nome, kit, etapa atual e a próxima ação (Montar kit, Continuar montagem, Bipar kit, Conferir condicionais), que abre o fluxo existente. Mantidos: condicionais, finalizar bipagem, menu de Ações e Anterior/Próxima. Dados, filtros, permissões e botões não mudaram. Limites de dado: o kit não grava devolução, retorno bipado nem faturamento (ficam "Pendente"); as vendas do kit não têm data; 86 de 96 kits de dezembro sem atendimento. Código: `components/fila-planilha.js`. Validado na 3110 com um kit em montagem e um em bipagem.
+
 ## 02/12/2026 — CORREÇÃO: Amanda de Miranda Gonçalves e Amanda de Oliveira Silva são DUAS funcionárias (0.21.345)
 Marcus corrigiu a união de 01/12. Miranda: 787 peças, R$ 354,15 (R$ 81,00 pago + R$ 273,15 em 08/12). Oliveira: 666 peças, R$ 299,70 (pedido 255), prestador próprio, falta a chave Pix. Código: `PESSOA_UNICA` só mapeia "amanda goncalves" → Miranda. Detalhes: `docs/setores/producao/decisoes.md`. Substitui qualquer linha de 01/12 que diga "Oliveira = Miranda".
 ## 01/12/2026 — Representantes & Kits: tela Preferências antigo (0.21.344)

@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.347", data:"2026-12-02", titulo:"Listagens: tabela de colunas e card da revendedora com linha do tempo", itens:[
+  {tipo:"melhoria", area:"Representantes & Kits › Listagens", txt:"A tabela voltou ao layout de colunas de antes das quatro colunas (só a apresentação, linhas de 22 px). Clicar no nome da revendedora abre um card central: topo com nome, kit, etapa atual e a próxima ação; à esquerda cadastro, listagem, montadora, bipadora, tempos e vendas; à direita a linha do tempo de 8 passos. Devolução, retorno bipado e faturamento ficam Pendente porque o kit não grava esses momentos."}
+ ]},
  {v:"0.21.346", data:"2026-12-02", titulo:"Direcionar: juntar e separar os Pix do pedido", itens:[
   {tipo:"novo", area:"Financeiro › Direcionar", txt:"Pedido com mais de um Pix (ex.: R$ 851,20 do acerto + R$ 5,00 da diferença do brinde) ganha o botão Juntar os Pix: a revendedora pagou tudo em um Pix só, então vale uma conta para o valor somado. Separar os Pix volta a dar uma conta para cada um. As contas já escolhidas são convertidas. Depois de direcionado, os botões Juntar Pix e Separar Pix na lista reabrem o pedido já no modo novo. Ao enviar, cada linha do atendimento recebe a sua conta como antes."},
   {tipo:"ajuste", area:"Financeiro › Direcionar", txt:"O botão Conferir aparece em todo pagamento ainda não conferido, mesmo sem comprovante anexado. A confirmação do financeiro vale como OK e fecha o pedido."}]},

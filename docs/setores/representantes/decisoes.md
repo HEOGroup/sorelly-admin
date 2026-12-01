@@ -3,6 +3,7 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam de representantes, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+- **02/12/2026** (Marcus, diário geral, seção "Representantes & Kits › Listagens: tabela de colunas e card da revendedora com linha do tempo (0.21.347)"): **a tabela de Listagens volta ao layout de colunas de antes e o nome da revendedora abre um card central com linha do tempo de 8 passos e a próxima ação do kit.** O kit não grava devolução, retorno bipado nem faturamento; ficam "Pendente".
 - **01/12/2026** (Marcus, diário geral, seção "Representantes & Kits: tela Preferências antigo (0.21.344)"): **a Fila de montagem do admin antigo virou a tela Preferências antigo em Representantes & Kits; clicar na revendedora abre a área de montar.**
 - **01/12/2026** (Marcus, diário geral, seção "Admin das representantes: rótulos curtos no cartão (0.21.341)"): **rótulos do cartão = Vendas · Acerto · Prev. Dev. · Agendado (sem quebrar linha).**
 - **01/12/2026** (Marcus, diário geral, seção "Admin das representantes: cartão Vendido · Acerto · Acerto previsto · Data agendada (0.21.338)"): **o cartão da revendedora mostra Vendido, Acerto, Acerto previsto (data do app) e Data agendada (dia da listagem em que ela agendou); a Comissão saiu.**
