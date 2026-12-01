@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.337", data:"2026-12-02", titulo:"Produção: Fechamento por pessoa mais enxuto", itens:[
+  {tipo:"melhoria", area:"Produção › Produção › Fechamento", txt:"Linha-resumo no topo da visão Por pessoa (valor devido, já recebido, saldo, próximo pagamento e status). Regras de remuneração em quatro linhas curtas. O bloco Situação geral não repete mais Disponível para liberação e Já liberado. Os botões de liberação do RH continuam, porque são a única forma de liberar o pagamento. Só layout."}
+ ]},
  {v:"0.21.336", data:"2026-12-01", titulo:"Consolidação geral de 01/12: resumo por setor e travas de regressão", itens:[
   {tipo:"melhoria", area:"Tecnologia", txt:"Resumo por setor do que foi publicado, do que ficou guardado e das pendências, em docs/pendencias-por-conversa/consolidacao-geral-01-12-2026.md."},
   {tipo:"melhoria", area:"Produção", txt:"Teste automático confere que o menu da Produção tem só três telas: Produção, Estoque e Fechamento."}

@@ -132,7 +132,7 @@ function AbaProdFechamentoPessoa(props){
   var blProd = e(Indicadores,{key:"produt", titulo:"Resultado da produção", itens:[["Total produzido", formatarInteiro(pessoa.aprovada)], ["Dias com produção", formatarInteiro(nDias)], ["Média diária", nDias ? formatarInteiro(Math.round(pessoa.aprovada/nDias)) : "—"], ["Maior produção diária", formatarInteiro(maior)]]});
   // BLOCO 2 — regras de remuneração, uma regra por linha (textos pelas regras aprovadas de 01/12/2026)
   var regraDe = function(fr){
-    if(fr.tipo==="externa"){ var v = precoPecaCasa(fr.origem, "2026-12-01"); return ["Domiciliar", formatarReais(v)+" por peça entregue desde 01/12/2026"].concat(v<0.4 ? ["Dávila, Leci e Lígia: R$ 0,45 por peça"] : [], ["Entregas até 30/11: valor histórico (R$ 0,45)", "Saldo de novembro: pago em 08/12", "1º ciclo de dezembro: 01/12 a 20/12, pago até 30/12", "Depois: dia 21 ao dia 20, pago até o dia 30", "Feriados e fins de semana respeitados"]); }
+    if(fr.tipo==="externa"){ var v = precoPecaCasa(fr.origem, "2026-12-01"); return ["Domiciliar", "Até 30/11: R$ 0,45 por peça", "Desde 01/12: "+formatarReais(v)+" por peça"+(v<0.4 ? "" : " (Dávila, Leci e Lígia)"), "1º ciclo: 01/12 a 20/12; depois dia 21 ao 20", "Pagamento: saldo de novembro em 08/12; depois até o dia 30"]; }
     if(fr.tipo==="serenity") return ["Interna Serenity", "Bônus por dia: 300 peças R$ 15,00", "350 peças R$ 20,00", "400 ou mais peças R$ 25,00", "Supervisora: 100 peças a menos", "Menos de 100 peças o dia não conta", fr.pagaEm];
     return ["Interna Sorelly", "Só anota as peças; não paga produção", "Salário e demais verbas ficam na folha do RH"];
   };
@@ -183,8 +183,9 @@ function AbaProdFechamentoPessoa(props){
     podeLiberar && pagsLib.length>0 && e(BtFaixa,{disabled:!aRetirar.length, titulo:"Tira a liberação: o valor sai do Direcionar até o RH liberar de novo.", onClick:function(){ aRetirar.forEach(function(q){ acao("pag_retirar", {id:q.id}); }); }}, "Retirar liberação ("+aRetirar.length+")"));
   var disponivel = r2(aLiberar.reduce(function(t, q){ return t+q.valor; }, 0));
   var blConf = e(Indicadores,{key:"conf", titulo:"Conferência dos lotes", rodape:botoesLote, itens:[["Lotes conferidos", formatarInteiro(nConf), nConf>0 ? verde : ""], ["Lotes pendentes", formatarInteiro(nPend), nPend>0 ? laranja : verde], ["Valor sem conferência", formatarReais(pessoa.semConferencia), pessoa.semConferencia>0 ? laranja : verde]]});
-  var blSit = e(Indicadores,{key:"sit", titulo:"Situação financeira e RH", rodape:botoesLib, itens:[["Conferência", info.conf, corConf(info.conf)], ["Liberação do RH", info.lib, corLib(info.lib)], ["Situação financeira", financeiro, corBate(financeiro)], ["Disponível para liberação", formatarReais(disponivel), disponivel>0 ? laranja : ""], ["Já liberado", formatarReais(r2(aRetirar.reduce(function(t, q){ return t+q.valor; }, 0))), aRetirar.length ? verde : ""]]});
-  blocos[0] = e("div",{key:"topo", className:"flex flex-col gap-[5px]"}, e(Faixa3,null, blFin, blProd, blRegras, blCal), e(Faixa3,null, blAnt, blPend, blConf, blSit));
+  var blSit = e(Indicadores,{key:"sit", titulo:"Situação geral", rodape:botoesLib, itens:[["Conferência", info.conf, corConf(info.conf)], ["Liberação do RH", info.lib, corLib(info.lib)], ["Situação financeira", financeiro, corBate(financeiro)]]});
+  var resumo = e(FaixaAzul,{key:"res"}, e("span",{className:"text-[13px] font-bold text-white"}, pessoa.nome), [["Valor devido", formatarReais(pessoa.devido), ""], ["Já recebido", formatarReais(pessoa.pago), pessoa.pago>0 ? verde : ""], ["Saldo", formatarReais(pessoa.saldo), pessoa.saldo>0 ? laranja : verde], ["Próximo pagamento", info.venc ? formatarDia(info.venc) : "—", ""], ["Status", info.lib, corLib(info.lib)]].map(function(it, k){ return e("span",{key:k, className:"text-[11px] text-white"}, it[0]+": ", e("span",{className:"text-[13px] font-semibold tabular-nums "+it[2]}, it[1])); }));
+  blocos[0] = e("div",{key:"topo", className:"flex flex-col gap-[5px]"}, resumo, e(Faixa3,null, blFin, blProd, blRegras, blCal), e(Faixa3,null, blAnt, blPend, blConf, blSit));
   return corpo(blocos);
 }
 
