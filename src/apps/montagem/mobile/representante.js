@@ -287,13 +287,13 @@ function AppRepresentante(p){
             [r.fone, endCard].filter(Boolean).join(" · ") || "—")),
         r.fone && e("button",{type:"button", onClick:function(ev){ ev.stopPropagation(); var d = String(r.fone||"").replace(/D/g, ""); if(d) window.open("https://wa.me/"+(d.length>11 && d.indexOf("55")===0 ? d : "55"+d), "_blank", "noopener"); }, "aria-label":"Abrir o WhatsApp de "+r.rev, title:"Abrir o WhatsApp", className:"grid size-8 shrink-0 place-items-center rounded-full bg-emerald-500 text-white"}, e(Icon,{n:"whats", s:15}))),
       e("div",{className:"flex border-t "+LINHA_CARD},
-        !(tipoHoje && tk!=="reposicao") && num(doApp ? "Vendido no app" : "Vendido", BK(vd), "#15803D", true),
+        !(tipoHoje && tk!=="reposicao") && num("Vendas", BK(vd), "#15803D", true),   // 01/12/2026 (Marcus): rótulos curtos, sem quebrar linha (Vendas · Acerto · Prev. Dev. · Agendado)
         !(tipoHoje && tk!=="reposicao") && num("Acerto", BK(acerto), "#2563EB", true),
         // 01/12/2026 (Marcus): sem Comissão no cartão; colunas Vendido · Acerto · Acerto previsto (data do app) · Data agendada (dia da listagem em que ela agendou)
-        !(tipoHoje && tk!=="reposicao") && (r.realizado ? num("✓ Realizado", r.realizado.data, "#15803D", true) : num("Acerto previsto", r.prev || "—", "#1D4ED8", true)),
+        !(tipoHoje && tk!=="reposicao") && (r.realizado ? num("✓ Realizado", r.realizado.data, "#15803D", true) : num("Prev. Dev.", r.prev || "—", "#1D4ED8", true)),
         tipoHoje && tk!=="reposicao"
           ? e("div",{className:"min-w-0 flex-1 px-1 pb-1.5 pt-1 text-center"}, e("p",{className:"text-[11px] font-semibold leading-tight", style:{color:estado.cor}}, estado.lb), e("p",{className:"whitespace-nowrap text-[13px] font-bold leading-tight tabular-nums", style:{color:estado.cor}}, r.agenda || r.data), r.hora && e("p",{className:"text-[11px] font-semibold leading-tight", style:{color:estado.cor}}, r.hora))
-          : e("div",{className:"min-w-0 flex-1 px-1 pb-1.5 pt-1 text-center"}, e("p",{className:"text-[11px] font-semibold leading-tight text-[#7A6B3F]"}, "Data agendada"), e("p",{className:"whitespace-nowrap text-[13px] font-bold leading-tight tabular-nums", style:{color:ehHoje ? "#B45309" : "#111827"}}, ehHoje ? "Hoje" : (r.agenda || "—")), r.agenda && r.hora && e("p",{className:"text-[11px] font-semibold leading-tight", style:{color:ehHoje ? "#B45309" : "#111827"}}, r.hora))));
+          : e("div",{className:"min-w-0 flex-1 px-1 pb-1.5 pt-1 text-center"}, e("p",{className:"text-[11px] font-semibold leading-tight text-[#7A6B3F]"}, "Agendado"), e("p",{className:"whitespace-nowrap text-[13px] font-bold leading-tight tabular-nums", style:{color:ehHoje ? "#B45309" : "#111827"}}, ehHoje ? "Hoje" : (r.agenda || "—")), r.agenda && r.hora && e("p",{className:"text-[11px] font-semibold leading-tight", style:{color:ehHoje ? "#B45309" : "#111827"}}, r.hora))));
   };
   // Revendedora aberta: contatos de referência e pedidos (kit, reposição, saiu = só retirar a condicional)
   // 05/11/2026: ao AGENDAR, a revendedora da carteira (id "R"+código) vira o kit da listagem (id novo). O id guardado deixava de existir e o celular ficava em branco:

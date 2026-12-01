@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.341", data:"2026-12-01", titulo:"Admin das representantes: rótulos curtos no cartão da revendedora", itens:[
+  {tipo:"melhoria", area:"Admin das representantes › Revendedoras", txt:"Os rótulos do cartão ficaram curtos, para não quebrar linha: Vendas, Acerto, Prev. Dev. e Agendado. \"Vendido no app\" virou só Vendas."}
+ ]},
  {v:"0.21.340", data:"2026-12-01", titulo:"Direcionar: OK · enviar libera com a diferença do brinde em Desconto", itens:[
   {tipo:"correção", area:"Financeiro › Direcionar", txt:"Pedido só com a diferença do brinde em Desconto não tem conta; o botão OK · enviar ficava apagado. Agora ele libera."}
  ]},

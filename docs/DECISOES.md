@@ -3,6 +3,9 @@
 Uma linha por decisão, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema é como é e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisão nova entra aqui no mesmo dia. O que virou regra de tela também está em `design/PADRAO-VISUAL.md`; regras de negócio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 01/12/2026 — Admin das representantes: rótulos curtos no cartão (0.21.341)
+Marcus (WhatsApp, 16:48): "não precisava colocar aquele texto": rótulos do cartão da revendedora = **Vendas · Acerto · Prev. Dev. · Agendado**, para não quebrar linha. "Vendido no app" virou só "Vendas". Vale no lugar dos rótulos da 0.21.338. Abreviação "Prev. Dev." pedida por ele.
+
 ## 01/12/2026 — Direcionar: diferença do brinde em Desconto (0.21.339)
 - Pedido do Lucas: quem direciona no Direcionar escolhe se a diferença do brinde é cobrada ou vira desconto.
 - No campo Pagamento da linha "Diferença do brinde": Inteiro, Dividir ou Desconto. Desconto = sem conta, sem comprovante; a linha do lançamento fica isenta (`isento` + `desconto`).
