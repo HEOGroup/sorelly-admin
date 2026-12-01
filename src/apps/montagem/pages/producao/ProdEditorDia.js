@@ -19,7 +19,8 @@ var semChave = function(ls){ return ls.map(function(l){ return {func:l.func, cod
 var cap = function(t){ return t ? t.charAt(0).toUpperCase()+t.slice(1) : t; };
 var igual = function(a, b){ return String(a || "").trim().toLowerCase()===String(b || "").trim().toLowerCase(); };
 // fundo em degradê (Marcus, 18/11/2026): as células da tabela ficam transparentes para o degradê aparecer; letra 11 px e linha de 30 px (compacto)
-var GRADE_DEGRADE = "[--border:rgba(255,255,255,.14)] [--color-border:rgba(255,255,255,.14)] [&_table]:!text-[11px] [&_tbody_td]:!bg-transparent [&_tbody_td]:!py-0 [&_tfoot_td]:!bg-black/30 [&_span.pointer-events-none.absolute.bg-white]:hidden";
+var GRADE_DEGRADE = "[--border:rgba(255,255,255,.14)] [--color-border:rgba(255,255,255,.14)] [&_table]:!text-[11px] [&_tbody_td]:!bg-transparent [&_tbody_td]:!py-0 [&_td]:!align-middle [&_td+td]:!border-l [&_td+td]:!border-l-white/10 [&_th+th]:!border-l [&_th+th]:!border-l-white/10 [&_td]:!px-1.5 [&_tfoot_td]:!bg-black/30 [&_span.pointer-events-none.absolute.bg-white]:hidden";   // 01/12/2026 (Marcus): separadores finos, conteúdo centralizado na vertical
+var ICONE_LIXEIRA = function(){ return e("svg",{width:14, height:14, viewBox:"0 0 24 24", fill:"none", stroke:"currentColor", strokeWidth:2, strokeLinecap:"round", strokeLinejoin:"round", "aria-hidden":true}, e("path",{d:"M3 6h18"}), e("path",{d:"M8 6V4h8v2"}), e("path",{d:"M19 6l-1 14H6L5 6"}), e("path",{d:"M10 11v6"}), e("path",{d:"M14 11v6"})); };
 var CEL = "h-[22px] w-full min-w-0 rounded-md border border-border bg-transparent px-2 text-center text-[11px] outline-none focus-visible:ring-2 focus-visible:ring-primary";
 
 // linhas do dia para abrir a janela: se pediu linha nova, ou se a pessoa (ou o dia) ainda não tem nada, já vem uma linha vazia no topo para digitar
@@ -104,18 +105,18 @@ function EditorDia(p){
   var campo = function(r){ return !!r.l.novo || (!restrito && !!edK[r.l.k]); };
   var texto = function(t, aviso){ return e("span",{className:"tabular-nums"+(aviso ? " text-warning" : "")}, t); };
   var cols = (porNome && !restrito ? [{k:"func", t:"Funcionária", render:function(v, r){ if(!campo(r)) return texto(r.l.func); return e("input",{list:"prod-nomes", value:r.l.func, placeholder:"Funcionária", "aria-label":"Funcionária", autoFocus:!!r.l.novo, onChange:function(ev){ edita(r.k, {func:ev.target.value}); }, onBlur:function(ev){ var n = padronizarNome(x.s, ev.target.value); if(n!==ev.target.value) edita(r.k, {func:n}); }, className:CEL}); }}] : []).concat([
-    {k:"codigo", t:"Código", render:function(v, r){ if(!campo(r)) return texto(r.l.codigo); return e("input",{list:"prod-codigos", value:r.l.codigo, placeholder:"Código", "aria-label":"Código", autoFocus:!porNome && !!r.l.novo, onChange:function(ev){ var cod = ev.target.value.toUpperCase(), ref = restrito ? precos[cod] : ultimos[cod], campos = {codigo:cod}; if(restrito){ campos.valor = ref ? ref.valor : 0; if(ref) campos.unidade = ref.unidade || r.l.unidade; } else if(ref && !(Number(r.l.valor)>0)){ campos.valor = ref.valor; campos.unidade = ref.unidade || r.l.unidade; } edita(r.k, campos); }, className:CEL+" tabular-nums"}); }},
-    {k:"unidade", t:"Unidade", w:"7rem", render:function(v, r){ if(!campo(r)) return texto(ROTULO_UNIDADE[r.l.unidade] || r.l.unidade); return e("select",{value:r.l.unidade, "aria-label":"Unidade", onChange:function(ev){ edita(r.k, {unidade:ev.target.value}); }, className:CEL+" cursor-pointer"}, UNIDADES.filter(function(u){ return x.admin || u!=="CASA"; }).map(function(u){ return e("option",{key:u, value:u}, ROTULO_UNIDADE[u]); })); }},
-    {k:"qtd", t:"Quantidade", render:function(v, r){ if(!campo(r)) return texto(formatarInteiro(r.l.qtd || 0)); return e("input",{type:"number", min:0, inputMode:"numeric", value:r.l.qtd || "", placeholder:"Qtd.", "aria-label":"Quantidade", onChange:function(ev){ edita(r.k, {qtd:Math.max(0, parseInt(ev.target.value, 10) || 0)}); }, onKeyDown:function(ev){ if(ev.key==="Enter" && restrito && r.l.codigo && Number(r.l.qtd)>0) adiciona(); }, className:CEL+" tabular-nums"}); }},
-    {k:"valor", t:"Valor unitário", render:function(v, r){ var sem = !!r.l.codigo && !(Number(r.l.valor)>0); if(restrito || !campo(r)) return texto(sem ? "Sem preço" : formatarReais(r.l.valor || 0), sem); return e(Dinheiro,{value:r.l.valor || 0, label:"Valor unitário", className:"w-full h-[22px]! text-[11px]!", onChange:function(nv){ edita(r.k, {valor:nv || 0}); }}); }},
-    {k:"total", t:"Valor", fmt:formatarReais},
-    {k:"x", t:"Ação", render:function(v, r){
-      var bt = "h-[22px] rounded-md border border-border px-3 text-[11px] font-semibold hover:bg-white/10";
+    {k:"codigo", t:"Código", w:(porNome && !restrito ? "7rem" : undefined), render:function(v, r){ if(!campo(r)) return texto(r.l.codigo); return e("input",{list:"prod-codigos", value:r.l.codigo, placeholder:"Código", "aria-label":"Código", autoFocus:!porNome && !!r.l.novo, onChange:function(ev){ var cod = ev.target.value.toUpperCase(), ref = restrito ? precos[cod] : ultimos[cod], campos = {codigo:cod}; if(restrito){ campos.valor = ref ? ref.valor : 0; if(ref) campos.unidade = ref.unidade || r.l.unidade; } else if(ref && !(Number(r.l.valor)>0)){ campos.valor = ref.valor; campos.unidade = ref.unidade || r.l.unidade; } edita(r.k, campos); }, className:CEL+" tabular-nums"}); }},
+    {k:"unidade", t:"Unidade", w:"6rem", render:function(v, r){ if(!campo(r)) return texto(ROTULO_UNIDADE[r.l.unidade] || r.l.unidade); return e("select",{value:r.l.unidade, "aria-label":"Unidade", onChange:function(ev){ edita(r.k, {unidade:ev.target.value}); }, className:CEL+" cursor-pointer"}, UNIDADES.filter(function(u){ return x.admin || u!=="CASA"; }).map(function(u){ return e("option",{key:u, value:u}, ROTULO_UNIDADE[u]); })); }},
+    {k:"qtd", t:"Quantidade", w:"6rem", semFiltro:true, render:function(v, r){ if(!campo(r)) return texto(formatarInteiro(r.l.qtd || 0)); return e("input",{type:"number", min:0, inputMode:"numeric", value:r.l.qtd || "", placeholder:"Qtd.", "aria-label":"Quantidade", onChange:function(ev){ edita(r.k, {qtd:Math.max(0, parseInt(ev.target.value, 10) || 0)}); }, onKeyDown:function(ev){ if(ev.key==="Enter" && restrito && r.l.codigo && Number(r.l.qtd)>0) adiciona(); }, className:CEL+" tabular-nums"}); }},
+    {k:"valor", t:"Valor unitário", w:"7rem", semFiltro:true, render:function(v, r){ var sem = !!r.l.codigo && !(Number(r.l.valor)>0); if(restrito || !campo(r)) return texto(sem ? "Sem preço" : formatarReais(r.l.valor || 0), sem); return e(Dinheiro,{value:r.l.valor || 0, label:"Valor unitário", className:"w-full h-[22px]! text-[11px]!", onChange:function(nv){ edita(r.k, {valor:nv || 0}); }}); }},
+    {k:"total", t:"Valor", w:"6rem", semFiltro:true, fmt:formatarReais},
+    {k:"x", t:"Ação", w:(restrito ? "5rem" : "6.5rem"), semFiltro:true, render:function(v, r){
+      var bt = "h-[22px] rounded-md border border-border px-2 text-[11px] font-semibold hover:bg-white/10";
       if(restrito && !r.l.novo) return e("span",{className:"text-[11px]"}, "Lançado");
       if(!r.l.novo && !edK[r.l.k]) return e("button",{type:"button", onClick:function(){ var o = Object.assign({}, edK); o[r.l.k] = true; sEd[1](o); }, "aria-label":"Editar linha", className:bt}, "Editar");
-      return e("span",{className:"inline-flex gap-1"},
+      return e("span",{className:"inline-flex items-center justify-center gap-1"},
         !r.l.novo && e("button",{type:"button", onClick:function(){ var o = Object.assign({}, edK); delete o[r.l.k]; sEd[1](o); }, "aria-label":"Concluir edição", className:bt}, "Pronto"),
-        e("button",{type:"button", onClick:function(){ remove(r.l); }, "aria-label":"Remover linha", className:bt+" hover:text-destructive"}, "Remover")); }}
+        e("button",{type:"button", onClick:function(){ remove(r.l); }, "aria-label":"Remover linha", title:"Remover linha", className:bt+" grid w-[26px] place-items-center !px-0 hover:text-destructive"}, e(ICONE_LIXEIRA))); }}
   ]);
   if(restrito) cols = cols.filter(function(c){ return c.k!=="unidade"; });   // a unidade vem do código (último lançamento); a funcionária só digita código e quantidade
   var iq = cols.findIndex(function(c){ return c.k==="qtd"; }), iv = cols.findIndex(function(c){ return c.k==="total"; });
@@ -128,17 +129,17 @@ function EditorDia(p){
   // MESMO VISUAL da tela Produção (Marcus, 16/11/2026: "fontes mais padronizadas, as cores"): barra azul de título, faixa azul de controles com os mesmos campos e botões, tabela de 13 px.
   var branco = " bg-white !text-[#14233f] hover:!bg-white/90";
   return e("div",{className:"fixed inset-0 z-50 grid place-items-center bg-black/60 p-3", onClick:fechar},
-    e("div",{onClick:function(ev){ ev.stopPropagation(); }, style:{background:"linear-gradient(160deg,#22396b 0%,#16264a 42%,#0c1428 100%)"}, className:PADRAO_BLOCOS+" flex max-h-[92vh] w-full max-w-5xl flex-col overflow-y-auto rounded-lg border border-white/15 shadow-2xl"},
+    e("div",{onClick:function(ev){ ev.stopPropagation(); }, style:{background:"linear-gradient(160deg,#22396b 0%,#16264a 42%,#0c1428 100%)"}, className:PADRAO_BLOCOS+" flex max-h-[92vh] w-full max-w-5xl flex-col overflow-y-auto rounded-lg border border-white/10 shadow-2xl"},
       e("div",{className:GRADE_DEGRADE},
-      e(BlocoPainel,{titulo:"Lançamento da produção", dir:formatarDia(ed.dia)+" · "+cap(diaDaSemana(ed.dia))+" · "+status},
+      e(BlocoPainel,{titulo:"Lançamento da produção", tituloEsq:true, dir:formatarDia(ed.dia)+" · "+cap(diaDaSemana(ed.dia))+" · "+status},
         e(FaixaAzul,null,
           e(BtFaixa,{titulo:"Dia anterior", onClick:function(){ ir(diaAnterior(ed.dia)); }}, "‹"),
-          e("input",{type:"date", value:ed.dia, "aria-label":"Dia", onChange:function(ev){ ir(ev.target.value); }, className:CAMPO_FAIXA}),
+          e("input",{type:"date", value:ed.dia, "aria-label":"Dia", onChange:function(ev){ ir(ev.target.value); }, className:CAMPO_FAIXA+" py-0 leading-none"}),
           e(BtFaixa,{titulo:"Próximo dia", onClick:function(){ ir(diaSeguinte(ed.dia)); }}, "›"),
           e(BtFaixa,{disabled:ed.dia===hojeSP(), onClick:function(){ ir(hojeSP()); }}, "Hoje"),
-          e("select",{value:ed.func, "aria-label":"Funcionária", onChange:function(ev){ if(restrito) escolhe(ev.target.value); else st[1](Object.assign({}, ed, {func:ev.target.value})); }, className:CAMPO_FAIXA+" w-56 cursor-pointer"},
+          e("select",{value:ed.func, "aria-label":"Funcionária", onChange:function(ev){ if(restrito) escolhe(ev.target.value); else st[1](Object.assign({}, ed, {func:ev.target.value})); }, className:CAMPO_FAIXA+" w-56 cursor-pointer py-0"},
             e("option",{value:""}, restrito ? "Escolha a funcionária" : "Todas as funcionárias"), nomes.map(function(n){ return e("option",{key:n, value:n}, n); })),
-          restrito && e("select",{value:unid, "aria-label":"Unidade", disabled:travado, onChange:function(ev){ sUn[1](ev.target.value); }, className:CAMPO_FAIXA+" w-36 cursor-pointer"},
+          restrito && e("select",{value:unid, "aria-label":"Unidade", disabled:travado, onChange:function(ev){ sUn[1](ev.target.value); }, className:CAMPO_FAIXA+" w-36 cursor-pointer py-0"},
             e("option",{value:""}, "Unidade"), UNIDADES.filter(function(u){ return u!=="CASA"; }).map(function(u){ return e("option",{key:u, value:u}, ROTULO_UNIDADE[u]); })),
           e(BtFaixa,{className:branco, disabled:restrito && (!ed.func || travado), titulo:"Põe uma linha nova no fim da lista", onClick:adiciona}, "+ Adicionar linha"),
           restrito && e(BtFaixa,{className:branco, disabled:!podeLancar, titulo:"Lança o dia dessa funcionária. Depois de lançar, não dá para alterar", onClick:lancar}, "Lançar"),
@@ -148,6 +149,6 @@ function EditorDia(p){
           e(BtFaixa,{onClick:fechar}, "Fechar")),
         e("datalist",{id:"prod-nomes"}, nomes.map(function(n){ return e("option",{key:n, value:n}); })),
         e("datalist",{id:"prod-codigos"}, codigos.map(function(c){ return e("option",{key:c, value:c}); })),
-        e(TabelaPlanilha,{key:"ed"+(ed.func ? "f" : "t"), fina:true, cols:cols, linhas:linhasTab, chave:"k", grade:true, compacta:true, barraFina:true, semContagem:true, semLimpar:true, totalRodape:totalRodape, vazio:restrito && !ed.func ? "Escolha a funcionária." : "Nenhum lançamento neste dia. Clique em + Adicionar linha."})))));
+        e(TabelaPlanilha,{key:"ed"+(ed.func ? "f" : "t"), fina:true, cols:cols, linhas:linhasTab, chave:"k", barraFina:true, semContagem:true, semLimpar:true, totalRodape:totalRodape, vazio:restrito && !ed.func ? "Escolha a funcionária." : "Nenhum lançamento neste dia. Clique em + Adicionar linha."})))));
 }
 export { EditorDia };

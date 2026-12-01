@@ -11,6 +11,7 @@ import { globLocal } from "@/lib/glob-local";
 import { hojeSP, somaDias, ultimoDiaDoMes } from "./cadastro-leads";
 import { feriadosDe } from "./feriados";
 import { padronizarNome } from "./producao-nomes";
+import { cicloMensal } from "./producao-ciclo";
 import { DESDE as CASA_CONTROLE_DESDE, situacaoPorCodigo, validarEnvio } from "./producao-casa";
 
 var LOCAL = (function(){ try { var m = globLocal("apps/montagem/domain/producao.local.js"); var k = Object.keys(m)[0]; return k ? m[k].default : null; } catch(e){ return null; } })();
@@ -27,13 +28,17 @@ var utcDe = function(dia){ var a = String(dia).split("-").map(Number); return Da
 var UNIDADES = ["SORELLY", "SERENITY", "CASA"];   // CASA = produção feita em casa (16/11/2026, Marcus): entra na grade e no filtro de filial, mas fica FORA do bônus (paga por dia)
 // quem NÃO ganha bônus nem aparece na Premiação (Marcus, 16/11/2026: "Taxa não ganha nada"); só se muda aqui, no código
 // 18/11/2026 (Marcus: "a Dávila está fora do bônus"): ela é da produção externa; mesmo se um dia dela voltar como Sorelly, não entra no bônus. Ela aparece PRIMEIRO na grade da Produção (só para a Diretoria).
-var EXTERNAS = {"Davila Aline":1, "Didi":1};   // só fazem produção em casa (Dávila e Didi, tia do Marcus); a Leci é funcionária e só tem as linhas de unidade Externa como casa
-var SEM_BONUS = {'Ingred "Taxa"':1, "Davila Aline":1, "Didi":1};
+var NOME_LIGIA_DIDI = "Ligia (Didi)";   // 01/12/2026 (Marcus): Lígia e Didi são a MESMA pessoa; este é o nome único. "Didi" e "Ligia" antigos seguem reconhecidos como externa.
+// 01/12/2026 (Marcus): Amanda de Oliveira e Amanda de Miranda são a MESMA funcionária. Nas linhas antigas os dois nomes continuam; para cadastro, Pix e pagamento vale um nome só.
+var PESSOA_UNICA = {"amanda de oliveira":"Amanda de Miranda", "amanda goncalves":"Amanda de Miranda"};
+function pessoaDaProducao(nome){ var n = trim(nome), k = n.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); return PESSOA_UNICA[k] || n; }
+var EXTERNAS = {"Davila Aline":1, "Ligia (Didi)":1, "Didi":1, "Ligia":1};   // só fazem produção em casa (Dávila e Didi, tia do Marcus); a Leci é funcionária e só tem as linhas de unidade Externa como casa
+var SEM_BONUS = {'Ingred "Taxa"':1, "Davila Aline":1, "Ligia (Didi)":1, "Didi":1, "Ligia":1};
 function ehExterna(nome){ return !!EXTERNAS[trim(nome)]; }
 var PADRAO_EXTERNA = "Davila Aline";   // envios antigos (sem nome) são dela
 /** quem faz produção em casa: as três de sempre mais qualquer nome com linha Externa ou envio anotado */
 function listaExternas(pr){
-  var out = ["Davila Aline", "Leci Rosa", "Didi"], tem = function(n){ return out.some(function(o){ return trim(o).toLowerCase()===trim(n).toLowerCase(); }); };
+  var out = ["Davila Aline", "Leci Rosa", NOME_LIGIA_DIDI], apelido = {"didi":1, "ligia":1}, tem = function(n){ return apelido[trim(n).toLowerCase()] || out.some(function(o){ return trim(o).toLowerCase()===trim(n).toLowerCase(); }); };
   (pr.movCasa||[]).forEach(function(m){ var n = trim(m.func) || PADRAO_EXTERNA; if(!tem(n)) out.push(n); });
   Object.keys(pr.lancamentos||{}).forEach(function(d){ (pr.lancamentos[d]||[]).forEach(function(l){ if(l.unidade==="CASA" && trim(l.func) && !tem(l.func)) out.push(trim(l.func)); }); });
   return out;
@@ -49,8 +54,15 @@ var CASA_PECA_DESDE = "2026-11-16";
 // 26/11/2026 (Marcus, substitui a linha acima): peça ENTREGUE até segunda 30/11/2026 vale R$ 0,45 para todas; de terça 01/12/2026 em diante vale R$ 0,30, menos Dávila, Leci e Didi, que seguem em R$ 0,45.
 var CASA_POR_PECA_NOVO = 0.30;
 var CASA_PECA_NOVO_DESDE = "2026-12-01";
-var CASA_MANTEM_045 = ["davila", "leci", "didi"];
-/** Preço da peça na produção externa: R$ 0,45 até 30/11/2026; de 01/12/2026 em diante R$ 0,30, menos Dávila, Leci e Didi, que seguem em R$ 0,45. */
+// 30/11/2026 (Marcus, substitui a lista de 26/11): "Dávila R$ 0,45, Didi R$ 0,45, todas as demais R$ 0,30 nas novas produções; tudo que foi entregue até hoje permanece em R$ 0,45". A Leci saiu da lista.
+// O preço vale pela DATA DA ENTREGA: dia já lançado nunca muda de preço (valor histórico preservado).
+var CASA_MANTEM_045 = ["davila", "leci", "didi", "ligia"];   // 01/12/2026 (Marcus, regra DEFINITIVA): Dávila, Leci e Lígia (Didi, a mesma pessoa) ficam em R$ 0,45; todas as demais R$ 0,30 a partir de 01/12/2026
+// CICLO MENSAL PERMANENTE (Marcus, 30/11/2026; substitui o período fechado de 01/12 a 20/12 pago em 29/12): de 01/12/2026 em diante, entrega do dia 21 ao dia 20, pagamento até o dia 30 do mês do ciclo
+// (último dia em mês curto; sábado, domingo e feriado antecipam para o dia útil anterior). Regra e testes em domain/producao-ciclo.js e scripts/testar-ciclo-producao.mjs. Até 30/11/2026 vale o ciclo antigo (terça a segunda).
+// VENCIMENTO AJUSTADO (Marcus, 30/11/2026): a produção externa entregue até 30/11/2026, que venceria na quinta 03/12/2026, vence em terça 08/12/2026 (Produção, Contas a pagar e Direcionar leem esta data). Preço por peça não muda.
+var VENCIMENTO_AJUSTADO = {"2026-12-03":"2026-12-08"};
+function periodoCasa(dia){ return cicloMensal(dia); }   // {de, ate, confereDe, confereAte, paga, mes} ou null (entrega até 30/11/2026)
+/** Preço da peça na produção externa: R$ 0,45 até 30/11/2026; de 01/12/2026 em diante R$ 0,30, menos Dávila e Didi, que seguem em R$ 0,45. */
 function precoPecaCasa(func, dia){
   if(dia<CASA_PECA_NOVO_DESDE) return CASA_POR_PECA;
   var n = String(func||"").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
@@ -103,7 +115,9 @@ function valorLinha(l){ return r2((num(l.qtd))*(num(l.valor))); }
 function limparLinha(l){
   l = l||{}; var cod = trim(l.codigo).toUpperCase(), q = num(l.qtd), v = num(l.valor);
   if(cod==="" && q<=0 && v<=0) return null;   // linha totalmente vazia é descartada
-  return {func:trim(l.func), codigo:cod, qtd:q, valor:v, unidade:UNIDADES.indexOf(l.unidade)>=0 ? l.unidade : "SORELLY"};
+  var o = {func:trim(l.func), codigo:cod, qtd:q, valor:v, unidade:UNIDADES.indexOf(l.unidade)>=0 ? l.unidade : "SORELLY"};
+  if(l.nota) o.nota = String(l.nota);   // 28/11/2026: o vínculo com a nota de devolução NÃO se perde ao corrigir o dia (antes apagar a nota deixava peças soltas e refazer a nota dobrava o valor)
+  return o;
 }
 function limparLinhas(ls){ return (ls||[]).map(limparLinha).filter(Boolean); }
 
@@ -324,13 +338,13 @@ function quartaApos(dia){ var dow = new Date(utcDe(dia)).getUTCDay(); return som
 /** CICLO da produção externa (regra NOVA do Marcus, 22/11/2026: "tudo que entregar até segunda entra no pagamento de quinta da mesma semana, Pix revendedora; domingo trabalha, segunda entrega, quinta recebe"): o ciclo vai de TERÇA a SEGUNDA (a segunda entra); fecha na segunda e é pago na QUINTA seguinte (segunda + 3 dias). Antes (17/11/2026): domingo fechava e quarta pagava. O nome da função ficou (quartaDaSemana) só para não mexer em quem a importa; devolve a QUINTA. */
 /** Dia de pagamento: se cair em feriado, sábado ou domingo, passa para o próximo dia útil (Marcus, 26/11/2026: "quinta feriado vale sexta ou o próximo dia útil"). */
 function diaUtilPagamento(dia){ for(var g = 0; g<14; g++){ var dow = new Date(utcDe(dia)).getUTCDay(); if(dow!==0 && dow!==6 && !feriadosDe(dia.slice(0, 4))[dia]) return dia; dia = somaDias(dia, 1); } return dia; }
-function quartaDaSemana(dia){ var dow = new Date(utcDe(dia)).getUTCDay(); return diaUtilPagamento(somaDias(dia, ((1-dow+7)%7)+3)); }
+function quartaDaSemana(dia){ var pe = periodoCasa(dia); if(pe) return pe.paga; var dow = new Date(utcDe(dia)).getUTCDay(); return diaUtilPagamento(somaDias(dia, ((1-dow+7)%7)+3)); }
 /** Lista de pagamentos da produção: diária da produção em casa (por quinta) e bônus de mês fechado. pr.diasPagos = dias da casa já pagos; pr.pagos = bônus pagos; pr.envios = o que já foi enviado ao Financeiro. */
 function pagamentosDaProducao(pr, hoje){
   var out = [], grupos = {}, dp = pr.diasPagos || {};
   Object.keys(pr.lancamentos||{}).sort().forEach(function(d){ (pr.lancamentos[d]||[]).forEach(function(l){
     if(!eCasa(l) || !l.func || num(l.qtd)<=0) return;
-    var qa = quartaDaSemana(d), k = l.func+"|"+qa, x = grupos[k] || (grupos[k] = {func:l.func, data:qa, dias:{}}); x.dias[d] = 1; }); });
+    var qa = quartaDaSemana(d), k = l.func+"|"+qa, x = grupos[k] || (grupos[k] = {func:l.func, data:VENCIMENTO_AJUSTADO[qa] || qa, dias:{}}); x.dias[d] = 1; }); });   // o ID do pagamento segue a quinta de origem (k); só o vencimento mostrado muda, então envios e baixas já gravados continuam valendo
   Object.keys(grupos).forEach(function(k){ var x = grupos[k], ds = Object.keys(x.dias).sort(), pagos = ds.filter(function(d){ return dp[x.func+"|"+d]; }), falta = ds.filter(function(d){ return !dp[x.func+"|"+d]; }), br = function(d){ return d.slice(8)+"/"+d.slice(5, 7); };
     out.push({id:"casa|"+k, data:x.data, func:x.func, tipo:"Produção externa", dias:ds, diasPagos:pagos, diasFalta:falta,
       detalhe:(falta.length ? "A pagar: "+falta.map(br).join(", ") : "")+(falta.length && pagos.length ? " · " : "")+(pagos.length ? "Pagos: "+pagos.map(br).join(", ") : ""),
@@ -350,11 +364,14 @@ function pagamentosDaProducao(pr, hoje){
     var aberto = m>=String(hoje||hojeSP()).slice(0, 7);   // mês ainda aberto: aparece com o valor até agora, mas só envia ao Contas a pagar depois que o mês fecha
     var dataInt = dataPagBonus(ano, mes);
     premiacaoDoMes(pr, ano, mes).linhas.forEach(function(l){ if(l.valor>0){ var id = "bonus|"+l.nome+"|"+m; out.push({id:id, data:dataInt, func:l.nome, tipo:"Produção Serenity", forma:"Dinheiro", aberto:aberto, dias:[], diasPagos:[], diasFalta:[], detalhe:nomeMes(ano, mes)+" · "+(l.f15+l.f20+l.f25)+" dias que valeram (R$ 15: "+l.f15+" · R$ 20: "+l.f20+" · R$ 25: "+l.f25+")", valor:r2(l.valor), total:r2(l.valor), pago:(pr.pagos||{})[id] || null}); } }); });
-  out.forEach(function(x){ x.envio = (pr.envios||{})[x.id] || null; });
+  out.forEach(function(x){ x.liberado = x.tipo==="Produção externa" ? ((pr.liberados||{})[x.id] || null) : null; });   // LIBERAÇÃO DO RH (Marcus, 01/12/2026, padrão das bonificações de kits): a domiciliar só vai ao Financeiro depois que o RH libera; quem já tem envio (pedido criado antes da regra) segue valendo
+  out.forEach(function(x){ x.pessoa = pessoaDaProducao(x.func); x.envio = (pr.envios||{})[x.id] || null; x.envio2 = (pr.envios||{})[x.id+"#2"] || null; x.noFinanceiro = x.tipo!=="Produção externa" || !!x.liberado; });   // envio2 = pedido COMPLEMENTAR (30/11/2026): dias novos num ciclo cujo primeiro pedido já foi pago. Liberação do RH é obrigatória (Marcus, 01/12/2026): vale também para pedido criado antes da regra; sem liberação o valor não aparece no Direcionar
   return out.sort(function(a, b){ return a.data<b.data ? 1 : a.data>b.data ? -1 : (a.func<b.func ? -1 : 1); });
 }
 
-function novoPr(){ return {v:1, seq:0, funcionarias:[], codigos:[], lancamentos:{}, ajustes:[], pagos:{}, diasPagos:{}, envios:{}, controleCasa:{}, movCasa:[], notas:[], saldoExterna:{}, historico:[]}; }
+function novoPr(){ return {v:1, seq:0, funcionarias:[], codigos:[], lancamentos:{}, ajustes:[], pagos:{}, diasPagos:{}, envios:{}, controleCasa:{}, movCasa:[], notas:[], saldoExterna:{}, conferidos:{}, liberados:{}, historico:[]}; }
+/** próximo número de nota (NS-0001, ND-0001): o maior já usado + 1, nunca a contagem (apagar uma nota do meio repetia o número e uma apagava a outra) */
+function numeroNota(pr, tipo, prefixo){ var mx = 0; (pr.notas||[]).forEach(function(n){ if(n.tipo===tipo){ var k = parseInt(String(n.numero||"").split("-")[1], 10); if(k>mx) mx = k; } }); return prefixo+"-"+("000"+(mx+1)).slice(-4); }
 function proximoId(s, p){ return p+(++s.seq); }
 function prDemo(){
   var s = novoPr();
@@ -493,7 +510,7 @@ function prReduz(s, a){
       if(!itE.length) return recusa("Informe ao menos um código e a quantidade.");
       var nvE = []; for(var ie=0; ie<itE.length; ie++){ var vE = validarEnvio({dia:a.dia, func:fnE, codigo:itE[ie].codigo, qtd:itE[ie].qtd, feitas:0, obs:""}); if(vE.erro) return recusa("Linha "+(ie+1)+": "+vE.erro); nvE.push(vE.mov); }
       pr.notas = pr.notas || []; pr.movCasa = pr.movCasa || [];
-      var numE = "NS-"+("000"+(pr.notas.filter(function(n){ return n.tipo==="envio"; }).length+1)).slice(-4), totE = 0;
+      var numE = numeroNota(pr, "envio", "NS"), totE = 0;
       nvE.forEach(function(m2){ pr.seq = (pr.seq||0)+1; pr.movCasa.push(Object.assign({id:pr.seq, por:por, em:agora}, m2, {func:fnE, resp:respE, nota:numE, obs:"Nota "+numE})); totE += m2.qtd; });
       pr.seq = (pr.seq||0)+1; pr.notas.push({id:pr.seq, tipo:"envio", numero:numE, dia:a.dia, func:fnE, resp:respE, itens:nvE.map(function(m2){ return {codigo:m2.codigo, qtd:m2.qtd}; }), total:totE, por:por, em:agora});
       log("nota_envio", numE+" · "+fnE+" · "+totE+" peças · resp. "+respE); return ok("Nota "+numE+" registrada: "+totE+" peças para "+fnE+".");
@@ -514,13 +531,19 @@ function prReduz(s, a){
         if(pD+dD>0) linD.push({func:fnD, codigo:cD, qtd:pD+dD, valor:0, unidade:"CASA"});
       }
       pr.notas = pr.notas || []; pr.lancamentos = pr.lancamentos || {};
-      var numD = "ND-"+("000"+(pr.notas.filter(function(n){ return n.tipo==="devolucao"; }).length+1)).slice(-4);
+      var numD = numeroNota(pr, "devolucao", "ND");
+      // mesma nota lançada duas vezes (clique duplo, tela velha): recusa em vez de pagar em dobro
+      var assD = function(n){ return [n.dia, trim(n.func).toLowerCase(), trim(n.resp).toLowerCase()].concat((n.itens||[]).map(function(i){ return i.codigo+":"+i.produzidas+":"+i.semProduzir+":"+i.defeito; }).sort()).join("|"); };
+      var igualD = pr.notas.filter(function(n){ return n.tipo==="devolucao" && assD(n)===assD({dia:a.dia, func:fnD, resp:respD, itens:notaItD}); })[0];
+      if(igualD) return recusa("Esta nota já foi lançada ("+igualD.numero+"). Nada foi somado.");
       if(linD.length) pr.lancamentos[a.dia] = (pr.lancamentos[a.dia]||[]).concat(linD.map(function(l){ return Object.assign({}, l, {nota:numD}); }));
       pr.seq = (pr.seq||0)+1; pr.notas.push({id:pr.seq, tipo:"devolucao", numero:numD, dia:a.dia, func:fnD, resp:respD, itens:notaItD, produzidas:totProd, semProduzir:totSem, defeito:totDef, por:por, em:agora});
       log("nota_devolucao", numD+" · "+fnD+" · "+totProd+" produzidas, "+totSem+" sem produzir, "+totDef+" com defeito · resp. "+respD); return ok("Nota "+numD+" registrada: "+totProd+" produzidas, "+totSem+" sem produzir, "+totDef+" com defeito.");
     }
     case "nota_apagar": {   // desfaz uma nota e o que ela criou (envios do estoque ou lançamentos da devolução)
       var iN = (pr.notas||[]).findIndex(function(n){ return String(n.id)===String(a.id); }); if(iN<0) return recusa("Nota não encontrada.");
+      var nt0 = pr.notas[iN];
+      if(nt0.tipo==="devolucao" && Object.keys(pr.lancamentos||{}).some(function(d){ return (pr.lancamentos[d]||[]).some(function(l){ return l.nota===nt0.numero && (pr.diasPagos||{})[trim(l.func)+"|"+d]; }); })) return recusa("Esta nota já tem dia pago. Estorne o pagamento antes de apagar.");
       var nt = pr.notas.splice(iN, 1)[0];
       if(nt.tipo==="envio") pr.movCasa = (pr.movCasa||[]).filter(function(m2){ return m2.nota!==nt.numero; });
       else Object.keys(pr.lancamentos||{}).forEach(function(d){ var rest = (pr.lancamentos[d]||[]).filter(function(l){ return l.nota!==nt.numero; }); if(rest.length) pr.lancamentos[d] = rest; else delete pr.lancamentos[d]; });
@@ -608,6 +631,38 @@ function prReduz(s, a){
       pr.saldoExterna = pr.saldoExterna || {}; pr.saldoExterna[fs] = r2(num(pr.saldoExterna[fs])+vs);
       log("saldo_somar", fs+" · "+vs+(a.motivo ? " · "+a.motivo : "")); return ok("Saldo acertado.");
     }
+    case "lote_conferir": {   // CONFERIR UM LOTE sem nota (28/11/2026): chave "ext|pessoa|dia" (externa lançada direto na grade) ou "int|pessoa|UNIDADE|dia" (Serenity, Sorelly). Só marca quem conferiu: NÃO soma nem muda valor. Repetir não faz nada.
+      var ck = trim(a.chave), pk = ck.split("|");
+      if(!((pk[0]==="ext" && pk.length===3 && ehDia(pk[2])) || (pk[0]==="int" && pk.length===4 && UNIDADES.indexOf(pk[2])>=0 && ehDia(pk[3])))) return recusa("Lote inválido.");
+      if(!trim(a.por) || trim(a.por)==="—") return recusa("Informe quem está conferindo.");
+      pr.conferidos = pr.conferidos || {};
+      if(pr.conferidos[ck]) return recusa("Este lote já foi conferido por "+pr.conferidos[ck].por+". Nada foi somado.");
+      var temLinha = ((pr.lancamentos||{})[pk[pk.length-1]]||[]).some(function(l){ return trim(l.func).toLowerCase()===pk[1].toLowerCase() && num(l.qtd)>0 && (pk[0]==="ext" ? eCasa(l) : !eCasa(l) && l.unidade===pk[2]); });
+      if(!temLinha) return recusa("Não há produção lançada neste lote.");
+      pr.conferidos[ck] = {por:trim(a.por), em:agora}; log("lote_conferir", ck); return ok("Lote conferido.");
+    }
+    case "pag_liberar": {   // RH LIBERA o pagamento da domiciliar (id "casa|nome|data") para o Financeiro. Só grava quem liberou e quando; não muda valor. Repetir não faz nada.
+      var lq = pagamentosDaProducao(pr, hojeSP()).find(function(x){ return x.id===trim(a.id); });
+      if(!lq || lq.tipo!=="Produção externa") return recusa("Pagamento não encontrado.");
+      if(lq.pago) return recusa("Este pagamento já foi pago. Nada foi mudado.");
+      if(!(lq.valor>0.004)) return recusa("Não há valor a liberar neste pagamento.");
+      if(!trim(a.por) || trim(a.por)==="—") return recusa("Informe quem está liberando.");
+      pr.liberados = pr.liberados || {};
+      if(pr.liberados[lq.id]) return recusa("Este pagamento já foi liberado por "+pr.liberados[lq.id].por+". Nada foi mudado.");
+      pr.liberados[lq.id] = {por:trim(a.por), em:agora, valor:lq.valor}; log("pag_liberar", lq.id+" · "+formatarReais(lq.valor)); return ok("Pagamento liberado para o Financeiro.");
+    }
+    case "pag_retirar": {   // tira a liberação: o valor sai do Direcionar até o RH liberar de novo. O pedido que já existe em Negociações não é mexido.
+      var rq = trim(a.id);
+      if(!pr.liberados || !pr.liberados[rq]) return recusa("Este pagamento não está liberado. Nada foi mudado.");
+      delete pr.liberados[rq]; log("pag_retirar", rq); return ok("Liberação retirada.");
+    }
+    case "lote_reabrir": {   // reabre a conferência. Se o lote já foi pago, recusa (estornar o pagamento antes). Repetir não faz nada.
+      var ck2 = trim(a.chave), pk2 = ck2.split("|");
+      if(!pr.conferidos || !pr.conferidos[ck2]) return recusa("Este lote não está conferido. Nada foi mudado.");
+      if(pk2[0]==="ext" && (pr.diasPagos||{})[pk2[1]+"|"+pk2[2]]) return recusa("Este dia já foi pago. Estorne o pagamento antes de reabrir.");
+      if(pk2[0]==="int" && (pr.pagos||{})["bonus|"+pk2[1]+"|"+pk2[3].slice(0, 7)]) return recusa("O mês já foi pago. Estorne o pagamento antes de reabrir.");
+      delete pr.conferidos[ck2]; log("lote_reabrir", ck2); return ok("Lote reaberto.");
+    }
     case "pag_desmarcar": {
       if(!pr.pagos || !pr.pagos[a.id]) return recusa("Pagamento não está marcado como pago.");
       delete pr.pagos[a.id]; log("pag_desmarcar", String(a.id)); return ok("Pagamento voltou para a pagar.");
@@ -616,7 +671,7 @@ function prReduz(s, a){
   }
 }
 
-export { precoPecaCasa, SUPERVISORAS, descontoMeta, ehSupervisora, faixasDe, metaDoDia, dataPagBonus, situacaoCasa, CASA_CONTROLE_DESDE, prDemo, prMigrar, prReduz, hojeSP, somaDias, quartaApos, quartaDaSemana, LIMITE_EXCEDENTE, controleDaCasa, valorDiaCasa, CASA_POR_PECA, CASA_PECA_DESDE, estatisticasDoMes, comparativoCasa, CUSTO_DIA_INTERNA, pagamentosDaProducao, CASA_DIARIA,
+export { pessoaDaProducao, precoPecaCasa, periodoCasa, SUPERVISORAS, descontoMeta, ehSupervisora, faixasDe, metaDoDia, dataPagBonus, situacaoCasa, CASA_CONTROLE_DESDE, prDemo, prMigrar, prReduz, hojeSP, somaDias, quartaApos, quartaDaSemana, LIMITE_EXCEDENTE, controleDaCasa, valorDiaCasa, CASA_POR_PECA, CASA_PECA_DESDE, estatisticasDoMes, comparativoCasa, CUSTO_DIA_INTERNA, pagamentosDaProducao, CASA_DIARIA,
   UNIDADES, ROTULO_UNIDADE, PERIODOS, ROTULO_PERIODO, FAIXAS_BONUS, META_DIA_PADRAO, DIA_MINIMO, CODIGOS_PADRAO, DIAS_SEMANA,
   formatarReais, formatarInteiro, formatarDia, diaDaSemana, nomeMes,
   valorLinha, limparLinha, limparLinhas, montarMapa, categoriaDe, agregar, tendencia, ranking,

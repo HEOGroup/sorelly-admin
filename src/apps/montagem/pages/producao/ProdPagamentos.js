@@ -9,7 +9,7 @@ import { Dinheiro, Janela } from "@/apps/montagem/components/padrao";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { pagoPix, pfReduz } from "@/apps/montagem/domain/pf";
 import { NUMERARIO_PRODUCAO } from "@/apps/montagem/lib/numerarios";   // Pix Produção de Peças (Marcus, 26/11/2026)
-import { LIMITE_EXCEDENTE, diaDaSemana, eCasa, formatarDia, formatarInteiro, formatarReais, hojeSP, pagamentosDaProducao, somaDias, valorDiaCasa } from "@/apps/montagem/domain/producao";
+import { LIMITE_EXCEDENTE, diaDaSemana, eCasa, formatarDia, formatarInteiro, formatarReais, hojeSP, pagamentosDaProducao, periodoCasa, pessoaDaProducao, somaDias, valorDiaCasa } from "@/apps/montagem/domain/producao";
 import { Painel } from "@/apps/montagem/pages/compras/visualCompras";
 import { usePf } from "@/apps/montagem/pages/pf/ui";
 import { Aviso, casca, usePr } from "@/apps/montagem/pages/producao/visualProd";
@@ -30,7 +30,7 @@ function AbaProdPagamentos(props){
   var completarDestino = function(f){ var cp = cf.s.cp; if(!f || !cp || !cp.destinos || !(f.chavePix || f.banco)) return; var ws = semAcento(f.nome).split(" ").filter(Boolean), dd = cp.destinos.filter(function(z){ var n = semAcento(z.nome); return z.ativo && z.tipo==="PRESTADOR" && ws.every(function(w){ return n.indexOf(w)>=0; }); })[0]; if(dd && !dd.chavePix && f.chavePix) cf.d({type:"CP", op:"destino_set", por:cf.por, id:dd.id, patch:{banco:f.banco||dd.banco||"", chavePix:f.chavePix}}); };
   var garantirDestino = function(f){ completarDestino(f); if(f && cf.s.cp && !temDestino(f)) cf.d({type:"CP", op:"destino_add", por:cf.por, nome:f.nome, tipo:"PRESTADOR", banco:f.banco||"", chavePix:f.chavePix||"", numerario:NUMERARIO_PRODUCAO.cod, numerarioNome:NUMERARIO_PRODUCAO.nome}); };
   var pendentesEnvio = x.admin ? pagamentosDaProducao(x.pr, hoje).filter(function(q){ return q.envio && !q.pago; }).map(function(q){ return q.func; }).join("|") : "";
-  useEffect(function(){ pendentesEnvio.split("|").filter(Boolean).forEach(function(nome){ var f = ((cf.pf && cf.pf.fornecedores) || []).filter(function(g){ return g.tipo==="prestador" && mesmaPessoa(nome, g.nome); })[0]; garantirDestino(f); }); pagamentosDaProducao(x.pr, hoje).filter(function(q){ return q.envio && !q.pago; }).forEach(function(q){ if(!temConta(q)) criaConta(q); }); }, [pendentesEnvio, Object.keys(x.pr.envios||{}).join(), !!(cf.s.cp && cf.s.cp.destinos), !!(cf.s.cpe && cf.s.cpe.lanc)]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(function(){ pendentesEnvio.split("|").filter(Boolean).forEach(function(nome){ var f = ((cf.pf && cf.pf.fornecedores) || []).filter(function(g){ return g.tipo==="prestador" && mesmaPessoa(pessoaDaProducao(nome), g.nome); })[0]; garantirDestino(f); }); pagamentosDaProducao(x.pr, hoje).filter(function(q){ return q.envio && !q.pago; }).forEach(function(q){ if(!temConta(q)) criaConta(q); }); }, [pendentesEnvio, Object.keys(x.pr.envios||{}).join(), !!(cf.s.cp && cf.s.cp.destinos), !!(cf.s.cpe && cf.s.cpe.lanc)]);   // eslint-disable-line react-hooks/exhaustive-deps
   // ENVIO E BAIXA AUTOMÁTICOS (Marcus, 24/11/2026: "não precisa clicar em enviar ao financeiro, o negócio envia automático, é tudo automático"): rodam na tela e também em segundo plano (AutoProducao, montada no App para a Diretoria).
   // (1) fechou o ciclo (terça depois da segunda) ou o mês das internas: cria o pedido da prestadora, a conta a pagar e o destino no Direcionar; (2) o valor mudou e nada foi pago: refaz o envio; (3) o Direcionar pagou a parcela: dá a baixa na conta e marca pago aqui.
   useEffect(function(){
@@ -40,42 +40,52 @@ function AbaProdPagamentos(props){
       var chave = p.id+"|"+p.valor+"|"+(p.envio ? "e" : "n"); if(TENTOU[chave]) return;
       if(p.envio){
         var fo = prestadorDe(p.func), ped = fo && p.envio.numero ? ((cf.pf && cf.pf.pedidos) || []).filter(function(q){ return q.fornId===fo.id && q.numero===p.envio.numero; })[0] : null;
-        if(ped && (ped.parcelas||[]).length && ped.parcelas.every(function(q){ return q.status==="Pago"; })){
+        if(ped && (ped.parcelas||[]).length && ped.parcelas.every(function(q){ return q.status==="Pago"; }) && (ehInt(p) || Math.abs(p.envio.valor-p.valor)<0.005)){   // 30/11/2026 (Marcus): pedido pago de OUTRO valor não quita o ciclo todo; só dá baixa se o valor pago é o valor em aberto (caso Amanda de Miranda: R$ 81,00 pagos marcavam R$ 273,15 novos como pagos)
           // o que SAIU de verdade pelo Direcionar (Pix às revendedoras) nessa data; se passou do devido, a diferença vira saldo e desconta do próximo pagamento (Marcus, 26/11/2026)
           var enviado = ehInt(p) ? p.valor : Math.max(p.valor, pagoPix(cf.pf, fo.id+"|"+ped.parcelas[ped.parcelas.length-1].venc));
           TENTOU[chave] = 1; pagar(p, enviado); return; }
-        if(!ehInt(p) && Math.abs(p.envio.valor-p.valor)>0.005){ TENTOU[chave] = 1; reenviar(p, true); }
+        // PEDIDO COMPLEMENTAR (30/11/2026): o 1º pedido do ciclo já foi pago por inteiro e entraram dias novos (valor em aberto diferente do pago). Um segundo pedido leva só o que falta; o pago e o histórico ficam como estão.
+        if(!ehInt(p) && ped && (ped.parcelas||[]).length && ped.parcelas.every(function(q){ return q.status==="Pago"; })){
+          var chave2 = p.id+"|"+p.valor+"|c"; if(TENTOU[chave2]) return;
+          var ped2 = p.envio2 && fo ? ((cf.pf && cf.pf.pedidos) || []).filter(function(q){ return q.fornId===fo.id && q.numero===p.envio2.numero; })[0] : null;
+          if(!p.envio2){ TENTOU[chave2] = 1; enviar(p, true, 2); return; }
+          if(Math.abs(p.envio2.valor-p.valor)>0.005){ TENTOU[chave2] = 1; reenviar(p, true, 2); return; }
+          if(ped2 && (ped2.parcelas||[]).length && ped2.parcelas.every(function(q){ return q.status==="Pago"; })){ TENTOU[chave2] = 1; pagar(p, Math.max(p.valor, pagoPix(cf.pf, fo.id+"|"+ped2.parcelas[ped2.parcelas.length-1].venc)), 2); }
+          return; }
+        var dataMudou = !ehInt(p) && String(p.envio.numero||"").indexOf("Produção externa · ")===0 && String(p.envio.numero).indexOf(formatarDia(p.data))<0;   // 30/11/2026: vencimento ajustado (03/12 para 08/12): refaz o envio em aberto com a data nova; pedido com parcela paga não é mexido
+        if(!ehInt(p) && (Math.abs(p.envio.valor-p.valor)>0.005 || dataMudou)){ TENTOU[chave] = 1; reenviar(p, true); }
         return;
       }
-      var fechou = ehInt(p) ? !p.aberto : true;   // produção externa: entra no Contas a pagar já (Marcus, 24/11/2026: "já entrar no contas a pagar"); o valor se atualiza sozinho enquanto não for pago
+      var fechou = ehInt(p) ? !p.aberto : !!p.liberado;   // 01/12/2026 (Marcus): a domiciliar só nasce em Negociações depois que o RH libera (Fechamento por pessoa). Antes: produção externa: entra no Contas a pagar já (Marcus, 24/11/2026: "já entrar no contas a pagar"); o valor se atualiza sozinho enquanto não for pago
       if(fechou){ TENTOU[chave] = 1; enviar(p, true); }
     });
   }, [props && props.auto, x.pr, cf.pf, cf.s.cpe, hoje]);   // eslint-disable-line react-hooks/exhaustive-deps
   if(!x.admin && !x.leitura) return casca(props && props.semRaiz, e(BlocoPainel,{titulo:"Pagamentos da produção", compacto:true}, e(Aviso,null, "Somente a diretoria acessa.")));
   var lista = pagamentosDaProducao(x.pr, hoje).filter(function(q){ return !(props && props.func) || String(q.func).trim().toLowerCase()===String(props.func).trim().toLowerCase(); }).filter(function(q){ return !(props && props.modo) || (props.modo==="int") === (q.tipo==="Produção interna"); });   // uma pessoa por vez; modo ext = só produção externa, int = só o pagamento das internas (quem faz as duas, como a Crisbele, não mistura)
   // prestador do Financeiro com o mesmo nome (todas as palavras do nome da produção estão no nome do cadastro)
-  var prestadorDe = function(nome){ return ((cf.pf && cf.pf.fornecedores) || []).filter(function(f){ return f.tipo==="prestador" && mesmaPessoa(nome, f.nome); })[0] || null; };
+  var prestadorDe = function(nome){ return ((cf.pf && cf.pf.fornecedores) || []).filter(function(f){ return f.tipo==="prestador" && mesmaPessoa(pessoaDaProducao(nome), f.nome); })[0] || null; };   // Amanda de Oliveira = Amanda de Miranda (01/12/2026): um prestador só
 
   // CONTA A PAGAR (Marcus, 17/11/2026: "sempre sobe no Contas a pagar e na aba de fornecedores, igual dos outros"): cada envio vira uma conta a pagar na quarta (natureza 3.01.01.19 Freelancer, Folha e pessoal); marcar pago dá a baixa nela
-  var idConta = function(p){ return "prod-"+p.id; };
+  var idConta = function(p, n){ return "prod-"+p.id+(n===2 ? "-2" : ""); };   // n===2: conta do pedido complementar (ciclo com pedido já pago e dias novos, 30/11/2026)
+  var envDe = function(p, n){ return n===2 ? p.envio2 : p.envio; };
   var ehSerenity = function(p){ return p.tipo==="Produção Serenity" || p.tipo==="Produção interna"; };   // "Produção interna" é o nome antigo do bônus (hoje a interna é a Sorelly, que não paga)
   var ehInt = function(p){ return ehSerenity(p); };   // as internas recebem EM DINHEIRO, no dia 12 do mês seguinte (ou dia útil)
-  var itemConta = function(p){ return ehInt(p) ? {id:idConta(p), filial:"34", nat:"3.01.01.12", natNome:"Bônus (produção interna)", pref:"DIN", forn:p.func, nome:p.func+" · produção interna · "+p.detalhe.split(" · ")[0]+" · dinheiro", venc:p.data, valor:p.valor, status:"apagar", fam:false, saida:"Dinheiro", centro:"", hist:"Enviado pela Produção › Pagamento por produção · pagar EM DINHEIRO em "+formatarDia(p.data), emissao:hoje}
-    : {id:idConta(p), filial:"34", nat:"3.01.01.19", natNome:"Freelancer (Taxa-salário)", pref:"PIX", forn:p.func, nome:p.func+" · "+p.tipo+" · "+formatarDia(p.data), venc:p.data, valor:p.valor, status:"apagar", fam:false, saida:"Pix", centro:"", hist:"Enviado pela Produção › Produção externa", emissao:hoje}; };
-  var temConta = function(p){ return (((cf.s.cpe||{}).lanc)||[]).some(function(l){ return l.id===idConta(p); }); };
-  var criaConta = function(p){ cf.d({type:"CPE_LANC_DEL", id:idConta(p), por:cf.por}); cf.d({type:"CPE_LANC_ADD", itens:[itemConta(p)]}); };
-  var pagar = function(p, valorPago){
+  var itemConta = function(p, n){ return ehInt(p) ? {id:idConta(p), filial:"34", nat:"3.01.01.12", natNome:"Bônus (produção interna)", pref:"DIN", forn:p.func, nome:p.func+" · produção interna · "+p.detalhe.split(" · ")[0]+" · dinheiro", venc:p.data, valor:p.valor, status:"apagar", fam:false, saida:"Dinheiro", centro:"", hist:"Enviado pela Produção › Pagamento por produção · pagar EM DINHEIRO em "+formatarDia(p.data), emissao:hoje}
+    : {id:idConta(p, n), filial:"34", nat:"3.01.01.19", natNome:"Freelancer (Taxa-salário)", pref:"PIX", forn:p.func, nome:p.func+" · "+p.tipo+" · "+formatarDia(p.data)+(n===2 ? " · complemento" : ""), venc:p.data, valor:p.valor, status:"apagar", fam:false, saida:"Pix", centro:"", hist:"Enviado pela Produção › Produção externa", emissao:hoje}; };
+  var temConta = function(p, n){ return (((cf.s.cpe||{}).lanc)||[]).some(function(l){ return l.id===idConta(p, n); }); };
+  var criaConta = function(p, n){ cf.d({type:"CPE_LANC_DEL", id:idConta(p, n), por:cf.por}); cf.d({type:"CPE_LANC_ADD", itens:[itemConta(p, n)]}); };
+  var pagar = function(p, valorPago, n){
     var vp = valorPago===undefined ? p.valor : valorPago;
     // 1) conta a pagar: baixa do que cobre a conta (o que passou do devido vira crédito da próxima semana, não sobra aberto aqui)
-    if(temConta(p) && !(((cf.s.cpe||{}).baixas)||[]).some(function(b){ return b.chave==="l|"+idConta(p); })) cf.d({type:"CPE_BAIXA", baixas:[{id:"bx"+Date.now(), chave:"l|"+idConta(p), data:hoje, forma:ehInt(p) ? "Dinheiro" : "Pix revendedora", conta:"", contaNome:ehInt(p) ? "Dinheiro" : "Pix revendedora", principal:Math.min(vp, p.valor), juros:0, multa:0, desc:0, obs:(ehInt(p) ? "Pago em dinheiro" : "Pago pelo Direcionar (Pix de revendedoras)")+(vp>p.valor+0.004 ? " · passou "+formatarReais(vp-p.valor)+" (crédito da próxima semana)" : ""), por:cf.s.usuario, em:Date.now(), desc_txt:p.func+" · "+p.tipo+" · "+formatarDia(p.data)}]});
+    if(temConta(p, n) && !(((cf.s.cpe||{}).baixas)||[]).some(function(b){ return b.chave==="l|"+idConta(p, n); })) cf.d({type:"CPE_BAIXA", baixas:[{id:"bx"+Date.now(), chave:"l|"+idConta(p, n), data:hoje, forma:ehInt(p) ? "Dinheiro" : "Pix revendedora", conta:"", contaNome:ehInt(p) ? "Dinheiro" : "Pix revendedora", principal:Math.min(vp, p.valor), juros:0, multa:0, desc:0, obs:(ehInt(p) ? "Pago em dinheiro" : "Pago pelo Direcionar (Pix de revendedoras)")+(vp>p.valor+0.004 ? " · passou "+formatarReais(vp-p.valor)+" (crédito da próxima semana)" : ""), por:cf.s.usuario, em:Date.now(), desc_txt:p.func+" · "+p.tipo+" · "+formatarDia(p.data)}]});
     // 2) pedido da prestadora no Financeiro: dá baixa na parcela
-    var f = prestadorDe(p.func), ped = f && p.envio ? ((cf.pf && cf.pf.pedidos) || []).filter(function(q){ return q.fornId===f.id && q.numero===p.envio.numero; })[0] : null;
+    var f = prestadorDe(p.func), ped = f && envDe(p, n) ? ((cf.pf && cf.pf.pedidos) || []).filter(function(q){ return q.fornId===f.id && q.numero===envDe(p, n).numero; })[0] : null;
     if(ped){ var ix = (ped.parcelas||[]).findIndex(function(q){ return q.status!=="Pago"; }); if(ix>=0){ var d2 = {type:"PF", op:"parcela_baixa", por:cf.por, pedId:ped.id, idx:ix}, r2x = pfReduz(cf.s, d2); if(r2x.patch && r2x.patch.pf) cf.d(d2); } }
     // 3) produção: marca pago e guarda a diferença no saldo
     x.exec("pag_marcar", {id:p.id, valorPago:vp});
   };
   var pedirPagamento = function(p){ if(p.id.indexOf("casa|")===0) sPag[1]({p:p, valor:p.valor}); else pagar(p); };   // produção externa abre a janela do valor pago; bônus marca direto
-  var enviar = function(p, auto){
+  var enviar = function(p, auto, n){
     if(ehInt(p)){   // interna: só a conta a pagar, em dinheiro (sem pedido de prestadora nem Pix)
       if(p.aberto){ if(!auto) window.alert("O mês ainda está aberto. Dá para enviar ao Contas a pagar depois que ele fechar."); return; }
       x.exec("pag_enviado", {id:p.id, valor:p.valor, numero:"Produção Serenity · "+p.func+" · "+formatarDia(p.data)+" · dinheiro"}); criaConta(p); return;
@@ -84,20 +94,21 @@ function AbaProdPagamentos(props){
     if(!f){ if(!auto) window.alert("Cadastre "+p.func+" em Financeiro › Pagamentos a fornecedores › Prestadores de serviço (com a chave Pix) antes de enviar."); return; }
     // IDEMPOTENTE (24/11/2026): se já existe pedido desta prestadora com o mesmo vencimento e o mesmo valor (lançado à mão ou por outra tela), adota esse pedido em vez de criar um duplicado
     var dup = ((cf.pf && cf.pf.pedidos) || []).filter(function(q){ return q.fornId===f.id && (q.parcelas||[]).some(function(pa){ return pa.venc===p.data && Math.abs((Number(pa.valor)||0)-p.valor)<0.01; }); })[0];
-    if(dup){ x.exec("pag_enviado", {id:p.id, valor:p.valor, numero:dup.numero, pedId:dup.id}); criaConta(p); garantirDestino(f); return; }
-    var numero = p.tipo+" · "+p.func+" · "+formatarDia(p.data);
+    var chaveEnv = p.id+(n===2 ? "#2" : "");   // pedido complementar fica numa chave própria: o primeiro envio (pago) não é tocado
+    if(dup){ x.exec("pag_enviado", {id:chaveEnv, valor:p.valor, numero:dup.numero, pedId:dup.id}); criaConta(p, n); garantirDestino(f); return; }
+    var numero = p.tipo+" · "+p.func+" · "+formatarDia(p.data)+(n===2 ? " · complemento" : "");
     var a = {type:"PF", op:"pedido_add", por:cf.por, fornId:f.id, numero:numero, data:hoje, total:p.valor, nfTipo:"sem", descricao:p.detalhe, limite:p.data, pixMin:p.valor,
       linhas:[{forma:"pix_revendedora", venc:p.data, valor:String(p.valor), qtd:"1", conta:"Pix revendedora", status:"Pendente"}]};
     var r = pfReduz(cf.s, a);
     if(r.confirmar){ if(auto || !window.confirm(r.msg+" Continuar mesmo assim?")) return; a.forcar = true; r = pfReduz(cf.s, a); }
     if(!(r.patch && r.patch.pf)){ if(!auto) window.alert(r.msg || "Não foi possível enviar."); return; }
-    cf.d(a); x.exec("pag_enviado", {id:p.id, valor:p.valor, numero:numero}); criaConta(p);
+    cf.d(a); x.exec("pag_enviado", {id:chaveEnv, valor:p.valor, numero:numero}); criaConta(p, n);
     garantirDestino(f);
   };
 
   // REENVIAR: o valor mudou depois do envio (dia pago ou corrigido): apaga o pedido antigo (se nada foi pago nele) e cria um novo com o valor certo, em vez de empilhar negociações
-  var reenviar = function(p, auto){
-    var f = prestadorDe(p.func), ped = f && ((cf.pf && cf.pf.pedidos) || []).filter(function(q){ return q.fornId===f.id && q.numero===p.envio.numero; })[0];
+  var reenviar = function(p, auto, n){
+    var f = prestadorDe(p.func), ped = f && ((cf.pf && cf.pf.pedidos) || []).filter(function(q){ return q.fornId===f.id && q.numero===envDe(p, n).numero; })[0];
     if(ped){
       if((ped.parcelas||[]).some(function(q){ return q.status==="Pago"; })){ if(!auto) window.alert("Este pedido já tem parcela paga. Estorne a baixa em Financeiro › Negociações antes de reenviar."); return; }
       var d = {type:"PF", op:"pedido_del", por:cf.por, id:ped.id}, r = pfReduz(cf.s, d);
@@ -105,7 +116,7 @@ function AbaProdPagamentos(props){
       if(!(r.patch && r.patch.pf)){ if(!auto) window.alert(r.msg || "Não foi possível apagar o envio antigo."); return; }
       cf.d(d);
     }
-    enviar(p, auto);
+    enviar(p, auto, n);
   };
 
   // PAGAMENTOS, um por CICLO (terça a segunda, paga na quinta; regra de 22/11/2026): semana, quando paga, peças, valor da semana, quanto já foi pago e quanto falta (Marcus, 19/11/2026: "arruma os pagamentos, está estranho")
@@ -113,11 +124,12 @@ function AbaProdPagamentos(props){
   // período do ciclo (terça a segunda) tirado dos DIAS TRABALHADOS, não da data de pagamento: se a quinta vira sexta (feriado), o período continua certo (26/11/2026)
   var semanaDe = function(p){
     if(ehSerenity(p)) return p.detalhe.split(" · ")[0];
+    var pe = p.dias[0] ? periodoCasa(p.dias[0]) : null; if(pe) return formatarDia(pe.de).slice(0, 5)+" a "+formatarDia(pe.ate).slice(0, 5);   // período fechado (01/12 a 20/12/2026, pago até 29/12)
     var ref = p.dias[0] || somaDias(p.data, -9), ini = somaDias(ref, -((new Date(ref+"T00:00:00Z").getUTCDay()-2+7)%7));
     return formatarDia(ini).slice(0, 5)+" a "+formatarDia(somaDias(ini, 6)).slice(0, 5); };
   var varias = lista.some(function(p){ return ehSerenity(p); }) || lista.some(function(p){ return p.func!==lista[0].func; });   // com a pessoa escolhida só sobram as linhas dela
   var linhas = lista.map(function(p){
-    var situ = p.pago ? "Pago" : p.envio ? (Math.abs(p.envio.valor-p.valor)>0.005 ? "Valor mudou" : "Enviado ao Financeiro") : p.data<hoje ? "Atrasado" : "Envio automático";
+    var situ = p.pago ? "Pago" : p.envio2 && Math.abs(p.envio2.valor-p.valor)<0.005 ? "Complemento enviado" : p.envio ? (Math.abs(p.envio.valor-p.valor)>0.005 ? "Valor mudou" : "Enviado ao Financeiro") : p.data<hoje ? "Atrasado" : "Envio automático";
     var jaPago = p.pago ? p.pago.valor : Math.max(0, Math.round((p.total-p.bruto)*100)/100);
     return {id:p.id, p:p, quem:p.func, semana:semanaDe(p), forma:p.forma || "Pix revendedora", pagarEm:formatarDia(p.data), pecas:pecasDe(p), semanaValor:p.total, jaPago:jaPago, falta:p.pago ? 0 : p.valor, situ:situ};
   });

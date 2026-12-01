@@ -23,10 +23,13 @@ function usePr(){
   var cx = use(), s = cx.state, d = cx.dispatch, por = nomeDe(s.usuario);
   var admin = DIRETORIA.some(function(x){ return x.id===s.usuario; }) || s.usuario===29;
   var envia = !admin && temAutorizacao("producao_envio", s.usuario);   // preenche só a tela Envio e devolução (Crisbele, Deysiane...): não é só consulta e não vê o resto da produção externa
-  var leitura = !admin && !envia && (temAutorizacao("producao_ver", s.usuario) || temAutorizacao("producao_externa", s.usuario));   // só consulta de Premiação e Configurações (Maria Claudia, 12/11/2026): vê, mas não grava
+  var confere = !admin && temAutorizacao("producao_confere", s.usuario);   // 01/12/2026 (Marcus): Deysiane (interna e Serenity), Sandra (domiciliar) e o RH conferem os lotes em Fechamento por pessoa; não veem pagamento
+  var libera = !admin && temAutorizacao("producao_libera", s.usuario);   // 01/12/2026 (Marcus): o RH libera o pagamento da domiciliar para o Financeiro (como nas bonificações de kits)
+  var leitura = !admin && !envia && (temAutorizacao("producao_ver", s.usuario) || temAutorizacao("producao_externa", s.usuario) || confere || libera);   // só consulta de Premiação e Configurações (Maria Claudia, 12/11/2026): vê, mas não grava
   if(!s.pr && !VAZIO_PR) VAZIO_PR = prMigrar(null);
-  var exec = function(op, dados){ if(leitura) return false; var a = Object.assign({type:"PR", op:op, por:por, admin:admin}, dados||{}); var r = prReduz(s, a); d(a); return !!(r.patch && r.patch.pr); };
-  return {s:s, pr:s.pr || VAZIO_PR, por:por, admin:admin, envia:envia, leitura:leitura, exec:exec};
+  var exec = function(op, dados){ if(leitura && !(confere && /^lote_/.test(op)) && !(libera && /^pag_(liberar|retirar)$/.test(op))) return false;   // quem só confere grava só lote_conferir e lote_reabrir; quem libera grava só pag_liberar e pag_retirar
+ var a = Object.assign({type:"PR", op:op, por:por, admin:admin}, dados||{}); var r = prReduz(s, a); d(a); return !!(r.patch && r.patch.pr); };
+  return {s:s, pr:s.pr || VAZIO_PR, por:por, admin:admin, envia:envia, confere:confere, libera:libera, leitura:leitura, exec:exec};
 }
 
 // casca da tela: mesma de Contas a pagar (sem a margem do topo da página, cores de linha do padrão)
@@ -44,7 +47,7 @@ var plana = function(filhos, comFim){
 };
 // p.cls: classes extras só desta tela (ex.: letra menor na Produção externa)
 // letra pequena e linhas de 18 px (igual à Home do Financeiro familiar e à Negociações; Marcus, 22/11/2026): só dentro dos blocos (section); a janela de lançar fica como está
-var MIUDA = "[&_section_td]:!text-[10px] [&_section_td_*]:!text-[10px] [&_section_th]:!text-[10px] [&_section_th_*]:!text-[10px] [&_section_label]:!text-[10px] [&_section_select]:!text-[10px] [&_section_select]:!h-5 [&_section_input]:!text-[10px] [&_section_input]:!h-5 [&_section_button]:!text-[10px] [&_section_button]:!h-5 [&_section_button]:!py-0 [&_section_tbody_td]:!h-[22px] [&_section_tfoot_td]:!h-[24px] [&_section_td]:!leading-none [&_section_tbody_td_button]:!h-[22px] [&_section_td_span]:!leading-none";   // padrao-ok: letra de 10 px e linha de 22 px (Marcus, 22/11/2026; subiu de 18 para 22 px em 24/11/2026: "um pouquinho mais alta")
+var MIUDA = "[&_section_td]:!text-[10px] [&_section_td_*]:!text-[10px] [&_section_th]:!text-[10px] [&_section_th_*]:!text-[10px] [&_section_label]:!text-[10px] [&_section_select]:!text-[10px] [&_section_select]:!h-5 [&_section_input]:!text-[10px] [&_section_input]:!h-5 [&_section_button]:!text-[10px] [&_section_button]:!h-5 [&_section_button]:!py-0 [&_section_tbody_td]:!h-[20px] [&_section_tfoot_td]:!h-[20px] [&_section_td]:!leading-none [&_section_tbody_td_button]:!h-[20px] [&_section_td_span]:!leading-none";   // padrao-ok: letra de 10 px e linha de 20 px (Marcus, 22/11/2026; 18 px, depois 22 px em 24/11/2026; 20 px em 30/11/2026: "compactar linhas")
 function Raiz(p){ return e(Pagina,{className:"-m-4 min-h-full !bg-[var(--bloco-colunas)] md:-m-6"}, e("div",{className:PLANA+(p.cls ? " "+p.cls : "")}, plana(p.children, true))); }
 
 // semRaiz: a tela vai DENTRO de outra (Produção externa e Cadastro juntam duas telas numa só, 16/11/2026): só uma coluna de blocos, sem a margem da casca
@@ -52,7 +55,7 @@ function casca(semRaiz){ var f = Array.prototype.slice.call(arguments, 1); retur
 
 // faixa azul de controles (fica logo abaixo da barra de título do bloco)
 function FaixaAzul(p){
-  return e("div",{className:"flex flex-wrap items-center gap-x-1.5 gap-y-1 border-b-2 border-[var(--bloco-titulo)] bg-[var(--bloco-titulo)] px-2 py-1 [&_label]:!text-white [&_label]:!text-[11px]"}, p.children);
+  return e("div",{className:"flex flex-wrap items-center gap-x-1.5 gap-y-1 border-b-2 border-[var(--bloco-titulo)] bg-[var(--bloco-titulo)] px-2 py-0.5 [&_label]:!text-white [&_label]:!text-[10px]"}, p.children);
 }
 // MENU SUSPENSO no lugar dos botões lado a lado (Marcus, 18/11/2026: "tudo com menu suspenso, não é para ter aquele negócio que clica do lado"): ops = [[chave, texto], ...]
 var grupoBtn = function(ops, atual, aoMudar){
@@ -60,11 +63,11 @@ var grupoBtn = function(ops, atual, aoMudar){
 };
 // botão avulso da faixa azul
 function BtFaixa(p){
-  return e("button",{type:"button", onClick:p.onClick, disabled:p.disabled, title:p.titulo, className:"h-[30px] whitespace-nowrap rounded-md border border-white/60 bg-white/10 px-2.5 text-[11px] font-semibold text-white hover:bg-white/25 disabled:cursor-not-allowed disabled:opacity-40 "+(p.className||"")}, p.children);
+  return e("button",{type:"button", onClick:p.onClick, disabled:p.disabled, title:p.titulo, className:"h-[24px] whitespace-nowrap rounded-md border border-white/60 bg-white/10 px-2.5 text-[10px] font-semibold text-white hover:bg-white/25 disabled:cursor-not-allowed disabled:opacity-40 "+(p.className||"")}, p.children);
 }
 // campo (texto, número, data, mês) e lista da faixa azul
 // 18/11/2026 (Marcus: "os filtros mais claros, mais junto sem encostar e menores"): fundo claro (branco a 20% sobre o azul), 30 px de altura e letra de 11 px
-var CAMPO_FAIXA = "h-[30px] rounded-md border border-white/60 bg-white/20 px-2 text-center text-[11px] font-semibold text-white [color-scheme:dark] placeholder:text-white/70";
+var CAMPO_FAIXA = "h-[24px] rounded-md border border-white/60 bg-white/20 px-2 text-center text-[10px] font-semibold text-white [color-scheme:dark] placeholder:text-white/70";
 
 // MENU SUSPENSO DA FAIXA com o fundo da própria tela (Marcus, 24/11/2026: "não quero fundo preto, padroniza com a tela"): o <select> nativo e o calendário nativo abrem pretos e não dá para pintar;
 // este abre uma lista com o azul dos blocos. grupos = [{t:"Título do grupo", itens:[[chave, texto], ...]}]; valor = chave marcada; larg = largura do campo

@@ -6,7 +6,7 @@
 import { ProdModelos } from "@/apps/montagem/pages/producao/ProdModelos";
 import { BlocoPainel } from "@/apps/montagem/components/bloco-painel";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
-import { ROTULO_UNIDADE, metaDoDia, UNIDADES, bonusDoDia, diaDaSemana, eCasa, ehExterna, resumoExterna, formatarInteiro, formatarReais, hojeSP, intervaloPeriodo, linhasDoPeriodo, nomeMes, somaDias, valorDiaCasa } from "@/apps/montagem/domain/producao";
+import { ROTULO_UNIDADE, metaDoDia, UNIDADES, bonusDoDia, diaDaSemana, eCasa, ehExterna, resumoExterna, formatarInteiro, formatarReais, hojeSP, intervaloPeriodo, linhasDoPeriodo, somaDias, valorDiaCasa } from "@/apps/montagem/domain/producao";
 import { EditorDia } from "@/apps/montagem/pages/producao/ProdEditorDia";
 import { BtFaixa, CAMPO_FAIXA, FaixaAzul, MIUDA, MenuFaixa, Raiz, grupoBtn, usePr } from "@/apps/montagem/pages/producao/visualProd";
 import { e, useState } from "@/shared/react";
@@ -56,7 +56,7 @@ function AbaProdGrade(){
   var ocultas = recentes.length ? rowsEmp.filter(function(r){ return !recentes.some(function(dd){ return r["d"+dd]>0; }) && !(typeof r.bonus==="number" && r.bonus>0); }) : [];
   var rowsVis = sTodas[0] ? rowsEmp : rowsEmp.filter(function(r){ return ocultas.indexOf(r)<0; });
   var abrir = function(dia, func, nova){ sE[1]({dia:dia, func:func || "", nova:!!nova}); };
-  var H18 = "h-[22px]";   // linha baixa (Marcus, 24/11/2026: "diminui o tamanho das linhas")
+  var H18 = "h-[20px]";   // linha baixa (Marcus, 24/11/2026: "diminui o tamanho das linhas"; 20 px em 30/11/2026)
   var cel = function(dd){ return function(v, r){ return e("span",{role:"button", tabIndex:0, onKeyDown:function(ev){ if(ev.key==="Enter") abrir(dd, r.nome); }, onClick:function(){ abrir(dd, r.nome); }, "aria-label":r.nome+", dia "+dd.slice(8)+": "+(v ? (emReais ? formatarReais(r["v"+dd] || 0) : formatarInteiro(v)+" peças") : "sem lançamento")+". Clique para ver ou alterar", style:{width:"100%", fontSize:"10px", minWidth:0, padding:0}, className:"group flex "+H18+" w-full cursor-pointer items-center justify-center text-[10px] tabular-nums hover:bg-white/10"+(emReais ? ((r["v"+dd] || 0)>0 ? " text-success" : "") : (v>=metaDoDia(r.nome) && !r.casa ? " text-success" : ""))}, v ? (emReais ? ((r["v"+dd] || 0)>0 ? formatarReais(r["v"+dd]) : "—") : String(v)) : dd<=hoje ? "—" : e("span",{className:"opacity-0 group-hover:opacity-60"}, "+")); }; };   // padrao-ok: número do dia em 10 px para caber os 30 dias na tela (Marcus, 22/11/2026)
   var cols = [{k:"nome", t:"Funcionária", w:"8rem", fixa:true, semTopo:true, semFiltro:true}, {k:emReais ? "totalV" : "total", t:"Total", w:"5rem", fixa:"8rem", semTopo:true, semFiltro:true, fmt:emReais ? formatarReais : n0}, {k:"bonus", t:"A receber", w:"5.5rem", fixa:"13rem", semTopo:true, semFiltro:true, fmt:function(v){ return typeof v==="number" ? formatarReais(v) : v; }, cor:function(r){ return r.bonus>0 ? "text-success" : ""; }}]
     .concat(diasMes.map(function(dd){ return {k:"d"+dd, t:dd.slice(8), w:emReais ? "4.6rem" : (80/diasMes.length)+"%", semFiltro:true, render:cel(dd), corTopo:dd===hoje ? "#5BB8FF" : undefined}; }));
@@ -75,7 +75,7 @@ function AbaProdGrade(){
   var verSor = (!unidade || unidade==="SORELLY") && !emReais, verSer = !unidade || unidade==="SERENITY", verCasa = !restrito && (!unidade || unidade==="CASA");
   var colsSor = cols.filter(function(c){ return c.k!=="bonus"; });
   var faixa = function(){ return e(FaixaAzul,null,
-        e("label",{className:"flex items-center gap-2 text-[13px] font-semibold text-white"}, "Mês", e("input",{type:"month", value:mes, "aria-label":"Mês", onChange:function(ev){ if(ev.target.value) sM[1](ev.target.value); }, className:CAMPO_FAIXA})),
+        e("label",{className:"flex items-center gap-2 text-[11px] font-semibold text-white"}, "Mês", e("input",{type:"month", value:mes, "aria-label":"Mês", onChange:function(ev){ if(ev.target.value) sM[1](ev.target.value); }, className:CAMPO_FAIXA})),
         grupoBtn([["", "Todas"]].concat(UNIDADES.filter(function(u){ return !restrito || u!=="CASA"; }).map(function(u){ return [u, ROTULO_UNIDADE[u]]; })), unidade, sU[1]),
         !restrito && e(MenuFaixa,{aria:"Mostrar", valor:sMod[0], larg:"w-28", grupos:[{t:"", itens:[["pecas", "Peças"], ["din", "Dinheiro"]]}], onChange:function(v){ sMod[1](v); }}),   // só a Diretoria vê dinheiro
         e("span",{className:"flex-1"}),
@@ -84,22 +84,23 @@ function AbaProdGrade(){
   // Cada bloco tem a sua borda e a sua tabela de 5 linhas com rolagem por dentro; o botão Expandir mostra todas. O TOTAL fica fixo embaixo (Marcus, 26/11/2026).
   var bloco = function(ch, titulo, rows, colsX, totalRows, vazio, extra){
     var ex = !!sExp[0][ch], atual = sExp[0];
-    return e(BlocoPainel,{key:ch, titulo:titulo+" · "+nomeMes(ym[0], ym[1]), compacto:true, acao:rows.length>5 ? e("button",{type:"button", onClick:function(){ var n = Object.assign({}, atual); n[ch] = !ex; sExp[1](n); }, "aria-label":ex ? "Recolher a tabela" : "Expandir a tabela", title:ex ? "Volta a mostrar só 5 linhas" : "Mostra todas as linhas", className:"h-[18px] cursor-pointer rounded border border-white/60 px-2 text-[10px] font-semibold text-white hover:bg-white/10"}, ex ? "Recolher" : "Expandir") : null},
-      e(TabelaPlanilha,{key:ch+mes+unidade+sMod[0]+(ex ? "x" : "r")+(extra || ""), alturaMax:ex ? undefined : "164px", fina:true, cols:colsX, linhas:rows, chave:"id", grade:true, barraFina:true, semContagem:true, semLimpar:true, totalRodape:totalDe(totalRows, colsX), vazio:vazio}));
+    return e(BlocoPainel,{key:ch, titulo:titulo, compacto:true, acao:rows.length>5 ? e("button",{type:"button", onClick:function(){ var n = Object.assign({}, atual); n[ch] = !ex; sExp[1](n); }, "aria-label":ex ? "Recolher a tabela" : "Expandir a tabela", title:ex ? "Volta a mostrar só 5 linhas" : "Mostra todas as linhas", className:"h-[18px] cursor-pointer rounded border border-white/60 px-2 text-[10px] font-semibold text-white hover:bg-white/10"}, ex ? "Recolher" : "Expandir") : null},
+      e(TabelaPlanilha,{key:ch+mes+unidade+sMod[0]+(ex ? "x" : "r")+(extra || ""), alturaMax:ex ? undefined : "150px", fina:true, cols:colsX, linhas:rows, chave:"id", grade:true, barraFina:true, semContagem:true, semLimpar:true, totalRodape:totalDe(totalRows, colsX), vazio:vazio}));
   };
   // Produção geral diária: uma linha por produção e o TOTAL de todas por dia (Marcus, 26/11/2026)
   var somaGrupo = function(id, nome, rs){ var r = {id:id, nome:nome, casa:false, total:0, bonus:"—", totalV:0}; diasMes.forEach(function(dd){ r["d"+dd] = 0; r["v"+dd] = 0; }); rs.forEach(function(x){ r.total += x.total; r.totalV += (x.totalV || 0); diasMes.forEach(function(dd){ r["d"+dd] += x["d"+dd] || 0; r["v"+dd] += x["v"+dd] || 0; }); }); r.totalV = Math.round(r.totalV*100)/100; return r; };
   var rowsGer = [somaGrupo("g|sor", "Interna", rowsSor), somaGrupo("g|ser", "Serenity", rowsEmp), somaGrupo("g|ext", "Externa", rowsCasa)].filter(function(r, i){ return [verSor, verSer, verCasa][i]; });
-  var colsGer = colsSor.map(function(c, i){ if(i===0) return Object.assign({}, c, {t:"Produção"}); if(!c.render) return c; var dd = c.k.slice(1); return Object.assign({}, c, {render:function(v, r){ return e("span",{className:"whitespace-nowrap text-[10px] tabular-nums"}, emReais ? ((r["v"+dd] || 0)>0 ? formatarReais(r["v"+dd]) : "—") : (v ? String(v) : "—")); }}); });
+  var colsGer = colsSor.map(function(c, i){ if(i===0) return Object.assign({}, c, {t:"Produção"}); if(!c.render) return c; var dd = c.k.slice(1); return Object.assign({}, c, {render:function(v, r){ return e("span",{className:"block w-full whitespace-nowrap text-center text-[9px] tabular-nums"}, emReais ? ((r["v"+dd] || 0)>0 ? formatarReais(r["v"+dd]) : "—") : (v ? String(v) : "—")); }}); });   // padrao-ok: Geral em 9 px e centralizado (Marcus, 30/11/2026: "diminui 1 a fonte e centraliza")
   return e(Raiz,{cls:MIUDA+" !bg-[var(--bloco-colunas)] [&_div_section]:!border-2 [&_div_section]:!border-white [&_section_tfoot_td]:!bg-[var(--bloco-colunas)]"},
     e("div",{key:"tres", className:"flex min-w-0 flex-col gap-0 bg-[var(--bloco-colunas)]"},
-    e("h1",{key:"tit", className:"bg-[var(--bloco-colunas)] py-1.5 text-center text-[20px] font-bold leading-tight text-white"}, "PRODUÇÃO SORELLY"),   // padrao-ok: título maior no topo, pedido do Marcus (26/11/2026)
+    e("h1",{key:"tit", className:"bg-[var(--bloco-colunas)] py-1 text-center text-[16px] font-bold leading-tight text-white"}, "PRODUÇÃO SORELLY"),   // padrao-ok: título maior no topo, pedido do Marcus (26/11/2026); de 20 para 16 px em 30/11/2026 ("reduzir a fonte em um nível")
     e("div",{key:"filtro", className:"overflow-hidden border-2 border-white"}, faixa()),
-    verSor && bloco("sor", "Produção interna", rowsSor, colsSor, rowsSor, "Nenhuma produção interna lançada neste mês."),
-    verSer && bloco("ser", "Produção Serenity", rowsVis, cols, rowsEmp, "Nenhuma produção Serenity lançada neste mês.", sTodas[0] ? "t" : "f"),
-    verCasa && bloco("casa", "Produção Externa", rowsCasa, cols, rowsCasa, "Nenhuma produção externa neste mês."),
-    e(BlocoPainel,{key:"ger", titulo:"Produção geral diária · "+nomeMes(ym[0], ym[1]), compacto:true},
-      e(TabelaPlanilha,{key:"ger"+mes+unidade+sMod[0], fina:true, cols:colsGer, linhas:rowsGer, chave:"id", grade:true, barraFina:true, semContagem:true, semLimpar:true, totalRodape:function(){ return colsGer.map(function(c, i){ if(i===0) return "TOTAL GERAL"; if(c.k==="total") return formatarInteiro(rowsGer.reduce(function(s2, r){ return s2+r.total; }, 0)); if(c.k==="totalV") return formatarReais(rowsGer.reduce(function(s2, r){ return s2+r.totalV; }, 0)); var s3 = rowsGer.reduce(function(s2, r){ return s2+(r[c.k] || 0); }, 0), dd = c.k.slice(1), sv = rowsGer.reduce(function(s2, r){ return s2+(r["v"+dd] || 0); }, 0); return emReais ? (sv>0 ? formatarReais(Math.round(sv*100)/100) : "—") : (s3 ? String(s3) : "—"); }); }, vazio:"Nenhuma produção neste mês."}))),
+    verSor && bloco("sor", "Interna", rowsSor, colsSor, rowsSor, "Nenhuma produção interna lançada neste mês."),
+    verSer && bloco("ser", "Serenity", rowsVis, cols, rowsEmp, "Nenhuma produção Serenity lançada neste mês.", sTodas[0] ? "t" : "f"),
+    verCasa && bloco("casa", "Externa", rowsCasa, cols, rowsCasa, "Nenhuma produção externa neste mês."),
+    e(BlocoPainel,{key:"ger", titulo:"Geral", compacto:true},   // padrao-ok: tabela Geral um nível menor (9 px) e tudo centralizado (Marcus, 30/11/2026)
+      e("div",{className:"[&_table_td]:!text-center [&_table_td]:!text-[9px] [&_table_th]:!text-center [&_table_th]:!text-[9px] [&_table_tfoot_td]:!text-[9px] [&_table_td_span]:!text-[9px]"},   // padrao-ok: 9 px na Geral, pedido do Marcus (30/11/2026)
+      e(TabelaPlanilha,{key:"ger"+mes+unidade+sMod[0], fina:true, cols:colsGer, linhas:rowsGer, chave:"id", grade:true, barraFina:true, semContagem:true, semLimpar:true, totalRodape:function(){ return colsGer.map(function(c, i){ if(i===0) return "TOTAL GERAL"; if(c.k==="total") return formatarInteiro(rowsGer.reduce(function(s2, r){ return s2+r.total; }, 0)); if(c.k==="totalV") return formatarReais(rowsGer.reduce(function(s2, r){ return s2+r.totalV; }, 0)); var s3 = rowsGer.reduce(function(s2, r){ return s2+(r[c.k] || 0); }, 0), dd = c.k.slice(1), sv = rowsGer.reduce(function(s2, r){ return s2+(r["v"+dd] || 0); }, 0); return emReais ? (sv>0 ? formatarReais(Math.round(sv*100)/100) : "—") : (s3 ? String(s3) : "—"); }); }, vazio:"Nenhuma produção neste mês."})))),
     e(ProdModelos,{key:"modelos"}),   // embaixo da grade: o que foi produzido por modelo, com custo e valor (só diretoria)
     editor && e(EditorDia,{key:editor.dia+"|"+editor.func+"|"+editor.nova, dia:editor.dia, func:editor.func, nova:editor.nova, aoFechar:function(){ sE[1](null); }}));
 }
