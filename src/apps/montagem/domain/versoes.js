@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.318", data:"2026-12-01", titulo:"Faturamento diário: Carregar e a realizar sincronizados", itens:[
+  {tipo:"correção", area:"Financeiro › Faturamento", txt:"As chaves restanteDia, carregarDia e carregarInicio do módulo fd passam a ir e voltar do servidor. O histórico diário (Carregar, a realizar e início do mês) fica igual em todos os computadores."}]},
  {v:"0.21.317", data:"2026-12-01", titulo:"Pasta oficial da porta 3000 e atualização automática", itens:[
   {tipo:"correção", area:"Tecnologia", txt:"A porta 3000 passa a rodar só na pasta oficial C:/Sorelly/sorelly-oficial, cópia limpa da master que se atualiza sozinha a cada 2 minutos. O arquivo que liga o servidor recusa outras pastas. Regras de publicação no CLAUDE.md (seção SINCRONIZAÇÃO)."}]},
  {v:"0.21.316", data:"2026-12-01", titulo:"Produção: ajustes finais de Estoque, Fechamento e Produção", itens:[
