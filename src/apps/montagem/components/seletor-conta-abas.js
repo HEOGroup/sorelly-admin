@@ -33,21 +33,22 @@ function SeletorContaAbas(p){
     var VERM = {color:"var(--negativo)"};
     // Sugestão compacta (Marcus, 01/12/2026): UMA linha por sugestão: conta completa à esquerda, motivo curto em fonte menor e à direita o saldo devedor da conta (sem saldo negativo, o valor do Pix)
     return l.map(function(x, i){ return e("button",{key:"s"+i, type:"button", title:(x.nome+(x.motivo ? " · "+x.motivo : "")), onClick:function(){ escolhe(x.destinoId, x.conta, x); }, className:LIN+" min-h-[24px]"},
-      e("span",{className:"shrink-0 whitespace-nowrap text-left text-[13px] font-semibold"}, x.nome),
+      e("span",{className:"shrink-0 whitespace-nowrap text-left text-[11px] font-semibold"}, x.nome),
       e("span",{className:"min-w-0 flex-1 break-words text-left text-[11px] text-white/80"}, x.motivoCurto || x.motivo ? "·  "+(x.motivoCurto || x.motivo) : ""),
-      x.saldo!=null && x.saldo<0 ? e("span",{className:"shrink-0 whitespace-nowrap text-right text-[13px] tabular-nums", style:VERM}, p.fmtNeg(x.saldo)) : e("span",{className:"shrink-0 whitespace-nowrap text-right text-[13px] tabular-nums"}, x.valor!=null ? p.fmt(x.valor) : "")); })
+      x.saldo!=null && x.saldo<0 ? e("span",{className:"shrink-0 whitespace-nowrap text-right text-[11px] tabular-nums", style:VERM}, p.fmtNeg(x.saldo)) : e("span",{className:"shrink-0 whitespace-nowrap text-right text-[11px] tabular-nums"}, x.valor!=null ? p.fmt(x.valor) : "")); })
       .concat(neg.map(function(x, i){ return e("button",{key:"n"+i, type:"button", title:x.nome+" · conta negativa", onClick:function(){ escolhe(x.destinoId, x.conta, {motivo:"Conta negativa · saldo "+p.fmtNeg(x.saldo)}); }, className:LIN+" min-h-[22px]"},
         e("span",{className:"min-w-0 flex-1 break-words text-left text-[11px]"}, x.nome),
         e("span",{className:"shrink-0 whitespace-nowrap text-right text-[11px] tabular-nums", style:VERM}, p.fmtNeg(x.saldo))); }));
   };
   var corpoPag = function(){
-    var l = (p.pagamentos || []).filter(function(x){ return !q || norm(x.nome).indexOf(q)>=0; });
-    var COLS = "grid w-full grid-cols-[minmax(0,1fr)_3.25rem_6.25rem_6.25rem_6.25rem] items-center border-b border-white/15 text-[11px] leading-tight ";
-    var cab = e("div",{key:"cab", className:COLS+"bg-[#1F3358] font-semibold"}, e("span",{className:"px-2 py-0.5 text-left"}, "Fornecedor / prestador"), ["Limite", "Valor total", "Valor pago", "Restante"].map(function(t){ return e("span",{key:t, className:"whitespace-nowrap px-2 py-0.5 text-right"}, t); }));
-    if(!l.length) return [cab, e("p",{key:"v", className:"px-2 py-2 text-center text-[11px]"}, "Nenhuma obrigação até o fim do mês.")];
-    return [cab].concat(l.map(function(x){ var aberta = x.falta>0.005, pode = aberta && !!x.destinoId;
-      return e("button",{key:x.id, type:"button", disabled:!pode, title:pode ? "Enviar o Pix para "+x.nome : aberta ? "Sem destino cadastrado para "+x.nome : "Obrigação quitada: só consulta", onClick:function(){ escolhe(x.destinoId, "", {janela:"", obrigacaoId:x.id, motivo:"Conta a pagar · falta "+p.fmt(x.falta)}); }, className:COLS+"min-h-[22px] "+(pode ? "hover:bg-[#B8862B]/30" : aberta ? "opacity-50" : "text-white/70")},
-        e("span",{className:"min-w-0 break-words px-2 py-0.5 text-left"}, x.nome), e("span",{className:"whitespace-nowrap px-2 py-0.5 text-right tabular-nums"}, x.limite || "—"), e("span",{className:"whitespace-nowrap px-2 py-0.5 text-right tabular-nums"}, p.fmt(x.total)), e("span",{className:"whitespace-nowrap px-2 py-0.5 text-right tabular-nums"}, p.fmt(x.pago)), e("span",{className:"whitespace-nowrap px-2 py-0.5 text-right tabular-nums"}, p.fmt(x.falta))); }));
+    // Marcus, 02/12/2026: só o valor restante e só quem tem valor pendente (quitado não aparece); bloco compacto
+    var l = (p.pagamentos || []).filter(function(x){ return x.falta>0.005 && (!q || norm(x.nome).indexOf(q)>=0); });
+    var COLS = "grid w-full grid-cols-[minmax(0,1fr)_3rem_6rem] items-center border-b border-white/15 text-[11px] leading-tight ";
+    var cab = e("div",{key:"cab", className:COLS+"bg-[#1F3358] font-semibold"}, e("span",{className:"px-2 py-px text-left"}, "Fornecedor / prestador"), ["Limite", "Restante"].map(function(t){ return e("span",{key:t, className:"whitespace-nowrap px-2 py-px text-right"}, t); }));
+    if(!l.length) return [cab, e("p",{key:"v", className:"px-2 py-1 text-center text-[11px]"}, "Nenhuma obrigação pendente até o fim do mês.")];
+    return [cab].concat(l.map(function(x){ var pode = !!x.destinoId;
+      return e("button",{key:x.id, type:"button", disabled:!pode, title:pode ? "Enviar o Pix para "+x.nome : "Sem destino cadastrado para "+x.nome, onClick:function(){ escolhe(x.destinoId, "", {janela:"", obrigacaoId:x.id, motivo:"Conta a pagar · falta "+p.fmt(x.falta)}); }, className:COLS+"min-h-[18px] "+(pode ? "hover:bg-[#B8862B]/30" : "opacity-50")},
+        e("span",{className:"min-w-0 break-words px-2 py-px text-left"}, x.nome), e("span",{className:"whitespace-nowrap px-2 py-px text-right tabular-nums"}, x.limite || "—"), e("span",{className:"whitespace-nowrap px-2 py-px text-right tabular-nums"}, p.fmt(x.falta))); }));
   };
   // Contas em escada (Marcus, 01/12/2026): grupo sem valor; o saldo aparece só no destino final. Com busca, a escada abre inteira e fica só o caminho que bate.
   var rotFolha = function(no, trilha){

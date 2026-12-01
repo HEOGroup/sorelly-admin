@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.330", data:"2026-12-02", titulo:"Direcionar: seletor de Conta mais compacto", itens:[
+  {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Seletor de Conta, aba Pagamentos: só aparece quem tem valor pendente, com três colunas (Fornecedor / prestador, Limite, Restante) e linhas mais baixas. Aba Sugestões: todos os textos na mesma fonte do painel."},
+ ]},
  {v:"0.21.329", data:"2026-12-02", titulo:"Produção: Fechamento por pessoa em oito blocos, quatro por linha", itens:[
   {tipo:"melhoria", area:"Produção › Produção › Fechamento", txt:"Na visão Por pessoa, os blocos ficam em duas linhas de quatro: Resultado financeiro, Resultado da produção, Regras de remuneração e Calendário de pagamentos; Pagamentos anteriores, Pagamentos pendentes, Conferência dos lotes e Situação financeira e RH. A Produção detalhada ocupa a largura toda. Só o layout muda: regras, dados e cálculos continuam iguais. Clicar numa linha de pagamento abre os detalhes."}
  ]},
