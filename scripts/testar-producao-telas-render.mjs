@@ -36,4 +36,9 @@ t("Por pessoa (quem só confere): mostra a conferência", !pesConf.startsWith("E
 t("Regra nova: R$ 0,30, 08/12 e ciclo 21 a 20; sem quinta nem terça a segunda", tem(pes, "R$ 0,30") && tem(pes, "08/12") && !tem(pes, "quinta") && !tem(pes, "terça a segunda"));
 t("Fechamento: sem Exemplo, sem tabela ITEM e VALOR", !tem(cons, "Refazer o exemplo") && !tem(cons, ">Item<") && !tem(pes, ">Item<"));
 
+// REGRESSÃO (02/12/2026): o menu do setor Produção tem SÓ três telas (Produção, Estoque, Fechamento); as seis antigas não voltam
+const { SETORES } = await jiti.import("@/apps/montagem/navigation/setores"); const setorProd = SETORES.filter((x) => x.id === "producao")[0];
+const menuProd = (setorProd.menu || []).map((m) => m.aba), telasProd = [].concat(...setorProd.areas.map((ar) => ar.telas));
+t("Menu da Produção: somente Produção, Estoque e Fechamento", JSON.stringify(menuProd) === JSON.stringify(["producao", "prodestoque", "prodfechamento"]) && telasProd.length === 3);
+
 console.log("\n" + ok + " ok, " + falha + " falha(s)"); process.exit(falha ? 1 : 0);

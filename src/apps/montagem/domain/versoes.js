@@ -3,6 +3,10 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.336", data:"2026-12-01", titulo:"Consolidação geral de 01/12: resumo por setor e travas de regressão", itens:[
+  {tipo:"melhoria", area:"Tecnologia", txt:"Resumo por setor do que foi publicado, do que ficou guardado e das pendências, em docs/pendencias-por-conversa/consolidacao-geral-01-12-2026.md."},
+  {tipo:"melhoria", area:"Produção", txt:"Teste automático confere que o menu da Produção tem só três telas: Produção, Estoque e Fechamento."}
+ ]},
  {v:"0.21.335", data:"2026-12-01", titulo:"Listagens e Condicionais viraram uma tela só, no visual do Consolidado", itens:[
   {tipo:"melhoria", area:"Representantes & Kits › Listagens", txt:"A conferência das condicionais entrou na Listagens: coluna Condicionais (✓ achada, ! falta), coluna Conferência, botão Conferir e a ficha com Achei, Falta, Desfazer, Achei todas, número à mão e Liberar. Fila Aguardando impressão (botão Impressa) no topo. Mesmos registros, mesmas ações do reducer e mesma permissão (Condicionais, no RH › Acessos). Listagem de dia passado aparece enquanto houver kit esperando; o menu do Dia tem Mostrar também as liberadas antigas."},
   {tipo:"melhoria", area:"Representantes & Kits › Listagens", txt:"Visual do Consolidado: filtros no topo à esquerda (Dia, Representante, Buscar revendedora, Situação), menu suspenso SelConsolidado, letra de 10 px regular, linha de 22 px, cabeçalho fixo, rolagem dentro da tabela, rodapé de totais (Kits, Revendedoras, A conferir, Conferidas, Com falta, Liberadas hoje), estado só pela cor do texto. Coluna sem nenhum dado (montadora, bipadora, nova condicional) some sozinha. Peças em components/visual-consolidado.js e components/ficha-condicional.js."},
