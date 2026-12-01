@@ -121,7 +121,7 @@ function carteiraRep(s, rep, reais){
   var hojeK = s.kits.filter(function(k){return lids.indexOf(k.lid)>=0;}).map(function(k){
     var dL = diaL[k.lid] || hojeISO, rel = dL===hojeISO ? "hoje" : dL>hojeISO ? "futuro" : "passado", pv = prevDe["c"+(k.codRev||"")] || prevDe["n"+semAcento(k.rev)];
     return {vendaApp:appDe[semAcento(k.rev)]||0, cod:k.codRev||"", id:k.id, rev:k.rev, fone:k.fone||"", bairro:k.endereco||k.bairro, vendas:k.vendas||[], cond:k.valor, hora:rel==="passado" ? null : k.horaAtend, hoje:true, diaRel:rel,
-      data:rel!=="hoje" && pv ? dmISO(pv) : dmISO(dL), nova:(k.tipoKit||"").indexOf("kit_novo")===0, tipoKit:k.tipoKit, status:k.status, lid:k.lid}; });
+      data:rel!=="hoje" && pv ? dmISO(pv) : dmISO(dL), prev:pv ? dmISO(pv) : "", agenda:dmISO(dL), nova:(k.tipoKit||"").indexOf("kit_novo")===0, tipoKit:k.tipoKit, status:k.status, lid:k.lid}; });   // prev = acerto previsto (app/DevMaster), agenda = dia da listagem (01/12/2026, Marcus: cartão Vendido · Acerto · Acerto previsto · Data agendada)
   // 26/11/2026 (Marcus): "Ana Ca" mostrava "Ana Caroline" e "Ana Caroline Macedo Santos" (mesmo código, dois kits de hoje) e o toque na de baixo abria a de cima. Um código = um cartão: fica o nome mais completo e as vendas do outro entram se faltarem
   (function(){ var porCod = {}, fora = [];
     hojeK.forEach(function(k){ var c = k.cod; if(!c) return; var o = porCod[c]; if(!o){ porCod[c] = k; return; }
@@ -134,17 +134,17 @@ function carteiraRep(s, rep, reais){
   var feito = function(rev){ return (s.acertosConsignado||[]).find(function(a){ return a.tipo==="acerto" && a.rev===rev && (a.data||"").slice(0,7)===mesAtual; }); };
   var comFeito = function(c){ var a = feito(c.rev); return a ? Object.assign({}, c, {vendas:[a.vendaBruta].concat((c.vendas||[]).slice(1)), realizado:{data:dmISO(a.data), mes:MESES_CHEIOS[+a.data.slice(5,7)-1]}}) : c; };
   var peds = (s.p45 && s.p45.pedidos) || [];
-  var comPedido = function(c){ if(c.hoje) return c; var pd = peds.filter(function(x){ return (x.status==="registrada" || x.status==="aprovada") && x.nome.toLowerCase()===c.rev.toLowerCase(); }).slice(-1)[0]; return pd ? Object.assign({}, c, {data:dmISO(pd.novaData)}) : c; };
+  var comPedido = function(c){ if(c.hoje) return c; var pd = peds.filter(function(x){ return (x.status==="registrada" || x.status==="aprovada") && x.nome.toLowerCase()===c.rev.toLowerCase(); }).slice(-1)[0]; return pd ? Object.assign({}, c, {data:dmISO(pd.novaData), prev:dmISO(pd.novaData)}) : c; };
   // carteira REAL: todas as revendedoras da representante (DevMaster), menos as que já estão na listagem de hoje
   var jaHoje = {}; hojeK.forEach(function(k){ jaHoje[semAcento(k.rev)] = 1; });
   var reaisC = (reais||[]).filter(function(it){ return !jaHoje[semAcento(it.nome)]; }).map(function(it){
     var vs = (it.vendas||[]).map(function(v){ return v.v; }), md = vs.length ? vs.reduce(function(t,x){ return t+x; }, 0)/vs.length : 0;
     // 26/11/2026 (Marcus: Ana Claudia da Lysie mostrava no mês atual a venda do mês anterior): "vendas" são as 3 últimas vendas, não os 3 meses. Os botões atual/anterior/retrasado usam o mês de calendário (vm); sem vm, fica como antes.
     if(it.vm){ var hj = new Date(); vs = [0,1,2].map(function(i){ var dd = new Date(hj.getFullYear(), hj.getMonth()-i, 1); return it.vm[dd.getFullYear()+"-"+String(dd.getMonth()+1).padStart(2,"0")] || 0; }); }
-    return comPedido(comFeito({vendaApp:it.vendaApp||0, id:"R"+it.cod, rev:it.nome, fone:it.celular||"", bairro:it.cidade||"", vendas:vs, cond:Math.round(md/500)*500, hora:null, hoje:false, data:dmISO(String(it.prevDevol||"").slice(0,10)), cod:it.cod})); });
+    return comPedido(comFeito({vendaApp:it.vendaApp||0, id:"R"+it.cod, rev:it.nome, fone:it.celular||"", bairro:it.cidade||"", vendas:vs, cond:Math.round(md/500)*500, hora:null, hoje:false, data:dmISO(String(it.prevDevol||"").slice(0,10)), prev:dmISO(String(it.prevDevol||"").slice(0,10)), agenda:"", cod:it.cod})); });   // fora de listagem: sem data agendada
   return hojeK.map(comFeito).sort(function(a, b){ return (b.rev===DEMO_REV ? 1 : 0) - (a.rev===DEMO_REV ? 1 : 0); }).concat(reaisC).concat((CARTEIRA_DEMO[rep]||[]).map(function(c,i){ var dt = new Date(); dt.setDate(dt.getDate()+c.dias);
     var ag = (perfis[c.rev]||{}).agendado;
-    return comPedido(comFeito(Object.assign({id:"C"+i, hoje:false, data: ag && ag.data ? dmISO(ag.data) : dm(dt), hora: ag ? (ag.hora||null) : c.hora}, c))); }));
+    return comPedido(comFeito(Object.assign({id:"C"+i, hoje:false, data: ag && ag.data ? dmISO(ag.data) : dm(dt), prev:dm(dt), agenda: ag && ag.data ? dmISO(ag.data) : "", hora: ag ? (ag.hora||null) : c.hora}, c))); }));
 }
 function AppRepresentante(p){
   var cx = use(), s = cx.state, d = cx.dispatch, l = p.l;
@@ -264,7 +264,7 @@ function AppRepresentante(p){
   var cartao = function(r){
     // mês atual, ainda sem acerto: vale o que ela vendeu no APP desde o último acerto (é o que vai virar o acerto); sem venda no app, a última venda da DevMaster
     var doApp = mes===0 && !r.realizado && r.vendaApp>0;
-    var vd = doApp ? r.vendaApp : vendMes(r), acerto = Math.round(vd*(1-((comissaoRev(vd, s.cfg)||{pct:0}).pct/100))), comissaoRep = Math.round(acerto*PCT_COMISSAO_REP_CARD);
+    var vd = doApp ? r.vendaApp : vendMes(r), acerto = Math.round(vd*(1-((comissaoRev(vd, s.cfg)||{pct:0}).pct/100)));
     // identificador do tipo do atendimento de hoje (Marcus, 03/11/2026): kit novo e saída NÃO são acerto, então não mostram "Acerto hoje" nem vendido/acerto/comissão zerados; a reposição é de quem já tem kit, então mostra as vendas. O identificador é só a escrita colorida
     // 01/12/2026: "hoje" no rótulo só quando a listagem é de hoje (diaRel); listagem de outro dia mostra o tipo sem "hoje", e a que já passou volta a "Acerto previsto"
     var ehHoje = r.hoje && r.diaRel!=="futuro" && r.diaRel!=="passado", sfx = ehHoje ? " hoje" : "";
@@ -289,8 +289,11 @@ function AppRepresentante(p){
       e("div",{className:"flex border-t "+LINHA_CARD},
         !(tipoHoje && tk!=="reposicao") && num(doApp ? "Vendido no app" : "Vendido", BK(vd), "#15803D", true),
         !(tipoHoje && tk!=="reposicao") && num("Acerto", BK(acerto), "#2563EB", true),
-        !(tipoHoje && tk!=="reposicao") && num("Comissão", BK(comissaoRep), "#A67C12", true),
-        e("div",{className:"min-w-0 flex-1 px-1 pb-1.5 pt-1 text-center"}, e("p",{className:"text-[11px] font-semibold leading-tight", style:{color:estado.cor}}, estado.lb), e("p",{className:"whitespace-nowrap text-[13px] font-bold leading-tight tabular-nums", style:{color:estado.cor}}, r.realizado ? r.realizado.data : r.data), !r.realizado && r.hora && e("p",{className:"text-[11px] font-semibold leading-tight", style:{color:estado.cor}}, r.hora))));
+        // 01/12/2026 (Marcus): sem Comissão no cartão; colunas Vendido · Acerto · Acerto previsto (data do app) · Data agendada (dia da listagem em que ela agendou)
+        !(tipoHoje && tk!=="reposicao") && (r.realizado ? num("✓ Realizado", r.realizado.data, "#15803D", true) : num("Acerto previsto", r.prev || "—", "#1D4ED8", true)),
+        tipoHoje && tk!=="reposicao"
+          ? e("div",{className:"min-w-0 flex-1 px-1 pb-1.5 pt-1 text-center"}, e("p",{className:"text-[11px] font-semibold leading-tight", style:{color:estado.cor}}, estado.lb), e("p",{className:"whitespace-nowrap text-[13px] font-bold leading-tight tabular-nums", style:{color:estado.cor}}, r.agenda || r.data), r.hora && e("p",{className:"text-[11px] font-semibold leading-tight", style:{color:estado.cor}}, r.hora))
+          : e("div",{className:"min-w-0 flex-1 px-1 pb-1.5 pt-1 text-center"}, e("p",{className:"text-[11px] font-semibold leading-tight text-[#7A6B3F]"}, "Data agendada"), e("p",{className:"whitespace-nowrap text-[13px] font-bold leading-tight tabular-nums", style:{color:ehHoje ? "#B45309" : "#111827"}}, ehHoje ? "Hoje" : (r.agenda || "—")), r.agenda && r.hora && e("p",{className:"text-[11px] font-semibold leading-tight", style:{color:ehHoje ? "#B45309" : "#111827"}}, r.hora))));
   };
   // Revendedora aberta: contatos de referência e pedidos (kit, reposição, saiu = só retirar a condicional)
   // 05/11/2026: ao AGENDAR, a revendedora da carteira (id "R"+código) vira o kit da listagem (id novo). O id guardado deixava de existir e o celular ficava em branco:

@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.338", data:"2026-12-01", titulo:"Admin das representantes: cartão sem Comissão, com Acerto previsto e Data agendada", itens:[
+  {tipo:"melhoria", area:"Admin das representantes › Revendedoras", txt:"O cartão da revendedora mostra Vendido, Acerto, Acerto previsto e Data agendada. A Comissão saiu. Acerto previsto = data do acerto do app (sem ela, a da DevMaster). Data agendada = dia da listagem em que a representante agendou, com a hora; fora de listagem fica \"—\"; listagem de hoje mostra \"Hoje\"."}
+ ]},
  {v:"0.21.337", data:"2026-12-02", titulo:"Produção: Fechamento por pessoa mais enxuto", itens:[
   {tipo:"melhoria", area:"Produção › Produção › Fechamento", txt:"Linha-resumo no topo da visão Por pessoa (valor devido, já recebido, saldo, próximo pagamento e status). Regras de remuneração em quatro linhas curtas. O bloco Situação geral não repete mais Disponível para liberação e Já liberado. Os botões de liberação do RH continuam, porque são a única forma de liberar o pagamento. Só layout."}
  ]},
