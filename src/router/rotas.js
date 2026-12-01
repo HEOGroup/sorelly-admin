@@ -123,7 +123,7 @@ const montagem = {
     pagina("atendimento-interno-bipagem-envio", () => import("@/apps/montagem/pages/BipagemEnvio"), "AbaBipagemEnvio"),
     pagina("atendimento-interno-calculadora", () => import("@/apps/montagem/pages/AtendimentoInternoCalculadora"), "AbaIntCalculadora"),
     pagina("configuracoes-representantes", () => import("@/apps/montagem/pages/ConfigRepresentantes"), "AbaConfigRepresentantes"),
-    pagina("condicionais", () => import("@/apps/montagem/pages/Condicionais"), "AbaCondicionais"),
+    { path: "condicionais", element: e(Navigate, { to: "/" + ENDERECO_DA_ABA.painel, replace: true }) },   // 01/12/2026 (Marcus): Condicionais passou para dentro de Listagens; o endereço antigo abre a Listagens
     paginaKN("revendedoras-novas", "AbaKitsNovosEmbutido"),
     paginaKN("representantes-do-setor", "AbaRepCadastroEmbutido"),
     paginaKN("kits-novos-pendencias", "AbaPendenciasEmbutido"),

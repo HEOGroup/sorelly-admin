@@ -3,6 +3,7 @@
 // Versão celular da conferência de condicionais (mesmas cores e peças do Admin; aparece ao lado da tela em "Ver no celular").
 // O app conduz um passo de cada vez: revendedora da VEZ (listagem por horário, depois ordem da fila), a condicional que ela
 // pega AGORA, e ao liberar pula sozinho para a próxima. A fila embaixo deixa trocar de revendedora.
+import { naOperacao } from "@/apps/montagem/domain/listagem-regras";
 import { condEstado, condVisiveisPre, condOkPre } from "@/apps/montagem/domain/condicionais";
 import { TIPO_KIT } from "@/apps/montagem/domain/status";
 import { use } from "@/apps/montagem/state/context";
@@ -63,7 +64,7 @@ function CelCondicionais(){
   var doDia = s.kits.filter(function(k){ return k.status==="precond" || (k.cond && k.cond.liberadoEm); });
   if(!doDia.length) return e(Vazio,{txt:"Nenhuma revendedora esperando conferência."});
   // fila na ordem de trabalho: listagem por horário, depois a ordem da fila
-  var ordem = s.listagens.filter(function(l){ return !l.fechada; }).sort(function(a,b){ return String(a.horario).localeCompare(String(b.horario)); });
+  var ordem = s.listagens.filter(function(l){ return !l.fechada && naOperacao(l); }).sort(function(a,b){ return String(a.horario).localeCompare(String(b.horario)); });
   var fila = [];
   ordem.forEach(function(l){ doDia.filter(function(k){ return k.lid===l.id; }).sort(function(a,b){ return a.ordem-b.ordem; }).forEach(function(k){ fila.push({k:k, l:l}); }); });
   var pend = fila.filter(function(x){ return x.k.status==="precond"; });

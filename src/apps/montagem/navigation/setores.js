@@ -83,10 +83,9 @@ var MENU_AGENDAMENTO = [   // 01/11/2026 (Marcus): Painel (versão D, calendári
 var PERM_PROD = "producao_externa,producao_ver";
 var MENU_PRODUCAO = [M("Produção","producao"), M("Estoque","prodestoque",{perm:PERM_PROD+",producao_envio"}), M("Fechamento","prodfechamento",{perm:PERM_PROD+",producao_confere,producao_libera"})];   // 01/12/2026 (Marcus): TRÊS telas no lugar de seis; o Cadastro virou botão da Diretoria dentro de Produção. Estoque = Produção externa + Envio e devolução + Estoque de todos; Fechamento = Pagamento por produção + Fechamento por pessoa. // as funcionárias da produção só veem a aba Produção (sem a produção externa, sem pagamento e sem cadastro): Marcus, 23/11/2026   // setor próprio desde 16/11/2026: Produção (grade do mês, com o bônus), Produção externa (Dávila) e Cadastro
 var MENU_REPRESENTANTES = [
-  // 27/11/2026 (Marcus): nenhuma aba dentro de outra; ordem do fluxo: Consolidado, Listagens, Condicionais, Equipe e, por último, Preferências do kit
+  // 27/11/2026 (Marcus): nenhuma aba dentro de outra; ordem do fluxo: Consolidado, Listagens, Equipe e, por último, Preferências do kit. 01/12/2026: Condicionais saiu do menu e entrou em Listagens (a chave "condicionais" continua só como PERMISSÃO no RH → Acessos)
   M("Consolidado","consrep"),
   M("Listagens","painel"),
-  M("Condicionais","condicionais"),
   M("Equipe e comissões","equipe"),
   M("Preferências do kit","prefkit")
   // 20/11/2026 (Marcus): saíram do menu Regras dos representantes, Regras dos acertos e Regras da montagem: as regras já estão no banco do servidor e no PDF. As telas continuam abrindo pelo endereço.

@@ -223,3 +223,90 @@ Exemplo dado: viagem a Ponta Grossa de 10 a 12/11, retirada na segunda 09/11 às
 ## G. Versão 1 construída no app da representante (09/11/2026)
 **Pronto e testado no navegador (app da Dayanne):** Lista e Calendário com botão; nome do dia por extenso; tela do dia (abre ao tocar); criar listagem só com menus (dia, 2 horários, destino); uma listagem por dia; uma revendedora por dia; prazo de 2 dias úteis até 07:30 trava a representante (o dia aparece apagado); excluir com "quem desmarcou" e "motivo"; aviso para a Deysiane (tipo `listagem_excluida`, configurável em Tecnologia › Avisos) e para a montadora só quando o kit está montando; o que fazer com o kit (cancelar, distribuir as peças, devolver ao estoque). Código: `mobile/listagens-rep.js`, `mobile/nova-listagem-rep.js`, `domain/listagem-regras.js`, `state/reducer.js` (`CRIAR_LISTAGEM`, `ADD_KIT`, `REMOVER_KIT`).
 **Ainda NÃO feito (próximas etapas):** (1) "Mudar o horário" e "Retirar 1 ou 2 kits prontos" no menu Ações; (2) cobrança da multa quando a revendedora desmarca (hoje só registra "conforme as regras"; regra a confirmar); (3) tela da Deysiane para liberar depois do prazo (hoje a supervisão ainda inclui pelas telas do admin); (4) tela do admin para ver os kits excluídos e fazer "devolver ao estoque / distribuir peças" (hoje só o aviso); (5) os 2 números do prazo no Configurador geral (existem em `cfg.listagemPrazoDiasUteis` e `cfg.listagemPrazoHora`, sem tela); (6) confirmar se sábado e domingo ficam fora da conta (hoje ficam fora); (7) ligar ao servidor (o estado das listagens ainda mora só no navegador, como em C.4).
+
+## H. Atualização de 01/12/2026: o fluxo como o código faz HOJE (da listagem à retirada)
+
+Pedido do Marcus (01/12/2026): entender e documentar todo o fluxo ANTES de mudar regra operacional. Esta seção só descreve; nenhuma regra mudou. Fonte: leitura de `state/reducer.js`, `domain/listagem-regras.js`, `domain/app-rep.js`, `lib/condicionais-kits.js` e das telas. As seções A a D acima são de 05/11/2026 e estão desatualizadas nos pontos da tabela H.3.
+
+### H.1 Diagrama
+
+```
+REPRESENTANTE (app dela)              ADMIN (Representantes & Kits › Listagens)
+─────────────────────────             ──────────────────────────────────────────────
+1 Cria a listagem                     (a listagem chega pelo servidor: módulo "rpo", chaves l_ e k_)
+  CRIAR_LISTAGEM
+  1 por representante por dia,
+  até 2 horários, 15 kits (viagem sem limite)
+2 Inclui revendedoras  ───ADD_KIT──►  kit nasce: "semvalor" (kit, reposição, kit novo)
+  prazo: 2 dias úteis antes, 07:30                ou "condicional" (só condicional / saída)
+  1 revendedora por dia
+3 Envia ao admin
+  ENVIAR_LISTAGEM ──► listagem.enviadaEm        (LISTAGEM_RECEBIDA: a montagem confirma)
+
+                                      4 Busca na DevMaster (automático, lib/condicionais-kits.js, por codRev)
+                                        KIT_COND_NUMS: números das condicionais ANTIGAS + 3 últimas vendas
+                                        ├─ média vira valor do kit ("semvalor" → "pendente")
+                                        └─ tem condicional a conferir? "semvalor/pendente" → "precond"
+
+                                      5 CONFERÊNCIA DAS CONDICIONAIS (funcionária de condicionais; agora dentro da Listagens)
+                                        precond: Achei (COND_CHK_PRE) · Falta (COND_FALTA → fila Aguardando impressão,
+                                        Deysiane imprime: COND_IMPRESSA) · número à mão (COND_ADD_NUM)
+                                        todas conferidas → Liberar (LIBERAR_COND) → "pendente" (ou "semvalor" sem valor)
+
+                                      6 VALOR DO KIT  semvalor ──DEFINIR_VALOR / CONFIRMAR_SUGERIDOS──► pendente
+                                        (média acima do limite de análise exige análise de vendas)
+
+                                      7 MONTAGEM (montadora)
+                                        pendente ──INICIAR_M──► montando ──CONCLUIR_M──► montado
+                                          valor acima de cfg.limiteAtencao (R$ 15.000): montando ─► supervisao
+                                          ──APROVAR──► montado   |   ──REPROVAR──► ajuste ──INICIAR_M──► montando
+                                        DEVOLVER: montando volta para pendente (ou ajuste)
+
+                                      8 BIPAGEM (bipadora)
+                                        montado ──INICIAR_B──► bipando ──CONCLUIR_B──► bipado
+                                        (confere condicionais; valor real x esperado: divergência acima de cfg.divPct vira registro)
+
+9 Recebe a retirada  ◄─SOLICITAR_RET─ 9 RETIRADA  bipado ──RETIRAR / RETIRAR_KIT──► retirado
+  RESP_RET (aceita) ──►                 3 caminhos: confirmação no app da representante · código de 4 dígitos + assinatura · retirada sozinha na empresa
+                                        todos os kits retirados: listagem.fechada = true e vai ao Consolidado (histListagens)
+
+10 Acerto (depois da retirada)        ACERTO_REGISTRAR: kit "retirado" → "acertado" (Consolidado dos representantes)
+```
+
+Saídas laterais: **REMOVER_KIT** (a representante exclui a revendedora; a Deysiane é avisada, a montadora só se já estava montando); kit **condicional/saiu** (sem kit: `condicional` → `bipado` quando as condicionais são pegas); **reposição** (valor até o teto liberado).
+
+### H.2 Quem faz cada passo e onde aparece
+
+| Passo | Status do kit | Quem | Tela atual |
+|---|---|---|---|
+| 1 a 3 Criar, incluir, enviar | sem kit / semvalor | Representante (prazo: só a supervisão libera depois) | App da representante |
+| 4 Busca DevMaster | semvalor/pendente → precond | Automático (por `codRev`, nunca por nome) | Listagens (coluna Condicionais) |
+| 5 Conferir condicionais | precond | Funcionária de condicionais (permissão "Condicionais") e supervisão | Listagens › Conferir (ficha) e Aguardando impressão |
+| 6 Valor do kit | semvalor → pendente | Supervisão (Deysiane) | Listagens › Valor do kit; Confirmar valores |
+| 7 Montagem | pendente → montando → montado (ou supervisao/ajuste) | Montadora; supervisão aprova | Listagens › Fazer (Montar, Abrir) |
+| 8 Bipagem | montado → bipando → bipado | Bipadora | Listagens › Fazer (Bipar, Finalizar) |
+| 9 Retirada | bipado → retirado | Supervisão (Liberar) com a representante | Listagens › Fazer (Liberar) |
+| 10 Acerto | retirado → acertado | Atendimento | Consolidado |
+
+Observação: as contas de montadora (ids 1 a 7, 19 a 21) estão no grupo "basico" (`SO_CHAT` em `domain/equipe.js`, 29/10/2026): abrem só Início, SorellyChat e Melhorias. O trabalho delas é feito no app, não na Listagens do admin. Por isso a Pamela (id 1) não abre a tela; não é erro.
+
+### H.3 O que mudou desde 05/11/2026 (as seções A a D estão antigas nestes pontos)
+
+| Antes (05/11) | Hoje (01/12) |
+|---|---|
+| Estado só no navegador | Módulos no servidor (`lst` = listagens e kits; `rpo`/`rpf` = app da representante), gravação por diferença (patches) |
+| `precond` só no seed de demonstração | `KIT_COND_NUMS` cria `precond` sozinho (regra 2 de 16/11/2026, só condicionais antigas) |
+| Condicionais numa tela à parte | Dentro da Listagens (01/12/2026); a tela e a aba saíram do menu, a chave `condicionais` ficou como permissão |
+| Retirada: reducer confiava na tela | Reducer confere: confirmação no app, retirada sozinha, ou código certo e assinatura |
+
+### H.4 O que a Listagens mostra (regra de exibição de 01/12/2026)
+
+- Aparecem sozinhas **todas as listagens abertas que ainda têm kit pendente** (qualquer status menos `retirado` e `acertado`), de qualquer dia, em **ordem cronológica** (dia, horário, representante). Sem filtro de representante.
+- Kits liberados na conferência hoje continuam visíveis; "Mostrar também as liberadas antigas" (menu do Dia) traz os liberados antes, mesmo já retirados.
+- Listagem de dias antigos com kit parado (ex.: sete de novembro, kits "Aguardando valor") aparece até alguém resolver o kit ou excluí-lo da listagem. É o retrato fiel do que está pendente.
+
+### H.5 Pontos que pedem decisão do Marcus antes de mexer em regra (não alterados)
+
+1. Kits antigos parados em `semvalor`/`precond` (listagens de 07/11 em diante) nunca saem da lista sozinhos. Quem decide o que fazer com eles? (excluir da listagem, definir valor, retirar condicional)
+2. O prazo de inclusão (2 dias úteis, 07:30) só vale para a representante; a supervisão contorna.
+3. Retirada "sozinha" e "pelo app" não pedem código no reducer, só a assinatura/confirmação; a tela decide.

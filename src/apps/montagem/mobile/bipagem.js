@@ -1,5 +1,6 @@
 // Sorelly Admin · montagem e bipagem — mobile/bipagem.js
 // Extraído de sorelly_admin_montagem_bipagem.html sem alterar o corpo das funções.
+import { naOperacao } from "@/apps/montagem/domain/listagem-regras";
 import { modalidadeDe } from "@/apps/montagem/domain/consignado";
 import { TIPO_KIT } from "@/apps/montagem/domain/status";
 import { IPhone15 } from "@/apps/montagem/mobile/iphone";
@@ -14,7 +15,7 @@ import React from "react";
 var OURO_APP = "bg-linear-to-r from-[#B8862B] via-[#E8B84B] to-[#F1E4C6] text-[#1B1409]";
 function AppBipagemRetirada(p){
   var cx = use(), s = cx.state, d = cx.dispatch, bip = p.bip;
-  var abertas = s.listagens.filter(function(l){return !l.fechada;});
+  var abertas = s.listagens.filter(function(l){return !l.fechada && naOperacao(l);});
   var sl = useState(null), lid = sl[0], setLid = sl[1];
   var sk = useState({}), sel = sk[0], setSel = sk[1];
   var ch = useState(false), chat = ch[0], setChat = ch[1];   // SorellyChat (27/10/2026, pedido do Marcus)

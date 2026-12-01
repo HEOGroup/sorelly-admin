@@ -45,4 +45,9 @@ function acaoDoKitExcluido(status){
   return {k:"cancelar", texto:"O kit ainda não foi montado: só sai da fila."};
 }
 
-export { NOMES_DIA, NOMES_MES, MOTIVOS_EXCLUSAO, QUEM_DESMARCOU, dataDe, isoDeData, nomeDoDia, ddmm, tituloDoDia, diaUtilAntes, prazoDaListagem, passouPrazo, listagensDoDia, kitsDoDia, kitDaRevNoDia, acaoDoKitExcluido };
+// FILA OPERACIONAL (01/12/2026, Marcus): listagem de data anterior a 01/12/2026 sai das telas de trabalho (Listagens, Montagem, Bipagem, Condicionais), seja qual for o status.
+// Nada é apagado: os dados continuam no banco e no histórico/Consolidado. Só a visualização da fila muda. Listagem sem data continua à vista.
+var INICIO_OPERACAO = "2026-12-01";
+function naOperacao(l){ return !!l && (!l.data || String(l.data).slice(0, 10) >= INICIO_OPERACAO); }
+
+export { INICIO_OPERACAO, naOperacao, NOMES_DIA, NOMES_MES, MOTIVOS_EXCLUSAO, QUEM_DESMARCOU, dataDe, isoDeData, nomeDoDia, ddmm, tituloDoDia, diaUtilAntes, prazoDaListagem, passouPrazo, listagensDoDia, kitsDoDia, kitDaRevNoDia, acaoDoKitExcluido };

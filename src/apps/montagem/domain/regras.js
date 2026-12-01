@@ -1,5 +1,6 @@
 // Sorelly Admin · montagem e bipagem — domain/regras.js
 // Extraído de sorelly_admin_montagem_bipagem.html sem alterar o corpo das funções.
+import { naOperacao } from "@/apps/montagem/domain/listagem-regras";
 import { tempoMedioB } from "@/apps/montagem/components/barra-bipadora";
 import { kit } from "@/apps/montagem/domain/seed";
 import { textoPeca } from "@/apps/montagem/domain/config";
@@ -87,7 +88,7 @@ function podeAtencao(id, s){
 }
 function filaMontagem(s){
   var itens = [];
-  s.listagens.filter(function(l){return !l.fechada;}).forEach(function(l){
+  s.listagens.filter(function(l){return !l.fechada && naOperacao(l);}).forEach(function(l){
     var pi=0, ni=0;
     s.kits.filter(function(k){return k.lid===l.id && k.status==="pendente" && !k.designada;})
       .sort(function(a,b){return a.ordem-b.ordem;})

@@ -14,8 +14,10 @@ import { BlocoPainel, PADRAO_BLOCOS } from "@/apps/montagem/components/bloco-pai
 import { tituloAba } from "@/apps/montagem/components/menu-dias";
 import { MenuAcoes } from "@/apps/montagem/components/menu-acoes";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
-import { CLS_FINA_ESPACO, refCheia } from "@/apps/montagem/components/planilha-cheia";
-import { condEstado, condNovas, condNums } from "@/apps/montagem/domain/condicionais";
+import { CLS_FINA_ESPACO } from "@/apps/montagem/components/planilha-cheia";
+import { FichaCondicional, corSit } from "@/apps/montagem/components/ficha-condicional";
+import { Rodape, TAB_PAL, refAjuste } from "@/apps/montagem/components/visual-consolidado";
+import { condEstado, condLiberadaHoje, condNovas, condNums, condResumoPre } from "@/apps/montagem/domain/condicionais";
 import { modalidadeDe } from "@/apps/montagem/domain/consignado";
 import { nomeDe, papelDe } from "@/apps/montagem/domain/equipe";
 import { ehEncomendas, filaMontagem, nomesEncomendas, semMontador, soEncomendas } from "@/apps/montagem/domain/regras";
@@ -97,13 +99,15 @@ function FilaPlanilha(p){
   };
   var jm = useState(null), janelaKit = jm[0], setJanelaKit = jm[1];   // kit aberto na janela de montagem (botão Montar)
   var fc = useState(null), fichaId = fc[0], setFichaId = fc[1];   // kit aberto na ficha (clique na revendedora)
+  var cd = useState(null), condId = cd[0], setCondId = cd[1];   // kit aberto na ficha da conferência de condicionais (01/12/2026: a tela Condicionais virou parte desta)
   var fila = filaMontagem(s);
   var sup = papelDe(s.usuario)==="supervisao", euBip = papelDe(s.usuario)==="bipadora" ? s.usuario : null;
   var euMont = papelDe(s.usuario)==="montadora", podeMontar = sup || euMont;
   var euBipando = euBip && s.kits.some(function(k){ return k.bipId===euBip && k.status==="bipando"; });
 
   // Montar e clicar na revendedora levam SEMPRE à tela nova (ficha das preferências com Iniciar montagem) (Marcus, 24/11/2026)
-  var abrirKit = function(k){ var rp = prefDoApp(k.rev); if(p.abrirMontar) p.abrirMontar(rp && rp.id!=null ? rp.id : null, k.id); else setFichaId(k.id); };   // sempre a tela nova (24/11/2026: o bloco antigo não existe mais); sem cadastro no app, a tela nova avisa
+  var abrirKit = function(k){ if(k.status==="precond"){ setCondId(k.id); return; }   // kit esperando a conferência das condicionais: abre a ficha de conferir (ainda não monta)
+    var rp = prefDoApp(k.rev); if(p.abrirMontar) p.abrirMontar(rp && rp.id!=null ? rp.id : null, k.id); else setFichaId(k.id); };   // sempre a tela nova (24/11/2026: o bloco antigo não existe mais); sem cadastro no app, a tela nova avisa
   // Montar direto na linha: abre a janela do kit (preferências, condicionais e iniciar). Texto vermelho = kit sem montador informado.
   // Quem montou: só o nome (Marcus, 24/11/2026). O botão fica na coluna "Fazer", logo depois da Situação.
   var celMont = function(k){
@@ -128,6 +132,7 @@ function FilaPlanilha(p){
     if(st==="retirado") return texto("Liberado");
     if(st==="semvalor") return texto("Falta valor");
     if(st==="supervisao") return sup ? botao("Conferir", false, "Abrir a ficha e conferir o kit", true, abrirFicha) : texto("Em conferência");
+    if(st==="precond" && p.pode) return botao("Conferir", false, condResumoPre(k).ok ? "Tudo conferido: abrir para liberar" : "Abrir a ficha e conferir as condicionais", condResumoPre(k).ok, function(){ setCondId(k.id); });
     if(st==="condicional" || st==="precond") return texto("Na condicional");
     return vazio;
   };
@@ -135,7 +140,7 @@ function FilaPlanilha(p){
   // UMA linha por kit, agrupada por listagem
   var linhas = [], porGrupo = {};
   (p.listagens||[]).forEach(function(l){
-    var ks = s.kits.filter(function(k){ return k.lid===l.id; })
+    var ks = s.kits.filter(function(k){ return k.lid===l.id && (!p.filtroKit || p.filtroKit(k, l)); })
       .sort(function(a, b){
         if(a.prio!==b.prio) return a.prio ? -1 : 1;   // 1) prioritários primeiro; 2) mais adiantados em cima; 3) posição na fila; 4) ordem da listagem
         var ea = ETAPA[a.status]===undefined ? 6.4 : ETAPA[a.status], eb = ETAPA[b.status]===undefined ? 6.4 : ETAPA[b.status]; if(ea!==eb) return ea-eb;   // "Conferir condicional" (precond) também aparece, logo antes da fila (Marcus, 24/11/2026: listagem criada no app tem que aparecer inteira)
@@ -144,7 +149,7 @@ function FilaPlanilha(p){
     var g = chaveGrupo(l);
     porGrupo[g] = l;
     ks.forEach(function(k){
-      var pos = fila.indexOf(k), tipo = TIPO_KIT[k.tipoKit] || TIPO_KIT.acerto_kit, semKit = !!SEM_KIT[k.tipoKit], ac = andamentoCond(k);
+      var pos = fila.indexOf(k), tipo = TIPO_KIT[k.tipoKit] || TIPO_KIT.acerto_kit, semKit = !!SEM_KIT[k.tipoKit], ac = andamentoCond(k), rp = condResumoPre(k);
       var media = semKit ? "—" : k.tipoKit.indexOf("kit_novo")===0 ? "Nova" : k.tipoKit==="reposicao" ? "Reposição" : k.status==="semvalor" ? "—" : k.vendas.length ? BK(media3(k.vendas)) : "Sem vendas";
       var sit = k.pausadoEm ? "Pausado" : STATUS_LB[k.status];
       linhas.push({id:k.id, k:k, l:l, grupo:g,
@@ -152,7 +157,8 @@ function FilaPlanilha(p){
         media:media, valor:semKit ? "—" : k.status==="semvalor" ? "Sem valor" : (k.valor!=null ? BK(k.valor) : "—"),
         sit:sit, mont:k.montId ? nomeDe(k.montId) : "—", fazer:k.status==="pendente" || k.status==="ajuste" ? "Montar" : k.status==="montando" ? "Abrir" : k.status==="montado" ? "Bipar" : k.status==="bipado" ? "Liberar" : "—",
         tmont:k.status==="montando" ? (k.pausadoEm ? "pausado" : "montando") : (tempoFim(k.tempoM, k.fimM) || "—"),
-        cond:ac.total ? (ac.faltas ? ac.faltas+" falta" : ac.feitas+" de "+ac.total) : "—",
+        cond:k.status==="precond" ? (rp.faltas ? rp.sit : rp.nums.length ? rp.feitas+" de "+rp.nums.length : "—") : ac.total ? (ac.faltas ? ac.faltas+" falta" : ac.feitas+" de "+ac.total) : "—",
+        condn:rp.nums.length ? rp.nums.join(" ") : "—",
         bip:k.bipId ? nomeDe(k.bipId) : "—", tbip:k.status==="bipando" ? "bipando" : (k.fimB ? tempoFim(k.fimB-k.iniB, k.fimB) : "—"),
         nova:condNovas(k).length ? condNovas(k).join(", ") : "—", acao:""});
     });
@@ -160,11 +166,11 @@ function FilaPlanilha(p){
 
   var celNome = function(l){
     var k = l.k;
-    var tag = function(txt, titulo){ return e("span",{className:"ml-1.5 rounded border border-white/60 px-1 text-[10px] font-semibold", title:titulo}, txt); };
+    var tag = function(txt, titulo, cor){ return e("span",{className:"ml-1.5 "+cor, title:titulo}, txt); };   // 01/12/2026: estado só pela cor do texto, sem retângulo (padrão do Consolidado)
     return e("span",{title:k.rev+(k.atrasado ? " · pedido fora do prazo" : "")+(k.autorizadoPor ? " · autorizado por "+nomeDe(k.autorizadoPor) : "")},
       k.prio && e("span",{title:"Prioritário"}, "★ "), k.rev,
-      k.atrasado && tag("Atrasado", "Pedido fora do prazo"),
-      modalidadeDe(s, k.rev)==="prata" && tag("Prata", "Kit 100% Prata"));
+      k.atrasado && tag("Atrasado", "Pedido fora do prazo", "text-destructive"),
+      modalidadeDe(s, k.rev)==="prata" && tag("Prata", "Kit 100% Prata", "text-primary"));
   };
   var cols = [
     {k:"hora", t:"Horário", render:function(v){ return e("span",{className:MONO+" whitespace-nowrap"}, horaCurta(v)); }},
@@ -175,13 +181,21 @@ function FilaPlanilha(p){
     .concat([
     {k:"sit", t:"Situação", cor:function(l){ return (l.k.pausadoEm ? "text-white" : (COR_SIT[l.k.status] || ""))+" font-semibold"; }},
     {k:"fazer", t:"Fazer", render:function(v, l){ return celFazer(l); }},
-    {k:"cond", t:"Cond.", cor:function(l){ var ac = andamentoCond(l.k); return ac.faltas ? "text-destructive font-semibold" : ac.total && ac.feitas===ac.total ? "text-success font-semibold" : ""; }},
+    // 01/12/2026 (Marcus): as Condicionais entraram aqui. "Condicionais" = os números (✓ achada, ! falta, clique abre a ficha de conferir); "Conferência" = situação e quantas já foram conferidas.
+    {k:"condn", t:"Condicionais", render:function(v, l){ var ns = condResumoPre(l.k).nums; if(!ns.length) return vazio;
+      return e("span",{className:MONO+" cursor-pointer whitespace-nowrap tabular-nums", title:"Abrir a ficha das condicionais", onClick:function(ev){ parar(ev); setCondId(l.k.id); }}, ns.map(function(n, i){ var st = condEstado(l.k, n);
+        return e("span",{key:n, className:"inline-block w-[3.3rem] text-center "+(st.p ? "text-success" : st.falta ? "text-destructive" : "")}, (st.p ? "✓ " : st.falta ? "! " : "")+n); })); }},   // número em largura fixa: o 1º, o 2º... de cada revendedora ficam alinhados em coluna (01/12/2026)
+    {k:"cond", t:"Conferência", cor:function(l){ var k = l.k; if(k.status==="precond") return corSit(condResumoPre(k).sit); var ac = andamentoCond(k); return ac.faltas ? "text-destructive" : ac.total && ac.feitas===ac.total ? "text-success" : ""; }},
     {k:"mont", t:"Montadora", render:function(v, l){ return celMont(l.k); }},
     {k:"tmont", t:"Montagem", render:function(v, l){ var k = l.k; return k.status==="montando" ? (k.pausadoEm ? e("span",{className:"text-white"}, "pausado") : e(Relogio,{k:k, curto:true, className:"font-semibold text-primary"})) : e("span",{className:MONO}, v); }},
     {k:"bip", t:"Bipadora", render:function(v, l){ var k = l.k; return k.bipId ? e("span",{className:k.bipId===euBip ? "font-semibold text-primary" : ""}, nomeDe(k.bipId)) : vazio; }},
     {k:"tbip", t:"Bipagem", render:function(v, l){ var k = l.k; return k.status==="bipando" ? e(RelogioB,{desde:k.iniB, curto:true, className:"font-semibold text-primary"}) : e("span",{className:MONO}, v); }},
     {k:"nova", t:"Nova cond."},
     {k:"acao", t:"Ações", render:function(v, l){ return sup ? e("div",{className:"flex justify-center", onClick:parar}, e(MenuAcoes,{k:l.k, abrirRetirada:function(){ p.abrir("ret", l.l.id); }, naLinha:function(){ setFichaId(l.k.id); }})) : vazio; }}]);
+
+  // 01/12/2026: coluna que está vazia em TODAS as linhas some (a tela cabe sem rolar de lado); aparece sozinha quando houver dado (montadora, bipadora e nova condicional)
+  var temMont = linhas.some(function(x){ return x.mont!=="—" || x.tmont!=="—"; }), temBip = linhas.some(function(x){ return x.bip!=="—" || x.tbip!=="—"; }), temNova = linhas.some(function(x){ return x.nova!=="—"; });
+  cols = cols.filter(function(c){ return !(c.k==="nova" && !temNova) && !((c.k==="mont" || c.k==="tmont") && !temMont) && !((c.k==="bip" || c.k==="tbip") && !temBip); });
 
   // linha do grupo: representante, dia, horário e, para a supervisão, os botões da listagem (Confirmar valores, Última hora, Retirada)
   var linhaGrupo = function(g, ls){
@@ -193,14 +207,20 @@ function FilaPlanilha(p){
   };
 
   var aberta = fichaId && linhas.find(function(x){ return x.id===fichaId; });
-  return e("div",{ref:refCheia(), className:CLS_FINA_ESPACO+" [&_td[colspan]]:!bg-[var(--bloco-colunas)] [&_td[colspan]]:!text-white [&_tr]:!cursor-default [&_td]:!cursor-default"},
+  // ficha da conferência de condicionais: Anterior / Próxima andam só pelos kits que têm condicional a conferir (ou liberados hoje), como na antiga tela Condicionais
+  var listaCond = linhas.filter(function(x){ return x.k.status==="precond" || condLiberadaHoje(x.k) || !!(x.k.cond && x.k.cond.liberadoEm); });
+  var abertaCond = condId && linhas.find(function(x){ return x.id===condId; });
+  return e("div",{className:"flex min-h-0 flex-1 flex-col"},
     janelaKit && e(JanelaMontar,{key:janelaKit, kitId:janelaKit, fechar:function(){ setJanelaKit(null); }}),
     aberta && e(FichaKit,{key:aberta.id, s:s, d:d, k:aberta.k, l:aberta.l, sup:sup, euBip:euBip, lista:linhas, fechar:function(){ setFichaId(null); }, ir:setFichaId}),
-    e(TabelaPlanilha,{key:"fila", fina:true, semFiltro:true, cols:cols, linhas:linhas, chave:"id", grade:true, semContagem:true, semLimpar:true, semCaixaAlta:true, semMao:true,
-      agrupar:"grupo", linhaGrupo:linhaGrupo, grupoEsquerda:true,
-      grupoAberto:function(g){ return !p.fechadas[g]; }, aoGrupo:function(g){ var o = Object.assign({}, p.fechadas); o[g] = !p.fechadas[g]; p.setFechadas(o); },
-      aoClicar:function(l){ abrirKit(l.k); },
-      vazio:"Nenhum kit nas listagens desse dia."}));
+    abertaCond && e(FichaCondicional,{key:"c"+abertaCond.id, k:abertaCond.k, l:abertaCond.l, lista:listaCond, d:d, kits:s.kits, usuario:s.usuario, pode:!!p.pode, fechar:function(){ setCondId(null); }, ir:setCondId}),
+    e("div",{ref:refAjuste(17, true), style:{"--lh":"22px"}, className:CLS_FINA_ESPACO+TAB_PAL+" [&_td[colspan]]:!bg-[var(--bloco-colunas)] [&_td[colspan]]:!text-white [&_tr]:!cursor-default [&_td]:!cursor-default"},
+      e(TabelaPlanilha,{key:"fila", fina:true, semFiltro:true, cols:cols, linhas:linhas, chave:"id", grade:true, semContagem:true, semLimpar:true, semCaixaAlta:true, semMao:true,
+        agrupar:"grupo", linhaGrupo:linhaGrupo, grupoEsquerda:true,
+        grupoAberto:function(g){ return !p.fechadas[g]; }, aoGrupo:function(g){ var o = Object.assign({}, p.fechadas); o[g] = !p.fechadas[g]; p.setFechadas(o); },
+        aoClicar:function(l){ abrirKit(l.k); },
+        vazio:"Nenhum kit nas listagens desse dia."})),
+    e(Rodape));   // 01/12/2026 (Marcus): barra azul inferior SEM texto, colada no fim da tela
 }
 
 export { FilaPlanilha, FichaKit, chaveGrupo };
