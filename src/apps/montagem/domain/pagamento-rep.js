@@ -75,6 +75,22 @@ function rotuloReconhecido(st, desc){
   var fp = (st.formasPagamento||[]).find(function(f){ return f.k==="pix"; }), lista = (fp && fp.descricoes) || [];
   return String(desc).split(" + ").every(function(p){ return /^PIX - /i.test(p) || lista.indexOf(p)>=0; });
 }
+// ISOLAMENTO DE PAGAMENTOS (01/12/2026): um pagamento (pid) pertence a UM atendimento. O rascunho da tela (aparelho e servidor) guardava o formulário do atendimento anterior com o código da próxima revendedora e devolvia o Pix dela no acerto seguinte (Isabelly -> Alessandra, R$ 1.015,20). Esta função tira do formulário todo pagamento cujo pid já está num acerto REGISTRADO de outro kit. Nada é apagado dos acertos gravados.
+function pagamentosDoProprioAtendimento(acertos, kitId, pagamentos){
+  var dono = {}; (acertos||[]).forEach(function(r){ if(!r || r.tipo!=="acerto" || String(r.kitId)===String(kitId)) return; (r.pagamentos||[]).forEach(function(p){ if(p && p.pid) dono[p.pid] = r.kitId; }); });
+  var ls = pagamentos||[]; return ls.some(function(p){ return p && p.pid && dono[p.pid]!=null; }) ? ls.filter(function(p){ return !(p && p.pid && dono[p.pid]!=null); }) : ls;
+}
+// Mesma regra para as CONDICIONAIS: o acerto da Alessandra (30/11/2026) levou as 2 condicionais da Isabelly junto com a dela (095245) pelo mesmo rascunho. Uma condicional já registrada num acerto de OUTRO kit não entra de novo.
+function condicionaisDoProprioAtendimento(acertos, kitId, nums){
+  var dono = {}; (acertos||[]).forEach(function(r){ if(!r || r.tipo!=="acerto" || String(r.kitId)===String(kitId)) return; (r.condicionaisSelecionadas||[]).forEach(function(n){ dono[n] = r.kitId; }); });
+  var ls = nums||[]; return ls.some(function(n){ return dono[n]!=null; }) ? ls.filter(function(n){ return dono[n]==null; }) : ls;
+}
+// o que já pertence a outro acerto registrado: o reducer RECUSA o registro (sem apagar nada) e a tela mostra o aviso
+function conflitosDeAtendimento(acertos, kitId, pagamentos, nums){
+  var pg = (pagamentos||[]).filter(function(p){ return p && p.pid; }), pids = pg.length ? pg.map(function(p){ return p.pid; }).filter(function(x){ return pagamentosDoProprioAtendimento(acertos, kitId, pg).every(function(q){ return q.pid!==x; }); }) : [];
+  var cs = (nums||[]).filter(function(n){ return condicionaisDoProprioAtendimento(acertos, kitId, nums).indexOf(n)<0; });
+  return {pids:pids, conds:cs, ha:pids.length>0 || cs.length>0};
+}
 // grava o nome da conta nos pagamentos já registrados do acerto (e liga o pedido ao acerto); devolve o estado (o mesmo objeto se nada mudou)
 // LOOP ENTRE NAVEGADORES (30/11/2026): cada navegador recalcula a descrição com as formas de pagamento e as contas que ELE tem. Quando dois navegadores tinham
 // dados diferentes, um gravava "PIX - Itaú Marco PJ" e o outro "Itaú Marco PJ · Itaú Marco PJ", sem parar: o acerto inteiro (com os PDFs) ia ao banco a cada 30 s
@@ -97,4 +113,4 @@ function sincContasRep(st){
   return mud ? Object.assign({}, st, {acertosConsignado:ac}) : st;
 }
 
-export { rotuloPixDaConta, pedeConta, idPedidoRep, pedidoDe, repPedirConta, repRemoverPedido, repCancelarPedido, estadoPagRep, pagamentosDoPedido, sincContasRep };
+export { rotuloPixDaConta, pedeConta, idPedidoRep, pedidoDe, repPedirConta, repRemoverPedido, repCancelarPedido, estadoPagRep, pagamentosDoPedido, pagamentosDoProprioAtendimento, condicionaisDoProprioAtendimento, conflitosDeAtendimento, sincContasRep };

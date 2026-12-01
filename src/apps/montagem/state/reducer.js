@@ -31,7 +31,7 @@ import { metasReduz } from "@/apps/montagem/domain/metas-setor";
 import { cpReduz } from "@/apps/montagem/domain/controle-pagamentos";
 import { dpReduz, dpDemo } from "@/apps/montagem/domain/direcionar-pix";
 import { pxAplicar, pxReduz } from "@/apps/montagem/domain/pix-regras";
-import { idPedidoRep, repPedirConta, repRemoverPedido, repCancelarPedido, sincContasRep } from "@/apps/montagem/domain/pagamento-rep";
+import { idPedidoRep, repPedirConta, repRemoverPedido, repCancelarPedido, sincContasRep, conflitosDeAtendimento } from "@/apps/montagem/domain/pagamento-rep";
 import { garantirCharmeLinda } from "@/apps/montagem/domain/charme-linda";
 import { pfReduz, fornDoDestino, contaDoDestino } from "@/apps/montagem/domain/pf";
 import { rotReduz } from "@/apps/montagem/domain/rotina";
@@ -1034,6 +1034,8 @@ function reducer(s, a){
     case "ACERTO_REGISTRAR": {
       k = kitDe(s, a.id); if(!k) return s;
       if(k.status==="acertado" && (s.acertosConsignado||[]).some(function(r0){ return r0.kitId===k.id && r0.tipo==="acerto"; })) return s;   // dois toques em "Finalizar acerto" não geram dois registros nem comissão em dobro
+      var cfA = conflitosDeAtendimento(s.acertosConsignado, k.id, a.pagamentos, a.condicionaisSelecionadas);   // 01/12/2026: pagamento ou condicional que já está no acerto de OUTRA revendedora (rascunho misturado): não registra
+      if(cfA.ha) return com(s, {}, "Este acerto traz "+(cfA.pids.length ? "um pagamento" : "uma condicional")+" que já está no acerto de outra revendedora. Saia do atendimento, abra de novo e confira os pagamentos e as condicionais antes de finalizar.", "alerta");
       if((a.pagamentos||[]).some(function(p){ return p.pid && !p.anexo; })) return com(s, {}, "Anexe o comprovante de cada pagamento antes de finalizar o acerto", "alerta");   // comprovante obrigatório (Lucas, 25/11/2026)
       var versaoK0 = versaoDoKit(s, k); if(!versaoK0) return s;
       var modK = a.modalidade || modalidadeDe(s, k.rev), versaoK = versaoEfetiva(versaoK0, modK, comissaoEspecialDe(s, k.rev));   // comissão especial da revendedora (09/11/2026)

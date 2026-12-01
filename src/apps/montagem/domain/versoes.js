@@ -3,6 +3,13 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.334", data:"2026-12-01", titulo:"Consolidado: filtros no topo, três modos, status em cor e regularização de novembro", itens:[
+  {tipo:"melhoria", area:"Representantes & Kits › Consolidado", txt:"Filtros no topo (Mês, Representante, Buscar representante, Dia, Agrupar, Etapa) e três modos: Geral, Geral + Rep. e uma representante. O filtro Etapa vale também para o resumo."},
+  {tipo:"melhoria", area:"Representantes & Kits › Consolidado", txt:"Visual compacto: fonte 10 px, linhas de 22 px, Etapa atual e Tipo de atendimento com a cor só na palavra, sem bloco."},
+  {tipo:"correcao", area:"Representantes & Kits › Consolidado", txt:"O filtro da coluna Etapa atual lista as mesmas etapas que aparecem escritas na tabela."},
+  {tipo:"melhoria", area:"Representantes & Kits › Consolidado", txt:"Bipagem, cadastro de revendedoras, produção de peças novas e encomendas abrem a tela em Geral, por dia."},
+  {tipo:"correcao", area:"Representantes & Kits › Consolidado", txt:"Pix e condicionais de uma revendedora não entram mais no acerto de outra; condicionais da cliente certa pelo código do DevMaster; novembro regularizado (98 atendimentos)."}
+ ]},
  {v:"0.21.333", data:"2026-12-01", titulo:"Admin das representantes: data do acerto vem do app", itens:[
   {tipo:"correção", area:"Admin das representantes → Revendedoras", txt:"Toda revendedora em qualquer listagem aberta da representante aparecia com a data de hoje e \"Acerto hoje\". Agora a data do cartão é a data do acerto do app (a mesma que o app da representante mostrava: DevMaster ou pedido de nova data aprovado). Sem data no app, vale a da DevMaster. \"Acerto hoje\" só aparece na listagem de hoje. O acerto continua abrindo igual."}]},
  {v:"0.21.332", data:"2026-12-02", titulo:"Produção: blocos do Fechamento por pessoa em tabelas padronizadas", itens:[
