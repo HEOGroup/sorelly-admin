@@ -3,6 +3,7 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam de representantes, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+- **01/12/2026** (Marcus, diário geral, seção "Representantes & Kits: tela Preferências antigo (0.21.344)"): **a Fila de montagem do admin antigo virou a tela Preferências antigo em Representantes & Kits; clicar na revendedora abre a área de montar.**
 - **01/12/2026** (Marcus, diário geral, seção "Admin das representantes: rótulos curtos no cartão (0.21.341)"): **rótulos do cartão = Vendas · Acerto · Prev. Dev. · Agendado (sem quebrar linha).**
 - **01/12/2026** (Marcus, diário geral, seção "Admin das representantes: cartão Vendido · Acerto · Acerto previsto · Data agendada (0.21.338)"): **o cartão da revendedora mostra Vendido, Acerto, Acerto previsto (data do app) e Data agendada (dia da listagem em que ela agendou); a Comissão saiu.**
 - **01/12/2026** (Marcus e Leonardo, diário geral, seção "Admin das representantes: data do acerto do cartão = a do app (0.21.333)"): **a data do cartão da revendedora é a data do acerto do app (a mesma do app da representante); sem ela, a da DevMaster; "Acerto hoje" só na listagem de hoje.**

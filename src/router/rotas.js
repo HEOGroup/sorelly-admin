@@ -159,6 +159,7 @@ const montagem = {
     pagina("cadastro-de-pecas-devmaster", () => import("@/apps/montagem/pages/CadastroPecas"), "AbaPecasDevMaster"),
     pagina("cadastro-de-pecas-configuracoes", () => import("@/apps/montagem/pages/CadastroPecas"), "AbaPecasConfig"),
     pagina("preferencias-do-kit", () => import("@/apps/montagem/pages/PreferenciasKit"), "AbaPreferenciasKit"),
+    pagina("preferencias-antigo", () => import("@/apps/montagem/pages/PreferenciasAntigo"), "AbaPreferenciasAntigo"),   // Fila de montagem do admin antigo (01/12/2026)
     pagina("produtividade-da-montagem", () => import("@/apps/montagem/pages/ProdutividadeMontagem"), "AbaProdutividadeMontagem"),
     pagina("avaliacoes", () => import("@/apps/montagem/pages/Avaliacoes"), "AbaAvaliacoes"),
     pagina("encomendas-e-reposicoes", () => import("@/apps/montagem/pages/Encomendas"), "AbaEncomendas"),

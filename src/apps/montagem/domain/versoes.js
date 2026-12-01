@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.344", data:"2026-12-01", titulo:"Representantes & Kits: tela Preferências antigo (a Fila de montagem do admin antigo)", itens:[
+  {tipo:"novo", area:"Representantes & Kits › Preferências antigo", txt:"Tela nova com TODAS as revendedoras do app, o resumo das preferências (categorias respondidas, ouro e prata), a data em que ela atualizou e a última montagem, com a situação: A montar, Já montado ou Sem preferências. Busca por revendedora ou cidade e menu de Visão. Clicar na revendedora abre a área de montar (preferências bloco a bloco, Iniciar e Concluir). É a mesma Fila de montagem do admin antigo, para a equipe de montagem deixar de usar o antigo. Abrem: setor Montagem e Diretoria."}
+ ]},
  {v:"0.21.343", data:"2026-12-01", titulo:"Direcionar: conferir sem comprovante", itens:[
   {tipo:"melhoria", area:"Financeiro › Direcionar", txt:"Pix direcionado sem comprovante ganha o botão Conferir sem comprovante em Ações. A situação passa para Conferido, como quando o comprovante é anexado."}]},
  {v:"0.21.342", data:"2026-12-01", titulo:"Direcionar: prestadores de serviço na aba Pagamentos", itens:[
