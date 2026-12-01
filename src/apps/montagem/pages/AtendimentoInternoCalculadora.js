@@ -600,7 +600,7 @@ function AtendimentoInterno(){
   var contaEmDuasLinhas = function(txt){ var pt = String(txt||"").split(" · "); if(pt.length<3) return e("span",{className:"break-words"}, txt || "—");
     return e("span",{className:"flex flex-col leading-tight", title:txt}, e("span",null, pt.slice(0, pt.length-1).join(" · ")), e("b",{className:"text-[11px]"}, pt[pt.length-1])); };
   var GRID_FIN = "grid min-h-8 grid-cols-[minmax(0,.7fr)_minmax(0,3fr)_6rem_minmax(0,1.9fr)] items-center gap-2 px-2 py-1 text-center text-[13px]";   // 19/11/2026 (Marcus, opção C): Forma · Conta e chave Pix · Valor · Comprovante
-  var STATUS_FIN = {aguardando:["Aguardando o financeiro definir e enviar as contas","#F59E0B"], conta:["Contas definidas: anexe os comprovantes","#38BDF8"], ok:["✓ Conferido","#22C55E"], isento:["Isento","#9CA3AF"]};
+  var STATUS_FIN = {aguardando:["Aguardando o financeiro definir e enviar as contas","#F59E0B"], conta:["Contas definidas: anexe os comprovantes","#38BDF8"], ok:["✓ Conferido","#22C55E"], isento:["Isento","#9CA3AF"]}, STATUS_DESC = ["Desconto: não paga a diferença","#22C55E"];   // diferença do brinde em desconto, escolhida no Direcionar (Lucas, 01/12/2026)
   // MAQUININHA BANHO (Lucas, 23/11/2026): cartão ou link que foi para a maquininha da Pontual pede bandeira e parcelas antes do comprovante (mesma lista da Maquininha Banho)
   var MQ_BAND = ["MASTERCARD","VISA","ELO","HIPERCARD","AMEX","OUTRA"], MQ_PARC = ["DÉBITO"].concat(Array.from({length:12}, function(_, n){ return (n+1)+"x"; }));
   var faltaMq = function(p){ return !!p.mqBanho && !(p.band && p.parc); };
@@ -630,7 +630,7 @@ function AtendimentoInterno(){
     // 19/11/2026 (Marcus, opção C): quatro colunas (Forma, Conta e chave Pix, Valor, Comprovante); a chave Pix da conta direcionada fica COLADA na conta, com o botão Copiar, e continua visível até o financeiro conferir
     lancFin && e("div",{className:"flex w-full flex-col"},
       e("div",{className:GRID_FIN+" bg-primary/[0.18] text-[11px] font-bold uppercase tracking-[.05em]"}, e("span",null,"Forma"), e("span",null,"Conta e chave Pix"), e("span",null,"Valor"), e("span",null,"Comprovante")),
-      lancFin.linhas.reduce(function(acc,l,i){ var sk = statusLinhaFin(l), st = STATUS_FIN[sk], nomeF = l.tipo==="brinde" ? "Diferença do brinde" : formaDe(l.forma).label;
+      lancFin.linhas.reduce(function(acc,l,i){ var sk = statusLinhaFin(l), st = l.desconto ? STATUS_DESC : STATUS_FIN[sk], nomeF = l.tipo==="brinde" ? "Diferença do brinde" : formaDe(l.forma).label;
         var partes = (sk!=="isento" && sk!=="aguardando") ? (l.partes||[]) : [];
         var linha = function(chave, contaNo, valor, acao){ return e("div",{key:chave, className:GRID_FIN+" border-t border-primary/20 py-1.5 "+(acc.length%2 ? "bg-primary/[0.12]" : "bg-primary/[0.07]")}, e("b",null,nomeF), contaNo, e("b",{className:MONO+" whitespace-nowrap"}, din(valor)), acao); };
         var contaNo = function(txt, ck, valorP){ if(ck) ck = Object.assign({}, ck, {valor:valorP}); var pt = String(txt||"").split(" · "), dupla = pt.length>=3;
@@ -729,7 +729,7 @@ function AtendimentoInterno(){
           colBrinde("normal","Brinde Normal", dv.libN, cb.lancadoNormal, cb.restanteNormal, bnIn, setBnIn, "#E8B84B"),
           colBrinde("bb","Brinde Select (BB)", dv.libS, cb.lancadoSelect, cb.restanteSelect, bbIn, setBbIn, "#E8B84B")),
         // diferença do brinde: o que passou do liberado entra no valor a pagar (mesmo cartão e mesma situação dos pagamentos)
-        (function(){ var lb = lancFin && lancFin.linhas.find(function(l){ return l.tipo==="brinde"; }), sb = lb ? STATUS_FIN[statusLinhaFin(lb)] : null;
+        (function(){ var lb = lancFin && lancFin.linhas.find(function(l){ return l.tipo==="brinde"; }), sb = lb ? (lb.desconto ? STATUS_DESC : STATUS_FIN[statusLinhaFin(lb)]) : null;
           return tile("Diferença do brinde", dv.excedenteBrinde>0
             ? e("span",{className:"flex flex-wrap items-center gap-x-4 gap-y-1"}, numTile(din(dv.excedenteBrinde)),
                 e("span",{className:"rounded-md px-2 py-0.5 text-[13px] font-bold", style:{background:(sb ? sb[1] : "#F59E0B")+"26", color:sb ? sb[1] : "#F59E0B"}}, sb ? sb[0] : "A enviar ao financeiro"))
@@ -1337,7 +1337,7 @@ function AtendimentoInterno(){
         e("option",{value:""}, "Escolha a forma"), formas.map(function(f){ return e("option",{key:f.k, value:f.k}, rotForma(f.k, f.label)); }))),
     excInd>0 && caixaFinanceiro,
     excInd>0 && !jaFeito && e("p",{className:"border-t border-foreground/25 px-3 py-2 text-center text-[13px] font-semibold text-destructive"},
-      !lancFin ? "Envie a diferença ao financeiro para ele definir a conta." : alterado ? "A diferença mudou: reenvie ao financeiro." : tudoComComprovante ? "Comprovante anexado: pode finalizar." : "Anexe o comprovante da diferença."),
+      !lancFin ? "Envie a diferença ao financeiro para ele definir a conta." : alterado ? "A diferença mudou: reenvie ao financeiro." : lancFin.linhas.some(function(l){ return l.tipo==="brinde" && l.desconto; }) ? "Financeiro deu desconto na diferença: pode finalizar." : tudoComComprovante ? "Comprovante anexado: pode finalizar." : "Anexe o comprovante da diferença."),
     e("div",{className:"flex flex-col items-center gap-2 border-t border-foreground/25 p-2"},
       !jaFeito && e("textarea",{value:sel.anotacao||"", rows:2, "aria-label":"Anotação do atendimento", placeholder:"Anotação (opcional)", onChange:function(ev){ d({type:"INT_ATUALIZAR", id:sel.id, patch:{anotacao:ev.target.value}}); }, className:INPUT+" h-auto! w-full resize-none bg-primary/[0.12]! py-2! text-[13px]!"}),
       jaFeito ? e("p",{className:"font-semibold text-success"}, "✓ Atendimento finalizado"+(sel.fim ? " às "+sel.fim : "")+" · "+pecasInd.length+" peça"+(pecasInd.length>1 ? "s" : "")+" · "+din(totalInd)+(sel.anotacao ? " · "+sel.anotacao : ""))

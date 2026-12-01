@@ -142,7 +142,9 @@ function dpReduz(s, a){
   switch(a.op){
     case "divisao": { var p = pix(a.id); if(!p) return recusa("Pix não encontrado."); p.divisoes = (a.divisoes||[]).map(function(d){ var o = {destinoId:d.destinoId, valor:r2(d.valor), regra:d.regra||0, conta:d.conta||"", via:d.via||"pix", parte:d.parte||"", casa:d.casa||""}; if(d.janela) o.janela = d.janela; return o; }); return ok(); }   // janela = data de pagamento do fornecedor escolhida em "Adiantar próximo mês" (30/11/2026)   // parte (forma#n) liga a divisão à linha do pedido do atendimento interno
     case "confirma": { var p2 = pix(a.id); if(!p2) return recusa("Pix não encontrado."); var soma = r2((p2.divisoes||[]).reduce(function(t, d){ return t+d.valor; }, 0));
-      if(!p2.divisoes.length) return recusa("Escolha pelo menos um destino."); if(Math.abs(soma-p2.valor)>0.009) return recusa("A soma dos destinos precisa fechar com "+brl(p2.valor)+"."); p2.status = "direcionado"; p2.confirmadoPor = por; p2.confirmadoEm = Date.now(); return ok("Pix direcionado"); }
+      // 01/12/2026 (Lucas): diferença do brinde em DESCONTO não leva conta; o resto do pedido fecha com os destinos
+      var desc2 = r2((p2.partes||[]).reduce(function(t, z){ return t+(z.forma==="desconto" ? z.valor : 0); }, 0)), alvo2 = r2(p2.valor-desc2);
+      if(!(p2.divisoes||[]).length && alvo2>0.009) return recusa("Escolha pelo menos um destino."); if(Math.abs(soma-alvo2)>0.009) return recusa("A soma dos destinos precisa fechar com "+brl(alvo2)+"."); p2.status = "direcionado"; p2.confirmadoPor = por; p2.confirmadoEm = Date.now(); return ok("Pix direcionado"); }
     // pedido de conta feito no app da representante (acerto): entra na fila do Direcionar; quando o financeiro confirma, a conta volta para o app (reducer DP)
     case "rep_pedir": { if(!a.pid || !(a.valor>0)) return recusa("Pedido sem valor."); if(dp.pix.some(function(x){ return x.pid===a.pid; })) return ok();
       dp.pix.push({id:"r"+a.pid, origem:"rep", atendente:"", quem:"Representante "+(a.rep||""), repOrigem:a.rep||"", revendedora:a.rev||"", kitId:a.kitId, pid:a.pid, vendas:0, aPagar:a.valor, pagos:[], valor:a.valor, divida:r2(a.divida||0), maq:"", obs:a.obs||"", recebidoEm:Date.now(), status:"fila", divisoes:[], forma:a.forma==="link" ? "link" : (a.forma==="credito" || a.forma==="debito") ? "maquininha" : "pix", comprovante:a.comprovante||null}); return ok(); }
@@ -155,11 +157,11 @@ function dpReduz(s, a){
     // forma da DIFERENÇA DO BRINDE (Lucas, 19/11/2026): entra como Pix, mas a revendedora pode pagar no cartão ou no link. Troca só enquanto está na fila.
     // a.n = posição da parte no pedido, a.forma = "pix" | "maquininha" | "link". As contas já escolhidas para a forma antiga saem.
     case "parte_forma": { var pFm = pix(a.id); if(!pFm || pFm.status!=="fila") return recusa("Pedido não está mais na fila.");
-      var nFm = parseInt(a.n, 10), ptFm = (pFm.partes||[])[nFm]; if(!ptFm || !ptFm.brinde) return recusa("Só a diferença do brinde troca a forma de pagamento.");
-      if(["pix", "maquininha", "link"].indexOf(a.forma)<0) return recusa("Forma de pagamento inválida.");
+      var nFm = parseInt(a.n, 10), ptFm = (pFm.partes||[])[nFm]; if(!ptFm || !(ptFm.brinde || a.brinde)) return recusa("Só a diferença do brinde troca a forma de pagamento."); ptFm.brinde = true;   // a.brinde: pedido antigo, a diferença se reconhece pela linha do lançamento
+      if(["pix", "maquininha", "link", "desconto"].indexOf(a.forma)<0) return recusa("Forma de pagamento inválida.");   // desconto (Lucas, 01/12/2026): a diferença não é cobrada; vira linha isenta no atendimento
       var velhaFm = (ptFm.forma||"pix")+"#"+nFm; if((ptFm.forma||"pix")===a.forma) return ok();
       ptFm.forma = a.forma; pFm.divisoes = (pFm.divisoes||[]).filter(function(d){ return d.parte!==velhaFm; }); pFm.forma = (pFm.partes[0] && pFm.partes[0].forma) || "pix";
-      return ok("Diferença do brinde agora em "+(a.forma==="maquininha" ? "cartão" : a.forma==="link" ? "link" : "Pix")); }
+      return ok(a.forma==="desconto" ? "Diferença do brinde em desconto" : "Diferença do brinde agora em "+(a.forma==="maquininha" ? "cartão" : a.forma==="link" ? "link" : "Pix")); }
     // CANCELAR COM HISTÓRICO (Marcus, 01/12/2026): o pedido não some. Vira status "cancelado" com quem cancelou, quando e por quê; sai da fila e NÃO registra recebimento. Se é repetição de outro pedido (ref), o comprovante do cancelado passa para o mantido.
     case "cancelar": { var pC = pix(a.id); if(!pC) return recusa("Pix não encontrado."); if(pC.status!=="fila") return recusa("Só pedido que ainda espera na fila pode ser cancelado.");
       var motC = String(a.motivo||"").trim(); if(!motC) return recusa("Diga o motivo do cancelamento.");

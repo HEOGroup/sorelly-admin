@@ -228,7 +228,7 @@ function AbaDirecionarReal(){
   var div = sel ? (drafts[sel.id] || []) : [], restante = sel ? r2(sel.valor-soma(div)) : 0;
   var setDiv = function(l){ var n = Object.assign({}, drafts); n[sel.id] = l; setDrafts(n); setErro(""); };
   var divDe = function(id){ return div.filter(function(x){ return x.parte===id; }); };
-  var restDe = function(id){ var p = partes.filter(function(z){ return z.id===id; })[0]; return p ? r2(p.valor-soma(divDe(id))) : 0; };
+  var restDe = function(id){ var p = partes.filter(function(z){ return z.id===id; })[0]; return p && p.forma!=="desconto" ? r2(p.valor-soma(divDe(id))) : 0; };   // diferença do brinde em desconto não espera conta (Lucas, 01/12/2026)
   var aDirecionar = r2(partes.reduce(function(t, z){ return t+Math.max(0, restDe(z.id)); }, 0));   // o que ainda espera conta (não é o saldo devedor)
   var setDivDe = function(id, l){ setDiv(div.filter(function(x){ return x.parte!==id; }).concat(l)); };
   var parteDe = function(forma){ var l = partes.filter(function(z){ return z.forma===forma; }); return l.filter(function(z){ return restDe(z.id)>0.004; })[0] || l[0] || null; };
@@ -237,6 +237,7 @@ function AbaDirecionarReal(){
   var rotuloParte = function(p){ if(p.brinde) return "Diferença do brinde"; var mesmas = partes.filter(function(z){ return z.forma===p.forma && !z.brinde; }); return formaLonga(p.forma)+(mesmas.length>1 && p.forma!=="pix" ? " "+(mesmas.indexOf(p)+1) : ""); };
   // 01/12/2026 (Marcus): a forma já vem escolhida no acerto; a tela só mostra o que foi registrado (Pix, Cartão crédito 3x, Débito), sem trocar
   var formaReg = function(p){ var i = partes.indexOf(p), ln = lfSel && sel.linhas && i>=0 ? lfSel.linhas[sel.linhas[i]] : null;
+    if(p.forma==="desconto") return "Desconto";
     if(ln && ln.forma==="credito") return "Cartão crédito"+(ln.parcelas>1 ? " "+ln.parcelas+"x" : "");
     if(ln && ln.forma==="debito") return "Cartão débito";
     if(p.forma==="maquininha" && sel.origem==="rep" && sel.obs) return String(sel.obs).split(" · ")[0];
@@ -248,7 +249,7 @@ function AbaDirecionarReal(){
   var temSocio = div.some(ehSocio), casaDiv = (div.filter(ehSocio)[0] || {}).casa || "";
   var setCasa = function(v){ setDiv(div.map(function(x){ return ehSocio(x) ? Object.assign({}, x, {casa:v}) : x; })); };
   var confirmar = function(){
-    if(!sel) return; if(!div.length){ setErro("Defina o destino de cada forma de pagamento."); return; }
+    if(!sel) return; if(!div.length && !partes.some(function(p){ return p.forma==="desconto"; })){ setErro("Defina o destino de cada forma de pagamento."); return; }
     var semCasa = div.filter(function(x){ return ehSocio(x) && !x.casa; })[0]; if(semCasa){ setErro("Escolha para quê é o Pix do sócio."); return; }
     var aberta = partes.filter(function(p){ return Math.abs(restDe(p.id))>0.009; })[0];
     if(aberta){ var rr = restDe(aberta.id); setErro("Falta definir "+rotuloParte(aberta)+": "+(rr>0 ? "falta "+BKC(rr) : "passou "+BKC(-rr))+"."); return; }
@@ -376,8 +377,8 @@ function AbaDirecionarReal(){
   // ── PEDIDO ABERTO · versão B final (Marcus, 26/10/2026): resumo numa coluna só, compacto e mais largo (cada pagamento já feito em uma linha) | tabela de pagamentos: Pagamento · Conta · Valor · Motivo · ações. Cada pagamento: Inteiro (uma conta) ou Dividir (várias contas); a sugestão é a etiqueta dentro do motivo.
   var NOME = "text-[13px] font-semibold leading-snug break-words";
   var mistura = div.some(function(x){ return destinoDe(x.destinoId).tipo==="CNPJ"; }) && div.some(function(x){ return destinoDe(x.destinoId).tipo!=="CNPJ"; });
-  var fechado = div.length>0 && partes.every(function(p){ return Math.abs(restDe(p.id))<=0.009; });
-  var planos = {}, notasPlano = {}; partes.forEach(function(p){ notaPlano = ""; planos[p.id] = planoDe(p.forma, p.valor); if(notaPlano) notasPlano[p.id] = notaPlano; });
+  var fechado = (div.length>0 || partes.some(function(p){ return p.forma==="desconto"; })) && partes.every(function(p){ return Math.abs(restDe(p.id))<=0.009; });
+  var planos = {}, notasPlano = {}; partes.forEach(function(p){ notaPlano = ""; if(p.forma==="desconto"){ planos[p.id] = []; return; } planos[p.id] = planoDe(p.forma, p.valor); if(notaPlano) notasPlano[p.id] = notaPlano; });
   var temSugestao = partes.some(function(p){ return !divDe(p.id).length && (planos[p.id]||[]).length>0; });
   var usarTodas = function(){ var novo = div.slice(); partes.forEach(function(p){ if(divDe(p.id).length) return; (planos[p.id]||[]).forEach(function(x){ novo.push({destinoId:x.destinoId, valor:x.valor, regra:x.regra, conta:x.conta, via:p.forma, parte:p.id, motivo:x.motivo}); }); }); setDiv(novo); setDividindo(""); };
   var btn = "h-7 rounded-md border border-border px-2.5 text-[13px] hover:bg-white/10";
@@ -458,14 +459,21 @@ function AbaDirecionarReal(){
     var aceitaBtn = function(){ var semBk = f==="pix" && (lista.length ? lista : pl).some(function(x){ return semBanco(destinoDe(x.destinoId), x.conta); }); return e("button",{key:"ok", type:"button", disabled:semBk, onClick:function(){ if(sug && pl.length) aceita(); setTrava(true); }, title:semBk ? "Escolha o banco antes de confirmar" : "Confirmar este pagamento", className:"grid h-[22px] place-items-center px-1.5 text-[13px] leading-none text-primary hover:bg-primary/20 disabled:opacity-40"}, "Confirmar"); };
     var editarBtn = function(){ return e("button",{key:"ed", type:"button", onClick:function(){ setTrava(false); }, title:"Abrir para editar de novo", className:"grid h-[22px] place-items-center px-1.5 text-[13px] leading-none hover:bg-white/10"}, "Editar"); };
     var grupoBtn = function(){ return e("div",{className:"inline-flex h-[22px] items-stretch divide-x divide-border overflow-hidden rounded-md border border-border bg-card"}, Array.prototype.slice.call(arguments)); };   // botões juntos numa caixa com borda (Marcus, 12/11/2026: nada de botão avulso)
+    // DESCONTO NA DIFERENÇA DO BRINDE (Lucas, 01/12/2026): quem direciona escolhe Desconto; a diferença não é cobrada, não leva conta e o atendimento não pede comprovante
+    var ehDesc = f==="desconto";
+    var formaOrig = function(){ var i = partes.indexOf(p), ln = lfSel && sel.linhas && i>=0 ? lfSel.linhas[sel.linhas[i]] : null, fl = ln && ln.forma; return fl==="link" ? "link" : (fl==="credito" || fl==="debito") ? "maquininha" : "pix"; };
+    var poeForma = function(fm){ setDivDe(id, []); setPv([]); setDividindo(""); setEdKey(""); c.d({type:"DP", op:"parte_forma", id:sel.id, n:partes.indexOf(p), forma:fm, brinde:true}); };
     var muda = function(m){
+      if(m==="desconto"){ poeForma("desconto"); return; }
+      if(ehDesc){ poeForma(formaOrig()); return; }
       if(m==="inteiro"){ if(lista.length>1) setDivDe(id, [Object.assign({}, lista[0], {valor:p.valor})]); setPv([]); setDividindo(""); setEdKey(""); return; }
       var base = lista.length ? lista : (pl.length ? [toDiv(pl[0], p.valor)] : []);
       if(base.length===1){ var meio = r2(base[0].valor/2); setDivDe(id, [Object.assign({}, base[0], {valor:r2(base[0].valor-meio)})]); setPv([meio]); }
       else if(base.length>1) setDivDe(id, base);
       else { var m1 = r2(p.valor/2); setPv([m1, r2(p.valor-m1)]); }
       setDividindo(id); };
-    var chave = c.edita && !trava ? e(SeletorConta,{nos:[{nome:"Inteiro", id:"inteiro", conta:""}, {nome:"Dividir", id:"dividir", conta:""}], texto:dividir ? "Dividir" : "Inteiro", rotulo:"Inteiro ou dividir "+rotuloParte(p), titulo:"Pagamento", centro:true, larg:150, compacto:true, onEscolher:function(v){ muda(v); }}) : e("span",{className:NOME}, dividir ? "Dividir" : "Inteiro");
+    var nosChave = [{nome:"Inteiro", id:"inteiro", conta:""}, {nome:"Dividir", id:"dividir", conta:""}].concat(p.brinde ? [{nome:"Desconto", id:"desconto", conta:""}] : []), txtChave = ehDesc ? "Desconto" : dividir ? "Dividir" : "Inteiro";
+    var chave = c.edita && !trava ? e(SeletorConta,{nos:nosChave, texto:txtChave, rotulo:(p.brinde ? "Inteiro, dividir ou desconto " : "Inteiro ou dividir ")+rotuloParte(p), titulo:"Pagamento", centro:true, larg:150, compacto:true, onEscolher:function(v){ muda(v); }}) : e("span",{className:NOME}, txtChave);
     // 01/12/2026 (Marcus): forma fixa, só texto. Diferença do brinde: a forma registrada em cima e "Diferença do brinde" menor embaixo
     var celPag = e("div",{className:"flex flex-col items-center justify-center text-center"}, e("div",{className:"inline-flex flex-wrap items-center justify-center gap-x-1.5"}, e("span",{className:"whitespace-nowrap text-[13px] leading-snug"}, p.brinde ? formaReg(p) : rotuloParte(p))), p.brinde ? e("span",{className:"whitespace-nowrap text-[11px] leading-snug"}, "Diferença do brinde") : null);
     var semBanco = function(d, conta){ return !!d && d.tipo==="CNPJ" && String(d.cnpjId).toUpperCase()!=="ITM" && (contasPorCnpj[d.cnpjId]||[]).length>0 && !(bancoDeConta(conta) || bancoDeConta(d.banco) || d.banco); };
@@ -490,7 +498,9 @@ function AbaDirecionarReal(){
     var txtSug = function(s){ return s ? e("div",{className:"w-full text-center text-[13px] leading-snug"}, s) : null; };
     var primeiroRot = f==="pix" ? "Escolha a conta" : "Escolha o CNPJ";
     var linhas = [];
-    if(!dividir){
+    if(ehDesc){
+      linhas.push(linha("u", celPag, e("span",{className:NOME}, "Sem conta: a revendedora não paga a diferença"), txtValor(p.valor), txtSug(""), null));
+    } else if(!dividir){
       var un = ld.length ? ld[0] : (pl.length ? pl[0] : null);
       linhas.push(linha("u", celPag, seletor(un ? un.destinoId : "", un ? (un.conta||"") : "", function(v, cta, no){ setDivDe(id, [{destinoId:v, valor:p.valor, regra:0, conta:cta, via:f, parte:id, janela:(no && no.janela) || "", obrigacaoId:(no && no.obrigacaoId) || "", motivo:(un && un.destinoId===v && !cta) ? un.motivo : "Escolhida por você"}]); }, primeiroRot, "Conta para "+rotuloParte(p)),
         txtValor(p.valor), txtSug(sugTxt), c.edita && (trava || ld.length || pl.length) ? grupoBtn(trava ? editarBtn() : aceitaBtn()) : null));
@@ -516,7 +526,7 @@ function AbaDirecionarReal(){
     var span = {gridRow:"span "+linhas.length};
     var CELP = CEL.replace("bg-card", p.brinde ? "bg-[#2b2414]" : "bg-[#15213a]");   // Pagamento e Modo ocupam todas as linhas da parte quando ela é dividida
     return e(Fragment,{key:id}, e("div",{className:CELP, style:span}, celPag), e("div",{className:CELP, style:span}, chave),
-      linhas.map(function(L){ return [e("div",{key:L.k+"c", className:CELP}, L.b), e("div",{key:L.k+"v", className:CELP}, L.c2), e("div",{key:L.k+"t", className:CELP, style:{color:trava ? "var(--positivo)" : "#f5c14b"}}, trava ? "Direcionada" : "A direcionar"), e("div",{key:L.k+"a", className:CELP+" right-0 z-10 border-l @[40rem]:sticky border-border"}, L.e2)]; }));   // coluna Confirmar fixa à direita: em tela estreita o botão nunca some (Marcus, 12/11/2026)
+      linhas.map(function(L){ return [e("div",{key:L.k+"c", className:CELP}, L.b), e("div",{key:L.k+"v", className:CELP}, L.c2), e("div",{key:L.k+"t", className:CELP, style:{color:trava || ehDesc ? "var(--positivo)" : "#f5c14b"}}, ehDesc ? "Desconto" : trava ? "Direcionada" : "A direcionar"), e("div",{key:L.k+"a", className:CELP+" right-0 z-10 border-l @[40rem]:sticky border-border"}, L.e2)]; }));   // coluna Confirmar fixa à direita: em tela estreita o botão nunca some (Marcus, 12/11/2026)
   };
   var RL = function(rot, val, cor){ return e(Fragment,{key:"rl"+rot}, e("div",{className:CEL+" col-span-1 justify-start whitespace-nowrap border-b border-border text-left !text-[11px]"}, rot), e("div",{className:CEL+" justify-end whitespace-nowrap border-b border-border text-right tabular-nums !text-[11px]", style:cor ? {color:cor} : undefined}, val)); };
   var FORMA_ROT = {pix:"Pix", link:"Link de pagamento", maquininha:"Maquininha"};   // Resumo: linhas todas da mesma espessura e Falta pagar na cor normal (Marcus, 12/11/2026)

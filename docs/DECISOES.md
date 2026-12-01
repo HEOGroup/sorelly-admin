@@ -3,6 +3,11 @@
 Uma linha por decisão, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema é como é e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisão nova entra aqui no mesmo dia. O que virou regra de tela também está em `design/PADRAO-VISUAL.md`; regras de negócio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 01/12/2026 — Direcionar: diferença do brinde em Desconto (0.21.339)
+- Pedido do Lucas: quem direciona no Direcionar escolhe se a diferença do brinde é cobrada ou vira desconto.
+- No campo Pagamento da linha "Diferença do brinde": Inteiro, Dividir ou Desconto. Desconto = sem conta, sem comprovante; a linha do lançamento fica isenta (`isento` + `desconto`).
+- O atendimento mostra "Desconto: não paga a diferença" e libera o finalizar. Só a diferença do brinde tem essa opção; os pagamentos do acerto não.
+
 ## 01/12/2026 — Admin das representantes: cartão Vendido · Acerto · Acerto previsto · Data agendada (0.21.338)
 Marcus pediu (WhatsApp, 14:12): "Vendido, Acerto, Acerto previsto, Data agendada", e a Comissão sai do cartão da revendedora. **Acerto previsto** = data do acerto do app (a mesma do app da representante; sem ela, a da DevMaster). **Data agendada** = o dia da listagem em que a representante agendou (com a hora, se houver); revendedora fora de listagem mostra "—"; listagem de hoje mostra "Hoje". Kit novo e saída seguem com o bloco do tipo do atendimento. A ficha da revendedora não mudou. Código: `carteiraRep` (campos `prev` e `agenda`) e `cartao` em `mobile/representante.js`.
 

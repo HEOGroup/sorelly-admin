@@ -3,6 +3,10 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.339", data:"2026-12-01", titulo:"Direcionar: diferença do brinde em Desconto", itens:[
+  {tipo:"novo", area:"Financeiro › Direcionar", txt:"Na diferença do brinde, o campo Pagamento ganhou a opção Desconto (além de Inteiro e Dividir). Com Desconto, a diferença não leva conta e o resto do pedido confirma normal. Inteiro ou Dividir volta a cobrar."},
+  {tipo:"melhoria", area:"Atendimento interno › Atendimento Sorelly", txt:"Diferença do brinde em desconto aparece como \"Desconto: não paga a diferença\", sem pedir comprovante; a funcionária já pode finalizar."}
+ ]},
  {v:"0.21.338", data:"2026-12-01", titulo:"Admin das representantes: cartão sem Comissão, com Acerto previsto e Data agendada", itens:[
   {tipo:"melhoria", area:"Admin das representantes › Revendedoras", txt:"O cartão da revendedora mostra Vendido, Acerto, Acerto previsto e Data agendada. A Comissão saiu. Acerto previsto = data do acerto do app (sem ela, a da DevMaster). Data agendada = dia da listagem em que a representante agendou, com a hora; fora de listagem fica \"—\"; listagem de hoje mostra \"Hoje\"."}
  ]},
