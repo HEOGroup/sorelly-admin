@@ -4245,3 +4245,16 @@ Ciclo mensal permanente, preços (Dávila, Leci e Lígia R$ 0,45; demais R$ 0,30
 
 ## 01/12/2026 — Produção em três telas: Produção, Estoque e Fechamento (v0.21.312)
 Marcus mandou reduzir as seis telas para três e encerrar o setor. Produção preserva a grade (Interna, Serenity, Externa, Geral), indicadores, Produção por tipo e lançamentos; o Cadastro virou botão exclusivo da Diretoria. Estoque = Estoque geral (só Diretoria, tem custo) + estoque em posse das produtoras + Envio e devolução (notas NS e ND) + histórico; o RH lê. Fechamento = Fechamento por pessoa + Pagamento por produção, com seletor "Visão"; conferência, valores por pessoa e por dia, pagamentos, Liberação do RH e integração financeira. Permissões continuam por bloco. Quem tinha as telas antigas abre as novas (`comAbasProducao`); links antigos redirecionam. Regras comerciais, motores financeiros e dados não mudaram. Manual: `docs/setores/producao/manual-treinamento-maria.md`.
+
+## 01/12/2026 · Kits novos: kit entregue sai do "em aberto" e dos atrasados; prazo de Liberado = 2 dias (pedido do Marcus)
+- Kit já ENTREGUE (só falta a condicional voltar) não entra em "Total em aberto", "Em aberto" do filtro nem em atrasados de Kits novos. A condicional é acompanhada à parte (linha "Entregue · só a condicional" em Kits por etapa; `condicionalAtrasada`, prazo de 3 dias).
+- Prazo de Liberado: 1 → 2 dias no padrão do código (`domain/config.js`). O Configurador do servidor guarda o valor antigo (1) e vence o padrão: precisa ser mudado lá. Contagem em dias CORRIDOS (`diasDesde`); dias úteis não existem nesse cálculo (decisão pendente do Marcus).
+- Mesmo critério (`atrasado`, `emCurso`) nos indicadores, no controle por etapa, no filtro da planilha e nas quantidades clicáveis. O total NÃO é fixado em 130: a equipe contou 45+51+34 e o sistema conta 44+72+45 (bipado fora da conta da equipe).
+- Testes: `scripts/testar-kits-novos-app.mjs` 46 de 46.
+
+### 01/12/2026 · Kits novos: conciliação dos 210 kits em aberto e prazo de Liberado protegido
+- Conciliação kit a kit (leitura, nada gravado): `docs/setores/representantes/divergencias-kits-novos-01-12-2026.local.md` (dados reais, fora do Git). 210 kits em aberto: 44 Cadastrada, 72 Liberado, 45 Solicitado, 49 Bipado. A equipe informou 45 + 51 + 34 = 130.
+- Achados: 5 kits com data de entrega/retirada antiga que já voltaram de etapa; 19 com Kommo em "não responde" ou "desistência" (decisão humana, NÃO cancelar sozinho); 5 Liberados que voltaram da Montagem com motivo (recusa/reagendamento): não são erro; 29 com a Kommo atrás do Admin (contato de referência ou kit liberado); 15 Liberados com a Kommo à frente (aguardando entrega); 18 Bipados sem registro na Montagem; 31 Liberados sem data de liberação (o atraso conta desde o cadastro).
+- Prazo de Liberado: `cfgMesclado` (`domain/config.js`) usa a versão `prazosVer`. Cópia salva com o prazo antigo (1 dia, sem versão) recebe 2 dias uma vez; o que o Configurador gravar depois (já com versão) vale. Nada foi gravado no servidor.
+- VOLTAR de etapa (reducer) passa a limpar a data de entrega/retirada antiga quando o kit volta para antes de Entregue.
+- Dias CORRIDOS mantidos. Dias ÚTEIS ficam pendentes: efeito medido em 01/12: Liberado 66 → 64 atrasados, Bipado 38 → 13. Ajuste só em `diasNaEtapa` (`domain/etapas.js`).
