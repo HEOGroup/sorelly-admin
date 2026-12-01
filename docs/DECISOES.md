@@ -4261,3 +4261,7 @@ Marcus mandou reduzir as seis telas para três e encerrar o setor. Produção pr
 - Prazo de Liberado: `cfgMesclado` (`domain/config.js`) usa a versão `prazosVer`. Cópia salva com o prazo antigo (1 dia, sem versão) recebe 2 dias uma vez; o que o Configurador gravar depois (já com versão) vale. Nada foi gravado no servidor.
 - VOLTAR de etapa (reducer) passa a limpar a data de entrega/retirada antiga quando o kit volta para antes de Entregue.
 - Dias CORRIDOS mantidos. Dias ÚTEIS ficam pendentes: efeito medido em 01/12: Liberado 66 → 64 atrasados, Bipado 38 → 13. Ajuste só em `diasNaEtapa` (`domain/etapas.js`).
+
+## 01/12/2026 — Kits novos: quadro vazio com filtro de etapa antigo (Nickolas, v0.21.325)
+- Causa: `s.filtro.st` fica guardado no navegador (estado do Kits novos) e o filtro de Etapa só aparece na visão Planilha. Com "aguardando" (coluna Aguardando peça saiu do quadro em 26/11), `Quadro` filtrava as colunas e não sobrava nenhuma.
+- Correção (`kits-novos/components/quadro.js`): etapa que não é coluna do quadro não filtra as colunas (os cartões continuam filtrados pela regra de sempre). Na hora: botão "Limpar" da barra.

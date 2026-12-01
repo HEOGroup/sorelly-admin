@@ -56,7 +56,10 @@ function Quadro(p){
   var tk = useState(0), setTick = tk[1];   // resposta do app chega pelo servidor: redesenha a cada 20 s
   useEffect(function(){ var t = setInterval(function(){ setTick(function(n){ return n+1; }); }, 20000); return function(){ clearInterval(t); }; }, []);
   var resps = respostasDoApp();
-  var grupos = colunasQuadro().filter(function(g){ return !s.filtro.st || s.filtro.st===g.k; });   // Aguardando peça: coluna ao lado de Liberado (Michele, 06/11/2026)
+  // 01/12/2026 (Nickolas: o quadro sumia): filtro de Etapa guardado que não é coluna do quadro (ex.: "aguardando", a coluna Aguardando peça saiu em 26/11)
+  // não esconde mais todas as colunas: o quadro mostra todas e os cartões já vêm filtrados (dados)
+  var cols0 = colunasQuadro(), stCol = cols0.some(function(g){ return g.k===s.filtro.st; }) ? s.filtro.st : "";
+  var grupos = cols0.filter(function(g){ return !stCol || stCol===g.k; });
   var colunas = grupos.map(function(g){
     var itens = cs.filter(function(c){ return c.st===g.k && (aberto(c) || diasDesde(dataFim(c)) <= s.cfg.ocultarApos); })
       .sort(function(a,b){ if(!aberto(a)) return (tsDe(dataFim(b))||0)-(tsDe(dataFim(a))||0); return (atrasado(b,s.cfg)?1:0)-(atrasado(a,s.cfg)?1:0) || (tsDe(dataEtapa(a))||0)-(tsDe(dataEtapa(b))||0); });

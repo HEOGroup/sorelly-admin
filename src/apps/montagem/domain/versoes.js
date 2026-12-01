@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.325", data:"2026-12-01", titulo:"Kits novos: quadro não some mais com filtro de etapa antigo", itens:[
+  {tipo:"correção", area:"Cadastro de revendedoras → Kits novos", txt:"Filtro de Etapa guardado no navegador com uma etapa que não é mais coluna do quadro (ex.: Aguardando peça, que saiu em 26/11) escondia todas as colunas. Agora o quadro mostra as colunas e os cartões continuam filtrados."}
+ ]},
  {v:"0.21.324", data:"2026-12-02", titulo:"Produção: Fechamento reorganizado (Geral e Por pessoa)", itens:[
   {tipo:"melhoria", area:"Produção › Fechamento", txt:"Uma barra só (Visão, Mês, Pessoa, Copiar relatório). Geral: indicadores, consolidado por pessoa com filtro e vencimentos com divergências. Por pessoa: resumo em indicadores, regras (R$ 0,45 e R$ 0,30, ciclo 21 a 20), produção detalhada por código com nota, pagamentos numa tabela só e conferência e liberação do RH num bloco. Só apresentação."}]},
  {v:"0.21.323", data:"2026-12-02", titulo:"Contas das representantes: vínculo achado pelo primeiro nome", itens:[
