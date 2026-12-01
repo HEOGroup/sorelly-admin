@@ -3,6 +3,10 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.313", data:"2026-12-01", titulo:"Direcionar: menu de Conta em escada, Pagamentos até o fim do mês e visual compacto", itens:[
+  {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Aba Contas em escada (Família / sócio › titular › Prestadores de serviço › conta), mesmo na busca. Grupo sem valor; o saldo aparece uma vez, na conta."},
+  {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Aba Pagamentos lista as obrigações até o último dia do mês, com Fornecedor / prestador, Limite, Valor total, Valor pago e Restante. Quitada só para consulta; só saldo aberto direciona Pix."},
+  {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Menu mais compacto: linhas 2 px mais altas, borda azul-acinzentada fina, cantos arredondados, divisórias suaves, abre para baixo."}]},
  {v:"0.21.312", data:"2026-12-01", titulo:"Produção em três telas: Produção, Estoque e Fechamento", itens:[
   {tipo:"melhoria", area:"Produção › Estoque", txt:"Tela nova que junta o Estoque de todos, o estoque em posse das produtoras (antiga Produção externa) e Envio e devolução com o histórico de notas. Cada bloco segue a permissão de antes."},
   {tipo:"melhoria", area:"Produção › Fechamento", txt:"Pagamento por produção e Fechamento por pessoa viraram uma tela só. O seletor Visão troca entre conferência e liberação por pessoa e valores por dia e pagamentos."},

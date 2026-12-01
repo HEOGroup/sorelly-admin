@@ -413,6 +413,8 @@ function AbaDirecionarReal(){
     // ADIANTAR PRÓXIMO MÊS (Lucas, 30/11/2026): fornecedor ou prestador com data de pagamento mais à frente; o Pix cai nessa data (janela), não na mais antiga em aberto
     var adiantar = adiant.filter(function(x){ return x.destinoId; }).map(function(x){ return Object.assign(folhaDev(x.nome, x.saldo, x.ate, x.destinoId, "Adiantamento · vence "+dm(x.ate)), {janela:x.chave}); });
     return Object.keys(TIPOS_DESTINO).map(function(tp){ return {nome:tp==="CNPJ" ? "Empresa" : tipoNome(tp), itens:tp==="CNPJ" ? cnpjs : tp==="FAMILIA" ? cp.destinos.filter(function(d){ return d.ativo && d.tipo===tp; }).map(socio) : tp==="REPRESENTANTE" ? reps() : devedores(tp)}; }).concat([{nome:"Adiantar próximo mês", itens:adiantar}]).filter(function(g){ return g.itens.length; }); };
+  // aba Pagamentos do seletor (Marcus, 01/12/2026): tudo que vence até o fim do mês atual, vencidas em aberto e quitadas do mês incluídas; o painel principal segue com vencidos + 15 dias
+  var fornMesAba = fornecedoresDoMesPf(s.pf, cp, true).concat(prodRows).filter(function(x){ return !x.ate || x.ate<=hojeIsoCp().slice(0, 7)+"-31"; }).sort(function(x, y){ return (x.ate||"9999").localeCompare(y.ate||"9999") || y.saldo-x.saldo; });
   var renderParte = function(p){
     var id = p.id, f = p.forma, ld = divDe(id), rest = restDe(id), pl = planos[id] || [], dest = optsDe(f), sug = !ld.length;
     var toDiv = function(x, valor){ return {destinoId:x.destinoId, valor:valor==null ? x.valor : valor, regra:x.regra, conta:x.conta, via:f, parte:id, motivo:x.motivo}; };
@@ -448,7 +450,7 @@ function AbaDirecionarReal(){
       // 01/12/2026 (Marcus): rótulo só com o nome curto; favorecido e forma da DevMaster ficam na dica; sem chave Pix cadastrada, a linha diz qual cadastro falta
       var chv = d && d.tipo==="FORNECEDOR" ? (chavesDoDestino(s, d)[0] || null) : null, dicaX = (chv && chv.fav ? "Favorecido: "+chv.fav+". " : "")+(d && escritaDm(d) ? "Forma na DevMaster: "+escritaDm(d) : ""), faltaChv = !!d && d.tipo==="FORNECEDOR" && !/^Pontual/i.test(d.nome||"") && !chv;
       var sugAbas = pl.map(function(x){ var dx = destinoDe(x.destinoId); return {nome:rotuloEscolha(dx, x.conta||""), destinoId:x.destinoId, conta:x.conta||"", valor:x.valor, regra:x.regra, motivo:x.regra===1 && !x.conta ? "Link do CNPJ "+(dx.cnpjId||"")+" · manter o CNPJ" : x.motivo}; });
-      var pagAbas = fornLista.filter(function(x){ return x.saldo>0.005; }).map(function(x){ return {id:x.id, nome:x.nome, falta:x.saldo, limite:x.ate ? x.ate.slice(8,10)+"/"+x.ate.slice(5,7) : "", destinoId:x.destinoId}; });
+      var pagAbas = fornMesAba.map(function(x){ return {id:x.id, nome:x.nome, total:x.aPagar, pago:x.pago, falta:x.saldo, limite:x.ate ? x.ate.slice(8,10)+"/"+x.ate.slice(5,7) : "", destinoId:x.destinoId}; });
       var ctsAbas = f==="pix" ? arvoreDe("pix").reduce(function(t, g){ return /^empresa$/i.test(g.nome) ? t.concat(g.itens) : /fam[ií]lia/i.test(g.nome) ? t.concat([g]) : t; }, []) : [];
       var base = c.edita && !trava && f==="pix" ? e("div",{title:dicaX, className:"w-full"}, e(SeletorContaAbas,{sugestoes:sugAbas, pagamentos:pagAbas, contas:ctsAbas, carregando:!s.saldosContas, fmt:BKC, texto:txt, rotulo:rotulo, onEscolher:onEscolher, vazio:!d}))
         : c.edita && !trava ? e("div",{title:dicaX, className:"w-full"}, e(SeletorConta,{nos:arvoreDe(f), centro:true, larg:580, texto:txt, rotulo:rotulo, onEscolher:onEscolher, vazio:!d, compacto:true})) : e("span",{className:NOME, title:dicaX}, d ? txt : "—");
