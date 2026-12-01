@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.350", data:"2026-12-02", titulo:"Direcionar: botão Confirmar em todo pagamento direcionado", itens:[
+  {tipo:"melhoria", area:"Financeiro › Direcionar", txt:"Todo pagamento direcionado e ainda não conferido tem o botão Confirmar, com ou sem comprovante. O Desfazer continua para voltar a situação."}]},
  {v:"0.21.349", data:"2026-12-02", titulo:"Direcionar: Conferir fecha também a diferença do brinde", itens:[
   {tipo:"correção", area:"Financeiro › Direcionar", txt:"O Conferir marcava OK só nas linhas de pagamento. A linha da diferença do brinde (ex.: R$ 18,00) ficava sem OK e o pedido nunca virava Conferido. Agora o Conferir marca OK em todas as linhas do pedido, com ou sem comprovante."}]},
  {v:"0.21.348", data:"2026-12-02", titulo:"Produção › Fechamento: reorganização visual completa", itens:[
