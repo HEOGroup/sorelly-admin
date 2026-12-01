@@ -28,11 +28,12 @@ const cri = ver(AbaProdEstoque, 60);
 t("Crisbele (sem permissão): Estoque recusa", tem(cri, "Somente a diretoria"));
 // Fechamento com produção de verdade (dados de exemplo só do teste, mês 2026-12): as duas visões, Consolidado e Por pessoa
 const prEx = prExemplo(); const verEx = (props, usuario) => { try { return renderToStaticMarkup(React.createElement(Ctx.Provider, { value: { state: { pr: prEx, usuario }, dispatch() {} } }, React.createElement(AbaProdFechamentoPessoa, Object.assign({ mesInicial: "2026-12" }, props)))); } catch (er) { return "ERRO " + er.message; } };
-const cons = verEx({ modo: "consolidado", veValores: true }, 16), pes = verEx({ modo: "pessoa", pessoa: "Dávila (exemplo)", veValores: true }, 16), pesConf = verEx({ modo: "pessoa", pessoa: "Dávila (exemplo)", veValores: false }, 59);
-t("Consolidado: indicadores, quem recebe, vencimentos e totais", !cons.startsWith("ERRO") && tem(cons, "Totais de dezembro") && tem(cons, "Quem recebe") && tem(cons, "Vencimentos em aberto") && tem(cons, "Total da produção externa"));
-t("Por pessoa: resultados, regra, calendário, produção diária, anteriores, saldo, conferência", !pes.startsWith("ERRO") && tem(pes, "Valores de ") && tem(pes, "Regra de remuneração") && tem(pes, "Calendário de pagamento") && tem(pes, "Produção diária") && tem(pes, "Pagamentos anteriores") && tem(pes, "Saldo de ") && tem(pes, "Conferência dos lotes"));
-t("Por pessoa (Diretoria): mostra os pagamentos por ciclo do Financeiro", tem(pes, "Pagamentos da produção"));
-t("Por pessoa (quem só confere): sem os blocos de pagamento", !pesConf.startsWith("ERRO") && !tem(pesConf, "Pagamentos da produção") && tem(pesConf, "Conferência dos lotes"));
-t("Fechamento: nada de Exemplo na tela operacional", !tem(cons, "Refazer o exemplo") && !tem(cons, "Origem"));
+const cons = verEx({ modo: "geral", veValores: true }, 16), pes = verEx({ modo: "pessoa", pessoa: "Carla (exemplo)", veValores: true }, 16), pesConf = verEx({ modo: "pessoa", pessoa: "Dávila (exemplo)", veValores: false }, 59);
+t("Geral: indicadores, consolidado por pessoa e vencimentos", !cons.startsWith("ERRO") && tem(cons, "Indicadores de dezembro") && tem(cons, "Consolidado por pessoa") && tem(cons, "Vencimentos") && tem(cons, "Copiar relatório"));
+t("Por pessoa: resumo, regras, produção detalhada, pagamentos e conferência", !pes.startsWith("ERRO") && tem(pes, "Resultado financeiro · ") && tem(pes, "Resultado da produção") && tem(pes, "Regras de remuneração") && tem(pes, "Produção detalhada") && tem(pes, "Pagamentos") && tem(pes, "Conferência e situação"));
+t("Por pessoa (Diretoria): botão Detalhes dos pagamentos", tem(pes, ">Detalhes<"));
+t("Por pessoa (quem só confere): sem o botão Detalhes", !pesConf.startsWith("ERRO") && !tem(pesConf, ">Detalhes<") && tem(pesConf, "Conferência e situação"));
+t("Regra nova: R$ 0,30, 08/12 e ciclo 21 a 20; sem quinta nem terça a segunda", tem(pes, "R$ 0,30") && tem(pes, "08/12") && !tem(pes, "quinta") && !tem(pes, "terça a segunda"));
+t("Fechamento: sem Exemplo, sem tabela ITEM e VALOR", !tem(cons, "Refazer o exemplo") && !tem(cons, ">Item<") && !tem(pes, ">Item<"));
 
 console.log("\n" + ok + " ok, " + falha + " falha(s)"); process.exit(falha ? 1 : 0);

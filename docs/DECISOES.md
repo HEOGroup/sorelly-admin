@@ -3,6 +3,9 @@
 Uma linha por decisão, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema é como é e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisão nova entra aqui no mesmo dia. O que virou regra de tela também está em `design/PADRAO-VISUAL.md`; regras de negócio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 02/12/2026 — Produção: Fechamento reorganizado (Geral e Por pessoa) (0.21.324)
+Barra única; Geral = indicadores, consolidado por pessoa e vencimentos; Por pessoa = resumo, regras (R$ 0,45 Dávila, Leci e Lígia; R$ 0,30 demais; ciclo 21 a 20), produção detalhada, pagamentos unificados, conferência e liberação do RH. Só apresentação; divergências financeiras explícitas.
+
 ## 02/12/2026 — Direcionar: não cria destino antes dos dados chegarem (v0.21.321)
 Enquanto fornecedores, saldos, fila, destinos e família não chegaram do banco, o Direcionar não cria destino novo (H&O, prestadores da família, fornecedores sem destino). Antes ele criava em cima dos dados de exemplo do código e, como guarda o nome do destino já pedido, depois não criava mais com os dados reais. O "Carregando pagamentos…" da v0.21.314 continua igual.
 

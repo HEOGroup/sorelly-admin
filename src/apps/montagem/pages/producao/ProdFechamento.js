@@ -4,10 +4,9 @@
 // Três frentes por pessoa: Externa (R$ por peça aprovada, lote = nota de devolução), Serenity (bônus por dia) e Sorelly (só anota peças). Mesmo visual da tela Pagamento por produção (BlocoPainel, TabelaPlanilha, MenuFaixa). Só a diretoria.
 import { BlocoPainel } from "@/apps/montagem/components/bloco-painel";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
-import { formatarDia, formatarInteiro, formatarReais, hojeSP, nomeMes, pagamentosDaProducao, pessoaDaProducao } from "@/apps/montagem/domain/producao";
-import { chaveLote, fechamentoDoMes } from "@/apps/montagem/domain/producao-fechamento";
+import { formatarDia, formatarInteiro, formatarReais, hojeSP, nomeMes, pagamentosDaProducao, pessoaDaProducao, precoPecaCasa } from "@/apps/montagem/domain/producao";
+import { chaveLote, fechamentoDoMes, notaDe } from "@/apps/montagem/domain/producao-fechamento";
 import { temAutorizacao } from "@/apps/montagem/domain/autorizacoes";
-import { AbaProdPagamentoProducao } from "@/apps/montagem/pages/producao/ProdPagamentoProducao"; // performance-ok: o Estoque e o Fechamento juntam telas antigas do mesmo setor (01/12/2026); as rotas antigas deixaram de existir, então não há pacote repetido
 import { AbaProdPagamentos } from "@/apps/montagem/pages/producao/ProdPagamentos"; // performance-ok: os pagamentos por ciclo (envio ao Financeiro) já existiam na tela Pagamento por produção; agora ficam no Fechamento por pessoa
 import { usePf } from "@/apps/montagem/pages/pf/ui"; // performance-ok: só lê os pedidos do Financeiro para conferir o que a Produção marcou como pago (mesmo uso de ProdPagamentos)
 import { Aviso, BtFaixa, FaixaAzul, MenuFaixa, MIUDA, Raiz, emCasca, usePr } from "@/apps/montagem/pages/producao/visualProd";
@@ -29,172 +28,166 @@ function juntaPessoas(lista){
 var brDia = function(d){ return d ? d.slice(8)+"/"+d.slice(5, 7) : "—"; };
 var nome1 = function(n){ return String(n || "").split(" ")[0]; };
 
+var verde = "text-success", laranja = "text-warning", vermelho = "text-danger";
+// indicador compacto (sem tabela ITEM e VALOR): nome à esquerda, valor à direita em destaque
+function Indicadores(p){
+  return e(BlocoPainel,{titulo:p.titulo, compacto:true}, e("div",{className:"flex flex-1 flex-col"}, p.itens.map(function(it, i){
+    return e("div",{key:i, className:"flex h-6 items-center justify-between gap-2 border-b border-white/15 px-2 text-[11px] text-white last:border-b-0"}, e("span",{className:"text-left"}, it[0]), e("span",{className:"text-right text-[13px] font-semibold tabular-nums "+(it[2] || "")}, it[1]));
+  }), p.rodape));
+}
+// quatro blocos lado a lado (cada um ~25% da largura), 6 px entre eles
+function Faixa3(p){ return e("div",{className:"grid grid-cols-1 items-stretch gap-[6px] md:grid-cols-2 xl:grid-cols-4"}, p.children); }
+function Faixa7(p){
+  return e(BlocoPainel,{titulo:p.titulo, compacto:true}, e("div",{className:"grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7"}, p.itens.map(function(it, i){
+    return e("div",{key:i, className:"flex flex-col gap-0.5 border-r border-white/15 px-2 py-1 text-left last:border-r-0"}, e("span",{className:"text-[11px] text-white"}, it[0]), e("span",{className:"text-[13px] font-semibold tabular-nums "+(it[2] || "")}, it[1]));
+  })));
+}
+
 function AbaProdFechamentoPessoa(props){
-  // FECHAMENTO (02/12/2026, Marcus): duas visões na mesma tela. CONSOLIDADO = todas as colaboradoras juntas (indicadores, quem recebe, vencimentos, totais). POR PESSOA = escolhe a colaboradora e vê resultados, regras, calendário, produção diária, pagamentos anteriores, saldo, conferência e liberação.
-  // Abre no mês que FECHOU (em dezembro/2026: novembro), com dados reais e a data real do sistema. Só a apresentação mudou: as contas são as de domain/producao-fechamento.js e domain/producao.js.
+  // FECHAMENTO (02/12/2026, Marcus: reorganização definitiva): uma barra só (Visão, Mês, Pessoa, Copiar relatório); Geral = indicadores, consolidado por pessoa e vencimentos; Por pessoa = resumo, regras, produção detalhada, pagamentos e conferência/liberação.
+  // Só apresentação: contas em domain/producao-fechamento.js e domain/producao.js. Abre no mês que FECHOU (em dezembro/2026: novembro), com dados reais.
   var x = usePr(), cf = usePf(), hoje = hojeSP(), mesAnterior = (function(){ var a = Number(hoje.slice(0, 4)), m = Number(hoje.slice(5, 7))-1; if(m<1){ m = 12; a--; } return a+"-"+(m<10 ? "0" : "")+m; })();
   var modo = (props && props.modo) || "pessoa", veValores = !!(props && props.veValores);
-  var sM = useState((props && props.mesInicial) || mesAnterior), sPl = useState((props && props.pessoa) || ""), sMsg = useState("");
+  var sM = useState((props && props.mesInicial) || mesAnterior), sPl = useState((props && props.pessoa) || ""), sMsg = useState(""), sFil = useState("todas"), sDet = useState(""), sCopia = useState(false);
   if(!x.admin && !x.leitura && !x.confere) return e(Raiz,null, e(BlocoPainel,{titulo:"Fechamento", compacto:true}, e(Aviso,null, "Somente a diretoria e quem confere acessam.")));
   var pessoaSel = props && props.pessoa!==undefined ? props.pessoa : sPl[0], setPessoa = (props && props.setPessoa) || sPl[1];
   var pr = x.pr, ym = sM[0].split("-").map(Number), hojeRef = hoje;
   var f = fechamentoDoMes(pr, ym[0], ym[1], hojeRef), grupos = juntaPessoas(f.pessoas), nomes = grupos.map(function(p){ return p.nome; });
-  var escolhida = modo==="consolidado" ? "todas" : nomes.indexOf(pessoaSel)>=0 ? pessoaSel : ((grupos.filter(function(p){ return p.devido>0.004; })[0] || grupos[0] || {nome:"todas"}).nome), podeGravar = x.admin || x.confere;
+  var escolhida = modo==="geral" ? "todas" : nomes.indexOf(pessoaSel)>=0 ? pessoaSel : ((grupos.filter(function(p){ return p.devido>0.004; })[0] || grupos[0] || {nome:"todas"}).nome), podeGravar = x.admin || x.confere;
   // CONFERÊNCIA COM O FINANCEIRO: dia marcado como pago na Produção, mas o pedido do Financeiro ainda tem parcela pendente (caso do complemento da Amanda: R$ 273,15). Só aponta; não muda nada.
   var pedidosPf = (cf.pf && cf.pf.pedidos) || [], todosPag = pagamentosDaProducao(pr, hojeRef), noMes = function(q){ return (q.dias && q.dias.length && q.dias[0].slice(0, 7)===sM[0]) || (!q.dias.length && String(q.id).slice(-7)===sM[0]); };
   var pendFin = []; todosPag.filter(function(q){ return q.pago && q.tipo==="Produção externa" && noMes(q); }).forEach(function(q){ [q.envio, q.envio2].forEach(function(env){ var ped = env && pedidosPf.filter(function(z){ return z.numero===env.numero; })[0], pend = ped ? (ped.parcelas||[]).filter(function(z){ return z.status!=="Pago"; }) : []; if(pend.length) pendFin.push({pessoa:q.pessoa, valor:Math.round(pend.reduce(function(t, z){ return t+(Number(z.valor)||0); }, 0)*100)/100, venc:pend[0].venc, numero:env.numero}); }); });
   var abertos = todosPag.filter(function(q){ return !q.pago && q.valor>0.004 && noMes(q); });   // pagamentos em aberto do mês (os mesmos do Direcionar)
   var meses = [], my = Number(hoje.slice(0, 4)), mm = Number(hoje.slice(5, 7));
   for(var im=0; im<12; im++){ meses.push([my+"-"+(mm<10 ? "0" : "")+mm, cap(nomeMes(my, mm))]); mm--; if(mm<1){ mm = 12; my--; } }
-  // conferir e reabrir: grava de verdade pelo estado da produção
-  var acao = function(op, dados){ var ok = x.exec(op, dados); sMsg[1](ok ? "Feito." : "Nada foi mudado."); return ok; };
+  var acao = function(op, dados){ var ok = x.exec(op, dados); sMsg[1](ok ? "Feito." : "Nada foi mudado."); return ok; };   // conferir, reabrir e liberar gravam de verdade pelo estado da produção
   var r2 = function(n){ return Math.round(n*100)/100; };
-  // vencimento, liberação do RH, conferência e conferência do Financeiro de cada pessoa
   var infoDe = function(p){
     var mine = abertos.filter(function(q){ return q.pessoa===p.nome; }), aberto = r2(mine.reduce(function(t, q){ return t+q.valor; }, 0));
     var ext = mine.filter(function(q){ return q.tipo==="Produção externa"; }), venc = mine.map(function(q){ return q.data; }).sort()[0] || "";
     var lib = !ext.length ? "—" : ext.every(function(q){ return q.liberado; }) ? "Liberada" : ext.some(function(q){ return q.liberado; }) ? "Parcial" : "Aguardando o RH";
     var conf = p.devido<=0.004 && !p.frentes.some(function(fr){ return fr.tipo!=="sorelly" && fr.devido>0; }) ? "Sem pagamento" : p.semConferencia>0.004 ? "Pendente · "+formatarReais(p.semConferencia) : "Conferida";
     var cred = r2(mine.reduce(function(t, q){ return t+(q.credito||0); }, 0)), dif = r2(p.saldo-cred-aberto), pfV = r2(pendFin.filter(function(z){ return z.pessoa===p.nome; }).reduce(function(t, z){ return t+z.valor; }, 0));
-    var bate = pfV>0.004 ? "Diverge "+formatarReais(pfV) : Math.abs(dif)>=0.005 ? "Diverge "+formatarReais(dif) : Math.abs(cred)>=0.005 ? "Bate ("+(cred>0 ? "desconto " : "acréscimo ")+formatarReais(Math.abs(cred))+")" : "Bate";
+    var bate = pfV>0.004 ? "Diverge "+formatarReais(pfV) : Math.abs(dif)>=0.005 ? "Diverge "+formatarReais(dif) : Math.abs(cred)>=0.005 ? "Confere ("+(cred>0 ? "desconto " : "acréscimo ")+formatarReais(Math.abs(cred))+")" : "Confere";
     return {venc:venc, lib:lib, conf:conf, bate:bate, aberto:aberto};
   };
-  var bl = function(chave, titulo, itens){ return e(BlocoPainel,{key:chave, titulo:titulo, compacto:true}, e(TabelaPlanilha,{fina:true, cols:[{k:"r", t:"Item"}, {k:"v", t:"Valor", cor:function(l){ return l.cor || ""; }}], linhas:itens.map(function(l, i){ return {id:chave+i, r:l[0], v:l[1], cor:l[2]}; }), chave:"id", grade:true, semContagem:true, semLimpar:true, semFiltro:true})); };
-  var grade3 = function(chave, a, b, c){ return e("div",{key:chave, className:"grid grid-cols-1 items-stretch gap-0 md:grid-cols-3"}, a, b, c); };
+  var corLib = function(l){ return l==="Liberada" ? verde : l==="—" ? "" : laranja; }, corConf = function(c){ return c==="Conferida" ? verde : c==="Sem pagamento" ? "" : laranja; }, corBate = function(b){ return b.indexOf("Confere")===0 ? verde : vermelho; };
+  // ---------- barra única ----------
+  var infosG = grupos.map(function(p){ return {p:p, i:infoDe(p)}; });
+  var copiar = function(){
+    var linhas = ["*Fechamento da produção · "+f.rotulo+"*"];
+    if(modo==="geral") infosG.filter(function(o){ return o.p.devido>0.004 || o.p.pago>0.004; }).forEach(function(o){ linhas.push("• "+o.p.nome+": devido "+formatarReais(o.p.devido)+" · pago "+formatarReais(o.p.pago)+" · saldo "+formatarReais(o.p.saldo)+(o.i.venc ? " · vence "+brDia(o.i.venc) : "")+" · "+o.i.conf+" · RH: "+o.i.lib); });
+    else { var o = infosG.filter(function(z){ return z.p.nome===escolhida; })[0]; if(o){ linhas.push(o.p.nome, "Peças: "+formatarInteiro(o.p.aprovada), "Valor devido: "+formatarReais(o.p.devido), "Já recebido: "+formatarReais(o.p.pago), "Saldo a receber: "+formatarReais(o.p.saldo), "Próximo pagamento: "+(o.i.venc ? formatarDia(o.i.venc) : "—"), "Conferência: "+o.i.conf, "Liberação do RH: "+o.i.lib); } }
+    var t = linhas.join("\n"); try{ navigator.clipboard.writeText(t).then(function(){ sCopia[1](true); setTimeout(function(){ sCopia[1](false); }, 2500); }); }catch(er){ window.prompt("Copie o relatório:", t); }
+  };
   var pessoaGrupos = [{t:"", itens:nomes.map(function(n){ return [n, n]; })}];
-  var faixa = e(FaixaAzul,null,
-    props && props.extraFaixa,   // seletor "Visão" da tela Fechamento (Consolidado ou Por pessoa)
-    e("label",{className:"flex items-center gap-2 text-[13px] font-semibold text-white"}, "Mês", e(MenuFaixa,{aria:"Mês", valor:sM[0], grupos:[{t:"", itens:meses}], larg:"w-36", onChange:function(v){ sM[1](v); }})),
-    modo==="pessoa" && nomes.length>0 && e("label",{className:"flex items-center gap-2 text-[13px] font-semibold text-white"}, "Pessoa", e(MenuFaixa,{aria:"Pessoa", valor:escolhida, grupos:pessoaGrupos, larg:"w-56", onChange:function(v){ setPessoa(v); sMsg[1](""); }})),
-    sMsg[0] && e("span",{className:"text-[11px] font-semibold text-white"}, sMsg[0]));
-  var barra = e(BlocoPainel,{key:"barra", titulo:"Fechamento da produção · "+f.rotulo, dir:modo==="consolidado" ? "Consolidado" : escolhida, compacto:true}, faixa);
-  if(!grupos.length) return emCasca(props && props.semRaiz, MIUDA, barra, e(BlocoPainel,{key:"vazio", titulo:"Produção de "+f.rotulo, compacto:true}, e(Aviso,null, "Nenhuma produção neste mês.")));
+  var barra = e("div",{key:"barra", className:"[&>div]:!border-b [&>div]:!border-white/30 [&>div]:!py-0.5"}, e(FaixaAzul,null,
+    e("span",{className:"text-[13px] font-bold text-white"}, "Fechamento · "+f.rotulo),
+    props && props.extraFaixa,   // seletor "Visão" (Geral ou Por pessoa)
+    e("label",{className:"flex items-center gap-2 text-[11px] font-semibold text-white"}, "Mês", e(MenuFaixa,{aria:"Mês", valor:sM[0], grupos:[{t:"", itens:meses}], larg:"w-36", onChange:function(v){ sM[1](v); }})),
+    modo==="pessoa" && nomes.length>0 && e("label",{className:"flex items-center gap-2 text-[11px] font-semibold text-white"}, "Pessoa", e(MenuFaixa,{aria:"Pessoa", valor:escolhida, grupos:pessoaGrupos, larg:"w-52", onChange:function(v){ setPessoa(v); sMsg[1](""); sDet[1](""); }})),
+    modo==="geral" && e("label",{className:"flex items-center gap-2 text-[11px] font-semibold text-white"}, "Mostrar", e(MenuFaixa,{aria:"Mostrar", valor:sFil[0], grupos:[{t:"", itens:[["todas", "Todas"], ["recebem", "Só quem recebe"], ["pendentes", "Só pendentes"]]}], larg:"w-36", onChange:function(v){ sFil[1](v); }})),
+    sMsg[0] && e("span",{className:"text-[11px] font-semibold text-white"}, sMsg[0]),
+    e("span",{className:"flex-1"}),
+    e(BtFaixa,{onClick:copiar, titulo:"Copia o relatório para colar no WhatsApp"}, sCopia[0] ? "Copiado ✓" : "Copiar relatório")));
+  var corpo = function(blocos){ return emCasca(props && props.semRaiz, MIUDA, e("div",{key:"tudo", className:"flex flex-col gap-[6px] [&_section]:!border [&_section]:!border-white/30 [&_section]:!rounded-none"}, barra, blocos)); };
+  if(!grupos.length) return corpo(e(BlocoPainel,{key:"vazio", titulo:"Produção de "+f.rotulo, compacto:true}, e(Aviso,null, "Nenhuma produção neste mês.")));
 
-  // ---------- CONSOLIDADO: todas as colaboradoras juntas ----------
-  if(modo==="consolidado"){
-    var recebem = grupos.filter(function(p){ return p.devido>0.004 || p.pago>0.004 || p.saldo>0.004; }), soAnotam = grupos.filter(function(p){ return recebem.indexOf(p)<0; });
-    var linhasT = recebem.map(function(p){ var i = infoDe(p); return {id:p.nome, pessoa:p.nome, frentes:p.frentes.map(function(fr){ return fr.rotulo; }).filter(function(v, k, a){ return a.indexOf(v)===k; }).join(" · "), aprovada:p.aprovada, devido:p.devido, pago:p.pago, saldo:p.saldo, venc:brDia(i.venc), conf:i.conf, lib:i.lib, bate:i.bate}; });
-    var colsT = [{k:"pessoa", t:"Pessoa"}, {k:"frentes", t:"Frentes"}, {k:"aprovada", t:"Peças produzidas", fmt:formatarInteiro}, {k:"devido", t:"Valor devido", fmt:formatarReais},
-      {k:"pago", t:"Pagamentos anteriores", fmt:formatarReais, cor:function(r){ return r.pago>0 ? "text-success" : ""; }}, {k:"saldo", t:"Saldo a pagar", fmt:formatarReais, cor:function(r){ return r.saldo>0 ? "text-warning" : "text-success"; }},
-      {k:"venc", t:"Vencimento"}, {k:"conf", t:"Conferência", cor:function(r){ return r.conf==="Conferida" ? "text-success" : r.conf==="Sem pagamento" ? "" : "text-warning"; }},
-      {k:"lib", t:"Liberação do RH", cor:function(r){ return r.lib==="Liberada" ? "text-success" : r.lib==="—" ? "" : "text-warning"; }},
-      {k:"bate", t:"Financeiro", cor:function(r){ return r.bate.indexOf("Bate")===0 ? "text-success" : "text-danger"; }}];
-    var rodT = function(ls){ return colsT.map(function(c, i){ return i===0 ? "TOTAL · "+ls.length : c.k==="aprovada" ? formatarInteiro(soma(ls, c.k)) : c.k==="devido" || c.k==="pago" || c.k==="saldo" ? formatarReais(soma(ls, c.k)) : ""; }); };
-    // vencimentos em aberto (o que o Direcionar vai mostrar), um por data
+  // ---------- GERAL ----------
+  if(modo==="geral"){
+    var recebem = infosG.filter(function(o){ return o.p.devido>0.004 || o.p.pago>0.004 || o.p.saldo>0.004; }), pendentes = infosG.filter(function(o){ return o.p.saldo>0.004 || o.p.semConferencia>0.004; });
+    var vis = sFil[0]==="recebem" ? recebem : sFil[0]==="pendentes" ? pendentes : infosG;
     var porData = {}, nova = function(d){ return porData[d] || (porData[d] = {id:d, data:brDia(d), qtd:0, valor:0, lib:0, ag:0, pf:0}); };
     pendFin.forEach(function(z){ var a = nova(z.venc); a.pf = r2(a.pf+z.valor); });
     abertos.forEach(function(q){ var a = nova(q.data); a.qtd++; a.valor = r2(a.valor+q.valor); if(q.tipo!=="Produção externa" || q.liberado) a.lib = r2(a.lib+q.valor); else a.ag = r2(a.ag+q.valor); });
     var linhasV = Object.keys(porData).sort().map(function(k){ var a = porData[k]; a.prev = r2(a.valor+a.pf); return a; });
-    var semConfTot = soma(grupos, "semConferencia"), pendentesN = recebem.filter(function(p){ return p.semConferencia>0.004; }).length;
-    var indic = grade3("ind",
-      bl("i1", "Totais de "+f.rotulo, [["Valor devido", formatarReais(soma(grupos, "devido"))], ["Pagamentos anteriores", formatarReais(soma(grupos, "pago")), soma(grupos, "pago")>0 ? "text-success" : ""], ["Saldo a pagar", formatarReais(soma(grupos, "saldo")), soma(grupos, "saldo")>0 ? "text-warning" : "text-success"], ["Valor sem conferência", formatarReais(semConfTot), semConfTot>0 ? "text-warning" : "text-success"]]),
-      bl("i2", "Colaboradoras", [["Recebem pela produção", formatarInteiro(recebem.length)], ["Só anotam peças", formatarInteiro(soAnotam.length)], ["Peças produzidas", formatarInteiro(soma(grupos, "aprovada"))], ["Com conferência pendente", formatarInteiro(pendentesN), pendentesN>0 ? "text-warning" : "text-success"]]),
-      bl("i3", "Vencimentos", linhasV.length ? linhasV.map(function(a){ return [a.data+" · "+a.qtd+(a.qtd===1 ? " pagamento" : " pagamentos"), formatarReais(a.prev)]; }).concat([["Total previsto", formatarReais(soma(linhasV, "prev")), "text-warning"]]) : [["Nada em aberto", "—"]]));
-    var blocosC = [barra, indic,
-      e(BlocoPainel,{key:"todas", titulo:"Quem recebe · clique numa pessoa para abrir", compacto:true},
-        e(TabelaPlanilha,{key:"tt"+sM[0], fina:true, cols:colsT, linhas:linhasT, chave:"id", grade:true, semContagem:true, semLimpar:true, totalRodape:rodT, vazio:"Nenhuma colaboradora com valor neste mês.", aoClicar:function(r){ if(props && props.irPessoa) props.irPessoa(r.id); }})),
-      e(BlocoPainel,{key:"venc", titulo:"Vencimentos em aberto de "+f.rotulo, compacto:true},
+    var semConfTot = soma(grupos, "semConferencia");
+    var cols = [{k:"pessoa", t:"Pessoa", w:"15%"}, {k:"frentes", t:"Frente", w:"17%"}, {k:"aprovada", t:"Produção", fmt:formatarInteiro}, {k:"devido", t:"Valor devido", fmt:formatarReais}, {k:"pago", t:"Já pago", fmt:formatarReais, cor:function(r){ return r.pago>0 ? verde : ""; }}, {k:"saldo", t:"Saldo", fmt:formatarReais, cor:function(r){ return r.saldo>0 ? laranja : verde; }},
+      {k:"venc", t:"Vencimento"}, {k:"conf", t:"Conferência", cor:function(r){ return corConf(r.conf); }}, {k:"lib", t:"Liberação RH", cor:function(r){ return corLib(r.lib); }}];
+    var linhasT = vis.map(function(o){ var p = o.p; return {id:p.nome, pessoa:p.nome, frentes:p.frentes.map(function(fr){ return fr.rotulo; }).filter(function(v, k, a){ return a.indexOf(v)===k; }).join(" · "), aprovada:p.aprovada, devido:p.devido, pago:p.pago, saldo:p.saldo, venc:brDia(o.i.venc), conf:o.i.conf, lib:o.i.lib}; });
+    return corpo([
+      e(Faixa7,{key:"ind", titulo:"Indicadores de "+f.rotulo, itens:[["Total produzido", formatarInteiro(soma(grupos, "aprovada"))], ["Colaboradoras", formatarInteiro(grupos.length)], ["Valor devido", formatarReais(soma(grupos, "devido"))], ["Total pago", formatarReais(soma(grupos, "pago")), soma(grupos, "pago")>0 ? verde : ""], ["Saldo a pagar", formatarReais(soma(grupos, "saldo")), soma(grupos, "saldo")>0 ? laranja : verde], ["Valor sem conferência", formatarReais(semConfTot), semConfTot>0 ? laranja : verde], ["Total previsto para pagamento", formatarReais(soma(linhasV, "prev")), laranja]]}),
+      e(BlocoPainel,{key:"todas", titulo:"Consolidado por pessoa · clique no nome para abrir", dir:vis.length+(vis.length===1 ? " pessoa" : " pessoas"), compacto:true},
+        e(TabelaPlanilha,{key:"tt"+sM[0]+sFil[0], fina:true, cols:cols, linhas:linhasT, chave:"id", grade:true, semContagem:true, semLimpar:true, vazio:"Nenhuma pessoa neste filtro.", aoClicar:function(r){ if(props && props.irPessoa) props.irPessoa(r.id); },
+          totalRodape:function(ls){ return cols.map(function(c, i){ return i===0 ? "TOTAL · "+ls.length : c.k==="aprovada" ? formatarInteiro(soma(ls, c.k)) : c.k==="devido" || c.k==="pago" || c.k==="saldo" ? formatarReais(soma(ls, c.k)) : ""; }); }})),
+      e(BlocoPainel,{key:"venc", titulo:"Vencimentos", compacto:true},
         e(TabelaPlanilha,{key:"vv"+sM[0], fina:true, grade:true, semContagem:true, semLimpar:true, semFiltro:true, chave:"id", vazio:"Nada em aberto neste mês.",
-          cols:[{k:"data", t:"Vencimento"}, {k:"qtd", t:"Pagamentos", fmt:formatarInteiro}, {k:"valor", t:"Valor em aberto", fmt:formatarReais}, {k:"lib", t:"Liberado pelo RH", fmt:formatarReais, cor:function(r){ return r.lib>0 ? "text-success" : ""; }}, {k:"ag", t:"Aguardando o RH", fmt:formatarReais, cor:function(r){ return r.ag>0 ? "text-warning" : ""; }}, {k:"pf", t:"Pago na Produção, pendente no Financeiro", fmt:formatarReais, cor:function(r){ return r.pf>0 ? "text-danger" : ""; }}, {k:"prev", t:"Previsto", fmt:formatarReais}],
-          linhas:linhasV, totalRodape:function(ls){ return ["TOTAL", formatarInteiro(soma(ls, "qtd")), formatarReais(soma(ls, "valor")), formatarReais(soma(ls, "lib")), formatarReais(soma(ls, "ag")), formatarReais(soma(ls, "pf")), formatarReais(soma(ls, "prev"))]; }}))];
-    // totais por grupo (blocos que existiam em Pagamento por produção): só para quem vê valores
-    if(veValores){ blocosC.push(e(AbaProdPagamentoProducao,{key:"totE", soTotal:"ext", mes:sM[0], semBarra:true, semRaiz:true})); blocosC.push(e(AbaProdPagamentoProducao,{key:"totI", soTotal:"int", mes:sM[0], semBarra:true, semRaiz:true})); }
-    if(soAnotam.length) blocosC.push(e(BlocoPainel,{key:"anotam", titulo:"Só anotam peças (sem pagamento pela produção)", dir:soAnotam.length+" pessoas", compacto:true},
-      e(TabelaPlanilha,{key:"an"+sM[0], fina:true, alturaMax:"150px", cols:[{k:"pessoa", t:"Pessoa"}, {k:"frentes", t:"Frentes"}, {k:"aprovada", t:"Peças produzidas", fmt:formatarInteiro}], chave:"id", grade:true, semContagem:true, semLimpar:true,
-        linhas:soAnotam.map(function(p){ return {id:p.nome, pessoa:p.nome, frentes:p.frentes.map(function(fr){ return fr.rotulo; }).filter(function(v, k, a){ return a.indexOf(v)===k; }).join(" · "), aprovada:p.aprovada}; }),
-        totalRodape:function(ls){ return ["TOTAL · "+ls.length, "", formatarInteiro(soma(ls, "aprovada"))]; }})));
-    return emCasca(props && props.semRaiz, MIUDA, blocosC);
+          cols:[{k:"data", t:"Data"}, {k:"qtd", t:"Pagamentos", fmt:formatarInteiro}, {k:"valor", t:"Valor em aberto", fmt:formatarReais}, {k:"lib", t:"Liberado", fmt:formatarReais, cor:function(r){ return r.lib>0 ? verde : ""; }}, {k:"ag", t:"Aguardando RH", fmt:formatarReais, cor:function(r){ return r.ag>0 ? laranja : ""; }}, {k:"pf", t:"Divergências financeiras", fmt:formatarReais, cor:function(r){ return r.pf>0 ? vermelho : ""; }}, {k:"prev", t:"Total previsto", fmt:formatarReais}],
+          linhas:linhasV, totalRodape:function(ls){ return ["TOTAL", formatarInteiro(soma(ls, "qtd")), formatarReais(soma(ls, "valor")), formatarReais(soma(ls, "lib")), formatarReais(soma(ls, "ag")), formatarReais(soma(ls, "pf")), formatarReais(soma(ls, "prev"))]; }}))]);
   }
 
-  // ---------- POR PESSOA: resultados, regras, calendário, produção diária, pagamentos anteriores, saldo, conferência e liberação ----------
-  var pessoa = grupos.filter(function(p){ return p.nome===escolhida; })[0], info = infoDe(pessoa), blocos = [barra], confLinhas = [], regras = [], diaria = [], pagBlocos = [];
-  var diasProd = {}; pessoa.frentes.forEach(function(fr){ fr.linhas.forEach(function(l){ if(l.entregue>0) diasProd[l.dia] = 1; }); });
-  var nDias = Object.keys(diasProd).length, primeiro = nome1(pessoa.nome);
-  pessoa.frentes.forEach(function(fr){
-    var rotF = fr.rotulo+(pessoa.origens.length>1 ? " · "+fr.origem : ""), idF = fr.tipo+"|"+fr.origem;
-    var unidade = fr.tipo==="serenity" ? "SERENITY" : "SORELLY", chaveDe = function(l){ return fr.tipo==="externa" ? chaveLote("externa", fr.origem, l.dia) : chaveLote("interna", fr.origem, l.dia, unidade); };
-    var lotes = {}; fr.linhas.forEach(function(l){ if(!l.lote && l.codigo!=="Diária") lotes[chaveDe(l)] = l.conferiu ? "feito" : "pendente"; });
-    var pendentes = Object.keys(lotes).filter(function(k){ return lotes[k]==="pendente"; }), feitos = Object.keys(lotes).filter(function(k){ return lotes[k]==="feito"; });
-    var botoes = podeGravar ? e("span",{className:"inline-flex items-center justify-center gap-1"},
-      e(BtFaixa,{disabled:!pendentes.length, titulo:"Marca como conferidos os lotes sem nota. Não muda valor.", onClick:function(){ pendentes.forEach(function(k){ acao("lote_conferir", {chave:k, por:x.por}); }); }}, "Conferir pendentes ("+pendentes.length+")"),
-      e(BtFaixa,{disabled:!feitos.length, titulo:"Tira a conferência dos lotes sem nota. Não muda valor. Lote já pago não reabre.", onClick:function(){ feitos.forEach(function(k){ acao("lote_reabrir", {chave:k}); }); }}, "Reabrir conferidos ("+feitos.length+")")) : "—";
-    confLinhas.push({id:idF, frente:rotF, lotes:Object.keys(lotes).length, feitos:feitos.length, pend:pendentes.length, sem:fr.semConferencia, ac:botoes});
-    var itens = [["Regra", fr.regra], ["Quando paga", fr.pagaEm], ["Peças entregues", formatarInteiro(fr.entregue)], ["Peças aprovadas", formatarInteiro(fr.aprovada)], [fr.tipo==="externa" ? "Valor das peças aprovadas" : fr.tipo==="serenity" ? "Bônus dos dias" : "Valor da produção", formatarReais(fr.bruto)]]
-      .concat(fr.ajustes.map(function(a){ return ["Ajuste · "+a.motivo, formatarReais(a.valor), cor$(a.valor)]; }))
-      .concat([["Total devido", formatarReais(fr.devido)]]);
-    regras.push(e(BlocoPainel,{key:"c"+idF, titulo:"Regra de remuneração e cálculo · "+rotF, compacto:true},
-      e(TabelaPlanilha,{key:"sm"+idF, fina:true, grade:true, semContagem:true, semLimpar:true, semFiltro:true, chave:"id", cols:[{k:"i", t:"Item"}, {k:"v", t:"Valor", cor:function(r){ return r.cor || ""; }}],
-        linhas:itens.map(function(it, i){ return {id:idF+i, i:it[0], v:it[1], cor:it[2]}; })})));
-    var cols = [{k:"quando", t:"Dia"}, {k:"codigo", t:"Código"}, {k:"lote", t:"Lote"}, {k:"entregue", t:"Entregue", fmt:formatarInteiro}, {k:"aprovada", t:"Aprovada", fmt:formatarInteiro},
-      {k:"unit", t:"Valor da peça"}, {k:"valor", t:"Valor", fmt:formatarReais}, {k:"conferiu", t:"Conferiu", cor:function(r){ return r.confOk ? "" : "text-warning"; }},
-      {k:"situ", t:"Situação", cor:function(r){ return r.situ==="Pago" ? "text-success" : r.situ==="A pagar" ? "text-warning" : ""; }}, {k:"motivo", t:"Como foi calculado"}];
-    var linhas = fr.linhas.map(function(l, i){ return {id:idF+"|"+i, quando:formatarDia(l.dia), codigo:l.codigo, lote:l.lote || "Sem nota", entregue:l.entregue, aprovada:l.aprovada, unit:l.unitario!=null ? formatarReais(l.unitario) : "—", valor:l.valor,
-      conferiu:l.conferiu || "Pendente", confOk:!!l.conferiu, situ:fr.tipo==="sorelly" ? "Sem pagamento" : l.pago ? "Pago" : l.valor>0 ? "A pagar" : "Sem valor", motivo:l.motivo}; });
-    var rod = function(ls){ return cols.map(function(c, i){ return i===0 ? "TOTAL · "+ls.length : c.k==="entregue" || c.k==="aprovada" ? formatarInteiro(soma(ls, c.k)) : c.k==="valor" ? formatarReais(soma(ls, "valor")) : ""; }); };
-    diaria.push(e(BlocoPainel,{key:"t"+idF, titulo:"Produção diária · "+rotF, compacto:true},
-      e(TabelaPlanilha,{key:"tr"+idF+sM[0], fina:true, cols:cols, linhas:linhas, chave:"id", grade:true, semContagem:true, semLimpar:true, totalRodape:rod, vazio:"Nenhum trabalho neste mês."})));
-    if(veValores && fr.tipo!=="sorelly") pagBlocos.push(e(AbaProdPagamentos, fr.tipo==="externa" ? {key:"pg"+idF, func:fr.origem, modo:"ext", titulo:"Pagamentos da produção · "+rotF, semRaiz:true} : {key:"pg"+idF, func:fr.origem, interna:true, modo:"int", titulo:"Pagamentos da produção · "+rotF, semRaiz:true}));
+  // ---------- POR PESSOA ----------
+  var pessoa = grupos.filter(function(p){ return p.nome===escolhida; })[0], info = infoDe(pessoa), blocos = [];
+  var porDiaP = {}; pessoa.frentes.forEach(function(fr){ fr.linhas.forEach(function(l){ if(l.aprovada>0) porDiaP[l.dia] = (porDiaP[l.dia] || 0)+l.aprovada; }); });
+  var diasP = Object.keys(porDiaP).sort(), nDias = diasP.length, maior = diasP.reduce(function(t, d){ return Math.max(t, porDiaP[d]); }, 0);
+  var primeiro = nome1(pessoa.nome), financeiro = info.bate;
+  // BLOCO 1 — resumo individual
+  // os quatro blocos de cima ficam na mesma linha (Financeiro, Produção, Regras, Conferência e situação); montados no fim, quando os números da conferência já existem
+  blocos.push(null);
+  var blFin = e(Indicadores,{key:"fin", titulo:"Resultado financeiro · "+primeiro, itens:[["Valor devido", formatarReais(pessoa.devido)], ["Já recebido", formatarReais(pessoa.pago), pessoa.pago>0 ? verde : ""], ["Saldo a receber", formatarReais(pessoa.saldo), pessoa.saldo>0 ? laranja : verde], ["Próximo pagamento", info.venc ? formatarDia(info.venc) : "—"]]});
+  var blProd = e(Indicadores,{key:"produt", titulo:"Resultado da produção", itens:[["Total produzido", formatarInteiro(pessoa.aprovada)], ["Dias com produção", formatarInteiro(nDias)], ["Média diária", nDias ? formatarInteiro(Math.round(pessoa.aprovada/nDias)) : "—"], ["Maior produção diária", formatarInteiro(maior)]]});
+  // BLOCO 2 — regras de remuneração (faixa compacta; textos pelas regras aprovadas de 01/12/2026)
+  var regraDe = function(fr){
+    if(fr.tipo==="externa"){ var v = precoPecaCasa(fr.origem, "2026-12-01"); return ["Domiciliar", formatarReais(v)+" por peça entregue a partir de 01/12/2026"+(v<0.4 ? " (Dávila, Leci e Lígia: R$ 0,45). Entregas até 30/11 mantêm o valor histórico" : ". Entregas até 30/11 mantêm o valor histórico (R$ 0,45)"), "Saldo de novembro paga em 08/12. 1º ciclo de dezembro: 01/12 a 20/12, pagamento até 30/12. Depois: dia 21 ao dia 20, pagamento até o dia 30 (feriados e fins de semana respeitados)"]; }
+    if(fr.tipo==="serenity") return ["Interna Serenity", "Bônus por dia: 300 peças R$ 15,00 · 350 R$ 20,00 · 400 ou mais R$ 25,00 (supervisora: 100 peças a menos). Menos de 100 peças o dia não conta", fr.pagaEm];
+    return ["Interna Sorelly", "Só anota as peças; não paga produção", "Salário e demais verbas ficam na folha do RH"];
+  };
+  var vistas = {};
+  var blRegras = (e(BlocoPainel,{key:"regras", titulo:"Regras de remuneração", compacto:true}, e("div",{className:"flex flex-col"}, pessoa.frentes.filter(function(fr){ var k = fr.tipo+"|"+(fr.tipo==="externa" ? precoPecaCasa(fr.origem, "2026-12-01") : ""); if(vistas[k]) return false; vistas[k] = 1; return true; }).map(function(fr, i){ var r = regraDe(fr);
+    return e("div",{key:i, className:"flex flex-col gap-0.5 border-b border-white/15 px-2 py-1 text-left text-[11px] leading-4 text-white last:border-b-0"}, e("span",{className:"font-semibold"}, r[0]), e("span",null, r[1]), e("span",null, r[2])); }))));
+  // BLOCO 3 — produção detalhada (uma linha por código, dia só na primeira; clicar abre responsável e cálculo)
+  var lin = []; pessoa.frentes.forEach(function(fr){ fr.linhas.forEach(function(l, i){ lin.push({fr:fr, l:l, i:i}); }); });
+  lin.sort(function(a, b){ return a.l.dia<b.l.dia ? -1 : a.l.dia>b.l.dia ? 1 : a.l.codigo<b.l.codigo ? -1 : 1; });
+  var diaAnt = "", linhasD = lin.map(function(o, k){
+    var l = o.l, nt = notaDe(pr, l.lote), it = nt && (nt.itens||[]).filter(function(z){ return z.codigo===l.codigo; })[0], mostra = l.dia!==diaAnt; diaAnt = l.dia;
+    var prod = it ? Number(it.produzidas)||0 : l.aprovada, sem = it ? Number(it.semProduzir)||0 : Math.max(0, l.entregue-l.aprovada), def = it ? Number(it.defeito)||0 : 0;
+    return {id:"d"+k, dia:mostra ? formatarDia(l.dia) : "", codigo:l.codigo, nota:l.lote || "—", entregue:l.entregue, prod:prod, sem:sem, def:def, unit:l.unitario!=null ? formatarReais(l.unitario) : "—", valor:l.valor, conf:l.conferiu ? "Conferido" : "Pendente", ok:!!l.conferiu, _o:o};
   });
-  // (1) resultados no topo
-  var corLib = info.lib==="Liberada" ? "text-success" : info.lib==="—" ? "" : "text-warning", corConf = info.conf==="Conferida" ? "text-success" : info.conf==="Sem pagamento" ? "" : "text-warning";
-  blocos.push(grade3("topo",
-    bl("t1", "Valores de "+primeiro, [["Valor devido", formatarReais(pessoa.devido)], ["Pagamentos anteriores", formatarReais(pessoa.pago), pessoa.pago>0 ? "text-success" : ""], ["Saldo a pagar", formatarReais(pessoa.saldo), pessoa.saldo>0 ? "text-warning" : "text-success"], ["Valor sem conferência", formatarReais(pessoa.semConferencia), pessoa.semConferencia>0 ? "text-warning" : "text-success"]]),
-    bl("t2", "Produção de "+primeiro, [["Peças entregues", formatarInteiro(pessoa.entregue)], ["Peças aprovadas", formatarInteiro(pessoa.aprovada)], ["Dias com produção", formatarInteiro(nDias)], ["Média por dia", nDias ? formatarInteiro(Math.round(pessoa.aprovada/nDias)) : "—"]]),
-    bl("t3", "Situação de "+primeiro, [["Próximo vencimento", info.venc ? formatarDia(info.venc) : "—"], ["Conferência", info.conf, corConf], ["Liberação do RH", info.lib, corLib], ["Conferência do Financeiro", info.bate, info.bate.indexOf("Bate")===0 ? "text-success" : "text-danger"]])));
-  // (2) regras de remuneração
-  regras.forEach(function(b){ blocos.push(b); });
-  // (3) calendário de pagamento
-  var mesPag = todosPag.filter(function(q){ return q.pessoa===pessoa.nome && noMes(q); });
-  blocos.push(e(BlocoPainel,{key:"cal", titulo:"Calendário de pagamento", compacto:true},
-    e(TabelaPlanilha,{key:"cal"+pessoa.nome+sM[0], fina:true, grade:true, semContagem:true, semLimpar:true, semFiltro:true, chave:"id", vazio:"Nenhum pagamento neste mês.",
-      cols:[{k:"venc", t:"Vencimento"}, {k:"tipo", t:"Tipo"}, {k:"detalhe", t:"Dias do ciclo"}, {k:"total", t:"Total do ciclo", fmt:formatarReais}, {k:"valor", t:"A pagar", fmt:formatarReais, cor:function(r){ return r.valor>0 ? "text-warning" : ""; }}, {k:"situ", t:"Situação", cor:function(r){ return r.ok ? "text-success" : "text-warning"; }}],
-      linhas:mesPag.slice().sort(function(a, b){ return a.data<b.data ? -1 : 1; }).map(function(q){ return {id:q.id, venc:formatarDia(q.data), tipo:q.tipo, detalhe:q.detalhe, total:q.total, valor:q.valor, situ:q.pago ? "Pago" : q.tipo!=="Produção externa" ? "A pagar em dinheiro" : q.liberado ? "Liberado pelo RH" : "Aguardando o RH", ok:!!q.pago || !!q.liberado}; }),
-      totalRodape:function(ls){ return ["TOTAL · "+ls.length, "", "", formatarReais(soma(ls, "total")), formatarReais(soma(ls, "valor")), ""]; }})));
-  pagBlocos.forEach(function(b){ blocos.push(b); });
-  // (4) produção diária
-  diaria.forEach(function(b){ blocos.push(b); });
-  // (5) pagamentos anteriores
-  var dp = pr.diasPagos || {}, ant = [], mesBr = cap(f.rotulo);
-  Object.keys(dp).forEach(function(k){ var pp = k.split("|"); if(String(pp[1]).slice(0, 7)===sM[0] && pessoa.origens.some(function(o){ return String(o).trim().toLowerCase()===String(pp[0]).trim().toLowerCase(); })) ant.push({id:k, tipo:"Produção externa", ref:formatarDia(pp[1]), em:dp[k].em || "", por:dp[k].por || "", valor:Number(dp[k].valor) || 0}); });
-  pessoa.origens.forEach(function(o){ var pg = (pr.pagos||{})["bonus|"+o+"|"+sM[0]]; if(pg) ant.push({id:"b|"+o, tipo:"Bônus Serenity", ref:mesBr, em:pg.em || "", por:pg.por || "", valor:Number(pg.valor) || 0}); });
-  ant.sort(function(a, b){ return a.em<b.em ? 1 : a.em>b.em ? -1 : 0; });
-  blocos.push(e(BlocoPainel,{key:"ant", titulo:"Pagamentos anteriores", compacto:true},
-    e(TabelaPlanilha,{key:"ant"+pessoa.nome+sM[0], fina:true, grade:true, semContagem:true, semLimpar:true, semFiltro:true, chave:"id", vazio:"Nenhum pagamento anterior neste mês.",
-      cols:[{k:"tipo", t:"Tipo"}, {k:"ref", t:"Referente a"}, {k:"emBr", t:"Pago em"}, {k:"por", t:"Por"}, {k:"valor", t:"Valor", fmt:formatarReais, cor:function(){ return "text-success"; }}],
-      linhas:ant.map(function(a){ return Object.assign({}, a, {emBr:a.em ? formatarDia(a.em) : "—", por:a.por || "—"}); }), totalRodape:function(ls){ return ["TOTAL · "+ls.length, "", "", "", formatarReais(soma(ls, "valor"))]; }})));
-  // (6) saldo
-  blocos.push(e(BlocoPainel,{key:"resumo", titulo:"Saldo de "+pessoa.nome, compacto:true},
-    e(TabelaPlanilha,{key:"rs"+pessoa.nome, fina:true, grade:true, semContagem:true, semLimpar:true, semFiltro:true, chave:"id",
-      cols:[{k:"frente", t:"Frente"}, {k:"entregue", t:"Peças entregues", fmt:formatarInteiro}, {k:"aprovada", t:"Peças aprovadas", fmt:formatarInteiro}, {k:"devido", t:"Total devido", fmt:formatarReais}, {k:"pago", t:"Já pago", fmt:formatarReais, cor:function(r){ return r.pago>0 ? "text-success" : ""; }}, {k:"saldo", t:"Saldo a pagar", fmt:formatarReais, cor:function(r){ return r.saldo>0 ? "text-warning" : "text-success"; }}],
-      linhas:pessoa.frentes.map(function(fr){ return {id:fr.tipo+"|"+fr.origem, frente:fr.rotulo+(pessoa.origens.length>1 ? " · "+fr.origem : ""), entregue:fr.entregue, aprovada:fr.aprovada, devido:fr.devido, pago:fr.pago, saldo:fr.saldo}; }),
-      totalRodape:function(ls){ return ["TOTAL", formatarInteiro(soma(ls, "entregue")), formatarInteiro(soma(ls, "aprovada")), formatarReais(soma(ls, "devido")), formatarReais(soma(ls, "pago")), formatarReais(soma(ls, "saldo"))]; }})));
-  // (7) conferência dos lotes
-  blocos.push(e(BlocoPainel,{key:"conf", titulo:"Conferência dos lotes", compacto:true},
-    e(TabelaPlanilha,{key:"cf"+pessoa.nome+sM[0]+confLinhas.map(function(l){ return l.pend; }).join("."), fina:true, grade:true, semContagem:true, semLimpar:true, semFiltro:true, chave:"id",
-      cols:[{k:"frente", t:"Frente"}, {k:"lotes", t:"Lotes sem nota", fmt:formatarInteiro}, {k:"feitos", t:"Conferidos", fmt:formatarInteiro, cor:function(r){ return r.feitos>0 ? "text-success" : ""; }}, {k:"pend", t:"Pendentes", fmt:formatarInteiro, cor:function(r){ return r.pend>0 ? "text-warning" : ""; }}, {k:"sem", t:"Valor sem conferência", fmt:formatarReais, cor:function(r){ return r.sem>0 ? "text-warning" : ""; }}, {k:"ac", t:"Ação", render:function(v, r){ return r.ac; }}],
-      linhas:confLinhas})));
-  // (8) liberação do RH (Marcus, 01/12/2026, padrão das bonificações de kits): a domiciliar só vai a Negociações e ao Direcionar depois que o RH libera
-  var pagsLib = todosPag.filter(function(q){ return q.tipo==="Produção externa" && q.pessoa===pessoaDaProducao(pessoa.nome) && !q.pago && q.valor>0.004; });
-  if(pagsLib.length){
-    var aLiberar = pagsLib.filter(function(q){ return !q.liberado; }), aRetirar = pagsLib.filter(function(q){ return q.liberado; }), podeLiberar = x.admin || x.libera;
-    var botoesLib = podeLiberar ? e("div",{className:"flex items-center gap-1"},
-      e(BtFaixa,{disabled:!aLiberar.length, titulo:"O RH confere o fechamento e libera o pagamento. Só então o valor aparece no Direcionar.", onClick:function(){ aLiberar.forEach(function(q){ acao("pag_liberar", {id:q.id, por:x.por}); }); }}, "Liberar para o Financeiro ("+aLiberar.length+")"),
-      e(BtFaixa,{disabled:!aRetirar.length, titulo:"Tira a liberação: o valor sai do Direcionar até o RH liberar de novo.", onClick:function(){ aRetirar.forEach(function(q){ acao("pag_retirar", {id:q.id}); }); }}, "Retirar liberação ("+aRetirar.length+")")) : null;
-    var linhasLib = pagsLib.map(function(q){ return {id:q.id, paga:formatarDia(q.data), nome:q.func, valor:q.valor, situ:q.liberado ? "Liberado por "+q.liberado.por : "Aguardando o RH", ok:!!q.liberado}; });
-    blocos.push(e(BlocoPainel,{key:"liberacao", titulo:"Liberação para o Financeiro", acao:botoesLib, compacto:true},
-      e(TabelaPlanilha,{key:"lib"+pessoa.nome+sM[0], fina:true, grade:true, semContagem:true, semLimpar:true, chave:"id", cols:[{k:"nome", t:"Nome na produção"}, {k:"paga", t:"Pagamento em"}, {k:"valor", t:"Valor", fmt:formatarReais}, {k:"situ", t:"Situação", cor:function(r){ return r.ok ? "text-success" : "text-warning"; }}], linhas:linhasLib,
-        totalRodape:function(ls){ return ["TOTAL · "+ls.length, "", formatarReais(soma(ls, "valor")), ""]; }})));
+  var colsD = [{k:"dia", t:"Dia"}, {k:"codigo", t:"Código"}, {k:"nota", t:"Nota"}, {k:"entregue", t:"Entregues", fmt:formatarInteiro}, {k:"prod", t:"Produzidas", fmt:formatarInteiro}, {k:"sem", t:"Sem produzir", fmt:formatarInteiro}, {k:"def", t:"Defeito", fmt:formatarInteiro}, {k:"unit", t:"Valor unitário"}, {k:"valor", t:"Valor total", fmt:formatarReais}, {k:"conf", t:"Conferência", cor:function(r){ return r.ok ? verde : laranja; }}];
+  blocos.push(e(BlocoPainel,{key:"prod", titulo:"Produção detalhada", dir:"clique na linha para ver o responsável e o cálculo", compacto:true},
+    e(TabelaPlanilha,{key:"pd"+pessoa.nome+sM[0], fina:true, cols:colsD, linhas:linhasD, chave:"id", grade:true, semContagem:true, semLimpar:true, semFiltro:true, vazio:"Nenhuma produção neste mês.",
+      detalhe:function(r){ var o = r._o, l = o.l; return e("div",{className:"px-3 py-1 text-left text-[11px] text-white"}, o.fr.rotulo+(pessoa.origens.length>1 ? " · "+o.fr.origem : "")+" · "+(l.conferiu ? "Conferido por "+l.conferiu+(l.conferidoEm ? " em "+formatarDia(l.conferidoEm) : "") : "Conferência pendente")+" · "+l.motivo); },
+      totalRodape:function(ls){ return colsD.map(function(c, i){ return i===0 ? "TOTAL · "+ls.length : ["entregue", "prod", "sem", "def"].indexOf(c.k)>=0 ? formatarInteiro(soma(ls, c.k)) : c.k==="valor" ? formatarReais(soma(ls, "valor")) : ""; }); }})));
+  // BLOCO 4 — pagamentos (calendário, anteriores e pendentes numa tabela só)
+  var mesPag = todosPag.filter(function(q){ return q.pessoa===pessoa.nome && noMes(q); }).sort(function(a, b){ return a.data<b.data ? -1 : 1; });
+  var situDe = function(q){ return q.pago ? ["Pago", verde] : q.tipo!=="Produção externa" ? ["A pagar em dinheiro", laranja] : q.liberado ? ["Liberado pelo RH, a pagar", laranja] : ["Aguardando o RH", laranja]; };
+  if(!mesPag.length) blocos.push(e(BlocoPainel,{key:"pag", titulo:"Pagamentos", compacto:true}, e(Aviso,null, "Sem pagamentos neste mês.")));
+  else {
+    var linhasP = mesPag.map(function(q){ var s = situDe(q), pago = q.pago ? q.total : r2(q.total-q.bruto); return {id:q.id, q:q, periodo:q.dias && q.dias.length ? brDia(q.dias[0])+" a "+brDia(q.dias[q.dias.length-1]) : cap(f.rotulo), venc:formatarDia(q.data), devido:q.total, pago:pago, saldo:q.pago ? 0 : q.valor, situ:s[0], cor:s[1], ac:(veValores && q.tipo) ? e(BtFaixa,{onClick:function(){ sDet[1](sDet[0]===q.id ? "" : q.id); }, titulo:"Mostra os dias, o envio ao Financeiro e os comprovantes deste pagamento"}, sDet[0]===q.id ? "Fechar" : "Detalhes") : "—"}; });
+    var colsP = [{k:"periodo", t:"Período"}, {k:"venc", t:"Vencimento"}, {k:"devido", t:"Valor devido", fmt:formatarReais}, {k:"pago", t:"Já pago", fmt:formatarReais, cor:function(r){ return r.pago>0 ? verde : ""; }}, {k:"saldo", t:"Saldo", fmt:formatarReais, cor:function(r){ return r.saldo>0 ? laranja : ""; }}, {k:"situ", t:"Situação", cor:function(r){ return r.cor; }}, {k:"ac", t:"Ação", render:function(v, r){ return r.ac; }}];
+    blocos.push(e(BlocoPainel,{key:"pag", titulo:"Pagamentos", compacto:true},
+      e(TabelaPlanilha,{key:"pg"+pessoa.nome+sM[0]+sDet[0], fina:true, cols:colsP, linhas:linhasP, chave:"id", grade:true, semContagem:true, semLimpar:true, semFiltro:true,
+        totalRodape:function(ls){ return ["TOTAL · "+ls.length, "", formatarReais(soma(ls, "devido")), formatarReais(soma(ls, "pago")), formatarReais(soma(ls, "saldo")), "", ""]; }})));
+    var aberto = mesPag.filter(function(q){ return q.id===sDet[0]; })[0];
+    if(aberto) blocos.push(e(AbaProdPagamentos, aberto.tipo==="Produção externa" ? {key:"det"+aberto.id, func:aberto.func, modo:"ext", titulo:"Detalhes · "+aberto.func, semRaiz:true} : {key:"det"+aberto.id, func:aberto.func, interna:true, modo:"int", titulo:"Detalhes · "+aberto.func, semRaiz:true}));
   }
-  return emCasca(props && props.semRaiz, MIUDA, blocos);
+  // BLOCO 5 — conferência e liberação do RH (um bloco só)
+  var pendKeys = [], feitoKeys = [];
+  pessoa.frentes.forEach(function(fr){
+    var unidade = fr.tipo==="serenity" ? "SERENITY" : "SORELLY", chaveDe = function(l){ return fr.tipo==="externa" ? chaveLote("externa", fr.origem, l.dia) : chaveLote("interna", fr.origem, l.dia, unidade); };
+    fr.linhas.forEach(function(l){ if(!l.lote && l.codigo!=="Diária"){ var k = chaveDe(l); if(l.conferiu){ if(feitoKeys.indexOf(k)<0) feitoKeys.push(k); } else if(pendKeys.indexOf(k)<0) pendKeys.push(k); } });
+  });
+  var notasConf = {}, notasPend = {}; pessoa.frentes.forEach(function(fr){ fr.linhas.forEach(function(l){ if(l.lote){ if(l.conferiu) notasConf[l.lote] = 1; else notasPend[l.lote] = 1; } }); });
+  var nConf = feitoKeys.length+Object.keys(notasConf).length, nPend = pendKeys.length+Object.keys(notasPend).length;
+  var pagsLib = todosPag.filter(function(q){ return q.tipo==="Produção externa" && q.pessoa===pessoaDaProducao(pessoa.nome) && !q.pago && q.valor>0.004; });
+  var aLiberar = pagsLib.filter(function(q){ return !q.liberado; }), aRetirar = pagsLib.filter(function(q){ return q.liberado; }), podeLiberar = x.admin || x.libera;
+  var botoes = e("div",{className:"flex items-center gap-1"},
+    podeGravar && e(BtFaixa,{disabled:!pendKeys.length, titulo:"Marca como conferidos os lotes sem nota. Não muda valor.", onClick:function(){ pendKeys.forEach(function(k){ acao("lote_conferir", {chave:k, por:x.por}); }); }}, "Conferir pendentes ("+pendKeys.length+")"),
+    podeGravar && e(BtFaixa,{disabled:!feitoKeys.length, titulo:"Tira a conferência dos lotes sem nota. Não muda valor. Lote já pago não reabre.", onClick:function(){ feitoKeys.forEach(function(k){ acao("lote_reabrir", {chave:k}); }); }}, "Reabrir conferidos ("+feitoKeys.length+")"),
+    podeLiberar && pagsLib.length>0 && e(BtFaixa,{disabled:!aLiberar.length, titulo:"O RH confere o fechamento e libera o pagamento. Só então o valor aparece no Direcionar.", onClick:function(){ aLiberar.forEach(function(q){ acao("pag_liberar", {id:q.id, por:x.por}); }); }}, "Liberar para o Financeiro ("+aLiberar.length+")"),
+    podeLiberar && pagsLib.length>0 && e(BtFaixa,{disabled:!aRetirar.length, titulo:"Tira a liberação: o valor sai do Direcionar até o RH liberar de novo.", onClick:function(){ aRetirar.forEach(function(q){ acao("pag_retirar", {id:q.id}); }); }}, "Retirar liberação ("+aRetirar.length+")"));
+  var disponivel = r2(aLiberar.reduce(function(t, q){ return t+q.valor; }, 0));
+  var blConf = e(Indicadores,{key:"conf", titulo:"Conferência e situação", rodape:e("div",{className:"flex flex-wrap items-center gap-1 px-2 py-1"}, botoes), itens:[["Conferência", info.conf, corConf(info.conf)], ["Liberação do RH", info.lib, corLib(info.lib)], ["Situação financeira", financeiro, corBate(financeiro)], ["Lotes conferidos", formatarInteiro(nConf), nConf>0 ? verde : ""], ["Lotes pendentes", formatarInteiro(nPend), nPend>0 ? laranja : verde], ["Valor sem conferência", formatarReais(pessoa.semConferencia), pessoa.semConferencia>0 ? laranja : verde], ["Disponível para liberação", formatarReais(disponivel), disponivel>0 ? laranja : ""], ["Já liberado", formatarReais(r2(aRetirar.reduce(function(t, q){ return t+q.valor; }, 0))), aRetirar.length ? verde : ""]]});
+  blocos[0] = e(Faixa3,{key:"topo"}, blFin, blProd, blRegras, blConf);
+  return corpo(blocos);
 }
 
-// FECHAMENTO (02/12/2026, Marcus): UMA tela, duas visões. Consolidado = todas as colaboradoras (indicadores, quem recebe, vencimentos, totais); Por pessoa = resultados, regras, calendário, produção diária, pagamentos anteriores, saldo, conferência e liberação do RH.
-// Permissão: quem só confere (producao_confere) abre só a visão Por pessoa, sem os blocos de valores e de pagamentos, como antes (não via Pagamento por produção).
+// FECHAMENTO (02/12/2026, Marcus): UMA tela, duas visões: Geral e Por pessoa. Quem só confere (producao_confere) abre só a visão Por pessoa, sem os valores de pagamento, como antes.
 function AbaProdFechamento(props){
-  var x = usePr(), sV = useState("consolidado"), sPe = useState("");
+  var x = usePr(), sV = useState("geral"), sPe = useState("");
   var veValores = x.admin || temAutorizacao("producao_ver", x.s.usuario) || temAutorizacao("producao_externa", x.s.usuario);
   var visao = veValores ? sV[0] : "pessoa";
-  var seletor = veValores ? e("label",{key:"visao", className:"flex items-center gap-2 text-[13px] font-semibold text-white"}, "Visão", e(MenuFaixa,{aria:"Visão", valor:visao, larg:"w-40", grupos:[{t:"", itens:[["consolidado", "Consolidado"], ["pessoa", "Por pessoa"]]}], onChange:function(v){ sV[1](v); }})) : null;
+  var seletor = veValores ? e("label",{key:"visao", className:"flex items-center gap-2 text-[11px] font-semibold text-white"}, "Visão", e(MenuFaixa,{aria:"Visão", valor:visao, larg:"w-32", grupos:[{t:"", itens:[["geral", "Geral"], ["pessoa", "Por pessoa"]]}], onChange:function(v){ sV[1](v); }})) : null;
   var p = Object.assign({}, props || {}, {extraFaixa:seletor, modo:visao, pessoa:sPe[0], setPessoa:sPe[1], veValores:!!veValores, irPessoa:function(n){ sPe[1](n); sV[1]("pessoa"); }});
   return e(AbaProdFechamentoPessoa, p);
 }

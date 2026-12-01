@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.324", data:"2026-12-02", titulo:"Produção: Fechamento reorganizado (Geral e Por pessoa)", itens:[
+  {tipo:"melhoria", area:"Produção › Fechamento", txt:"Uma barra só (Visão, Mês, Pessoa, Copiar relatório). Geral: indicadores, consolidado por pessoa com filtro e vencimentos com divergências. Por pessoa: resumo em indicadores, regras (R$ 0,45 e R$ 0,30, ciclo 21 a 20), produção detalhada por código com nota, pagamentos numa tabela só e conferência e liberação do RH num bloco. Só apresentação."}]},
  {v:"0.21.323", data:"2026-12-02", titulo:"Contas das representantes: vínculo achado pelo primeiro nome", itens:[
   {tipo:"correção", area:"Financeiro › Pagamentos › Contas das representantes", txt:"Lysie Karine e Mayara Heloise apareciam sem maquininha porque o vínculo está cadastrado como Lysie e Mayara. Agora o vínculo é achado pelo nome curto, como já era no Direcionar."}]},
  {v:"0.21.322", data:"2026-12-02", titulo:"Direcionar: Pagamento só com a forma, Getnet da Pontual e conta da maquininha pelo banco", itens:[
