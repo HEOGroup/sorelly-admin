@@ -3,6 +3,11 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.322", data:"2026-12-02", titulo:"Direcionar: Pagamento só com a forma, Getnet da Pontual e conta da maquininha pelo banco", itens:[
+  {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Coluna Pagamento mostra só a forma (Pix, Cartão crédito 3x). O estado fica nas colunas Conta e Status. O Direcionar não abre mais o primeiro pedido da fila sozinho."},
+  {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Cartão já pago: a coluna Conta mostra a maquininha e a empresa (representante: CNPJ da maquininha; atendimento interno: Getnet da Pontual, CNPJ do cadastro da Pontual)."},
+  {tipo:"novo", area:"Financeiro › Pagamentos › Direcionar", txt:"Cartão na Getnet do atendimento interno + Pix abaixo de R$ 1.000 no acerto: o Pix prefere a Pontual ou um fornecedor com dívida em aberto; se duas opções servem, o Financeiro escolhe. R$ 1.000 ou mais segue a regra anterior. Teste isolado: scripts/testar-getnet-pontual.mjs."},
+  {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"Conta da maquininha da representante passa a usar o banco do cadastro do meio (adquirente); antes lia um campo que não existe e sempre mostrava a conta principal do CNPJ."}]},
  {v:"0.21.321", data:"2026-12-02", titulo:"Direcionar não cria destino antes dos dados chegarem", itens:[
     {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"Enquanto os dados do banco não chegam, a tela não cria destinos novos (H&O, prestadores, fornecedores). Antes ela podia criar em cima dos dados de exemplo e depois não criar com os reais."}]},
  {v:"0.21.320", data:"2026-12-02", titulo:"Produção: Fechamento em duas visões e Estoque com uma barra de filtros", itens:[

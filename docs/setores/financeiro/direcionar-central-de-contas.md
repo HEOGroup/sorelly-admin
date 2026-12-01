@@ -37,6 +37,7 @@ Tela: Financeiro › Pagamentos › Direcionar (`/financeiro/direcionar-pix`). E
 | Duas contas do mesmo CNPJ podem receber: sugerir a mais negativa, contando o que já foi direcionado. Exemplo: R$ 300 no cartão do 59 + R$ 700 de Pix → Sicredi Serenity 59, se for a mais negativa. | Implementada e testada (exemplo A) |
 | Link + Pix segue o CNPJ do link. Com todas as contas do CNPJ positivas, o destino fica no CNPJ ("manter o CNPJ"). | Aprovada |
 | Misto: R$ 800 no link do 34 + R$ 300 no cartão do 59 + R$ 400 de Pix → 34 (recebeu a maior parte). | Aprovada |
+| A Getnet do atendimento interno é da Pontual (CNPJ do cadastro da Pontual). Cartão nela + Pix abaixo de R$ 1.000 no acerto (soma dos Pix): o Pix prefere a Pontual (Pix de R$ 500 ou mais; reta final: saldo até R$ 700 aceita R$ 300) ou um fornecedor com dívida em aberto que o Pix quita inteira (vencida ou valor exato). Duas ou mais opções sem desempate: o Financeiro escolhe. R$ 1.000 ou mais: regra de baixo. | Aprovada (02/12/2026); implementada e testada com dados isolados |
 | Pontual do atendimento interno tem regra própria: o Pix procura destino fora das contas da empresa (fornecedor ou prestador com saldo aberto). | Aprovada |
 | CNPJ sem banco escolhido bloqueia o Confirmar ("- Escolher banco"). | Implementada e testada |
 
