@@ -3,6 +3,11 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.310", data:"2026-12-01", titulo:"Direcionar: seletor de conta em 3 abas, banco no destino, Pix sem número e identificação no Resumo", itens:[
+  {tipo:"novo", area:"Financeiro › Pagamentos › Direcionar", txt:"Conta do Pix abre com 3 abas: Sugestões, Pagamentos (mesma lista dos fornecedores, guarda o ID da obrigação) e Contas (CNPJ recolhido; clicar no CNPJ mostra só os bancos dele; busca acha o destino final, ex.: Greicy · Anamaria com o saldo)."},
+  {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Destino mostra o banco: CNPJ 34 - Sorelly - Sicredi. Sem banco definido aparece Escolher banco e o Confirmar fica bloqueado. Coluna Sugestão saiu da tabela; as duas linhas de Pix se chamam Pix e confirmar uma não move a outra."},
+  {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Resumo mostra Revendedora, Origem e Responsável; fundo azul-acinzentado restaurado; popup de contas compacto. Cancelar com histórico e trava de pedido repetido da representante."}
+ ]},
  {v:"0.21.309", data:"2026-12-01", titulo:"Produção: fechamento por pessoa, ciclo mensal, liberação do RH, Amanda numa pessoa só e Lançamento da produção reorganizado", itens:[
   {tipo:"novo", area:"Produção › Fechamento por pessoa", txt:"Tela nova: fechamento da produção por pessoa (interna, externa e Serenity) com conferência dos lotes e o bloco Liberação para o Financeiro."},
   {tipo:"regra", area:"Produção › Pagamento por produção", txt:"Valor por peça pela data da ENTREGA: até 30/11/2026 R$ 0,45; de 01/12/2026 Dávila, Leci e Lígia (Didi) R$ 0,45 e as demais R$ 0,30. Ciclo mensal automático: entrega de 21 a 20, conferência de 21 a 25, pagamento até o dia 30 (dia útil anterior em fim de semana ou feriado). O que foi entregue até 30/11 paga em 08/12/2026. Regras em domain/producao-ciclo.js."},
