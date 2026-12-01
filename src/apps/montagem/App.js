@@ -57,7 +57,7 @@ import { TelaLogin } from "@/apps/montagem/components/tela-login";
 import { ABAS, COR_ABA, GRUPOS_MENU } from "@/apps/montagem/navigation/abas";
 import { MARCAS, MarcaTela, marcaDe } from "@/apps/montagem/navigation/marcas";
 import { LogoChat } from "@/apps/montagem/components/chat/chat-ui";
-import { abasDoPapel, PAPEL_LB } from "@/apps/montagem/navigation/perfis";
+import { abasDoPapel, comAbasProducao, PAPEL_LB } from "@/apps/montagem/navigation/perfis";
 import { APPS_TOPO, SETORES, SETORES_BAIXO, ondeEsta, primeiraTelaDoSetor } from "@/apps/montagem/navigation/setores";
 import { DIRETORIA, abasVetadas, telasDaPessoa, BIPA_RETORNO_PADRAO, definirBlocos, definirContaEquipe, grupoDe, nomeDe, papelDe, pessoaConhecida, podeGerirAgend } from "@/apps/montagem/domain/equipe";
 import { definirCidConta } from "@/apps/montagem/domain/chat-contatos";
@@ -261,7 +261,7 @@ function App(){
   var horRh = horariosDoRh(s), horSrv = (s.chathor || {}).lista;
   definirHorariosRh(horRh && horRh.length ? horRh : (horSrv || horRh));
   useEffect(function(){ if(srv.apiAtiva() && srv.ehAdmin() && horRh && horRh.length && JSON.stringify(horRh)!==JSON.stringify(horSrv)) d({type:"SYNC_MODULO", chave:"chathor", conteudo:{lista:horRh}}); }, [horRh]);
-  var papel = grupoDe(s.usuario), permitidas = abasDoPapel(papel, s.acessos);
+  var papel = grupoDe(s.usuario), permitidas = comAbasProducao(abasDoPapel(papel, s.acessos));   // 01/12/2026: telas antigas da Produção abrem as três novas (Estoque e Fechamento)
   // exceção por pessoa dentro do acesso total (11/11/2026): telas que a pessoa não abre, mesmo vendo todo o resto (domain/equipe.js, ABAS_VETADAS)
   var vetA = abasVetadas(s.usuario); if(vetA.length) permitidas = (permitidas || ABAS.map(function(a){ return a[0]; })).filter(function(a){ return vetA.indexOf(a)<0; });
   // quem bipa os retornos (Configurador geral) também abre o Consolidado, mesmo sendo de outro setor (o Controle de kits foi retirado em 23/11/2026)
@@ -295,7 +295,7 @@ function App(){
   // "set_cadastro" libera todas as telas do setor Cadastro; "pfneg" libera só aquela tela
   var abasDoSetor = function(id){ var st = SETORES.find(function(x){ return x.id===id; }); if(!st) return []; if(st.direto) return [st.direto.aba]; var r = [];
     (st.areas||[]).forEach(function(ar){ (ar.telas||[]).forEach(function(tl){ if(tl.aba) r.push(tl.aba); }); (ar.grupos||[]).forEach(function(g){ (g.telas||[]).forEach(function(tl){ if(tl.aba) r.push(tl.aba); }); }); }); return r; };
-  if(abasConta) abasConta = [].concat.apply([], abasConta.map(function(k){ return k.indexOf("set_")===0 ? abasDoSetor(k.slice(4)) : [k]; }));
+  if(abasConta) abasConta = comAbasProducao([].concat.apply([], abasConta.map(function(k){ return k.indexOf("set_")===0 ? abasDoSetor(k.slice(4)) : [k]; })));   // 01/12/2026: telas antigas da Produção na conta abrem Estoque e Fechamento
   if(abasConta && permitidas) permitidas = permitidas.filter(function(k){ return srv.repCodDaConta() ? k==="inicio" : abasConta.indexOf(k)>=0 || ["inicio","whats","melhorias","aulas","regrasguias","segdocs"].indexOf(k)>=0; });   // conta de representante: só Início e as telas dela (sem Chat, Chamados, Aulas e Regras gerais)
   if(papel==="basico" && abasConta && permitidas) permitidas = permitidas.concat(abasConta.filter(function(k){ return permitidas.indexOf(k)<0 && ["apps","celfunc","celrep","celrev"].indexOf(k)<0; }));   // Acesso básico + telas que a Diretoria liberou na conta (ex.: Encomendas para Elen, Agatha e Eduarda; 29/10/2026)
   if(papel==="basico" && permitidas) permitidas = permitidas.concat(telasDaPessoa(s.usuario).filter(function(k){ return permitidas.indexOf(k)<0; }));   // telas da pessoa (Diego: Tráfego pago), valem mesmo sem a lista de telas na conta

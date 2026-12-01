@@ -6,7 +6,7 @@
 import { BlocoPainel } from "@/apps/montagem/components/bloco-painel";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { formatarDia, formatarInteiro, hojeSP, listaExternas, prReduz } from "@/apps/montagem/domain/producao";
-import { Aviso, BtFaixa, CAMPO_FAIXA, FaixaAzul, MIUDA, Raiz, usePr } from "@/apps/montagem/pages/producao/visualProd";
+import { Aviso, BtFaixa, CAMPO_FAIXA, FaixaAzul, MIUDA, Raiz, emCasca, usePr } from "@/apps/montagem/pages/producao/visualProd";
 import { e, useState } from "@/shared/react";
 
 var CEL = "h-[22px] w-full rounded border border-white/40 bg-white/15 px-1 text-center text-[11px] text-white outline-none placeholder:text-white/60";   // padrao-ok: campo de 22 px das linhas da nota (Marcus, 24/11/2026)
@@ -22,7 +22,7 @@ function textoNota(n){
   return [cab, "Data: "+formatarDia(n.dia), (n.tipo==="envio" ? "Levou: " : "Devolveu: ")+n.func, (n.tipo==="envio" ? "Responsável pelo envio: " : "Responsável pelo recebimento: ")+n.resp, ""].concat(linhas, ["", total, "", "Assinatura: ______________________"]).join("\n");
 }
 
-function AbaProdNotas(){
+function AbaProdNotas(props){
   var x = usePr(), hoje = hojeSP(), pessoas = listaExternas(x.pr), pode = x.admin || x.envia;
   var sEnv = useState(function(){ return {dia:hoje, func:"", resp:x.por || "", linhas:[linhaEnv(1), linhaEnv(2), linhaEnv(3)], seq:3}; });
   var sDev = useState(function(){ return {dia:hoje, func:"", resp:x.por || "", linhas:[linhaDev(1), linhaDev(2), linhaDev(3)], seq:3}; });
@@ -60,7 +60,7 @@ function AbaProdNotas(){
       e("button",{type:"button", onClick:function(){ copiar(r.n); }, className:"text-[11px] font-semibold underline hover:text-primary"}, sCop[0]===r.n.numero ? "Copiada ✓" : "Copiar nota"),
       x.admin && e("button",{type:"button", onClick:function(){ if(window.confirm("Apagar a nota "+r.n.numero+" e o que ela criou (estoque ou lançamentos)?")) x.exec("nota_apagar", {id:r.n.id}); }, className:"text-[11px] font-semibold underline hover:text-danger"}, "Apagar")); }}];
 
-  return e(Raiz,{cls:MIUDA},
+  return emCasca(props && props.semRaiz, MIUDA,
     // Envio e Devolução LADO A LADO (Marcus, 24/11/2026: "não deixe um bloco embaixo do outro"): duas colunas a partir da tela média; empilham só em tela estreita
     pode && e("div",{key:"par", className:"grid grid-cols-1 items-start gap-0 lg:grid-cols-2"},
     e(BlocoPainel,{key:"env", titulo:"Envio · produção externa", dir:sMsg[0] || "", compacto:true},

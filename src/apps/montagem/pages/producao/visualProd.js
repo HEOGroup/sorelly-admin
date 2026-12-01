@@ -53,6 +53,9 @@ function Raiz(p){ return e(Pagina,{className:"-m-4 min-h-full !bg-[var(--bloco-c
 // semRaiz: a tela vai DENTRO de outra (Produção externa e Cadastro juntam duas telas numa só, 16/11/2026): só uma coluna de blocos, sem a margem da casca
 function casca(semRaiz){ var f = Array.prototype.slice.call(arguments, 1); return semRaiz ? e("div",{className:"flex min-w-0 flex-col gap-0"}, plana(f, false)) : e.apply(null, [Raiz, null].concat(f)); }
 
+// 01/12/2026 (Marcus): as telas Estoque e Fechamento juntam várias telas antigas. emCasca(semRaiz, cls, ...blocos): com semRaiz devolve só a coluna de blocos (para ficar DENTRO de outra tela); sem, a casca completa de sempre
+function emCasca(semRaiz, cls){ var f = Array.prototype.slice.call(arguments, 2); return semRaiz ? casca.apply(null, [true].concat(f)) : e.apply(null, [Raiz, {cls:cls}].concat(f)); }
+
 // faixa azul de controles (fica logo abaixo da barra de título do bloco)
 function FaixaAzul(p){
   return e("div",{className:"flex flex-wrap items-center gap-x-1.5 gap-y-1 border-b-2 border-[var(--bloco-titulo)] bg-[var(--bloco-titulo)] px-2 py-0.5 [&_label]:!text-white [&_label]:!text-[10px]"}, p.children);
@@ -107,4 +110,4 @@ var VISOES_PREMIO = [["premio", "Premiação"], ["func", "Funcionárias"], ["cod
 // fundo igual em todas as células (a coluna do nome deixa de ter outro tom), total um tom acima e sem as barras brancas grossas que a coluna travada desenhava. Vai numa div em volta do bloco.
 var GRADE_LIMPA = "";   // aposentado em 22/11/2026: o visual plano (PLANA, em Raiz) cuida das cores; fica vazio para não quebrar quem ainda importa
 
-export { COR, MIUDA, GRADE_LIMPA, VISOES_PREMIO, usePr, Raiz, casca, FaixaAzul, grupoBtn, BtFaixa, CAMPO_FAIXA, MenuFaixa, Aviso, pc };
+export { COR, MIUDA, GRADE_LIMPA, VISOES_PREMIO, usePr, Raiz, casca, emCasca, FaixaAzul, grupoBtn, BtFaixa, CAMPO_FAIXA, MenuFaixa, Aviso, pc };

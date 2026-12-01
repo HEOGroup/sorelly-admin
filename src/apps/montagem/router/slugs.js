@@ -170,13 +170,8 @@ export const SLUG_DA_ABA = {
   equipes: "equipes",
   estoquesorelly: "estoque-sorelly",
   producao: "producao-resumo",   // setor Produção (16/11/2026): /producao/resumo, /producao/premiacao, /producao/casa, /producao/funcionarias; o link antigo /producao continua abrindo (ABA_DO_SLUG abaixo)
-  prodfunc: "producao-funcionarias",
-  prodcod: "producao-codigos",
-  prodpag: "producao-pagamentos",
-  prodcasa: "producao-casa",
-  prodpagproducao: "producao-pagamento-por-producao",
-  prodfechamento: "producao-fechamento",
-  prodnotas: "producao-envio-e-devolucao",
+  prodfechamento: "producao-fechamento",   // 01/12/2026: Fechamento junta Pagamento por produção e Fechamento por pessoa
+  prodestoque: "producao-estoque",   // 01/12/2026: Estoque junta Produção externa, Envio e devolução e o Estoque de todos
   cpcompras: "cadastro-de-pecas-compras",
   cadpecas: "cadastro-de-pecas-pedidos",
   cpsol: "cadastro-de-pecas-solicitacoes",
@@ -276,7 +271,7 @@ export const SLUG_DA_ABA = {
 export const ABA_DO_SLUG = Object.keys(SLUG_DA_ABA).reduce(function (acc, aba) {
   acc[SLUG_DA_ABA[aba]] = aba;
   return acc;
-}, { producao: "producao", "producao-painel": "producao", "producao-lancamento": "producao", "producao-configuracoes": "producao", "producao-faixas": "producao", "producao-premiacao": "producao", melhorias: "melhorias", "pagamentos-regras-do-pix": "dirregras", "pix-representantes": "direcionar" });   // link antigo das Regras do Pix abre Contas das representantes (12/11/2026)   // endereço antigo dos Chamados (até 02/11/2026)
+}, { producao: "producao", "producao-casa": "prodestoque", "producao-pagamentos": "prodestoque", "producao-envio-e-devolucao": "prodestoque", "producao-pagamento-por-producao": "prodfechamento", "producao-funcionarias": "producao", "producao-codigos": "producao", "producao-painel": "producao", "producao-lancamento": "producao", "producao-configuracoes": "producao", "producao-faixas": "producao", "producao-premiacao": "producao", melhorias: "melhorias", "pagamentos-regras-do-pix": "dirregras", "pix-representantes": "direcionar" });   // link antigo das Regras do Pix abre Contas das representantes (12/11/2026)   // endereço antigo dos Chamados (até 02/11/2026)
 
 export const ABA_INICIAL = "painel";
 

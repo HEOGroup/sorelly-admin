@@ -30,10 +30,18 @@ var VISUAL = {supervisao:["#D9A63A","coroa"], familia:["#A855F7","equipe"], supe
 // grupos que o RH pode editar, na ordem da tela
 var GRUPOS_EDITAVEIS = ["familia","supervisora","agendamento","financeiro","inadimplencia","bipadora","montadora","listagens","kitnovo","cadastropecas","linkcadastro","representante","garantia","encomendas","estoque"];
 
+// 01/12/2026 (Marcus): a Produção passou de seis telas para três. Quem já tinha uma tela antiga na lista (grupo marcado pelo RH ou aba da conta) abre a tela que a recebeu: nada de acesso se perde.
+var ABAS_PRODUCAO_ANTIGAS = {prodcasa:"prodestoque", prodnotas:"prodestoque", prodpag:"prodestoque", prodpagproducao:"prodfechamento"};
+function comAbasProducao(lista){
+  if(!Array.isArray(lista)) return lista;
+  var r = lista.slice(); lista.forEach(function(k){ var n = ABAS_PRODUCAO_ANTIGAS[k]; if(n && r.indexOf(n)<0) r.push(n); });
+  return r;
+}
+
 /** Telas liberadas para o grupo: o que o RH marcou, ou o padrão. null = tudo. */
 function abasDoPapel(papel, acessos){
   var m = acessos && acessos[papel];
   return papel!=="supervisao" && m ? m : ABAS_PERFIL[papel];
 }
 
-export { ABAS_PERFIL, PAPEL_LB, VISUAL, GRUPOS_EDITAVEIS, abasDoPapel };
+export { ABAS_PERFIL, PAPEL_LB, VISUAL, GRUPOS_EDITAVEIS, abasDoPapel, comAbasProducao };

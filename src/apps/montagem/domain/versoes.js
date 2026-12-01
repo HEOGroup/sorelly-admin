@@ -3,6 +3,11 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.312", data:"2026-12-01", titulo:"Produção em três telas: Produção, Estoque e Fechamento", itens:[
+  {tipo:"melhoria", area:"Produção › Estoque", txt:"Tela nova que junta o Estoque de todos, o estoque em posse das produtoras (antiga Produção externa) e Envio e devolução com o histórico de notas. Cada bloco segue a permissão de antes."},
+  {tipo:"melhoria", area:"Produção › Fechamento", txt:"Pagamento por produção e Fechamento por pessoa viraram uma tela só. O seletor Visão troca entre conferência e liberação por pessoa e valores por dia e pagamentos."},
+  {tipo:"melhoria", area:"Produção › Produção", txt:"O Cadastro virou o botão Cadastro, só para a Diretoria, dentro da tela Produção. A grade, os indicadores, a Produção por tipo e os lançamentos não mudaram."},
+  {tipo:"melhoria", area:"Produção", txt:"Quem tinha as telas antigas abre as novas e os links antigos redirecionam. Manual de treinamento da Maria em docs/setores/producao/manual-treinamento-maria.md."}]},
  {v:"0.21.311", data:"2026-12-01", titulo:"Consolidado: ficha em planilha única 30/32/38", itens:[
   {tipo:"melhoria", area:"Representantes & Kits › Consolidado", txt:"Layout V12: esquerda e centro em 5 faixas de uma grade só (Informações do atendimento e Composição, Controle do atendimento e Pagamentos, Dívida anterior e Inadimplência, Multas e Condicionais, Garantias). Controle do atendimento junta Conferência, Bipagem e Faturamento numa tabela. Paleta nova, densidade por bloco (27, 24 ou 22 px) e um nível a menos em tela baixa."},
   {tipo:"melhoria", area:"Representantes & Kits › Consolidado", txt:"Ficha do atendimento com 3 colunas de 30%, 32% e 38%, sem espaço entre os blocos e com linha branca fina. Conferências uma abaixo da outra, Pagamentos no topo da coluna central, abas em 2 linhas de 3 e peças vendidas com código de 32%. Letra de 12 px e linha de 26 px. Botão Recebi com nome curto."},

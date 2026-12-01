@@ -53,7 +53,7 @@ O que este mapa NÃO mostra: abas que trocam DENTRO de uma tela (sem endereço p
 | Metas | `/metas/revendedoras` | 5 |
 | Pontual | `/pontual/clientes` | 5 |
 | Representantes & Kits | `/representantes-kits/listagens` | 16 |
-| Produção | `/producao/resumo` | 5 |
+| Produção | `/producao/resumo` | 3 |
 | Link de pagamento | `/link-de-pagamento/painel` | 7 |
 | Atendimento interno | `/atendimento-interno/revendedoras` | 5 |
 | Materiais & Estoque | `/materiais-estoque/compras-e-estoque` | 10 |
@@ -286,11 +286,9 @@ Setor `producao`.
 
 | Nome no menu | Endereço | Arquivo da tela | Componente | Aba | Outros nomes e observações |
 |---|---|---|---|---|---|
-| Produção | `/producao/resumo` | `src/apps/montagem/pages/Producao.js` | `AbaProducao` | `producao` | — |
-| Produção externa | `/producao/casa` | `src/apps/montagem/pages/Producao.js` | `AbaProdExterna` | `prodcasa` | exige autorização `producao_externa,producao_ver` |
-| Pagamento por produção | `/producao/pagamento-por-producao` | `src/apps/montagem/pages/Producao.js` | `AbaPagamentoProducao` | `prodpagproducao` | exige autorização `producao_externa,producao_ver` |
-| Envio e devolução | `/producao/envio-e-devolucao` | `src/apps/montagem/pages/Producao.js` | `AbaNotasProducao` | `prodnotas` | exige autorização `producao_externa,producao_ver,producao_envio` |
-| Cadastro | `/producao/funcionarias` | `src/apps/montagem/pages/Producao.js` | `AbaProdCadastro` | `prodfunc` | exige autorização `producao_externa,producao_ver` |
+| Produção | `/producao/resumo` | `src/apps/montagem/pages/producao/ProdGrade.js` | `AbaProdGrade` | `producao` | inclui o botão Cadastro (só Diretoria) |
+| Estoque | `/producao/estoque` | `src/apps/montagem/pages/producao/ProdEstoque.js` | `AbaProdEstoque` | `prodestoque` | exige autorização `producao_externa,producao_ver,producao_envio`; antigas: Produção externa, Envio e devolução |
+| Fechamento | `/producao/fechamento` | `src/apps/montagem/pages/producao/ProdFechamento.js` | `AbaProdFechamento` | `prodfechamento` | exige autorização `producao_externa,producao_ver,producao_confere,producao_libera`; antigas: Pagamento por produção, Fechamento por pessoa |
 
 ## Link de pagamento
 

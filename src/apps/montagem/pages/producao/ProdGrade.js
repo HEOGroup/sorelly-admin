@@ -4,6 +4,7 @@
 // o que importa é o feito. Clicar num número abre a janela com os lançamentos daquela pessoa naquele dia (ver e alterar); clicar no total do dia (última linha) abre o dia inteiro, para lançar.
 // Quem aparece: só quem produziu no mês (nomes que só diferem em maiúscula e minúscula somam juntos). Dias: todos, menos domingo sem lançamento.
 import { ProdModelos } from "@/apps/montagem/pages/producao/ProdModelos";
+import { AbaProdConfig } from "@/apps/montagem/pages/producao/ProdConfig"; // performance-ok: o Estoque e o Fechamento juntam telas antigas do mesmo setor (01/12/2026); as rotas antigas deixaram de existir, então não há pacote repetido
 import { BlocoPainel } from "@/apps/montagem/components/bloco-painel";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { ROTULO_UNIDADE, metaDoDia, UNIDADES, bonusDoDia, diaDaSemana, eCasa, ehExterna, resumoExterna, formatarInteiro, formatarReais, hojeSP, intervaloPeriodo, linhasDoPeriodo, somaDias, valorDiaCasa } from "@/apps/montagem/domain/producao";
@@ -18,7 +19,7 @@ var n0 = function(v){ return typeof v==="number" ? formatarInteiro(v) : v; };
 
 function AbaProdGrade(){
   var x = usePr(), pr = x.pr;
-  var sM = useState(hojeSP().slice(0, 7)), sU = useState(""), sE = useState(null), sTodas = useState(false), sMod = useState("pecas"), sExp = useState({});
+  var sM = useState(hojeSP().slice(0, 7)), sU = useState(""), sE = useState(null), sTodas = useState(false), sMod = useState("pecas"), sExp = useState({}), sCad = useState(false);
   var mes = sM[0], unidade = sU[0], editor = sE[0], emReais = sMod[0]==="din";   // visão Peças ou Dinheiro (Marcus, 24/11/2026): em Dinheiro cada célula mostra o valor a pagar do dia, no lugar das peças
   var restrito = !x.admin;   // funcionária: só anota a produção; não vê a externa (a que faz em casa) nem o bônus em dinheiro (Marcus, 18/11/2026)
   var iv = intervaloPeriodo("mes", mes+"-01"), todas = linhasDoPeriodo(pr, iv.from, iv.to, unidade || null).filter(function(l){ return !restrito || (l.unidade!=="CASA" && !ehExterna(l.func)); });
@@ -80,6 +81,7 @@ function AbaProdGrade(){
         !restrito && e(MenuFaixa,{aria:"Mostrar", valor:sMod[0], larg:"w-28", grupos:[{t:"", itens:[["pecas", "Peças"], ["din", "Dinheiro"]]}], onChange:function(v){ sMod[1](v); }}),   // só a Diretoria vê dinheiro
         e("span",{className:"flex-1"}),
         ocultas.length>0 && verSer && e(BtFaixa,{titulo:sTodas[0] ? "Fecha de novo quem não lançou nos últimos 2 dias úteis" : "Mostra quem não lançou nos últimos 2 dias úteis e não tem bônus no mês", onClick:function(){ sTodas[1](!sTodas[0]); }}, sTodas[0] ? "− "+ocultas.length : "+ "+ocultas.length),
+        x.admin && e(BtFaixa,{titulo:"Funcionárias, códigos e categorias. Só a Diretoria vê este botão.", onClick:function(){ sCad[1](!sCad[0]); }}, sCad[0] ? "Fechar cadastro" : "Cadastro"),   // 01/12/2026 (Marcus): o Cadastro deixou de ser tela e virou botão exclusivo da Diretoria
         e(BtFaixa,{titulo:"Abre a janela de lançamento no dia de hoje, já com uma linha nova para digitar", onClick:function(){ abrir(hojeSP(), "", true); }}, "+ Adicionar lançamento")); };
   // Cada bloco tem a sua borda e a sua tabela de 5 linhas com rolagem por dentro; o botão Expandir mostra todas. O TOTAL fica fixo embaixo (Marcus, 26/11/2026).
   var bloco = function(ch, titulo, rows, colsX, totalRows, vazio, extra){
@@ -101,7 +103,9 @@ function AbaProdGrade(){
     e(BlocoPainel,{key:"ger", titulo:"Geral", compacto:true},   // padrao-ok: tabela Geral um nível menor (9 px) e tudo centralizado (Marcus, 30/11/2026)
       e("div",{className:"[&_table_td]:!text-center [&_table_td]:!text-[9px] [&_table_th]:!text-center [&_table_th]:!text-[9px] [&_table_tfoot_td]:!text-[9px] [&_table_td_span]:!text-[9px]"},   // padrao-ok: 9 px na Geral, pedido do Marcus (30/11/2026)
       e(TabelaPlanilha,{key:"ger"+mes+unidade+sMod[0], fina:true, cols:colsGer, linhas:rowsGer, chave:"id", grade:true, barraFina:true, semContagem:true, semLimpar:true, totalRodape:function(){ return colsGer.map(function(c, i){ if(i===0) return "TOTAL GERAL"; if(c.k==="total") return formatarInteiro(rowsGer.reduce(function(s2, r){ return s2+r.total; }, 0)); if(c.k==="totalV") return formatarReais(rowsGer.reduce(function(s2, r){ return s2+r.totalV; }, 0)); var s3 = rowsGer.reduce(function(s2, r){ return s2+(r[c.k] || 0); }, 0), dd = c.k.slice(1), sv = rowsGer.reduce(function(s2, r){ return s2+(r["v"+dd] || 0); }, 0); return emReais ? (sv>0 ? formatarReais(Math.round(sv*100)/100) : "—") : (s3 ? String(s3) : "—"); }); }, vazio:"Nenhuma produção neste mês."})))),
-    e(ProdModelos,{key:"modelos"}),   // embaixo da grade: o que foi produzido por modelo, com custo e valor (só diretoria)
+    e(ProdModelos,{key:"modelos", parte:"tipo"}),   // embaixo da grade: o que foi produzido por modelo ou tipo, com custo e valor (só diretoria). O Estoque de todos mora na tela Estoque
+    x.admin && sCad[0] && e(AbaProdConfig,{key:"cadf", visao:"func", semRaiz:true}),
+    x.admin && sCad[0] && e(AbaProdConfig,{key:"cadc", visao:"cod", colunas:2, semRaiz:true}),
     editor && e(EditorDia,{key:editor.dia+"|"+editor.func+"|"+editor.nova, dia:editor.dia, func:editor.func, nova:editor.nova, aoFechar:function(){ sE[1](null); }}));
 }
 export { AbaProdGrade };

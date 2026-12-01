@@ -14,7 +14,9 @@ import { e, useEffect, useState } from "@/shared/react";
 var limpa = function(c){ return String(c||"").toUpperCase().replace(/\s+/g, "").trim(); };
 var cacheDm = {};   // CODIGO → {descricao, preco, custo} | null (não existe na DevMaster); vale enquanto a tela estiver aberta
 
-function ProdModelos(){
+// props.parte (01/12/2026, Marcus: Produção e Estoque são telas separadas): "tipo" = só Produção por tipo/modelo (tela Produção); "estoque" = só Estoque de todos (tela Estoque); sem parte = os dois lado a lado, como era
+function ProdModelos(props){
+  var parte = props && props.parte;
   var x = usePr(), lc = x.pr.lancamentos || {}, hoje = hojeSP();
   var diasComDado = Object.keys(lc).filter(function(d){ return d<=hoje && (lc[d]||[]).some(function(l){ return Number(l.qtd)>0; }); }).sort();
   var sDia = useState(""), sModo = useState("mes"), sVis = useState("tipo"), sVer = useState(0), sErro = useState(""), sEst = useState("");
@@ -26,7 +28,7 @@ function ProdModelos(){
   var codigos = Object.keys(por).sort();
   // o estoque (peças com as pessoas da produção externa) também precisa de custo e preço da DevMaster: busca os códigos dele junto
   var codigosEst = situacaoCasa(x.pr, null).linhas.filter(function(l){ return l.comEla>0; }).map(function(l){ return limpa(l.codigo); });
-  var codigosBusca = codigos.slice(); codigosEst.forEach(function(c){ if(codigosBusca.indexOf(c)<0) codigosBusca.push(c); }); codigosBusca.sort();
+  var codigosBusca = (parte==="estoque" ? [] : codigos).slice(); (parte==="tipo" ? [] : codigosEst).forEach(function(c){ if(codigosBusca.indexOf(c)<0) codigosBusca.push(c); }); codigosBusca.sort();
   var chave = codigosBusca.join(",");
   // busca na DevMaster o que ainda não veio (uma chamada por vez, em lotes)
   useEffect(function(){
@@ -81,7 +83,8 @@ function ProdModelos(){
     e(FaixaAzul,null, e("label",{className:"flex items-center gap-2 text-[13px] font-semibold text-white"}, "Pessoa", e(MenuFaixa,{aria:"Estoque de", valor:pessoaEst, grupos:opcoesEst, onChange:function(v){ sEst[1](v); }}))),
     e(TabelaPlanilha,{fina:true, key:"est"+pessoaEst+sVer[0], cols:colsEst, linhas:linhasEst, chave:"id", grade:true, semContagem:true, semLimpar:true, totalRodape:totalEst, vazio:carregando ? "Buscando custos na DevMaster..." : "Nenhuma peça em estoque."}));
 
-  return e("div",{className:GRADE_LIMPA+" grid grid-cols-1 items-stretch gap-0 lg:grid-cols-2"},
+  if(parte==="estoque") return blocoEst;
+  return e("div",{className:GRADE_LIMPA+" grid grid-cols-1 items-stretch gap-0 "+(parte==="tipo" ? "" : "lg:grid-cols-2")},
     e(BlocoPainel,{key:"mod", titulo:titulo, dir:sErro[0] ? "Sem conexão com a DevMaster" : "", compacto:true},
       e(FaixaAzul,null,
         grupoBtn([["modelo", "Por modelo"], ["tipo", "Por tipo"]], sVis[0], sVis[1]),
@@ -91,6 +94,6 @@ function ProdModelos(){
         modo==="dia" && diasComDado.length>0 && e(BtFaixa,{onClick:function(){ sDia[1](diasComDado[diasComDado.length-1]); }, titulo:"Vai para o último dia com produção"}, "Último dia"),
         sErro[0] && e(BtFaixa,{onClick:function(){ sErro[1](""); sVer[1](function(v){ return v+1; }); }}, "Tentar de novo")),
       e(TabelaPlanilha,{fina:true, key:"mod"+sVis[0]+modo+dia+sVer[0], cols:sVis[0]==="tipo" ? colsTipo : cols, linhas:sVis[0]==="tipo" ? linhasTipo : linhas, chave:"id", grade:true, semContagem:true, semLimpar:true, totalRodape:sVis[0]==="tipo" ? totalTipo : totalRodape, vazio:carregando ? "Buscando custos na DevMaster..." : (sErro[0] || "Nenhuma peça lançada neste período.")})),
-    blocoEst);
+    parte==="tipo" ? null : blocoEst);
 }
 export { ProdModelos };

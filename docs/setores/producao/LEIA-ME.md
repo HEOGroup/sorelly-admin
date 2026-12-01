@@ -1,6 +1,16 @@
 # Produção — resumo do setor
 
-Ler antes de mexer em qualquer tela ou regra da Produção. Decisões: `decisoes.md`. O que falta: `pendencias.md`. Números reais do mês: arquivos `*.local.md` (fora do Git). Lista única para o RH: `pendencias-rh.local.md`.
+Ler antes de mexer em qualquer tela ou regra da Produção. **Desde 01/12/2026 o setor tem TRÊS telas: Produção, Estoque e Fechamento** (o Cadastro é botão da Diretoria dentro de Produção). Treinamento das colaboradoras: `manual-treinamento-maria.md`. Decisões: `decisoes.md`. O que falta: `pendencias.md`. Números reais do mês: arquivos `*.local.md` (fora do Git). Lista única para o RH: `pendencias-rh.local.md`.
+
+## 0. As três telas (01/12/2026)
+
+| Tela | Endereço | O que tem | Veio de |
+|---|---|---|---|
+| Produção | `/producao/resumo` | Grade Interna, Serenity, Externa e Geral, indicadores, Produção por tipo, janela de lançamento, botão Cadastro (só Diretoria) | Produção e Cadastro |
+| Estoque | `/producao/estoque` | Estoque geral (só Diretoria), estoque em posse das produtoras, Envio e devolução (notas NS e ND), histórico de notas | Estoque de Produção, Produção externa e Envio e devolução |
+| Fechamento | `/producao/fechamento` | Visão por pessoa (conferência dos lotes, Liberação do RH) e visão por dia (valores, pagamentos, envio ao Financeiro) | Fechamento por pessoa e Pagamento por produção |
+
+Permissão por BLOCO, não por tela: `producao_envio` vê só Envio e devolução; `producao_ver`/`producao_externa` leem Estoque e Fechamento; `producao_confere` só a visão por pessoa; `producao_libera` libera. Os links e as abas antigas abrem as telas novas (`comAbasProducao` em `navigation/perfis.js`). Teste: `node scripts/testar-producao-tres-telas.mjs`.
 
 ## 1. As três produções
 
@@ -37,14 +47,14 @@ nota de saída ->  nota de volta   ->  lote conferido  ->  pedido em Negociaçõ
 
 | Passo | Tela | Quem faz | Autorização |
 |---|---|---|---|
-| 1. Separação e envio (domiciliar) | Produção › Envio e devolução | Rayssa, Graziela e Amanda Oliveira | `producao_envio` |
-| 2. Lançamento de envios e devoluções (domiciliar) | Produção › Envio e devolução | Rayssa, Graziela e Amanda Oliveira | `producao_envio` |
-| 3. Recebimento (domiciliar) | Produção › Envio e devolução | Sandra | `producao_envio` |
-| 4. Conferência (domiciliar) | Produção › Fechamento por pessoa | Sandra | `producao_confere` |
+| 1. Separação e envio (domiciliar) | Produção › Estoque (bloco Envio e devolução) | Rayssa, Graziela e Amanda Oliveira | `producao_envio` |
+| 2. Lançamento de envios e devoluções (domiciliar) | Produção › Estoque (bloco Envio e devolução) | Rayssa, Graziela e Amanda Oliveira | `producao_envio` |
+| 3. Recebimento (domiciliar) | Produção › Estoque (bloco Envio e devolução) | Sandra | `producao_envio` |
+| 4. Conferência (domiciliar) | Produção › Fechamento | Sandra | `producao_confere` |
 | 5. Lançamentos da produção interna Sorelly e Serenity | Produção › Produção | Sandra e Crisbele | aba Produção (setor produção) |
-| 6. Vistoria e conferência (interna e Serenity) | Produção › Fechamento por pessoa | Deysiane | `producao_confere` |
-| 7. Fiscalização dos lançamentos e do estoque | Produção › Produção externa e Pagamento por produção (só leitura) | RH (Maria Claudia) | `producao_ver` |
-| 8. Conferência e liberação para o Financeiro (domiciliar) | Produção › Fechamento por pessoa, bloco "Liberação para o Financeiro" | RH (Maria Claudia) | `producao_confere` e `producao_libera` |
+| 6. Vistoria e conferência (interna e Serenity) | Produção › Fechamento | Deysiane | `producao_confere` |
+| 7. Fiscalização dos lançamentos e do estoque | Produção › Estoque e Fechamento (só leitura) | RH (Maria Claudia) | `producao_ver` |
+| 8. Conferência e liberação para o Financeiro (domiciliar) | Produção › Fechamento (visão por pessoa), bloco "Liberação para o Financeiro" | RH (Maria Claudia) | `producao_confere` e `producao_libera` |
 | 9. Envio ao Financeiro | Automático, só do que o RH liberou (o que já tinha pedido antes de 01/12/2026 segue valendo) | Sistema | — |
 | 10. Pagamento | Financeiro › Direcionar | Diretoria | — |
 
@@ -70,7 +80,7 @@ Para ligar uma pessoa a um passo: Acessos › dar a autorização da coluna. Nã
 | Liberação do RH a cada ciclo | O pagamento só segue depois da conferência do RH | Maria Claudia libera em Fechamento por pessoa |
 | Envio automático ao Financeiro | Só roda com alguém da Diretoria com o sistema aberto | Nenhuma ação: abre sozinho no primeiro acesso do dia |
 | Conferência dos lotes | Ninguém registra hoje | A pessoa do passo 3 confere em Fechamento por pessoa |
-| Nomes repetidos na Interna | Cada uma digita o nome de um jeito | Produção › Cadastro › padronizar pelo RH |
+| Nomes repetidos na Interna | Cada uma digita o nome de um jeito | Produção › Produção › botão Cadastro (só Diretoria) › padronizar pelo RH |
 
 ## 6. Cuidados
 

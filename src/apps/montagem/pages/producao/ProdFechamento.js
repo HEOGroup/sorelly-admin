@@ -6,16 +6,18 @@ import { BlocoPainel } from "@/apps/montagem/components/bloco-painel";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { formatarDia, formatarInteiro, formatarReais, hojeSP, nomeMes, pagamentosDaProducao, pessoaDaProducao, prReduz } from "@/apps/montagem/domain/producao";
 import { EXEMPLO, chaveLote, fechamentoDoMes, prExemplo } from "@/apps/montagem/domain/producao-fechamento";
-import { Aviso, BtFaixa, FaixaAzul, MenuFaixa, MIUDA, Raiz, usePr } from "@/apps/montagem/pages/producao/visualProd";
+import { temAutorizacao } from "@/apps/montagem/domain/autorizacoes";
+import { AbaProdPagamentoProducao } from "@/apps/montagem/pages/producao/ProdPagamentoProducao"; // performance-ok: o Estoque e o Fechamento juntam telas antigas do mesmo setor (01/12/2026); as rotas antigas deixaram de existir, então não há pacote repetido
+import { Aviso, BtFaixa, FaixaAzul, MenuFaixa, MIUDA, Raiz, emCasca, usePr } from "@/apps/montagem/pages/producao/visualProd";
 import { e, useState } from "@/shared/react";
 
 var cap = function(t){ return t ? t.charAt(0).toUpperCase()+t.slice(1) : t; };
 var soma = function(ls, k){ return ls.reduce(function(t, r){ return t+(Number(r[k]) || 0); }, 0); };
 var cor$ = function(v){ return v>0 ? "text-success" : v<0 ? "text-danger" : ""; };
 
-function AbaProdFechamento(props){
+function AbaProdFechamentoPessoa(props){
   var x = usePr(), hoje = hojeSP(), sO = useState("exemplo"), sEx = useState(prExemplo), sP = useState((props && props.pessoa) || "todas"), sM = useState(hoje.slice(0, 7)), sMsg = useState("");
-  if(!x.admin && !x.leitura && !x.confere) return e(Raiz,null, e(BlocoPainel,{titulo:"Fechamento por pessoa", compacto:true}, e(Aviso,null, "Somente a diretoria e quem confere acessam.")));
+  if(!x.admin && !x.leitura && !x.confere) return e(Raiz,null, e(BlocoPainel,{titulo:"Fechamento", compacto:true}, e(Aviso,null, "Somente a diretoria e quem confere acessam.")));
   var exemplo = sO[0]==="exemplo", pr = exemplo ? sEx[0] : x.pr, ym = exemplo ? [EXEMPLO.ano, EXEMPLO.mes] : sM[0].split("-").map(Number), hojeRef = exemplo ? EXEMPLO.hoje : hoje;
   var f = fechamentoDoMes(pr, ym[0], ym[1], hojeRef), nomes = f.pessoas.map(function(p){ return p.nome; });
   var escolhida = nomes.indexOf(sP[0])>=0 ? sP[0] : "todas", podeGravar = exemplo || x.admin || x.confere;
@@ -29,6 +31,7 @@ function AbaProdFechamento(props){
   var origemGrupos = [{t:"", itens:[["exemplo", "Exemplo (dados fictícios)"], ["real", "Dados reais (leitura)"]]}];
   var pessoaGrupos = [{t:"", itens:[["todas", "Todas as pessoas"]].concat(nomes.map(function(n){ return [n, n]; }))}];
   var faixa = e(FaixaAzul,null,
+    props && props.extraFaixa,   // seletor "Visão" da tela Fechamento (conferência por pessoa ou valores por dia)
     e("label",{className:"flex items-center gap-2 text-[13px] font-semibold text-white"}, "Origem", e(MenuFaixa,{aria:"Origem", valor:sO[0], grupos:origemGrupos, larg:"w-56", onChange:function(v){ sO[1](v); sP[1]("todas"); sMsg[1](""); }})),
     exemplo ? e("label",{className:"flex items-center gap-2 text-[13px] font-semibold text-white"}, "Mês", e("span",{className:"text-[11px]"}, cap(nomeMes(EXEMPLO.ano, EXEMPLO.mes))+" · hoje "+formatarDia(EXEMPLO.hoje)))
       : e("label",{className:"flex items-center gap-2 text-[13px] font-semibold text-white"}, "Mês", e(MenuFaixa,{aria:"Mês", valor:sM[0], grupos:[{t:"", itens:meses}], larg:"w-36", onChange:function(v){ sM[1](v); sP[1]("todas"); }})),
@@ -44,7 +47,7 @@ function AbaProdFechamento(props){
       {k:"pago", t:"Já pago", fmt:formatarReais, cor:function(r){ return r.pago>0 ? "text-success" : ""; }}, {k:"saldo", t:"Saldo a pagar", fmt:formatarReais, cor:function(r){ return r.saldo>0 ? "text-warning" : "text-success"; }},
       {k:"semConf", t:"Sem conferência", fmt:formatarReais, cor:function(r){ return r.semConf>0 ? "text-warning" : ""; }}];
     var rodT = function(ls){ return colsT.map(function(c, i){ return i===0 ? "TOTAL · "+ls.length : i===1 ? "" : c.k==="entregue" || c.k==="aprovada" ? formatarInteiro(soma(ls, c.k)) : formatarReais(soma(ls, c.k==="semConf" ? "semConf" : c.k)); }); };
-    return e(Raiz,{cls:MIUDA}, barra,
+    return emCasca(props && props.semRaiz, MIUDA, barra,
       e(BlocoPainel,{key:"todas", titulo:"Quem tem a receber · clique numa pessoa para abrir", compacto:true},
         e(TabelaPlanilha,{key:"tt"+sO[0]+sM[0], fina:true, cols:colsT, linhas:linhasT, chave:"id", grade:true, semContagem:true, semLimpar:true, totalRodape:rodT, vazio:"Nenhuma produção neste mês.", aoClicar:function(r){ sP[1](r.id); }})));
   }
@@ -92,6 +95,18 @@ function AbaProdFechamento(props){
       e(TabelaPlanilha,{key:"lib"+pessoa.nome+sO[0], fina:true, grade:true, semContagem:true, semLimpar:true, chave:"id", cols:[{k:"nome", t:"Nome na produção"}, {k:"paga", t:"Pagamento em"}, {k:"valor", t:"Valor", fmt:formatarReais}, {k:"situ", t:"Situação", cor:function(r){ return r.ok ? "text-success" : "text-warning"; }}], linhas:linhasLib,
         totalRodape:function(ls){ return ["TOTAL · "+ls.length, "", formatarReais(soma(ls, "valor")), ""]; }})));
   }
-  return e(Raiz,{cls:MIUDA}, blocos);
+  return emCasca(props && props.semRaiz, MIUDA, blocos);
 }
-export { AbaProdFechamento };
+
+// FECHAMENTO (01/12/2026, Marcus): UMA tela no lugar de Pagamento por produção e Fechamento por pessoa. O seletor "Visão" troca entre as duas partes; nada foi tirado de nenhuma:
+// por pessoa = conferência dos lotes, resumo, trabalho realizado e Liberação do RH; por dia = valores por pessoa e por dia, pagamentos por ciclo (pagos e pendentes) e envio ao Financeiro.
+// Permissão: quem só confere (producao_confere) abre só a visão por pessoa, como antes (não via Pagamento por produção).
+function AbaProdFechamento(props){
+  var x = usePr(), sV = useState("pessoa");
+  var veValores = x.admin || temAutorizacao("producao_ver", x.s.usuario) || temAutorizacao("producao_externa", x.s.usuario);
+  var visao = veValores ? sV[0] : "pessoa";
+  var seletor = veValores ? e("label",{key:"visao", className:"flex items-center gap-2 text-[13px] font-semibold text-white"}, "Visão", e(MenuFaixa,{aria:"Visão", valor:visao, larg:"w-60", grupos:[{t:"", itens:[["pessoa", "Conferência e liberação por pessoa"], ["dia", "Valores por dia e pagamentos"]]}], onChange:function(v){ sV[1](v); }})) : null;
+  var p = Object.assign({}, props || {}, {extraFaixa:seletor});
+  return visao==="dia" ? e(AbaProdPagamentoProducao, p) : e(AbaProdFechamentoPessoa, p);
+}
+export { AbaProdFechamento, AbaProdFechamentoPessoa };
