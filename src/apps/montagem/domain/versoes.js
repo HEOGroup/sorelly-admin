@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.317", data:"2026-12-01", titulo:"Pasta oficial da porta 3000 e atualização automática", itens:[
+  {tipo:"correção", area:"Tecnologia", txt:"A porta 3000 passa a rodar só na pasta oficial C:/Sorelly/sorelly-oficial, cópia limpa da master que se atualiza sozinha a cada 2 minutos. O arquivo que liga o servidor recusa outras pastas. Regras de publicação no CLAUDE.md (seção SINCRONIZAÇÃO)."}]},
  {v:"0.21.316", data:"2026-12-01", titulo:"Produção: ajustes finais de Estoque, Fechamento e Produção", itens:[
   {tipo:"melhoria", area:"Produção › Fechamento", txt:"Sem modo Exemplo, sem dados fictícios e sem Refazer exemplo: abre com dados reais, no mês que fechou (novembro de 2026) e com a data real do sistema. A tabela mostra todas as colaboradoras com peças, valor devido, pagamentos anteriores, saldo, vencimento, conferência, liberação do RH e conferência com o Financeiro. Bloco novo Vencimentos em aberto (08/12 soma R$ 5.350,65). Amanda de Oliveira e Amanda de Miranda aparecem como uma pessoa só."},
   {tipo:"melhoria", area:"Produção › Estoque", txt:"Notas registradas com filtros de mês, pessoa e movimentação, coluna Responsável compacta e Amanda com um nome só (a nota guarda o nome original). O seletor do estoque em posse também mostra a Amanda uma vez."},

@@ -4,6 +4,14 @@ rem Faz 3 coisas: (1) mais memoria para o Node, (2) grava tudo em logs\servidor.
 rem Para parar de vez: feche esta janela.
 rem IMPORTANTE (16/11/2026): quem liga e o Marcus, nesta janela. Servidor ligado por uma conversa do Claude e encerrado junto com ela.
 cd /d "%~dp0"
+rem PASTA OFICIAL (Marcus, 01/12/2026): a porta 3000 so roda em C:\Sorelly\sorelly-oficial, copia limpa da master. Em outra pasta este arquivo recusa,
+rem para nenhuma conversa ligar a 3000 com uma versao antiga. As conversas trabalham em worktrees proprias e publicam na master.
+if /I not "%~dp0"=="C:\Sorelly\sorelly-oficial\" (
+  echo Esta pasta nao e a oficial: %~dp0
+  echo A porta 3000 so roda em C:\Sorelly\sorelly-oficial. Use o atalho "Ligar servidor Sorelly" na Area de Trabalho.
+  pause
+  exit /b 1
+)
 if not exist logs mkdir logs
 
 rem Se ja existe um servidor na 3000, nao liga outro (dois servidores na mesma pasta quebram a tela).
@@ -16,6 +24,10 @@ if %errorlevel%==0 (
 )
 
 set NODE_OPTIONS=--max-old-space-size=8192
+
+rem ATUALIZACAO AUTOMATICA (01/12/2026): traz a master publicada agora e depois a cada 2 minutos (logs\atualizacao.log). Fecha junto com esta janela.
+node scripts\atualizar-oficial.mjs
+start "" /b node scripts\atualizar-oficial.mjs --vigiar
 
 :ligar
 powershell -NoProfile -Command "Add-Content -Path 'logs\servidor.log' -Encoding UTF8 -Value ('[' + (Get-Date -Format 'dd/MM/yyyy HH:mm:ss') + '] LIGANDO o servidor')"
