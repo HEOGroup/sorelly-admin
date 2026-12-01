@@ -34,8 +34,12 @@ function emCurso(c){ return aberto(c) && c.st!=="entregue"; }
 function dataFim(c){ return c.dev || c.ret; }
 // Aguardando peça: kit parado de propósito (falta de peça, de representante ou de cadastro). Só vale antes da entrega e NÃO conta como atrasado.
 function seguro(c){ return aberto(c) && c.st!=="entregue" && !!c.ap; }
-function atrasado(c, cfg){ return aberto(c) && !seguro(c) && diasNaEtapa(c) > prazoDe(c, cfg); }
+// Atrasado = kit NOVO ainda não entregue que passou do prazo da etapa. Kit já ENTREGUE (aguardando a condicional) nunca é atrasado aqui (Marcus, 01/12/2026):
+// o acompanhamento da condicional é à parte (condicionalAtrasada). Prazos em dias CORRIDOS (diasDesde conta dias de calendário).
+function atrasado(c, cfg){ return emCurso(c) && !seguro(c) && diasNaEtapa(c) > prazoDe(c, cfg); }
+// condicional do kit entregue que não voltou no prazo (acompanhamento administrativo, fora dos indicadores de kits novos)
+function condicionalAtrasada(c, cfg){ return c.st==="entregue" && diasNaEtapa(c) > prazoDe(c, cfg); }
 function mesDe(c){ return c.cad ? MESES[+c.cad.split("-")[1]-1] : c.mes; }
 function contatosFeitos(c){ return (c.c1?1:0)+(c.c2?1:0)+(c.c3?1:0); }
 
-export { ETAPAS, ETAPA, LEGADO, colunasQuadro, estadoAtual, etapaDe, dataEtapa, diasNaEtapa, prazoDe, aberto, entregou, emCurso, dataFim, seguro, atrasado, mesDe, contatosFeitos };
+export { ETAPAS, ETAPA, LEGADO, colunasQuadro, estadoAtual, etapaDe, dataEtapa, diasNaEtapa, prazoDe, aberto, entregou, emCurso, dataFim, seguro, atrasado, condicionalAtrasada, mesDe, contatosFeitos };

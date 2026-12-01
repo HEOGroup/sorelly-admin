@@ -45,7 +45,8 @@ function reducer(s, a){
     case "VOLTAR": {
       c = s.dados.find(function(x){return x.id===a.id;}); var et = etapaDe(c); if(!c || !et || et.n<=1) return s;
       var ant = ETAPAS[et.n-2];
-      return com(s, {dados:mapC(s, a.id, function(x){ var p = {st:ant.k, ap:false, apEm:null}; p[et.campo] = null; return Object.assign(p, reg(x, s, "Voltou para "+ant.nome+": "+a.motivo)); }), dialogo:null}, c.nome+" voltou para "+ant.nome.toLowerCase(), "atencao");
+      return com(s, {dados:mapC(s, a.id, function(x){ var p = {st:ant.k, ap:false, apEm:null}; p[et.campo] = null; if(ant.n<5) p.ret = null;   // 01/12/2026: kit que volta antes da entrega não guarda a data de entrega/retirada antiga (5 kits ficaram com "data de entrega" em Liberado e Bipado)
+        return Object.assign(p, reg(x, s, "Voltou para "+ant.nome+": "+a.motivo)); }), dialogo:null}, c.nome+" voltou para "+ant.nome.toLowerCase(), "atencao");
     }
     case "CANCELAR": {
       c = s.dados.find(function(x){return x.id===a.id;}); if(!c) return s;

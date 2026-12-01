@@ -11,7 +11,7 @@ import { nomePropio as np } from "@/apps/montagem/lib/nome-conta";
 import { BKC } from "@/apps/montagem/lib/format";
 import { Filtros, REGIOES, anoDe, filtrar, regiaoDe } from "@/apps/kits-novos/components/filtros";
 import { Entregues } from "@/apps/kits-novos/components/entregues";
-import { KPIs, PorEtapa, ResumoAno } from "@/apps/kits-novos/components/kpis";
+import { TopoOperacional } from "@/apps/kits-novos/components/kpis";
 import { Quadro } from "@/apps/kits-novos/components/quadro";
 import { Representantes } from "@/apps/kits-novos/components/representantes";
 import { ETAPAS, aberto, atrasado, colunasQuadro, diasNaEtapa, seguro } from "@/apps/kits-novos/domain/etapas";
@@ -103,7 +103,7 @@ function AbaKits(p){
   var regs = REGIOES.filter(function(r){ return s.dados.some(function(c){ return regiaoDe(c)===r; }); });
   var ops = function(lista, todos){ return [["", todos]].concat(lista.map(function(o){ return [o, o]; })); };
   var atras = s.dados.filter(function(c){ return atrasado(c, s.cfg); }).length;
-  var algum = f.busca || f.st || f.reg || f.rep || f.cid || f.mes || f.ent || f.so || anoSel!==anoAtual;
+  var algum = f.busca || f.st || f.reg || f.rep || f.cid || f.mes || f.ent || f.so || f.ids || anoSel!==anoAtual;
   var barra = e(BarraTabela,null,
     e(CelulaBarra,{rotulo:"Cadastro"}, e("button",{type:"button", onClick:function(){ d({type:"DIALOGO", d:{tipo:"nova"}}); }, className:"whitespace-nowrap rounded border font-semibold text-white"}, "Nova revendedora")),
     e(CelulaBarra,{rotulo:"Buscar"}, e(BuscaMini,{valor:f.busca, aoMudar:function(v){ up("busca", v); }, ph:"Nome, bairro, cidade ou representante", rotulo:"Buscar nos kits novos"})),
@@ -114,12 +114,14 @@ function AbaKits(p){
     e(CelulaBarra,{rotulo:"Ano"}, e(CampoMini,{valor:anoSel, aoMudar:function(v){ up("ano", v); }, rotulo:"Ano", ops:[["", "Todos"]].concat(anos.map(function(a){ return [a, a]; }))})),
     e(CelulaBarra,{rotulo:"Mês"}, e(CampoMini,{valor:f.mes || "", aoMudar:function(v){ up("mes", v); }, rotulo:"Mês", ops:ops(p.listas.meses, "Todos")})),
     e(CelulaBarra,{rotulo:"Situação"}, e(CampoMini,{valor:f.so || "", aoMudar:function(v){ up("so", v); }, rotulo:"Situação", ops:[["", "Todas"], ["abertos", "Em aberto"], ["atrasadas", "Atrasadas ("+atras+")"], ["aguardando", "Aguardando peça ("+s.dados.filter(seguro).length+")"]]})),
-    algum && e(CelulaBarra,{rotulo:"Filtros"}, e("button",{type:"button", onClick:function(){ d({type:"FILTRO", f:{busca:"", st:"", reg:"", rep:"", cid:"", mes:"", ent:"", so:"", ano:anoAtual}}); }, className:"whitespace-nowrap rounded border font-semibold text-white"}, "Limpar")));
+    f.ids && e(CelulaBarra,{rotulo:"Aberto pelo resumo"}, e("span",{className:"whitespace-nowrap px-1 text-[10px] text-white"}, (f.idsRot ? f.idsRot+" · " : "")+f.ids.length+(f.ids.length===1 ? " kit" : " kits"))),
+    algum && e(CelulaBarra,{rotulo:"Filtros"}, e("button",{type:"button", onClick:function(){ d({type:"FILTRO", f:{busca:"", st:"", reg:"", rep:"", cid:"", mes:"", ent:"", so:"", ids:null, idsRot:"", ano:anoAtual}}); }, className:"whitespace-nowrap rounded border font-semibold text-white"}, "Limpar")));
   var cols = comTons(colunas());
   var rodape = function(ls){ var r = []; for(var i = 0; i<cols.length; i++) r.push(""); r[0] = "Total · "+ls.length+(ls.length===1 ? " kit" : " kits"); r[cols.findIndex(function(c){ return c.k==="val"; })] = BKC(ls.reduce(function(t, l){ return t+l.val; }, 0)); return r; };
   return e("div",{className:RAIZ},
     e(BlocoPainel,{titulo:"Kits novos", compacto:true, fechado:true, aoTitulo:function(){ setResumos(!resumos); }, dir:resumos ? "Fechar resumos ▴" : "Abrir resumos ▾"}),   // a linha do topo é o nome da tela; clicar nela abre e fecha os 3 blocos (sempre abre aberto)
-    resumos && e("div",{className:"grid grid-cols-1 items-stretch gap-0 md:grid-cols-3 [&>section]:h-full"}, e(KPIs), e(PorEtapa), e(ResumoAno,{ano:anoSel || anoAtual})),
+    resumos && e(TopoOperacional,{ano:anoSel || anoAtual}),
+    e("div",{id:"kn-lista"}),
     e(BlocoPainel,{titulo:"Revendedoras novas", compacto:true},
       barra,
       plan ? e("div",{ref:refCheia(), className:CLS_FINA_ESPACO+" [&_table_thead_tr:first-child]:[scroll-snap-align:start]"}, e(TabelaPlanilha,{cols:cols, cabAcima:GRUPOS, alturaMax:"calc(100vh - 12rem)", linhas:linhasDe(dados, s.cfg), chave:"id", fina:true, grade:true, semContagem:true, semLimpar:true, semCaixaAlta:true, semMao:true, limite:300, totalRodape:rodape,

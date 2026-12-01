@@ -85,7 +85,7 @@ export function respostasDoApp() {
  *  funcionava no navegador que tinha a Montagem aberta. Kit que nunca foi solicitado (sem data em sol) nunca esteve no app: não manda nada. */
 export function situacaoNoApp(c, situacao) {
   var kit = c && typeof c === "object" ? c : null, cId = kit ? kit.id : c, id = "KN" + cId;
-  var mudanca = situacao === "entregue" ? { status: "entregue" } : { status: "aguardando", rep: null, saiuDoApp: situacao };
+  var mudanca = situacao === "entregue" ? { status: "entregue" } : { status: "aguardando", rep: null, repCod: null, saiuDoApp: situacao };
   var atual = null;
   try {
     var s = lerMontagem();
@@ -107,7 +107,19 @@ export function situacaoNoApp(c, situacao) {
 
 /** Item do módulo kn (o que vai para o app da representante) a partir do kit novo. */
 function itemDoKit(c, rep) {
-  return { id: "KN" + c.id, nome: c.nome, cidade: c.cid || "", bairro: c.bai || "", valor: c.val || 0, expositor: !!(c.obs && /EXPOSITOR/i.test(c.obs)), rep: rep, status: "direcionada", cadastro: hojeCurto() };
+  var cod = codigoDaRep(rep);
+  return { id: "KN" + c.id, nome: c.nome, cidade: c.cid || "", bairro: c.bai || "", valor: c.val || 0, expositor: !!(c.obs && /EXPOSITOR/i.test(c.obs)), rep: rep, repCod: cod || undefined, status: "direcionada", cadastro: hojeCurto() };
+}
+
+/** Código do vendedor (Agendamento) da representante escolhida, só quando o NOME INTEIRO (ou apelido) bate com UMA representante ativa. O kit passa a guardar o código (repCod); o nome fica só para mostrar.
+ *  Nome que serve a mais de uma (Jessica, Leticia) ou sem cadastro devolve "": nunca se chuta código (o servidor avisa em Pendências e a Michele direciona de novo com o nome completo). */
+export function codigoDaRep(nome) {
+  try {
+    var s = lerMontagem(), semAc = function (t) { return String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim(); }, n = semAc(nome);
+    var reps = ((s && s.agend && s.agend.config && s.agend.config.representantes) || []).filter(function (r) { return r && r.codigo && r.ativo !== false; });
+    var ach = reps.filter(function (r) { return [r.nome].concat(r.apelidos || []).some(function (x) { return semAc(x) === n; }); });
+    return n && ach.length === 1 ? String(ach[0].codigo) : "";
+  } catch (x) { return ""; }
 }
 
 /** Nome da opção "Sorelly" na lista de representantes: o kit vai para a lista da Tamara (Atendimento interno › Revendedoras). */
@@ -180,7 +192,7 @@ export function registrarRecusa(o) {
     s.bloqueioNovas = bl;
     s.novas = (s.novas || []).map(function (n) {
       if (!((id && n.id === id) || (!id && n.nome === o.rev))) return n;
-      return Object.assign({}, n, { status: "aguardando", rep: null, recusadaPor: (n.recusadaPor || []).concat([o.rep]) });
+      return Object.assign({}, n, { status: "aguardando", rep: null, repCod: null, recusadaPor: (n.recusadaPor || []).concat([o.rep]) });
     });
     if (id) { var kr = s.novas.find(function (n) { return n.id === id; }); if (kr) { enviarKitAoServidor(kr); var kn2 = Object.assign({}, s.kn); kn2["k_" + id] = kr; s.kn = kn2; } }
     if (gravarViva(s, ["recusas", "bloqueioNovas", "novas", "kn"])) return { bloqueou: bloqueou, total: total, limite: limite };

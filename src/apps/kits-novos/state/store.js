@@ -2,7 +2,7 @@
 // Extraído de sorelly_admin_kits_novos_curitiba.html sem alterar o corpo das funções.
 import { DADOS, FONTE } from "@/apps/kits-novos/data/dados";
 import { estadoAtual } from "@/apps/kits-novos/domain/etapas";
-import { CFG0, USUARIOS } from "@/apps/kits-novos/domain/config";
+import { CFG0, USUARIOS, cfgMesclado } from "@/apps/kits-novos/domain/config";
 import { nomeDaConta } from "@/apps/montagem/lib/api";
 import { absorver } from "@/apps/kits-novos/lib/entrada-cadastro";
 import { diasDesde } from "@/apps/kits-novos/lib/datas";
@@ -25,7 +25,7 @@ function arrumarEtapas(s){
   return mudou ? Object.assign({}, s, {dados:dados}) : s;
 }
 function inicial(){ return absorver(arrumarEtapas(fundirPlanilha(migraDev(carregar())))); }   // as aprovadas no Cadastro entram aqui como Cadastrada
-function carregar(){ try{ var j = localStorage.getItem(CHAVE); if(j){ var s = JSON.parse(j); if(s && s.v===2 && s.dados && s.dados.length){ s.aviso=null; s.dialogo=null; s.cfg = Object.assign({}, CFG0, s.cfg, {prazos:Object.assign({}, CFG0.prazos, (s.cfg||{}).prazos)}); return s; } } }catch(x){} return novo(); }
+function carregar(){ try{ var j = localStorage.getItem(CHAVE); if(j){ var s = JSON.parse(j); if(s && s.v===2 && s.dados && s.dados.length){ s.aviso=null; s.dialogo=null; s.cfg = cfgMesclado(s.cfg); return s; } } }catch(x){} return novo(); }
 function com(s, patch, txt, tom){ var n = Object.assign({}, s, patch); if(txt) n.aviso = {txt:txt, tom:tom||"ok", t:Date.now()}; return n; }
 function mapC(s, id, fn){ return s.dados.map(function(c){ return c.id===id ? Object.assign({}, c, fn(c)) : c; }); }
 // quem fez: o nome da conta logada (25/11/2026); sem login (protótipo local), o usuário escolhido no seletor

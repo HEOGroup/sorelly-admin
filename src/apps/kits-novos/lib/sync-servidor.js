@@ -9,10 +9,10 @@
 import { apiAtiva, chamar, token } from "@/apps/montagem/lib/api";
 import { abaVisivel, aoVoltarParaAba } from "@/apps/montagem/lib/aba-visivel";
 import { useEffect, useRef } from "@/shared/react";
-import { CFG0 } from "@/apps/kits-novos/domain/config";
+import { CFG0, cfgMesclado } from "@/apps/kits-novos/domain/config";
 
 // Configurador (25/11/2026): fica na chave "cfg" do kndados, o mesmo para todo mundo. Ao abrir, vale o do servidor; sem ele no servidor, sobe o deste navegador.
-function cfgCompleto(c){ return Object.assign({}, CFG0, c, {prazos:Object.assign({}, CFG0.prazos, (c||{}).prazos), campanhas:Object.assign({}, (c||{}).campanhas), repBloq:Object.assign({}, (c||{}).repBloq)}); }
+function cfgCompleto(c){ return Object.assign(cfgMesclado(c), {campanhas:Object.assign({}, (c||{}).campanhas), repBloq:Object.assign({}, (c||{}).repBloq)}); }
 
 var G = {versao:0, snaps:{}, pronto:false, lendo:false, deNovo:false, empurrando:false, avisou:0, cfgSnap:undefined};   // cfgSnap: cfg do servidor já visto (null = o servidor ainda não tem)   // compartilhado entre as telas (cada aba do menu monta seu próprio estado)
 // deNovo: pediram uma leitura enquanto outra estava no meio; ela roda logo que a atual terminar

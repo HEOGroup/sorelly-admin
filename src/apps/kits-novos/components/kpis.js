@@ -1,69 +1,103 @@
 // Sorelly Admin · kits novos Curitiba — components/kpis.js
-// RESUMO EM UM BLOCO (Marcus, 05/11/2026): saiu a faixa de números do topo; os mesmos números viraram um bloco de lista (BlocoResumo). Vermelho = atraso, verde = entregue.
+// TOPO DE KITS NOVOS (30/11/2026, pedido do Marcus): operação atual primeiro (A indicadores do mês, C controle por etapa, B programação por dia, D desempenho por representante)
+// e o histórico mensal e anual num bloco recolhido. Todo número vem de domain/indicadores.js (uma definição por indicador). Clicar numa quantidade abre os kits na planilha.
+// Continua sendo BlocoResumo (bloco com lista escrita, exceção aprovada em 02/11/2026): nada de faixa de números.
 import { BlocoResumo } from "@/apps/montagem/components/bloco-resumo";
-import { aberto, atrasado, entregou, mesDe, seguro } from "@/apps/kits-novos/domain/etapas";
-import { MESES, diasEntre } from "@/apps/kits-novos/lib/datas";
+import { controleOperacional, desempenhoPorRep, historicoAno, indicadoresDoMes, programacaoDiaria } from "@/apps/kits-novos/domain/indicadores";
+import { hojeISO } from "@/apps/kits-novos/lib/datas";
 import { N1 } from "@/apps/kits-novos/lib/format";
 import { use } from "@/apps/kits-novos/state/context";
 import { e } from "@/shared/react";
 
-// RESUMO DO MÊS (reorganizado em 24/11/2026, pedido do Marcus: "214 atrasadas está errado"): antes o número de atrasadas somava duas coisas diferentes (kits ANTES da entrega e condicionais que ainda não voltaram).
-// Agora cada uma tem a sua linha: Atrasadas antes da entrega e Condicional atrasada. Todos os números do bloco "Por etapa" fecham com estes.
+// Número clicável: abre os kits dele na planilha (filtro ids; os outros filtros saem para o número bater com o que foi clicado).
+var LIMPA = {busca:"", st:"", reg:"", rep:"", cid:"", mes:"", ent:"", so:"", ano:""};
+function Num(p){
+  var d = use().dispatch, n = p.ids ? p.ids.length : 0;
+  if(!n) return e("span",{className:"tabular-nums"}, String(p.n===undefined ? 0 : p.n));
+  return e("button",{type:"button", title:"Abrir os "+n+" kits na planilha", className:"font-semibold tabular-nums underline decoration-white/40 underline-offset-2", style:p.cor ? {color:p.cor} : undefined,
+    onClick:function(){ d({type:"FILTRO", f:Object.assign({}, LIMPA, {ids:p.ids, idsRot:p.rot || ""})}); d({type:"MODO", modo:"planilha"}); setTimeout(function(){ var el = document.getElementById("kn-lista"); if(el && el.scrollIntoView) el.scrollIntoView({block:"start"}); }, 60); }}, String(n));
+}
+var diaDoMes = function(iso){ var p = String(iso).split("-"); return p[2]+"/"+p[1]; };
+var RUIM = "#F87171", OK = "#4ADE80";
+
+// A · INDICADORES DO MÊS. Definições (iguais em todo o sistema): Cadastros = data do cadastro no mês · Liberados/Solicitados = data da etapa no mês · Entregues = data da ENTREGA no mês (kit que saiu de vez, devolvido, também conta)
+// · Cancelados = data do cancelamento no mês · Em andamento = kits antes da entrega hoje · Conversão = cadastros do mês que já receberam o kit ÷ cadastros do mês
+// · Meta = entregas do mês com cadastro até a entrega dentro da meta ÷ entregas do mês · Mediana = dias do cadastro à entrega nas entregas do mês.
+function KPIsDetalhe(){
+  var s = use().state, ym = hojeISO().slice(0, 7), r = indicadoresDoMes(s.dados, ym, s.cfg), rot = function(t){ return t+" · "+ym.split("-").reverse().join("/"); };
+  var pc = function(v){ return v===null ? "—" : N1(v)+"%"; };
+  return e(BlocoResumo,{t:"Indicadores do mês · "+ym.split("-").reverse().join("/"), azul:true, compacto:true, cab:["Indicador", "Quantidade", "Base"], linhas:[
+    {r:"Cadastros recebidos", v:e(Num,{ids:r.cadastros.ids, n:r.cadastros.n, rot:rot("Cadastros")}), p:"data do cadastro"},
+    {r:"Kits liberados", v:e(Num,{ids:r.liberados.ids, n:r.liberados.n, rot:rot("Liberados")}), p:"data da liberação"},
+    {r:"Kits solicitados", v:e(Num,{ids:r.solicitados.ids, n:r.solicitados.n, rot:rot("Solicitados")}), p:"data da solicitação"},
+    {r:"Kits entregues", v:e(Num,{ids:r.entregues.ids, n:r.entregues.n, cor:OK, rot:rot("Entregues")}), p:"data da entrega"},
+    {r:"Kits cancelados", v:e(Num,{ids:r.cancelados.ids, n:r.cancelados.n, rot:rot("Cancelados")}), p:"data do cancelamento"},
+    {r:"Kits em andamento", v:e(Num,{ids:r.andamento.ids, n:r.andamento.n, rot:"Em andamento"}), p:"antes da entrega, hoje", total:true},
+    {r:"Taxa de conversão", v:pc(r.conversao.pct), p:r.conversao.n+" de "+r.conversao.de+" cadastros"},
+    {r:"Entregas em "+s.cfg.metaDias+" dias", v:pc(r.meta.pct), p:r.meta.dentro+" de "+r.meta.de+(r.meta.semData ? " ("+r.meta.semData+" sem data válida)" : ""), cor:r.meta.pct===null ? undefined : r.meta.pct>=70 ? "ok" : "ruim"},
+    {r:"Mediana do cadastro à entrega", v:r.mediana.dias===null ? "—" : r.mediana.dias+(r.mediana.dias===1 ? " dia" : " dias"), p:"em "+r.mediana.de+(r.mediana.de===1 ? " entrega" : " entregas")}]});
+}
+
+// TOPO (30/11/2026, pedido do Marcus): três tabelas compactas lado a lado, mesma altura: Resumo do mês · Por etapa (com atrasados) · Programação diária (só dias com kits pedidos, dados reais).
+// Conversão, meta e mediana continuam calculadas (KPIsDetalhe, Desempenho e ResumoAno ficam exportados, fora do topo).
 function KPIs(){
-  var s = use().state, ds = s.dados, cfg = s.cfg, mesAtual = MESES[new Date().getMonth()];
-  var abertos = ds.filter(aberto), noMes = ds.filter(function(c){return mesDe(c)===mesAtual;});
-  var entMes = noMes.filter(entregou), cancMes = noMes.filter(function(c){return c.st==="cancelado";});
-  var antes = abertos.filter(function(c){ return c.st!=="entregue"; }), antesAtr = antes.filter(function(c){ return atrasado(c, cfg); }).length;
-  var pendCond = abertos.filter(function(c){ return c.st==="entregue"; }), condAtr = pendCond.filter(function(c){ return atrasado(c, cfg); }).length;
-  var tempos = ds.filter(function(c){return entregou(c) && c.cad && c.ret;}).map(function(c){return diasEntre(c.cad, c.ret);}).filter(function(x){return x>=0;});
-  var dentro = tempos.length ? tempos.filter(function(x){return x<=cfg.metaDias;}).length/tempos.length*100 : 0;
-  return e(BlocoResumo,{t:"Resumo do mês", azul:true, preenche:true, minLinhas:10, compacto:true, cab:["Item", "Quantidade", ""], linhas:[
-    {r:"Entradas no mês", v:String(noMes.length)},
-    {r:"Entregues no mês", v:String(entMes.length)},
-    {r:"Cancelados no mês", v:String(cancMes.length)},
-    {r:"Em andamento", v:String(antes.length), total:true},
-    {r:"Aguardando bipagem", v:String(antes.filter(function(c){ return (c.st==="liberado" || c.st==="solicitado") && !c.ap; }).length)},
-    {r:"Aguardando peça", v:String(antes.filter(seguro).length)},
-    {r:"Atrasadas antes da entrega", v:String(antesAtr), cor:antesAtr>0 ? "ruim" : undefined},
-    {r:"Condicional atrasada", v:String(condAtr), cor:condAtr>0 ? "ruim" : undefined},
-    // como no admin antigo: % das entregas do cadastro à entrega dentro da meta (verde a partir de 70%) e a mediana dos dias
-    {r:"Meta de "+cfg.metaDias+" dias", v:N1(dentro)+"%", cor:dentro>=70 ? "ok" : "ruim"},
-    {r:"Mediana do cadastro à entrega", v:tempos.length ? String(tempos.slice().sort(function(a, b){ return a-b; })[Math.floor((tempos.length-1)/2)])+" dias" : "—"}]});
+  var s = use().state, ym = hojeISO().slice(0, 7), r = indicadoresDoMes(s.dados, ym, s.cfg), rot = function(t){ return t+" · "+ym.split("-").reverse().join("/"); };
+  var n = function(x, t, cor){ return e(Num,{ids:x.ids, n:x.n, cor:cor, rot:rot(t)}); };
+  return e(BlocoResumo,{t:"Resumo do mês · "+ym.split("-").reverse().join("/"), azul:true, minLinhas:7, compacto:true, grade:"grid-cols-[1.6fr_1fr]", negrito:[1], cab:["Indicador", "Kits"], linhas:[
+    {c:["Cadastros", n(r.cadastros, "Cadastros")]}, {c:["Liberados", n(r.liberados, "Liberados")]}, {c:["Solicitados", n(r.solicitados, "Solicitados")]}, {c:["Entregues", n(r.entregues, "Entregues", OK)]}, {c:["Cancelados", n(r.cancelados, "Cancelados")]}]});
 }
 
-// POR ETAPA, em fluxo: 1 Liberado → 2 Solicitado → 3 Bipado → 4 Entregue (a condicional ainda não voltou) → 5 Devolvido; Cancelado e Aguardando peça ficam de lado.
+// C · CONTROLE OPERACIONAL: uma linha por etapa; a soma das linhas (mais Aguardando peça) é o Total em aberto e os atrasados somam igual.
 function PorEtapa(){
-  var s = use().state, ds = s.dados, cfg = s.cfg, mesAtual = MESES[new Date().getMonth()];
-  var linhaDe = function(rot, cs){ var at = cs.filter(function(c){ return atrasado(c, cfg); }).length; return {r:rot, v:String(cs.length), p:String(at), pcor:at>0 ? "ruim" : undefined, n:cs.length, at:at}; };
-  var daEtapa = function(k){ return ds.filter(function(c){ return c.st===k && !seguro(c); }); };
-  var prazo = function(k){ return cfg.prazos[k] ? " · prazo "+cfg.prazos[k]+(cfg.prazos[k]>1 ? " dias" : " dia") : ""; };
-  var l1 = linhaDe("1 · Liberado"+prazo("liberado"), daEtapa("liberado")), l2 = linhaDe("2 · Solicitado"+prazo("solicitado"), daEtapa("solicitado")), l3 = linhaDe("3 · Bipado"+prazo("bipado"), daEtapa("bipado"));
-  var sub = {r:"Antes da entrega", v:String(l1.n+l2.n+l3.n), p:String(l1.at+l2.at+l3.at), pcor:l1.at+l2.at+l3.at>0 ? "ruim" : undefined, total:true};
-  var l4 = linhaDe("4 · Entregue"+prazo("entregue"), daEtapa("entregue"));
-  var dev = ds.filter(function(c){ return c.st==="devolvido" && mesDe(c)===mesAtual; }), canc = ds.filter(function(c){ return c.st==="cancelado" && mesDe(c)===mesAtual; }), esp = ds.filter(seguro);
-  var abertos = ds.filter(aberto), atTot = abertos.filter(function(c){ return atrasado(c, cfg); }).length;
-  var linhas = [l1, l2, l3, sub, l4,
-    {r:"5 · Devolvido no mês", v:String(dev.length), p:"—"}, {r:"Cancelado no mês", v:String(canc.length), p:"—"}, {r:"Aguardando peça", v:String(esp.length), p:"—"},
-    {r:"Total em aberto", v:String(abertos.length), p:String(atTot), pcor:atTot>0 ? "ruim" : undefined, total:true}];
-  return e(BlocoResumo,{t:"Por etapa", azul:true, preenche:true, minLinhas:10, compacto:true, cab:["Etapa", "Cartões", "Atrasados"], linhas:linhas});
+  var s = use().state, c = controleOperacional(s.dados, s.cfg);
+  var linhas = c.linhas.map(function(l){ return {c:[l.nome, e(Num,{ids:l.ids, n:l.n, rot:l.nome}), e(Num,{ids:l.idsAt, n:l.at, cor:RUIM, rot:l.nome+" atrasados"})]}; });
+  linhas.push({c:["Aguardando peça", e(Num,{ids:c.parados.ids, n:c.parados.n, rot:"Aguardando peça"}), "—"]});
+  linhas.push({c:["Total em aberto", String(c.total.n), e("span",{style:{color:c.total.at ? RUIM : undefined}}, String(c.total.at))], total:true});
+  linhas.push({c:["Entregue · só a condicional", e(Num,{ids:c.condicional.ids, n:c.condicional.n, rot:"Entregues com condicional pendente"}), e(Num,{ids:c.condicional.idsAt, n:c.condicional.at, cor:RUIM, rot:"Condicional atrasada"})]});
+  return e(BlocoResumo,{t:"Kits por etapa", azul:true, minLinhas:7, compacto:true, grade:"grid-cols-[1.6fr_.8fr_.9fr]", negrito:[1], cab:["Etapa", "Kits", "Atrasados"], linhas:linhas});
 }
 
-// RESUMO DO ANO (24/11/2026, pedido do Marcus): mês a mês, quantos kits novos entraram (data do cadastro) e quantos foram entregues (data da entrega) no ano escolhido na barra da tabela (Ano).
+// B · PROGRAMAÇÃO POR DIA. Dia = "Retirada na empresa" (o dia para o qual o kit foi pedido); "Registrados" = pedidos lançados naquele dia (data da solicitação).
+// Atrasado = ainda não entregue e o dia já passou. Kit sem dia legível na retirada aparece na linha "Sem dia de retirada" (não é chutado).
+function somaDias(iso, n){ var t = new Date(iso+"T12:00:00Z"); t.setUTCDate(t.getUTCDate()+n); return t.toISOString().slice(0, 10); }
+function faixa(per, hoje, cd, ca){
+  var y = +hoje.slice(0, 4), m = +hoje.slice(5, 7), fim = function(yy, mm){ return new Date(Date.UTC(yy, mm, 0)).toISOString().slice(0, 10); }, pad = function(n){ return String(n).padStart(2, "0"); };
+  if(per==="semana"){ var dw = new Date(hoje+"T12:00:00Z").getUTCDay(), seg = somaDias(hoje, dw===0 ? -6 : 1-dw); return [seg, somaDias(seg, 6)]; }
+  if(per==="proximos") return [hoje, somaDias(hoje, 14)];
+  if(per==="mes") return [y+"-"+pad(m)+"-01", fim(y, m)];
+  if(per==="anterior"){ var yy = m===1 ? y-1 : y, mm = m===1 ? 12 : m-1; return [yy+"-"+pad(mm)+"-01", fim(yy, mm)]; }
+  if(per==="custom") return [cd || hoje, ca || cd || hoje];
+  return [somaDias(hoje, -3), somaDias(hoje, 7)];
+}
+function Programacao(){
+  var s = use().state, hoje = hojeISO(), f = faixa("recente", hoje), prog = programacaoDiaria(s.dados, f[0], f[1], hoje);
+  // só os dias que têm kits pedidos (nenhuma data inventada); kit sem dia legível fica numa linha à parte
+  var linhas = prog.linhas.filter(function(l){ return l.pedidos.length; }).map(function(l){ return {c:[diaDoMes(l.dia)+(l.dia===hoje ? " (hoje)" : ""), e(Num,{ids:l.pedidos, n:l.pedidos.length, rot:"Pedidos para "+diaDoMes(l.dia)})]}; });
+  if(prog.semDia.length) linhas.push({c:["Sem dia de retirada", e(Num,{ids:prog.semDia, n:prog.semDia.length, rot:"Sem dia de retirada"})], total:true});
+  if(!linhas.length) linhas.push({c:["Nenhum kit pedido", "—"]});
+  return e(BlocoResumo,{t:"Programação diária · "+diaDoMes(f[0])+" a "+diaDoMes(f[1]), azul:true, minLinhas:7, compacto:true, grade:"grid-cols-[1.6fr_1fr]", negrito:[1], cab:["Dia da retirada", "Kits solicitados"], linhas:linhas});
+}
+
+// D · DESEMPENHO POR REPRESENTANTE: só kits direcionados (a Sorelly fica de fora). Tempo = mediana de dias da solicitação à entrega, só com 3 ou mais entregas.
+function Desempenho(){
+  var s = use().state, ps = desempenhoPorRep(s.dados, s.cfg), pc = function(v){ return v===null ? "—" : N1(v)+"%"; };
+  var linhas = ps.map(function(p){ var r = p.rep;
+    return {c:[r, e(Num,{ids:p.dir, n:p.dir.length, rot:r+" · direcionados"}), e(Num,{ids:p.aguardando, n:p.aguardando.length, rot:r+" · aguardando contato"}), e(Num,{ids:p.agendados, n:p.agendados.length, rot:r+" · agendados"}), e(Num,{ids:p.entregues, n:p.entregues.length, cor:OK, rot:r+" · entregues"}), e(Num,{ids:p.recusados, n:p.recusados.length, rot:r+" · recusados"}), e(Num,{ids:p.atrasados, n:p.atrasados.length, cor:RUIM, rot:r+" · atrasados"}), pc(p.conv), p.tempo===null ? "dados insuficientes" : p.tempo+" dias"]}; });
+  return e(BlocoResumo,{t:"Desempenho por representante", azul:true, compacto:true, grade:"grid-cols-[1.4fr_repeat(6,.8fr)_.8fr_1.2fr]", negrito:[1], alturaMax:260, cab:["Representante", "Direcionados", "Aguardando contato", "Agendados", "Entregues", "Recusados", "Atrasados", "Conversão", "Tempo de atendimento"], linhas:linhas});
+}
+
+// E · HISTÓRICO MENSAL E ANUAL (secundário, recolhido): mês a mês, entradas pela data do cadastro e entregas pela data da entrega.
 var MES_LONGO = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 function ResumoAno(p){
-  var s = use().state, ano = String(p.ano), hoje = new Date(), ate = String(hoje.getFullYear())===ano ? hoje.getMonth() : 11;
-  var ent = [], saiu = [], canc = 0, i;
-  for(i = 0; i<12; i++){ ent.push(0); saiu.push(0); }
-  s.dados.forEach(function(c){
-    if(c.cad && c.cad.slice(0, 4)===ano) ent[+c.cad.split("-")[1]-1]++;
-    if(entregou(c) && c.ret && c.ret.slice(0, 4)===ano) saiu[+c.ret.split("-")[1]-1]++;
-    if(c.st==="cancelado" && c.cad && c.cad.slice(0, 4)===ano) canc++;
-  });
-  var te = 0, ts = 0, linhas = [], dia = function(m){ return m<=ate ? [MES_LONGO[m], String(ent[m]), String(saiu[m])] : [MES_LONGO[m], "—", "—"]; };
-  for(i = 0; i<=ate; i++){ te += ent[i]; ts += saiu[i]; }
-  for(i = 0; i<6; i++) linhas.push({r:MES_LONGO[i], c:dia(i).concat(dia(i+6))});   // duas metades lado a lado: o bloco fica baixo, do tamanho dos outros dois
-  linhas.push({r:"Total", c:["Total de "+ano, String(te), String(ts), "Cancelados no ano", String(canc), "—"], total:true});
-  return e(BlocoResumo,{t:"Resumo de "+ano, azul:true, preenche:true, minLinhas:10, compacto:true, grade:"grid-cols-[1.5fr_1fr_1fr_1.5fr_1fr_1fr]", negrito:[1, 4], cab:["Mês", "Entradas", "Entregues", "Mês", "Entradas", "Entregues"], linhas:linhas});
+  var s = use().state, ano = String(p.ano), hoje = new Date(), ate = String(hoje.getFullYear())===ano ? hoje.getMonth() : 11, h = historicoAno(s.dados, ano), i;
+  var te = 0, ts = 0, tc = 0, linhas = [], dia = function(m){ return m<=ate ? [MES_LONGO[m], String(h.ent[m]), String(h.saiu[m])] : [MES_LONGO[m], "—", "—"]; };
+  for(i = 0; i<=ate; i++){ te += h.ent[i]; ts += h.saiu[i]; tc += h.canc[i]; }
+  for(i = 0; i<6; i++) linhas.push({r:MES_LONGO[i], c:dia(i).concat(dia(i+6))});
+  linhas.push({r:"Total", c:["Total de "+ano, String(te), String(ts), "Cancelados no ano", String(tc), "—"], total:true});
+  return e(BlocoResumo,{t:"Histórico de "+ano, azul:true, compacto:true, grade:"grid-cols-[1.5fr_1fr_1fr_1.5fr_1fr_1fr]", negrito:[1, 4], cab:["Mês", "Entradas", "Entregues", "Mês", "Entradas", "Entregues"], linhas:linhas});
+}
+function TopoOperacional(){
+  return e("div",{className:"grid grid-cols-1 items-stretch gap-0 md:grid-cols-3 [&>section]:h-full"}, e(KPIs), e(PorEtapa), e(Programacao));
 }
 
-export { KPIs, PorEtapa, ResumoAno };
+export { KPIs, KPIsDetalhe, PorEtapa, ResumoAno, Programacao, Desempenho, TopoOperacional };

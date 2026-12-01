@@ -2,7 +2,7 @@
 // Listagem dos kits novos entregues, do mais recente para o mais antigo (padrão do Financeiro: faixa de totais + tabela de linhas de 32 px).
 import { BlocoResumo } from "@/apps/montagem/components/bloco-resumo";
 import { TabelaP, Td, Tr } from "@/apps/montagem/components/padrao-fin";
-import { atrasado, diasNaEtapa, entregou } from "@/apps/kits-novos/domain/etapas";
+import { condicionalAtrasada, diasNaEtapa, entregou } from "@/apps/kits-novos/domain/etapas";
 import { dataBR, diasEntre, tsDe } from "@/apps/kits-novos/lib/datas";
 import { N1 } from "@/apps/kits-novos/lib/format";
 import { use } from "@/apps/kits-novos/state/context";
@@ -22,7 +22,7 @@ function Entregues(p){
         return e(Tr,{key:c.id, onClick:function(){ d({type:"DIALOGO", d:{tipo:"detalhe", id:c.id}}); }},
           e(Td,{forte:true}, c.nome), e(Td,{cor:c.rep ? "" : "text-warning"}, c.rep || "sem representante"), e(Td,null, c.bai || "—"), e(Td,null, c.cid || "—"), e(Td,null, c.prof || "—"),
           e(Td,{n:true}, dataBR(c.cad).slice(0, 5)), e(Td,{n:true}, dataBR(c.ret).slice(0, 5)), e(Td,{n:true, cor:n!=null && n<=s.cfg.metaDias ? "text-success" : "text-warning"}, n==null ? "—" : String(n)),
-          e(Td,{cor:c.st==="devolvido" ? "text-success" : atrasado(c, s.cfg) ? "text-destructive" : ""}, c.st==="devolvido" ? "Devolvida em "+dataBR(c.dev).slice(0, 5) : "Pendente há "+diasNaEtapa(c)+(diasNaEtapa(c)===1 ? " dia" : " dias")));
+          e(Td,{cor:c.st==="devolvido" ? "text-success" : condicionalAtrasada(c, s.cfg) ? "text-destructive" : ""}, c.st==="devolvido" ? "Devolvida em "+dataBR(c.dev).slice(0, 5) : "Pendente há "+diasNaEtapa(c)+(diasNaEtapa(c)===1 ? " dia" : " dias")));
       })),
     cs.length>lim && e("button",{type:"button", onClick:function(){ vm[1](lim+200); }, className:"mx-auto h-8 rounded-md border border-border px-4 text-[13px] hover:bg-white/10"}, "Ver mais "+Math.min(200, cs.length-lim)));
 }

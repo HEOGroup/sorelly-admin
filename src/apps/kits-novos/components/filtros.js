@@ -1,7 +1,7 @@
 // Sorelly Admin · kits novos Curitiba — components/filtros.js
 // Bloco "Filtros" no topo, no padrão do Financeiro: grade de 4 colunas iguais, controles de 32 px, rótulo em cima.
 import { Botao, CAMPO, Rotulo } from "@/apps/montagem/components/padrao-fin";
-import { aberto, atrasado, mesDe, seguro } from "@/apps/kits-novos/domain/etapas";
+import { atrasado, emCurso, mesDe, seguro } from "@/apps/kits-novos/domain/etapas";
 import { MESES } from "@/apps/kits-novos/lib/datas";
 import { use } from "@/apps/kits-novos/state/context";
 import { e } from "@/shared/react";
@@ -15,11 +15,12 @@ function regiaoDe(c){ return c.reg || REGIOES[0]; }
 var semAc = function(t){ return String(t||"").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); };
 function filtrar(s){ var f = s.filtro, b = semAc(f.busca);
   return s.dados.filter(function(c){
+    if(f.ids && f.ids.indexOf(String(c.id))<0) return false;   // aberto pelo resumo do topo (clique numa quantidade)
     if(b && semAc(c.nome+" "+c.bai+" "+c.cid+" "+(c.prof||"")+" "+c.rep+" "+(c.tel||"")).indexOf(b)<0) return false;
     if(f.st==="aguardando"){ if(!seguro(c)) return false; } else if(f.st && (c.st!==f.st || seguro(c))) return false; if(f.reg && regiaoDe(c)!==f.reg) return false; if(f.rep && c.rep!==f.rep) return false; if(f.cid && c.cid!==f.cid) return false;
     if(f.ano && anoDe(c)!==String(f.ano)) return false;
     if(f.mes && mesDe(c)!==f.mes) return false; if(f.ent && c.ent!==f.ent) return false;
-    if(f.so==="atrasadas" && !atrasado(c, s.cfg)) return false; if(f.so==="aguardando" && !seguro(c)) return false; if(f.so==="abertos" && !aberto(c)) return false;
+    if(f.so==="atrasadas" && !atrasado(c, s.cfg)) return false; if(f.so==="aguardando" && !seguro(c)) return false; if(f.so==="abertos" && !emCurso(c)) return false;
     return true; }); }
 
 var LIMPO = {busca:"", st:"", reg:"", rep:"", cid:"", mes:"", ent:"", so:""};

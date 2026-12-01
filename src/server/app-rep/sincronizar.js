@@ -17,6 +17,14 @@ import { MAX_LISTAGEM, PRAZO_PEDIDO_HORAS, capacidade, horasAteRetirada, montarK
 import { PERFIS0 } from "../../apps/kits-novos/domain/regioes-rep.js";
 import { enderecoDe, foneContato, primeiroNome, trabalhoDe } from "../../apps/kits-novos/domain/padroniza.js";
 
+// Código da representante do kit: o código gravado no kit (repCod) vale mais; sem ele, só o nome que bate com UMA representante. Nome ambíguo = sem código e aviso claro.
+export function repCodDe(item, reps) {
+  if (item.repCod) { const c = reps.valido(item.repCod); return c ? { cod: c } : { erro: `código "${item.repCod}" não é de uma representante ativa no Agendamento` }; }
+  if (!item.rep) return {};
+  const cod = reps.get(sem(item.rep));
+  if (cod) return { cod };
+  return { erro: reps.ambiguo(item.rep) ? `representante "${item.rep}" é ambígua (há mais de uma ativa com esse nome): direcione de novo escolhendo o nome completo` : `representante "${item.rep}" sem código no Agendamento (Configurador)` };
+}
 const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const hash = (t) => { let h = 7; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) % 1000003; return String(h); };
 const texto = (v, max) => (v == null ? null : String(v).trim().slice(0, max) || null);
@@ -30,6 +38,14 @@ function codigosDasReps(ag) {
   ativos.forEach((r) => [r.nome].concat(r.apelidos || []).forEach((n) => { if (n) porNome.set(sem(n), String(r.codigo)); }));
   const cache = new Map();
   return {
+    // 30/11/2026: o kit guarda o CÓDIGO da representante (repCod); o nome é só para mostrar. valido() confere o código no Agendamento (ativas).
+    valido(cod) { const c = String(cod || "").trim(); return c && ativos.some((r) => String(r.codigo) === c) ? c : undefined; },
+    // nome de quadro que bate com mais de uma ativa pelo primeiro nome (Jessica, Leticia): nunca recebe código sozinho
+    ambiguo(nomeQuadro) {
+      const n = sem(nomeQuadro); if (!n || porNome.has(n)) return false;
+      const primeiro = n.split(" ")[0];
+      return ativos.filter((r) => sem(r.nome).split(" ")[0] === primeiro).length > 1 && this.get(nomeQuadro) === undefined;
+    },
     get(nomeQuadro) {
       const n = sem(nomeQuadro);
       if (!n) return undefined;
@@ -53,6 +69,11 @@ function codigosDasReps(ag) {
 }
 // Endereço da casa que veio do cadastro da DevMaster (dm), se o kit não tem o campo end (Marcus, 26/11/2026: o endereço da casa também vai para o app)
 function casaDevMaster(d) { const m = (d && d.dm) || {}; return [enderecoDe(m.end), m.bai, m.cep ? String(m.cep).replace(/^(d{5})(d{3})$/, "$1-$2") : ""].filter(Boolean).join(" · "); }
+// Observação da Michele que ajuda a representante (sem as marcas internas: expositor já vai no tipo do kit; "falta ligar/CRM" é da Michele)
+export function obsOperacional(d) {
+  const partes = String((d && d.obs) || "").split("|").map((x) => x.trim()).filter((x) => x && !/falta ligar|expositor|crm/i.test(x));
+  return partes.length ? "Obs.: " + partes.join(" · ") : "";
+}
 // corpo do PUT /admin/kits-novos/:externalId (validação do backend: kits-novos.validation.ts)
 export function payloadKit(item, dados, repCod) {
   const d = dados || {};
@@ -68,7 +89,7 @@ export function payloadKit(item, dados, repCod) {
     cidade: texto(item.cidade || d.cid, 255) || "Curitiba", bairro: texto(item.bairro || d.bai, 255),
     tipoKit: (prata ? "Kit Prata" : "Kit Misto") + (item.expositor || /EXPOSITOR/i.test(String(d.obs || "")) ? " + expositor" : ""), valor: r2(item.valor || d.val || 0),
     profissao: texto(tr.prof, 255), enderecoResidencial: texto(d.end || d.endereco || item.endereco || casaDevMaster(d), 500),
-    enderecoTrabalho: texto([tr.local, tr.end].filter(Boolean).join(" · "), 500), disponibilidade: texto(d.disp || item.disp, 500),
+    enderecoTrabalho: texto([tr.local, tr.end].filter(Boolean).join(" · "), 500), disponibilidade: texto([d.disp || item.disp, obsOperacional(d)].filter(Boolean).join(" · "), 500),
     contatos: refs,
   };
 }
@@ -79,7 +100,7 @@ async function enviarKitsNovos(r) {
   for (const [chave, item] of Object.entries(kn)) {
     if (!chave.startsWith("k_") || !item || !item.id || !String(item.id).startsWith("KN")) continue;
     const id = String(item.id), st = ks["ks_" + id];
-    const repCod = item.status === "direcionada" && item.rep ? reps.get(sem(item.rep)) : null;
+    const ehDirecionada = item.status === "direcionada" && (item.rep || item.repCod), rc = ehDirecionada ? repCodDe(item, reps) : {}, repCod = rc.cod || null;
     try {
       if (repCod) {
         const p = payloadKit(item, dados["r_" + id.slice(2)], repCod), h = hash(JSON.stringify(p));
@@ -88,16 +109,74 @@ async function enviarKitsNovos(r) {
         if (!res.ok) { r.erros.push(`kit ${id}: ${res.erro}`); continue; }
         await gravarItens("rpo", { ["ks_" + id]: { repCod, rep: item.rep, hash: h, enviadoEm: new Date().toISOString(), retirado: false } }, "app", "sincronizar");
         r.enviados++;
+        await marcarAtend(id, "recebido", !!(st && st.repCod && st.repCod !== repCod)).catch(() => {});   // redirecionado para outra representante: o atendimento recomeça em Recebido
       } else if (st && !st.retirado && (!item.rep || !["direcionada", "na listagem"].includes(item.status))) {   // voltou para a Michele, entregue, cancelado ou excluído no quadro
         const res = await chamarApp("DELETE", "/admin/kits-novos/" + encodeURIComponent(id));
         if (!res.ok && res.status !== 404) { r.erros.push(`retirar ${id}: ${res.erro}`); continue; }
         await gravarItens("rpo", { ["ks_" + id]: Object.assign({}, st, { retirado: true, retiradoEm: new Date().toISOString() }) }, "app", "sincronizar");
         r.retirados++;
-      } else if (item.rep && item.status === "direcionada" && !repCod) {
-        r.erros.push(`kit ${id}: representante "${item.rep}" sem código no Agendamento (Configurador)`);
+      } else if (ehDirecionada && !repCod) {
+        r.erros.push(`kit ${id}: ${rc.erro}`);
       }
     } catch (e) { r.erros.push(`kit ${id}: ${e.message}`); }
   }
+}
+
+// Muda UM kit no quadro (kndados, chave r_<id>) com a mesma trava de gravação da resposta do app. fn(kit) devolve o kit novo, ou null se não há o que mudar.
+async function patchKit(idSemKN, fn) {
+  const chave = "r_" + idSemKN, kn = await lerModulo("kndados"), novo = fn(kn[chave]);
+  if (!novo) return false;
+  await gravarModuloSeguro("kndados", { [chave]: novo }, "chaves", "app-rep", (guardado) => { const n = fn(guardado[chave]); return n ? Object.assign({}, guardado, { [chave]: n }) : guardado; });
+  return true;
+}
+const semKN = (id) => String(id || "").replace(/^KN/, "");
+const valido = (k) => !!k && !!k.id && !k.excluido;
+// STATUS DE ATENDIMENTO (30/11/2026): campo atend = {st, em}, SEPARADO da etapa (st: liberado, solicitado, bipado, entregue) e da preparação do kit (status do kit na listagem).
+// Valores que o app já dá hoje: recebido (enviado ao app), agendado, reagendado, recusado, entregue. "Aguardando contato" = recebido sem resposta (derivado na tela).
+// "Contato realizado" e "Não atendeu" dependem do backend do app (hoje só devolve agendado e recusado): ficam pendentes, não são inventados aqui.
+async function marcarAtend(id, st, sobrescreve) {
+  const em = new Date().toISOString();
+  return patchKit(semKN(id), (k) => (!valido(k) || (k.atend && (!sobrescreve || k.atend.st === st)) ? null : Object.assign({}, k, { atend: { st, em } })));
+}
+async function marcarDivergencia(id, texto) {
+  return patchKit(semKN(id), (k) => (!valido(k) || k.divergencia === texto ? null : Object.assign({}, k, { divergencia: texto, hist: (k.hist || []).concat([{ em: Date.now(), quem: "App da representante", txt: texto }]) })));
+}
+
+// DECISÃO PURA da resposta do app (testável sem banco): devolve {novo, listagem, atend} ou null. listagem: "incluir" (1ª vez), "mover" (reagendou), "remover" (recusou com o kit já na listagem).
+export function decidirResposta(item, resp) {
+  const ag = { data: resp.agendadoPara || null, periodo: resp.periodo || null, em: resp.respondidoEm };
+  if (resp.status === "agendado") {
+    if (item.status === "direcionada") return { novo: Object.assign({}, item, { agendamentoApp: ag }), listagem: ag.data ? "incluir" : null, atend: "agendado" };
+    if (item.status === "na listagem") {
+      const a = item.agendamentoApp || {};
+      if (a.data === ag.data && (a.periodo || null) === ag.periodo) return null;   // mesma resposta de novo: nada a fazer (sem duplicar)
+      return { novo: Object.assign({}, item, { agendamentoApp: ag, reagendamentos: (item.reagendamentos || 0) + 1 }), listagem: ag.data ? "mover" : null, atend: "reagendado" };
+    }
+    return null;
+  }
+  if (resp.status === "recusado" && (item.status === "direcionada" || item.status === "na listagem")) {
+    const iso = String(resp.respondidoEm || "").slice(0, 10), data = iso.split("-").reverse().slice(0, 2).join("/");
+    const rec = { rep: item.rep, rev: item.nome, data, iso, motivo: resp.motivo || "Recusou pelo app" };
+    const novo = Object.assign({}, item, { status: "aguardando", rep: null, repCod: null, agendamentoApp: null, lid: null, kitId: null, recusadaPor: (item.recusadaPor || []).concat([item.rep]), recusasApp: (item.recusasApp || []).concat([rec]) });
+    return { novo, listagem: item.status === "na listagem" ? "remover" : null, atend: "recusado" };
+  }
+  return null;
+}
+// DECISÃO PURA da entrega: só vale com a entrega ASSINADA (kitNovoEntregue). Bipado, pronto ou retirado NÃO é entrega.
+export function entregaConfirmada(kitMontagem) { return !!kitMontagem && !!kitMontagem.origemNova && !!kitMontagem.kitNovoEntregue; }
+
+// reagendou ou recusou depois de agendar: mexe no kit da listagem só se ele ainda não foi montado (status pendente); senão devolve o motivo para a Michele resolver
+async function ajustarListagem(acao, item, resp) {
+  return emTransacao("rpo", async (cli) => {
+    const rpo = await lerPrefixosCli(cli, "rpo", ["l_", "lx_", "k_", "kx_", "ke_"]), kits = montarKits(rpo), k = kits.find((x) => x.id === item.kitId);
+    if (!k) return { ok: false, motivo: "o kit não está mais na listagem da representante" };
+    if (k.status !== "pendente") return { ok: false, motivo: "o kit já está em preparação (" + k.status + "): ajustar à mão na Montagem" };
+    if (acao === "remover") { await gravarItens("rpo", { ["kx_" + k.id]: { _apagado: true, em: new Date().toISOString(), motivo: "recusa pelo app" } }, "app", "sincronizar", cli); return { ok: true }; }
+    const l = montarListagens(rpo).filter((x) => String(x.repCod) === String(resp.representanteCod) && !x.fechada && x.data === resp.agendadoPara).find((x) => kits.filter((q) => q.lid === x.id).length < capacidade(x));
+    if (!l) return { ok: false, motivo: "não há listagem aberta com vaga em " + String(resp.agendadoPara).split("-").reverse().slice(0, 2).join("/") + ": criar a listagem ou ajustar à mão" };
+    if (l.id !== k.lid) await gravarItens("rpo", { ["kx_" + k.id]: Object.assign({}, rpo["kx_" + k.id] || {}, { lid: l.id, atrasado: horasAteRetirada(l) < PRAZO_PEDIDO_HORAS, periodoAtend: resp.periodo || null }) }, "app", "sincronizar", cli);
+    return { ok: true, lid: l.id };
+  });
 }
 
 // agendou: põe o kit novo na listagem aberta da representante naquele dia (se houver e couber)
@@ -133,10 +212,12 @@ async function respostaNoKit(resp, item) {
     if (k.app && k.app.em === quando && k.app.tipo === resp.status) return null;   // já gravada
     const n = Object.assign({}, k, { app });
     if (resp.status === "agendado") {
-      n.agDia = app.data; n.agPer = app.periodo;
-      n.hist = (k.hist || []).concat([{ em: Date.now(), quem: "App da representante", txt: item.rep + " agendou pelo app" + (app.data ? " para " + app.data.split("-").reverse().join("/") : "") + (app.periodo ? " (" + app.periodo + ")" : "") }]);
+      const reag = !!(k.app && k.app.tipo === "agendado" && (k.app.data !== app.data || k.app.periodo !== app.periodo));
+      n.agDia = app.data; n.agPer = app.periodo; n.atend = { st: reag ? "reagendado" : "agendado", em: quando }; n.divergencia = null;
+      n.hist = (k.hist || []).concat([{ em: Date.now(), quem: "App da representante", txt: item.rep + (reag ? " reagendou pelo app" : " agendou pelo app") + (app.data ? " para " + app.data.split("-").reverse().join("/") : "") + (app.periodo ? " (" + app.periodo + ")" : "") }]);
     } else if (resp.status === "recusado") {
-      if (k.rep && sem(k.rep) === sem(item.rep)) n.rep = "";
+      if (k.rep && sem(k.rep) === sem(item.rep)) { n.rep = ""; n.repCod = null; }
+      n.atend = { st: "recusado", em: quando }; n.divergencia = null;
       n.recs = (k.recs || []).concat([{ rep: item.rep, iso: quando.slice(0, 10), motivo: app.motivo || "Recusou pelo app", via: "app" }]);
       n.hist = (k.hist || []).concat([{ em: Date.now(), quem: "App da representante", txt: item.rep + " recusou pelo app: " + (app.motivo || "sem motivo") }]);
     } else return null;
@@ -163,23 +244,40 @@ async function puxarRespostas(r) {
   for (const resp of lista) {
     if (!maior || String(resp.respondidoEm) > maior) maior = resp.respondidoEm;
     const item = kn["k_" + resp.externalId];
-    if (!item || !item.rep || reps.get(sem(item.rep)) !== String(resp.representanteCod)) continue;   // kit já é de outra representante: ignora
+    if (!item || (!item.rep && !item.repCod) || repCodDe(item, reps).cod !== String(resp.representanteCod)) continue;   // kit já é de outra representante (redirecionado) ou já voltou: ignora
     try {
-      let novo = null;
-      if (resp.status === "agendado") {
-        const ag2 = { data: resp.agendadoPara || null, periodo: resp.periodo || null, em: resp.respondidoEm };
-        const inc = item.status === "direcionada" && ag2.data ? await incluirNaListagem(item, resp, item.rep) : null;
-        novo = Object.assign({}, item, { agendamentoApp: ag2 }, inc ? { status: "na listagem", lid: inc.lid, kitId: inc.kitId } : {});
-      } else if (resp.status === "recusado" && item.status === "direcionada") {
-        const iso = String(resp.respondidoEm || "").slice(0, 10), data = iso.split("-").reverse().slice(0, 2).join("/");
-        const rec = { rep: item.rep, rev: item.nome, data, iso, motivo: resp.motivo || "Recusou pelo app" };
-        novo = Object.assign({}, item, { status: "aguardando", rep: null, agendamentoApp: null, recusadaPor: (item.recusadaPor || []).concat([item.rep]), recusasApp: (item.recusasApp || []).concat([rec]) });
+      const dec = decidirResposta(item, resp);
+      if (!dec) continue;
+      let lis = null, novo = dec.novo;
+      if (dec.listagem === "incluir") { lis = await incluirNaListagem(item, resp, item.rep); if (lis) novo = Object.assign({}, novo, { status: "na listagem", lid: lis.lid, kitId: lis.kitId }); }
+      else if (dec.listagem) lis = await ajustarListagem(dec.listagem, item, resp);
+      if (dec.listagem && dec.listagem !== "incluir" && lis && !lis.ok) {   // não deu para mexer na listagem: o kit fica como está e a Michele vê o motivo no kit
+        const texto = (dec.atend === "recusado" ? "Recusou pelo app, mas " : "Reagendou pelo app, mas ") + lis.motivo;
+        await marcarDivergencia(item.id, texto); r.erros.push("resposta " + resp.externalId + ": " + texto); continue;
       }
-      if (novo) { await gravarModulo("kn", { ["k_" + item.id]: novo }, "app-rep"); r.respostas++; }
-      if (novo) await respostaNoKit(resp, item).catch((e) => r.erros.push(`resposta no kit ${resp.externalId}: ${e.message}`));
-    } catch (e) { r.erros.push(`resposta ${resp.externalId}: ${e.message}`); }
+      await gravarModulo("kn", { ["k_" + item.id]: novo }, "app-rep"); r.respostas++;
+      await respostaNoKit(resp, item).catch((e) => r.erros.push("resposta no kit " + resp.externalId + ": " + e.message));
+    } catch (e) { r.erros.push("resposta " + resp.externalId + ": " + e.message); }
   }
   if (maior && maior !== cursor) await gravarItens("rpo", { ks_cursor: { desde: maior, em: new Date().toISOString() } }, "app", "sincronizar");
+}
+
+// ENTREGA (30/11/2026): o kit novo só vira Entregue em Kits novos quando a representante entregou e a revendedora ASSINOU (kitNovoEntregue no kit da listagem).
+// Bipado, pronto para retirar ou retirado NÃO são entrega. Atualiza o quadro (etapa Entregue + data) e o kn (sai do app da representante). Não repete: kit já entregue é ignorado.
+async function confirmarEntregas(r) {
+  const rpo = await lerPrefixos("rpo", ["k_", "kx_", "ke_"]), entregues = montarKits(rpo).filter(entregaConfirmada);
+  if (!entregues.length) return;
+  const kn = await lerModulo("kn");
+  for (const k of entregues) {
+    const id = String(k.origemNova), dia = new Date(Date.parse((k.kitNovoEntregue && k.kitNovoEntregue.em) || k.criadoEm || new Date()) - 3 * 3600000).toISOString().slice(0, 10);
+    try {
+      const mudou = await patchKit(semKN(id), (c) => (!valido(c) || c.st === "entregue" || c.st === "devolvido" || c.st === "cancelado" ? null
+        : Object.assign({}, c, { st: "entregue", ret: dia, ap: false, apEm: null, atend: { st: "entregue", em: new Date().toISOString() }, hist: (c.hist || []).concat([{ em: Date.now(), quem: "App da representante", txt: "Entrega confirmada e assinada pela representante" }]) })));
+      const item = kn["k_" + id];
+      if (item && item.status !== "entregue") await gravarModulo("kn", { ["k_" + id]: Object.assign({}, item, { status: "entregue" }) }, "app-rep");
+      if (mudou) r.entregues = (r.entregues || 0) + 1;
+    } catch (e) { r.erros.push("entrega " + id + ": " + e.message); }
+  }
 }
 
 async function avisarProntos(r) {

@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.319", data:"2026-12-01", titulo:"Kits novos: kit entregue sai do em aberto, prazo de Liberado em 2 dias e conciliação dos kits", itens:[
+  {tipo:"melhoria", area:"Cadastro de revendedoras → Kits novos", txt:"Kit já entregue não conta mais como pendente nem atrasado; a condicional aparece à parte em Kits por etapa. Prazo de Liberado passa a 2 dias (o valor antigo salvo no servidor não sobrescreve). Ao voltar uma etapa, o kit perde a data de entrega antiga. Código único da representante na sincronização com o admin das representantes."}]},
  {v:"0.21.318", data:"2026-12-01", titulo:"Faturamento diário: Carregar e a realizar sincronizados", itens:[
   {tipo:"correção", area:"Financeiro › Faturamento", txt:"As chaves restanteDia, carregarDia e carregarInicio do módulo fd passam a ir e voltar do servidor. O histórico diário (Carregar, a realizar e início do mês) fica igual em todos os computadores."}]},
  {v:"0.21.317", data:"2026-12-01", titulo:"Pasta oficial da porta 3000 e atualização automática", itens:[
