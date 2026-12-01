@@ -169,6 +169,7 @@ function AppRepresentante(p){
   useEffect(function(){ if(!pagAberto) return; var fora = function(ev){ var t0 = ev.target; if(!(t0 && t0.closest && t0.closest("[data-pagaberto]"))) setPagAberto(""); }; document.addEventListener("pointerdown", fora); return function(){ document.removeEventListener("pointerdown", fora); }; }, [pagAberto]);
   var cobS = useState(""), cobAberta = cobS[0], setCobAberta = cobS[1];   // detalhe das cobranças à parte (Vendas e pagamentos): abre já aberto, para a cobrança nunca ficar escondida
   var lv = useState(LANC_VAZIO), lancForm = lv[0], setLancForm = lv[1];
+  var pidLanc = useRef(null);   // um lançamento = um número de pedido (Marcus, 30/11/2026: a mesma revendedora apareceu 3 vezes no Direcionar)
   var ngA = useState(false), negociarAberto = ngA[0], setNegociarAberto = ngA[1];
   var riA = useState(false), regrasInadAberto = riA[0], setRegrasInadAberto = riA[1];
   var rf = useState({comExpositor:false, especial:false, valorEspecial:0}), reposForm = rf[0], setReposForm = rf[1];
@@ -645,7 +646,7 @@ function AppRepresentante(p){
   var kitNovoMin = dv.kitNovoMin, pctPagoAcerto = dv.pctPagoAcerto, kitNovoLiberado = dv.kitNovoLiberado, pagamentoParcial = dv.pagamentoParcial;
   var tetoFalta = dv.tetoFalta, faixaMinBrinde = dv.faixaMinBrinde, brindeBloqueio = dv.brindeBloqueio, brindeLiberado = dv.brindeLiberado,
     libN = dv.libN, libS = dv.libS, confBrinde = dv.confBrinde, excedenteBrinde = dv.excedenteBrinde, totalAPagar = dv.totalAPagar, restanteTotal = dv.restanteAcerto;   // 30/11/2026: "falta" do ACERTO ATUAL (a dívida anterior tem a conta dela)
-  var irPagar = function(){ setLancForm(Object.assign({}, LANC_VAZIO, {valor: restanteTotal>0.009 ? Math.round(restanteTotal*100)/100 : null})); setLancAberto(true); setBlocoAberto(3); };   // volta aos pagamentos com o valor da diferença já preenchido
+  var irPagar = function(){ pidLanc.current = null; setLancForm(Object.assign({}, LANC_VAZIO, {valor: restanteTotal>0.009 ? Math.round(restanteTotal*100)/100 : null})); setLancAberto(true); setBlocoAberto(3); };   // volta aos pagamentos com o valor da diferença já preenchido
   var travaExcedente = excedenteBrinde>0.009 && restanteTotal>0.009;   // brinde acima do liberado: a diferença precisa ser paga antes de seguir (Marcus, 03/11/2026)
   // MULTAS CONFERIDAS ANTES DE FINALIZAR (Marcus, 28/11/2026). Com histórico no sistema (maAuto.achou): a representante confirma o cálculo. Sem histórico: ela preenche o pré-acerto (fatos, não percentuais).
   // Enquanto a consulta não volta (multasCarregando) nada é pedido. Sem conferência, o acerto não fecha.
@@ -931,7 +932,9 @@ function AppRepresentante(p){
                           if(kitSel) d({type:"REP_PAG", op:"comprovante", kitId:kitSel.id, pid:igualAb.pid, anexo:anI});
                           setPagAberto(igualAb.pid); setLancAberto(false); setLancForm(LANC_VAZIO); return; }
                         if(igualAb && !lancForm.anexo && !window.confirm("Já existe um pedido de "+BK(lancForm.valor)+" sem comprovante. Lançar outro pedido do mesmo valor?")) return;
-                        var pid = pedeCta ? "p"+Date.now().toString(36)+Math.floor(Math.random()*1296).toString(36) : null;
+                        if(pedeCta && !pidLanc.current) pidLanc.current = "p"+Date.now().toString(36)+Math.floor(Math.random()*1296).toString(36);   // um lançamento = um número de pedido (30/11/2026): toque repetido usa o MESMO pid e vira um pedido só; o número muda quando o formulário abre de novo
+                        var pid = pedeCta ? pidLanc.current : null;
+                        if(pid && acertoForm.pagamentos.some(function(x){ return x.pid===pid; })) return;   // este lançamento já entrou
                         var parteDiv = Math.max(0, Math.min(Number(lancForm.valor)||0, faltaDiv, ehDiv && lancForm.divida==null ? faltaDiv : (Number(lancForm.divida)||0)));   // parte da dívida anterior; o resto é do acerto atual (mesmo comprovante, um só pedido ao Financeiro)
                         var novoPag = Object.assign({}, lancForm, {divida:Math.round(parteDiv*100)/100}, pedeCta ? {descricao:"", pid:pid} : {descricao:(formaDe(fm).descricoes||[])[0] || formaDe(fm).label});   // Pix, link e cartão: o sistema usa a conta fixa dela ou pergunta à empresa; dinheiro e inadimplência não pedem conta
                         if(pedeCta && kitSel) d({type:"REP_PAG", op:"pedir", kitId:kitSel.id, rev:sel.rev, rep:l.rep, pid:pid, divida:novoPag.divida, forma:lancForm.forma, valor:lancForm.valor, parcelas:lancForm.parcelas||1, data:lancForm.data, anexo:lancForm.anexo, ctx:ctxPed(acertoForm.pagamentos.concat([novoPag]))});
