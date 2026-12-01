@@ -31,11 +31,13 @@ var nome1 = function(n){ return String(n || "").split(" ")[0]; };
 var verde = "text-success", laranja = "text-warning", vermelho = "text-danger";
 // indicador compacto (sem tabela ITEM e VALOR): nome à esquerda, valor à direita em destaque
 function Indicadores(p){
-  // linha de 24 px, letra de 12 px (pedido do Marcus de 02/12/2026), valor sem negrito; it[3] = função de clique (opcional); it[4]=true = linha de texto que pode quebrar
-  return e(BlocoPainel,{titulo:p.titulo, compacto:true}, e("div",{className:"flex flex-1 flex-col"}, p.itens.map(function(it, i){
-    var cls = "flex min-h-6 items-center justify-between gap-2 border-b border-white/15 px-2 text-[12px] text-white last:border-b-0"+(it[3] ? " cursor-pointer hover:bg-white/10" : ""); // padrao-ok: letra de 12 px pedida pelo Marcus em 02/12/2026
-    return e("div",{key:i, className:cls, onClick:it[3]}, e("span",{className:"text-left"+(it[4] ? " py-0.5 leading-4" : "")}, it[0]), it[1]!=null && e("span",{className:"text-right font-medium tabular-nums "+(it[2] || "")}, it[1]));
-  }), p.rodape));
+  // os oito blocos de cima são tabelas padronizadas (TabelaPlanilha, mesma fonte e linha das outras telas); it = [texto, valor, cor, clique, 3ª coluna]; p.cab = nomes das colunas
+  var cab = p.cab || ["Indicador", "Resultado"], ks = ["a", "b", "c"], cor = function(r){ return r.cor || ""; };
+  var cols = cab.map(function(t, i){ return {k:ks[i], t:t, cor:i>0 ? cor : undefined}; });
+  var linhas = p.itens.map(function(it, i){ return {id:"i"+i, a:it[0], b:it[1], c:it[4], cor:it[2], clk:it[3]}; });
+  return e(BlocoPainel,{titulo:p.titulo, compacto:true},
+    e(TabelaPlanilha,{fina:true, cols:cols, linhas:linhas, chave:"id", grade:true, semContagem:true, semLimpar:true, semFiltro:true, aoClicar:linhas.some(function(l){ return l.clk; }) ? function(l){ if(l.clk) l.clk(); } : undefined}),
+    p.rodape);
 }
 // quatro blocos por linha, 5 px entre eles, altura pelo conteúdo (blocos da mesma linha têm a mesma altura); título de 26 px, borda de 1 px
 function Faixa3(p){ return e("div",{className:"grid grid-cols-1 items-stretch gap-[5px] md:grid-cols-2 xl:grid-cols-4 [&_section>div:first-child]:!h-[26px] [&_section>div:first-child]:!min-h-0 [&_section>div:first-child]:!py-0 [&_h2]:!py-0 [&_h2]:!text-[12px]"}, p.children); } // padrao-ok: letra de 12 px pedida pelo Marcus em 02/12/2026
@@ -135,8 +137,8 @@ function AbaProdFechamentoPessoa(props){
     return ["Interna Sorelly", "Só anota as peças; não paga produção", "Salário e demais verbas ficam na folha do RH"];
   };
   var vistas = {}, itensRegras = [];
-  pessoa.frentes.filter(function(fr){ var k = fr.tipo+"|"+(fr.tipo==="externa" ? precoPecaCasa(fr.origem, "2026-12-01") : ""); if(vistas[k]) return false; vistas[k] = 1; return true; }).forEach(function(fr){ regraDe(fr).forEach(function(t, j){ itensRegras.push([t, null, "", null, true]); }); });
-  var blRegras = e(Indicadores,{key:"regras", titulo:"Regras de remuneração", itens:itensRegras});
+  pessoa.frentes.filter(function(fr){ var k = fr.tipo+"|"+(fr.tipo==="externa" ? precoPecaCasa(fr.origem, "2026-12-01") : ""); if(vistas[k]) return false; vistas[k] = 1; return true; }).forEach(function(fr){ regraDe(fr).forEach(function(t, j){ itensRegras.push([t, ""]); }); });
+  var blRegras = e(Indicadores,{key:"regras", titulo:"Regras de remuneração", cab:["Regra"], itens:itensRegras});
   // BLOCO 3 — produção detalhada (uma linha por código, dia só na primeira; clicar abre responsável e cálculo)
   var lin = []; pessoa.frentes.forEach(function(fr){ fr.linhas.forEach(function(l, i){ lin.push({fr:fr, l:l, i:i}); }); });
   lin.sort(function(a, b){ return a.l.dia<b.l.dia ? -1 : a.l.dia>b.l.dia ? 1 : a.l.codigo<b.l.codigo ? -1 : 1; });
@@ -154,13 +156,13 @@ function AbaProdFechamentoPessoa(props){
   var mesPag = todosPag.filter(function(q){ return q.pessoa===pessoa.nome && noMes(q); }).sort(function(a, b){ return a.data<b.data ? -1 : 1; });
   var situDe = function(q){ return q.pago ? ["Pago", verde] : q.tipo!=="Produção externa" ? ["A pagar em dinheiro", laranja] : q.liberado ? ["Liberado pelo RH, a pagar", laranja] : ["Aguardando o RH", laranja]; };
   var abre = function(q){ return veValores && q.tipo ? function(){ sDet[1](sDet[0]===q.id ? "" : q.id); } : null; };
-  var umPag = function(q, mostraSit){ var s = situDe(q); return [formatarDia(q.data)+(mostraSit ? " · "+s[0] : ""), formatarReais(q.pago ? q.total : q.valor), s[1], abre(q), true]; };
-  var vazioPag = function(t){ return [[t, null, "", null, true]]; };
+  var umPag = function(q, mostraSit){ var s = situDe(q); return [formatarDia(q.data), formatarReais(q.pago ? q.total : q.valor), s[1], abre(q), mostraSit ? s[0] : undefined]; };
+  var vazioPag = function(t){ return [[t, "", "", null]]; };
   var pagsPessoa = todosPag.filter(function(q){ return q.pessoa===pessoa.nome; });
   var anteriores = pagsPessoa.filter(function(q){ return q.pago; }).sort(function(a, b){ return a.data<b.data ? 1 : -1; }).slice(0, 5), pendentes = pagsPessoa.filter(function(q){ return !q.pago && q.valor>0.004; }).sort(function(a, b){ return a.data<b.data ? -1 : 1; });
-  var blCal = e(Indicadores,{key:"cal", titulo:"Calendário de pagamentos", itens:mesPag.length ? mesPag.map(function(q){ return umPag(q, true); }) : vazioPag("Sem pagamentos neste mês")});
-  var blAnt = e(Indicadores,{key:"ant", titulo:"Pagamentos anteriores", itens:anteriores.length ? anteriores.map(function(q){ return umPag(q, false); }) : vazioPag("Nenhum pagamento anterior")});
-  var blPend = e(Indicadores,{key:"pend", titulo:"Pagamentos pendentes", itens:pendentes.length ? pendentes.map(function(q){ return umPag(q, true); }) : vazioPag("Nenhum pagamento pendente")});
+  var blCal = e(Indicadores,{key:"cal", titulo:"Calendário de pagamentos", cab:["Vencimento", "Valor", "Situação"], itens:mesPag.length ? mesPag.map(function(q){ return umPag(q, true); }) : vazioPag("Sem pagamentos neste mês")});
+  var blAnt = e(Indicadores,{key:"ant", titulo:"Pagamentos anteriores", cab:["Vencimento", "Valor"], itens:anteriores.length ? anteriores.map(function(q){ return umPag(q, false); }) : vazioPag("Nenhum pagamento anterior")});
+  var blPend = e(Indicadores,{key:"pend", titulo:"Pagamentos pendentes", cab:["Vencimento", "Valor", "Situação"], itens:pendentes.length ? pendentes.map(function(q){ return umPag(q, true); }) : vazioPag("Nenhum pagamento pendente")});
   var aberto = pagsPessoa.filter(function(q){ return q.id===sDet[0]; })[0];
   if(aberto) blocos.push(e(AbaProdPagamentos, aberto.tipo==="Produção externa" ? {key:"det"+aberto.id, func:aberto.func, modo:"ext", titulo:"Detalhes · "+aberto.func, semRaiz:true} : {key:"det"+aberto.id, func:aberto.func, interna:true, modo:"int", titulo:"Detalhes · "+aberto.func, semRaiz:true}));
   // BLOCO 5 — conferência e liberação do RH (um bloco só)

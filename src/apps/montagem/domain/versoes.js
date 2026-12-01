@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.332", data:"2026-12-02", titulo:"Produção: blocos do Fechamento por pessoa em tabelas padronizadas", itens:[
+  {tipo:"melhoria", area:"Produção › Produção › Fechamento", txt:"Os oito blocos da visão Por pessoa agora são tabelas padronizadas (mesma fonte, mesma altura de linha e mesmas bordas das outras telas). Só o visual muda."}
+ ]},
  {v:"0.21.331", data:"2026-12-01", titulo:"Kits novos: quadro vazio por filtro de Etapa antigo", itens:[
   {tipo:"correção", area:"Cadastro de revendedoras → Kits novos", txt:"Em alguns computadores o quadro mostrava 0 cartões em todas as colunas. Era o filtro de Etapa \"Aguardando peça\" que ficou guardado no navegador (essa coluna saiu em 26/11). Agora uma Etapa que não existe mais é ignorada e os cartões voltam."}]},
  {v:"0.21.330", data:"2026-12-02", titulo:"Direcionar: seletor de Conta mais compacto", itens:[
