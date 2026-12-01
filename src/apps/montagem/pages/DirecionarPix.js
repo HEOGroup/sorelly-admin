@@ -717,7 +717,7 @@ function AbaContasRep(props){
   var fixaDe = function(r){ return fixas[chave(r)] || fixas[r.nome] || ""; };
   var chaveDe = function(r){ return fixas[chave(r)] ? chave(r) : fixas[r.nome] ? r.nome : chave(r); };
   var nFix = reps.filter(function(r){ return fixaDe(r); }).length;
-  var meiosDoRep = function(nome){ var lp = s.lp, v = lp ? vinculoDeRep(lp, nome) : null; return v ? (lp.meios||[]).filter(function(m){ return m.id===v.maquininhaId || m.id===v.linkId; }) : []; };
+  var meiosDoRep = function(nome){ var lp = s.lp, v = lp ? (vinculoDeRep(lp, nome) || (lp.vinculos||[]).filter(function(x){ return mesmaRep(x.representante, nome); })[0] || null) : null; return v ? (lp.meios||[]).filter(function(m){ return m.id===v.maquininhaId || m.id===v.linkId; }) : []; };
   var meioDoRep = function(nome){ var l = meiosDoRep(nome); return l.filter(function(m){ return m.tipo!=="LINK"; })[0] || l[0] || null; };   // um só por representante: maquininha OU link (se houver os dois no cadastro, vale a maquininha)
   var meiosDe = function(nome){ var m = meioDoRep(nome); return m ? (m.tipo==="LINK" ? "Link" : "Maquininha") : "—"; };
   var destinoCnpj = function(m){ return cp.destinos.filter(function(z){ return z.ativo && z.tipo==="CNPJ" && z.cnpjId===m.cnpjId; })[0]; };

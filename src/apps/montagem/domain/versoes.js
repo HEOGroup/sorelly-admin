@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.323", data:"2026-12-02", titulo:"Contas das representantes: vínculo achado pelo primeiro nome", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos › Contas das representantes", txt:"Lysie Karine e Mayara Heloise apareciam sem maquininha porque o vínculo está cadastrado como Lysie e Mayara. Agora o vínculo é achado pelo nome curto, como já era no Direcionar."}]},
  {v:"0.21.322", data:"2026-12-02", titulo:"Direcionar: Pagamento só com a forma, Getnet da Pontual e conta da maquininha pelo banco", itens:[
   {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Coluna Pagamento mostra só a forma (Pix, Cartão crédito 3x). O estado fica nas colunas Conta e Status. O Direcionar não abre mais o primeiro pedido da fila sozinho."},
   {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Cartão já pago: a coluna Conta mostra a maquininha e a empresa (representante: CNPJ da maquininha; atendimento interno: Getnet da Pontual, CNPJ do cadastro da Pontual)."},
