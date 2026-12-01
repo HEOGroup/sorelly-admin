@@ -3,6 +3,9 @@
 Uma linha por decisão, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema é como é e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisão nova entra aqui no mesmo dia. O que virou regra de tela também está em `design/PADRAO-VISUAL.md`; regras de negócio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 01/12/2026 — Kits novos: Etapa guardada que não existe mais é ignorada (0.21.331)
+O quadro do Marcus mostrava 0 cartões em todas as colunas. O filtro de Etapa "aguardando" (coluna Aguardando peça, removida em 26/11) estava guardado no navegador. A 0.21.325 trouxe as colunas de volta, mas o filtro ainda escondia os cartões. Agora `pages/Kits.js` só usa a Etapa se ela for coluna do quadro.
+
 ## 01/12/2026 — Admin das representantes: vendido do cartão = venda do ciclo (0.21.328)
 O cartão da revendedora (Vendido, Acerto, Comissão) lê a venda do CICLO, desde o último acerto: o "vendido" da tela inicial do app dela (`/representantes/home-snapshots`). Antes lia o mês do calendário (`/admin/resellers/ranking?period=month`), que zera no dia 1: em 01/12 só 141 revendedoras tinham venda em dezembro e 2.026 tinham venda no ciclo. O mês fica só como reserva, se o ciclo não responder. Código: `app/api/representante/revendedoras/route.js`.
 

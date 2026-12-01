@@ -94,7 +94,10 @@ function AbaKits(p){
   var rs = useState(true), resumos = rs[0], setResumos = rs[1];
   var cx = use(), s = cx.state, d = cx.dispatch, modo =MODOS.indexOf(s.modo)>=0 ? s.modo : "quadro"; // modos antigos (fluxo, representantes, entregues) valem como quadro
   var anoAtual = String(new Date().getFullYear()), anoSel = s.filtro.ano===undefined ? anoAtual : s.filtro.ano;
-  var sa = Object.assign({}, s, {filtro:Object.assign({}, s.filtro, {ano:anoSel})});
+  // 01/12/2026 (Marcus: o quadro vazio no computador dele): Etapa guardada que não existe mais (ex.: "aguardando", a coluna Aguardando peça saiu em 26/11) é ignorada.
+  // Antes as colunas voltavam (0.21.325), mas o filtro ainda escondia todos os cartões.
+  var stOk = colunasQuadro().some(function(g){ return g.k===s.filtro.st; }) ? s.filtro.st : "";
+  var sa = Object.assign({}, s, {filtro:Object.assign({}, s.filtro, {ano:anoSel, st:stOk})});
   var anos = []; s.dados.forEach(function(c){ var a = anoDe(c); if(a && anos.indexOf(a)<0) anos.push(a); }); if(anos.indexOf(anoAtual)<0) anos.push(anoAtual); anos.sort().reverse();
   var dados = filtrar(sa), plan = modo==="planilha", f = s.filtro, up = function(k, v){ var o = {}; o[k] = v; d({type:"FILTRO", f:o}); };
   var base = filtrar(Object.assign({}, sa, {filtro:Object.assign({}, sa.filtro, {st:""})}));
@@ -103,12 +106,12 @@ function AbaKits(p){
   var regs = REGIOES.filter(function(r){ return s.dados.some(function(c){ return regiaoDe(c)===r; }); });
   var ops = function(lista, todos){ return [["", todos]].concat(lista.map(function(o){ return [o, o]; })); };
   var atras = s.dados.filter(function(c){ return atrasado(c, s.cfg); }).length;
-  var algum = f.busca || f.st || f.reg || f.rep || f.cid || f.mes || f.ent || f.so || f.ids || anoSel!==anoAtual;
+  var algum = f.busca || stOk || f.reg || f.rep || f.cid || f.mes || f.ent || f.so || f.ids || anoSel!==anoAtual;
   var barra = e(BarraTabela,null,
     e(CelulaBarra,{rotulo:"Cadastro"}, e("button",{type:"button", onClick:function(){ d({type:"DIALOGO", d:{tipo:"nova"}}); }, className:"whitespace-nowrap rounded border font-semibold text-white"}, "Nova revendedora")),
     e(CelulaBarra,{rotulo:"Buscar"}, e(BuscaMini,{valor:f.busca, aoMudar:function(v){ up("busca", v); }, ph:"Nome, bairro, cidade ou representante", rotulo:"Buscar nos kits novos"})),
     e(CelulaBarra,{rotulo:"Visão"}, e(CampoMini,{valor:modo, aoMudar:function(m){ d({type:"MODO", modo:m}); }, rotulo:"Visão", ops:[["quadro", "Quadro"], ["planilha", "Planilha"]]})),
-    plan && e(CelulaBarra,{rotulo:"Etapa"}, e(CampoMini,{valor:f.st || "", aoMudar:function(v){ up("st", v); }, rotulo:"Etapa", ops:etapas})),
+    plan && e(CelulaBarra,{rotulo:"Etapa"}, e(CampoMini,{valor:stOk, aoMudar:function(v){ up("st", v); }, rotulo:"Etapa", ops:etapas})),
     regs.length>1 && e(CelulaBarra,{rotulo:"Região"}, e(CampoMini,{valor:f.reg || "", aoMudar:function(v){ up("reg", v); }, rotulo:"Região", ops:ops(regs, "Todas")})),
     e(CelulaBarra,{rotulo:"Representante"}, e(CampoMini,{valor:f.rep || "", aoMudar:function(v){ up("rep", v); }, rotulo:"Representante", ops:ops(p.listas.reps, "Todas")})),
     e(CelulaBarra,{rotulo:"Ano"}, e(CampoMini,{valor:anoSel, aoMudar:function(v){ up("ano", v); }, rotulo:"Ano", ops:[["", "Todos"]].concat(anos.map(function(a){ return [a, a]; }))})),
