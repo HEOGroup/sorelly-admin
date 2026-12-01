@@ -177,6 +177,16 @@ function haPendencias(){
   if(r.sujos && Object.keys(r.sujos).length) return true;
   return Object.keys(r.mods).some(function(c){ var m = r.mods[c]; return m && (m.enviando || m.deNovo); });
 }
+// Estado da leitura de um módulo (01/12/2026, Direcionar): "carregando" até o servidor responder; "falhou" se a leitura deu erro; sem servidor ou sem acesso conta como pronto.
+function estadoModulo(c){
+  if(!apiAtiva() || !token()) return {pronto:true, falhou:false};
+  var m = VIVO && VIVO.mods ? VIVO.mods[c] : null; if(!m) return {pronto:false, falhou:false};
+  return {pronto:!!m.pronto || !!m.semAcesso, falhou:!!m.falhou && !m.pronto};
+}
+var OUVINTES = [];   // telas que querem saber quando um módulo termina de carregar (sem relógio: só quando o servidor responde)
+function ouvirModulos(fn){ OUVINTES.push(fn); return function(){ OUVINTES = OUVINTES.filter(function(x){ return x!==fn; }); }; }
+function avisaOuvintes(){ OUVINTES.slice().forEach(function(f){ try { f(); } catch(x){} }); }
+function recarregarModulos(cs){ if(!VIVO || !VIVO.puxar) return; cs.forEach(function(c){ if(VIVO.mods[c]) VIVO.mods[c].falhou = false; }); VIVO.puxar(cs); }
 // s = estado; d = dispatch (a ação SYNC_MODULO troca as chaves vindas do servidor)
 function useSyncModulos(s, d){
   var tk = token();   // muda no login e na saída
@@ -223,9 +233,11 @@ function useSyncModulos(s, d){
     var q = pedir.map(function(c){ var m = mod(c); return c+"."+(m.pronto && m.versao>0 ? m.versao : 0); }).join(",");
     return chamar("GET", "/estado?m="+q).then(function(r){
       (r.semAcesso||[]).forEach(function(c){ mod(c).semAcesso = true; });
-      pedir.forEach(function(c){ mod(c).lendo = false; var x = (r.modulos||{})[c]; if(x) receber(c, x); });
-    }).catch(function(){ pedir.forEach(function(c){ mod(c).lendo = false; }); });
+      pedir.forEach(function(c){ mod(c).lendo = false; mod(c).falhou = false; var x = (r.modulos||{})[c]; if(x) receber(c, x); });
+      avisaOuvintes();
+    }).catch(function(){ pedir.forEach(function(c){ mod(c).lendo = false; if(!mod(c).pronto) mod(c).falhou = true; }); avisaOuvintes(); });   // 01/12/2026: a tela do Direcionar mostra "Tentar novamente" quando a leitura falha
   };
+  ref.current.puxar = puxar;
   var empurrar = function(chave){
     var m = ref.current.mods[chave]; if(!m || !m.pronto || m.bloqueado || m.semAcesso) return Promise.resolve();
     if(m.aguarda){ if(m.aguarda===ref.current.s) return Promise.resolve(); m.aguarda = null; }   // o que veio do servidor ainda não entrou na tela: espera (senão o valor antigo voltaria)
@@ -294,4 +306,4 @@ function useSyncModulos(s, d){
   }, [ativo, gatilho.current]);   // eslint-disable-line react-hooks/exhaustive-deps
   return modo;
 }
-export { semDoServidor, CHAVES_SINCRONIZADAS, useSyncModulos, modulosLigados, fatia as fatiaDoModulo, CHAVES_DPC, soNaoConfirmados, FORA_DO_NAV, TELA as TELA_DO_ESTADO, soBanco, tudoNoBanco, confirmarNoBanco, pendentesNoBanco, haPendencias };
+export { estadoModulo, ouvirModulos, recarregarModulos, semDoServidor, CHAVES_SINCRONIZADAS, useSyncModulos, modulosLigados, fatia as fatiaDoModulo, CHAVES_DPC, soNaoConfirmados, FORA_DO_NAV, TELA as TELA_DO_ESTADO, soBanco, tudoNoBanco, confirmarNoBanco, pendentesNoBanco, haPendencias };

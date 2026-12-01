@@ -27,8 +27,11 @@ function SeletorContaAbas(p){
   var corpoSug = function(){
     var l = (p.sugestoes || []).filter(function(x){ return !q || norm(x.nome+" "+x.motivo).indexOf(q)>=0; });
     if(!l.length) return e("p",{className:"px-2 py-2 text-center text-[11px]"}, "Sem sugestão para este Pix. Veja Pagamentos ou Contas.");
-    return l.map(function(x, i){ return e("button",{key:"s"+i, type:"button", title:x.motivo || "", onClick:function(){ escolhe(x.destinoId, x.conta, x); }, className:LIN},
-      e("span",{className:"min-w-0 flex-1 py-0.5 text-left"}, e("span",{className:"flex justify-between gap-2"}, e("span",{className:"font-semibold"}, x.nome), e("span",{className:"shrink-0 tabular-nums"}, x.valor!=null ? p.fmt(x.valor) : "")), x.motivo ? e("span",{className:"block break-words text-[11px] text-white/80"}, x.motivo) : null)); });
+    // Sugestão compacta (Marcus, 01/12/2026): UMA linha por sugestão: conta completa à esquerda, motivo curto em fonte menor e valor à direita
+    return l.map(function(x, i){ return e("button",{key:"s"+i, type:"button", title:(x.nome+(x.motivo ? " · "+x.motivo : "")), onClick:function(){ escolhe(x.destinoId, x.conta, x); }, className:LIN+" min-h-[24px]"},
+      e("span",{className:"shrink-0 whitespace-nowrap text-left text-[13px] font-semibold"}, x.nome),
+      e("span",{className:"min-w-0 flex-1 break-words text-left text-[11px] text-white/80"}, x.motivoCurto || x.motivo ? "·  "+(x.motivoCurto || x.motivo) : ""),
+      e("span",{className:"shrink-0 whitespace-nowrap text-right text-[13px] tabular-nums"}, x.valor!=null ? p.fmt(x.valor) : "")); });
   };
   var corpoPag = function(){
     var l = (p.pagamentos || []).filter(function(x){ return !q || norm(x.nome).indexOf(q)>=0; });

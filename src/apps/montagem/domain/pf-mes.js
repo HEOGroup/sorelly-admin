@@ -42,7 +42,7 @@ function fornecedoresDoMes(cp, todos){   // todos = true: também os já pagos d
 // 30/11/2026 (Marcus): ateDias (ex.: 15) troca o corte por mês pelo corte por DATA da Negociações: tudo que já venceu e ainda falta + o que vence de hoje até hoje+ateDias (inclusive); só o saldo que falta de cada janela
 function fornecedoresDoMesPf(pf, cp, todos, ateDias){
   if(!pf || !pf.fornecedores || !pf.pedidos) return fornecedoresDoMes(cp, todos);
-  var atual = mesAtual(), desde = mesMais(atual, -3), out = [], porData = typeof ateDias==="number", limiteIso = porData ? addDias(hojeIso(), ateDias) : "";
+  var atual = mesAtual(), desde = mesMais(atual, -3), out = [], porData = typeof ateDias==="number", limiteIso = porData ? limiteFornecedor() : "";   // 01/12/2026: porData usa a regra "fim do mês ou hoje + 10 dias, o que for mais distante"
   pf.fornecedores.forEach(function(f){
     if(f.tipo!=="fornecedor" || ehPrestador(f)) return;
     var al = ALIAS.filter(function(a){ return a[0].test(f.nome); })[0], base = al ? al[1] : f.nome, dest = cp && cp.destinos ? cp.destinos.filter(function(z){ return z.ativo && z.nome.toLowerCase().indexOf(base.toLowerCase())===0; })[0] : null;
@@ -108,6 +108,12 @@ function adiantaveisPf(pf, cp, depoisDe){
   });
   return out.sort(function(a, b){ return a.ate.localeCompare(b.ate) || a.nome.localeCompare(b.nome); });
 }
-var DIAS_FORN = 15;   // Pagamentos para fornecedores: vencidos + de hoje até hoje+15 dias (inclusive), 30/11/2026
-function limiteFornecedor(){ return addDias(hojeIso(), DIAS_FORN); }
-export { adiantaveisPf, DIAS_FORN, limiteFornecedor, nomeJanela, definirPfMes, devedoresDoMes, fornecedoresDoMes, fornecedoresDoMesPf, prestadoresAbertosPf, descontoCartao, mesDosDados, geradoEm };
+// Pagamentos para fornecedores (Marcus, 01/12/2026, troca a regra de 15 dias): vencidos em aberto + tudo até a data MAIS DISTANTE entre o último dia do mês atual e hoje + 10 dias corridos (inclusive). Data de São Paulo.
+// 01/12 vai até 31/12; 21/11 até 01/12; 22/12 até 01/01.
+var DIAS_FORN = 10;
+function hojeSP(){ try { return new Intl.DateTimeFormat("en-CA", {timeZone:"America/Sao_Paulo", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date()); } catch(x){ return hojeIso(); } }
+function limiteFornecedor(hoje){
+  var h = hoje || hojeSP(), a = h.split("-").map(Number), fim = a[0]+"-"+String(a[1]).padStart(2, "0")+"-"+String(new Date(a[0], a[1], 0).getDate()).padStart(2, "0"), mais = addDias(h, DIAS_FORN);
+  return mais>fim ? mais : fim;
+}
+export { adiantaveisPf, DIAS_FORN, hojeSP, limiteFornecedor, nomeJanela, definirPfMes, devedoresDoMes, fornecedoresDoMes, fornecedoresDoMesPf, prestadoresAbertosPf, descontoCartao, mesDosDados, geradoEm };

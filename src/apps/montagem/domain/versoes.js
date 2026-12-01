@@ -3,6 +3,11 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.314", data:"2026-12-01", titulo:"Direcionar: Pix pago com valor e destino, carga sem dados parciais, fornecedores até o fim do mês e sugestão em uma linha", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"Todo Pix já pago aparece em Pagamentos do acerto com Pix, valor, destino e status Pago, também ao reabrir um acerto antigo. Sem destino achado, mostra Destino a conferir. Já pago soma cada pagamento uma vez. Caso de ontem: R$ 485,00 + R$ 429,00 pagos e R$ 22,00 a direcionar."},
+  {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"Ao abrir a tela, Aguardando na fila, Contas negativas e Pagamentos para fornecedores mostram Carregando pagamentos até os dados chegarem (antes apareciam Nenhuma conta negativa e um total parcial de R$ 10.738,40). Falha mostra Tentar novamente."},
+  {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Pagamentos para fornecedores: vencidos em aberto + até a data mais distante entre o fim do mês e hoje + 10 dias (data de São Paulo). Antes eram 15 dias."},
+  {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Seletor, aba Sugestões: uma linha por sugestão (conta completa, motivo curto, valor). Regras do Direcionar atualizadas em docs/setores/financeiro/direcionar-central-de-contas.md."}]},
  {v:"0.21.313", data:"2026-12-01", titulo:"Direcionar: menu de Conta em escada, Pagamentos até o fim do mês e visual compacto", itens:[
   {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Aba Contas em escada (Família / sócio › titular › Prestadores de serviço › conta), mesmo na busca. Grupo sem valor; o saldo aparece uma vez, na conta."},
   {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Aba Pagamentos lista as obrigações até o último dia do mês, com Fornecedor / prestador, Limite, Valor total, Valor pago e Restante. Quitada só para consulta; só saldo aberto direciona Pix."},
