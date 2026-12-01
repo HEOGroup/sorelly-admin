@@ -3,6 +3,10 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.316", data:"2026-12-01", titulo:"Produção: ajustes finais de Estoque, Fechamento e Produção", itens:[
+  {tipo:"melhoria", area:"Produção › Fechamento", txt:"Sem modo Exemplo, sem dados fictícios e sem Refazer exemplo: abre com dados reais, no mês que fechou (novembro de 2026) e com a data real do sistema. A tabela mostra todas as colaboradoras com peças, valor devido, pagamentos anteriores, saldo, vencimento, conferência, liberação do RH e conferência com o Financeiro. Bloco novo Vencimentos em aberto (08/12 soma R$ 5.350,65). Amanda de Oliveira e Amanda de Miranda aparecem como uma pessoa só."},
+  {tipo:"melhoria", area:"Produção › Estoque", txt:"Notas registradas com filtros de mês, pessoa e movimentação, coluna Responsável compacta e Amanda com um nome só (a nota guarda o nome original). O seletor do estoque em posse também mostra a Amanda uma vez."},
+  {tipo:"melhoria", area:"Produção › Produção", txt:"As quatro tabelas (Interna, Serenity, Externa e Geral) passam a ter as mesmas colunas, então os dias ficam alinhados na vertical."}]},
  {v:"0.21.315", data:"2026-12-01", titulo:"Direcionar: prestadoras de 08/12, forma de pagamento fixa e tabela de fornecedores em 4 colunas", itens:[
   {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"As 12 prestadoras de produção externa (pedidos do pf) aparecem uma linha por parcela, com o restante já abatido por baixas e Pix; antes ficavam fora porque o painel ignorava prestadoras e a produção exige liberação do RH."},
   {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Pagamentos para fornecedores: colunas Fornecedor, Tipo / período, Falta e Limite, centralizadas, sem negrito, com total sob Falta. Pontual e Office Graf por período; os demais Mensal; Amanda de Miranda Prod. Exter. (comp)."},

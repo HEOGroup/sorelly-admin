@@ -66,7 +66,7 @@ Sandra faz três trabalhos.
 
 **c) Conferir a produção domiciliar** — caminho: **Produção › Fechamento**.
 1. No menu "Visão", fique em "Conferência e liberação por pessoa".
-2. Em "Origem", escolha **Dados reais**. Escolha o mês e a pessoa.
+2. A tela abre no mês que fechou (em dezembro/2026: **novembro**) e já mostra os dados reais. Para outro mês, use o menu "Mês". Escolha a pessoa.
 3. No bloco "trabalho realizado", confira cada lote com a nota de devolução.
 4. Clique em **Conferir pendentes**. Se errar, clique em **Reabrir conferidos**. Lote já pago não reabre.
 
@@ -80,7 +80,7 @@ Quem lança o próprio dia trava o dia com **Lançar**. Depois de travar, a corr
 ### 3.4 Deysiane (vistoria da interna e da Serenity)
 
 Caminho: **Produção › Fechamento**. A Deysiane vê só a visão "Conferência e liberação por pessoa".
-1. Em "Origem", escolha **Dados reais**. Escolha o mês.
+1. A tela abre no mês que fechou, com dados reais. Para outro mês, use o menu "Mês".
 2. Escolha a pessoa (ou "Todas as pessoas").
 3. Confira os lotes das frentes Serenity e Sorelly.
 4. Clique em **Conferir pendentes**.
@@ -93,18 +93,24 @@ Caminhos: **Produção › Estoque** (só leitura) e **Produção › Fechamento
 
 **Fiscalizar o estoque (só leitura)**
 1. Abra **Estoque**. Veja "Estoque em posse das produtoras". Escolha a pessoa no menu.
-2. Veja "Notas registradas". Compare as peças enviadas e devolvidas.
+2. Veja "Notas registradas". Use os menus **Mês**, **Pessoa** e **Movimentação** (saída ou devolução) para achar uma nota. Compare as peças enviadas e devolvidas. A Amanda aparece com um nome só (Amanda de Miranda); a nota guarda o nome original.
 3. Maria vê as telas, mas não grava nada no Estoque.
 
 **Conferir e liberar o pagamento (todo ciclo)**
 1. Abra **Fechamento**. Em "Visão", fique em "Conferência e liberação por pessoa".
-2. Em "Origem", escolha **Dados reais**. Escolha o mês.
+2. A tabela mostra todas as colaboradoras: peças produzidas, valor devido, pagamentos anteriores, saldo a pagar, vencimento, conferência, liberação do RH e conferência do Financeiro. Escolha o mês no menu "Mês".
 3. Clique na pessoa para abrir.
 4. Confira o resumo, "como chegou ao valor" e "trabalho realizado". Confira também se não há valor "sem conferência".
 5. Role até o bloco **Liberação para o Financeiro**. Veja o nome, a data de pagamento e o valor.
 6. Clique em **Liberar para o Financeiro (n)**. A situação muda para "Liberado por Maria Claudia".
 7. Para voltar atrás, clique em **Retirar liberação (n)**. O valor sai do Direcionar. O pedido em Negociações não muda.
 8. Repita para cada pessoa.
+
+**Ler a coluna "Financeiro" (conferência com o Financeiro)**
+- **Bate**: o saldo do Fechamento é igual ao que está em aberto nos pagamentos.
+- **Bate (desconto R$ x)**: há um saldo de pagamento anterior que o sistema desconta do valor. Está certo.
+- **Diverge R$ x**: o sistema marca o dia como pago, mas o pedido no Financeiro continua pendente. Não pague nem libere antes de falar com o Marcus ou o Lucas.
+- O bloco **Vencimentos em aberto** soma, por data, o valor em aberto, o que o RH liberou, o que aguarda o RH e o que diverge.
 
 Para ver o valor por dia e o que já foi pago: em "Visão", escolha **Valores por dia e pagamentos**. Escolha a pessoa e o mês.
 
@@ -138,7 +144,7 @@ Quem muda o acesso: **RH › Acessos e autorizações**. Não precisa de código
 | A nota não cria o pedido | O nome na nota é diferente do nome do prestador | Use o nome do RH, igual em Negociações › Prestadores |
 | "Lote já pago não reabre" | O Pix já saiu | Não há o que reabrir |
 | Funcionária não consegue corrigir o dia | O dia travou com Lançar | Pedir correção ao Marcus |
-| A tela mostra "Exemplo" | A Origem está em "Exemplo (dados fictícios)" | Escolha "Dados reais (leitura)" |
+| A tela do Fechamento está vazia | Os dados ainda carregam (até 20 segundos) ou o mês não tem produção | Espere e confira o menu "Mês" |
 | Link antigo (Produção externa, Pagamento por produção, Envio e devolução, Cadastro) | As telas foram juntadas | O link abre sozinho a tela nova |
 
 ## 6. Regra de ouro

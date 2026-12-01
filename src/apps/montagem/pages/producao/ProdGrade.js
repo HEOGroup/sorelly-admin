@@ -67,14 +67,15 @@ function AbaProdGrade(){
     if(i===0) return "TOTAL · "+ls.length;
     if(c.k==="total") return formatarInteiro(todasLinhas.reduce(function(t, r){ return t+r.total; }, 0));
     if(c.k==="totalV") return formatarReais(todasLinhas.reduce(function(t, r){ return t+(r.totalV || 0); }, 0));
-    if(c.k==="bonus") return formatarReais(todasLinhas.reduce(function(t, r){ return t+(typeof r.bonus==="number" ? r.bonus : 0); }, 0));
+    if(c.k==="bonus") return c.semPag ? "—" : formatarReais(todasLinhas.reduce(function(t, r){ return t+(typeof r.bonus==="number" ? r.bonus : 0); }, 0));
     var dd = c.k.slice(1), s = todasLinhas.reduce(function(t, r){ return t+(r[c.k] || 0); }, 0), sv = todasLinhas.reduce(function(t, r){ return t+(r["v"+dd] || 0); }, 0);
     return e("span",{role:"button", tabIndex:0, onKeyDown:function(ev){ if(ev.key==="Enter") abrir(dd, ""); }, onClick:function(){ abrir(dd, ""); }, title:"Abrir o dia inteiro para lançar", style:{width:"100%", fontSize:"10px", minWidth:0, padding:0}, className:"group flex "+H18+" w-full cursor-pointer items-center justify-center text-[10px] tabular-nums hover:text-primary"}, s ? (emReais ? (sv>0 ? formatarReais(Math.round(sv*100)/100) : "—") : String(s)) : dd<=hoje ? "—" : e("span",{className:"opacity-0 group-hover:opacity-60"}, "+"));   // padrao-ok: mesmo 10 px da linha dos dias (Marcus, 22/11/2026)
   }); }; };
 
   // TRÊS tabelas coladas, num só bloco (Marcus, 26/11/2026): Produção Sorelly (só anota, sem pagamento), Produção Serenity (meta e bônus) e Produção Externa (paga por peça). Os controles ficam na primeira tabela que aparece.
   var verSor = (!unidade || unidade==="SORELLY") && !emReais, verSer = !unidade || unidade==="SERENITY", verCasa = !restrito && (!unidade || unidade==="CASA");
-  var colsSor = cols.filter(function(c){ return c.k!=="bonus"; });
+  // 01/12/2026 (Marcus: padronizar alinhamentos): Interna e Geral mantêm a coluna A receber (mostra —, a interna não paga), para os dias ficarem na mesma vertical nas quatro tabelas
+  var colsSor = cols.map(function(c){ return c.k==="bonus" ? Object.assign({}, c, {semPag:true}) : c; });
   var faixa = function(){ return e(FaixaAzul,null,
         e("label",{className:"flex items-center gap-2 text-[11px] font-semibold text-white"}, "Mês", e("input",{type:"month", value:mes, "aria-label":"Mês", onChange:function(ev){ if(ev.target.value) sM[1](ev.target.value); }, className:CAMPO_FAIXA})),
         grupoBtn([["", "Todas"]].concat(UNIDADES.filter(function(u){ return !restrito || u!=="CASA"; }).map(function(u){ return [u, ROTULO_UNIDADE[u]]; })), unidade, sU[1]),
@@ -102,7 +103,7 @@ function AbaProdGrade(){
     verCasa && bloco("casa", "Externa", rowsCasa, cols, rowsCasa, "Nenhuma produção externa neste mês."),
     e(BlocoPainel,{key:"ger", titulo:"Geral", compacto:true},   // padrao-ok: tabela Geral um nível menor (9 px) e tudo centralizado (Marcus, 30/11/2026)
       e("div",{className:"[&_table_td]:!text-center [&_table_td]:!text-[9px] [&_table_th]:!text-center [&_table_th]:!text-[9px] [&_table_tfoot_td]:!text-[9px] [&_table_td_span]:!text-[9px]"},   // padrao-ok: 9 px na Geral, pedido do Marcus (30/11/2026)
-      e(TabelaPlanilha,{key:"ger"+mes+unidade+sMod[0], fina:true, cols:colsGer, linhas:rowsGer, chave:"id", grade:true, barraFina:true, semContagem:true, semLimpar:true, totalRodape:function(){ return colsGer.map(function(c, i){ if(i===0) return "TOTAL GERAL"; if(c.k==="total") return formatarInteiro(rowsGer.reduce(function(s2, r){ return s2+r.total; }, 0)); if(c.k==="totalV") return formatarReais(rowsGer.reduce(function(s2, r){ return s2+r.totalV; }, 0)); var s3 = rowsGer.reduce(function(s2, r){ return s2+(r[c.k] || 0); }, 0), dd = c.k.slice(1), sv = rowsGer.reduce(function(s2, r){ return s2+(r["v"+dd] || 0); }, 0); return emReais ? (sv>0 ? formatarReais(Math.round(sv*100)/100) : "—") : (s3 ? String(s3) : "—"); }); }, vazio:"Nenhuma produção neste mês."})))),
+      e(TabelaPlanilha,{key:"ger"+mes+unidade+sMod[0], fina:true, cols:colsGer, linhas:rowsGer, chave:"id", grade:true, barraFina:true, semContagem:true, semLimpar:true, totalRodape:function(){ return colsGer.map(function(c, i){ if(i===0) return "TOTAL GERAL"; if(c.k==="total") return formatarInteiro(rowsGer.reduce(function(s2, r){ return s2+r.total; }, 0)); if(c.k==="totalV") return formatarReais(rowsGer.reduce(function(s2, r){ return s2+r.totalV; }, 0)); if(c.k==="bonus") return "—"; var s3 = rowsGer.reduce(function(s2, r){ return s2+(r[c.k] || 0); }, 0), dd = c.k.slice(1), sv = rowsGer.reduce(function(s2, r){ return s2+(r["v"+dd] || 0); }, 0); return emReais ? (sv>0 ? formatarReais(Math.round(sv*100)/100) : "—") : (s3 ? String(s3) : "—"); }); }, vazio:"Nenhuma produção neste mês."})))),
     e(ProdModelos,{key:"modelos", parte:"tipo"}),   // embaixo da grade: o que foi produzido por modelo ou tipo, com custo e valor (só diretoria). O Estoque de todos mora na tela Estoque
     x.admin && sCad[0] && e(AbaProdConfig,{key:"cadf", visao:"func", semRaiz:true}),
     x.admin && sCad[0] && e(AbaProdConfig,{key:"cadc", visao:"cod", colunas:2, semRaiz:true}),
