@@ -4202,3 +4202,6 @@ Fila "Aguardando na fila" agrupa por acerto (kitId; Interno por id), soma pagame
 - Brindes: Normal e BB numa tabela; resumo Modalidade | Direito | Lançado | Saldo (saldo = direito menos lançado; total geral soma as duas modalidades). Nenhuma regra financeira mudou.
 - Retirados do layout (dados e fluxos mantidos): renovação e elegibilidade do próximo kit; entrega do novo kit e assinatura.
 - Sem fonte ainda no Consolidado: dívida de mês anterior, negociações, lista de peças em garantia, data original da remarcação, redução de brindes e taxas. A ficha avisa em cada bloco.
+
+## 01/12/2026 — Produção: fechamento por pessoa, liberação do RH e ajustes finais (v0.21.309)
+Ciclo mensal permanente, preços (Dávila, Leci e Lígia R$ 0,45; demais R$ 0,30 a partir de 01/12), liberação do RH obrigatória antes do Direcionar, Amanda de Oliveira = Amanda de Miranda, Lígia = Didi, vencimento de 08/12/2026 e layout novo do Lançamento da produção. Detalhes: `docs/setores/producao/decisoes.md`.

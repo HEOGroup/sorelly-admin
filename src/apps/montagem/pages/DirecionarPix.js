@@ -188,7 +188,7 @@ function AbaDirecionar(){
   var prodRows = (function(){
     if(!s.pr) return [];
     var porNome = {}, sa = function(t){ return String(t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim(); };
-    pagamentosDaProducao(s.pr, hojeProd()).filter(function(q){ return q.tipo==="Produção externa" && !q.pago && q.valor>0.004; }).forEach(function(q){ var x = porNome[q.func] || (porNome[q.func] = {valor:0, ate:""}); x.valor = r2(x.valor+q.valor); if(!x.ate || q.data<x.ate) x.ate = q.data; });
+    pagamentosDaProducao(s.pr, hojeProd()).filter(function(q){ return q.tipo==="Produção externa" && q.noFinanceiro && !q.pago && q.valor>0.004; }).forEach(function(q){ var nq = q.pessoa || q.func, x = porNome[nq] || (porNome[nq] = {valor:0, ate:""}); x.valor = r2(x.valor+q.valor); if(!x.ate || q.data<x.ate) x.ate = q.data; });
     return Object.keys(porNome).map(function(n){
       var pri = sa(n).split(" ")[0], d = cp.destinos.filter(function(z){ return z.ativo && z.tipo==="PRESTADOR" && sa(z.nome).split(" ")[0]===pri; })[0];
       return {id:"pr-"+n, nome:((s.pf && s.pf.fornecedores || []).filter(function(f0){ return f0.cat==="Produção externa" && sa(f0.nome).split(" ")[0]===pri; })[0] || {nome:n}).nome+" - Prod. Exter.", aPagar:porNome[n].valor, pago:0, saldo:porNome[n].valor, ate:porNome[n].ate, obs:"", destinoId:d ? d.id : "", pontual:false};
