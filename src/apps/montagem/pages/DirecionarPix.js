@@ -377,6 +377,7 @@ function AbaDirecionarReal(){
   // ── PEDIDO ABERTO · versão B final (Marcus, 26/10/2026): resumo numa coluna só, compacto e mais largo (cada pagamento já feito em uma linha) | tabela de pagamentos: Pagamento · Conta · Valor · Motivo · ações. Cada pagamento: Inteiro (uma conta) ou Dividir (várias contas); a sugestão é a etiqueta dentro do motivo.
   var NOME = "text-[13px] font-semibold leading-snug break-words";
   var mistura = div.some(function(x){ return destinoDe(x.destinoId).tipo==="CNPJ"; }) && div.some(function(x){ return destinoDe(x.destinoId).tipo!=="CNPJ"; });
+  var podeEnviar = div.length>0 || partes.some(function(p){ return p.forma==="desconto"; });   // pedido só com a diferença do brinde em desconto envia sem conta (Lucas, 01/12/2026)
   var fechado = (div.length>0 || partes.some(function(p){ return p.forma==="desconto"; })) && partes.every(function(p){ return Math.abs(restDe(p.id))<=0.009; });
   var planos = {}, notasPlano = {}; partes.forEach(function(p){ notaPlano = ""; if(p.forma==="desconto"){ planos[p.id] = []; return; } planos[p.id] = planoDe(p.forma, p.valor); if(notaPlano) notasPlano[p.id] = notaPlano; });
   var temSugestao = partes.some(function(p){ return !divDe(p.id).length && (planos[p.id]||[]).length>0; });
@@ -563,7 +564,7 @@ function AbaDirecionarReal(){
         sel && e("div",{className:CEL+" col-span-2 flex-col gap-1 py-1.5"},
           c.edita && temSugestao ? e("button",{type:"button", onClick:usarTodas, className:"h-6 w-full whitespace-nowrap rounded-md border border-border bg-card px-3 text-[13px] leading-none hover:bg-white/10"}, "Usar todas as sugestões") : null,
           c.edita && temSocio ? e("select",{value:casaDiv, "aria-label":"Para quê é o Pix do sócio", title:"Para quê é o Pix do sócio: uma das casas ou pessoal", onChange:function(ev){ setCasa(ev.target.value); }, className:CAMPO+" w-full text-center"}, e("option",{value:""}, "Escolha para quê"), e("option",{value:"pessoal"}, "Pessoal (sem casa)"), CASAS_PIX.map(function(k){ return e("option",{key:k[0], value:k[0]}, k[1]); })) : null,
-          c.edita && sel.status!=="direcionado" ? e("button",{type:"button", onClick:confirmar, disabled:!div.length, className:BOTAO_OK+"w-full "+(div.length ? "border-primary bg-primary/20 text-primary hover:bg-primary/30" : "border-border bg-card text-foreground opacity-60")}, "OK · enviar") : null,
+          c.edita && sel.status!=="direcionado" ? e("button",{type:"button", onClick:confirmar, disabled:!podeEnviar, className:BOTAO_OK+"w-full "+(podeEnviar ? "border-primary bg-primary/20 text-primary hover:bg-primary/30" : "border-border bg-card text-foreground opacity-60")}, "OK · enviar") : null,
           // CANCELAR COM HISTÓRICO (Marcus, 01/12/2026): o pedido sai da fila sem apagar nada; guarda motivo, quem e quando, e passa o comprovante para o pedido mantido
           c.edita && !canc && sel.status!=="direcionado" ? e("button",{type:"button", onClick:function(){ setCanc({motivo:"Pedido repetido", ref:""}); }, className:"h-6 w-full whitespace-nowrap rounded-md border border-border bg-card px-3 text-[13px] leading-none hover:bg-white/10"}, "Cancelar pedido") : null,
           c.edita && canc ? e("div",{className:"flex w-full flex-col gap-1"},

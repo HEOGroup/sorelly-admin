@@ -6,6 +6,7 @@ Regra: toda decisão nova entra aqui no mesmo dia. O que virou regra de tela tam
 ## 01/12/2026 — Direcionar: diferença do brinde em Desconto (0.21.339)
 - Pedido do Lucas: quem direciona no Direcionar escolhe se a diferença do brinde é cobrada ou vira desconto.
 - No campo Pagamento da linha "Diferença do brinde": Inteiro, Dividir ou Desconto. Desconto = sem conta, sem comprovante; a linha do lançamento fica isenta (`isento` + `desconto`).
+- 0.21.340: pedido só com a diferença em Desconto libera o OK · enviar sem conta (antes ficava apagado).
 - O atendimento mostra "Desconto: não paga a diferença" e libera o finalizar. Só a diferença do brinde tem essa opção; os pagamentos do acerto não.
 
 ## 01/12/2026 — Admin das representantes: cartão Vendido · Acerto · Acerto previsto · Data agendada (0.21.338)

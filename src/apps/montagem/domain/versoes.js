@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.340", data:"2026-12-01", titulo:"Direcionar: OK · enviar libera com a diferença do brinde em Desconto", itens:[
+  {tipo:"correção", area:"Financeiro › Direcionar", txt:"Pedido só com a diferença do brinde em Desconto não tem conta; o botão OK · enviar ficava apagado. Agora ele libera."}
+ ]},
  {v:"0.21.339", data:"2026-12-01", titulo:"Direcionar: diferença do brinde em Desconto", itens:[
   {tipo:"novo", area:"Financeiro › Direcionar", txt:"Na diferença do brinde, o campo Pagamento ganhou a opção Desconto (além de Inteiro e Dividir). Com Desconto, a diferença não leva conta e o resto do pedido confirma normal. Inteiro ou Dividir volta a cobrar."},
   {tipo:"melhoria", area:"Atendimento interno › Atendimento Sorelly", txt:"Diferença do brinde em desconto aparece como \"Desconto: não paga a diferença\", sem pedir comprovante; a funcionária já pode finalizar."}
