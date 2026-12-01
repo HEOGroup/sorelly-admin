@@ -3,6 +3,11 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.348", data:"2026-12-02", titulo:"Produção › Fechamento: reorganização visual completa", itens:[
+  {tipo:"melhoria", area:"Produção › Fechamento", txt:"As duas visões seguem o desenho das telas Produção e Estoque: título centralizado e uma faixa de filtros (Mês, Visão, Mostrar ou Pessoa, Copiar relatório). A linha com nome, devido, recebido e saldo saiu do topo."},
+  {tipo:"melhoria", area:"Produção › Fechamento (Geral)", txt:"Resultado da produção e Resultado financeiro lado a lado (50% cada), depois Consolidado por pessoa, Vencimentos e Pagamentos do ciclo em largura total."},
+  {tipo:"melhoria", area:"Produção › Fechamento (Por pessoa)", txt:"Resultado financeiro e da produção; Conferência dos lotes e Situação geral; Produção detalhada; Pagamentos anteriores e pendentes com total; Calendário; Regras no fim. Só a arrumação mudou: contas, regras e permissões são as mesmas."},
+ ]},
  {v:"0.21.347", data:"2026-12-02", titulo:"Listagens: tabela de colunas e card da revendedora com linha do tempo", itens:[
   {tipo:"melhoria", area:"Representantes & Kits › Listagens", txt:"A tabela voltou ao layout de colunas de antes das quatro colunas (só a apresentação, linhas de 22 px). Clicar no nome da revendedora abre um card central: topo com nome, kit, etapa atual e a próxima ação; à esquerda cadastro, listagem, montadora, bipadora, tempos e vendas; à direita a linha do tempo de 8 passos. Devolução, retorno bipado e faturamento ficam Pendente porque o kit não grava esses momentos."}
  ]},

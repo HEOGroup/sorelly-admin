@@ -36,16 +36,11 @@ function Indicadores(p){
   var cols = cab.map(function(t, i){ return {k:ks[i], t:t, cor:i>0 ? cor : undefined}; });
   var linhas = p.itens.map(function(it, i){ return {id:"i"+i, a:it[0], b:it[1], c:it[4], cor:it[2], clk:it[3]}; });
   return e(BlocoPainel,{titulo:p.titulo, compacto:true},
-    e(TabelaPlanilha,{fina:true, cols:cols, linhas:linhas, chave:"id", grade:true, semContagem:true, semLimpar:true, semFiltro:true, aoClicar:linhas.some(function(l){ return l.clk; }) ? function(l){ if(l.clk) l.clk(); } : undefined}),
+    e(TabelaPlanilha,{fina:true, cols:cols, linhas:linhas, chave:"id", grade:true, semContagem:true, semLimpar:true, semFiltro:true, aoClicar:linhas.some(function(l){ return l.clk; }) ? function(l){ if(l.clk) l.clk(); } : undefined, totalRodape:p.total ? function(){ return p.total; } : undefined}),
     p.rodape);
 }
-// quatro blocos por linha, 5 px entre eles, altura pelo conteúdo (blocos da mesma linha têm a mesma altura); título de 26 px, borda de 1 px
-function Faixa3(p){ return e("div",{className:"grid grid-cols-1 items-stretch gap-[5px] md:grid-cols-2 xl:grid-cols-4 [&_section>div:first-child]:!h-[26px] [&_section>div:first-child]:!min-h-0 [&_section>div:first-child]:!py-0 [&_h2]:!py-0 [&_h2]:!text-[12px]"}, p.children); } // padrao-ok: letra de 12 px pedida pelo Marcus em 02/12/2026
-function Faixa7(p){
-  return e(BlocoPainel,{titulo:p.titulo, compacto:true}, e("div",{className:"grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7"}, p.itens.map(function(it, i){
-    return e("div",{key:i, className:"flex flex-col gap-0.5 border-r border-white/15 px-2 py-1 text-left last:border-r-0"}, e("span",{className:"text-[11px] text-white"}, it[0]), e("span",{className:"text-[13px] font-semibold tabular-nums "+(it[2] || "")}, it[1]));
-  })));
-}
+// dois blocos de 50% por faixa (Marcus, 02/12/2026), 5 px entre eles; no celular empilham; blocos da mesma faixa têm a mesma altura
+function Faixa2(p){ return e("div",{className:"grid grid-cols-1 items-stretch gap-[5px] md:grid-cols-2"}, p.children); }
 
 function AbaProdFechamentoPessoa(props){
   // FECHAMENTO (02/12/2026, Marcus: reorganização definitiva): uma barra só (Visão, Mês, Pessoa, Copiar relatório); Geral = indicadores, consolidado por pessoa e vencimentos; Por pessoa = resumo, regras, produção detalhada, pagamentos e conferência/liberação.
@@ -85,15 +80,16 @@ function AbaProdFechamentoPessoa(props){
     var t = linhas.join("\n"); try{ navigator.clipboard.writeText(t).then(function(){ sCopia[1](true); setTimeout(function(){ sCopia[1](false); }, 2500); }); }catch(er){ window.prompt("Copie o relatório:", t); }
   };
   var pessoaGrupos = [{t:"", itens:nomes.map(function(n){ return [n, n]; })}];
-  var barra = e("div",{key:"barra", className:"[&>div]:!border-b [&>div]:!border-white/30 [&>div]:!py-0.5"}, e(FaixaAzul,null,
-    e("span",{className:"text-[13px] font-bold text-white"}, "Fechamento · "+f.rotulo),
-    props && props.extraFaixa,   // seletor "Visão" (Geral ou Por pessoa)
-    e("label",{className:"flex items-center gap-2 text-[11px] font-semibold text-white"}, "Mês", e(MenuFaixa,{aria:"Mês", valor:sM[0], grupos:[{t:"", itens:meses}], larg:"w-36", onChange:function(v){ sM[1](v); }})),
-    modo==="pessoa" && nomes.length>0 && e("label",{className:"flex items-center gap-2 text-[11px] font-semibold text-white"}, "Pessoa", e(MenuFaixa,{aria:"Pessoa", valor:escolhida, grupos:pessoaGrupos, larg:"w-52", onChange:function(v){ setPessoa(v); sMsg[1](""); sDet[1](""); }})),
-    modo==="geral" && e("label",{className:"flex items-center gap-2 text-[11px] font-semibold text-white"}, "Mostrar", e(MenuFaixa,{aria:"Mostrar", valor:sFil[0], grupos:[{t:"", itens:[["todas", "Todas"], ["recebem", "Só quem recebe"], ["pendentes", "Só pendentes"]]}], larg:"w-36", onChange:function(v){ sFil[1](v); }})),
-    sMsg[0] && e("span",{className:"text-[11px] font-semibold text-white"}, sMsg[0]),
-    e("span",{className:"flex-1"}),
-    e(BtFaixa,{onClick:copiar, titulo:"Copia o relatório para colar no WhatsApp"}, sCopia[0] ? "Copiado ✓" : "Copiar relatório")));
+  var barra = e("div",{key:"barra", className:"overflow-hidden border-2 border-white"},
+    e("div",{className:"bg-[var(--bloco-titulo)] py-0.5 text-center text-[13px] font-bold text-white"}, "Fechamento de produção"),
+    e(FaixaAzul,null,
+      e("label",{className:"flex items-center gap-2 text-[11px] font-semibold text-white"}, "Mês", e(MenuFaixa,{aria:"Mês", valor:sM[0], grupos:[{t:"", itens:meses}], larg:"w-36", onChange:function(v){ sM[1](v); }})),
+      props && props.extraFaixa,   // seletor "Visão" (Geral ou Por pessoa)
+      modo==="pessoa" && nomes.length>0 && e("label",{className:"flex items-center gap-2 text-[11px] font-semibold text-white"}, "Pessoa", e(MenuFaixa,{aria:"Pessoa", valor:escolhida, grupos:pessoaGrupos, larg:"w-52", onChange:function(v){ setPessoa(v); sMsg[1](""); sDet[1](""); }})),
+      modo==="geral" && e("label",{className:"flex items-center gap-2 text-[11px] font-semibold text-white"}, "Mostrar", e(MenuFaixa,{aria:"Mostrar", valor:sFil[0], grupos:[{t:"", itens:[["todas", "Todas"], ["recebem", "Só quem recebe"], ["pendentes", "Só pendentes"]]}], larg:"w-36", onChange:function(v){ sFil[1](v); }})),
+      sMsg[0] && e("span",{className:"text-[11px] font-semibold text-white"}, sMsg[0]),
+      e("span",{className:"flex-1"}),
+      e(BtFaixa,{onClick:copiar, titulo:"Copia o relatório para colar no WhatsApp"}, sCopia[0] ? "Copiado ✓" : "Copiar relatório")));
   var corpo = function(blocos){ return emCasca(props && props.semRaiz, MIUDA, e("div",{key:"tudo", className:"flex flex-col gap-[5px] [&_section]:!border [&_section]:!border-white/30 [&_section]:!rounded-none"}, barra, blocos)); };
   if(!grupos.length) return corpo(e(BlocoPainel,{key:"vazio", titulo:"Produção de "+f.rotulo, compacto:true}, e(Aviso,null, "Nenhuma produção neste mês.")));
 
@@ -106,18 +102,27 @@ function AbaProdFechamentoPessoa(props){
     abertos.forEach(function(q){ var a = nova(q.data); a.qtd++; a.valor = r2(a.valor+q.valor); if(q.tipo!=="Produção externa" || q.liberado) a.lib = r2(a.lib+q.valor); else a.ag = r2(a.ag+q.valor); });
     var linhasV = Object.keys(porData).sort().map(function(k){ var a = porData[k]; a.prev = r2(a.valor+a.pf); return a; });
     var semConfTot = soma(grupos, "semConferencia");
+    var somaFr = function(t){ return grupos.reduce(function(s2, p){ return s2+p.frentes.filter(function(fr){ return fr.tipo===t; }).reduce(function(a, fr){ return a+fr.aprovada; }, 0); }, 0); };   // peças por frente: só soma o que a tela já lê
+    var sitC = function(q){ return q.pago ? ["Pago", verde] : q.tipo!=="Produção externa" ? ["A pagar em dinheiro", laranja] : q.liberado ? ["Liberado pelo RH, a pagar", laranja] : ["Aguardando o RH", laranja]; };
+    var linhasC = todosPag.filter(function(q){ return noMes(q); }).sort(function(a, b){ return a.data<b.data ? -1 : a.data>b.data ? 1 : 0; }).map(function(q, k){ var st = sitC(q); return {id:"c"+k, pessoa:q.pessoa, tipo:q.tipo || "—", venc:formatarDia(q.data), valor:q.pago ? q.total : q.valor, sit:st[0], _cor:st[1], pedido:(q.envio && q.envio.numero) || "—"}; });
     var cols = [{k:"pessoa", t:"Pessoa", w:"15%"}, {k:"frentes", t:"Frente", w:"17%"}, {k:"aprovada", t:"Produção", fmt:formatarInteiro}, {k:"devido", t:"Valor devido", fmt:formatarReais}, {k:"pago", t:"Já pago", fmt:formatarReais, cor:function(r){ return r.pago>0 ? verde : ""; }}, {k:"saldo", t:"Saldo", fmt:formatarReais, cor:function(r){ return r.saldo>0 ? laranja : verde; }},
       {k:"venc", t:"Vencimento"}, {k:"conf", t:"Conferência", cor:function(r){ return corConf(r.conf); }}, {k:"lib", t:"Liberação RH", cor:function(r){ return corLib(r.lib); }}];
     var linhasT = vis.map(function(o){ var p = o.p; return {id:p.nome, pessoa:p.nome, frentes:p.frentes.map(function(fr){ return fr.rotulo; }).filter(function(v, k, a){ return a.indexOf(v)===k; }).join(" · "), aprovada:p.aprovada, devido:p.devido, pago:p.pago, saldo:p.saldo, venc:brDia(o.i.venc), conf:o.i.conf, lib:o.i.lib}; });
     return corpo([
-      e(Faixa7,{key:"ind", titulo:"Indicadores de "+f.rotulo, itens:[["Total produzido", formatarInteiro(soma(grupos, "aprovada"))], ["Colaboradoras", formatarInteiro(grupos.length)], ["Valor devido", formatarReais(soma(grupos, "devido"))], ["Total pago", formatarReais(soma(grupos, "pago")), soma(grupos, "pago")>0 ? verde : ""], ["Saldo a pagar", formatarReais(soma(grupos, "saldo")), soma(grupos, "saldo")>0 ? laranja : verde], ["Valor sem conferência", formatarReais(semConfTot), semConfTot>0 ? laranja : verde], ["Total previsto para pagamento", formatarReais(soma(linhasV, "prev")), laranja]]}),
+      e(Faixa2,{key:"ind"},
+        e(Indicadores,{key:"rp", titulo:"Resultado da produção", cab:["Indicador", "Resultado"], itens:[["Produção interna", formatarInteiro(somaFr("sorelly"))], ["Produção Serenity", formatarInteiro(somaFr("serenity"))], ["Produção externa", formatarInteiro(somaFr("externa"))], ["Colaboradoras", formatarInteiro(grupos.length)], ["Total produzido", formatarInteiro(soma(grupos, "aprovada"))]]}),
+        e(Indicadores,{key:"rf", titulo:"Resultado financeiro", cab:["Indicador", "Valor"], itens:[["Valor devido", formatarReais(soma(grupos, "devido"))], ["Total pago", formatarReais(soma(grupos, "pago")), soma(grupos, "pago")>0 ? verde : ""], ["Saldo a pagar", formatarReais(soma(grupos, "saldo")), soma(grupos, "saldo")>0 ? laranja : verde], ["Valor sem conferência", formatarReais(semConfTot), semConfTot>0 ? laranja : verde], ["Total previsto para pagamento", formatarReais(soma(linhasV, "prev")), laranja]]})),
       e(BlocoPainel,{key:"todas", titulo:"Consolidado por pessoa · clique no nome para abrir", dir:vis.length+(vis.length===1 ? " pessoa" : " pessoas"), compacto:true},
         e(TabelaPlanilha,{key:"tt"+sM[0]+sFil[0], fina:true, cols:cols, linhas:linhasT, chave:"id", grade:true, semContagem:true, semLimpar:true, vazio:"Nenhuma pessoa neste filtro.", aoClicar:function(r){ if(props && props.irPessoa) props.irPessoa(r.id); },
           totalRodape:function(ls){ return cols.map(function(c, i){ return i===0 ? "TOTAL · "+ls.length : c.k==="aprovada" ? formatarInteiro(soma(ls, c.k)) : c.k==="devido" || c.k==="pago" || c.k==="saldo" ? formatarReais(soma(ls, c.k)) : ""; }); }})),
       e(BlocoPainel,{key:"venc", titulo:"Vencimentos", compacto:true},
         e(TabelaPlanilha,{key:"vv"+sM[0], fina:true, grade:true, semContagem:true, semLimpar:true, semFiltro:true, chave:"id", vazio:"Nada em aberto neste mês.",
-          cols:[{k:"data", t:"Data"}, {k:"qtd", t:"Pagamentos", fmt:formatarInteiro}, {k:"valor", t:"Valor em aberto", fmt:formatarReais}, {k:"lib", t:"Liberado", fmt:formatarReais, cor:function(r){ return r.lib>0 ? verde : ""; }}, {k:"ag", t:"Aguardando RH", fmt:formatarReais, cor:function(r){ return r.ag>0 ? laranja : ""; }}, {k:"pf", t:"Divergências financeiras", fmt:formatarReais, cor:function(r){ return r.pf>0 ? vermelho : ""; }}, {k:"prev", t:"Total previsto", fmt:formatarReais}],
-          linhas:linhasV, totalRodape:function(ls){ return ["TOTAL", formatarInteiro(soma(ls, "qtd")), formatarReais(soma(ls, "valor")), formatarReais(soma(ls, "lib")), formatarReais(soma(ls, "ag")), formatarReais(soma(ls, "pf")), formatarReais(soma(ls, "prev"))]; }}))]);
+          cols:[{k:"data", t:"Data"}, {k:"qtd", t:"Quantidade de pagamentos", fmt:formatarInteiro}, {k:"valor", t:"Valor", fmt:formatarReais}, {k:"lib", t:"Liberado pelo RH", fmt:formatarReais, cor:function(r){ return r.lib>0 ? verde : ""; }}, {k:"ag", t:"Aguardando liberação", fmt:formatarReais, cor:function(r){ return r.ag>0 ? laranja : ""; }}, {k:"pf", t:"Divergências financeiras", fmt:formatarReais, cor:function(r){ return r.pf>0 ? vermelho : ""; }}, {k:"prev", t:"Total previsto", fmt:formatarReais}],
+          linhas:linhasV, totalRodape:function(ls){ return ["TOTAL", formatarInteiro(soma(ls, "qtd")), formatarReais(soma(ls, "valor")), formatarReais(soma(ls, "lib")), formatarReais(soma(ls, "ag")), formatarReais(soma(ls, "pf")), formatarReais(soma(ls, "prev"))]; }})),
+      e(BlocoPainel,{key:"ciclo", titulo:"Pagamentos do ciclo", compacto:true},
+        e(TabelaPlanilha,{key:"cc"+sM[0], fina:true, grade:true, semContagem:true, semLimpar:true, chave:"id", vazio:"Nenhum pagamento neste mês.",
+          cols:[{k:"pessoa", t:"Pessoa"}, {k:"tipo", t:"Frente"}, {k:"venc", t:"Vencimento"}, {k:"valor", t:"Valor", fmt:formatarReais}, {k:"sit", t:"Situação", cor:function(r){ return r._cor; }}, {k:"pedido", t:"Pedido no Financeiro"}],
+          linhas:linhasC, totalRodape:function(ls){ return ["TOTAL · "+ls.length, "", "", formatarReais(soma(ls, "valor")), "", ""]; }}))]);
   }
 
   // ---------- POR PESSOA ----------
@@ -126,13 +131,12 @@ function AbaProdFechamentoPessoa(props){
   var diasP = Object.keys(porDiaP).sort(), nDias = diasP.length, maior = diasP.reduce(function(t, d){ return Math.max(t, porDiaP[d]); }, 0);
   var primeiro = nome1(pessoa.nome), financeiro = info.bate;
   // BLOCO 1 — resumo individual
-  // os quatro blocos de cima ficam na mesma linha (Financeiro, Produção, Regras, Conferência e situação); montados no fim, quando os números da conferência já existem
-  blocos.push(null);
+  // ordem da tela (Marcus, 02/12/2026): Financeiro | Produção; Conferência | Situação; Produção detalhada; Anteriores | Pendentes; Calendário; Regras. Montada no fim, quando os números da conferência já existem
   var blFin = e(Indicadores,{key:"fin", titulo:"Resultado financeiro · "+primeiro, itens:[["Valor devido", formatarReais(pessoa.devido)], ["Já recebido", formatarReais(pessoa.pago), pessoa.pago>0 ? verde : ""], ["Saldo a receber", formatarReais(pessoa.saldo), pessoa.saldo>0 ? laranja : verde], ["Próximo pagamento", info.venc ? formatarDia(info.venc) : "—"]]});
   var blProd = e(Indicadores,{key:"produt", titulo:"Resultado da produção", itens:[["Total produzido", formatarInteiro(pessoa.aprovada)], ["Dias com produção", formatarInteiro(nDias)], ["Média diária", nDias ? formatarInteiro(Math.round(pessoa.aprovada/nDias)) : "—"], ["Maior produção diária", formatarInteiro(maior)]]});
   // BLOCO 2 — regras de remuneração, uma regra por linha (textos pelas regras aprovadas de 01/12/2026)
   var regraDe = function(fr){
-    if(fr.tipo==="externa"){ var v = precoPecaCasa(fr.origem, "2026-12-01"); return ["Domiciliar", "Até 30/11: R$ 0,45 por peça", "Desde 01/12: "+formatarReais(v)+" por peça"+(v<0.4 ? "" : " (Dávila, Leci e Lígia)"), "1º ciclo: 01/12 a 20/12; depois dia 21 ao 20", "Pagamento: saldo de novembro em 08/12; depois até o dia 30"]; }
+    if(fr.tipo==="externa"){ var v = precoPecaCasa(fr.origem, "2026-12-01"); return ["Domiciliar", "Até 30/11: R$ 0,45 por peça", "Desde 01/12: "+formatarReais(v)+" por peça"+(v<0.4 ? "" : " (Dávila, Leci e Lígia)"), "1º ciclo: 01/12 a 20/12", "Depois: dia 21 ao dia 20", "Saldo de novembro: 08/12", "Depois: até o dia 30"]; }
     if(fr.tipo==="serenity") return ["Interna Serenity", "Bônus por dia: 300 peças R$ 15,00", "350 peças R$ 20,00", "400 ou mais peças R$ 25,00", "Supervisora: 100 peças a menos", "Menos de 100 peças o dia não conta", fr.pagaEm];
     return ["Interna Sorelly", "Só anota as peças; não paga produção", "Salário e demais verbas ficam na folha do RH"];
   };
@@ -148,7 +152,7 @@ function AbaProdFechamentoPessoa(props){
     return {id:"d"+k, dia:mostra ? formatarDia(l.dia) : "", codigo:l.codigo, nota:l.lote || "—", entregue:l.entregue, prod:prod, sem:sem, def:def, unit:l.unitario!=null ? formatarReais(l.unitario) : "—", valor:l.valor, conf:l.conferiu ? "Conferido" : "Pendente", ok:!!l.conferiu, _o:o};
   });
   var colsD = [{k:"dia", t:"Dia"}, {k:"codigo", t:"Código"}, {k:"nota", t:"Nota"}, {k:"entregue", t:"Entregues", fmt:formatarInteiro}, {k:"prod", t:"Produzidas", fmt:formatarInteiro}, {k:"sem", t:"Sem produzir", fmt:formatarInteiro}, {k:"def", t:"Defeito", fmt:formatarInteiro}, {k:"unit", t:"Valor unitário"}, {k:"valor", t:"Valor total", fmt:formatarReais}, {k:"conf", t:"Conferência", cor:function(r){ return r.ok ? verde : laranja; }}];
-  blocos.push(e(BlocoPainel,{key:"prod", titulo:"Produção detalhada", dir:"clique na linha para ver o responsável e o cálculo", compacto:true},
+  var blDet = (e(BlocoPainel,{key:"prod", titulo:"Produção detalhada", dir:"clique na linha para ver o responsável e o cálculo", compacto:true},
     e(TabelaPlanilha,{key:"pd"+pessoa.nome+sM[0], fina:true, cols:colsD, linhas:linhasD, chave:"id", grade:true, semContagem:true, semLimpar:true, semFiltro:true, vazio:"Nenhuma produção neste mês.",
       detalhe:function(r){ var o = r._o, l = o.l; return e("div",{className:"px-3 py-1 text-left text-[11px] text-white"}, o.fr.rotulo+(pessoa.origens.length>1 ? " · "+o.fr.origem : "")+" · "+(l.conferiu ? "Conferido por "+l.conferiu+(l.conferidoEm ? " em "+formatarDia(l.conferidoEm) : "") : "Conferência pendente")+" · "+l.motivo); },
       totalRodape:function(ls){ return colsD.map(function(c, i){ return i===0 ? "TOTAL · "+ls.length : ["entregue", "prod", "sem", "def"].indexOf(c.k)>=0 ? formatarInteiro(soma(ls, c.k)) : c.k==="valor" ? formatarReais(soma(ls, "valor")) : ""; }); }})));
@@ -161,10 +165,11 @@ function AbaProdFechamentoPessoa(props){
   var pagsPessoa = todosPag.filter(function(q){ return q.pessoa===pessoa.nome; });
   var anteriores = pagsPessoa.filter(function(q){ return q.pago; }).sort(function(a, b){ return a.data<b.data ? 1 : -1; }).slice(0, 5), pendentes = pagsPessoa.filter(function(q){ return !q.pago && q.valor>0.004; }).sort(function(a, b){ return a.data<b.data ? -1 : 1; });
   var blCal = e(Indicadores,{key:"cal", titulo:"Calendário de pagamentos", cab:["Vencimento", "Valor", "Situação"], itens:mesPag.length ? mesPag.map(function(q){ return umPag(q, true); }) : vazioPag("Sem pagamentos neste mês")});
-  var blAnt = e(Indicadores,{key:"ant", titulo:"Pagamentos anteriores", cab:["Vencimento", "Valor"], itens:anteriores.length ? anteriores.map(function(q){ return umPag(q, false); }) : vazioPag("Nenhum pagamento anterior")});
-  var blPend = e(Indicadores,{key:"pend", titulo:"Pagamentos pendentes", cab:["Vencimento", "Valor", "Situação"], itens:pendentes.length ? pendentes.map(function(q){ return umPag(q, true); }) : vazioPag("Nenhum pagamento pendente")});
+  var vlr = function(q){ return q.pago ? q.total : q.valor; };
+  var blAnt = e(Indicadores,{key:"ant", titulo:"Pagamentos anteriores", cab:["Vencimento", "Valor"], itens:anteriores.length ? anteriores.map(function(q){ return umPag(q, false); }) : vazioPag("Nenhum pagamento anterior"), total:["Total pago", formatarReais(r2(anteriores.reduce(function(t, q){ return t+vlr(q); }, 0)))]});
+  var blPend = e(Indicadores,{key:"pend", titulo:"Pagamentos pendentes", cab:["Vencimento", "Valor", "Situação"], itens:pendentes.length ? pendentes.map(function(q){ return umPag(q, true); }) : vazioPag("Nenhum pagamento pendente"), total:["Total pendente", formatarReais(r2(pendentes.reduce(function(t, q){ return t+q.valor; }, 0))), ""]});
   var aberto = pagsPessoa.filter(function(q){ return q.id===sDet[0]; })[0];
-  if(aberto) blocos.push(e(AbaProdPagamentos, aberto.tipo==="Produção externa" ? {key:"det"+aberto.id, func:aberto.func, modo:"ext", titulo:"Detalhes · "+aberto.func, semRaiz:true} : {key:"det"+aberto.id, func:aberto.func, interna:true, modo:"int", titulo:"Detalhes · "+aberto.func, semRaiz:true}));
+  var blAberto = aberto && (e(AbaProdPagamentos, aberto.tipo==="Produção externa" ? {key:"det"+aberto.id, func:aberto.func, modo:"ext", titulo:"Detalhes · "+aberto.func, semRaiz:true} : {key:"det"+aberto.id, func:aberto.func, interna:true, modo:"int", titulo:"Detalhes · "+aberto.func, semRaiz:true}));
   // BLOCO 5 — conferência e liberação do RH (um bloco só)
   var pendKeys = [], feitoKeys = [];
   pessoa.frentes.forEach(function(fr){
@@ -184,8 +189,7 @@ function AbaProdFechamentoPessoa(props){
   var disponivel = r2(aLiberar.reduce(function(t, q){ return t+q.valor; }, 0));
   var blConf = e(Indicadores,{key:"conf", titulo:"Conferência dos lotes", rodape:botoesLote, itens:[["Lotes conferidos", formatarInteiro(nConf), nConf>0 ? verde : ""], ["Lotes pendentes", formatarInteiro(nPend), nPend>0 ? laranja : verde], ["Valor sem conferência", formatarReais(pessoa.semConferencia), pessoa.semConferencia>0 ? laranja : verde]]});
   var blSit = e(Indicadores,{key:"sit", titulo:"Situação geral", rodape:botoesLib, itens:[["Conferência", info.conf, corConf(info.conf)], ["Liberação do RH", info.lib, corLib(info.lib)], ["Situação financeira", financeiro, corBate(financeiro)]]});
-  var resumo = e(FaixaAzul,{key:"res"}, e("span",{className:"text-[13px] font-bold text-white"}, pessoa.nome), [["Valor devido", formatarReais(pessoa.devido), ""], ["Já recebido", formatarReais(pessoa.pago), pessoa.pago>0 ? verde : ""], ["Saldo", formatarReais(pessoa.saldo), pessoa.saldo>0 ? laranja : verde], ["Próximo pagamento", info.venc ? formatarDia(info.venc) : "—", ""], ["Status", info.lib, corLib(info.lib)]].map(function(it, k){ return e("span",{key:k, className:"text-[11px] text-white"}, it[0]+": ", e("span",{className:"text-[13px] font-semibold tabular-nums "+it[2]}, it[1])); }));
-  blocos[0] = e("div",{key:"topo", className:"flex flex-col gap-[5px]"}, resumo, e(Faixa3,null, blFin, blProd, blRegras, blCal), e(Faixa3,null, blAnt, blPend, blConf, blSit));
+  blocos = [e(Faixa2,{key:"f1"}, blFin, blProd), e(Faixa2,{key:"f2"}, blConf, blSit), blDet, e(Faixa2,{key:"f4"}, blAnt, blPend), blCal, blAberto, blRegras].filter(Boolean);
   return corpo(blocos);
 }
 
