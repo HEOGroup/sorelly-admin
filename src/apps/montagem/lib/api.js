@@ -1,6 +1,7 @@
 // Sorelly Admin · montagem — lib/api.js
 // Conversa com o servidor (pasta servidor/). LIGADO só quando existe o endereço do servidor: variável VITE_API_URL na hora de gerar o sistema, ou (para testar) localStorage "sorelly_api_url".
 // Sem endereço = modo antigo: tudo guardado no navegador, sem login. O token do login fica no navegador e vai em cada pedido.
+import { conferirVersao } from "@/apps/montagem/lib/aviso-versao";
 var CHAVE_TOKEN = "sorelly_token";
 
 function base(){
@@ -24,6 +25,7 @@ async function chamar(metodo, caminho, corpo){
   try { r = await fetch(base()+caminho, {method:metodo, headers:h, body:corpo!==undefined ? JSON.stringify(corpo) : undefined}); }
   catch(x){ avisaConexao(false); throw new Error("Sem conexão com o servidor."); }
   avisaConexao(true);
+  conferirVersao(r.headers.get("x-sorelly-versao"));   // versão nova no ar: aviso "Nova atualização" (sem consulta extra; lib/aviso-versao.js)
   var j = await r.json().catch(function(){ return {}; });
   if(r.status===401 && caminho!=="/auth/login"){ var vale = caminho==="/auth/eu" ? false : await sessaoValida(); if(!vale){ guardaToken(""); window.dispatchEvent(new Event("sorelly-saiu")); } }
   if(!r.ok) throw new Error(j.erro || ("Erro "+r.status));

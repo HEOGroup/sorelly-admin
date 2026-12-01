@@ -7,15 +7,18 @@
   },
   "scripts": {
     "gerar-locais": "node scripts/gerar-locais.mjs",
-    "predev": "node scripts/gerar-locais.mjs",
+    "icones": "node scripts/gerar-icones.mjs",
+    "predev": "node scripts/gerar-locais.mjs && node scripts/gerar-icones.mjs",
     "dev": "next dev",
-    "prebuild": "node scripts/gerar-locais.mjs",
+    "prebuild": "node scripts/gerar-locais.mjs && node scripts/gerar-icones.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "verificar": "npm run lint && npm run padrao && npm run build",
+    "verificar": "npm run lint && npm run padrao && npm run performance && npm run build",
     "padrao": "node scripts/conferir-padrao.mjs",
     "padrao:relatorio": "node scripts/conferir-padrao.mjs --relatorio",
+    "performance": "node scripts/conferir-performance.mjs",
+    "performance:relatorio": "node scripts/conferir-performance.mjs --relatorio",
     "fotos": "playwright test",
     "fotos:aprovar": "playwright test --update-snapshots",
     "fotos:ver": "playwright show-report",
@@ -27,7 +30,8 @@
     "ver-modulos": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/ver-modulos.mjs",
     "migrar-app-representante": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/migrar-app-representante.mjs",
     "teste-devmaster2": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/teste-devmaster2.mjs",
-    "explorar-devmaster2": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/explorar-devmaster2.mjs"
+    "explorar-devmaster2": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/explorar-devmaster2.mjs",
+    "migrar-arquivos": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/migrar-arquivos-modulos.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.9.0",

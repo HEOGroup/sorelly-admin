@@ -1,21 +1,22 @@
 // Sorelly Admin · montagem — components/chat/chat-conversa.js
 // Tela de uma conversa (estilo WhatsApp): mensagens, áudio, anexos, responder, reagir, fixar, encaminhar, editar, apagar e cobrança de resposta.
 import { tempoCurto as tempoCurtoStore } from "@/apps/montagem/components/chat/chat-ui";
-import { abaDaMsg, abasDe, naoLidasAba, pendentesAba, api, efem, euAgora, fotoDe, fundoDe, lerMidia, mencaoAtraso, prazoDe, tempoUtil, tituloDe, useChat, online, MIN, textoPrevia } from "@/apps/montagem/domain/chat-store";
+import { abaDaMsg, abasDe, naoLidasAba, pendentesAba, api, efem, euAgora, fotoDe, fundoDe, lerMidia, mencaoAtraso, prazoDe, tempoUtil, tituloDe, useChat, online, MIN, textoPrevia, sincronizarChat } from "@/apps/montagem/domain/chat-store";
 import { CONTATOS, contato, presenca, rotuloCurto } from "@/apps/montagem/domain/chat-contatos";
 import { BRL, TAGS_PECA, lerReais, markup, pct } from "@/apps/montagem/domain/preco-pecas";
 import { estiloFundo, tema } from "@/apps/montagem/components/chat/chat-fundos";
 import { PagamentosAConferir } from "@/apps/montagem/components/pagamentos-conferir";
 import { statusPedidoFin } from "@/apps/montagem/domain/atendimento-interno";
 import { use } from "@/apps/montagem/state/context";
-import { NovaConversa } from "@/apps/montagem/pages/Melhorias";
 import { CampoDinheiro } from "@/apps/montagem/mobile/campos";
 import { INPUT } from "@/apps/montagem/ui/input";
 import { Compositor } from "@/apps/montagem/components/chat/chat-compositor";
 import { InfoConversa } from "@/apps/montagem/components/chat/chat-info";
 import { CartaoHorario } from "@/apps/montagem/components/chat/chat-horario";
-import { Avatar, CORES_ESPERA, EtiquetaEspera, Ph, Tique, W, Janela, Popover, ItemMenu, Vazio, diaRotulo, duracao, hora, mesmoDia, tamanho, tempoCurto } from "@/apps/montagem/components/chat/chat-ui";
-import { e, useEffect, useRef, useState } from "@/shared/react";
+import { Avatar, CORES_ESPERA, EtiquetaEspera, Ph, Tique, W, Janela, Popover, ItemMenu, Vazio, diaRotulo, duracao, hora, mesmoDia, tamanho, tempoCurto, useRelogioVisivel } from "@/apps/montagem/components/chat/chat-ui";
+import { React, e, useEffect, useRef, useState } from "@/shared/react";
+// "Abrir chamado" usa o formulário da tela Chamados (pages/Melhorias.js): baixa só quando a pessoa clica (30/11/2026). Antes a conversa importava a tela inteira e ela vinha junto com o chat.
+var NovaConversa = React.lazy(function(){ return import("@/apps/montagem/pages/Melhorias").then(function(m){ return {default:m.NovaConversa}; }); });
 
 var REACOES = ["👍","❤️","😂","😮","😢","🙏"];
 var escapar = function(t){ return t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); };
@@ -124,7 +125,7 @@ function CartaoPreco(p){
   var linha = function(r, v, forte){ return e("div",{key:r, className:"flex justify-between gap-3 py-0.5 text-[12px]"}, e("span",{style:{color:W.sec}}, r), e("b",{className:forte ? "text-[13px]" : "", style:forte ? {color:W.ouro} : null}, v)); };
   return e("div",{className:"w-[300px] max-w-full overflow-hidden rounded-lg", style:{background:"rgba(0,0,0,.22)", border:"1px solid rgba(232,184,75,.35)"}},
     e("div",{className:"flex items-center gap-2 px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wide", style:{background:"linear-gradient(135deg,#6b4f12,#b8892b 40%,#f6dc8c 70%,#b8892b)", color:"#24180a"}}, e(Ph,{n:"tag", s:15, fill:true}), d.titulo),
-    foto && e("button",{onClick:function(){ p.abrir({tipo:"imagem", url:foto, nome:d.modelo}); }, className:"block w-full", "aria-label":"Ampliar a foto da peça"}, e("img",{src:foto, alt:d.modelo, className:"aspect-square w-full object-cover"})),
+    foto && e("button",{onClick:function(){ p.abrir({tipo:"imagem", url:foto, nome:d.modelo}); }, className:"block w-full", "aria-label":"Ampliar a foto da peça"}, e("img",{src:foto, alt:d.modelo, loading:"lazy", decoding:"async", className:"aspect-square w-full object-cover"})),
     e("div",{className:"px-3 py-2"},
       linha("Modelo", d.modelo), linha("Custo", BRL(d.custo)), linha("Quantidade", d.qtd), linha("Fornecedor", d.fornecedor),
       e("div",{className:"my-1.5 border-t", style:{borderColor:"rgba(255,255,255,.12)"}}),
@@ -150,7 +151,7 @@ function CartaoDecisao(p){
   return e("div",{className:"w-[300px] max-w-full overflow-hidden rounded-lg", style:{background:"rgba(0,0,0,.22)", border:"1px solid rgba(232,184,75,.35)"}},
     e("div",{className:"flex items-center gap-2 px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wide", style:{background:"linear-gradient(135deg,#6b4f12,#b8892b 40%,#f6dc8c 70%,#b8892b)", color:"#24180a"}}, e(Ph,{n:"clipboard-text", s:15, fill:true}), d.titulo),
     e("div",{className:"flex gap-3 p-3"},
-      foto ? e("button",{onClick:function(){ p.abrir({tipo:"imagem", url:foto, nome:c.completo}); }, className:"shrink-0 overflow-hidden rounded-lg", style:{width:84, height:104}, "aria-label":"Ampliar a foto"}, e("img",{src:foto, alt:c.completo, className:"size-full object-cover object-top"})) :
+      foto ? e("button",{onClick:function(){ p.abrir({tipo:"imagem", url:foto, nome:c.completo}); }, className:"shrink-0 overflow-hidden rounded-lg", style:{width:84, height:104}, "aria-label":"Ampliar a foto"}, e("img",{src:foto, alt:c.completo, loading:"lazy", decoding:"async", className:"size-full object-cover object-top"})) :
         e("div",{className:"flex shrink-0 flex-col items-center justify-center gap-1 rounded-lg text-center", style:{width:84, height:104, background:"rgba(255,255,255,.07)", color:W.sec}}, e(Avatar,{id:d.pessoa, s:44}), e("span",{className:"px-1 text-[9px] leading-tight", style:{color:W.ouro}}, "Sem foto (tirar no dia 1)")),
       e("div",{className:"min-w-0 flex-1"}, e("p",{className:"text-[14px] font-bold leading-tight"}, c.completo),
         e("div",{className:"mt-1.5 flex flex-col gap-0.5 text-[11.5px]"}, d.campos.map(function(k){ return e("p",{key:k[0]}, e("span",{style:{color:W.sec}}, k[0]+": "), k[1]); })))),
@@ -180,7 +181,7 @@ function ConteudoMsg(p){
   if(m.tipo==="audio") return e(AudioMsg,{midia:md});
   var corpo = m.texto ? e("p",{className:"whitespace-pre-wrap break-words text-[14px] leading-snug"}, renderTexto(m.texto, m.mencoes, p.eu), p.espaco ? e("span",{className:"inline-block", style:{width:p.espaco, height:1}}) : null) : null;
   if(m.tipo==="imagem") return e("div",{className:"flex flex-col gap-1"},
-    (url || md.mini) ? e("button",{onClick:function(){ p.abrir({tipo:"imagem", url:url || md.mini, chave:md.key, nome:md.nome}); }, className:"block max-w-[440px] overflow-hidden rounded-lg", "aria-label":"Ampliar foto"}, e("img",{src:url || md.mini, alt:md.nome||"Foto", onLoad:seguirNoFim, className:"block h-auto max-h-[480px] w-auto max-w-full"})) :   // foto grande, inteira e sem corte: dá para ver sem abrir (Marcus, 04/11/2026)
+    (url || md.mini) ? e("button",{onClick:function(){ p.abrir({tipo:"imagem", url:url || md.mini, chave:md.key, nome:md.nome}); }, className:"block max-w-[440px] overflow-hidden rounded-lg", "aria-label":"Ampliar foto"}, e("img",{src:url || md.mini, alt:md.nome||"Foto", loading:"lazy", decoding:"async", onLoad:seguirNoFim, className:"block h-auto max-h-[480px] w-auto max-w-full"})) :   // foto grande, inteira e sem corte: dá para ver sem abrir (Marcus, 04/11/2026)
       e("p",{className:"flex items-center gap-2 py-3 text-[12px]", style:{color:W.sec}}, e(Ph,{n:"image", s:22}), "Foto indisponível (não ficou salva neste navegador)."), corpo);
   if(m.tipo==="arquivo"){
     var ic = /pdf/.test(md.mime||"") ? "file-pdf" : /sheet|excel|csv/.test((md.mime||"")+(md.nome||"")) ? "file-xls" : /word|doc/.test((md.mime||"")+(md.nome||"")) ? "file-doc" : "file-text";
@@ -237,8 +238,8 @@ function Bolha(p){
 
 // cobrança de resposta: relógio das menções abertas desta conversa
 function FaixaMencoes(p){
-  var tk = useState(0), setTk = tk[1]; useEffect(function(){ var t = setInterval(function(){ setTk(function(n){ return n+1; }); }, 15000); return function(){ clearInterval(t); }; }, []);
   var abertas = p.estado.mencoes.filter(function(m){ return m.conv===p.conv.id && !m.resp && (m.para===p.eu || m.de===p.eu); });
+  useRelogioVisivel(15000, abertas.length>0);   // relógio só de tela (o tempo de cada menção): só com menção aberta e com a aba visível (30/11/2026)
   if(!abertas.length) return null;
   return e("div",{className:"flex flex-col"}, abertas.map(function(m){
     var dec = tempoUtil(m.em, Date.now(), m.para), atraso = dec > m.prazo*MIN, pra = m.para===p.eu;
@@ -344,6 +345,7 @@ function ConversaBase(p){
   useEffect(function(){ setLimite(60); setResp(null); setEditando(null); setInfo(false); ultimo.current = 0; setAba(st.efem.abaInicial || "geral"); if(st.efem.abaInicial) efem({abaInicial:null}); }, [p.convId]);
   useEffect(function(){ setLimite(60); ultimo.current = 0; setResp(null); setEditando(null); }, [abaAtual]);
   useEffect(function(){ if(!conv) return; efem({aberta:conv.id, abaAberta:abaAtual}); return function(){ efem({aberta:null, abaAberta:null}); }; }, [p.convId, abaAtual]);
+  useEffect(function(){ sincronizarChat(); }, [p.convId]);   // abriu a conversa: busca o que chegou (30/11/2026)
   useEffect(function(){ if(conv && membro && !p.leitura) api.markRead(eu, conv.id, abaAtual); }, [p.convId, todas.length, eu, abaAtual]);
   // rolagem: vai para o fim ao abrir ou chegar mensagem (se já estava perto do fim); ao carregar mais antigas mantém a posição
   useEffect(function(){
@@ -413,7 +415,7 @@ function ConversaBase(p){
       e("button",{onClick:function(){ setSolicitando(true); }, className:"flex items-center gap-2 rounded-full px-4 py-1.5 text-[12px] font-bold", style:{background:"linear-gradient(135deg,#b8892b,#f6dc8c)", color:"#24180a"}}, e(Ph,{n:"coins", s:16, fill:true}), "Solicitar pagamento")),
     solicitando && e(NovaSolicitacao,{eu:eu, fechar:function(){ setSolicitando(false); }}),
     custom && cxApp && e("div",{className:"fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto bg-black/70 p-3", onMouseDown:function(ev){ if(ev.target===ev.currentTarget) setCustom(false); }},
-      e("div",{className:"my-auto w-full max-w-[780px]"}, e(NovaConversa,{s:cxApp.state, d:cxApp.dispatch, fechar:function(){ setCustom(false); }, onEnviou:function(){ setCustom(false); }}))),
+      e("div",{className:"my-auto w-full max-w-[780px]"}, e(React.Suspense,{fallback:null}, e(NovaConversa,{s:cxApp.state, d:cxApp.dispatch, fechar:function(){ setCustom(false); }, onEnviou:function(){ setCustom(false); }})))),
     e(Compositor,{dirResp:dirResp, aba:abaAtual, conv:conv, eu:eu, resp:resp, editando:editando, somenteLeitura:somenteLeitura, cancelarResp:function(){ setResp(null); }, cancelarEdicao:function(){ setEditando(null); }}),
     // apagar
     apagando && e(Janela,{titulo:"Apagar mensagem?", fechar:function(){ setApagando(null); }, largura:360},

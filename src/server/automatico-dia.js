@@ -3,7 +3,7 @@
 //   1. Total de revendedoras do dia (DevMaster, revendedoras-dia.js).
 //   2. Faturamento e acertos do relatório de notas fiscais, acumulado do mês até ONTEM (faturamento-nf.js). Dias do mês que ficaram sem lançamento também são preenchidos.
 // Quem chama: (a) o agendador da Vercel (vercel.json, 13h UTC = 10h de Brasília, com a chave CRON_SECRET); (b) o próprio sistema, quando alguém abre depois das 10h e o dia ainda não foi feito;
-// (c) o relógio interno do servidor local (instrumentation.js). Tudo é idempotente: só grava o que mudou.
+// (c) o relógio do instrumentation.js saiu em 30/11/2026 (nunca era ligado no Next 14). Tudo é idempotente: só grava o que mudou.
 import { consulta } from "./db.js";
 import { faturamentoNFDoMes } from "./faturamento-nf.js";
 import { atualizarRevendedorasDoDia } from "./revendedoras-dia.js";
@@ -81,13 +81,4 @@ export async function rodarAutomaticoDoDia({ forcar = false, cron = false } = {}
   const comErro = ["revendedoras", "estoque", "faturamento", "copia"].some((k) => out[k] && out[k].erro);
   if (!comErro) await marcarDia(agora.iso).catch(() => {});
   return out;
-}
-
-// relógio do servidor local: confere a cada 15 minutos e roda a partir das 10h (idempotente)
-export function agendarAutomaticoDiario() {
-  if (globalThis.__sorellyAutoDiaAgendado) return;
-  globalThis.__sorellyAutoDiaAgendado = true;
-  const checar = async () => { try { await rodarAutomaticoDoDia(); } catch (e) { console.error("[automatico-dia] falhou:", e && e.message); } };
-  setTimeout(checar, 20000);
-  setInterval(checar, 15 * 60 * 1000);
 }

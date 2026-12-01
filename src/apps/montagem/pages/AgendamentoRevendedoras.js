@@ -16,6 +16,7 @@ import { nomeDe } from "@/apps/montagem/domain/equipe";
 import { diasEntre, fmtDataBR, isoDe, parteData } from "@/apps/montagem/domain/revendedoras-internas";
 import { isoDia } from "@/apps/montagem/lib/format";
 import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
+import { useAoAbrirEVoltar } from "@/apps/montagem/lib/aba-visivel";
 import { use } from "@/apps/montagem/state/context";
 import { INPUT, MONO } from "@/apps/montagem/ui/input";
 import { e, useEffect, useMemo, useRef, useState } from "@/shared/react";
@@ -323,7 +324,7 @@ function AbaAgRevendedoras(){
     }).catch(function(x){ setMsg(x.message); }).finally(function(){ setCarregando(false); });
   };
   var refCar = useRef(null); refCar.current = carregar;
-  useEffect(function(){ refCar.current(false); var t = setInterval(function(){ refCar.current(false); }, 600000); return function(){ clearInterval(t); }; }, []);
+  useAoAbrirEVoltar(function(){ refCar.current(false); }, [], 600000);   // ao abrir e ao voltar para a aba, no máximo uma vez a cada 10 minutos (30/11/2026: sem relógio)
   var itens = dados ? dados.itens.map(function(i){ return aplicar(Object.assign({}, i, {nome:nomeProprio(i.nome), representante:nomeProprio(i.representante)}), alt[i.cod]); }) : [];
   var fs = useState({}), fil = fs[0], setFil = fs[1], od = useState(null), ord = od[0], setOrd = od[1], ls = useState(200), limite = ls[0], setLimite = ls[1], sd = useState(false), soDia = sd[0], setSoDia = sd[1];
   var md = useState("sistema"), modo = md[0], setModo = md[1], h0 = parteData(hojeIso), m1 = useState([h0.getFullYear(), h0.getMonth()]), mes = m1[0], setMes = m1[1], d1 = useState(hojeIso), dia = d1[0], setDia = d1[1];

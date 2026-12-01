@@ -3,6 +3,29 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.307", data:"2026-11-30", titulo:"Sistema mais leve: sem consulta a cada poucos segundos e nada guardado no navegador", itens:[
+    {tipo:"correção", area:"Representantes › Acertos", txt:"Dois navegadores regravavam os mesmos acertos (com os PDFs) a cada 30 s porque calculavam a descrição do Pix de jeitos diferentes. Agora a descrição já reconhecida não é trocada por uma que o navegador não reconhece."},
+    {tipo:"melhoria", area:"Todo o sistema", txt:"Sem consulta automática a cada 5, 20 ou 30 s: os dados vêm ao abrir a tela e ao voltar para a aba; recarregar a página traz tudo. Quem grava recebe a resposta na hora."},
+    {tipo:"melhoria", area:"Todo o sistema", txt:"Nada de dado da empresa fica no navegador (todas as contas, antes só a do Nickolas). Falta o Kits novos, que ainda guarda uma cópia e os mapas das representantes (próxima etapa)."},
+    {tipo:"melhoria", area:"Financeiro › Contas a receber e Contas a pagar", txt:"A busca não refaz a tela a cada tecla: o texto vai para a lista quando a pessoa para de digitar."},
+    {tipo:"correção", area:"Pós-vendas › Contatos", txt:"O uso do app é lido todo dia às 6h20 pelo agendador. Antes só a abertura da tela lia, e a tela mostrava por cerca de 1 minuto números de dias atrás."},
+    {tipo:"correção", area:"Kits novos", txt:"Abrir a tela faz uma chamada aos robôs, não duas. Com o agendador ligado, a tela não roda robô nenhum."},
+    {tipo:"correção", area:"Entrada do setor", txt:"O título da aba do navegador mostra o setor aberto."},
+    {tipo:"melhoria", area:"Todo o sistema", txt:"Digitar e trocar de tela não trava mais: a tela deixou de transformar todos os módulos em texto a cada tecla e de comprimir e gravar o estado inteiro no navegador."},
+    {tipo:"melhoria", area:"Banco", txt:"O servidor lê e grava só as partes que mudaram (antes o módulo inteiro, até 21 MB) e devolve só o que mudou desde a versão que a tela tem. Comprovantes, assinaturas e PDFs saem de dentro dos módulos e viram link."},
+    {tipo:"melhoria", area:"Todo o sistema", txt:"Abertura mais leve: ícones só os usados (44 KB no lugar de 468 KB), app da representante e produção automática carregados só para quem usa."},
+    {tipo:"melhoria", area:"Tecnologia", txt:"Regras de performance em docs/PERFORMANCE.md e trava npm run performance (também no CI)."},
+ ]},
+ {v:"0.21.306", data:"2026-11-30", titulo:"Conta com código no nome: PF · Marcus M2 · Itaú", itens:[
+    {tipo:"melhoria", area:"Financeiro › Família › PIX revendedoras", txt:"Conta da família cujo nome termina em letra + número (ex.: \"Itaú Black M2\") mostra o código junto da pessoa na lista Conta que recebeu: \"PF · Marcus M2 · Itaú\". As outras contas não mudam."},
+ ]},
+ {v:"0.21.305", data:"2026-11-30", titulo:"Painel de compras: coluna Solicitada estoque", itens:[
+  {tipo:"melhoria", area:"Materiais e estoque → Painel de compras", txt:"Coluna nova Solicitada estoque, antes da 1 · Solicitada: as compras pedidas pelo Estoque de material (Pedir compra) ficam nela; as pedidas pelos setores continuam na 1. Mesmas ações; ao aprovar, segue para 2 · Definição do CNPJ."}
+ ]},
+ {v:"0.21.304", data:"2026-11-30", titulo:"Link direto abre a tela, não o Início; Nova revendedora mais baixa", itens:[
+    {tipo:"melhoria", area:"Kits novos › Revendedoras novas", txt:"Janela Nova revendedora mais baixa: 4 colunas, campos de 32 px e rótulos pequenos (como a janela de detalhe); o 1º contato de referência ficou numa linha só."},
+    {tipo:"correção", area:"Entrada", txt:"Ao abrir o sistema por um link (ex.: /cadastro-de-revendedoras/revendedoras-novas), a conferência da conta trocava a pessoa e levava ao Início. Acontecia na conta que não guarda nada no navegador (Nickolas) e depois de \"atuar como\". Agora a tela do link fica aberta; se a pessoa não tiver acesso a ela, vai ao Início como antes."},
+ ]},
  {v:"0.21.303", data:"2026-11-30", titulo:"Auditoria da calculadora: chave Pix das contas da empresa, conta da família e pedido de Pix repetido", itens:[
   {tipo:"correção", area:"Apps › Geral › App representante › Calculadora de acertos", txt:"A rota da chave Pix (0.21.297) lia o cadastro de contas no formato errado e nenhuma conta da empresa resolvia: 50 de 110 pagamentos Pix reais ficavam sem chave. Agora lê o formato real do banco e sempre os cinco cadastros (igual ao Financeiro)."},
   {tipo:"correção", area:"Apps › Geral › App representante › Calculadora de acertos", txt:"Conta da família (ex.: Marcus · Conta Rebel Mode): vale só a conta escolhida pelo Financeiro (chave da conta ou do prestador ligado a ela). Sem chave cadastrada, a tela avisa o financeiro; nunca mostra a chave de outra conta do sócio."},

@@ -13,6 +13,7 @@ import { porDe } from "@/apps/montagem/pages/trafego/comum";
 import { use } from "@/apps/montagem/state/context";
 import { PageHead } from "@/apps/montagem/ui/page";
 import { apiAtiva, chamar, token } from "@/apps/montagem/lib/api";
+import { aoVoltarParaAba } from "@/apps/montagem/lib/aba-visivel";
 import { e, useEffect, useMemo, useState } from "@/shared/react";
 
 var ORDEM = new Intl.Collator("pt-BR", {numeric:true, sensitivity:"base"});   // A2039 antes de A2040, 2B0001 antes de 2B0072
@@ -291,12 +292,12 @@ function AbaFotosCatalogo(){
   var colsDia = useMemo(function(){ return colunasDia(function(op, cod, etapa){ d({type:"FC", op:op, cod:cod, etapa:etapa, valor:etapa, por:porDe(s)}); }); }, [s.usuario, d]);   // eslint-disable-line react-hooks/exhaustive-deps
   var colsAnt = useMemo(function(){ var acaoTem = function(op, cod, valor){ d({type:"FC", op:op, cod:cod, etapa:valor, valor:valor, por:porDe(s)}); }; var c = colunasDia(acaoTem); c.splice(4, 0, colTem(acaoTem)); return c; }, [s.usuario, d]);   // eslint-disable-line react-hooks/exhaustive-deps
   var cols = useMemo(function(){ return colunas(function(op, cod, etapa){ d({type:"FC", op:op, cod:cod, etapa:etapa, valor:etapa, por:porDe(s)}); }); }, [s.usuario, d]);   // eslint-disable-line react-hooks/exhaustive-deps
-  // código novo cadastrado na DevMaster (Rayssa) entra sozinho aqui: consulta a cada 2 minutos enquanto a tela está aberta; foto já subida na DevMaster marca o Sistema
+  // código novo cadastrado na DevMaster (Rayssa) entra sozinho aqui: consulta ao abrir a tela e ao voltar para a aba (no máximo uma vez a cada 2 minutos; 30/11/2026: sem relógio); foto já subida na DevMaster marca o Sistema
   var fh = useState(""), falhaDm = fh[0], setFalhaDm = fh[1], lidoEm = [fc && fc.dmEm, fc && fc.dmEmServidor].filter(Boolean).sort().pop();
   useEffect(function(){
     if(!apiAtiva() || !token()) return undefined;
     var vivo = true, rodar = function(){ chamar("GET", "/fotos/dm?dias=120").then(function(r){ if(vivo && r && Array.isArray(r.itens)){ setFalhaDm(""); d({type:"FC", op:"dm_sync", itens:r.itens, por:"DevMaster"}); } }).catch(function(x){ if(vivo) setFalhaDm((x && x.message) || "sem resposta"); }); };
-    rodar(); var iv = setInterval(rodar, 120000); return function(){ vivo = false; clearInterval(iv); };
+    rodar(); var desligar = aoVoltarParaAba(rodar, 120000); return function(){ vivo = false; desligar(); };
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   var cab = e(PageHead,{t:"Fotos de catálogo", sub:"Última atualização: "+(lidoEm ? String(lidoEm).slice(8, 10)+"/"+String(lidoEm).slice(5, 7)+" às "+String(lidoEm).slice(11, 16) : "ainda não lida")+(falhaDm ? " · a leitura da DevMaster falhou agora ("+falhaDm+")" : "")});
   if(!fc) return e(Pagina,null, cab, e("p",{className:"py-6 text-center text-[13px] text-foreground"}, "Dados das fotos de catálogo indisponíveis."));

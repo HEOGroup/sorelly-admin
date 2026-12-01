@@ -28,6 +28,7 @@ import { e, useEffect, useState } from "@/shared/react";
 // n = número da etapa no Painel. "Novo orçamento / ajustes" (18/11/2026) fica ANTES da 1 e não tem número: é o pedido devolvido ao solicitante para corrigir (não é compra nova nem reprovação)
 var COLUNAS = [
   {k:"ajustes", titulo:"Novo orçamento / ajustes", cor:ESTADO.alerta},
+  {k:"solestoque", titulo:"Solicitada estoque", cor:ESTADO.alerta},   // 30/11/2026 (Nickolas): compra pedida pelo Estoque de material ("Pedir compra", origem estoque); a 1 fica com o que os setores pedem
   {k:"solicitada", n:1, titulo:"Solicitada", cor:ESTADO.alerta},
   {k:"aprovada", n:2, titulo:"Definição do CNPJ", cor:AZUL},   // 26/11/2026: etapas 2 (CNPJ) e 3 (pagamento) separadas; a chave "aprovada" continua sendo a etapa 2
   {k:"pagamento", n:3, titulo:"Definição de pagamento", cor:AZUL},
@@ -38,12 +39,12 @@ var COLUNAS = [
   {k:"entregue", n:8, titulo:"Entregue ao solicitante", cor:ESTADO.ok},
   {k:"reprovada", n:9, titulo:"Reprovada", cor:ESTADO.ruim},
   {k:"cancelada", n:10, titulo:"Cancelada", cor:ESTADO.neutro}];
-var NOME_COL = {ajustes:"Novo orçamento / ajustes", solicitada:"Solicitada", aprovada:"Definição do CNPJ", pagamento:"Definição de pagamento", liberada:"Liberada para compra", efetuada:"Compra efetuada", transito:"Em transporte", recebida:"Na logística", entregue:"Entregue ao solicitante", reprovada:"Reprovada", cancelada:"Cancelada"};
+var NOME_COL = {ajustes:"Novo orçamento / ajustes", solestoque:"Solicitada estoque", solicitada:"Solicitada", aprovada:"Definição do CNPJ", pagamento:"Definição de pagamento", liberada:"Liberada para compra", efetuada:"Compra efetuada", transito:"Em transporte", recebida:"Na logística", entregue:"Entregue ao solicitante", reprovada:"Reprovada", cancelada:"Cancelada"};
 var COL_DE = {NAO_VERIFICADA:"solicitada", AGUARDANDO:"solicitada", AGUARDANDO_ORCAMENTO:"ajustes", AGUARDANDO_AUTORIZACAO:"solicitada", APROVADA:"aprovada", AGUARDANDO_CNPJ:"aprovada", AGUARDANDO_FORMA_PAGAMENTO:"aprovada", LIBERADA:"liberada",
   COMPRADA:"efetuada", EM_TRANSITO:"transito", RECEBIDA_PARCIAL:"transito", RECEBIDA:"recebida", ENTREGUE:"entregue", NEGADA:"reprovada", CANCELADA:"cancelada"};
 // coluna do pedido: a etapa financeira (2 CNPJ ou 3 pagamento) depende do CNPJ já definido (pedido antigo em "Análise financeira" cai na etapa certa sozinho)
-var colunaDe = function(p){ var k = COL_DE[p.status]; return k==="aprovada" && p.status!=="AGUARDANDO_CNPJ" && p.cnpjId ? "pagamento" : k; };
-var ORDEM = {ajustes:-1, solicitada:0, aprovada:1, pagamento:1.5, liberada:2, efetuada:3, transito:4, recebida:5, entregue:6};
+var colunaDe = function(p){ var k = COL_DE[p.status]; if(k==="solicitada" && p.origem && p.origem.tipo==="estoque") return "solestoque"; return k==="aprovada" && p.status!=="AGUARDANDO_CNPJ" && p.cnpjId ? "pagamento" : k; };
+var ORDEM = {ajustes:-1, solestoque:0, solicitada:0, aprovada:1, pagamento:1.5, liberada:2, efetuada:3, transito:4, recebida:5, entregue:6};
 var FINAIS = ["ENTREGUE", "NEGADA", "CANCELADA"];
 var SELO_STATUS = {AGUARDANDO:["Em espera", "neutro"], AGUARDANDO_ORCAMENTO:["Novo orçamento", "alerta"], AGUARDANDO_AUTORIZACAO:["Aguard. autorização", "alerta"], EM_TRANSITO:["Em transporte", "info"], RECEBIDA_PARCIAL:["Parcial", "alerta"], ENTREGUE:["Entregue", "ok"]};
 // próxima operação natural de cada situação (botão "Concluir etapa ›")
@@ -59,7 +60,8 @@ function mover(c, ac, pd, de, para){
   if(FINAIS.indexOf(st)>=0) return aviso("Esta compra já foi finalizada ("+pd.rotuloStatus.toLowerCase()+") e não muda de etapa.");
   if(para==="reprovada") return ac.iniciar(pd, "negar");
   if(para==="ajustes") return st==="AGUARDANDO_ORCAMENTO" ? undefined : ac.iniciar(pd, "novo_orcamento");   // devolver ao solicitante (pede motivo e ajustes)
-  if(de==="ajustes" && para==="solicitada") return ac.iniciar(pd, "reenviar");
+  if(de==="ajustes" && (para==="solicitada" || para==="solestoque")) return ac.iniciar(pd, "reenviar");
+  if((para==="solicitada" || para==="solestoque") && de!==para && ORDEM[de]===0) return aviso("A coluna vem de onde a compra foi pedida: pelo Estoque de material fica em \"Solicitada estoque\"; pelos setores, em \"1 · Solicitada\".");
   if(para==="cancelada") return ac.iniciar(pd, "cancelar");
   if(o1<o0) return aviso("Não é possível voltar a compra para \""+NOME_COL[para]+"\". Cancele a compra ou peça ajuste ao financeiro.");
   if(para==="aprovada") return ac.iniciar(pd, st==="AGUARDANDO_AUTORIZACAO" ? "autorizar" : "aprovar");
@@ -125,7 +127,7 @@ function AbaCompraQuadro(props){
   var set = function(k, v){ var n = Object.assign({}, f); n[k] = v; st[1](n); };
   var todas = baseLista(c);
   var IND = {
-    solicitadas:function(p){ return colunaDe(p)==="solicitada"; },
+    solicitadas:function(p){ var k = colunaDe(p); return k==="solicitada" || k==="solestoque"; },
     aguard:function(p){ return p.status==="NAO_VERIFICADA" || p.status==="AGUARDANDO_AUTORIZACAO"; },
     autoriz:function(p){ return p.status==="AGUARDANDO_AUTORIZACAO"; },
     aprovadas:function(p){ return ETAPA_ANALISE.indexOf(p.status)>=0; },
@@ -142,7 +144,7 @@ function AbaCompraQuadro(props){
   var clica = function(k){ return function(){ set("ind", f.ind===k ? "" : k); }; };
   var cols = COLUNAS.map(function(col){
     var itens = lista.filter(function(p){ return colunaDe(p)===col.k; }).map(function(p){ return Object.assign({}, p, {arrastavel:FINAIS.indexOf(p.status)<0}); });
-    if(col.k==="solicitada" || col.k==="aprovada" || col.k==="pagamento" || col.k==="liberada" || col.k==="efetuada" || col.k==="transito") itens.sort(function(a, b){ return String(ultimoEm(a)).localeCompare(String(ultimoEm(b))); });
+    if(col.k==="solestoque" || col.k==="solicitada" || col.k==="aprovada" || col.k==="pagamento" || col.k==="liberada" || col.k==="efetuada" || col.k==="transito") itens.sort(function(a, b){ return String(ultimoEm(a)).localeCompare(String(ultimoEm(b))); });
     else itens.sort(function(a, b){ return (a.status==="ENTREGUE" ? 1 : 0)-(b.status==="ENTREGUE" ? 1 : 0) || String(ultimoEm(b)).localeCompare(String(ultimoEm(a))); });
     return Object.assign({}, col, {itens:itens, aceita:true});
   });

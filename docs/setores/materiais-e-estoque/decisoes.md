@@ -84,3 +84,7 @@ Lista separada por palavras-chave em 01/11/2026: pode ter decisão de outro seto
 - Restaurado na versão 1669 (gravação direta no banco, aprovada pelo Nickolas): 3366 Aguardando aprovação, 3367 Não solicitar, 3368 Aguardando entrega, 3369 Verificando (mesmos ids, nomes e cores); `config.stcAguardandoEntregaId` = 3368.
 - Lista "Compras solicitadas — a caminho" (Office Graf): 19 materiais com status 3368 e Qtd. pedida. Fora: Bolsinha almofadinha Natal (modelo novo, sem cadastro) e Compufix (o Nickolas lança).
 - Trava no servidor (`src/server/trava-status-comprador.js`, rota `/api/estado/ce`): status que algum material usa não some numa gravação; volta como estava guardado. Excluir status sem uso continua valendo. Teste em `scripts/testar-status-comprador.mjs` (35).
+
+## 30/11/2026 — Painel de compras: coluna "Solicitada estoque" (Nickolas, v0.21.305)
+- Coluna sem número antes da "1 · Solicitada" (`pages/compras/Compras.js`, chave `solestoque`): pedido com `origem.tipo === "estoque"` (Pedir compra do Estoque de material) nos status da etapa 1 (solicitada, em espera, aguardando autorização). Pedidos de setor continuam na 1. Pedidos antigos do estoque mudam de coluna sozinhos (nada é regravado).
+- Mesmas ações e regras da etapa 1; arrastar entre as duas colunas mostra aviso (a coluna vem da origem). Indicador "Solicitadas" conta as duas.

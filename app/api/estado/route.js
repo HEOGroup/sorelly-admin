@@ -9,6 +9,7 @@ import { podeModulo } from "@/server/permissoes";
 import { ehModuloItens, respostaItens } from "@/server/estado-itens";
 import { respostaComisRep, respostaItensRep } from "@/server/rep-filtro";
 import { respostaPagRep } from "@/server/rep-pag";
+import { diferencaModulo } from "@/server/estado-modulo";
 
 const MODULO = /^[a-z][a-zA-Z0-9_]{0,29}$/;
 
@@ -34,8 +35,16 @@ export const GET = rota(async (req, { eu, url }) => {
       else if (!v) modulos[m] = { versao: 0, conteudo: {} };
       else buscar.push(m);
     });
-    if (buscar.length) {
-      const r = await consulta("select modulo, conteudo, versao from sorelly.estado_modulo where modulo = any($1::text[])", [buscar]);
+    // 30/11/2026: quem já tem uma versão recebe só as chaves que mudaram depois dela (src/server/estado-modulo.js › diferencaModulo); sem histórico completo, o módulo inteiro
+    const inteiros = [];
+    await Promise.all(buscar.map(async (m) => {
+      const dif = eu.repCod && (m === "pag" || m === "comis") ? null : await diferencaModulo(m, desde[m], versao[m]);
+      if (dif) modulos[m] = dif; else inteiros.push(m);
+    }));
+    const pularRep = (m) => eu.repCod && (m === "pag" || m === "comis");   // conta de representante: pag e comis vêm filtrados logo abaixo (não lê o módulo inteiro à toa)
+    const ler = inteiros.filter((m) => !pularRep(m));
+    if (ler.length) {
+      const r = await consulta("select modulo, conteudo, versao from sorelly.estado_modulo where modulo = any($1::text[])", [ler]);
       r.rows.forEach((l) => { modulos[l.modulo] = { versao: l.versao, conteudo: l.conteudo || {} }; });
     }
   }

@@ -8,6 +8,7 @@
 import { BANDEIRAS, agoraSP, hojeSP, formatarDia, formatarDataHora, formatarReais, linksDaRevendedora, linksParaAcerto, linksParaAcertoPorNome, meioDe, nomeMeio, parcelasPermitidas, situacaoParaRevendedora, textoFaixas, validarSolicitacao } from "@/apps/montagem/domain/link-pagamento";
 import { listagemDe } from "@/apps/montagem/domain/regras";
 import { chamar } from "@/apps/montagem/lib/api";
+import { abaVisivel, aoVoltarParaAba } from "@/apps/montagem/lib/aba-visivel";
 import { fotoPequenaDeUrl } from "@/apps/montagem/lib/comprovante";
 import { CampoDinheiro } from "@/apps/montagem/mobile/campos";
 import { use } from "@/apps/montagem/state/context";
@@ -52,7 +53,7 @@ function TelaLinksRev(p){
   var cx = use(), s = cx.state, d = cx.dispatch, k = p.k, lp = s.lp, cfg = lp.config;
   var vs = useState(null), valor = vs[0], setValor = vs[1], bd = useState(""), bandeira = bd[0], setBandeira = bd[1], cn = useState(""), cliente = cn[0], setCliente = cn[1], ps = useState(1), parc = ps[0], setParc = ps[1], en = useState(""), enviado = en[0], setEnviado = en[1];
   var tk = useState(0), setTick = tk[1];
-  useEffect(function(){ var t = setInterval(function(){ setTick(function(n){ return n+1; }); }, 30000); return function(){ clearInterval(t); }; }, []);
+  useEffect(function(){ var t = setInterval(function(){ if(abaVisivel()) setTick(function(n){ return n+1; }); }, 30000); return function(){ clearInterval(t); }; }, []);   // performance-ok: só o relógio da tela (prazo do link); não busca nada no servidor; aba escondida não redesenha
   var perfil = (s.perfisRev||{})[k.rev] || {}, hoje = hojeSP(), agora = agoraSP();
   var rep = k.interno ? "" : (k.rep || (listagemDe(s, k) || {}).rep || "");
   var dataAcerto = /^\d{4}-\d{2}-\d{2}$/.test(perfil.dataAcerto || "") && perfil.dataAcerto>=hoje ? perfil.dataAcerto : "";
@@ -117,7 +118,7 @@ function LinksDoAcerto(p){
       return linha(x.id, ["Link aguardando pagamento · ", e("b",{key:"v"}, formatarReais(x.valor))], "Ainda não pago: só conta depois de pago."); }),
     e("p",{className:"text-[11px] leading-snug"}, "Só valem links emitidos e pagos até o dia anterior ao acerto. O valor não é devolvido em dinheiro: o que passar do acerto vira crédito."));}
 
-// Links pagos de UMA revendedora, do servidor. Recarrega a cada minuto enquanto o acerto está aberto: o setor de links pode anexar o comprovante durante o acerto.
+// Links pagos de UMA revendedora, do servidor. Lê ao abrir o acerto e quando a pessoa volta para a aba (30/11/2026: sem relógio): o setor de links pode anexar o comprovante durante o acerto.
 // Devolve {links:[{id, valor, parcelas, pagoEm, acertoId, comprovante:{nome, mime} | null}], versao} (versao muda só quando a lista muda).
 function useLinksPagos(rev){
   var st = useState({links:[], versao:0, txt:"[]"}), set = st[1];
@@ -126,8 +127,8 @@ function useLinksPagos(rev){
     var vivo = true;
     var busca = function(){ chamar("GET", "/representante/links?rev="+encodeURIComponent(rev)).then(function(r){ if(!vivo) return; var l = (r && r.itens) || [], t = JSON.stringify(l);
       set(function(o){ return o.txt===t ? o : {links:l, versao:o.versao+1, txt:t}; }); }, function(){}); };
-    busca(); var tm = setInterval(busca, 60000);
-    return function(){ vivo = false; clearInterval(tm); };
+    busca(); var desligar = aoVoltarParaAba(busca);
+    return function(){ vivo = false; desligar(); };
   }, [rev]);   // eslint-disable-line react-hooks/exhaustive-deps
   return st[0];
 }

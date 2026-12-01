@@ -12,6 +12,7 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { consulta } from "./db.js";
+import { pegarVez } from "./cache-servidor.js";
 import { podeModulo } from "./permissoes.js";
 import { listaDevmaster, norm } from "./devmaster.js";
 
@@ -340,13 +341,22 @@ export async function copiarDoAntigo(urlAntigo, { aplicar = true, planilha = "se
     return resumo;
   } finally { await cli.end().catch(() => {}); }
 }
-// com ADMIN_ANTIGO_DATABASE_URL no servidor: a cada 2 minutos, no máximo (erro não derruba a tela)
+// com ADMIN_ANTIGO_DATABASE_URL no servidor (erro não derruba a tela).
+// 30/11/2026 (desempenho): antes rodava a cada 2 minutos POR SERVIDOR e a tela (a cada 60 s por aba) esperava: abria conexão no banco antigo, lia a tabela
+// inteira e regravava todas as linhas. Agora roda no máximo uma vez a cada 10 minutos entre TODOS os servidores: a hora fica no banco
+// (sorelly.cache_servidor, chave PONTE_CHAVE) e só quem "pega a vez" roda. Fora da vez, nada espera (nem consulta: cada servidor confere a vez no máximo 1x por minuto).
+// Na vez, a resposta espera a cópia como antes (no servidor da Vercel, trabalho solto depois da resposta pode ser congelado).
+const PONTE_CHAVE = "ponte:indicacoes-antigo", PONTE_A_CADA = 10 * 60000;
 async function ponteAutomatica() {
   const url = String(process.env.ADMIN_ANTIGO_DATABASE_URL || "").trim();
   if (!url || url === String(process.env.DATABASE_URL || "").trim()) return;
-  const st = G.__indPonte || (G.__indPonte = { em: 0, rodando: null, erro: null });
-  if (st.rodando) return st.rodando;
-  if (Date.now() - st.em < 2 * 60000) return;
+  const st = G.__indPonte || (G.__indPonte = { em: 0, rodando: null, erro: null, conferiu: 0 });
+  if (st.rodando) return;   // já rodando neste servidor: a tela não espera
+  if (Date.now() - (st.conferiu || 0) < 60000) return;
+  st.conferiu = Date.now();
+  let vez = false;
+  try { vez = await pegarVez(PONTE_CHAVE, PONTE_A_CADA); } catch (x) { return; }   // sem a tabela do cache: não roda (a tela segue)
+  if (!vez) return;
   st.rodando = copiarDoAntigo(url, { planilha: "se_vazia" }).then(() => { st.erro = null; }, (x) => { st.erro = (x && x.message) || "falhou"; console.error("[indicacoes] ponte com o admin antigo:", st.erro); })
     .finally(() => { st.em = Date.now(); st.rodando = null; });
   return st.rodando;

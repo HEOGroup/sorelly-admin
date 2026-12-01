@@ -2,28 +2,35 @@
 // Foto e situação (disponível, em reunião, ausente) de cada pessoa, guardadas no servidor (tabela sorelly.conta). Todo mundo logado vê os colegas; cada um muda só a própria.
 // Nome e e-mail NÃO mudam por aqui (decisão do Marcus, 27/10/2026): só a Diretoria, na aba Contas.
 import { apiAtiva, chamar, token } from "@/apps/montagem/lib/api";
-import { abaVisivel } from "@/apps/montagem/lib/aba-visivel";
+import { aoVoltarParaAba } from "@/apps/montagem/lib/aba-visivel";
 import { useEffect, useState } from "@/shared/react";
 
 var SITUACOES = {disponivel:["Disponível", "#3ecf8e"], reuniao:["Em reunião", "#f5a524"], ausente:["Ausente", "#8b8b8b"]};
 var ORDEM_SIT = ["disponivel", "reuniao", "ausente"];
-var memoria = {pessoas:{}, desde:"", meuId:null, ouvintes:[]};   // pessoas: pessoaId -> {nome, foto, situacao, em}
+// 30/11/2026: UMA leitura para o sistema todo (antes cada usePerfil tinha o seu relógio de 30 s). lendo = pedido em andamento (quem chega junto espera o mesmo); leu = já buscou uma vez; desligarAba = escuta da volta à aba
+var memoria = {pessoas:{}, desde:"", meuId:null, ouvintes:[], lendo:null, leu:false, desligarAba:null};   // pessoas: pessoaId -> {nome, foto, situacao, em}
 var avisar = function(){ memoria.ouvintes.forEach(function(f){ f(); }); };
 
+// devolve quantas pessoas chegaram (0 = nada mudou)
 function mesclar(lista){
+  var n = 0;
   (lista || []).forEach(function(p){
     if(p.pessoaId==null) return;
-    memoria.pessoas[p.pessoaId] = p;
+    memoria.pessoas[p.pessoaId] = p; n++;
     if(p.em && p.em>memoria.desde) memoria.desde = p.em;
   });
+  return n;
 }
-// busca só o que mudou desde a última vez (a primeira busca traz todo mundo)
+// busca só o que mudou desde a última vez (a primeira busca traz todo mundo). Pedido em andamento é compartilhado; a tela só é refeita se algo mudou.
 function carregar(){
   if(!apiAtiva() || !token()) return Promise.resolve();
+  if(memoria.lendo) return memoria.lendo;
+  var mudou = false;
   // cada pedido é independente: se a lista da equipe falhar (ex.: banco ainda sem as colunas do perfil), a barra de cima ainda sabe quem sou eu
-  var equipe = chamar("GET", "/perfil/equipe"+(memoria.desde ? "?desde="+encodeURIComponent(memoria.desde) : "")).then(function(r){ mesclar(r.pessoas); }).catch(function(){});
-  var eu = memoria.meuId!=null ? Promise.resolve() : chamar("GET", "/auth/eu").then(function(r){ if(r.usuario && r.usuario.pessoaId!=null) memoria.meuId = r.usuario.pessoaId; }).catch(function(){});
-  return Promise.all([equipe, eu]).then(avisar);
+  var equipe = chamar("GET", "/perfil/equipe"+(memoria.desde ? "?desde="+encodeURIComponent(memoria.desde) : "")).then(function(r){ memoria.leu = true; if(mesclar(r.pessoas)) mudou = true; }).catch(function(){});
+  var eu = memoria.meuId!=null ? Promise.resolve() : chamar("GET", "/auth/eu").then(function(r){ if(r.usuario && r.usuario.pessoaId!=null){ memoria.meuId = r.usuario.pessoaId; mudou = true; } }).catch(function(){});
+  memoria.lendo = Promise.all([equipe, eu]).then(function(){ memoria.lendo = null; if(mudou) avisar(); });
+  return memoria.lendo;
 }
 function salvarEu(patch){
   return chamar("PATCH", "/perfil/eu", patch).then(function(r){ mesclar([r.pessoa]); avisar(); return r.pessoa; });
@@ -47,15 +54,18 @@ function reduzirFoto(arquivo){
   });
 }
 
-// Hook: devolve {pessoas, meuId} e mantém a lista atualizada (a cada 30 s).
+// Hook: devolve {pessoas, meuId}. Sem relógio (30/11/2026): busca no primeiro uso e quando a pessoa volta para a aba (uma escuta só, para todas as telas que usam o hook).
 function usePerfil(){
   var st = useState(0), tick = st[1];
   useEffect(function(){
     var f = function(){ tick(function(x){ return x+1; }); };
     memoria.ouvintes.push(f);
-    carregar();
-    var iv = setInterval(function(){ if(abaVisivel()) carregar(); }, 30000);
-    return function(){ memoria.ouvintes = memoria.ouvintes.filter(function(x){ return x!==f; }); clearInterval(iv); };
+    if(!memoria.leu) carregar();
+    if(!memoria.desligarAba) memoria.desligarAba = aoVoltarParaAba(carregar);
+    return function(){
+      memoria.ouvintes = memoria.ouvintes.filter(function(x){ return x!==f; });
+      if(!memoria.ouvintes.length && memoria.desligarAba){ memoria.desligarAba(); memoria.desligarAba = null; }
+    };
   }, []);
   return {pessoas:memoria.pessoas, meuId:memoria.meuId};
 }

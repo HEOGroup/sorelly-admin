@@ -25,6 +25,7 @@ import { ACESSO_FF, CASAS_PIX, baixaDividas, contaDePrestador, diasEntre, parcel
 import { dataReferencia, posicaoEm } from "@/apps/montagem/domain/saldos-contas";
 import { orientacaoDoDia } from "@/apps/montagem/domain/cerebro-financeiro";
 import { BKC } from "@/apps/montagem/lib/format";
+import { ehImagemArquivo } from "@/apps/montagem/lib/arquivo";
 import { FORMA_LABEL } from "@/apps/montagem/domain/consignado";
 import { contasDefinidas } from "@/apps/montagem/domain/atendimento-interno";   // nomes das formas de pagamento como foram cadastradas
 import { SeletorConta } from "@/apps/montagem/components/seletor-conta";
@@ -573,7 +574,7 @@ function AbaDirecionar(){
           e("div",{className:"flex items-center justify-between gap-2 text-[13px] font-semibold"}, e("span",null, "Comprovante de "+verComp.nome), e("button",{type:"button", onClick:function(){ setVerComp(null); }, className:BTN_PEQ+"border-border"}, "Fechar")),
           verComp.lista.map(function(cp, k){ return e("div",{key:k, className:"flex flex-col gap-1 border-t border-border pt-2"},
             e("span",{className:"text-center text-[13px] font-semibold"}, "Comprovante "+(k+1)+" de "+verComp.lista.length+(cp.conta ? " · "+cp.conta : "")+(cp.valor>0 ? " · "+BKC(cp.valor) : "")),
-            /^data:image|^https?:/.test(cp.url||"") && !/pdf/i.test(cp.nome||"")
+            (/^data:image|^https?:/.test(cp.url||"") || ehImagemArquivo(cp.url)) && !/pdf/i.test(cp.nome||"")   // ehImagemArquivo: link /api/arquivo/... de foto (30/11/2026)
               ? e("img",{src:cp.url, alt:"Comprovante "+(k+1), className:"max-h-[75vh] w-full rounded-md object-contain"})
               : e("a",{href:cp.url, download:cp.nome||"comprovante", className:"text-center text-[13px] font-semibold text-primary underline"}, "Baixar "+(cp.nome||"comprovante"))); })));
       // 30/11/2026 (Marcus): Direcionados no padrão da Negociações (TabelaPlanilha escura, com grade, centralizada): uma linha por revendedora (nome, acertos, total); ao abrir, um acerto mostra os pagamentos direto e vários acertos listam-se por data, cada um abre os seus pagamentos. O nome aparece uma vez só.

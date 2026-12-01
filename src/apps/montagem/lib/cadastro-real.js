@@ -2,29 +2,36 @@
 // Cadastro de revendedoras AO VIVO (25/11/2026): as telas de Aprovação e de Desempenho do cadastro deixam de usar candidatas digitadas à mão (s.cl.leads)
 // e passam a usar os leads reais da Kommo, guardados pelo admin antigo (rotas /api/cadastro/*, src/server/cadastro-aprovacao.js e cadastro-relatorios.js).
 // As contas dos painéis continuam as de domain/cadastro-leads.js: aqui só se troca a lista de leads (useCadastroReal) e se buscam o funil da Kommo e as
-// campanhas da Meta (useRelatorio). A lista é compartilhada entre as telas e só é baixada de novo quando muda (pergunta a versão a cada 10 s).
+// campanhas da Meta (useRelatorio). A lista é compartilhada entre as telas e só é baixada de novo quando muda (pergunta a versão ao abrir a tela e ao voltar para a aba; 30/11/2026: sem relógio).
 import { apiAtiva, chamar, token } from "@/apps/montagem/lib/api";
+import { aoVoltarParaAba } from "@/apps/montagem/lib/aba-visivel";
 import { useEffect, useState } from "@/shared/react";
 
-var G = {leads:null, versao:"", ligado:null, gravar:false, erro:"", ouvintes:[], buscando:null};
-function avisar(){ var t = Date.now(); G.ouvintes.slice().forEach(function(f){ f(t); }); }
+var G = {leads:null, versao:"", ligado:null, gravar:false, erro:"", ouvintes:[], buscando:null, n:0, usos:0, desligarAba:null};
+// avisa as telas com um número novo (refaz a tela); só é chamado quando algo mudou de verdade (30/11/2026: antes refazia a tela a cada pergunta, mesmo com o servidor dizendo "igual")
+function avisar(){ var t = ++G.n; G.ouvintes.slice().forEach(function(f){ f(t); }); }
 function atualizar(forcar){
-  if(!apiAtiva() || !token()){ G.ligado = false; avisar(); return Promise.resolve(); }
+  if(!apiAtiva() || !token()){ if(G.ligado!==false){ G.ligado = false; avisar(); } return Promise.resolve(); }
   if(G.buscando) return G.buscando;
+  var antes = [G.ligado, G.gravar, G.erro].join("|"), mudou = false;
   G.buscando = chamar("GET", "/cadastro/leads"+(G.versao && !forcar ? "?versao="+encodeURIComponent(G.versao) : ""))
-    .then(function(r){ G.ligado = !!r.ligado; G.gravar = !!r.gravar; G.erro = ""; if(!r.igual){ G.leads = r.leads||[]; G.versao = r.versao||""; } })
+    .then(function(r){ G.ligado = !!r.ligado; G.gravar = !!r.gravar; G.erro = ""; if(!r.igual){ G.leads = r.leads||[]; G.versao = r.versao||""; mudou = true; } })
     .catch(function(e){ G.erro = (e && e.message) || "Não consegui ler os cadastros."; })
-    .then(function(){ G.buscando = null; avisar(); });
+    .then(function(){ G.buscando = null; if(mudou || [G.ligado, G.gravar, G.erro].join("|")!==antes) avisar(); });
   return G.buscando;
 }
 
 // usar no alto das telas: var r = useCadastroReal(s.cl) → r.cl (o s.cl com os leads reais), r.ligado, r.gravar, r.erro, r.carregando, r.recarregar()
-function useCadastroReal(clLocal, intervalo){
+// O 2º parâmetro (intervalo) não é mais usado (30/11/2026): pergunta ao abrir a tela e ao voltar para a aba, com uma escuta só para todas as telas.
+function useCadastroReal(clLocal){
   var st = useState(0), set = st[1];
   useEffect(function(){
-    G.ouvintes.push(set); atualizar();
-    var t = setInterval(function(){ atualizar(); }, intervalo || 10000);
-    return function(){ clearInterval(t); G.ouvintes = G.ouvintes.filter(function(x){ return x!==set; }); };
+    G.ouvintes.push(set); atualizar(); G.usos++;
+    if(!G.desligarAba) G.desligarAba = aoVoltarParaAba(function(){ atualizar(); });
+    return function(){
+      G.ouvintes = G.ouvintes.filter(function(x){ return x!==set; });
+      if(--G.usos<=0 && G.desligarAba){ G.usos = 0; G.desligarAba(); G.desligarAba = null; }
+    };
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   return {cl:Object.assign({}, clLocal, {leads:G.leads || []}), ligado:G.ligado, gravar:G.gravar, erro:G.erro, carregando:G.leads===null && G.ligado!==false && !G.erro, recarregar:function(){ return atualizar(true); }};
 }

@@ -10,9 +10,10 @@ import { RESULTADOS, atualizar, diaUtilSeguinte, diasEntre, donoAutomatico, dono
 import { nomeProprio } from "@/apps/montagem/domain/agendamento";
 import { nomeDe, podeGerirAgend } from "@/apps/montagem/domain/equipe";
 import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
+import { useAoAbrirEVoltar } from "@/apps/montagem/lib/aba-visivel";
 import { isoDia } from "@/apps/montagem/lib/format";
 import { use } from "@/apps/montagem/state/context";
-import { e, useEffect, useRef, useState } from "@/shared/react";
+import { e, useRef, useState } from "@/shared/react";
 
 var dBR = function(i){ return i ? String(i).slice(8, 10)+"/"+String(i).slice(5, 7) : "—"; };
 var dBRA = function(i){ return i ? String(i).slice(8, 10)+"/"+String(i).slice(5, 7)+"/"+String(i).slice(0, 4) : "—"; };
@@ -37,7 +38,7 @@ function AbaAgAtividades(){
     }).catch(function(x){ setD(function(p){ return Object.assign({}, p, {msg:x.message}); }); });
   };
   var ref = useRef(null); ref.current = carregar;
-  useEffect(function(){ ref.current(); var t = setInterval(function(){ ref.current(); }, 600000); return function(){ clearInterval(t); }; }, []);
+  useAoAbrirEVoltar(function(){ ref.current(); }, [], 600000);   // ao abrir e ao voltar para a aba, no máximo uma vez a cada 10 minutos (30/11/2026: sem relógio)
 
   var gravar = function(rec){ return chamar("PUT", "/estado/agrev", {chaves:{[rec.id]:rec}}).then(function(){ setD(function(x){ var n = Object.assign({}, x.ativ); n[rec.id] = rec; return Object.assign({}, x, {ativ:n}); }); }).catch(function(x){ setErro(x.message); }); };
   var auto = donoAutomatico(d.itens);

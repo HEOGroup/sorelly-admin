@@ -9,10 +9,11 @@ import { PAGINA_CHEIA, CLS_FINA, CLS_FINA_ESPACO, refCheia } from "@/apps/montag
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { formatarReais } from "@/apps/montagem/domain/encomendas";
 import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
+import { useAoAbrirEVoltar } from "@/apps/montagem/lib/aba-visivel";
 import { useEr } from "@/apps/montagem/pages/encomendas/visual";
-import { e, useEffect, useState } from "@/shared/react";
+import { e, useState } from "@/shared/react";
 
-var CACHE = null;   // leitura guardada por 1 minuto; a tela se atualiza sozinha a cada minuto (tempo real, 23/11/2026)
+var CACHE = null;   // leitura guardada por 1 minuto; a tela lê ao abrir e ao voltar para a aba, se a leitura guardada tiver mais de 1 minuto (30/11/2026: sem relógio)
 var FUNDO = "!bg-[#0f1729] [&_tbody_tr:hover]:!bg-[#1e2d4c]";   // azul-marinho da Home do Financeiro familiar
 var norm = function(t){ return String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/\s+/g, " ").trim(); };
 var PART = {DA:1, DE:1, DO:1, DOS:1, DAS:1, E:1};
@@ -36,11 +37,7 @@ function useRanking(){
     if(limpa) st[1](null);
     chamar("GET", "/encomendas/ranking"+(forcar ? "?atualizar=1" : "")).then(function(j){ if(j && j.pronto){ CACHE = {em:Date.now(), dados:j}; st[1](j); } else if(!CACHE) st[1](j); }).catch(function(){ if(!CACHE) st[1]({erro:true}); });
   };
-  useEffect(function(){
-    if(!CACHE || Date.now()-CACHE.em>=60*1000) buscar(false, false);
-    var t = setInterval(function(){ buscar(false, false); }, 60*1000);
-    return function(){ clearInterval(t); };
-  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  useAoAbrirEVoltar(function(){ if(!CACHE || Date.now()-CACHE.em>=60*1000) buscar(false, false); }, []);
   return {dados:dados, atualizar:function(){ buscar(true, true); }};
 }
 var hora = function(iso){ var d = new Date(iso); return isNaN(d) ? "" : d.toLocaleTimeString("pt-BR", {hour:"2-digit", minute:"2-digit", second:"2-digit"}); };

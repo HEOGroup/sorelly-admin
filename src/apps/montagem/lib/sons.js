@@ -71,15 +71,19 @@ function iniciar(){
   // barulhinho de teclado em qualquer campo de escrita
   var ultTecla = 0;
   document.addEventListener("keydown", function(ev){
+    if(cfg.mudo || cfg.volume<=0) return;   // som desligado: nem olha a tecla (30/11/2026)
     var el = ev.target; if(!el || ev.ctrlKey || ev.metaKey || ev.altKey || ev.repeat) return;
     var campo = el.tagName==="TEXTAREA" || el.isContentEditable || (el.tagName==="INPUT" && ["text","search","email","tel","url","number","password",""].indexOf((el.type||"").toLowerCase())>=0);
     if(!campo || !(ev.key.length===1 || ev.key==="Backspace" || ev.key==="Delete" || ev.key==="Enter")) return;
     var t = Date.now(); if(t-ultTecla<30) return; ultTecla = t; tocar(ev.key===" " ? "tecla2" : (ev.key==="Backspace" || ev.key==="Delete") ? "tecla3" : ev.key==="Enter" ? "tecla4" : "tecla");
   }, true);
   document.addEventListener("click", function(ev){
+    if(cfg.mudo || cfg.volume<=0 || !cfg.clique) return;   // som ou clique desligado: sai antes de medir o estilo dos elementos (30/11/2026)
     var el = ev.target, b = el && el.closest && el.closest("button, [role=button], [role=tab], a, summary, label, select");
     if(!b){ var x = el, n = 0; while(x && x!==document.body && n<6){ try{ if(getComputedStyle(x).cursor==="pointer"){ b = x; break; } }catch(err){} x = x.parentElement; n++; } }   // também cartões e linhas clicáveis
     if(b && !b.disabled && !b.closest("[data-sem-clique]")) tocar("clique");
   }, true);
 }
-export { tocar, config, mudar, assinar, iniciar };
+// contexto de áudio ÚNICO do sistema (30/11/2026): os alertas (nova venda, avisos) usam este em vez de criar um novo a cada toque (o navegador limita quantos podem existir)
+var contextoAudio = ligar;
+export { tocar, config, mudar, assinar, iniciar, contextoAudio };

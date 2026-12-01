@@ -3,6 +3,34 @@
 Uma linha por decisão, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema é como é e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisão nova entra aqui no mesmo dia. O que virou regra de tela também está em `design/PADRAO-VISUAL.md`; regras de negócio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 30/11/2026 (performance: sem relógio, nada no navegador, versão 0.21.307)
+
+Leonardo (30/11/2026: "não preciso disso de verificação a cada tempo, a pessoa reinicia a página e daí atualiza, padrão de mercado"; "é 100% no banco de dados"):
+- Sem consulta automática por tempo. A tela busca ao abrir e ao voltar para a aba (`useAoAbrirEVoltar`, `lib/aba-visivel.js`); recarregar traz tudo. Única exceção: o chat aberto na tela. O "tempo real" de 5 s de atendimentos e pedidos de conta (10/11/2026) saiu; se algum setor precisar de chegada sozinha, o caminho é push (SSE), nunca relógio.
+- Nada de dado da empresa no navegador, para todas as contas logadas (antes só a conta 17). A cópia diária do navegador para o banco (fase 1 de 17/11/2026) saiu.
+- Arquivos (comprovante, assinatura, PDF, foto) não ficam dentro dos módulos: o servidor guarda em `anexo_modulo` e o módulo fica com o link `/api/arquivo/...`. Os antigos saem com `npm run migrar-arquivos -- --gravar`.
+- O histórico de gravações (`estado_modulo_log`) não guarda mais os arquivos (chegou a 11 GB por dia). A cópia diária copia só o módulo que mudou.
+- Regras para todo desenvolvedor e IA: `docs/PERFORMANCE.md`, com a trava `npm run performance` no CI.
+- Teste no preview (30/11/2026, só navegando): tela parada sem chamadas, 88% menos chamadas e 94% menos dados ao navegar, 81% menos tempo travado, metade da memória. Correções do teste:
+  - Pós-vendas › Contatos: o uso do app passa a ser lido todo dia às 6h20 (`/api/automatico/uso-app`, `vercel.json`). Só a Diretoria abre a tela, e a leitura ao abrir deixava os números com dias de atraso.
+  - Kits novos: uma chamada só a `/api/app-rep/sincronizar?rodar=1` ao abrir. Com `CRON_SECRET`, a tela não roda robô.
+  - Busca da barra (`BuscaMini` com `adiar`): o texto fica no campo e vai para a tela depois da pausa. Contas a receber e Contas a pagar não se refazem a cada tecla.
+  - Publicado em 30/11/2026, à noite, com a ordem do Leonardo: merge do PR #11, `CRON_SECRET` na Vercel (os robôs rodam pelo agendador), arquivos migrados (692; módulos 44,5 MB → 3,7 MB), limpeza do histórico (37 GB → 4 GB) e índices. Passos 3 a 5 da limpeza não rodaram.
+  - Ainda no navegador: a cópia do Kits novos (`sorelly_kits_novos_curitiba_v2`, 3,3 MB), com os mapas das representantes (`perfis`), que só existem lá. Próxima etapa: levar os mapas para o `kndados` e então tirar a cópia.
+
+## 30/11/2026 (conta com código no nome, versão 0.21.306)
+
+Lucas (30/11/2026: "PF · Marcus M2 · Itaú preciso que fique assim"; "não mude nada de regra"):
+- A conta "Itaú Black M2" (Pix das revendedoras recebidos na conta do Marco, lançados no bloco Marcus) aparecia como "PF · Marcus · Itaú", igual a outra conta Itaú.
+- `contaLabel` (`pages/FinFamiliar.js`): nome de conta que termina em letra maiúscula + 1 ou 2 números (ex.: M2) leva o código depois da pessoa. Resto da regra de 22/11/2026 igual; conta sem código não muda.
+
+## 30/11/2026 (link direto abre a tela e Nova revendedora mais baixa, versão 0.21.304)
+
+Leonardo (30/11/2026: "Ele abre e volta para tela inicial", link de Kits novos na Vercel):
+- Causa: ao abrir, o sistema confere a conta em `/auth/eu`. Se a pessoa salva no navegador é outra, ele refazia a entrada (`LOGIN`), que sempre manda ao Início. A conta "só no banco" (Nickolas, `CONTAS_SO_BANCO`) não guarda nada no navegador, então TODO link direto dela caía no Início. O mesmo acontecia ao recarregar depois de "atuar como".
+- Nova revendedora (Kits novos), pedido do Leonardo "deixe menor a altura do modal": janela mais larga (`medio` no `ui/modal.js`), 4 colunas, campos de 32 px (`IN8`) e rótulos pequenos (`Cp`), 1º contato numa linha.
+- Correção: essa conferência manda `LOGIN` com `manterAba`; a tela do link fica. A trava de acesso do `App.js` continua: tela sem permissão vai ao Início. A entrada pela tela de senha não mudou.
+
 ## 30/11/2026 (Kits novos: duplicadas e revendedoras que não aparecem, versão 0.21.291)
 
 Leonardo (30/11/2026, chamado da Michele: "revendedora não consta no admin" e "2 cadastros da mesma revendedora"):
@@ -4163,3 +4191,7 @@ Fila "Aguardando na fila" agrupa por acerto (kitId; Interno por id), soma pagame
 - Pedido repetido: caso real Mallu Ferreira Littig (Thainá, 30/11): dois pedidos de Pix de R$ 1.074,00 com 53 s de diferença, o segundo com o comprovante; o acerto travou. A tela agora pergunta antes de criar pedido igual a um que está sem comprovante.
 - Testes: scripts/testar-pix-conta-representante.mjs (20 verificações), scripts/testar-finalizacao-proximo-kit.mjs (65), lint sem erro, npm run padrao OK. A pergunta do pedido repetido não foi exercitada na tela.
 - Achados sem correção (dependem do Marcus ou de outra sessão): relatório em docs/setores/representantes/AUDITORIA-30-11-2026.local.md (pasta sorelly-acertos, fora do Git).
+
+## 30/11/2026 — Painel de compras: coluna "Solicitada estoque" (Nickolas, v0.21.305)
+- Coluna sem número antes da "1 · Solicitada" (`pages/compras/Compras.js`, chave `solestoque`): pedido com `origem.tipo === "estoque"` (Pedir compra do Estoque de material) nos status da etapa 1 (solicitada, em espera, aguardando autorização). Pedidos de setor continuam na 1. Pedidos antigos do estoque mudam de coluna sozinhos (nada é regravado).
+- Mesmas ações e regras da etapa 1; arrastar entre as duas colunas mostra aviso (a coluna vem da origem). Indicador "Solicitadas" conta as duas.

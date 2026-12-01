@@ -7,6 +7,7 @@ import { consulta } from "@/server/db";
 import { conferirSenha } from "@/server/senha";
 import { contaPorIdentificador } from "@/server/contas";
 import { listaCodigos } from "@/server/rep-codigos";
+import { comCookieSessao } from "@/server/arquivos-modulo";
 
 export const POST = rota(async (req) => {
   const b = await corpo(req);
@@ -18,7 +19,8 @@ export const POST = rota(async (req) => {
     if (c.status === "aguardando") return erro("Sua conta aguarda a liberação da Diretoria. Assim que liberar, é só entrar.", 403);
     if (c.status === "bloqueado") return erro("Sua conta está bloqueada. Fale com a Diretoria.", 403);
     const usuario = { id: c.id, nome: c.nome, email: c.email, perfil: c.perfil, setores: c.setores || [], pessoaId: c.pessoa_id, conta: true, login: c.login || "", abas: c.abas || null, ocultar: c.ocultar || null, grupo: c.grupo || null, cid: c.cid || null, repCod: c.rep_cod || "", repCods: listaCodigos(c.rep_cod, c.rep_extra) };
-    return json({ token: await assinar({ id: c.id, conta: true }), usuario });
+    const token = await assinar({ id: c.id, conta: true });
+    return comCookieSessao(json({ token, usuario }), token, req);   // cookie só para /api/arquivo (30/11/2026)
   }
   // 2) acesso antigo (tabela "user" do banco)
   const r = await consulta(
@@ -29,5 +31,6 @@ export const POST = rota(async (req) => {
   // mesma resposta para e-mail errado e senha errada (não revela quem existe)
   if (!u || !(await conferirSenha(b.senha, u.senha_hash))) return erro("Usuário ou senha incorretos.", 401);
   const usuario = { id: u.id, nome: u.name, email: u.email, perfil: u.role, setores: u.setores || [], pessoaId: u.pessoa_id };
-  return json({ token: await assinar(usuario), usuario });
+  const token = await assinar(usuario);
+  return comCookieSessao(json({ token, usuario }), token, req);
 }, { publica: true });

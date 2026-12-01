@@ -34,6 +34,9 @@ jobs:
       - name: Padrão visual (só o que mudou)
         run: node scripts/conferir-padrao.mjs --base "${{ github.event.pull_request.base.sha || github.event.before }}"
 
+      - name: Trava de performance (só o que mudou, docs/PERFORMANCE.md)
+        run: node scripts/conferir-performance.mjs --base "${{ github.event.pull_request.base.sha || github.event.before }}"
+
       - name: Build
         run: npm run build
         env:

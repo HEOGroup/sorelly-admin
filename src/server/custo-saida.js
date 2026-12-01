@@ -83,7 +83,7 @@ export async function atualizarCustoDasSaidas({ mesAtual, maxAntigos = 2, forcar
 
 // ATUALIZAÇÃO AUTOMÁTICA DO CUSTO (Marcus, 16/11/2026: "tinha que ter uma ordem para todo dia 11h, 12h, atualizar sozinho").
 // Além da rodada das 10h (automatico-dia.js), o custo do mês atual e do anterior é relido às 11h e às 12h (horário de Brasília). Para mudar as horas, troque HORAS_CUSTO.
-// Cada hora roda UMA vez por dia (marca no módulo "autocusto"). Quem chama: (a) o agendador da Vercel (vercel.json, 14h e 15h UTC = 11h e 12h), (b) o relógio do servidor local (instrumentation.js).
+// Cada hora roda UMA vez por dia (marca no módulo "autocusto"). Quem chama: (a) o agendador da Vercel (vercel.json, 14h e 15h UTC = 11h e 12h). O relógio do instrumentation.js saiu em 30/11/2026 (nunca era ligado no Next 14).
 export const HORAS_CUSTO = [11, 12];
 const partesBR = (d) => { const p = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hour12: false }).formatToParts(d); const g = (t) => p.find((x) => x.type === t).value; return { dia: g("year") + "-" + g("month") + "-" + g("day"), hora: Number(g("hour")) % 24 }; };
 
@@ -99,13 +99,4 @@ export async function rodarCustoAgendado({ forcar = false } = {}) {
     await consulta("insert into sorelly.estado_modulo (modulo, conteudo, versao, atualizado_por) values ('autocusto', $1::jsonb, 1, 'automatico') on conflict (modulo) do update set conteudo = excluded.conteudo, versao = sorelly.estado_modulo.versao + 1, atualizado_em = now()", [JSON.stringify({ dia: agora.dia, horas })]).catch(() => {});
   }
   return Object.assign({ dia: agora.dia, hora: agora.hora }, r);
-}
-
-// relógio do servidor local: confere a cada 10 minutos (idempotente; só roda nas horas de HORAS_CUSTO)
-export function agendarCustoSaidas() {
-  if (globalThis.__sorellyCustoAgendado) return;
-  globalThis.__sorellyCustoAgendado = true;
-  const checar = async () => { try { await rodarCustoAgendado(); } catch (e) { console.error("[custo-saida] falhou:", e && e.message); } };
-  setTimeout(checar, 45000);
-  setInterval(checar, 10 * 60 * 1000);
 }

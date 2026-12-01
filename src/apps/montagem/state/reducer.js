@@ -1,7 +1,8 @@
 // Sorelly Admin · montagem e bipagem — state/reducer.js
 // Extraído de sorelly_admin_montagem_bipagem.html sem alterar o corpo das funções.
 var MESES_LONGO_R = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
-import { aplicaFdFixos, REV_FIXAS } from "@/apps/montagem/state/fd-patches";
+import { aplicaFdFixos } from "@/apps/montagem/state/fd-patches";
+import { ehArquivo } from "@/apps/montagem/lib/arquivo";
 import { aplicaAgendPatches } from "@/apps/montagem/state/agend-patches";
 import { acumularFaturamento } from "@/apps/montagem/domain/saldos-contas";
 import { condNums, condOk, condVisiveisPre } from "@/apps/montagem/domain/condicionais";
@@ -156,7 +157,7 @@ function sincCompFornecedor(s){
     else { x = (s.lancFin||[]).find(function(z){ return z.internoId===l.lf.internoId; }); li = x && (x.linhas||[])[l.lf.li]; pt = li && (li.partes||[])[l.lf.k]; }   // funcionária (atendimento interno)
     var cmp = pt && pt.comprovante;
     if(!cmp) return;
-    var r = pfReduz(sx, {op:"lanc_comp", id:l.id, arqNome:cmp.nome||"comprovante", arqTipo:"", arqKey:"", arqData:typeof cmp.url==="string" && cmp.url.indexOf("data:")===0 ? cmp.url : ""});
+    var r = pfReduz(sx, {op:"lanc_comp", id:l.id, arqNome:cmp.nome||"comprovante", arqTipo:"", arqKey:"", arqData:ehArquivo(cmp.url) ? cmp.url : ""});   // 30/11/2026: data URL ou link /api/arquivo (lib/arquivo.js)
     if(r.patch && r.patch.pf) sx = Object.assign({}, sx, {pf:r.patch.pf}); });
   return sx;
 }
@@ -170,6 +171,7 @@ function reducer(s, a){
     case "LOGIN": {
       var pp = papelDe(a.id);
       var abaIni = !a.atuando && (pp==="montadora" || pp==="bipadora") ? "whats" : "inicio";   // "atuar como" (a.atuando) sempre começa no Início   // todo mundo começa na página inicial (27/10/2026); montadora e bipadora, no SorellyChat (28/10/2026)
+      if(a.manterAba) abaIni = s.aba || abaIni;   // conferência da sessão ao abrir (30/11/2026): fica na tela do link; a trava de acesso do App corrige se a pessoa não puder abrir
       return com(s, {usuario:a.id, logado:true, aba:abaIni, celular: pp==="montadora" ? a.id : s.celular, telaCel:"inicio"}, "Acesso de "+nomeDe(a.id));
     }
     case "SAIR": return com(s, {logado:false});
@@ -331,7 +333,7 @@ function reducer(s, a){
       if(a.chave==="mod") return Object.assign({}, s, {mod:Object.assign({}, s.mod, a.conteudo)});   // Modelos: o servidor manda só as chaves que mudaram; aqui só junta (passar por "migrar" apagava o resto e regravava sem parar, 12/11/2026)
       if(a.chave==="revdia"){
         var pRD = {};
-        if(a.conteudo && a.conteudo.diario) pRD.revendedorasDiario = Object.assign({}, s.revendedorasDiario, a.conteudo.diario, REV_FIXAS);   // REV_FIXAS: total que o Marcus informou vale sobre o automático (state/fd-patches.js)
+        if(a.conteudo && a.conteudo.diario) pRD.revendedorasDiario = Object.assign({}, s.revendedorasDiario, a.conteudo.diario);   // 30/11/2026: REV_FIXAS nunca existiu em fd-patches.js (era sempre undefined, sem efeito); saiu o import quebrado (aviso do build)   // REV_FIXAS: total que o Marcus informou vale sobre o automático (state/fd-patches.js)
         if(a.conteudo && a.conteudo.atualizadoEm) pRD.revAtualizadoEm = Object.assign({}, s.revAtualizadoEm, a.conteudo.atualizadoEm);
         return Object.assign({}, s, pRD);
       }

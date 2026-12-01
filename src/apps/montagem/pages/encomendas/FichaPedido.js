@@ -6,6 +6,7 @@
 import { Botao, CAMPO } from "@/apps/montagem/components/padrao-fin";
 import { FINAIS, ROTULO_STATUS, acessoReposicao, caminhoDe, qtdMes, revPorNome, formatarDataHora, formatarReais, fotoDaRevendedora, mensagemTexto, proximaEtapa } from "@/apps/montagem/domain/encomendas";
 import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
+import { aoVoltarParaAba } from "@/apps/montagem/lib/aba-visivel";
 import { abrirAnexo, enviarAnexo, lerArquivo } from "@/apps/montagem/lib/anexo";
 import { baixarArquivo, salvarArquivo } from "@/apps/montagem/lib/arquivos";
 import { baixarBlob, gerarPdfPedido } from "@/apps/montagem/lib/pdf-pedido";
@@ -236,13 +237,13 @@ function FichaPedido(p){
     document.addEventListener("paste", cola); document.addEventListener("keydown", esc);
     return function(){ document.removeEventListener("paste", cola); document.removeEventListener("keydown", esc); };
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
-  // resposta da revendedora às peças publicadas no link dela (18/11/2026): confere ao abrir e a cada 20 segundos
+  // resposta da revendedora às peças publicadas no link dela (18/11/2026): confere ao abrir a ficha e quando a pessoa volta para a aba (30/11/2026: sem relógio)
   var linkRef = x ? x.linkId : "";
   useEffect(function(){
     if(!linkRef || !apiAtiva()) return undefined; var vivo = true;
     var ler = function(){ chamar("GET", "/encomendas/link/retorno?ids="+encodeURIComponent(linkRef)).then(function(j){ if(vivo) set("ret", j[linkRef] || null); }, function(){}); };
-    ler(); var iv = setInterval(ler, 20000);
-    return function(){ vivo = false; clearInterval(iv); };
+    ler(); var desligar = aoVoltarParaAba(ler);
+    return function(){ vivo = false; desligar(); };
   }, [linkRef]);   // eslint-disable-line react-hooks/exhaustive-deps
   // preenche sozinho código, cidade, telefone, média das 3 últimas vendas e o valor máximo da reposição (DevMaster) quando o pedido ainda não tem
   var faltaDado = !!x && (!x.cod || !x.cidade || !x.telefone || x.media3m==null);

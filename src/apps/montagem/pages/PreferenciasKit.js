@@ -12,6 +12,7 @@ import { COR_SETOR } from "@/apps/montagem/pages/preferencias-kit/visual";
 import { PageHead } from "@/apps/montagem/ui/page";
 import { Bt } from "@/apps/montagem/pages/preferencias-kit/visual";
 import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
+import { abaVisivel, aoVoltarParaAba } from "@/apps/montagem/lib/aba-visivel";
 import { Ctx, use } from "@/apps/montagem/state/context";
 import { e, useEffect, useMemo, useState } from "@/shared/react";
 
@@ -19,18 +20,22 @@ var ABAS = [["rev","Revendedoras"], ["form","Formulário do app"], ["analise","A
 
 var hora = function(ms){ var x = new Date(ms); return String(x.getDate()).padStart(2, "0")+"/"+String(x.getMonth()+1).padStart(2, "0")+" às "+String(x.getHours()).padStart(2, "0")+":"+String(x.getMinutes()).padStart(2, "0"); };
 
-// lê do servidor; enquanto o servidor lê o app em segundo plano, pergunta de novo a cada 3 s.
+// lê do servidor; enquanto o servidor lê o app em segundo plano, pergunta de novo (30/11/2026: espera crescente 3, 6, 12, 24, 48, 60 s, no máximo 8 vezes e só com a aba à vista).
 // 18/11/2026: enquanto a lista de kit ativo da DevMaster ainda carrega no servidor (até 2 minutos num servidor novo), pergunta de novo a cada 15 s (até 12 vezes).
+// Voltou para a aba com o servidor ainda trabalhando: recomeça a esperar.
 function useDadosApp(){
   var sd = useState(null), sx = useState(""), sn = useState(0);
   useEffect(function(){
     if(!apiAtiva()) return undefined;
-    var vivo = true, tempo = null, voltas = 0;
-    var carrega = function(forcar){ chamar("GET", "/preferencias-app"+(forcar ? "?atualizar=1" : "")).then(function(j){ if(!vivo) return; sd[1](j); sx[1]("");
-      if(j.status && j.status.rodando) tempo = setTimeout(function(){ carrega(false); }, 3000);
+    var vivo = true, tempo = null, voltas = 0, esperas = 0, trabalhando = false;
+    var carrega = function(forcar){ if(tempo){ clearTimeout(tempo); tempo = null; } chamar("GET", "/preferencias-app"+(forcar ? "?atualizar=1" : "")).then(function(j){ if(!vivo) return; sd[1](j); sx[1]("");
+      trabalhando = !!((j.status && j.status.rodando) || j.devmasterCarregando);
+      if(!abaVisivel()) return;
+      if(j.status && j.status.rodando){ if(esperas<8) tempo = setTimeout(function(){ carrega(false); }, Math.min(3000*Math.pow(2, esperas++), 60000)); }
       else if(j.devmasterCarregando && voltas++<12) tempo = setTimeout(function(){ carrega(false); }, 15000); }).catch(function(x){ if(vivo) sx[1](x.message || "Não foi possível ler o app."); }); };
     carrega(sn[0]>0);
-    return function(){ vivo = false; if(tempo) clearTimeout(tempo); };
+    var desligar = aoVoltarParaAba(function(){ if(trabalhando){ esperas = 0; voltas = 0; carrega(false); } });
+    return function(){ vivo = false; if(tempo) clearTimeout(tempo); desligar(); };
   }, [sn[0]]);   // eslint-disable-line react-hooks/exhaustive-deps -- sd/sx/sn são estados fixos
   return {dados:sd[0], erro:sx[0], atualizar:function(){ sn[1](sn[0]+1); }};
 }

@@ -99,6 +99,16 @@ export async function situacaoBrindes() {
   return { pronto: s.pronto, rodando: s.rodando, pct: s.pct, etapa: s.etapa, erro: s.erro, concluidaEm: s.concluidaEm, vendas: s.vendas };
 }
 
+// Marca da última carga gravada no banco (30/11/2026): muda a cada carga completa. Quem guarda conta feita sobre a venda_composicao usa como chave
+// (listaRevendedoras). Lida do banco, não da memória: outro servidor pode ter feito a carga. Falha = null (quem chama não usa o guardado).
+export async function versaoComposicao() {
+  try {
+    const r = await consulta("select concluida_em, vendas from sorelly.venda_composicao_estado where id = 1");
+    const l = r.rows[0];
+    return l && l.concluida_em ? new Date(l.concluida_em).toISOString() + "|" + l.vendas : "";
+  } catch (x) { return null; }
+}
+
 // Dispara a carga em segundo plano quando ainda não houve carga ou já passou o intervalo (ou quando o usuário pede para atualizar).
 export function iniciarCargaBrindes({ forcar = false } = {}) {
   const s = estado();

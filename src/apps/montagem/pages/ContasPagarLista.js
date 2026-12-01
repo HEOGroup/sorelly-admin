@@ -195,9 +195,8 @@ function TelaContas(props){
   // HISTÓRICO (Marcus, 12/11/2026): lê UM ano da DevMaster quando o botão do ano é clicado (2022 até o ano passado; só contas pagas; só leitura). Depois marca os 12 meses do ano e vai para Pagas.
   var chavePref = "sorelly_cpa_colunas_v1_"+(s.usuario || "x");
   var scp = useState(function(){ try{ var g = JSON.parse(localStorage.getItem(chavePref) || "null"); if(g && typeof g==="object") return g; }catch(x){} return {}; }), prefCols = scp[0], setPrefCols = scp[1];
-  var sbt = useState(""), buscaTxt = sbt[0], setBuscaTxt = sbt[1], sbu = useState(""), busca = sbu[0], setBusca = sbu[1], spe = useState(""), pessoaSel = spe[0], setPessoaSel = spe[1];
+  var sbu = useState(""), busca = sbu[0], setBusca = sbu[1], spe = useState(""), pessoaSel = spe[0], setPessoaSel = spe[1];
   useEffect(function(){ try{ localStorage.setItem(chaveEst, JSON.stringify({escopo:escopo, vista:vista, quem:quemSel})); }catch(x){} }, [escopo, vista, quemSel]);   // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(function(){ var t = setTimeout(function(){ setBusca(buscaTxt); }, 300); return function(){ clearTimeout(t); }; }, [buscaTxt]);   // eslint-disable-line react-hooks/exhaustive-deps -- espera parar de digitar (0,3 s) antes de procurar
   var anoAtual = new Date().getFullYear(), anosHist = []; for(var ah = 2022; ah<anoAtual; ah++) anosHist.push(ah);
   var setPer = function(mudanca){ setPerRaw(function(o){ return Object.assign({}, o, mudanca); }); };
   var faixa = faixaDe(per);
@@ -315,7 +314,7 @@ function TelaContas(props){
       // BARRA E TABELA NO MESMO VISUAL DA CONTAS A RECEBER (Marcus, 20/11/2026): peças de components/planilha-cheia.js; busca primeiro, controles de 18 px, tabela fina colada nas bordas, sem páginas e sem mãozinha
       // BARRA EM FORMA DE TABELA (Marcus, 20/11/2026): cada controle numa célula com o título em cima; Buscar à esquerda; ordem de leitura = Situação, Período, Visão, Contas, Pessoa, Colunas
       e(BarraTabela,null,
-        e(CelulaBarra,{rotulo:"Buscar"}, e(BuscaMini,{valor:buscaTxt, aoMudar:setBuscaTxt, ph:"Nome, pessoa, valor...", rotulo:"Buscar nas contas"})),   // busca no alto pedida pelo Marcus em 16/11/2026
+        e(CelulaBarra,{rotulo:"Buscar"}, e(BuscaMini,{valor:busca, aoMudar:setBusca, adiar:300, ph:"Nome, pessoa, valor...", rotulo:"Buscar nas contas"})),   // busca no alto pedida pelo Marcus em 16/11/2026
         e(CelulaBarra,{rotulo:"Situação"}, e(CampoMini,{valor:escopo, aoMudar:function(k){ setEscopo(k); if(k==="pagas") setPer({atras:false}); }, rotulo:"Situação", ops:[["apagar", "A pagar"], ["pagas", "Pagas"], ["todas", "Todas"]]})),
         e(CelulaBarra,{rotulo:"Período"}, e(SeletorPeriodo,{anoAtual:anoAtual, anos:anosHist.concat([anoAtual]), carr:carr, per:per, setPer:setPer, comAtraso:ABERTO})),
         e(CelulaBarra,{rotulo:"Visão"}, e(CampoMini,{valor:vista, aoMudar:function(k){ setVista(k); if(k==="dia") setPer({modo:"dias"}); }, rotulo:"Visão", ops:[["lista", "Separado"], ["dia", "Total"]]})),   // o Total muda com a aba do período: Dias, Meses ou Anos

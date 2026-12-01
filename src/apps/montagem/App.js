@@ -9,13 +9,12 @@ import { isoDia } from "@/apps/montagem/lib/format";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { rotAlertas } from "@/apps/montagem/domain/rotina";
 import * as srv from "@/apps/montagem/lib/api";
-import { abaVisivel } from "@/apps/montagem/lib/aba-visivel";
+import { aoVoltarParaAba } from "@/apps/montagem/lib/aba-visivel";
 import { definirSetoresInicio, registrarVisita } from "@/apps/montagem/lib/inicio-setores";
 import { setoresLigados, urlAdminAntigo } from "@/apps/montagem/lib/fase";
 import { definirFeriadosAgenda } from "@/apps/montagem/domain/revendedoras-internas";
-import { semDoServidor, soBanco, tudoNoBanco, useSyncModulos } from "@/apps/montagem/lib/sync-modulos";
+import { semDoServidor, soBanco, tudoNoBanco, useSyncModulos, haPendencias } from "@/apps/montagem/lib/sync-modulos";
 import { ligarPonteViva } from "@/apps/montagem/lib/estado-comprimido";
-import { useCopiaNavegador } from "@/apps/montagem/lib/copia-navegador";
 import { enviarAcaoInd, indAoVivo } from "@/apps/montagem/lib/indicacoes-servidor";
 import { useCondicionaisKits } from "@/apps/montagem/lib/condicionais-kits";
 import { pendenciasDoAcerto } from "@/apps/montagem/domain/inadimplencia";
@@ -32,8 +31,8 @@ import { e, useEffect, useState, useReducer } from "@/shared/react";
 import React from "react";
 // Ícones Phosphor (pacote npm, mesma versão 2.1.1 que vinha do CDN): só este app usa, por isso o import fica aqui
 // e o app de kits novos (que desenha SVG inline) não baixa as fontes. Servidos pelo próprio sistema, sem depender do jsDelivr.
-import "@phosphor-icons/web/duotone";
-import "@phosphor-icons/web/fill";
+// 30/11/2026: só os ícones usados (scripts/gerar-icones.mjs, ~44 KB); antes os pesos duotone e fill inteiros (468 KB de CSS em toda tela)
+import "@/apps/montagem/styles/icones-phosphor.css";
 import "@/apps/montagem/styles/montagem.css";
 import { abaDoCaminho, caminhoDaAba, setorDaAba } from "@/apps/montagem/router/slugs";
 import { useRotaAba } from "@/router/use-rota-aba";
@@ -47,7 +46,8 @@ import { setPlano } from "@/apps/montagem/lib/estilo-plano";
 import { BuscaTela } from "@/apps/montagem/components/busca-tela";
 import { iniciarAtalhos } from "@/apps/montagem/lib/atalhos-tela";
 import { AvisoAlertas } from "@/apps/montagem/components/aviso-alertas";
-import { AutoProducao } from "@/apps/montagem/pages/producao/ProdPagamentos";
+// Produção automática da Diretoria (30/11/2026): sob demanda e só para a Diretoria. Antes vinha na casca de todo mundo, com a tela de Produção inteira (tabela, compras, pf).
+var AutoProducao = React.lazy(function(){ return import("@/apps/montagem/pages/producao/ProdPagamentos").then(function(m){ return {default:m.AutoProducao}; }); });
 import { NovaVendaAlerta } from "@/apps/montagem/components/nova-venda";
 import { AvisoMelhorias } from "@/apps/montagem/components/aviso-melhorias";
 import { BotaoNotificacoes } from "@/apps/montagem/components/botao-notificacoes";
@@ -59,7 +59,7 @@ import { MARCAS, MarcaTela, marcaDe } from "@/apps/montagem/navigation/marcas";
 import { LogoChat } from "@/apps/montagem/components/chat/chat-ui";
 import { abasDoPapel, PAPEL_LB } from "@/apps/montagem/navigation/perfis";
 import { APPS_TOPO, SETORES, SETORES_BAIXO, ondeEsta, primeiraTelaDoSetor } from "@/apps/montagem/navigation/setores";
-import { abasVetadas, telasDaPessoa, BIPA_RETORNO_PADRAO, definirBlocos, definirContaEquipe, grupoDe, nomeDe, papelDe, pessoaConhecida, podeGerirAgend } from "@/apps/montagem/domain/equipe";
+import { DIRETORIA, abasVetadas, telasDaPessoa, BIPA_RETORNO_PADRAO, definirBlocos, definirContaEquipe, grupoDe, nomeDe, papelDe, pessoaConhecida, podeGerirAgend } from "@/apps/montagem/domain/equipe";
 import { definirCidConta } from "@/apps/montagem/domain/chat-contatos";
 import { quemBipa } from "@/apps/montagem/domain/retornos";
 import { CHAVE, inicial, paraSalvar } from "@/apps/montagem/state/store";
@@ -147,21 +147,23 @@ function App(){
   // Indicações ao vivo (19/11/2026): com servidor e login, as ações {type:"IND"} vão para o servidor (app + banco) e voltam com o estado novo; o resto segue no reducer.
   // 25/11/2026: a junção de 22/11 tirou este desvio e "Já entrei em contato" (e agendar/retirar/cancelar) só mudava a tela, sem gravar. Não tirar.
   var d = React.useMemo(function(){ return function(a){ if(a && a.type==="IND" && indAoVivo()) return enviarAcaoInd(a, dBase); return dBase(a); }; }, [dBase]);
+  // valor do contexto com memo (30/11/2026): só muda quando o estado muda. Antes era um objeto novo a cada render da casca (abrir menu, arrastar a borda...) e as ~200 telas que usam use() redesenhavam junto.
+  var ctxValor = React.useMemo(function(){ return {state:s, dispatch:d}; }, [s, d]);
   if(typeof window!=="undefined") window.__sorellyAtuando = String(s.usuario);   // abas abertas e favoritas são de quem está usando (ou de quem o Marcus está "atuando como")
   var navigate = useNavigate();
   var euChat = useEu(srv.apiAtiva() && srv.pessoaDaConta() ? Number(srv.pessoaDaConta()) : s.usuario);   // com servidor, o chat é sempre da conta que entrou
   // Servidor ligado (lib/api.js): sem login pede e-mail e senha; com login restaura quem é (pessoaId) e guarda no sistema. O token vencido ou a saída voltam para a entrada.
   var sn = useState(0), recarregar = function(){ sn[1](function(x){ return x+1; }); };
   useEffect(function(){ window.addEventListener("sorelly-saiu", recarregar); return function(){ window.removeEventListener("sorelly-saiu", recarregar); }; }, []);
-  useEffect(function(){ if(!srv.apiAtiva() || !srv.token()) return; srv.chamar("GET", "/auth/eu").then(function(j){ if(j.usuario){ var antesC = srv.contaTexto(); srv.guardaPerfil(j.usuario.perfil, j.usuario.pessoaId, {repCod:j.usuario.repCod, abas:j.usuario.abas, ocultar:j.usuario.ocultar, grupo:j.usuario.grupo || srv.grupoPorSetores(j.usuario.setores), cid:j.usuario.cid, nome:j.usuario.nome}); if(antesC!==srv.contaTexto()) recarregar(); } if(j.usuario && j.usuario.pessoaId!=null && j.usuario.pessoaId!==s.usuario) d({type:"LOGIN", id:j.usuario.pessoaId}); }).catch(function(){}); }, [sn[0]]);
-  // Rotina do dia vinda do servidor: combinados e checks de hoje, a cada minuto
+  useEffect(function(){ if(!srv.apiAtiva() || !srv.token()) return; srv.chamar("GET", "/auth/eu").then(function(j){ if(j.usuario){ var antesC = srv.contaTexto(); srv.guardaPerfil(j.usuario.perfil, j.usuario.pessoaId, {repCod:j.usuario.repCod, abas:j.usuario.abas, ocultar:j.usuario.ocultar, grupo:j.usuario.grupo || srv.grupoPorSetores(j.usuario.setores), cid:j.usuario.cid, nome:j.usuario.nome}); if(antesC!==srv.contaTexto()) recarregar(); } if(j.usuario && j.usuario.pessoaId!=null && j.usuario.pessoaId!==s.usuario) d({type:"LOGIN", id:j.usuario.pessoaId, manterAba:true}); }).catch(function(){}); }, [sn[0]]);
+  // Rotina do dia vinda do servidor: combinados e checks de hoje, ao abrir e ao voltar para a aba (30/11/2026: sem relógio, docs/PERFORMANCE.md)
   useEffect(function(){ if(!srv.apiAtiva() || !srv.token()) return; var t = function(){ var n = new Date(), p = function(x){ return String(x).padStart(2, "0"); }, dia = n.getFullYear()+"-"+p(n.getMonth()+1)+"-"+p(n.getDate());
-      Promise.all([srv.chamar("GET", "/rotina/itens"), srv.chamar("GET", "/rotina/registros?data="+dia)]).then(function(r){ d({type:"ROT", op:"sync", itens:r[0].itens, dia:dia, reg:r[1].reg}); }).catch(function(){}); }; t(); var iv = setInterval(function(){ if(abaVisivel()) t(); }, 60000); return function(){ clearInterval(iv); }; }, [sn[0], s.usuario]);
+      Promise.all([srv.chamar("GET", "/rotina/itens"), srv.chamar("GET", "/rotina/registros?data="+dia)]).then(function(r){ d({type:"ROT", op:"sync", itens:r[0].itens, dia:dia, reg:r[1].reg}); }).catch(function(){}); }; t(); return aoVoltarParaAba(t, 60000); }, [sn[0], s.usuario]);
   definirPfMes(s.pfmes && s.pfmes.dados);   // resumo do mês dos fornecedores vindo do servidor
   useContasDm(s.logado, d);   // contas a pagar e pagas direto da DevMaster (Financeiro)
   useCondicionaisKits(s, d);   // condicionais abertas da DevMaster entram nos kits ainda não montados (16/11/2026)
   useSyncModulos(s, d);   // módulos que ficam no servidor: sincroniza sempre que há servidor e login (o servidor manda)
-  useCopiaNavegador(s);   // Fase 1 de "tudo no banco" (17/11/2026): uma vez por dia, cópia no banco do que ainda está só neste navegador
+  // 30/11/2026: a cópia diária do navegador para o banco (fase 1 de "tudo no banco", 17/11/2026) saiu: agora nada de dado fica só no navegador.
   // Inadimplência ligada ao acerto (11/11/2026): acerto real com valor pendente vira dívida sozinho, e o pendente do acerto atualiza a dívida
   useEffect(function(){ if(!s.logado || !s.inad || !s.inad.doServidor) return; var pIn = pendenciasDoAcerto(s.inad, s.acertosConsignado); if(pIn.criar.length || pIn.atualizar.length) d({type:"INAD", op:"do_acerto", criar:pIn.criar, atualizar:pIn.atualizar}); }, [s.logado, s.inad, s.acertosConsignado]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(function(){ sons.iniciar(); iniciarAtalhos(); }, []);   // sons, arrastar para o lado e Ctrl+F valem em todas as telas
@@ -174,15 +176,16 @@ function App(){
   useEffect(function(){ if(s.logado && precisaUnirItau(s)) d({type:"ITAU_UNIR"}); }, [s.logado, s.saldosContas]);   // Itaú: só existe uma conta (Marcus, 04/11/2026)
   useEffect(function(){ var t = function(){ if(s.logado && s.agend && precisaVirar(s.agend, chaveMes(new Date()))) d({type:"AG", op:"virar", por:"Automático"}); }; t(); var iv = setInterval(t, 600000); return function(){ clearInterval(iv); }; }, [s.agend, s.logado]);
   // atualização automática do dia (09/11/2026): às 10h o servidor lê a DevMaster (revendedoras e faturamento do relatório de notas fiscais). O agendador da Vercel faz isso sozinho; aqui é a reserva: quem abrir o sistema depois das 10h dispara (o servidor só grava o que ainda falta)
-  useEffect(function(){ var t = function(){ if(s.logado && srv.apiAtiva() && new Date().getHours()>=10) srv.chamar("POST", "/automatico/dia").catch(function(){}); }; t(); var iv = setInterval(t, 1800000); return function(){ clearInterval(iv); }; }, [s.logado]);
+  useEffect(function(){ if(s.logado && srv.apiAtiva() && new Date().getHours()>=10) srv.chamar("POST", "/automatico/dia").catch(function(){}); }, [s.logado]);   // uma vez ao abrir (30/11/2026: sem relógio; o agendador da Vercel é quem roda)
   // Plano 45/60: aprovada sem contato em 24 h e nova data sem venda lançada (um alerta por tipo por dia)
   // avaliação de experiência (03/11/2026): no dia da 1ª e da 2ª avaliação sai um alerta para quem o Tecnologia → Avisos marcar (padrão Maria, Marcus, Nickolas, Lucas); a chave não repete
   useEffect(function(){ var t = function(){ if(!s.logado || !s.rh) return; experienciaAlertas(s).forEach(function(al){ d(Object.assign({type:"ALERTA_ADD"}, al)); }); }; t(); var iv = setInterval(t, 600000); return function(){ clearInterval(iv); }; }, [s.rh, s.logado]);
-  // Canal de denúncias (18/11/2026): só quem pode ler pergunta ao servidor, de 2 em 2 minutos, quais denúncias ainda não foram tratadas e recebe o alerta (sem o conteúdo da denúncia)
+  // Canal de denúncias (18/11/2026): só quem pode ler pergunta ao servidor quais denúncias ainda não foram tratadas e recebe o alerta (sem o conteúdo da denúncia).
+  // 30/11/2026: ao abrir e ao voltar para a aba (antes, de 2 em 2 minutos)
   useEffect(function(){
     if(!s.logado || !srv.apiAtiva() || PESSOAS_DENUNCIAS.indexOf(Number(srv.pessoaDaConta()))<0) return;
     var t = function(){ srv.chamar("GET", "/denuncias?novas=1").then(function(j){ (j.ids||[]).forEach(function(id){ d({type:"ALERTA_ADD", tipo:"denuncia_nova", chave:"den:"+id, titulo:"Nova denúncia no Canal de ética", texto:"Chegou uma denúncia. Abra o Canal de denúncias, em Recursos Humanos.", aba:"denuncias", critico:true, para:[Number(srv.pessoaDaConta())]}); }); }).catch(function(){}); };
-    t(); var iv = setInterval(t, 120000); return function(){ clearInterval(iv); };
+    t(); return aoVoltarParaAba(t, 120000);
   }, [s.logado]);   // eslint-disable-line react-hooks/exhaustive-deps
   // Prazos da NR-1 (19/11/2026): Marcus e Maria recebem o alerta quando uma ação vence em até 3 dias ou está atrasada; confere a cada 10 minutos
   useEffect(function(){ if(!s.logado || !s.rh || PESSOAS_CLIMA.indexOf(Number(srv.pessoaDaConta()))<0) return; var t = function(){ nr1Alertas(s).forEach(function(al){ d(Object.assign({type:"ALERTA_ADD"}, al)); }); }; t(); var iv = setInterval(t, 600000); return function(){ clearInterval(iv); }; }, [s.rh, s.logado]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -224,8 +227,11 @@ function App(){
   var gg = useState(0), grupoAb = gg[0], setGrupoAb = gg[1];   // grupo aberto dentro da coluna (um de cada vez)   // {setor, i}: área com a coluna lateral aberta
   // Salvar no navegador. Se o espaço acabar (limite de ~10 MB), AVISA na tela em vez de falhar calado (01/11/2026: acerto sumia ao recarregar)
   var sp = useState(false), semEspaco = sp[0], setSemEspaco = sp[1];
-  // conta "só no banco" (25/11/2026, Nickolas): não grava nada no navegador; apaga a cópia antiga quando o banco confirmou tudo
-  var salvarSoBanco = function(){ if(tudoNoBanco()){ try{ if(localStorage.getItem(CHAVE)) localStorage.removeItem(CHAVE); }catch(x){} } };
+  // "só no banco" (25/11/2026 só o Nickolas; 30/11/2026 todas as contas logadas): não grava nada no navegador; apaga a cópia antiga quando o banco confirmou tudo.
+  // A conferência completa (tudoNoBanco) é cara: roda só enquanto existe cópia antiga, no máximo a cada 5 s. Sem cópia, não custa nada.
+  var copiaRef = React.useRef(null); if(copiaRef.current===null){ try{ copiaRef.current = !!localStorage.getItem(CHAVE); }catch(x){ copiaRef.current = false; } }
+  var conferidoEm = React.useRef(0);
+  var salvarSoBanco = function(){ if(!copiaRef.current || Date.now()-conferidoEm.current < 5000) return; conferidoEm.current = Date.now(); if(tudoNoBanco()){ try{ localStorage.removeItem(CHAVE); }catch(x){} copiaRef.current = false; } };
   var salvar = function(){ try{ localStorage.setItem(CHAVE, textoDoEstado(semDoServidor(paraSalvar(Object.assign({}, s, {aviso:null}))))); setSemEspaco(false); }catch(x){ setSemEspaco(true); } };
   var liberarEspaco = function(){ try{ localStorage.removeItem("sorelly_copia_antes_servidor"); localStorage.removeItem("sorelly_copia_antes_servidor_em"); }catch(x){} salvar(); };
   // grava 0,4 s depois da última mudança (comprimir um estado grande leva uns décimos de segundo) e na hora em que a aba é escondida ou fechada
@@ -234,10 +240,9 @@ function App(){
   var estadoRef = React.useRef(s); estadoRef.current = s;
   useEffect(function(){ if(!soBanco()) return undefined;
     ligarPonteViva({ler:function(){ return estadoRef.current; }, gravar:function(o){ d({type:"SYNC_MODULO", chave:"nav", conteudo:o}); }});
-    var sair = function(ev){ if(tudoNoBanco()) return undefined; ev.preventDefault(); ev.returnValue = "Ainda salvando no banco. Espere alguns segundos."; return ev.returnValue; };
-    var t = setInterval(function(){ salvarRef.current(); }, 5000);   // confere a cada 5 s (a cópia antiga sai assim que o banco confirmar)
+    var sair = function(ev){ if(!haPendencias()) return undefined; ev.preventDefault(); ev.returnValue = "Ainda salvando no banco. Espere alguns segundos."; return ev.returnValue; };   // conferência barata (sem comparar conteúdo)
     window.addEventListener("beforeunload", sair);
-    return function(){ ligarPonteViva(null); clearInterval(t); window.removeEventListener("beforeunload", sair); }; }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+    return function(){ ligarPonteViva(null); window.removeEventListener("beforeunload", sair); }; }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(function(){ var t = setTimeout(function(){ salvarRef.current(); }, 400); return function(){ clearTimeout(t); }; }, [s]);
   useEffect(function(){ var f = function(){ salvarRef.current(); }, g = function(){ if(document.hidden) f(); };
     window.addEventListener("pagehide", f); document.addEventListener("visibilitychange", g); return function(){ window.removeEventListener("pagehide", f); document.removeEventListener("visibilitychange", g); }; }, []);
@@ -303,7 +308,8 @@ function App(){
   useEffect(function(){ if(aba!=="melhorias") window.__ultimaTela = loc.pathname; }, [aba, loc.pathname]);   // guarda a última tela aberta: a solicitação de melhoria já vem com ela preenchida
   var titulo = aba==="breve" ? (breveURL||s.breveNome||"Em breve") : ABAS.find(function(a){return a[0]===aba;})[1];
   var onde = ondeEsta(aba);
-  var donoTitulo = aba==="breve" ? null : setorDaAba(aba), setorTitulo = donoTitulo ? donoTitulo.nome : "Sorelly Admin";
+  var entradaTitulo = aba==="entradasetor" && entradaId ? SETORES.find(function(x){ return x.id===entradaId; }) : null;   // entrada do setor: o título segue o setor aberto (?setor=), 30/11/2026
+  var donoTitulo = aba==="breve" ? null : entradaTitulo || setorDaAba(aba), setorTitulo = donoTitulo ? donoTitulo.nome.replace(/\n/g, " ") : "Sorelly Admin";
   useEffect(function(){ document.title = titulo+" · "+setorTitulo; }, [titulo, setorTitulo]);   // título da aba do navegador: Tela · Setor (pedido do Marcus, 28/10/2026)
   // telas que este perfil pode abrir (as "em breve" só a supervisão vê)
   var visao = "admin";   // 23/11/2026 (Marcus): a visão separada "Marcus" acabou; ele é um setor comum do menu (id "marcus").   // três modos: Admin (a Sorelly), Marcus (sistema particular, só ele) e Pontual (admin da empresa de banho do Valdir, 06/11/2026: logo e menu próprios, nada da Sorelly)
@@ -367,19 +373,19 @@ function App(){
       e(Icon,{n:ic, s:15, peso: on ? "fill" : "duotone"})), e("span",{className:"min-w-0 truncate whitespace-nowrap"}, lb)); };
   // App das funcionárias no celular: só o telefone, sem menu lateral nem cabeçalho (como o app de verdade). A diretoria tem um botão pequeno para voltar ao admin.
   if(srv.apiAtiva() && !srv.token()) return e(TelaEntrar,{onEntrou:function(u){ d({type:"LOGIN", id:u.pessoaId}); var pp = papelDe(u.pessoaId); if(pp==="montadora" || pp==="bipadora") navigate(caminhoDaAba("whats"), {replace:true}); recarregar(); }});   // montadora e bipadora começam no chat
-  if(s.logado && aba==="celfunc") return e(Ctx.Provider,{value:{state:s, dispatch:d}},
+  if(s.logado && aba==="celfunc") return e(Ctx.Provider,{value:ctxValor},
     e("div",{className:"min-h-screen bg-background"},
       !permitidas && e("button",{onClick:function(){ navigate(caminhoDaAba("visaogeral")); }, className:"fixed left-3 top-3 z-50 rounded-full bg-white/10 px-3 py-1.5 text-[12px] font-semibold hover:bg-white/20"},"← Voltar ao admin"),
       e("main",{className:"flex flex-col gap-5 p-4 pt-12 md:p-6 md:pt-12"}, e(Outlet))),
     e(Aviso), e(BloqueioSemConexao), e(AvisoSemEspaco,{on:semEspaco, liberar:liberarEspaco}), e(AvisoOutraJanela,{on:outraJanela, fechar:function(){ setOutraJanela(false); }}));
   // CONTA DE REPRESENTANTE (23/11/2026, Marcus: "100% a visão do app somente"): sem menu e sem as barras do Admin; só o app dela na tela inteira e o Sair.
-  if(srv.repCodDaConta()) return e(Ctx.Provider,{value:{state:s, dispatch:d}},
+  if(srv.repCodDaConta()) return e(Ctx.Provider,{value:ctxValor},
     // TRAVADO COMO APP (Marcus, 23/11/2026: "não pode quebrar para cima e para baixo"): a página não rola nem balança; só o miolo do app rola, o topo fica preso e o "Sair da conta" fica embaixo.
     e(CascaRepresentante),
     e(Aviso));
   // sem entrar, só a tela de usuário e senha (a senha é ignorada no protótipo)
   // (a tela de usuário e senha saiu a pedido do Marcus, 16/10/2026: o sistema já abre aberto; a troca de pessoa é no seletor de acesso do topo)
-  return e(Ctx.Provider,{value:{state:s, dispatch:d}},
+  return e(Ctx.Provider,{value:ctxValor},
     e("aside",{className:"fixed inset-y-0 left-0 z-40 flex-col sombra-lado bg-sidebar "+(menu?"flex":recolhido?"hidden":"hidden md:flex"), style:{width:menuW}},
       // logo da Sorelly (símbolo + nome, sem o "joias"), grande e centralizada no canto de cima à esquerda
       e("div",{className:"relative flex h-16 items-center justify-center sombra-baixo px-4"},
@@ -451,7 +457,7 @@ function App(){
     // o aviso "pagamento para conferir" (components/aviso-pagamentos.js) está desligado a pedido do Marcus (14/10/2026); religar quando o assunto voltar
     visao!=="pontual" && e(AvisoMelhorias,{abrirMelhorias:function(){ navigate(caminhoDaAba("melhorias")); setColArea(null); }}),   // resposta nova nas Melhorias (02/11/2026)
     visao!=="pontual" && e(NovaVendaAlerta,{abrir:function(){ navigate(caminhoDaAba("direcionar")); setColArea(null); }}),
-    e(AutoProducao,null), visao!=="pontual" && e(AvisoAlertas,{abrirAtendimento:function(id){ d({type:"INT_SEL", id:id}); navigate(caminhoDaAba("intcalc")); setColArea(null); }, abrirTela:function(aba){ navigate(caminhoDaAba(aba)); setColArea(null); }}));
+    DIRETORIA.some(function(x){ return x.id===s.usuario; }) && e(React.Suspense,{fallback:null}, e(AutoProducao,null)), visao!=="pontual" && e(AvisoAlertas,{abrirAtendimento:function(id){ d({type:"INT_SEL", id:id}); navigate(caminhoDaAba("intcalc")); setColArea(null); }, abrirTela:function(aba){ navigate(caminhoDaAba(aba)); setColArea(null); }}));
 }
 
 export default App;

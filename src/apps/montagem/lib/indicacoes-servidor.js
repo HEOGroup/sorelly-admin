@@ -1,11 +1,11 @@
 // Sorelly Admin · montagem — lib/indicacoes-servidor.js
 // Indicações AO VIVO (19/11/2026): com servidor e login, o estado s.ind vem de /api/indicacoes/estado (app + banco deste sistema), não do navegador nem do módulo "ind".
-//   useIndAoVivo(ativo)        telas de Indicações e o Brinde de indicação do Atendimento Sorelly: lê ao abrir e a cada 60 s (aba escondida não lê)
+//   useIndAoVivo(ativo)        telas de Indicações e o Brinde de indicação do Atendimento Sorelly: lê ao abrir e ao voltar para a aba (30/11/2026: sem relógio)
 //   enviarAcaoInd(a, d)        as ações {type:"IND", op, ...} vão para /api/indicacoes/acao; a resposta traz a mensagem e o estado novo (App.js desvia o dispatch para cá)
 //   useBuscaRevendedoras(q, on) busca de revendedora no app (todas, não só as que têm moedas), com a DevMaster de reserva
 // Sem servidor (modo navegador) nada muda: as telas usam o s.ind local, como antes.
 import { apiAtiva, chamar, token } from "@/apps/montagem/lib/api";
-import { abaVisivel } from "@/apps/montagem/lib/aba-visivel";
+import { aoVoltarParaAba } from "@/apps/montagem/lib/aba-visivel";
 import { use } from "@/apps/montagem/state/context";
 import { useEffect, useState } from "@/shared/react";
 
@@ -27,8 +27,7 @@ function useIndAoVivo(ativo){
   useEffect(function(){
     if(!on) return undefined;
     carregarInd(cx.dispatch);
-    var iv = setInterval(function(){ if(abaVisivel()) carregarInd(cx.dispatch); }, 60000);
-    return function(){ clearInterval(iv); };
+    return aoVoltarParaAba(function(){ carregarInd(cx.dispatch); });
   }, [on]);   // eslint-disable-line react-hooks/exhaustive-deps
   return {aoVivo:on, pronto:!on || !!ind.aoVivo, erro:on ? (ind.erroServidor || null) : null, atualizar:function(){ return carregarInd(cx.dispatch, true); }};
 }

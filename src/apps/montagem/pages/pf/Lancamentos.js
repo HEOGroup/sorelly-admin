@@ -10,6 +10,7 @@ import { cartoesLancamento, conferidoDe, temComprovante, filtrarLancamentos, hoj
 import { comprovantesDosRecebidos } from "@/apps/montagem/domain/comprovantes-receber";
 import { apagarArquivo, baixarArquivo, obterArquivo } from "@/apps/montagem/lib/arquivos";
 import { abrirAnexo, enviarAnexo, lerArquivo as lerAnexo } from "@/apps/montagem/lib/anexo";
+import { ehArquivo, mimeDoArquivo } from "@/apps/montagem/lib/arquivo";
 import { copiar, msgWhatsApp, nomeArquivoExtrato, useLinkConferencia, useMesLanc } from "@/apps/montagem/pages/pf/extrato";
 import { Dinheiro } from "@/apps/montagem/components/padrao";
 import { COR, Campo, Modal, Sel, Txt, aviso, brl, dbr, mut, op, usePf } from "@/apps/montagem/pages/pf/ui";
@@ -78,12 +79,12 @@ function comprovanteEl(c, l){
     ? e("a",{href:"#", role:"button", title:l.arqNome, onClick:function(ev){ ev.preventDefault(); ev.stopPropagation(); abrirAnexo(l.arqKey).catch(function(){ aviso(c, "Não consegui abrir o comprovante.", "alerta"); }); }, className:BTN_COMP}, e(Ph,{n:"paperclip", s:10}), "Comprovante")
     : l.arqId
     ? e("a",{href:"#", role:"button", title:l.arqNome, onClick:function(ev){ ev.preventDefault(); ev.stopPropagation(); baixarArquivo(l.arqId, l.arqNome||"comprovante").catch(function(){ aviso(c, "Não achei o arquivo neste computador.", "alerta"); }); }, className:BTN_COMP}, e(Ph,{n:"paperclip", s:10}), "Comprovante")
-    : String(l.arqData||"").indexOf("data:")===0
+    : ehArquivo(l.arqData)   // data URL ou link /api/arquivo/... (30/11/2026)
       ? e("a",{href:l.arqData, target:"_blank", rel:"noreferrer", download:l.arqNome, title:l.arqNome, onClick:function(ev){ ev.stopPropagation(); }, className:BTN_COMP}, e(Ph,{n:"paperclip", s:10}), "Comprovante")
       : l.arqNome ? e("span",{className:"inline-flex items-center gap-1", title:l.arqNome}, e(Ph,{n:"paperclip", s:10}), "Comprovante anexado")
       : e("span",null, "---");
   // Pix vindo do Direcionar (17/11/2026): só conta como pago depois de anexar o comprovante
-  var semArquivo = !l.arqKey && !l.arqId && String(l.arqData||"").indexOf("data:")!==0;   // só o nome, sem o arquivo: anexa de novo e sobe para o servidor
+  var semArquivo = !l.arqKey && !l.arqId && !ehArquivo(l.arqData);   // só o nome, sem o arquivo: anexa de novo e sobe para o servidor
   if(l.aguardaComp || (semArquivo && c.edita)) comp = e("label",{title:l.aguardaComp ? "Pix confirmado por "+(l.direcionadoPor||"Financeiro")+" no Direcionar. Anexe o comprovante para contar como pago." : "Escolha a foto ou o PDF do comprovante: ele sobe para o servidor e abre em qualquer computador", className:BTN_COMP+" cursor-pointer !border-warning/70 !text-warning", onClick:function(ev){ ev.stopPropagation(); }}, e(Ph,{n:"paperclip", s:10}), "Anexar",
     e("input",{type:"file", accept:"image/*,application/pdf", className:"hidden", onChange:function(ev){ var arq = ev.target.files && ev.target.files[0]; if(!arq) return;
       lerAnexo(arq).then(function(a){ return enviarAnexo("pf", a); }).then(function(sv){ op(c, "lanc_comp", {id:l.id, arqNome:arq.name, arqTipo:arq.type, arqKey:sv.key}); }, function(err){ aviso(c, ((err && err.message) ? err.message+" " : "")+"Não consegui enviar o comprovante.", "alerta"); }); }}));
@@ -339,7 +340,7 @@ function AbaPfLanc(){
     var mapa = comprovantesDosRecebidos(tits, c.s.lancFin).mapa, ids = Object.keys(mapa); if(!ids.length) return;
     var p = Promise.resolve();
     ids.forEach(function(id){ COMP_TENTADOS["a"+id] = true; p = p.then(function(){
-      var m = mapa[id], tipo = (/^data:([^;]+);/.exec(m.url) || [])[1] || "image/jpeg";
+      var m = mapa[id], tipo = mimeDoArquivo(m.url) || "image/jpeg";   // data URL ou link /api/arquivo/... (30/11/2026)
       return fetch(m.url).then(function(rs){ return rs.blob(); }).then(function(blob){ var arq = new File([blob], m.nome || "comprovante", {type:tipo});
         return lerAnexo(arq).then(function(a){ return enviarAnexo("pf", a); }).then(function(sv){ op(c, "lanc_comp", {id:Number(id), arqNome:arq.name, arqTipo:tipo, arqKey:sv.key}); }); }).catch(function(){ return null; });
     }); });

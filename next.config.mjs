@@ -19,11 +19,13 @@ const nextConfig = {
   eslint: { ignoreDuringBuilds: true },
   experimental: { serverComponentsExternalPackages: ["pg"] },
   async headers() {
-    return [{ source: "/:path*", headers: CABECALHOS_SEGURANCA }];
+    // Versão no ar em toda resposta da API (30/11/2026): a tela aberta com código antigo mostra "Nova atualização" sem consultar nada a mais (src/apps/montagem/lib/aviso-versao.js)
+    const versao = process.env.VERCEL_GIT_COMMIT_SHA || "";
+    const regras = [{ source: "/:path*", headers: CABECALHOS_SEGURANCA }];
+    if (versao) regras.push({ source: "/api/:path*", headers: [{ key: "x-sorelly-versao", value: versao }] });
+    return regras;
   },
   webpack(config, { dev, isServer }) {
-    // import "x.md?raw" (usado em PadraoVisual.js) devolve o texto do arquivo, como no Vite
-    config.module.rules.push({ resourceQuery: /raw/, type: "asset/source" });
     // SERVIDOR QUE CAÍA (16/11/2026). No modo de desenvolvimento o Next desliga a divisão de pacotes no navegador (splitChunks: false).
     // Como src/router/rotas.js carrega cada tela com import() (mais de 200), cada tela virava um pacote com o sistema INTEIRO dentro:
     // 142 pacotes, os maiores com 50 MB, 3,1 GB a cada compilação. O Node enchia a memória (chegou a 13 GB) e o servidor travava ou reiniciava.

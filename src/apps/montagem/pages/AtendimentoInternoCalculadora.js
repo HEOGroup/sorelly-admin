@@ -24,6 +24,7 @@ import { Icon } from "@/apps/montagem/ui/icon";
 import { INPUT, MONO } from "@/apps/montagem/ui/input";
 import { atrasoUteisDe, avaliarKit, condsDaDevmaster } from "@/apps/montagem/domain/revendedoras-internas";
 import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
+import { aoVoltarParaAba, useAoAbrirEVoltar } from "@/apps/montagem/lib/aba-visivel";
 import { nomeParecido as nomeParecidoPx } from "@/apps/montagem/domain/pix-adiantados";
 import { abrirAnexo } from "@/apps/montagem/lib/anexo";
 import { useIndAoVivo } from "@/apps/montagem/lib/indicacoes-servidor";
@@ -184,8 +185,8 @@ function AtendimentoInterno(){
   var up = function(patch){ setForm(function(f){ return Object.assign({}, f, patch); }); };
 
   var internos = s.internos || [];
-  // 17/11/2026 (Natasha e Edna: "a Gabrielle estava na Listagem e não estava aqui"): as agendadas pela Tamara vêm da DevMaster. Só a Listagens buscava; agora esta tela busca ao abrir e a cada 5 minutos, igual
-  useEffect(function(){ var rodar = function(){ if(apiAtiva()) sincronizarDm(d, true).catch(function(){ /* sem servidor: segue com o que já está salvo */ }); }; rodar(); var t = setInterval(rodar, 300000); return function(){ clearInterval(t); }; }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  // 17/11/2026 (Natasha e Edna: "a Gabrielle estava na Listagem e não estava aqui"): as agendadas pela Tamara vêm da DevMaster. Só a Listagens buscava; agora esta tela busca ao abrir e ao voltar para a aba, no máximo uma vez a cada 5 minutos (30/11/2026: sem relógio)
+  useAoAbrirEVoltar(function(){ if(apiAtiva()) sincronizarDm(d, true).catch(function(){ /* sem servidor: segue com o que já está salvo */ }); }, [], 300000);
   var tk = useState(0), tick = tk[1];                       // faz o relógio da escolha do kit andar a cada segundo
   var aiS = useState(false), avisoIni = aiS[0], setAvisoIni = aiS[1];   // janela "leia antes de começar a escolher" (09/11/2026)
   var agenda = dedupeRev(internos.filter(function(x){ return x.data===dia; }).sort(function(a,b){ return (a.hora||"99").localeCompare(b.hora||"99"); }));
@@ -229,10 +230,10 @@ function AtendimentoInterno(){
   var pq = useState(false), popAt = pq[0], setPopAt = pq[1];
   var po = useState(false), popObs = po[0], setPopObs = po[1];     // ícone de avisos ao lado do nome
   var cnv = useState(false), condNovaAberta = cnv[0], setCondNovaAberta = cnv[1];     // linha de condicional à mão (abre no botão +)
-  useEffect(function(){   // funcionárias ativas no RH (código e nome na DevMaster): a comissão delas é outra (Marcus, 11/11/2026)
+  useEffect(function(){   // funcionárias ativas no RH (código e nome na DevMaster): a comissão delas é outra (Marcus, 11/11/2026). Ao abrir e ao voltar para a aba, no máximo uma vez a cada 10 minutos (30/11/2026: sem relógio)
     if(!apiAtiva()) return undefined; var vivo = true;
     var rodar = function(){ chamar("GET", "/funcionarias").then(function(r){ if(vivo && r && r.codigos) d({type:"FUNC_SET", dados:{codigos:r.codigos, nomes:r.nomes || {}, em:Date.now()}}); }).catch(function(){ /* sem servidor ou sem acesso: segue com a última lista */ }); };
-    rodar(); var t = setInterval(rodar, 600000); return function(){ vivo = false; clearInterval(t); };
+    rodar(); var desligar = aoVoltarParaAba(rodar, 600000); return function(){ vivo = false; desligar(); };
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   var sPN = useState(null), formPN = sPN[0], setFormPN = sPN[1];   // pedido de link novo à Hellen
   var sPF = useState(null), formPF = sPF[0], setFormPF = sPF[1];   // formulário do link já pago por fora (estação Pagamentos)
