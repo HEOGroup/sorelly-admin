@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.321", data:"2026-12-02", titulo:"Direcionar não cria destino antes dos dados chegarem", itens:[
+    {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"Enquanto os dados do banco não chegam, a tela não cria destinos novos (H&O, prestadores, fornecedores). Antes ela podia criar em cima dos dados de exemplo e depois não criar com os reais."}]},
  {v:"0.21.320", data:"2026-12-02", titulo:"Produção: Fechamento em duas visões e Estoque com uma barra de filtros", itens:[
   {tipo:"melhoria", area:"Produção › Fechamento", txt:"Duas visões na mesma tela. Consolidado: indicadores, quem recebe, vencimentos em aberto, totais da produção externa e das internas. Por pessoa: resultados no topo, regra de remuneração, calendário de pagamento, produção diária, pagamentos anteriores, saldo, conferência dos lotes e liberação do RH. Novembro continua como mês inicial, com dados reais. Contas, regras, permissões e integrações não mudaram."},
   {tipo:"melhoria", area:"Produção › Estoque", txt:"Uma só barra de filtros no topo (pessoa, mês das notas e movimentação) vale para todos os blocos; os filtros repetidos saíram. Tabela do Estoque de todos com colunas de largura fixa."}]},

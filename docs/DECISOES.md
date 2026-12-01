@@ -3,6 +3,9 @@
 Uma linha por decisão, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema é como é e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisão nova entra aqui no mesmo dia. O que virou regra de tela também está em `design/PADRAO-VISUAL.md`; regras de negócio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 02/12/2026 — Direcionar: não cria destino antes dos dados chegarem (v0.21.321)
+Enquanto fornecedores, saldos, fila, destinos e família não chegaram do banco, o Direcionar não cria destino novo (H&O, prestadores da família, fornecedores sem destino). Antes ele criava em cima dos dados de exemplo do código e, como guarda o nome do destino já pedido, depois não criava mais com os dados reais. O "Carregando pagamentos…" da v0.21.314 continua igual.
+
 ## 02/12/2026 — Produção: Fechamento em duas visões e Estoque com barra única (v0.21.320)
 Marcus: a unificação de 01/12 desorganizou o Fechamento. Agora o Fechamento tem a visão **Consolidado** (indicadores, Quem recebe, Vencimentos em aberto, totais da produção externa e das internas, só anotam peças) e a visão **Por pessoa** (resultados no topo, regra de remuneração, calendário, produção diária, pagamentos anteriores, saldo, conferência dos lotes, liberação do RH). Voltaram os blocos de Pagamento por produção (resumos e Pagamentos da produção por ciclo) só para quem vê valores. Quem só confere (Sandra, Deysiane) abre Por pessoa sem valores de pagamento, como antes. Só apresentação: nenhum cálculo, regra, permissão ou integração mudou. **Estoque:** uma barra de filtros no topo (pessoa, mês das notas, movimentação) vale para todos os blocos; saíram os filtros próprios de cada bloco e os filtros das colunas das notas. Produção: sem mudança.
 

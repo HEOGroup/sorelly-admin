@@ -158,11 +158,13 @@ function AbaDirecionarReal(){
   var msgCarga = e("div",{className:"flex flex-1 flex-col items-center justify-center gap-1 px-3 py-4 text-center text-[13px] text-foreground"}, e("p",null, falhouDados ? "Não consegui carregar os pagamentos." : "Carregando pagamentos…"), falhouDados ? e("button",{type:"button", onClick:function(){ recarregarModulos(["pf", "sc", "pag"]); }, className:"h-6 whitespace-nowrap rounded-md border border-border bg-card px-3 text-[13px] leading-none hover:bg-white/10"}, "Tentar novamente") : null);
   var scn = useState(null), canc = scn[0], setCanc = scn[1];   // cancelar com histórico (01/12/2026): {motivo, ref}
   var vcs = useState(null), verComp = vcs[0], setVerComp = vcs[1];   // comprovante aberto para conferir (Marcus, 12/11/2026: a conferência fica no Direcionar)
+  // 02/12/2026: destino novo (H&O, prestadores, fornecedores sem destino) só é criado depois que fornecedores, saldos, fila, destinos e família chegaram do banco; antes a tela criava em cima dos dados de exemplo do código e depois não criava mais
+  var podeCriar = !carregandoDados && ["cp", "ff"].every(function(k){ return estadoModulo(k).pronto; });
   // H&O também recebe Pix (Marcus, 26/10/2026): cria o destino uma vez, se ainda não existir (o estado vem do servidor e não passa pela migração)
-  var semHO = c.edita && !cp.destinos.some(function(d){ return d.cnpjId==="HO"; });
+  var semHO = podeCriar && c.edita && !cp.destinos.some(function(d){ return d.cnpjId==="HO"; });
   useEffect(function(){ if(semHO) c.d({type:"CP", op:"destino_add", nome:"CNPJ H&O · H&O Apps", tipo:"CNPJ", cnpjId:"HO"}); }, [semHO]);   // eslint-disable-line react-hooks/exhaustive-deps
   // prestadores da família com dívida em aberto viram destino (18/11/2026)
-  var semPrestFam = c.edita && s.ff && (s.ff.prest||[]).some(function(pr){ if(!pr.ativo || !(s.ff.dividas||[]).some(function(y){ return y.prestId===pr.id && y.valor>0; })) return false; var ja = cp.destinos.find(function(d){ return nmRep(d.nome)===nmRep(pr.nome); }); return !ja || (ja.tipo==="PRESTADOR" && !ja.prestFamId); });
+  var semPrestFam = podeCriar && c.edita && s.ff && (s.ff.prest||[]).some(function(pr){ if(!pr.ativo || !(s.ff.dividas||[]).some(function(y){ return y.prestId===pr.id && y.valor>0; })) return false; var ja = cp.destinos.find(function(d){ return nmRep(d.nome)===nmRep(pr.nome); }); return !ja || (ja.tipo==="PRESTADOR" && !ja.prestFamId); });
   useEffect(function(){ if(semPrestFam) c.d({type:"CP", op:"destinos_prest"}); }, [semPrestFam]);   // eslint-disable-line react-hooks/exhaustive-deps
   var limAlto = dp.limiteAlto || LIMITE_ALTO_PADRAO;
   // valor alto passa na frente da fila; depois, o mais antigo (24/10/2026)
@@ -209,7 +211,7 @@ function AbaDirecionarReal(){
     });
   })();
   fornAbertos = fornAbertos.concat(prodRows.map(function(f){ return {id:f.id, nome:f.nome, total:f.saldo, dMin:f.ate, obs:f.obs, destinoId:f.destinoId}; })).filter(function(f){ return !f.dMin || f.dMin<=limForn; });
-  var semDestino = c.edita ? fornAbertos.filter(function(f){ return !f.destinoId && String(f.id).indexOf("pr-")!==0; }).map(function(f){ return ["FORNECEDOR", String(f.nome).replace(/ \d{2}\/\d{2} à \d{2}\/\d{2}$/, "")]; })
+  var semDestino = podeCriar && c.edita ? fornAbertos.filter(function(f){ return !f.destinoId && String(f.id).indexOf("pr-")!==0; }).map(function(f){ return ["FORNECEDOR", String(f.nome).replace(/ \d{2}\/\d{2} à \d{2}\/\d{2}$/, "")]; })
     .concat(prestAbertos.filter(function(f){ return !f.destinoId; }).map(function(f){ return ["PRESTADOR", f.nome]; }))
     .concat(adiant.filter(function(f){ return !f.destinoId; }).map(function(f){ return f.prestador ? ["PRESTADOR", f.nome] : ["FORNECEDOR", String(f.nome).replace(/ \d{2}\/\d{2} à \d{2}\/\d{2}$/, "")]; }))
     .filter(function(x, i, a){ return x[1] && a.findIndex(function(y){ return y[1]===x[1]; })===i && !DEST_CRIADOS[x[1]]; }) : [];
