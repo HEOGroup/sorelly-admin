@@ -339,6 +339,14 @@ function quartaApos(dia){ var dow = new Date(utcDe(dia)).getUTCDay(); return som
 /** Dia de pagamento: se cair em feriado, sábado ou domingo, passa para o próximo dia útil (Marcus, 26/11/2026: "quinta feriado vale sexta ou o próximo dia útil"). */
 function diaUtilPagamento(dia){ for(var g = 0; g<14; g++){ var dow = new Date(utcDe(dia)).getUTCDay(); if(dow!==0 && dow!==6 && !feriadosDe(dia.slice(0, 4))[dia]) return dia; dia = somaDias(dia, 1); } return dia; }
 function quartaDaSemana(dia){ var pe = periodoCasa(dia); if(pe) return pe.paga; var dow = new Date(utcDe(dia)).getUTCDay(); return diaUtilPagamento(somaDias(dia, ((1-dow+7)%7)+3)); }
+/** Primeiro vencimento que o encaminhamento automático ao Financeiro cobre (02/12/2026). Vencimento anterior nunca gera pedido sozinho. */
+var ENVIO_AUTO_DESDE = "2026-12-01";
+/** Último dia do ciclo de um pagamento da domiciliar: ciclo mensal (21 a 20) pela data de entrega; ciclo antigo (terça a segunda) = a segunda em que ele fecha. dias = datas de entrega, em ordem. */
+function fimDoCicloCasa(dias){
+  var u = dias && dias.length ? dias[dias.length-1] : ""; if(!u) return "";
+  var pe = cicloMensal(u); if(pe) return pe.ate;
+  var dow = new Date(utcDe(u)).getUTCDay(); return somaDias(u, (1-dow+7)%7);
+}
 /** Lista de pagamentos da produção: diária da produção em casa (por quinta) e bônus de mês fechado. pr.diasPagos = dias da casa já pagos; pr.pagos = bônus pagos; pr.envios = o que já foi enviado ao Financeiro. */
 function pagamentosDaProducao(pr, hoje){
   var out = [], grupos = {}, dp = pr.diasPagos || {};
@@ -364,8 +372,12 @@ function pagamentosDaProducao(pr, hoje){
     var aberto = m>=String(hoje||hojeSP()).slice(0, 7);   // mês ainda aberto: aparece com o valor até agora, mas só envia ao Contas a pagar depois que o mês fecha
     var dataInt = dataPagBonus(ano, mes);
     premiacaoDoMes(pr, ano, mes).linhas.forEach(function(l){ if(l.valor>0){ var id = "bonus|"+l.nome+"|"+m; out.push({id:id, data:dataInt, func:l.nome, tipo:"Produção Serenity", forma:"Dinheiro", aberto:aberto, dias:[], diasPagos:[], diasFalta:[], detalhe:nomeMes(ano, mes)+" · "+(l.f15+l.f20+l.f25)+" dias que valeram (R$ 15: "+l.f15+" · R$ 20: "+l.f20+" · R$ 25: "+l.f25+")", valor:r2(l.valor), total:r2(l.valor), pago:(pr.pagos||{})[id] || null}); } }); });
-  out.forEach(function(x){ x.liberado = x.tipo==="Produção externa" ? ((pr.liberados||{})[x.id] || null) : null; });   // LIBERAÇÃO DO RH (Marcus, 01/12/2026, padrão das bonificações de kits): a domiciliar só vai ao Financeiro depois que o RH libera; quem já tem envio (pedido criado antes da regra) segue valendo
-  out.forEach(function(x){ x.pessoa = pessoaDaProducao(x.func); x.envio = (pr.envios||{})[x.id] || null; x.envio2 = (pr.envios||{})[x.id+"#2"] || null; x.noFinanceiro = x.tipo!=="Produção externa" || !!x.liberado; });   // envio2 = pedido COMPLEMENTAR (30/11/2026): dias novos num ciclo cujo primeiro pedido já foi pago. Liberação do RH é obrigatória (Marcus, 01/12/2026): vale também para pedido criado antes da regra; sem liberação o valor não aparece no Direcionar
+  // ENCAMINHAMENTO AUTOMÁTICO AO FINANCEIRO (Diretoria, 02/12/2026; SUBSTITUI a liberação do RH de 01/12/2026): ao FECHAR o ciclo da domiciliar (dia depois do último dia do ciclo; ciclo antigo: depois da segunda) o valor apurado segue sozinho para o Financeiro. Ninguém libera à mão.
+  // `liberado` fica só como registro histórico (pr.liberados e as operações pag_liberar/pag_retirar continuam gravadas) e NÃO condiciona mais nada. Só vale para vencimento a partir de ENVIO_AUTO_DESDE: ciclo antigo já vencido nunca vira pedido novo por conta própria.
+  var hj = String(hoje || hojeSP());
+  out.forEach(function(x){ x.liberado = x.tipo==="Produção externa" ? ((pr.liberados||{})[x.id] || null) : null; });
+  out.forEach(function(x){ var ext = x.tipo==="Produção externa"; x.cicloFim = ext ? fimDoCicloCasa(x.dias) : ""; x.cicloFechado = ext && !!x.cicloFim && hj>x.cicloFim && x.data>=ENVIO_AUTO_DESDE; });
+  out.forEach(function(x){ x.pessoa = pessoaDaProducao(x.func); x.envio = (pr.envios||{})[x.id] || null; x.envio2 = (pr.envios||{})[x.id+"#2"] || null; x.noFinanceiro = x.tipo!=="Produção externa" || x.cicloFechado; });   // envio2 = pedido COMPLEMENTAR (30/11/2026): dias novos num ciclo cujo primeiro pedido já foi pago. noFinanceiro = pode aparecer no Direcionar e gerar pedido (ciclo fechado); quem já tem envio segue valendo
   return out.sort(function(a, b){ return a.data<b.data ? 1 : a.data>b.data ? -1 : (a.func<b.func ? -1 : 1); });
 }
 
@@ -671,7 +683,7 @@ function prReduz(s, a){
   }
 }
 
-export { pessoaDaProducao, precoPecaCasa, periodoCasa, SUPERVISORAS, descontoMeta, ehSupervisora, faixasDe, metaDoDia, dataPagBonus, situacaoCasa, CASA_CONTROLE_DESDE, prDemo, prMigrar, prReduz, hojeSP, somaDias, quartaApos, quartaDaSemana, LIMITE_EXCEDENTE, controleDaCasa, valorDiaCasa, CASA_POR_PECA, CASA_PECA_DESDE, estatisticasDoMes, comparativoCasa, CUSTO_DIA_INTERNA, pagamentosDaProducao, CASA_DIARIA,
+export { ENVIO_AUTO_DESDE, fimDoCicloCasa, pessoaDaProducao, precoPecaCasa, periodoCasa, SUPERVISORAS, descontoMeta, ehSupervisora, faixasDe, metaDoDia, dataPagBonus, situacaoCasa, CASA_CONTROLE_DESDE, prDemo, prMigrar, prReduz, hojeSP, somaDias, quartaApos, quartaDaSemana, LIMITE_EXCEDENTE, controleDaCasa, valorDiaCasa, CASA_POR_PECA, CASA_PECA_DESDE, estatisticasDoMes, comparativoCasa, CUSTO_DIA_INTERNA, pagamentosDaProducao, CASA_DIARIA,
   UNIDADES, ROTULO_UNIDADE, PERIODOS, ROTULO_PERIODO, FAIXAS_BONUS, META_DIA_PADRAO, DIA_MINIMO, CODIGOS_PADRAO, DIAS_SEMANA,
   formatarReais, formatarInteiro, formatarDia, diaDaSemana, nomeMes,
   valorLinha, limparLinha, limparLinhas, montarMapa, categoriaDe, agregar, tendencia, ranking,

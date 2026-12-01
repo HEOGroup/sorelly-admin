@@ -56,7 +56,7 @@ function AbaProdPagamentos(props){
         if(!ehInt(p) && (Math.abs(p.envio.valor-p.valor)>0.005 || dataMudou)){ TENTOU[chave] = 1; reenviar(p, true); }
         return;
       }
-      var fechou = ehInt(p) ? !p.aberto : !!p.liberado;   // 01/12/2026 (Marcus): a domiciliar só nasce em Negociações depois que o RH libera (Fechamento por pessoa). Antes: produção externa: entra no Contas a pagar já (Marcus, 24/11/2026: "já entrar no contas a pagar"); o valor se atualiza sozinho enquanto não for pago
+      var fechou = ehInt(p) ? !p.aberto : !!p.cicloFechado;   // 02/12/2026 (Diretoria): a domiciliar vai ao Financeiro SOZINHA quando o ciclo fecha (domain/producao.js, cicloFechado); a liberação do RH deixou de existir. Enviar não é pagar: o Pix continua no Direcionar. Antes (01/12): só depois que o RH liberava
       if(fechou){ TENTOU[chave] = 1; enviar(p, true); }
     });
   }, [props && props.auto, x.pr, cf.pf, cf.s.cpe, hoje]);   // eslint-disable-line react-hooks/exhaustive-deps

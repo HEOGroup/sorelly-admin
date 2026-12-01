@@ -1,4 +1,10 @@
 
+
+## 02/12/2026 (Fechamento simplificado e envio automático, v0.21.352 e v0.21.353)
+- Publicadas com o OK do Marcus em 02/12/2026. A parte visual (0.21.352) e a funcional (0.21.353) estão prontas e testadas, mas só valem juntas: sem o envio automático, quem esperava a liberação do RH não teria como ir ao Financeiro.
+- Primeiro envio automático novo: 21/12/2026 (ciclo de 01/12 a 20/12). Nada retroativo.
+- Ver na tela real (porta 3000) só depois de publicar: a 3000 serve a pasta oficial.
+
 ## Decisões comerciais do Fechamento por pessoa (28/11/2026) — com número do exemplo
 1. **Pagar sem conferência?** Hoje o valor já é devido assim que a peça é lançada. No exemplo (dezembro): R$ 175,00 de R$ 534,75 estão sem conferência (Carla R$ 60,00 lançados direto na grade, Crisbele e Bruna na Serenity). Se o pagamento esperar a conferência, esse valor sai do envio ao Financeiro até alguém conferir.
 2. **Quem confere a Serenity?** Hoje ninguém registra. Sugestão: a supervisora (Crisbele) confere cada dia de cada pessoa. Muda só o campo Conferiu; o valor não muda.

@@ -3,6 +3,16 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.353", data:"2026-12-02", titulo:"Produção: a domiciliar vai sozinha ao Financeiro quando o ciclo fecha", itens:[
+  {tipo:"melhoria", area:"Produção › Pagamento por produção", txt:"Nova regra da Diretoria: ao fechar o ciclo (depois do dia 20; ciclo antigo: depois da segunda), o valor apurado da domiciliar segue sozinho para o Financeiro (pedido em Negociações, conta a pagar e destino no Direcionar). Ninguém libera à mão. Enviar não é pagar: o Pix continua no Direcionar."},
+  {tipo:"melhoria", area:"Produção", txt:"Um pedido principal por pessoa e ciclo; pagamento parcial e pedido complementar seguem como antes; nada é refeito de ciclo antigo (só vencimento a partir de 01/12/2026). A liberação do RH deixou de condicionar o envio; os registros antigos ficam gravados."},
+ ]},
+ {v:"0.21.352", data:"2026-12-02", titulo:"Produção › Fechamento: simplificação definitiva (quatro blocos)", itens:[
+  {tipo:"melhoria", area:"Produção › Fechamento", txt:"Topo igual ao Consolidado dos representantes (Mês, Visão, Pessoa ou Mostrar, Relatório; menus de 18 px, letra de 10 px, linhas de 22 px). Quatro blocos de 25% lado a lado no computador; dois por linha no tablet; um no celular."},
+  {tipo:"melhoria", area:"Produção › Fechamento (Por pessoa)", txt:"Produção, Financeiro, Pagamentos (uma tabela só: vencimento, valor e situação, com realizados e pendentes) e Regras de remuneração (só as da pessoa, com vigência e exceção individual). Abaixo, a Produção detalhada em 100%: Data, Frente de produção, Código, Entregues, Produzidas, Sem produzir, Defeitos, Valor unitário e Valor total. A coluna Nota saiu."},
+  {tipo:"melhoria", area:"Produção › Fechamento (Geral)", txt:"Resultado da produção, Resultado financeiro, Vencimentos e pagamentos e Regras gerais e ciclos; abaixo o Consolidado por pessoa. A lista Pagamentos do ciclo e os indicadores repetidos saíram; a divergência real com o Financeiro continua."},
+  {tipo:"melhoria", area:"Produção › Fechamento", txt:"Saíram da tela: conferência de lotes e seus botões, Situação geral, Liberar para o Financeiro, Retirar liberação, Aguardando liberação do RH e o calendário separado. O banco não foi mexido: conferências e liberações antigas continuam gravadas."},
+ ]},
  {v:"0.21.351", data:"2026-12-02", titulo:"Direcionar: Status muda para Confirmado", itens:[
   {tipo:"correção", area:"Financeiro › Direcionar", txt:"Depois do Confirmar, a coluna Status e a linha fechada passam de Direcionado para Confirmado."}]},
  {v:"0.21.350", data:"2026-12-02", titulo:"Direcionar: botão Confirmar em todo pagamento direcionado", itens:[

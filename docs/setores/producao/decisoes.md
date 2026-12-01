@@ -1,4 +1,15 @@
 
+## 02/12/2026 (Domiciliar vai sozinha ao Financeiro ao fechar o ciclo, v0.21.353)
+- Regra da Diretoria: sem liberação do RH. Fechou o ciclo, o valor apurado vira pedido no Financeiro (Negociações, conta a pagar, destino no Direcionar). Enviar não é pagar.
+- Um pedido principal por pessoa e ciclo; parcial e complemento como antes; idempotente; sem retroativo (vencimento a partir de 01/12/2026).
+- Dados reais conferidos só em leitura: nenhuma liberação gravada; todos os pagamentos externos já tinham pedido. Primeiro envio automático novo: 21/12/2026 (ciclo de 01/12 a 20/12).
+- Teste: `node scripts/testar-producao-envio-automatico.mjs`; o teste antigo da liberação (`testar-producao-liberacao.mjs`) virou só registro histórico.
+
+## 02/12/2026 (Fechamento: simplificação definitiva, v0.21.352)
+- Quatro blocos de 25% no Geral e no Por pessoa; Produção detalhada em 100% sem a coluna Nota; topo igual ao Consolidado dos representantes.
+- Saíram da tela: conferência de lotes, Situação geral, botões Liberar/Retirar liberação, status Aguardando liberação do RH, calendário/anteriores/pendentes e Pagamentos do ciclo. Dados antigos ficam no banco.
+- Teste de tela: `node scripts/testar-producao-telas-render.mjs`.
+
 ## 02/12/2026 (CORREÇÃO: Amanda de Miranda e Amanda de Oliveira são DUAS funcionárias, v0.21.345)
 - Marcus: Amanda de Miranda Gonçalves e Amanda de Oliveira Silva são pessoas diferentes. A união de 01/12 estava errada.
 - Amanda de Miranda Gonçalves: 787 peças (inclui o lançamento de "Amanda Gonçalves" de 24/11), R$ 354,15 de bônus = R$ 81,00 pago (pedido 190) + R$ 273,15 previsto para 08/12 (pedido 251).
