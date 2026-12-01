@@ -4265,3 +4265,7 @@ Marcus mandou reduzir as seis telas para três e encerrar o setor. Produção pr
 ## 01/12/2026 — Kits novos: quadro vazio com filtro de etapa antigo (Nickolas, v0.21.325)
 - Causa: `s.filtro.st` fica guardado no navegador (estado do Kits novos) e o filtro de Etapa só aparece na visão Planilha. Com "aguardando" (coluna Aguardando peça saiu do quadro em 26/11), `Quadro` filtrava as colunas e não sobrava nenhuma.
 - Correção (`kits-novos/components/quadro.js`): etapa que não é coluna do quadro não filtra as colunas (os cartões continuam filtrados pela regra de sempre). Na hora: botão "Limpar" da barra.
+
+### 02/12/2026 · Kits novos: cartão do quadro compacto; prazo de Liberado gravado no Configurador
+- Pedido do Marcus: "os cards precisam diminuir a fonte, estão muito grandes". `components/quadro.js`: nome 13 → 11 px, bairro e cidade 11 → 10 px, dias na etapa e selos 10 px, botão ⋯ h-4 w-5, menu "Mover para" sem caixa alta e com opções de 24 px. Só tamanhos; nada muda no que o cartão mostra.
+- Prazo de Liberado = 2 dias gravado no Configurador real (`kndados.cfg.prazos.liberado`, com `prazosVer` 2), com ok do Marcus em 02/12/2026.

@@ -15,11 +15,11 @@ var COR = {aguardando:"#F59E0B", cadastrada:"#22c55e", liberado:"#a78bfa", solic
 function MenuMover(p){
   var st = useState(false), aberto2 = st[0];
   return e("span",{className:"relative inline-flex", onClick:function(ev){ ev.stopPropagation(); }},
-    e("button",{type:"button", "aria-label":"Mover para outra etapa", title:"Mover para outra etapa", onClick:function(){ st[1](!aberto2); }, className:"-my-1 h-6 w-6 rounded-md text-[13px] leading-none text-white/80 hover:bg-white/10"}, "⋯"),
+    e("button",{type:"button", "aria-label":"Mover para outra etapa", title:"Mover para outra etapa", onClick:function(){ st[1](!aberto2); }, className:"-my-1 h-4 w-5 rounded-md text-[11px] leading-none text-white/80 hover:bg-white/10"}, "⋯"),
     aberto2 && e("span",{className:"fixed inset-0 z-30", onClick:function(){ st[1](false); }}),
     aberto2 && e("span",{className:"absolute right-0 top-7 z-40 flex min-w-40 flex-col rounded-lg border border-border bg-card p-1 shadow-xl"},
-      e("span",{className:"px-2 py-1 text-[11px] font-semibold uppercase tracking-[.05em]"}, "Mover para"),
-      p.destinos.map(function(x){ return e("button",{key:x.k, type:"button", onClick:function(){ st[1](false); p.mover(p.c, p.c.st, x.k); }, className:"h-8 rounded-md px-2 text-left text-[13px] hover:bg-white/10"}, x.nome); })));
+      e("span",{className:"px-2 py-0.5 text-[10px] font-semibold"}, "Mover para"),
+      p.destinos.map(function(x){ return e("button",{key:x.k, type:"button", onClick:function(){ st[1](false); p.mover(p.c, p.c.st, x.k); }, className:"h-6 rounded-md px-2 text-left text-[11px] hover:bg-white/10"}, x.nome); })));
 }
 function CartaoKit(p){
   var s = use().state, c = p.c, atr = atrasado(c, s.cfg), expo = c.obs && /EXPOSITOR/i.test(c.obs), esp = seguro(c), dias = esp && c.apEm ? diasDesde(c.apEm) : diasNaEtapa(c);
@@ -27,11 +27,11 @@ function CartaoKit(p){
   // UMA linha só: nome, informação da etapa e dias (a informação só desce para a linha de baixo se não couber)
   return e("div",{className:"flex cursor-pointer flex-col", onClick:p.abrir},
     e("div",{className:"flex items-center justify-between gap-2"},
-      e("b",{className:"whitespace-nowrap text-[13px] leading-tight"}, (c.tipo==="Retornando" ? "↻ " : "")+titulo(c.nome), expo && e("span",{className:"ml-1.5 rounded-md bg-warning/20 px-1.5 text-[11px] font-semibold text-warning"}, "Expositor")),
+      e("b",{className:"whitespace-nowrap text-[11px] leading-[14px]"}, (c.tipo==="Retornando" ? "↻ " : "")+titulo(c.nome), expo && e("span",{className:"ml-1 rounded-sm bg-warning/20 px-1 text-[10px] font-semibold text-warning"}, "Expositor")),   // Marcus, 01/12/2026: cartão mais compacto (nome 11 px, informação 10 px)
       e("span",{className:"flex shrink-0 items-center gap-0.5"},
-        aberto(c) && e("span",{className:"text-[11px] font-semibold tabular-nums "+(atr ? "text-destructive" : esp ? "text-warning" : "text-success"), title:atr ? "Atrasada" : esp ? "Aguardando peça" : "No prazo"}, dias+" d"),
+        aberto(c) && e("span",{className:"text-[10px] font-semibold tabular-nums "+(atr ? "text-destructive" : esp ? "text-warning" : "text-success"), title:atr ? "Atrasada" : esp ? "Aguardando peça" : "No prazo"}, dias+" d"),
         e(MenuMover,{c:c, destinos:p.destinos, mover:p.mover}))),
-    e("div",{className:"flex w-0 min-w-full items-center justify-between gap-2 text-[11px] leading-tight text-white/80"},
+    e("div",{className:"flex w-0 min-w-full items-center justify-between gap-2 text-[10px] leading-[13px] text-white/80"},
       e("span",null, linha2 || "Sem bairro e cidade"),
       c.st==="cadastrada" && c.cad && e("span",{className:"shrink-0 tabular-nums", title:"Data do cadastro"}, "Cadastro "+String(c.cad).slice(8, 10)+"/"+String(c.cad).slice(5, 7))),   // Marcus, 26/11/2026: na Cadastrada aparece o dia e o mês do cadastro
     p.resp && e(SeloApp,{r:p.resp}));
@@ -46,7 +46,7 @@ var PERIODO = {manha:"manhã", tarde:"tarde", noite:"noite"};
 var diaBR = function(i){ return i ? String(i).slice(8, 10)+"/"+String(i).slice(5, 7) : ""; };
 function SeloApp(p){
   var r = p.r, txt = r.tipo==="recusado" ? "Recusou no app"+(r.rep ? " · "+r.rep : "") : (r.tipo==="na listagem" ? "Na listagem do app" : "Agendado no app")+(r.data ? " · "+diaBR(r.data) : "")+(r.periodo ? " · "+(PERIODO[r.periodo]||r.periodo) : "");
-  return e("span",{title:r.tipo==="recusado" && r.motivo ? "Motivo: "+r.motivo : txt, className:"rounded-md px-1.5 text-[11px] font-semibold "+(r.tipo==="recusado" ? "bg-destructive/20 text-destructive" : "bg-success/20 text-success")}, txt);
+  return e("span",{title:r.tipo==="recusado" && r.motivo ? "Motivo: "+r.motivo : txt, className:"rounded-sm px-1 text-[10px] font-semibold "+(r.tipo==="recusado" ? "bg-destructive/20 text-destructive" : "bg-success/20 text-success")}, txt);
 }
 
 // resposta do app gravada no próprio kit pelo servidor (25/11/2026): vale em qualquer computador; só enquanto o kit está com a representante

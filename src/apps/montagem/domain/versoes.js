@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.327", data:"2026-12-02", titulo:"Kits novos: cartão do quadro mais compacto", itens:[
+  {tipo:"melhoria", area:"Cadastro de revendedoras → Kits novos", txt:"Os cartões do quadro ficaram menores: nome em 11 px, informações e selos em 10 px, botão de mover e menu mais baixos. Cabem mais kits por tela. O prazo de Liberado ficou em 2 dias no Configurador."}]},
  {v:"0.21.326", data:"2026-12-02", titulo:"Direcionar: pedido direcionado não volta para a fila e Sugestões com contas negativas", itens:[
   {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"Reenviar o acerto do atendimento interno não apaga mais um direcionamento: o que já está direcionado fica, e só o que é novo (ex.: diferença do brinde acrescentada depois) vira pedido pendente à parte. Foi o que devolveu a Bárbara à fila."},
   {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"Pedido repetido da representante (mesmo kit, valor e forma, em até 10 minutos de um já direcionado) sai da fila com histórico, sem baixa e sem movimento de caixa. Era o caso da Alessandra Basem (R$ 928,20)."},

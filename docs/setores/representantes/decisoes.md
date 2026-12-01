@@ -210,3 +210,6 @@ Ver pendencias.md (tabela de 30/11/2026).
 - Prazo de Liberado: `cfgMesclado` (`domain/config.js`) usa a versão `prazosVer`. Cópia salva com o prazo antigo (1 dia, sem versão) recebe 2 dias uma vez; o que o Configurador gravar depois (já com versão) vale. Nada foi gravado no servidor.
 - VOLTAR de etapa (reducer) passa a limpar a data de entrega/retirada antiga quando o kit volta para antes de Entregue.
 - Dias CORRIDOS mantidos. Dias ÚTEIS ficam pendentes: efeito medido em 01/12: Liberado 66 → 64 atrasados, Bipado 38 → 13. Ajuste só em `diasNaEtapa` (`domain/etapas.js`).
+
+### 02/12/2026 · Kits novos: cartão do quadro compacto; prazo de Liberado gravado no Configurador
+- Cartão menor (nome 11 px, informações 10 px, botão e menu mais baixos) em `components/quadro.js`. Prazo de Liberado = 2 dias gravado no Configurador real, com ok do Marcus.
