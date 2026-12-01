@@ -4195,3 +4195,10 @@ Fila "Aguardando na fila" agrupa por acerto (kitId; Interno por id), soma pagame
 ## 30/11/2026 — Painel de compras: coluna "Solicitada estoque" (Nickolas, v0.21.305)
 - Coluna sem número antes da "1 · Solicitada" (`pages/compras/Compras.js`, chave `solestoque`): pedido com `origem.tipo === "estoque"` (Pedir compra do Estoque de material) nos status da etapa 1 (solicitada, em espera, aguardando autorização). Pedidos de setor continuam na 1. Pedidos antigos do estoque mudam de coluna sozinhos (nada é regravado).
 - Mesmas ações e regras da etapa 1; arrastar entre as duas colunas mostra aviso (a coluna vem da origem). Indicador "Solicitadas" conta as duas.
+
+### 01/12/2026 · Consolidado: ficha em 3 colunas, 6 abas e peças vendidas (v0.21.308; autorizado pelo Marcus para publicar)
+- Layout definido pelo Marcus (ChatGPT): colunas 25% (conferência, informações, acerto, pagamento) | 24% (multas, garantias e trocas, dívida anterior, inadimplência, condicionais, diferenças) | 51% (resumo das peças e 6 abas: Vendidas, Retornadas, Trocas, Brindes, Próximo mês, Garantias). Vendidas abre por padrão.
+- Peças vendidas: fonte oficial é o acerto gravado (a bipagem grava o que voltou) mais a lista da condicional na DevMaster (dmafj, só leitura). Vendida = saiu menos voltou. Material de apoio (MP/MU, menos a flanela MP0062) é cobrança à parte, fora do total vendido; bolsinha reconhecida pela descrição. Conferência com o valor gravado aparece sempre (89 de 92 acertos com bipagem conferem; 1 diverge em R$ 272,00 e a tela mostra isso; 2 sem total gravado). 47 de 139 acertos não têm bipagem: mostram só o total digitado.
+- Brindes: Normal e BB numa tabela; resumo Modalidade | Direito | Lançado | Saldo (saldo = direito menos lançado; total geral soma as duas modalidades). Nenhuma regra financeira mudou.
+- Retirados do layout (dados e fluxos mantidos): renovação e elegibilidade do próximo kit; entrega do novo kit e assinatura.
+- Sem fonte ainda no Consolidado: dívida de mês anterior, negociações, lista de peças em garantia, data original da remarcação, redução de brindes e taxas. A ficha avisa em cada bloco.

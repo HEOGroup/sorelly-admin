@@ -163,3 +163,10 @@ Ver pendencias.md (tabela de 30/11/2026).
 - Pedido repetido: caso real Mallu Ferreira Littig (Thainá, 30/11): dois pedidos de Pix de R$ 1.074,00 com 53 s de diferença, o segundo com o comprovante; o acerto travou. A tela agora pergunta antes de criar pedido igual a um que está sem comprovante.
 - Testes: scripts/testar-pix-conta-representante.mjs (20 verificações), scripts/testar-finalizacao-proximo-kit.mjs (65), lint sem erro, npm run padrao OK. A pergunta do pedido repetido não foi exercitada na tela.
 - Achados sem correção (dependem do Marcus ou de outra sessão): relatório em docs/setores/representantes/AUDITORIA-30-11-2026.local.md (pasta sorelly-acertos, fora do Git).
+
+### 01/12/2026 · Consolidado: ficha em 3 colunas, 6 abas e peças vendidas (v0.21.308; autorizado pelo Marcus para publicar)
+- Layout definido pelo Marcus (ChatGPT): colunas 25% (conferência, informações, acerto, pagamento) | 24% (multas, garantias e trocas, dívida anterior, inadimplência, condicionais, diferenças) | 51% (resumo das peças e 6 abas: Vendidas, Retornadas, Trocas, Brindes, Próximo mês, Garantias). Vendidas abre por padrão.
+- Peças vendidas: fonte oficial é o acerto gravado (a bipagem grava o que voltou) mais a lista da condicional na DevMaster (dmafj, só leitura). Vendida = saiu menos voltou. Material de apoio (MP/MU, menos a flanela MP0062) é cobrança à parte, fora do total vendido; bolsinha reconhecida pela descrição. Conferência com o valor gravado aparece sempre (89 de 92 acertos com bipagem conferem; 1 diverge em R$ 272,00 e a tela mostra isso; 2 sem total gravado). 47 de 139 acertos não têm bipagem: mostram só o total digitado.
+- Brindes: Normal e BB numa tabela; resumo Modalidade | Direito | Lançado | Saldo (saldo = direito menos lançado; total geral soma as duas modalidades). Nenhuma regra financeira mudou.
+- Retirados do layout (dados e fluxos mantidos): renovação e elegibilidade do próximo kit; entrega do novo kit e assinatura.
+- Sem fonte ainda no Consolidado: dívida de mês anterior, negociações, lista de peças em garantia, data original da remarcação, redução de brindes e taxas. A ficha avisa em cada bloco.

@@ -3,6 +3,11 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.308", data:"2026-12-01", titulo:"Consolidado: ficha em 3 colunas, 6 abas e peças vendidas do acerto", itens:[
+  {tipo:"novo", area:"Representantes & Kits › Consolidado", txt:"A ficha do atendimento passou a ter 3 colunas (25%, 24% e 51%). A coluna das peças tem 6 abas: Vendidas, Retornadas, Trocas, Brindes, Próximo mês e Garantias."},
+  {tipo:"novo", area:"Representantes & Kits › Consolidado", txt:"Aba Vendidas: código, quantidade, valor unitário e valor total de cada peça, por categoria (semijoias, bolsinhas e materiais de apoio), com o total e a conferência com o acerto gravado. Material de apoio continua cobrança à parte."},
+  {tipo:"melhoria", area:"Representantes & Kits › Consolidado", txt:"Brindes Normal e BB numa tabela só, com o resumo Modalidade, Direito, Lançado e Saldo. Renovação do próximo kit e entrega do novo kit saíram da ficha (dados e fluxos mantidos). Nova rota de leitura /api/consolidado/pecas-condicionais (DevMaster, só GET)."}
+ ]},
  {v:"0.21.307", data:"2026-11-30", titulo:"Sistema mais leve: sem consulta a cada poucos segundos e nada guardado no navegador", itens:[
     {tipo:"correção", area:"Representantes › Acertos", txt:"Dois navegadores regravavam os mesmos acertos (com os PDFs) a cada 30 s porque calculavam a descrição do Pix de jeitos diferentes. Agora a descrição já reconhecida não é trocada por uma que o navegador não reconhece."},
     {tipo:"melhoria", area:"Todo o sistema", txt:"Sem consulta automática a cada 5, 20 ou 30 s: os dados vêm ao abrir a tela e ao voltar para a aba; recarregar a página traz tudo. Quem grava recebe a resposta na hora."},
