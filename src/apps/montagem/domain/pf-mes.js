@@ -3,7 +3,7 @@
 // Dados reais ficam em domain/pf-mes.local.js (fora do GitHub). Usado pela faixa "Fornecedores em aberto" do Direcionar Pix (24/10/2026).
 // Regras do Marcus (REGRAS-DE-PIX.md, 11 a 13): Pix do dia quita a parcela aberta mais antiga da Pontual; o que passa no cartão quita o 1 a 10 do mês seguinte, com desconto estimado pela média dos últimos meses.
 import { globLocal } from "@/lib/glob-local";
-import { addDias, ehPrestador, hojeIso, janelasDoForn, mesAtual, mesMais, pagoJanela } from "@/apps/montagem/domain/pf";
+import { addDias, blocosDoMes, ehPrestador, hojeIso, janelasDoForn, mesAtual, mesMais, pagoJanela } from "@/apps/montagem/domain/pf";
 
 // nome do fornecedor com o período junto, igual em Resumo, Direcionar e Lançamento de pagamentos (Marcus, 21/11/2026): "Pontual 11/11 à 20/11"; fornecedor com uma data só no mês fica só com o nome
 // js = janelas do fornecedor NO MÊS, em ordem de data; j = a janela do nome
@@ -12,6 +12,14 @@ function nomeJanela(base, js, j){
   if(ordem.length<2 || k<0) return base;
   var dm = function(iso){ return iso.slice(8, 10)+"/"+iso.slice(5, 7); };
   return base+" "+dm(k===0 ? j.mes+"-01" : addDias(ordem[k-1].fim, 1))+" à "+dm(j.fim);
+}
+
+// 01/12/2026 (Marcus): painel Pagamentos para fornecedores, uma linha por obrigação: "Nome - 01/12 a 10/12" (ciclo com mais de um fechamento no mês) ou "Nome - Mensal" (um fechamento por mês)
+function rotuloObrigacao(pf, fid, base, j){
+  var bl = blocosDoMes(pf, fid, j.mes).slice().sort(function(a, b){ return String(a.fim).localeCompare(String(b.fim)); }), k = bl.findIndex(function(b){ return b.fim===j.fim; });
+  if(bl.length<2 || k<0) return base+" - Mensal";
+  var dm = function(iso){ return iso.slice(8, 10)+"/"+iso.slice(5, 7); };
+  return base+" - "+dm(k===0 ? j.mes+"-01" : addDias(bl[k-1].fim, 1))+" a "+dm(j.fim);
 }
 
 var SERV = null;   // resumo vindo do servidor (módulo pfmes): vale no lugar do arquivo local, que só existe no computador do Marcus
@@ -51,7 +59,7 @@ function fornecedoresDoMesPf(pf, cp, todos, ateDias){
       var pago = Math.min(pagoJanela(pf, j.chave), j.total), falta = Math.max(0, j.total-pago), doMes = j.mes===atual;
       if(!(falta>0.005) && !(todos && doMes && !porData)) return;
       var doMesJs = (porData ? janelasDoForn(pf, f.id) : js).filter(function(x){ return x.mes===j.mes; });
-      out.push({id:"fp"+f.id+"-"+j.limite, nome:nomeJanela(base, doMesJs, j), aPagar:j.total, pago:pago, saldo:falta, ate:j.limite, obs:"", destinoId:dest ? dest.id : "", pontual:/pontual/i.test(f.nome)});
+      out.push({id:"fp"+f.id+"-"+j.limite, nome:nomeJanela(base, doMesJs, j), rotuloPainel:rotuloObrigacao(pf, f.id, base, j), aPagar:j.total, pago:pago, saldo:falta, ate:j.limite, obs:"", destinoId:dest ? dest.id : "", pontual:/pontual/i.test(f.nome)});
     });
   });
   return out.sort(function(a, b){ return (a.ate||"9999").localeCompare(b.ate||"9999") || b.saldo-a.saldo; });
@@ -76,6 +84,34 @@ function prestadoresAbertosPf(pf, cp){
     out.push({nome:f.nome, saldo:Math.round(falta*100)/100, ate:ate, destinoId:dest ? dest.id : ""});
   });
   return out.sort(function(a, b){ return a.ate.localeCompare(b.ate); });
+}
+// PRESTADORES DA PRODUÇÃO EXTERNA COM PEDIDO NO FINANCEIRO (Marcus, 01/12/2026: "as prestadoras de 08/12 não aparecem"). Uma linha por PARCELA do pedido (pf.pedidos), não por pessoa nem por janela:
+// duas pessoas podem dividir o mesmo fornId (Amanda de Miranda e Amanda de Oliveira = 14) e o ciclo mensal junta tudo na janela do dia 31. O vencimento mostrado é o da parcela (08/12).
+// As baixas e os Pix já direcionados (pagoJanela) são distribuídos pelas parcelas da janela, da mais antiga para a mais nova (vencimento, depois número do pedido); restante = valor - baixa.
+// Não depende de pr.envios (a chave antiga 03/12 e o pedId vazio não importam) nem da liberação do RH: o pedido já está no Financeiro.
+var normNome = function(t){ return String(t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[()]/g, " ").replace(/\s+/g, " ").trim(); };
+function destinoDoPrestador(cp, nome){
+  // primeiro nome igual e sobrenomes que não se contradizem ("Davila Aline" = "Dávila (produção externa)"; "Amanda de Oliveira" ≠ "Amanda de Miranda")
+  var ruido = {de:1, da:1, do:1, dos:1, das:1, producao:1, externa:1, prod:1, exter:1}, partes = function(t){ return normNome(t).split(" ").filter(function(w){ return w && !ruido[w]; }); };
+  var n = partes(nome), dentro = function(x, y){ return x.every(function(t){ return y.indexOf(t)>=0; }); };
+  return cp && cp.destinos ? cp.destinos.filter(function(z){ if(!z.ativo || z.tipo!=="PRESTADOR") return false; var m = partes(z.nome); return m.length && n.length && m[0]===n[0] && (dentro(m.slice(1), n.slice(1)) || dentro(n.slice(1), m.slice(1))); })[0] : null;
+}
+function prestadoresProducaoPf(pf, cp, todos){
+  if(!pf || !pf.fornecedores || !pf.pedidos) return [];
+  var atual = mesAtual(), out = [];
+  pf.fornecedores.forEach(function(f){
+    if(!ehPrestador(f) || f.cat!=="Produção externa") return;
+    janelasDoForn(pf, f.id).forEach(function(j){
+      var left = Math.min(pagoJanela(pf, j.chave), j.total);
+      j.itens.slice().sort(function(a, b){ return String(a.p.venc).localeCompare(String(b.p.venc)) || (a.pd.id-b.pd.id) || (a.idx-b.idx); }).forEach(function(l){
+        var v = l.p.valor, pg = Math.min(left, v), falta = Math.round((v-pg)*100)/100; left = Math.round((left-pg)*100)/100;
+        if(!(falta>0.005) && !(todos && String(l.p.venc).slice(0, 7)===atual)) return;
+        var m = /Produ[çc][ãa]o externa\s*·\s*(.+?)\s*·\s*\d{2}\/\d{2}\/\d{4}/.exec(l.pd.numero||""), pessoa = m ? m[1] : f.nome, d = destinoDoPrestador(cp, pessoa);
+        out.push({id:"pp"+l.pd.id+"-"+l.idx, nome:pessoa+" - Prod. Exter."+(/complemento/i.test(l.pd.numero||"") ? " (comp)" : ""), aPagar:v, pago:Math.round(pg*100)/100, saldo:falta, ate:l.p.venc, obs:"", destinoId:d ? d.id : "", pontual:false});
+      });
+    });
+  });
+  return out.sort(function(a, b){ return (a.ate||"9999").localeCompare(b.ate||"9999") || b.saldo-a.saldo; });
 }
 // Devedores (24/10/2026): quem mais recebe da Sorelly no mês e ainda falta pagar — prestadores pequenos e sócios. Mesma planilha, linhas que não são fornecedor de peça.
 function devedoresDoMes(cp){
@@ -116,4 +152,4 @@ function limiteFornecedor(hoje){
   var h = hoje || hojeSP(), a = h.split("-").map(Number), fim = a[0]+"-"+String(a[1]).padStart(2, "0")+"-"+String(new Date(a[0], a[1], 0).getDate()).padStart(2, "0"), mais = addDias(h, DIAS_FORN);
   return mais>fim ? mais : fim;
 }
-export { adiantaveisPf, DIAS_FORN, hojeSP, limiteFornecedor, nomeJanela, definirPfMes, devedoresDoMes, fornecedoresDoMes, fornecedoresDoMesPf, prestadoresAbertosPf, descontoCartao, mesDosDados, geradoEm };
+export { adiantaveisPf, DIAS_FORN, hojeSP, limiteFornecedor, nomeJanela, prestadoresProducaoPf, definirPfMes, devedoresDoMes, fornecedoresDoMes, fornecedoresDoMesPf, prestadoresAbertosPf, descontoCartao, mesDosDados, geradoEm };

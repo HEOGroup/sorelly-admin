@@ -19,7 +19,7 @@ import { chavesDoDestino } from "@/apps/montagem/lib/chave-do-destino";
 import { PedidosKit } from "@/apps/montagem/pages/dp/PedidosKit";
 import { menuMini } from "@/apps/montagem/pages/ContasReceberLista";
 import { pagamentosDaProducao, hojeSP as hojeProd } from "@/apps/montagem/domain/producao";
-import { adiantaveisPf, DIAS_FORN, descontoCartao, fornecedoresDoMesPf, geradoEm, limiteFornecedor, prestadoresAbertosPf } from "@/apps/montagem/domain/pf-mes";
+import { adiantaveisPf, DIAS_FORN, descontoCartao, fornecedoresDoMesPf, geradoEm, limiteFornecedor, prestadoresAbertosPf, prestadoresProducaoPf } from "@/apps/montagem/domain/pf-mes";
 import { vinculoDeRep } from "@/apps/montagem/domain/link-pagamento";
 import { nomeDe, podeConferirPag, podeFinanceiro } from "@/apps/montagem/domain/equipe";
 import { ACESSO_FF, CASAS_PIX, baixaDividas, contaDePrestador, diasEntre, parcelasDe, prazoDaDivida } from "@/apps/montagem/domain/financeiro-familiar";
@@ -200,7 +200,7 @@ function AbaDirecionarReal(){
   var prodRows = (function(){
     if(!s.pr) return [];
     var porNome = {}, sa = function(t){ return String(t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim(); };
-    pagamentosDaProducao(s.pr, hojeProd()).filter(function(q){ return q.tipo==="Produção externa" && q.noFinanceiro && !q.pago && q.valor>0.004; }).forEach(function(q){ var nq = q.pessoa || q.func, x = porNome[nq] || (porNome[nq] = {valor:0, ate:""}); x.valor = r2(x.valor+q.valor); if(!x.ate || q.data<x.ate) x.ate = q.data; });
+    pagamentosDaProducao(s.pr, hojeProd()).filter(function(q){ return q.tipo==="Produção externa" && q.noFinanceiro && !q.pago && q.valor>0.004 && !q.envio && !q.envio2; }).forEach(function(q){ var nq = q.pessoa || q.func, x = porNome[nq] || (porNome[nq] = {valor:0, ate:""}); x.valor = r2(x.valor+q.valor); if(!x.ate || q.data<x.ate) x.ate = q.data; });
     return Object.keys(porNome).map(function(n){
       // 01/12/2026 (Marcus): o primeiro nome só vale se um nome couber dentro do outro (Michele = Michele Brito). Sobrenome diferente é OUTRA pessoa: Amanda de Oliveira saía com o nome e o destino da Amanda de Miranda.
       var pri = sa(n).split(" ")[0], dentro = function(x, y){ return x.every(function(t){ return y.indexOf(t)>=0; }); }, mesmaPessoa = function(nm){ var a0 = sa(nm).split(" "), b0 = sa(n).split(" "); return sa(nm)===sa(n) || (a0[0]===pri && (dentro(a0, b0) || dentro(b0, a0))); };
@@ -230,6 +230,12 @@ function AbaDirecionarReal(){
   var parteAlvo = function(pref){ if(pref){ var q = partes.filter(function(z){ return z.id===pref; })[0] || parteDe(pref); if(q) return q; } return partes.filter(function(z){ return restDe(z.id)>0.004; })[0] || partes[0] || null; };
   var restPix = function(){ var q = parteDe("pix"); return q ? restDe(q.id) : 0; };
   var rotuloParte = function(p){ if(p.brinde) return "Diferença do brinde"; var mesmas = partes.filter(function(z){ return z.forma===p.forma && !z.brinde; }); return formaLonga(p.forma)+(mesmas.length>1 && p.forma!=="pix" ? " "+(mesmas.indexOf(p)+1) : ""); };
+  // 01/12/2026 (Marcus): a forma já vem escolhida no acerto; a tela só mostra o que foi registrado (Pix, Cartão crédito 3x, Débito), sem trocar
+  var formaReg = function(p){ var i = partes.indexOf(p), ln = lfSel && sel.linhas && i>=0 ? lfSel.linhas[sel.linhas[i]] : null;
+    if(ln && ln.forma==="credito") return "Cartão crédito"+(ln.parcelas>1 ? " "+ln.parcelas+"x" : "");
+    if(ln && ln.forma==="debito") return "Cartão débito";
+    if(p.forma==="maquininha" && sel.origem==="rep" && sel.obs) return String(sel.obs).split(" · ")[0];
+    return formaLonga(p.forma); };
   var addDest = function(destinoId, valor, regra, conta, motivo, pref){ if(!sel) return; var pt = parteAlvo(pref); if(!pt) return; var l = divDe(pt.id), rest = restDe(pt.id), i = l.findIndex(function(x){ return x.destinoId===destinoId && (x.conta||"")===(conta||""); }), v = r2(Math.min(valor==null ? rest : valor, Math.max(rest, 0)));
     if(!(v>0)) return; if(i>=0) l[i] = Object.assign({}, l[i], {valor:r2(l[i].valor+v)}); else l.push({destinoId:destinoId, valor:v, regra:regra||0, conta:conta||"", via:pt.forma, parte:pt.id, motivo:motivo||""}); setDivDe(pt.id, l); };
   // Pix para a conta de um sócio (não prestador) pede a casa: o Direcionar lança na Família sozinho (Marcus, 23/11/2026)
@@ -250,7 +256,7 @@ function AbaDirecionarReal(){
   ctxCnpj.forEach(function(x){ var d = cp.destinos.filter(function(z){ return z.cnpjId===x.id; })[0]; if(d && (x.hoje+x.amanha)>0) faltam.push({id:d.id, nome:d.nome, tipo:"CNPJ", falta:r2(x.hoje+x.amanha), info:"vencem hoje e amanhã"}); });
   var sfm = useState("falta"), modoForn = sfm[0], setModoForn = sfm[1];
   var veFam = ACESSO_FF.indexOf(s.usuario)>=0 && !!(s.ff && s.ff.dividas), dividasFam = veFam ? dividasDaFamilia(s.ff, cp, hojeIsoCp()) : [], totalFam = r2(dividasFam.reduce(function(tt, x){ return tt+x.falta; }, 0)), famVenc = dividasFam.filter(function(x){ return x.dias<0; }).length;
-  var fornLista = fornecedoresDoMesPf(s.pf, cp, modoForn==="mes", modoForn==="mes" ? undefined : DIAS_FORN).concat(prodRows).filter(function(x){ return !x.ate || (modoForn==="mes" ? x.ate.slice(0, 7)===hojeIsoCp().slice(0, 7) : x.ate<=limForn); }).sort(function(x, y){ return (x.ate||"9999").localeCompare(y.ate||"9999") || y.saldo-x.saldo; }), negativas = contasNegativas(s), todasC = contasTodas(s), totalNeg = r2(negativas.reduce(function(tt, x){ return tt+x.saldo; }, 0));
+  var fornLista = fornecedoresDoMesPf(s.pf, cp, modoForn==="mes", modoForn==="mes" ? undefined : DIAS_FORN).concat(prodRows, prestadoresProducaoPf(s.pf, cp, modoForn==="mes")).filter(function(x){ return !x.ate || (modoForn==="mes" ? x.ate.slice(0, 7)===hojeIsoCp().slice(0, 7) : x.ate<=limForn); }).sort(function(x, y){ return (x.ate||"9999").localeCompare(y.ate||"9999") || y.saldo-x.saldo; }), negativas = contasNegativas(s), todasC = contasTodas(s), totalNeg = r2(negativas.reduce(function(tt, x){ return tt+x.saldo; }, 0));
   totalFalta = r2(fornLista.reduce(function(tt, x){ return tt+(x.saldo>0.005 ? x.saldo : 0); }, 0));   // o rodapé soma exatamente o que a lista mostra
   var stt = useState({}), travados = stt[0], setTravados = stt[1];   // pagamentos confirmados (travados) até apertar Editar (Marcus, 12/11/2026)
   var sdv = useState(""), dividindo = sdv[0], setDividindo = sdv[1], sek = useState(""), edKey = sek[0], setEdKey = sek[1], spv = useState({}), pendV = spv[0], setPendV = spv[1], sva = useState(false), verTodas = sva[0], setVerTodas = sva[1], sab = useState({}), abertosC = sab[0], setAbertosC = sab[1];   // dividindo = forma que está dividindo; edKey = linha aberta para editar o valor
@@ -329,14 +335,22 @@ function AbaDirecionarReal(){
         e(TdN,{forte:true, title:x.nome+(x.titulo ? " · "+x.titulo : "")}, x.nome+(x.titulo ? " · "+x.titulo : "")), e(Td,{n:true, forte:true, cor:venc ? "text-warning" : ""}, BKC(x.falta)), e(Td,{cor:venc ? "text-warning" : ""}, ddmm(x.prazo)),
         e("td",{className:"h-8 border-b border-border px-2.5 text-left"}, e("span",{className:"inline-block whitespace-nowrap rounded px-2 py-0.5 text-[13px] font-bold "+(venc ? "bg-warning/25 text-warning" : perto ? "bg-warning/15 text-warning" : "bg-white/10 text-foreground")}, venc ? "Vencido" : perto ? "Em "+x.dias+" d" : "Aberto"))); })))
     : e("p",{className:"px-3 py-4 text-center text-[13px] text-foreground"}, "Nenhuma dívida da família com prazo em aberto.");
-  var colsForn = modoForn==="mes" ? [{t:"Fornecedor"},{t:"A pagar", w:"16%"},{t:"Pago", w:"16%"},{t:"Falta", w:"16%"},{t:"Limite", w:"14%"}] : [{t:"Fornecedor"},{t:"Falta", w:"30%"},{t:"Limite", w:"20%"}];
+  // 01/12/2026 (Marcus): Fornecedor | Tipo / período | Falta | Limite; "Nome - tipo" vira duas colunas (o nome do cadastro não leva hífen)
+  var colsForn = modoForn==="mes" ? [{t:"Fornecedor", w:"24%"},{t:"Tipo / período", w:"24%"},{t:"A pagar", w:"16%"},{t:"Pago", w:"12%"},{t:"Falta", w:"14%"},{t:"Limite", w:"10%"}] : [{t:"Fornecedor", w:"34%"},{t:"Tipo / período", w:"28%"},{t:"Falta", w:"24%"},{t:"Limite", w:"14%"}];
+  var partesForn = function(x){ var tx = x.rotuloPainel || x.nome || "", i = tx.lastIndexOf(" - "); return i>0 ? [tx.slice(0, i), tx.slice(i+3)] : [tx, ""]; };
+  var TDT = "h-6 whitespace-nowrap border-r border-border px-2.5 py-0 leading-tight ";
+  var rodapeForn = function(){ var som = function(k){ return BKC(r2(fornLista.reduce(function(tt, x){ return tt+(x[k]||0); }, 0))); }, mes = modoForn==="mes";
+    return [e("tr",{key:"enche", style:{height:"100%"}}, e("td",{colSpan:colsForn.length, className:"p-0"})),
+      e("tr",{key:"total", className:"border-t-2 border-border bg-white/5"}, e("td",{colSpan:2, className:TDT+"c-nome"}, "Total"), mes ? e("td",{className:TDT+"c-val tabular-nums"}, som("aPagar")) : null, mes ? e("td",{className:TDT+"c-val tabular-nums"}, som("pago")) : null, e("td",{className:TDT+"c-val tabular-nums"}, BKC(totalFalta)), e("td",{className:TDT}, ""))]; };
   var blocoContas = Painel("Pagamentos para Fornecedores", "", "", "#f5c14b", e("div",{className:"flex flex-1 flex-col"},
-    carregandoDados ? msgCarga : modoForn==="familia" ? tabelaFam : fornLista.length ? e("div",{className:"flex min-w-0 flex-1 flex-col [&_.overflow-x-auto]:flex-1 [&_table]:h-full"}, e(TabelaT,{rodape:linhaTotal(modoForn==="mes" ? [{t:"Total"}, {t:BKC(r2(fornLista.reduce(function(tt, x){ return tt+(x.aPagar||0); }, 0))), d:true}, {t:BKC(r2(fornLista.reduce(function(tt, x){ return tt+(x.pago||0); }, 0))), d:true}, {t:BKC(totalFalta), d:true}, {t:""}] : [{t:"Total"}, {t:BKC(totalFalta), d:true}, {t:""}]), minW:0, cols:colsForn}, fornLista.map(function(x, ix){ var mesAtual = hojeIsoCp().slice(0, 7), viraMes = ix>0 && x.ate && x.ate.slice(0, 7)>mesAtual && !(fornLista[ix-1].ate && fornLista[ix-1].ate.slice(0, 7)>mesAtual);   // 30/11/2026 (Marcus): uma linha branca antes do primeiro vencimento dos meses seguintes
+    carregandoDados ? msgCarga : modoForn==="familia" ? tabelaFam : fornLista.length ? e("div",{className:"flex min-w-0 flex-1 flex-col [&_.overflow-x-auto]:flex-1 [&_table]:h-full [&_td]:!text-center [&_td]:!font-normal [&_th]:border-r [&_th]:border-border [&_th:last-child]:border-r-0"}, e(TabelaT,{rodape:rodapeForn(), minW:0, cols:colsForn}, fornLista.map(function(x, ix){ var mesAtual = hojeIsoCp().slice(0, 7), viraMes = ix>0 && x.ate && x.ate.slice(0, 7)>mesAtual && !(fornLista[ix-1].ate && fornLista[ix-1].ate.slice(0, 7)>mesAtual);   // 30/11/2026 (Marcus): uma linha branca antes do primeiro vencimento dos meses seguintes
         var venc =x.saldo>0.005 && x.ate && x.ate<hojeIsoCp(), breve = !venc && x.saldo>0.005 && x.ate && (new Date(x.ate+"T12:00:00")-new Date(hojeIsoCp()+"T12:00:00"))/864e5<=3, pode = c.edita && x.destinoId && sel && temPix && restPix()>0.004 && x.saldo>0.005;
-        var falta = e(Td,{forte:true, cor:x.saldo>0.005 ? (venc ? "text-destructive" : breve ? "text-warning" : "") : "text-success"}, x.saldo>0.005 ? BKC(x.saldo) : "—");
-        var limite = e(Td,{title:x.obs||undefined, cor:venc ? "text-destructive" : breve ? "text-warning" : ""}, x.ate ? x.ate.slice(8,10)+"/"+x.ate.slice(5,7) : (x.obs ? "ver" : "—"));
+        // 01/12/2026 (Marcus): linhas compactas, sem negrito; nome à esquerda, Falta à direita, Limite ao centro
+        var TDF = "h-6 whitespace-nowrap border-b border-r border-border px-2.5 py-0 leading-tight ", corX = venc ? "text-destructive" : breve ? "text-warning" : "";
+        var falta = e("td",{className:TDF+"c-val tabular-nums "+(x.saldo>0.005 ? corX : "text-success")}, x.saldo>0.005 ? BKC(x.saldo) : "—");
+        var limite = e("td",{title:x.obs||undefined, className:TDF.replace("border-r ", "")+"tabular-nums "+corX}, x.ate ? x.ate.slice(8,10)+"/"+x.ate.slice(5,7) : (x.obs ? "ver" : "—"));
         var linhaF = e(Tr,{key:x.id, cls:viraMes ? "[&>td]:border-t [&>td]:!border-t-white" : "", apagado:x.saldo<=0.005, onClick:pode ? function(){ addDest(x.destinoId, Math.min(restPix(), x.saldo), 0, "", "Conta a pagar · falta "+BKC(x.saldo), "pix"); } : undefined, title:pode ? "Adicionar "+x.nome+" como destino do Pix aberto" : undefined},
-          e(TdN,{forte:true, title:x.nome, cor:venc ? "text-destructive" : breve ? "text-warning" : ""}, x.nome), modoForn==="mes" && e(Td,{}, BKC(x.aPagar)), modoForn==="mes" && e(Td,{cor:x.pago>0.005 ? "text-success" : "", forte:true}, BKC(x.pago)), falta, limite);
+          e("td",{title:partesForn(x)[0], className:TDF+"c-nome "+corX}, partesForn(x)[0]), e("td",{title:partesForn(x)[1], className:TDF+"c-nome "+corX}, partesForn(x)[1]), modoForn==="mes" && e("td",{className:TDF+"c-val tabular-nums"}, BKC(x.aPagar)), modoForn==="mes" && e("td",{className:TDF+"c-val tabular-nums "+(x.pago>0.005 ? "text-success" : "")}, BKC(x.pago)), falta, limite);
         return linhaF; })))
       : e("p",{className:"px-3 py-4 text-center text-[13px] text-foreground"}, "Sem saldo de fornecedores. Rode scripts/planilha-fornecedores.mjs com a planilha."),
     null));
@@ -420,7 +434,7 @@ function AbaDirecionarReal(){
     var adiantar = adiant.filter(function(x){ return x.destinoId; }).map(function(x){ return Object.assign(folhaDev(x.nome, x.saldo, x.ate, x.destinoId, "Adiantamento · vence "+dm(x.ate)), {janela:x.chave}); });
     return Object.keys(TIPOS_DESTINO).map(function(tp){ return {nome:tp==="CNPJ" ? "Empresa" : tipoNome(tp), itens:tp==="CNPJ" ? cnpjs : tp==="FAMILIA" ? cp.destinos.filter(function(d){ return d.ativo && d.tipo===tp; }).map(socio) : tp==="REPRESENTANTE" ? reps() : devedores(tp)}; }).concat([{nome:"Adiantar próximo mês", itens:adiantar}]).filter(function(g){ return g.itens.length; }); };
   // aba Pagamentos do seletor (Marcus, 01/12/2026): tudo que vence até o fim do mês atual, vencidas em aberto e quitadas do mês incluídas; o painel principal segue com vencidos + 15 dias
-  var fornMesAba = fornecedoresDoMesPf(s.pf, cp, true).concat(prodRows).filter(function(x){ return !x.ate || x.ate<=hojeIsoCp().slice(0, 7)+"-31"; }).sort(function(x, y){ return (x.ate||"9999").localeCompare(y.ate||"9999") || y.saldo-x.saldo; });
+  var fornMesAba = fornecedoresDoMesPf(s.pf, cp, true).concat(prodRows, prestadoresProducaoPf(s.pf, cp, true)).filter(function(x){ return !x.ate || x.ate<=hojeIsoCp().slice(0, 7)+"-31"; }).sort(function(x, y){ return (x.ate||"9999").localeCompare(y.ate||"9999") || y.saldo-x.saldo; });
   var renderParte = function(p){
     var id = p.id, f = p.forma, ld = divDe(id), rest = restDe(id), pl = planos[id] || [], dest = optsDe(f), sug = !ld.length;
     var toDiv = function(x, valor){ return {destinoId:x.destinoId, valor:valor==null ? x.valor : valor, regra:x.regra, conta:x.conta, via:f, parte:id, motivo:x.motivo}; };
@@ -444,12 +458,8 @@ function AbaDirecionarReal(){
       else { var m1 = r2(p.valor/2); setPv([m1, r2(p.valor-m1)]); }
       setDividindo(id); };
     var chave = c.edita && !trava ? e(SeletorConta,{nos:[{nome:"Inteiro", id:"inteiro", conta:""}, {nome:"Dividir", id:"dividir", conta:""}], texto:dividir ? "Dividir" : "Inteiro", rotulo:"Inteiro ou dividir "+rotuloParte(p), titulo:"Pagamento", centro:true, larg:150, compacto:true, onEscolher:function(v){ muda(v); }}) : e("span",{className:NOME}, dividir ? "Dividir" : "Inteiro");
-    var celPag = e("div",{className:"inline-flex flex-wrap items-center justify-center gap-x-1.5 text-center"}, e("span",{className:"whitespace-nowrap text-[13px] leading-snug"}, rotuloParte(p)), estadoP ? e("span",{className:"whitespace-nowrap text-[13px]", style:{color:corP}}, estadoP) : null);
-    // Diferença do brinde: escolhe a forma (Pix, Cartão ou Link) e a lista de contas muda junto (Lucas, 19/11/2026)
-    var FORMAS_BRINDE = {pix:"Pix", maquininha:"Cartão", link:"Link"};
-    if(p.brinde) celPag = e("div",{className:"flex flex-col items-center gap-1"}, celPag,
-      c.edita && !trava ? e(SeletorConta,{nos:Object.keys(FORMAS_BRINDE).map(function(k){ return {nome:FORMAS_BRINDE[k], id:k, conta:""}; }), texto:FORMAS_BRINDE[f] || "Pix", rotulo:"Forma de pagamento da diferença do brinde", titulo:"Forma", centro:true, larg:150,
-        onEscolher:function(v){ if(v===f) return; c.d({type:"DP", op:"parte_forma", id:sel.id, n:parseInt(String(id).split("#")[1], 10), forma:v, por:c.por}); }}) : e("span",{className:NOME}, FORMAS_BRINDE[f] || "Pix"));
+    // 01/12/2026 (Marcus): forma fixa, só texto. Diferença do brinde: a forma registrada em cima e "Diferença do brinde" menor embaixo
+    var celPag = e("div",{className:"flex flex-col items-center justify-center text-center"}, e("div",{className:"inline-flex flex-wrap items-center justify-center gap-x-1.5"}, e("span",{className:"whitespace-nowrap text-[13px] leading-snug"}, p.brinde ? formaReg(p) : rotuloParte(p)), estadoP ? e("span",{className:"whitespace-nowrap text-[13px]", style:{color:corP}}, estadoP) : null), p.brinde ? e("span",{className:"whitespace-nowrap text-[11px] leading-snug"}, "Diferença do brinde") : null);
     var semBanco = function(d, conta){ return !!d && d.tipo==="CNPJ" && String(d.cnpjId).toUpperCase()!=="ITM" && (contasPorCnpj[d.cnpjId]||[]).length>0 && !(bancoDeConta(conta) || bancoDeConta(d.banco) || d.banco); };
     var rotuloEscolha = function(d, conta){ var ffx = s.ff || {}; if(d.tipo==="FAMILIA" && conta){ var cbx = (ffx.contasBanc||[]).filter(function(z){ return z.nome===conta && z.prestadorId; })[0], prx = cbx ? (ffx.prest||[]).filter(function(z){ return z.id===cbx.prestadorId; })[0] : (ffx.prest||[]).filter(function(z){ return z.nome===conta && z.responsavelId===d.personaId; })[0]; if(prx) return rotuloPrestadorFamilia(d.nome, prx.nome, cbx ? cbx.nome : ""); } var tx = comDica(rotuloDestino(d, conta), d); if(d.tipo==="CNPJ") tx = String(tx).replace(/ · /g, " - "); return f==="pix" && semBanco(d, conta) ? tx+" - Escolher banco" : tx; };
     var seletor = function(valorAtual, contaAtual, onEscolher, primeiro, rotulo){ var d = valorAtual ? destinoDe(valorAtual) : null, txt = d ? rotuloEscolha(d, contaAtual) : primeiro;
@@ -553,7 +563,8 @@ function AbaDirecionarReal(){
           var contaPg = ehPix ? destinoPago(q, n) : lk ? "Sicredi"+(q.cnpj ? " "+q.cnpj : "") : cartao ? (q.cnpj ? "Maquininha · CNPJ "+q.cnpj : mq ? mq.nome+(mq.cnpj ? " · CNPJ "+mq.cnpj : "") : sel.origem==="rep" ? "Falta vincular a maquininha de "+sel.repOrigem+" em Contas para pagamentos de acertos" : "—") : "—";
           return e(Fragment,{key:"pg"+n}, e("div",{className:cel}, nome), e("div",{className:cel}, "—"), e("div",{className:cel, style:cartao && !q.cnpj && !mq && sel.origem==="rep" ? {color:"#f5c14b"} : undefined}, contaPg), e("div",{className:cel+" tabular-nums"}, BKC(q.valor)), e("div",{className:cel, style:{color:"var(--positivo)"}}, "Pago"), e("div",{className:cel+" sticky right-0 z-10"}, "—")); }),
         // mesmo acerto: pagamentos já direcionados (só consulta) e os que ainda esperam (um clique troca o pagamento aberto)
-        sel && (sel.status==="direcionado" ? [sel] : []).concat(irmaosDe(sel)).filter(function(y){ return !y.pid || !(sel.pagos||[]).some(function(q){ return q.pid===y.pid; }); }).map(function(y){   // um pagamento aparece uma vez só: se já está em "já pagos", não repete como irmão var ja = y.status==="direcionado", cel = "flex min-h-8 min-w-0 items-center justify-center bg-card px-2.5 py-1 text-center text-[13px]"+(ja ? "" : " cursor-pointer hover:bg-white/10");
+        sel && (sel.status==="direcionado" ? [sel] : []).concat(irmaosDe(sel)).filter(function(y){ return !y.pid || !(sel.pagos||[]).some(function(q){ return q.pid===y.pid; }); }).map(function(y){
+          var ja =y.status==="direcionado", cel = "flex min-h-8 min-w-0 items-center justify-center bg-card px-2.5 py-1 text-center text-[13px]"+(ja ? "" : " cursor-pointer hover:bg-white/10");
           var contas = ja ? (y.divisoes||[]).map(function(d){ return rotuloDestino(destinoDe(d.destinoId), d.conta||""); }).join(", ") : "—", ab = ja ? undefined : function(){ setSelId(y.id); setErro(""); };
           // 01/12/2026 (Marcus): todo pagamento "A direcionar" mostra a conta sugerida (ou o que falta cadastrar) e um botão que abre o pagamento para escolher a conta e confirmar; antes mostrava "Enviar para o CNPJ da maquininha" e "—"
           notaPlano = ""; var pY = ja ? [] : planoDe(y.forma||"pix", y.valor, y), notaY = notaPlano, sgY = pY[0] || null;

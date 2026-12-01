@@ -3,6 +3,11 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.315", data:"2026-12-01", titulo:"Direcionar: prestadoras de 08/12, forma de pagamento fixa e tabela de fornecedores em 4 colunas", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"As 12 prestadoras de produção externa (pedidos do pf) aparecem uma linha por parcela, com o restante já abatido por baixas e Pix; antes ficavam fora porque o painel ignorava prestadoras e a produção exige liberação do RH."},
+  {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Pagamentos para fornecedores: colunas Fornecedor, Tipo / período, Falta e Limite, centralizadas, sem negrito, com total sob Falta. Pontual e Office Graf por período; os demais Mensal; Amanda de Miranda Prod. Exter. (comp)."},
+  {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"A forma de pagamento do acerto é texto fixo (Pix, Cartão crédito 3x, Débito); na diferença do brinde, a forma em cima e Diferença do brinde embaixo. Seletor de forma retirado."},
+  {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"Corrigido erro (comentário no meio da linha) que quebrava a lista de pagamentos já direcionados do mesmo acerto."}]},
  {v:"0.21.314", data:"2026-12-01", titulo:"Direcionar: Pix pago com valor e destino, carga sem dados parciais, fornecedores até o fim do mês e sugestão em uma linha", itens:[
   {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"Todo Pix já pago aparece em Pagamentos do acerto com Pix, valor, destino e status Pago, também ao reabrir um acerto antigo. Sem destino achado, mostra Destino a conferir. Já pago soma cada pagamento uma vez. Caso de ontem: R$ 485,00 + R$ 429,00 pagos e R$ 22,00 a direcionar."},
   {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"Ao abrir a tela, Aguardando na fila, Contas negativas e Pagamentos para fornecedores mostram Carregando pagamentos até os dados chegarem (antes apareciam Nenhuma conta negativa e um total parcial de R$ 10.738,40). Falha mostra Tentar novamente."},
