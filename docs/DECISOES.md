@@ -3,6 +3,9 @@
 Uma linha por decisão, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema é como é e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisão nova entra aqui no mesmo dia. O que virou regra de tela também está em `design/PADRAO-VISUAL.md`; regras de negócio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 01/12/2026 — Admin das representantes: data do acerto do cartão = a do app (0.21.333)
+Marcus: "vendas sim, mas a maioria com data de hoje". Todo kit de qualquer listagem aberta da representante (há listagens abertas desde 07/11) saía com a data de hoje e "Acerto hoje". Leonardo: usar a data do backend do app, como fazia o app da representante. Agora a data do cartão é o `settlementDate` de `/representantes/home-snapshots` (DevMaster ou pedido de nova data aprovado; o mesmo "Acerto dd/mm" do app da representante); sem ela, a da DevMaster (agenda ACERTOS, Data Acerto ou devolução prevista); sem nenhuma, o dia da listagem. "Acerto hoje" só na listagem de hoje. O acerto continua abrindo para todo kit em listagem. Código: `app/api/representante/revendedoras/route.js`, `carteiraRep` e cartão em `mobile/representante.js`.
+
 ## 01/12/2026 — Kits novos: Etapa guardada que não existe mais é ignorada (0.21.331)
 O quadro do Marcus mostrava 0 cartões em todas as colunas. O filtro de Etapa "aguardando" (coluna Aguardando peça, removida em 26/11) estava guardado no navegador. A 0.21.325 trouxe as colunas de volta, mas o filtro ainda escondia os cartões. Agora `pages/Kits.js` só usa a Etapa se ela for coluna do quadro.
 

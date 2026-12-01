@@ -113,8 +113,15 @@ function carteiraRep(s, rep, reais){
   var perfis = s.perfisRev||{};
   var lids = s.listagens.filter(function(x){return x.rep===rep;}).map(function(x){return x.id;});
   var appDe = {}; (reais||[]).forEach(function(it){ if(it.vendaApp>0) appDe[semAcento(it.nome)] = it.vendaApp; });   // venda lançada no app da revendedora desde o último acerto
+  // DATA DO CARTÃO (01/12/2026, Marcus: "a maioria com data de hoje"): todo kit de QUALQUER listagem aberta dela (há listagens abertas desde 07/11) saía com a data de hoje e "Acerto hoje".
+  // Agora: listagem de HOJE = hoje; nas outras vale a data do acerto do APP (a mesma do app da representante; o servidor manda em prevDevol, sem ela a da DevMaster) e, sem nenhuma, o dia da listagem.
+  // "hoje:true" continua = kit em listagem (abre o acerto).
+  var hojeISO = isoDia(new Date()), diaL = {}; s.listagens.forEach(function(x){ if(x.rep===rep) diaL[x.id] = String(x.data||"").slice(0,10); });
+  var prevDe = {}; (reais||[]).forEach(function(it){ var pv = String(it.prevDevol||"").slice(0,10); if(pv){ prevDe["c"+it.cod] = pv; prevDe["n"+semAcento(it.nome)] = pv; } });
   var hojeK = s.kits.filter(function(k){return lids.indexOf(k.lid)>=0;}).map(function(k){
-    return {vendaApp:appDe[semAcento(k.rev)]||0, cod:k.codRev||"", id:k.id, rev:k.rev, fone:k.fone||"", bairro:k.endereco||k.bairro, vendas:k.vendas||[], cond:k.valor, hora:k.horaAtend, hoje:true, data:dm(new Date()), nova:(k.tipoKit||"").indexOf("kit_novo")===0, tipoKit:k.tipoKit, status:k.status, lid:k.lid}; });
+    var dL = diaL[k.lid] || hojeISO, rel = dL===hojeISO ? "hoje" : dL>hojeISO ? "futuro" : "passado", pv = prevDe["c"+(k.codRev||"")] || prevDe["n"+semAcento(k.rev)];
+    return {vendaApp:appDe[semAcento(k.rev)]||0, cod:k.codRev||"", id:k.id, rev:k.rev, fone:k.fone||"", bairro:k.endereco||k.bairro, vendas:k.vendas||[], cond:k.valor, hora:rel==="passado" ? null : k.horaAtend, hoje:true, diaRel:rel,
+      data:rel!=="hoje" && pv ? dmISO(pv) : dmISO(dL), nova:(k.tipoKit||"").indexOf("kit_novo")===0, tipoKit:k.tipoKit, status:k.status, lid:k.lid}; });
   // 26/11/2026 (Marcus): "Ana Ca" mostrava "Ana Caroline" e "Ana Caroline Macedo Santos" (mesmo código, dois kits de hoje) e o toque na de baixo abria a de cima. Um código = um cartão: fica o nome mais completo e as vendas do outro entram se faltarem
   (function(){ var porCod = {}, fora = [];
     hojeK.forEach(function(k){ var c = k.cod; if(!c) return; var o = porCod[c]; if(!o){ porCod[c] = k; return; }
@@ -259,8 +266,10 @@ function AppRepresentante(p){
     var doApp = mes===0 && !r.realizado && r.vendaApp>0;
     var vd = doApp ? r.vendaApp : vendMes(r), acerto = Math.round(vd*(1-((comissaoRev(vd, s.cfg)||{pct:0}).pct/100))), comissaoRep = Math.round(acerto*PCT_COMISSAO_REP_CARD);
     // identificador do tipo do atendimento de hoje (Marcus, 03/11/2026): kit novo e saída NÃO são acerto, então não mostram "Acerto hoje" nem vendido/acerto/comissão zerados; a reposição é de quem já tem kit, então mostra as vendas. O identificador é só a escrita colorida
-    var tk = r.tipoKit || "", tipoHoje = r.realizado || !r.hoje ? null : tk.indexOf("kit_novo")===0 ? {sigla:"KIT NOVO", lb:"Kit novo hoje", cor:"#6D28D9"} : tk==="reposicao" ? {sigla:"REPOSIÇÃO", lb:"Reposição hoje", cor:"#0E7490"} : tk==="saiu" || tk==="condicional" ? {sigla:"SAÍDA", lb:tk==="saiu" ? "Saída hoje · retirar condicional" : "Retirar condicional hoje", cor:"#B91C1C"} : null;
-    var estado = tipoHoje ? {lb:tipoHoje.lb, cor:tipoHoje.cor} : r.realizado ? {lb:"✓ Acerto realizado · "+r.realizado.mes, cor:"#15803D"} : r.hoje ? {lb:"Acerto hoje", cor:"#B45309"} : r.hora ? {lb:"Acerto previsto", cor:"#1D4ED8"} : {lb:"Acerto previsto", cor:"#9CA3AF"};
+    // 01/12/2026: "hoje" no rótulo só quando a listagem é de hoje (diaRel); listagem de outro dia mostra o tipo sem "hoje", e a que já passou volta a "Acerto previsto"
+    var ehHoje = r.hoje && r.diaRel!=="futuro" && r.diaRel!=="passado", sfx = ehHoje ? " hoje" : "";
+    var tk = r.tipoKit || "", tipoHoje = r.realizado || !r.hoje || r.diaRel==="passado" ? null : tk.indexOf("kit_novo")===0 ? {sigla:"KIT NOVO", lb:"Kit novo"+sfx, cor:"#6D28D9"} : tk==="reposicao" ? {sigla:"REPOSIÇÃO", lb:"Reposição"+sfx, cor:"#0E7490"} : tk==="saiu" || tk==="condicional" ? {sigla:"SAÍDA", lb:tk==="saiu" ? "Saída"+sfx+" · retirar condicional" : "Retirar condicional"+sfx, cor:"#B91C1C"} : null;
+    var estado = tipoHoje ? {lb:tipoHoje.lb, cor:tipoHoje.cor} : r.realizado ? {lb:"✓ Acerto realizado · "+r.realizado.mes, cor:"#15803D"} : ehHoje ? {lb:"Acerto hoje", cor:"#B45309"} : r.hora || r.diaRel==="futuro" ? {lb:"Acerto previsto", cor:"#1D4ED8"} : {lb:"Acerto previsto", cor:"#9CA3AF"};
     // endereço favorito (estrela na ficha da revendedora): é onde ela prefere ser atendida no acerto, e é o que aparece na lista
     var pf = s.perfisRev[r.rev] || {}, fav = pf.enderecoFavorito;
     var endCard = fav==="trabalho" ? (pf.enderecoTrabalho || r.bairro) : fav==="casa" ? (pf.enderecoCasa!==undefined ? pf.enderecoCasa : r.bairro) : r.bairro;
@@ -1829,7 +1838,7 @@ function AppRepresentante(p){
   }).sort(function(a,b){
     if(sortBy==="vendasMais") return vendMes(b)-vendMes(a);
     if(sortBy==="vendasMenos") return vendMes(a)-vendMes(b);
-    var ph = (a.hoje?0:1)-(b.hoje?0:1); if(ph) return ph;
+    var hj = function(r){ return r.hoje && r.diaRel!=="futuro" && r.diaRel!=="passado" ? 0 : 1; }, ph = hj(a)-hj(b); if(ph) return ph;   // primeiro só as da listagem de HOJE (01/12/2026); as outras seguem pela data
     var pd = dataChave(a)-dataChave(b); if(pd) return pd;
     return (a.hora||"").localeCompare(b.hora||""); });
   var flameLogo = e("svg",{viewBox:"0 0 24 30", width:13, height:16, "aria-hidden":true},

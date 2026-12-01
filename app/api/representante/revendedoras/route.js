@@ -46,7 +46,9 @@ async function vendasDoCiclo(codRep) {
     for (let pg = 1; pg <= 20; pg++) {
       const r = await lerApp("/representantes/home-snapshots?representativeCod=" + encodeURIComponent(codRep) + "&incluirInativas=true&pageSize=200&page=" + pg);
       const d = (r && r.data) || [];
-      d.forEach((x) => mapa.set(String(x.userId).padStart(6, "0"), { venda: Number(x.totalSales) || 0, pecas: Number(x.piecesSold) || 0, em: x.lastSaleAt || x.updatedAt || null }));
+      // acerto = data do acerto que a revendedora e a representante veem no app (DevMaster ou pedido de nova data aprovado), em dia civil de São Paulo (01/12/2026)
+      d.forEach((x) => mapa.set(String(x.userId).padStart(6, "0"), { venda: Number(x.totalSales) || 0, pecas: Number(x.piecesSold) || 0, em: x.lastSaleAt || x.updatedAt || null,
+        acerto: x.settlementDate ? new Date(x.settlementDate).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }) : null }));
       if (d.length < 200) break;
     }
     return mapa;
@@ -78,6 +80,6 @@ export const GET = rota(async (req, { eu, url }) => {
   // Data do acerto (05/11/2026, Marcus): a lista de revendedoras não traz a data; ela vem da AGENDA: a atividade ACERTOS marcada na DevMaster (vale a data dela) ou, sem atividade, a devolução prevista do kit (afi_prevdevol).
   const agenda = await listaAgenda().catch(() => null), quando = new Map(((agenda && agenda.itens) || []).map((a) => [a.cod, a.agendaEm || a.prev || null]));
   const itens = dados.itens.filter((i) => i.conds.some((c) => codigos.includes(c.vd) && c.d)).map((i) => ({ cod: i.cod, nome: i.nome, celular: i.celular || "", cidade: i.cidade || "", prevDevol: quando.get(i.cod) || i.prevDevol || null, vendas: i.vendas || [], vm: i.vm || {} }));   // vm = vendido líquido por mês calendário {"2026-11": valor}: o app mostra o mês atual de verdade
-  if (app) itens.forEach((i) => { const a = app.get(String(i.cod).padStart(6, "0")); if (a) { i.vendaApp = a.venda; i.pecasApp = a.pecas; i.vendaAppEm = a.em; } });
+  if (app) itens.forEach((i) => { const a = app.get(String(i.cod).padStart(6, "0")); if (a) { i.vendaApp = a.venda; i.pecasApp = a.pecas; i.vendaAppEm = a.em; if (a.acerto) { i.prevDevolDm = i.prevDevol; i.prevDevol = a.acerto; } } });   // data do acerto: a do APP vale primeiro (a mesma do app da representante); sem ela, a da DevMaster
   return json({ rep: pedida, vendedor: cod, total: itens.length, comVendaDoApp: !!app, itens });
 });

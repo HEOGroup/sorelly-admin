@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.333", data:"2026-12-01", titulo:"Admin das representantes: data do acerto vem do app", itens:[
+  {tipo:"correção", area:"Admin das representantes → Revendedoras", txt:"Toda revendedora em qualquer listagem aberta da representante aparecia com a data de hoje e \"Acerto hoje\". Agora a data do cartão é a data do acerto do app (a mesma que o app da representante mostrava: DevMaster ou pedido de nova data aprovado). Sem data no app, vale a da DevMaster. \"Acerto hoje\" só aparece na listagem de hoje. O acerto continua abrindo igual."}]},
  {v:"0.21.332", data:"2026-12-02", titulo:"Produção: blocos do Fechamento por pessoa em tabelas padronizadas", itens:[
   {tipo:"melhoria", area:"Produção › Produção › Fechamento", txt:"Os oito blocos da visão Por pessoa agora são tabelas padronizadas (mesma fonte, mesma altura de linha e mesmas bordas das outras telas). Só o visual muda."}
  ]},
