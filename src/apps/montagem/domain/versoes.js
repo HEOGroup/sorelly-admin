@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.328", data:"2026-12-01", titulo:"Admin das representantes: vendido da revendedora pelo ciclo, não pelo mês", itens:[
+  {tipo:"correção", area:"Admin das representantes → Revendedoras", txt:"O cartão da revendedora mostrava R$ 0,00 para quase todas no dia 1. Ele lia a venda do mês do calendário, que zera na virada. Agora lê a venda do ciclo (desde o último acerto), o mesmo valor da tela inicial do app da revendedora. O mês só entra se o ciclo não responder."}]},
  {v:"0.21.327", data:"2026-12-02", titulo:"Kits novos: cartão do quadro mais compacto", itens:[
   {tipo:"melhoria", area:"Cadastro de revendedoras → Kits novos", txt:"Os cartões do quadro ficaram menores: nome em 11 px, informações e selos em 10 px, botão de mover e menu mais baixos. Cabem mais kits por tela. O prazo de Liberado ficou em 2 dias no Configurador."}]},
  {v:"0.21.326", data:"2026-12-02", titulo:"Direcionar: pedido direcionado não volta para a fila e Sugestões com contas negativas", itens:[

@@ -3,6 +3,9 @@
 Uma linha por decisão, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema é como é e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisão nova entra aqui no mesmo dia. O que virou regra de tela também está em `design/PADRAO-VISUAL.md`; regras de negócio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 01/12/2026 — Admin das representantes: vendido do cartão = venda do ciclo (0.21.328)
+O cartão da revendedora (Vendido, Acerto, Comissão) lê a venda do CICLO, desde o último acerto: o "vendido" da tela inicial do app dela (`/representantes/home-snapshots`). Antes lia o mês do calendário (`/admin/resellers/ranking?period=month`), que zera no dia 1: em 01/12 só 141 revendedoras tinham venda em dezembro e 2.026 tinham venda no ciclo. O mês fica só como reserva, se o ciclo não responder. Código: `app/api/representante/revendedoras/route.js`.
+
 ## 02/12/2026 — Produção: Fechamento reorganizado (Geral e Por pessoa) (0.21.324)
 Barra única; Geral = indicadores, consolidado por pessoa e vencimentos; Por pessoa = resumo, regras (R$ 0,45 Dávila, Leci e Lígia; R$ 0,30 demais; ciclo 21 a 20), produção detalhada, pagamentos unificados, conferência e liberação do RH. Só apresentação; divergências financeiras explícitas.
 
