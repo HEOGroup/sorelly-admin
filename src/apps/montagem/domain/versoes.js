@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.343", data:"2026-12-01", titulo:"Direcionar: conferir sem comprovante", itens:[
+  {tipo:"melhoria", area:"Financeiro › Direcionar", txt:"Pix direcionado sem comprovante ganha o botão Conferir sem comprovante em Ações. A situação passa para Conferido, como quando o comprovante é anexado."}]},
  {v:"0.21.342", data:"2026-12-01", titulo:"Direcionar: prestadores de serviço na aba Pagamentos", itens:[
   {tipo:"correção", area:"Financeiro › Direcionar", txt:"A aba Pagamentos da conta do Pix só mostrava fornecedores e a Produção externa. Agora entram também os prestadores de serviço (segurança, serviço pontual, outros), uma linha por data de pagamento, e o Pix abate essa data."},
   {tipo:"melhoria", area:"Financeiro › Direcionar", txt:"Na aba Pagamentos, fornecedores em cima e prestadores embaixo, com uma linha Prestadores separando."}
