@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.349", data:"2026-12-02", titulo:"Direcionar: Conferir fecha também a diferença do brinde", itens:[
+  {tipo:"correção", area:"Financeiro › Direcionar", txt:"O Conferir marcava OK só nas linhas de pagamento. A linha da diferença do brinde (ex.: R$ 18,00) ficava sem OK e o pedido nunca virava Conferido. Agora o Conferir marca OK em todas as linhas do pedido, com ou sem comprovante."}]},
  {v:"0.21.348", data:"2026-12-02", titulo:"Produção › Fechamento: reorganização visual completa", itens:[
   {tipo:"melhoria", area:"Produção › Fechamento", txt:"As duas visões seguem o desenho das telas Produção e Estoque: título centralizado e uma faixa de filtros (Mês, Visão, Mostrar ou Pessoa, Copiar relatório). A linha com nome, devido, recebido e saldo saiu do topo."},
   {tipo:"melhoria", area:"Produção › Fechamento (Geral)", txt:"Resultado da produção e Resultado financeiro lado a lado (50% cada), depois Consolidado por pessoa, Vencimentos e Pagamentos do ciclo em largura total."},

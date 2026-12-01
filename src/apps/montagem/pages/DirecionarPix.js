@@ -640,7 +640,7 @@ function AbaDirecionarReal(){
       // CONFERIR AQUI (Marcus, 12/11/2026: "a conferência deveria ir ali mesmo, com uma coluna do comprovante"): quem direciona vê o comprovante e confere; isso também fecha os dois passos da atendente
       var conferirAqui = function(x){ var l = lfDe(x); if(!l) return;
         c.d({type:"FIN_ETAPA", id:l.id, patch:{etapaComprovantes:true, finalizado:true, finalizadoTs:Date.now()}});
-        l.linhas.forEach(function(q, i){ if(q.tipo!=="pagamento" || q.isento || pagLinhas(l, x).indexOf(q)<0) return; c.d({type:"FIN_LINHA", id:l.id, i:i, patch:{partes:(q.partes||[]).map(function(p){ return Object.assign({}, p, {ok:true}); })}, por:c.por}); }); };
+        l.linhas.forEach(function(q, i){ if(q.isento || !(q.partes||[]).length || (q.tipo==="pagamento" && pagLinhas(l, x).indexOf(q)<0)) return; c.d({type:"FIN_LINHA", id:l.id, i:i, patch:{partes:(q.partes||[]).map(function(p){ return Object.assign({}, p, {ok:true}); })}, por:c.por}); }); };
       // CONTA (Lucas, 23/11/2026): para qual conta o Pix foi direcionado, com o nome pela regra única; mais de um destino = separados por " + "
       // FORMA (Lucas, 23/11/2026: "exatamente a forma de pagamento como foi cadastrada"): vem do lançamento da funcionária (Pix, Cartão de crédito, Cartão de débito, Link de pagamento, Dinheiro...) ou do pedido da representante; nunca da conta escolhida
       var formaDiv = function(x, d){ var n = parseInt(String(d.parte||"").split("#")[1], 10), lf = lfDe(x), li = !isNaN(n) && x.linhas ? x.linhas[n] : null, ln = lf && li!=null ? (lf.linhas||[])[li] : null;
