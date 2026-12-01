@@ -85,3 +85,13 @@ Antes de integrar, cada pasta de trabalho ganhou um ponto de recuperação no Gi
 2. Decidir o destino das listagens de novembro (apagar, finalizar ou manter ocultas).
 3. Corrigir ou reaprovar as fotos de referência do CI.
 4. Triar os 14 testes que falham.
+
+## 7. Atualização das 13h (conversa PRODUÇÃO)
+
+| Item | Estado |
+|---|---|
+| Versão | 0.21.337, commit `768501de` (Vercel: sucesso) |
+| Porta 3000 | CORRIGIDA: roda pela pasta oficial, no commit `768501de`. O servidor errado foi encerrado. |
+| Botão de iniciar do Claude | funciona: executa `C:Sorellysorelly-oficialiniciar-servidor-unico.cmd` (`.claude/launch.json`, commit `1264f060`). Backup dos arquivos antigos: `C:Sorellyackup-launch-json-02-12-2026`. |
+| Produção | v0.21.337: Fechamento por pessoa com linha-resumo e oito blocos enxutos. Pendências em `docs/setores/producao/pendencias.md`. |
+| Não publicado, isolado por risco financeiro | `C:Sorellywt-fluxo` (Direcionar e Consolidado de 30/11, base antiga, sem validação); `C:Sorellysorelly-acertos` (88 arquivos de várias conversas); `C:Sorellysorelly-admin` (184 arquivos). Tudo guardado em `refs/recuperacao/2026-12-01`. |

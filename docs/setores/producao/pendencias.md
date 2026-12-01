@@ -41,3 +41,11 @@ Números e tabelas: `fechamento-novembro-2026.local.md`. Fluxo e regras: `LEIA-M
 - Feito: 7 prestadores criados; liberação do RH antes do Financeiro (v0.21.294); total de 08/12 confirmado em R$ 5.350,65.
 - Depende do RH: conta de acesso e Pix da Amanda de Oliveira (hoje sem conta e sem chave); Pix da Lígia (Didi) e código das 4 peças a mais; confirmar que a conta "Sandra Krefta" é a Sandra do RH.
 - Depende da Diretoria: reiniciar o servidor da 3000 a partir de `C:\Sorelly\sorelly-acertos` (hoje roda `sorelly-pub-direcionar`: sem a trava e com vencimento 03/12 nos 7 pedidos novos); ordem para publicar (juntar com `origin/master` 0.21.308 e renumerar 0.21.290 a 0.21.294).
+
+## 01/12/2026 (13h) — situação para reiniciar a conversa PRODUÇÃO (substitui as seções anteriores onde diferir)
+- No ar (v0.21.337, commit `768501de`): três telas (Produção, Estoque, Fechamento); Fechamento Geral e Por pessoa em oito blocos. Teste: `node scripts/testar-producao-telas-render.mjs` (17 ok; inclui a trava das três telas).
+- Servidor: a 3000 roda pela pasta oficial `C:Sorellysorelly-oficial`. As linhas antigas acima que citam `sorelly-pub-direcionar` e `sorelly-acertos` como servidor estão superadas.
+- Amanda de Oliveira = Amanda de Miranda (já tem cadastro e Pix; não criar outro cadastro).
+- Pendente (Marcus decide): valores maiores e mais espaço interno nos blocos; trocar ou não os botões de liberação do RH por um envio automático (hoje sem os botões o pagamento fica parado em "Aguardando o RH").
+- Pendente (dados): divergência da Amanda (R$ 273,15 marcado pago na Produção, pedido pendente em 08/12); previsão de 08/12 = R$ 5.350,65.
+- Pendente (RH): Pix da Lígia e código das 4 peças a mais; confirmar a conta "Sandra Krefta".
