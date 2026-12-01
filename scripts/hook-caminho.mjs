@@ -9,8 +9,9 @@ try { entrada = JSON.parse(readFileSync(0, "utf8") || "{}"); } catch { process.e
 if (entrada.stop_hook_active) process.exit(0);   // já devolveu uma vez: não entra em laço
 
 let texto = "";
+let linhas = [];
 try {
-  const linhas = readFileSync(entrada.transcript_path, "utf8").split("\n").filter(Boolean);
+  linhas = readFileSync(entrada.transcript_path, "utf8").split("\n").filter(Boolean);
   for (let i = linhas.length - 1; i >= 0 && !texto; i--) {
     let o; try { o = JSON.parse(linhas[i]); } catch { continue; }
     if (o.type !== "assistant") continue;
@@ -20,6 +21,24 @@ try {
   }
 } catch { process.exit(0); }
 if (!texto) process.exit(0);
+
+// 28/11/2026 (Marcus): só exige o caminho quando ESTA resposta alterou uma tela.
+// Tela = arquivo editado/gravado em pages, components, mobile ou ui, dentro de src/. Configuração, docs e domínio não contam.
+const ehTela = (p) => /[\\/]src[\\/].*[\\/](pages|components|mobile|ui)[\\/]/.test(String(p || "")) && /\.(js|jsx|css)$/.test(String(p || ""));
+let telaMexida = false;
+for (let i = linhas.length - 1; i >= 0; i--) {
+  let o; try { o = JSON.parse(linhas[i]); } catch { continue; }
+  const c = o.message && o.message.content;
+  if (o.type === "user") {
+    const soResultado = Array.isArray(c) && c.length > 0 && c.every((x) => x.type === "tool_result");
+    if (!soResultado) break;                       // começo da resposta atual (mensagem do Marcus)
+    continue;
+  }
+  if (o.type === "assistant" && Array.isArray(c)) {
+    for (const x of c) if (x.type === "tool_use" && /^(Edit|Write|NotebookEdit|MultiEdit)$/.test(x.name) && ehTela(x.input && (x.input.file_path || x.input.notebook_path))) telaMexida = true;
+  }
+}
+if (!telaMexida) process.exit(0);
 
 const ultima = texto.split("\n").map((l) => l.trim()).filter(Boolean).pop() || "";
 const segs = ultima.split("›").map((s) => s.trim().replace(/[.`*]/g, "").trim());
