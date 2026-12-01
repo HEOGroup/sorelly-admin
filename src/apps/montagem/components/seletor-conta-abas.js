@@ -26,12 +26,19 @@ function SeletorContaAbas(p){
 
   var corpoSug = function(){
     var l = (p.sugestoes || []).filter(function(x){ return !q || norm(x.nome+" "+x.motivo).indexOf(q)>=0; });
-    if(!l.length) return e("p",{className:"px-2 py-2 text-center text-[11px]"}, "Sem sugestão para este Pix. Veja Pagamentos ou Contas.");
-    // Sugestão compacta (Marcus, 01/12/2026): UMA linha por sugestão: conta completa à esquerda, motivo curto em fonte menor e valor à direita
+    // Contas negativas (Marcus, 02/12/2026): sempre abaixo das sugestões, da mais negativa para a menos negativa; a conta que já é sugestão não repete
+    var jaSug = {}; (p.sugestoes || []).forEach(function(x){ jaSug[x.destinoId+"|"+(x.conta || "")] = 1; });
+    var neg = (p.negativas || []).filter(function(x){ return !jaSug[x.destinoId+"|"+(x.conta || "")] && (!q || norm(x.nome).indexOf(q)>=0); });
+    if(!l.length && !neg.length) return e("p",{className:"px-2 py-2 text-center text-[11px]"}, "Sem sugestão para este Pix. Veja Pagamentos ou Contas.");
+    var VERM = {color:"var(--negativo)"};
+    // Sugestão compacta (Marcus, 01/12/2026): UMA linha por sugestão: conta completa à esquerda, motivo curto em fonte menor e à direita o saldo devedor da conta (sem saldo negativo, o valor do Pix)
     return l.map(function(x, i){ return e("button",{key:"s"+i, type:"button", title:(x.nome+(x.motivo ? " · "+x.motivo : "")), onClick:function(){ escolhe(x.destinoId, x.conta, x); }, className:LIN+" min-h-[24px]"},
       e("span",{className:"shrink-0 whitespace-nowrap text-left text-[13px] font-semibold"}, x.nome),
       e("span",{className:"min-w-0 flex-1 break-words text-left text-[11px] text-white/80"}, x.motivoCurto || x.motivo ? "·  "+(x.motivoCurto || x.motivo) : ""),
-      e("span",{className:"shrink-0 whitespace-nowrap text-right text-[13px] tabular-nums"}, x.valor!=null ? p.fmt(x.valor) : "")); });
+      x.saldo!=null && x.saldo<0 ? e("span",{className:"shrink-0 whitespace-nowrap text-right text-[13px] tabular-nums", style:VERM}, p.fmtNeg(x.saldo)) : e("span",{className:"shrink-0 whitespace-nowrap text-right text-[13px] tabular-nums"}, x.valor!=null ? p.fmt(x.valor) : "")); })
+      .concat(neg.map(function(x, i){ return e("button",{key:"n"+i, type:"button", title:x.nome+" · conta negativa", onClick:function(){ escolhe(x.destinoId, x.conta, {motivo:"Conta negativa · saldo "+p.fmtNeg(x.saldo)}); }, className:LIN+" min-h-[22px]"},
+        e("span",{className:"min-w-0 flex-1 break-words text-left text-[11px]"}, x.nome),
+        e("span",{className:"shrink-0 whitespace-nowrap text-right text-[11px] tabular-nums", style:VERM}, p.fmtNeg(x.saldo))); }));
   };
   var corpoPag = function(){
     var l = (p.pagamentos || []).filter(function(x){ return !q || norm(x.nome).indexOf(q)>=0; });

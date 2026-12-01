@@ -14,7 +14,7 @@ import { BarraTabela, CelulaBarra, CampoMini } from "@/apps/montagem/components/
 import { setBaixas, setClasse, setLancamentos, setPf, filtrar } from "@/apps/montagem/domain/contas-empresa";
 import { estadoModulo, ouvirModulos, recarregarModulos } from "@/apps/montagem/lib/sync-modulos";
 import { TIPOS_DESTINO, direcionado, faltaDe, hojeIsoCp, numerarioDoDestino } from "@/apps/montagem/domain/controle-pagamentos";
-import { sugerir, dpReduz, LIMITE_ALTO_PADRAO } from "@/apps/montagem/domain/direcionar-pix";
+import { sugerir, dpReduz, duplicadosNaFila, LIMITE_ALTO_PADRAO } from "@/apps/montagem/domain/direcionar-pix";
 import { chavesDoDestino } from "@/apps/montagem/lib/chave-do-destino";
 import { PedidosKit } from "@/apps/montagem/pages/dp/PedidosKit";
 import { menuMini } from "@/apps/montagem/pages/ContasReceberLista";
@@ -217,6 +217,8 @@ function AbaDirecionarReal(){
     .concat(adiant.filter(function(f){ return !f.destinoId; }).map(function(f){ return f.prestador ? ["PRESTADOR", f.nome] : ["FORNECEDOR", String(f.nome).replace(/ \d{2}\/\d{2} à \d{2}\/\d{2}$/, "")]; }))
     .filter(function(x, i, a){ return x[1] && a.findIndex(function(y){ return y[1]===x[1]; })===i && !DEST_CRIADOS[x[1]]; }) : [];
   useEffect(function(){ semDestino.forEach(function(x){ DEST_CRIADOS[x[1]] = true; c.d({type:"CP", op:"destino_add", nome:x[1], tipo:x[0]}); }); }, [semDestino.map(function(x){ return x[1]; }).join("|")]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // 02/12/2026: pedido repetido de um já direcionado sai da fila com histórico (só depois da carga completa, para não agir sobre dados velhos)
+  useEffect(function(){ if(!carregandoDados && c.edita && !c.exemplo && duplicadosNaFila(dp).length) c.d({type:"DP", op:"dup_fila", por:c.por}); }, [carregandoDados, c.edita, dp.pix]);   // eslint-disable-line react-hooks/exhaustive-deps
   var totalFalta = r2(fornAbertos.reduce(function(tt, f){ return tt+f.total; }, 0));
   var lfSel = sel && sel.internoId ? (s.lancFin||[]).filter(function(x){ return x.internoId===sel.internoId; })[0] : null;   // pedido antigo, sem a marca: a diferença do brinde se reconhece pela linha do lançamento (Marcus, 16/11/2026)
   var partes = (sel && sel.status!=="direcionado" ? partesDe(sel) : []).map(function(z, i){ var ln = lfSel && sel.linhas && lfSel.linhas[sel.linhas[i]]; return z.brinde || (ln && ln.tipo==="brinde") ? Object.assign({}, z, {brinde:true}) : z; }), temPix = partes.some(function(z){ return z.forma==="pix"; });
@@ -473,10 +475,12 @@ function AbaDirecionarReal(){
       var chv = d && d.tipo==="FORNECEDOR" ? (chavesDoDestino(s, d)[0] || null) : null, dicaX = (chv && chv.fav ? "Favorecido: "+chv.fav+". " : "")+(d && escritaDm(d) ? "Forma na DevMaster: "+escritaDm(d) : ""), faltaChv = !!d && d.tipo==="FORNECEDOR" && !/^Pontual/i.test(d.nome||"") && !chv;
       // motivo curto na linha da sugestão (01/12/2026); o texto inteiro fica no motivo e na dica ao passar o mouse
       var motCurto = function(m){ m = String(m||""); return /rotativo/i.test(m) ? "Liquidar rotativo" : /negativ/i.test(m) ? "Conta mais negativa" : m.replace(/^CNPJ \d+:\s*/, "").split(/ \(|, | · /)[0]; };
-      var sugAbas = pl.map(function(x){ var dx = destinoDe(x.destinoId), mot = x.regra===1 && !x.conta ? "Link do CNPJ "+(dx.cnpjId||"")+" · manter o CNPJ" : x.motivo; return {nome:rotuloEscolha(dx, x.conta||""), destinoId:x.destinoId, conta:x.conta||"", valor:x.valor, regra:x.regra, motivo:mot, motivoCurto:/^Link do CNPJ/.test(mot||"") ? "Manter o CNPJ do link" : motCurto(mot)}; });
+      // 02/12/2026 (Marcus): contas negativas do Pix, da mais negativa para a menos negativa (mesmo saldo do painel Contas negativas); conta que o rotativo liquida (Sicredi) mostra o saldo do rotativo
+      var negAbas = (function(){ var m = {}; negativas.forEach(function(x){ var d = cp.destinos.filter(function(z){ return z.ativo && z.cnpjId===x.bloco; })[0]; if(!d) return; var cta = contaPixDe(todasC, x.bloco, x.nome), k = d.id+"|"+cta; if(!m[k] || x.saldo<m[k].saldo) m[k] = {destinoId:d.id, conta:cta, nome:rotuloEscolha(d, cta), saldo:x.saldo}; }); return Object.keys(m).map(function(k){ return m[k]; }).sort(function(a, b){ return a.saldo-b.saldo; }); })();
+      var sugAbas = pl.map(function(x){ var dx = destinoDe(x.destinoId), mot = x.regra===1 && !x.conta ? "Link do CNPJ "+(dx.cnpjId||"")+" · manter o CNPJ" : x.motivo, ng = negAbas.filter(function(n){ return n.destinoId===x.destinoId && n.conta===(x.conta||""); })[0]; return {nome:rotuloEscolha(dx, x.conta||""), destinoId:x.destinoId, conta:x.conta||"", valor:x.valor, saldo:ng ? ng.saldo : null, regra:x.regra, motivo:mot, motivoCurto:/^Link do CNPJ/.test(mot||"") ? "Manter o CNPJ do link" : motCurto(mot)}; });
       var pagAbas = fornMesAba.map(function(x){ return {id:x.id, nome:x.nome, total:x.aPagar, pago:x.pago, falta:x.saldo, limite:x.ate ? x.ate.slice(8,10)+"/"+x.ate.slice(5,7) : "", destinoId:x.destinoId}; });
       var ctsAbas = f==="pix" ? arvoreDe("pix").reduce(function(t, g){ return /^empresa$/i.test(g.nome) ? t.concat(g.itens) : /fam[ií]lia/i.test(g.nome) ? t.concat([g]) : t; }, []) : [];
-      var base = c.edita && !trava && f==="pix" ? e("div",{title:dicaX, className:"w-full"}, e(SeletorContaAbas,{sugestoes:sugAbas, pagamentos:pagAbas, contas:ctsAbas, carregando:!s.saldosContas, fmt:BKC, texto:txt, rotulo:rotulo, onEscolher:onEscolher, vazio:!d}))
+      var base = c.edita && !trava && f==="pix" ? e("div",{title:dicaX, className:"w-full"}, e(SeletorContaAbas,{sugestoes:sugAbas, negativas:negAbas, fmtNeg:dinheiroC, pagamentos:pagAbas, contas:ctsAbas, carregando:!s.saldosContas, fmt:BKC, texto:txt, rotulo:rotulo, onEscolher:onEscolher, vazio:!d}))
         : c.edita && !trava ? e("div",{title:dicaX, className:"w-full"}, e(SeletorConta,{nos:arvoreDe(f), centro:true, larg:580, texto:txt, rotulo:rotulo, onEscolher:onEscolher, vazio:!d, compacto:true})) : e("span",{className:NOME, title:dicaX}, d ? txt : "—");
       return faltaChv ? e("div",{className:"flex w-full flex-col items-center gap-0.5"}, base, e("span",{className:"text-[11px]", style:{color:"#f5c14b"}}, "Falta a chave Pix no cadastro de "+d.nome)) : base; };
     var txtValor = function(v){ return e("div",{className:"flex justify-center"}, e("span",{className:"whitespace-nowrap text-[13px] tabular-nums"}, BKC(v))); };

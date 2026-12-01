@@ -168,6 +168,14 @@ function dpReduz(s, a){
       pC.status = "cancelado"; pC.canceladoEm = tsC; pC.canceladoPor = por; pC.motivoCancelamento = motC; delete pC.divisoes; pC.divisoes = [];
       if(refC){ pC.duplicadoDe = refC.id; if(pC.comprovante && !refC.comprovante){ refC.comprovante = pC.comprovante; refC.historico = (refC.historico||[]).concat([{ts:tsC, por:por, acao:"recebeu o comprovante do pedido cancelado "+pC.id, motivo:motC}]); pC.comprovanteMovidoPara = refC.id; } }
       return ok("Pedido cancelado. O histórico fica guardado"); }
+    // 02/12/2026 (Marcus: Alessandra voltou à fila com R$ 928,20 já direcionado): o app da representante manda o mesmo acerto mais de uma vez (pid diferente, mesmo kit e valor, em poucos minutos).
+    // Pedido na fila igual a um já direcionado vira "cancelado" com histórico (nunca apaga, nunca dá baixa, não mexe no caixa) e o comprovante passa para o direcionado.
+    case "dup_fila": { var dups = duplicadosNaFila(dp), tsD = Date.now(); if(!dups.length) return ok();
+      dups.forEach(function(d){ var pD = pix(d.id), refD = pix(d.mantido); if(!pD || !refD) return;
+        pD.historico = (pD.historico||[]).concat([{ts:tsD, por:"Sistema", acao:"cancelou", motivo:"Pedido repetido (mesmo kit, valor e minuto de um já direcionado)", mantido:refD.id}]);
+        pD.status = "cancelado"; pD.canceladoEm = tsD; pD.canceladoPor = "Sistema"; pD.motivoCancelamento = "Pedido repetido"; pD.divisoes = []; pD.duplicadoDe = refD.id;
+        if(pD.comprovante && !refD.comprovante){ refD.comprovante = pD.comprovante; refD.historico = (refD.historico||[]).concat([{ts:tsD, por:"Sistema", acao:"recebeu o comprovante do pedido cancelado "+pD.id, motivo:"Pedido repetido"}]); pD.comprovanteMovidoPara = refD.id; } });
+      return ok(); }
     case "reabre": { var p3 = pix(a.id); if(!p3) return recusa("Pix não encontrado."); p3.status = "fila"; delete p3.confirmadoPor; delete p3.confirmadoEm; return ok("Pix voltou para a fila"); }
     case "regra": { var r = dp.regras.find(function(x){ return x.id===a.id; }); if(!r) return recusa("Regra não encontrada."); Object.assign(r, a.patch); return ok(); }
     case "fixa": { dp.contasRep = dp.contasRep || {}; dp.contasRepExtra = dp.contasRepExtra || {}; if(a.destinoId){ dp.contasRep[a.rep] = a.destinoId; dp.contasRepExtra[a.rep] = Object.assign({}, dp.contasRepExtra[a.rep] || {}, {conta:a.conta || ""}); } else { delete dp.contasRep[a.rep]; delete dp.contasRepExtra[a.rep]; } return ok(a.destinoId ? "Conta fixa de "+a.rep+" salva" : "Conta fixa de "+a.rep+" solta"); }
@@ -181,6 +189,15 @@ function dpReduz(s, a){
     // a forma do brinde escolhida no Direcionar continua quando o Atendimento reenvia (19/11/2026)
     case "int_pedir": { var idI = a.idPedido || "PI"+a.internoId, pI = pix(idI);
       if(pI && pI.status==="cancelado") return ok();   // 01/12/2026: pedido cancelado com histórico não volta para a fila quando o atendimento sincroniza de novo
+      // 02/12/2026 (Marcus: Bárbara voltou para a fila depois de direcionada): reenviar o acerto NUNCA apaga um direcionamento. O que já está direcionado fica como está;
+      // só o que é novo (linha que o pedido direcionado não cobre, ex.: a diferença do brinde acrescentada depois) vira um pedido pendente à parte.
+      if(pI && pI.status==="direcionado"){
+        var cobertas = Array.isArray(pI.linhas) ? pI.linhas : null, novas = (a.abertas||[]).filter(function(l){ return !cobertas || cobertas.indexOf(l.linha)<0; });
+        if(!novas.length || !cobertas) return ok();
+        var idN = idI+"~2", pN = pix(idN); if(pN && pN.status!=="fila") return ok();
+        var valN = r2(novas.reduce(function(t, l){ return t+l.valor; }, 0));
+        var novoN = {id:idN, origem:"interno", internoId:a.internoId, atendente:a.atendente||"", quem:a.nome||"", vendas:a.vendas||0, aPagar:a.aPagar||valN, pagos:a.pagos||[], valor:valN, partes:novas.map(function(l){ return l.brinde ? {forma:l.forma||"pix", valor:l.valor, brinde:true} : {forma:l.forma, valor:l.valor}; }), linhas:novas.map(function(l){ return l.linha; }), obs:"", recebidoEm:pN ? pN.recebidoEm : Date.now(), status:"fila", divisoes:[], forma:novas[0].forma};
+        dp.pix = pN ? dp.pix.map(function(x){ return x.id===idN ? novoN : x; }) : dp.pix.concat([novoN]); return ok(); }
       if(!(a.abertas||[]).length){ if(pI && pI.status==="fila") dp.pix = dp.pix.filter(function(x){ return x.id!==idI; }); return ok(); }
       var valI = r2(a.abertas.reduce(function(t, l){ return t+l.valor; }, 0));
       var novoI = {id:idI, origem:"interno", internoId:a.internoId, atendente:a.atendente||"", quem:a.nome||"", vendas:a.vendas||0, aPagar:a.aPagar||valI, pagos:a.pagos||[], valor:valI,
@@ -199,6 +216,16 @@ function dpReduz(s, a){
   }
   return recusa("Ação desconhecida.");
 }
+// pedidos de representante na fila que repetem um já direcionado (mesmo kit, representante, forma e valor, recebidos em até 10 minutos um do outro); devolve [{id, mantido}]
+function duplicadosNaFila(dp){
+  var pix = (dp && dp.pix) || [], out = [];
+  pix.forEach(function(x){
+    if(x.status!=="fila" || x.origem!=="rep" || !x.kitId || (x.divisoes||[]).length) return;
+    var ref = pix.filter(function(y){ return y.id!==x.id && y.origem==="rep" && y.status==="direcionado" && y.kitId===x.kitId && String(y.repOrigem||"")===String(x.repOrigem||"") && (y.forma||"pix")===(x.forma||"pix") && Math.abs((y.valor||0)-(x.valor||0))<0.005 && Math.abs((y.recebidoEm||0)-(x.recebidoEm||0))<=10*60000; })[0];
+    if(ref) out.push({id:x.id, mantido:ref.id});
+  });
+  return out;
+}
 // Pix a partir deste valor é "fora do normal": não usa a conta fixa e sobe para a fila do Direcionar (Marcus, 12/11/2026: R$ 3.000,00; antes R$ 7.000,00).
 var LIMITE_ALTO_PADRAO = 3000;
-export {LIMITE_ALTO_PADRAO,  REGRAS0, dpDemo, dpReduz, sugerir, dpAplicarMaquininhas };
+export {LIMITE_ALTO_PADRAO, duplicadosNaFila,  REGRAS0, dpDemo, dpReduz, sugerir, dpAplicarMaquininhas };
