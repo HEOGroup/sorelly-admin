@@ -11,7 +11,9 @@ var semAc = function(x){ return String(x||"").normalize("NFD").replace(/[̀-ͯ]/
 // destino do cadastro (Controle de pagamentos › Destinos) que abre o rótulo "Destino · conta": vale o nome mais longo que casa
 function destinoDoRotulo(s, rotulo){
   var r = semAc(rotulo), alvo = null;
-  ((s && s.cp && s.cp.destinos) || []).forEach(function(x){ var n = semAc(x.nome); if(n && (r===n || r.indexOf(n+" · ")===0 || r.indexOf(" · "+n)>=0) && (!alvo || n.length>semAc(alvo.nome).length)) alvo = x; });
+  // 01/12/2026: dois destinos com o mesmo nome (ex.: Madalosso Fornecedor inativo e Madalosso Prestador ativo, com numerário): vale o nome mais longo; no empate, o ATIVO e, depois, o que tem numerário. Antes valia o primeiro da lista e o numerário saía vazio.
+  var pts = function(x){ return (x.ativo===false ? 0 : 2)+(x.numerario || x.numerarioNome ? 1 : 0); };
+  ((s && s.cp && s.cp.destinos) || []).forEach(function(x){ var n = semAc(x.nome); if(n && (r===n || r.indexOf(n+" · ")===0 || r.indexOf(" · "+n)>=0)){ var m = alvo ? semAc(alvo.nome).length : -1; if(!alvo || n.length>m || (n.length===m && pts(x)>pts(alvo))) alvo = x; } });
   return alvo;
 }
 

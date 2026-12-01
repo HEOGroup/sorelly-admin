@@ -1095,16 +1095,28 @@ function reducer(s, a){
         var atual = r.recebimento || {};
         var novo = Object.assign({}, atual, a.patch||{});
         if(a.patch && a.patch.ok===true && !atual.ok) novo.em = new Date(agora).toISOString();
-        if(a.patch && a.patch.ok===false){ novo.em = null; novo.bip = null; }
+        if(a.patch && a.patch.ok===false){ novo.em = null; }   // 01/12/2026 (Marcus): as 3 etapas do Controle do atendimento são independentes; desfazer a conferência não apaga a bipagem
         return Object.assign({}, r, {recebimento:novo});
       })}, null));   // sem aviso ao terminar a conferência (Marcus, 27/11/2026)
     }
     // Retorno bipado: quem bipa (marcado no Configurador geral) dá o OK em cada acerto que o agendamento já recebeu. a.desfazer tira o OK.
+    // 01/12/2026 (Marcus): a bipagem não exige mais a conferência pronta (etapas independentes) e um 2º clique não troca quem bipou nem a hora.
     case "RETORNO_BIPAR": {
       return aplicaFila(com(s, {acertosConsignado:(s.acertosConsignado||[]).map(function(r){
-        if(r.id!==a.id || !r.recebimento || !r.recebimento.ok) return r;
-        return Object.assign({}, r, {recebimento:Object.assign({}, r.recebimento, {bip:a.desfazer ? null : {por:a.por, porId:a.porId||null, ts:agora}})});
+        if(r.id!==a.id) return r;
+        var rcB = r.recebimento || {};
+        if(!a.desfazer && rcB.bip) return r;
+        return Object.assign({}, r, {recebimento:Object.assign({}, rcB, {bip:a.desfazer ? null : {por:a.por, porId:a.porId||null, ts:agora}})});
       })}, a.desfazer ? null : "Retorno bipado por "+a.por));
+    }
+    // Faturamento do atendimento (Controle do atendimento, 01/12/2026): só registra quem faturou e quando (recebimento.fat). Não mexe em valores, comissão nem conciliação do financeiro. Um 2º clique não troca o registro.
+    case "RETORNO_FATURAR": {
+      return com(s, {acertosConsignado:(s.acertosConsignado||[]).map(function(r){
+        if(r.id!==a.id) return r;
+        var rcF = r.recebimento || {};
+        if(!a.desfazer && rcF.fat) return r;
+        return Object.assign({}, r, {recebimento:Object.assign({}, rcF, {fat:a.desfazer ? null : {por:a.por, porId:a.porId||null, ts:new Date(agora).toISOString()}})});
+      })}, a.desfazer ? null : "Faturamento registrado por "+a.por);
     }
     // Diferenças do retorno (Marcus, 26/11/2026): a bipadora registra no card o que achou de diferente (peça, valor, brinde, rifa...). Fica em recebimento.dif; sem regra por enquanto, só registro.
     case "RETORNO_DIF": {

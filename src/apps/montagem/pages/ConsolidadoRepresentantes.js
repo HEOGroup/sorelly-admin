@@ -12,12 +12,12 @@ import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { analisar, comisEfetiva, devidoDe, itensComissao, pagoDe, prazoPendente, statusDe, taxaDe } from "@/apps/montagem/domain/comissoes";
 import { conferirBrindes } from "@/apps/montagem/domain/consignado";
 import { GRUPOS_CONTA, grupoDaConta } from "@/apps/montagem/domain/contas-grupos";
-import { AGENDAMENTO, BIPADORAS, BIPA_RETORNO_PADRAO, FINANCEIRO, SUPERVISORA, nomeDe, papelDe, podeAgendar, podeBipRetorno, veTotais } from "@/apps/montagem/domain/equipe";
+import { AGENDAMENTO, BIPADORAS, BIPA_RETORNO_PADRAO, FINANCEIRO, SUPERVISORA, nomeDe, papelDe, podeAgendar, podeBipRetorno, podeFinanceiro, veTotais } from "@/apps/montagem/domain/equipe";
 import { corDaFila, podeBiparRetorno, qtdFila } from "@/apps/montagem/domain/retornos";
 import { BKC as BK, isoDia } from "@/apps/montagem/lib/format";
 import { buscarAnexo } from "@/apps/montagem/lib/anexo";
 import { pedeConta, pedidoDe } from "@/apps/montagem/domain/pagamento-rep";
-import { condsParaBuscar, pecasRetornadasDoAcerto, pecasVendidasDoAcerto } from "@/apps/montagem/domain/pecas-vendidas";
+import { acertoPorPeca, condsParaBuscar, pecasRetornadasDoAcerto, pecasVendidasDoAcerto } from "@/apps/montagem/domain/pecas-vendidas";
 import { dadosDaConta } from "@/apps/montagem/lib/chave-da-parte";
 import { nomePropio } from "@/apps/montagem/lib/nome-conta";
 import { use } from "@/apps/montagem/state/context";
@@ -84,7 +84,7 @@ function Relogio(p){
 
 // Etapa atual do atendimento, só com registros reais (Marcus, 27/11/2026): conferência (recebimento), bipagem (retorno) e faturamento (conciliação). "Com a representante" e "Em bipagem" ainda não têm registro próprio.
 function etapaDe(l){
-  var rec = l.rec, fat = (l.r.fin && l.r.fin.k) || (l.an && l.an.linhas && l.an.linhas.some(function(x){ return x.fin; }));
+  var rec = l.rec, fat = rec.fat || (l.r.fin && l.r.fin.k) || (l.an && l.an.linhas && l.an.linhas.some(function(x){ return x.fin; }));
   if(fat) return {txt:"Faturado", cor:"text-success", dica:"Faturado: conciliação lançada. Clique para abrir a ficha."};
   if(rec.bip) return {txt:"Aguardando faturamento", cor:"text-success", dica:"Bipado por "+nome(rec.bip.por)+". Clique para abrir a ficha."};
   if(rec.ok) return {txt:"Aguardando bipagem", cor:"text-info", dica:"Conferido: falta bipar. Clique para abrir a ficha."};
@@ -130,7 +130,7 @@ function MenuSel(p){
     e("button",{type:"button", "aria-label":p.label, "aria-expanded":!!pos, onClick:abre, className:p.className+" flex items-center justify-between gap-1 text-left"}, e("span",{className:"whitespace-nowrap"}, atual ? atual[1] : p.vazio || ""), e("span",{"aria-hidden":"true", className:"shrink-0 text-[10px] leading-none text-info"}, "▼")),
     pos && e("div",{role:"listbox", style:{position:"fixed", left:pos.left, width:pos.width, maxHeight:pos.maxH, top:pos.top==null ? undefined : pos.top, bottom:pos.bottom==null ? undefined : pos.bottom}, className:"z-[200] overflow-y-auto rounded border border-white/40 bg-[#1f3358] text-left text-[11px] shadow-lg"},
       p.opcoes.map(function(o, i){
-        if(o[0]==="#") return e("div",{key:"g"+i, className:"border-y border-white/30 bg-white/10 px-2 py-0.5 text-left text-[10px] font-bold first:border-t-0"}, o[1]);
+        if(o[0]==="#") return e("div",{key:"g"+i, className:"border-y border-white/[.18] bg-white/10 px-2 py-0.5 text-left text-[10px] font-bold first:border-t-0"}, o[1]);
         return e("button",{key:o[0]+i, type:"button", role:"option", "aria-selected":o[0]===p.value, onClick:function(){ p.onChange(o[0]); setPos(null); }, className:"block min-h-5 w-full border-b border-white/10 px-2 py-0.5 text-left hover:bg-white/20"+(o[0]===p.value ? " font-bold text-info" : "")}, o[1]); })));
 }
 
@@ -150,12 +150,12 @@ function Diferencas(p){
     e(Par,{t:"Registradas", v:lista.length ? String(lista.length) : "Nenhuma", cor:lista.length ? "text-destructive" : ""}),
     e(Par,{t:"Bipou na saída", v:bipou}),
     lista.map(function(x){ var cor = x.dir==="mais" ? "text-success" : x.dir==="menos" ? "text-destructive" : "";
-      return e("div",{key:x.id, title:(x.obs ? x.obs+" · " : "")+"Registrado por "+(x.por || "—")+" em "+new Date(x.em).toLocaleString("pt-BR"), className:"grid min-h-6 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_1.5rem] items-center gap-2 break-words border-b border-white/30 px-2 text-center text-[11px]"},
+      return e("div",{key:x.id, title:(x.obs ? x.obs+" · " : "")+"Registrado por "+(x.por || "—")+" em "+new Date(x.em).toLocaleString("pt-BR"), className:"grid min-h-6 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_1.5rem] items-center gap-2 break-words border-b border-white/[.18] px-2 text-center text-[11px]"},
         e("span",{className:"font-semibold"}, x.tipo+(x.cod ? " · "+x.cod : "")),
         e("span",{className:"tabular-nums"}, e("b",{className:cor}, x.valor>0 ? (x.dir==="menos" ? "−" : "+")+BK(x.valor)+" · " : ""), x.origem+(x.obs ? " · "+x.obs : "")),
         p.podeBip ? e("button",{type:"button", onClick:function(){ p.onDifTira(x.id); }, "aria-label":"Tirar a diferença "+x.tipo, title:"Tirar", className:"mx-auto grid size-5 place-items-center rounded hover:bg-white/20"}, "×") : e("span",null)); }),
     p.podeBip && campo("Tipo", e(MenuSel,{value:f.tipo, label:"Tipo da diferença", vazio:"Escolha o tipo", className:CAMPO_E, onChange:function(v){ set("tipo", v); }, opcoes:[["", "Escolha o tipo"]].concat(TIPOS_DIF.reduce(function(o, g){ return o.concat([["#", g[0]]], g[2].map(function(t){ return [t, t]; })); }, []))})),
-    p.podeBip && e("div",{className:"flex items-center border-b border-white/30 px-2 py-1"}, e("textarea",{value:f.obs, rows:2, placeholder:"Observação", "aria-label":"Observação", className:CAMPO_E.replace("h-[22px]","min-h-9 !h-auto resize-none py-1")+" w-full", onChange:function(ev){ set("obs", ev.target.value); }})),
+    p.podeBip && e("div",{className:"flex items-center border-b border-white/[.18] px-2 py-1"}, e("textarea",{value:f.obs, rows:1, placeholder:"Observação", "aria-label":"Observação", className:CAMPO_E.replace("h-[22px]","min-h-7 !h-auto resize-none py-0.5")+" w-full", onChange:function(ev){ set("obs", ev.target.value); }})),
     p.podeBip && f.tipo && campo("Código da peça", e("input",{value:f.cod, placeholder:"Ex.: CL2419", "aria-label":"Código da peça", className:CAMPO, onChange:function(ev){ set("cod", ev.target.value); }})),
     p.podeBip && f.tipo && campo("Valor", e("div",{className:"grid w-full grid-cols-[6rem_1fr] gap-1"},
       e(MenuSel,{value:f.dir || DIRS_DIF[0][0], label:"Direção do valor", className:CAMPO_E, onChange:function(v){ set("dir", v); }, opcoes:DIRS_DIF}),
@@ -172,20 +172,21 @@ var corTxt = function(c){ return function(){ return c; }; };
 // Regras: (1) toda linha tem a mesma altura (min-h-6, que a FICHA_FINA transforma em 20 px) e uma borda de baixo de 1 px; (2) NADA quebra de linha dentro da célula;
 // (3) a barra azul do título não tem borda de cima: a borda de baixo da linha anterior já é a linha, e assim as linhas horizontais caem na mesma altura nas colunas vizinhas;
 // (4) botão e campo ficam em células sem folga vertical, para a linha não passar de 20 px.
-var LINHA = "min-h-6 border-b border-white/30 text-center text-[11px]";                                     // altura e borda de toda linha
-var CEL = "flex items-center justify-center whitespace-nowrap px-2";                                         // célula: uma linha só, centralizada
+var LINHA = "min-h-6 border-b border-white/[.18] text-center text-[11px]";                                     // altura e borda de toda linha
+var CEL = "flex items-center justify-center whitespace-nowrap px-[6px] py-[var(--py,2px)]";                                         // célula: uma linha só, centralizada
 var CAB = "bg-[#1f3358] font-bold";                                                                          // cabeçalho de tabela
-var PAR = "grid grid-cols-[minmax(min-content,1fr)_var(--vcol,60%)] items-stretch "+LINHA;                    // linha nome | valor (a 2ª coluna é --vcol; sem ela, 60%)
-var PAR_ROT = CEL+" border-r border-white/30";                                                               // célula do nome (linha vertical à direita)
+var PAR = "grid grid-cols-[minmax(min-content,1fr)_var(--vcol,60%)] items-stretch "+LINHA+" bg-[#202B3A]";                    // linha nome | valor (a 2ª coluna é --vcol; sem ela, 60%)
+var PAR_ROT = CEL+" border-r border-white/[.18]";                                                               // célula do nome (linha vertical à direita)
 var PAR_VAL = CEL;                                                                                           // célula do valor
-var LIN = "flex items-center justify-center gap-2 px-2 "+LINHA;                                              // linha inteira com um texto ou um botão
-var MSG = "flex items-center justify-center px-2 py-px "+LINHA;                                              // mensagem de uma linha (texto livre pode quebrar)
+var LIN = "flex items-center justify-center gap-2 px-[6px] bg-[#202B3A] "+LINHA;                                              // linha inteira com um texto ou um botão
+var MSG = "flex items-center justify-center px-[6px] py-px bg-[#202B3A] "+LINHA;                                              // mensagem de uma linha (texto livre pode quebrar)
 var SUB = "flex items-center justify-center bg-[#19263d] font-bold "+LINHA;                                  // sub-barra dentro de um bloco
 // Coluna 1: as três últimas colunas do pagamento (DevMaster, Valor, Comprovante) e a coluna do valor das linhas Par têm a MESMA largura (22 rem; o nome da DevMaster mais comprido, "Pix - Santander - Anamaria", pede 9,5 rem): a linha vertical do meio é uma só, do topo ao fim.
 var VCOL = "[--c-dm:9.5rem] [--c-vl:6rem] [--c-cp:7.5rem] [--vcol:23rem]";
-var COLS_PAG = "minmax(min-content,1fr) 6rem 4.5rem 5.5rem";   // 30/11/2026: coluna de 25%; Conta | DevMaster | Valor | Comprovante
+var COLS_PAG = "minmax(min-content,24fr) minmax(min-content,23fr) minmax(min-content,24fr) minmax(min-content,29fr)";
+var COLS_CT = "minmax(min-content,20fr) minmax(min-content,24fr) minmax(min-content,18fr) minmax(min-content,20fr) minmax(min-content,18fr)";   // Etapa | Status | Responsável | Data/hora (Controle do atendimento)   // 30/11/2026: coluna de 25%; Conta | DevMaster | Valor | Comprovante
 var COLS_BRINDE = "4rem minmax(4.4rem,1fr) 3.4rem 5.4rem";   // Conferência | Código da peça | Origem | Valor. CAUSA das linhas quebradas: cabeçalho, corpo, área vazia e rodapé são grades separadas e "minmax(min-content,1fr)" dava larguras diferentes em cada uma; agora só medidas que não dependem do conteúdo, então as 4 grades têm as mesmas colunas (e o rodapé "Sem diferença" cabe)
-var COLS_COND = "minmax(min-content,1fr) 6rem 11rem";                                                       // Número | Qtd. de peças | Conferência (condicionais)
+var COLS_COND = "minmax(min-content,35fr) minmax(min-content,20fr) minmax(min-content,45fr)";                                                       // Número | Qtd. de peças | Conferência (condicionais)
 var COLS_CONF = "4.75rem minmax(min-content,1fr)";                                                           // Conferência | Código da peça (peças do próximo mês)
 // abre o comprovante do pagamento (data URL ou chave de anexo) em outra aba
 // mostra o comprovante NA TELA (imagem ou PDF), sem baixar nem abrir outra aba (Marcus, 27/11/2026)
@@ -203,12 +204,34 @@ function abreComp(u){ var c = typeof u==="string" && u.indexOf("an_")===0 ? busc
 // tabela da ficha: cabeçalho + linhas; as colunas vêm em "cols" (modelo CSS) e todas as células seguem o mesmo padrão (altura, borda, uma linha só). A última coluna não tem linha vertical.
 function GradeFicha(p){
   var n = p.cab.length, k = 0;
-  var cel = function(c, j, cab){ return e("div",{key:k++, className:(p.junto ? CEL.replace("px-2", "px-1") : CEL)+" min-h-6 border-b border-white/30 text-center text-[11px]"+(j<n-1 ? " border-r" : "")+(cab ? " "+CAB : "")}, c); };
+  var cel = function(c, j, cab, alt, ult){ return e("div",{key:k++, className:(p.apert ? CEL.replace("px-[6px]", "px-[2px]") : p.junto ? CEL.replace("px-[6px]", "px-1") : CEL)+(cab ? " min-h-[26px]" : " min-h-6")+(ult && p.semFim ? "" : " border-b border-white/[.18]")+" text-center text-[11px]"+(j<n-1 ? " border-r" : "")+(cab ? " bg-[#34445B] font-medium sticky top-0 z-[1]" : alt ? " bg-[#293749]" : " bg-[#202B3A]")}, c); };
   return e("div",{className:"grid", style:{gridTemplateColumns:p.cols}},
     p.cab.map(function(h, j){ return cel(h, j, true); }),
-    p.linhas.map(function(ln){ return ln.map(function(c, j){ return cel(c, j, false); }); }));
+    p.linhas.map(function(ln, ri){ return ln.map(function(c, j){ return cel(c, j, false, ri%2===1, ri===p.linhas.length-1); }); }));
+}
+function GradeRodape(p){   // linha de totais com as mesmas colunas (cols) da GradeFicha: divisórias alinhadas, borda inferior fechada e fundo próprio
+  return e("div",{className:"grid border-b border-white/[.18]", style:{gridTemplateColumns:p.cols}}, p.cels.map(function(c, j){ return e("div",{key:j, className:CEL+" min-h-6 bg-[#34445B] text-center text-[11px] font-semibold"+(j<p.cels.length-1 ? " border-r border-white/[.18]" : "")}, c); }));
+}
+function Rodape(p){ return e("div",{className:"shrink-0 border-t border-white/[.38]"}, p.children); }   // rodapé de totais das abas de peças: separado da área rolável, com a borda de cima própria (01/12/2026)
+var ROL = "min-h-0 flex-1 overflow-y-auto [scrollbar-width:none]";   // área rolável das listas de peças: ocupa a altura que sobra entre as abas e o rodapé (a coluna da direita tem altura fixa)
+var ABA = "flex min-h-0 flex-1 flex-col";   // raiz do conteúdo de cada aba: lista (ROL) em cima, rodapé fixo (Rodape) embaixo
+var VAZIO = function(txt){ return e("div",{className:"min-h-0 flex-1"}, e("div",{className:MSG}, txt)); };
+// PÁGINA PRINCIPAL NA MESMA PALETA DA FICHA (Marcus, 01/12/2026): cabeçalho #34445B, linhas #202B3A e #293749, total #374A60 com texto dourado claro, dados 11 px peso 400 (negrito só no total e no que importa), linha de dia compacta.
+var TAB_PAL = " [&_table_th]:!font-medium [&_table_th]:!text-[11px] [&_table_th]:!h-6 [&_table_td]:!text-[11px] [&_table_td]:!h-[23px] [&_tbody_td]:!font-normal [&_tbody_td_*]:!font-normal [&_tfoot_td]:!text-[11px] [&_tfoot_td]:!h-6 [&_tbody_tr:nth-child(n)_td[colspan]]:!font-medium [&_tbody_tr:nth-child(n)_td[colspan]]:!h-[22px] [&_tbody_tr:nth-child(n)_td[colspan]]:!text-[11px]";
+// topo fixo: a caixa da tabela ocupa só a altura que sobra até o fim da janela e rola por dentro (o cabeçalho e o total ficam parados; a página não rola)
+function refAj(){
+  return function(el){
+    if(!el) return;
+    var ajusta = function(){ var sc = el.querySelector(".overflow-x-auto"); if(!sc) return; var top = sc.getBoundingClientRect().top; sc.style.maxHeight = Math.max(140, Math.floor(window.innerHeight-top-10))+"px"; };
+    ajusta(); setTimeout(ajusta, 150);
+    if(!el.__aj){ el.__aj = ajusta; window.addEventListener("resize", function(){ if(el.__aj) el.__aj(); }); } else el.__aj = ajusta;
+  };
 }
 function Par(p){ var g = p.grande ? " [&&]:!text-[12px]" : ""; return e("div",{className:PAR+g}, e("span",{className:PAR_ROT}, p.t), e("b",{className:"tabular-nums "+PAR_VAL+(p.grande ? " whitespace-nowrap" : "")+" "+(p.cor||"")}, p.v)); }   // padrao-ok: grande = nomes em 14 px (Marcus 26/11/2026); nome de pessoa nunca quebra a linha
+// LINHAS DA FICHA V12 (Marcus, 01/12/2026): cadastral = fundo #303D4D, rótulo 36% e valor 64% à esquerda; financeira = rótulo à esquerda e valor à direita (tabular).
+function ParCad(p){ return e("div",{className:"grid grid-cols-[40%_60%] items-stretch min-h-6 border-b border-white/[.18] bg-[#303D4D] text-[11px]"}, e("span",{className:"flex items-center justify-start border-r border-white/[.18] px-2 py-[var(--py,3px)] text-left text-[#B9C6D6]"}, p.t), e("span",{className:"flex items-center justify-start break-words px-2 py-[var(--py,3px)] text-left text-[#F0E9D9]"}, p.cor ? e("span",{className:p.cor}, p.v) : p.v)); }
+function ParFin(p){ return e("div",{title:p.title, className:"grid grid-cols-[minmax(0,1fr)_minmax(7rem,auto)] items-stretch min-h-6 border-b border-white/[.18] text-[11px] "+(p.fundo||"bg-[#202B3A]")}, e("span",{className:"flex items-center justify-start px-2 py-[var(--py,3px)] text-left"}, p.t), e("b",{className:"flex items-center justify-end whitespace-nowrap px-2 py-[var(--py,3px)] text-right tabular-nums "+(p.cor||"")}, p.v)); }
+var CACHE_QTD = {};   // número da condicional → quantidade de peças (DevMaster), guardada para não buscar de novo ao abrir outra ficha
 function FichaConferencia(p){
   var l = p.l, r = l.r, rec = l.rec, nums = numsCond(l), ce = condEstado(l), agenda = p.agenda, vc = p.vc;
   var vs = useState(""), v = vs[0], setV = vs[1], as = useState(false), abre = as[0], setAbre = as[1];
@@ -219,25 +242,47 @@ function FichaConferencia(p){
   var adiciona = function(){ var n = v.trim(); setV(""); setAbre(false); if(!n || nums.indexOf(n)>=0) return; grava(nums.concat([n]), assAtual()); };
   var define = function(n, val){ var o = assAtual(); if(val==="") delete o[n]; else o[n] = val==="sim"; grava(nums, o); };
   var tira = function(n){ var o = assAtual(); delete o[n]; grava(nums.filter(function(x){ return x!==n; }), o); };
-  var pecasDe = function(n){ var x = (r.condicionaisPecas||[]).filter(function(y){ return y.numero===n; })[0]; return x ? x.pecas : 0; };
+  // QTD. DE PEÇAS DAS CONDICIONAIS (01/12/2026, Marcus): vem sozinha da DevMaster (dmafi › afi_qtditens, total de peças enviadas), em lote, só leitura. Falha ou número que a DevMaster não achou = "—", nunca zero.
+  var qs = useState(0), qv = qs[0], setQv = qs[1], chaveQtd = nums.filter(function(n){ return /^\d{1,10}$/.test(n); }).join(",");
+  useEffect(function(){
+    if(!chaveQtd) return; var vivo = true, lista = chaveQtd.split(","), falta = lista.filter(function(n){ return CACHE_QTD[n]==null; });
+    if(!falta.length || !apiAtiva()){ setQv(function(x){ return x+1; }); return; }
+    chamar("GET", "/consolidado/qtd-condicionais?conds="+falta.join(",")).then(function(x){ Object.keys((x && x.conds) || {}).forEach(function(n){ CACHE_QTD[n] = x.conds[n].qtd; }); if(vivo) setQv(function(y){ return y+1; }); }).catch(function(){});
+    return function(){ vivo = false; };
+  }, [chaveQtd]);   // eslint-disable-line react-hooks/exhaustive-deps
+  var pecasDe = function(n){ return CACHE_QTD[n]!=null ? CACHE_QTD[n] : (((r.condicionaisPecas||[]).filter(function(y){ return y.numero===n; })[0] || {}).pecas || 0); };
   var multa = vc ? partesMulta(r, l.ac ? ((r.descontoRemarcacao||{}).comissaoPct||0)+(r.atrasoPct||0) : 0, l.falta) : [];
   var kitA = kitDe(p.kits, r), montouKit = kitA && kitA.montId!=null ? nomeDe(kitA.montId) : "Sem registro";
   // COLUNA 1 (Marcus, 26/11/2026): botão da conferência no topo; Informações (revendedora, representante, montagem, status, datas); Acerto (venda, comissão, valor do acerto); Pagamento
   var recebidoTxt = rec.fimTs ? hmd(rec.fimTs)+" "+hm(rec.fimTs) : "Ainda não recebido";
-  var colA = e("div",{key:"a", className:"flex flex-col"},
-    e(Bloco,{t:"Informações"},
-      e(Par,{t:"Revendedora", v:nome(r.rev), grande:true}), e(Par,{t:"Representante", v:nome(r.rep)||"—", grande:true}), e(Par,{t:"Montou o kit", v:montouKit}),
-      e(Par,{t:"Status do atendimento", v:l.status, cor:corStatus(l.status)}), e(Par,{t:"Data da venda", v:fmtData(r.data)+(r.hora ? " "+r.hora : "")}), e(Par,{t:"Recebido na empresa", v:recebidoTxt, cor:rec.fimTs ? "" : "text-white"})),
-    vc && l.ac && e(Bloco,{t:"Acerto"},
-      e(Par,{t:"Valor de venda", v:BK(r.vendaLiquida||0)}), e(Par,{t:"Comissão", v:r.comissaoPct+"%"}), e(Par,{t:"Valor do acerto", v:BK(r.valorAcerto||0), cor:"font-semibold"})));
+  // INFORMAÇÕES DO ATENDIMENTO (V12, 01/12/2026): tabela cadastral, na ordem Revendedora, Representante, Atendimento, Data da venda, Montou o kit, Recebimento na empresa
+  var Indis = e("span",{className:"text-[#AAB6C7]"}, "Indisponível"), Nada = e("span",{className:"text-[#AAB6C7]"}, "—");
+  var colInf = e(Bloco,{key:"inf", t:"Informações do atendimento", cresce:true},
+      e(ParCad,{t:"Revendedora", v:nome(r.rev)}), e(ParCad,{t:"Representante", v:nome(r.rep)||"—"}), e(ParCad,{t:"Atendimento", v:l.status, cor:corStatus(l.status)}),
+      e(ParCad,{t:"Data da venda", v:fmtData(r.data)+(r.hora ? " "+r.hora : "")}), e(ParCad,{t:"Montou o kit", v:montouKit}), e(ParCad,{t:"Recebimento na empresa", v:recebidoTxt}));
+  // COMPOSIÇÃO DO ACERTO (Marcus, 01/12/2026): mesma ordem e mesmos nomes do bloco de fechamento da Calculadora de Acertos (mobile/representante.js): vendido, trocas, garantia, venda líquida, comissão, valor do acerto, cobranças uma a uma e total. Só lê o registro gravado; nada é recalculado.
+  var matV = (r.memoria||{}).materiais!=null ? (r.memoria||{}).materiais : (r.materiais||0), kitApV = (r.kitApoio && r.kitApoio.valor) || 0, totalRegistro = r.totalAPagar!=null ? r.totalAPagar : l.devido;
+  var cobLinhas = [["Materiais de apoio e bolsinhas", matV], ["Kit de apoio", kitApV], ["Tags danificadas", r.tagsValor||0], ["Multas e taxas", r.multas||0], ["Excedente de brinde", r.excedenteBrinde||0]].filter(function(x){ return x[1]>0.009; });
+  var outras = r2(totalRegistro-(r.valorAcerto||0)-cobLinhas.reduce(function(s, x){ return s+x[1]; }, 0)), saldoC = r2(totalRegistro-l.pago);
+  var acL = [];
+  if(r.vendaBruta!=null) acL.push(e(ParFin,{key:"a1", t:"Valor vendido", v:BK(r.vendaBruta)}));
+  if((r.trocasAjuste||0)!==0) acL.push(e(ParFin,{key:"a2", t:"Trocas", v:(r.trocasAjuste>0 ? "+ " : "− ")+BK(Math.abs(r.trocasAjuste))}));
+  if((r.garantia||0)>0) acL.push(e(ParFin,{key:"a3", t:"Crédito de garantia", v:"− "+BK(r.garantia), cor:"text-success"}));
+  acL.push(e(ParFin,{key:"a4", t:"Venda líquida", v:BK(r.vendaLiquida||0), cor:"font-semibold"}));
+  acL.push(e(ParFin,{key:"a5", t:"Comissão · "+(r.comissaoPct||0)+"%", v:r.comissao!=null ? "− "+BK(r.comissao) : Indis}));
+  acL.push(e(ParFin,{key:"a6", t:"Valor do acerto", v:BK(r.valorAcerto||0)}));
+  cobLinhas.forEach(function(x, i){ acL.push(e(ParFin,{key:"cb"+i, t:x[0], v:"+ "+BK(x[1]), cor:x[0]==="Excedente de brinde" || x[0]==="Multas e taxas" ? "text-destructive" : ""})); });
+  if(Math.abs(outras)>0.009) acL.push(e(ParFin,{key:"a7", t:"Outras cobranças", v:(outras>0 ? "+ " : "− ")+BK(Math.abs(outras))}));
+  acL.push(e(ParFin,{key:"a8", t:"Total final do acerto", v:BK(totalRegistro), fundo:"bg-[#374A60] text-[#F0DFB7]", cor:"font-semibold"}));
+  var blocoAcerto = vc && l.ac && e(Bloco,{key:"ace", t:"Composição do acerto", cresce:true}, acL);
   var motivos = (r.remarcacoes||[]).map(function(x){ return x.motivo; }).filter(Boolean);
-  var blocoMulta = vc && l.ac && e(Bloco,{key:"mu", t:"Multas, atrasos e remarcações"},
-    multa.length>0 ? multa.map(function(m, i){ return e("div",{key:i, title:m.d, className:PAR}, e("span",{className:PAR_ROT}, m.l), e("b",{className:"tabular-nums "+PAR_VAL+" "+m.c}, m.v)); }) : e("div",{className:MSG}, "Sem multa, atraso ou remarcação."),
+  var blocoMulta = vc && l.ac && e(Bloco,{key:"mu", t:"Multas, atrasos e remarcações", cresce:true},
+    multa.length>0 ? multa.map(function(m, i){ return e(ParFin,{key:i, t:m.l, v:m.v, cor:m.c, title:m.d}); }) : e("div",{className:MSG}, "Sem multa, atraso ou remarcação."),
     motivos.map(function(m, i){ return e("div",{key:"j"+i, className:MSG}, "Justificativa: "+m); }),
-    e("div",{className:MSG}, "Data original, redução de brindes e taxas: ainda sem fonte no Consolidado."));
-  var blocoGar = vc && l.ac && e(Bloco,{key:"gar", t:"Garantias e trocas"}, e(Par,{t:"Desconto de crédito (garantia)", v:BK(r.garantia||0), cor:(r.garantia||0)>0 ? "text-success" : ""}), e(Par,{t:"Trocas lançadas", v:(r.trocas||[]).length}), e(Par,{t:"Peças trocadas", v:r.pecasTrocas||0}));
-  var blocoDiv = vc && l.ac && e(Bloco,{key:"div", t:"Dívida de mês anterior"}, e("div",{className:MSG}, "Ainda sem fonte confiável no Consolidado.")),
-    blocoIna = vc && l.ac && e(Bloco,{key:"ina", t:"Inadimplência e negociações"}, e(Par,{t:"Falta pagar deste acerto", v:BK(Math.max(l.falta, 0)), cor:l.falta>0.009 ? "text-destructive" : ""}), e("div",{className:MSG}, "Negociações: ainda sem fonte no Consolidado."));
+    e(ParFin,{t:"Data original", v:Indis}), e(ParFin,{t:"Redução dos brindes", v:Indis}), e(ParFin,{t:"Taxas", v:Indis}));
+  var blocoGar = vc && l.ac && e(Bloco,{key:"gar", t:"Garantias e trocas", cresce:true}, e(ParFin,{t:"Crédito de garantia", v:BK(r.garantia||0), cor:(r.garantia||0)>0 ? "text-success" : ""}), e(ParFin,{t:"Trocas lançadas", v:(r.trocas||[]).length}), e(ParFin,{t:"Peças trocadas", v:r.pecasTrocas||0}));
+  var blocoDiv = vc && l.ac && e(Bloco,{key:"div", t:"Dívida de mês anterior", cresce:true}, e(ParFin,{t:"Dívida anterior", v:Indis}), e("div",{className:MSG}, e("span",{className:"text-[#AAB6C7]"}, "Sem fonte confiável no Consolidado.")));
+  var blocoIna = vc && l.ac && e(Bloco,{key:"ina", t:"Inadimplência e negociações", cresce:true}, e(ParFin,{t:"Falta pagar deste acerto", v:BK(Math.max(l.falta, 0)), cor:l.falta>0.009 ? "text-destructive" : ""}), e(ParFin,{t:"Negociações", v:Indis}));
   // SITUAÇÃO DO PAGAMENTO (Marcus, 26/11/2026): em palavras, o que a revendedora pagou, o que falta e o que a regra manda fazer (multa, prazo, kit bloqueado, parcelas, jurídico)
   var NR = r.regrasNovas || null, pzS = vc && l.ac && l.falta>0.009 ? prazoPendente(r, isoDia(new Date())) : null, nadaPago = l.pago<=0.009, pctPago = l.devido>0 ? Math.round(l.pago/l.devido*100) : 0;
   var linhasSit = [];
@@ -259,52 +304,59 @@ function FichaConferencia(p){
   var primDin = pags.filter(function(x){ return x.forma==="dinheiro"; })[0];
   var celDin = function(pg){
     if(pg!==primDin) return "—";
-    if(!din.ok) return agenda ? e(Botao,{principal:true, onClick:function(){ p.onDin(null); }}, "Recebi o dinheiro") : "Falta receber";
+    if(!din.ok) return agenda ? e(Botao,{principal:true, onClick:function(){ p.onDin(null); }}, "Recebi") : "Falta receber";
     var txt = diverge ? "Divergente" : "✓ Recebido", cor = diverge ? "text-destructive" : "text-success", tit = (diverge ? "Contado "+BK(din.contado)+" · " : "")+(l.repDinOk ? "Representante confirmou" : "Aguarda a representante");
     return agenda && !ok ? e("button",{type:"button", onClick:p.onDinDesfaz, title:tit+" · clique para desfazer", className:"whitespace-nowrap font-bold underline "+cor}, txt) : e("span",{title:tit, className:"font-bold "+cor}, txt); };
   var tabPag = pags.length>0 && e(GradeFicha,{key:"tp", cols:COLS_PAG, cab:["Conta", "DevMaster", "Valor", "Comprovante"], linhas:pags.map(function(pg){
     var f = FORMA_PALAVRA[pg.forma] || pg.forma, c = pg.descricao ? rotuloConta(pg.descricao, false) : "", conta = c && c.toLowerCase()!==String(f).toLowerCase() ? f+" · "+c : f,
       dc = pg.descricao ? dadosDaConta(p.estado, pg.descricao) : null, sis = dc && dc.numerario ? dc.numerario : "—";   // DevMaster = o numerário: o que se escreve na DevMaster (Marcus, 26/11/2026: Pix Greice entra no sistema como Pix Marcus Hess)
     var an = pg.anexo, pedL = pedidoDe(p.estado && p.estado.lancFin, r.kitId), lnh = pedL && (pedL.linhas||[]).filter(function(x){ return x.pid===pg.pid; })[0],
+      // 01/12/2026: a conta oficial é a do Direcionar (pedido do kit › linha deste pagamento (pid) › partes), "Destino · conta"; o texto do próprio pagamento ("PIX - Itaú Marco PJ") não casa com o cadastro de destinos. Primeiro o Direcionar, depois o texto do pagamento. Sem conta definida = "—".
+      numsDir = lnh ? (lnh.partes||[]).map(function(q){ var x = q.descricao ? dadosDaConta(p.estado, q.descricao) : null; return x && x.numerario ? x.numerario : ""; }).filter(Boolean) : [], sis = numsDir.length ? numsDir.join(" + ") : sis,
       cmp = lnh ? (lnh.partes||[]).map(function(q){ return q.comprovante; }).filter(Boolean)[0] : null, u = (an && an.dados) || (cmp && cmp.url) || null,   // comprovante anexado pela representante no admin dela (Marcus, 26/11/2026)
       cel = pg.forma==="dinheiro" ? celDin(pg) : !pedeConta(pg.forma) ? "—" : u ? e("button",{type:"button", onClick:function(){ abreComp(u); }, className:"font-bold text-success underline"}, "Ver comprovante") : (an || cmp) ? "Anexado" : e("span",{className:"text-destructive"}, "Sem comprovante");
     return [conta, e("b",null, sis), e("b",{className:"tabular-nums text-success"}, BK(pg.valor||0)), cel]; })});
-  var blocoSit = vc && l.ac && e(Bloco,{key:"sit", t:"Pagamento"},
+  // PAGAMENTOS (V12): tabela Conta | DevMaster | Valor | Comprovante e, embaixo, total informado, total confirmado, percentual e saldo (só a linha do saldo tem fundo de destaque)
+  var blocoSit = vc && l.ac && e(Bloco,{key:"sit", t:"Pagamentos", cresce:true},
     pags.length===0 && e("div",{className:MSG}, "Nenhum pagamento registrado."),
-    tabPag,
-    e("div",{className:PAR},
-      e("span",{className:PAR_ROT+" gap-1"}, "Pagou", e("b",{className:"tabular-nums "+(l.pago>0.009 ? "text-success" : "")}, BK(l.pago)+" · "+pctPago+"%")),
-      e("span",{className:PAR_VAL+" gap-1"}, "Falta pagar", e("b",{className:"tabular-nums "+(l.falta>0.009 ? "text-destructive" : "")}, BK(Math.max(l.falta, 0))))));
+    tabPag && e("div",{key:"rol", className:"max-h-[15rem] overflow-y-auto [scrollbar-width:none]"}, tabPag),
+    e(ParFin,{t:"Total informado", v:BK(l.pago)}),
+    e(ParFin,{t:"Total confirmado", v:Indis}),
+    e(ParFin,{t:"Percentual informado", v:pctPago+"%"}),
+    e(ParFin,{t:saldoC>0.009 ? "Saldo pendente" : saldoC<-0.009 ? "Excedente" : "Saldo", v:BK(Math.abs(saldoC)), fundo:"bg-[#374A60] text-[#F0DFB7]", cor:saldoC>0.009 ? "text-destructive font-semibold" : "font-semibold"}));
   // prazo e regras da cobrança vão para a coluna do lado (Marcus, 26/11/2026: o bloco 2 termina nas formas de pagamento)
-  var blocoRegras = vc && l.ac && l.falta>0.009 && e(Bloco,{key:"reg", t:"Prazo e cobrança"},
+  var blocoRegras = vc && l.ac && l.falta>0.009 && e(Bloco,{key:"reg", t:"Prazo e cobrança", cresce:true},
     pzS && e(Par,{t:"Prazo", v:pzS.atraso>0 ? pzS.atraso+" dias de atraso · +"+pzS.pct+"%" : "dia "+pzS.dias+" de "+pzS.prazo, cor:pzS.atraso>0 ? "text-destructive" : ""}),
     linhasSit.length>0 && e("details",null, e("summary",{className:LIN+" cursor-pointer font-semibold"}, "Regras da cobrança"), linhasSit.map(function(x, i){ return e("p",{key:i, className:MSG}, x); })));
-  // CONFERÊNCIA (Marcus, 26/11/2026): só o título na barra azul; o status e o botão ficam na linha logo abaixo
-  var confRec = e(Bloco,{t:"Conferência do recebimento"},
-    e("div",{className:PAR},
-      e("span",{className:PAR_ROT+" font-semibold "+(ok ? "text-success" : "text-white")}, ok ? "Conferido" : rodando ? "Em andamento" : "Não iniciada"),
-      e("div",{className:CEL}, e(Botao,{principal:!ok, desabilitado:!agenda, onClick:p.onRelogio}, ok ? "Desfazer conferência" : rodando ? "Terminar conferência" : "Iniciar conferência"))),
-    rec.inicioTs && e(Par,{t:"Início", v:hmd(rec.inicioTs)+" "+hm(rec.inicioTs)}), rec.fimTs && e(Par,{t:"Fim", v:hmd(rec.fimTs)+" "+hm(rec.fimTs)+" · "+tempoEntre(r, rec.fimTs)}), rec.quem && e(Par,{t:"Conferido por", v:rec.quem}));
-  // CONFERÊNCIA DO ACERTO (Marcus, 26/11/2026): o Retorno · bipar veio para cá; fica travada até terminar a conferência do recebimento
-  var confAc = e(Bloco,{t:"Conferência do acerto"},
-    e("div",{className:PAR},
-      e("span",{className:PAR_ROT+" font-semibold "+(rec.bip ? "text-success" : "text-white")}, !rec.ok ? "Aguarda recebimento" : rec.bip ? "Bipado" : "Falta bipar"),
-      e("div",{className:CEL}, p.podeBip ? e(Botao,{principal:!rec.bip, desabilitado:!rec.ok, onClick:p.onBipar}, rec.bip ? "Desfazer bipagem" : "Bipei") : e("span",null, "—"))),
-    rec.bip && e(Par,{t:"Bipado por", v:nome(rec.bip.por)+" · "+hm(rec.bip.ts)}));
-  var blocoConf = e("div",{key:"conf", className:"grid grid-cols-2 items-stretch gap-[2px] bg-white/50 [--vcol:50%]"}, e("div",{key:"cr", className:"flex min-w-0 flex-col bg-[#0f1729]"}, confRec), e("div",{key:"ca", className:"flex min-w-0 flex-col bg-[#0f1729]"}, confAc));
+  // CONTROLE DO ATENDIMENTO (01/12/2026, Marcus): Etapa | Status | Responsável | Data/hora | Ação, uma linha por etapa e o botão da etapa na própria linha. As 3 etapas são independentes (uma não espera a outra); cada uma grava quem fez e quando. Etapa não feita = "—".
+  // Conferência e bipagem gravam em recebimento.ok/bip (como antes); o faturamento grava recebimento.fat (só registro: valores e conciliação do financeiro não mudam). Faturamento que veio da conciliação do financeiro continua aparecendo como feito.
+  var finR = r.fin || null, recFat = rec.fat || null, fatOk = !!(recFat || (finR && finR.k) || (l.an && l.an.linhas && l.an.linhas.some(function(x){ return x.fin; }))), fatSoFin = fatOk && !recFat;
+  var dh = function(ts){ return ts ? hmd(ts)+" "+hm(ts) : null; }, fQuem = recFat ? recFat.por : finR && (finR.por||finR.quem||finR.usuario), fTs = recFat ? recFat.ts : finR && (finR.ts||finR.em);
+  var etp = function(n){ return e("span",{className:"font-medium"}, n); };
+  // BOTÕES DO CONTROLE (01/12/2026, Marcus): 10 px, peso 500, 20 px de altura, borda dourada fina, sem fundo forte, texto inteiro numa linha e largura do conteúdo; os três iguais.
+  var btC = function(rot, o){ return e("div",{className:"flex w-full items-center justify-center"}, e("button",{type:"button", onClick:o.onClick, disabled:o.desab, title:o.dica, className:"inline-flex h-5 items-center justify-center whitespace-nowrap rounded-[3px] border px-1.5 text-[10px] font-medium leading-none "+(o.princ ? "border-[#C9A13B]/70 bg-[#C9A13B]/[.08] text-[#F0DFB7] hover:bg-[#C9A13B]/20" : "border-white/[.38] bg-transparent text-white/85 hover:bg-white/10")+(o.desab ? " opacity-50" : "")}, rot)); };
+  var linhasCt = [
+    [etp("Conferência"), e("span",{className:ok ? "text-success" : "", title:rec.fimTs ? "Duração: "+tempoEntre(r, rec.fimTs) : ""}, ok ? "Conferido" : rodando ? "Em andamento" : "Não iniciada"), ok || rodando ? (rec.quem || Indis) : Nada, ok ? (dh(rec.fimTs) || Indis) : rodando ? (dh(rec.inicioTs) || Indis) : Nada,
+      btC(ok ? "Desfazer conferência" : rodando ? "Terminar conferência" : "Iniciar conferência", {princ:!ok, desab:!agenda, onClick:p.onRelogio, dica:!agenda ? "Só o agendamento e a supervisão conferem" : ""})],
+    [etp("Bipagem"), e("span",{className:rec.bip ? "text-success" : ""}, rec.bip ? "Bipado" : "Não iniciada"), rec.bip ? (rec.bip.por ? nome(rec.bip.por) : Indis) : Nada, rec.bip ? (dh(rec.bip.ts) || Indis) : Nada,
+      btC(rec.bip ? "Desfazer bipagem" : "Iniciar bipagem", {princ:!rec.bip, desab:!p.podeBip, onClick:p.onBipar, dica:!p.podeBip ? "Só quem bipa o retorno registra a bipagem" : ""})],
+    [etp("Faturamento"), e("span",{className:fatOk ? "text-success" : ""}, fatOk ? "Faturado" : "Não iniciado"), fatOk ? (fQuem ? nome(fQuem) : Indis) : Nada, fatOk ? (dh(fTs) || Indis) : Nada,
+      btC(recFat ? "Desfazer faturamento" : "Iniciar faturamento", {princ:!fatOk, desab:!p.podeFat || fatSoFin, onClick:p.onFatura, dica:fatSoFin ? "Faturamento lançado pela conciliação do financeiro" : !p.podeFat ? "Só o financeiro e a supervisão registram o faturamento" : ""})]];
+  var blocoConf = e(Bloco,{key:"conf", t:"Controle do atendimento"},
+    e(GradeFicha,{cols:COLS_CT, junto:true, cab:["Etapa", "Status", "Responsável", "Data/hora", "Ação"], linhas:linhasCt}));
   // CONDICIONAIS EM TABELA (Marcus, 26/11/2026): Número | Qtd. de peças | Conferência; o campo de nova condicional só abre depois de conferir as que já existem
   var todasOk = nums.length===0 || nums.every(function(n){ return assinadaDe(rec, n)===true; });
-  var blocoCond = !(l.repos || r.tipoKit==="saiu") && e(Bloco,{key:"cond", t:"Condicionais"},
+  var blocoCond = !(l.repos || r.tipoKit==="saiu") && e(Bloco,{key:"cond", t:"Condicionais", cresce:true},
       nums.length===0 ? e("div",{className:MSG}, "Nenhuma condicional.") : e(GradeFicha,{cols:COLS_COND, cab:["Número da condicional", "Qtd. de peças", "Conferência"], linhas:nums.map(function(n){ var a = assinadaDe(rec, n), c = a===true ? "text-success" : a===false ? "text-destructive" : "";
         return [e("b",{className:"tabular-nums "+c}, n), e("span",{className:"tabular-nums"}, pecasDe(n)>0 ? pecasDe(n) : "—"),
-          agenda ? e("div",{className:"flex w-full items-center gap-1"},
-            e("div",{className:"relative flex min-w-0 flex-1"}, e("select",{value:a===true ? "sim" : a===false ? "nao" : "", "aria-label":"Assinatura da condicional "+n, className:CAMPO.replace("text-center","text-left")+" appearance-none pl-2 pr-5 [color-scheme:dark]", onChange:function(ev){ define(n, ev.target.value); }}, OPS_ASS.map(function(o){ return e("option",{key:o[0], value:o[0], className:"bg-[#1f3358]"}, o[1]); })), e("span",{"aria-hidden":"true", className:"pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] leading-none text-info"}, "▼")),
-            e("button",{type:"button", onClick:function(){ tira(n); }, "aria-label":"Tirar a condicional "+n, title:"Tirar a condicional "+n, className:"grid size-4 shrink-0 place-items-center rounded hover:bg-white/20"}, "×")) : e("span",{className:c}, a===true ? "Assinada" : a===false ? "Não assinada" : "A conferir")]; })}),
+          agenda ? e("div",{className:"flex w-full items-center justify-center gap-0.5"},
+            e("div",{className:"relative flex w-[5.75rem] shrink-0"}, e("select",{value:a===true ? "sim" : a===false ? "nao" : "", "aria-label":"Assinatura da condicional "+n, className:"h-5 w-full min-w-0 cursor-pointer appearance-none rounded-[3px] border border-white/[.25] bg-transparent pl-1 pr-3 text-center text-[10px] leading-none text-white outline-none focus-visible:ring-1 focus-visible:ring-white [color-scheme:dark]", onChange:function(ev){ define(n, ev.target.value); }}, OPS_ASS.map(function(o){ return e("option",{key:o[0], value:o[0], className:"bg-[#1f3358]"}, o[1]); })), e("span",{"aria-hidden":"true", className:"pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 text-[10px] leading-none text-[#AAB6C7] scale-[.7]"}, "▼")),
+            e("button",{type:"button", onClick:function(){ tira(n); }, "aria-label":"Tirar a condicional "+n, title:"Tirar a condicional "+n, className:"grid size-4 shrink-0 place-items-center rounded text-[11px] leading-none hover:bg-white/20"}, "×")) : e("span",{className:c}, a===true ? "Assinada" : a===false ? "Não assinada" : "A conferir")]; })}),
       agenda && abre && e("div",{className:PAR},
-        e("div",{className:CEL+" border-r border-white/30"}, e("input",{value:v, placeholder:"Nº da nova condicional", "aria-label":"Número da condicional", className:CAMPO, autoFocus:true, onChange:function(ev){ setV(ev.target.value); }, onKeyDown:function(ev){ if(ev.key==="Enter") adiciona(); }})),
+        e("div",{className:CEL+" border-r border-white/[.18]"}, e("input",{value:v, placeholder:"Nº da nova condicional", "aria-label":"Número da condicional", className:CAMPO, autoFocus:true, onChange:function(ev){ setV(ev.target.value); }, onKeyDown:function(ev){ if(ev.key==="Enter") adiciona(); }})),
         e("div",{className:CEL+" gap-1"}, e(Botao,{onClick:adiciona, desabilitado:!v.trim()}, "Adicionar"), e(Botao,{onClick:function(){ setV(""); setAbre(false); }}, "Cancelar"))),
       agenda && !abre && todasOk && e("div",{className:LIN}, e("button",{type:"button", onClick:function(){ setAbre(true); }, className:"font-semibold text-white/80 underline hover:text-white"}, "+ Adicionar condicional")));
-  var colP = blocoSit || e(Bloco,{key:"pag", t:"Pagamento"}, tabPag || e("div",{className:MSG}, "Este atendimento não tem pagamento."));
+  var colP = blocoSit || e(Bloco,{key:"pag", t:"Pagamento", cresce:true}, tabPag || e("div",{className:MSG}, "Este atendimento não tem pagamento."));
   var pm = function(parte){ return e(PecasMini,{parte:parte, l:l, agenda:agenda, receber:p.receber, todos:p.todos, usuario:p.usuario, podeProx:p.podeProx, podeBip:p.podeBip}); };
   var col = function(k, c){ return e("div",{key:k, className:"flex flex-1 flex-col"}, c); };   // enche a altura da coluna: lançados e resumo dos brindes ficam fixos embaixo
   var semPecas = e(Bloco,{t:"Peças e brindes"}, e("div",{className:MSG}, "Este atendimento não tem peças do acerto."));
@@ -313,10 +365,26 @@ function FichaConferencia(p){
   // 1) conferência, informações, acerto, pagamento (com o dinheiro), prazo e cobrança, multas e, no fim, as condicionais (parte do agendamento) | 2) peças do acerto e brindes | 3) retorno e diferenças | 4) peças do próximo mês e trocas
   // LAYOUT DE 30/11/2026 (Marcus, definido no ChatGPT): 3 colunas 25% | 24% | 51%. 1) conferência, informações, acerto, pagamento | 2) multas, garantias e trocas, dívida anterior, inadimplência, condicionais, diferenças | 3) resumo das peças e 6 abas (Vendidas, Retornadas, Trocas, Brindes, Próximo mês, Garantias).
   // Renovação do próximo kit e entrega do novo kit saíram do layout (decisão de 30/11/2026); os dados e os fluxos continuam gravados.
-  var celulas = [e("div",{key:"c1", className:"flex flex-col [--vcol:50%]"}, blocoConf, colA, colP),
-    e("div",{key:"c2", className:"flex flex-col [--vcol:50%]"}, blocoMulta, blocoRegras, blocoGar, blocoDiv, blocoIna, blocoCond, l.ac && p.podeBip && e("div",{className:"mt-auto flex flex-col"}, e(Diferencas,{l:l, kits:p.kits, podeBip:p.podeBip, usuarioNome:p.usuarioNome, onDif:p.onDif, onDifTira:p.onDifTira}))),
-    l.ac ? col("c3", pm("abas")) : col("c3", semPecas)];
-  var cheias = celulas.map(function(c, i){ return e("div",{key:"n"+i, className:"relative flex min-w-0 flex-col overflow-x-auto bg-[#0f1729]"}, c); });
+  // FAIXAS COMPARTILHADAS (V12): esquerda e centro dividem 5 linhas de uma grade só, então os cabeçalhos de cada faixa começam na mesma altura. A coluna da direita ocupa as 5 linhas.
+  // Densidade por bloco (pela quantidade de linhas): normal 27 px/12 px, compacta 24 px/12 px, elevada 22 px/11 px. O cabeçalho do bloco tem sempre 26 px.
+  // Janela baixa (menos de 820 px de altura) desce um nível, para a ficha caber sem rolar.
+  var NIVEIS = [{"--lh":"24px", "--fs":"11px", "--py":"2px"}, {"--lh":"23px", "--fs":"11px", "--py":"2px"}, {"--lh":"22px", "--fs":"11px", "--py":"1px"}], baixa = typeof window!=="undefined" && window.innerHeight<820 ? 1 : 0;
+  var dens = function(n){ return NIVEIS[Math.min(2, (n<=8 ? 0 : n<=13 ? 1 : 2)+baixa)]; };
+  var sepV = function(){ return e("div",{"aria-hidden":"true", className:"pointer-events-none absolute inset-y-0 left-0 z-20 w-px bg-white/[.38]"}); };
+  var COLX = ["lg:col-start-1", "lg:col-start-2"], ROWX = ["lg:row-start-1", "lg:row-start-2", "lg:row-start-3", "lg:row-start-4", "lg:row-start-5"];
+  var cx = function(col, row, n, bloco){ return e("div",{key:"f"+row+"_"+col, style:dens(n), className:"relative flex min-w-0 flex-col border-b border-white/[.38] bg-[#202B3A] "+COLX[col]+" "+ROWX[row]}, col>0 && sepV(), bloco || null); };
+  var nPag = 6+pags.length, nMul = 4+multa.length+motivos.length, nCond = 3+nums.length;
+  // 01/12/2026: a coluna da direita tem altura FIXA (a das colunas da esquerda e do centro): fica dentro da célula em posição absoluta, então nenhuma aba a estica nem empurra o modal. Mínimo de 32 rem.
+  var direita = e("div",{key:"dir", className:"relative min-w-0 bg-[#202B3A] lg:col-start-3 lg:row-start-1 lg:row-span-5 lg:min-h-[32rem]"}, sepV(),
+    e("div",{className:"flex min-h-0 flex-col lg:absolute lg:inset-0"}, l.ac ? pm("abas") : col("c3", semPecas)));
+  var difs = l.ac && p.podeBip && e(Diferencas,{key:"dif", l:l, kits:p.kits, podeBip:p.podeBip, usuarioNome:p.usuarioNome, onDif:p.onDif, onDifTira:p.onDifTira});
+  // 01/12/2026 (Marcus): o Controle do atendimento termina logo depois da linha do Faturamento, sem faixa vazia. "Dívida de mês anterior" sobe para baixo dele (juntos têm quase a altura do Pagamentos ao lado); Garantias e trocas fica ao lado da Inadimplência; Prazo e cobrança (só quando falta pagar) fica ao lado das Diferenças.
+  var pilhaConf = blocoDiv ? e("div",{className:"flex flex-1 flex-col"}, blocoConf, blocoDiv) : blocoConf;
+  var cheias = [cx(0, 0, 7, colInf), cx(1, 0, acL.length+1, blocoAcerto),
+    cx(0, 1, blocoDiv ? 7 : 5, pilhaConf), cx(1, 1, nPag, colP),
+    cx(0, 2, 4, blocoGar), cx(1, 2, 3, blocoIna),
+    cx(0, 3, nMul, blocoMulta), cx(1, 3, nCond, blocoCond),
+    cx(0, 4, 4, blocoRegras || null), cx(1, 4, 4, difs || null), direita];
   return e(FichaJanela,{t:"Ficha do atendimento", fechar:p.fechar, colunas:cheias});
 }
 
@@ -339,22 +407,22 @@ function partesMulta(r, pct, falta){
 // FICHA no padrão do Consolidado (Marcus, 23/11/2026): UMA borda azul em volta, blocos ligados (barra azul de título e linhas brancas de 30%), tudo centralizado, letra de 11 px.
 var CAMPO = "h-[22px] w-full min-w-0 rounded border border-white/40 bg-white/10 px-1 text-center text-[11px] text-white outline-none placeholder:text-white/70 focus-visible:ring-2 focus-visible:ring-white";
 function Bloco(p){
-  return e("section",{className:"flex flex-col"+(p.cresce ? " flex-1" : "")},
-    e("div",{className:"flex min-h-6 items-center justify-center gap-3 whitespace-nowrap border-b border-white/30 bg-[var(--bloco-titulo)] px-2 text-center text-[11px] font-bold text-white"}, e("span",null,p.t), p.dir),
+  return e("section",{className:"flex flex-col "+(p.cresce ? "flex-1" : "border-b border-white/[.38]")},
+    e("div",{style:{"--fs":"12px"}, className:"flex min-h-[26px] shrink-0 items-center justify-center gap-3 whitespace-nowrap border-b border-white/[.18] bg-[#304E79] px-2 text-center text-[11px] font-medium text-white"}, e("span",null,p.t), p.dir),
     e("div",{className:"flex flex-col"+(p.cresce ? " flex-1" : "")}, p.children));
 }
 function Botao(p){
   return e("button",{type:"button", onClick:p.onClick, disabled:p.desabilitado, className:"h-[22px] min-w-20 whitespace-nowrap rounded border px-2 text-[11px] font-semibold "+((p.cheio ? "w-full " : "")+(p.principal ? "border-primary bg-primary/20 text-primary hover:bg-primary/30" : "border-white/40 bg-white/10 text-white hover:bg-white/20"))+(p.desabilitado ? " opacity-50" : "")}, p.children);
 }
 // ficha compacta como Contas a pagar (Marcus, 23/11/2026): letra de 10 px, linhas de 20 px e controles de 18 px; fundo azul-marinho do sistema, nunca preto
-var FICHA_FINA = "[&_*]:!text-[10px] [&_.min-h-7]:!min-h-6 [&_button]:!h-4 [&_select]:!h-4 [&_input]:!h-4 [&_button]:!leading-none";   // padrao-ok: igual à Contas a pagar (10 px, 18 px)
+var FICHA_FINA = "[&_*]:!text-[length:var(--fs,12px)] [&_.text-success]:!text-[#61DB96] [&_.text-destructive]:!text-[#FF9292] [&_*]:!leading-4 [&_.min-h-6]:!min-h-[var(--lh,24px)] [&_.min-h-7]:!min-h-[var(--lh,24px)] [&_button]:!h-[22px] [&_select]:!h-[22px] [&_input]:!h-[22px] [&_button]:!leading-none [&_.font-bold]:!font-normal [&_b:not(.font-semibold)]:!font-normal [&_button]:!font-medium text-[#E5EAF1]";   // padrao-ok: ficha do atendimento em 12 px, linha de 25 px, dados em 400 e cabeçalhos em 500 (Marcus, 01/12/2026)
 function FichaJanela(p){
-  return e("div",{className:"fixed inset-0 z-50 grid place-items-center bg-[#0b1530]/85 p-3", onClick:p.fechar},
-    e("div",{onClick:function(ev){ ev.stopPropagation(); }, className:"max-h-[92vh] w-full max-w-[min(98vw,1700px)] overflow-y-auto [&_*]:!normal-case "+FICHA_FINA+" "+PADRAO_BLOCOS},
+  return e("div",{className:"fixed inset-0 z-50 grid place-items-center bg-[#0b1530]/85 p-2", onClick:p.fechar},
+    e("div",{onClick:function(ev){ ev.stopPropagation(); }, style:{"--bloco-titulo":"#304E79"}, className:"max-h-[98vh] w-[98vw] max-w-[98vw] overflow-y-auto [&_*]:!normal-case "+FICHA_FINA+" "+PADRAO_BLOCOS},
       e(BlocoPainel,{titulo:p.t, dir:e("button",{type:"button", onClick:p.fechar, "aria-label":"Fechar", title:"Fechar", className:"grid size-6 place-items-center rounded hover:bg-white/20"}, "×")},
-        e("div",{className:"bg-[#0f1729]"},
+        e("div",{className:"border-x border-b border-white/[.38] bg-[#202B3A]"},
           p.sub && e("p",{className:"px-2 py-1 text-center text-[11px]"}, p.sub),
-          e("div",{className:"grid grid-cols-1 lg:grid-cols-[25fr_24fr_51fr] gap-[2px] bg-white/50"}, p.colunas)))));
+          e("div",{className:"grid grid-cols-1 gap-0 lg:grid-cols-[minmax(0,30fr)_minmax(0,32fr)_minmax(0,38fr)] lg:grid-rows-[auto_auto_auto_auto_1fr] [&>*]:min-w-0"}, p.colunas)))));
 }
 // PEÇAS VENDIDAS (30/11/2026, Marcus, urgente): lista de peças de cada condicional do acerto, da DevMaster (só leitura). Guardada aqui para não buscar de novo ao abrir outra ficha.
 var CACHE_PECAS = {};
@@ -389,67 +457,88 @@ function PecasMini(p){
   var codPeca = function(i){ return e("b",{className:"tabular-nums"+(ok[i.codigo] ? " text-success" : "")}, i.codigo); };
   var origemTxt = function(i){ return i.origem==="antiga" ? "Kit antigo" : i.origem==="nova" ? "Kit novo" : "—"; };
 
-  var pecas = e(Bloco,{t:"Peças do acerto"}, e(GradeFicha,{cols:"repeat(5,auto)", cab:["Total", "Vendidas", "Trocas", "Brindes", "Retornadas"],
+  var pecas = e(Bloco,{t:"Peças do acerto"}, e(GradeFicha,{cols:"repeat(5,minmax(min-content,1fr))", cab:["Total", "Vendidas", "Trocas", "Brindes", "Retornadas"],
     linhas:[[r.pecasCond, r.pecasVendidas, r.pecasTrocas||0, lista.length, r.pecasADevolver].map(function(v){ return e("b",{className:"tabular-nums"}, v==null || v==="" ? "—" : v); })]}));
   // BRINDES (layout de 30/11/2026): Normal e BB numa tabela só e, embaixo, o resumo Modalidade | Direito | Lançado | Saldo. Contas de antes: lançado vem de l.brindes e o direito (permitido) do acerto; saldo = direito menos lançado; o total geral soma as duas modalidades (compensação entre elas); "a pagar a mais" é o excedente já somado no total a pagar.
   var dN = r.brindeNormal||0, dB = r.brindeSelect||0, lN = p.l.brindes.lancadoNormal||0, lB = p.l.brindes.lancadoSelect||0, maisBr = r.excedenteBrinde||0;
   var saldoTxt = function(d, lc){ var s = r2(d-lc); return e("b",{className:"tabular-nums "+(s<-0.009 ? "text-destructive" : s>0.009 ? "text-success" : "")}, BK(s)); };
   var vlBr = function(i){ return i.valor!=null ? e("span",{className:"tabular-nums"}, BK(i.valor)) : "—"; };
-  var brLinhas = normal.map(function(i){ return [btnConf(i), "Normal", origemTxt(i), codPeca(i), vlBr(i)]; }).concat(bb.map(function(i){ return [btnConf(i), "BB", origemTxt(i), codPeca(i), vlBr(i)]; }));
-  var feitasBr = normal.concat(bb).filter(function(i){ return ok[i.codigo]; }).length;
-  var brindes = e("div",{className:"flex flex-col"},
-    brLinhas.length===0 ? e("div",{className:MSG}, "Nenhum brinde lançado.") : e("div",{className:"max-h-[16rem] overflow-y-auto"}, e(GradeFicha,{cols:"4rem 4rem 4.5rem minmax(min-content,1fr) 5.5rem", cab:["Conferência", "Modalidade", "Origem", "Código", "Valor"], linhas:brLinhas})),
-    brLinhas.length>0 && e(Par,{t:"Conferidas", v:feitasBr+"/"+brLinhas.length, cor:feitasBr===brLinhas.length ? "text-success" : ""}),
-    e(GradeFicha,{cols:"minmax(min-content,1fr) repeat(3,6rem)", cab:["Modalidade", "Direito", "Lançado", "Saldo"], linhas:[["Normal", BK(dN), BK(lN), saldoTxt(dN, lN)], ["BB", BK(dB), BK(lB), saldoTxt(dB, lB)], [e("b",null,"Total geral"), e("b",null,BK(r2(dN+dB))), e("b",null,BK(r2(lN+lB))), saldoTxt(r2(dN+dB), r2(lN+lB))]]}),
-    maisBr>0 && e(Par,{t:"A pagar a mais (já no total a pagar)", v:BK(maisBr), cor:"text-destructive"}));
-  var trocas = (r.trocas||[]).length>0 && e(Bloco,{key:"tr", t:"Trocas"}, e(GradeFicha,{cols:"4.5rem minmax(min-content,1fr) 5.5rem", cab:["Troca", "Código da peça", "Valor"], linhas:r.trocas.reduce(function(o, t){ var aj = t.tipo==="anterior" ? (t.novaValor||0)-(t.antigaValor||0) : (t.novaValor||0);   // cada troca vira 3 linhas: a peça que voltou, a que ficou e o ajuste
-    return o.concat([["Voltou", e("b",{className:"tabular-nums"}, t.antigaCod), e("span",{className:"tabular-nums"}, BK(t.antigaValor))], ["Ficou", e("b",{className:"tabular-nums"}, t.novaCod), e("span",{className:"tabular-nums"}, BK(t.novaValor))], [aj>=0 ? "Soma" : "Desconta", "—", e("b",{className:"tabular-nums"}, BK(Math.abs(aj)))]]); }, [])}));
-  var blocoProx = prox.length>0 && e(Bloco,{key:"px", t:"Peças do próximo mês"}, e(GradeFicha,{cols:"3.75rem minmax(min-content,1fr) 5.5rem", cab:["Conferência", "Código", "Valor"], linhas:prox.map(function(c){ var vl = precos[c]; return [btnConf({codigo:c}), codPeca({codigo:c}), vl && vl.preco>0 ? e("span",{className:"tabular-nums"}, BK(vl.preco)) : "—"]; })}));
-  var condNova = prox.length>0 && e(Bloco,{key:"cn", t:"Condicional nova"},
+  // BRINDES (01/12/2026, Marcus): Normal (esquerda) e BB (direita) em tabelas independentes; título, listas e rodapés ficam numa grade só de 2 colunas, então cabeçalhos e rodapés alinham mesmo com quantidades diferentes. Embaixo, um resumo geral. Contas de antes (compensação entre as modalidades): saldo = direito menos lançado; o total soma as duas.
+  var COLS_BR = "minmax(0,27fr) minmax(0,27fr) minmax(0,23fr) minmax(0,23fr)", CAB_BR = ["Conferência", "Código", "Origem", "Valor"];
+  var feitaN = normal.filter(function(i){ return ok[i.codigo]; }).length, feitaB = bb.filter(function(i){ return ok[i.codigo]; }).length;
+  var cabLado = function(t2, dir){ return e("div",{key:"t"+dir, className:"flex min-h-6 items-center justify-center border-b border-white/[.18] bg-[#34445B] text-[11px] font-medium"+(dir ? " border-l border-l-white/[.38]" : "")}, t2); };
+  var listaLado = function(itens, dir){ return e("div",{key:"l"+dir, className:"min-h-0 overflow-y-auto [scrollbar-width:none]"+(dir ? " border-l border-white/[.38]" : "")}, e(GradeFicha,{cols:COLS_BR, apert:true, semFim:true, cab:CAB_BR, linhas:itens.map(function(i){ return [btnConf(i), codPeca(i), origemTxt(i), vlBr(i)]; })}), itens.length===0 && e("div",{className:MSG}, "Nenhum brinde lançado.")); };
+  var rodLado = function(feitas, n, d, lc, dir){ return e("div",{key:"r"+dir, className:"border-t border-white/[.38]"+(dir ? " border-l border-l-white/[.38]" : "")},
+    e(Par,{t:"Quantidade conferida", v:feitas+"/"+n, cor:n>0 && feitas===n ? "text-success" : ""}), e(Par,{t:"Direito", v:BK(d)}), e(Par,{t:"Valor lançado", v:BK(lc)}), e(Par,{t:"Saldo", v:saldoTxt(d, lc)})); };
+  var brindes = e("div",{className:ABA},
+    e("div",{className:"grid min-h-0 flex-1 grid-cols-2 grid-rows-[auto_minmax(0,1fr)_auto]"},
+      cabLado("Brindes Normal", 0), cabLado("Brindes BB", 1),
+      listaLado(normal, 0), listaLado(bb, 1),
+      rodLado(feitaN, normal.length, dN, lN, 0), rodLado(feitaB, bb.length, dB, lB, 1)),
+    e("div",{className:"shrink-0 border-t border-white/[.38]"}, e(GradeFicha,{cols:"repeat(4,minmax(min-content,1fr))", cab:["Direito total", "Total lançado", "Saldo geral", "A pagar a mais"], linhas:[[e("b",null,BK(r2(dN+dB))), e("b",null,BK(r2(lN+lB))), saldoTxt(r2(dN+dB), r2(lN+lB)), e("b",{className:maisBr>0 ? "text-destructive" : ""}, BK(maisBr))]]})));
+  var trocas = (r.trocas||[]).length>0 && e("div",{key:"tr", className:ABA}, e("div",{className:ROL}, e(GradeFicha,{cols:"4.5rem minmax(min-content,1fr) 5.5rem", semFim:true, cab:["Troca", "Código da peça", "Valor"], linhas:r.trocas.reduce(function(o, t){ var aj = t.tipo==="anterior" ? (t.novaValor||0)-(t.antigaValor||0) : (t.novaValor||0);   // cada troca vira 3 linhas: a peça que voltou, a que ficou e o ajuste
+    return o.concat([["Voltou", e("b",{className:"tabular-nums"}, t.antigaCod), e("span",{className:"tabular-nums"}, BK(t.antigaValor))], ["Ficou", e("b",{className:"tabular-nums"}, t.novaCod), e("span",{className:"tabular-nums"}, BK(t.novaValor))], [aj>=0 ? "Soma" : "Desconta", "—", e("b",{className:"tabular-nums"}, BK(Math.abs(aj)))]]); }, [])})),
+    e(Rodape,null, e(Par,{t:"Total de trocas", v:(r.trocas||[]).length+" · "+((r.trocasAjuste||0)>=0 ? "+ " : "− ")+BK(Math.abs(r.trocasAjuste||0)), cor:"font-semibold"})));
+  var tiradas = anterior && retiradas.length>0 && e(Bloco,{key:"mal", t:"Tiradas do kit novo"}, e(Par,{t:"Acerto de", v:fmtData(anterior.data)}), e(GradeFicha,{cols:"minmax(min-content,1fr) 5.5rem", cab:["Código da peça", "Valor"], linhas:retiradas.map(function(i){ return [e("b",{className:"tabular-nums"}, i.codigo), i.valor!=null ? e("span",{className:"tabular-nums"}, BK(i.valor)) : "—"]; })}));
+  var totProx = r2(prox.reduce(function(t2, c){ var vl = precos[c]; return t2+(vl && vl.preco>0 ? vl.preco : 0); }, 0));
+  // 01/12/2026 (Marcus): as peças lançadas ficam em duas tabelas lado a lado (metade em cada, na ordem), Conf. | Código | Valor, com UMA rolagem para as duas e cabeçalhos fixos.
+  var metadeProx = Math.ceil(prox.length/2);
+  var ladoProx = function(cods, dir){ return e(GradeFicha,{key:"px"+dir, cols:"minmax(0,20fr) minmax(0,45fr) minmax(0,35fr)", apert:true, semFim:true, cab:["Conf.", "Código", "Valor"], linhas:cods.map(function(c){ var vl = precos[c]; return [btnConf({codigo:c}), codPeca({codigo:c}), vl && vl.preco>0 ? e("span",{className:"tabular-nums"}, BK(vl.preco)) : "—"]; })}); };
+  var blocoProx = prox.length>0 && function(rod){ return e("div",{className:ABA},
+    e("div",{className:ROL}, e("div",{className:"grid grid-cols-2 [&>*:last-child]:border-l [&>*:last-child]:border-white/[.38]"}, ladoProx(prox.slice(0, metadeProx), 0), ladoProx(prox.slice(metadeProx), 1)), tiradas),
+    e(Rodape,null, e(Par,{t:"Total de peças do próximo mês", v:prox.length+(totProx>0 ? " · "+BK(totProx) : ""), cor:"font-semibold"}), rod)); };
+  var condNova = prox.length>0 && e("div",{key:"cn"},
+    e("div",{className:"flex min-h-6 items-center justify-center border-y border-white/[.18] bg-[#34445B] text-[11px] font-medium"}, "Condicional nova"),
     e(Par,{t:"Situação", v:rec.condNova ? "Gerada" : "Pendente", cor:rec.condNova ? "text-success" : ""}),
     rec.condNova ? e("div",{className:LIN}, e("b",{className:"tabular-nums text-success"}, "✓ "+rec.condNova.numero), p.podeProx && e(Botao,{onClick:function(){ p.receber(r.id, {condNova:null}); }}, "Desfazer"))
       : p.podeProx ? e("div",{className:"grid grid-cols-[minmax(0,1fr)_auto] items-stretch "+LINHA},
-          e("div",{className:"flex items-center border-r border-white/30 px-2"}, e("input",{value:numNova, placeholder:"Nº da condicional nova", title:"Faça a nova bipagem na DevMaster e coloque aqui o número da condicional nova", "aria-label":"Número da condicional nova", className:CAMPO, onChange:function(ev){ setNumNova(ev.target.value.replace(/[^0-9]/g,"")); }, onKeyDown:function(ev){ if(ev.key==="Enter") salvaNova(); }})),
+          e("div",{className:"flex items-center border-r border-white/[.18] px-2"}, e("input",{value:numNova, placeholder:"Nº da condicional nova", title:"Faça a nova bipagem na DevMaster e coloque aqui o número da condicional nova", "aria-label":"Número da condicional nova", className:CAMPO, onChange:function(ev){ setNumNova(ev.target.value.replace(/[^0-9]/g,"")); }, onKeyDown:function(ev){ if(ev.key==="Enter") salvaNova(); }})),
           e("div",{className:"flex items-center px-2"}, e(Botao,{principal:true, desabilitado:!numNova, onClick:salvaNova}, "Salvar")))
       : e("div",{className:MSG+" font-semibold text-white"}, "Aguardando quem faz a bipagem do retorno"));
-  var tiradas = anterior && retiradas.length>0 && e(Bloco,{key:"mal", t:"Tiradas do kit novo"}, e(Par,{t:"Acerto de", v:fmtData(anterior.data)}), e(GradeFicha,{cols:"minmax(min-content,1fr) 5.5rem", cab:["Código da peça", "Valor"], linhas:retiradas.map(function(i){ return [e("b",{className:"tabular-nums"}, i.codigo), i.valor!=null ? e("span",{className:"tabular-nums"}, BK(i.valor)) : "—"]; })}));
   // PEÇAS VENDIDAS (30/11/2026, Marcus, urgente): código, quantidade, valor unitário e valor total de cada peça vendida do acerto GRAVADO, por categoria (semijoias, bolsinhas, materiais de apoio).
   // Conta única em domain/pecas-vendidas.js (saiu menos voltou, a mesma da bipagem). Material de apoio é cobrança à parte (não entra no total vendido); brinde e troca só ganham marca.
   var pvx = itensCond===false ? {estado:"erro"} : pecasVendidasDoAcerto(r, itensCond), vendidas;
   var msgEstado = function(x, rot){ return x.estado==="carregando" ? "Carregando as peças da DevMaster." : x.estado==="erro" ? "Não consegui buscar as peças da condicional na DevMaster. Abra a ficha de novo." : x.estado==="semItens" ? "A DevMaster não trouxe as peças da condicional "+(x.semLista||[]).join(", ")+"." : "Este acerto não tem a bipagem da devolução: só existe o total digitado"+(rot && x.pecas!=null ? " ("+x.pecas+" peças"+(x.valor!=null ? " · "+BK(x.valor) : "")+")" : "")+"."; };
-  var COLS_PV = "minmax(min-content,1fr) 3.5rem 6rem 6rem", CAB_PV = ["Código da peça", "Qtd.", "Valor unitário", "Valor total"];
-  var linhasPeca = function(l){ return [e("span",{title:(l.desc || "")+(l.conds.length>1 ? " · condicionais "+l.conds.join(", ") : " · condicional "+l.conds[0])}, e("b",{className:"tabular-nums"}, l.codigo), l.marca && e("span",{className:"ml-1"}, "· "+l.marca)), e("span",{className:"tabular-nums"}, l.qtd), e("span",{className:"tabular-nums"}, BK(l.valor)), e("b",{className:"tabular-nums text-success"}, BK(l.total))]; };
+  var COLS_PV = "minmax(min-content,32fr) minmax(min-content,12fr) minmax(min-content,28fr) minmax(min-content,28fr)", CAB_PV = ["Código da peça", "Qtd.", "Valor unitário", "Valor total"], CAB_VD = ["Código da peça", "Qtd.", "Valor vendido", "Valor a pagar"], COLS_VD = "minmax(0,34fr) minmax(0,12fr) minmax(0,27fr) minmax(0,27fr)";   // Vendidas: lista e rodapé usam a MESMA definição de colunas, para as divisórias alinharem
+  // VALOR DO ACERTO POR PEÇA (01/12/2026): Valor da peça = preço unitário do atendimento; Valor do acerto = o que a Sorelly recebe pela quantidade (semijoia: com a comissão efetiva do atendimento; material: integral). Conta em acertoPorPeca (domain/pecas-vendidas.js); sem comissão gravada mostra traço.
+  var apx = pvx.estado==="ok" ? acertoPorPeca(pvx, r) : null;
+  var vAc = function(x){ return x!=null ? BK(x) : "—"; };
+  var linhasPeca = function(l){ return [e("span",{title:(l.desc || "")+(l.conds.length>1 ? " · condicionais "+l.conds.join(", ") : " · condicional "+l.conds[0])}, e("b",{className:"tabular-nums"}, l.codigo), l.marca && e("span",{className:"ml-1"}, "· "+l.marca)), e("span",{className:"tabular-nums"}, l.qtd), e("span",{className:"tabular-nums", title:l.qtd>1 ? l.qtd+" × "+BK(l.valor) : ""}, BK(l.total)),
+    e("span",{className:"tabular-nums", title:l.acerto==null ? "Sem comissão gravada neste acerto" : l.qtd+" × "+BK(l.valor)+" = "+BK(l.total)+(l.cat==="Materiais de apoio" ? " · cobrado integral, sem comissão" : " · comissão de "+((apx && apx.pct)||0)+"% → "+BK(l.acerto))}, vAc(l.acerto))]; };
   if(pvx.estado==="ok"){
-    var dv = pvx.dif, confTxt = pvx.confere===null ? "Sem total gravado" : pvx.confere ? "Confere com o acerto" : "Diverge "+(dv>0 ? "+" : "−")+BK(Math.abs(dv))+" do acerto";
-    var todasPv = pvx.linhas.concat(pvx.materiaisLinhas || []), linhasV = [];
-    ["Semijoias", "Bolsinhas", "Materiais de apoio"].forEach(function(ct){ var g = todasPv.filter(function(x){ return x.cat===ct; }); if(!g.length) return;
-      linhasV.push([e("b",null, ct+(ct==="Materiais de apoio" ? " (cobrança à parte)" : "")), e("b",{className:"tabular-nums"}, g.reduce(function(t2, x){ return t2+x.qtd; }, 0)), "", e("b",{className:"tabular-nums"}, BK(r2(g.reduce(function(t2, x){ return t2+x.total; }, 0))))]);
-      g.forEach(function(x){ linhasV.push(linhasPeca(x)); }); });
-    vendidas = e("div",{className:"flex flex-col"},
-      linhasV.length===0 ? e("div",{className:MSG}, "Nenhuma peça vendida neste acerto.") : e("div",{className:"max-h-[22rem] overflow-y-auto"}, e(GradeFicha,{cols:COLS_PV, cab:CAB_PV, linhas:linhasV})),
-      e(Par,{t:"Total de peças vendidas", v:pvx.pecas+" · "+BK(pvx.valor), cor:"font-semibold"}),
-      pvx.materiais.qtd>0 && e(Par,{t:"Materiais cobrados (não são venda)", v:pvx.materiais.qtd+" · "+BK(pvx.materiais.valor)}),
-      e("div",{className:PAR, title:pvx.regra!=="atual" ? "Acerto gravado com a regra de material de antes de 28/11/2026" : ""}, e("span",{className:PAR_ROT}, "Conferência"), e("b",{className:PAR_VAL+" "+(pvx.confere===false ? "text-destructive" : pvx.confere ? "text-success" : "")}, confTxt)));
-  } else vendidas = e("div",{className:MSG}, msgEstado(pvx, true));
+    var dv = pvx.dif, partesConf = [];
+    if(pvx.confere===null) partesConf.push("vendas sem total gravado"); else if(!pvx.confere) partesConf.push("vendas divergem "+(dv>0 ? "+" : "−")+BK(Math.abs(dv)));
+    if(apx.confere===false) partesConf.push("acerto diverge "+(apx.dif>0 ? "+" : "−")+BK(Math.abs(apx.dif)));
+    var confTxt = partesConf.length ? partesConf.join(" · ").replace(/^./, function(c){ return c.toUpperCase(); }) : "Confere com o acerto", confRuim = pvx.confere===false || apx.confere===false;
+    // TABELA ÚNICA (01/12/2026, Marcus): 4 colunas, sem linha de categoria. Primeiro as peças com comissão; no fim o que é cobrado integral (material de apoio e kit de bolsinhas MP/MU). A ordem vem da classificação financeira oficial (apx.linhas x apx.materiaisLinhas, regra de ehMaterialCobrado, com a flanela MP0062 como venda), nunca do prefixo.
+    var todasPv = apx.linhas.concat(apx.materiaisLinhas || []), linhasV = todasPv.map(linhasPeca);
+    var qTot = todasPv.reduce(function(t2, x){ return t2+x.qtd; }, 0), vTot = r2(todasPv.reduce(function(t2, x){ return t2+x.total; }, 0)), aTot = apx.disponivel ? r2(todasPv.reduce(function(t2, x){ return t2+x.acerto; }, 0)) : null;
+    vendidas = e("div",{className:ABA},
+      linhasV.length===0 ? VAZIO("Nenhuma peça vendida neste acerto.") : e("div",{className:ROL}, e(GradeFicha,{cols:COLS_VD, semFim:true, cab:CAB_VD, linhas:linhasV})),
+      e(Rodape,null,
+        e(GradeRodape,{cols:COLS_VD, cels:["Total", e("span",{className:"tabular-nums"}, qTot), e("span",{className:"tabular-nums"}, BK(vTot)), e("span",{className:"tabular-nums"}, vAc(aTot))]}),
+        e("div",{className:PAR, title:(pvx.regra!=="atual" ? "Acerto gravado com a regra de material de antes de 28/11/2026. " : "")+(Math.abs(apx.ajuste)>0.009 ? "O acerto gravado inclui trocas e crédito de garantia ("+(apx.ajuste>0 ? "+" : "−")+BK(Math.abs(apx.ajuste))+" na venda líquida), que não têm valor por peça: a conferência tira esse efeito. " : "")+(confRuim ? "A diferença não tem origem por peça (ajuste do acerto sem valor por peça): veja a Composição do acerto. Nada foi rateado nem alterado." : "")}, e("span",{className:PAR_ROT}, "Conferência"), e("span",{className:PAR_VAL+" "+(confRuim ? "text-destructive" : confTxt==="Confere com o acerto" ? "text-success" : "")}, confTxt))));
+  } else vendidas = VAZIO(msgEstado(pvx, true));
   // PEÇAS RETORNADAS: o que a bipagem da devolução marcou como voltou
   var rtx = itensCond===false ? {estado:"erro"} : pecasRetornadasDoAcerto(r, itensCond), retornadas;
-  retornadas = rtx.estado!=="ok" ? e("div",{className:MSG}, msgEstado(rtx, false)) : e("div",{className:"flex flex-col"},
-    rtx.linhas.length===0 ? e("div",{className:MSG}, "Nenhuma peça voltou na bipagem.") : e("div",{className:"max-h-[22rem] overflow-y-auto"}, e(GradeFicha,{cols:COLS_PV, cab:CAB_PV, linhas:rtx.linhas.map(function(l){ return [e("b",{className:"tabular-nums"}, l.codigo), e("span",{className:"tabular-nums"}, l.qtd), e("span",{className:"tabular-nums"}, BK(l.valor)), e("b",{className:"tabular-nums"}, BK(l.total))]; })})),
-    e(Par,{t:"Total de peças retornadas", v:rtx.pecas+" · "+BK(rtx.valor), cor:"font-semibold"}));
+  retornadas = rtx.estado!=="ok" ? VAZIO(msgEstado(rtx, false)) : e("div",{className:ABA},
+    rtx.linhas.length===0 ? VAZIO("Nenhuma peça voltou na bipagem.") : e("div",{className:ROL}, e(GradeFicha,{cols:COLS_PV, semFim:true, cab:CAB_PV, linhas:rtx.linhas.map(function(l){ return [e("b",{className:"tabular-nums"}, l.codigo), e("span",{className:"tabular-nums"}, l.qtd), e("span",{className:"tabular-nums"}, BK(l.valor)), e("b",{className:"tabular-nums"}, BK(l.total))]; })})),
+    e(Rodape,null, e(Par,{t:"Total de peças retornadas", v:rtx.pecas+" · "+BK(rtx.valor), cor:"font-semibold"})));
   // PRÓXIMO MÊS e GARANTIAS
-  var proxTab = e("div",{className:"flex flex-col"}, blocoProx || (r.pecasProxLiberadas>0 ? [e("div",{key:"a", className:MSG}, r.pecasProxLiberadas+" peças liberadas pela representante."), e("div",{key:"b", className:MSG}, "Os códigos não vieram do admin dela.")] : e("div",{className:MSG}, "Nenhuma peça para o próximo mês.")), condNova, tiradas);
-  var garantias = e("div",{className:"flex flex-col"},
-    (r.garantia||0)>0 ? e(Par,{t:"Desconto de crédito (garantia)", v:BK(r.garantia), cor:"text-success"}) : e("div",{className:MSG}, "Nenhuma garantia neste acerto."),
-    e("div",{className:MSG}, "A lista de peças em garantia ainda não tem fonte no Consolidado."));
+  var proxTab = blocoProx ? blocoProx(condNova) : VAZIO("Nenhuma peça lançada para o próximo mês.");
+  var garantias = e("div",{className:ABA},
+    e("div",{className:"min-h-0 flex-1"}, (r.garantia||0)>0 ? e(Par,{t:"Desconto de crédito (garantia)", v:BK(r.garantia), cor:"text-success"}) : e("div",{className:MSG}, "Nenhuma garantia neste acerto."),
+      e("div",{className:MSG}, "A lista de peças em garantia ainda não tem fonte no Consolidado.")),
+    e(Rodape,null, e(Par,{t:"Total de garantias", v:BK(r.garantia||0), cor:"font-semibold"})));
   if(p.parte==="condnova") return condNova || null;
-  if(p.parte==="trocas") return e("div",{className:"flex flex-col"}, trocas || e(Bloco,{t:"Trocas"}, e("div",{className:MSG}, "Nenhuma troca neste acerto.")));
-  if(p.parte==="prox") return e("div",{className:"flex flex-col"}, blocoProx || e(Bloco,{t:"Peças do próximo mês"}, r.pecasProxLiberadas>0 ? [e("div",{key:"a", className:MSG}, r.pecasProxLiberadas+" peças liberadas pela representante."), e("div",{key:"b", className:MSG}, "Os códigos não vieram do admin dela.")] : e("div",{className:MSG}, "Nenhuma peça para o próximo mês.")), condNova, tiradas);
   var ABAS = [["vendidas", "Vendidas"], ["retornadas", "Retornadas"], ["trocas", "Trocas"], ["brindes", "Brindes"], ["prox", "Próximo mês"], ["garantias", "Garantias"]];
-  var conteudo = aba==="vendidas" ? vendidas : aba==="retornadas" ? retornadas : aba==="trocas" ? (trocas || e("div",{className:MSG}, "Nenhuma troca neste acerto.")) : aba==="brindes" ? brindes : aba==="prox" ? proxTab : garantias;
-  return e("div",{className:"flex flex-1 flex-col"}, pecas,
-    e("div",{role:"tablist", className:"grid grid-cols-6 border-b border-white/30"}, ABAS.map(function(a, i){ var on = aba===a[0];
-      return e("button",{key:a[0], type:"button", role:"tab", "aria-selected":on, onClick:function(){ setAba(a[0]); }, className:"min-h-6 text-[11px] "+(i<5 ? "border-r border-white/30 " : "")+(on ? "bg-[#1f3358] font-bold text-white" : "bg-white/5 font-semibold text-white hover:bg-white/10")}, a[1]); })),
-    e("div",{className:"flex flex-1 flex-col"}, conteudo));
+  var conteudo = aba==="vendidas" ? vendidas : aba==="retornadas" ? retornadas : aba==="trocas" ? (trocas || VAZIO("Nenhuma troca neste acerto.")) : aba==="brindes" ? brindes : aba==="prox" ? proxTab : garantias;
+  // a aba "tem registro" só quando existe lançamento real no atendimento (nunca por limite, direito ou previsão)
+  var temReg = {vendidas:pvx.estado==="ok" ? (pvx.linhas.length>0 || (pvx.materiaisLinhas||[]).length>0) : pvx.estado==="semBip" && (pvx.pecas||0)>0, retornadas:rtx.estado==="ok" && rtx.linhas.length>0, trocas:(r.trocas||[]).length>0, brindes:lista.length>0, prox:prox.length>0, garantias:(r.garantia||0)>0};
+  return e("div",{className:"flex min-h-0 flex-1 flex-col"}, e("div",{className:"shrink-0"}, pecas),
+    e("div",{role:"tablist", className:"grid shrink-0 grid-cols-3 border-b border-white/[.18]"}, ABAS.map(function(a, i){ var on = aba===a[0], tem = !!temReg[a[0]];
+      return e("button",{key:a[0], type:"button", role:"tab", "aria-selected":on, "data-registros":tem ? "sim" : "nao", onClick:function(){ setAba(a[0]); }, className:"min-h-6 text-[11px] "+((i%3<2 ? "border-r border-white/[.18] " : "")+(i<3 ? "border-b border-white/[.18] " : "")+(on ? "border-b-2 !border-b-primary " : ""))+(on ? "bg-[#2e4f85] font-medium text-white" : tem ? "bg-[#3C4F69] font-medium text-white hover:bg-[#46597A]" : "bg-[#202B3A] text-[#9AA7BA] hover:bg-white/5")}, a[1]); })),
+    e("div",{className:"flex min-h-0 flex-1 flex-col"}, conteudo));
 }
 
 // Passo a passo para quem atende a representante na empresa (abre pelo botão da barra)
@@ -514,6 +603,7 @@ function AbaConsolidadoRep(){
   var pessoasRecebem = BIPADORAS.concat([SUPERVISORA], AGENDAMENTO, FINANCEIRO);
   var usuarioNome = (pessoasRecebem.find(function(x){ return x.id===s.usuario; })||{}).nome || "";   // quem confere é quem está logada (cada uma tem seu login)
   var podeBip = podeBiparRetorno(s, s.usuario, BIPA_RETORNO_PADRAO(), papelDe(s.usuario)==="supervisao");   // quem bipa (Configurador geral) e a diretoria; o agendamento NÃO bipa nem registra diferença (Marcus, 26/11/2026)
+  var podeFat = podeFinanceiro(s.usuario);   // registra o faturamento no Controle do atendimento: quem concilia (financeiro) e a supervisão (01/12/2026)
   var vc = true;   // 30/11/2026 (Marcus): toda quem abre o Consolidado vê o acerto inteiro (valores da linha) para conferir; os totais seguem só para quem tem "valores"
   // permissões separadas (Marcus, 26/11/2026): peças e brindes só quem bipa; recebimento (condicionais e dinheiro) só o agendamento e a supervisão; a gravação também confere
   var receber = function(id, patch){ var bipa = "pecasOk" in patch || "condNova" in patch;
@@ -665,9 +755,9 @@ function AbaConsolidadoRep(){
 
   var fila = qtdFila(s), lp = popId ? linhas.find(function(x){ return x.r.id===popId; }) : null;
   var diasOps = [["", "Todos os dias"]].concat(linhasTab.map(function(x){ return x.data; }).filter(function(d, k, a){ return d && a.indexOf(d)===k; }).sort().reverse().map(function(d){ return [d, fmtData(d).slice(0,5)]; }));
-  var tabelaLista = e(TabelaPlanilha,{key:"l"+mes+repIni, fina:true, cols:cols, cabAcima:cabAcima, linhas:linhasTab.filter(function(x){ return !diaSel || x.data===diaSel; }), chave:"id", agrupar:agrDia==="dia" ? "dia" : undefined, faixaFina:true, grupoEsquerda:true, grupoAberto:function(v){ return !diasFechados[v]; }, aoGrupo:function(v){ var o = Object.assign({}, diasFechados); o[v] = !o[v]; setDiasFechados(o); }, linhaGrupo:function(v, rs){ var n = rs.length, tot = linhasTab.filter(function(x){ return x.dia===v && (!diaSel || x.data===diaSel); }).length; return {span:cols.length, rotulo:(diasFechados[v] ? "▸ " : "▾ ")+fmtData(rs[0].data).slice(0,5)+" · "+tot+(tot===1 ? " atendimento" : " atendimentos")}; }, grade:true, semContagem:true, semLimpar:true, semMao:true, semCaixaAlta:true, tracoVazio:"---", limite:300, aoClicar:function(row){ abre(row.l, false); }, alturaMax:"calc(100vh - 6.6rem)",
+  var tabelaLista = e(TabelaPlanilha,{key:"l"+mes+repIni, fina:true, cols:cols, cabAcima:cabAcima, linhas:linhasTab.filter(function(x){ return !diaSel || x.data===diaSel; }), chave:"id", agrupar:agrDia==="dia" ? "dia" : undefined, faixaFina:true, grupoEsquerda:true, grupoAberto:function(v){ return !diasFechados[v]; }, aoGrupo:function(v){ var o = Object.assign({}, diasFechados); o[v] = !o[v]; setDiasFechados(o); }, linhaGrupo:function(v, rs){ var n = rs.length, tot = linhasTab.filter(function(x){ return x.dia===v && (!diaSel || x.data===diaSel); }).length; return {span:cols.length, rotulo:(diasFechados[v] ? "▸ " : "▾ ")+fmtData(rs[0].data).slice(0,5)+" · "+tot+(tot===1 ? " atendimento" : " atendimentos")}; }, grade:true, semContagem:true, semLimpar:true, semMao:true, semCaixaAlta:true, tracoVazio:"---", limite:300, alturaMax:"100vh", aoClicar:function(row){ abre(row.l, false); }, 
     onFiltradas:function(ls){ filtradas.current = ls; setRevUnica(ls.length>0 && ls.length<linhasTab.length && ls.every(function(x){ return x.rev===ls[0].rev; }) ? ls[0].rev : ""); }, totalRodape:rodape, vazio:"Nada em "+nomeMes(mes)+". O que a representante preencher no app aparece aqui."});
-  var tabelaRep = e(TabelaPlanilha,{key:"r"+mes+(repIni ? "a" : ""), tracoVazio:"---", fina:true, cols:colsRep, linhas:linhasRep.filter(function(x){ if(repIni && x.rep!==repIni) return false; var q = String(buscaRep||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().trim(); return !q || String(x.rep||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().indexOf(q)>=0; }), chave:"id", grade:true, semContagem:true, semLimpar:true, semMao:true, semCaixaAlta:true, alturaMax:repIni ? "30vh" : "calc(100vh - 6.6rem)",
+  var tabelaRep = e(TabelaPlanilha,{key:"r"+mes+(repIni ? "a" : ""), tracoVazio:"---", fina:true, cols:colsRep, linhas:linhasRep.filter(function(x){ if(repIni && x.rep!==repIni) return false; var q = String(buscaRep||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().trim(); return !q || String(x.rep||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().indexOf(q)>=0; }), chave:"id", grade:true, semContagem:true, semLimpar:true, semMao:true, semCaixaAlta:true, alturaMax:repIni ? "30vh" : "100vh",
     aoClicar:function(row){ setRepIni(row.rep===repIni ? "" : row.rep); setMostra("todos"); setBusca(""); setRevUnica(""); filtradas.current = null; }, totalRodape:rodapeRep, vazio:"Nada em "+nomeMes(mes)+"."});
 
   // sem representante escolhida: a funcionária vê as representantes com acerto aguardando a empresa (clicar escolhe) e, embaixo, o passo a passo do que confirmar (Marcus, 25/11/2026)
@@ -702,28 +792,28 @@ function AbaConsolidadoRep(){
         className:"grid w-full grid-cols-[minmax(3.5rem,auto)_1fr] items-center gap-2 whitespace-nowrap border-b border-white/40 px-3 py-1.5 text-[12px] text-white hover:bg-white/15"+(ativo ? " bg-white/25 font-bold" : "")},   // padrao-ok: lista da representante em 12 px, com linha entre as linhas (pedido do Marcus 25/11/2026)
         e("span",{className:"text-left font-bold tabular-nums"}, cods||"—"), e("span",{className:"text-left"}, doisNomes(o))); })));   // padrao-ok: lista da representante em 12 px, para ler melhor (pedido do Marcus 25/11/2026)
 
+  var rotL = function(t, ctl){ return e("div",{className:"flex items-center gap-1.5 text-[11px] font-normal"}, e("span",null, t), ctl); };   // rótulo e controle na mesma linha, dentro da barra de título
   var rot = function(t, ctl){ return e("div",{className:"flex flex-col items-stretch border-r border-white/25 [&_:is(select,input,button,b)]:!text-[11px]"}, e("span",{className:"min-h-[11px] border-b border-white/25 px-2 py-0.5 text-center text-[11px] font-semibold leading-none text-white"}, t), e("div",{className:"flex flex-1 items-center justify-center px-1.5 py-0.5"}, ctl)); };   // célula da barra em forma de tabela, igual à Contas a receber
   return e(Pagina,{className:PAGINA_CHEIA+" [&_*]:!normal-case [&>section:first-child_h2]:!text-[16px] [&>section:first-child_h2]:!font-bold"},   // padrao-ok: título de 16 px, pedido do Marcus (27/11/2026)
+    e("div",{className:"flex min-h-0 flex-col [&>section]:!rounded-none [&>section:not(:first-child)]:!border-t-0"},
     e(BlocoPainel,{titulo:"Consolidado dos representantes", compacto:true},
-      e(BarraTabela,null,
-        seletorRep && rot("Representante", seletorRep),   // padrao-ok: campo Buscar maior e botão de 20 px, pedido do Marcus (25/11/2026)
-        rot("Mês", e(CampoMini,{valor:mes, aoMudar:function(m){ setMes(m); setRevUnica(""); filtradas.current = null; }, rotulo:"Mês", ops:meses.map(function(m){ return [m, nomeMes(m)]; })})),
-        vista==="rep" && e("div",{className:"flex items-stretch border-r border-white/25 p-0.5 [&_input]:!h-auto [&_input]:!text-[13px] [&_input]:!font-semibold"}, e(BuscaMini,{valor:buscaRep, aoMudar:setBuscaRep, rotulo:"Buscar representante", ph:"Buscar representante", larg:"w-56"}))),
-      e("div",{className:CLS_FINA_ESPACO+" [&_table_td]:!text-[12px] [&_table_th]:!text-[12px] [&_table_th]:!font-bold [&_table_th]:!h-[25px]", style:{"--lh":"25px"}},   // padrao-ok: tabela com letra de 14 px e linha de 25 px, pedido do Marcus (27/11/2026)   // padrao-ok: resumo com linha mais alta e letra 11 px, variante da Home da família (Marcus 26/11/2026)
-        tabelaRep)),
+      e(BarraTabela,null, rot("Mês", e(CampoMini,{valor:mes, aoMudar:function(m){ setMes(m); setRevUnica(""); filtradas.current = null; }, rotulo:"Mês", ops:meses.map(function(m){ return [m, nomeMes(m)]; })})),
+        vista==="rep" && rot("Buscar representante", e(BuscaMini,{valor:buscaRep, aoMudar:setBuscaRep, rotulo:"Buscar representante", ph:"Buscar representante", larg:"w-56"}))),
+      e("div",{ref:!repIni ? refAj() : undefined, className:CLS_FINA_ESPACO+TAB_PAL, style:{"--lh":"23px"}}, tabelaRep)),
     !!repIni && e(BlocoPainel,{titulo:"Atendimentos · "+repIni, compacto:true},
       e(BarraTabela,null, rot("Dia", e(CampoMini,{valor:diaSel, aoMudar:setDiaSel, rotulo:"Dia", ops:diasOps})), rot("Agrupar", e(CampoMini,{valor:agrDia, aoMudar:setAgrDia, rotulo:"Agrupar", ops:[["dia", "Por dia"], ["", "Sem agrupar"]]}))),
-      e("div",{className:CLS_FINA_ESPACO+" [&_table_td]:!text-[12px] [&_table_th]:!text-[12px] [&_table_th]:!font-bold [&_table_th]:!h-[25px]", style:{"--lh":"25px"}}, tabelaLista)),   // padrao-ok: tabela dos atendimentos igual à de cima: letra de 12 px e linha de 25 px, pedido do Marcus (27/11/2026)
+      e("div",{ref:refAj(), className:CLS_FINA_ESPACO+TAB_PAL, style:{"--lh":"23px"}}, tabelaLista))),
     (vista==="rep" || !!repIni) && kn.length>0 && e(BlocoPainel,{titulo:"Kits novos · termo assinado · "+kn.length, compacto:true, aoTitulo:function(){ setKnAberto(!knAberto); }, fechado:!knAberto, dir:semTermo>0 ? e("span",{className:"text-[11px] text-white"}, semTermo+" sem termo") : null},
-      e("div",{className:CLS_FINA_ESPACO}, e(TabelaPlanilha,{fina:true, cols:colsKn, linhas:linhasKn, chave:"id", grade:true, semContagem:true, semLimpar:true, semMao:true, semCaixaAlta:true, tracoVazio:"---", vazio:"Nenhum kit novo neste mês."}))),
+      e("div",{className:CLS_FINA_ESPACO+TAB_PAL}, e(TabelaPlanilha,{fina:true, cols:colsKn, linhas:linhasKn, chave:"id", grade:true, semContagem:true, semLimpar:true, semMao:true, semCaixaAlta:true, tracoVazio:"---", vazio:"Nenhum kit novo neste mês."}))),
     (vista==="rep" || !!repIni) && erros.length>0 && e(BlocoPainel,{titulo:"Erros de bipagem · conferência da representante", compacto:true, dir:e("span",{className:"text-[11px]"}, totalErros+(totalErros===1 ? " peça com erro" : " peças com erro"))},
-      e("div",{className:CLS_FINA_ESPACO}, e(TabelaPlanilha,{fina:true, cols:colsErro, linhas:linhasErro, chave:"id", grade:true, semContagem:true, semLimpar:true, semMao:true, semCaixaAlta:true, tracoVazio:"---"}))),
+      e("div",{className:CLS_FINA_ESPACO+TAB_PAL}, e(TabelaPlanilha,{fina:true, cols:colsErro, linhas:linhasErro, chave:"id", grade:true, semContagem:true, semLimpar:true, semMao:true, semCaixaAlta:true, tracoVazio:"---"}))),
     // janela por cima de tudo: brindes, trocas e peças do próximo mês do atendimento escolhido
     lp && e(FichaConferencia,{key:lp.r.id, estado:s, l:lp, agenda:agenda, vc:vc, usuario:s.usuario, podeBip:podeBip, podeProx:podeBipRetorno(s.usuario), todos:todos, receber:receber, fechar:function(){ setPopId(null); },
       onRelogio:function(){ relogio(lp); }, onSet:function(patch){ receber(lp.r.id, patch); },
       onDin:function(contado){ receber(lp.r.id, {din:{ok:true, contado:contado, ts:agora(), por:s.usuario}}); }, onDinDesfaz:function(){ receber(lp.r.id, {din:{ok:false}}); },
       kits:s.kits||[], usuarioNome:usuarioNome, onDif:function(item){ d({type:"RETORNO_DIF", id:lp.r.id, item:item}); }, onDifTira:function(id){ d({type:"RETORNO_DIF", id:lp.r.id, remover:id}); },
-      onBipar:function(){ if(lp.rec.bip) d({type:"RETORNO_BIPAR", id:lp.r.id, desfazer:true}); else d({type:"RETORNO_BIPAR", id:lp.r.id, por:nomeDe(s.usuario), porId:s.usuario}); }}));
+      onBipar:function(){ if(!podeBip) return d({type:"AVISO", txt:"Só quem bipa o retorno registra a bipagem"}); if(lp.rec.bip) d({type:"RETORNO_BIPAR", id:lp.r.id, desfazer:true}); else d({type:"RETORNO_BIPAR", id:lp.r.id, por:nomeDe(s.usuario), porId:s.usuario}); },
+      podeFat:podeFat, onFatura:function(){ if(!podeFat) return d({type:"AVISO", txt:"Só o financeiro e a supervisão registram o faturamento"}); if(lp.rec.fat) d({type:"RETORNO_FATURAR", id:lp.r.id, desfazer:true}); else d({type:"RETORNO_FATURAR", id:lp.r.id, por:nomeDe(s.usuario), porId:s.usuario}); }}));
 }
 
 export { AbaConsolidadoRep };

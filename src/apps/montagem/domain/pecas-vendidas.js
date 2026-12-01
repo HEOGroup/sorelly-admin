@@ -85,4 +85,23 @@ function pecasRetornadasDoAcerto(reg, itens){
   return {estado:"ok", linhas:linhas, pecas:linhas.reduce(function(t, l){ return t+l.qtd; }, 0), valor:r2(linhas.reduce(function(t, l){ return t+l.total; }, 0))};
 }
 
-export { pecasVendidasDoAcerto, pecasRetornadasDoAcerto, condsDoAcerto, condsParaBuscar };
+// VALOR DO ACERTO POR PEÇA (Marcus, 01/12/2026): a ficha mostra, em cada peça vendida, o valor da peça e o valor que a Sorelly recebe por ela. SEM motor financeiro novo: usa só o que o acerto GRAVADO já tem.
+//   - Semijoia (e bolsinha que está dentro da venda): total da peça x (100 - comissão efetiva do atendimento)%, a MESMA conta de calcularAcerto (consignado.js): venda líquida - comissão. A comissão efetiva (reg.comissaoPct) já traz faixa, remarcação e atraso.
+//   - Material cobrado à parte (MP/MU, menos a flanela): cobrança integral, sem comissão e fora da base de comissão.
+//   - Cada linha é arredondada em centavos. Nada é rateado: trocas e crédito de garantia NÃO têm valor por peça, então ficam fora; a conferência usa o acerto gravado menos o efeito das trocas e da garantia.
+//   - Sem comissão gravada (reg.comissaoPct vazio): disponivel=false e nenhum valor é inventado.
+function acertoPorPeca(pvx, reg){
+  var disponivel = !!reg && reg.comissaoPct!=null && pvx && pvx.estado==="ok", pct = Number((reg && reg.comissaoPct) || 0), f = (100-pct)/100;
+  var soma = function(ls){ return r2(ls.reduce(function(t, x){ return t+(x.acerto||0); }, 0)); };
+  var linhas = ((pvx && pvx.linhas) || []).map(function(x){ return Object.assign({}, x, {acerto:disponivel ? r2(x.total*f) : null}); });
+  var mats = ((pvx && pvx.materiaisLinhas) || []).map(function(x){ return Object.assign({}, x, {acerto:disponivel ? x.total : null}); });
+  var out = {disponivel:disponivel, pct:pct, linhas:linhas, materiaisLinhas:mats, acerto:disponivel ? soma(linhas) : null, acertoMateriais:disponivel ? soma(mats) : null, esperado:null, dif:0, confere:null, ajuste:0};
+  if(!disponivel || reg.valorAcerto==null || reg.vendaLiquida==null || reg.vendaBruta==null) return out;
+  out.ajuste = r2(reg.vendaLiquida-reg.vendaBruta);   // trocas e crédito de garantia (sem valor por peça)
+  out.esperado = r2(reg.valorAcerto-out.ajuste*f);
+  out.dif = r2(out.acerto-out.esperado);
+  out.confere = Math.abs(out.dif) <= 0.005*(linhas.length+1)+0.001;   // só a folga dos centavos de cada linha
+  return out;
+}
+
+export { acertoPorPeca, pecasVendidasDoAcerto, pecasRetornadasDoAcerto, condsDoAcerto, condsParaBuscar };
