@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.355", data:"2026-12-02", titulo:"Consolidação da noite de 01/12: registro de publicações e pendências", itens:[
+  {tipo:"melhoria", area:"Tecnologia › Versões", txt:"Registro em docs/pendencias-por-conversa/consolidacao-geral-01-12-2026.md (seção 0): o que foi publicado depois das 12:30, pontos de recuperação da noite, pendências por situação e quais conversas podem ser encerradas. Sem mudança de tela."}
+ ]},
  {v:"0.21.354", data:"2026-12-02", titulo:"Listagens: ficha da revendedora como central de preparação do kit", itens:[
   {tipo:"melhoria", area:"Representantes & Kits › Listagens", txt:"Ficha da revendedora virou central de preparação do kit, em 3 áreas: esquerda (dados, vendas dos meses, média e valor), centro (condicionais: Achei, Falta, Achei todas, número à mão e Confirmar condicionais, com quem e quando; e a próxima ação) e direita (linha do tempo). Média: venda do app no mês atual >= R$ 500,00 usa o mês atual + 3 anteriores; abaixo disso usa os 4 meses anteriores; a venda atual aparece sempre; mês sem informação não entra. Valor sugerido pela tabela de kit de sempre. Continuar montagem só abre as Preferências do mesmo kit. Teste: scripts/testar-media-kit.mjs."},
   {tipo:"melhoria", area:"Representantes & Kits › Listagens", txt:"Ficha da revendedora refeita com o desenho da Ficha do atendimento do Consolidado (janela azul-marinho, barra #2D5190, linhas nome | valor, cabeçalhos #1F3358): topo com Revendedora, Kit, Etapa atual e Próxima ação; dados e vendas à esquerda; linha do tempo à direita (feito verde, pendente cinza); Andamento, condicionais, finalizar bipagem e navegação embaixo. Peças novas em components/visual-consolidado.js (FichaJanela, FBloco, FPar). Nada de regra, dado ou permissão mudou."},

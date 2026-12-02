@@ -3,12 +3,58 @@
 Pedido do Marcus: preservar e consolidar tudo o que foi feito em 01/12/2026 antes de reiniciar as conversas.
 Este arquivo é o ponto de partida das conversas novas. Fonte: histórico do Git, pastas de trabalho e testes rodados na versão integrada.
 
-## 1. Estado oficial
+## 0. Fechamento da noite (01/12/2026, 22:30) — VALE ESTA SEÇÃO
+
+### Estado oficial
+| Item | Estado |
+|---|---|
+| Versão | 0.21.355 (este registro). Último código: 0.21.354 (`7c586b44`, Listagens). |
+| Master | commit deste registro, sobre `7c586b44`. |
+| CI e Vercel | o push de `7c586b44` deu erro 500 no GitHub e não disparou CI nem Vercel; o push deste registro dispara os dois para o mesmo código. CI falha só em "Fotos de referência" desde antes de 0.21.334 (Visão geral, Faturamento, Contas a pagar): precisa o Marcus aprovar fotos novas em GitHub › Actions › "Fotos de referência". Lint e build passam. |
+| Pasta oficial | `C:\Sorelly\sorelly-oficial` no commit mais novo da master (atualizada pelo `scripts/atualizar-oficial.mjs`). |
+| Porta 3000 | DESLIGADA às 22:20 (nenhum processo escutando). Nenhuma conversa liga servidor: o Marcus abre o atalho "Ligar servidor Sorelly" (liga a pasta oficial e a atualização a cada 2 minutos). |
+
+### Publicado depois das 12:30 (todos na master)
+| Frente | Commits / versões |
+|---|---|
+| Listagens e ficha da revendedora | `b324df8e` (0.21.347), `7c586b44` (0.21.354: ficha no visual da Ficha do atendimento do Consolidado, tabela sem Pref., Média, Bipagem e Ações, horário = `horaAtend` da agenda) |
+| Produção › Fechamento | `3d8d93a5` (0.21.348), `b6607a24` (0.21.352), `d46f4b2c` (0.21.353: domiciliar vai sozinha ao Financeiro ao fechar o ciclo) |
+| Direcionar | 0.21.339 a 0.21.343, `d926046c` (0.21.346), `eb3adc2d` (0.21.349), `4c413c46` (0.21.350), `740d6258` (0.21.351) |
+| Admin das representantes | 0.21.338, `cf35f10f` (0.21.341) |
+| Representantes & Kits › Preferências antigo | `dafbd394` (0.21.344) |
+| RH (Amandas) | `114063a7` (0.21.345) |
+
+### Pontos de recuperação da noite
+`refs/recuperacao/2026-12-01-noite/<pasta>/head` e `/local` no repositório `C:\Sorelly\sorelly-admin\.git`: `listagens-348`, `sorelly-direc-e`, `app-rep`, `pub-ficha`. Os da manhã continuam em `refs/recuperacao/2026-12-01/`.
+
+### Pendências por situação
+| Situação | Item | Onde está | Bloqueio | Menor próximo passo |
+|---|---|---|---|---|
+| Implementado, sem validação | Direcionar: "Representantes a pagar" (prestadores que são representantes, parcela aberta em Negociações), `prestadoresRepsPf` | `C:\Sorelly\sorelly-direc-e` (3 arquivos, 13:20) e ponto `2026-12-01-noite/sorelly-direc-e` | dinheiro; sem registro em versões nem decisões; sem teste com número real | conversa DIRECIONAR confirmar com o Marcus se o pedido vale e conferir com número real |
+| Implementado, sem validação | Encaminhar agendamento (30/11) | `C:\Sorelly\wt-fluxo` | sem validação conhecida | conferir se o pedido ainda vale |
+| Pedido não implementado | Encomendas › Premiação do mês: seletor de mês (a tela virou para dezembro e o resultado de novembro sumiu) | conversa MARKETING (proposta, nada editado) | espera o OK do Marcus | autorizar e fazer em worktree da master |
+| Pedido em análise | Multa da Dayane Cristina Ramos Segalla no acerto (representante Fabila) | conversa KITS NOVO APP REP (nada editado) | espera print e respostas do Marcus | Marcus mandar o print da linha da multa |
+| Dado operacional | Chave Pix da Amanda de Oliveira (R$ 299,70 de 08/12) | conversa PRODUÇÃO | cadastro pelo Marcus | cadastrar a chave |
+| Decisão | Listagens de novembro: apagar, finalizar ou manter ocultas (85 listagens, 210 kits) | seção 3 abaixo | decisão do Marcus | decidir |
+| Validação | Ficha da revendedora com revendedora real (o kit de teste não tem horários gravados) e Consolidado por setor com conta de funcionária | — | porta 3000 desligada | ligar a 3000 e abrir as telas |
+| Ambiente | Fotos de referência do CI | GitHub Actions | aprovação do Marcus | Actions › "Fotos de referência" › Run workflow |
+
+### Conversas
+- Podem ser encerradas (código na master ou só leitura; pendências copiadas aqui): REPRESENTANTES (consolidação), LISTAGEM, PRODUÇÃO, FATURAMENTO, APP REVENDEDORA, FINANCEIRO, RH.
+- Manter abertas até responder: DIRECIONAR (item `sorelly-direc-e`), KITS NOVO APP REP (multa da Dayane) e MARKETING (Premiação do mês).
+- Decisões do Marcus que ficaram nas conversas encerráveis (sem código):
+  - FATURAMENTO: total de contas de novembro (R$ 1.423.260,21 na tela ou R$ 1.516.160,84 no DevMaster); fatura Itaú Black de 25/11 paga?; o robô das 10h grava o total de contas do mês todo dia?; campo do "1919" do dia 30.
+  - FINANCEIRO: Pix para Marcus, Greice e Higor entram como "Pix Marcus Hess PF"?; arrumar PXR e PXH no DevMaster?; 1.810 contas a pagar sem numerário; ligar os três Pix de novembro da 68 Gang (R$ 3.000,00) a uma dívida.
+  - RH: escala 42h de 16/12 vale?; NR-1 e canal de denúncias (RH e SST validam); cadastro da Giovanna (Garantia) pela Diretoria.
+  - APP REVENDEDORA: decisão e perguntas para o Leonardo na primeira resposta da conversa.
+- Não consultadas (sem atividade depois de 28/11 ou só histórico antigo): KITS NOVOS, KITS NOVOS APP REP, DOCUMENTAÇÃO, COMPRAS, ENCOMENDAS, LISTAGEM KITS, ASSINATURA, TOP 10, CADASTRO PEÇAS, CENTRAL, "Integração negociação com inadimplência" e as seis de outubro ("Atualizar Sorelly Admin / RH").
+
+## 1. Estado oficial (12:30, histórico)
 
 | Item | Estado |
 |---|---|
 | Versão | 0.21.336 |
-| Master | commit desta consolidação (anterior: `774dcc7f`) |
+| Master | `1df9e190` (anterior: `774dcc7f`) |
 | Vercel | sucesso em `7eebc5a7` e `774dcc7f` |
 | Pasta oficial `C:\Sorelly\sorelly-oficial` | atualizada para a master às 12:23 |
 | Porta 3000 | ERRADA às 12:22: servida pela pasta antiga `C:\Sorelly\sorelly-admin`, ligada por uma conversa às 11:57, sem a atualização automática. O Marcus precisa fechar esse servidor e abrir o atalho "Ligar servidor Sorelly". |
