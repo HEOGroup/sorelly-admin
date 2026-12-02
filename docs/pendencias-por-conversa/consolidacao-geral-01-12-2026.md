@@ -47,7 +47,7 @@ Estado e próximo passo resumidos. Nomes de pessoas e valores individuais: arqui
 | TEC-04 | P2 | Retomada e instruções conflitantes | Em andamento | Este 0.D é o ponto único; falta a linha "localizar o servidor oficial ativo, reutilizar e abrir a rota do setor" (pedido da CENTRAL) |
 | TEC-05 | P2 | Tela de pendências | Proposta | Não iniciar sem decisão |
 | TEC-06 | P2 | **Novo.** Docs do Obsidian (30/11) sem commit em `sorelly-acertos` | Preservado em ponto de recuperação | Marcus disse "só docs, sem publicar": decidir se entra na master; divergências em CMP-03 |
-| FIN-01 | P1 | 6 obrigações para Pix parciais, vencimento 03/12 | **Conferido em leitura 02/12:** as 6 existem (pedidos 266 a 271 em `pf`, vínculo por `fornId`), sem duplicata, chave Pix existe nas 6. **5 de 6 com valor diferente do informado** (registrado R$ 14.256,80 contra R$ 11.200,00); 3 pagas, 3 pendentes (R$ 9.788,18); 3 pendentes não fecham com os Pix recebidos; 1 baixa de R$ 4.200,00 sem vínculo ao pedido | Decisão do Marcus sobre qual valor vale; ligar ou cancelar a baixa solta ANTES de pagar; gravar `fornId` na chave (FIN-06). Detalhes na seção 0.E e no arquivo privado |
+| FIN-01 | P1 (**risco de pagamento duplicado: ALTA**) | 6 obrigações para Pix parciais, vencimento 03/12 | **CONFERIDO em leitura 02/12, COM DIVERGÊNCIAS FINANCEIRAS PENDENTES** (ordem do Marcus). As 6 existem (pedidos 266 a 271 em `pf`, vínculo por `fornId`), sem duplicata, chave Pix existe nas 6. **5 de 6 com valor diferente do informado** (registrado R$ 14.256,80 contra R$ 11.200,00); 3 pagas, 3 pendentes (R$ 9.788,18); 3 pendentes não fecham com os Pix recebidos; 1 baixa de R$ 4.200,00 sem vínculo ao pedido | Decisão do Marcus sobre qual valor vale; ligar ou cancelar a baixa solta ANTES de pagar; gravar `fornId` na chave (FIN-06). Detalhes na seção 0.E e no arquivo privado |
 | FIN-02 | P1 | Pix e condicionais em acerto de outra revendedora | A verificar | Rastrear por IDs; P0 se ativo |
 | FIN-03 | P1 | Fila de uma revendedora | A conferir | IDs e histórico |
 | FIN-04 | P1 | Reaparição de uma revendedora na fila | A conferir | Só unir ao FIN-02 com prova por ID |
@@ -74,7 +74,7 @@ Estado e próximo passo resumidos. Nomes de pessoas e valores individuais: arqui
 | PROD-01 | P1 | Chave Pix de uma prestadora (vencimento 08/12) | Confirmado em 02/12: não existe chave no cadastro | Titular antes de cadastrar; mais uma prestadora de 08/12 também sem chave |
 | PROD-02 | P1 | 1.142 peças e 21 modelos de 30/11; bônus | A conciliar | O que já foi lançado |
 | PROD-03 | P1 | Fechamento domiciliar de uma prestadora | A conciliar | Por ID |
-| PROD-04 | P1 | Sete pedidos de 03/12 para 08/12 | **Conferido em leitura 02/12:** os 7 (pedidos 254 a 260) têm vencimento 08/12, R$ 1.722,15; com os outros 5 já em 08/12 são 12 pedidos, R$ 5.350,65, igual à decisão | Falta só: chave Pix de 2 prestadoras (PROD-01 e outra); decidir o pedido antigo de R$ 72,00 que ainda vence em 03/12 |
+| PROD-04 | P1 | Sete pedidos de 03/12 para 08/12 | **CONFERIDO 02/12 (ordem do Marcus):** os 7 (pedidos 254 a 260) têm vencimento 08/12, R$ 1.722,15; com os outros 5 já em 08/12 são 12 pedidos, R$ 5.350,65, igual à decisão | Falta só: chave Pix de 2 prestadoras (PROD-01 e outra); decidir o pedido antigo de R$ 72,00 que ainda vence em 03/12 |
 | PROD-05 | P1 | Pix e conta de duas prestadoras | A conferir | Cadastros |
 | PROD-06 | P2 | Quatro peças sem código e regras | A reconciliar | Sem aproximação |
 | PROD-07 | P2 | Mensagens do fechamento | A conferir | Envio só com autorização |
@@ -171,6 +171,8 @@ Só leitura (consultas SELECT nos módulos `pf` e `cp`). Nada foi lançado, pago
 | Baixa solta | Uma baixa de R$ 4.200,00 (pagamento 29, data 03/12, "Pedido ---") sem vínculo com o pedido pendente da mesma pessoa (268). Risco de pagar em duplicidade |
 | Chave Pix | Existe nas 6 (`cp.chaves`, grupo "rep"). O vínculo com o prestador é só por nome: a chave não guarda `fornId` (FIN-06). O titular de cada chave só o Financeiro confirma |
 | Telas | Cópia da chave nos perfis representante e Atendimento: não conferida (precisa abrir as telas) |
+
+**Estado (ordem do Marcus, 02/12):** FIN-01 fica CONFERIDO, mas com divergências financeiras PENDENTES. **Prioridade alta: risco de pagamento duplicado da baixa solta (pessoa do fornId 42).** Até haver decisão, NENHUMA conversa paga, baixa, cancela ou altera valor destas obrigações: o ajuste (B) é feito pelo Financeiro com ordem do Marcus, nunca por inferência.
 
 Correções necessárias (nenhuma feita; decisão do Marcus ou do Financeiro): (A) dizer qual valor vale, o informado ou o dos pedidos; (B) ligar ou cancelar a baixa de R$ 4.200,00 antes de qualquer pagamento; (C) explicar a diferença das 3 pendentes; (D) gravar `fornId` na chave Pix (FIN-06).
 
