@@ -10,7 +10,14 @@ Este arquivo é o ponto de partida das conversas novas. Fonte: histórico do Git
 - **Decisão do Marcus:** o valor gravado sozinho no kit (`sugerido(k.vendas)`, "Usar sugerido") usa os 3 últimos acertos. A ficha usa 4. Mudar para 4 altera o valor automático de todo kit de acerto.
 - **Não localizado:** o pedido de "aumentar espaço e foto e fechar revendedora e kit no mesmo bloco" não aparece nas conversas do Claude Code (busca nas conversas e nos arquivos de histórico). Falta o texto ou o print do Marcus.
 - **Fotos de referência (CI 46787193754):** as três falham primeiro pelo tamanho. A foto aprovada (03/11) é a página inteira, com 1280 px de largura e menu lateral. Desde o commit `9641df1a` (22/11), o teste fotografa só o `main`, com 1048 px. Além disso, as três telas mudaram de desenho depois de 03/11: Contas a pagar e Faturamento viraram tabelas azuis (`TabelaPlanilha`), e a Visão geral tem blocos novos. Correção de conteúdo antes de aprovar: em Contas a pagar a foto nova mostra a tabela vazia ("Nenhuma conta neste filtro"), então uma referência vazia não protege nada. Aprovar só depois de o teste abrir um filtro com contas. Faturamento e Visão geral estão completos.
-- **Porta 3000:** desligada em 02/12. A conferência visual de Listagens, Consolidado e Produção › Fechamento continua pendente até o Marcus abrir o atalho "Ligar servidor Sorelly".
+- **Porta 3000:** religada às 22:35 de 01/12 pelo `C:\Sorelly\sorelly-oficial\iniciar-servidor-unico.cmd`, com a atualização a cada 2 minutos ativa. Ela serviu `e7367668` e depois `f0b08522`.
+- **Conferido na 3000 (perfil Marcus, ADMIN; só leitura, nada gravado):**
+  - Listagens: 173 linhas de 22 px e 11 colunas, sem Pref., Média, Bipagem e Ações.
+  - Ficha da Kaylane Neri Choalb de Assis: 3 acertos (31/08, 30/09 e 30/10), mais a venda do app de R$ 1.834,00, dão média de R$ 1.649,00 (4 registros). O horário 02/12 · 10:00 é igual ao da tabela.
+  - Consolidado (`/representantes-kits/consolidado-representantes`): abre, com linhas de 22 px.
+  - Produção › Fechamento: visão Geral com os quatro blocos e o consolidado por pessoa.
+- **Não conferido:** a tela da agenda da representante. Ela lê o mesmo campo `horaAtend` (`mobile/representante.js:123`), mas não foi aberta. O padrão por setor também não foi conferido com conta de funcionária.
+- **Commits de 02/12:** `e7367668` (média por acertos) e `f0b08522` (tira da ficha a linha Vendas do Andamento, que mostrava a média antiga). CI 46790938671 e 46791774824: falham só em "Fotos de referência". Vercel: sucesso nos dois.
 
 ### Estado oficial
 | Item | Estado |
