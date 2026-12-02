@@ -58,7 +58,7 @@ var maqDaRep = function(s, rep){ var lp = s.lp; if(!lp) return null; var v = vin
 var contasPixDoCnpj = function(s, cnpjId){ var sc = s.saldosContas; if(!sc) return []; var ref = dataReferencia(sc, hojeIsoCp()); if(!ref) return []; var b = posicaoEm(sc, ref).blocos.filter(function(x){ return x.id===cnpjId; })[0]; return b ? b.contas.filter(function(x){ return !x.conta.bloqueada && x.conta.tipo!=="CAIXA" && !ehRotativo(x.conta.nome) && !/garantida/i.test(x.conta.nome); }).map(function(x){ return x.conta.nome; }) : []; };   // Conta Garantida é limite de crédito, não recebe Pix
 var formaNome = function(f){ return f==="maquininha" ? "Maquininha" : f==="link" ? "Link" : "Pix"; };
 // PARTES (Marcus, 26/10/2026): a revendedora decide COMO paga (ex.: R$ 1.500 no cartão, R$ 1.000 no Pix e R$ 500 em dinheiro). Dinheiro já está pago (pagos). Cada parte que falta (cartão, Pix, link) precisa do seu próprio destino. Sem partes no pedido, vale uma parte só: a forma dele.
-var partesDe = function(p){ var l = (p.partes && p.partes.length) ? p.partes : [{forma:p.forma||"pix", valor:p.valor}]; return l.map(function(x, i){ var f = x.forma||"pix"; return {id:f+"#"+i, forma:f, valor:r2(x.valor), brinde:!!x.brinde}; }); };
+var partesDe = function(p){ var l = (p.partes && p.partes.length) ? p.partes : [{forma:p.forma||"pix", valor:p.valor}]; return l.map(function(x, i){ var f = x.forma||"pix"; return {id:f+"#"+i, forma:f, valor:r2(x.valor), brinde:!!x.brinde, pedida:x.formaPedida||""}; }); };   // pedida = forma que quem pediu informou, quando o Direcionar trocou (02/12/2026)
 var formaLonga = function(f){ return f==="maquininha" ? "Cartão (maquininha)" : f==="link" ? "Link de pagamento" : "Pix"; };
 var formaPalavra = function(f){ return f==="maquininha" ? "Cartão" : f==="link" ? "Link" : "Pix"; };
 // célula de nome: nunca abrevia, quebra em outra linha
@@ -246,8 +246,8 @@ function AbaDirecionarReal(){
   // 01/12/2026 (Marcus): a forma já vem escolhida no acerto; a tela só mostra o que foi registrado (Pix, Cartão crédito 3x, Débito), sem trocar
   var formaReg = function(p){ var i = iReal(p), ln = lfSel && sel.linhas && i>=0 ? lfSel.linhas[sel.linhas[i]] : null;
     if(p.forma==="desconto") return "Desconto";
-    if(ln && ln.forma==="credito") return "Cartão crédito"+(ln.parcelas>1 ? " "+ln.parcelas+"x" : "");
-    if(ln && ln.forma==="debito") return "Cartão débito";
+    if(p.forma==="maquininha" && ln && ln.forma==="credito") return "Cartão crédito"+(ln.parcelas>1 ? " "+ln.parcelas+"x" : "");   // forma trocada no Direcionar (02/12/2026): a linha do acerto só vale se continua cartão
+    if(p.forma==="maquininha" && ln && ln.forma==="debito") return "Cartão débito";
     if(p.forma==="maquininha" && sel.origem==="rep" && sel.obs) return String(sel.obs).split(" · ")[0];
     return formaLonga(p.forma); };
   var addDest = function(destinoId, valor, regra, conta, motivo, pref){ if(!sel) return; var pt = parteAlvo(pref); if(!pt) return; var l = divDe(pt.id), rest = restDe(pt.id), i = l.findIndex(function(x){ return x.destinoId===destinoId && (x.conta||"")===(conta||""); }), v = r2(Math.min(valor==null ? rest : valor, Math.max(rest, 0)));
@@ -477,9 +477,10 @@ function AbaDirecionarReal(){
     // DESCONTO NA DIFERENÇA DO BRINDE (Lucas, 01/12/2026): quem direciona escolhe Desconto; a diferença não é cobrada, não leva conta e o atendimento não pede comprovante
     var ehDesc = f==="desconto";
     var formaOrig = function(){ var i = iReal(p), ln = lfSel && sel.linhas && i>=0 ? lfSel.linhas[sel.linhas[i]] : null, fl = ln && ln.forma; return fl==="link" ? "link" : (fl==="credito" || fl==="debito") ? "maquininha" : "pix"; };
-    var poeForma = function(fm){ setDivDe(id, []); setPv([]); setDividindo(""); setEdKey(""); c.d({type:"DP", op:"parte_forma", id:sel.id, n:iReal(p), forma:fm, brinde:true}); };
+    var poeForma = function(fm){ setDivDe(id, []); setPv([]); setDividindo(""); setEdKey(""); c.d({type:"DP", op:"parte_forma", id:sel.id, n:iReal(p), forma:fm, brinde:!!p.brinde, por:c.por}); };
     var muda = function(m){
       if(m==="desconto"){ poeForma("desconto"); return; }
+      if(/^f:/.test(m)){ poeForma(m.slice(2)); return; }   // 02/12/2026 (Lucas): quem responde troca a forma de qualquer pagamento (Pix, cartão, link)
       if(ehDesc){ poeForma(formaOrig()); return; }
       if(m==="inteiro"){ if(lista.length>1) setDivDe(id, [Object.assign({}, lista[0], {valor:p.valor})]); setPv([]); setDividindo(""); setEdKey(""); return; }
       var base = lista.length ? lista : (pl.length ? [toDiv(pl[0], p.valor)] : []);
@@ -487,10 +488,13 @@ function AbaDirecionarReal(){
       else if(base.length>1) setDivDe(id, base);
       else { var m1 = r2(p.valor/2); setPv([m1, r2(p.valor-m1)]); }
       setDividindo(id); };
-    var nosChave = [{nome:"Inteiro", id:"inteiro", conta:""}, {nome:"Dividir", id:"dividir", conta:""}].concat(p.brinde ? [{nome:"Desconto", id:"desconto", conta:""}] : []), txtChave = ehDesc ? "Desconto" : dividir ? "Dividir" : "Inteiro";
-    var chave = c.edita && !trava ? e(SeletorConta,{nos:nosChave, texto:txtChave, rotulo:(p.brinde ? "Inteiro, dividir ou desconto " : "Inteiro ou dividir ")+rotuloParte(p), titulo:"Pagamento", centro:true, larg:150, compacto:true, onEscolher:function(v){ muda(v); }}) : e("span",{className:NOME}, txtChave);
+    var trocaF = p.junto ? [] : [["pix", "Trocar para Pix"], ["maquininha", "Trocar para cartão"], ["link", "Trocar para link"]].filter(function(o){ return o[0]!==f; }).map(function(o){ return {nome:o[1], id:"f:"+o[0], conta:""}; });
+    var nosChave = (ehDesc ? [] : [{nome:"Inteiro", id:"inteiro", conta:""}, {nome:"Dividir", id:"dividir", conta:""}]).concat(trocaF, p.brinde && !ehDesc ? [{nome:"Desconto", id:"desconto", conta:""}] : []), txtChave = ehDesc ? "Desconto" : dividir ? "Dividir" : "Inteiro";
+    var chave = c.edita && !trava ? e(SeletorConta,{nos:nosChave, texto:txtChave, rotulo:"Inteiro, dividir ou trocar a forma de "+rotuloParte(p), titulo:"Pagamento", centro:true, larg:150, compacto:true, onEscolher:function(v){ muda(v); }}) : e("span",{className:NOME}, txtChave);
     // 01/12/2026 (Marcus): forma fixa, só texto. Diferença do brinde: a forma registrada em cima e "Diferença do brinde" menor embaixo
-    var celPag = e("div",{className:"flex flex-col items-center justify-center text-center"}, e("div",{className:"inline-flex flex-wrap items-center justify-center gap-x-1.5"}, e("span",{className:"whitespace-nowrap text-[13px] leading-snug"}, p.brinde ? formaReg(p) : rotuloParte(p))), p.brinde ? e("span",{className:"whitespace-nowrap text-[11px] leading-snug"}, "Diferença do brinde") : null);
+    var celPag = e("div",{className:"flex flex-col items-center justify-center text-center"}, e("div",{className:"inline-flex flex-wrap items-center justify-center gap-x-1.5"}, e("span",{className:"whitespace-nowrap text-[13px] leading-snug"}, p.brinde ? formaReg(p) : rotuloParte(p))), p.brinde ? e("span",{className:"whitespace-nowrap text-[11px] leading-snug"}, "Diferença do brinde") : null,
+      p.pedida && p.pedida!==p.forma ? e("span",{className:"whitespace-nowrap text-[11px] leading-snug"}, "Pedido em "+formaLonga(p.pedida)) : null,   // forma trocada no Direcionar (02/12/2026)
+      sel.formaMudouEm && iReal(p)===0 ? e("span",{className:"whitespace-nowrap text-[11px] font-semibold leading-snug text-[#f5c14b]"}, "Forma trocada por "+nomePropio(sel.formaMudouPor||"quem pediu")) : null);
     var semBanco = function(d, conta){ return !!d && d.tipo==="CNPJ" && String(d.cnpjId).toUpperCase()!=="ITM" && (contasPorCnpj[d.cnpjId]||[]).length>0 && !(bancoDeConta(conta) || bancoDeConta(d.banco) || d.banco); };
     var rotuloEscolha = function(d, conta){ var ffx = s.ff || {}; if(d.tipo==="FAMILIA" && conta){ var cbx = (ffx.contasBanc||[]).filter(function(z){ return z.nome===conta && z.prestadorId; })[0], prx = cbx ? (ffx.prest||[]).filter(function(z){ return z.id===cbx.prestadorId; })[0] : (ffx.prest||[]).filter(function(z){ return z.nome===conta && z.responsavelId===d.personaId; })[0]; if(prx) return rotuloPrestadorFamilia(d.nome, prx.nome, cbx ? cbx.nome : ""); } var tx = comDica(rotuloDestino(d, conta), d); if(d.tipo==="CNPJ") tx = String(tx).replace(/ · /g, " - "); return f==="pix" && semBanco(d, conta) ? tx+" - Escolher banco" : tx; };
     var seletor = function(valorAtual, contaAtual, onEscolher, primeiro, rotulo){ var d = valorAtual ? destinoDe(valorAtual) : null, txt = d ? rotuloEscolha(d, contaAtual) : primeiro;

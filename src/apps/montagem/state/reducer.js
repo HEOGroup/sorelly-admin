@@ -31,7 +31,7 @@ import { metasReduz } from "@/apps/montagem/domain/metas-setor";
 import { cpReduz } from "@/apps/montagem/domain/controle-pagamentos";
 import { dpReduz, dpDemo } from "@/apps/montagem/domain/direcionar-pix";
 import { pxAplicar, pxReduz } from "@/apps/montagem/domain/pix-regras";
-import { idPedidoRep, pidEmOutroKit, repPedirConta, repRemoverPedido, repCancelarPedido, sincContasRep, conflitosDeAtendimento } from "@/apps/montagem/domain/pagamento-rep";
+import { idPedidoRep, pedeConta, pidEmOutroKit, repPedirConta, repRemoverPedido, repCancelarPedido, sincContasRep, conflitosDeAtendimento } from "@/apps/montagem/domain/pagamento-rep";
 import { garantirCharmeLinda } from "@/apps/montagem/domain/charme-linda";
 import { pfReduz, fornDoDestino, contaDoDestino } from "@/apps/montagem/domain/pf";
 import { rotReduz } from "@/apps/montagem/domain/rotina";
@@ -1487,6 +1487,15 @@ function reducer(s, a){
         var sPed2 = Object.assign({}, sPed, dpReduz(sPed, {op:"rep_pedir", kitId:a.kitId, pid:a.pid, rev:a.rev, rep:a.rep, forma:a.forma, valor:a.valor, divida:a.divida||0, obs:"Pagamento"+(a.parcelas>1 ? " em "+a.parcelas+"x" : "")+" · pedido pelo admin das representantes", comprovante:a.anexo && a.anexo.nome ? {nome:a.anexo.nome} : null}).patch);
         return sincContasRep(Object.assign({}, sPed2, dpReduz(sPed2, {op:"rep_ctx", kitId:a.kitId, ctx:a.ctx}).patch)); }
       if(a.op==="ctx") return Object.assign({}, s, dpReduz(s, {op:"rep_ctx", kitId:a.kitId, ctx:a.ctx}).patch);
+      // 02/12/2026 (Lucas): a representante troca a forma enquanto o pedido espera a conta. A linha do acerto muda junto e o Direcionar é avisado de novo.
+      if(a.op==="forma"){ var dFm = ((s.dp && s.dp.pix) || []).find(function(x){ return x.pid===a.pid && x.kitId===a.kitId; });
+        if(!dFm || dFm.status!=="fila") return com(s, {}, "O financeiro já respondeu este pagamento. Exclua e lance de novo.", "atencao");
+        if(!pedeConta(a.forma)) return com(s, {}, "Escolha Pix, crédito, débito ou link.", "atencao");
+        var rFm = dpReduz(s, {op:"forma_pedido", id:dFm.id, n:0, forma:a.forma==="link" ? "link" : (a.forma==="credito" || a.forma==="debito") ? "maquininha" : "pix", por:a.rep||""}); if(!rFm.patch.dp) return com(s, {}, rFm.msg, "atencao");
+        var lfFm = (s.lancFin||[]).map(function(x){ if(x.id!==idPedidoRep(a.kitId)) return x; return Object.assign({}, x, {linhas:x.linhas.map(function(l){ return l.pid===a.pid ? Object.assign({}, l, {forma:a.forma, parcelas:a.forma==="credito" ? (a.parcelas||l.parcelas||1) : 1}) : l; })}); });
+        var obsFm = "Pagamento"+(a.forma==="credito" && a.parcelas>1 ? " em "+a.parcelas+"x" : "")+" · pedido pelo admin das representantes";
+        var dpFm = Object.assign({}, rFm.patch.dp, {pix:rFm.patch.dp.pix.map(function(x){ return x.id===dFm.id ? Object.assign({}, x, {obs:obsFm}) : x; })});
+        return com(s, {lancFin:lfFm, dp:dpFm}, rFm.msg); }
       if(a.op==="comprovante"){ var sCp = Object.assign({}, s, {lancFin:(s.lancFin||[]).map(function(x){ if(x.id!==idPedidoRep(a.kitId)) return x;
           return Object.assign({}, x, {linhas:x.linhas.map(function(l){ if(l.pid!==a.pid) return l; var q0 = (l.partes||[])[0] || {}; return Object.assign({}, l, {partes:[Object.assign({}, q0, {comprovante:a.anexo ? {nome:a.anexo.nome, url:a.anexo.dados||null} : null})]}); })}); })});
         return sincCompFornecedor(com(Object.assign({}, sCp, dpReduz(sCp, {op:"rep_comp", pid:a.pid, nome:a.anexo ? a.anexo.nome : ""}).patch), {}, a.anexo ? "Comprovante enviado ao financeiro" : "Comprovante removido")); }

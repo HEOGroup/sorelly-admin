@@ -135,6 +135,12 @@ function detPontual(pix, parcelas){
 }
 var brl = function(v){ return "R$ "+(Math.round((v||0)*100)/100).toLocaleString("pt-BR", {minimumFractionDigits:2, maximumFractionDigits:2}); };
 
+// formas que o Direcionar aceita numa parte do pedido (02/12/2026)
+var FORMAS_DP = ["pix", "maquininha", "link", "desconto"];
+var NOME_FORMA_DP = {pix:"Pix", maquininha:"cartão", link:"link", desconto:"desconto"};
+// quem pediu trocou a forma: guarda quem, quando e de qual para qual; o alerta do Direcionar toca de novo (02/12/2026)
+function marcaMudou(p, por, de, para){ var ts = Date.now(); p.formaMudouEm = ts; p.formaMudouPor = por;
+  p.historico = (p.historico||[]).concat([{ts:ts, por:por, acao:"trocou a forma: "+NOME_FORMA_DP[de]+" para "+NOME_FORMA_DP[para]}]); }
 // ação do reducer: {type:"DP", op, ...}
 function dpReduz(s, a){
   var dp = JSON.parse(JSON.stringify(s.dp || dpDemo())), por = a.por || "—", recusa = function(t){ return {patch:{}, msg:t}; }, ok = function(msg){ return {patch:{dp:dp}, msg:msg}; };
@@ -156,12 +162,27 @@ function dpReduz(s, a){
     case "rep_remover": { dp.pix = dp.pix.filter(function(x){ return !(x.pid===a.pid && !x.comprovante); }); return ok(); }   // um pedido por pagamento (Lucas, 26/11/2026): trocou, o antigo some, mesmo já direcionado, se ainda não tem comprovante
     // forma da DIFERENÇA DO BRINDE (Lucas, 19/11/2026): entra como Pix, mas a revendedora pode pagar no cartão ou no link. Troca só enquanto está na fila.
     // a.n = posição da parte no pedido, a.forma = "pix" | "maquininha" | "link". As contas já escolhidas para a forma antiga saem.
+    // 02/12/2026 (Lucas: "libere para quem responde sempre a opção de todas as formas de pagamento"): QUALQUER parte do pedido troca entre Pix, cartão e link; Desconto continua só na diferença do brinde.
+    // Pedido sem partes (representante) ganha uma parte só, com a forma do pedido. A forma que quem pediu informou fica em formaPedida (o reenvio do atendimento não desfaz a troca).
     case "parte_forma": { var pFm = pix(a.id); if(!pFm || pFm.status!=="fila") return recusa("Pedido não está mais na fila.");
-      var nFm = parseInt(a.n, 10), ptFm = (pFm.partes||[])[nFm]; if(!ptFm || !(ptFm.brinde || a.brinde)) return recusa("Só a diferença do brinde troca a forma de pagamento."); ptFm.brinde = true;   // a.brinde: pedido antigo, a diferença se reconhece pela linha do lançamento
-      if(["pix", "maquininha", "link", "desconto"].indexOf(a.forma)<0) return recusa("Forma de pagamento inválida.");   // desconto (Lucas, 01/12/2026): a diferença não é cobrada; vira linha isenta no atendimento
+      if(!(pFm.partes||[]).length) pFm.partes = [{forma:pFm.forma||"pix", valor:pFm.valor}];
+      var nFm = parseInt(a.n, 10), ptFm = pFm.partes[nFm]; if(!ptFm) return recusa("Pagamento não encontrado no pedido."); if(a.brinde) ptFm.brinde = true;   // a.brinde: pedido antigo, a diferença se reconhece pela linha do lançamento
+      if(FORMAS_DP.indexOf(a.forma)<0) return recusa("Forma de pagamento inválida.");
+      if(a.forma==="desconto" && !ptFm.brinde) return recusa("Desconto só na diferença do brinde.");   // desconto (Lucas, 01/12/2026): a diferença não é cobrada; vira linha isenta no atendimento
       var velhaFm = (ptFm.forma||"pix")+"#"+nFm; if((ptFm.forma||"pix")===a.forma) return ok();
+      if(!ptFm.formaPedida) ptFm.formaPedida = ptFm.forma||"pix";
       ptFm.forma = a.forma; pFm.divisoes = (pFm.divisoes||[]).filter(function(d){ return d.parte!==velhaFm; }); pFm.forma = (pFm.partes[0] && pFm.partes[0].forma) || "pix";
-      return ok(a.forma==="desconto" ? "Diferença do brinde em desconto" : "Diferença do brinde agora em "+(a.forma==="maquininha" ? "cartão" : a.forma==="link" ? "link" : "Pix")); }
+      pFm.historico = (pFm.historico||[]).concat([{ts:Date.now(), por:por, acao:"trocou a forma no Direcionar: "+NOME_FORMA_DP[velhaFm.split("#")[0]]+" para "+NOME_FORMA_DP[a.forma]}]);
+      return ok(ptFm.brinde && a.forma==="desconto" ? "Diferença do brinde em desconto" : "Pagamento agora em "+NOME_FORMA_DP[a.forma]); }
+    // QUEM PEDIU troca a forma enquanto o pedido espera na fila (Lucas, 02/12/2026): a.n = parte, a.forma = pix|maquininha|link. As contas já escolhidas para a forma antiga saem
+    // e formaMudouEm avisa de novo quem responde (alerta "Nova venda" com "Forma alterada").
+    case "forma_pedido": { var pFp = pix(a.id); if(!pFp || pFp.status!=="fila") return recusa("O Financeiro já respondeu este pedido. Peça para reabrir.");
+      if(["pix", "maquininha", "link"].indexOf(a.forma)<0) return recusa("Forma de pagamento inválida.");
+      if(!(pFp.partes||[]).length) pFp.partes = [{forma:pFp.forma||"pix", valor:pFp.valor}];
+      var nFp = parseInt(a.n||0, 10), ptFp = pFp.partes[nFp]; if(!ptFp) return recusa("Pagamento não encontrado no pedido.");
+      var velhaFp = ptFp.forma||"pix"; if(velhaFp===a.forma && !ptFp.formaPedida) return ok();
+      ptFp.forma = a.forma; delete ptFp.formaPedida; pFp.divisoes = (pFp.divisoes||[]).filter(function(d){ return d.parte!==velhaFp+"#"+nFp; }); pFp.forma = (pFp.partes[0] && pFp.partes[0].forma) || "pix";
+      marcaMudou(pFp, por, velhaFp, a.forma); return ok("Forma de pagamento trocada. O Financeiro foi avisado"); }
     // JUNTAR / SEPARAR (Marcus, 02/12/2026: "ela pagou junto, então tem que ter a opção de juntar ou dividir contas, mesmo depois"): os Pix do mesmo pedido (ex.: R$ 851,20 + R$ 5,00 da diferença do brinde)
     // viram UM pagamento em uma conta só (junto) ou voltam a ter conta cada um. Só na fila; depois de direcionado, Reabrir e juntar de novo. As contas já escolhidas saem: a tela converte o rascunho.
     case "junta": { var pJt = pix(a.id); if(!pJt) return recusa("Pix não encontrado."); if(pJt.status!=="fila") return recusa("Só pedido na fila junta ou separa os Pix. Reabra o pedido primeiro.");
@@ -206,8 +227,21 @@ function dpReduz(s, a){
         dp.pix = pN ? dp.pix.map(function(x){ return x.id===idN ? novoN : x; }) : dp.pix.concat([novoN]); return ok(); }
       if(!(a.abertas||[]).length){ if(pI && pI.status==="fila") dp.pix = dp.pix.filter(function(x){ return x.id!==idI; }); return ok(); }
       var valI = r2(a.abertas.reduce(function(t, l){ return t+l.valor; }, 0));
+      // 02/12/2026 (Lucas): na fila, a funcionária pode trocar a forma e reenviar. Forma diferente da que ela tinha pedido = troca dela (avisa o Financeiro de novo);
+      // forma igual = vale a troca que o Financeiro fez no Direcionar (formaPedida guarda o que ela pediu).
+      var naFila = pI && pI.status==="fila", mudou = null;
+      var partesI = a.abertas.map(function(l){ var fl = l.forma||"pix", nAnt = naFila ? (pI.linhas||[]).indexOf(l.linha) : -1, ant = nAnt>=0 ? (pI.partes||[])[nAnt] : null;
+        var bAnt = l.brinde && naFila ? (pI.partes||[]).filter(function(z){ return z.brinde; })[0] : null, pt = l.brinde ? {forma:fl, valor:l.valor, brinde:true} : {forma:fl, valor:l.valor};
+        if(ant && ant.formaPedida){ if(ant.formaPedida===fl){ pt.forma = ant.forma; pt.formaPedida = fl; } else mudou = mudou || {de:ant.formaPedida, para:fl}; }
+        else if(ant && (ant.forma||"pix")!==fl && !l.brinde) mudou = mudou || {de:ant.forma||"pix", para:fl};
+        else if(l.brinde && fl==="pix" && bAnt && bAnt.forma) pt.forma = bAnt.forma;   // pedido antigo: a forma do brinde escolhida no Direcionar continua
+        else if(l.brinde && ant && (ant.forma||"pix")!==fl) mudou = mudou || {de:ant.forma||"pix", para:fl};
+        return pt; });
       var novoI = {id:idI, origem:"interno", internoId:a.internoId, atendente:a.atendente||"", quem:a.nome||"", vendas:a.vendas||0, aPagar:a.aPagar||valI, pagos:a.pagos||[], valor:valI,
-        partes:a.abertas.map(function(l){ var bAnt = l.brinde && pI && pI.status==="fila" ? (pI.partes||[]).filter(function(z){ return z.brinde; })[0] : null; return l.brinde ? {forma:(l.forma||"pix")==="pix" && bAnt && bAnt.forma ? bAnt.forma : l.forma, valor:l.valor, brinde:true} : {forma:l.forma, valor:l.valor}; }), linhas:a.abertas.map(function(l){ return l.linha; }), obs:"", recebidoEm:pI ? pI.recebidoEm : Date.now(), status:"fila", divisoes:[], forma:a.abertas[0].forma};
+        partes:partesI, linhas:a.abertas.map(function(l){ return l.linha; }), obs:"", recebidoEm:pI ? pI.recebidoEm : Date.now(), status:"fila", divisoes:[], forma:partesI[0].forma};
+      if(pI && pI.historico) novoI.historico = pI.historico;
+      if(naFila && pI.formaMudouEm){ novoI.formaMudouEm = pI.formaMudouEm; novoI.formaMudouPor = pI.formaMudouPor; }
+      if(mudou) marcaMudou(novoI, a.atendente||por, mudou.de, mudou.para);
       if(pI && pI.junto) novoI.junto = true;   // reenviar o acerto não desfaz o "Pix juntos" escolhido no Direcionar
       dp.pix = pI ? dp.pix.map(function(x){ return x.id===idI ? novoI : x; }) : dp.pix.concat([novoI]); return ok(); }
     // Pedido de kit novo (11/11/2026): média das vendas abaixo do mínimo no atendimento interno. A atendente pede; o Financeiro aceita ou não no Direcionar.

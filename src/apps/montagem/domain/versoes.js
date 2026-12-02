@@ -3,6 +3,11 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.374", data:"2026-12-02", titulo:"Direcionar: troca da forma de pagamento com o pedido na fila", itens:[
+  {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Quem responde troca a forma de QUALQUER pagamento do pedido (Pix, cartão ou link) no seletor Inteiro/Dividir; antes só a diferença do brinde trocava. Desconto continua só na diferença do brinde. A linha mostra \"Pedido em ...\" com a forma original."},
+  {tipo:"novo", area:"Admin das representantes › Calculadora de acertos", txt:"Enquanto o pagamento está em \"Aguardar conta\", a representante troca a forma (Pix, crédito, débito ou link) no cartão do pagamento, sem excluir e lançar de novo."},
+  {tipo:"novo", area:"Financeiro › Pagamentos › Direcionar", txt:"Quem pediu trocou a forma com o pedido na fila (representante ou atendimento interno reenviando): o aviso toca de novo como \"Forma de pagamento alterada\", a linha mostra quem trocou e o histórico do pedido guarda a troca."}
+ ]},
  {v:"0.21.373", data:"2026-12-02", titulo:"Incluir link descontado: nome para copiar e número da condicional", itens:[
   {tipo:"melhoria", area:"Link de pagamento › Descontados no acerto", txt:"Ao clicar num link de A descontar, a janela não pede mais busca, data nem valor: mostra o nome da revendedora com botão Copiar nome (para colar na DevMaster) e pede o número da condicional. O link entra com o valor inteiro e com a data do lançamento. Pelo botão Incluir link, escolhe o link e informa a condicional. A lista de Descontados ganhou a coluna Condicional (Helen, pelo Leonardo)."}
  ]},

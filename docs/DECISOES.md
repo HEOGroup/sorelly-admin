@@ -3,6 +3,12 @@
 Uma linha por decisão, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema é como é e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisão nova entra aqui no mesmo dia. O que virou regra de tela também está em `design/PADRAO-VISUAL.md`; regras de negócio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 02/12/2026 — Direcionar: troca da forma de pagamento com o pedido na fila (0.21.374)
+- Pedido do Lucas: quem pede o pagamento troca a forma enquanto o pedido espera na fila; a troca avisa de novo quem responde; quem responde sempre pode trocar para qualquer forma.
+- Quem responde (Direcionar): seletor Inteiro/Dividir ganhou "Trocar para Pix", "Trocar para cartão" e "Trocar para link" em todo pagamento. Desconto só na diferença do brinde. A forma pedida fica guardada (formaPedida); reenvio igual do atendimento não desfaz a troca.
+- Quem pede: representante troca no cartão do pagamento em "Aguardar conta" (op REP_PAG forma); atendimento interno troca na calculadora e reenvia. Depois de direcionado não troca (Reabrir no Direcionar).
+- Aviso: formaMudouEm/formaMudouPor no pedido; o alerta "Nova venda" toca de novo com o título "Forma de pagamento alterada". Histórico do pedido registra cada troca.
+
 ## 02/12/2026 — Lançamento de pagamentos: todos os Pix do mês numa tabela só (0.21.370)
 Lucas: "preciso que consiga filtrar por todos os valores sem precisar ir específico na conta" (ex.: um Pix de R$ 650,00 de um prestador). Feito: no bloco Pagamentos do mês, o seletor Ver troca entre "Por data de pagamento" (como era) e "Todos os Pix do mês" (um Pix por linha, de todos os fornecedores, com Tipo, Fornecedor, Pagamento, Revendedora, Conta, Situação e Valor). O filtro fica nas colunas, como no Google Planilhas. Só entram os Pix lançados (as linhas automáticas de crédito e saldo ficam na data). Clicar na linha abre a data embaixo.
 - Maquininha Banho (Lucas: "preciso que tenha uma filtragem nessa tela também antes de subir"): a tabela das passadas virou `TabelaPlanilha` (filtro nas colunas) e ganhou o seletor Ver (passadas do mês ou todas as passadas, com a coluna Mês). Origem (Automático/Manual) virou coluna própria.

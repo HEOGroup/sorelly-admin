@@ -461,6 +461,10 @@ function AppRepresentante(p){
         linksLivres().map(function(x){ return e("button",{key:"usar"+x.id, type:"button", onClick:function(){ usarLink(x, p); }, className:btn, style:est}, "Usar o link de "+BK(x.saldo)); })),
       es.aguardando && e("div",{className:"flex flex-col gap-1 p-1.5"},   // 26/11/2026 (Marcus): o comprovante já pode ser anexado enquanto a conta não chega; ver, trocar e remover antes de finalizar
         e("span",null,"Enviado ao financeiro. A conta aparecerá aqui em breve."),
+        // 02/12/2026 (Lucas): enquanto a conta não chega, ela troca a forma de pagamento; o financeiro é avisado de novo
+        !jaAcertado && kitSel && e(MenuForma,{value:p.forma, label:"Forma de pagamento", opcoes:[["pix","Pix"],["credito","Crédito"],["debito","Débito"],["link","Link Representante"]].filter(function(o){ return formas.some(function(x){ return x.k===o[0]; }); }).map(function(o){ return {k:o[0], label:o[1]}; }),
+          onChange:function(k){ if(!k || k===p.forma) return; d({type:"REP_PAG", op:"forma", kitId:kitSel.id, pid:p.pid, forma:k, parcelas:p.parcelas||1, rep:l.rep});
+            setAcertoForm(function(f0){ return Object.assign({}, f0, {pagamentos:f0.pagamentos.map(function(x){ return x.pid===p.pid ? Object.assign({}, x, {forma:k, parcelas:k==="credito" ? (x.parcelas||1) : 1}) : x; })}); }); }}),
         !p.anexo ? e("label",{className:btn, style:est}, "Anexar comprovante", inputAnexo())
           : e(React.Fragment,null,
               e("span",{className:"font-semibold text-[#15803D]"}, "✓ Comprovante anexado: "+(p.anexo.nome||"arquivo")),
