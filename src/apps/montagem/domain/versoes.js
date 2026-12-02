@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.369", data:"2026-12-02", titulo:"Link de pagamento: mesmo valor para outra cliente não é 2ª tentativa", itens:[
+  {tipo:"correção", area:"Link de pagamento › Solicitações", txt:"A Samira pediu dois links de R$ 168,00 em 3x para clientes diferentes, e o segundo apareceu como 2ª tentativa da mesma compra (o primeiro sumia da lista). Agora um link do mesmo valor no mesmo dia só é nova tentativa se o anterior terminou sem pagar (negado, bloqueado, expirado, cancelado). Se o anterior ainda está aberto, vira outra compra. O limite de 3 tentativas por dia passa a contar por compra (Leonardo)."}
+ ]},
  {v:"0.21.368", data:"2026-12-02", titulo:"Ficha do atendimento responsiva", itens:[
   {tipo:"melhoria", area:"Representantes & Kits › Consolidado › Ficha do atendimento", txt:"No notebook, os botões do Controle do atendimento ficavam cortados embaixo da coluna do meio. Agora são 3 colunas só em tela de 1280 px ou mais. Entre 1024 e 1279 px, a esquerda e o centro ficam lado a lado e as peças descem para baixo, na largura toda; no celular, uma coluna. Com o bloco estreito, os botões mostram só Iniciar, Terminar ou Desfazer, com o nome inteiro na dica (Marcus)."}
  ]},

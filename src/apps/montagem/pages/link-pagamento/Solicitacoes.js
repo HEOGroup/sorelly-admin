@@ -8,7 +8,7 @@ import { BlocoPainel } from "@/apps/montagem/components/bloco-painel";
 import { Botao } from "@/apps/montagem/components/padrao-fin";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { CANAIS, COR_STATUS, EMISSORES, FLUXO, ROTULO_STATUS, agoraSP, calcularTaxa, expirados, formatarDia, formatarDataHora, BANDEIRAS, formatarReais, hojeSP, indicadoresLp, listaSolicitacoes, somaDias, meioDe, meioSugerido, minutosRestantes, nomeMeio,
-  proximaEtapa, proximosStatus, retentativa, agruparTentativas, indicePorNome, parcelasPermitidas, repDaRevendedora, textoFaixas, textoRestante, validarSolicitacao, foiPago, temComprovante } from "@/apps/montagem/domain/link-pagamento";
+  proximaEtapa, proximosStatus, retentativa, agruparTentativas, numerosTentativa, indicePorNome, parcelasPermitidas, repDaRevendedora, textoFaixas, textoRestante, validarSolicitacao, foiPago, temComprovante } from "@/apps/montagem/domain/link-pagamento";
 import { abrirAnexo, enviarAnexo, lerAnexo, lerArquivo } from "@/apps/montagem/lib/anexo";
 import { Bt, BtMini, Editor, Sel, Selo } from "@/apps/montagem/pages/compras/visualCompras";
 import { ImportarEsitef } from "@/apps/montagem/pages/link-pagamento/ImportarEsitef";
@@ -107,7 +107,8 @@ function AbaLpSolicitacoes(p){
     if(para==="pago" && !temComprovante(x)){ md[1]({tipo:"comprovante", id:x.id, confirmar:true}); return; }   // sem comprovante não confirma (26/11/2026)
     L.exec("sol_mover", {id:x.id, para:para});
   };
-  var itens = function(k){ return lista.filter(function(x){ return k==="recusado" ? SEM_ACEITE[x.status] : k==="pago" ? (x.status==="pago" || x.status==="comprovante") : x.status===k; }).map(function(x){ return Object.assign({}, x, {arrastavel:true}); }); };
+  var nTent = useMemo(function(){ return numerosTentativa(lp.solicitacoes); }, [lp.solicitacoes]);   // 02/12/2026: número da tentativa pela regra nova (não o gravado no pedido)
+  var itens = function(k){ return lista.filter(function(x){ return k==="recusado" ? SEM_ACEITE[x.status] : k==="pago" ? (x.status==="pago" || x.status==="comprovante") : x.status===k; }).map(function(x){ return Object.assign({}, x, {arrastavel:true, tentativa:nTent[x.id] || 1}); }); };
   var colunas = ["solicitado", "gerado", "pago", "recusado", "expirado", "cancelado"].filter(function(k){ return ANDAMENTO[k] || k==="pago" || k==="recusado" || lista.some(function(x){ return x.status===k; }); }).map(function(k){
     return {k:k, titulo:k==="recusado" ? "Recusado ou negado" : ROTULO_STATUS[k], cor:COR_STATUS[k], itens:itens(k),
       aceita:function(it){ return k==="recusado" ? !SEM_ACEITE[it.status] : it.status!==k; }}; });
@@ -178,12 +179,12 @@ var dia = function(v){ return v ? String(v).slice(0, 10).split("-").reverse().jo
 // Modo planilha (padrão): as mesmas solicitações do quadro, uma por linha, com filtro e ordem no título de cada coluna e a ação de concluir a etapa. Nada some: o que era selo no cartão virou coluna "Origem".
 function Planilha(p){
   var agora = agoraSP(), grupos = useMemo(function(){ var mapa = {}; agruparTentativas(p.s.lp.solicitacoes).forEach(function(g){ g.itens.forEach(function(y){ mapa[y.id] = g; }); }); return mapa; }, [p.s.lp.solicitacoes]);
-  var compras = useMemo(function(){ return agruparTentativas(p.s.lp.solicitacoes).map(function(g){ return {x:g.rep, n:g.tentativas}; }).sort(function(a, b){ return String(b.x.criadoEm || "")<String(a.x.criadoEm || "") ? -1 : String(b.x.criadoEm || "")>String(a.x.criadoEm || "") ? 1 : 0; }); }, [p.s.lp.solicitacoes]);
+  var compras = useMemo(function(){ return agruparTentativas(p.s.lp.solicitacoes).map(function(g){ return {x:g.rep, n:g.tentativas, g:g}; }).sort(function(a, b){ return String(b.x.criadoEm || "")<String(a.x.criadoEm || "") ? -1 : String(b.x.criadoEm || "")>String(a.x.criadoEm || "") ? 1 : 0; }); }, [p.s.lp.solicitacoes]);
   var recente = somaDias(hojeSP(), -30), idxNome = useMemo(function(){ return indicePorNome(p.s.lp.solicitacoes); }, [p.s.lp.solicitacoes]);
   if(!compras.length) return e("p",{className:"py-6 text-center text-[13px]"}, "Nenhuma solicitação.");
   var linhas = compras.map(function(cp){ var x = cp.x;
     var m = meioDe(p.s, x.meioId), prox = proximaEtapa(x), min = minutosRestantes(x, agora), origem = [];
-    if(x.paraAtendimento) origem.push("Pedido do atendimento"); if(x.porFora) origem.push("Pago por fora"); if(x.tentativa>1) origem.push(x.tentativa+"ª tentativa"); if(x.motivo) origem.push(x.motivo);
+    if(x.paraAtendimento) origem.push("Pedido do atendimento"); if(x.porFora) origem.push("Pago por fora"); var nt = cp.g.itens.indexOf(x)+1; if(nt>1) origem.push(nt+"ª tentativa"); if(x.motivo) origem.push(x.motivo);
     return {id:x.id, data:String(x.criadoEm || "").slice(0, 10), revendedora:x.revendedora, representante:x.representante || "Sem representante", link:nomeMeio(m), valor:x.valor, parcelas:(x.parcelas || 1)+"x",
       canal:x.canal==="whatsapp" ? "WhatsApp" : "App", situacao:ROTULO_STATUS[x.status], _cor:COR_STATUS[x.status], validade:x.status==="gerado" && min!=null ? textoRestante(min) : "—", _min:min,
       tentativas:cp.n, retentativa:String(x.criadoEm || "").slice(0, 10)>=recente ? (retentativa(p.s.lp, x, idxNome) || "—") : "—", bandeira:x.bandeira || "—", pagoEm:String(x.pagoEm || "").slice(0, 10), autorizacao:x.autorizacao || "—", acerto:String(x.dataAcerto || "").slice(0, 10), origem:origem.join(" · ") || "—", comprovante:temComprovante(x) ? "Anexado" : foiPago(x) ? "Falta" : "—", acao:prox ? (prox==="pago" ? "Confirmar pagamento" : "Concluir etapa") : "", _x:x, _prox:prox}; });

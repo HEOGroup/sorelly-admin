@@ -272,7 +272,14 @@ var meioSugerido = function(s, revendedora, representante){ var r = resolverMeio
 
 // ---------- solicitações: regras ----------
 // Tentativa = mesma revendedora, mesmo dia e MESMO VALOR (pedido da Hellen, 03/11/2026): ela pode pedir vários links no dia com valores diferentes; só repetir o mesmo valor conta como outra tentativa.
-var nTentativasDia = function(lp, revendedora, dia, valor){ var n = norm(revendedora), v = valor===undefined ? null : r2(num(valor)); return lp.solicitacoes.filter(function(x){ return norm(x.revendedora)===n && diaDe(x.criadoEm)===dia && (v===null || r2(num(x.valor))===v) && x.status!=="recusado" && x.status!=="cancelado"; }).length; };
+// 02/12/2026 (Leonardo, caso Samira: dois links de R$ 168,00 para clientes diferentes): só é nova tentativa se o link anterior terminou SEM PAGAR (ver agruparTentativas).
+// Com o anterior ainda aberto (solicitado/gerado) ou pago, o novo é outra compra (outra cliente). Devolve quantas tentativas a compra que um link novo (agora) continuaria já tem.
+var nTentativasDia = function(lp, revendedora, dia, valor, agora){
+  var n = norm(revendedora), v = r2(num(valor)), novo = {id:"\u0000novo", revendedora:revendedora, valor:v, criadoEm:agora && diaDe(agora)===dia ? agora : dia+"T23:59:59", status:"solicitado"};
+  var mesmas = lp.solicitacoes.filter(function(x){ return norm(x.revendedora)===n && diaDe(x.criadoEm)===dia && r2(num(x.valor))===v; }); if(!mesmas.length) return 0;
+  var g = agruparTentativas(mesmas.concat([novo])).find(function(q){ return q.itens.indexOf(novo)>=0; });
+  return g.itens.filter(function(x){ return x!==novo && x.status!=="recusado" && x.status!=="cancelado"; }).length;
+};
 // Máximo de parcelas sem juros para um valor (regra por faixa, 19/10/2026): até {ate} reais cabem {max}x; acima da última faixa vale maxParcelasSemJuros (10x)
 function parcelasMaximas(cfg, valor){
   var v = r2(num(valor)), fx = (cfg && cfg.faixas) || [], teto = Math.round(num(cfg && cfg.maxParcelasSemJuros)) || 1;
@@ -304,7 +311,7 @@ function validarSolicitacao(s, d, agora){
   if(d.semMeio && d.canal==="app" && BANDEIRAS.indexOf(d.bandeira)<0) return "Escolha a bandeira do cartão.";   // pedido feito no app: valor, parcelas e bandeira são o mínimo para gerar o link
   if(d.dataAcerto && !/^\d{4}-\d{2}-\d{2}$/.test(d.dataAcerto)) return "Data do acerto inválida.";
   if(d.dataAcerto===hoje && (d.emissor||"atendimento")!=="representante") return "No dia do acerto somente a representante pode emitir o link.";
-  if(nTentativasDia(lp, d.revendedora, hoje, valor)>=c.tentativasDia) return "Limite de "+c.tentativasDia+" tentativas de link por dia atingido para esta revendedora com este valor.";
+  if(nTentativasDia(lp, d.revendedora, hoje, valor, agora || agoraSP())>=c.tentativasDia) return "Limite de "+c.tentativasDia+" tentativas de link por dia atingido para esta revendedora com este valor.";
   var r = resolverMeio(s, d.revendedora, d.meioId, trim(d.representante)); if(r.erro && !d.semMeio) return r.erro;   // semMeio: pedido vindo do app da revendedora; a equipe escolhe o link ao gerar
   return null;
 }
@@ -613,17 +620,24 @@ function retentativa(lp, x, idx){
   return "Sem novo link";
 }
 // UMA COMPRA = várias TENTATIVAS (Marcus, 16/11/2026): a mesma revendedora, o mesmo valor e o mesmo dia contam como uma compra só, até uma tentativa dar certo (paga). Depois do pago, a próxima tentativa começa outra compra. Valor diferente = outra compra.
+// 02/12/2026 (Leonardo, caso Samira): o link novo só entra na compra se o último link dela terminou SEM PAGAR (negado, expirado, cancelado...). Se o anterior está aberto (solicitado/gerado), é outra cliente: outra compra.
+// Vale a situação ATUAL, não a da hora do pedido: a equipe costuma marcar o link anterior como negado/bloqueado só depois de pedir o novo, e o e-SiTef confirma dias depois.
+// Consequência aceita: se o 1º link de outra cliente expirar sem pagar, ele passa a aparecer como tentativa anterior do 2º.
 // Devolve grupos {itens (em ordem), rep (a que pagou, ou a última), tentativas}.
+var SEM_PAGAR = {expirado:1, cancelado:1, recusado:1}; STATUS_SEM_SUCESSO.forEach(function(k){ SEM_PAGAR[k] = 1; });
 function agruparTentativas(sols){
   var grupos = [], abertos = {};
   (sols || []).slice().sort(function(a, b){ return String(a.criadoEm || "")<String(b.criadoEm || "") ? -1 : String(a.criadoEm || "")>String(b.criadoEm || "") ? 1 : 0; }).forEach(function(x){
-    var k = norm(x.revendedora)+"|"+r2(x.valor)+"|"+diaDe(x.criadoEm), g = abertos[k];
-    if(!g){ g = {itens:[]}; grupos.push(g); abertos[k] = g; }
-    g.itens.push(x); if(foiPago(x)) delete abertos[k];
+    var k = norm(x.revendedora)+"|"+r2(x.valor)+"|"+diaDe(x.criadoEm), lista = abertos[k] || (abertos[k] = []), g = null;
+    for(var i = lista.length-1; i>=0 && !g; i--){ var ult = lista[i].itens[lista[i].itens.length-1]; if(SEM_PAGAR[ult.status]) g = lista[i]; }
+    if(!g){ g = {itens:[]}; grupos.push(g); lista.push(g); }
+    g.itens.push(x); if(foiPago(x)) lista.splice(lista.indexOf(g), 1);
   });
   grupos.forEach(function(g){ g.rep = g.itens.find(foiPago) || g.itens[g.itens.length-1]; g.tentativas = g.itens.length; });
   return grupos;
 }
+// Número da tentativa de cada link dentro da sua compra ({id: 1, 2, 3...}); a tela usa isto no lugar do número gravado no pedido (que seguia a regra antiga).
+function numerosTentativa(sols){ var o = {}; agruparTentativas(sols).forEach(function(g){ g.itens.forEach(function(y, i){ o[y.id] = i+1; }); }); return o; }
 // Marca como USADOS no acerto os links que entraram como pagamento (cada linha de pagamento traz linkSolId). Devolve o novo lp, ou null se nada mudou.
 function usarLinksNoAcerto(lp0, pagamentos, acertoId, agora, por){
   var ids = (pagamentos || []).filter(function(p){ return p && p.linkSolId; }); if(!ids.length) return null;
@@ -720,7 +734,7 @@ function lpReduz(s, a){
       var eP = validarSolicitacao(sx, dP, agora); if(eP) return recusa(eP);
       var idP = a.id && !lp.solicitacoes.some(function(y){ return y.id===a.id; }) ? a.id : "S"+(++lp.seq);
       lp.solicitacoes.push({id:idP, canal:"whatsapp", revendedora:trim(a.revendedora), representante:repDaRevendedora(lp, a.revendedora) || "", valor:r2(num(a.valor)), parcelas:Math.round(num(a.parcelas)), meioId:"", bandeira:a.bandeira || "", status:"solicitado", emissor:"atendimento",
-        geradoPor:"", geradoEm:"", expiraEm:"", pagoEm:"", comprovanteEm:"", comprovantePor:"", dataAcerto:"", tentativa:nTentativasDia(lp, a.revendedora, hoje, a.valor)+1,
+        geradoPor:"", geradoEm:"", expiraEm:"", pagoEm:"", comprovanteEm:"", comprovantePor:"", dataAcerto:"", tentativa:nTentativasDia(lp, a.revendedora, hoje, a.valor, agora)+1,
         observacao:trim(a.observacao) || "Pedido do Atendimento Sorelly: a revendedora está na empresa, o acerto é hoje.", motivo:"", linkUrl:"", acertoId:"", usadoEm:"", usadoValor:0, excedente:0,
         criadoEm:agora, criadoPor:por, paraAtendimento:true, historico:[{em:agora, por:por, de:"", para:"solicitado", nota:"Pedido do atendimento"}]});
       return ok("Link pedido à Hellen: "+formatarReais(num(a.valor))+" em "+Math.round(num(a.parcelas))+"x");
@@ -746,7 +760,7 @@ function lpReduz(s, a){
       var rm = resolverMeio(sx, a.revendedora, a.meioId, trim(a.representante)), repn = trim(a.representante) || repDaRevendedora(lp, a.revendedora);
       if(trim(a.representante) && !repDaRevendedora(lp, a.revendedora)) lp.revendedoras.push({id:"R"+(++lp.seq), nome:trim(a.revendedora), representante:trim(a.representante)});
       var sol = {id:"S"+(++lp.seq), canal:a.canal, revendedora:trim(a.revendedora), representante:repn, valor:r2(num(a.valor)), parcelas:Math.round(num(a.parcelas)), meioId:rm.meio ? rm.meio.id : "", bandeira:a.bandeira||"", status:"solicitado", emissor:a.emissor==="representante" ? "representante" : "atendimento",
-        geradoPor:"", geradoEm:"", expiraEm:"", pagoEm:"", comprovanteEm:"", comprovantePor:"", dataAcerto:a.dataAcerto||"", tentativa:nTentativasDia(lp, a.revendedora, hoje, a.valor)+1, observacao:trim(a.observacao), motivo:"", linkUrl:"", acertoId:"", usadoEm:"", usadoValor:0, excedente:0, criadoEm:agora, criadoPor:por, historico:[{em:agora, por:por, de:"", para:"solicitado", nota:""}]};
+        geradoPor:"", geradoEm:"", expiraEm:"", pagoEm:"", comprovanteEm:"", comprovantePor:"", dataAcerto:a.dataAcerto||"", tentativa:nTentativasDia(lp, a.revendedora, hoje, a.valor, agora)+1, observacao:trim(a.observacao), motivo:"", linkUrl:"", acertoId:"", usadoEm:"", usadoValor:0, excedente:0, criadoEm:agora, criadoPor:por, historico:[{em:agora, por:por, de:"", para:"solicitado", nota:""}]};
       sol.cliente = trim(a.cliente);   // nome simplificado da cliente, só para controle da revendedora (opcional)
       lp.solicitacoes.push(sol); return ok("Solicitação registrada");
     }
@@ -863,7 +877,7 @@ function lpReduz(s, a){
   }
 }
 
-export { indicePorNome, nomeProprio, agruparTentativas, retentativa, esitefPlanejar, ROT_ESITEF, vendidoNoApp, vendasDaRevendedora, cobrancasDaRevendedora, resumoLinks, resumoVendasApp, lpDemo, lpMigrar, lpReduz, hojeSP, agoraSP, somaDias, diasEntre, formatarReais, formatarDia, formatarDataHora,
+export { indicePorNome, nomeProprio, agruparTentativas, numerosTentativa, retentativa, esitefPlanejar, ROT_ESITEF, vendidoNoApp, vendasDaRevendedora, cobrancasDaRevendedora, resumoLinks, resumoVendasApp, lpDemo, lpMigrar, lpReduz, hojeSP, agoraSP, somaDias, diasEntre, formatarReais, formatarDia, formatarDataHora,
   TIPOS_MEIO, ADQUIRENTES, BANDEIRAS, CANAIS, EMISSORES, INFORMACOES, ROTULO_INFO, STATUS, STATUS_SEM_SUCESSO, EM_ANDAMENTO, MOTIVOS_NAO_CONCLUSAO, ROTULO_STATUS, COR_STATUS, FLUXO, TRANSICOES, EXIGE_MOTIVO, MAX_PARCELAS, CONFIG_PADRAO, PRAZO_PADRAO, ROTULO_STATUS_FN,
   opcoesCnpj, rotuloCnpj, resumoAluguel, isencaoDoMes, meioDe, nomeMeio, adquirenteVira, normalizarTaxas, taxaDe, validarMeio, calcularTaxa, passadaParaFornecedor, avisoFornecedor,
   vinculoDeRep, repDaRevendedora, resolverMeio, meioSugerido, validarSolicitacao, parcelasMaximas, parcelasPermitidas, textoFaixas, nTentativasDia, minutosRestantes, textoRestante, expirados, proximosStatus, proximaEtapa,
