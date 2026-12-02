@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.358", data:"2026-12-02", titulo:"Valor do kit: os kits já gravados passam para a regra de 4 acertos", itens:[
+  {tipo:"correção", area:"Representantes & Kits › Listagens", txt:"Ordem do Marcus (02/12: 'Atualizar os 27'): kit de acerto ainda não montado, com valor AUTOMÁTICO da regra antiga (3 vendas) e sem ajuste manual, passa para a regra de 4 acertos da ficha. No levantamento antes da ordem: 27 kits mudam (20 sobem, 7 descem, saldo +R$ 25.000,00); os outros 91 só renovam a base. Valor manual, kit já montado e média acima do limite de análise não mudam. O Andamento do kit mostra o valor anterior."}
+ ]},
  {v:"0.21.357", data:"2026-12-02", titulo:"Valor do kit: a mesma regra da ficha; acertos da virada do ano; revendedora e kit no mesmo bloco", itens:[
   {tipo:"correção", area:"Representantes & Kits › Listagens", txt:"O valor automático do kit usa a MESMA conta e a MESMA base da Ficha da revendedora (decisão do Marcus de 02/12: 'sim, 4 acertos'): últimos 4 acertos; com 3, 2 ou 1, os que existem; venda do app de R$ 500,00 ou mais como o ciclo mais recente, até 4 registros; tabela de kit de sempre. Vale para os próximos kits. Valor já confirmado, automático antigo ou manual não muda. 'Usar sugerido' e 'Confirmar valores' dão o mesmo número da ficha. A tela Montar também usa essa conta quando o kit tem código."},
   {tipo:"correção", area:"Representantes & Kits › Listagens", txt:"Venda do app que já está dentro de um acerto fechado não entra de novo na média (aparece 'fora da média (já está no último acerto)')."},

@@ -17,7 +17,8 @@ function useCondicionaisKits(s, d){
     var porId = {}; (s.listagens||[]).forEach(function(l){ porId[l.id] = l; });
     var alvo = s.kits.filter(function(k){
       var l = porId[k.lid];
-      var baseVelha = k.status==="semvalor" && k.cond && k.cond.valorBuscaEm && k.cond.mediaRegra!==4;   // kit sem valor com a base antiga (3 vendas): só renova a base, nunca grava valor
+      // base antiga (3 vendas): kit sem valor só renova a base; kit com valor AUTOMÁTICO (não manual) passa para a regra de 4 acertos (ordem do Marcus de 02/12/2026, reducer KIT_COND_NUMS)
+      var baseVelha = (k.status==="semvalor" || (k.defAuto===true && !k.manual && k.valor!=null)) && k.cond && k.cond.valorBuscaEm && k.cond.mediaRegra!==4;
       return k.codRev && TIPOS[k.tipoKit] && ANTES_DA_MONTAGEM[k.status] && (!(k.cond && k.cond.condBuscaEm) || !(k.cond && k.cond.valorBuscaEm) || k.cond.condRegra!==2 || baseVelha) &&!feito.current[k.id] && l && !l.fechada && String(l.data) >= hoje;
     });
     if(!alvo.length) return;

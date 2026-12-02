@@ -870,6 +870,11 @@ function reducer(s, a){
       var temMedia = a.media!==undefined && a.media!==null;
       var fazValor = !cdC.valorBuscaEm && temMedia;
       var fazBase = !!cdC.valorBuscaEm && cdC.mediaRegra!==4 && temMedia && kCn.status==="semvalor";   // kit sem valor com a base antiga (3 vendas): renova só a base
+      // 02/12/2026 (Marcus: "Atualizar os 27"): kit com valor AUTOMÁTICO da regra antiga (3 vendas), não manual e ainda não montado passa para a regra de 4 acertos.
+      // Antes da ordem, o levantamento só de leitura deu 27 kits com valor diferente (20 sobem, 7 descem, saldo +R$ 25.000,00); os demais só renovam a base.
+      // Valor manual, kit já montado e média acima do limite de análise não mudam. O valor anterior fica em cond.valorAntes (e a hora em cond.recalc4Em).
+      var fazRecalc = !!cdC.valorBuscaEm && cdC.mediaRegra!==4 && temMedia && kCn.defAuto===true && !kCn.manual && kCn.valor!==null && kCn.valor!==undefined && (kCn.tipoKit==="acerto_kit" || kCn.tipoKit==="acerto_kit_exp") && (s.cfg||{}).valorAutomatico!==false;
+      if(fazRecalc) fazBase = true;
       if(!fazCond && !fazRegra && !fazValor && !fazBase) return s;
       var kitC = Object.assign({}, kCn), condC = Object.assign({}, cdC);
       // 02/12/2026 (Marcus: "o cálculo automático do valor do kit deve seguir a mesma regra da ficha"): a MESMA conta da Ficha da revendedora (calculoMediaKit),
@@ -887,6 +892,10 @@ function reducer(s, a){
               kitC.valor = calcC.sugerido; kitC.manual = false; kitC.defPor = SUPERVISORA.id; kitC.defEm = agora; kitC.defAuto = true;
               if(kitC.status==="semvalor") kitC.status = "pendente";
             }
+          }
+          if(fazRecalc && !calcC.histIncompleto && !(calcC.media > s.cfg.limiteAnaliseVendas) && calcC.sugerido>0 && calcC.sugerido!==kCn.valor){
+            condC.valorAntes = kCn.valor; condC.recalc4Em = agora;
+            kitC.valor = calcC.sugerido; kitC.manual = false; kitC.defEm = agora; kitC.defAuto = true;
           }
         }
         kitC.cond = condC;

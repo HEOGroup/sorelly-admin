@@ -77,5 +77,20 @@ t("kit sem valor com base antiga: renova só a base (Usar sugerido = ficha), nã
 const est4 = JSON.parse(JSON.stringify(est));
 s2 = reducer(est4, { type: "KIT_COND_NUMS", kitId: "K1", conds: [], media: Object.assign({}, entrada, { acertos: entrada.acertos.slice(0, 2), info: { histCompleto: false } }) });
 t("histórico incompleto: valor fica para a supervisão", s2.kits[0].valor === null && s2.kits[0].cond.histIncompleto === true, s2.kits[0]);
+// 02/12/2026 (Marcus: "Atualizar os 27"): valor AUTOMÁTICO da regra antiga passa para a regra de 4 acertos; manual e acima do limite não mudam
+const velho = () => { const x = JSON.parse(JSON.stringify(est)); Object.assign(x.kits[0], { status: "precond", valor: 10000, defAuto: true, manual: false, vendas: [1534, 2076, 1152] }); x.kits[0].cond.valorBuscaEm = "antes"; return x; };
+s2 = reducer(velho(), { type: "KIT_COND_NUMS", kitId: "K1", conds: [], media: entrada });
+t("automático antigo R$ 10.000,00 vira o da ficha (" + cF.sugerido + ") e guarda o anterior", s2.kits[0].valor === cF.sugerido && s2.kits[0].cond.valorAntes === 10000 && s2.kits[0].cond.mediaRegra === 4 && s2.kits[0].status === "precond", s2.kits[0]);
+const s3 = reducer(s2, { type: "KIT_COND_NUMS", kitId: "K1", conds: [], media: Object.assign({}, entrada, { vendaApp: 50 }) });
+t("depois de atualizado, não recalcula de novo", s3.kits[0].valor === cF.sugerido, s3.kits[0]);
+const vm = velho(); vm.kits[0].manual = true;
+s2 = reducer(vm, { type: "KIT_COND_NUMS", kitId: "K1", conds: [], media: entrada });
+t("valor manual não muda", s2.kits[0].valor === 10000 && !s2.kits[0].cond.valorAntes, s2.kits[0]);
+const va = velho(); va.cfg.limiteAnaliseVendas = 1000;
+s2 = reducer(va, { type: "KIT_COND_NUMS", kitId: "K1", conds: [], media: entrada });
+t("média acima do limite de análise: não muda", s2.kits[0].valor === 10000, s2.kits[0]);
+const vi = velho(); vi.kits[0].valor = cF.sugerido;
+s2 = reducer(vi, { type: "KIT_COND_NUMS", kitId: "K1", conds: [], media: entrada });
+t("mesmo valor: só renova a base, sem valorAntes", s2.kits[0].valor === cF.sugerido && !s2.kits[0].cond.valorAntes && s2.kits[0].cond.mediaRegra === 4, s2.kits[0]);
 console.log(ok + " de " + (ok + bad));
 process.exit(bad ? 1 : 0);
