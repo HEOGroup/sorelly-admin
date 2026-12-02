@@ -1025,8 +1025,17 @@ function AtendimentoInterno(){
     if(!sel || visor || jaFeito || sel.status==="acertado" || !dv.previaBase || form===FORM_ACERTO_VAZIO) return;
     // 28/11/2026 (caso Bruna): linha "Link" digitada com o valor de um link já pago LIGA a esse link (uma cobrança só); sem link do mesmo valor, o sistema não lança outro link por cima dela
     var ligadas = ligarLinksAosPagamentos(linksPagos.map(function(y){ return y.sol; }), form.pagamentos); if(ligadas!==form.pagamentos){ up({pagamentos:ligadas}); return true; }
+    // 02/12/2026 (Ellen, caso Kethilyn: link de R$ 432,00 entrou como R$ 0,05): o campo de dinheiro sobe pelos centavos, então no 1º dígito das Vendas o acerto vale centavos e o link
+    // pago entrava com esse valor e ficava preso nele. Agora a linha que o SISTEMA lançou (linksAuto) cresce junto com o que falta, até o valor do link. Nunca diminui (o link foi pago de verdade).
+    var autoIds = form.linksAuto || [], solPago = {}; (infoLinks ? infoLinks.pagos : []).forEach(function(y){ solPago[y.sol.id] = y.sol; });
+    var sobra = Math.max(0, Math.round((dv.restanteTotal||0)*100)/100), cresceu = false;
+    var ajustadas = form.pagamentos.map(function(q){
+      var sl = q.jaPagoLink && q.linkSolId && autoIds.indexOf(q.linkSolId)>=0 ? solPago[q.linkSolId] : null; if(!sl || !(sobra>0.009)) return q;
+      var v = Number(q.valor)||0, novo = Math.round(Math.min(Number(sl.valor)||0, v+sobra)*100)/100; if(!(novo-v>0.009)) return q;
+      sobra = Math.round((sobra-(novo-v))*100)/100; cresceu = true; return Object.assign({}, q, {valor:novo}); });
+    if(cresceu){ up({pagamentos:ajustadas}); return true; }
     if(form.pagamentos.some(linhaLinkSemLigacao)) return;
-    var ja = form.linksAuto || [], falta = Math.max(0, Math.round((dv.restanteTotal||0)*100)/100); if(!(falta>0.009)) return;
+    var ja = form.linksAuto || [], falta =Math.max(0, Math.round((dv.restanteTotal||0)*100)/100); if(!(falta>0.009)) return;
     var x = linksPagos.find(function(y){ return y.usavel && ja.indexOf(y.sol.id)<0; }); if(!x) return;
     var sol = x.sol, valor = Math.min(sol.valor, falta); if(!(valor>0)) return;
     up({linksAuto:ja.concat([sol.id]), pagamentos:form.pagamentos.concat([{forma:"link", valor:valor, parcelas:sol.parcelas || 1, bandeira:sol.bandeira || "", linkSolId:sol.id, jaPagoLink:true, descricao:contaDoLink(sol)}])}); return true; };

@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.366", data:"2026-12-02", titulo:"Atendimento Sorelly: link já pago entra com o valor certo no acerto", itens:[
+  {tipo:"correção", area:"Atendimento Sorelly › Pagamentos", txt:"O link já pago da Kethilyn (R$ 432,00) entrou no acerto como R$ 0,05: ao digitar o primeiro número das Vendas, o acerto valia centavos e o link pago entrava com esse valor e ficava preso nele (a equipe tinha de apagar e lançar de novo). Agora a linha do link lançada pelo sistema acompanha o que falta pagar, até o valor do link."}
+ ]},
  {v:"0.21.365", data:"2026-12-02", titulo:"Admin das representantes: cada pagamento com código próprio do acerto", itens:[
   {tipo:"correção", area:"Admin das representantes › Acerto", txt:"O Pix de R$ 58,00 da Flavia Cristina Segatelli saiu com o código do Pix de R$ 141,00 da Luana (acerto anterior da Fabila) e não entrou no Direcionar. Agora o código do pagamento é novo a cada vez que o formulário abre e é ligado ao kit; se o código já estiver em outro acerto, a tela troca por um novo."},
   {tipo:"correção", area:"Financeiro › Direcionar", txt:"Trava dupla: a regra do pedido e o servidor recusam pagamento com código de outro acerto e avisam a representante para lançar de novo. Um pedido do Direcionar nunca é trocado pelo de outro acerto."}
