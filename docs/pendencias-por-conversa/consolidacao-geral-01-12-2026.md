@@ -16,6 +16,7 @@ Ponto de entrada ÚNICO de toda conversa nova. Vale sobre o resto deste arquivo 
    - `conversas-encerradas-02-12-2026.local.md`: o que só existia nas conversas encerradas (multa do KIT-08, tabelas de Compras, perguntas abertas).
    - `kits-27-regra-4-acertos-02-12-2026.local.md`: os 27 kits (IDs, códigos, antes e agora) e a consulta para refazer a lista.
    - `levantamento-entrega-kits-01-12-2026.local.md` e `compras-28-11-pipeline.local.md`.
+   - `fin01-prod04-conferencia-02-12-2026.local.md`: a conferência de FIN-01 e PROD-04 de 02/12 (nomes, valores, pedidos).
 
 ### 0.D.2 Estado em 02/12/2026, 11h
 | Item | Estado | Evidência |
@@ -23,11 +24,11 @@ Ponto de entrada ÚNICO de toda conversa nova. Vale sobre o resto deste arquivo 
 | Master | `ca64a8d8`, 0.21.362 (antes deste registro) | `git log origin/master` |
 | Vercel | sucesso em `ca64a8d8` | status do commit no GitHub |
 | CI | run 46886498885: falha só em "Fotos de referência" (TEC-02) | GitHub Actions |
-| Pasta oficial | `C:\Sorelly\sorelly-oficial` em `8313ab4b` (0.21.358): 4 commits atrás | `logs/atualizacao.log`, última linha 02/12 00:01 |
-| Porta 3000 | DESLIGADA: nenhum processo escutando; `logs/servidor.log` termina em 02/12 00:02 | `netstat` às 10:52 |
+| Pasta oficial | `C:\Sorelly\sorelly-oficial` em `29c41a7b` (0.21.363) = master (**atualizado 02/12 11h30**; às 10:52 ainda estava em `8313ab4b`) | `git log` da pasta; `logs/atualizacao.log`, linha de 02/12 11:13 |
+| Porta 3000 | **LIGADA** às 11:13 de 02/12 (o Marcus abriu o atalho): processo `next dev` da pasta `C:\Sorelly\sorelly-oficial`. Antes, desligada de 00:02 a 11:13 | `netstat` e linha de comando do processo, 02/12 11h30. Nenhum servidor foi iniciado por esta conversa |
 | 27 kits | feitos e preservados; não repetir | seção 0.C e arquivo privado acima |
 
-TEC-01: a pasta oficial só se atualiza com o servidor ligado. Próximo passo: o Marcus abre o atalho "Ligar servidor Sorelly"; em até 2 minutos a pasta passa para a master. Nenhuma conversa liga, para ou troca a 3000. Até lá, nenhuma tela foi conferida na versão 0.21.359 a 0.21.362.
+TEC-01: a pasta oficial só se atualiza com o servidor ligado. Em 02/12 às 11:13 o Marcus ligou o servidor e a pasta passou para a master (`29c41a7b`). Nenhuma conversa liga, para ou troca a 3000. Ainda falta abrir as telas das versões 0.21.359 a 0.21.362 (conferência visual na 3000).
 
 Leitura do banco (só leitura, 10:55): os 27 kits continuam com os valores da lista. 10 têm a marca da troca às 23:58 de 01/12 e 17 às 09:22 de 02/12, com os mesmos valores. Hipótese: um aparelho com estado antigo regravou o módulo `lst` e o sistema refez a troca sozinho. Conferir em KIT-02 (persistência).
 
@@ -40,13 +41,13 @@ Estado e próximo passo resumidos. Nomes de pessoas e valores individuais: arqui
 | CONT-02 | P1 | Cobertura das conversas | **Concluído 02/12** | Tabela 0.D.4 (23 conversas lidas) |
 | CONT-03 | P1 | Trabalho local e alterações sem commit | Preservado | Pontos conferidos (0.D.5); remover pasta só depois de classificar (CONT-04) |
 | CONT-04 | P2 | Pastas e commits antigos fora da master | A reconciliar | Classificar incorporado, substituído, necessário ou indeterminado |
-| TEC-01 | P1 | Versão servida na 3000 | Porta desligada | Ver 0.D.2 |
+| TEC-01 | P1 | Versão servida na 3000 | **Conferido 02/12 11h30:** 3000 ligada, pasta oficial na master `29c41a7b` | Falta só a conferência visual das telas 0.21.359 a 0.21.362 |
 | TEC-02 | P1 | Fotos de referência do CI | Falha confirmada | Dados de exemplo do CI com contas abertas e pagas; depois aprovação do Marcus |
 | TEC-03 | P2 | 14 scripts de teste com falhas antigas | A reconciliar | Triagem delimitada |
 | TEC-04 | P2 | Retomada e instruções conflitantes | Em andamento | Este 0.D é o ponto único; falta a linha "localizar o servidor oficial ativo, reutilizar e abrir a rota do setor" (pedido da CENTRAL) |
 | TEC-05 | P2 | Tela de pendências | Proposta | Não iniciar sem decisão |
 | TEC-06 | P2 | **Novo.** Docs do Obsidian (30/11) sem commit em `sorelly-acertos` | Preservado em ponto de recuperação | Marcus disse "só docs, sem publicar": decidir se entra na master; divergências em CMP-03 |
-| FIN-01 | P1 | 6 obrigações para Pix parciais, vencimento 03/12 | A conferir | Consultar antes de lançar (lista privada) |
+| FIN-01 | P1 | 6 obrigações para Pix parciais, vencimento 03/12 | **Conferido em leitura 02/12:** as 6 existem (pedidos 266 a 271 em `pf`, vínculo por `fornId`), sem duplicata, chave Pix existe nas 6. **5 de 6 com valor diferente do informado** (registrado R$ 14.256,80 contra R$ 11.200,00); 3 pagas, 3 pendentes (R$ 9.788,18); 3 pendentes não fecham com os Pix recebidos; 1 baixa de R$ 4.200,00 sem vínculo ao pedido | Decisão do Marcus sobre qual valor vale; ligar ou cancelar a baixa solta ANTES de pagar; gravar `fornId` na chave (FIN-06). Detalhes na seção 0.E e no arquivo privado |
 | FIN-02 | P1 | Pix e condicionais em acerto de outra revendedora | A verificar | Rastrear por IDs; P0 se ativo |
 | FIN-03 | P1 | Fila de uma revendedora | A conferir | IDs e histórico |
 | FIN-04 | P1 | Reaparição de uma revendedora na fila | A conferir | Só unir ao FIN-02 com prova por ID |
@@ -70,10 +71,10 @@ Estado e próximo passo resumidos. Nomes de pessoas e valores individuais: arqui
 | FAT-02 | P1 | Fatura Itaú Black de 25/11 | A conferir | Comprovante |
 | FAT-03 | P2 | Robô das 10h e total mensal | Regra a esclarecer | Anexo: em outubro a soma por dia já diferia do total do mês |
 | FAT-04 | P2 | Campo do 1919 de 30/11 | Contexto a recuperar | Localizar tela e campo |
-| PROD-01 | P1 | Chave Pix de uma prestadora (vencimento 08/12) | Cadastro a conferir | Titular antes de cadastrar |
+| PROD-01 | P1 | Chave Pix de uma prestadora (vencimento 08/12) | Confirmado em 02/12: não existe chave no cadastro | Titular antes de cadastrar; mais uma prestadora de 08/12 também sem chave |
 | PROD-02 | P1 | 1.142 peças e 21 modelos de 30/11; bônus | A conciliar | O que já foi lançado |
 | PROD-03 | P1 | Fechamento domiciliar de uma prestadora | A conciliar | Por ID |
-| PROD-04 | P1 | Sete pedidos de 03/12 para 08/12 | Datas a conferir | **Antes de 03/12** |
+| PROD-04 | P1 | Sete pedidos de 03/12 para 08/12 | **Conferido em leitura 02/12:** os 7 (pedidos 254 a 260) têm vencimento 08/12, R$ 1.722,15; com os outros 5 já em 08/12 são 12 pedidos, R$ 5.350,65, igual à decisão | Falta só: chave Pix de 2 prestadoras (PROD-01 e outra); decidir o pedido antigo de R$ 72,00 que ainda vence em 03/12 |
 | PROD-05 | P1 | Pix e conta de duas prestadoras | A conferir | Cadastros |
 | PROD-06 | P2 | Quatro peças sem código e regras | A reconciliar | Sem aproximação |
 | PROD-07 | P2 | Mensagens do fechamento | A conferir | Envio só com autorização |
@@ -154,6 +155,32 @@ Limites da leitura: KITS NOVOS APP REP foi lida nas ~240 mensagens mais recentes
 - Comparação do estado atual com os pontos: `app-rep`, `listagens-348` e `sorelly-direc-e` iguais ao ponto da noite; `sorelly-acertos`, `sorelly-admin` e `wt-fluxo` iguais ao ponto da manhã, menos 2 linhas em `.claude/launch.json` (configuração do botão do servidor, sem código).
 - Pastas com alterações sem commit: 26. Duas não tinham ponto e ganharam em 02/12 (só referências novas, nenhum arquivo mexido), no repositório de Downloads: `refs/recuperacao/2026-12-02/Projetos-do-downloads-sorelly-rh` (29 arquivos, RH de 18/11) e `refs/recuperacao/2026-12-02/Downloads-sorelly-admin-raiz` (pasta antiga de Downloads, 468 arquivos). Cinco pastas têm só `.claude/launch.json` alterado. A pasta `scratchpad\wt-trava` fica dentro de `AppData\Local\Temp` (pode ser limpa pelo Windows); o ponto `scratchpad-wt-trava` guarda o conteúdo.
 - Os pontos ficam só neste computador (não são cópia externa). Nenhuma limpeza foi feita.
+
+### 0.E Conferência em leitura de FIN-01 e PROD-04 (02/12/2026, 11h30)
+Só leitura (consultas SELECT nos módulos `pf` e `cp`). Nada foi lançado, pago, baixado nem corrigido. Nomes e valores por pessoa: arquivo privado `fin01-prod04-conferencia-02-12-2026.local.md`.
+
+**FIN-01 · seis obrigações de 03/12**
+| Item | Resultado |
+|---|---|
+| Existência | 6 de 6. Pedidos 266 a 271 em `pf.pedidos`, criados em 01/12, uma parcela "Pix revendedora" de 03/12 cada. Nenhuma duplicata |
+| Vínculo por ID | Pedido → prestador por `fornId`: correto nas 6 (fornId 40 a 45) |
+| Valor | Só 1 de 6 igual ao informado. Registrado R$ 14.256,80 contra R$ 11.200,00 informados (diferença R$ 3.056,80) |
+| Situação | 3 pagas, 3 pendentes. Em aberto R$ 9.788,18 (R$ 9.472,82 com um crédito de R$ 315,36 lançado em 02/12) |
+| Pedidos extras de 02 e 03/12 | 3 complementos (275, 273, 277), líquido +R$ 7,92, todos pagos |
+| Conciliação | 3 pagas fecham exatamente com os Pix recebidos em Pagamentos; as 3 pendentes têm pedido maior que os Pix registrados (R$ 468,64 a R$ 1.987,12 a mais). Origem da diferença não está nos dados lidos |
+| Baixa solta | Uma baixa de R$ 4.200,00 (pagamento 29, data 03/12, "Pedido ---") sem vínculo com o pedido pendente da mesma pessoa (268). Risco de pagar em duplicidade |
+| Chave Pix | Existe nas 6 (`cp.chaves`, grupo "rep"). O vínculo com o prestador é só por nome: a chave não guarda `fornId` (FIN-06). O titular de cada chave só o Financeiro confirma |
+| Telas | Cópia da chave nos perfis representante e Atendimento: não conferida (precisa abrir as telas) |
+
+Correções necessárias (nenhuma feita; decisão do Marcus ou do Financeiro): (A) dizer qual valor vale, o informado ou o dos pedidos; (B) ligar ou cancelar a baixa de R$ 4.200,00 antes de qualquer pagamento; (C) explicar a diferença das 3 pendentes; (D) gravar `fornId` na chave Pix (FIN-06).
+
+**PROD-04 · sete pedidos de produção**
+| Item | Resultado |
+|---|---|
+| Datas | 7 de 7 com vencimento 08/12/2026 (pedidos 254 a 260, R$ 1.722,15). Com os 5 que já estavam em 08/12 são 12 pedidos, todos Pendente, R$ 5.350,65, igual à decisão de `docs/setores/producao/decisoes.md` |
+| Chave Pix | Faltam 2 de 12 (PROD-01 e mais uma prestadora). Sem chave não se paga; nada foi inventado |
+| A conferir | 1 pedido antigo (id 191, R$ 72,00, Pendente) ainda vence em 03/12 e não está no total de 08/12; o pedido 190 está pago. Decidir se paga em 03/12 ou muda para 08/12 |
+| Doc antigo | `producao/decisoes.md` linha 22 ainda cita 03/12; vale a linha 33 (08/12) |
 
 ## 0. Fechamento da noite (01/12/2026, 22:30) — VALE ESTA SEÇÃO
 

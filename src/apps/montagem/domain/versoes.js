@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.364", data:"2026-12-02", titulo:"Registro: conferência em leitura de FIN-01 e PROD-04 (só documentos)", itens:[
+  {tipo:"melhoria", area:"Tecnologia › Registro", txt:"Seção 0.E de docs/pendencias-por-conversa/consolidacao-geral-01-12-2026.md: as seis obrigações de 03/12 existem e estão ligadas por ID, mas 5 têm valor diferente do informado e há uma baixa sem vínculo; os sete pedidos de produção estão em 08/12 (R$ 5.350,65 no total) e faltam 2 chaves Pix. Porta 3000 ligada na pasta oficial em 29c41a7b. Nada foi lançado, pago nem corrigido; nomes e valores ficam fora do Git."}
+ ]},
  {v:"0.21.363", data:"2026-12-02", titulo:"Registro: fechamento das conversas e Central de pendências (só documentos)", itens:[
   {tipo:"melhoria", area:"Tecnologia › Registro", txt:"Um só ponto de entrada para conversas novas: seção 0.D de docs/pendencias-por-conversa/consolidacao-geral-01-12-2026.md. Junta a Central de 02/12 (66 IDs) e 14 pendências novas achadas nas conversas antigas (80 IDs), diz quais das 23 conversas podem ser arquivadas, onde estão os pontos de recuperação e o estado da porta 3000. Dados reais (nomes, valores, os 27 kits) ficam fora do Git, em C:\\Sorelly\\historico-conversas. Nenhuma tela, dado ou valor mudou."}
  ]},
