@@ -1,6 +1,6 @@
 // Sorelly Admin · montagem — pages/link-pagamento/Analises.js
 // Tela Análises: pago por mês e conversão, bônus do setor por mês, rankings de representantes e revendedoras, parcelas, bandeira, canal, link/CNPJ e motivos de não conclusão.
-// Todas as contas vêm de analiseLp (domain/link-pagamento.js), agrupadas pelo mês em que o link foi gerado. As faixas do bônus ficam em config.bonus (editáveis aqui).
+// Todas as contas vêm de analiseLp (domain/link-pagamento.js): gerado conta no mês em que o link foi gerado e PAGO no mês do pagamento (02/12/2026, igual ao Resumo por mês e ao bônus). As faixas do bônus ficam em config.bonus (editáveis aqui).
 // REFEITA em 16/11/2026 (Marcus: "arruma as outras telas conforme as nossas regras"): blocos azuis (BlocoPainel), mês e números na faixa azul, tabelas em planilha com filtro nas colunas e fontes padrão (13 e 11 px). Nada saiu.
 import { BlocoPainel } from "@/apps/montagem/components/bloco-painel";
 import { Dinheiro, Mosaico } from "@/apps/montagem/components/padrao";

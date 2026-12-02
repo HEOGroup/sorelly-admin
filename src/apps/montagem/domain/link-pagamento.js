@@ -451,6 +451,10 @@ function ligarLinksAosPagamentos(links, pagamentos){
 // Linha "Link" digitada que NÃO achou link pago do mesmo valor: o sistema não deve lançar outro link sozinho por cima dela.
 function linhaLinkSemLigacao(p){ return !!p && p.forma==="link" && !p.linkSolId && !p.jaPagoLink; }
 var mesDoLink = function(x){ return mesDe(x.geradoEm || x.criadoEm); };
+// PAGO CONTA NO MÊS DO PAGAMENTO (02/12/2026, Helen e Leonardo): bônus, Comissões, Relatório e Análises usam a mesma regra do Resumo por mês (resumoLinks):
+// o mês do pagamento (pagoEm); sem ele, o mês em que o link foi gerado ou pedido. Antes o bônus contava pelo mês em que o link foi GERADO e deixava de fora
+// os pagos sem "gerado em" (pedido do app marcado como pago direto): em nov/2026 eram 9 links (R$ 1.879,00) e as telas mostravam valores diferentes.
+var mesDoPagamento = function(x){ return mesDe(x.pagoEm || x.geradoEm || x.criadoEm); };
 // mes = "2026-10" (padrão: o mês de hoje). Valor pago = links pagos (inclui comprovante enviado) no mês do pagamento.
 // geradosMes/pagosCoorte/valorCoorte: links gerados no mês e quantos deles viraram pagamento; conversao = pagos/gerados (%).
 function indicadoresLp(s, mes){
@@ -467,7 +471,7 @@ function indicadoresLp(s, mes){
       var pm = o.porMeio[x.meioId||"-"] || (o.porMeio[x.meioId||"-"] = {gerados:0, pagos:0, valor:0});
       o.geradosMes++; pm.gerados++;
       if(foiPago(x)){ o.pagosCoorte++; o.valorCoorte = r2(o.valorCoorte+x.valor); pm.pagos++; pm.valor = r2(pm.valor+x.valor); } }
-    if(foiPago(x) && mesDe(x.pagoEm)===mes){
+    if(foiPago(x) && mesDoPagamento(x)===mes){   // pagoMes = valor do bônus (02/12/2026: mês do pagamento, como o Resumo por mês)
       var t = taxaDaSolicitacao(s, x); o.pagoMes = r2(o.pagoMes+x.valor); o.qtdPagosMes++; o.taxaTotal = r2(o.taxaTotal+t.taxaValor); o.antecipacaoTotal = r2(o.antecipacaoTotal+t.antecipacaoValor); o.liquido = r2(o.liquido+t.liquido); }
   });
   o.conversao = o.geradosMes ? r2(o.pagosCoorte/o.geradosMes*100) : 0;
@@ -493,22 +497,26 @@ function validarBonus(faixas){
 }
 
 // ---------- análises (uma passada só) ----------
-// f = {mes:"2026-09" ("" = todos), ano:"2026"}. Considera links gerados (geradoEm); pago = pago ou comprovante enviado. Tudo agrupado pelo mês em que o link foi gerado.
+// f = {mes:"2026-09" ("" = todos), ano:"2026"}. Gerado conta no mês em que o link foi gerado (ou pedido); PAGO conta no mês do pagamento (02/12/2026, mesDoPagamento),
+// como o Resumo por mês e o bônus. Pago = pago ou comprovante enviado; pago sem "gerado em" também conta como gerado.
 // Devolve {meses:[{mes, gerados, pagos, conversao, valorGerado, valorPago, ticket, bonus}], reps, revs, parcelas, bandeiras, canais, meios, motivos, totais}
 function analiseLp(s, f){
   f = f || {}; var cfg = s.lp.config, meses = {}, reps = {}, revs = {}, parc = {}, band = {}, canais = {app:{gerados:0, pagos:0, valor:0}, whatsapp:{gerados:0, pagos:0, valor:0}}, meios = {}, motivos = {}, tot = {gerados:0, pagos:0, valorGerado:0, valorPago:0, suspeitas:0};
-  var soma = function(m, k, x, pago){ var o = m[k] || (m[k] = {gerados:0, pagos:0, valor:0}); o.gerados++; if(pago){ o.pagos++; o.valor = r2(o.valor+x.valor); } };
+  var soma = function(m, k, x, ger, pag){ var o = m[k] || (m[k] = {gerados:0, pagos:0, valor:0}); if(ger) o.gerados++; if(pag){ o.pagos++; o.valor = r2(o.valor+x.valor); } };
+  var doMes = function(mc){ return meses[mc] || (meses[mc] = {mes:mc, gerados:0, pagos:0, valorGerado:0, valorPago:0}); };
+  var noFiltro = function(m){ return (!f.mes || m===f.mes) && (!f.ano || m.slice(0,4)===f.ano); };
   s.lp.solicitacoes.forEach(function(x){
-    if(!foiGerado(x)) return; var mc = mesDoLink(x), pago = foiPago(x);
-    var mm = meses[mc] || (meses[mc] = {mes:mc, gerados:0, pagos:0, valorGerado:0, valorPago:0});
-    mm.gerados++; mm.valorGerado = r2(mm.valorGerado+x.valor); if(pago){ mm.pagos++; mm.valorPago = r2(mm.valorPago+x.valor); }
-    if(f.mes && mc!==f.mes) return; if(f.ano && mc.slice(0,4)!==f.ano) return;
-    tot.gerados++; tot.valorGerado = r2(tot.valorGerado+x.valor); if(pago){ tot.pagos++; tot.valorPago = r2(tot.valorPago+x.valor); }
-    if(x.suspeitaDuplicada || x.suspeitaDados) tot.suspeitas++;
-    soma(reps, trim(x.representante) || "Sem representante", x, pago); soma(revs, trim(x.revendedora) || "—", x, pago);
-    soma(parc, String(x.parcelas || 1), x, pago); soma(band, x.bandeira || "Não informada", x, pago); soma(meios, x.meioId || "-", x, pago);
-    if(canais[x.canal]){ canais[x.canal].gerados++; if(pago){ canais[x.canal].pagos++; canais[x.canal].valor = r2(canais[x.canal].valor+x.valor); } }
-    if(!pago && MOTIVOS_NAO_CONCLUSAO.indexOf(x.status)>=0){ var mo = motivos[x.status] || (motivos[x.status] = {qtd:0, valor:0}); mo.qtd++; mo.valor = r2(mo.valor+x.valor); }
+    var pago = foiPago(x); if(!foiGerado(x) && !pago) return;
+    var mg = mesDoLink(x), mp = pago ? mesDoPagamento(x) : "";
+    var mm = doMes(mg); mm.gerados++; mm.valorGerado = r2(mm.valorGerado+x.valor);
+    if(pago){ var mpo = doMes(mp); mpo.pagos++; mpo.valorPago = r2(mpo.valorPago+x.valor); }
+    var ger = noFiltro(mg), pag = pago && noFiltro(mp); if(!ger && !pag) return;
+    if(ger){ tot.gerados++; tot.valorGerado = r2(tot.valorGerado+x.valor); if(x.suspeitaDuplicada || x.suspeitaDados) tot.suspeitas++; }
+    if(pag){ tot.pagos++; tot.valorPago = r2(tot.valorPago+x.valor); }
+    soma(reps, trim(x.representante) || "Sem representante", x, ger, pag); soma(revs, trim(x.revendedora) || "—", x, ger, pag);
+    soma(parc, String(x.parcelas || 1), x, ger, pag); soma(band, x.bandeira || "Não informada", x, ger, pag); soma(meios, x.meioId || "-", x, ger, pag);
+    if(canais[x.canal]){ if(ger) canais[x.canal].gerados++; if(pag){ canais[x.canal].pagos++; canais[x.canal].valor = r2(canais[x.canal].valor+x.valor); } }
+    if(ger && !pago && MOTIVOS_NAO_CONCLUSAO.indexOf(x.status)>=0){ var mo = motivos[x.status] || (motivos[x.status] = {qtd:0, valor:0}); mo.qtd++; mo.valor = r2(mo.valor+x.valor); }
   });
   var lista = function(m, ord){ return Object.keys(m).map(function(k){ var o = m[k]; return {nome:k, gerados:o.gerados, pagos:o.pagos, valor:o.valor, conversao:o.gerados ? r2(o.pagos/o.gerados*100) : 0}; }).sort(ord); };
   var porValor = function(a, b){ return b.valor-a.valor || b.pagos-a.pagos; };

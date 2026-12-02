@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.362", data:"2026-12-02", titulo:"Link de pagamento: bônus, Relatório e Análises contam o pago pelo dia do pagamento", itens:[
+  {tipo:"correção", area:"Link de pagamento › Relatório, Análises e Comissão do Link", txt:"As telas mostravam valores diferentes para o mesmo mês: o bônus e as Análises contavam o link pelo mês em que foi GERADO e deixavam de fora os pagos sem \"gerado em\" (pedidos do app marcados como pagos direto); o Resumo por mês contava pelo dia do pagamento. Agora todas contam o pago pelo dia do PAGAMENTO (sem ele, o dia em que o link foi gerado ou pedido). O topo do Relatório usa a mesma conta da tabela Resumo por mês. Novembro/2026: R$ 72.568,00 em 278 links nas três telas (antes R$ 70.579,00 no bônus)."}
+ ]},
  {v:"0.21.361", data:"2026-12-02", titulo:"Direcionar: Representantes em bloco próprio na aba Pagamentos", itens:[
   {tipo:"melhoria", area:"Financeiro › Direcionar", txt:"Na aba Pagamentos da conta do Pix, a lista fica em três blocos: fornecedores, Prestadores e Representantes, cada um com uma linha separando."}
  ]},

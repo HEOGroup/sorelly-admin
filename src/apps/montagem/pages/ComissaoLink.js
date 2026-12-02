@@ -21,17 +21,17 @@ function AbaComissaoLink(){
   var lp = s.lp, ind = lp ? indicadoresLp(s, mes) : null;
   if(!lp || !ind) return e("div",{className:RAIZ}, e(BlocoPainel,{titulo:"Comissão do Link de pagamento", compacto:true},
     e("div",{className:"flex min-h-8 items-center justify-center px-3 text-center text-[13px]"}, "Ainda não há links registrados.")));
-  var faixas = ((lp.config.bonus && lp.config.bonus.faixas) || []).slice().sort(function(a, b){ return a.min-b.min; }), b = bonusDoValor(lp.config, ind.valorCoorte);
-  var prox = faixas.find(function(f){ return f.min>ind.valorCoorte; });
+  var faixas = ((lp.config.bonus && lp.config.bonus.faixas) || []).slice().sort(function(a, b){ return a.min-b.min; }), b = bonusDoValor(lp.config, ind.pagoMes);
+  var prox = faixas.find(function(f){ return f.min>ind.pagoMes; });
   var usados = lp.solicitacoes.filter(function(x){ return x.usadoEm && mesDe(x.pagoEm || x.criadoEm)===mes; });
   var totalUsado = usados.reduce(function(t, x){ return t+(x.usadoValor||0); }, 0);
   // meses que têm link, mais o mês de hoje e o escolhido
   var meses = {}; meses[padrao] = 1; meses[mes] = 1; lp.solicitacoes.forEach(function(x){ var m = mesDe(x.pagoEm || x.criadoEm); if(/^\d{4}-\d{2}$/.test(m)) meses[m] = 1; });
   var opMes = Object.keys(meses).sort().reverse().map(function(m){ return [m, nomeMes(m)]; });
   var resumo = [
-    {id:"pago", item:"Valor pago em links", valor:formatarReais(ind.valorCoorte), det:ind.pagosCoorte+" links pagos", cor:VERDE},
+    {id:"pago", item:"Valor pago em links", valor:formatarReais(ind.pagoMes), det:ind.qtdPagosMes+" links pagos", cor:VERDE},
     {id:"bonus", item:"Bônus do mês", valor:formatarReais(b.valor), det:b.min!=null ? "Faixa a partir de "+formatarReais(b.min) : "Abaixo da primeira faixa", cor:"text-[#F3D98B]"},
-    {id:"prox", item:"Próxima faixa", valor:prox ? formatarReais(prox.min) : "—", det:prox ? "Faltam "+formatarReais(prox.min-ind.valorCoorte)+" para "+formatarReais(prox.valor) : "Já está na última faixa", cor:""},
+    {id:"prox", item:"Próxima faixa", valor:prox ? formatarReais(prox.min) : "—", det:prox ? "Faltam "+formatarReais(prox.min-ind.pagoMes)+" para "+formatarReais(prox.valor) : "Já está na última faixa", cor:""},
     {id:"usado", item:"Descontado em acertos", valor:formatarReais(totalUsado), det:usados.length+" links usados", cor:""}];
   var linhasFaixa = faixas.map(function(f){ return {id:f.min, min:f.min, valor:f.valor, atual:b.min===f.min}; });
   var linhasUsado = usados.map(function(x){ return {id:x.id, pago:formatarDia(x.pagoEm), rev:x.revendedora, rep:x.representante || "", valor:x.valor, usado:x.usadoValor||0}; });

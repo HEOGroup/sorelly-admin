@@ -45,8 +45,8 @@ function linhaMeta(s, ym, setor, titulo, aba, fmtF){
 function linhaLink(s, ym){
   var lp = s.lp, ind = lp ? indicadoresLp(s, ym) : null, base = {id:"s-link", setor:"Link de pagamento", pessoas:"—", aba:"comlink", fonte:"Links pagos no mês (Link de pagamento)", pag:"fecha no fim do mês"};
   if(!lp || !ind) return Object.assign(base, {valor:0, sit:"Ainda não há links registrados"});
-  var fx = ((lp.config.bonus || {}).faixas || []).slice().sort(function(a, b){ return a.min-b.min; }), b = bonusDoValor(lp.config, ind.valorCoorte), prox = fx.find(function(x){ return x.min>ind.valorCoorte; });
-  return Object.assign(base, {valor:b.valor, sit:prox ? "Pago "+BK(ind.valorCoorte)+" · faltam "+BK(prox.min-ind.valorCoorte)+" para a próxima faixa" : "Pago "+BK(ind.valorCoorte)});
+  var fx = ((lp.config.bonus || {}).faixas || []).slice().sort(function(a, b){ return a.min-b.min; }), b = bonusDoValor(lp.config, ind.pagoMes), prox = fx.find(function(x){ return x.min>ind.pagoMes; });
+  return Object.assign(base, {valor:b.valor, sit:prox ? "Pago "+BK(ind.pagoMes)+" · faltam "+BK(prox.min-ind.pagoMes)+" para a próxima faixa" : "Pago "+BK(ind.pagoMes)});
 }
 
 // COMISSÃO INTERNA (13/11/2026, Marcus: "tem que ser comissão interna; sem Por pessoa; mais elaborado, para ver o resultado"): UM bloco de planilha, uma linha por setor.

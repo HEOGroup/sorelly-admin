@@ -3,6 +3,9 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 02/12/2026 (Link de pagamento: o pago conta pelo dia do pagamento em todas as telas, 0.21.362, Leonardo e Helen)
+- **Bônus do setor, Comissões, Relatório e Análises contam o link pago pelo dia do pagamento (sem ele, o dia em que foi gerado ou pedido).** Antes o bônus e as Análises contavam pelo mês em que o link foi gerado e deixavam de fora os pagos sem "gerado em". Nov/2026 conferido: R$ 72.568,00 em 278 links nas três telas.
+
 ## 26/11/2026 (Link de pagamento: comprovante obrigatório e entra sozinho no acerto da representante, Leonardo)
 - **Leonardo: "no Link de pagamento tem que poder anexar o comprovante e ver se tem ou não; só pode marcar como pago com o comprovante. Depois esse comprovante tem que aparecer no acerto da representante já anexado: ela não tem que anexar, isso dá muito trabalho para ela".**
 - **Onde fica o arquivo:** no servidor de anexos do próprio sistema (`/api/anexos`, tabela `sorelly.anexo_modulo`, módulo `lp`). O backend do admin antigo não entra. O link guarda só `comprovante = {key, nome, mime, em, por}`.
