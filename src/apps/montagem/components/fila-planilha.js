@@ -10,20 +10,20 @@ import { LinhaFinalizar } from "@/apps/montagem/components/condicionais";
 import { ETAPA, tempoFim } from "@/apps/montagem/components/fila";
 import { JanelaMontar } from "@/apps/montagem/components/janela-montar";
 import { KitValor, eventosDoKit } from "@/apps/montagem/components/kit-valor";
-import { BlocoPainel, PADRAO_BLOCOS } from "@/apps/montagem/components/bloco-painel";
 import { tituloAba } from "@/apps/montagem/components/menu-dias";
 import { MenuAcoes } from "@/apps/montagem/components/menu-acoes";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { CLS_FINA_ESPACO } from "@/apps/montagem/components/planilha-cheia";
-import { FichaCondicional, corSit } from "@/apps/montagem/components/ficha-condicional";
-import { Rodape, TAB_PAL, refAjuste } from "@/apps/montagem/components/visual-consolidado";
+import { FichaCondicional, PainelCondicionais, corSit } from "@/apps/montagem/components/ficha-condicional";
+import { useVendasMensais } from "@/apps/montagem/lib/vendas-mensais";
+import { FBloco, FPar, FichaJanela, F_CEL, F_LIN, Rodape, TAB_PAL, refAjuste } from "@/apps/montagem/components/visual-consolidado";
 import { condEstado, condLiberadaHoje, condNovas, condNums, condResumoPre } from "@/apps/montagem/domain/condicionais";
 import { modalidadeDe } from "@/apps/montagem/domain/consignado";
 import { nomeDe, papelDe } from "@/apps/montagem/domain/equipe";
 import { ehEncomendas, filaMontagem, nomesEncomendas, semMontador, soEncomendas } from "@/apps/montagem/domain/regras";
 import { pkResumoRevendedora, pkSituacao } from "@/apps/montagem/domain/preferencias-kit";
 import { SEM_KIT, STATUS_LB, TIPO_KIT } from "@/apps/montagem/domain/status";
-import { media3 } from "@/apps/montagem/domain/vendas";
+import { calculoMediaKit, media3 } from "@/apps/montagem/domain/vendas";
 import { BK, minutos } from "@/apps/montagem/lib/format";
 import { prefDoApp, usePrefsApp } from "@/apps/montagem/lib/prefs-app";
 import { tudoNoBanco } from "@/apps/montagem/lib/sync-modulos";
@@ -68,7 +68,7 @@ function etapasDoKit(k){
   var depois = function(lista){ return lista.indexOf(st)>=0; };
   return [
     {rot:"Solicitado na listagem", feito:true, quando:dataHora(k.criadoEm)},
-    {rot:"Condicionais confirmadas", feito:!!c.liberadoEm || !depois(["semvalor", "precond"]), quando:dataHora(c.liberadoEm)},
+    {rot:"Condicionais confirmadas", feito:!!c.liberadoEm || !depois(["semvalor", "precond"]), quando:dataHora(c.liberadoEm), por:c.liberadoPor ? nomeDe(c.liberadoPor) : ""},
     {rot:"Kit bipado para saída", feito:!!k.fimB || depois(["bipado", "retirado", "acertado"]), quando:dataHora(k.fimB)},
     {rot:"Representante retirou na empresa", feito:!!k.retEm || depois(["retirado", "acertado"]), quando:dataHora(k.retEm)},
     {rot:"Acerto feito pela representante", feito:!!k.acertadoEm || st==="acertado", quando:dataHora(k.acertadoEm)},
@@ -83,62 +83,81 @@ function FichaKit(p){
   var s = p.s, d = p.d, k = p.k, l = p.l, sup = p.sup, lista = p.lista, papel = sup ? "sup" : p.euBip ? "b" : "m";
   var idx = lista.findIndex(function(x){ return x.k.id===k.id; }), ant = idx>0 ? lista[idx-1] : null, prox = idx>=0 && idx<lista.length-1 ? lista[idx+1] : null;
   var tipo = TIPO_KIT[k.tipoKit] || TIPO_KIT.acerto_kit, semKit = !!SEM_KIT[k.tipoKit], sit = k.pausadoEm ? "Pausado" : STATUS_LB[k.status];
-  var et = p.etapa({k:k, l:l}), temAcao = !!et.fn;
-  var rotAcao = k.status==="precond" ? "Conferir condicionais" : String(et.txt).replace(/\s*›$/, "");
+  var corSitK = k.pausadoEm ? "text-white" : (COR_SIT[k.status] || "");
+  var et = p.etapa({k:k, l:l}), precond = k.status==="precond";
   var dia = tituloAba(String(l.data||"sem-data").slice(0, 10));
   var nums = condNums(k), novas = condNovas(k), ev = eventosDoKit(s, k, sup);
-  var linha = function(a, b, cor){ return e("div",{key:a, className:"flex items-center justify-between gap-3 border-b border-white/15 px-3 py-1 text-[10px]"}, e("span",{className:"font-normal opacity-80"}, a), e("span",{className:"font-semibold "+(cor || "")}, b)); };
-  var titulo = function(t){ return e("p",{className:"px-3 pb-0.5 pt-2 text-[10px] font-semibold"}, t); };
-  var daDev = !!(k.cond && k.cond.valorBuscaEm), vs = k.vendas || [];
-  var ROT_V = daDev ? ["Venda mais recente", "Venda anterior", "Venda mais antiga"] : ["Mês atual (app)", "Mês anterior", "2 meses atrás"];
-  var vApp = typeof k.vendeuMes==="number" && k.vendeuMes>0 ? k.vendeuMes : (!daDev && vs.length && vs[0]>0 ? vs[0] : null);
-  var esquerda = [titulo("Dados da revendedora"),
-    linha("Cadastro", k.codRev || "—"), linha("Representante", l.rep), linha("Listagem", dia+" · "+horaCurta(l.horario)+(l.viagem ? " · viagem para "+l.destino : "")), linha("Tipo", tipo[1]),
-    linha("Atendimento agendado", k.horaAtend ? dia.replace(/ ·.*$/, "")+" · "+horaCurta(k.horaAtend) : "—"),
-    linha("Montadora", k.montId ? nomeDe(k.montId) : "—"), linha("Bipadora", k.bipId ? nomeDe(k.bipId) : "—"),
-    linha("Tempo de montagem", k.status==="montando" ? e(Relogio,{k:k, curto:true, className:"font-semibold text-primary"}) : (tempoFim(k.tempoM, k.fimM) || "—")),
-    linha("Tempo de bipagem", k.status==="bipando" ? e(RelogioB,{desde:k.iniB, curto:true, className:"font-semibold text-primary"}) : (k.fimB ? tempoFim(k.fimB-k.iniB, k.fimB) : "—"))];
-  if(sup && !semKit) esquerda = esquerda.concat([titulo("Últimas vendas"),
-    vs.length ? vs.map(function(v, i){ return linha(ROT_V[i] || "Venda "+(i+1), BK(v)); }) : linha("Vendas", "Sem vendas"),
-    linha("Média das vendas", vs.length ? BK(media3(vs)) : "Sem vendas"), linha("Venda do app · ciclo atual", vApp!==null ? BK(vApp) : "Sem venda no app"),
-    linha("Valor do kit", e(KitValor,{k:k, ro:false, key:k.id+":"+k.valor+":"+k.status}))]);
-  var direita = [titulo("Linha do tempo · "+tipo[1])].concat(etapasDoKit(k).map(function(x, i, todas){
-    var ultimo = i===todas.length-1;
-    return e("div",{key:x.rot, className:"relative flex items-center gap-3 px-3 py-1.5 text-[10px]"},
-      !ultimo && e("span",{"aria-hidden":"true", className:"absolute left-[18px] top-[18px] h-full w-px bg-success/70"}),
-      e("span",{"aria-hidden":"true", className:"relative z-[1] h-[7px] w-[7px] shrink-0 rounded-full border "+(x.feito ? "border-success bg-success" : "border-white/60 bg-transparent")}),
-      e("span",{className:"flex-1 font-semibold"+(x.feito ? "" : " opacity-60")}, x.rot),
-      e("span",{className:MONO+" "+(x.feito ? "" : "opacity-60")}, x.feito ? (x.quando || "Sem horário") : "Pendente"));
-  }));
-  var botaoAcao = temAcao ? e(Bt,{principal:true, titulo:"Abrir o fluxo deste kit", onClick:function(){ if(et.dentro){ var alvo = document.getElementById("fin-"+k.id); if(alvo) alvo.scrollIntoView({block:"center"}); return; } p.fechar(); et.fn(); }}, rotAcao+" ›")
-    : e("span",{className:"text-[10px] font-semibold "+(et.cor || "")}, et.txt);
-  var cel = function(rot, valor){ return e("div",{key:rot, className:"min-w-0 border-b border-r border-white/25 px-3 py-1 text-center"}, e("p",{className:"text-[10px] font-normal opacity-80"}, rot), e("div",{className:"flex items-center justify-center text-[10px] font-semibold"}, valor)); };
-  var faixa = function(t){ return e("p",{className:"border-b border-t border-white/25 px-3 py-1 text-center text-[10px] font-semibold"}, t); };
-  return e("div",{className:"fixed inset-0 z-[80] flex justify-center overflow-y-auto bg-black/70 p-3 md:p-6", onClick:function(ev0){ if(ev0.target===ev0.currentTarget) p.fechar(); }},
-    e("div",{className:PADRAO_BLOCOS+" m-auto w-full max-w-4xl rounded-lg bg-[#14171c] text-[10px] [&>section]:!bg-[#14171c]"},
-      e(BlocoPainel,{titulo:"Ficha da revendedora · "+k.rev, dir:e("span",{className:k.pausadoEm ? "text-white" : (COR_SIT[k.status] || "")}, sit)},
-        e("div",{className:"grid grid-cols-2 md:grid-cols-4 [&>div:nth-child(4n)]:md:border-r-0"}, cel("Revendedora", k.rev), cel("Kit", tipo[1]), cel("Etapa atual", e("span",{className:k.pausadoEm ? "text-white" : (COR_SIT[k.status] || "")}, sit)), cel("Próxima ação", botaoAcao)),
-        e("div",{className:"grid md:grid-cols-2"}, e("div",{className:"border-r border-white/25"}, esquerda), e("div",null, direita)),
-        nums.length>0 && faixa("Condicionais"),
-        nums.map(function(n){ var st = condEstado(k, n), feito = papel==="b" ? st.b : papel==="m" ? st.m : st.m && st.b;
-          var marca = function(rot, pp, marcado){ return e("label",{className:"inline-flex cursor-pointer items-center gap-1.5"+(st.falta ? " opacity-60" : "")}, e("input",{type:"checkbox", checked:marcado, disabled:st.falta, onChange:function(){ d({type:"COND_CHK", id:k.id, num:n, papel:pp, v:!marcado, por:s.usuario}); }}), rot); };
-          return e("div",{key:n, className:"flex min-h-[18px] flex-wrap items-center justify-center gap-x-5 gap-y-1 border-b border-border px-3 py-1 text-[10px]"},
-            e("b",{className:MONO+" w-24 text-center"}, n),
-            e("span",{className:"w-24 text-center font-semibold "+(st.falta ? "text-destructive" : st.imp ? "text-primary" : feito ? "text-success" : "text-white")}, st.falta ? "Falta" : st.imp ? "Impressa" : feito ? "Conferida" : "A conferir"),
-            (papel==="m" || papel==="sup") && marca(papel==="sup" ? "Montadora pegou" : "Peguei", "m", st.m),
-            (papel==="b" || papel==="sup") && marca(papel==="sup" ? "Bipadora conferiu" : "Conferi", "b", st.b),
-            !st.falta && !st.imp && !feito && e(Bt,{onClick:function(){ d({type:"COND_FALTA", id:k.id, num:n, por:s.usuario}); }}, "Falta"),
-            st.falta && sup && e(Bt,{onClick:function(){ d({type:"COND_IMPRESSA", id:k.id, num:n, por:s.usuario}); }}, "Imprimi")); }),
-        novas.length>0 && e("p",{className:"border-b border-border px-3 py-1 text-center"}, novas.length>1 ? "Novas condicionais: " : "Nova condicional: ", e("b",{className:MONO+" font-semibold"}, novas.join("   "))),
-        ev.length>0 && faixa("Andamento"),
-        ev.map(function(x, i){ return e("div",{key:i, className:"grid grid-cols-[9rem_1fr] border-b border-border text-[10px]"}, e("div",{className:"border-r border-border px-3 py-1 font-semibold"}, x[0]), e("div",{className:"px-3 py-1"}, x[1])); }),
-        sup && k.status==="bipando" && e("div",{id:"fin-"+k.id},
-          faixa("Finalizar a bipagem"),
-          e("div",{className:"overflow-x-auto border-b border-border px-3 py-2"}, e(LinhaFinalizar,{k:k, fechar:null}))),
-        e("div",{className:"flex flex-wrap items-center justify-between gap-2 px-3 py-1.5"},
-          e("div",{className:"flex items-center gap-2"}, e(Bt,{off:!ant, onClick:function(){ p.ir(ant.k.id); }}, "‹ Anterior"), e(Bt,{off:!prox, onClick:function(){ p.ir(prox.k.id); }}, "Próxima ›"),
-            sup && e(MenuAcoes,{k:k, abrirRetirada:function(){ p.fechar(); p.abrirRet(); }, naLinha:function(){}})),
-          e(Bt,{estreito:true, rotulo:"Fechar", titulo:"Fechar", onClick:p.fechar}, "✕")))));
+  var vm = useVendasMensais(l.rep, l.repCod, k.codRev);   // vendas por mês e venda do app: fonte oficial do admin das representantes (só leitura)
+  var mesHoje = new Date(Date.now()-3*3600000).toISOString().slice(0, 7);   // mês de Brasília
+  var calc = vm.estado==="ok" ? calculoMediaKit(vm.vm, vm.vendaApp, s.cfg, mesHoje) : null;
+  var par = function(rot, val, cor){ return e(FPar,{key:rot, rot:rot, val:val, cor:cor}); };
+  var irCond = function(){ var alvo = document.getElementById("cond-"+k.id); if(alvo) alvo.scrollIntoView({block:"center"}); };
+  // PRÓXIMA AÇÃO (Marcus, 02/12/2026): a 1ª etapa depois da solicitação é Condicionais confirmadas; só depois vem a montagem. Continuar montagem só abre a tela de preferências do MESMO kit (nada é marcado como montado pela navegação).
+  var acao = null;
+  if(precond) acao = p.pode ? {txt:"Confirmar condicionais", fn:irCond, dentro:true} : {txt:"Aguarda confirmação das condicionais", cor:"text-warning"};
+  else if(k.status==="pendente" || k.status==="ajuste" || k.status==="montando") acao = (et.fn && (k.status!=="montando" || k.montId===s.usuario || sup)) ? {txt:"Continuar montagem", fn:et.fn} : {txt:et.txt, cor:et.cor};
+  else acao = et.fn ? {txt:String(et.txt).replace(/\s*›$/, ""), fn:et.fn, dentro:et.dentro} : {txt:et.txt, cor:et.cor};
+  var botaoAcao = acao.fn ? e(Bt,{principal:true, titulo:"Abrir o fluxo deste kit", onClick:function(){ if(acao.dentro){ if(precond) irCond(); else { var alvo = document.getElementById("fin-"+k.id); if(alvo) alvo.scrollIntoView({block:"center"}); } return; } p.fechar(); acao.fn(); }}, acao.txt+" ›")
+    : e("span",{className:"font-semibold "+(acao.cor || "")}, acao.txt);
+  // 1ª linha: Revendedora | Kit | Etapa atual | Próxima ação
+  var topo = e("div",{className:"grid grid-cols-2 border-b border-white/[.38] md:grid-cols-4"}, [["Revendedora", k.rev, ""], ["Kit", tipo[1], ""], ["Etapa atual", sit, corSitK], ["Próxima ação", botaoAcao, ""]].map(function(c, i){
+    return e("div",{key:c[0], className:"flex min-w-0 flex-col"+(i>0 ? " border-l border-white/[.38]" : "")},
+      e("div",{className:F_CEL+" min-h-6 border-b border-white/[.18] bg-[#1f3358] text-[11px]"}, c[0]),
+      e("div",{className:F_CEL+" min-h-6 bg-[#172643] text-[11px] font-semibold "+c[2]}, c[1])); }));
+  // ESQUERDA: dados, histórico de vendas e cálculo do kit
+  var NOME_MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  var rotMes = function(m){ return NOME_MES[+m.slice(5, 7)-1]+"/"+m.slice(0, 4); };
+  var linhaMes = function(x){ return e("div",{key:x.mes, className:"grid grid-cols-[1fr_1fr_auto] items-center border-b border-white/[.18] bg-[#172643] text-center text-[11px] min-h-6"},
+    e("span",{className:"border-r border-white/[.18] py-px"}, rotMes(x.mes)+(x.tipo==="atual" ? " (app)" : "")), e("span",{className:"border-r border-white/[.18] py-px "+(x.valor===null ? "text-white/60" : "")}, x.valor===null ? "Sem informação" : BK(x.valor)),
+    e("span",{className:"w-24 py-px "+(x.usado ? "text-success" : "text-white/60")}, x.usado ? "Na média" : x.tipo==="atual" && x.valor!==null ? "Fora da média" : "—")); };
+  var vendasBloco = sup && !semKit && e(FBloco,{t:"Vendas e valor do kit", cresce:true},
+    vm.estado==="carregando" && e("div",{className:F_LIN}, "Carregando vendas…"),
+    calc && e("div",{className:"grid grid-cols-[1fr_1fr_auto] border-b border-white/[.18] bg-[#1f3358] text-center text-[11px] min-h-6 items-center"}, e("span",null,"Mês"), e("span",null,"Vendido"), e("span",{className:"w-24"},"Cálculo")),
+    calc && calc.linhas.map(linhaMes),
+    calc && par("Regra da média", calc.regra==="atual+3" ? "Mês atual + 3 anteriores" : "4 meses anteriores"),
+    calc && par("Média calculada", calc.media!==null ? BK(calc.media)+" ("+calc.n+" de "+calc.previstos+" meses)" : "Sem histórico", calc.insuficiente ? "text-warning" : ""),
+    calc && par("Valor sugerido", calc.sugerido!==null ? BK(calc.sugerido) : "Sem definição", calc.sugerido===null ? "text-warning" : ""),
+    vm.estado==="sem-dados" && e("div",{className:F_LIN+" text-warning"}, "Vendas por mês indisponíveis: sem informação."),
+    vm.estado==="sem-dados" && (k.vendas || []).length>0 && par("Últimas vendas do kit", (k.vendas || []).map(function(v){ return BK(v); }).join(" · ")),
+    par("Valor definido", e(KitValor,{k:k, ro:false, key:k.id+":"+k.valor+":"+k.status})));
+  var esquerda = e("div",{className:"flex min-w-0 flex-col"},
+    e(FBloco,{t:"Dados da revendedora"}, par("Cadastro", k.codRev || "—"), par("Representante", l.rep), par("Listagem", dia+" · "+horaCurta(l.horario)+(l.viagem ? " · viagem para "+l.destino : "")), par("Tipo", tipo[1]),
+      par("Atendimento agendado", k.horaAtend ? dia.replace(/ ·.*$/, "")+" · "+k.horaAtend : "—"),
+      par("Montadora", k.montId ? nomeDe(k.montId) : "—"), par("Bipadora", k.bipId ? nomeDe(k.bipId) : "—"),
+      par("Tempo de montagem", k.status==="montando" ? e(Relogio,{k:k, curto:true, className:"font-semibold text-primary"}) : (tempoFim(k.tempoM, k.fimM) || "—")),
+      par("Tempo de bipagem", k.status==="bipando" ? e(RelogioB,{desde:k.iniB, curto:true, className:"font-semibold text-primary"}) : (k.fimB ? tempoFim(k.fimB-k.iniB, k.fimB) : "—"))),
+    vendasBloco || null);
+  // CENTRO: condicionais (conferir e confirmar aqui mesmo) e a próxima ação
+  var confirmadaPor = k.cond && k.cond.liberadoEm ? e("div",{key:"conf", className:F_LIN+" text-success"}, "Confirmadas por "+(k.cond.liberadoPor ? nomeDe(k.cond.liberadoPor) : "—")+" em "+(dataHora(k.cond.liberadoEm) || "Sem horário")) : null;
+  var conferirPosterior = !precond && nums.length>0 && e(FBloco,{t:"Condicionais"}, confirmadaPor, nums.map(function(n){ var st = condEstado(k, n), feito = papel==="b" ? st.b : papel==="m" ? st.m : st.m && st.b;
+    var marca = function(rot, pp, marcado){ return e("label",{className:"inline-flex cursor-pointer items-center gap-1.5"+(st.falta ? " opacity-60" : "")}, e("input",{type:"checkbox", checked:marcado, disabled:st.falta, onChange:function(){ d({type:"COND_CHK", id:k.id, num:n, papel:pp, v:!marcado, por:s.usuario}); }}), rot); };
+    return e("div",{key:n, className:F_LIN+" flex-wrap gap-x-5"},
+      e("b",{className:MONO+" w-24 text-center"}, n),
+      e("span",{className:"w-24 text-center font-semibold "+(st.falta ? "text-destructive" : st.imp ? "text-primary" : feito ? "text-success" : "text-white")}, st.falta ? "Falta" : st.imp ? "Impressa" : feito ? "Conferida" : "A conferir"),
+      (papel==="m" || papel==="sup") && marca(papel==="sup" ? "Montadora pegou" : "Peguei", "m", st.m),
+      (papel==="b" || papel==="sup") && marca(papel==="sup" ? "Bipadora conferiu" : "Conferi", "b", st.b),
+      !st.falta && !st.imp && !feito && e(Bt,{onClick:function(){ d({type:"COND_FALTA", id:k.id, num:n, por:s.usuario}); }}, "Falta"),
+      st.falta && sup && e(Bt,{onClick:function(){ d({type:"COND_IMPRESSA", id:k.id, num:n, por:s.usuario}); }}, "Imprimi")); }),
+    novas.length>0 && e("div",{className:F_LIN}, novas.length>1 ? "Novas condicionais: " : "Nova condicional: ", e("b",{className:MONO+" font-semibold"}, novas.join("   "))));
+  var centro = e("div",{className:"flex min-w-0 flex-col border-l border-white/[.38]"},
+    e("div",{id:"cond-"+k.id, className:"flex flex-col"}, precond ? e(PainelCondicionais,{k:k, d:d, pode:!!p.pode, usuario:s.usuario, kits:s.kits}) : (conferirPosterior || e(PainelCondicionais,{k:k, d:d, pode:false, usuario:s.usuario, kits:s.kits}))),
+    e(FBloco,{t:"Próxima ação", cresce:true}, e("div",{className:F_LIN+" min-h-[44px] flex-col py-1"},
+      botaoAcao, e("span",{className:"text-[11px] opacity-70"}, precond ? "A montagem só libera depois das condicionais confirmadas." : "Abre as Preferências do kit desta revendedora; nada é marcado como montado só por abrir."))));
+  // DIREITA: linha do tempo (feito = verde, pendente = cinza, linha vertical ligando os pontos)
+  var direita = e("div",{className:"flex min-w-0 flex-col border-l border-white/[.38]"}, e(FBloco,{t:"Linha do tempo · "+tipo[1], cresce:true}, etapasDoKit(k).map(function(x, i, todas){
+    return e("div",{key:x.rot, className:"relative flex min-h-6 items-center gap-3 border-b border-white/[.18] bg-[#172643] px-3 text-[11px]"},
+      i>0 && e("span",{"aria-hidden":"true", className:"absolute bottom-1/2 left-[15px] top-0 w-px "+(x.feito ? "bg-success" : "bg-white/30")}),
+      i<todas.length-1 && e("span",{"aria-hidden":"true", className:"absolute left-[15px] top-1/2 h-1/2 w-px "+(todas[i+1].feito ? "bg-success" : "bg-white/30")}),
+      e("span",{"aria-hidden":"true", className:"relative z-[1] size-[7px] shrink-0 rounded-full border "+(x.feito ? "border-success bg-success" : "border-white/50 bg-[#172643]")}),
+      e("span",{className:"flex-1 text-left "+(x.feito ? "text-success" : "text-white/60")}, x.rot+(x.feito && x.por ? " · "+x.por : "")),
+      e("span",{className:MONO+" "+(x.feito ? "text-success" : "text-white/60")}, x.feito ? (x.quando || "Sem horário") : "Pendente")); })));
+  var andamento = ev.length>0 && e(FBloco,{t:"Andamento"}, ev.map(function(x){ return par(x[0], x[1], "!whitespace-normal !text-left"); }));
+  var finalizar = sup && k.status==="bipando" && e("div",{id:"fin-"+k.id}, e(FBloco,{t:"Finalizar a bipagem"}, e("div",{className:"overflow-x-auto bg-[#172643] px-3 py-2"}, e(LinhaFinalizar,{k:k, fechar:null}))));
+  var rodape = e("div",{className:F_LIN+" justify-between border-b-0 py-1"},
+    e("div",{className:"flex items-center gap-2"}, e(Bt,{off:!ant, onClick:function(){ p.ir(ant.k.id); }}, "‹ Anterior"), e(Bt,{off:!prox, onClick:function(){ p.ir(prox.k.id); }}, "Próxima ›"),
+      sup && e(MenuAcoes,{k:k, abrirRetirada:function(){ p.fechar(); p.abrirRet(); }, naLinha:function(){}})));
+  return e(FichaJanela,{t:"Ficha da revendedora · "+k.rev, dir:e("span",{className:corSitK}, sit), fechar:p.fechar, largo:true,
+    colunas:e("div",{className:"flex flex-col"}, topo, e("div",{className:"grid md:grid-cols-[minmax(0,30fr)_minmax(0,38fr)_minmax(0,32fr)]"}, esquerda, centro, direita), andamento || null, finalizar || null, rodape)});
 }
 
 function FilaPlanilha(p){
@@ -255,7 +274,7 @@ function FilaPlanilha(p){
     return k.montId ? nomeDe(k.montId) : vazio;
   };
   var cols = [
-    {k:"hora", t:"Horário", render:function(v){ return e("span",{className:MONO+" whitespace-nowrap"}, horaCurta(v)); }},
+    {k:"hora", t:"Horário", render:function(v){ return e("span",{className:MONO+" whitespace-nowrap", title:"Horário que a representante cadastrou na agenda para esta revendedora"}, v); }},   // 02/12/2026: o horário exato do cadastro (k.horaAtend, HH:MM), sem estimativa; sem cadastro = —
     {k:"nome", t:"Nome", render:function(v, l){ return celNome(l); }},
     {k:"tipo", t:"Tipo"},
     {k:"pref", t:"Pref.", cor:function(l){ return l.pref==="Sim" ? "text-success font-semibold" : "text-destructive font-semibold"; }}]
@@ -275,6 +294,8 @@ function FilaPlanilha(p){
     {k:"acao", t:"Ações", render:function(v, l){ return sup ? e("div",{className:"flex justify-center", onClick:parar}, e(MenuAcoes,{k:l.k, abrirRetirada:function(){ p.abrir("ret", l.l.id); }, naLinha:function(){ setFichaId(l.k.id); }})) : vazio; }}]);
   // coluna vazia em TODAS as linhas some (montadora, bipadora e nova condicional)
   var temMont = linhas.some(function(x){ return x.mont!=="—" || x.tmont!=="—"; }), temBip = linhas.some(function(x){ return x.bip!=="—" || x.tbip!=="—"; }), temNova = linhas.some(function(x){ return x.nova!=="—"; });
+  // 02/12/2026 (Marcus): saem da TABELA Pref., Média, Bipagem e Ações (só visual: os dados e as funções continuam no card, em linhas.pref/media e no menu ⋯ do card)
+  cols = cols.filter(function(c){ return ["pref", "media", "tbip", "acao"].indexOf(c.k)<0; });
   cols = cols.filter(function(c){ return !(c.k==="nova" && !temNova) && !((c.k==="mont" || c.k==="tmont") && !temMont) && !((c.k==="bip" || c.k==="tbip") && !temBip); });
 
   // linha do grupo: representante, dia, horário e, para a supervisão, os botões da listagem (Confirmar valores, Última hora, Retirada)
@@ -292,7 +313,7 @@ function FilaPlanilha(p){
   var abertaCond = condId && linhas.find(function(x){ return x.id===condId; });
   return e("div",{className:"flex min-h-0 flex-1 flex-col"},
     janelaKit && e(JanelaMontar,{key:janelaKit, kitId:janelaKit, fechar:function(){ setJanelaKit(null); }}),
-    aberta && e(FichaKit,{key:aberta.id, s:s, d:d, k:aberta.k, l:aberta.l, sup:sup, euBip:euBip, lista:linhas, abrirRet:function(){ p.abrir("ret", aberta.l.id); }, etapa:etapaDe, fechar:function(){ setFichaId(null); }, ir:setFichaId}),
+    aberta && e(FichaKit,{key:aberta.id, s:s, d:d, k:aberta.k, l:aberta.l, sup:sup, euBip:euBip, lista:linhas, abrirRet:function(){ p.abrir("ret", aberta.l.id); }, etapa:etapaDe, pode:!!p.pode, fechar:function(){ setFichaId(null); }, ir:setFichaId}),
     abertaCond && e(FichaCondicional,{key:"c"+abertaCond.id, k:abertaCond.k, l:abertaCond.l, lista:listaCond, d:d, kits:s.kits, usuario:s.usuario, pode:!!p.pode, fechar:function(){ setCondId(null); }, ir:setCondId}),
     e("div",{ref:refLista, onScrollCapture:function(ev){ if(ev.target && ev.target.classList && ev.target.classList.contains("overflow-x-auto")) POS_LISTA = ev.target.scrollTop; }, style:{"--lh":"22px"}, className:CLS_FINA_ESPACO+TAB_PAL+" [&_td[colspan]]:!bg-[var(--bloco-colunas)] [&_td[colspan]]:!text-white [&_tr]:!cursor-default [&_td]:!cursor-default"},
       e(TabelaPlanilha,{key:"fila", fina:true, semFiltro:true, cols:cols, linhas:linhas, chave:"id", grade:true, semContagem:true, semLimpar:true, semCaixaAlta:true, semMao:true,

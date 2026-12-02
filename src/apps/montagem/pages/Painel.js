@@ -95,7 +95,7 @@ function AbaPainel(){
   return e(Pagina,{className:PAGINA_CHEIA+" [&_*]:!normal-case [&>section:first-child_h2]:!text-[16px] [&>section:first-child_h2]:!font-bold"},   // padrao-ok: título de 16 px, igual ao Consolidado (27/11/2026)
     e(BlocoErrosBipagem),
     papelDe(s.usuario)==="bipadora" && e(BarraBipadora),
-    e("div",{className:"flex min-h-0 flex-1 flex-col [&_section]:!rounded-none [&_section]:!border [&_section]:!border-white/30 [&_section:not(:first-child)]:!border-t-0 [&_.rounded-lg]:!rounded-none"},
+    e("div",{className:"flex min-h-0 flex-1 flex-col [&_section]:!rounded-none [&_section]:!border [&_section]:!border-white/30 [&_section:not(:first-child)]:!-mt-px [&_.rounded-lg]:!rounded-none"},
       e(BlocoPainel,{titulo:"Listagens", compacto:true},
         dias.length>0 && e(BarraTabela,null,
           celulaBarra("Dia", e(MenuDias,{dias:dias, sel:diasAtivos, onChange:setDiaSel, antigas:verAntigas, onAntigas:setVerAntigas})),

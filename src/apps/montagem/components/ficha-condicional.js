@@ -8,7 +8,8 @@ import { TIPO_KIT } from "@/apps/montagem/domain/status";
 import { BlocoPainel, PADRAO_BLOCOS } from "@/apps/montagem/components/bloco-painel";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { CLS_FINA_ESPACO } from "@/apps/montagem/components/planilha-cheia";
-import { TAB_PAL } from "@/apps/montagem/components/visual-consolidado";
+import { F_LIN, FBloco, TAB_PAL } from "@/apps/montagem/components/visual-consolidado";
+import { nomeDe } from "@/apps/montagem/domain/equipe";
 import { MONO } from "@/apps/montagem/ui/input";
 import { e, useState } from "@/shared/react";
 
@@ -89,4 +90,33 @@ function FichaCondicional(p){
               e(Botao,{estreito:true, rotulo:"Fechar", title:"Fechar", onClick:p.fechar}, "✕")))))));
 }
 
-export { FichaCondicional, CelaBotoes, Botao, COR_ST, corSit };
+
+// PAINEL DE CONDICIONAIS dentro da Ficha da revendedora (02/12/2026, Marcus: "a funcionária confere e confirma sem abrir outra tela"). Mesmas ações do reducer da FichaCondicional acima
+// (COND_CHK_PRE, COND_FALTA, COND_ADD_NUM, LIBERAR_COND) e mesma permissão (pode). Confirmar = LIBERAR_COND: grava quem (cond.liberadoPor) e quando (cond.liberadoEm). Sem a permissão, só leitura.
+// Kit sem condicional aberta não trava (regra do reducer: só vai para a conferência o kit que ganhou número novo); se a DevMaster ainda não foi consultada, o painel avisa em vez de dar por confirmado.
+var quandoCurto = function(ts){ var d0 = new Date(ts); if(!isFinite(d0.getTime())) return ""; var z = function(n){ return String(n).padStart(2, "0"); }; return z(d0.getDate())+"/"+z(d0.getMonth()+1)+" · "+z(d0.getHours())+":"+z(d0.getMinutes()); };
+function PainelCondicionais(p){
+  var k = p.k, d = p.d, pode = p.pode, res = condResumoPre(k), nums = res.nums, lib = res.lib, c = k.cond || {};
+  var linha = function(n){
+    var st = condEstado(k, n), sit = st.p ? "Conferida" : st.imp ? "Impressa" : st.falta ? "Falta" : "A conferir";
+    return e("div",{key:n, className:"grid grid-cols-[5.5rem_5rem_1fr_auto] items-center border-b border-white/[.18] bg-[#172643] text-center text-[11px] min-h-6"},
+      e("span",{className:MONO+" tabular-nums border-r border-white/[.18] py-px"}, n), e("span",{className:"border-r border-white/[.18] py-px"}, (c.prev||{})[n] ? diaCurto((c.prev||{})[n]) : "—"), e("span",{className:corSit(sit)}, sit),
+      e("span",{className:"flex items-center justify-end gap-1 px-1"}, !lib && pode && e(Botao,{onClick:function(){ d({type:"COND_CHK_PRE", id:k.id, num:n, v:!st.p}); }}, st.p ? "Desfazer" : "Achei"),
+        !lib && pode && !st.p && e(Botao,{desabilitado:st.falta, onClick:function(){ d({type:"COND_FALTA", id:k.id, num:n, por:p.usuario}); }}, st.falta ? "Pedida" : "Falta")));
+  };
+  var achar = function(){ nums.forEach(function(n){ var st = condEstado(k, n); if(!st.p && !st.falta) d({type:"COND_CHK_PRE", id:k.id, num:n, v:true}); }); };
+  var aviso = function(txt, cor){ return e("div",{className:F_LIN+" "+(cor || "")}, txt); };
+  return e(FBloco,{t:"Condicionais"+(nums.length ? " · "+res.feitas+" de "+nums.length : ""), dir:e("span",{className:corSit(res.sit)}, res.sit)},
+    nums.length>0 && e("div",{className:"grid grid-cols-[5.5rem_5rem_1fr_auto] border-b border-white/[.18] bg-[#1f3358] text-center text-[11px] min-h-6 items-center"}, e("span",null,"Número"), e("span",null,"Devolução"), e("span",null,"Situação"), e("span",{className:"px-1"},"Conferir")),
+    nums.map(linha),
+    nums.length===0 && (c.condBuscaEm ? aviso("Sem condicionais abertas: o kit segue para a montagem sem conferência (regra atual).") : aviso("Condicionais ainda não consultadas na DevMaster: sem confirmação automática.", "text-warning")),
+    (c.novaDm || []).length>0 && aviso("Condicional nova deste kit (fora da conferência): "+c.novaDm.join("  ")),
+    lib && c.liberadoEm && aviso("Confirmadas por "+(c.liberadoPor ? nomeDe(c.liberadoPor) : "—")+" em "+(quandoCurto(c.liberadoEm) || "Sem horário"), "text-success"),
+    !lib && pode && e("div",{className:F_LIN+" flex-wrap"}, e("span",null, "Número que não veio da DevMaster:"), e(AddNum,{id:k.id, d:d, kits:p.kits})),
+    !lib && pode && e("div",{className:F_LIN+" justify-end border-b-0 py-1"},
+      nums.length>0 && !res.ok && e(Botao,{onClick:achar}, "Achei todas"),
+      e(Botao,{principal:true, desabilitado:!res.ok, title:res.ok ? "Confirmar as condicionais e liberar o kit para a montagem" : "Confira todas antes de confirmar", onClick:function(){ d({type:"LIBERAR_COND", ids:[k.id], por:p.usuario}); }}, "Confirmar condicionais")),
+    !lib && !pode && aviso("Só quem tem a permissão Condicionais confirma.", "text-warning"));
+}
+
+export { FichaCondicional, PainelCondicionais, CelaBotoes, Botao, COR_ST, corSit };

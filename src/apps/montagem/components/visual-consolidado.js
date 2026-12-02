@@ -2,6 +2,7 @@
 // PEÇAS VISUAIS DO CONSOLIDADO DOS REPRESENTANTES, para outras telas usarem o MESMO desenho sem copiar (01/12/2026, Marcus: Listagens e Condicionais viram uma tela só, "usar o Consolidado como referência").
 // O Consolidado (pages/ConsolidadoRepresentantes.js) continua com as cópias dele (não foi mexido: está em ajuste por outra conversa); quando ele for liberado, passa a importar daqui.
 // Conteúdo: SelConsolidado (menu suspenso de 18 px), TAB_PAL (letra de 10 px e linha de 22 px, peso regular), refAjuste (tabela com rolagem interna até o fim da janela), celulaBarra (célula da barra de filtros) e Rodape.
+import { BlocoPainel, PADRAO_BLOCOS } from "@/apps/montagem/components/bloco-painel";
 import { e, useRef, useState } from "@/shared/react";
 
 /** Menu suspenso do topo: 18 px, 10 px, sem negrito. ops = [[valor, texto]]. Cópia fiel do SelConsolidado. */
@@ -41,3 +42,28 @@ function celulaBarra(t, ctl){
 function Rodape(p){ return e("div",{"aria-hidden":p.children ? undefined : "true", className:"relative z-[2] flex h-[18px] shrink-0 items-center justify-start gap-x-4 border-t border-white/25 bg-[var(--bloco-titulo)] px-2 text-[10px] font-normal text-white"}, p.children); }
 
 export { SelConsolidado, TAB_PAL, refAjuste, celulaBarra, Rodape };
+
+// ---- FICHA DO ATENDIMENTO DO CONSOLIDADO, para outras fichas usarem o MESMO desenho (02/12/2026, Marcus: "a base é a ficha de atendimento do consolidado"). Cópia fiel de FichaJanela, Bloco, PAR e LIN de pages/ConsolidadoRepresentantes.js (não mexido).
+var FICHA_FINA = "[&_*]:!text-[length:var(--fs,12px)] [&_.text-success]:!text-[#61DB96] [&_.text-destructive]:!text-[#FF9292] [&_*]:!leading-4 [&_.min-h-6]:!min-h-[var(--lh,24px)] [&_.min-h-7]:!min-h-[var(--lh,24px)] [&_button]:!h-[22px] [&_select]:!h-[22px] [&_input]:!h-[22px] [&_button]:!leading-none [&_.font-bold]:!font-normal [&_b:not(.font-semibold)]:!font-normal [&_button]:!font-medium text-[#E5EAF1]";   // padrao-ok: ficha do atendimento em 12 px, linha de 25 px, dados em 400 e cabeçalhos em 500 (Marcus, 01/12/2026)
+var F_LINHA = "min-h-6 border-b border-white/[.18] text-center text-[11px]";
+var F_CEL = "flex items-center justify-center whitespace-nowrap px-[6px] py-[var(--py,2px)]";
+var F_PAR = "grid grid-cols-[minmax(min-content,1fr)_var(--vcol,60%)] items-stretch "+F_LINHA+" bg-[#172643]";
+var F_LIN = "flex items-center justify-center gap-2 px-[6px] bg-[#172643] "+F_LINHA;
+/** Janela da ficha: fundo azul-marinho, contorno e barra azul (#2D5190) do Consolidado. dir = status ao lado do botão fechar. colunas = filhos da grade. */
+function FichaJanela(p){
+  return e("div",{className:"fixed inset-0 z-[80] grid place-items-center bg-[#0b1530]/85 p-2", onClick:p.fechar},
+    e("div",{onClick:function(ev){ ev.stopPropagation(); }, style:{"--bloco-titulo":"#2D5190"}, className:"max-h-[98vh] w-[98vw] "+(p.largo ? "max-w-[84rem]" : "max-w-[62rem]")+" overflow-y-auto [&_*]:!normal-case "+FICHA_FINA+" "+PADRAO_BLOCOS},
+      e(BlocoPainel,{titulo:p.t, dir:e("span",{className:"flex items-center gap-3"}, p.dir, e("button",{type:"button", onClick:p.fechar, "aria-label":"Fechar", title:"Fechar", className:"grid size-6 place-items-center rounded hover:bg-white/20"}, "×"))},
+        e("div",{className:"border-x border-b border-white/[.38] bg-[#172643]"}, p.colunas))));
+}
+/** Bloco com barra de título azul e linhas por baixo (igual ao Bloco do Consolidado). */
+function FBloco(p){
+  return e("section",{className:"flex flex-col "+(p.cresce ? "flex-1" : "border-b border-white/[.38]")},
+    e("div",{style:{"--fs":"12px"}, className:"flex min-h-[26px] shrink-0 items-center justify-center gap-3 whitespace-nowrap border-b border-white/[.18] bg-[#2D5190] px-2 text-center text-[11px] font-medium text-white"}, e("span",null,p.t), p.dir),
+    e("div",{className:"flex flex-col"+(p.cresce ? " flex-1" : "")}, p.children));
+}
+/** Linha nome | valor (o valor pode levar cor: text-success, text-destructive). */
+function FPar(p){ return e("div",{className:F_PAR}, e("div",{className:F_CEL+" border-r border-white/[.18]"}, p.rot), e("div",{className:F_CEL+(p.cor ? " "+p.cor : "")}, p.val)); }
+
+export { FICHA_FINA, F_LINHA, F_CEL, F_PAR, F_LIN, FichaJanela, FBloco, FPar };
+
