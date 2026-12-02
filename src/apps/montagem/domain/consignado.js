@@ -422,9 +422,10 @@ var AVISO_BB = "BB não é só brinco: toda peça cujo código começa com BB (b
 // Código de brinde. Select (BB) só aceita BB, ou BB + 1 ou 2 letras (BBA, BBCL, BBP, BBT...), e sempre 4 números no final.
 // Normal aceita qualquer código (pode ser peça normal ou BB).
 function normalizarCodigo(c){ return String(c||"").toUpperCase().replace(/[^A-Z0-9]/g,""); }
-// Código de peça: no máximo 4 letras seguidas de no máximo 7 números (o que passar disso é cortado enquanto digita)
-function limitarCodigo(c){ var m = normalizarCodigo(c).match(/^([A-Z]{0,4})([0-9]{0,7})/); return m ? m[1]+m[2] : ""; }
-function codigoPecaValido(c){ return /^[A-Z]{1,4}[0-9]{1,7}$/.test(normalizarCodigo(c)); }
+// Código de peça: letras e números, até 12 caracteres, com pelo menos uma letra e um número (o que passar disso é cortado enquanto digita).
+// 02/12/2026 (Leonardo, caso Michely): a DevMaster tem código que começa com número (2B0010) e que termina com letra (CL2723J); a regra antiga (letras + números) cortava esses códigos e não deixava lançar como brinde.
+function limitarCodigo(c){ return normalizarCodigo(c).slice(0, 12); }
+function codigoPecaValido(c){ return /^(?=.*[A-Z])(?=.*[0-9])[A-Z0-9]{3,12}$/.test(normalizarCodigo(c)); }
 function codigoBrindeValido(cat, codigo){
   var c = normalizarCodigo(codigo);
   if(cat==="bb") return /^BB[A-Z]{0,2}\d{1,7}$/.test(c);

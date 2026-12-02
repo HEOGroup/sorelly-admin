@@ -679,7 +679,7 @@ function AppRepresentante(p){
   var cobrancasLinhas = !previaAcerto ? [] : [["tx","Taxa de deslocamento", previaAcerto.taxaDeslocamento||0], ["exn", dv.brindeSeparado ? "Brinde Normal a mais" : "Brinde a mais", dv.excedenteNormal||0], ["exb","Brinde BB a mais", dv.excedenteSelect||0], ["ka","Kit apoio bolsinhas", dv.kitApoio.valor||0],
     ["tg","Tags riscadas ("+(acertoForm.tagsDanificadas||0)+")", dv.tagsValor||0], ["mt","Materiais não devolvidos", dv.materiaisValor||0], ["mu","Multas", dv.multasSoma||0]].filter(function(x){ return x[2]>0.009; });
   // 27/11/2026 (Marcus): um campo só; o código decide a categoria (começa com BB = Select, o resto = Normal).
-  var codigoCompleto = function(c){ return /[0-9]{4,}$/.test(c||""); };   // só busca o preço com pelo menos 4 números (Marcus, 27/11/2026)
+  var codigoCompleto = function(c){ return /[0-9]{4,}/.test(c||""); };   // só busca o preço com pelo menos 4 números (Marcus, 27/11/2026); 02/12/2026: o código pode terminar com letra (CL2723J)
   var catDe = function(c){ return /^BB/i.test(c||"") ? "bb" : "normal"; };
   var lancarBrinde = function(codNovo, origemNova){
     var f0 = brindeIn.normal, f = Object.assign({}, f0, {codigo:codNovo || f0.codigo}), cat = catDe(f.codigo);

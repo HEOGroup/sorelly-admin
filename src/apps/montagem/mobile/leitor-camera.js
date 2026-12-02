@@ -60,7 +60,8 @@ function vibrar(v){ try { if(navigator.vibrate) navigator.vibrate(v); } catch(x)
 function bipeOk(){ vibrar(40); tom(2350, 0, 0.07, 0.3); }
 function bipeErro(){ vibrar([35, 45, 35]); tom(1250, 0, 0.05, 0.28); tom(1250, 0.11, 0.05, 0.28); }
 // Vale número de barras com 7 a 13 dígitos (a DevMaster guarda 8) ou código de peça (CL2542, BB0531). Leitura torta (ex.: 6 dígitos) é descartada.
-function valido(c){ return /^\d{7,13}$/.test(c) || /^[A-Z]{1,4}\d{3,6}$/.test(c); }
+// 02/12/2026: também 2B0010 (começa com número) e CL2723J (termina com letra), sempre com pelo menos uma letra.
+function valido(c){ return /^\d{7,13}$/.test(c) || /^(?=.*[A-Z])[A-Z0-9]{1,4}\d{3,6}[A-Z]?$/.test(c); }
 
 // ── LENTE ── O nome da câmera vem do aparelho (inglês ou português). Sem nome reconhecido, fica a câmera que o aparelho escolheu.
 function tipoLente(l){

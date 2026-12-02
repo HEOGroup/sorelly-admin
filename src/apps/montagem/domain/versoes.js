@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.372", data:"2026-12-02", titulo:"Brinde aceita peça com código 2B0010 e CL2723J", itens:[
+  {tipo:"correção", area:"Admin das representantes › Calculadora de acertos › Brindes", txt:"A representante da Michely não conseguia lançar as peças 2B como brinde: o campo só aceitava código de letras seguidas de números e cortava \"2B0010\" para \"2\". O mesmo acontecia com código que termina com letra (CL2723J). Agora o código de peça aceita letras e números em qualquer ordem, até 12 caracteres, no brinde, na troca, nas peças do próximo mês e na câmera. Na DevMaster, 178 de 20.000 produtos estavam nessa situação (Leonardo)."}
+ ]},
  {v:"0.21.371", data:"2026-12-02", titulo:"Acertos do atendimento interno voltam a ser gravados no banco", itens:[
   {tipo:"correção", area:"Atendimento interno › Consolidado Sorelly", txt:"Desde 01/12 às 11h17 o envio dos registros de acerto (módulo aci) era recusado por tamanho (erro 413): o navegador mandava junto os acertos do app das representantes, com fotos e assinaturas (~20 MB), que já ficam no banco pelo módulo rpf. Os acertos do atendimento interno de 01/12 e 02/12 não chegaram ao Consolidado Sorelly. Agora o acerto que veio do app não sobe de novo no aci; o envio fica pequeno e os registros que estavam presos nos navegadores sobem quando a página for atualizada."}
  ]},
