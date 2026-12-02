@@ -9,38 +9,58 @@ import { BTN_GRUPO, BlocoPainel, GrupoBtn } from "@/apps/montagem/components/blo
 import { Segmentado } from "@/apps/montagem/components/padrao-fin";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { foiPago, formatarReais, hojeSP, meioDe, nomeMeio, somaDias } from "@/apps/montagem/domain/link-pagamento";
-import { Editor } from "@/apps/montagem/pages/compras/visualCompras";
-import { useLp } from "@/apps/montagem/pages/link-pagamento/visual";
+import { Bt, Editor } from "@/apps/montagem/pages/compras/visualCompras";
+import { copiar, useLp } from "@/apps/montagem/pages/link-pagamento/visual";
 import { e, useMemo, useState } from "@/shared/react";
 
 var dia = function(v){ return v ? String(v).slice(0, 10).split("-").reverse().join("/") : "—"; };   // as colunas de data guardam AAAA-MM-DD (ordenam certo) e mostram DD/MM/AAAA
 
 var sem = function(t){ return String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim(); };   // busca sem acento nem maiúscula
 
-// Janela "Incluir link": escolhe um link pago que ainda não abateu acerto (busca pelo nome) + data do acerto + valor usado (R$ 0,00 = o valor inteiro do link).
+// 02/12/2026 (Helen, pelo Leonardo): a janela não pede mais busca, data nem valor. Mostra o nome da revendedora com botão Copiar (para colar na DevMaster) e pede o número da condicional.
+// O link entra com o valor inteiro; a data registrada é a do lançamento no sistema (a Helen não sabe o dia do acerto).
+var condOk = function(v){ return /^\d{1,10}$/.test(String(v || "").trim()) ? "" : "Informe o número da condicional (só números)."; };
+// Nome da revendedora com botão Copiar
+function NomeCopiar(p){
+  var cs = useState(false), copiado = cs[0];
+  var copiarNome = function(){ if(copiar(p.nome)){ cs[1](true); setTimeout(function(){ cs[1](false); }, 1500); } };
+  return e("div",{className:"flex flex-col items-center gap-1.5 text-center"},
+    e("span",{className:"text-[11px] font-bold text-white/75"}, "Revendedora"),
+    e("b",{className:"select-all break-words text-[13px]"}, p.nome),
+    e(Bt,{ic:copiado ? "check" : "copy", onClick:copiarNome}, copiado ? "Copiado" : "Copiar nome"));
+}
+// Resumo do link (coluna da esquerda): nome para copiar, valor, parcelas e pagamento
+function ResumoLink(p){
+  var x = p.x;
+  return e("div",{className:"flex flex-col gap-2"}, e(NomeCopiar,{nome:x.revendedora}),
+    e("span",{className:"text-center text-[13px]"}, "Link de "+formatarReais(Number(x.valor) || 0)+" · "+(x.parcelas || 1)+"x · pago em "+dia(x.pagoEm)));
+}
+// Janela "Incluir link": clicando numa linha de "A descontar", o link já vem escolhido; pelo botão "Incluir link", escolhe o link pela busca.
 function JanelaIncluir(p){
   var L = p.L, lp = L.lp;
   var pagos = useMemo(function(){
     return lp.solicitacoes.filter(function(x){ return foiPago(x) && !x.acertoId && !x.descontado; }).sort(function(a, b){ return String(b.pagoEm || "") < String(a.pagoEm || "") ? -1 : 1; });
   }, [lp.solicitacoes]);   // eslint-disable-line react-hooks/exhaustive-deps
+  var pre = p.solId ? pagos.find(function(x){ return x.id===p.solId; }) : null;
   var opcoes = function(v){
     var b = sem(v.busca), r = pagos.filter(function(x){ return !b || sem(x.revendedora).indexOf(b)>=0; }).slice(0, 80);
-    if(p.solId && !r.some(function(x){ return x.id===p.solId; })){ var pre = pagos.find(function(x){ return x.id===p.solId; }); if(pre) r.unshift(pre); }   // o link clicado em "A descontar" sempre aparece na lista
     return r.map(function(x){ return [x.id, x.revendedora+" · "+formatarReais(Number(x.valor) || 0)+" · "+(x.parcelas || 1)+"x · pago em "+dia(x.pagoEm)]; });
   };
-  return e(Editor,{t:"Incluir link descontado no acerto", sub:"Escolha o link pago e a data do acerto em que ele abateu.", nc:2, titulos:["Link", "Acerto"], fechar:p.fechar, salvarRot:"Incluir", icSalvar:"check",
-    ini:{busca:"", sol:p.solId || "", data:hojeSP(), valor:0},
-    campos:[{k:"busca", rot:"Buscar revendedora", ph:"Nome da revendedora"}, {k:"sol", rot:"Link pago", tipo:"select", ops:opcoes, vazio:"Escolha o link", obrig:true},
-      {k:"data", rot:"Data do acerto", tipo:"data", obrig:true}, {k:"valor", rot:"Valor descontado", tipo:"dinheiro", dica:"R$ 0,00 = valor inteiro do link"}],
-    onSalvar:function(v){ return L.exec("sol_descontar", {id:v.sol, dataAcerto:v.data, valor:v.valor}); }});
+  var salvar = function(v){ return L.exec("sol_descontar", {id:pre ? pre.id : v.sol, condicional:String(v.cond || "").trim()}); };
+  if(pre) return e(Editor,{t:"Incluir link descontado no acerto", sub:"Copie o nome para a DevMaster e informe o número da condicional.", nc:1, tDados:"Link", dados:e(ResumoLink,{x:pre}), titulos:["Acerto"], fechar:p.fechar, salvarRot:"Incluir", icSalvar:"check",
+    ini:{cond:""}, campos:[{k:"cond", rot:"Número da condicional", ph:"Ex.: 098514", obrig:true}], valida:function(v){ return condOk(v.cond); }, onSalvar:salvar});
+  return e(Editor,{t:"Incluir link descontado no acerto", sub:"Escolha o link pago e informe o número da condicional.", nc:1, titulos:["Link"], fechar:p.fechar, salvarRot:"Incluir", icSalvar:"check",
+    ini:{busca:"", sol:"", cond:""},
+    campos:[{k:"busca", rot:"Buscar revendedora", ph:"Nome da revendedora"}, {k:"sol", rot:"Link pago", tipo:"select", ops:opcoes, vazio:"Escolha o link", obrig:true}, {k:"cond", rot:"Número da condicional", ph:"Ex.: 098514", obrig:true}],
+    lateral:function(v){ var x = pagos.find(function(y){ return y.id===v.sol; }); return x ? e(NomeCopiar,{nome:x.revendedora}) : null; },
+    valida:function(v){ return condOk(v.cond); }, onSalvar:salvar});
 }
-// Janela de uma linha lançada à mão: corrigir a data e o valor, ou tirar dos descontados.
+// Janela de uma linha lançada à mão: corrigir o número da condicional, ou tirar dos descontados.
 function JanelaLancada(p){
   var L = p.L, x = p.x;
-  return e(Editor,{t:"Link lançado à mão · "+x.revendedora, sub:"Link de "+formatarReais(Number(x.valor) || 0)+" pago em "+dia(x.pagoEm)+". Corrija o acerto ou tire dos descontados.", nc:1, titulos:["Acerto"], fechar:p.fechar, salvarRot:"Salvar",
-    ini:{data:String(x.usadoEm || x.dataAcerto || "").slice(0, 10), valor:Number(x.usadoValor) || 0},
-    campos:[{k:"data", rot:"Data do acerto", tipo:"data", obrig:true}, {k:"valor", rot:"Valor descontado", tipo:"dinheiro", dica:"R$ 0,00 = valor inteiro do link"}],
-    onSalvar:function(v){ return L.exec("sol_descontar", {id:x.id, dataAcerto:v.data, valor:v.valor}); },
+  return e(Editor,{t:"Link lançado à mão · "+x.revendedora, sub:"Corrija o número da condicional ou tire dos descontados.", nc:1, tDados:"Link", dados:e(ResumoLink,{x:x}), titulos:["Acerto"], fechar:p.fechar, salvarRot:"Salvar",
+    ini:{cond:x.condicional || ""}, campos:[{k:"cond", rot:"Número da condicional", ph:"Ex.: 098514", obrig:true}], valida:function(v){ return condOk(v.cond); },
+    onSalvar:function(v){ return L.exec("sol_descontar", {id:x.id, condicional:String(v.cond || "").trim()}); },
     onExcluir:function(){ return L.exec("sol_descontar_desfazer", {id:x.id}); }});
 }
 
@@ -60,10 +80,10 @@ function AbaLpDescontados(){
     var dia0 = function(x){ return String(x.usadoEm || x.dataAcerto || "").slice(0, 10); };
     return lp.solicitacoes.filter(function(x){ return x.acertoId || x.descontado; }).sort(function(a, b){ return dia0(b) < dia0(a) ? -1 : dia0(b) > dia0(a) ? 1 : 0; }).map(function(x){
       return {id:x.id, usado:dia0(x), origem:x.acertoId==="manual" ? "Lançado à mão" : x.acertoId ? "Atendimento interno" : "Planilha antiga", autorizacao:x.autorizacao || "—", vendaComLink:Number(x.vendaComLink) || 0, revendedora:x.revendedora, representante:x.representante || "Sem representante", link:nomeMeio(meioDe(s, x.meioId)), valor:Number(x.valor) || 0,
-        parcelas:(x.parcelas || 1)+"x", pagoEm:String(x.pagoEm || "").slice(0, 10), sobrou:Number(x.excedente) || 0, acerto:String(x.dataAcerto || "").slice(0, 10)}; });
+        parcelas:(x.parcelas || 1)+"x", pagoEm:String(x.pagoEm || "").slice(0, 10), sobrou:Number(x.excedente) || 0, acerto:String(x.dataAcerto || "").slice(0, 10), condicional:x.condicional || "—"}; });
   }, [lp.solicitacoes]);   // eslint-disable-line react-hooks/exhaustive-deps
   var din = function(v){ return formatarReais(v || 0); };
-  var cols = [{k:"usado", t:"Descontado em", data:true, fmt:dia, render:dia}, {k:"origem", t:"Origem"}, {k:"revendedora", t:"Revendedora"}, {k:"representante", t:"Representante"}, {k:"link", t:"Link"},
+  var cols = [{k:"usado", t:"Descontado em", data:true, fmt:dia, render:dia}, {k:"origem", t:"Origem"}, {k:"revendedora", t:"Revendedora"}, {k:"condicional", t:"Condicional"}, {k:"representante", t:"Representante"}, {k:"link", t:"Link"},
     {k:"valor", t:"Valor do link", fmt:din, render:function(v){ return e("b",{className:"tabular-nums"}, din(v)); }}, {k:"parcelas", t:"Parcelas"},
     {k:"pagoEm", t:"Pago em", fmt:dia, render:dia}, {k:"sobrou", t:"Sobrou", fmt:din, render:function(v){ return v>0 ? e("b",{className:"tabular-nums text-[#FBBF24]"}, din(v)) : din(v); }}, {k:"acerto", t:"Data do acerto", fmt:dia, render:dia}, {k:"autorizacao", t:"Autorização"}, {k:"vendaComLink", t:"Venda com link", fmt:din, render:din}];
   var colsPend = [{k:"pagoEm", t:"Pago em", data:true, fmt:dia, render:dia}, {k:"revendedora", t:"Revendedora"}, {k:"representante", t:"Representante"}, {k:"link", t:"Link"},

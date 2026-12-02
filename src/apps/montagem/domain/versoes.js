@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.373", data:"2026-12-02", titulo:"Incluir link descontado: nome para copiar e número da condicional", itens:[
+  {tipo:"melhoria", area:"Link de pagamento › Descontados no acerto", txt:"Ao clicar num link de A descontar, a janela não pede mais busca, data nem valor: mostra o nome da revendedora com botão Copiar nome (para colar na DevMaster) e pede o número da condicional. O link entra com o valor inteiro e com a data do lançamento. Pelo botão Incluir link, escolhe o link e informa a condicional. A lista de Descontados ganhou a coluna Condicional (Helen, pelo Leonardo)."}
+ ]},
  {v:"0.21.372", data:"2026-12-02", titulo:"Brinde aceita peça com código 2B0010 e CL2723J", itens:[
   {tipo:"correção", area:"Admin das representantes › Calculadora de acertos › Brindes", txt:"A representante da Michely não conseguia lançar as peças 2B como brinde: o campo só aceitava código de letras seguidas de números e cortava \"2B0010\" para \"2\". O mesmo acontecia com código que termina com letra (CL2723J). Agora o código de peça aceita letras e números em qualquer ordem, até 12 caracteres, no brinde, na troca, nas peças do próximo mês e na câmera. Na DevMaster, 178 de 20.000 produtos estavam nessa situação (Leonardo)."}
  ]},

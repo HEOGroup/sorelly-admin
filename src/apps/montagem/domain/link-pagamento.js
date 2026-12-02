@@ -845,18 +845,22 @@ function lpReduz(s, a){
       var dz = sol1(); if(!dz) return recusa("Solicitação não encontrada.");
       if(!foiPago(dz)) return recusa("Só link pago pode ser descontado no acerto.");
       if((dz.acertoId && dz.acertoId!=="manual") || dz.descontado) return recusa("Esse link já está nos descontados.");   // acertoId "manual" pode ser corrigido (mesma ação)
-      var dAc = String(a.dataAcerto || "").slice(0, 10); if(!/^\d{4}-\d{2}-\d{2}$/.test(dAc)) return recusa("Informe a data do acerto.");
-      if(dz.pagoEm && dAc<diaDe(dz.pagoEm)) return recusa("A data do acerto não pode ser antes do pagamento do link ("+formatarDia(diaDe(dz.pagoEm))+").");
-      var vlz = r2(num(dz.valor)), vz = r2(num(a.valor)); if(!(vz>0)) vz = vlz;
+      // 02/12/2026 (Helen, pelo Leonardo): a tela manda só o número da condicional. Sem data, vale a data do lançamento; sem valor, o valor inteiro (ou o que já estava, ao corrigir).
+      var jaManual = dz.acertoId==="manual", dAc = String(a.dataAcerto || "").slice(0, 10), temData = /^\d{4}-\d{2}-\d{2}$/.test(dAc);
+      if(a.dataAcerto && !temData) return recusa("Data do acerto inválida.");
+      if(temData && dz.pagoEm && dAc<diaDe(dz.pagoEm)) return recusa("A data do acerto não pode ser antes do pagamento do link ("+formatarDia(diaDe(dz.pagoEm))+").");
+      var condZ = a.condicional===undefined ? (dz.condicional || "") : trim(a.condicional); if(condZ && !/^\d{1,10}$/.test(condZ)) return recusa("Número da condicional inválido: use só números.");
+      var vlz = r2(num(dz.valor)), vz = r2(num(a.valor)); if(!(vz>0)) vz = jaManual && num(dz.usadoValor)>0 ? r2(num(dz.usadoValor)) : vlz;
       if(vz>vlz) return recusa("O valor descontado não pode passar do valor do link ("+formatarReais(vlz)+").");
-      dz.acertoId = "manual"; dz.usadoEm = dAc+"T12:00:00"; dz.usadoValor = vz; dz.excedente = Math.max(0, r2(vlz-vz)); dz.dataAcerto = dAc;
-      (dz.historico = dz.historico || []).push({em:agora, por:por, de:dz.status, para:dz.status, nota:"Descontado no acerto de "+formatarDia(dAc)+" (lançado à mão)"+(dz.excedente>0 ? " · sobrou "+formatarReais(dz.excedente)+" de crédito" : "")});
-      return ok("Link incluído nos descontados");
+      dz.acertoId = "manual"; dz.usadoValor = vz; dz.excedente = Math.max(0, r2(vlz-vz)); dz.condicional = condZ;
+      if(temData){ dz.usadoEm = dAc+"T12:00:00"; dz.dataAcerto = dAc; } else if(!jaManual || !dz.usadoEm) dz.usadoEm = agora;
+      (dz.historico = dz.historico || []).push({em:agora, por:por, de:dz.status, para:dz.status, nota:(jaManual ? "Desconto no acerto corrigido" : "Descontado no acerto")+(temData ? " de "+formatarDia(dAc) : "")+" (lançado à mão)"+(condZ ? " · condicional "+condZ : "")+(dz.excedente>0 ? " · sobrou "+formatarReais(dz.excedente)+" de crédito" : "")});
+      return ok(jaManual ? "Lançamento corrigido" : "Link incluído nos descontados");
     }
     case "sol_descontar_desfazer": {
       var dd = sol1(); if(!dd) return recusa("Solicitação não encontrada.");
       if(dd.acertoId!=="manual") return recusa("Só dá para tirar o que foi lançado à mão.");
-      dd.acertoId = ""; dd.usadoEm = ""; dd.usadoValor = 0; dd.excedente = 0;
+      dd.acertoId = ""; dd.usadoEm = ""; dd.usadoValor = 0; dd.excedente = 0; dd.condicional = "";
       (dd.historico = dd.historico || []).push({em:agora, por:por, de:dd.status, para:dd.status, nota:"Lançamento à mão no acerto desfeito"});
       return ok("Link tirado dos descontados");
     }
