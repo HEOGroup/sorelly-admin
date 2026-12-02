@@ -5,6 +5,13 @@ Este arquivo é o ponto de partida das conversas novas. Fonte: histórico do Git
 
 ## 0. Fechamento da noite (01/12/2026, 22:30) — VALE ESTA SEÇÃO
 
+### 0.A Revisão de 02/12/2026 (vale sobre o resto da seção 0)
+- **Corrigido (0.21.356):** a ficha da revendedora (Listagens) calcula a média do kit por ACERTOS, regra definitiva do Marcus de 01/12 às 20h47. A 0.21.354 tinha subido por meses depois do "volte versão anterior" das 21h03. Detalhes e arquivos: `docs/DECISOES.md`, entrada 0.21.356. Teste: `scripts/testar-media-kit.mjs` (13 de 13). A versão por acertos guardada pela LISTAGEM fica em `side-session-notes/local_da6c68a3.../ficha-acertos-reserva` (nas notas das sessões, fora do Git). Dela NÃO voltaram, porque o pedido de 02/12 não pediu: tabela única de condicionais com "Retirada por", linha do tempo de 7 passos, remoção do Andamento e gravação automática do valor ao abrir a ficha.
+- **Decisão do Marcus:** o valor gravado sozinho no kit (`sugerido(k.vendas)`, "Usar sugerido") usa os 3 últimos acertos. A ficha usa 4. Mudar para 4 altera o valor automático de todo kit de acerto.
+- **Não localizado:** o pedido de "aumentar espaço e foto e fechar revendedora e kit no mesmo bloco" não aparece nas conversas do Claude Code (busca nas conversas e nos arquivos de histórico). Falta o texto ou o print do Marcus.
+- **Fotos de referência (CI 46787193754):** as três falham primeiro pelo tamanho. A foto aprovada (03/11) é a página inteira, com 1280 px de largura e menu lateral. Desde o commit `9641df1a` (22/11), o teste fotografa só o `main`, com 1048 px. Além disso, as três telas mudaram de desenho depois de 03/11: Contas a pagar e Faturamento viraram tabelas azuis (`TabelaPlanilha`), e a Visão geral tem blocos novos. Correção de conteúdo antes de aprovar: em Contas a pagar a foto nova mostra a tabela vazia ("Nenhuma conta neste filtro"), então uma referência vazia não protege nada. Aprovar só depois de o teste abrir um filtro com contas. Faturamento e Visão geral estão completos.
+- **Porta 3000:** desligada em 02/12. A conferência visual de Listagens, Consolidado e Produção › Fechamento continua pendente até o Marcus abrir o atalho "Ligar servidor Sorelly".
+
 ### Estado oficial
 | Item | Estado |
 |---|---|

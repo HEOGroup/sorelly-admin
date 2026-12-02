@@ -9,7 +9,7 @@ import { e, useState } from "@/shared/react";
 
 function KitValor(p){
   var cx = use(), s = cx.state, d = cx.dispatch, k = p.k;
-  var semValor = k.status==="semvalor", padrao = s.cfg.kitInicial;
+  var semValor = k.status==="semvalor", padrao = p.sugestao>0 ? p.sugestao : s.cfg.kitInicial;   // sugestao (opcional, 02/12/2026): valor da tabela de kit pela média dos acertos, mostrado e usado como ponto de partida; só grava ao salvar
   var ed = useState(false), editando = ed[0], setEd = ed[1];
   var vl = useState(k.valor||padrao), val = vl[0], setVal = vl[1];
   var editavel = !p.ro && (semValor || k.status==="pendente");

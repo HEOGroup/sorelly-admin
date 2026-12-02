@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.356", data:"2026-12-02", titulo:"Ficha da revendedora: média do kit por acertos e um só Valor do kit", itens:[
+  {tipo:"correção", area:"Representantes & Kits › Listagens", txt:"A média da ficha volta a ser por ACERTOS (regra definitiva do Marcus de 01/12, 20h47), não por mês: 4 ou mais acertos = média dos últimos 4; 3, 2 ou 1 = média dos que existem; nenhum = regra de kit novo. Venda do app de R$ 500,00 ou mais entra como o ciclo mais recente (máximo 4 registros); abaixo disso só aparece. Lista vertical do acerto mais antigo ao mais recente, com data, depois Venda no aplicativo, Média calculada e Valor do kit. Saíram 'Regra da média', 'Valor sugerido' e 'Valor definido': fica só Valor do kit (o definido; sem definição, o da tabela de kit pela média, em vermelho, até alguém salvar). Nada é gravado sozinho."}
+ ]},
  {v:"0.21.355", data:"2026-12-02", titulo:"Consolidação da noite de 01/12: registro de publicações e pendências", itens:[
   {tipo:"melhoria", area:"Tecnologia › Versões", txt:"Registro em docs/pendencias-por-conversa/consolidacao-geral-01-12-2026.md (seção 0): o que foi publicado depois das 12:30, pontos de recuperação da noite, pendências por situação e quais conversas podem ser encerradas. Sem mudança de tela."}
  ]},

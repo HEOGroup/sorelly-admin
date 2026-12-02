@@ -125,7 +125,7 @@ const LIQ = "(venda_dm - " + NAO_VENDA + ")", ACE = "(coalesce(acerto_dm, 0) - "
 //   1. Leilão (VENDEDOR_FORA_DA_MEDIA) não é acerto: sai.  2. Só vendas de até 12 meses.  3. Vendas do mesmo dia se juntam em UMA.
 //   4. Dia que fecha em R$ 0 (só troca, brinde, indicação ou premiação) não é venda: sai.  5. Ficam as 3 últimas; quem tem menos de 3 usa as que tem.
 // A diferença paga em indicação, premiação ou troca CONTA como venda (Marcus, 27/10/2026): só os itens de bônus saem do valor.
-export function ultimasVendasDaMedia(vendas) {
+export function ultimasVendasDaMedia(vendas, n = 3) {
   const hoje = isoDiaBR(0), corte = (Number(hoje.slice(0, 4)) - 1) + hoje.slice(4), porDia = new Map();
   vendas.forEach((x) => {
     if (VENDEDOR_FORA_DA_MEDIA.includes(String(x.vendedor || "")) || !x.data || x.data < corte) return;
@@ -133,7 +133,7 @@ export function ultimasVendasDaMedia(vendas) {
     o.v += Number(x.valor) || 0; o.b += Number(x.brinde) || 0;
     porDia.set(x.data, o);
   });
-  return [...porDia.values()].filter((o) => o.v > 0.005).sort((a, b) => b.d.localeCompare(a.d)).slice(0, 3).map((o) => ({ d: o.d, v: r2(o.v), b: r2(o.b) }));
+  return [...porDia.values()].filter((o) => o.v > 0.005).sort((a, b) => b.d.localeCompare(a.d)).slice(0, n).map((o) => ({ d: o.d, v: r2(o.v), b: r2(o.b) }));
 }
 
 // Vendas da média de ALGUMAS revendedoras (16/11/2026, valor automático do kit na listagem): {cliente: [{d, v, b}]}, da mais nova para a mais antiga, mesma regra de ultimasVendasDaMedia.
@@ -162,7 +162,7 @@ export async function composicaoGeral() {
   mensal.rows.forEach((x) => { const o = de(x.cliente); o.vm[x.mes] = r2(x.liquida); o.bm[x.mes] = r2(x.brinde); o.tm[x.mes] = r2(Number(x.troca) + Number(x.indicacao) + Number(x.premiacao)); o.nm[x.mes] = x.n; o.am[x.mes] = r2(x.acerto); });
   const porCliente = new Map();
   ult.rows.forEach((x) => { const l = porCliente.get(x.cliente) || porCliente.set(x.cliente, []).get(x.cliente); l.push({ data: x.dia, valor: Number(x.liquida), brinde: Number(x.brinde), vendedor: x.vendedor }); });
-  porCliente.forEach((vendas, cliente) => { de(cliente).v = ultimasVendasDaMedia(vendas); });
+  porCliente.forEach((vendas, cliente) => { const q = ultimasVendasDaMedia(vendas, 4); de(cliente).v = q.slice(0, 3); de(cliente).v4 = q; });   // v4 = os 4 últimos acertos da Ficha da revendedora (02/12/2026); a média do kit segue nos 3
   return m;
 }
 

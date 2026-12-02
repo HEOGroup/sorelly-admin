@@ -87,9 +87,8 @@ function FichaKit(p){
   var et = p.etapa({k:k, l:l}), precond = k.status==="precond";
   var dia = tituloAba(String(l.data||"sem-data").slice(0, 10));
   var nums = condNums(k), novas = condNovas(k), ev = eventosDoKit(s, k, sup);
-  var vm = useVendasMensais(l.rep, l.repCod, k.codRev);   // vendas por mês e venda do app: fonte oficial do admin das representantes (só leitura)
-  var mesHoje = new Date(Date.now()-3*3600000).toISOString().slice(0, 7);   // mês de Brasília
-  var calc = vm.estado==="ok" ? calculoMediaKit(vm.vm, vm.vendaApp, s.cfg, mesHoje) : null;
+  var vm = useVendasMensais(l.rep, l.repCod, k.codRev);   // últimos acertos (com data) e venda do app: fonte oficial do admin das representantes (só leitura)
+  var calc = vm.estado==="ok" ? calculoMediaKit(vm.acertos, vm.vendaApp, s.cfg) : null;   // regra definitiva de 02/12/2026: média por ACERTOS, nunca por mês
   var par = function(rot, val, cor){ return e(FPar,{key:rot, rot:rot, val:val, cor:cor}); };
   var irCond = function(){ var alvo = document.getElementById("cond-"+k.id); if(alvo) alvo.scrollIntoView({block:"center"}); };
   // PRÓXIMA AÇÃO (Marcus, 02/12/2026): a 1ª etapa depois da solicitação é Condicionais confirmadas; só depois vem a montagem. Continuar montagem só abre a tela de preferências do MESMO kit (nada é marcado como montado pela navegação).
@@ -105,21 +104,18 @@ function FichaKit(p){
       e("div",{className:F_CEL+" min-h-6 border-b border-white/[.18] bg-[#1f3358] text-[11px]"}, c[0]),
       e("div",{className:F_CEL+" min-h-6 bg-[#172643] text-[11px] font-semibold "+c[2]}, c[1])); }));
   // ESQUERDA: dados, histórico de vendas e cálculo do kit
-  var NOME_MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
-  var rotMes = function(m){ return NOME_MES[+m.slice(5, 7)-1]+"/"+m.slice(0, 4); };
-  var linhaMes = function(x){ return e("div",{key:x.mes, className:"grid grid-cols-[1fr_1fr_auto] items-center border-b border-white/[.18] bg-[#172643] text-center text-[11px] min-h-6"},
-    e("span",{className:"border-r border-white/[.18] py-px"}, rotMes(x.mes)+(x.tipo==="atual" ? " (app)" : "")), e("span",{className:"border-r border-white/[.18] py-px "+(x.valor===null ? "text-white/60" : "")}, x.valor===null ? "Sem informação" : BK(x.valor)),
-    e("span",{className:"w-24 py-px "+(x.usado ? "text-success" : "text-white/60")}, x.usado ? "Na média" : x.tipo==="atual" && x.valor!==null ? "Fora da média" : "—")); };
+  var ORD = ["Último acerto", "Penúltimo acerto", "3º último acerto", "4º último acerto"];
+  var dBr = function(iso){ return String(iso).slice(8, 10)+"/"+String(iso).slice(5, 7)+"/"+String(iso).slice(0, 4); };
+  var minApp = s.cfg.minVendaApp || 500;
   var vendasBloco = sup && !semKit && e(FBloco,{t:"Vendas e valor do kit", cresce:true},
     vm.estado==="carregando" && e("div",{className:F_LIN}, "Carregando vendas…"),
-    calc && e("div",{className:"grid grid-cols-[1fr_1fr_auto] border-b border-white/[.18] bg-[#1f3358] text-center text-[11px] min-h-6 items-center"}, e("span",null,"Mês"), e("span",null,"Vendido"), e("span",{className:"w-24"},"Cálculo")),
-    calc && calc.linhas.map(linhaMes),
-    calc && par("Regra da média", calc.regra==="atual+3" ? "Mês atual + 3 anteriores" : "4 meses anteriores"),
-    calc && par("Média calculada", calc.media!==null ? BK(calc.media)+" ("+calc.n+" de "+calc.previstos+" meses)" : "Sem histórico", calc.insuficiente ? "text-warning" : ""),
-    calc && par("Valor sugerido", calc.sugerido!==null ? BK(calc.sugerido) : "Sem definição", calc.sugerido===null ? "text-warning" : ""),
-    vm.estado==="sem-dados" && e("div",{className:F_LIN+" text-warning"}, "Vendas por mês indisponíveis: sem informação."),
+    calc && calc.novo && par("Acertos", "Nenhum acerto: kit novo"),
+    calc && calc.acertos.map(function(x, i){ return par(ORD[i]+" · "+dBr(x.d), BK(x.v)+(x.usado ? "" : " · fora da média"), x.usado ? "" : "text-white/60"); }).reverse(),
+    calc && par("Venda no aplicativo", calc.app.valor!==null ? BK(calc.app.valor)+(calc.app.usado ? " · na média" : calc.app.valor>=minApp ? " · fora da média (sem acertos)" : " · fora da média (abaixo de "+BK(minApp)+")") : "Sem informação", calc.app.usado ? "" : "text-white/60"),
+    calc && par("Média calculada", calc.media!==null ? BK(calc.media)+" ("+calc.n+(calc.n===1 ? " registro)" : " registros)") : "Kit novo: sem acertos", calc.media===null ? "text-warning" : ""),
+    vm.estado==="sem-dados" && e("div",{className:F_LIN+" text-warning"}, "Acertos indisponíveis: sem informação."),
     vm.estado==="sem-dados" && (k.vendas || []).length>0 && par("Últimas vendas do kit", (k.vendas || []).map(function(v){ return BK(v); }).join(" · ")),
-    par("Valor definido", e(KitValor,{k:k, ro:false, key:k.id+":"+k.valor+":"+k.status})));
+    par("Valor do kit", e(KitValor,{k:k, ro:false, sugestao:calc && calc.sugerido>0 ? calc.sugerido : null, key:k.id+":"+k.valor+":"+k.status})));   // um valor só: o definido; sem definição, o da tabela de kit pela média dos acertos (nada é gravado sozinho)
   var esquerda = e("div",{className:"flex min-w-0 flex-col"},
     e(FBloco,{t:"Dados da revendedora"}, par("Cadastro", k.codRev || "—"), par("Representante", l.rep), par("Listagem", dia+" · "+horaCurta(l.horario)+(l.viagem ? " · viagem para "+l.destino : "")), par("Tipo", tipo[1]),
       par("Atendimento agendado", k.horaAtend ? dia.replace(/ ·.*$/, "")+" · "+k.horaAtend : "—"),

@@ -18,20 +18,22 @@ function vendasPara(alvo, n, s){
 }
 
 
-// MÉDIA DO KIT NA FICHA DA REVENDEDORA (02/12/2026, Marcus). vm = vendido líquido por mês calendário da DevMaster {"2026-11": valor}; vendaApp = venda no app agora (mês atual/ciclo); mes = "AAAA-MM" de hoje.
-// Regra: venda do app >= cfg.minVendaApp (R$ 500,00) = o mês atual e os 3 anteriores; abaixo disso o mês atual fica FORA e valem os 4 anteriores. A venda atual aparece sempre.
-// Mês atual vem só do app e meses anteriores só da DevMaster (nunca os dois para o mesmo mês: sem duplicar). Mês sem informação não entra e não é inventado; sem nenhum mês, não há média nem sugestão (insuficiente).
-// O valor sugerido usa a tabela de kit de sempre (sugerido). Não troca o valor automático que o sistema já grava no kit.
-function mesAnterior(mes, n){ var a = +String(mes).slice(0, 4), m = +String(mes).slice(5, 7) - n; while(m<1){ m += 12; a--; } return a+"-"+String(m).padStart(2, "0"); }
-function calculoMediaKit(vm, vendaApp, cfg, mes){
-  vm = vm || {}; var minimo = (cfg && cfg.minVendaApp) || 500;
-  var temApp = typeof vendaApp==="number" && isFinite(vendaApp), contaAtual = temApp && vendaApp>=minimo;
-  var linhas = [{mes:mes, tipo:"atual", valor:temApp ? vendaApp : null, usado:contaAtual}];
-  for(var i=1;i<=4;i++){ var m = mesAnterior(mes, i), v = typeof vm[m]==="number" ? vm[m] : null; linhas.push({mes:m, tipo:"anterior", valor:v, usado:i<=(contaAtual ? 3 : 4)}); }
-  var usados = linhas.filter(function(x){ return x.usado && x.valor!==null; }).map(function(x){ return x.valor; });
-  var media = usados.length ? usados.reduce(function(t, x){ return t+x; }, 0)/usados.length : null;
-  var previstos = contaAtual ? 4 : 4;
-  return {linhas:linhas, media:media, sugerido:media===null ? null : sugerido(usados, cfg), n:usados.length, previstos:previstos, regra:contaAtual ? "atual+3" : "4anteriores", insuficiente:usados.length<previstos};
+// MÉDIA DO KIT NA FICHA DA REVENDEDORA (02/12/2026, regra definitiva do Marcus). Base = ACERTOS (vendas fechadas, com data, sem brinde, o mesmo dia junto), NUNCA agrupados por mês.
+// acertos = [{d, v}] do mais novo para o mais antigo (a lista que a rota já entrega); vendaApp = venda no app agora; cfg.minVendaApp = R$ 500,00.
+// 4 ou mais acertos = média dos últimos 4; 3, 2 ou 1 = média dos que existem (nunca preenche com zero); nenhum = regra de kit novo (cfg.kitInicial).
+// Venda do app >= mínimo entra como o ciclo mais recente, no máximo 4 registros no total; abaixo do mínimo só aparece. O valor sugerido sai da tabela de kit de sempre (sugerido).
+function calculoMediaKit(acertos, vendaApp, cfg){
+  var minimo = (cfg && cfg.minVendaApp) || 500, lista = (acertos || []).filter(function(x){ return x && typeof x.v==="number" && x.v>0; }).slice(0, 4);
+  var temApp = typeof vendaApp==="number" && isFinite(vendaApp), appConta = temApp && vendaApp>=minimo && lista.length>0;
+  var usadosAc = lista.slice(0, appConta ? 3 : 4);
+  var valores = (appConta ? [vendaApp] : []).concat(usadosAc.map(function(x){ return x.v; }));
+  var media = valores.length ? valores.reduce(function(t, x){ return t+x; }, 0)/valores.length : null;
+  return {
+    acertos:lista.map(function(x, i){ return {d:x.d, v:x.v, usado:i<usadosAc.length}; }),   // do mais novo para o mais antigo; a tela inverte
+    app:{valor:temApp ? vendaApp : null, usado:appConta},
+    media:media, n:valores.length, novo:lista.length===0,
+    sugerido:lista.length===0 ? (cfg ? cfg.kitInicial : null) : sugerido(valores, cfg)
+  };
 }
 
-export { comissaoRev, media3, sugerido, FAIXA_VENDA, vendasPara, calculoMediaKit, mesAnterior };
+export { comissaoRev, media3, sugerido, FAIXA_VENDA, vendasPara, calculoMediaKit };

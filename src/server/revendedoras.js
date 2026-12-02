@@ -207,7 +207,7 @@ export async function listaRevendedoras({ forcar = false } = {}) {
     else {
       const p = (async () => {
         const comp = await composicaoGeral();
-        const itens = base.itens.map((i) => { const x = comp.get(i.cod); return Object.assign({}, i, { vendas: x ? x.v : [], vm: x ? x.vm : {}, bm: x ? x.bm : {}, tm: x ? x.tm : {}, nm: x ? x.nm : {}, am: x ? x.am : {}, liquida: true }); });
+        const itens = base.itens.map((i) => { const x = comp.get(i.cod); return Object.assign({}, i, { vendas: x ? x.v : [], vendas4: x ? x.v4 || x.v : [], vm: x ? x.vm : {}, bm: x ? x.bm : {}, tm: x ? x.tm : {}, nm: x ? x.nm : {}, am: x ? x.am : {}, liquida: true }); });
         const v = { itens, vendasMes: await resumoVendas() };
         if (chave) G.__sorellyRevsJuncao = { chave, v, em: Date.now() };
         return v;
