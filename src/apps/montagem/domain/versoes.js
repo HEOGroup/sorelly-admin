@@ -3,6 +3,10 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.376", data:"2026-12-02", titulo:"Lançamento: todos os Pix de todos os meses numa tabela só", itens:[
+  {tipo:"melhoria", area:"Financeiro › Pagamentos sem NF › Lançamento", txt:"O seletor Ver do bloco Pagamentos do mês ganhou \"Todos os Pix de todos os meses\": os Pix de todos os fornecedores e de todos os meses numa tabela só, com a coluna Mês e o filtro em cada coluna (valor, fornecedor, revendedora, data). Clicar no Pix abre a data dele embaixo, no mês certo."},
+  {tipo:"melhoria", area:"Financeiro › Pagamentos sem NF › Lançamento", txt:"A tela lembra a última visão escolhida no Ver (por data, todos os Pix do mês ou todos os Pix de todos os meses) enquanto o sistema está aberto: sair da tela e voltar abre na mesma visão. Recarregar a página volta para Por data de pagamento."},
+ ]},
  {v:"0.21.375", data:"2026-12-02", titulo:"Direcionar: forma de pagamento com menu próprio", itens:[
   {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"A forma de pagamento (Pix, cartão, link e, na diferença do brinde, desconto) agora se troca direto na coluna Pagamento, com um menu próprio. Antes a troca ficava escondida dentro do menu Inteiro/Dividir e ninguém achava."},
  ]},

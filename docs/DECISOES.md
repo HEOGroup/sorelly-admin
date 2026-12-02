@@ -3,6 +3,10 @@
 Uma linha por decisão, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema é como é e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisão nova entra aqui no mesmo dia. O que virou regra de tela também está em `design/PADRAO-VISUAL.md`; regras de negócio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 02/12/2026 — Lançamento: todos os Pix de todos os meses (0.21.376)
+- Lucas: "preciso que consiga pesquisar por todos os pix, sem precisar ir individualmente em cada fornecedor". Feito: o seletor Ver do bloco Pagamentos do mês tem a opção "Todos os Pix de todos os meses" (um Pix por linha, todos os fornecedores e meses, coluna Mês na frente). A busca é pelo filtro das colunas, como no Google Planilhas (sem busca no topo). Clicar no Pix troca para o mês dele e abre a data embaixo.
+- Lucas escolheu a opção C: a tela volta na última visão usada no Ver enquanto o sistema está aberto. Gravar no navegador foi barrado pela trava do padrão (25/11/2026); lembrar depois de recarregar precisaria do Marcus de acordo ou de guardar a preferência no banco.
+
 ## 02/12/2026 — Direcionar: forma de pagamento com menu próprio (0.21.375)
 - Lucas: "Não consigo alterar a forma de pagamento de pix para cartão". A troca existia, mas ficava dentro do menu Inteiro/Dividir. Agora a célula da coluna Pagamento é o menu da forma (Pix, Cartão (maquininha), Link de pagamento; Desconto só na diferença do brinde). O menu Inteiro/Dividir fica só com Inteiro e Dividir.
 
