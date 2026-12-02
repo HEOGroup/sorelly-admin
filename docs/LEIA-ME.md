@@ -25,6 +25,7 @@ Pendências e fichas terminam em `.local.md` (dados reais, fora do Git). Regras 
 | Decisões por data (diário) | `DECISOES.md` (só buscar com Grep) | | |
 | Achar uma tela ou saber se já existe | `MAPA-DE-TELAS.md` | | |
 | O que mais é afetado por uma mudança | `MAPA-DE-DEPENDENCIAS.md` | | |
+| **Retomar o trabalho (conversa nova, desde 02/12/2026): ponto de entrada único** | `pendencias-por-conversa/consolidacao-geral-01-12-2026.md`, seção 0.D (estado, 80 IDs, conversas, recuperação) | dados reais: `C:\Sorelly\historico-conversas\*-02-12-2026.local.md` | |
 | **O que importa agora (P0 a P4) e decisões do Marcus** | | `pendencias/PRIORIDADES.local.md` | |
 | Estratégia, objetivo central, recuperação financeira | `ESTRATEGIA.local.md` · `regras/FINANCEIRO-MAPA-DE-CONTROLE.md` | `pendencias/recuperacao-financeira.local.md` | |
 | DevMaster, app Sorelly, Kommo: tabelas, campos, cruzamento, armadilhas | `regras/DEVMASTER-E-INTEGRACOES.md` | `pendencias/devmaster-e-integracoes.local.md` | |
@@ -49,4 +50,4 @@ As regras foram escritas em 25/11/2026 a partir das mensagens do Marcus e confer
 1. Marcus decidiu algo? Mude o arquivo REGRA do assunto no mesmo dia e acrescente a data em `DECISOES.md`.
 2. Pendência nova? Entra no arquivo de PENDÊNCIAS do assunto.
 3. Achou regra diferente em dois lugares? Registre em "Não alinhado" do assunto. O código mostra o que o sistema faz e pode estar errado: regra e código divergem? Não escolha um lado sozinho: registre em "Não alinhado" e, em dinheiro, jurídico, fiscal, trabalhista ou acesso, pergunte ao Marcus.
-4. Conversa nova: leia só a linha do seu assunto.
+4. Conversa nova: leia primeiro a seção 0.D de `pendencias-por-conversa/consolidacao-geral-01-12-2026.md`; depois só a linha do seu assunto.

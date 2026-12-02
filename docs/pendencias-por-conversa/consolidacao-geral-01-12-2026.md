@@ -3,6 +3,158 @@
 Pedido do Marcus: preservar e consolidar tudo o que foi feito em 01/12/2026 antes de reiniciar as conversas.
 Este arquivo é o ponto de partida das conversas novas. Fonte: histórico do Git, pastas de trabalho e testes rodados na versão integrada.
 
+## 0.D LEIA PRIMEIRO — Fechamento das conversas e Central de pendências (02/12/2026, 0.21.363)
+
+Ponto de entrada ÚNICO de toda conversa nova. Vale sobre o resto deste arquivo e sobre `PAINEL.md` (24/11, substituído).
+
+### 0.D.1 Ordem de leitura
+1. Esta seção 0.D (estado, IDs, conversas).
+2. A seção 0.C a 0.A abaixo, só se o assunto for Listagens ou valor do kit.
+3. O arquivo de REGRA do assunto pelo roteador `docs/LEIA-ME.md`, e `Grep` em `docs/DECISOES.md`.
+4. Dados reais (nomes, valores, IDs de clientes), fora do Git, em `C:\Sorelly\historico-conversas\`:
+   - `central-pendencias-02-12-2026.local.md`: a Central completa (66 registros, com nomes e valores).
+   - `conversas-encerradas-02-12-2026.local.md`: o que só existia nas conversas encerradas (multa do KIT-08, tabelas de Compras, perguntas abertas).
+   - `kits-27-regra-4-acertos-02-12-2026.local.md`: os 27 kits (IDs, códigos, antes e agora) e a consulta para refazer a lista.
+   - `levantamento-entrega-kits-01-12-2026.local.md` e `compras-28-11-pipeline.local.md`.
+
+### 0.D.2 Estado em 02/12/2026, 11h
+| Item | Estado | Evidência |
+|---|---|---|
+| Master | `ca64a8d8`, 0.21.362 (antes deste registro) | `git log origin/master` |
+| Vercel | sucesso em `ca64a8d8` | status do commit no GitHub |
+| CI | run 46886498885: falha só em "Fotos de referência" (TEC-02) | GitHub Actions |
+| Pasta oficial | `C:\Sorelly\sorelly-oficial` em `8313ab4b` (0.21.358): 4 commits atrás | `logs/atualizacao.log`, última linha 02/12 00:01 |
+| Porta 3000 | DESLIGADA: nenhum processo escutando; `logs/servidor.log` termina em 02/12 00:02 | `netstat` às 10:52 |
+| 27 kits | feitos e preservados; não repetir | seção 0.C e arquivo privado acima |
+
+TEC-01: a pasta oficial só se atualiza com o servidor ligado. Próximo passo: o Marcus abre o atalho "Ligar servidor Sorelly"; em até 2 minutos a pasta passa para a master. Nenhuma conversa liga, para ou troca a 3000. Até lá, nenhuma tela foi conferida na versão 0.21.359 a 0.21.362.
+
+Leitura do banco (só leitura, 10:55): os 27 kits continuam com os valores da lista. 10 têm a marca da troca às 23:58 de 01/12 e 17 às 09:22 de 02/12, com os mesmos valores. Hipótese: um aparelho com estado antigo regravou o módulo `lst` e o sistema refez a troca sozinho. Conferir em KIT-02 (persistência).
+
+### 0.D.3 Cadastro de pendências (IDs da Central de 02/12 + novos)
+Estado e próximo passo resumidos. Nomes de pessoas e valores individuais: arquivo privado da Central. P1 = alta, P2 = normal, P3 = adiada. Registrar não autoriza executar.
+
+| ID | P | Pendência | Estado | Próximo passo |
+|---|---|---|---|---|
+| CONT-01 | P1 | Relação privada dos 27 kits | **Concluído 02/12** | Arquivo `kits-27-...local.md`; valor anterior também em `cond.valorAntes` no kit |
+| CONT-02 | P1 | Cobertura das conversas | **Concluído 02/12** | Tabela 0.D.4 (23 conversas lidas) |
+| CONT-03 | P1 | Trabalho local e alterações sem commit | Preservado | Pontos conferidos (0.D.5); remover pasta só depois de classificar (CONT-04) |
+| CONT-04 | P2 | Pastas e commits antigos fora da master | A reconciliar | Classificar incorporado, substituído, necessário ou indeterminado |
+| TEC-01 | P1 | Versão servida na 3000 | Porta desligada | Ver 0.D.2 |
+| TEC-02 | P1 | Fotos de referência do CI | Falha confirmada | Dados de exemplo do CI com contas abertas e pagas; depois aprovação do Marcus |
+| TEC-03 | P2 | 14 scripts de teste com falhas antigas | A reconciliar | Triagem delimitada |
+| TEC-04 | P2 | Retomada e instruções conflitantes | Em andamento | Este 0.D é o ponto único; falta a linha "localizar o servidor oficial ativo, reutilizar e abrir a rota do setor" (pedido da CENTRAL) |
+| TEC-05 | P2 | Tela de pendências | Proposta | Não iniciar sem decisão |
+| TEC-06 | P2 | **Novo.** Docs do Obsidian (30/11) sem commit em `sorelly-acertos` | Preservado em ponto de recuperação | Marcus disse "só docs, sem publicar": decidir se entra na master; divergências em CMP-03 |
+| FIN-01 | P1 | 6 obrigações para Pix parciais, vencimento 03/12 | A conferir | Consultar antes de lançar (lista privada) |
+| FIN-02 | P1 | Pix e condicionais em acerto de outra revendedora | A verificar | Rastrear por IDs; P0 se ativo |
+| FIN-03 | P1 | Fila de uma revendedora | A conferir | IDs e histórico |
+| FIN-04 | P1 | Reaparição de uma revendedora na fila | A conferir | Só unir ao FIN-02 com prova por ID |
+| FIN-05 | P1 | Representantes a pagar no Direcionar | Publicado 0.21.359–361 | O diff `sorelly-direc-e` (`prestadoresRepsPf`, casa por nome) parece substituído pela master; confirmar e classificar |
+| FIN-06 | P1 | Destino de prestador pelo primeiro nome (`pf-mes.js`) | Condição no código | Vincular por ID |
+| FIN-07 | P1 | Maquininhas, Getnet e desempates | A conferir e decidir | Vínculos por ID/CNPJ |
+| FIN-08 | P1 | Falha de salvamento em Contas a pagar/receber | A verificar | Reproduzir isolado; P0 se ativo |
+| FIN-09 | P1 | Doze baixas na DevMaster | A conciliar | Conferir as que já existem |
+| FIN-10 | P1 | Classificação de Pix por titular; PXR e PXH | A decidir com dados | Mostrar registros por titular |
+| FIN-11 | P1 | 1.810 contas sem numerário | A investigar | Origem do campo |
+| FIN-12 | P1 | Três Pix de novembro da 68 Gang | A conciliar | Ligar à dívida por ID |
+| FIN-13 | P2 | Relatório de notas fiscais | A recuperar | Requisitos |
+| FIN-14 | P2 | Bloco ao selecionar cliente no Direcionar | A reconciliar | Conferir pedido visual |
+| FIN-15 | P3 | Chaves Pix no cadastro oficial | Adiado | Anexo: a regra diz que a tela Destinos é órfã, mas ela já está no menu |
+| FIN-16 | P1 | Link de pagamento por data do pagamento | Publicado 0.21.362 | Conferir na operação |
+| FIN-17 | P1 | Dois casos antigos da fila do Direcionar (28/11) | A reconciliar | Por IDs |
+| FIN-18 | P2 | **Novo (CENTRAL).** Linhas de crédito e vencimentos de fornecedor | Sem dono | Definir dono |
+| FIN-19 | P1 | **Novo (CENTRAL).** Pix de revendedora pago a sócio ou prestador, sem definição fiscal | A decidir | Decisão da diretoria/contador |
+| FIN-20 | P1 | **Novo (CENTRAL).** Varredura do Direcionar em 3 grupos e os 3 pedidos mais antigos | Pedida em 28/11, sem retorno | Fazer em leitura junto com FIN-17 |
+| FAT-01 | P1 | Total de contas de novembro divergente | A conciliar | Explicar base e competência |
+| FAT-02 | P1 | Fatura Itaú Black de 25/11 | A conferir | Comprovante |
+| FAT-03 | P2 | Robô das 10h e total mensal | Regra a esclarecer | Anexo: em outubro a soma por dia já diferia do total do mês |
+| FAT-04 | P2 | Campo do 1919 de 30/11 | Contexto a recuperar | Localizar tela e campo |
+| PROD-01 | P1 | Chave Pix de uma prestadora (vencimento 08/12) | Cadastro a conferir | Titular antes de cadastrar |
+| PROD-02 | P1 | 1.142 peças e 21 modelos de 30/11; bônus | A conciliar | O que já foi lançado |
+| PROD-03 | P1 | Fechamento domiciliar de uma prestadora | A conciliar | Por ID |
+| PROD-04 | P1 | Sete pedidos de 03/12 para 08/12 | Datas a conferir | **Antes de 03/12** |
+| PROD-05 | P1 | Pix e conta de duas prestadoras | A conferir | Cadastros |
+| PROD-06 | P2 | Quatro peças sem código e regras | A reconciliar | Sem aproximação |
+| PROD-07 | P2 | Mensagens do fechamento | A conferir | Envio só com autorização |
+| PROD-08 | P2 | **Novo (CADASTRO PEÇAS).** Regra de tags/adesivos e faixas de markup | Decisão do Marcus | Só 3 tags no código |
+| PROD-09 | P1 | **Novo (CADASTRO PEÇAS).** Código de peça com número na frente não passa em `codigoPecaValido` | A conferir | Afeta o acerto; testar com código real em leitura |
+| KIT-01 | P1 | Perfil de funcionária e supervisão | Validação pendente | Precisa de conta de supervisão |
+| KIT-02 | P1 | Persistência de condicionais até a retirada | Validação pendente | Anexos: regravação do `lst` (0.D.2); como um kit real chega a `precond` |
+| KIT-03 | P1 | Vinte atendimentos divergentes no Consolidado | A investigar | Por ID |
+| KIT-04 | P1 | Dezesseis kits sem código e três divergências | A conciliar | Sem nome semelhante |
+| KIT-05 | P2 | Ciclo vigente no Consolidado | Decisão de regra | Preparar casos |
+| KIT-06 | P2 | Sincronização diária e lacunas visuais | A reconciliar | Confirmar |
+| KIT-07 | P1 | Kits Novos no admin das representantes e assinatura | A reconciliar | Anexos (arquivo privado): 4 decisões do Kit novo, venda mínima R$ 500 × R$ 300, `entrega-kit-novo.js` órfão, bloco 15 sem condicional real; o pedido de 28/11 (3 visões) não começou |
+| KIT-08 | P1 | Multa no acerto de uma revendedora (representante Fabila) | Em análise | Dados do caso no arquivo privado; falta o print do Marcus |
+| KIT-09 | P2 | 85 listagens e 210 kits de novembro | Decisão | Nada será excluído sem ordem |
+| KIT-10 | P2 | Foto maior e uma linha de agenda de 01/12 | A identificar | Qual foto; vínculo por ID |
+| KIT-11 | P2 | Ajustes remanescentes de Listagens | A reconciliar | Sem reabrir o entregue |
+| KIT-12 | P2 | Encaminhar agendamento (`wt-fluxo`) | Preservado | Comparar com o fluxo atual |
+| KIT-13 | P1 | 55 kits sem dia de retirada | A reconciliar | Estado atual |
+| KIT-14 | P1 | Envio KNK11-24 e representante sem código | A reconciliar | Rodada de 27/11: 0 enviados, 1 erro |
+| KIT-15 | P2 | **Novo (KITS NOVOS).** Caso de indicação não achado no `kndados`; decisão A50 (Admin como fonte única de telefone, CPF e endereço?) | A decidir | Arquivo privado |
+| KIT-16 | P2 | **Novo (ASSINATURA).** Autentique substitui ou soma à assinatura desenhada? | Decisão do Marcus | Texto do contrato, cossignatários, retorno à ficha |
+| KIT-17 | P2 | **Novo (CENTRAL).** AGENDA E ENTREGAS não aberta | Falta caso concreto | Marcus manda um caso |
+| KIT-18 | P1 | **Novo (CENTRAL).** Prazo de 3 dias da condicional (~120 atrasadas em 28/11) | Sem dono | Conferir número atual em leitura |
+| COB-01 | P1 | Negociação do acerto, parcelas e recusa | A reconciliar | Anexo: `pendenciasDoAcerto` não copia `acordoParcelas` nem `recusouNegociar`; 3 perguntas no arquivo privado |
+| COB-02 | P1 | Dívidas antigas e vencimentos | A reconciliar | Anexo: textos "15 dias" e "60 dias" contra a regra de 30 dias |
+| COB-03 | P1 | Cobranças de vendas internas | A estruturar | Critérios |
+| COB-04 | P2 | Jurídico, permissões e tela duplicada | Decisões | Duas telas de Inadimplência |
+| MKT-01 | P1 | TOP 10 e elegibilidade | Validação pendente | Anexo: proposta do Top 10 de dezembro (arquivo privado) |
+| MKT-02 | P2 | Listagem de 1.381 produtos | A exportar | — |
+| MKT-03 | P2 | 1.142 fotos de produtos | A conciliar | Foto conta pela tela ou pela DevMaster? |
+| MKT-04 | P2 | TOP 50, metas e artes | A validar | % de aumento da meta |
+| MKT-05 | P2 | Equipe e funções | Decisões | — |
+| MKT-06 | P2 | Premiações e campanha de janeiro | Propostas | Prêmios de dezembro |
+| MKT-07 | P2 | Seletor de mês na Premiação do mês | Proposta | Causa: `encomendas-ranking.js` usa sempre o mês atual (`mesesJanela[n-1]`) |
+| MKT-08 | P2 | **Novo (ENCOMENDAS).** Data de corte de encomenda do Natal; fila não lida | Decisão do Marcus | Ler a fila em leitura |
+| CMP-01 | P1 | **Novo (COMPRAS).** Teto de dezembro passado; masculino, infantil e premium; data final de venda | Decisão do Marcus e do Nickolas | Tabelas no arquivo privado |
+| CMP-02 | P1 | **Novo (COMPRAS).** Banho de 13 pedidos lançado como R$ 0; pedidos da Pontual na DevMaster | A conferir | Leitura |
+| CMP-03 | P2 | **Novo (DOCUMENTAÇÃO).** Valor do teto (Obsidian × repositório), trava ou aviso, estoque geral, Axis | Decisão do Marcus | Arquivo privado |
+| RH-01 | P2 | Escala de 42 horas (16/12) | Decisão | "6×1" é a mesma coisa? |
+| RH-02 | P2 | NR-1 e canal de denúncias | Validação | — |
+| RH-03 | P2 | Cadastro da Garantia | A conferir | Não está em `equipe.js` |
+| APP-01 | P2 | App Revendedora e perguntas ao Leonardo | Decisão | Resumo da primeira resposta no arquivo privado |
+
+Total: 66 IDs da Central + 14 novos = 80. Concluídos nesta rodada: CONT-01 e CONT-02.
+
+### 0.D.4 Conversas: arquivar ou manter (leitura de 02/12)
+Todo o contexto que só existia nas conversas foi copiado para esta seção ou para `conversas-encerradas-02-12-2026.local.md`. Arquivar não apaga pasta, ponto de recuperação nem nota.
+
+| Conversa (id) | Preservado | IDs | Veredito |
+|---|---|---|---|
+| REPRESENTANTES (`local_da6c68a3`) | 0.21.357–358, seção 0.C, este 0.D | CONT-01/02, KIT-01/02/10 | PODE ARQUIVAR depois desta entrega |
+| LISTAGEM (`local_967d2a43`) | `7c586b44` e seguintes; reserva em notas; pontos `pub-ficha` e `listagens-348` | KIT-01/10/11, TEC-02 | PODE ARQUIVAR |
+| KITS NOVO APP REP (`local_ba5767d7`) | Caso da multa e 4 decisões no arquivo privado | KIT-07, KIT-08 | PODE ARQUIVAR |
+| KITS NOVOS APP REP (`local_752e1bf2`) | `d0f2bce3`, `43a78102`, `3871633f`; levantamento copiado | KIT-07/13/14 | PODE ARQUIVAR |
+| PRODUÇÃO (`local_afafc3b8`) | `b6607a24`, `d46f4b2c`; tag `recuperar-antes-0.21.351` | PROD-01/03/04 | PODE ARQUIVAR |
+| DIRECIONAR (`local_0a7ae1de`) | 0.21.349–351; ponto `sorelly-direc-e` | FIN-05/06 | PODE ARQUIVAR |
+| MARKETING (`local_7c47b26e`) | Causa e proposta no MKT-07 | MKT-01/03/04/05/06/07 | PODE ARQUIVAR |
+| FATURAMENTO (`local_88e741a2`) | `fbda1d2a` | FAT-01 a 04 | PODE ARQUIVAR |
+| APP REVENDEDORA (`local_1c67d070`) | Resumo no arquivo privado | APP-01 | PODE ARQUIVAR |
+| FINANCEIRO (`local_6fe39631`) | Só leitura | FIN-10/11/12/15 | PODE ARQUIVAR |
+| RH (`local_3358bd54`) | Só leitura | RH-01/02/03 | PODE ARQUIVAR |
+| Integração negociação com inadimplência (`local_7c1b47fe`) | Diagnóstico no arquivo privado | COB-01/02/04 | PODE ARQUIVAR |
+| DOCUMENTAÇÃO (`local_ad9da0e1`) | Ponto `Sorelly-sorelly-acertos/local`; fichas `.local.md` | TEC-06, CMP-03 | PODE ARQUIVAR |
+| KITS NOVOS (`local_a5338158`) | Arquivo privado | KIT-07/14/15 | PODE ARQUIVAR |
+| CENTRAL (`local_9fc37f46`) | Itens (a) a (d) viraram FIN-18/19/20, KIT-17/18, TEC-04 | — | PODE ARQUIVAR (há senha digitada em texto nela: trocar a senha) |
+| COMPRAS (`local_be58cb4d`) | Tabelas no arquivo privado | CMP-01/02 | PODE ARQUIVAR |
+| ENCOMENDAS (`local_26363b9e`) | MKT-08 | MKT-08 | PODE ARQUIVAR |
+| LISTAGEM KITS (`local_1703f5ef`) | Anexo no KIT-02 | KIT-02 | PODE ARQUIVAR |
+| ASSINATURA (`local_6f07ec78`) | KIT-16 | KIT-16 | PODE ARQUIVAR |
+| TOP 10 (`local_1e2467d6`) | Anexo no MKT-01 | MKT-01/06/07 | PODE ARQUIVAR |
+| CADASTRO PEÇAS (`local_2ed8b164`) | PROD-08/09 | PROD-08/09 | PODE ARQUIVAR |
+| Atualizar Sorelly Admin (3h da manhã) ×3 e Atualizar RH do Sorelly Admin (3h30) ×3 (`local_b94f7449`, `local_56703bce`, `local_205684d5`, `local_638dc456`, `local_e48aa66e`, `local_8a1036f8`) | Tarefas de outubro concluídas | FAT-03, CONT-04 | PODEM ARQUIVAR |
+
+Limites da leitura: KITS NOVOS APP REP foi lida nas ~240 mensagens mais recentes (30/11 e 01/12); o trecho antes da compactação dela não foi lido. PRODUÇÃO, DIRECIONAR e LISTAGEM foram lidas no fim (depois do registro de 01/12 22:30, nenhuma teve atividade).
+
+### 0.D.5 Trabalho local recuperável (conferido 02/12)
+- Pontos de recuperação: `C:\Sorelly\sorelly-admin\.git` (54 refs: 46 da manhã, 8 da noite) e `C:\Users\marcu\Downloads\sorelly-admin\sorelly-admin\.git` (11 refs). Todos abrem (`git cat-file`). Tags `recuperar-antes-0.21.346` e `recuperar-antes-0.21.351`. Ver: `git for-each-ref refs/recuperacao`.
+- Comparação do estado atual com os pontos: `app-rep`, `listagens-348` e `sorelly-direc-e` iguais ao ponto da noite; `sorelly-acertos`, `sorelly-admin` e `wt-fluxo` iguais ao ponto da manhã, menos 2 linhas em `.claude/launch.json` (configuração do botão do servidor, sem código).
+- Pastas com alterações sem commit: 26. Duas não tinham ponto e ganharam em 02/12 (só referências novas, nenhum arquivo mexido), no repositório de Downloads: `refs/recuperacao/2026-12-02/Projetos-do-downloads-sorelly-rh` (29 arquivos, RH de 18/11) e `refs/recuperacao/2026-12-02/Downloads-sorelly-admin-raiz` (pasta antiga de Downloads, 468 arquivos). Cinco pastas têm só `.claude/launch.json` alterado. A pasta `scratchpad\wt-trava` fica dentro de `AppData\Local\Temp` (pode ser limpa pelo Windows); o ponto `scratchpad-wt-trava` guarda o conteúdo.
+- Os pontos ficam só neste computador (não são cópia externa). Nenhuma limpeza foi feita.
+
 ## 0. Fechamento da noite (01/12/2026, 22:30) — VALE ESTA SEÇÃO
 
 ### 0.C Os 27 kits atualizados (0.21.358, 02/12 perto da meia-noite)

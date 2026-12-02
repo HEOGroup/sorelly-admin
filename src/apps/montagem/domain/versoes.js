@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.363", data:"2026-12-02", titulo:"Registro: fechamento das conversas e Central de pendências (só documentos)", itens:[
+  {tipo:"melhoria", area:"Tecnologia › Registro", txt:"Um só ponto de entrada para conversas novas: seção 0.D de docs/pendencias-por-conversa/consolidacao-geral-01-12-2026.md. Junta a Central de 02/12 (66 IDs) e 14 pendências novas achadas nas conversas antigas (80 IDs), diz quais das 23 conversas podem ser arquivadas, onde estão os pontos de recuperação e o estado da porta 3000. Dados reais (nomes, valores, os 27 kits) ficam fora do Git, em C:\\Sorelly\\historico-conversas. Nenhuma tela, dado ou valor mudou."}
+ ]},
  {v:"0.21.362", data:"2026-12-02", titulo:"Link de pagamento: bônus, Relatório e Análises contam o pago pelo dia do pagamento", itens:[
   {tipo:"correção", area:"Link de pagamento › Relatório, Análises e Comissão do Link", txt:"As telas mostravam valores diferentes para o mesmo mês: o bônus e as Análises contavam o link pelo mês em que foi GERADO e deixavam de fora os pagos sem \"gerado em\" (pedidos do app marcados como pagos direto); o Resumo por mês contava pelo dia do pagamento. Agora todas contam o pago pelo dia do PAGAMENTO (sem ele, o dia em que o link foi gerado ou pedido). O topo do Relatório usa a mesma conta da tabela Resumo por mês. Novembro/2026: R$ 72.568,00 em 278 links nas três telas (antes R$ 70.579,00 no bônus)."}
  ]},

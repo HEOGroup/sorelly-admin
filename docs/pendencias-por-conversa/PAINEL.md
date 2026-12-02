@@ -1,6 +1,8 @@
 # Painel de pendências e donos (24/11/2026)
 
-Abra ESTE arquivo primeiro. Cada assunto tem um dono. O dono é a conversa que pode mexer nos arquivos da área.
+**SUBSTITUÍDO em 02/12/2026:** o ponto de entrada é `consolidacao-geral-01-12-2026.md`, seção 0.D. Este painel fica como histórico.
+
+Abra ESTE arquivo primeiro (até 01/12/2026). Cada assunto tem um dono. O dono é a conversa que pode mexer nos arquivos da área.
 
 ## 1. Regras
 
