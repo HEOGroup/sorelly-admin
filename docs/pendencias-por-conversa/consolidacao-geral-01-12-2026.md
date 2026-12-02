@@ -5,6 +5,13 @@ Este arquivo é o ponto de partida das conversas novas. Fonte: histórico do Git
 
 ## 0. Fechamento da noite (01/12/2026, 22:30) — VALE ESTA SEÇÃO
 
+### 0.C Os 27 kits atualizados (0.21.358, 02/12 perto da meia-noite)
+- **Ordem do Marcus:** "Atualizar os 27".
+- **Antes de mexer:** a lista foi refeita com a base completa (desde 01/12/2025): os mesmos 27 kits e os mesmos valores.
+- **Feito (`58a1e378`):** pelo próprio sistema (ação `KIT_COND_NUMS`), uma vez por kit. Valor anterior em `cond.valorAntes`.
+- **Conferido na 3000 (perfil Marcus ADMIN, módulo `lst` lido depois):** 27 kits com `recalc4Em`, todos com o valor da lista; 20 sobem, 7 descem, saldo +R$ 25.000,00; nenhum kit fora da lista. 122 kits já estão na base de 4 acertos. Kaylane: Valor do kit R$ 12.000,00 (antes R$ 10.000,00).
+- **Correção seguinte:** o Andamento do kit passa a mostrar "antes R$ …" também no valor automático (ver `git log`).
+
 ### 0.B Valor do kit pela regra da ficha (0.21.357, noite de 01/12 para 02/12) — vale sobre a 0.A
 - **Decisão do Marcus:** "Sim, 4 acertos". O valor automático do kit segue a mesma regra da ficha.
 - **Corrigido (`d51fa9af`):** uma só conta (`calculoMediaKit`) e uma só base (rota `/api/media-kit`) para a ficha, o valor automático e a tela Montar. A venda do app que já está no último acerto não entra de novo. A base de acertos começa em 01/12/2025 (virada do ano, janela de 12 meses). Histórico incompleto é diferente de "sem acertos". A ficha deixou de usar a rota do admin das representantes, que recusava conta de funcionária. Listagens: revendedora em cima e kit embaixo, no mesmo bloco com borda branca. Teste: 26 de 26. Segundo commit (borda de baixo do bloco e este registro): ver `git log`.
