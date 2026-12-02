@@ -368,7 +368,8 @@ function FichaConferencia(p){
   var dh = function(ts){ return ts ? hmd(ts)+" "+hm(ts) : null; }, fQuem = recFat ? recFat.por : finR && (finR.por||finR.quem||finR.usuario), fTs = recFat ? recFat.ts : finR && (finR.ts||finR.em);
   var etp = function(n){ return e("span",{className:"font-medium"}, n); };
   // BOTÕES DO CONTROLE (01/12/2026, Marcus): 10 px, peso 500, 20 px de altura, borda dourada fina, sem fundo forte, texto inteiro numa linha e largura do conteúdo; os três iguais.
-  var btC = function(rot, o){ return e("div",{className:"flex w-full items-center justify-center"}, e("button",{type:"button", onClick:o.onClick, disabled:o.desab, title:o.dica, className:"inline-flex h-5 items-center justify-center whitespace-nowrap rounded-[3px] border px-1.5 text-[10px] font-medium leading-none "+(o.princ ? "border-[#C9A13B]/70 bg-[#C9A13B]/[.08] text-[#F0DFB7] hover:bg-[#C9A13B]/20" : "border-white/[.38] bg-transparent text-white/85 hover:bg-white/10")+(o.desab ? " opacity-50" : "")}, rot)); };
+  // 02/12/2026 (Marcus, "tela responsiva"): bloco estreito (menos de 400 px) mostra só o verbo ("Iniciar", "Terminar", "Desfazer"); a etapa já está na linha e o nome inteiro fica na dica.
+  var btC = function(rot, o){ return e("div",{className:"flex w-full items-center justify-center"}, e("button",{type:"button", onClick:o.onClick, disabled:o.desab, title:o.dica || rot, "aria-label":rot, className:"inline-flex h-5 items-center justify-center whitespace-nowrap rounded-[3px] border px-1.5 text-[10px] font-medium leading-none "+(o.princ ? "border-[#C9A13B]/70 bg-[#C9A13B]/[.08] text-[#F0DFB7] hover:bg-[#C9A13B]/20" : "border-white/[.38] bg-transparent text-white/85 hover:bg-white/10")+(o.desab ? " opacity-50" : "")}, e("span",{className:"@min-[400px]:hidden"}, rot.split(" ")[0]), e("span",{className:"hidden @min-[400px]:inline"}, rot))); };
   var linhasCt = [
     [etp("Conferência"), e("span",{className:ok ? "text-success" : "", title:rec.fimTs ? "Duração: "+tempoEntre(r, rec.fimTs) : ""}, ok ? "Conferido" : rodando ? "Em andamento" : "Não iniciada"), ok || rodando ? (rec.quem || Indis) : Nada, ok ? (dh(rec.fimTs) || Indis) : rodando ? (dh(rec.inicioTs) || Indis) : Nada,
       btC(ok ? "Desfazer conferência" : rodando ? "Terminar conferência" : "Iniciar conferência", {princ:!ok, desab:!agenda, onClick:p.onRelogio, dica:!agenda ? "Só o agendamento e a supervisão conferem" : ""})],
@@ -377,7 +378,7 @@ function FichaConferencia(p){
     [etp("Faturamento"), e("span",{className:fatOk ? "text-success" : ""}, fatOk ? "Faturado" : "Não iniciado"), fatOk ? (fQuem ? nome(fQuem) : Indis) : Nada, fatOk ? (dh(fTs) || Indis) : Nada,
       btC(recFat ? "Desfazer faturamento" : "Iniciar faturamento", {princ:!fatOk, desab:!p.podeFat || fatSoFin, onClick:p.onFatura, dica:fatSoFin ? "Faturamento lançado pela conciliação do financeiro" : !p.podeFat ? "Só o financeiro e a supervisão registram o faturamento" : ""})]];
   var blocoConf = e(Bloco,{key:"conf", t:"Controle do atendimento"},
-    e(GradeFicha,{cols:COLS_CT, junto:true, cab:["Etapa", "Status", "Responsável", "Data/hora", "Ação"], linhas:linhasCt}));
+    e("div",{className:"@container"}, e(GradeFicha,{cols:COLS_CT, junto:true, cab:["Etapa", "Status", "Responsável", "Data/hora", "Ação"], linhas:linhasCt})));
   // CONDICIONAIS EM TABELA (Marcus, 26/11/2026): Número | Qtd. de peças | Conferência; o campo de nova condicional só abre depois de conferir as que já existem
   var todasOk = nums.length===0 || nums.every(function(n){ return assinadaDe(rec, n)===true; });
   var blocoCond = !(l.repos || r.tipoKit==="saiu") && e(Bloco,{key:"cond", t:"Condicionais"},
@@ -412,7 +413,8 @@ function FichaConferencia(p){
   var cx = function(col, row, n, bloco, extra){ return e("div",{key:"f"+row+"_"+col, style:dens(n), className:"relative flex min-w-0 flex-col border-b border-white/[.38] bg-[#172643] "+COLX[col]+" "+ROWX[row]+(extra ? " "+extra : "")}, col>0 && sepV(), bloco || null); };
   var nPag = 6+pags.length, nMul = 4+multa.length+motivos.length, nCond = 3+nums.length;
   // 01/12/2026: a coluna da direita tem altura FIXA (a das colunas da esquerda e do centro): fica dentro da célula em posição absoluta, então nenhuma aba a estica nem empurra o modal. Mínimo de 32 rem.
-  var direita = e("div",{key:"dir", className:"relative min-w-0 bg-[#172643] lg:col-start-3 lg:row-start-1 lg:row-span-5 lg:min-h-[32rem]"}, sepV(),
+  // 02/12/2026 (Marcus, "tela responsiva"): 3 colunas só a partir de 1280 px. Entre 1024 e 1279 px (notebook), esquerda e centro lado a lado e as peças embaixo, na largura toda (altura fixa de 32 rem). Abaixo disso, uma coluna.
+  var direita = e("div",{key:"dir", className:"relative min-w-0 bg-[#172643] lg:col-span-2 lg:row-start-6 lg:min-h-[32rem] xl:col-span-1 xl:col-start-3 xl:row-start-1 xl:row-span-5"}, sepV(),
     e("div",{className:"flex min-h-0 flex-col lg:absolute lg:inset-0"}, l.ac ? pm("abas") : col("c3", semPecas)));
   var difs = l.ac && p.podeBip && e(Diferencas,{key:"dif", l:l, kits:p.kits, podeBip:p.podeBip, usuarioNome:p.usuarioNome, onDif:p.onDif, onDifTira:p.onDifTira});
   // 01/12/2026 (Marcus): o Controle do atendimento termina logo depois da linha do Faturamento, sem faixa vazia. "Dívida de mês anterior" sobe para baixo dele (juntos têm quase a altura do Pagamentos ao lado); Garantias e trocas fica ao lado da Inadimplência; Prazo e cobrança (só quando falta pagar) fica ao lado das Diferenças.
@@ -479,7 +481,7 @@ function FichaJanela(p){
       e(BlocoPainel,{titulo:p.t, dir:e("button",{type:"button", onClick:p.fechar, "aria-label":"Fechar", title:"Fechar", className:"grid size-6 place-items-center rounded hover:bg-white/20"}, "×")},
         e("div",{className:"border-x border-b border-white/[.38] bg-[#172643]"},
           p.sub && e("p",{className:"px-2 py-1 text-center text-[11px]"}, p.sub),
-          e("div",{className:"grid grid-cols-1 gap-0 lg:grid-cols-[minmax(0,30fr)_minmax(0,32fr)_minmax(0,38fr)] lg:grid-rows-[auto_auto_auto_auto_1fr] [&>*]:min-w-0"}, p.colunas)))));
+          e("div",{className:"grid grid-cols-1 gap-0 lg:grid-cols-[minmax(0,48fr)_minmax(0,52fr)] lg:grid-rows-[auto_auto_auto_auto_1fr_auto] xl:grid-cols-[minmax(0,30fr)_minmax(0,32fr)_minmax(0,38fr)] xl:grid-rows-[auto_auto_auto_auto_1fr] [&>*]:min-w-0"}, p.colunas)))));
 }
 // PEÇAS VENDIDAS (30/11/2026, Marcus, urgente): lista de peças de cada condicional do acerto, da DevMaster (só leitura). Guardada aqui para não buscar de novo ao abrir outra ficha.
 var CACHE_PECAS = {};

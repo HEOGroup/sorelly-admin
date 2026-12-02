@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.368", data:"2026-12-02", titulo:"Ficha do atendimento responsiva", itens:[
+  {tipo:"melhoria", area:"Representantes & Kits › Consolidado › Ficha do atendimento", txt:"No notebook, os botões do Controle do atendimento ficavam cortados embaixo da coluna do meio. Agora são 3 colunas só em tela de 1280 px ou mais. Entre 1024 e 1279 px, a esquerda e o centro ficam lado a lado e as peças descem para baixo, na largura toda; no celular, uma coluna. Com o bloco estreito, os botões mostram só Iniciar, Terminar ou Desfazer, com o nome inteiro na dica (Marcus)."}
+ ]},
  {v:"0.21.367", data:"2026-12-02", titulo:"Premiação do mês abre em novembro", itens:[
   {tipo:"correção", area:"Encomendas e reposições › Premiação do mês", txt:"Em 02/12 a tela virou sozinha para dezembro, sem os prêmios. Agora abre no mês anterior quando ele tem campanha cadastrada (novembro, divulgado em dezembro), com o Top 10 do mês fechado. Um seletor no título troca para o mês atual (Marcus)."}
  ]},
