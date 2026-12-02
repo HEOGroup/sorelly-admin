@@ -3,6 +3,9 @@
 Uma linha por decisão, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema é como é e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisão nova entra aqui no mesmo dia. O que virou regra de tela também está em `design/PADRAO-VISUAL.md`; regras de negócio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 02/12/2026 — Direcionar: forma de pagamento com menu próprio (0.21.375)
+- Lucas: "Não consigo alterar a forma de pagamento de pix para cartão". A troca existia, mas ficava dentro do menu Inteiro/Dividir. Agora a célula da coluna Pagamento é o menu da forma (Pix, Cartão (maquininha), Link de pagamento; Desconto só na diferença do brinde). O menu Inteiro/Dividir fica só com Inteiro e Dividir.
+
 ## 02/12/2026 — Direcionar: troca da forma de pagamento com o pedido na fila (0.21.374)
 - Pedido do Lucas: quem pede o pagamento troca a forma enquanto o pedido espera na fila; a troca avisa de novo quem responde; quem responde sempre pode trocar para qualquer forma.
 - Quem responde (Direcionar): seletor Inteiro/Dividir ganhou "Trocar para Pix", "Trocar para cartão" e "Trocar para link" em todo pagamento. Desconto só na diferença do brinde. A forma pedida fica guardada (formaPedida); reenvio igual do atendimento não desfaz a troca.

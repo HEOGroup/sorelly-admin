@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.375", data:"2026-12-02", titulo:"Direcionar: forma de pagamento com menu próprio", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"A forma de pagamento (Pix, cartão, link e, na diferença do brinde, desconto) agora se troca direto na coluna Pagamento, com um menu próprio. Antes a troca ficava escondida dentro do menu Inteiro/Dividir e ninguém achava."},
+ ]},
  {v:"0.21.374", data:"2026-12-02", titulo:"Direcionar: troca da forma de pagamento com o pedido na fila", itens:[
   {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Quem responde troca a forma de QUALQUER pagamento do pedido (Pix, cartão ou link) no seletor Inteiro/Dividir; antes só a diferença do brinde trocava. Desconto continua só na diferença do brinde. A linha mostra \"Pedido em ...\" com a forma original."},
   {tipo:"novo", area:"Admin das representantes › Calculadora de acertos", txt:"Enquanto o pagamento está em \"Aguardar conta\", a representante troca a forma (Pix, crédito, débito ou link) no cartão do pagamento, sem excluir e lançar de novo."},
