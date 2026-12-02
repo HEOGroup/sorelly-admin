@@ -3,6 +3,10 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.365", data:"2026-12-02", titulo:"Admin das representantes: cada pagamento com código próprio do acerto", itens:[
+  {tipo:"correção", area:"Admin das representantes › Acerto", txt:"O Pix de R$ 58,00 da Flavia Cristina Segatelli saiu com o código do Pix de R$ 141,00 da Luana (acerto anterior da Fabila) e não entrou no Direcionar. Agora o código do pagamento é novo a cada vez que o formulário abre e é ligado ao kit; se o código já estiver em outro acerto, a tela troca por um novo."},
+  {tipo:"correção", area:"Financeiro › Direcionar", txt:"Trava dupla: a regra do pedido e o servidor recusam pagamento com código de outro acerto e avisam a representante para lançar de novo. Um pedido do Direcionar nunca é trocado pelo de outro acerto."}
+ ]},
  {v:"0.21.364", data:"2026-12-02", titulo:"Registro: conferência em leitura de FIN-01 e PROD-04 (só documentos)", itens:[
   {tipo:"melhoria", area:"Tecnologia › Registro", txt:"Seção 0.E de docs/pendencias-por-conversa/consolidacao-geral-01-12-2026.md: as seis obrigações de 03/12 existem e estão ligadas por ID, mas 5 têm valor diferente do informado e há uma baixa sem vínculo; os sete pedidos de produção estão em 08/12 (R$ 5.350,65 no total) e faltam 2 chaves Pix. Porta 3000 ligada na pasta oficial em 29c41a7b. Nada foi lançado, pago nem corrigido; nomes e valores ficam fora do Git."}
  ]},

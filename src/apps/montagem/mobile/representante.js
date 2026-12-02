@@ -42,7 +42,7 @@ import { N1, hoje, hora, isoDia } from "@/apps/montagem/lib/format";
 import { TelaRegrasComissoes } from "@/apps/montagem/mobile/regras-comissoes-app";
 import { IPhone17ProMax } from "@/apps/montagem/mobile/iphone";
 import { plim } from "@/apps/montagem/components/aviso-pagamentos";
-import { pedeConta, estadoPagRep, pagamentosDoPedido, pagamentosDoProprioAtendimento, condicionaisDoProprioAtendimento } from "@/apps/montagem/domain/pagamento-rep";
+import { pedeConta, pidEmOutroKit, novoPidPag, estadoPagRep, pagamentosDoPedido, pagamentosDoProprioAtendimento, condicionaisDoProprioAtendimento } from "@/apps/montagem/domain/pagamento-rep";
 import { chavePixRep } from "@/apps/montagem/domain/pix-regras";
 import { CartaoPixConta } from "@/apps/montagem/mobile/cartao-pix-conta";
 import { creditoDisponivel, creditosDaRevendedora } from "@/apps/montagem/domain/garantias-rev";
@@ -884,7 +884,7 @@ function AppRepresentante(p){
             var pedeComp = !!fm && fm!=="dinheiro" && fm!=="acerto_loja" && !pedeCta;   // dinheiro e inadimplência não têm comprovante; Pix, link e cartão: o comprovante vem DEPOIS, quando o financeiro responder a conta (Marcus, 04/11/2026)
             var pronto = !!(fm && lancForm.data && lancForm.valor>0 && (!pedeComp || lancForm.anexo));
             var faltaDiv = Math.max(0, Math.round((dv.dividaAnterior-dv.abateDivida)*100)/100), ehDiv = lancDest==="divida";
-            var abre = function(){ setPagAberto(""); if(lancAberto){ setLancAberto(false); setLancForm(LANC_VAZIO); } else { setLancDest("acerto"); setLancForm(Object.assign({}, LANC_VAZIO, {valor: restanteTotal>0.009 ? Math.round(restanteTotal*100)/100 : null})); setLancAberto(true); } };
+            var abre = function(){ setPagAberto(""); if(lancAberto){ setLancAberto(false); setLancForm(LANC_VAZIO); } else { pidLanc.current = null; setLancDest("acerto"); setLancForm(Object.assign({}, LANC_VAZIO, {valor: restanteTotal>0.009 ? Math.round(restanteTotal*100)/100 : null})); setLancAberto(true); } };
             // ordem e nomes das formas do layout aprovado; qualquer outra forma cadastrada continua disponível, no fim da lista
             var ORD = [["pix","Pix"],["credito","Crédito"],["debito","Débito"],["dinheiro","Dinheiro"],["link","Link Representante"]];
             var opF = ORD.filter(function(o){ return formas.some(function(x){ return x.k===o[0]; }); }).map(function(o){ return {k:o[0], label:o[1]}; }).concat(formas.filter(function(x){ return !ORD.some(function(o){ return o[0]===x.k; }); }).map(function(x){ return {k:x.k, label:formaDe(x.k).label}; }));
@@ -944,7 +944,7 @@ function AppRepresentante(p){
                           if(kitSel) d({type:"REP_PAG", op:"comprovante", kitId:kitSel.id, pid:igualAb.pid, anexo:anI});
                           setPagAberto(igualAb.pid); setLancAberto(false); setLancForm(LANC_VAZIO); return; }
                         if(igualAb && !lancForm.anexo && !window.confirm("Já existe um pedido de "+BK(lancForm.valor)+" sem comprovante. Lançar outro pedido do mesmo valor?")) return;
-                        if(pedeCta && !pidLanc.current) pidLanc.current = "p"+Date.now().toString(36)+Math.floor(Math.random()*1296).toString(36);   // um lançamento = um número de pedido (30/11/2026): toque repetido usa o MESMO pid e vira um pedido só; o número muda quando o formulário abre de novo
+                        if(pedeCta && (!pidLanc.current || pidLanc.kit!==(kitSel ? kitSel.id : "") || pidEmOutroKit(s, pidLanc.current, kitSel ? kitSel.id : ""))){ pidLanc.current = novoPidPag(); pidLanc.kit = kitSel ? kitSel.id : ""; }   // 02/12/2026: código novo a cada acerto (o da Luana foi parar no Pix da Flavia)   // um lançamento = um número de pedido (30/11/2026): toque repetido usa o MESMO pid e vira um pedido só; o número muda quando o formulário abre de novo
                         var pid = pedeCta ? pidLanc.current : null;
                         if(pid && acertoForm.pagamentos.some(function(x){ return x.pid===pid; })) return;   // este lançamento já entrou
                         var parteDiv = Math.max(0, Math.min(Number(lancForm.valor)||0, faltaDiv, ehDiv && lancForm.divida==null ? faltaDiv : (Number(lancForm.divida)||0)));   // parte da dívida anterior; o resto é do acerto atual (mesmo comprovante, um só pedido ao Financeiro)
@@ -1150,7 +1150,7 @@ function AppRepresentante(p){
             U.LD("dvpg", "Total pago", BK(dv.abateDivida), dv.abateDivida>0.009 ? "text-[#15803D]" : ""),
             U.LD("dvfl", "Falta pagar", BK(faltaDiv0), faltaDiv0>0.009 ? "text-[#DC2626]" : "text-[#15803D]", true)),
           pagsDiv.length>0 && U.TBL("dvpags", null, U.CABP("dv", "Pagamentos da dívida"), pgs.map(function(p,i){ return !p.solicitacao && U.vDiv(p)>0.009 ? U.linhaPag(p,i,"divida") : null; })),
-          faltaDiv0>0.009 && !jaAcertado && !lancAberto && e("button",{key:"pagdiv", type:"button", onClick:function(){ setPagAberto(""); setLancDest("divida"); setLancForm(Object.assign({}, LANC_VAZIO, {valor:faltaDiv0})); setLancAberto(true); }, className:"h-8 w-full cursor-pointer rounded-lg text-[13px] font-semibold ring-1 ring-[#C9A13B]/60", style:{background:"#F6EFDF", color:"#7A5D12"}}, "Pagar dívida anterior"),
+          faltaDiv0>0.009 && !jaAcertado && !lancAberto && e("button",{key:"pagdiv", type:"button", onClick:function(){ pidLanc.current = null; setPagAberto(""); setLancDest("divida"); setLancForm(Object.assign({}, LANC_VAZIO, {valor:faltaDiv0})); setLancAberto(true); }, className:"h-8 w-full cursor-pointer rounded-lg text-[13px] font-semibold ring-1 ring-[#C9A13B]/60", style:{background:"#F6EFDF", color:"#7A5D12"}}, "Pagar dívida anterior"),
           formLanc("divida"),
               dm && e("div",{key:"dgi", className:"rounded-lg border border-[#C9A13B]/60 bg-white px-2 py-1 text-[11px] text-[#8A6A12]"}, "Dívida anterior lançada por "+dm.por+": "+BK(dm.valor)+(dm.ref ? " · "+dm.ref : "")+" · "+dm.obs+(dv.dividaManualAtiva ? "" : ". Já existe dívida registrada: este valor não soma.")),
               !jaAcertado && !dmAberto && e("button",{key:"dmb", type:"button", onClick:function(){ setDmAberto(true); }, className:"h-8 w-full cursor-pointer rounded-lg text-[13px] font-semibold ring-1 ring-[#C9A13B]/60", style:{background:"#F6EFDF", color:"#7A5D12"}}, dm ? "Corrigir dívida anterior lançada" : "Lançar dívida anterior"),

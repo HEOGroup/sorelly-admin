@@ -31,7 +31,7 @@ import { metasReduz } from "@/apps/montagem/domain/metas-setor";
 import { cpReduz } from "@/apps/montagem/domain/controle-pagamentos";
 import { dpReduz, dpDemo } from "@/apps/montagem/domain/direcionar-pix";
 import { pxAplicar, pxReduz } from "@/apps/montagem/domain/pix-regras";
-import { idPedidoRep, repPedirConta, repRemoverPedido, repCancelarPedido, sincContasRep, conflitosDeAtendimento } from "@/apps/montagem/domain/pagamento-rep";
+import { idPedidoRep, pidEmOutroKit, repPedirConta, repRemoverPedido, repCancelarPedido, sincContasRep, conflitosDeAtendimento } from "@/apps/montagem/domain/pagamento-rep";
 import { garantirCharmeLinda } from "@/apps/montagem/domain/charme-linda";
 import { pfReduz, fornDoDestino, contaDoDestino } from "@/apps/montagem/domain/pf";
 import { rotReduz } from "@/apps/montagem/domain/rotina";
@@ -1476,6 +1476,7 @@ function reducer(s, a){
     // Representante pede a conta de um pagamento do acerto (só forma + valor): sobe na hora no Controle de pagamentos, o app dela não espera
     case "REP_PAG": {
       if(a.op==="pedir"){ if(!a.kitId || !a.pid || !(a.valor>0)) return s;
+        if(pidEmOutroKit(s, a.pid, a.kitId)) return com(s, {}, "Esse pagamento ficou com o código de outro acerto e não foi enviado. Exclua e lance de novo.", "atencao");   // 02/12/2026: nunca junta pagamento de dois acertos
         // trava de repetição (Marcus, 30/11/2026: a mesma revendedora apareceu 3 vezes no Direcionar, 3 pedidos de R$ 928,20 para um acerto de R$ 928,20): o que já foi pedido neste acerto, mais este pedido, não passa do "A pagar". Pedido repetido não entra de novo; pagar em duas partes continua valendo. Cancelado não conta.
         var apPed = a.ctx && a.ctx.aPagar>0 ? a.ctx.aPagar : 0;
         if(apPed && !((s.dp && s.dp.pix) || []).some(function(x){ return x.pid===a.pid; })){

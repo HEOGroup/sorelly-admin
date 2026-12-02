@@ -90,7 +90,9 @@ export async function gravarPagRep(chaves, eu) {
   const nome = (await nomeDaRep(cod)) || String(eu.nome || "").trim().split(/ +/)[0] || cod;
   const kits = await kitsDaRep(eu.repCods && eu.repCods.length ? eu.repCods : cod);
   // 30/11/2026 (desempenho): só as chaves que chegaram (o módulo pag inteiro tem ~13 MB; aqui só se olha at[k] das chaves recebidas)
-  const r = await consulta("select (select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) from jsonb_each(conteudo) e where e.key = any($1::text[])) as conteudo, versao from sorelly.estado_modulo where modulo = 'pag'", [Object.keys(chaves)]);
+  // 02/12/2026: também lê a fila do Direcionar de cada pid recebido (dp_r<pid>) para recusar pagamento com código de outro acerto
+  const pidsRec = []; Object.entries(chaves).forEach(([k, v]) => { if (k.startsWith("lf_LFR_P") && obj(v) && Array.isArray(v.linhas)) v.linhas.forEach((l) => { if (obj(l) && l.pid) pidsRec.push("dp_r" + String(l.pid)); }); });
+  const r = await consulta("select (select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) from jsonb_each(conteudo) e where e.key = any($1::text[])) as conteudo, versao from sorelly.estado_modulo where modulo = 'pag'", [Object.keys(chaves).concat(pidsRec)]);
   const at = (r.rows[0] && r.rows[0].conteudo) || {};
   const gravar = {}, devolver = {}, avisos = [], desfazer = [], acertoDe = {};
   const pidsFechados = async (kid) => { if (!(kid in acertoDe)) acertoDe[kid] = await pidsDoAcerto(kid); return acertoDe[kid]; };
@@ -110,6 +112,7 @@ export async function gravarPagRep(chaves, eu) {
     if (!KIT.test(kitId) || !kits[kitId] || v.origem !== "rep") { nega(k); continue; }
     if (existe !== undefined && existe !== null && !ehDela(k, existe, kits)) { nega(k); continue; }
     if (k.startsWith("dp_")) {
+      if (existe && String(existe.kitId || "") !== kitId) { nega(k); avisos.push("Esse pagamento ficou com o código de outro acerto e não foi enviado. Exclua e lance de novo."); continue; }   // 02/12/2026: nunca troca o pedido de outro acerto
       if (existe && existe.status !== "fila") {   // o Financeiro já direcionou: vale o dele; da tela dela só entra o comprovante
         const novo = existe.comprovante || !v.comprovante ? existe : Object.assign({}, existe, { comprovante: v.comprovante });
         if (novo !== existe) gravar[k] = novo; else devolver[k] = existe; continue;
@@ -120,7 +123,9 @@ export async function gravarPagRep(chaves, eu) {
     } else {
       const antigas = (existe && existe.linhas) || [], porPid = {}; antigas.forEach((l) => { if (l && l.pid) porPid[l.pid] = l; });
       const fechL = await pidsFechados(kitId);
-      const linhas = (Array.isArray(v.linhas) ? v.linhas : []).filter((l) => obj(l) && l.pid && Number(l.valor) > 0 && (!fechL || fechL[l.pid] || porPid[l.pid])).map((l) => {
+      const deOutro = (l) => { const q = at["dp_r" + l.pid]; return !porPid[l.pid] && obj(q) && String(q.kitId || "") !== kitId; };   // 02/12/2026: código de pagamento de outro acerto não entra
+      if ((Array.isArray(v.linhas) ? v.linhas : []).some((l) => obj(l) && l.pid && deOutro(l))) avisos.push("Esse pagamento ficou com o código de outro acerto e não foi enviado. Exclua e lance de novo.");
+      const linhas = (Array.isArray(v.linhas) ? v.linhas : []).filter((l) => obj(l) && l.pid && Number(l.valor) > 0 && !deOutro(l) && (!fechL || fechL[l.pid] || porPid[l.pid])).map((l) => {
         const a = porPid[l.pid];
         if (a && definida(a)) {   // conta já definida pelo Financeiro: vale a do servidor; da tela dela só entra o comprovante que faltava
           const c = ((l.partes || [])[0] || {}).comprovante;

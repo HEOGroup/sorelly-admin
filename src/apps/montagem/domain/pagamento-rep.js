@@ -113,4 +113,10 @@ function sincContasRep(st){
   return mud ? Object.assign({}, st, {acertosConsignado:ac}) : st;
 }
 
-export { rotuloPixDaConta, pedeConta, idPedidoRep, pedidoDe, repPedirConta, repRemoverPedido, repCancelarPedido, estadoPagRep, pagamentosDoPedido, pagamentosDoProprioAtendimento, condicionaisDoProprioAtendimento, conflitosDeAtendimento, sincContasRep };
+// CÓDIGO DE PAGAMENTO ÚNICO POR ACERTO (02/12/2026, Lucas): o Pix de R$ 58,00 da Flavia saiu com o pid do Pix de R$ 141,00 da Luana (acerto anterior da mesma representante)
+// e não entrou no Direcionar. true = este pid já está em pedido de OUTRO kit (fila do Direcionar ou Controle de pagamentos).
+function pidEmOutroKit(s, pid, kitId){ if(!pid) return false; var k = String(kitId||"");
+  if(((s && s.dp && s.dp.pix) || []).some(function(x){ return x && x.pid===pid && String(x.kitId||"")!==k; })) return true;
+  return ((s && s.lancFin) || []).some(function(x){ return x && x.origem==="rep" && x.id!==idPedidoRep(k) && (x.linhas||[]).some(function(l){ return l && l.pid===pid; }); }); }
+var novoPidPag = function(){ return "p"+Date.now().toString(36)+Math.floor(Math.random()*46656).toString(36); };
+export { pidEmOutroKit, novoPidPag, rotuloPixDaConta, pedeConta, idPedidoRep, pedidoDe, repPedirConta, repRemoverPedido, repCancelarPedido, estadoPagRep, pagamentosDoPedido, pagamentosDoProprioAtendimento, condicionaisDoProprioAtendimento, conflitosDeAtendimento, sincContasRep };
