@@ -12,7 +12,7 @@ import { nomeJanela } from "@/apps/montagem/domain/pf-mes";
 import { baixaDividas, prazoDaDivida } from "@/apps/montagem/domain/financeiro-familiar";
 import { obterArquivo } from "@/apps/montagem/lib/arquivos";
 import { buscarAnexo, enviarAnexo, lerArquivo as lerAnexo } from "@/apps/montagem/lib/anexo";
-import { cicloDe, contaForn, ehPrestador, hojeIso, janelasDoForn, lancDaJanela, mesAtual, mesLabel, mqAplicado, mqBruto, mqDescontoNoMes, mqOrigensDoMes, mqPassadasDoMes, mqParcela, pagoPix, statusConta } from "@/apps/montagem/domain/pf";
+import { cicloDe, contaForn, ehPrestador, ehRepresentante, hojeIso, janelasDoForn, lancDaJanela, mesAtual, mesLabel, mqAplicado, mqBruto, mqDescontoNoMes, mqOrigensDoMes, mqPassadasDoMes, mqParcela, pagoPix, statusConta } from "@/apps/montagem/domain/pf";
 import { limiteDe, usoMes } from "@/apps/montagem/domain/pf-limite";
 import { LINHA, Tab, Td } from "@/apps/montagem/components/padrao";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
@@ -470,7 +470,7 @@ function ResumoGeral(){
   // DATA DA LINHA (Marcus, 24/11/2026: "a Dávila é paga toda quinta, o prazo está errado"): prestador que se paga por vencimento (Dávila e Leci, da Produção externa) mostra o PRÓXIMO vencimento em aberto; sem nada em aberto, o último vencimento. Os demais seguem a data da janela.
   var dataVenc = function(f0, j0){ if(cicloDe(f0).periodicidade!=="venc") return j0.limite; var its = (j0.itens || []).filter(function(it){ return it.p && it.p.venc; }); if(!its.length) return j0.limite; var ab = its.filter(function(it){ return it.p.status!=="Pago"; }).map(function(it){ return it.p.venc; }).sort(); return ab.length ? ab[0] : its.map(function(it){ return it.p.venc; }).sort().pop(); };
   pf.fornecedores.forEach(function(f){
-    var tipo = f.cat==="Produção externa" ? "Produção externa" : ehPrestador(f) ? "Prestador" : "Fornecedor", atuais = [], antigas = [];
+    var tipo = f.cat==="Produção externa" ? "Produção externa" : ehRepresentante(f) ? "Representante" : ehPrestador(f) ? "Prestador" : "Fornecedor", atuais = [], antigas = [];
     janelasDoForn(pf, f.id).forEach(function(j){
       if(j.mes>mes) return;
       var pg = Math.min(pagoJanela(pf, j.chave), j.total), ab = Math.max(0, j.total-pg);
@@ -511,7 +511,7 @@ function ResumoGeral(){
     var linhaF = {id:"fp|"+pr.id, prestId:pr.id, dono:pr.responsavelId, donoNome:persNome[pr.responsavelId] || "", data:fimMesF, nome:pr.nome, tipo:"Prestador "+(persNome[pr.responsavelId] || ""), total:tot, pago:pg, aberto:Math.max(0, Math.round((tot-pg)*100)/100), sobra:Math.max(0, Math.round((pg-tot)*100)/100), info:""};
     grupos.push({nome:pr.nome, tipo:linhaF.tipo, linhas:[linhaF], total:tot});
   });
-  var rankT = function(t){ return t==="Fornecedor" ? 0 : t==="Prestador" ? 1 : t==="Produção externa" ? 1.5 : 2; };
+  var rankT = function(t){ return t==="Fornecedor" ? 0 : t==="Prestador" ? 1 : t==="Produção externa" ? 1.5 : t==="Representante" ? 1.7 : 2; };
   grupos.sort(function(a, b){ return (rankT(a.tipo)-rankT(b.tipo)) || (a.tipo<b.tipo ? -1 : a.tipo>b.tipo ? 1 : 0) || pos(a)-pos(b) || b.total-a.total; });
   // 2) sócios (meta de Pix do Financeiro familiar, só leitura)
   var ffS = c.s.ff || {}, metaPix = ffS.pixMeta || {}, pixFam = ffS.pix || [], soc = [];
@@ -548,8 +548,9 @@ function ResumoGeral(){
     if(vista==="com" && g.linhas.length>1) todas.push({id:"sub|"+g.nome, sub:true, nome:g.socios ? "Total sócios" : g.nome+" total", tipo:g.tipo, data:g.linhas.map(function(l){ return l.data; }).sort().pop(), total:soma(g.linhas, "total"), pago:soma(g.linhas, "pago"), aberto:soma(g.linhas, "aberto"), info:""});
   });
   // DOIS BLOCOS (Marcus, 20/11/2026): em cima os fornecedores da Sorelly; embaixo os prestadores da família (prestadores de serviço e sócios). O filtro fica no cabeçalho das colunas.
-  var ehFamTipo = function(t){ return t!=="Fornecedor" && t!=="Prestador" && t!=="Produção externa" && t!=="Sócio"; };
-  var visF = todas.filter(function(l){ return l.tipo==="Fornecedor" || l.tipo==="Prestador" || l.tipo==="Produção externa"; }), visP = todas.filter(function(l){ return l.tipo!=="Fornecedor" && l.tipo!=="Prestador" && l.tipo!=="Produção externa"; });
+  var ehFamTipo = function(t){ return t!=="Fornecedor" && t!=="Prestador" && t!=="Produção externa" && t!=="Representante" && t!=="Sócio"; };
+  var ehSorellyT = function(t){ return t==="Fornecedor" || t==="Prestador" || t==="Produção externa" || t==="Representante"; };   // Representante é da Sorelly (Lucas, 02/12/2026)
+  var visF = todas.filter(function(l){ return ehSorellyT(l.tipo); }), visP = todas.filter(function(l){ return !ehSorellyT(l.tipo); });
   var ORD_DONO = ["marcus", "anamaria", "anabeatriz", "marco"], idxDono = function(l){ var i = ORD_DONO.indexOf(l.dono); return i<0 ? 99 : i; };   // Marcus, 24/11/2026: um bloco só; a família vem na ordem Marcus, Anamaria, Ana Beatriz, Marco Antonio (o Tipo diz de quem é: "Prestador Marcus", "Sócio")
   visP = visP.map(function(l, i){ return {l:l, i:i}; }).sort(function(a, b){ return idxDono(a.l)-idxDono(b.l) || (a.l.pessoa ? 1 : 0)-(b.l.pessoa ? 1 : 0) || a.i-b.i; }).map(function(x){ return x.l; });
   visP.forEach(function(l, i){ l.novoDono = i>0 && visP[i-1].dono!==l.dono; });   // linha branca entre um sócio e outro (Marcus, 24/11/2026)
@@ -644,10 +645,10 @@ function ResumoGeral(){
         e(CelulaBarra,{rotulo:"Buscar"}, e(BuscaMini,{valor:buscaTxt, aoMudar:setBuscaTxt, ph:"Nome, data, valor...", rotulo:"Buscar no resumo"})),
         e(CelulaBarra,{rotulo:"Mês"}, e(CampoMini,{valor:mes, aoMudar:setMes, rotulo:"Mês", ops:meses.map(function(m){ return [m, mesLabel(m+"-01")]; })})),
         e(CelulaBarra,{rotulo:"Vista"}, e(CampoMini,{valor:vista, aoMudar:setVista, rotulo:"Fornecedor com mais de uma janela no mês", ops:[["sep", "Separado"], ["com", "Com total"], ["tot", "Só total"]]})),
-        e(CelulaBarra,{rotulo:"Tipo"}, e(CampoMini,{valor:tipoSel, aoMudar:setTipoSel, rotulo:"Tipo", ops:[["", "Todos"], ["Fornecedor", "Fornecedores"], ["Prestador", "Prestadores"], ["Produção externa", "Produção externa"], ["Sócio", "Sócios"]].concat(Object.keys(persNome).filter(function(id){ return (ffP.prest || []).some(function(x){ return x.ativo!==false && x.responsavelId===id; }); }).map(function(id){ return ["Prestador "+persNome[id], "Prestador "+persNome[id]]; }))})),
+        e(CelulaBarra,{rotulo:"Tipo"}, e(CampoMini,{valor:tipoSel, aoMudar:setTipoSel, rotulo:"Tipo", ops:[["", "Todos"], ["Fornecedor", "Fornecedores"], ["Prestador", "Prestadores"], ["Produção externa", "Produção externa"], ["Representante", "Representantes"], ["Sócio", "Sócios"]].concat(Object.keys(persNome).filter(function(id){ return (ffP.prest || []).some(function(x){ return x.ativo!==false && x.responsavelId===id; }); }).map(function(id){ return ["Prestador "+persNome[id], "Prestador "+persNome[id]]; }))})),
         e(CelulaBarra,{rotulo:"Situação"}, e(CampoMini,{valor:sitSel, aoMudar:setSitSel, rotulo:"Situação", ops:[["", "Todas"], ["aberto", "Em aberto"], ["atraso", "Em atraso"], ["quitado", "Quitadas"]]}))),
-      (!tipoSel || tipoSel==="Fornecedor" || tipoSel==="Prestador" || tipoSel==="Produção externa") && subTitulo("Fornecedores e prestadores de serviços - Sorelly"),
-      (!tipoSel || tipoSel==="Fornecedor" || tipoSel==="Prestador" || tipoSel==="Produção externa") && tabela("f", visF, true, "Total fornecedores e prestadores"),
+      (!tipoSel || ehSorellyT(tipoSel)) && subTitulo("Fornecedores e prestadores de serviços - Sorelly"),
+      (!tipoSel || ehSorellyT(tipoSel)) && tabela("f", visF, true, "Total fornecedores e prestadores"),
       (!tipoSel || ehFamTipo(tipoSel) || tipoSel==="Sócio") && subTitulo("Prestadores de serviços família"),
       (!tipoSel || ehFamTipo(tipoSel) || tipoSel==="Sócio") && tabela("p", visP, true, "Total prestadores e sócios", true),
       subTitulo("Sorelly + Família"),

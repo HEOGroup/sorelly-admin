@@ -6,7 +6,7 @@
 import { Ph } from "@/apps/montagem/components/chat/chat-ui";
 import { BlocoPainel, PADRAO_BLOCOS } from "@/apps/montagem/components/bloco-painel";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
-import { cartoesLancamento, conferidoDe, temComprovante, filtrarLancamentos, hojeIso, destinoSaldo, janelaPorChave, janelasDoForn, ajustaExcesso, mesAtual, mesLabel, mesMais, mesesComLanc, pagoJanela } from "@/apps/montagem/domain/pf";
+import { cartoesLancamento, conferidoDe, ehRepresentante, temComprovante, filtrarLancamentos, hojeIso, destinoSaldo, janelaPorChave, janelasDoForn, ajustaExcesso, mesAtual, mesLabel, mesMais, mesesComLanc, pagoJanela } from "@/apps/montagem/domain/pf";
 import { comprovantesDosRecebidos } from "@/apps/montagem/domain/comprovantes-receber";
 import { apagarArquivo, baixarArquivo, obterArquivo } from "@/apps/montagem/lib/arquivos";
 import { abrirAnexo, enviarAnexo, lerArquivo as lerAnexo } from "@/apps/montagem/lib/anexo";
@@ -348,11 +348,11 @@ function AbaPfLanc(){
 
   // uma linha por data de pagamento de cada fornecedor, as em aberto primeiro
   var linhas = [];
-  cart.grupos.forEach(function(g){ g.cards.forEach(function(cd){ linhas.push({id:cd.chave, g:g, cd:cd, tipo:g.f.tipoNeg || (g.f.tipo==="prestador" ? "Prestador" : "—"), forn:nomeJanela(g.f.nome, g.js, cd.j), pag:dbr(cd.limite), fecha:dbr(cd.fim),   // fornecedor com o período junto, igual ao Resumo e ao Direcionar (Marcus, 21/11/2026)
+  cart.grupos.forEach(function(g){ g.cards.forEach(function(cd){ linhas.push({id:cd.chave, g:g, cd:cd, tipo:g.f.tipoNeg || (ehRepresentante(g.f) ? "Representante" : g.f.tipo==="prestador" ? "Prestador" : "—"),   /* Representante separado do Prestador (Lucas, 02/12/2026) */ forn:nomeJanela(g.f.nome, g.js, cd.j), pag:dbr(cd.limite), fecha:dbr(cd.fim),   // fornecedor com o período junto, igual ao Resumo e ao Direcionar (Marcus, 21/11/2026)
     sit:cd.aberto<=0.005 ? "Quitado" : cd.dias<0 ? "Vencido" : "Aberto", conf:cd.aguardando>0 ? cd.aguardando+" a conferir" : "—", total:cd.total, pago:cd.pago, falta:cd.aberto,
     and:Math.round(cd.pct)+"%", pix:cd.lancs.length, aviso:avisosDe(cd).join(" · ") || "—"}); }); });
   // cada fornecedor fica JUNTO (Pontual: 1 a 10, 11 a 20, 21 ao fim, sempre em ordem de data); quem tem saldo em aberto vem primeiro (Marcus, 20/11/2026)
-  var ORDEM_TIPO = ["Banho", "Bruto", "Material gráfico", "Sistema", "Tintas", "Prestador"], rk = function(t){ var i = ORDEM_TIPO.indexOf(t); return i<0 ? 99 : i; };   // por tipo: banho, bruto e os outros em seguida (Marcus, 20/11/2026)
+  var ORDEM_TIPO = ["Banho", "Bruto", "Material gráfico", "Sistema", "Tintas", "Prestador", "Representante"], rk = function(t){ var i = ORDEM_TIPO.indexOf(t); return i<0 ? 99 : i; };   // por tipo: banho, bruto e os outros em seguida (Marcus, 20/11/2026)
   linhas.sort(function(a, b){ return rk(a.tipo)-rk(b.tipo) || String(a.forn).localeCompare(String(b.forn)) || String(a.cd.limite).localeCompare(String(b.cd.limite)); });
   var abertas = linhas.filter(function(x){ return x.cd.aberto>0.005; }).length;
   var corSit = function(l){ return l.sit==="Vencido" ? "text-destructive" : ""; };   // Aberto e Quitado na mesma cor; só Vencido em vermelho

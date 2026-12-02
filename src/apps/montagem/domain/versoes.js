@@ -3,6 +3,10 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.360", data:"2026-12-02", titulo:"Financeiro: tipo Representante nas listas de pagamento", itens:[
+  {tipo:"melhoria", area:"Financeiro › Conferência de pagamentos", txt:"Na tabela Pagamentos do mês, a coluna Tipo mostra Representante (antes Prestador) para quem é representante; elas vêm logo depois dos prestadores."},
+  {tipo:"melhoria", area:"Financeiro › Negociações e Resumo", txt:"Mesmo Tipo Representante na Negociação (com filtro próprio) e no Resumo geral, que continua somando as representantes no bloco da Sorelly."}
+ ]},
  {v:"0.21.359", data:"2026-12-02", titulo:"Cadastro do Financeiro: tipo Representantes", itens:[
   {tipo:"novo", area:"Financeiro › Contas › Cadastro", txt:"O Tipo tem agora Fornecedores, Prestadores de serviço e Representantes. Representante continua sendo pago como prestador (entra no Resumo e no Direcionar); só fica numa lista própria. A lista usa a tabela de planilha, com filtro em cada coluna."}
  ]},
