@@ -86,7 +86,7 @@ function FichaKit(p){
   var corSitK = k.pausadoEm ? "text-white" : (COR_SIT[k.status] || "");
   var et = p.etapa({k:k, l:l}), precond = k.status==="precond";
   var dia = tituloAba(String(l.data||"sem-data").slice(0, 10));
-  var nums = condNums(k), novas = condNovas(k), ev = eventosDoKit(s, k, sup);
+  var nums = condNums(k), novas = condNovas(k), ev = eventosDoKit(s, k, sup).filter(function(x){ return x[0]!=="Vendas"; });   // 02/12/2026: a linha Vendas (média antiga de 3 vendas) sai da ficha; as vendas e a média por acertos ficam só no bloco Vendas e valor do kit
   var vm = useVendasMensais(l.rep, l.repCod, k.codRev);   // últimos acertos (com data) e venda do app: fonte oficial do admin das representantes (só leitura)
   var calc = vm.estado==="ok" ? calculoMediaKit(vm.acertos, vm.vendaApp, s.cfg) : null;   // regra definitiva de 02/12/2026: média por ACERTOS, nunca por mês
   var par = function(rot, val, cor){ return e(FPar,{key:rot, rot:rot, val:val, cor:cor}); };
