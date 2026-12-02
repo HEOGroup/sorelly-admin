@@ -11,6 +11,8 @@ import { useLinkConferencia } from "@/apps/montagem/pages/pf/extrato";
 import { INPUT, MONO } from "@/apps/montagem/ui/input";
 import { Dinheiro } from "@/apps/montagem/components/padrao";
 import { e, useState } from "@/shared/react";
+import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
+import { CampoMini } from "@/apps/montagem/components/planilha-cheia";
 
 var BTN = "inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-muted/50 px-3 text-[13px] font-bold text-white hover:bg-white/15";
 var PRIM = "inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-linear-to-r from-[#C2410C] via-[#F97316] to-[#FED7AA] px-3 text-[13px] font-bold text-white hover:brightness-110";
@@ -184,7 +186,7 @@ function ModalEnvio(p){
 // ───────────────── tela ─────────────────
 function AbaPfMaq(){
   var c = usePf(), pf = c.pf, ed = c.edita;
-  var s1 = useState(mesAtual()), mes = s1[0], setMes = s1[1], s2 = useState(false), aberto = s2[0], setAberto = s2[1], s3 = useState(null), md = s3[0], setMd = s3[1], s4 = useState(null), nv = s4[0], setNv = s4[1];
+  var s1 = useState(mesAtual()), mes = s1[0], setMes = s1[1], s2 = useState(false), aberto = s2[0], setAberto = s2[1], s3 = useState(null), md = s3[0], setMd = s3[1], s4 = useState(null), nv = s4[0], setNv = s4[1], s5 = useState("mes"), verPass = s5[0];
   var hoje = mesAtual(), linhas = mqLinhas(pf, mes), cols = mqColunas(pf, mes);
   var totBruto = linhas.reduce(function(s, m){ return s+mqBruto(pf, m); }, 0);
   var totLiq = linhas.reduce(function(s, m){ return s+((pf.mqFech[m] && pf.mqFech[m].liquido)||0); }, 0);
@@ -199,7 +201,9 @@ function AbaPfMaq(){
   var pcMes = descMes>0 ? (baixMes+distTot)/descMes*100 : 0, fn = pf.fornecedores.find(function(x){ return x.id===pf.mqFornId; });
   var excesso = dist.reduce(function(s, d){ var j = janelaPorChave(pf, d.chave); return s+(j ? excedenteJanela(pf, d.chave, j.total) : 0); }, 0);
   // Lucas, 23/11/2026: cada passada diz se foi Automático (veio do Direcionar) ou Manual
-  var ps = mqPassadasDoMes(pf, mes).map(function(x){ return Object.assign({}, x, {rev:x.rev+(x.origemPix ? " · Automático" : " · Manual")}); }), todosMeses = mqMesesSel(pf, mes);
+  // 02/12/2026 (Lucas: "filtragem nessa tela também"): a tabela das passadas virou tabela de planilha (filtro e ordem no nome de cada coluna); Ver = do mês ou todas, para achar um valor sem trocar de mês
+  var listaPass = verPass==="todas" ? pf.mqPassadas.slice().sort(function(a, b){ return b.data.localeCompare(a.data); }) : mqPassadasDoMes(pf, mes);
+  var ps = listaPass.map(function(x){ return Object.assign({}, x, {rev:x.rev||"—", dataTxt:dbr(x.data), mesTxt:mesLabel(x.data.slice(0,7)+"-01"), origem:x.origemPix ? "Automático" : "Manual", band:x.band||"—", parc:x.parc||"—", maq:x.maq||"—"}); }), todosMeses = mqMesesSel(pf, mes);
   var fechar = function(){ setMd(null); };
 
   var trocaForn = function(v){
@@ -273,14 +277,10 @@ function AbaPfMaq(){
           return e("td",{key:cl, className:TD+" text-right "+MONO+alto(cl), style:{color:ok ? VERDE : VERM}}, fmtN(ok ? b : v-b)); }),
         e("td",{className:TD+" text-right "+MONO, style:{color:VERDE}}, fmtN(cols.reduce(function(s, cl){ return s+mqBaixado(pf, cl)+mqDistribuido(pf, cl); }, 0)))))));
 
-  var tabPass = e("div",{className:"overflow-x-auto"}, e("table",{className:"w-full border-collapse"},
-    e("thead",null, e("tr",null, th("Data"), th("Nome da revendedora"), th("Valor","text-right"), th("Bandeira"), th("Parcela"), th("Maquininha"), th(" "))),
-    e("tbody",null, ps.length ? ps.map(function(x){
-      return e("tr",{key:x.id, onClick:ed ? function(){ setMd({t:"passada", id:x.id}); } : undefined, className:"border-b border-border/60 "+(ed ? "cursor-pointer hover:bg-white/5" : "")},
-        e("td",{className:TD}, dbr(x.data)), e("td",{className:TD}, x.rev), e("td",{className:TD+" text-right "+MONO}, fmtN(x.valor)), e("td",{className:TD}, e(Chip,{cor:"blue"}, x.band)), e("td",{className:TD}, x.parc), e("td",{className:TD+" text-white/85"}, x.maq),
-        e("td",{className:TD+" text-right text-white/70"}, ed ? "editar ›" : "")); }).concat([
-      e("tr",{key:"tot", className:"border-t-2 border-[#3B82F6]/50 bg-black/25 font-bold"}, e("td",{className:TD}, "TOTAL DO MÊS"), e("td",{className:TD}), e("td",{className:TD+" text-right "+MONO}, fmtN(passMes)), e("td",{className:TD, colSpan:4}))])
-      : [e("tr",{key:"v"}, e("td",{className:"px-3 py-6 text-center text-[13.5px] text-white/80", colSpan:7}, "Nenhuma passada lançada em "+mesLabel(mes+"-01")+". Use “+ Lançar passada”."))])));
+  var colsPass = [{k:"dataTxt", t:"Data"}].concat(verPass==="todas" ? [{k:"mesTxt", t:"Mês"}] : [], [{k:"rev", t:"Revendedora"}, {k:"origem", t:"Origem"}, {k:"valor", t:"Valor", fmt:brl}, {k:"band", t:"Bandeira"}, {k:"parc", t:"Parcela"}, {k:"maq", t:"Maquininha"}]);
+  var rodapePass = function(ls){ var r = ["Total", String(ls.length)+" passadas"]; if(verPass==="todas") r.push(""); return r.concat(["", brl(ls.reduce(function(s, x){ return s+(Number(x.valor)||0); }, 0)), "", "", ""]); };
+  var tabPass = e(TabelaPlanilha,{cols:colsPass, linhas:ps, chave:"id", grade:true, semMao:true, centro:true, semContagem:true, semLimpar:true, totalRodape:rodapePass,
+    vazio:verPass==="todas" ? "Nenhuma passada lançada." : "Nenhuma passada lançada em "+mesLabel(mes+"-01")+". Use “+ Lançar passada”.", aoClicar:ed ? function(x){ setMd({t:"passada", id:x.id}); } : undefined});
 
   return e("div",{className:"flex flex-col gap-4"},
     e("div",{className:"flex flex-wrap items-start justify-between gap-3"},
@@ -309,7 +309,8 @@ function AbaPfMaq(){
 
     e(BlocoBarra,{cor:"azul", t:"Passadas do mês", sub:ps.length ? mesLabel(mes+"-01")+" · "+ps.length+" passada(s) · total de "+brl(passMes) : mesLabel(mes+"-01")+" · nenhuma passada lançada neste mês"},
       e("div",{className:"flex flex-col gap-2 p-3"},
-        e("div",{className:"flex flex-wrap justify-end gap-2"},
+        e("div",{className:"flex flex-wrap items-center justify-end gap-2"},
+          e(CampoMini,{valor:verPass, aoMudar:s5[1], rotulo:"Ver", ops:[["mes", "Passadas do mês"], ["todas", "Todas as passadas"]]}),
           e("button",{type:"button", onClick:function(){ setMd({t:"envio"}); }, className:BTN}, e(Ph,{n:"paper-plane-tilt", s:15}), "Enviar listagem"),
           ed && e("button",{type:"button", onClick:function(){ setMd({t:"passada", id:null}); }, className:PRIM}, e(Ph,{n:"plus", s:15}), "Lançar passada")),
         tabPass)),

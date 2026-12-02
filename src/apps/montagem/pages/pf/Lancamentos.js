@@ -135,12 +135,13 @@ function repartirPix(pf, chave){
   });
   return {partes:partes, sobra:sobra, resta:resta};
 }
+// ORIGEM (Lucas, 23/11/2026): só Automático (veio do Direcionar ou do próprio sistema) ou Manual
+function origemDe(l){ return (l.origemPix || l.auto) ? "Automático" : "Manual"; }
+function sitDe(l){ return l.retirado ? "Confirmação retirada" : conferidoDe(l) ? "Conferido"+(l.conferidoEm ? " "+dbr(l.conferidoEm) : "") : temComprovante(l) ? "Pago · aguardando conferência" : l.aguardaComp ? "Confirmado · sem comprovante" : "Falta o comprovante"; }
 function ListaPagamentos(p){
   var cd = p.cd, c = p.c, res = filtrarLancamentos(cd.lancs, {}), pf = c.pf, minha = repartirPix(pf, cd.chave), cacheOrig = {};
-  // ORIGEM (Lucas, 23/11/2026): só Automático (veio do Direcionar ou do próprio sistema) ou Manual
-  var origemDe = function(l){ return (l.origemPix || l.auto) ? "Automático" : "Manual"; };
   var base = function(l){ return {l:l, data:dbr(l.data), rev:l.revendedora||"—", conta:l.conta||"—", chave:l.chavePix||"—", por:l.pagoPor||"---", origem:origemDe(l),
-    sit:l.retirado ? "Confirmação retirada" : conferidoDe(l) ? "Conferido"+(l.conferidoEm ? " "+dbr(l.conferidoEm) : "") : temComprovante(l) ? "Pago · aguardando conferência" : l.aguardaComp ? "Confirmado · sem comprovante" : "Falta o comprovante", comp:l.arqKey || l.arqId || l.arqNome || l.aguardaComp ? "com" : "sem"}; };
+    sit:sitDe(l), comp:l.arqKey || l.arqId || l.arqNome || l.aguardaComp ? "com" : "sem"}; };
   // "nome · R$ 1.000,00 · 1/2": o Pix inteiro junto do nome e a parte no fim; a coluna Valor traz só o que fecha esta data
   var nomeParte = function(l, k, n){ return (l.revendedora||"—")+(n>=2 ? " · "+brl(l.valor)+" · "+k+"/"+n : ""); };
   var linhas = [];
@@ -177,6 +178,22 @@ function ListaPagamentos(p){
     {k:"acoes", t:"", render:function(v, l){ return l.parte ? null : l.l ? e(AcoesLanc,{c:c, l:l.l}) : (l.acao || null); }}];   // a parte "2/2" não tem Editar: edita-se o Pix na linha "1/2"
   var rodape = function(ls){ return ["Total", String(new Set(ls.filter(function(x){ return x.l && !x.l.auto; }).map(function(x){ return x.l.id; })).size)+" Pix", "", "", "", "", "", cd.aguardando>0 ? cd.aguardando+" a conferir" : "", brl(ls.filter(function(x){ return !x.info; }).reduce(function(t, x){ return t+Number(x.valor||0); }, 0)), ""]; };
   return e(TabelaPlanilha,{cols:cols, linhas:linhas, chave:"id", grade:true, semMao:true, centro:true, semContagem:true, semLimpar:true, totalRodape:rodape, vazio:"Nenhum pagamento lançado nesta data."});
+}
+
+// ───────────── todos os Pix do mês numa tabela só (Lucas, 02/12/2026: "filtrar tudo sem precisar ir em cada conta"; ex.: filtrar R$ 650,00 em todos os fornecedores) ─────────────
+// Um Pix por linha, com o fornecedor e a data de pagamento; o filtro da coluna Valor (ou de qualquer outra) acha o Pix sem abrir cada data. Clicar abre a data embaixo.
+function ListaTodosPix(p){
+  var c = p.c, linhas = [];
+  p.linhasData.forEach(function(x){ filtrarLancamentos(x.cd.lancs, {}).lista.forEach(function(l){ if(l.auto) return;   // só Pix lançado (as linhas automáticas de crédito/saldo ficam na data)
+    linhas.push({id:"x"+l.id, l:l, chaveData:x.id, tipo:x.tipo, forn:x.forn, pag:x.pag, data:dbr(l.data), rev:l.revendedora||"—", conta:l.conta||"—", chave:l.chavePix||"—", por:l.pagoPor||"---", origem:origemDe(l), sit:sitDe(l), valor:Number(l.valor)||0}); }); });
+  linhas.sort(function(a, b){ return String(b.l.data||"").localeCompare(String(a.l.data||"")) || b.l.id-a.l.id; });   // mais novos em cima
+  var cols = [{k:"data", t:"Data"}, {k:"tipo", t:"Tipo"}, {k:"forn", t:"Fornecedor"}, {k:"pag", t:"Pagamento"}, {k:"rev", t:"Revendedora"}, {k:"conta", t:"Conta"}, {k:"chave", t:"Chave Pix"}, {k:"por", t:"Pago por"}, {k:"origem", t:"Origem"},
+    {k:"comp", t:"Comprovante", render:function(v, l){ return comprovanteEl(c, l.l); }},
+    {k:"sit", t:"Situação", cor:function(l){ return conferidoDe(l.l) ? "text-success" : "text-warning"; }},
+    {k:"valor", t:"Valor", fmt:brl, cor:function(l){ return l.valor<0 ? "text-destructive" : "text-success"; }},
+    {k:"acoes", t:"", render:function(v, l){ return e(AcoesLanc,{c:c, l:l.l}); }}];
+  var rodape = function(ls){ return ["Total", "", "", "", String(ls.length)+" Pix", "", "", "", "", "", "", brl(ls.reduce(function(t, x){ return t+x.valor; }, 0)), ""]; };
+  return e(TabelaPlanilha,{cols:cols, linhas:linhas, chave:"id", grade:true, semMao:true, centro:true, semContagem:true, semLimpar:true, totalRodape:rodape, vazio:"Nenhum Pix lançado neste mês.", aoClicar:p.aoClicar, linhaCls:p.linhaCls});
 }
 
 // ───────────── avisos da data: saldo que passou para outra data, que veio de outra, pago a mais, desconto da maquininha ─────────────
@@ -310,7 +327,7 @@ function Consolidado(p){
 var COMP_TENTADOS = {};   // id do Pix → já tentou subir o comprovante nesta sessão
 function AbaPfLanc(){
   var c = usePf(), pf = c.pf, mm = useMesLanc(), mes = mm[0], setMes = mm[1];
-  var ssel = useState(""), sel = ssel[0], setSel = ssel[1];
+  var ssel = useState(""), sel = ssel[0], setSel = ssel[1], sVer = useState("data"), ver = sVer[0];
   var sl = useState(null), modalLanc = sl[0], setModalLanc = sl[1], ss = useState(null), modalAcerto = ss[0], setModalAcerto = ss[1];
   var cart = cartoesLancamento(pf, mes), meses = mesesComLanc(pf, mes);
   var sEsc = useState(false), esc = sEsc[0];
@@ -382,8 +399,11 @@ function AbaPfLanc(){
         e(TabelaPlanilha,{cols:colsResumo, linhas:linhasResumo, chave:"id", grade:true, semMao:true, centro:true, semContagem:true, semLimpar:true, filtroInicial:filtroTopo, totalRodape:rodapeAno, vazio:"Nada neste filtro."}))),
     [
       e(BlocoPainel,{key:"lista", titulo:"Pagamentos do mês", compacto:true, cls:COMPACTA, acao:e("span",{className:"inline-flex items-center gap-2"}, e(CampoMini,{valor:mes, aoMudar:setMes, rotulo:"Mês", ops:meses.map(function(m){ return [m, mesLabel(m+"-01")]; })}),
+          e(CampoMini,{valor:ver, aoMudar:sVer[1], rotulo:"Ver", ops:[["data", "Por data de pagamento"], ["pix", "Todos os Pix do mês"]]}),   // todos os Pix numa tabela só para filtrar por valor (Lucas, 02/12/2026)
           c.edita && e(BotaoMini,{principal:true, title:"Lançar um Pix: escolhe o fornecedor e a data de pagamento", onClick:function(){ lancarFaixa(); }}, "+ Lançar pagamento"))},   // Lançar voltou (Lucas, 23/11/2026)   // o mês fica no canto esquerdo da barra do bloco, em cima da coluna Tipo (Marcus, 21/11/2026)
-        !cart.grupos.length ? e("p",{className:"px-3 py-2 text-center text-[11px]"}, "Nenhum pagamento sem NF (Pix) em "+mesLabel(mes+"-01")+".") : e(TabelaPlanilha,{cols:cols, linhas:linhas, chave:"id", grade:true, semMao:true, centro:true, semContagem:true, semLimpar:true, totalRodape:rodape, vazio:"Nenhum pagamento.",
+        !cart.grupos.length ? e("p",{className:"px-3 py-2 text-center text-[11px]"}, "Nenhum pagamento sem NF (Pix) em "+mesLabel(mes+"-01")+".") : ver==="pix" ? e(ListaTodosPix,{c:c, linhasData:linhas,
+          aoClicar:function(l){ setSel(l.chaveData); setTimeout(function(){ var el = document.getElementById("pag-detalhe"); if(el && el.scrollIntoView) el.scrollIntoView({behavior:"smooth", block:"nearest"}); }, 60); },
+          linhaCls:function(l){ return l.chaveData===sel ? "!bg-[#26385c]" : ""; }}) : e(TabelaPlanilha,{cols:cols, linhas:linhas, chave:"id", grade:true, semMao:true, centro:true, semContagem:true, semLimpar:true, totalRodape:rodape, vazio:"Nenhum pagamento.",
           aoClicar:function(l){ setSel(l.id); setTimeout(function(){ var el = document.getElementById("pag-detalhe"); if(el && el.scrollIntoView) el.scrollIntoView({behavior:"smooth", block:"nearest"}); }, 60); },
           linhaCls:function(l){ return l.id===sel ? "!bg-[#26385c]" : ""; }})),
       e("div",{id:"pag-detalhe", key:"detalhe"},

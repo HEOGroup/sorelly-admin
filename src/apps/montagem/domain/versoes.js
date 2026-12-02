@@ -3,6 +3,10 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.370", data:"2026-12-02", titulo:"Pagamentos a fornecedores: filtro em todos os Pix do mês e nas passadas da Maquininha", itens:[
+  {tipo:"melhoria", area:"Financeiro › Pagamentos a fornecedores › Lançamento", txt:"No bloco Pagamentos do mês, o seletor Ver tem \"Todos os Pix do mês\": um Pix por linha, de todos os fornecedores, prestadores e representantes, com o fornecedor e a data de pagamento. O filtro de qualquer coluna (ex.: Valor R$ 650,00) acha o Pix sem abrir cada conta. Clicar na linha abre a data embaixo."},
+  {tipo:"melhoria", area:"Financeiro › Pagamentos a fornecedores › Maquininha Banho", txt:"A tabela das passadas virou tabela de planilha: filtro e ordem no nome de cada coluna (Data, Revendedora, Origem, Valor, Bandeira, Parcela, Maquininha). O seletor Ver troca entre as passadas do mês e todas as passadas (com a coluna Mês). Clicar na linha abre a passada para editar."}
+ ]},
  {v:"0.21.369", data:"2026-12-02", titulo:"Link de pagamento: mesmo valor para outra cliente não é 2ª tentativa", itens:[
   {tipo:"correção", area:"Link de pagamento › Solicitações", txt:"A Samira pediu dois links de R$ 168,00 em 3x para clientes diferentes, e o segundo apareceu como 2ª tentativa da mesma compra (o primeiro sumia da lista). Agora um link do mesmo valor no mesmo dia só é nova tentativa se o anterior terminou sem pagar (negado, bloqueado, expirado, cancelado). Se o anterior ainda está aberto, vira outra compra. O limite de 3 tentativas por dia passa a contar por compra (Leonardo)."}
  ]},
