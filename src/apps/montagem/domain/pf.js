@@ -43,6 +43,9 @@ var PT_FORN = 2;   // a Point funciona como conta corrente (tela própria)
 var PREST_CATS = ["Segurança","Valor extra","Consultoria / assessoria","Serviço pontual","Outros"];
 var VINCULOS = [["funcionario","Funcionário(a)"],["socio","Sócio / família"],["dentro","Prestador dentro da empresa"],["externo","Externo"]];
 function ehPrestador(f){ return !!f && (f.tipo==="prestador" || /^Prestador/.test(f.cat||"")); }
+// REPRESENTANTE (Lucas, 02/12/2026): terceiro tipo do Cadastro. Continua sendo prestador (tipo "prestador", entra em tudo que soma prestadores); a categoria "Representante" separa na tela.
+var REP_CAT = "Representante";
+function ehRepresentante(f){ return ehPrestador(f) && f.cat===REP_CAT; }
 var FORN_CATS = ["Fornecedor de peças","Galvânica / banho","Gráfica","Maquininha / cartão","Tecnologia / sistema","Outros"];
 var CAMPOS_BUSCA = [["","Tudo","Buscar nome, conta ou valor"],["n","Nome","Buscar pelo nome da revendedora"],["c","Conta","Buscar pela conta"],["v","Valor","Buscar pelo valor — ex.: 1.914,00"]];
 
@@ -1692,7 +1695,7 @@ function tokenPedidos(pf, fid, ids, por, boleto, sugerido){
 
 export {
   conferidoDe, temComprovante, TEM_ATU_PF, fornDoDestino, contaDoDestino, janelaMaisAntigaAberta,
-  FORMAS, NF_LABEL, MESES, PERIODICIDADES, F_TIPO, F_PER, F_SIT, FILTRO_PADRAO, LIMIAR_MES, LIMIAR_JANELA, DIAS_ALERTA_PROXIMO, MQ_MAQUINAS, PT_FORN, FORN_CATS, PREST_CATS, VINCULOS, ehPrestador, pfMigrar, semearCharmeLinda, pendentesPrestadores, CAMPOS_BUSCA,
+  FORMAS, NF_LABEL, MESES, PERIODICIDADES, F_TIPO, F_PER, F_SIT, FILTRO_PADRAO, LIMIAR_MES, LIMIAR_JANELA, DIAS_ALERTA_PROXIMO, MQ_MAQUINAS, PT_FORN, FORN_CATS, PREST_CATS, VINCULOS, ehPrestador, ehRepresentante, REP_CAT, pfMigrar, semearCharmeLinda, pendentesPrestadores, CAMPOS_BUSCA,
   brl, nbr, dbr, dias, prazoTxt, ultDia, diaISO, addDias, addMeses, dataValida, mesLabel, mesCurto, mesAtual, mesMais, hojeIso, semanaAtual, invalidar,
   pfVazio, pfInicial, pfDeDados, forn, eSem, cicloDe, cicloLabel, cicloCor, blocosDoMes, temOverride, distribuir, chipClasse,
   calcJanelasDoForn, janelasDoForn, lancDaJanela, pagoPix, pagoJanela, janelaPorChave, sincronizarJanela, sincronizarForn, sincronizarTudo, semearLancamentos, statusJanela,

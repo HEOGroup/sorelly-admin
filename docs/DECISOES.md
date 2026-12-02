@@ -3,6 +3,11 @@
 Uma linha por decisão, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema é como é e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisão nova entra aqui no mesmo dia. O que virou regra de tela também está em `design/PADRAO-VISUAL.md`; regras de negócio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 02/12/2026 — Cadastro do Financeiro: tipo Representantes (0.21.359)
+- Pedido do Lucas: as representantes que recebem comissão por Pix das revendedoras (Mayara, Thalita Torazzi, Veridiana da Rosa, Nagela Hess, Marciane, Jessica Tobias) saem de Prestadores de serviço e vão para um terceiro tipo, Representantes.
+- No código, representante = prestador com a categoria "Representante" (`ehRepresentante` em `domain/pf.js`): continua em tudo que soma prestadores.
+- Dados (Lucas, 02/12): totais de 03/12 atualizados pela lista do Pix (Mayara R$ 2.863,62, Thalita R$ 3.153,68 com crédito de −R$ 315,36 da comissão de 21/11, Veridiana R$ 5.138,06, Marciane R$ 1.496,44, Jessica R$ 1.005,00; Nagela ficou em R$ 898,30). Maria Eduarda Martins Pawelski ajustada de R$ 635,60 para R$ 611,60 e direcionada para a Mayara.
+
 ## 02/12/2026 — Kits já gravados passam para a regra de 4 acertos (0.21.358)
 Marcus (02/12): "Atualizar os 27". Levantamento só de leitura antes da ordem (porta 3000, base de acertos já completa desde 01/12/2025): 134 kits de acerto não montados com listagem de hoje em diante; 118 com valor automático antigo e sem ajuste manual; 27 mudam (20 sobem, 7 descem, saldo +R$ 25.000,00); 1 com média acima do limite de análise fica igual. Lista com nomes nas notas das sessões (fora do Git). Feito pelo próprio sistema: `KIT_COND_NUMS` (reducer) com `fazRecalc` para kit `defAuto` sem `manual`, com valor, ainda não montado e base antiga (`cond.mediaRegra !== 4`); o valor anterior fica em `cond.valorAntes` e a hora em `cond.recalc4Em`; o Andamento mostra "antes R$ …". Disparo: `lib/condicionais-kits.js` (mesma busca da base da média). Roda uma vez por kit (depois `mediaRegra = 4`). Teste: `scripts/testar-media-kit.mjs` (31 casos).
 
