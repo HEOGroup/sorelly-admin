@@ -14,7 +14,7 @@ import { BIPADORAS, DIRETORIA, KITNOVO, SUPERVISORA, montadorValido, nomeDe, pap
 import { capacidadeListagem, dataPagamento, ehAtencao, kitsNaListagem, listagemCheia, motivoNaoMonta, nomeMes, resumoBipadora, resumoMontadora, soEncomendas } from "@/apps/montagem/domain/regras";
 import { kit } from "@/apps/montagem/domain/seed";
 import { SEM_KIT } from "@/apps/montagem/domain/status";
-import { media3, sugerido } from "@/apps/montagem/domain/vendas";
+import { calculoMediaKit, sugerido } from "@/apps/montagem/domain/vendas";
 import { destinosDe } from "@/apps/montagem/domain/avisos";
 import { acaoDoKitExcluido, kitDaRevNoDia, listagensDoDia, passouPrazo, prazoDaListagem, tituloDoDia } from "@/apps/montagem/domain/listagem-regras";
 import { condsDaDevmaster, internoDeAgendada, parseObs, agendadoDe, situacaoDoRegistro, remarcacoesDoCiclo, motivoNaoMarcar, isoDe as isoDeRI, primeiroMarcado, remarcacaoLivre, cicloDe } from "@/apps/montagem/domain/revendedoras-internas";
@@ -567,7 +567,7 @@ function reducer(s, a){
     case "DEFINIR_VALOR": {
       k = kitDe(s, a.id); if(!k || !(a.valor>0)) return s;
       if(["semvalor","pendente"].indexOf(k.status)<0) return com(s, {}, "O valor s\u00f3 pode ser alterado antes da montagem", "alerta");
-      var sug = sugerido(k.vendas, s.cfg);
+      var sug = a.sug>0 ? a.sug : sugerido(k.vendas, s.cfg);   // a.sug (02/12/2026): o valor da tabela pela m\u00e9dia da ficha; igual a ele = n\u00e3o \u00e9 manual
       // m\u00e9dia de vendas acima do limite: obrigat\u00f3rio mandar a an\u00e1lise de vendas (prints) pro relat\u00f3rio
       var obrigaAnalise = a.media>s.cfg.limiteAnaliseVendas;
       return com(s, {kits: mapKit(s, a.id, function(x){ return {valor:a.valor, manual:a.valor!==sug,
@@ -867,23 +867,29 @@ function reducer(s, a){
       var tardeC = limC ? todasC.filter(function(c){ return c.previsao && String(c.previsao).slice(0, 10) > limC; }) : [], cedoC = todasC.filter(function(c){ return tardeC.indexOf(c)<0; });
       var tardeNums = tardeC.map(function(c){ return c.numero; });
       var fazCond = !cdC.condBuscaEm && kCn.status!=="precond", fazRegra = !!cdC.condBuscaEm && cdC.condRegra!==2 && a.conds!==undefined;
-      var fazValor = !cdC.valorBuscaEm && a.vendas!==undefined && a.vendas!==null;
-      if(!fazCond && !fazRegra && !fazValor) return s;
+      var temMedia = a.media!==undefined && a.media!==null;
+      var fazValor = !cdC.valorBuscaEm && temMedia;
+      var fazBase = !!cdC.valorBuscaEm && cdC.mediaRegra!==4 && temMedia && kCn.status==="semvalor";   // kit sem valor com a base antiga (3 vendas): renova só a base
+      if(!fazCond && !fazRegra && !fazValor && !fazBase) return s;
       var kitC = Object.assign({}, kCn), condC = Object.assign({}, cdC);
-      // 16/11/2026: o valor automático do kit (média das 3 últimas vendas pela tabela de kit, igual ao Atendimento Sorelly; ver docs/DECISOES.md)
-      if(fazValor){
-        condC.valorBuscaEm = agora;
-        var vsC = (a.vendas||[]).map(Number).filter(function(x){ return x>0; }).slice(0, 3);
-        if(vsC.length){
-          kitC.vendas = vsC;
-          if((kCn.tipoKit==="acerto_kit" || kCn.tipoKit==="acerto_kit_exp") && (kCn.valor===null || kCn.valor===undefined) && (s.cfg||{}).valorAutomatico!==false){
-            var mC = media3(vsC); condC.mediaAuto = Math.round(mC*100)/100;
-            if(!(mC > s.cfg.limiteAnaliseVendas)){
-              kitC.valor = sugerido(vsC, s.cfg); kitC.manual = false; kitC.defPor = SUPERVISORA.id; kitC.defEm = agora; kitC.defAuto = true;
+      // 02/12/2026 (Marcus: "o cálculo automático do valor do kit deve seguir a mesma regra da ficha"): a MESMA conta da Ficha da revendedora (calculoMediaKit),
+      // com a MESMA base (rota /api/media-kit): últimos 4 acertos, venda do app de R$ 500,00 ou mais como o ciclo mais recente (sem repetir acerto fechado), tabela de kit.
+      // Vale só para kit ainda sem busca de valor: valor já confirmado, automático antigo ou manual NÃO muda. Antes (16/11/2026): média das 3 últimas vendas.
+      if(fazValor || fazBase){
+        var calcC = calculoMediaKit(a.media.acertos, a.media.vendaApp, s.cfg, a.media.info);
+        if(fazValor) condC.valorBuscaEm = agora;
+        condC.mediaRegra = 4; condC.mediaN = calcC.n; condC.mediaApp = calcC.app.usado; condC.histIncompleto = calcC.histIncompleto || undefined;
+        if(calcC.n){
+          kitC.vendas = calcC.valores; condC.mediaAuto = Math.round(calcC.media*100)/100;
+          // histórico incompleto com menos de 4 acertos: a média pode estar errada; fica para a supervisão
+          if(fazValor && !calcC.histIncompleto && (kCn.tipoKit==="acerto_kit" || kCn.tipoKit==="acerto_kit_exp") && (kCn.valor===null || kCn.valor===undefined) && (s.cfg||{}).valorAutomatico!==false){
+            if(!(calcC.media > s.cfg.limiteAnaliseVendas)){
+              kitC.valor = calcC.sugerido; kitC.manual = false; kitC.defPor = SUPERVISORA.id; kitC.defEm = agora; kitC.defAuto = true;
               if(kitC.status==="semvalor") kitC.status = "pendente";
             }
           }
         }
+        kitC.cond = condC;
       }
       if(fazCond){
         var jaC = condNums(kCn), prevC = Object.assign({}, cdC.prev), numsC = jaC.slice();

@@ -13,7 +13,7 @@ function KitValor(p){
   var ed = useState(false), editando = ed[0], setEd = ed[1];
   var vl = useState(k.valor||padrao), val = vl[0], setVal = vl[1];
   var editavel = !p.ro && (semValor || k.status==="pendente");
-  var salvar = function(){ if(val>0){ d({type:"DEFINIR_VALOR", id:k.id, valor:val}); } setEd(false); };
+  var salvar = function(){ if(val>0){ d({type:"DEFINIR_VALOR", id:k.id, valor:val, sug:p.sugestao>0 ? p.sugestao : undefined}); } setEd(false); };
   if(editando) return e("div",{className:"flex items-center justify-center gap-1"},
     e("input",{inputMode:"numeric", autoFocus:true, value:brl(val), "aria-label":"Valor do kit",
       className:INPUT+" h-8! w-[6.5rem] px-2! text-center text-sm! "+MONO,

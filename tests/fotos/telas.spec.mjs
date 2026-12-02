@@ -7,7 +7,9 @@ import { expect, test } from "@playwright/test";
 var TELAS = [
   ["visao-geral", "Visão geral (modelo do padrão)"],
   ["previsao-de-faturamento", "Faturamento (referência do Financeiro)"],
-  ["contas-a-pagar", "Contas a pagar (segunda referência do Financeiro)"],
+  // 02/12/2026: o quarto item escolhe filtros antes da foto. No CI, "Empresa + A pagar" deixava a tabela vazia ("Nenhuma conta neste filtro"), e foto vazia não protege nada.
+  // "Junto + Todas" mostra as contas de exemplo do próprio CI (sem servidor de dados: nada real e nada gravado), em aberto e pagas, com a data fixa abaixo.
+  ["contas-a-pagar", "Contas a pagar (segunda referência do Financeiro)", null, { "Contas": "junto", "Situação": "todas" }],
   // Só a aba "Padrão visual" (as peças ao vivo). A outra aba mostra o texto inteiro dos documentos (PADRAO-VISUAL.md e PROMPT-MESTRE.md):
   // a foto mudaria a cada frase editada e o CI ficaria vermelho sem tela errada. O terceiro item é o botão a clicar antes da foto.
 ];
@@ -37,6 +39,8 @@ test.describe("Fotos de referência do padrão visual", function(){
       // servidor com login e sem conta das fotos: não tira foto da tela de entrada (seria uma referência errada)
       if(await page.getByText("Entre com o seu usuário").count()) test.skip(true, "Servidor com login: informe FOTOS_EMAIL e FOTOS_SENHA no .env.local para tirar as fotos no PC.");
       if(t[2]) await page.locator("main button", { hasText: t[2] }).click();   // abre a aba certa da tela
+      for(var rot of Object.keys(t[3] || {})){ var campo = page.locator("main select[aria-label='" + rot + "']").first(); if(await campo.count()) await campo.selectOption(t[3][rot]); }   // filtros da foto (só os que existem na tela)
+      if(t[0] === "contas-a-pagar") await expect(page.getByText("Nenhuma conta neste filtro")).toHaveCount(0);   // referência vazia não vale: falha com a causa escrita
       await page.waitForTimeout(3000);   // os números correm de zero até o valor (lib/contagem-tela.js); espera terminar
       // avisos do SorellyChat (cartões no canto) cobrem a tela: fecha todos antes da foto
       for(var i = 0; i < 5 && await page.getByText("Fechar todas").count(); i++){ await page.getByText("Fechar todas").first().click(); await page.waitForTimeout(300); }

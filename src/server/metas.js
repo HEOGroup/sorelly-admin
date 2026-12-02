@@ -16,7 +16,7 @@ const G = globalThis;
 const soma = (l) => Math.round(l.reduce((s, x) => s + x.v, 0) * 100) / 100;
 
 async function vendasPorCliente() {
-  const r = await consulta(`select cliente, to_char(coalesce(faturada, emissao), 'YYYY-MM-DD') as dia, vendedor, (venda_dm - (brinde + troca + indicacao + premiacao + outros)) as liquida, brinde from sorelly.venda_composicao`);
+  const r = await consulta(`select cliente, to_char(coalesce(faturada, emissao), 'YYYY-MM-DD') as dia, vendedor, (venda_dm - (brinde + troca + indicacao + premiacao + outros)) as liquida, brinde from sorelly.venda_composicao where coalesce(faturada, emissao) >= '2026-01-01'`);   // 02/12/2026: a base passou a começar em 01/12/2025; as metas continuam só com 2026, como foram calculadas
   const por = new Map();
   r.rows.forEach((x) => { const l = por.get(x.cliente) || por.set(x.cliente, []).get(x.cliente); l.push({ data: x.dia, valor: Number(x.liquida), brinde: Number(x.brinde), vendedor: x.vendedor }); });
   return por;

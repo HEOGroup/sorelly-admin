@@ -38,7 +38,7 @@ var COR_SIT = {bipado:"text-success", retirado:"text-success", supervisao:"text-
 // botão pequeno de contorno branco, sem fundo cinza; o principal leva o azul do bloco (o mesmo da tela Condicionais)
 var BTN = "inline-flex h-[18px] min-w-16 items-center justify-center gap-1 whitespace-nowrap rounded border px-2 text-[10px] font-semibold text-white hover:bg-white/10 disabled:opacity-40 ";   // botão de 18 px, padrão compacto de 25/11/2026
 function Bt(p){
-  return e("button",{type:"button", onClick:p.onClick, disabled:p.off, title:p.titulo, "aria-label":p.rotulo, className:(p.estreito ? BTN.replace("min-w-16", "w-[18px] min-w-0").replace("px-2.5", "px-0") : BTN)+(p.principal ? "border-white bg-[var(--bloco-titulo)] hover:brightness-125" : "border-white/60 bg-transparent")}, p.children);
+  return e("button",{type:"button", onClick:p.onClick, disabled:p.off, title:p.titulo, "aria-label":p.rotulo, className:(p.estreito ? BTN.replace("min-w-16", "w-[18px] min-w-0").replace("px-2.5", "px-0") : p.mini ? BTN.replace("min-w-16", "min-w-12").replace("px-2", "px-1.5") : BTN)+(p.principal ? "border-white bg-[var(--bloco-titulo)] hover:brightness-125" : "border-white/60 bg-transparent")}, p.children);
 }
 var vazio = e("span",null,"—");
 var POS_LISTA = 0;   // rolagem da tabela, guardada fora do componente: sobrevive a abrir e fechar a tela da montagem
@@ -88,7 +88,7 @@ function FichaKit(p){
   var dia = tituloAba(String(l.data||"sem-data").slice(0, 10));
   var nums = condNums(k), novas = condNovas(k), ev = eventosDoKit(s, k, sup).filter(function(x){ return x[0]!=="Vendas"; });   // 02/12/2026: a linha Vendas (média antiga de 3 vendas) sai da ficha; as vendas e a média por acertos ficam só no bloco Vendas e valor do kit
   var vm = useVendasMensais(l.rep, l.repCod, k.codRev);   // últimos acertos (com data) e venda do app: fonte oficial do admin das representantes (só leitura)
-  var calc = vm.estado==="ok" ? calculoMediaKit(vm.acertos, vm.vendaApp, s.cfg) : null;   // regra definitiva de 02/12/2026: média por ACERTOS, nunca por mês
+  var calc = vm.estado==="ok" ? calculoMediaKit(vm.acertos, vm.vendaApp, s.cfg, vm.info) : null;   // regra definitiva de 02/12/2026: média por ACERTOS, nunca por mês; a mesma conta do valor automático do kit
   var par = function(rot, val, cor){ return e(FPar,{key:rot, rot:rot, val:val, cor:cor}); };
   var irCond = function(){ var alvo = document.getElementById("cond-"+k.id); if(alvo) alvo.scrollIntoView({block:"center"}); };
   // PRÓXIMA AÇÃO (Marcus, 02/12/2026): a 1ª etapa depois da solicitação é Condicionais confirmadas; só depois vem a montagem. Continuar montagem só abre a tela de preferências do MESMO kit (nada é marcado como montado pela navegação).
@@ -110,9 +110,10 @@ function FichaKit(p){
   var vendasBloco = sup && !semKit && e(FBloco,{t:"Vendas e valor do kit", cresce:true},
     vm.estado==="carregando" && e("div",{className:F_LIN}, "Carregando vendas…"),
     calc && calc.novo && par("Acertos", "Nenhum acerto: kit novo"),
+    calc && calc.histIncompleto && par("Histórico", "Incompleto: a base ainda não cobre 12 meses", "text-warning"),
     calc && calc.acertos.map(function(x, i){ return par(ORD[i]+" · "+dBr(x.d), BK(x.v)+(x.usado ? "" : " · fora da média"), x.usado ? "" : "text-white/60"); }).reverse(),
-    calc && par("Venda no aplicativo", calc.app.valor!==null ? BK(calc.app.valor)+(calc.app.usado ? " · na média" : calc.app.valor>=minApp ? " · fora da média (sem acertos)" : " · fora da média (abaixo de "+BK(minApp)+")") : "Sem informação", calc.app.usado ? "" : "text-white/60"),
-    calc && par("Média calculada", calc.media!==null ? BK(calc.media)+" ("+calc.n+(calc.n===1 ? " registro)" : " registros)") : "Kit novo: sem acertos", calc.media===null ? "text-warning" : ""),
+    calc && par("Venda no aplicativo", calc.app.valor!==null ? BK(calc.app.valor)+(calc.app.usado ? " · na média" : calc.app.motivo==="ja-fechado" ? " · fora da média (já está no último acerto)" : calc.app.motivo==="sem-acertos" ? " · fora da média (sem acertos)" : " · fora da média (abaixo de "+BK(minApp)+")") : "Sem informação", calc.app.usado ? "" : "text-white/60"),
+    calc && par("Média calculada", calc.media!==null ? BK(calc.media)+" ("+calc.n+(calc.n===1 ? " registro)" : " registros)") : calc.histIncompleto ? "Sem acertos na base: histórico incompleto" : "Kit novo: sem acertos", calc.media===null ? "text-warning" : ""),
     vm.estado==="sem-dados" && e("div",{className:F_LIN+" text-warning"}, "Acertos indisponíveis: sem informação."),
     vm.estado==="sem-dados" && (k.vendas || []).length>0 && par("Últimas vendas do kit", (k.vendas || []).map(function(v){ return BK(v); }).join(" · ")),
     par("Valor do kit", e(KitValor,{k:k, ro:false, sugestao:calc && calc.sugerido>0 ? calc.sugerido : null, key:k.id+":"+k.valor+":"+k.status})));   // um valor só: o definido; sem definição, o da tabela de kit pela média dos acertos (nada é gravado sozinho)
@@ -210,7 +211,7 @@ function FilaPlanilha(p){
   // coluna "Fazer" do layout anterior (botões pequenos); a ficha usa etapaDe para o botão do topo
   var celFazer = function(l){
     var k = l.k, st = k.status, grande = soEncomendas(k, s.cfg), proibido = euMont && grande && !ehEncomendas(s, s.usuario);
-    var botao = function(txt, off, titulo, principal, fn){ return e("div",{onClick:parar}, e(Bt,{principal:principal, off:off, titulo:titulo, onClick:fn}, txt)); };
+    var botao = function(txt, off, titulo, principal, fn){ return e("div",{className:"flex items-center justify-center", onClick:parar}, e(Bt,{mini:true, principal:principal, off:off, titulo:titulo, onClick:fn}, txt)); };   // 02/12/2026: botão mais estreito e no meio da linha
     var texto = function(t){ return e("span",{className:"whitespace-nowrap"}, t); };
     var abrirFicha = function(){ setFichaId(k.id); };
     if(st==="pendente" || st==="ajuste"){
@@ -270,8 +271,9 @@ function FilaPlanilha(p){
     return k.montId ? nomeDe(k.montId) : vazio;
   };
   var cols = [
-    {k:"hora", t:"Horário", render:function(v){ return e("span",{className:MONO+" whitespace-nowrap", title:"Horário que a representante cadastrou na agenda para esta revendedora"}, v); }},   // 02/12/2026: o horário exato do cadastro (k.horaAtend, HH:MM), sem estimativa; sem cadastro = —
-    {k:"nome", t:"Nome", render:function(v, l){ return celNome(l); }},
+    // 02/12/2026 (Marcus): no computador, horário e nome saem das colunas e vão para a linha da revendedora, EM CIMA do kit dela (linhaRev); no celular continuam no cartão
+    {k:"hora", t:"Horário", soCelular:true, render:function(v){ return e("span",{className:MONO+" whitespace-nowrap", title:"Horário que a representante cadastrou na agenda para esta revendedora"}, v); }},   // 02/12/2026: o horário exato do cadastro (k.horaAtend, HH:MM), sem estimativa; sem cadastro = —
+    {k:"nome", t:"Nome", soCelular:true, titulo:true, render:function(v, l){ return celNome(l); }},
     {k:"tipo", t:"Tipo"},
     {k:"pref", t:"Pref.", cor:function(l){ return l.pref==="Sim" ? "text-success font-semibold" : "text-destructive font-semibold"; }}]
     .concat(sup ? [{k:"media", t:"Média"}, {k:"valor", t:"Valor do kit", render:function(v, l){ var k = l.k; return SEM_KIT[k.tipoKit] ? vazio : e("div",{onClick:parar}, e(KitValor,{k:k, ro:!sup, key:k.id+":"+k.valor+":"+k.status})); }}] : [])
@@ -303,6 +305,17 @@ function FilaPlanilha(p){
     return {span:cols.length, rotulo:e("div",{className:"flex items-center justify-between gap-4"}, txt, botoes), resto:[]};
   };
 
+  // BLOCO DA REVENDEDORA (Marcus, 02/12/2026): a revendedora em cima (linha um pouco mais alta) e o kit dela logo abaixo, no mesmo bloco, fechado por borda branca;
+  // uma faixa vazia separa um bloco do outro. A linha do kit continua com 22 px; o espaço extra fica entre os blocos e dentro das células.
+  var linhaRev = function(l){ var k = l.k;
+    return {espaco:true, cls:"border-x border-t border-white text-left", conteudo:e("div",{className:"flex items-center gap-4"},
+      e("span",{className:MONO+" whitespace-nowrap tabular-nums", title:"Horário que a representante cadastrou na agenda para esta revendedora"}, k.horaAtend || "—"),
+      celNome(l)), };
+  };
+  var BLOCO_REV = " [&_tbody_tr:nth-child(n)_td[colspan][data-linha-antes]]:!h-[26px] [&_tbody_tr:nth-child(n)_td[colspan][data-linha-antes]]:!px-3 [&_tbody_tr:nth-child(n)_td[colspan][data-linha-antes]]:!text-[11px] [&_tbody_tr:nth-child(n)_td[colspan][data-linha-antes]]:!font-semibold [&_tbody_tr:nth-child(n)_td[colspan][data-linha-antes]]:!bg-[#19263D] [&_tbody_tr:nth-child(n)_td[colspan][data-linha-antes]]:!border-white"
+    +" [&_tbody_tr:nth-child(n)_td[colspan][data-espaco]]:!h-[6px] [&_tbody_tr:nth-child(n)_td[colspan][data-espaco]]:!bg-transparent [&_tbody_tr:nth-child(n)_td[colspan][data-espaco]]:!border-0 [&_tbody_tr:nth-child(n)_td[colspan][data-espaco]]:!p-0"
+    +" [&_tbody_tr_td]:!px-2 [&_thead_tr_th]:!px-2";   // células com 8 px de cada lado (antes 5 px: "estão grudados")
+  var linhaKitCls = function(){ return "[&>td]:!border-b-white [&>td:first-child]:!border-l-white [&>td:last-child]:!border-r-white"; };
   var aberta = fichaId && linhas.find(function(x){ return x.id===fichaId; });
   // ficha da conferência de condicionais: Anterior / Próxima andam só pelos kits que têm condicional a conferir (ou liberados hoje), como na antiga tela Condicionais
   var listaCond = linhas.filter(function(x){ return x.k.status==="precond" || condLiberadaHoje(x.k) || !!(x.k.cond && x.k.cond.liberadoEm); });
@@ -311,9 +324,9 @@ function FilaPlanilha(p){
     janelaKit && e(JanelaMontar,{key:janelaKit, kitId:janelaKit, fechar:function(){ setJanelaKit(null); }}),
     aberta && e(FichaKit,{key:aberta.id, s:s, d:d, k:aberta.k, l:aberta.l, sup:sup, euBip:euBip, lista:linhas, abrirRet:function(){ p.abrir("ret", aberta.l.id); }, etapa:etapaDe, pode:!!p.pode, fechar:function(){ setFichaId(null); }, ir:setFichaId}),
     abertaCond && e(FichaCondicional,{key:"c"+abertaCond.id, k:abertaCond.k, l:abertaCond.l, lista:listaCond, d:d, kits:s.kits, usuario:s.usuario, pode:!!p.pode, fechar:function(){ setCondId(null); }, ir:setCondId}),
-    e("div",{ref:refLista, onScrollCapture:function(ev){ if(ev.target && ev.target.classList && ev.target.classList.contains("overflow-x-auto")) POS_LISTA = ev.target.scrollTop; }, style:{"--lh":"22px"}, className:CLS_FINA_ESPACO+TAB_PAL+" [&_td[colspan]]:!bg-[var(--bloco-colunas)] [&_td[colspan]]:!text-white [&_tr]:!cursor-default [&_td]:!cursor-default"},
+    e("div",{ref:refLista, onScrollCapture:function(ev){ if(ev.target && ev.target.classList && ev.target.classList.contains("overflow-x-auto")) POS_LISTA = ev.target.scrollTop; }, style:{"--lh":"22px"}, className:CLS_FINA_ESPACO+TAB_PAL+BLOCO_REV+" [&_td[colspan]]:!bg-[var(--bloco-colunas)] [&_td[colspan]]:!text-white [&_tr]:!cursor-default [&_td]:!cursor-default"},
       e(TabelaPlanilha,{key:"fila", fina:true, semFiltro:true, cols:cols, linhas:linhas, chave:"id", grade:true, semContagem:true, semLimpar:true, semCaixaAlta:true, semMao:true,
-        agrupar:"grupo", linhaGrupo:linhaGrupo, grupoEsquerda:true,
+        agrupar:"grupo", linhaGrupo:linhaGrupo, grupoEsquerda:true, linhaAntes:linhaRev, linhaCls:linhaKitCls,
         grupoAberto:function(g){ return !p.fechadas[g]; }, aoGrupo:function(g){ var o = Object.assign({}, p.fechadas); o[g] = !p.fechadas[g]; p.setFechadas(o); },
         aoClicar:function(l){ setFichaId(l.k.id); },   // clicar na revendedora abre o card central (o botão da próxima ação está no topo dele)
         vazio:tudoNoBanco() ? "Nenhum kit nas listagens." : "Carregando listagens…"})),

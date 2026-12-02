@@ -7,13 +7,14 @@
 //   PREMIAÇÃO POR META: S011
 //   OUTROS (industrialização, conserto, roubo, transferência): qualquer outro TES (ex.: S004 em jan–abr/2026)
 // Venda sem brinde = valor de venda da DevMaster − brinde − troca − indicação − premiação − outros. Conferido nos casos Esthefanny (R$ 1.042,00) e Tayane (R$ 800,00).
-// Só 2026. A carga roda em SEGUNDO PLANO e guarda o resultado no banco (sorelly.venda_composicao): venda fechada não muda, então
+// Base: desde 01/12/2025 (antes só 2026; 02/12/2026, Marcus: os últimos acertos da média atravessam a virada do ano, janela de 12 meses). Totais por mês seguem só de 2026. A carga roda em SEGUNDO PLANO e guarda o resultado no banco (sorelly.venda_composicao): venda fechada não muda, então
 // cada atualização lê só as vendas novas e os últimos 60 dias (para pegar cancelamento). Primeira carga: cerca de 30 segundos.
 import { todasAsPaginas } from "./devmaster2.js";
 import { consulta } from "./db.js";
 
 const G = globalThis;
-const INICIO = "2026-01-01";
+const INICIO = "2025-12-01";       // começo da base: cobre a janela de 12 meses da média a partir de 01/12/2026 (a carga lê para a frente, então a janela fica sempre coberta)
+const ANO_TOTAIS = "2026-01-01";   // totais por mês (vm, resumo de vendas) e metas continuam só de 2026, como antes
 const TES_VENDA = ["S001", "S002"];            // venda em qualquer época
 const TES_VENDA_ATE_FEV = ["S501", "S502"];      // venda só até FIM_TES_ANTIGO; depois disso vira "outros"
 const FIM_TES_ANTIGO = "2026-02-28";
@@ -52,8 +53,9 @@ export async function sincronizarBrindes({ completo = false } = {}) {   // compl
   try {
     await garantirTabelas();
     const tem = await consulta("select count(*)::int as n from sorelly.venda_composicao");
-    const semAcerto = await consulta("select count(*)::int as n from sorelly.venda_composicao where acerto_dm is null or faturada is null or vendedor is null");   // linhas antigas, sem o valor do acerto ou sem o vendedor: relê tudo uma vez
-    const desde = !completo && tem.rows[0].n > 0 && semAcerto.rows[0].n === 0 ? (isoDiaBR(-60) < INICIO ? INICIO : isoDiaBR(-60)) : INICIO;
+    const semAcerto = await consulta("select count(*)::int as n from sorelly.venda_composicao where acerto_dm is null or faturada is null or vendedor is null");
+    const base = await consulta("select exists(select 1 from sorelly.venda_composicao where coalesce(faturada, emissao) < $1) as tem", [ANO_TOTAIS]), cobre = !!(base.rows[0] && base.rows[0].tem);   // base de antes de 02/12/2026 (só 2026): relê desde INICIO uma vez   // linhas antigas, sem o valor do acerto ou sem o vendedor: relê tudo uma vez
+    const desde = !completo && tem.rows[0].n > 0 && semAcerto.rows[0].n === 0 && cobre ? (isoDiaBR(-60) < INICIO ? INICIO : isoDiaBR(-60)) : INICIO;
     const vendas = (await todasAsPaginas("dmach", { filtro: { ach_situacao: "F", ach_datafat: { gte: desde + "T00:00:00" } }, campos: ["ach_codigo", "ach_cliente", "ach_emissao", "ach_datafat", "ach_valormerc", "ach_valortotal", "ach_valordesc", "ach_datacanc", "ach_vendedor"] })).filter((x) => !x.ach_datacanc);
     if (!vendas.length) { s.pronto = true; s.concluidaEm = Date.now(); return; }
     const codigos = vendas.map((x) => Number(x.ach_codigo)).filter(Number.isFinite), minC = Math.min(...codigos), maxC = Math.max(...codigos);
@@ -137,7 +139,7 @@ export function ultimasVendasDaMedia(vendas, n = 3) {
 }
 
 // Vendas da média de ALGUMAS revendedoras (16/11/2026, valor automático do kit na listagem): {cliente: [{d, v, b}]}, da mais nova para a mais antiga, mesma regra de ultimasVendasDaMedia.
-export async function ultimasVendasDeClientes(clientes) {
+export async function ultimasVendasDeClientes(clientes, n = 3) {
   const lista = [...new Set((clientes || []).map((c) => String(c)))];
   const saida = {};
   lista.forEach((c) => { saida[c] = []; });
@@ -146,7 +148,7 @@ export async function ultimasVendasDeClientes(clientes) {
   const r = await consulta(`select cliente, to_char(coalesce(faturada, emissao), 'YYYY-MM-DD') as dia, vendedor, ${LIQ} as liquida, brinde from sorelly.venda_composicao where cliente = any($1::text[])`, [lista]);
   const por = new Map();
   r.rows.forEach((x) => { const l = por.get(x.cliente) || por.set(x.cliente, []).get(x.cliente); l.push({ data: x.dia, valor: Number(x.liquida), brinde: Number(x.brinde), vendedor: x.vendedor }); });
-  por.forEach((vendas, cliente) => { saida[cliente] = ultimasVendasDaMedia(vendas); });
+  por.forEach((vendas, cliente) => { saida[cliente] = ultimasVendasDaMedia(vendas, n); });
   return saida;
 }
 
@@ -154,7 +156,7 @@ export async function ultimasVendasDeClientes(clientes) {
 export async function composicaoGeral() {
   await garantirTabelas();   // a coluna vendedor precisa existir antes de filtrar o Leilão
   const mensal = await consulta(`select cliente, to_char(coalesce(faturada, emissao), 'YYYY-MM') as mes, count(*)::int as n, sum(${LIQ}) as liquida, sum(${ACE}) as acerto, sum(brinde) as brinde, sum(troca) as troca, sum(indicacao) as indicacao, sum(premiacao) as premiacao
-    from sorelly.venda_composicao group by 1, 2`);
+    from sorelly.venda_composicao where coalesce(faturada, emissao) >= $1 group by 1, 2`, [ANO_TOTAIS]);
   // Base da média: todas as vendas (o filtro do Leilão, dos 12 meses, do dia junto e do dia zerado está em ultimasVendasDaMedia). Venda ainda sem vendedor gravado conta até a próxima carga.
   const ult = await consulta(`select cliente, to_char(coalesce(faturada, emissao), 'YYYY-MM-DD') as dia, vendedor, ${LIQ} as liquida, brinde from sorelly.venda_composicao`);
   const m = new Map();
@@ -170,7 +172,7 @@ export async function composicaoGeral() {
 export async function resumoVendas(dia) {
   const r = await consulta(`select ${dia ? "to_char(coalesce(faturada, emissao), 'YYYY-MM-DD')" : "to_char(coalesce(faturada, emissao), 'YYYY-MM')"} as per, count(*)::int as acertos, count(distinct cliente)::int as clientes,
       sum(venda_dm) as bruta, sum(${LIQ}) as venda, sum(${ACE}) as acerto, sum(coalesce(comissao, 0)) as comissao, sum(brinde) as brinde, sum(troca) as troca, sum(indicacao) as indicacao, sum(premiacao) as premiacao, sum(outros) as outros
-    from sorelly.venda_composicao ${dia ? "where coalesce(faturada, emissao) = $1" : ""} group by 1 order by 1`, dia ? [dia] : []);
+    from sorelly.venda_composicao where ${dia ? "coalesce(faturada, emissao) = $1" : "coalesce(faturada, emissao) >= $1"} group by 1 order by 1`, [dia || ANO_TOTAIS]);
   return r.rows.map((x) => ({ periodo: x.per, acertos: x.acertos, clientes: x.clientes, bruta: r2(x.bruta), venda: r2(x.venda), acerto: r2(x.acerto), comissao: r2(x.comissao), brinde: r2(x.brinde), troca: r2(x.troca), indicacao: r2(x.indicacao), premiacao: r2(x.premiacao), outros: r2(x.outros) }));
 }
 
@@ -180,4 +182,19 @@ export async function composicaoDoCliente(cliente) {
   const m = new Map();
   r.rows.forEach((x) => m.set(x.venda, { dia: x.dia, vendedor: x.vendedor, bruto: r2(x.venda_dm), brinde: r2(x.brinde), troca: r2(x.troca), indicacao: r2(x.indicacao), premiacao: r2(x.premiacao), outros: r2(x.outros), liquida: r2(Number(x.venda_dm) - Number(x.brinde) - Number(x.troca) - Number(x.indicacao) - Number(x.premiacao) - Number(x.outros)), acertoLiq: r2(Number(x.acerto_dm) - Number(x.brinde) - Number(x.troca) - Number(x.indicacao) - Number(x.premiacao) - Number(x.outros)) }));
   return m;
+}
+
+// HISTÓRICO DA MÉDIA (02/12/2026): a base cobre a janela de 12 meses? {desde, corte, completo}. desde = dia da venda mais antiga da base.
+// completo = false quando a base ainda não chega ao mês do corte (carga desde INICIO ainda não feita). Com histórico incompleto, menos de 4 acertos NÃO quer dizer
+// "poucos acertos" nem "kit novo" (calculoMediaKit). Guardado 10 minutos (a base muda a cada carga, de 20 em 20 minutos).
+export async function historicoMedia() {
+  const hoje = isoDiaBR(0), corte = (Number(hoje.slice(0, 4)) - 1) + hoje.slice(4), g = (G.__sorellyHistMedia = G.__sorellyHistMedia || { em: 0, desde: null });
+  try {
+    if (!g.desde || Date.now() - g.em > 10 * 60 * 1000) {
+      await garantirTabelas();
+      const r = await consulta("select to_char(min(coalesce(faturada, emissao)), 'YYYY-MM-DD') as desde from sorelly.venda_composicao");
+      g.desde = (r.rows[0] && r.rows[0].desde) || null; g.em = Date.now();
+    }
+    return { desde: g.desde, corte, completo: !!g.desde && g.desde.slice(0, 7) <= corte.slice(0, 7) };
+  } catch (x) { return { desde: null, corte, completo: false }; }
 }

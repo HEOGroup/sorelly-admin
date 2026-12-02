@@ -7,7 +7,8 @@ import { PAGINA_CHEIA } from "@/apps/montagem/components/planilha-cheia";
 import { Janela } from "@/apps/montagem/components/padrao";
 import { Aviso, Bloco, Botao, CampoSel, Rotulo, Segmentado, brl } from "@/apps/montagem/components/padrao-fin";
 import { pkBlocos, pkExibirResposta } from "@/apps/montagem/domain/preferencias-kit";
-import { sugerido } from "@/apps/montagem/domain/vendas";
+import { calculoMediaKit, sugerido } from "@/apps/montagem/domain/vendas";
+import { useVendasMensais } from "@/apps/montagem/lib/vendas-mensais";
 import { chamar } from "@/apps/montagem/lib/api";
 import { use } from "@/apps/montagem/state/context";
 import { PageHead } from "@/apps/montagem/ui/page";
@@ -145,6 +146,9 @@ function MontarKit(p){
   var marca = function(k){ var o = Object.assign({}, feitos); o[k] = !o[k]; so[1](o); };
   var ssel = useState(0), szm = useState(null);
   var sv = useState(null), vd = sv[0], nomeRev = d ? d.nome : "";
+  // 02/12/2026: kit com código DevMaster usa a MESMA base e a MESMA conta da Ficha da revendedora e do valor automático (rota /api/media-kit, calculoMediaKit)
+  var kitM = p.kitId ? (s.kits||[]).find(function(x){ return x.id===p.kitId; }) : null, lgM = kitM ? (s.listagens||[]).find(function(x){ return x.id===kitM.lid; }) : null;
+  var vmM = useVendasMensais(lgM && lgM.rep, lgM && lgM.repCod, dinheiro && kitM ? kitM.codRev : null);
   var sa2 = useState(null), aneis = sa2[0];
   useEffect(function(){ if(!nomeRev) return undefined; var vivo = true; chamar("GET", "/montagem/revendedoras/"+p.id+"/aneis?nome="+encodeURIComponent(nomeRev)).then(function(j){ if(vivo) sa2[1](j || {erro:true}); }).catch(function(){ if(vivo) sa2[1]({erro:true}); }); return function(){ vivo = false; }; }, [nomeRev, p.id]);   // eslint-disable-line react-hooks/exhaustive-deps -- sa2 é estado fixo
   useEffect(function(){ if(!dinheiro || !nomeRev) return undefined; var vivo = true; chamar("GET", "/montagem/revendedoras/"+p.id+"/vendas?nome="+encodeURIComponent(nomeRev)).then(function(j){ if(vivo) sv[1](j || {}); }).catch(function(){ if(vivo) sv[1]({erro:true}); }); return function(){ vivo = false; }; }, [dinheiro, nomeRev, p.id]);   // eslint-disable-line react-hooks/exhaustive-deps -- sv é estado fixo
@@ -161,6 +165,8 @@ function MontarKit(p){
   var vs3 = vd && vd.v ? vd.v : [], vapp = vd && vd.vapp!=null ? vd.vapp : null;
   var baseMedia = vapp!==null && vapp>=500 ? [vapp].concat(vs3.slice(0, 2).map(function(x){ return x.v; })) : vs3.map(function(x){ return x.v; });   // regra do Top 100: venda do app de R$ 500 ou mais entra com as 2 últimas da DevMaster
   var mediaV = baseMedia.length ? Math.round(baseMedia.reduce(function(t, x){ return t+x; }, 0)/baseMedia.length*100)/100 : null, kitSug = mediaV!==null ? sugerido([mediaV], s.cfg) : null;
+  var calcM = vmM.estado==="ok" ? calculoMediaKit(vmM.acertos, vmM.vendaApp, s.cfg, vmM.info) : null;
+  if(calcM){ mediaV = calcM.media!==null ? Math.round(calcM.media*100)/100 : null; kitSug = calcM.sugerido; }   // a regra da ficha vale sobre a do Top 100 quando o kit tem código
   var kitDef = !!(kit && kit.valor>0), valorKit = kitDef ? kit.valor : kitSug;
   var dBr = function(x){ var q = String(x||"").slice(0, 10).split("-"); return q.length===3 ? q[2]+"/"+q[1]+"/"+q[0] : ""; };
   var obs = String(pf.observations || "").replace(/\n\s*\n+/g, "\n").trim() || "Sem observações.";

@@ -1,34 +1,44 @@
 // Sorelly Admin · montagem — lib/vendas-mensais.js
-// Últimos acertos (com data) e venda no app de UMA revendedora, para a Ficha da revendedora (Listagens), 02/12/2026.
-// Fonte oficial, a mesma do admin das representantes: GET /api/representante/revendedoras?rep=...&vendedor=... (só leitura; a rota já guarda 60 s no servidor).
-// Cada item traz: cod (DevMaster), vendas4 = os 4 últimos acertos [{d, v}] (mais novo primeiro, sem brinde, mesmo dia junto: a base da média do kit) e vendaApp = venda do app (ciclo atual).
-// A lista de cada representante é buscada UMA vez e guardada aqui; a revendedora é achada pelo CÓDIGO (nunca pelo nome, para não ligar o kit à pessoa errada).
+// Base da média do kit de UMA ou de várias revendedoras: últimos 4 acertos (com data), venda no app e se o histórico cobre a janela de 12 meses.
+// 02/12/2026: lê a rota /api/media-kit (só leitura), a MESMA do valor automático do kit (lib/condicionais-kits.js). Antes a ficha lia a lista do admin das
+// representantes (/api/representante/revendedoras), que recusa conta de funcionária (só Diretoria e a própria representante): a ficha ficava sem acertos para a supervisão.
+// A revendedora é achada pelo CÓDIGO (nunca pelo nome, para não ligar o kit à pessoa errada).
 import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
 import { useEffect, useState } from "@/shared/react";
 
-var LISTAS = {};   // "rep|vendedor" -> Promise da lista
-function lista(rep, vendedor){
-  var k = rep+"|"+(vendedor || "");
-  if(!LISTAS[k]) LISTAS[k] = chamar("GET", "/representante/revendedoras?rep="+encodeURIComponent(rep)+(vendedor ? "&vendedor="+encodeURIComponent(vendedor) : "")).catch(function(){ delete LISTAS[k]; return null; });
-  return LISTAS[k];
+var GUARDA = {}, VALE = 60000;   // "cods|rep" -> {em, p}: a rota já guarda a venda do app 60 s no servidor
+/** Promise da resposta da rota: {itens:{cod:{acertos, app}}, hist:{desde, corte, completo}}. rep = código da representante na DevMaster (lê a venda do ciclo dela). */
+function buscarMediaKit(cods, rep){
+  var lista = (cods || []).map(function(c){ return String(c || "").replace(/\D/g, ""); }).filter(Boolean);
+  var k = lista.join(",")+"|"+(rep || ""), g = GUARDA[k];
+  if(g && Date.now()-g.em < VALE) return g.p;
+  var p = chamar("GET", "/media-kit?cods="+lista.join(",")+(rep ? "&reps="+encodeURIComponent(rep) : "")).catch(function(){ delete GUARDA[k]; return null; });
+  GUARDA[k] = {em:Date.now(), p:p};
+  return p;
 }
-var cod6 = function(c){ return String(c || "").replace(/\D/g, "").padStart(6, "0"); };
+/** Entrada de calculoMediaKit para um código, a partir da resposta da rota: {acertos, vendaApp, info} ou null (sem dados). */
+function entradaMedia(r, codRev){
+  var c = String(codRev || "").replace(/\D/g, ""), it = r && r.itens ? r.itens[c] : null;
+  if(!it) return null;
+  return {acertos:it.acertos || [], vendaApp:it.app && typeof it.app.venda==="number" ? it.app.venda : null,
+    info:{appAcerto:it.app ? it.app.acerto : null, appEm:it.app ? it.app.em : null, histCompleto:!!(r.hist && r.hist.completo)}};
+}
 
-/** {estado:"carregando"|"ok"|"sem-dados", acertos, vendaApp}. "sem-dados" = servidor fora, revendedora fora da lista ou kit sem código DevMaster: a ficha mostra "Sem informação", nunca zero. */
+/** {estado:"carregando"|"ok"|"sem-dados", acertos, vendaApp, info}. "sem-dados" = servidor fora ou kit sem código DevMaster: a ficha mostra "Sem informação", nunca zero. */
 function useVendasMensais(rep, vendedor, codRev){
   var st = useState({estado:"carregando"}), r = st[0], set = st[1];
   useEffect(function(){
     var vivo = true;
-    if(!rep || !codRev || !apiAtiva()){ set({estado:"sem-dados"}); return; }
+    if(!codRev || !apiAtiva()){ set({estado:"sem-dados"}); return; }
     set({estado:"carregando"});
-    lista(rep, vendedor).then(function(d){
+    buscarMediaKit([codRev], vendedor).then(function(d){
       if(!vivo) return;
-      var it = d && (d.itens || []).find(function(i){ return cod6(i.cod)===cod6(codRev); });
-      set(it ? {estado:"ok", acertos:it.vendas4 || it.vendas || [], vendaApp:typeof it.vendaApp==="number" ? it.vendaApp : null} : {estado:"sem-dados"});
+      var x = entradaMedia(d, codRev);
+      set(x ? Object.assign({estado:"ok"}, x) : {estado:"sem-dados"});
     });
     return function(){ vivo = false; };
   }, [rep, vendedor, codRev]);   // eslint-disable-line react-hooks/exhaustive-deps
   return r;
 }
 
-export { useVendasMensais };
+export { useVendasMensais, buscarMediaKit, entradaMedia };

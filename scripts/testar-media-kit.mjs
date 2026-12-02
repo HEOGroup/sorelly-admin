@@ -34,5 +34,48 @@ r = calculoMediaKit([], 900, cfg);
 t("0 acertos + app 900: continua kit novo (app só aparece)", r.novo === true && r.app.usado === false && r.app.valor === 900 && r.sugerido === 7000, r);
 r = calculoMediaKit([{ d: "2026-11-28", v: 0 }, ...A(1500)], null, cfg);
 t("acerto zerado não conta; app sem informação não entra", r.n === 1 && r.media === 1500 && r.app.valor === null && r.app.usado === false, r);
+
+// 02/12/2026: venda do app já dentro de um acerto fechado, histórico incompleto e valores usados (kit.vendas)
+r = calculoMediaKit(A(1000, 2000, 3000), 900, cfg, { appAcerto: "2026-11-28" });
+t("app com acerto do ciclo = último acerto fechado: já está no acerto, não entra de novo", r.app.usado === false && r.app.motivo === "ja-fechado" && r.n === 3 && r.media === 2000, r);
+r = calculoMediaKit(A(1000, 2000, 3000), 900, cfg, { appAcerto: "2026-12-26" });
+t("app com acerto do ciclo depois do último acerto: entra", r.app.usado === true && r.n === 4 && r.media === (900 + 1000 + 2000 + 3000) / 4, r);
+r = calculoMediaKit(A(1000, 2000, 3000), 900, cfg, { appEm: "2026-11-20T10:00:00Z" });
+t("app sem data de acerto e última venda antes do último acerto: já fechado", r.app.motivo === "ja-fechado" && r.n === 3, r);
+r = calculoMediaKit(A(1000, 2000), 100, cfg, { histCompleto: false });
+t("histórico incompleto com 2 acertos: marca incompleto, média dos 2 só para mostrar", r.histIncompleto === true && r.novo === false && r.n === 2 && r.media === 1500, r);
+r = calculoMediaKit([], 100, cfg, { histCompleto: false });
+t("histórico incompleto sem acertos: NÃO é kit novo, sem sugestão", r.histIncompleto === true && r.novo === false && r.sugerido === null, r);
+r = calculoMediaKit(A(1000, 2000, 3000, 4000), 100, cfg, { histCompleto: false });
+t("histórico incompleto com 4 acertos: não importa, conta normal", r.histIncompleto === false && r.n === 4, r);
+r = calculoMediaKit(A(1000, 2000, 3000, 4000), 800, cfg);
+t("valores = o que entrou na média, do mais novo para o mais antigo", JSON.stringify(r.valores) === JSON.stringify([800, 1000, 2000, 3000]), r);
+
+// VIRADA DO ANO: a base da média (ultimasVendasDaMedia, servidor) pega acertos do ano anterior dentro da janela de 12 meses
+const { ultimasVendasDaMedia } = await jiti.import("@/server/vendas-brinde");
+const dia = (n) => { const d = new Date(Date.now() - n * 86400000); return d.toISOString().slice(0, 10); };
+const ano = (iso) => iso.slice(0, 4);
+const base = [{ data: dia(10), valor: 1500 }, { data: dia(40), valor: 1200 }, { data: dia(300), valor: 900 }, { data: dia(350), valor: 1100 }, { data: dia(380), valor: 5000 }, { data: dia(40), valor: 300 }, { data: dia(70), valor: 0 }, { data: dia(100), valor: 800, vendedor: "EK" }];
+const u4 = ultimasVendasDaMedia(base, 4);
+t("4 últimos acertos em 12 meses: junta o mesmo dia, tira dia zerado, Leilão e o de 13 meses", u4.length === 4 && u4[1].v === 1500 && u4[3].d === dia(350) && !u4.some((x) => x.v === 5000), u4);
+t("o 4º acerto é do ano anterior quando a janela atravessa a virada (" + ano(dia(350)) + " x " + ano(dia(0)) + ")", ano(dia(350)) < ano(dia(0)) ? ano(u4[3].d) === ano(dia(350)) : true, u4);
+
+// MESMO RESULTADO: valor automático (reducer KIT_COND_NUMS) = sugestão da ficha (calculoMediaKit) com a mesma entrada
+const { reducer } = await jiti.import("@/apps/montagem/state/reducer");
+const cfgR = Object.assign({}, cfg, { limiteAnaliseVendas: 20000, valorAutomatico: true });
+const entrada = { acertos: [{ d: "2026-10-30", v: 1534 }, { d: "2026-09-30", v: 2076 }, { d: "2026-08-31", v: 1152 }], vendaApp: 1834, info: { appAcerto: "2026-12-02", histCompleto: true } };
+const est = { cfg: cfgR, listagens: [{ id: "L1", data: "2099-12-02", rep: "Teste" }], kits: [{ id: "K1", lid: "L1", rev: "Teste", codRev: "000001", tipoKit: "acerto_kit", status: "semvalor", valor: null, vendas: [], cond: { condBuscaEm: "x", condRegra: 2 } }], usuario: "x" };
+let s2; try { s2 = reducer(est, { type: "KIT_COND_NUMS", kitId: "K1", conds: [], media: entrada }); } catch (x) { s2 = { erro: x.message }; }
+const kR = s2 && s2.kits ? s2.kits[0] : {}, cF = calculoMediaKit(entrada.acertos, entrada.vendaApp, cfgR, entrada.info);
+t("valor automático = valor da ficha (" + kR.valor + " = " + cF.sugerido + "), média " + cF.media, kR.valor === cF.sugerido && kR.defAuto === true && JSON.stringify(kR.vendas) === JSON.stringify(cF.valores) && kR.cond.mediaRegra === 4, s2.erro || kR);
+const est2 = JSON.parse(JSON.stringify(est)); est2.kits[0].valor = 9000; est2.kits[0].status = "pendente"; est2.kits[0].manual = true;
+s2 = reducer(est2, { type: "KIT_COND_NUMS", kitId: "K1", conds: [], media: entrada });
+t("valor manual já definido não muda", s2.kits[0].valor === 9000 && s2.kits[0].manual === true, s2.kits[0]);
+const est3 = JSON.parse(JSON.stringify(est)); est3.kits[0].cond.valorBuscaEm = "antes"; est3.kits[0].vendas = [1534, 2076, 1152];
+s2 = reducer(est3, { type: "KIT_COND_NUMS", kitId: "K1", conds: [], media: entrada });
+t("kit sem valor com base antiga: renova só a base (Usar sugerido = ficha), não grava valor", s2.kits[0].valor === null && s2.kits[0].status === "semvalor" && JSON.stringify(s2.kits[0].vendas) === JSON.stringify(cF.valores), s2.kits[0]);
+const est4 = JSON.parse(JSON.stringify(est));
+s2 = reducer(est4, { type: "KIT_COND_NUMS", kitId: "K1", conds: [], media: Object.assign({}, entrada, { acertos: entrada.acertos.slice(0, 2), info: { histCompleto: false } }) });
+t("histórico incompleto: valor fica para a supervisão", s2.kits[0].valor === null && s2.kits[0].cond.histIncompleto === true, s2.kits[0]);
 console.log(ok + " de " + (ok + bad));
 process.exit(bad ? 1 : 0);
