@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.367", data:"2026-12-02", titulo:"Premiação do mês abre em novembro", itens:[
+  {tipo:"correção", area:"Encomendas e reposições › Premiação do mês", txt:"Em 02/12 a tela virou sozinha para dezembro, sem os prêmios. Agora abre no mês anterior quando ele tem campanha cadastrada (novembro, divulgado em dezembro), com o Top 10 do mês fechado. Um seletor no título troca para o mês atual (Marcus)."}
+ ]},
  {v:"0.21.366", data:"2026-12-02", titulo:"Atendimento Sorelly: link já pago entra com o valor certo no acerto", itens:[
   {tipo:"correção", area:"Atendimento Sorelly › Pagamentos", txt:"O link já pago da Kethilyn (R$ 432,00) entrou no acerto como R$ 0,05: ao digitar o primeiro número das Vendas, o acerto valia centavos e o link pago entrava com esse valor e ficava preso nele (a equipe tinha de apagar e lançar de novo). Agora a linha do link lançada pelo sistema acompanha o que falta pagar, até o valor do link."}
  ]},

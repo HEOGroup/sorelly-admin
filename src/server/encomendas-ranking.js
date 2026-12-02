@@ -156,8 +156,12 @@ async function montarRanking() {
   tres.forEach((l) => l.forEach((x) => somaAc.set(x.cod, (somaAc.get(x.cod) || 0) + x.acerto)));
   const top50 = [...somaAc].sort((a, b) => b[1] - a[1]).slice(0, 50), atualMes = new Map(porMes[n - 1].map((x) => [x.cod, x]));
   const tresPorCod = tres.map((l) => new Map(l.map((x) => [x.cod, x])));   // cada cod aparece uma vez por janela (classificar agrupa por revendedora)
-  const top10Ac = [...porMes[n - 1]].filter((x) => x.acerto > 0).sort((a, b) => b.acerto - a.acerto || b.total - a.total).slice(0, 10);
-  const faltam = [...new Set(topo.concat(...topoMes, top50.map(([cod]) => ({ cod })), top10Ac).filter((x) => !porCod.has(x.cod)).filter((x) => !porCod.has(x.cod)).map((x) => x.cod))], nomes = new Map();
+  const top10DoAcerto = (l) => [...l].filter((x) => x.acerto > 0).sort((a, b) => b.acerto - a.acerto || b.total - a.total).slice(0, 10);
+  const top10Ac = top10DoAcerto(porMes[n - 1]);
+  // 02/12/2026 (Marcus): a campanha de um mês é divulgada no mês seguinte; a tela abre no mês anterior (fechado). Calculado à parte porque em janeiro o mês anterior é do ano passado (as linhas já cobrem 4 meses para trás).
+  const ymAnt = mesesAtras(fim.slice(0, 8) + "01", 1).slice(0, 7), fimAnt = ymAnt + "-" + String(new Date(Date.UTC(Number(ymAnt.slice(0, 4)), Number(ymAnt.slice(5, 7)), 0)).getUTCDate()).padStart(2, "0");
+  const top10AcAnt = top10DoAcerto(classificar(linhas, ymAnt + "-01", fimAnt));
+  const faltam = [...new Set(topo.concat(...topoMes, top50.map(([cod]) => ({ cod })), top10Ac, top10AcAnt).filter((x) => !porCod.has(x.cod)).filter((x) => !porCod.has(x.cod)).map((x) => x.cod))], nomes = new Map();
   for (let i = 0; i < faltam.length; i += 100) {   // quem não tem condicional aberto: nome direto do cadastro
     const l = await consultarTabela("dmaam", { registros: 100, campos: ["aam_codigo", "aam_nome"], filtro: { aam_codigo: { in: faltam.slice(i, i + 100) } } });
     l.itens.forEach((p) => nomes.set(p.aam_codigo, nomeNormal(p.aam_nome)));
@@ -174,8 +178,10 @@ async function montarRanking() {
   const noApp = await vendasDoApp(codsApp, new Map(codsApp.map((c) => [c, nomeDe(c)])));
   const rankAcerto = { meses: meses3, mesAtual: mesesJanela[n - 1].ym, itens: top50.map(([cod, ac], i) => { const a = atualMes.get(cod), por = tresPorCod.map((m) => m.get(cod)); return { pos: i + 1, cod, vendaApp: noApp[cod] === undefined ? null : noApp[cod], rep: porCod.get(cod) ? porCod.get(cod).representante : "", mm: por.map((x) => (x ? [x.total, x.acerto] : [0, 0])), nome: nomeDe(cod), acerto: r2(ac), fezMes: !!a, acertoMes: a ? a.acerto : 0, dataMes: a ? a.ultimo : "", previsao: a ? "" : (prev.get(cod) || "") }; }) };
   // PREMIAÇÃO DO MÊS: as 10 maiores somas de acerto do mês atual (desempate pelo maior valor de venda)
-  const premiacao = { ym: mesesJanela[n - 1].ym, ate: mesesJanela[n - 1].fim, itens: top10Ac.map((x, i) => ({ pos: i + 1, cod: x.cod, nome: nomeDe(x.cod), rep: porCod.get(x.cod) ? porCod.get(x.cod).representante : "", acerto: x.acerto, venda: x.total })) };
-  const dados = { pronto: true, meses, rankAcerto, premiacao, appErro: Object.keys(noApp).length ? "" : (G.__rankAppErro || "sem retorno do app"), geradoEm: new Date().toISOString(), janela: { ini, fim }, janelaAntes: { ini: iniAntes, fim: fimAntes }, limite: LIMITE, corte100: agora[99] ? agora[99].total : 0, corte150: agora[149] ? agora[149].total : 0, itens };
+  const itensPremio = (l) => l.map((x, i) => ({ pos: i + 1, cod: x.cod, nome: nomeDe(x.cod), rep: porCod.get(x.cod) ? porCod.get(x.cod).representante : "", acerto: x.acerto, venda: x.total }));
+  const premiacao = { ym: mesesJanela[n - 1].ym, ate: mesesJanela[n - 1].fim, itens: itensPremio(top10Ac) };
+  const premiacaoAnterior = { ym: ymAnt, ate: fimAnt, itens: itensPremio(top10AcAnt) };
+  const dados = { pronto: true, meses, rankAcerto, premiacao, premiacaoAnterior, appErro: Object.keys(noApp).length ? "" : (G.__rankAppErro || "sem retorno do app"), geradoEm: new Date().toISOString(), janela: { ini, fim }, janelaAntes: { ini: iniAntes, fim: fimAntes }, limite: LIMITE, corte100: agora[99] ? agora[99].total : 0, corte150: agora[149] ? agora[149].total : 0, itens };
   G.__sorellyRanking = { dados, em: Date.now() };
   return dados;
 }

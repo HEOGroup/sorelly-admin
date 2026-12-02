@@ -1,7 +1,7 @@
 // Sorelly Admin · montagem — pages/encomendas/Premiacao.js
 // Encomendas e reposições › Premiação do mês (Marcus, 23/11/2026): só o Top 10 do mês pelo VALOR DE ACERTO, com a foto do prêmio e a descrição ao lado de cada colocação.
 // Visual igual ao da Home do Financeiro familiar (bloco azul-marinho, letra de 11 px), 1º, 2º e 3º em ouro, prata e bronze, faixa de regras da campanha em cima e as 10 linhas dividindo a altura até o fim da página.
-// Os prêmios do mês ficam em domain/premiacao-mes.js (fotos em public/premiacao/AAAA-MM/). Mês novo = a tela vira sozinha para o mês atual; sem campanha cadastrada, mostra o Top 10 sem prêmio.
+// Os prêmios do mês ficam em domain/premiacao-mes.js (fotos em public/premiacao/AAAA-MM/). A tela abre no mês anterior quando ele tem campanha cadastrada (a divulgação é no mês seguinte; 02/12/2026), senão no mês atual; o seletor no título troca entre os dois. Sem campanha cadastrada, mostra o Top 10 sem prêmio.
 // Dados: GET /api/encomendas/ranking (campo premiacao). Filtro e ordem no título de cada coluna.
 import { BlocoPainel } from "@/apps/montagem/components/bloco-painel";
 import { ESTADO, Pagina } from "@/apps/montagem/components/padrao";
@@ -10,7 +10,7 @@ import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { formatarReais } from "@/apps/montagem/domain/encomendas";
 import { premiacaoDoMes } from "@/apps/montagem/domain/premiacao-mes";
 import { useRanking } from "@/apps/montagem/pages/encomendas/Ranking";
-import { e } from "@/shared/react";
+import { e, useState } from "@/shared/react";
 
 var MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 var nomeMes = function(ym){ return MESES[Number(String(ym).slice(5, 7))-1] || ""; };
@@ -39,8 +39,15 @@ var ajustaAltura = function(el){
 };
 
 function AbaEncPremiacao(){
-  var rk = useRanking(), d = rk.dados, pr = d && d.premiacao ? d.premiacao : null;
+  var rk = useRanking(), d = rk.dados, st = useState(""), escolha = st[0], setEscolha = st[1];
+  // 02/12/2026 (Marcus): a campanha de um mês é divulgada no mês seguinte. Abre no mês anterior quando ele tem campanha cadastrada; o seletor no título troca para o mês atual.
+  var atual = d && d.premiacao ? d.premiacao : null, ant = d && d.premiacaoAnterior ? d.premiacaoAnterior : null;
+  var padrao = ant && premiacaoDoMes(ant.ym) ? "ant" : "atual";
+  var pr = (escolha || padrao)==="ant" && ant ? ant : atual;
   var camp = pr ? premiacaoDoMes(pr.ym) : null;
+  var seletor = atual && ant ? e("select",{value:pr===ant ? "ant" : "atual", "aria-label":"Mês da premiação", onChange:function(ev){ setEscolha(ev.target.value); },
+    className:"h-5 rounded border border-white/40 bg-[#0f1729] px-1 text-[11px] font-normal text-white"},
+    e("option",{value:"ant"}, nomeMes(ant.ym)), e("option",{value:"atual"}, nomeMes(atual.ym))) : null;
   var linhas = [];
   for(var i = 1; i<=10; i++){
     var x = pr ? pr.itens.filter(function(y){ return y.pos===i; })[0] : null, pz = camp ? camp.premios.filter(function(y){ return y.lugar===i; })[0] : null;
@@ -62,7 +69,7 @@ function AbaEncPremiacao(){
     ["Premiadas", "1º ao 10º lugar"], ["Divulgação", camp.divulgacao], ["Onde estão as regras", "Post fixado do Instagram @sorellyoficial"]] : [];
   var CICLO = ["ok", "info", "alerta", "info", "ok", "info"];
   return e(Pagina,{className:PAGINA_CHEIA},
-    e(BlocoPainel,{titulo:titulo, compacto:true, cls:FUNDO},
+    e(BlocoPainel,{titulo:titulo, dir:seletor, compacto:true, cls:FUNDO},
       regras.length>0 && e("div",{className:"grid grid-cols-2 divide-x divide-white/30 border-b-2 border-[var(--bloco-titulo)] md:grid-cols-3 xl:grid-cols-6"}, regras.map(function(r, k){
         return e("div",{key:r[0], className:"flex min-w-0 flex-col items-center justify-center gap-0.5 px-2 py-1.5 text-center"},
           e("span",{className:"text-[11px]", style:{color:ESTADO[CICLO[k]]}}, r[0]), e("span",{className:"text-[11px] leading-tight text-white"}, r[1])); })),
