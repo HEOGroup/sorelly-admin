@@ -315,7 +315,7 @@ function FilaPlanilha(p){
   var BLOCO_REV = " [&_tbody_tr:nth-child(n)_td[colspan][data-linha-antes]]:!h-[26px] [&_tbody_tr:nth-child(n)_td[colspan][data-linha-antes]]:!px-3 [&_tbody_tr:nth-child(n)_td[colspan][data-linha-antes]]:!text-[11px] [&_tbody_tr:nth-child(n)_td[colspan][data-linha-antes]]:!font-semibold [&_tbody_tr:nth-child(n)_td[colspan][data-linha-antes]]:!bg-[#19263D] [&_tbody_tr:nth-child(n)_td[colspan][data-linha-antes]]:!border-white"
     +" [&_tbody_tr:nth-child(n)_td[colspan][data-espaco]]:!h-[6px] [&_tbody_tr:nth-child(n)_td[colspan][data-espaco]]:!bg-transparent [&_tbody_tr:nth-child(n)_td[colspan][data-espaco]]:!border-0 [&_tbody_tr:nth-child(n)_td[colspan][data-espaco]]:!p-0"
     +" [&_tbody_tr_td]:!px-2 [&_thead_tr_th]:!px-2";   // células com 8 px de cada lado (antes 5 px: "estão grudados")
-  var linhaKitCls = function(){ return "[&>td]:!border-b-white [&>td:first-child]:!border-l-white [&>td:last-child]:!border-r-white"; };
+  var linhaKitCls = function(){ return "[&>td:nth-child(n)]:!border-b-white [&>td:first-child:nth-child(n)]:!border-l-white [&>td:last-child:nth-child(n)]:!border-r-white"; };   // :nth-child(n) só para vencer a borda geral da tabela (branco a 30%)
   var aberta = fichaId && linhas.find(function(x){ return x.id===fichaId; });
   // ficha da conferência de condicionais: Anterior / Próxima andam só pelos kits que têm condicional a conferir (ou liberados hoje), como na antiga tela Condicionais
   var listaCond = linhas.filter(function(x){ return x.k.status==="precond" || condLiberadaHoje(x.k) || !!(x.k.cond && x.k.cond.liberadoEm); });
