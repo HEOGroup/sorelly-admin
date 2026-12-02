@@ -27,7 +27,9 @@ var CHAVES_DPC = ["contasRep", "contasRepExtra", "regras", "limiteAlto", "limite
 function fatiaDpc(s){ if(!s.dp) return undefined; var o = {}; CHAVES_DPC.forEach(function(k){ if(s.dp[k]!==undefined) o[k] = s.dp[k]; }); return o; }
 // 25/11/2026 (Nickolas, "Sem espaço para salvar neste navegador"): sobem TODOS os acertos de verdade (antes só os do atendimento interno de 09/11 em diante).
 // Os antigos e os de representante estavam só nos navegadores; agora ficam no banco, juntos no Consolidado. Demonstração nunca sobe.
-function fatiaAci(s){ var o = {}; (s.acertosConsignado||[]).forEach(function(x){ if(x && x.id && !x.demo) o["a_"+x.id] = x; }); return o; }
+// 02/12/2026 (Leonardo): o acerto que veio do APP da representante (origem "app", montado de s.rpf) já mora no banco (módulo rpf) e NÃO sobe de novo no aci.
+// Ele trazia as fotos e assinaturas (~20 MB): o envio do aci passou do limite (413) desde 01/12 11h17 e os acertos do atendimento interno pararam de chegar ao banco.
+function fatiaAci(s){ var o = {}; (s.acertosConsignado||[]).forEach(function(x){ if(x && x.id && !x.demo && x.origem!=="app") o["a_"+x.id] = x; }); return o; }
 function fatiaInt(s){ var o = {}, corte = new Date(Date.now()-2*86400000).toISOString().slice(0, 10); (s.internos||[]).forEach(function(x){ if(x && x.id && !x.demo && !x.demoHoje && x.data && x.data>=corte) o["i_"+x.id] = x; }); return o; }
 // fc = Fotos de catálogo (10/11/2026, 17 mil códigos): uma chave por código (c_<código>) e m = histórico/categorias/semeado. Assim duas pessoas marcando códigos diferentes não se apagam, e cada clique envia só o código mexido.
 // A lista de 17 mil é montada uma vez por versão do s.fc (cache pela identidade do objeto), senão cada tecla digitada em qualquer tela refaria tudo.

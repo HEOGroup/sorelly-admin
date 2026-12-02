@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.371", data:"2026-12-02", titulo:"Acertos do atendimento interno voltam a ser gravados no banco", itens:[
+  {tipo:"correção", area:"Atendimento interno › Consolidado Sorelly", txt:"Desde 01/12 às 11h17 o envio dos registros de acerto (módulo aci) era recusado por tamanho (erro 413): o navegador mandava junto os acertos do app das representantes, com fotos e assinaturas (~20 MB), que já ficam no banco pelo módulo rpf. Os acertos do atendimento interno de 01/12 e 02/12 não chegaram ao Consolidado Sorelly. Agora o acerto que veio do app não sobe de novo no aci; o envio fica pequeno e os registros que estavam presos nos navegadores sobem quando a página for atualizada."}
+ ]},
  {v:"0.21.370", data:"2026-12-02", titulo:"Pagamentos a fornecedores: filtro em todos os Pix do mês e nas passadas da Maquininha", itens:[
   {tipo:"melhoria", area:"Financeiro › Pagamentos a fornecedores › Lançamento", txt:"No bloco Pagamentos do mês, o seletor Ver tem \"Todos os Pix do mês\": um Pix por linha, de todos os fornecedores, prestadores e representantes, com o fornecedor e a data de pagamento. O filtro de qualquer coluna (ex.: Valor R$ 650,00) acha o Pix sem abrir cada conta. Clicar na linha abre a data embaixo."},
   {tipo:"melhoria", area:"Financeiro › Pagamentos a fornecedores › Maquininha Banho", txt:"A tabela das passadas virou tabela de planilha: filtro e ordem no nome de cada coluna (Data, Revendedora, Origem, Valor, Bandeira, Parcela, Maquininha). O seletor Ver troca entre as passadas do mês e todas as passadas (com a coluna Mês). Clicar na linha abre a passada para editar."}
