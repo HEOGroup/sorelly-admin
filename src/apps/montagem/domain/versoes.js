@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.361", data:"2026-12-02", titulo:"Direcionar: Representantes em bloco próprio na aba Pagamentos", itens:[
+  {tipo:"melhoria", area:"Financeiro › Direcionar", txt:"Na aba Pagamentos da conta do Pix, a lista fica em três blocos: fornecedores, Prestadores e Representantes, cada um com uma linha separando."}
+ ]},
  {v:"0.21.360", data:"2026-12-02", titulo:"Financeiro: tipo Representante nas listas de pagamento", itens:[
   {tipo:"melhoria", area:"Financeiro › Conferência de pagamentos", txt:"Na tabela Pagamentos do mês, a coluna Tipo mostra Representante (antes Prestador) para quem é representante; elas vêm logo depois dos prestadores."},
   {tipo:"melhoria", area:"Financeiro › Negociações e Resumo", txt:"Mesmo Tipo Representante na Negociação (com filtro próprio) e no Resumo geral, que continua somando as representantes no bloco da Sorelly."}

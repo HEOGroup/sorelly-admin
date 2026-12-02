@@ -49,10 +49,10 @@ function SeletorContaAbas(p){
     var linhaPag = function(x){ var pode = !!x.destinoId;
       return e("button",{key:x.id, type:"button", disabled:!pode, title:pode ? "Enviar o Pix para "+x.nome : "Sem destino cadastrado para "+x.nome, onClick:function(){ escolhe(x.destinoId, "", {janela:x.janela || "", obrigacaoId:x.id, motivo:"Conta a pagar · falta "+p.fmt(x.falta)}); }, className:COLS+"min-h-[18px] "+(pode ? "hover:bg-[#B8862B]/30" : "opacity-50")},
         e("span",{className:"min-w-0 break-words px-2 py-px text-left"}, x.nome), e("span",{className:"whitespace-nowrap px-2 py-px text-right tabular-nums"}, x.limite || "—"), e("span",{className:"whitespace-nowrap px-2 py-px text-right tabular-nums"}, p.fmt(x.falta))); };
-    // Lucas, 01/12/2026: fornecedores em cima, prestadores embaixo, no mesmo lugar, com uma linha separando
-    var forn = l.filter(function(x){ return !x.prestador; }), prest = l.filter(function(x){ return x.prestador; });
-    var divisa = forn.length && prest.length ? [e("div",{key:"div", className:"w-full border-b-2 border-[#B8862B] bg-[#1F3358] px-2 py-px text-left text-[11px] font-semibold leading-tight"}, "Prestadores")] : [];
-    return [cab].concat(forn.map(linhaPag), divisa, prest.map(linhaPag));
+    // Lucas, 01 e 02/12/2026: fornecedores, prestadores e representantes no mesmo lugar, cada grupo com uma linha separando
+    var forn = l.filter(function(x){ return !x.prestador; }), prest = l.filter(function(x){ return x.prestador && !x.representante; }), reps = l.filter(function(x){ return x.representante; });
+    var divisa = function(k, t, lista){ return lista.length ? [e("div",{key:k, className:"w-full border-b-2 border-[#B8862B] bg-[#1F3358] px-2 py-px text-left text-[11px] font-semibold leading-tight"}, t)] : []; };
+    return [cab].concat(forn.map(linhaPag), forn.length ? divisa("dp", "Prestadores", prest) : [], prest.map(linhaPag), (forn.length || prest.length) ? divisa("dr", "Representantes", reps) : [], reps.map(linhaPag));
   };
   // Contas em escada (Marcus, 01/12/2026): grupo sem valor; o saldo aparece só no destino final. Com busca, a escada abre inteira e fica só o caminho que bate.
   var rotFolha = function(no, trilha){

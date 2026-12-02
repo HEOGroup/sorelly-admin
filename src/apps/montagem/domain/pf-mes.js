@@ -3,7 +3,7 @@
 // Dados reais ficam em domain/pf-mes.local.js (fora do GitHub). Usado pela faixa "Fornecedores em aberto" do Direcionar Pix (24/10/2026).
 // Regras do Marcus (REGRAS-DE-PIX.md, 11 a 13): Pix do dia quita a parcela aberta mais antiga da Pontual; o que passa no cartão quita o 1 a 10 do mês seguinte, com desconto estimado pela média dos últimos meses.
 import { globLocal } from "@/lib/glob-local";
-import { addDias, blocosDoMes, ehPrestador, hojeIso, janelasDoForn, mesAtual, mesMais, pagoJanela } from "@/apps/montagem/domain/pf";
+import { addDias, blocosDoMes, ehPrestador, ehRepresentante, hojeIso, janelasDoForn, mesAtual, mesMais, pagoJanela } from "@/apps/montagem/domain/pf";
 
 // nome do fornecedor com o período junto, igual em Resumo, Direcionar e Lançamento de pagamentos (Marcus, 21/11/2026): "Pontual 11/11 à 20/11"; fornecedor com uma data só no mês fica só com o nome
 // js = janelas do fornecedor NO MÊS, em ordem de data; j = a janela do nome
@@ -127,7 +127,7 @@ function prestadoresServicoPf(pf, cp, todos){
       if(j.mes>atual || j.mes<desde) return;
       var pago = Math.min(pagoJanela(pf, j.chave), j.total), falta = Math.round(Math.max(0, j.total-pago)*100)/100;
       if(!(falta>0.005) && !(todos && j.mes===atual)) return;
-      out.push({id:"ps"+f.id+"-"+j.limite, nome:f.nome, aPagar:j.total, pago:pago, saldo:falta, ate:j.limite, obs:"", destinoId:d ? d.id : "", pontual:false, janela:j.chave, prestador:true});
+      out.push({id:"ps"+f.id+"-"+j.limite, nome:f.nome, aPagar:j.total, pago:pago, saldo:falta, ate:j.limite, obs:"", destinoId:d ? d.id : "", pontual:false, janela:j.chave, prestador:true, representante:ehRepresentante(f)});   // representante: bloco próprio no seletor (Lucas, 02/12/2026)
     });
   });
   return out.sort(function(a, b){ return (a.ate||"9999").localeCompare(b.ate||"9999") || b.saldo-a.saldo; });

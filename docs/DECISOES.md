@@ -7,6 +7,7 @@ Regra: toda decisão nova entra aqui no mesmo dia. O que virou regra de tela tam
 - Pedido do Lucas: as representantes que recebem comissão por Pix das revendedoras (Mayara, Thalita Torazzi, Veridiana da Rosa, Nagela Hess, Marciane, Jessica Tobias) saem de Prestadores de serviço e vão para um terceiro tipo, Representantes.
 - No código, representante = prestador com a categoria "Representante" (`ehRepresentante` em `domain/pf.js`): continua em tudo que soma prestadores.
 - 0.21.360 (Lucas: "diferencie aqui o que representante, prestador ou fornecedor"): a coluna Tipo da Conferência de pagamentos, da Negociação e do Resumo mostra Representante; no Resumo elas seguem no bloco da Sorelly.
+- 0.21.361: na aba Pagamentos do seletor de conta do Direcionar, as representantes ficam num bloco próprio (Representantes), abaixo de Prestadores.
 - Dados (Lucas, 02/12): totais de 03/12 atualizados pela lista do Pix (Mayara R$ 2.863,62, Thalita R$ 3.153,68 com crédito de −R$ 315,36 da comissão de 21/11, Veridiana R$ 5.138,06, Marciane R$ 1.496,44, Jessica R$ 1.005,00; Nagela ficou em R$ 898,30). Maria Eduarda Martins Pawelski ajustada de R$ 635,60 para R$ 611,60 e direcionada para a Mayara.
 
 ## 02/12/2026 — Kits já gravados passam para a regra de 4 acertos (0.21.358)
