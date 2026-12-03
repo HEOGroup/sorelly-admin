@@ -47,4 +47,28 @@ function calculoMediaKit(acertos, vendaApp, cfg, info){
   };
 }
 
-export { comissaoRev, media3, sugerido, FAIXA_VENDA, vendasPara, calculoMediaKit };
+// VENDA INFORMADA PELA REPRESENTANTE (03/12/2026, Marcus): a venda que a revendedora avisou por WhatsApp. Fica no kit (k.vendaRep = {valor, por, em}), ligada à revendedora (k.codRev) e ao ciclo do kit.
+// No MESMO ciclo vale só a MAIOR entre a venda do app e a informada, nunca a soma. A escolhida entra na média como "a venda do app" de calculoMediaKit, então continuam valendo: os 4 acertos, o mínimo de R$ 500,00
+// e o bloqueio da venda que já está dentro de um acerto fechado. Venda informada NÃO é pagamento recebido nem venda confirmada pelo financeiro: só alimenta a média.
+//   - app já fechado (já está no último acerto) não concorre;
+//   - informada registrada ANTES da data do último acerto é de ciclo velho: não concorre ("ja-fechado");
+//   - a informada que vence não usa a data do app para se declarar "já fechada".
+// Devolve o mesmo objeto de calculoMediaKit + considerada: {valor, origem: "app"|"informada"|"igual"|null, app, informada, informadaMotivo}.
+function calculoMediaKitComInformada(acertos, vendaApp, informada, cfg, info){
+  var base = calculoMediaKit(acertos, vendaApp, cfg, info);
+  var ultimo = base.acertos.length ? String(base.acertos[0].d || "").slice(0, 10) : "";
+  var vi = informada && typeof informada.valor==="number" && isFinite(informada.valor) && informada.valor>0 ? informada.valor : null;
+  var viMotivo = vi===null ? null : (ultimo && informada.em && String(informada.em).slice(0, 10) < ultimo) ? "ja-fechado" : null;
+  var viOk = vi!==null && !viMotivo;
+  var appOk = base.app.valor!==null && base.app.valor>0 && base.app.motivo!=="ja-fechado";   // venda zero não "vence": sem fonte positiva, ninguém é considerada
+  var origem = null, valor = null;
+  if(viOk && appOk){ valor = Math.max(vi, base.app.valor); origem = vi===base.app.valor ? "igual" : vi>base.app.valor ? "informada" : "app"; }
+  else if(viOk){ valor = vi; origem = "informada"; }
+  else if(appOk){ valor = base.app.valor; origem = "app"; }
+  var calc = base;
+  if(viOk && origem!=="app") calc = calculoMediaKit(acertos, valor, cfg, Object.assign({}, info, {appAcerto:null, appEm:null}));   // a informada vence: o ciclo é o dela, não o do app
+  calc.considerada = {valor:valor, origem:origem, app:base.app.valor, informada:vi, informadaMotivo:viMotivo, appMotivo:base.app.motivo};
+  return calc;
+}
+
+export { comissaoRev, media3, sugerido, FAIXA_VENDA, vendasPara, calculoMediaKit, calculoMediaKitComInformada };

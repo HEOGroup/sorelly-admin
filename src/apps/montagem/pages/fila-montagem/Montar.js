@@ -7,7 +7,7 @@ import { PAGINA_CHEIA } from "@/apps/montagem/components/planilha-cheia";
 import { Janela } from "@/apps/montagem/components/padrao";
 import { Aviso, Bloco, Botao, CampoSel, Rotulo, Segmentado, brl } from "@/apps/montagem/components/padrao-fin";
 import { pkBlocos, pkExibirResposta } from "@/apps/montagem/domain/preferencias-kit";
-import { calculoMediaKit, sugerido } from "@/apps/montagem/domain/vendas";
+import { calculoMediaKitComInformada, sugerido } from "@/apps/montagem/domain/vendas";
 import { useVendasMensais } from "@/apps/montagem/lib/vendas-mensais";
 import { chamar } from "@/apps/montagem/lib/api";
 import { use } from "@/apps/montagem/state/context";
@@ -165,7 +165,7 @@ function MontarKit(p){
   var vs3 = vd && vd.v ? vd.v : [], vapp = vd && vd.vapp!=null ? vd.vapp : null;
   var baseMedia = vapp!==null && vapp>=500 ? [vapp].concat(vs3.slice(0, 2).map(function(x){ return x.v; })) : vs3.map(function(x){ return x.v; });   // regra do Top 100: venda do app de R$ 500 ou mais entra com as 2 últimas da DevMaster
   var mediaV = baseMedia.length ? Math.round(baseMedia.reduce(function(t, x){ return t+x; }, 0)/baseMedia.length*100)/100 : null, kitSug = mediaV!==null ? sugerido([mediaV], s.cfg) : null;
-  var calcM = vmM.estado==="ok" ? calculoMediaKit(vmM.acertos, vmM.vendaApp, s.cfg, vmM.info) : null;
+  var calcM = vmM.estado==="ok" ? calculoMediaKitComInformada(vmM.acertos, vmM.vendaApp, kitM ? kitM.vendaRep : null, s.cfg, vmM.info) : null;
   if(calcM){ mediaV = calcM.media!==null ? Math.round(calcM.media*100)/100 : null; kitSug = calcM.sugerido; }   // a regra da ficha vale sobre a do Top 100 quando o kit tem código
   var kitDef = !!(kit && kit.valor>0), valorKit = kitDef ? kit.valor : kitSug;
   var dBr = function(x){ var q = String(x||"").slice(0, 10).split("-"); return q.length===3 ? q[2]+"/"+q[1]+"/"+q[0] : ""; };

@@ -3,6 +3,14 @@
 Uma linha por decisão, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema é como é e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisão nova entra aqui no mesmo dia. O que virou regra de tela também está em `design/PADRAO-VISUAL.md`; regras de negócio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 03/12/2026 — Listagens dos representantes no padrão do Consolidado: uma linha por revendedora (0.21.383)
+Pedido do Marcus: "Reorganize a tela de Listagens dos Representantes utilizando exatamente o padrão visual da tela Consolidado dos Representantes."
+- Cada listagem tem cabeçalho azul (azul do bloco, texto de 13 px) com ▾/▸, representante, data, "retirada" (horário previsto), quantidade de kits e, para a supervisão, o botão "Confirmar valores". Clicar abre e recolhe.
+- Abaixo, UMA linha por revendedora. Colunas, nesta ordem: Horário, Revendedora, Tipo, Valor do kit (só supervisão), Situação, Fazer, Condicionais, Conferência, Montadora, Montagem, Bipadora (montadora e bipadora somem se estiverem vazias em todas as linhas). O bloco de duas linhas de 02/12 saiu; Nova cond., Pref., Média, Bipagem e Ações continuam só na ficha do kit.
+- Horário da linha = horário do AGENDAMENTO do atendimento (`k.horaAtend`), nunca o da retirada da representante. Atendimentos ordenados por ele; sem horário vai para o fim.
+- Abertura: listagem pendente (inclusive atrasada) abre sozinha; concluída (todos os kits retirados ou acertados) dos últimos 3 dias entra recolhida. "Abrir todas"/"Fechar todas" valem por cima. Ordem das listagens: data e horário de retirada (`chaveGrupo`).
+- Nenhuma regra, dado, integração ou ação mudou. Arquivos: `components/fila-planilha.js`, `pages/Painel.js`.
+
 ## 03/12/2026 — Listagens da representante: unificar as três portas (0.21.381)
 - Marcus: "Sim, unificar". A representante colocava revendedora na listagem por três portas, cada uma com regra própria: Listagens > dia > Adicionar (sem kit novo, sem saída, sem limite de reposição), Revendedora > Agendar (4 tipos) e Kits novos > Incluir (prazo antigo de 48 h). Regra única agora, em `domain/listagem-inclusao.js` (`validarInclusao`), chamada pelo reducer em ADD_KIT e NOVA_INCLUIR: listagem aberta e com vaga (15 no dia, viagem sem limite), prazo de 2 dias úteis até 07:30 para acerto, reposição e kit novo (só retirar condicional fica sem prazo), uma listagem por dia, 10 reposições por semana (só para a representante).
 - Kit novo: o prazo de 48 h corridas saiu; vale o mesmo prazo dos outros. Representante fora do prazo não inclui; Michele fora do prazo só com autorização do Marcus ou do Nickolas (o kit entra como atrasado). Regra anotada em Kits novos › Regras.

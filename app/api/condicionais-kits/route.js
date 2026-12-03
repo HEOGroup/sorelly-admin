@@ -6,6 +6,7 @@ export const runtime = "nodejs";
 // 91 (encomenda) e previsão de devolução no ano 2100 em diante. Serve à equipe (Condicionais, Montagem, Bipagem); a representante usa a outra rota.
 import { erro, json, rota } from "@/server/http";
 import { todasAsPaginas } from "@/server/devmaster2";
+import { tiposDasCondicionais } from "@/server/revendedoras";
 import { ultimasVendasDeClientes } from "@/server/vendas-brinde";
 
 const d10 = (v) => String(v || "").slice(0, 10);
@@ -18,15 +19,23 @@ export const GET = rota(async (req, { url }) => {
   cods.forEach((c) => { saida[c] = []; });
   for (let i = 0; i < cods.length; i += 40) {
     const lote = cods.slice(i, i + 40);
-    const linhas = await todasAsPaginas("dmafi", { filtro: { afi_cliente: { in: lote }, afi_status: "A" }, campos: ["afi_codigo", "afi_cliente", "afi_data", "afi_prevdevol", "afi_vendedor", "afi_qtditens", "afi_valormerc"] });
-    linhas
-      .filter((x) => x.afi_vendedor !== "04" && x.afi_vendedor !== "91" && Number(String(x.afi_prevdevol || "0").slice(0, 4)) < 2100)
-      .forEach((x) => {
-        const cod = String(x.afi_cliente || "").trim();
-        const chave = saida[cod] ? cod : lote.find((c) => Number(c) === Number(cod));
-        if (!chave) return;
-        saida[chave].push({ numero: String(x.afi_codigo).trim(), emissao: d10(x.afi_data), previsao: d10(x.afi_prevdevol), pecas: Number(x.afi_qtditens) || 0, valor: Number(x.afi_valormerc) || 0 });
+    const linhas = await todasAsPaginas("dmafi", { filtro: { afi_cliente: { in: lote }, afi_status: "A" }, campos: ["afi_codigo", "afi_cliente", "afi_data", "afi_prevdevol", "afi_vendedor", "afi_qtditens", "afi_valormerc", "afi_xreposicao"] });
+    // 03/12/2026 (Marcus: "colocar todas as condicionais em aberto"): nada é excluído; cada uma sai com o TIPO (Expositor, Encomenda, Reposição, Kit principal, Kit novo...), o mesmo da ficha da revendedora (tiposDasCondicionais)
+    const porRev = new Map();
+    linhas.forEach((x) => {
+      const cod = String(x.afi_cliente || "").trim();
+      const chave = saida[cod] ? cod : lote.find((c) => Number(c) === Number(cod));
+      if (!chave) return;
+      if (!porRev.has(chave)) porRev.set(chave, []);
+      porRev.get(chave).push(x);
+    });
+    porRev.forEach((lista, chave) => {
+      const tipos = tiposDasCondicionais(lista);
+      lista.forEach((x) => {
+        const sem = Number(String(x.afi_prevdevol || "0").slice(0, 4)) > 2050;   // previsão depois de 2050 = sem previsão (expositor)
+        saida[chave].push({ numero: String(x.afi_codigo).trim(), emissao: d10(x.afi_data), previsao: sem ? "" : d10(x.afi_prevdevol), pecas: Number(x.afi_qtditens) || 0, valor: Number(x.afi_valormerc) || 0, tipo: tipos.get(x.afi_codigo) || "" });
       });
+    });
   }
   Object.values(saida).forEach((l) => l.sort((a, b) => String(b.emissao).localeCompare(String(a.emissao))));
   // Vendas da MÉDIA (regra de 27/10/2026, docs/negocio/MEDIA-DE-VENDAS.md): as até 3 últimas, da mais nova para a mais antiga. Só valores, para o valor automático do kit.

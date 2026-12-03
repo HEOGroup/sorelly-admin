@@ -105,10 +105,33 @@ function ConfirmaEnvio(p){
     e("div",{className:"flex flex-wrap gap-x-2 text-[11px]"}, ETAPAS_LISTAGEM.map(function(n, i){ return e("span",{key:n, className:i<=idx ? "font-bold text-[#957321]" : "text-[#9CA3AF]"}, (i<=idx ? "✓ " : "")+n); })));
 }
 
+// VENDA INFORMADA PELA REVENDEDORA (03/12/2026, Marcus): a representante digita o valor que recebeu por WhatsApp; ao lado fica a venda do aplicativo, só para consulta.
+// Grava em k.vendaRep pela ação KIT_VENDA_INFORMADA (vínculo por IDs: codRev e lid; histórico de quem e quando). Vale a MAIOR entre app e informada, nunca a soma (domain/vendas.js).
+// A representante não vê valor do kit nem a média: só os dois valores de venda. A ficha interna de Listagens apenas exibe o que é gravado aqui.
+function quandoCurto(iso){ var d0 = new Date(iso); if(!isFinite(d0.getTime())) return ""; var z = function(n){ return String(n).padStart(2, "0"); }; return z(d0.getDate())+"/"+z(d0.getMonth()+1)+" "+z(d0.getHours())+":"+z(d0.getMinutes()); }
+function VendaInformadaRep(p){
+  var k = p.k, vr = k.vendaRep, atual = vr && typeof vr.valor==="number" ? vr.valor : null;
+  var tx = useState(""), txt = tx[0], setTxt = tx[1], ed = useState(false), editando = ed[0], setEd = ed[1];
+  var salvar = function(){ var n = parseFloat(String(txt).replace(/[^\d,.-]/g, "").replace(/\./g, "").replace(",", ".")); if(!isFinite(n) || n<=0) return; p.d({type:"KIT_VENDA_INFORMADA", id:k.id, valor:n, por:p.rep}); setEd(false); setTxt(""); };
+  return e("div",{className:"flex flex-col gap-1 border-t border-[#E4D3A3] bg-white px-3 py-1.5 text-[12px]"},
+    e("div",{className:"flex items-center justify-between gap-2"}, e("span",{className:"text-[#4B5563]"}, "Venda no aplicativo (consulta)"), e("b",{className:MONO+" text-[#111827]"}, reais(p.app))),
+    (!editando && atual!==null)
+      ? e("div",{className:"flex items-center justify-between gap-2"}, e("span",{className:"text-[#4B5563]"}, "Venda informada pela revendedora"), e("span",{className:"flex items-center gap-2"}, e("b",{className:MONO+" text-[#111827]"}, reais(atual)),
+          e("button",{type:"button", onClick:function(){ setTxt(String(atual).replace(".", ",")); setEd(true); }, className:"font-bold text-[#957321]"}, "Editar")))
+      : e("label",{className:ROTULO}, "Venda informada pela revendedora (R$)",
+          e("div",{className:"flex gap-2"},
+            e("input",{value:txt, inputMode:"decimal", placeholder:"0,00", "aria-label":"Venda informada pela revendedora (R$)", onChange:function(ev){ setTxt(ev.target.value); }, onKeyDown:function(ev){ if(ev.key==="Enter") salvar(); }, className:CAMPO}),
+            e("button",{type:"button", onClick:salvar, className:BT_OURO+" !w-24 shrink-0"}, "Salvar"),
+            editando && e("button",{type:"button", onClick:function(){ setEd(false); setTxt(""); }, className:BT_BRANCO+" !w-24 shrink-0"}, "Cancelar"))),
+    vr && vr.em && e("span",{className:"text-[11px] text-[#6B7280]"}, "Registrada por "+(vr.por || "—")+" em "+quandoCurto(vr.em)));
+}
+
 // revendedora em bloco compacto: nome no cabeçalho · Atendimento | Vendas | Tipo de kit · observações (Marcus, 27/11/2026)
 function BlocoRev(p){
   var k = p.k, s = p.s, st = useState(false), ed = st[0], setEd = st[1], tx = useState(k.obsMontagem||""), txt = tx[0], setTxt = tx[1];
   var venda = (k.vendas||[])[0], prata = modalidadeDe(s, k.rev)==="prata";
+  var appRev = (p.carteira || []).find(function(r){ return k.codRev && String(r.cod || "").replace(/\D/g, "")===String(k.codRev).replace(/\D/g, ""); }) || (p.carteira || []).find(function(r){ return r.rev===k.rev; });
+  var appDoKit = appRev && appRev.vendaApp>0 ? appRev.vendaApp : 0;   // venda do app desde o último acerto, já lida pela carteira da representante (só consulta)
   var cel = function(r, v){ return e("div",{key:r, className:"flex min-w-0 flex-col items-center justify-center bg-white px-1 py-1 text-center"}, e("span",{className:"text-[11px] text-[#374151]"}, r), e("b",{className:"text-[13px] font-semibold text-[#111827]"}, v)); };
   var cels = [cel("Atendimento", TIPO_NOME[k.tipoKit]||"Kit")]; if(venda>0) cels.push(cel("Vendas", reais(venda))); cels.push(cel("Tipo de kit", prata ? "100% Prata" : "Ouro"));
   return e("div",{className:"border-t border-[#DCC99A] first:border-t-0"},
@@ -116,6 +139,7 @@ function BlocoRev(p){
       e("button",{type:"button", onClick:function(){ if(p.abrirRev) p.abrirRev(k); }, className:"min-w-0 flex-1 text-left text-[13px] font-semibold text-[#5B4410]"}, k.rev),
       e(Situacao,{status:k.status})),
     e("div",{className:"grid gap-px bg-[#E4D3A3]", style:{gridTemplateColumns:"repeat("+cels.length+",minmax(0,1fr))"}}, cels),
+    e(VendaInformadaRep,{key:k.id+":"+(k.vendaRep ? k.vendaRep.em : ""), k:k, d:p.d, rep:p.rep, app:appDoKit}),
     !ed && k.obsMontagem && e("p",{className:"border-t border-[#E4D3A3] bg-white px-3 py-1.5 text-[12px] text-[#111827]"}, e("b",{className:"text-[#957321]"}, "Observações: "), k.obsMontagem),
     ed && e("div",{className:"flex flex-col gap-1.5 border-t border-[#E4D3A3] bg-white p-2"},
       e("textarea",{value:txt, maxLength:400, rows:2, onChange:function(ev){ setTxt(ev.target.value); }, placeholder:"Ex.: priorizar anéis, evitar peças grandes", "aria-label":"Observações para montagem", className:"w-full rounded-lg bg-white px-2 py-1 text-[13px] text-[#111827] outline-none ring-1 ring-[#BFA064]"}),
@@ -128,7 +152,7 @@ function TelaDia(p){
   var sem = dia.ls.length===0, podeCriar = sem && p.iso>=hojeIso && !passouPrazo({data:p.iso}, Date.now(), s.cfg), enviada = !!(l0 && l0.enviadaEm);
   var gs = useState(l0 ? (l0.obsGeral||"") : ""), geral = gs[0], setGeral = gs[1];
   var tabela = dia.kits.length===0 ? (sem ? null : e("p",{className:"px-3 py-2 text-[13px] font-semibold text-[#4B5563]"}, "Nenhuma revendedora na listagem ainda."))
-    : dia.kits.map(function(k){ return e(BlocoRev,{key:k.id, k:k, s:s, d:p.d, enviada:enviada, abrirRev:p.abrirRev}); });
+    : dia.kits.map(function(k){ return e(BlocoRev,{key:k.id, k:k, s:s, d:p.d, rep:p.rep, carteira:p.carteira, enviada:enviada, abrirRev:p.abrirRev}); });
   var acoes = [["", "Ações da listagem…"]];
   if(!sem && !dia.fechou && !dia.cheia) acoes.push(["add","Adicionar da minha carteira"]);
   if(dia.kits.length>0) acoes.push(["excluir","Excluir uma revendedora…"]);
@@ -234,7 +258,7 @@ function ListagensRep(p){
       e("button",{type:"button", onClick:function(){ vai({t:"minhas"}); }, className:BT_BRANCO}, "Minhas listagens"),
       e("button",{type:"button", onClick:function(){ vai({t:"nova", dia:null}); }, className:BT_OURO}, "+ Nova listagem")),
     e(Calendario,{s:s, minhas:minhas, mes:sub.mes || selIso.slice(0,7), sel:selIso, aoMes:function(m){ vai({mes:m}); }, aoEscolher:function(iso){ vai({t:"lista", dia:iso, mes:iso.slice(0,7)}); }}),
-    e(TelaDia,{s:s, d:p.d, rep:p.rep, minhas:minhas, iso:selIso, abrirRev:p.abrirRev, irAdicionar:function(){ setBuscaAberta(true); }, irExcluir:function(iso){ vai({t:"excluir", dia:iso}); }, irNova:function(iso){ vai({t:"nova", dia:iso}); }}),
+    e(TelaDia,{s:s, d:p.d, rep:p.rep, carteira:p.carteira, minhas:minhas, iso:selIso, abrirRev:p.abrirRev, irAdicionar:function(){ setBuscaAberta(true); }, irExcluir:function(iso){ vai({t:"excluir", dia:iso}); }, irNova:function(iso){ vai({t:"nova", dia:iso}); }}),
     buscaAberta && e(BuscaAdicionar,{s:s, d:p.d, rep:p.rep, minhas:minhas, iso:selIso, carteira:p.carteira, adicionar:p.adicionar, aoAceitarNova:p.aoAceitarNova, fechar:function(){ setBuscaAberta(false); }}),
     !buscaAberta && e("button",{type:"button", onClick:function(){ setBuscaAberta(true); }, className:BT_BRANCO}, "+ Adicionar revendedora numa listagem"));
 }

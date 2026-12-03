@@ -14,7 +14,7 @@ import { BIPADORAS, DIRETORIA, KITNOVO, SUPERVISORA, montadorValido, nomeDe, pap
 import { dataPagamento, ehAtencao, motivoNaoMonta, nomeMes, resumoBipadora, resumoMontadora, soEncomendas } from "@/apps/montagem/domain/regras";
 import { kit } from "@/apps/montagem/domain/seed";
 import { SEM_KIT } from "@/apps/montagem/domain/status";
-import { calculoMediaKit, sugerido } from "@/apps/montagem/domain/vendas";
+import { calculoMediaKitComInformada, sugerido } from "@/apps/montagem/domain/vendas";
 import { destinosDe } from "@/apps/montagem/domain/avisos";
 import { acaoDoKitExcluido, listagensDoDia, passouPrazo, prazoDaListagem, tituloDoDia } from "@/apps/montagem/domain/listagem-regras";
 import { validarInclusao } from "@/apps/montagem/domain/listagem-inclusao";
@@ -821,8 +821,25 @@ function reducer(s, a){
     // Condicional não está no kit: vai o pedido para a Deysiane imprimir; ela marca como impressa
     case "COND_FALTA": {
       k = kitDe(s, a.id); if(!k) return s;
-      return com(s, {kits: mapKit(s, a.id, function(x){ var f = Object.assign({}, (x.cond||{}).faltas); f[a.num] = {por:a.por||null, em:agora};
-        return {cond:Object.assign({}, x.cond, {faltas:f})}; })}, "Pedido para imprimir a condicional "+a.num+" enviado à Deysiane", "atencao");
+      return com(s, {kits: mapKit(s, a.id, function(x){ var f = Object.assign({}, (x.cond||{}).faltas), pc = Object.assign({}, (x.cond||{}).chkP); f[a.num] = {por:a.por||null, em:agora}; pc[a.num] = false;   // 03/12/2026: marcar Falta tira o "conferida" desse número (um estado só)
+        return {cond:Object.assign({}, x.cond, {faltas:f, chkP:pc})}; })}, "Pedido para imprimir a condicional "+a.num+" enviado à Deysiane", "atencao");
+    }
+    // 03/12/2026 (pedido da Marjory: marcou Falta, achou depois e não conseguia mudar): "Reabrir" tira a marca de Falta e volta para "A conferir"; o registro de impressão (se houve) fica
+    case "COND_FALTA_DESFAZ": {
+      k = kitDe(s, a.id); if(!k) return s;
+      return com(s, {kits: mapKit(s, a.id, function(x){ var f = Object.assign({}, (x.cond||{}).faltas); delete f[a.num];
+        return {cond:Object.assign({}, x.cond, {faltas:f})}; })}, "Condicional "+a.num+" reaberta: volta para conferir");
+    }
+    case "KIT_VENDA_INFORMADA": {
+      // 03/12/2026 (Marcus): venda que a revendedora informou à representante (WhatsApp). Grava valor, quem e quando; valor null/0 limpa. Só alimenta a média (maior entre app e informada); não é pagamento.
+      k = kitDe(s, a.id); if(!k) return s;
+      if(a.valor!==null && !(typeof a.valor==="number" && isFinite(a.valor) && a.valor>0)) return s;   // valor inválido não grava; só null limpa
+      var viV = typeof a.valor==="number" && isFinite(a.valor) && a.valor>0 ? Math.round(a.valor*100)/100 : null;
+      // vínculo por ID: codRev (revendedora) e lid (listagem = ciclo do kit); hist guarda cada lançamento (valor, quem, quando; null = removida), no máximo 20
+      return com(s, {kits: mapKit(s, a.id, function(x){ var por = a.por || s.usuario || null, ant = x.vendaRep && x.vendaRep.hist ? x.vendaRep.hist : (x.vendaRep ? [{valor:x.vendaRep.valor, por:x.vendaRep.por, em:x.vendaRep.em}] : []);
+        var hist = ant.concat([{valor:viV, por:por, em:agora}]).slice(-20);
+        return {vendaRep: viV===null ? {valor:null, por:por, em:agora, codRev:x.codRev || null, lid:x.lid || null, hist:hist} : {valor:viV, por:por, em:agora, codRev:x.codRev || null, lid:x.lid || null, hist:hist}}; })},
+        viV===null ? "Venda informada pela representante removida: "+k.rev : "Venda informada pela representante: "+k.rev);
     }
     case "COND_IMPRESSA": {
       k = kitDe(s, a.id); if(!k) return s;
@@ -833,8 +850,8 @@ function reducer(s, a){
     // é a funcionária de condicionais — por isso um campo (chkP) separado do chkM/chkB, sem mexer no fluxo delas.
     case "COND_CHK_PRE": {
       k = kitDe(s, a.id); if(!k) return s;
-      return com(s, {kits: mapKit(s, a.id, function(x){ var p = Object.assign({}, (x.cond||{}).chkP); p[a.num] = !!a.v;
-        return {cond:Object.assign({}, x.cond, {chkP:p})}; })});
+      return com(s, {kits: mapKit(s, a.id, function(x){ var p = Object.assign({}, (x.cond||{}).chkP), f = Object.assign({}, (x.cond||{}).faltas); p[a.num] = !!a.v; if(a.v) delete f[a.num];   // 03/12/2026: achou = conferida e a marca de Falta sai (antes a Falta ficava e a tela seguia dizendo "1 falta")
+        return {cond:Object.assign({}, x.cond, {chkP:p, faltas:f})}; })});
     }
     // A funcionária de condicionais achou um número que não veio da DevMaster (ou a lista dela estava errada)
     // e digita na mão. Já entra conferida, porque ela só digita o que já está com ela em mãos.
@@ -860,12 +877,12 @@ function reducer(s, a){
       // Regra 2 (Marcus, 16/11/2026, papel da DevMaster da Maria Eduarda): entram só as condicionais ANTIGAS, as que voltam no acerto. A condicional NOVA
       // (a do kit que a revendedora vai receber, emitida depois da listagem, com previsão uns 30 dias à frente) NÃO entra em cond.nums: fica em cond.novaDm.
       // Corte: previsão de devolução até (dia da listagem + cfg.condPrevDias, padrão 15). Lara: 094059 (prev 14/11) entra; 097106 (prev 15/12) fica fora.
-      var lgC = s.listagens.find(function(x){ return x.id===kCn.lid; }), limC = null;
-      if(lgC && lgC.data){ var dtC = new Date(String(lgC.data).slice(0, 10)+"T12:00:00Z"); dtC.setUTCDate(dtC.getUTCDate() + (((s.cfg||{}).condPrevDias)||15)); limC = dtC.toISOString().slice(0, 10); }
       var todasC = (a.conds||[]).filter(function(c){ return c && c.numero; });
-      var tardeC = limC ? todasC.filter(function(c){ return c.previsao && String(c.previsao).slice(0, 10) > limC; }) : [], cedoC = todasC.filter(function(c){ return tardeC.indexOf(c)<0; });
-      var tardeNums = tardeC.map(function(c){ return c.numero; });
-      var fazCond = !cdC.condBuscaEm && kCn.status!=="precond", fazRegra = !!cdC.condBuscaEm && cdC.condRegra!==2 && a.conds!==undefined;
+      // REGRA 3 (Marcus, 03/12/2026: "colocar todas as condicionais em aberto"): vale a regra 2 só como história. Agora TODA condicional aberta da DevMaster entra em cond.nums (sem corte de previsão),
+      // e o TIPO de cada uma (Expositor, Encomenda, Reposição, Kit principal, Kit novo) fica em cond.tipo. cond.novaDm não é mais usado (fica vazio). Kit já buscado pela regra 2 é buscado de novo e só ACRESCENTA números (nada que a funcionária marcou ou digitou se perde).
+      var tardeC = [], cedoC = todasC;
+      var tardeNums = [];
+      var fazCond = (!cdC.condBuscaEm && kCn.status!=="precond") || (!!cdC.condBuscaEm && cdC.condRegra!==4 && a.conds!==undefined), fazRegra = false;
       var temMedia = a.media!==undefined && a.media!==null;
       var fazValor = !cdC.valorBuscaEm && temMedia;
       var fazBase = !!cdC.valorBuscaEm && cdC.mediaRegra!==4 && temMedia && kCn.status==="semvalor";   // kit sem valor com a base antiga (3 vendas): renova só a base
@@ -880,7 +897,7 @@ function reducer(s, a){
       // com a MESMA base (rota /api/media-kit): últimos 4 acertos, venda do app de R$ 500,00 ou mais como o ciclo mais recente (sem repetir acerto fechado), tabela de kit.
       // Vale só para kit ainda sem busca de valor: valor já confirmado, automático antigo ou manual NÃO muda. Antes (16/11/2026): média das 3 últimas vendas.
       if(fazValor || fazBase){
-        var calcC = calculoMediaKit(a.media.acertos, a.media.vendaApp, s.cfg, a.media.info);
+        var calcC = calculoMediaKitComInformada(a.media.acertos, a.media.vendaApp, kCn.vendaRep, s.cfg, a.media.info);   // 03/12/2026: maior entre a venda do app e a informada pela representante
         if(fazValor) condC.valorBuscaEm = agora;
         condC.mediaRegra = 4; condC.mediaN = calcC.n; condC.mediaApp = calcC.app.usado; condC.histIncompleto = calcC.histIncompleto || undefined;
         if(calcC.n){
@@ -902,7 +919,8 @@ function reducer(s, a){
       if(fazCond){
         var jaC = condNums(kCn), prevC = Object.assign({}, cdC.prev), numsC = jaC.slice();
         cedoC.forEach(function(c){ if(numsC.indexOf(c.numero)<0) numsC.push(c.numero); if(!prevC[c.numero] && c.previsao) prevC[c.numero] = c.previsao; });
-        condC.nums = numsC; condC.prev = prevC; condC.condBuscaEm = agora; condC.condDm = cedoC.length; condC.condRegra = 2; condC.novaDm = tardeNums;
+        var tipoC = Object.assign({}, cdC.tipo); cedoC.forEach(function(c){ if(c.tipo) tipoC[c.numero] = c.tipo; });
+        condC.nums = numsC; condC.prev = prevC; condC.tipo = tipoC; condC.condBuscaEm = agora; condC.condDm = cedoC.length; condC.condRegra = 4; condC.novaDm = [];
         kitC.cond = condC;
         var travaC = ((s.cfg||{}).condConferenciaPrevia!==false) && numsC.length>jaC.length && condVisiveisPre(kitC).length>0 && (kCn.tipoKit==="acerto_kit" || kCn.tipoKit==="acerto_kit_exp");
         if(travaC) kitC.status = "precond";

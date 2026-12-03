@@ -27,6 +27,13 @@ if(modo==="lido"){
   process.exit(0);
 }
 if(modo==="pre"){
+  // MODO EDIÇÃO DA 3000 (03/12/2026): a pasta oficial (servida pela porta 3000) é editada por UMA sessão por vez. Quem edita assume antes (node scripts/edicao-3000.mjs assumir "<tarefa>", grava logs/edicao-3000.json com o CLAUDE_CODE_SESSION_ID); sem trava ou com trava de outra sessão, a edição é bloqueada.
+  if(/^c:\/sorelly\/sorelly-oficial\//i.test(arquivo.replace(/\\/g, "/"))){
+    var travaOf = "C:\\Sorelly\\sorelly-oficial\\logs\\edicao-3000.json", sidOf = String(entrada.session_id || ""), tOf = null;
+    try{ tOf = JSON.parse(readFileSync(travaOf, "utf8")); }catch(x){}
+    if(!tOf) saida({hookSpecificOutput:{hookEventName:"PreToolUse", permissionDecision:"deny", permissionDecisionReason:"BLOQUEADO: antes de editar a pasta oficial (porta 3000) assuma o MODO EDIÇÃO pelo PowerShell: node scripts/edicao-3000.mjs assumir \"<nome da tarefa>\". Só uma sessão por vez."}});
+    else if(tOf.sessao!==sidOf) saida({hookSpecificOutput:{hookEventName:"PreToolUse", permissionDecision:"deny", permissionDecisionReason:"BLOQUEADO: a pasta oficial (porta 3000) está em MODO EDIÇÃO por outra sessão (" + tOf.sessao + ", desde " + tOf.desde + "). Só ela edita lá. Trabalhe na sua worktree; para ver na 3000 peça ao Marcus liberar com: node scripts/edicao-3000.mjs liberar"}});
+  }
   if(!ehTela(arquivo)) process.exit(0);
   if(!existsSync(marca)) saida({hookSpecificOutput:{hookEventName:"PreToolUse", permissionDecision:"deny", permissionDecisionReason:"BLOQUEADO pelo padrão do Marcus: leia " + DOC + " com a ferramenta Read (e docs/design/GUIA-DE-ESCRITA-E-TIPOGRAFIA.md) ANTES de editar tela. Depois tente a edição de novo. " + REGRAS}});
   saida({hookSpecificOutput:{hookEventName:"PreToolUse", additionalContext:REGRAS}});

@@ -5,6 +5,9 @@
 // (Confirmar valores, Última hora, Retirada) na linha do grupo. Clicar numa revendedora abre a FICHA dela (janela com barra azul, como a do Contas a pagar e a das Condicionais):
 // dados do kit, andamento, condicionais (pegou, conferiu, falta) e, para a supervisão, o valor do kit e o finalizar da bipagem.
 // Sem as etiquetas Só Encomendas e Mesa maior (Marcus: "nada a ver"); a regra delas também foi desligada em config.js. A coluna Condicionais é só texto (quantas já foram pegas).
+// 03/12/2026 (Marcus: "reorganize a tela de Listagens utilizando exatamente o padrão visual do Consolidado dos Representantes"): UMA linha por revendedora, colunas na ordem
+// Horário do atendimento · Revendedora · Tipo · Valor do kit · Situação · Fazer · Condicionais · Conferência · Montadora · Montagem · Bipadora; o horário é o do AGENDAMENTO do atendimento (k.horaAtend),
+// nunca o da retirada da representante; atendimentos ordenados por esse horário. Cabeçalho azul da listagem com ▾/▸ (recolher e abrir): listagem pendente (inclusive atrasada) abre sozinha, concluída vem recolhida.
 // Dinheiro (média, valor do kit, vendas) só aparece para a supervisão; montadora e bipadora nunca veem valores.
 import { LinhaFinalizar } from "@/apps/montagem/components/condicionais";
 import { ETAPA, tempoFim } from "@/apps/montagem/components/fila";
@@ -14,7 +17,7 @@ import { tituloAba } from "@/apps/montagem/components/menu-dias";
 import { MenuAcoes } from "@/apps/montagem/components/menu-acoes";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { CLS_FINA_ESPACO } from "@/apps/montagem/components/planilha-cheia";
-import { FichaCondicional, PainelCondicionais, corSit } from "@/apps/montagem/components/ficha-condicional";
+import { FichaCondicional, PainelCondicionais, corSit, tipoCond } from "@/apps/montagem/components/ficha-condicional";
 import { useVendasMensais } from "@/apps/montagem/lib/vendas-mensais";
 import { FBloco, FPar, FichaJanela, F_CEL, F_LIN, Rodape, TAB_PAL, refAjuste } from "@/apps/montagem/components/visual-consolidado";
 import { condEstado, condLiberadaHoje, condNovas, condNums, condResumoPre } from "@/apps/montagem/domain/condicionais";
@@ -23,7 +26,7 @@ import { nomeDe, papelDe } from "@/apps/montagem/domain/equipe";
 import { ehEncomendas, filaMontagem, nomesEncomendas, semMontador, soEncomendas } from "@/apps/montagem/domain/regras";
 import { pkResumoRevendedora, pkSituacao } from "@/apps/montagem/domain/preferencias-kit";
 import { SEM_KIT, STATUS_LB, TIPO_KIT } from "@/apps/montagem/domain/status";
-import { calculoMediaKit, media3 } from "@/apps/montagem/domain/vendas";
+import { calculoMediaKitComInformada, media3 } from "@/apps/montagem/domain/vendas";
 import { BK, minutos } from "@/apps/montagem/lib/format";
 import { prefDoApp, usePrefsApp } from "@/apps/montagem/lib/prefs-app";
 import { tudoNoBanco } from "@/apps/montagem/lib/sync-modulos";
@@ -45,7 +48,15 @@ var POS_LISTA = 0;   // rolagem da tabela, guardada fora do componente: sobreviv
 // "15:00" vira 15h e "15:30" vira 15h30 (Marcus, 24/11/2026: horário nunca quebra)
 function horaCurta(v){ var m = /^(\d{1,2}):(\d{2})$/.exec(String(v||"")); return m ? (+m[1])+"h"+(m[2]==="00" ? "" : m[2]) : String(v||"—"); }
 // chave do grupo de uma listagem: dia | horário | representante | id (a tabela ordena os grupos pela chave, então saem em ordem de data e de horário)
+// 03/12/2026 (Marcus): horário do atendimento sempre :00 ou :30 (19:43 vira 19:30; 19:50 vira 20:00), para todas as representantes
+function meiaHora(v){ var m = /^(\d{1,2}):(\d{2})$/.exec(String(v||"")); if(!m) return v || "—"; var t = Math.round((+m[1]*60 + +m[2])/30)*30; t = t % 1440; return String(Math.floor(t/60)).padStart(2, "0")+":"+(t%60===0 ? "00" : "30"); }
 function chaveGrupo(l){ return String(l.data||"sem-data").slice(0, 10)+"|"+String(minutos(l.horario)).padStart(4, "0")+"|"+l.rep+"|"+l.id; }
+// listagem CONCLUÍDA (03/12/2026): tem kit e todos já saíram (retirado ou acertado); vem recolhida
+function listagemConcluida(s, l){ var ks = s.kits.filter(function(k){ return k.lid===l.id; }); return ks.length>0 && ks.every(function(k){ return k.status==="retirado" || k.status==="acertado"; }); }
+// horário individual do atendimento ("HH:MM") em minutos; sem horário cadastrado = vai para o fim
+function minAtend(k){ return /^\d{1,2}:\d{2}$/.test(String(k.horaAtend||"")) ? minutos(k.horaAtend) : 99999; }
+// nome guardado TODO EM MAIÚSCULA ("JESSICA TOBIAS") aparece como nome próprio ("Jessica Tobias"); só na tela, o dado não muda
+function nomeProprio(n){ n = String(n||""); return n && n===n.toUpperCase() && n!==n.toLowerCase() ? n.toLowerCase().replace(/(^|\s)(\S)/g, function(m, a, b){ return a+b.toUpperCase(); }).replace(/\s(De|Da|Do|Das|Dos|E)(?=\s)/g, function(m){ return m.toLowerCase(); }) : n; }
 // quantas condicionais já foram pegas (montadora) ou conferidas (bipadora): da bipagem em diante vale a conferência, antes vale o pegar
 function andamentoCond(k){
   var nums = condNums(k), fase = ["bipando","bipado","retirado"].indexOf(k.status)>=0 ? "b" : "m";
@@ -67,18 +78,22 @@ function etapasDoKit(k){
   var st = k.status, c = k.cond || {};
   var depois = function(lista){ return lista.indexOf(st)>=0; };
   return [
-    {rot:"Solicitado na listagem", feito:true, quando:dataHora(k.criadoEm)},
-    {rot:"Condicionais confirmadas", feito:!!c.liberadoEm || !depois(["semvalor", "precond"]), quando:dataHora(c.liberadoEm), por:c.liberadoPor ? nomeDe(c.liberadoPor) : ""},
-    {rot:"Kit bipado para saída", feito:!!k.fimB || depois(["bipado", "retirado", "acertado"]), quando:dataHora(k.fimB)},
-    {rot:"Representante retirou na empresa", feito:!!k.retEm || depois(["retirado", "acertado"]), quando:dataHora(k.retEm)},
-    {rot:"Acerto feito pela representante", feito:!!k.acertadoEm || st==="acertado", quando:dataHora(k.acertadoEm)},
-    {rot:"Kit devolvido à empresa", feito:!!k.devolvidoEm, quando:dataHora(k.devolvidoEm)},
-    {rot:"Retorno bipado", feito:!!k.retornoBipadoEm, quando:dataHora(k.retornoBipadoEm)},
-    {rot:"Faturado", feito:!!k.faturadoEm, quando:dataHora(k.faturadoEm)}];
+    // 03/12/2026 (Marcus): duas partes na linha do tempo, sem misturar: preparação do novo kit (g) e ciclo de acerto e retorno do kit anterior. Pendente nunca aparece como concluído (feito vem do status real ou do registro).
+    {g:"Preparação do novo kit", rot:"Listagem", feito:true, quando:dataHora(k.criadoEm)},
+    {g:"Preparação do novo kit", rot:"Condicionais", feito:!!c.liberadoEm || !depois(["semvalor", "precond"]), quando:dataHora(c.liberadoEm), por:c.liberadoPor ? nomeDe(c.liberadoPor) : ""},
+    {g:"Preparação do novo kit", rot:"Montagem", feito:!!k.fimM || depois(["supervisao", "montado", "bipando", "bipado", "retirado", "acertado"]), quando:dataHora(k.fimM), por:k.montId ? nomeDe(k.montId) : ""},
+    {g:"Preparação do novo kit", rot:"Bipagem", feito:!!k.fimB || depois(["bipado", "retirado", "acertado"]), quando:dataHora(k.fimB), por:k.bipId ? nomeDe(k.bipId) : ""},
+    {g:"Preparação do novo kit", rot:"Kit na prateleira", feito:depois(["bipado", "retirado", "acertado"]), quando:dataHora(k.fimB)},
+    {g:"Preparação do novo kit", rot:"Retirada", feito:!!k.retEm || depois(["retirado", "acertado"]), quando:dataHora(k.retEm)},
+    {g:"Acerto e retorno", rot:"Acerto feito pela representante", feito:!!k.acertadoEm || st==="acertado", quando:dataHora(k.acertadoEm)},
+    {g:"Acerto e retorno", rot:"Kit devolvido à empresa", feito:!!k.devolvidoEm, quando:dataHora(k.devolvidoEm)},
+    {g:"Acerto e retorno", rot:"Retorno bipado", feito:!!k.retornoBipadoEm, quando:dataHora(k.retornoBipadoEm)},
+    {g:"Acerto e retorno", rot:"Faturado", feito:!!k.faturadoEm, quando:dataHora(k.faturadoEm)}];
 }
 
 // FICHA do kit (01/12/2026, Marcus): card no centro, no estilo da ficha do Consolidado. Topo: nome, kit, etapa atual e o botão da próxima ação (abre o fluxo que já existe).
 // Esquerda: dados em tabelas (representante, atendimento, últimas vendas, média, venda do app). Direita: linha do tempo do kit. Abaixo: andamento, condicionais, finalizar bipagem (supervisão) e Ações.
+// A venda informada pela representante NÃO se lança aqui: o lançamento e a edição são no Admin da Representante (mobile/listagens-rep.js); esta ficha só exibe (03/12/2026, Marcus).
 function FichaKit(p){
   var s = p.s, d = p.d, k = p.k, l = p.l, sup = p.sup, lista = p.lista, papel = sup ? "sup" : p.euBip ? "b" : "m";
   var idx = lista.findIndex(function(x){ return x.k.id===k.id; }), ant = idx>0 ? lista[idx-1] : null, prox = idx>=0 && idx<lista.length-1 ? lista[idx+1] : null;
@@ -86,9 +101,14 @@ function FichaKit(p){
   var corSitK = k.pausadoEm ? "text-white" : (COR_SIT[k.status] || "");
   var et = p.etapa({k:k, l:l}), precond = k.status==="precond";
   var dia = tituloAba(String(l.data||"sem-data").slice(0, 10));
-  var nums = condNums(k), novas = condNovas(k), ev = eventosDoKit(s, k, sup).filter(function(x){ return x[0]!=="Vendas"; });   // 02/12/2026: a linha Vendas (média antiga de 3 vendas) sai da ficha; as vendas e a média por acertos ficam só no bloco Vendas e valor do kit
-  var vm = useVendasMensais(l.rep, l.repCod, k.codRev);   // últimos acertos (com data) e venda do app: fonte oficial do admin das representantes (só leitura)
-  var calc = vm.estado==="ok" ? calculoMediaKit(vm.acertos, vm.vendaApp, s.cfg, vm.info) : null;   // regra definitiva de 02/12/2026: média por ACERTOS, nunca por mês; a mesma conta do valor automático do kit
+  var nums = condNums(k), novas = condNovas(k);   // 03/12/2026: o bloco Andamento (eventosDoKit) saiu da ficha, com a linha de valor automático duplicada; os registros continuam guardados
+  // 03/12/2026 (Marcus: "puxar realmente do app da revendedora"): listagem sem repCod (ex.: Nagela) não pedia a venda do app. O código sai do nome da representante (Agendamento), só quando UMA representante ativa bate; nunca se chuta.
+  var codRepVenda = l.repCod || (function(){ var sem = function(t){ return String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim(); }, n = sem(l.rep);
+    var reps = ((s.agend && s.agend.config && s.agend.config.representantes) || []).filter(function(r){ return r && r.codigo && r.ativo!==false; });
+    var ach = reps.filter(function(r){ return [r.nome].concat(r.apelidos || []).some(function(x){ return sem(x)===n; }); });
+    return n && ach.length===1 ? String(ach[0].codigo) : ""; })();
+  var vm = useVendasMensais(l.rep, codRepVenda, k.codRev);   // últimos acertos (com data) e venda do app: fonte oficial do admin das representantes (só leitura)
+  var calc = vm.estado==="ok" ? calculoMediaKitComInformada(vm.acertos, vm.vendaApp, k.vendaRep, s.cfg, vm.info) : null;   // regra definitiva de 02/12/2026: média por ACERTOS, nunca por mês; a mesma conta do valor automático do kit
   var par = function(rot, val, cor){ return e(FPar,{key:rot, rot:rot, val:val, cor:cor}); };
   var irCond = function(){ var alvo = document.getElementById("cond-"+k.id); if(alvo) alvo.scrollIntoView({block:"center"}); };
   // PRÓXIMA AÇÃO (Marcus, 02/12/2026): a 1ª etapa depois da solicitação é Condicionais confirmadas; só depois vem a montagem. Continuar montagem só abre a tela de preferências do MESMO kit (nada é marcado como montado pela navegação).
@@ -98,63 +118,80 @@ function FichaKit(p){
   else acao = et.fn ? {txt:String(et.txt).replace(/\s*›$/, ""), fn:et.fn, dentro:et.dentro} : {txt:et.txt, cor:et.cor};
   var botaoAcao = acao.fn ? e(Bt,{principal:true, titulo:"Abrir o fluxo deste kit", onClick:function(){ if(acao.dentro){ if(precond) irCond(); else { var alvo = document.getElementById("fin-"+k.id); if(alvo) alvo.scrollIntoView({block:"center"}); } return; } p.fechar(); acao.fn(); }}, acao.txt+" ›")
     : e("span",{className:"font-semibold "+(acao.cor || "")}, acao.txt);
-  // 1ª linha: Revendedora | Kit | Etapa atual | Próxima ação
-  var topo = e("div",{className:"grid grid-cols-2 border-b border-white/[.38] md:grid-cols-4"}, [["Revendedora", k.rev, ""], ["Kit", tipo[1], ""], ["Etapa atual", sit, corSitK], ["Próxima ação", botaoAcao, ""]].map(function(c, i){
-    return e("div",{key:c[0], className:"flex min-w-0 flex-col"+(i>0 ? " border-l border-white/[.38]" : "")},
-      e("div",{className:F_CEL+" min-h-6 border-b border-white/[.18] bg-[#1f3358] text-[11px]"}, c[0]),
-      e("div",{className:F_CEL+" min-h-6 bg-[#172643] text-[11px] font-semibold "+c[2]}, c[1])); }));
+  // FICHA COMPACTA (03/12/2026, Marcus): cabeçalho (revendedora, cadastro, representante, tipo, listagem, horário), faixa das 6 etapas com a atual em destaque, e embaixo dois blocos alinhados
+  // (Vendas e valor do kit | Condicionais + Próxima ação). Dados, linha do tempo e andamento ficam no "Histórico" do rodapé. Mesmas cores azuis da ficha original.
+  var CAB = "bg-[var(--bloco-titulo)] ";
+  // SÓ QUATRO BLOCOS (Marcus, 03/12/2026): Dados | Condicionais, e Vendas | Linha do tempo. Sem bloco Etapas e sem bloco Montagem e bipagem (montadora e bipadora vão na linha do tempo).
+  // DADOS EMPILHADOS (Marcus, 03/12/2026): campo à esquerda, informação à direita, uma linha embaixo da outra; ao lado, as 6 etapas em sequência
+  var dadosTopo = e(FBloco,{t:"REVENDEDORA", cresce:true}, par("Revendedora", k.rev), par("Código Sistema", k.codRev || "—"), par("Representante", l.rep), par("Tipo", tipo[1]),
+    par("Listagem", dia+" · retirada "+horaCurta(l.horario)+(l.viagem ? " · viagem para "+l.destino : "")));
   // ESQUERDA: dados, histórico de vendas e cálculo do kit
-  var ORD = ["Último acerto", "Penúltimo acerto", "3º último acerto", "4º último acerto"];
+  // BLOCO VENDAS E VALOR DO KIT (03/12/2026, Marcus): uma linha por registro em 3 colunas fixas (Descrição · Valor · Situação): os últimos acertos (até 4, os mais recentes), a venda do app (na média ou fora, e por quê),
+  // a média calculada e o valor do kit (esses dois em destaque). A conta é a mesma de antes (calculoMediaKit); só mudou como aparece.
+  var ORD = ["1ª", "2ª", "3ª", "4ª"];   // 1ª = a mais recente
   var dBr = function(iso){ return String(iso).slice(8, 10)+"/"+String(iso).slice(5, 7)+"/"+String(iso).slice(0, 4); };
   var minApp = s.cfg.minVendaApp || 500;
-  var vendasBloco = sup && !semKit && e(FBloco,{t:"Vendas e valor do kit", cresce:true},
+  var GV = "grid grid-cols-[minmax(0,1.1fr)_minmax(0,.8fr)_minmax(0,1.3fr)] items-stretch border-b border-white/[.18] text-center text-[11px] min-h-5 ";
+  var linhaV = function(chave, rot, val, st, cor, forte){ return e("div",{key:chave, className:GV+(forte ? "bg-[#1f3358]/70 font-semibold" : "bg-[#172643]")},
+    e("div",{className:F_CEL+" border-r border-white/[.18]"}, rot), e("div",{className:F_CEL+" border-r border-white/[.18] "+(cor || "")}, val), e("div",{className:F_CEL+" !whitespace-normal "+(cor || "")}, st || "—")); };
+  var vendasBloco = sup && !semKit && e(FBloco,{t:"VENDAS E KIT", cresce:true},
     vm.estado==="carregando" && e("div",{className:F_LIN}, "Carregando vendas…"),
-    calc && calc.novo && par("Acertos", "Nenhum acerto: kit novo"),
-    calc && calc.histIncompleto && par("Histórico", "Incompleto: a base ainda não cobre 12 meses", "text-warning"),
-    calc && calc.acertos.map(function(x, i){ return par(ORD[i]+" · "+dBr(x.d), BK(x.v)+(x.usado ? "" : " · fora da média"), x.usado ? "" : "text-white/60"); }).reverse(),
-    calc && par("Venda no aplicativo", calc.app.valor!==null ? BK(calc.app.valor)+(calc.app.usado ? " · na média" : calc.app.motivo==="ja-fechado" ? " · fora da média (já está no último acerto)" : calc.app.motivo==="sem-acertos" ? " · fora da média (sem acertos)" : " · fora da média (abaixo de "+BK(minApp)+")") : "Sem informação", calc.app.usado ? "" : "text-white/60"),
-    calc && par("Média calculada", calc.media!==null ? BK(calc.media)+" ("+calc.n+(calc.n===1 ? " registro)" : " registros)") : calc.histIncompleto ? "Sem acertos na base: histórico incompleto" : "Kit novo: sem acertos", calc.media===null ? "text-warning" : ""),
+    calc && calc.novo && e("div",{className:F_LIN}, "Nenhum acerto: kit novo"),
+    calc && calc.histIncompleto && e("div",{className:F_LIN+" text-warning"}, "Histórico incompleto: a base ainda não cobre 12 meses"),
+    e("div",{className:GV+CAB}, e("div",{className:F_CEL+" font-semibold"}, "Vendas"), e("div",{className:F_CEL+" font-semibold"}, "Valor"), e("div",{className:F_CEL+" font-semibold"}, "Data")),
+    // 4ª, 3ª, 2ª e 1ª (da mais antiga para a mais recente; sem a palavra "acerto"), depois Aplicativo, Representante, Venda considerada, Média e Valor do kit
+    calc && calc.acertos.slice(0, 4).map(function(x, i){ return [ORD[i], x, i]; }).reverse().map(function(r){ var x = r[1]; return linhaV("a"+r[2], r[0], BK(x.v), dBr(x.d), x.usado ? "" : "text-white/60"); }),
+    // APP x INFORMADA (03/12/2026): vale só a MAIOR do mesmo ciclo, nunca a soma; a escolhida (Venda considerada) é a que entra na média. calc.considerada traz os dois valores e quem venceu.
+    // Só exibe: a venda informada é lançada e editada no Admin da Representante (Listagens › dia › revendedora). Aqui aparecem os dois valores e a considerada (a maior, sem somar).
+    calc && linhaV("app", "Aplicativo", calc.considerada.app>0 ? BK(calc.considerada.app) : "—", calc.considerada.app>0 && calc.considerada.app<minApp ? "Não considerada" : "—", calc.considerada.origem==="informada" ? "text-white/60" : ""),
+    calc && linhaV("manual", "Representante", calc.considerada.informada>0 ? BK(calc.considerada.informada) : "—", calc.considerada.informada>0 ? (dataHora(k.vendaRep.em) || "—")+(k.vendaRep.por ? " · "+nomeDe(k.vendaRep.por) : "") : "—", calc.considerada.origem==="app" ? "text-white/60" : ""),
+    calc && linhaV("consid", "Venda considerada", calc.considerada.valor>=minApp ? BK(calc.considerada.valor) : "—", "—", "", true),
+    calc && linhaV("media", "Média", calc.media!==null ? BK(calc.media) : "—", "—", calc.media===null ? "text-warning" : "", true),
     vm.estado==="sem-dados" && e("div",{className:F_LIN+" text-warning"}, "Acertos indisponíveis: sem informação."),
-    vm.estado==="sem-dados" && (k.vendas || []).length>0 && par("Últimas vendas do kit", (k.vendas || []).map(function(v){ return BK(v); }).join(" · ")),
-    par("Valor do kit", e(KitValor,{k:k, ro:false, sugestao:calc && calc.sugerido>0 ? calc.sugerido : null, key:k.id+":"+k.valor+":"+k.status})));   // um valor só: o definido; sem definição, o da tabela de kit pela média dos acertos (nada é gravado sozinho)
-  var esquerda = e("div",{className:"flex min-w-0 flex-col"},
-    e(FBloco,{t:"Dados da revendedora"}, par("Cadastro", k.codRev || "—"), par("Representante", l.rep), par("Listagem", dia+" · "+horaCurta(l.horario)+(l.viagem ? " · viagem para "+l.destino : "")), par("Tipo", tipo[1]),
-      par("Atendimento agendado", k.horaAtend ? dia.replace(/ ·.*$/, "")+" · "+k.horaAtend : "—"),
-      par("Montadora", k.montId ? nomeDe(k.montId) : "—"), par("Bipadora", k.bipId ? nomeDe(k.bipId) : "—"),
-      par("Tempo de montagem", k.status==="montando" ? e(Relogio,{k:k, curto:true, className:"font-semibold text-primary"}) : (tempoFim(k.tempoM, k.fimM) || "—")),
-      par("Tempo de bipagem", k.status==="bipando" ? e(RelogioB,{desde:k.iniB, curto:true, className:"font-semibold text-primary"}) : (k.fimB ? tempoFim(k.fimB-k.iniB, k.fimB) : "—"))),
-    vendasBloco || null);
+    vm.estado==="sem-dados" && (k.vendas || []).length>0 && linhaV("vk", "Últimas vendas do kit", (k.vendas || []).map(function(v){ return BK(v); }).join(" · "), "Do cadastro do kit"),
+    linhaV("valor", "Valor do kit", e(KitValor,{k:k, ro:false, sugestao:calc && calc.sugerido>0 ? calc.sugerido : null, key:k.id+":"+k.valor+":"+k.status}), "—", "text-warning", true));   // um valor só: o definido; sem definição, o da tabela de kit pela média dos acertos (nada é gravado sozinho)
+  var esquerda = vendasBloco ? e("div",{className:"flex min-w-0 flex-col"}, vendasBloco) : null;
   // CENTRO: condicionais (conferir e confirmar aqui mesmo) e a próxima ação
   var confirmadaPor = k.cond && k.cond.liberadoEm ? e("div",{key:"conf", className:F_LIN+" text-success"}, "Confirmadas por "+(k.cond.liberadoPor ? nomeDe(k.cond.liberadoPor) : "—")+" em "+(dataHora(k.cond.liberadoEm) || "Sem horário")) : null;
-  var conferirPosterior = !precond && nums.length>0 && e(FBloco,{t:"Condicionais"}, confirmadaPor, nums.map(function(n){ var st = condEstado(k, n), feito = papel==="b" ? st.b : papel==="m" ? st.m : st.m && st.b;
-    var marca = function(rot, pp, marcado){ return e("label",{className:"inline-flex cursor-pointer items-center gap-1.5"+(st.falta ? " opacity-60" : "")}, e("input",{type:"checkbox", checked:marcado, disabled:st.falta, onChange:function(){ d({type:"COND_CHK", id:k.id, num:n, papel:pp, v:!marcado, por:s.usuario}); }}), rot); };
-    return e("div",{key:n, className:F_LIN+" flex-wrap gap-x-5"},
-      e("b",{className:MONO+" w-24 text-center"}, n),
-      e("span",{className:"w-24 text-center font-semibold "+(st.falta ? "text-destructive" : st.imp ? "text-primary" : feito ? "text-success" : "text-white")}, st.falta ? "Falta" : st.imp ? "Impressa" : feito ? "Conferida" : "A conferir"),
-      (papel==="m" || papel==="sup") && marca(papel==="sup" ? "Montadora pegou" : "Peguei", "m", st.m),
-      (papel==="b" || papel==="sup") && marca(papel==="sup" ? "Bipadora conferiu" : "Conferi", "b", st.b),
-      !st.falta && !st.imp && !feito && e(Bt,{onClick:function(){ d({type:"COND_FALTA", id:k.id, num:n, por:s.usuario}); }}, "Falta"),
-      st.falta && sup && e(Bt,{onClick:function(){ d({type:"COND_IMPRESSA", id:k.id, num:n, por:s.usuario}); }}, "Imprimi")); }),
+  // CONDICIONAIS depois da conferência (03/12/2026, Marcus): cada condicional é UMA linha em colunas fixas (Número · Situação · Montadora pegou · Bipadora conferiu · Ação), separada da seguinte;
+  // Falta ganha "Reabrir" (tira a marca e volta para A conferir; pedido da Marjory). Mesmas ações COND_CHK, COND_FALTA e COND_IMPRESSA de antes.
+  var GC = "grid grid-cols-[4.5rem_7.5rem_5.5rem_minmax(0,1fr)_minmax(0,1fr)_7.5rem] items-stretch border-b border-white/30 text-center text-[11px] min-h-7 ";
+  var celC = function(cls, filho){ return e("div",{className:F_CEL+" "+cls}, filho); };
+  var conferirPosterior = !precond && nums.length>0 && e(FBloco,{t:"CONDICIONAIS", semBorda:true}, confirmadaPor,
+    e("div",{className:GC+CAB+"font-semibold border-white/[.18]"}, celC("", "Número"), celC("", "Tipo"), celC("", "Situação"), celC("", papel==="b" ? "—" : "Montadora"), celC("", papel==="m" ? "—" : "Bipadora"), celC("", "Ação")),
+    nums.map(function(n){ var st = condEstado(k, n), feito = papel==="b" ? st.b : papel==="m" ? st.m : st.m && st.b;
+    var marca = function(pp, marcado){ return e("label",{className:"inline-flex cursor-pointer items-center justify-center gap-1.5"+(st.falta ? " opacity-60" : "")}, e("input",{type:"checkbox", checked:marcado, disabled:st.falta, onChange:function(){ d({type:"COND_CHK", id:k.id, num:n, papel:pp, v:!marcado, por:s.usuario}); }}), marcado ? "Sim" : "Não"); };
+    return e("div",{key:n, className:GC+"bg-[#172643]"},
+      celC("border-r border-white/[.18] "+MONO+" font-semibold", n),
+      celC("border-r border-white/[.18]", tipoCond(k, n)),
+      celC("border-r border-white/[.18] font-semibold "+(st.falta ? "text-destructive" : st.imp ? "text-primary" : feito ? "text-success" : "text-white"), st.falta ? "Falta" : st.imp ? "Impressa" : feito ? "Conferida" : "A conferir"),
+      celC("border-r border-white/[.18]", (papel==="m" || papel==="sup") ? marca("m", st.m) : "—"),
+      celC("border-r border-white/[.18]", (papel==="b" || papel==="sup") ? marca("b", st.b) : "—"),
+      celC("gap-1", [
+        !st.falta && !st.imp && !feito && e(Bt,{key:"f", onClick:function(){ d({type:"COND_FALTA", id:k.id, num:n, por:s.usuario}); }}, "Falta"),
+        st.falta && sup && e(Bt,{key:"i", onClick:function(){ d({type:"COND_IMPRESSA", id:k.id, num:n, por:s.usuario}); }}, "Imprimi"),
+        st.falta && e(Bt,{key:"r", titulo:"Tirar a marca de Falta e voltar para A conferir", onClick:function(){ d({type:"COND_FALTA_DESFAZ", id:k.id, num:n}); }}, "Reabrir")])); }),
     novas.length>0 && e("div",{className:F_LIN}, novas.length>1 ? "Novas condicionais: " : "Nova condicional: ", e("b",{className:MONO+" font-semibold"}, novas.join("   "))));
   var centro = e("div",{className:"flex min-w-0 flex-col border-l border-white/[.38]"},
-    e("div",{id:"cond-"+k.id, className:"flex flex-col"}, precond ? e(PainelCondicionais,{k:k, d:d, pode:!!p.pode, usuario:s.usuario, kits:s.kits}) : (conferirPosterior || e(PainelCondicionais,{k:k, d:d, pode:false, usuario:s.usuario, kits:s.kits}))),
-    e(FBloco,{t:"Próxima ação", cresce:true}, e("div",{className:F_LIN+" min-h-[44px] flex-col py-1"},
-      botaoAcao, e("span",{className:"text-[11px] opacity-70"}, precond ? "A montagem só libera depois das condicionais confirmadas." : "Abre as Preferências do kit desta revendedora; nada é marcado como montado só por abrir."))));
+    e("div",{id:"cond-"+k.id, className:"flex flex-1 flex-col"}, precond ? e(PainelCondicionais,{k:k, d:d, pode:!!p.pode, usuario:s.usuario, kits:s.kits}) : (conferirPosterior || e(PainelCondicionais,{k:k, d:d, pode:false, usuario:s.usuario, kits:s.kits}))),
+    !precond && acao.txt!=="—" && e("div",{className:F_LIN+" mt-auto min-h-8 justify-end gap-2 border-b-0 border-t border-white/[.18] bg-[#172643] py-1"}, botaoAcao));   // 03/12/2026: o botão fica no pé do bloco (sem faixa vazia no meio) e some quando não há ação ("—")   // 03/12/2026: sem bloco "Próxima ação"; o botão (Continuar montagem etc.) fica no pé do bloco de condicionais
   // DIREITA: linha do tempo (feito = verde, pendente = cinza, linha vertical ligando os pontos)
-  var direita = e("div",{className:"flex min-w-0 flex-col border-l border-white/[.38]"}, e(FBloco,{t:"Linha do tempo · "+tipo[1], cresce:true}, etapasDoKit(k).map(function(x, i, todas){
-    return e("div",{key:x.rot, className:"relative flex min-h-6 items-center gap-3 border-b border-white/[.18] bg-[#172643] px-3 text-[11px]"},
-      i>0 && e("span",{"aria-hidden":"true", className:"absolute bottom-1/2 left-[15px] top-0 w-px "+(x.feito ? "bg-success" : "bg-white/30")}),
-      i<todas.length-1 && e("span",{"aria-hidden":"true", className:"absolute left-[15px] top-1/2 h-1/2 w-px "+(todas[i+1].feito ? "bg-success" : "bg-white/30")}),
-      e("span",{"aria-hidden":"true", className:"relative z-[1] size-[7px] shrink-0 rounded-full border "+(x.feito ? "border-success bg-success" : "border-white/50 bg-[#172643]")}),
-      e("span",{className:"flex-1 text-left "+(x.feito ? "text-success" : "text-white/60")}, x.rot+(x.feito && x.por ? " · "+x.por : "")),
-      e("span",{className:MONO+" "+(x.feito ? "text-success" : "text-white/60")}, x.feito ? (x.quando || "Sem horário") : "Pendente")); })));
-  var andamento = ev.length>0 && e(FBloco,{t:"Andamento"}, ev.map(function(x){ return par(x[0], x[1], "!whitespace-normal !text-left"); }));
+  // 03/12/2026 (Marcus: "mais compacto"): a linha do tempo se divide em dois blocos curtos, sempre visíveis: Preparação do novo kit (direita) e Acerto e retorno (esquerda, embaixo de Montagem e bipagem)
+  // 03/12/2026 (Marcus): só o título; as 6 etapas dividem a altura do bloco (flex-1), sem área vazia embaixo; "Sem horário" fica apagado (não é conclusão destacada)
+  // 03/12/2026 (Marcus: "faça uma tabela: etapa, status e data e horário juntos"): tabela de 3 colunas (Etapa · Status · Data e horário), mesmo desenho do bloco Vendas
+  var GT = "grid grid-cols-[minmax(0,1.2fr)_minmax(0,.8fr)_minmax(0,1.3fr)] items-stretch border-b border-white/[.18] text-center text-[11px] min-h-5 ";
+  var linhaTempo = function(g, titulo){ return e(FBloco,{t:titulo, cresce:true},
+    e("div",{key:"cab", className:GT+CAB}, e("div",{className:F_CEL+" font-semibold"}, "Etapa"), e("div",{className:F_CEL+" font-semibold"}, "Status"), e("div",{className:F_CEL+" font-semibold"}, "Data e horário")),
+    etapasDoKit(k).filter(function(x){ return x.g===g; }).map(function(x){
+      return e("div",{key:x.rot, className:GT+"flex-1 bg-[#172643]"},
+        e("div",{className:F_CEL+" border-r border-white/[.18]"}, x.rot+(x.feito && x.por ? " · "+x.por : "")),
+        e("div",{className:F_CEL+" border-r border-white/[.18] "+(x.feito ? "text-success" : "text-white/60")}, x.feito ? "Feito" : "Pendente"),
+        e("div",{className:F_CEL+" "+MONO+" "+(x.feito && x.quando ? "text-success" : "text-white/60")}, x.feito ? (x.quando || "—") : "—")); })); };
   var finalizar = sup && k.status==="bipando" && e("div",{id:"fin-"+k.id}, e(FBloco,{t:"Finalizar a bipagem"}, e("div",{className:"overflow-x-auto bg-[#172643] px-3 py-2"}, e(LinhaFinalizar,{k:k, fechar:null}))));
-  var rodape = e("div",{className:F_LIN+" justify-between border-b-0 py-1"},
-    e("div",{className:"flex items-center gap-2"}, e(Bt,{off:!ant, onClick:function(){ p.ir(ant.k.id); }}, "‹ Anterior"), e(Bt,{off:!prox, onClick:function(){ p.ir(prox.k.id); }}, "Próxima ›"),
-      sup && e(MenuAcoes,{k:k, abrirRetirada:function(){ p.fechar(); p.abrirRet(); }, naLinha:function(){}})));
-  return e(FichaJanela,{t:"Ficha da revendedora · "+k.rev, dir:e("span",{className:corSitK}, sit), fechar:p.fechar, largo:true,
-    colunas:e("div",{className:"flex flex-col"}, topo, e("div",{className:"grid md:grid-cols-[minmax(0,30fr)_minmax(0,38fr)_minmax(0,32fr)]"}, esquerda, centro, direita), andamento || null, finalizar || null, rodape)});
+  // 2ª FAIXA: Vendas e valor do kit | Linha do tempo do kit (a única, sempre visível; sem botão Histórico nem menu no cabeçalho). Os registros de acerto e retorno continuam guardados em etapasDoKit.
+  var faixa2 = e("div",{className:"grid "+(esquerda ? "md:grid-cols-2" : "")}, esquerda, e("div",{className:"flex min-w-0 flex-col"+(esquerda ? " border-l border-white/[.38]" : "")}, linhaTempo("Preparação do novo kit", "LINHA DO TEMPO")));
+  return e(FichaJanela,{t:"Ficha da revendedora · "+k.rev, dir:e("span",{className:corSitK}, sit), fechar:p.fechar, largo:true, semTitulo:true, ant:ant ? function(){ p.ir(ant.k.id); } : null, prox:prox ? function(){ p.ir(prox.k.id); } : null,
+    colunas:e("div",{className:"flex flex-col"}, e("div",{className:"grid md:grid-cols-2"}, e("div",{className:"flex min-w-0 flex-col"}, dadosTopo), centro), finalizar || null, faixa2)});
 }
 
 function FilaPlanilha(p){
@@ -172,7 +209,7 @@ function FilaPlanilha(p){
   var cd = useState(null), condId = cd[0], setCondId = cd[1];   // kit aberto na ficha da conferência de condicionais (01/12/2026: a tela Condicionais virou parte desta)
   var fila = filaMontagem(s);
   // POSIÇÃO DA LISTA (01/12/2026, Marcus): ao voltar da montagem ou das condicionais, a rolagem da tabela volta onde estava (a tela da montagem troca a página inteira)
-  var refLista = function(el){ refAjuste(17, true)(el); if(el && !el.__pos){ el.__pos = 1; setTimeout(function(){ var sc = el.querySelector(".overflow-x-auto"); if(sc && POS_LISTA) sc.scrollTop = POS_LISTA; }, 300); } };
+  var refLista = function(el){ refAjuste(17, true, 0.85)(el); if(el){ var med = function(){ var th = el.querySelector("tbody tr th:first-child"); if(th) el.style.setProperty("--col1", (th.getBoundingClientRect().width/0.85)+"px"); }; med(); setTimeout(med, 150); if(!el.__med){ window.addEventListener("resize", function(){ if(el.__med) el.__med(); }); } el.__med = med; }   /* a célula do nome da representante tem a largura da coluna Horário: a borda direita cai na divisão das células de baixo */  if(el && !el.__pos){ el.__pos = 1; setTimeout(function(){ var sc = el.querySelector(".overflow-x-auto"); if(sc && POS_LISTA) sc.scrollTop = POS_LISTA; }, 300); } };
   var sup = papelDe(s.usuario)==="supervisao", euBip = papelDe(s.usuario)==="bipadora" ? s.usuario : null;
   var euMont = papelDe(s.usuario)==="montadora", podeMontar = sup || euMont;
   var euBipando = euBip && s.kits.some(function(k){ return k.bipId===euBip && k.status==="bipando"; });
@@ -230,11 +267,21 @@ function FilaPlanilha(p){
     return vazio;
   };
 
+  // COLUNAS DE ETAPA (03/12/2026): etapa feita = Feito; a etapa da vez (pela situação do kit) leva o botão de antes (celFazer); as outras = Pendente. Condicional em Falta aparece só como "Pendente".
+  var etapaFeita = function(k, rot){ var x = etapasDoKit(k).filter(function(y){ return y.rot===rot; })[0]; return !!(x && x.feito); };
+  var ETAPA_DA_VEZ = {semvalor:"Condicionais", precond:"Condicionais", pendente:"Montagem", ajuste:"Montagem", montando:"Montagem", supervisao:"Montagem", montado:"Bipagem", bipando:"Bipagem", bipado:"Retirada"};
+  var celEtapa = function(l, rot){
+    var k = l.k, et = etapasDoKit(k).filter(function(y){ return y.rot===rot; })[0] || {};
+    if(et.feito) return e("span",{className:"font-semibold text-success", title:et.quando ? "Feito em "+et.quando : "Feito"}, "Feito");
+    if(ETAPA_DA_VEZ[k.status]===rot && !(k.status==="precond" && condResumoPre(k).faltas)) return celFazer(l);
+    return e("span",{className:"text-white/60"}, "Pendente");
+  };
   // UMA linha por kit, agrupada por listagem
   var linhas = [], porGrupo = {};
   (p.listagens||[]).forEach(function(l){
     var ks = s.kits.filter(function(k){ return k.lid===l.id && (!p.filtroKit || p.filtroKit(k, l)); })
       .sort(function(a, b){
+        var ha = minAtend(a), hb = minAtend(b); if(ha!==hb) return ha-hb;   // 03/12/2026: primeiro o horário individual do atendimento (agendamento)
         if(a.prio!==b.prio) return a.prio ? -1 : 1;   // 1) prioritários primeiro; 2) mais adiantados em cima; 3) posição na fila; 4) ordem da listagem
         var ea = ETAPA[a.status]===undefined ? 6.4 : ETAPA[a.status], eb = ETAPA[b.status]===undefined ? 6.4 : ETAPA[b.status]; if(ea!==eb) return ea-eb;   // "Conferir condicional" (precond) também aparece, logo antes da fila (Marcus, 24/11/2026: listagem criada no app tem que aparecer inteira)
         var pa = fila.indexOf(a), pb = fila.indexOf(b); if(pa>=0 && pb>=0) return pa-pb;
@@ -244,16 +291,18 @@ function FilaPlanilha(p){
     ks.forEach(function(k){
       var pos = fila.indexOf(k), tipo = TIPO_KIT[k.tipoKit] || TIPO_KIT.acerto_kit, semKit = !!SEM_KIT[k.tipoKit], ac = andamentoCond(k), rp = condResumoPre(k);
       var media = semKit ? "—" : k.tipoKit.indexOf("kit_novo")===0 ? "Nova" : k.tipoKit==="reposicao" ? "Reposição" : k.status==="semvalor" ? "—" : k.vendas.length ? BK(media3(k.vendas)) : "Sem vendas";
-      var sit = k.pausadoEm ? "Pausado" : STATUS_LB[k.status];
+      // 03/12/2026 (Marcus): sem bloco "Aguardando impressão" na aba; condicional em Falta aparece só como "Pendente" na coluna Situação
+      var sit = k.pausadoEm ? "Pausado" : (k.status==="precond" && rp.faltas) ? "Pendente" : STATUS_LB[k.status];
       linhas.push({id:k.id, k:k, l:l, grupo:g,
-        ordem:k.designada ? "Pedido" : pos>=0 ? (pos+1)+"º" : "—", hora:k.horaAtend || "—", nome:(k.prio ? "★ " : "")+k.rev, tipo:tipo[1], pref:textoPref(k)==="Sem preferências" ? "Não" : "Sim",
+        ordem:k.designada ? "Pedido" : pos>=0 ? (pos+1)+"º" : "—", hora:meiaHora(k.horaAtend), nome:(k.prio ? "★ " : "")+k.rev, tipo:tipo[1], pref:textoPref(k)==="Sem preferências" ? "Não" : "Sim",
         media:media, valor:semKit ? "—" : k.status==="semvalor" ? "Sem valor" : (k.valor!=null ? BK(k.valor) : "—"),
         sit:sit, mont:k.montId ? nomeDe(k.montId) : "—", fazer:k.status==="pendente" || k.status==="ajuste" ? "Montar" : k.status==="montando" ? "Abrir" : k.status==="montado" ? "Bipar" : k.status==="bipado" ? "Liberar" : "—",
         tmont:k.status==="montando" ? (k.pausadoEm ? "pausado" : "montando") : (tempoFim(k.tempoM, k.fimM) || "—"),
         cond:k.status==="precond" ? (rp.faltas ? rp.sit : rp.nums.length ? rp.feitas+" de "+rp.nums.length : "—") : ac.total ? (ac.faltas ? ac.faltas+" falta" : ac.feitas+" de "+ac.total) : "—",
         condn:rp.nums.length ? rp.nums.join(" ") : "—",
         bip:k.bipId ? nomeDe(k.bipId) : "—", tbip:k.status==="bipando" ? "bipando" : (k.fimB ? tempoFim(k.fimB-k.iniB, k.fimB) : "—"),
-        nova:condNovas(k).length ? condNovas(k).join(", ") : "—", acao:"", etapa:etapaDe({k:k, l:l}).txt});
+        nova:condNovas(k).length ? condNovas(k).join(", ") : "—", acao:"", etapa:etapaDe({k:k, l:l}).txt,
+        eL:"Feito", eC:etapaFeita(k, "Condicionais") ? "Feito" : "Pendente", eM:etapaFeita(k, "Montagem") ? "Feito" : "Pendente", eB:etapaFeita(k, "Bipagem") ? "Feito" : "Pendente", eP:etapaFeita(k, "Kit na prateleira") ? "Feito" : "Pendente", eR:etapaFeita(k, "Retirada") ? "Feito" : "Pendente"});
     });
   });
 
@@ -271,51 +320,62 @@ function FilaPlanilha(p){
     return k.montId ? nomeDe(k.montId) : vazio;
   };
   var cols = [
-    // 02/12/2026 (Marcus): no computador, horário e nome saem das colunas e vão para a linha da revendedora, EM CIMA do kit dela (linhaRev); no celular continuam no cartão
-    {k:"hora", t:"Horário", soCelular:true, render:function(v){ return e("span",{className:MONO+" whitespace-nowrap", title:"Horário que a representante cadastrou na agenda para esta revendedora"}, v); }},   // 02/12/2026: o horário exato do cadastro (k.horaAtend, HH:MM), sem estimativa; sem cadastro = —
-    {k:"nome", t:"Nome", soCelular:true, titulo:true, render:function(v, l){ return celNome(l); }},
+    // 03/12/2026 (Marcus): uma linha só por revendedora; horário e nome voltam a ser colunas (o bloco de duas linhas de 02/12 saiu)
+    {k:"hora", t:"Horário", render:function(v){ return e("span",{className:MONO+" whitespace-nowrap", title:"Horário que a representante cadastrou na agenda para esta revendedora"}, v); }},   // 02/12/2026: o horário exato do cadastro (k.horaAtend, HH:MM), sem estimativa; sem cadastro = —
+    {k:"nome", t:"Revendedora", titulo:true, render:function(v, l){ return celNome(l); }},
     {k:"tipo", t:"Tipo"},
     {k:"pref", t:"Pref.", cor:function(l){ return l.pref==="Sim" ? "text-success font-semibold" : "text-destructive font-semibold"; }}]
     .concat(sup ? [{k:"media", t:"Média"}, {k:"valor", t:"Valor do kit", render:function(v, l){ var k = l.k; return SEM_KIT[k.tipoKit] ? vazio : e("div",{onClick:parar}, e(KitValor,{k:k, ro:!sup, key:k.id+":"+k.valor+":"+k.status})); }}] : [])
     .concat([
-    {k:"sit", t:"Situação", cor:function(l){ return (l.k.pausadoEm ? "text-white" : (COR_SIT[l.k.status] || ""))+" font-semibold"; }},
-    {k:"fazer", t:"Fazer", render:function(v, l){ return celFazer(l); }},
-    {k:"condn", t:"Condicionais", render:function(v, l){ var ns = condResumoPre(l.k).nums; if(!ns.length) return vazio;
-      return e("span",{className:MONO+" cursor-pointer whitespace-nowrap tabular-nums", title:"Abrir a ficha das condicionais", onClick:function(ev){ parar(ev); setCondId(l.k.id); }}, ns.map(function(n, i){ var st = condEstado(l.k, n);
-        return e("span",{key:n, className:"inline-block w-[3.3rem] text-center "+(st.p ? "text-success" : st.falta ? "text-destructive" : "")}, (st.p ? "✓ " : st.falta ? "! " : "")+n); })); }},
-    {k:"cond", t:"Conferência", cor:function(l){ var k = l.k; if(k.status==="precond") return corSit(condResumoPre(k).sit); var ac = andamentoCond(k); return ac.faltas ? "text-destructive" : ac.total && ac.feitas===ac.total ? "text-success" : ""; }},
+    // 03/12/2026 (Marcus: "uma coluna para cada situação, igual da linha do tempo"): no lugar de Situação, Fazer, Condicionais e Conferência entram as etapas da linha do tempo, uma coluna cada.
+    // Etapa feita = "Feito" (verde); a etapa da vez mostra o botão de antes (Conferir, Montar, Abrir, Bipar, Liberar); as demais = "Pendente".
+    {k:"eC", t:"Condicionais", render:function(v, l){ return celEtapa(l, "Condicionais"); }},
+    {k:"eM", t:"Montagem", render:function(v, l){ return celEtapa(l, "Montagem"); }},
+    {k:"eB", t:"Bipagem", render:function(v, l){ return celEtapa(l, "Bipagem"); }},   // 03/12/2026 (Marcus): bipagem pronta = coluna com o tom um pouco diferente; coluna Kit na prateleira saiu
+    {k:"eR", t:"Retirada", render:function(v, l){ return celEtapa(l, "Retirada"); }},
     {k:"mont", t:"Montadora", render:function(v, l){ return celMont(l.k); }},
-    {k:"tmont", t:"Montagem", render:function(v, l){ var k = l.k; return k.status==="montando" ? (k.pausadoEm ? e("span",{className:"text-white"}, "pausado") : e(Relogio,{k:k, curto:true, className:"font-semibold text-primary"})) : e("span",{className:MONO}, v); }},
+    {k:"tmont", t:"Tempo", render:function(v, l){ var k = l.k; return k.status==="montando" ? (k.pausadoEm ? e("span",{className:"text-white"}, "pausado") : e(Relogio,{k:k, curto:true, className:"font-semibold text-primary"})) : e("span",{className:MONO}, v); }},
     {k:"bip", t:"Bipadora", render:function(v, l){ var k = l.k; return k.bipId ? e("span",{className:k.bipId===euBip ? "font-semibold text-primary" : ""}, nomeDe(k.bipId)) : vazio; }},
     {k:"tbip", t:"Bipagem", render:function(v, l){ var k = l.k; return k.status==="bipando" ? e(RelogioB,{desde:k.iniB, curto:true, className:"font-semibold text-primary"}) : e("span",{className:MONO}, v); }},
     {k:"nova", t:"Nova cond."},
     {k:"acao", t:"Ações", render:function(v, l){ return sup ? e("div",{className:"flex justify-center", onClick:parar}, e(MenuAcoes,{k:l.k, abrirRetirada:function(){ p.abrir("ret", l.l.id); }, naLinha:function(){ setFichaId(l.k.id); }})) : vazio; }}]);
   // coluna vazia em TODAS as linhas some (montadora, bipadora e nova condicional)
-  var temMont = linhas.some(function(x){ return x.mont!=="—" || x.tmont!=="—"; }), temBip = linhas.some(function(x){ return x.bip!=="—" || x.tbip!=="—"; }), temNova = linhas.some(function(x){ return x.nova!=="—"; });
+  var temMont = linhas.some(function(x){ return x.mont!=="—" || x.tmont!=="—"; }), temBip = linhas.some(function(x){ return x.bip!=="—" || x.tbip!=="—"; });
   // 02/12/2026 (Marcus): saem da TABELA Pref., Média, Bipagem e Ações (só visual: os dados e as funções continuam no card, em linhas.pref/media e no menu ⋯ do card)
-  cols = cols.filter(function(c){ return ["pref", "media", "tbip", "acao"].indexOf(c.k)<0; });
-  cols = cols.filter(function(c){ return !(c.k==="nova" && !temNova) && !((c.k==="mont" || c.k==="tmont") && !temMont) && !((c.k==="bip" || c.k==="tbip") && !temBip); });
+  cols = cols.filter(function(c){ return ["pref", "media", "tbip", "acao", "nova"].indexOf(c.k)<0; });
+  cols = cols.filter(function(c){ return !((c.k==="mont" || c.k==="tmont") && !temMont) && !((c.k==="bip" || c.k==="tbip") && !temBip); });
 
+  // aberto ou recolhido: o que a pessoa escolheu (p.fechadas[g] = true recolhe, false abre); sem escolha, listagem concluída vem recolhida e as pendentes (inclusive atrasadas) abertas
+  // 03/12/2026 (Marcus): todas as listagens SEMPRE abertas, sem seta para recolher
+  var abertaGrupo = function(){ return true; };
   // linha do grupo: representante, dia, horário e, para a supervisão, os botões da listagem (Confirmar valores, Última hora, Retirada)
   var linhaGrupo = function(g, ls){
     var l = porGrupo[g] || ls[0].l, todos = s.kits.filter(function(k){ return k.lid===l.id; });
     var prontos = todos.filter(function(k){ return k.status==="bipado"; }).length, semValor = todos.filter(function(k){ return k.status==="semvalor"; }).length;
-    var txt = e("span",null, l.rep+" · "+tituloAba(String(l.data||"sem-data").slice(0, 10))+" · "+horaCurta(l.horario)+(l.viagem ? " · viagem para "+l.destino : "")+" · "+ls.length+(ls.length===1 ? " kit" : " kits"));
+    var FONTE_GRUPO = "14px";   // padrao-ok: título da listagem maior e em negrito (era 12 px; antes 10 px), pedido do Marcus em 03/12/2026
+    // 03/12/2026 (Marcus): título da listagem em blocos de uma linha só, do tamanho uniforme, como a barra de filtros do topo: Representante / Data / Horário / Kits
+    var iso = String(l.data||"").slice(0, 10), dataBr = iso.length===10 ? iso.slice(8, 10)+"/"+iso.slice(5, 7)+"/"+iso.slice(0, 4) : "Sem data";
+    // 03/12/2026 (Marcus): título da listagem em blocos de uma linha só, do tamanho uniforme, só no canto esquerdo: Representante / Data / Horário / Kits
+    var blocosTxt = [nomeProprio(l.rep), dataBr, horaCurta(l.horario), ls.length+(ls.length===1 ? " kit" : " kits")];
+    if(l.viagem) blocosTxt.push("Viagem para "+l.destino);
+    var blocoCls = "flex min-w-0 items-center justify-center whitespace-nowrap border-r border-white/25 px-2 last:border-r-0";
+    var txt = blocosTxt.map(function(x, i){ return e("div",{key:i, className:blocoCls}, e("span",{style:{fontSize:FONTE_GRUPO, fontWeight:700}}, x)); });
     var botoes = sup && semValor>0 ? e("div",{className:"flex items-center gap-1.5", onClick:parar}, e(Bt,{titulo:"Confirmar os valores sugeridos", onClick:function(){ d({type:"CONFIRMAR_SUGERIDOS", lid:l.id}); }}, "Confirmar valores")) : null;
-    return {span:cols.length, rotulo:e("div",{className:"flex items-center justify-between gap-4"}, txt, botoes), resto:[]};
+    return {span:cols.length, rotulo:e("div",{className:"flex min-h-7 items-stretch justify-between gap-4"}, e("div",{className:"grid items-stretch border-r border-white/25", style:{gridTemplateColumns:"var(--col1, 11rem) 6.5rem 4.5rem 4.5rem"+(l.viagem ? " 12rem" : "")}}, txt), botoes && e("div",{className:"flex items-center px-2"}, botoes)), resto:[]};   // blocos só no canto esquerdo, larguras fixas (iguais em todas as listagens)
   };
 
-  // BLOCO DA REVENDEDORA (Marcus, 02/12/2026): a revendedora em cima (linha um pouco mais alta) e o kit dela logo abaixo, no mesmo bloco, fechado por borda branca;
-  // uma faixa vazia separa um bloco do outro. A linha do kit continua com 22 px; o espaço extra fica entre os blocos e dentro das células.
-  var linhaRev = function(l){ var k = l.k;
-    return {espaco:true, cls:"border-x border-t border-white text-left", conteudo:e("div",{className:"flex items-center gap-4"},
-      e("span",{className:MONO+" whitespace-nowrap tabular-nums", title:"Horário que a representante cadastrou na agenda para esta revendedora"}, k.horaAtend || "—"),
-      celNome(l)), };
+  // 03/12/2026 (Marcus): na virada de um dia para o outro, uma linha "Listagens do dia" com o resumo: listagens, atendimentos (kits) e representantes daquele dia
+  var diaDoGrupo = function(g){ return String(g).slice(0, 10); };
+  var secaoDia = function(g, vis, i){
+    var dia = diaDoGrupo(g); if(i>0 && diaDoGrupo(vis[i-1].grupo)===dia) return null;
+    var ds = vis.filter(function(x){ return diaDoGrupo(x.grupo)===dia; }), gs = {}, rs = {};
+    ds.forEach(function(x){ gs[x.grupo] = 1; rs[nomeProprio(x.l && x.l.rep)] = 1; });
+    var nl = Object.keys(gs).length, nr = Object.keys(rs).length;
+    return e("div",{className:"flex min-h-8 items-center justify-center"}, e("span",{style:{fontSize:FONTE_DIA, fontWeight:900}}, "Listagens do dia · "+tituloAba(dia)+" · "+nl+(nl===1 ? " listagem" : " listagens")+" · "+ds.length+(ds.length===1 ? " atendimento" : " atendimentos")+" · "+nr+(nr===1 ? " representante" : " representantes")));
   };
-  var BLOCO_REV = " [&_tbody_tr:nth-child(n)_td[colspan][data-linha-antes]]:!h-[26px] [&_tbody_tr:nth-child(n)_td[colspan][data-linha-antes]]:!px-3 [&_tbody_tr:nth-child(n)_td[colspan][data-linha-antes]]:!text-[11px] [&_tbody_tr:nth-child(n)_td[colspan][data-linha-antes]]:!font-semibold [&_tbody_tr:nth-child(n)_td[colspan][data-linha-antes]]:!bg-[#19263D] [&_tbody_tr:nth-child(n)_td[colspan][data-linha-antes]]:!border-white"
-    +" [&_tbody_tr:nth-child(n)_td[colspan][data-espaco]]:!h-[6px] [&_tbody_tr:nth-child(n)_td[colspan][data-espaco]]:!bg-transparent [&_tbody_tr:nth-child(n)_td[colspan][data-espaco]]:!border-0 [&_tbody_tr:nth-child(n)_td[colspan][data-espaco]]:!p-0"
-    +" [&_tbody_tr_td]:!px-2 [&_thead_tr_th]:!px-2";   // células com 8 px de cada lado (antes 5 px: "estão grudados")
-  var linhaKitCls = function(){ return "[&>td:nth-child(n)]:!border-b-white [&>td:first-child:nth-child(n)]:!border-l-white [&>td:last-child:nth-child(n)]:!border-r-white"; };   // :nth-child(n) só para vencer a borda geral da tabela (branco a 30%)
+  var FONTE_DIA = "16px";   // padrao-ok: linha de resumo do dia bem visível (roxa, 16 px, letra grossa), pedido do Marcus em 03/12/2026
+  // células com 8 px de cada lado; a linha do grupo (cabeçalho azul da listagem) leva o azul do bloco, como o título do Consolidado
+  var AJUSTE = " [&_tbody_tr_td]:!px-2 [&_thead_tr_th]:!px-2 [&_tbody_tr_td[colspan]]:!bg-[var(--bloco-titulo)] [&_tbody_tr_td[colspan]]:!p-0 [&_tbody_tr.bipada-ok_td]:!bg-emerald-500/25 [&_tbody_tr:nth-child(n)_td[data-secao][colspan]]:!bg-[#5B3A9E] [&_tbody_tr:nth-child(n)_td[data-secao][colspan]]:!border-0 [&_tbody_tr:nth-child(n):has(+tr>td[data-secao])_td[data-espaco][colspan]]:!border-b-0 [&_tbody_tr:nth-child(n):has(>td[data-secao])+tr_td[data-espaco][colspan]]:!border-t-0 [&_tbody_tr:nth-child(n)_td[data-secao][colspan]_span]:!font-black [&_tbody_tr_td[colspan]_span]:!font-bold [&_tbody_tr>:first-child:not([data-espaco])]:!border-l-[0.92px] [&_tbody_tr>:first-child:not([data-espaco])]:!border-l-white [&_tbody_tr>:last-child:not([data-espaco])]:!border-r-[0.92px] [&_tbody_tr>:last-child:not([data-espaco])]:!border-r-white [&_tbody_tr:last-child>td]:!border-b-[0.92px] [&_tbody_tr:last-child>td]:!border-b-white [&_tbody_tr:first-child>td]:!border-t-[0.92px] [&_tbody_tr:first-child>td]:!border-t-white [&_table_tbody_tr:not(.snap-start)]:![scroll-snap-align:none] [&_table_tbody_tr:first-child:nth-child(n)]:![scroll-snap-align:start] [&_tbody_tr:has(+tr>td[data-espaco])>td]:!border-b-[0.92px] [&_tbody_tr:has(+tr>td[data-espaco])>td]:!border-b-white [&_tbody_tr.snap-start]:[scroll-snap-stop:always] [&_tbody_tr:has(>td[data-espaco])]:!h-2 [&_.overflow-x-auto]:snap-y [&_.overflow-x-auto]:snap-mandatory [&_tbody_tr:nth-child(n)_td[data-espaco][colspan]]:!h-2 [&_tbody_tr:nth-child(n)_td[data-espaco][colspan]]:!border-x-0 [&_tbody_tr:nth-child(n)_td[data-espaco][colspan]]:!border-y-[0.92px] [&_tbody_tr:nth-child(n)_td[data-espaco][colspan]]:!border-y-white [&_tbody_tr:nth-child(n)_td[data-espaco][colspan]]:!bg-[#0b1530] [&_tbody_tr:nth-child(n)_td[data-espaco][colspan]]:!p-0";   // 03/12/2026: bloco fechado por linhas brancas finas dos lados e embaixo   // 03/12/2026 (Marcus): título da listagem 20% maior (10 → 12 px); entre uma listagem e outra há um espacinho com linha branca fina no fim de uma e no início da outra (faixa dentro do título, em linhaGrupo)
   var aberta = fichaId && linhas.find(function(x){ return x.id===fichaId; });
   // ficha da conferência de condicionais: Anterior / Próxima andam só pelos kits que têm condicional a conferir (ou liberados hoje), como na antiga tela Condicionais
   var listaCond = linhas.filter(function(x){ return x.k.status==="precond" || condLiberadaHoje(x.k) || !!(x.k.cond && x.k.cond.liberadoEm); });
@@ -324,13 +384,13 @@ function FilaPlanilha(p){
     janelaKit && e(JanelaMontar,{key:janelaKit, kitId:janelaKit, fechar:function(){ setJanelaKit(null); }}),
     aberta && e(FichaKit,{key:aberta.id, s:s, d:d, k:aberta.k, l:aberta.l, sup:sup, euBip:euBip, lista:linhas, abrirRet:function(){ p.abrir("ret", aberta.l.id); }, etapa:etapaDe, pode:!!p.pode, fechar:function(){ setFichaId(null); }, ir:setFichaId}),
     abertaCond && e(FichaCondicional,{key:"c"+abertaCond.id, k:abertaCond.k, l:abertaCond.l, lista:listaCond, d:d, kits:s.kits, usuario:s.usuario, pode:!!p.pode, fechar:function(){ setCondId(null); }, ir:setCondId}),
-    e("div",{ref:refLista, onScrollCapture:function(ev){ if(ev.target && ev.target.classList && ev.target.classList.contains("overflow-x-auto")) POS_LISTA = ev.target.scrollTop; }, style:{"--lh":"22px"}, className:CLS_FINA_ESPACO+TAB_PAL+BLOCO_REV+" [&_td[colspan]]:!bg-[var(--bloco-colunas)] [&_td[colspan]]:!text-white [&_tr]:!cursor-default [&_td]:!cursor-default"},
+    e("div",{ref:refLista, onScrollCapture:function(ev){ if(ev.target && ev.target.classList && ev.target.classList.contains("overflow-x-auto")) POS_LISTA = ev.target.scrollTop; }, style:{"--lh":"22px", zoom:0.85}, className:CLS_FINA_ESPACO+TAB_PAL+AJUSTE+" [&_td[colspan]]:!text-white [&_tr]:!cursor-default [&_td]:!cursor-default"},
       e(TabelaPlanilha,{key:"fila", fina:true, semFiltro:true, cols:cols, linhas:linhas, chave:"id", grade:true, semContagem:true, semLimpar:true, semCaixaAlta:true, semMao:true,
-        agrupar:"grupo", linhaGrupo:linhaGrupo, grupoEsquerda:true, linhaAntes:linhaRev, linhaCls:linhaKitCls,
-        grupoAberto:function(g){ return !p.fechadas[g]; }, aoGrupo:function(g){ var o = Object.assign({}, p.fechadas); o[g] = !p.fechadas[g]; p.setFechadas(o); },
+        agrupar:"grupo", linhaCls:function(l){ return etapaFeita(l.k, "Bipagem") ? "bipada-ok" : ""; }, linhaGrupo:linhaGrupo, secaoGrupo:secaoDia, grupoEsquerda:true, cabPorGrupo:true, espacoGrupo:"h-2",
+        grupoAberto:abertaGrupo, aoGrupo:function(){},
         aoClicar:function(l){ setFichaId(l.k.id); },   // clicar na revendedora abre o card central (o botão da próxima ação está no topo dele)
         vazio:tudoNoBanco() ? "Nenhum kit nas listagens." : "Carregando listagens…"})),
     e(Rodape));   // 01/12/2026 (Marcus): barra azul inferior SEM texto, colada no fim da tela
 }
 
-export { FilaPlanilha, FichaKit, chaveGrupo };
+export { FilaPlanilha, FichaKit, chaveGrupo, listagemConcluida, nomeProprio };

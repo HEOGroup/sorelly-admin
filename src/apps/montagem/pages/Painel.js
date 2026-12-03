@@ -3,13 +3,14 @@
 // menu de Dia com caixa de marcar (um dia, vários ou todos; abre em hoje), UMA tabela (components/fila-planilha.js) agrupada por listagem, filtro e ordem no cabeçalho das colunas.
 // 01/12/2026 (Marcus: "a funcionária não alterna entre duas telas"): a tela CONDICIONAIS entrou aqui. Mesmos registros (s.kits, k.cond), mesmas ações do reducer (COND_CHK_PRE, COND_FALTA, COND_IMPRESSA, COND_ADD_NUM, LIBERAR_COND)
 // e mesma permissão ("Condicionais" no RH → Acessos). O visual segue o Consolidado dos representantes: filtros no topo à esquerda (Dia, Buscar, Situação), tabela com rolagem interna e cabeçalho fixo, rodapé de totais.
+// 03/12/2026 (Marcus): tela no padrão do Consolidado: uma linha por revendedora; pendentes abertas, concluídas dos últimos 3 dias recolhidas (components/fila-planilha.js).
 // Kit que espera a conferência (status "precond") tem o botão Conferir e a ficha das condicionais; liberada hoje continua visível; "Mostrar também as liberadas antigas" está no menu do Dia. Aparecem sozinhas TODAS as listagens abertas com kit pendente (nem retirado nem acertado), de qualquer dia, em ordem cronológica; o menu do Dia só estreita.
 import { BarraBipadora } from "@/apps/montagem/components/barra-bipadora";
 import { BlocoPainel } from "@/apps/montagem/components/bloco-painel";
 import { DlgNovoKit, DlgRetirada } from "@/apps/montagem/components/dialogos";
 import { BlocoErrosBipagem } from "@/apps/montagem/components/erros-bipagem";
 import { CelaBotoes } from "@/apps/montagem/components/ficha-condicional";
-import { FilaPlanilha, chaveGrupo } from "@/apps/montagem/components/fila-planilha";
+import { FilaPlanilha, chaveGrupo, listagemConcluida, nomeProprio } from "@/apps/montagem/components/fila-planilha";
 import { MenuDias } from "@/apps/montagem/components/menu-dias";
 import { MontarKit } from "@/apps/montagem/pages/fila-montagem/Montar";
 import { Pagina } from "@/apps/montagem/components/padrao";
@@ -19,7 +20,7 @@ import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { SelConsolidado, TAB_PAL, celulaBarra } from "@/apps/montagem/components/visual-consolidado";
 import { PageHead } from "@/apps/montagem/ui/page";
 import { condLiberadaHoje, condResumoPre, condVisiveisPre, condEstado } from "@/apps/montagem/domain/condicionais";
-import { naOperacao } from "@/apps/montagem/domain/listagem-regras";
+import { isoDeData, naOperacao } from "@/apps/montagem/domain/listagem-regras";
 import { abasVetadas, grupoDe, papelDe } from "@/apps/montagem/domain/equipe";
 import { BK } from "@/apps/montagem/lib/format";
 import { abasDoPapel } from "@/apps/montagem/navigation/perfis";
@@ -62,6 +63,9 @@ function AbaPainel(){
   var pendente = function(k){ return k.status!=="retirado" && k.status!=="acertado"; };
   var visivel = function(k){ return pendente(k) || condLiberadaHoje(k) || (verAntigas && !!(k.cond && k.cond.liberadoEm)); };   // liberada hoje (e, se marcar no menu do Dia, as liberadas antes) continua à vista mesmo depois de andar na fila
   var lidsVis = {}; (s.kits||[]).forEach(function(k){ if(visivel(k)) lidsVis[k.lid] = 1; });
+  // 03/12/2026 (Marcus): as listagens CONCLUÍDAS dos últimos 3 dias também aparecem, recolhidas (abrir é um clique); as pendentes continuam abertas
+  var limiteRecente = (function(){ var d0 = new Date(); d0.setDate(d0.getDate()-3); return isoDeData(d0); })();
+  s.listagens.forEach(function(l){ if(!l.fechada && naOperacao(l) && String(l.data||"").slice(0, 10)>=limiteRecente && listagemConcluida(s, l)) lidsVis[l.id] = 1; });
   var abertas = s.listagens.filter(function(l){ return !l.fechada && naOperacao(l) && lidsVis[l.id]; });   // 01/12/2026: listagem anterior a 01/12 fica só no histórico
   var diaDe = function(l){ return String(l.data||"sem-data").slice(0, 10); };
   var dias = []; abertas.forEach(function(l){ if(dias.indexOf(diaDe(l))<0) dias.push(diaDe(l)); }); dias.sort();
@@ -70,25 +74,21 @@ function AbaPainel(){
   var sm = useState(null), montar = sm[0];   // ficha das preferências aberta pela linha da listagem: {id da revendedora no app, id do kit}
   var abrir = function(t, lid){ setDlg({tipo:t, lid:lid}); }, fechar = function(){ setDlg({tipo:null, lid:null}); };
   var diasAtivos = (diaSel||[]).filter(function(x){ return dias.indexOf(x)>=0; }); if(!diasAtivos.length) diasAtivos = dias.slice();   // sem escolha no menu do Dia = todos os dias com kit pendente
-  var doDia = abertas.filter(function(l){ return diasAtivos.indexOf(diaDe(l))>=0; }).sort(function(a, b2){ return chaveGrupo(a).localeCompare(chaveGrupo(b2)); });   // ordem cronológica: dia, horário, representante
+  // 03/12/2026 (Marcus): filtro por representante ao lado do Dia (mesmo menu com caixas de marcar; sem escolha = todas)
+  var reps = []; abertas.forEach(function(l){ var n = nomeProprio(l.rep); if(n && reps.indexOf(n)<0) reps.push(n); });   // nome como na tela ("JESSICA TOBIAS" da lista da DevMaster vira "Jessica Tobias"; sem repetir) reps.sort(function(a, b2){ return a.localeCompare(b2); });
+  var rs = useState(null), repSel = rs[0], setRepSel = rs[1];
+  var repsAtivas = (repSel||[]).filter(function(x){ return reps.indexOf(x)>=0; }); if(!repsAtivas.length) repsAtivas = reps.slice();
+  var doDia = abertas.filter(function(l){ return diasAtivos.indexOf(diaDe(l))>=0 && repsAtivas.indexOf(nomeProprio(l.rep))>=0; }).sort(function(a, b2){ return chaveGrupo(a).localeCompare(chaveGrupo(b2)); });   // ordem cronológica: dia, horário, representante
   // o que entra em cada listagem: dia passado só mostra os kits da conferência; busca e situação valem para todas
   var filtroKit = function(k, l){
     if(busca.trim() && semAcento(k.rev).indexOf(semAcento(busca.trim()))<0) return false;
     return !fSit || !DA_SITUACAO[fSit] || DA_SITUACAO[fSit](k);
   };
   var conferir = s.kits.filter(function(k){ return k.status==="supervisao"; }).length;
-  var abreTodas = function(v){ var o = {}; if(!v) doDia.forEach(function(l){ o[chaveGrupo(l)] = true; }); setFechadas(o); };   // v=true: abre todas; v=false: fecha todas
-  var todasAbertas = doDia.every(function(l){ return !fechadas[chaveGrupo(l)]; });   // um botão só: abre tudo ou fecha tudo (Marcus, 25/11/2026)
+  var abreTodas = function(v){ var o = {}; doDia.forEach(function(l){ o[chaveGrupo(l)] = !v; }); setFechadas(o); };   // v=true: abre todas; v=false: fecha todas (a escolha vale por cima da regra "concluída vem recolhida")
+  var todasAbertas = doDia.every(function(l){ var o = fechadas[chaveGrupo(l)]; return o===undefined ? !listagemConcluida(s, l) : !o; });   // um botão só: abre tudo ou fecha tudo (Marcus, 25/11/2026)
 
-  // FILA DE IMPRESSÃO (veio das Condicionais): condicional que a funcionária não achou e pediu à Deysiane
-  var fila = [], abertasTodas = s.listagens.filter(function(l){ return !l.fechada && naOperacao(l); });
-  s.kits.filter(function(k){ return k.status==="precond"; }).forEach(function(k){ condVisiveisPre(k).forEach(function(n){ if(condEstado(k, n).falta && abertasTodas.some(function(l){ return l.id===k.lid; })){
-    var f = ((k.cond||{}).faltas||{})[n] || {}, l0 = abertasTodas.find(function(l){ return l.id===k.lid; }) || {}, min = f.em ? Math.max(0, Math.round((Date.now()-new Date(f.em).getTime())/60000)) : null;
-    fila.push({id:k.id+"|"+n, k:k, n:n, rep:l0.rep || "", rev:k.rev, espera:min===null ? "—" : min<60 ? min+" min" : Math.floor(min/60)+" h"}); } }); });
-  var colsFila = [
-    {k:"n", t:"Condicional", cor:function(){ return MONO+" text-destructive"; }},
-    {k:"rep", t:"Representante"}, {k:"rev", t:"Revendedora"}, {k:"espera", t:"Espera"},
-    {k:"acao", t:"Impressão", render:function(v, l){ return pode ? e(CelaBotoes,{itens:[{t:"Impressa", onClick:function(){ d({type:"COND_IMPRESSA", id:l.k.id, num:l.n, por:s.usuario}); }}]}) : ""; }}];
+  // 03/12/2026 (Marcus): o bloco "Aguardando impressão" saiu da aba; a impressão da condicional em Falta é pelo botão Imprimi da própria ficha
 
   if(montar && montar.id==null) return e(Pagina,null, e(MontarSemApp,{kitId:montar.kit, voltar:function(){ sm[1](null); }}));
   if(montar) return e(Pagina,null, e(MontarKit,{key:montar.id, id:montar.id, kitId:montar.kit, voltar:function(){ sm[1](null); }}));
@@ -99,14 +99,11 @@ function AbaPainel(){
       e(BlocoPainel,{titulo:"Listagens", compacto:true},
         dias.length>0 && e(BarraTabela,null,
           celulaBarra("Dia", e(MenuDias,{dias:dias, sel:diasAtivos, onChange:setDiaSel, antigas:verAntigas, onAntigas:setVerAntigas})),
+          celulaBarra("Representante", e(MenuDias,{id:"cd-rep", dias:reps, sel:repsAtivas, onChange:setRepSel, fmt:function(x){ return x; }, todosTxt:"Todas as representantes", unid:"representantes"})),
           celulaBarra("Buscar revendedora", e(BuscaMini,{valor:busca, aoMudar:setBusca, rotulo:"Buscar revendedora", ph:"Buscar revendedora", larg:"w-56"})),
-          celulaBarra("Situação", e(SelConsolidado,{valor:fSit, aoMudar:setFSit, rotulo:"Situação", ops:SITUACOES})),
-          celulaBarra("Listagens", e("button",{type:"button", className:BTN_BARRA, onClick:function(){ abreTodas(!todasAbertas); }}, todasAbertas ? "Fechar todas" : "Abrir todas"))),
+          celulaBarra("Situação", e(SelConsolidado,{valor:fSit, aoMudar:setFSit, rotulo:"Situação", ops:SITUACOES}))),   // 03/12/2026 (Marcus): listagens sempre abertas; o botão Abrir/Fechar todas saiu
         conferir>0 && e("p",{className:"border-b border-white/25 px-3 py-0.5 text-center text-[10px] font-normal text-warning"}, conferir+(conferir>1 ? " kits acima de " : " kit acima de ")+BK(s.cfg.limiteAtencao)+" esperando a conferência da Deysiane")),
-      fila.length>0 && e(BlocoPainel,{titulo:"Aguardando impressão · "+fila.length, compacto:true},
-        e("div",{className:CLS_FINA_ESPACO+TAB_PAL+" [&_.overflow-x-auto]:!max-h-[22vh]", style:{"--lh":"22px"}},
-          e(TabelaPlanilha,{key:"fila-imp", fina:true, semCaixaAlta:true, cols:colsFila, linhas:fila, chave:"id", grade:true, semContagem:true, semLimpar:true, semMao:true, vazio:"Nenhum pedido de impressão."}))),
-      e(BlocoPainel,{titulo:"Kits", compacto:true},
+      e(BlocoPainel,{titulo:"Kits", compacto:true, semBarra:true},   // 03/12/2026 (Marcus): sem a barra "Kits", só "Listagens"
         e(FilaPlanilha,{listagens:doDia, fechadas:fechadas, setFechadas:setFechadas, abrir:abrir, pode:pode, filtroKit:filtroKit, abrirMontar:function(id, kit){ sm[1]({id:id, kit:kit}); }}))),
     e(DlgNovoKit,{lid: dlg.tipo==="kit" ? dlg.lid : null, fechar:fechar}),
     e(DlgRetirada,{lid: dlg.tipo==="ret" ? dlg.lid : null, fechar:fechar}));
