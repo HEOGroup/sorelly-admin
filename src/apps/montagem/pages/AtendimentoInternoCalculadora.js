@@ -260,7 +260,8 @@ function AtendimentoInterno(){
   var fatorBrindeAtraso = chegouMuitoAtrasada ? 1-DESCONTO_BRINDE_ATRASO : 1;
   var dv = derivarAcerto({finalizado:!!(sel && sel.status==="acertado"), regraAntiga:!!form.regraAntiga, brindeFator:fatorBrindeAtraso, versaoBase:versaoBase, modalidade:modalidade, especial:especialRev, vez:vezCobravel(remarcs), form:formD, condicionais:condicionais, semTaxa:true, novaChanceUsada:sel ? novaChanceUsada((s.acertosConsignado||[]).filter(function(r0){ return r0.internoId!==sel.id; }), sel.nome) : false,
     dataAcerto:(function(){ var rg0 = sel && sel.status==="acertado" ? (s.acertosConsignado||[]).find(function(r0){ return r0.internoId===sel.id && r0.tipo==="acerto"; }) : null; return rg0 ? rg0.data : undefined; })(),   // acerto já feito: a versão das regras é a da data dele
-    dividaAnterior:sel ? totalDividaAnterior(s.acertosConsignado, sel.nome) : 0});   // atendimento interno: sem taxa de deslocamento
+    // 03/12/2026: o acerto DESTE atendimento não é dívida anterior dele mesmo (Priscila Loyola: R$ 2,00 da diferença do brinde virou "dívida anterior" ao reabrir o acerto registrado e travou brinde e kit novo)
+    dividaAnterior:sel ? totalDividaAnterior((s.acertosConsignado||[]).filter(function(r0){ return r0.internoId!==sel.id; }), sel.nome) : 0});   // atendimento interno: sem taxa de deslocamento
   var pa = dv.previaAcerto, versao = dv.versao, pxm = dv.pecasProx;
   // dívida de acerto ANTERIOR (Marcus, 09/11/2026, regra A): aparece assim que o atendimento abre, antes de lançar a venda; o que ela pagar quita primeiro a dívida mais antiga
   var avisoDivida = dv.dividaAnterior>0 ? "Dívida anterior de "+din(dv.dividaAnterior)+": o que ela pagar quita primeiro a dívida antiga"+(dv.abateDivida>0 ? " ("+din(dv.abateDivida)+" já abatidos)." : ".") : "";
@@ -303,7 +304,7 @@ function AtendimentoInterno(){
   var faixaKit = avKit.liberado || (autKit && abaixoMedia) ? (tabKit.find(function(x){ return mediaVendas>=x.min; }) || tabKit[tabKit.length-1] || null) : null;
   var blocoPedidoKit = abaixoMedia && sel && sel.status!=="acertado" ? e("div",{className:"flex flex-wrap items-center justify-center gap-2 px-3 py-1.5 text-center text-[13px]"},
     !pedKit || pedKit.status==="negado" ? e(React.Fragment,null, pedKit && e("b",{className:"text-destructive"}, "O Financeiro não autorizou"+(pedKit.motivo ? ": "+pedKit.motivo : "")+"."),
-        !pedKit && e(Btn,{v:"secondary", sm:true, onClick:function(){ d({type:"DP", op:"kit_pedir", internoId:sel.id, nome:sel.nome, vendas:vendasMedia.map(function(x){ return {mes:x.mes, venda:x.venda}; }), media:mediaVendas, minimo:avKit.minimo, divida:totalDividaAnterior(s.acertosConsignado, sel.nome), por:nomeDe(s.usuario)}); }}, "Pedir autorização do kit novo ao Financeiro"))
+        !pedKit && e(Btn,{v:"secondary", sm:true, onClick:function(){ d({type:"DP", op:"kit_pedir", internoId:sel.id, nome:sel.nome, vendas:vendasMedia.map(function(x){ return {mes:x.mes, venda:x.venda}; }), media:mediaVendas, minimo:avKit.minimo, divida:totalDividaAnterior((s.acertosConsignado||[]).filter(function(r0){ return r0.internoId!==sel.id; }), sel.nome), por:nomeDe(s.usuario)}); }}, "Pedir autorização do kit novo ao Financeiro"))
       : pedKit.status==="pedido" ? e("b",{className:"text-warning"}, "Pedido enviado ao Financeiro. Aguarde a resposta do Direcionar.")
       : e("b",{className:"text-success"}, "Kit novo autorizado por "+pedKit.decididoPor+".")) : null;
   var kitLiberado = faixaKit ? faixaKit.kit : null;

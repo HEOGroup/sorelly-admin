@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.379", data:"2026-12-03", titulo:"Acerto registrado com diferença em aberto não vira dívida dele mesmo", itens:[
+  {tipo:"correção", area:"Atendimento interno › Calculadora de acertos", txt:"Ao reabrir um acerto já registrado com valor em aberto (ex.: R$ 2,00 da diferença do brinde), a tela contava esse valor como \"dívida anterior\" do próprio acerto: o pagamento ia primeiro para a dívida, o acerto ficava 99,9% pago, o brinde caía e o kit novo aparecia como não liberado (Priscila Loyola, 30/11/2026: R$ 1.697,60 e falta R$ 89,20 no lugar de R$ 1.612,40 e falta R$ 2,00). Agora só conta dívida de OUTRO acerto. O registro gravado já estava certo."},
+ ]},
  {v:"0.21.378", data:"2026-12-03", titulo:"Acerto na loja fora do Direcionar e aviso de valor alterado", itens:[
   {tipo:"correção", area:"Atendimento interno › Calculadora de acertos", txt:"Pagamento em Acerto na loja (a revendedora paga depois, na loja) não entra mais na fila do Direcionar. Antes ele ia como Pix: a funcionária trocava o pagamento, reenviava e o Direcionar continuava com o valor antigo (Ketlyn Lacerdas da Luz, R$ 1.302,40)."},
   {tipo:"correção", area:"Atendimento interno › Calculadora de acertos", txt:"Pedido que ficou na fila com Acerto na loja como Pix mostra de novo o botão Reenviar com as alterações; reenviar acerta a fila do Direcionar."},
