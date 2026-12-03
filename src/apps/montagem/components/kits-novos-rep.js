@@ -28,13 +28,18 @@ function responderNova(s, d, n, acao, l){
     return Promise.resolve(acao==="recusar" || !validarInclusao(s, l, {rev:n.nome, tipoKit:"kit_novo", porRep:true}));
   }
   if(acao==="agendar"){ var erro = validarInclusao(s, l, {rev:n.nome, tipoKit:"kit_novo", porRep:true}); if(erro){ d({type:"AVISO", txt:erro, tom:"alerta"}); return Promise.resolve(false); } }
+  // 03/12/2026 (Jaqueline entrou 5 vezes com toques repetidos): um envio por kit novo de cada vez; os toques no meio do envio são ignorados
+  if(ENVIANDO_KN[n.id]) return Promise.resolve(false);
+  ENVIANDO_KN[n.id] = 1;
   return chamar("POST", "/representante/kits-novos", acao==="agendar" ? {id:n.id, acao:acao, lid:l.id} : {id:n.id, acao:acao}).then(function(r){
+    delete ENVIANDO_KN[n.id];
     recarregarModulos(["kn", "rpo"]);
     if(!r || !r.ok){ d({type:"AVISO", txt:(r && r.erro) || "Não foi possível registrar. Tente de novo.", tom:"alerta"}); return false; }
     d({type:"AVISO", txt:acao==="agendar" ? n.nome+" entrou na sua listagem." : "Kit novo recusado. Ele volta para a Michele.", tom:"ok"});
     return true;
-  }).catch(function(x){ d({type:"AVISO", txt:(x && x.message) || "Sem conexão. Tente de novo.", tom:"alerta"}); return false; });
+  }).catch(function(x){ delete ENVIANDO_KN[n.id]; d({type:"AVISO", txt:(x && x.message) || "Sem conexão. Tente de novo.", tom:"alerta"}); return false; });
 }
+var ENVIANDO_KN = {};
 function linhaInfoNova(label, valor, primeiro){
   return e("div",{key:label, className:"flex flex-col gap-0.5 py-1.5"+(primeiro?"":" border-t "+LINHA_CARD)},
     e("p",{className:"text-[10px] font-bold uppercase tracking-wide", style:{color:CorInfo}}, label),

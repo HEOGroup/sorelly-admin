@@ -190,6 +190,10 @@ async function incluirNaListagem(item, resp, repNome, lid) {
     const rpo = await lerPrefixosCli(cli, "rpo", ["l_", "lx_", "k_", "kx_", "ke_"]);
     const ls = montarListagens(rpo).filter((l) => String(l.repCod) === String(resp.representanteCod) && !l.fechada && (lid ? l.id === lid : l.data === resp.agendadoPara));
     const kits = montarKits(rpo);
+    // 03/12/2026 (Jaqueline, da Jessica Castro, entrou 5 vezes na mesma listagem com toques repetidos): o mesmo kit novo nunca entra duas vezes.
+    // A transação trava o rpo, então o 2º pedido já enxerga o kit criado pelo 1º e devolve esse mesmo.
+    const ja = kits.find((k) => k.origemNova === item.id);
+    if (ja) return { lid: ja.lid, kitId: ja.id };
     const l = ls.find((x) => kits.filter((k) => k.lid === x.id).length < capacidade(x));
     if (!l) return null;
     const id = "KN" + Date.now().toString(36);

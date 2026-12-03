@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.397", data:"2026-12-03", titulo:"Kit novo: toques repetidos no Agendar não criam o kit de novo", itens:[
+  {tipo:"correção", area:"App da representante › Kits novos", txt:"Tocar várias vezes em Agendar criava o mesmo kit novo várias vezes na listagem (Jaqueline, da Jessica Castro, entrou 5 vezes). Agora o servidor nunca cria o mesmo kit novo duas vezes, e a tela ignora os toques enquanto o primeiro envio não termina."},
+ ]},
  {v:"0.21.396", data:"2026-12-03", titulo:"Marketing: Mural de criativos, Mural de novidades e Notificações do app", itens:[
   {tipo:"novo", area:"Marketing › Mural de criativos", txt:"Os grupos de artes que as revendedoras veem no app (Artes e criativos): criar grupo com nome, tags e capa, enviar imagens (até 20 por vez, 10 MB cada) ou colar o link, escolher a capa, renomear, remover e excluir o grupo. Mesmos dados do admin antigo."},
   {tipo:"novo", area:"Marketing › Mural de novidades", txt:"Comunicados, lançamentos e funcionalidades do app (Novidades): rascunho, publicar, arquivar e excluir; capa, texto com negrito, listas e links, botão que abre uma tela do app ou um link, data para publicar e para expirar."},
