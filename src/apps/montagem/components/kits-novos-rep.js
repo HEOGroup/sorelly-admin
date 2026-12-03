@@ -1,7 +1,7 @@
 // Sorelly Admin · montagem e bipagem — components/kits-novos-rep.js
 // Extraído de sorelly_admin_montagem_bipagem.html sem alterar o corpo das funções.
 import { capacidadeListagem, kitsNaListagem, listagemCheia } from "@/apps/montagem/domain/regras";
-import { passouPrazo, prazoDaListagem } from "@/apps/montagem/domain/listagem-regras";
+import { passouPrazo } from "@/apps/montagem/domain/listagem-regras";
 import { validarInclusao } from "@/apps/montagem/domain/listagem-inclusao";
 import { chamar, repCodDaConta } from "@/apps/montagem/lib/api";
 import { BK } from "@/apps/montagem/lib/format";
@@ -67,8 +67,8 @@ function CardListagemEscolha(p){
     kitsL.length>0 && e("div",{className:"flex flex-col gap-0.5 border-t "+LINHA_CARD+" pt-1.5"},
       kitsL.map(function(k){ return e("p",{key:k.id, className:"truncate text-[11.5px] text-[#6B7280]"},
         (k.horaAtend?k.horaAtend+" · ":"")+k.rev+(k.bairro?" · "+k.bairro:"")); })),
-    fora && e("p",{className:"text-[11px] font-semibold text-rose-600"},"Prazo encerrado ("+prazoDaListagem(l, s.cfg).texto+"). Só a Deysiane libera."),
-    e("button",{disabled:cheia || fora || l.fechada, onClick:function(){ onIncluir(l, fora); },
+    // 03/12/2026 (Leonardo: "retira isso de prazo encerrado"): sem aviso nem bloqueio de prazo; o kit novo da representante não tem prazo (validarInclusao)
+    e("button",{disabled:cheia || l.fechada, onClick:function(){ onIncluir(l, fora); },
       className:"h-9 rounded-lg text-[12.5px] font-bold disabled:opacity-40 "+OURO_APP}, cheia ? "Listagem cheia" : "Incluir nessa listagem"));
 }
 function CardNova(p){

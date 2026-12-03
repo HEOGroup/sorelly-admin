@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.395", data:"2026-12-03", titulo:"Kit novo da representante sem prazo encerrado", itens:[
+  {tipo:"melhoria", area:"App da representante › Kits novos e Listagens", txt:"A representante agenda o kit novo em qualquer listagem aberta com vaga, mesmo depois do prazo de 2 dias úteis: saiu o aviso \"Prazo encerrado... Só a Deysiane libera\" e o botão não fica mais travado. Em Listagens › Adicionar, as revendedoras novas continuam aparecendo depois do prazo. Acerto e reposição seguem com o prazo."},
+ ]},
  {v:"0.21.394", data:"2026-12-03", titulo:"Kit novo agendado pela representante: nome da listagem e só listagens de hoje em diante", itens:[
   {tipo:"correção", area:"App da representante › Kits novos", txt:"O kit novo que entra na listagem leva o nome da representante igual ao da listagem (ex.: \"Anne Asley\", não só \"Anne\" do quadro). No Agendar aparecem só as listagens de hoje em diante (as antigas que ficaram sem fechar apareciam, todas com prazo encerrado)."},
  ]},

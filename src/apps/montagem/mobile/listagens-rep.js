@@ -164,7 +164,7 @@ function TelaDia(p){
   var podeHora = !!l0 && !l0.fechada && !dia.kits.some(function(k){ return k.status==="retirado"; });
   if(podeHora) acoes.push(["hora","Mudar horário da retirada…"]);
   var hs = useState(null), hora = hs[0], setHora = hs[1];
-  var aviso = dia.fechou && !sem ? "Prazo encerrado: só a Deysiane inclui mais revendedoras." : dia.cheia ? "Listagem cheia ("+dia.vagas.replace("/"," de ")+"). Crie outra listagem em outro dia." : "";
+  var aviso = dia.fechou && !sem ? "Prazo encerrado para acerto e reposição: só a Deysiane inclui. Kit novo ainda pode entrar." : dia.cheia ? "Listagem cheia ("+dia.vagas.replace("/"," de ")+"). Crie outra listagem em outro dia." : "";
   var temBipado = dia.kits.some(function(k){ return k.status==="bipado"; });
   return e("div",{className:"flex flex-col gap-2"},
     e("div",{className:"flex flex-col border border-[#BFA064] bg-white"},
@@ -227,7 +227,9 @@ function BuscaAdicionar(p){
   var es = useState(null), r = es[0], setR = es[1], fs = useState({tipoKit:"acerto_kit", mod:"padrao", obs:""}), f = fs[0], setF = fs[1];
   var ja = {}; dia.kits.forEach(function(k){ ja[k.rev] = 1; });
   var norm = q.trim().toLowerCase(), lista = (p.carteira || []).filter(function(x){ return !ja[x.rev] && (!norm || String(x.rev).toLowerCase().indexOf(norm)>=0 || String(x.cod||"").indexOf(norm)>=0); }).slice(0, 8);
-  var bloqueio = !lid ? "Crie a listagem deste dia primeiro." : dia.fechou ? "Prazo encerrado: só a Deysiane inclui mais revendedoras." : dia.cheia ? "Listagem cheia." : "";
+  // 03/12/2026 (Leonardo: "retira isso de prazo encerrado"): o prazo vale para acerto e reposição; kit novo continua entrando depois dele
+  var soPrazo = !!lid && dia.fechou && !dia.cheia;
+  var bloqueio = !lid ? "Crie a listagem deste dia primeiro." : dia.cheia ? "Listagem cheia." : dia.fechou ? "Prazo encerrado para acerto e reposição: só a Deysiane inclui. Kit novo ainda pode entrar." : "";
   var escolher = function(x){ setR(x); setF({tipoKit:"acerto_kit", mod:modalidadeDe(p.s, x.rev), obs:""}); };
   var set = function(k, v){ var o = Object.assign({}, f); o[k] = v; setF(o); };
   // 03/12/2026 (Marcus: "unificar"): o kit novo também entra por aqui. Revendedoras novas direcionadas para ela (Kits novos) entram na listagem do dia com a mesma validação dos outros atendimentos.
@@ -243,17 +245,18 @@ function BuscaAdicionar(p){
     e("label",{className:ROTULO}, "Observações e preferências de peças", e("textarea",{value:f.obs, maxLength:400, rows:2, onChange:function(ev){ set("obs", ev.target.value); }, placeholder:"Ex.: priorizar anéis, brincos pequenos, evitar peças grandes", className:"w-full rounded-lg bg-white px-2 py-1 text-[13px] font-normal text-[#111827] outline-none ring-1 ring-[#BFA064]"})),
     e("div",{className:"grid grid-cols-2 gap-2"}, e("button",{type:"button", onClick:function(){ setR(null); }, className:BT_BRANCO}, "Voltar"),
       e("button",{type:"button", onClick:function(){ p.adicionar(r, lid, {tipoKit:f.tipoKit, obs:f.obs.trim(), modalidade:f.mod!==modalidadeDe(p.s, r.rev) ? f.mod : ""}); setR(null); setQ(""); }, className:BT_OURO}, "Adicionar")));
+  var novasUI = novas.length>0 && e("div",{key:"n", className:"overflow-hidden border border-[#E4D3A3]"},
+    e("p",{className:"bg-[#F0E7D0] px-3 py-1 text-[11px] font-bold text-[#5B4410]"}, "Revendedoras novas para você (kit novo)"),
+    novas.map(function(n){ return e("button",{key:n.id, type:"button", onClick:function(){ incluirNova(n); }, className:"flex w-full items-center justify-between gap-2 border-t border-[#DCC99A] px-3 py-1.5 text-left"},
+      e("span",{className:"min-w-0 flex-1 text-[13px] font-semibold text-[#111827]"}, n.nome+(n.expositor ? " · com expositor" : "")), e("span",{className:"shrink-0 text-[13px] font-bold text-[#957321]"}, "Incluir")); }));
   return e("div",{className:CARD+" flex flex-col gap-2 p-2.5"}, cab,
-    bloqueio ? e("p",{className:"border border-[#E4D3A3] bg-[#F3EAD3] px-3 py-2 text-[12px] font-semibold text-[#5B4410]"}, bloqueio) : [
+    bloqueio ? [e("p",{key:"b", className:"border border-[#E4D3A3] bg-[#F3EAD3] px-3 py-2 text-[12px] font-semibold text-[#5B4410]"}, bloqueio), soPrazo && novasUI] : [
       e("input",{key:"q", autoFocus:true, value:q, onChange:function(ev){ setQ(ev.target.value); }, placeholder:"Buscar revendedora pelo nome", "aria-label":"Buscar revendedora", className:CAMPO}),
       e("div",{key:"l", className:"overflow-hidden border border-[#E4D3A3]"},
         lista.length===0 ? e("p",{className:"px-3 py-2 text-[13px] font-semibold text-[#4B5563]"}, "Nenhuma revendedora encontrada.")
           : lista.map(function(x){ return e("button",{key:x.id, type:"button", onClick:function(){ escolher(x); }, className:"flex w-full items-center justify-between gap-2 border-t border-[#DCC99A] px-3 py-1.5 text-left first:border-t-0"},
               e("span",{className:"min-w-0 flex-1 text-[13px] font-semibold text-[#111827]"}, x.rev), e("span",{className:"shrink-0 text-[13px] font-bold text-[#957321]"}, "Escolher")); })),
-      novas.length>0 && e("div",{key:"n", className:"overflow-hidden border border-[#E4D3A3]"},
-        e("p",{className:"bg-[#F0E7D0] px-3 py-1 text-[11px] font-bold text-[#5B4410]"}, "Revendedoras novas para você (kit novo)"),
-        novas.map(function(n){ return e("button",{key:n.id, type:"button", onClick:function(){ incluirNova(n); }, className:"flex w-full items-center justify-between gap-2 border-t border-[#DCC99A] px-3 py-1.5 text-left"},
-          e("span",{className:"min-w-0 flex-1 text-[13px] font-semibold text-[#111827]"}, n.nome+(n.expositor ? " · com expositor" : "")), e("span",{className:"shrink-0 text-[13px] font-bold text-[#957321]"}, "Incluir")); }))]);
+      novasUI]);
 }
 
 // MINHAS LISTAGENS: todas as listagens com o status real

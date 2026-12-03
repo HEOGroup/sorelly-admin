@@ -3,6 +3,9 @@
 Uma linha por decisão, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema é como é e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisão nova entra aqui no mesmo dia. O que virou regra de tela também está em `design/PADRAO-VISUAL.md`; regras de negócio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 03/12/2026 — Kit novo da representante sem prazo encerrado (0.21.395)
+- Leonardo: "retira isso de prazo encerrado". O kit novo agendado pela representante (Kits novos › Agendar e Listagens › Adicionar) não tem mais o prazo de 2 dias úteis; só precisa de listagem aberta com vaga. Fora do prazo, o kit entra marcado como atrasado. Acerto e reposição seguem com o prazo; o lado da Michele (Kits novos › Colocar na listagem com autorização fora do prazo) não mudou. Muda a regra unificada da 0.21.381 só para o kit novo.
+
 ## 03/12/2026 — App da representante: 7 pontos das representantes (0.21.393)
 Leonardo trouxe a pesquisa com as representantes e pediu "arruma tudo".
 - Crédito de troca: o acerto da representante busca os créditos de Garantia › Créditos no servidor (`/api/representante/creditos`); ao enviar o acerto, o servidor baixa o crédito usado, do mais antigo para o mais novo, e o que sobra vira crédito novo com o saldo. Crédito lançado à mão no acerto continua só no acerto.
