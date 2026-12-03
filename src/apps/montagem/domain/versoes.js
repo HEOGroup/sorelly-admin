@@ -3,6 +3,11 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.380", data:"2026-12-03", titulo:"Listagens da representante: uma validação só para as três portas", itens:[
+  {tipo:"melhoria", area:"App da representante › Listagens", txt:"Revendedora entra na listagem por três portas (Listagens > Adicionar, Revendedora > Agendar e Kits novos > Incluir) e cada uma tinha regras diferentes. Agora as três usam a mesma validação (domain/listagem-inclusao.js): listagem aberta e com vaga (15 no dia), prazo de 2 dias úteis até 07:30, uma listagem por dia e no máximo 10 reposições por semana. Acerto, reposição e kit novo seguem o mesmo prazo; só retirar condicional continua sem prazo."},
+  {tipo:"melhoria", area:"App da representante › Listagens", txt:"Em Listagens > dia > Adicionar, o menu de atendimento agora tem Acerto + kit, Acerto + retirada (saída), Reposição e Condicional, e uma lista \"Revendedoras novas para você (kit novo)\" mostra as revendedoras novas que a Michele direcionou: um toque em Incluir coloca o kit novo na listagem do dia."},
+  {tipo:"correção", area:"Kits novos", txt:"O kit novo da representante e o da Michele usavam o prazo antigo de 48 h corridas. Agora seguem os 2 dias úteis até 07:30. A representante fora do prazo não inclui (só a Deysiane libera); a Michele continua precisando da autorização do Marcus ou do Nickolas, e o kit entra como atrasado. O limite de 10 reposições por semana também vale agora em Listagens > Adicionar (antes só em Agendar)."},
+ ]},
  {v:"0.21.379", data:"2026-12-03", titulo:"Acerto registrado com diferença em aberto não vira dívida dele mesmo", itens:[
   {tipo:"correção", area:"Atendimento interno › Calculadora de acertos", txt:"Ao reabrir um acerto já registrado com valor em aberto (ex.: R$ 2,00 da diferença do brinde), a tela contava esse valor como \"dívida anterior\" do próprio acerto: o pagamento ia primeiro para a dívida, o acerto ficava 99,9% pago, o brinde caía e o kit novo aparecia como não liberado (Priscila Loyola, 30/11/2026: R$ 1.697,60 e falta R$ 89,20 no lugar de R$ 1.612,40 e falta R$ 2,00). Agora só conta dívida de OUTRO acerto. O registro gravado já estava certo."},
  ]},

@@ -11,12 +11,13 @@ import { contaDoRegistro, novaChanceUsada } from "@/apps/montagem/domain/acerto-
 import { calcularAcerto, vezCobravel, versaoDoKit, versaoVigente, versaoEfetiva, versaoComissaoAntiga, comissaoEspecialDe, modalidadeDe, versaoDaRevendedora, versaoDaEntrega, hojeIso } from "@/apps/montagem/domain/consignado";
 import { lancamentoConferido, contasDefinidas, vaiAoDirecionar } from "@/apps/montagem/domain/atendimento-interno";
 import { BIPADORAS, DIRETORIA, KITNOVO, SUPERVISORA, montadorValido, nomeDe, papelDe } from "@/apps/montagem/domain/equipe";
-import { capacidadeListagem, dataPagamento, ehAtencao, kitsNaListagem, listagemCheia, motivoNaoMonta, nomeMes, resumoBipadora, resumoMontadora, soEncomendas } from "@/apps/montagem/domain/regras";
+import { dataPagamento, ehAtencao, motivoNaoMonta, nomeMes, resumoBipadora, resumoMontadora, soEncomendas } from "@/apps/montagem/domain/regras";
 import { kit } from "@/apps/montagem/domain/seed";
 import { SEM_KIT } from "@/apps/montagem/domain/status";
 import { calculoMediaKit, sugerido } from "@/apps/montagem/domain/vendas";
 import { destinosDe } from "@/apps/montagem/domain/avisos";
-import { acaoDoKitExcluido, kitDaRevNoDia, listagensDoDia, passouPrazo, prazoDaListagem, tituloDoDia } from "@/apps/montagem/domain/listagem-regras";
+import { acaoDoKitExcluido, listagensDoDia, passouPrazo, prazoDaListagem, tituloDoDia } from "@/apps/montagem/domain/listagem-regras";
+import { validarInclusao } from "@/apps/montagem/domain/listagem-inclusao";
 import { condsDaDevmaster, internoDeAgendada, parseObs, agendadoDe, situacaoDoRegistro, remarcacoesDoCiclo, motivoNaoMarcar, isoDe as isoDeRI, primeiroMarcado, remarcacaoLivre, cicloDe } from "@/apps/montagem/domain/revendedoras-internas";
 import { passoAtual, TOTAL_PASSOS } from "@/apps/montagem/domain/kit-novo-entrega";
 import { aplicarAppNoEstado } from "@/apps/montagem/domain/app-rep";
@@ -723,11 +724,9 @@ function reducer(s, a){
     case "KIT_VENDAS": return com(s, {kits: s.kits.map(function(k){ return k.id===a.id ? Object.assign({}, k, {vendas:a.vendas||[]}) : k; })});   // simulação da tela Apps: acerta o vendido do mês de um kit
     case "ADD_KIT": {
       var l = s.listagens.find(function(x){return x.id===a.lid;}); if(!l || l.fechada) return s;
-      if(listagemCheia(s, a.lid)) return com(s, {}, "Listagem de "+l.horario+" j\u00e1 est\u00e1 com "+kitsNaListagem(s, a.lid)+"/"+capacidadeListagem(l)+" revendedoras: escolha outra listagem", "alerta");
-      // 09/11/2026 (Marcus e Deysiane): a representante n\u00e3o inclui depois do prazo (2 dias \u00fateis antes, at\u00e9 07:30; s\u00f3 a supervis\u00e3o libera) e a revendedora s\u00f3 entra em uma listagem por dia
-      if(a.porRep && !SEM_KIT[a.tipoKit] && !a.semAgendamento && passouPrazo(l, agora, s.cfg)) return com(s, {}, "Prazo encerrado para "+tituloDoDia(l.data)+" ("+prazoDaListagem(l, s.cfg).texto+"). S\u00f3 a Deysiane libera.", "alerta");
-      var jaNoDia = kitDaRevNoDia(s, a.rev, l.data, null);
-      if(jaNoDia && (a.porRep || jaNoDia.lid===a.lid)) return com(s, {}, a.rev+" j\u00e1 est\u00e1 em uma listagem de "+tituloDoDia(l.data)+". Cada revendedora entra em uma listagem por dia.", "alerta");
+      // 03/12/2026 (Marcus: "unificar"): vaga, prazo, uma listagem por dia e limite de reposi\u00e7\u00f5es v\u00eam de UMA valida\u00e7\u00e3o (domain/listagem-inclusao.js), a mesma das outras portas
+      var erroAdd = validarInclusao(s, l, {rev:a.rev, tipoKit:a.tipoKit, porRep:a.porRep, semAgendamento:a.semAgendamento, agora:agora});
+      if(erroAdd) return com(s, {}, erroAdd, "alerta");
       var nk = kit(a.lid, a.rev, a.bairro||"\u2014", 5000, a.prio, {sem:true});
       nk.id = "U"+agora; nk.vendas = a.vendas||[]; nk.ultimaHora = true; nk.atrasado = !!a.atrasado;
       nk.ordem = s.kits.filter(function(x){return x.lid===a.lid;}).length + 1;
@@ -969,16 +968,19 @@ function reducer(s, a){
     case "NOVA_INCLUIR": {
       var nv = (s.novas||[]).find(function(n){return n.id===a.id;}), ln = s.listagens.find(function(x){return x.id===a.lid;});
       if(!nv || !ln || ln.fechada) return s;
-      if(listagemCheia(s, a.lid)) return com(s, {}, "Listagem de "+ln.horario+" já está com "+kitsNaListagem(s, a.lid)+"/"+capacidadeListagem(ln)+" revendedoras: escolha outra listagem", "alerta");
-      // dentro do prazo não precisa de nada; fora do prazo: Michele só com autorização da diretoria, representante entra como atrasado
-      if(a.foraPrazo && a.quem==="kitnovo" && !a.autorizador) return com(s, {}, "Fora do prazo: precisa da autorização do Marcus ou do Nickolas", "alerta");
+      // 03/12/2026 (Marcus: "unificar"): o kit novo segue a mesma validação das outras portas (vaga, prazo de 2 dias úteis até 07:30, uma listagem por dia).
+      // Representante fora do prazo não inclui (só a Deysiane libera). Michele fora do prazo: só com autorização da diretoria, e o kit entra como atrasado.
+      var erroNova = validarInclusao(s, ln, {rev:nv.nome, tipoKit:"kit_novo", porRep:a.quem!=="kitnovo", agora:agora});
+      if(erroNova) return com(s, {}, erroNova, "alerta");
+      var foraNova = passouPrazo(ln, agora, s.cfg);
+      if(foraNova && a.quem==="kitnovo" && !a.autorizador) return com(s, {}, "Fora do prazo: precisa da autorização do Marcus ou do Nickolas", "alerta");
       var nk = kit(a.lid, nv.nome, nv.bairro, nv.valor, 0, {nv:0});
       nk.id = "KN"+agora; nk.vendas = []; nk.valor = nv.valor; nk.status = "pendente"; nk.manual = false; nk.defPor = KITNOVO.id; nk.defEm = agora;
       nk.tipoKit = nv.expositor ? "kit_novo_exp" : "kit_novo"; nk.cond = {nums:[], pegas:false, nova:""};
-      nk.atrasado = !!a.foraPrazo; nk.autorizadoPor = a.autorizador || null; nk.origemNova = nv.id;
+      nk.atrasado = foraNova; nk.autorizadoPor = a.autorizador || null; nk.origemNova = nv.id;
       nk.ordem = s.kits.filter(function(x){return x.lid===a.lid;}).length + 1;
       return com(s, {kits:s.kits.concat([nk]), novas:s.novas.map(function(n){ return n.id!==a.id ? n : Object.assign({}, n, {status:"na listagem", lid:a.lid, rep:ln.rep, autorizadoPor:a.autorizador||null}); })},
-        nv.nome+" entrou na listagem de "+ln.rep+(a.autorizador ? " (autorizado por "+nomeDe(a.autorizador)+")" : a.foraPrazo ? " como atrasado" : ""));
+        nv.nome+" entrou na listagem de "+ln.rep+(a.autorizador ? " (autorizado por "+nomeDe(a.autorizador)+")" : foraNova ? " como atrasado" : ""));
     }
     // Avaliação da representante no app dela: nota do kit e peças faltando (desconta da bipadora)
     // Avaliação do kit retirado (05/11/2026): uma vez só, só kit retirado. Se o kit já teve a conferência das peças, a falta já está lá (errosBip):

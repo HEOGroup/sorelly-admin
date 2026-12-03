@@ -2,6 +2,7 @@
 // Extraído de sorelly_admin_montagem_bipagem.html sem alterar o corpo das funções.
 import { TabelaEquipe } from "@/apps/montagem/components/equipe-blocos";
 import { foraDoPrazo } from "@/apps/montagem/components/kits-novos-rep";
+import { prazoDaListagem } from "@/apps/montagem/domain/listagem-regras";
 import { DIRETORIA, nomeDe, papelDe } from "@/apps/montagem/domain/equipe";
 import { capacidadeListagem, kitsNaListagem, listagemCheia } from "@/apps/montagem/domain/regras";
 import { BK } from "@/apps/montagem/lib/format";
@@ -32,7 +33,7 @@ function AbaKitNovo(){
       e(KPI,{compacto:true, l:"Aguardando", v:cont("aguardando"), tom: cont("aguardando")?"text-warning":"", sub:"sem representante"}),
       e(KPI,{compacto:true, l:"Com a representante", v:cont("direcionada"), sub:"ela coloca na listagem"}),
       e(KPI,{compacto:true, l:"Nas listagens", v:cont("na listagem"), tom:"text-success", sub:"entram na fila de montagem"}),
-      e(KPI,{compacto:true, l:"Prazo do pedido", v:s.cfg.prazoPedidoHoras+" h", sub:"depois disso precisa de autorização"})),
+      e(KPI,{compacto:true, l:"Prazo do pedido", v:(s.cfg.listagemPrazoDiasUteis || 2)+" dias úteis, até "+(s.cfg.listagemPrazoHora || "07:30"), sub:"depois disso precisa de autorização"})),
     e("div",{className:"rounded-xl border border-dashed border-primary/40 bg-primary/5 px-4 py-3 text-[13px]"},
       e("b",{className:"text-primary"},"Integração: "), "o cadastro das revendedoras novas virá do sistema do setor Kit novo (HTML que será enviado). Aqui fica a parte de direcionar e colocar nas listagens."),
     e(TabelaEquipe,{min:"min-w-[72rem]", larg:[150,130,70,90,76,130,90,430],
@@ -65,7 +66,7 @@ function AbaKitNovo(){
                       return e("option",{key:l.id, value:l.id, disabled:cheiaL}, l.rep+" "+l.horario+" ("+kitsNaListagem(s,l.id)+"/"+capacidadeListagem(l)+")"+(cheiaL?" · Lotada":"")); })),
                   fora && !euDiretoria && e("select",{value:f.aut||"", onChange:function(ev){campo(n.id,"aut",ev.target.value);}, className:sel+" w-32 shrink-0 border-warning/60", "aria-label":"Autorizado por", title:"Fora do prazo: precisa de autorização"},
                     e("option",{value:""},"Autorizado por"), DIRETORIA.map(function(x){return e("option",{key:x.id, value:x.id}, x.nome);})),
-                  e(Btn,{sm:true, v:"primary", ic:"plus", disabled:!lidSel || cheia || (fora && !aut), title: cheia ? "Listagem cheia" : fora ? "Fora do prazo de "+s.cfg.prazoPedidoHoras+" h" : "",
+                  e(Btn,{sm:true, v:"primary", ic:"plus", disabled:!lidSel || cheia || (fora && !aut), title: cheia ? "Listagem cheia" : fora ? "Fora do prazo ("+prazoDaListagem(lsel, s.cfg).texto+")" : "",
                     onClick:function(){ d({type:"NOVA_INCLUIR", id:n.id, lid:lidSel, foraPrazo:fora, quem:"kitnovo", autorizador: fora ? aut : null}); }}, fora ? "Colocar (fora do prazo)" : "Colocar na listagem"))
               : e("span",{className:"text-[13px] text-success"}, "Na listagem de "+n.rep+(n.autorizadoPor ? " · aut. "+nomeDe(n.autorizadoPor) : ""))));
       })));

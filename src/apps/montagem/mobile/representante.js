@@ -19,6 +19,7 @@ import { ComissoesRep } from "@/apps/montagem/mobile/comissoes-rep";
 import { PedidoDataRep } from "@/apps/montagem/mobile/pedido-data-rep";
 import { NovaListagemRep } from "@/apps/montagem/mobile/nova-listagem-rep";
 import { ListagensRep } from "@/apps/montagem/mobile/listagens-rep";
+import { limiteReposSemana as limiteReposSemanaDe, reposicoesNaSemana } from "@/apps/montagem/domain/listagem-inclusao";
 import { passouPrazo, prazoDaListagem } from "@/apps/montagem/domain/listagem-regras";
 import { PreAcertoRep, TabelaPenalidades } from "@/apps/montagem/mobile/pre-acerto-rep";
 import { TelaAssinatura } from "@/apps/montagem/mobile/assinatura";
@@ -35,7 +36,6 @@ import { ConfDevolucao } from "@/apps/montagem/mobile/conf-devolucao";
 import { nomeDe, REPRESENTANTES_VER } from "@/apps/montagem/domain/equipe";
 import { capacidadeListagem, kitsNaListagem, listagemCheia } from "@/apps/montagem/domain/regras";
 import { SEM_KIT, STATUS_LB, STATUS_TP, TIPO_KIT } from "@/apps/montagem/domain/status";
-import { inicioSemana } from "@/apps/montagem/domain/encomendas";
 import { badge } from "@/apps/montagem/ui/badge";
 import { comissaoRev, sugerido } from "@/apps/montagem/domain/vendas";
 import { N1, hoje, hora, isoDia } from "@/apps/montagem/lib/format";
@@ -1690,9 +1690,8 @@ function AppRepresentante(p){
     : e("button",{onClick:function(){ setAgendarAberto(!agendarAberto); setMenuAberto(false); }, className:"flex min-h-8 w-full items-center justify-center rounded-xl px-2 py-1 text-center text-[13px] font-extrabold leading-tight "+ouro},
     "Agendar atendimento"));
   // limite de reposições por semana da representante (Encomendas e reposições → Regras, padrão 10; semana de segunda a domingo)
-  var limiteReposSemana = ((((s.er||{}).config||{}).reposicao||{}).repPorSemana) || 10;
-  var semanaAgenda = inicioSemana(agendaForm.data || isoDia(new Date()));
-  var reposSemana = s.kits.filter(function(k){ if(k.tipoKit!=="reposicao") return false; var lk = s.listagens.find(function(x){ return x.id===k.lid; }); return !!lk && lk.rep===l.rep && inicioSemana(lk.data || isoDia(new Date()))===semanaAgenda; }).length;
+  var limiteReposSemana = limiteReposSemanaDe(s);   // 03/12/2026: o mesmo limite e a mesma contagem do reducer (domain/listagem-inclusao.js)
+  var reposSemana = reposicoesNaSemana(s, l.rep, agendaForm.data || isoDia(new Date()));
   var reposCheia = reposSemana>=limiteReposSemana;
   var listagensNaData = sel && agendaForm.data ?s.listagens.filter(function(x){return x.rep===l.rep && !x.fechada && x.data===agendaForm.data;}) : [];
   useEffect(function(){ if(!autoAg) return; if(listagensNaData.length>0){ setAutoAg(false); if(!(tipoAgenda==="reposicao" && reposCheia)){ pedir(tipoAgenda, {lid:listagensNaData[0].id, hora:agendaForm.hora||null, ficarNaTela:true}); setAgendarAberto(false); } return; } var tm = setTimeout(function(){ setAutoAg(false); }, 4000); return function(){ clearTimeout(tm); }; }, [autoAg, listagensNaData.length]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -1827,7 +1826,7 @@ function AppRepresentante(p){
   // 09/11/2026 (Marcus): Listagens em Lista/Calendário, toca no dia e abre a tela do dia (mobile/listagens-rep.js). Seta ‹ da barra preta volta uma tela por vez (lgSub).
   var adicionarDireto = function(r, lid, x){ if(!r || !lid) return; x = x || {}; d({type:"ADD_KIT", lid:lid, rev:r.rev, bairro:r.bairro||"", vendas:r.vendas, prio:false, atrasado:false, tipoKit:x.tipoKit||"acerto_kit", obs:x.obs||"", conds:[], fone:r.fone, cod:r.cod, hora:r.hora||null, semAgendamento:false, porRepNome:l.rep, porRep:true}); if(x.modalidade) d({type:"SET_MODALIDADE", chave:r.rev, modalidade:x.modalidade, por:l.rep, origem:"listagem"}); };
   var telaListagens = e("div",{className:"mt-3"}, e(ListagensRep,{s:s, d:d, rep:l.rep, ouro:ouro, minhas:minhasL, sub:lgSub, setSub:setLgSub,
-    carteira:cart, adicionar:adicionarDireto,
+    carteira:cart, adicionar:adicionarDireto, aoAceitarNova:aceitouKitNovo,
     irAdicionar:function(lid){ if(lid) setLidPed(lid); setTela("revs"); },
     abrirRev:function(k){ var alvo = cart.find(function(r){return r.rev===k.rev;}); if(alvo){ setSel(alvo.id); setTela("rev"); } }}));
   var estrelas = function(k){ var n = (notas[k.id]||{}).nota || 0;

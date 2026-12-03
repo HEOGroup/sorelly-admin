@@ -64,7 +64,7 @@ function AbaRegras(){
       cartao("Kit novo: regras da listagem","gem","Como a revendedora nova entra na listagem.",[
         e(React.Fragment,null,"As revendedoras cadastradas chegam ", v("sem vendas anteriores")," e com o ", v("valor do kit já definido")," pelo setor."),
         e(React.Fragment,null,"A Michele ", v("direciona para a representante"),", que coloca na listagem dela, ou ", v("coloca direto numa listagem"),"."),
-        e(React.Fragment,null,"Dentro do prazo de ", v(c.prazoPedidoHoras+" horas"),", entra normal. Fora do prazo, só com ", v("autorização do Marcus ou do Nickolas"),", e fica marcado como atrasado."),
+        e(React.Fragment,null,"O prazo é o mesmo de todos os atendimentos: ", v((c.listagemPrazoDiasUteis || 2)+" dias úteis antes da retirada, até "+(c.listagemPrazoHora || "07:30")),". A representante não inclui depois dele. A Michele só com ", v("autorização do Marcus ou do Nickolas"),", e fica marcado como atrasado."),
         e(React.Fragment,null,"Pode ir com ", v("expositor"),"; na listagem aparece como “kit novo + expositor”."),
         e(React.Fragment,null,"Revendedora sem vendas que não veio do Kit novo recebe o kit padrão de ", v(BK(c.kitInicial)),", ", v("a confirmar"),".")]),
       cartao("Supervisão","settings","Coordenação dos kits (Deysiane).",[

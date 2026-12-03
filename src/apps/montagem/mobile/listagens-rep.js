@@ -8,6 +8,8 @@ import { ETAPA } from "@/apps/montagem/components/fila";
 import { NovaListagemRep } from "@/apps/montagem/mobile/nova-listagem-rep";
 import { MOTIVOS_EXCLUSAO, NOMES_DIA, NOMES_MES, QUEM_DESMARCOU, acaoDoKitExcluido, dataDe, ddmm, isoDeData, passouPrazo, prazoDaListagem, tituloDoDia } from "@/apps/montagem/domain/listagem-regras";
 import { capacidadeListagem } from "@/apps/montagem/domain/regras";
+import { NOME_TIPO, TIPOS_CARTEIRA, validarInclusao } from "@/apps/montagem/domain/listagem-inclusao";
+import { mensagemApresentacao } from "@/apps/montagem/components/kits-novos-rep";
 import { codigoRetirada } from "@/apps/montagem/components/dialogos";
 import { MONO } from "@/apps/montagem/ui/input";
 import { isoDia } from "@/apps/montagem/lib/format";
@@ -183,11 +185,14 @@ function BuscaAdicionar(p){
   var bloqueio = !lid ? "Crie a listagem deste dia primeiro." : dia.fechou ? "Prazo encerrado: só a Deysiane inclui mais revendedoras." : dia.cheia ? "Listagem cheia." : "";
   var escolher = function(x){ setR(x); setF({tipoKit:"acerto_kit", mod:modalidadeDe(p.s, x.rev), obs:""}); };
   var set = function(k, v){ var o = Object.assign({}, f); o[k] = v; setF(o); };
+  // 03/12/2026 (Marcus: "unificar"): o kit novo também entra por aqui. Revendedoras novas direcionadas para ela (Kits novos) entram na listagem do dia com a mesma validação dos outros atendimentos.
+  var novas = (p.s.novas||[]).filter(function(n){ return n.rep===p.rep && n.status==="direcionada"; });
+  var incluirNova = function(n){ var erro = validarInclusao(p.s, dia.ls[0], {rev:n.nome, tipoKit:"kit_novo", porRep:true}); p.d({type:"NOVA_INCLUIR", id:n.id, lid:lid, quem:"rep"}); if(!erro && p.aoAceitarNova) p.aoAceitarNova(n, mensagemApresentacao(n, p.rep)); };
   var cab = e("div",{className:"flex items-center justify-between gap-2"}, e("b",{className:"text-[13px] text-[#5B4410]"}, "Adicionar em "+tituloDoDia(p.iso)), e("button",{type:"button", onClick:p.fechar, className:"h-8 px-2 text-[13px] font-bold text-[#957321]"}, "Fechar"));
   if(r && !bloqueio) return e("div",{className:CARD+" flex flex-col gap-2 p-2.5"}, cab,
     e("div",{className:"flex items-baseline justify-between gap-2 bg-[#F0E7D0] px-3 py-1.5"}, e("b",{className:"text-[13px] text-[#5B4410]"}, r.rev), e("span",{className:"text-[12px] text-[#374151]"}, (r.cod ? "Cód. "+r.cod+" · " : "")+reais((r.vendas||[])[0]))),
     e("div",{className:"grid grid-cols-2 gap-2"},
-      e("label",{className:ROTULO}, "Atendimento", e("select",{value:f.tipoKit, onChange:function(ev){ set("tipoKit", ev.target.value); }, className:CAMPO}, ["acerto_kit","reposicao","condicional"].map(function(t){ return e("option",{key:t, value:t}, TIPO_NOME[t]); }))),
+      e("label",{className:ROTULO}, "Atendimento", e("select",{value:f.tipoKit, onChange:function(ev){ set("tipoKit", ev.target.value); }, className:CAMPO}, TIPOS_CARTEIRA.map(function(t){ return e("option",{key:t, value:t}, NOME_TIPO[t]); }))),
       e("label",{className:ROTULO}, "Tipo de kit", e("select",{value:f.mod, onChange:function(ev){ set("mod", ev.target.value); }, className:CAMPO}, [e("option",{key:"o", value:"padrao"}, "Ouro"), e("option",{key:"p", value:"prata"}, "100% Prata")]))),
     e("label",{className:ROTULO}, "Observações e preferências de peças", e("textarea",{value:f.obs, maxLength:400, rows:2, onChange:function(ev){ set("obs", ev.target.value); }, placeholder:"Ex.: priorizar anéis, brincos pequenos, evitar peças grandes", className:"w-full rounded-lg bg-white px-2 py-1 text-[13px] font-normal text-[#111827] outline-none ring-1 ring-[#BFA064]"})),
     e("div",{className:"grid grid-cols-2 gap-2"}, e("button",{type:"button", onClick:function(){ setR(null); }, className:BT_BRANCO}, "Voltar"),
@@ -198,7 +203,11 @@ function BuscaAdicionar(p){
       e("div",{key:"l", className:"overflow-hidden border border-[#E4D3A3]"},
         lista.length===0 ? e("p",{className:"px-3 py-2 text-[13px] font-semibold text-[#4B5563]"}, "Nenhuma revendedora encontrada.")
           : lista.map(function(x){ return e("button",{key:x.id, type:"button", onClick:function(){ escolher(x); }, className:"flex w-full items-center justify-between gap-2 border-t border-[#DCC99A] px-3 py-1.5 text-left first:border-t-0"},
-              e("span",{className:"min-w-0 flex-1 text-[13px] font-semibold text-[#111827]"}, x.rev), e("span",{className:"shrink-0 text-[13px] font-bold text-[#957321]"}, "Escolher")); }))]);
+              e("span",{className:"min-w-0 flex-1 text-[13px] font-semibold text-[#111827]"}, x.rev), e("span",{className:"shrink-0 text-[13px] font-bold text-[#957321]"}, "Escolher")); })),
+      novas.length>0 && e("div",{key:"n", className:"overflow-hidden border border-[#E4D3A3]"},
+        e("p",{className:"bg-[#F0E7D0] px-3 py-1 text-[11px] font-bold text-[#5B4410]"}, "Revendedoras novas para você (kit novo)"),
+        novas.map(function(n){ return e("button",{key:n.id, type:"button", onClick:function(){ incluirNova(n); }, className:"flex w-full items-center justify-between gap-2 border-t border-[#DCC99A] px-3 py-1.5 text-left"},
+          e("span",{className:"min-w-0 flex-1 text-[13px] font-semibold text-[#111827]"}, n.nome+(n.expositor ? " · com expositor" : "")), e("span",{className:"shrink-0 text-[13px] font-bold text-[#957321]"}, "Incluir")); }))]);
 }
 
 // MINHAS LISTAGENS: todas as listagens com o status real
@@ -226,7 +235,7 @@ function ListagensRep(p){
       e("button",{type:"button", onClick:function(){ vai({t:"nova", dia:null}); }, className:BT_OURO}, "+ Nova listagem")),
     e(Calendario,{s:s, minhas:minhas, mes:sub.mes || selIso.slice(0,7), sel:selIso, aoMes:function(m){ vai({mes:m}); }, aoEscolher:function(iso){ vai({t:"lista", dia:iso, mes:iso.slice(0,7)}); }}),
     e(TelaDia,{s:s, d:p.d, rep:p.rep, minhas:minhas, iso:selIso, abrirRev:p.abrirRev, irAdicionar:function(){ setBuscaAberta(true); }, irExcluir:function(iso){ vai({t:"excluir", dia:iso}); }, irNova:function(iso){ vai({t:"nova", dia:iso}); }}),
-    buscaAberta && e(BuscaAdicionar,{s:s, minhas:minhas, iso:selIso, carteira:p.carteira, adicionar:p.adicionar, fechar:function(){ setBuscaAberta(false); }}),
+    buscaAberta && e(BuscaAdicionar,{s:s, d:p.d, rep:p.rep, minhas:minhas, iso:selIso, carteira:p.carteira, adicionar:p.adicionar, aoAceitarNova:p.aoAceitarNova, fechar:function(){ setBuscaAberta(false); }}),
     !buscaAberta && e("button",{type:"button", onClick:function(){ setBuscaAberta(true); }, className:BT_BRANCO}, "+ Adicionar revendedora numa listagem"));
 }
 

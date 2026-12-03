@@ -1,6 +1,7 @@
 // Sorelly Admin · montagem e bipagem — components/kits-novos-rep.js
 // Extraído de sorelly_admin_montagem_bipagem.html sem alterar o corpo das funções.
 import { capacidadeListagem, kitsNaListagem, listagemCheia } from "@/apps/montagem/domain/regras";
+import { passouPrazo, prazoDaListagem } from "@/apps/montagem/domain/listagem-regras";
 import { BK } from "@/apps/montagem/lib/format";
 import { OURO_APP } from "@/apps/montagem/mobile/bipagem";
 import { use } from "@/apps/montagem/state/context";
@@ -12,12 +13,8 @@ var GRAD_OURO = "linear-gradient(135deg,#FFFFFF 0%,#F5E6BE 100%)";
 var LINHA_CARD = "border-[#E9DDBB]";
 var CorInfo = "#A67C12";
 
-function foraDoPrazo(l, s){
-  var p = l.horario.split(":"), ret = new Date();
-  if(l.data){ var dp = l.data.split("-"); ret.setFullYear(+dp[0], +dp[1]-1, +dp[2]); }
-  ret.setHours(+p[0], +p[1], 0, 0);
-  return (ret.getTime() - Date.now())/3600000 < s.cfg.prazoPedidoHoras;
-}
+// 03/12/2026 (Marcus: "unificar"): o kit novo segue o mesmo prazo das outras portas (2 dias úteis antes da retirada, até 07:30), não mais as 48 h corridas
+function foraDoPrazo(l, s){ return passouPrazo(l, Date.now(), s.cfg); }
 function linhaInfoNova(label, valor, primeiro){
   return e("div",{key:label, className:"flex flex-col gap-0.5 py-1.5"+(primeiro?"":" border-t "+LINHA_CARD)},
     e("p",{className:"text-[10px] font-bold uppercase tracking-wide", style:{color:CorInfo}}, label),
@@ -50,8 +47,8 @@ function CardListagemEscolha(p){
     kitsL.length>0 && e("div",{className:"flex flex-col gap-0.5 border-t "+LINHA_CARD+" pt-1.5"},
       kitsL.map(function(k){ return e("p",{key:k.id, className:"truncate text-[11.5px] text-[#6B7280]"},
         (k.horaAtend?k.horaAtend+" · ":"")+k.rev+(k.bairro?" · "+k.bairro:"")); })),
-    fora && e("p",{className:"text-[11px] text-amber-700"},"Menos de "+s.cfg.prazoPedidoHoras+" h: entra como atrasado."),
-    e("button",{disabled:cheia || l.fechada, onClick:function(){ onIncluir(l, fora); },
+    fora && e("p",{className:"text-[11px] font-semibold text-rose-600"},"Prazo encerrado ("+prazoDaListagem(l, s.cfg).texto+"). Só a Deysiane libera."),
+    e("button",{disabled:cheia || fora || l.fechada, onClick:function(){ onIncluir(l, fora); },
       className:"h-9 rounded-lg text-[12.5px] font-bold disabled:opacity-40 "+OURO_APP}, cheia ? "Listagem cheia" : "Incluir nessa listagem"));
 }
 function CardNova(p){
