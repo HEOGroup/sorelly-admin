@@ -50,4 +50,4 @@ function NovaListagemRep(p){
         className:"h-8 flex-1 rounded-xl text-[13px] font-bold disabled:opacity-40 "+(p.ouro||"bg-[#C9A13B] txt-branco")}, "Criar listagem")));
 }
 
-export { NovaListagemRep, DESTINOS };
+export { NovaListagemRep, DESTINOS, HORARIOS };

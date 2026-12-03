@@ -13,7 +13,7 @@ var BR = function(n){ return "R$ "+Number(n||0).toLocaleString("pt-BR",{minimumF
 
 function CameraBipagem(p){
   var cm = useState(true), on = cm[0], setOn = cm[1], alt = p.altura || ALTURA_CAMERA;
-  return on ? e(LeitorCamera,{aoLer:p.aoLer, altura:alt, semBip:true, aoDesligar:function(){ setOn(false); }})
+  return on ? e(LeitorCamera,{aoLer:p.aoLer, altura:alt, semBip:true, onde:p.onde||"", aoDesligar:function(){ setOn(false); }})
     : e("button",{type:"button", onClick:function(){ setOn(true); }, "aria-label":"Abrir câmera", className:"flex w-full shrink-0 items-center justify-center border border-[#C9A13B]/60 bg-[#F8F3E8] text-[13px] font-semibold text-[#8A6A12]", style:{height:alt+"px"}}, "Toque para abrir a câmera");
 }
 

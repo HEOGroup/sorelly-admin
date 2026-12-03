@@ -182,6 +182,10 @@ async function ajustarListagem(acao, item, resp) {
 // agendou: põe o kit novo na listagem aberta da representante naquele dia (se houver e couber)
 // lid (03/12/2026): a representante escolheu a listagem no app do Admin (kits-novos-rep.js); vale só essa listagem, se for dela, aberta e com vaga
 async function incluirNaListagem(item, resp, repNome, lid) {
+  // 03/12/2026 (kit novo chegava "zerado" na entrega): a entrega acha as peças pela condicional aberta da revendedora na DevMaster, pelo código dela (codRev).
+  // O kit novo nascia sem esse código; ele está no quadro de Kits novos (kndados r_<id>.dm.cod, gravado quando o kit é cadastrado na DevMaster).
+  const dmK = await pool().query("select conteudo->$1->'dm'->>'cod' as cod from sorelly.estado_modulo where modulo = 'kndados'", ["r_" + semKN(item.id)]).catch(() => null);
+  const codRevK = String((dmK && dmK.rows[0] && dmK.rows[0].cod) || "").replace(/\D/g, "");
   return emTransacao("rpo", async (cli) => {
     const rpo = await lerPrefixosCli(cli, "rpo", ["l_", "lx_", "k_", "kx_", "ke_"]);
     const ls = montarListagens(rpo).filter((l) => String(l.repCod) === String(resp.representanteCod) && !l.fechada && (lid ? l.id === lid : l.data === resp.agendadoPara));
@@ -194,7 +198,7 @@ async function incluirNaListagem(item, resp, repNome, lid) {
       pref: { aro: "", ouro: 0, evitar: null, enc: 0 }, status: "pendente", designada: null, motivo: null, ajustes: 0, montId: null, iniM: null, fimM: null, pausaMs: 0, pausadoEm: null, tempoM: null,
       supId: null, supEm: null, bipId: null, iniB: null, fimB: null, valorReal: null, divReg: false, corrigido: false, retEm: null, retPor: null, ultimaHora: false,
       atrasado: horasAteRetirada(l) < PRAZO_PEDIDO_HORAS, aval: null, ordem: kits.filter((x) => x.lid === l.id).length + 1,
-      tipoKit: item.expositor ? "kit_novo_exp" : "kit_novo", cond: { nums: [], pegas: false, nova: "" }, origemNova: item.id, porApp: true, fone: "",
+      tipoKit: item.expositor ? "kit_novo_exp" : "kit_novo", cond: { nums: [], pegas: false, nova: "" }, origemNova: item.id, porApp: true, fone: "", codRev: codRevK ? codRevK.padStart(6, "0") : null,
       horaAtend: null, periodoAtend: resp.periodo || null, regrasVersaoId: null, remarcacoes: 0, remarcacoesLista: [], origem: "app", repCod: String(resp.representanteCod), rep: repNome, criadoEm: new Date().toISOString(),
     };
     await gravarItens("rpo", { ["k_" + id]: k }, "app", "sincronizar", cli);

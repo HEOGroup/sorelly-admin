@@ -6,6 +6,7 @@
 import { bipar, descBonita, ehMaterialCobrado, ehMaterialVendido, itensDe, totaisKit, unidadesDe, unir } from "@/apps/montagem/domain/conferencia-pecas";
 import { chamar } from "@/apps/montagem/lib/api";
 import { AvisoBip, avisoUnidades, CameraBipagem, conhecido, indexar, useNomes } from "@/apps/montagem/mobile/bip-comum";
+import { marcarDigitado } from "@/apps/montagem/lib/metricas-bip";
 import { bipeOk, bipeErro } from "@/apps/montagem/mobile/leitor-camera";
 var MONO = "tabular-nums";   // 30/11/2026 (Marcus): números na mesma fonte do resto, sem monoespaçada
 import { e, useEffect, useState } from "@/shared/react";
@@ -96,10 +97,12 @@ function ConfDevolucao(p){
           return e("button",{key:o[0], type:"button", "aria-pressed":on, onClick:function(){ setFil(o[0]); }, className:"flex h-7 min-w-0 items-center justify-center gap-1 whitespace-nowrap text-[13px] "+(on ? "bg-[#C9A13B] text-[#1F1B0E]" : "bg-white text-[#8A6A12]")}, e("span",null,o[1]), e("b",{className:"font-semibold"}, String(o[2]))); })),
         // só para ver (30/11/2026, Marcus): venda prévia e acerto prévio enquanto bipa; vêm da mesma conta da calculadora
         (function(){ var d0 = null; try{ if(p.calcFin) d0 = p.calcFin(Math.round(valorSemi*100)/100, Math.round(valorMat*100)/100); }catch(x){} if(!d0) return null; var liq = d0.vendaEfetiva!=null ? d0.vendaEfetiva : valorSemi;   // venda líquida = bruta bipada + ajuste das trocas, pelo motor oficial
-          return e("div",{className:"grid grid-cols-2 gap-px border-t border-[#E4D3A3] bg-[#E4D3A3]"}, [["Venda prévia", liq], ["Acerto prévio", d0.totalAPagar||0]].map(function(o){
+          // 03/12/2026 (maleta não bipada): a venda não tem o material, mas o acerto já cobra; agora a célula Materiais mostra a diferença na hora
+          var cel = valorMat>0.009 ? [["Venda prévia", liq], ["Materiais", Math.round(valorMat*100)/100], ["Acerto prévio", d0.totalAPagar||0]] : [["Venda prévia", liq], ["Acerto prévio", d0.totalAPagar||0]];
+          return e("div",{className:"grid gap-px border-t border-[#E4D3A3] bg-[#E4D3A3] "+(cel.length===3 ? "grid-cols-3" : "grid-cols-2")}, cel.map(function(o){
             return e("div",{key:o[0], className:"flex h-7 min-w-0 items-center justify-center gap-1 whitespace-nowrap bg-white px-1 text-[13px] text-[#8A6A12]"}, e("span",null,o[0]), e("b",{className:"font-semibold text-[#3B2F0B]"}, "R$ "+o[1].toLocaleString("pt-BR",{minimumFractionDigits:2, maximumFractionDigits:2}))); })); })()),
-      e(CameraBipagem,{aoLer:ler}),
-      e("form",{onSubmit:function(ev){ ev.preventDefault(); if(codigo.trim()) ler(codigo); setCodigo(""); setTimeout(function(){ var el = document.getElementById("conf-dev-codigo"); if(el) el.focus(); }, 0); }, className:"grid gap-[6px]", style:{gridTemplateColumns:"minmax(0, 3fr) repeat(2, minmax(0, 1fr))"}},
+      e(CameraBipagem,{aoLer:ler, onde:"devolucao"}),
+      e("form",{onSubmit:function(ev){ ev.preventDefault(); if(codigo.trim()){ marcarDigitado("devolucao"); ler(codigo); } setCodigo(""); setTimeout(function(){ var el = document.getElementById("conf-dev-codigo"); if(el) el.focus(); }, 0); }, className:"grid gap-[6px]", style:{gridTemplateColumns:"minmax(0, 3fr) repeat(2, minmax(0, 1fr))"}},
         e("input",{id:"conf-dev-codigo", enterKeyHint:"go", autoComplete:"off", inputMode:"text", value:codigo, onChange:function(ev){ setCodigo(ev.target.value); }, placeholder:"Código da peça", autoCapitalize:"characters", className:"h-8 w-full min-w-0 rounded-lg bg-white px-3 text-left text-[13px] text-[#111827] outline-none border border-[#C9A13B]/70"}),
         e("button",{type:"submit", className:BT+" bg-[#C9A13B] text-[#1F1B0E]"},"Bipar"),
         e("button",{type:"button", onClick:function(){ setColunas(colunas===1 ? 2 : 1); }, className:BT+" border border-[#C9A13B] bg-white text-[#3B2F0B]"}, colunas===1 ? "2 colunas" : "1 coluna")),
@@ -119,7 +122,7 @@ function ConfDevolucao(p){
             return e("div",{key:"p"+pi, className:"flex flex-col border-t border-[#E8DCC0]"},
               e("div",{className:"grid divide-[#E8DCC0] "+(colunas===2 ? "grid-cols-1 min-[360px]:grid-cols-2 min-[360px]:divide-x" : "grid-cols-1")}, par.map(function(x){ var c = x.c, i = x.i, l = lido(c, i), ok = l>=i.qtd, ch = c.numero+"|"+i.codigo, sel = descAberta===ch;
                 return e("div",{key:ch, role:"button", tabIndex:0, "aria-expanded":sel, onClick:function(){ setDescAberta(function(a){ return a===ch ? "" : ch; }); }, className:"flex h-10 min-w-0 cursor-pointer touch-manipulation select-none items-center gap-2 px-3 text-left outline-none "+(sel ? "relative z-10 ring-2 ring-inset ring-[#C9A13B] "+(ok ? "bg-[#E5E7EB]" : "bg-[#F8F4EA]") : ok ? "bg-[#E5E7EB]" : l>0 ? "bg-[#FEF9C3]" : "bg-white")},
-                  e("button",{type:"button", "aria-pressed":!ok, "aria-label":ok ? (i.qtd>1 && l>1 ? "Marcar uma unidade como não devolvida" : "Marcar peça como não devolvida") : "Marcar peça como devolvida", onClick:function(ev){ ev.stopPropagation(); alternar(i, ok, l, ch); }, className:"-m-2 grid size-8 shrink-0 place-items-center outline-none"}, e("span",{className:"grid size-4 place-items-center rounded-full text-[11px] font-bold "+(ok ? "bg-[#9CA3AF]" : cobrado(c, i)>0 ? "bg-[#16A34A] text-white" : "bg-white ring-1 ring-[#9CA3AF]")}, !ok && cobrado(c, i)>0 ? "✓" : "")),
+                  e("button",{type:"button", "aria-pressed":!ok, "aria-label":ok ? (i.qtd>1 && l>1 ? "Marcar uma unidade como não devolvida" : "Marcar peça como não devolvida") : "Marcar peça como devolvida", onClick:function(ev){ ev.stopPropagation(); marcarDigitado("devolucao", "toque_lista"); alternar(i, ok, l, ch); }, className:"-m-2 grid size-8 shrink-0 place-items-center outline-none"}, e("span",{className:"grid size-4 place-items-center rounded-full text-[11px] font-bold "+(ok ? "bg-[#9CA3AF]" : cobrado(c, i)>0 ? "bg-[#16A34A] text-white" : "bg-white ring-1 ring-[#9CA3AF]")}, !ok && cobrado(c, i)>0 ? "✓" : "")),
                   e("span",{className:"flex min-w-0 items-center gap-1.5 text-[13px] "+(ok ? "text-[#6B7280]" : "text-[#111827]")}, i.codigo+(i.qtd>1 ? "  "+l+"/"+i.qtd : "")),
                   e("span",{className:"ml-auto whitespace-nowrap text-[13px] "+(ok ? "text-[#6B7280]" : "text-[#111827]")}, BR(i.valor))); })),
               aberto && (function(x){ var i = x.i;
@@ -134,6 +137,11 @@ function ConfDevolucao(p){
         e("b",{className:"font-semibold"}, "Confira as peças antes de concluir."),
         e("div",{className:"flex items-center justify-between gap-2"}, e("span",null, "Devolvidas"), e("b",{className:"font-semibold text-[#8A6A12]"}, String(voltaram))),
         e("div",{className:"flex items-center justify-between gap-2"}, e("span",null, "Não devolvidas"), e("b",{className:"font-semibold text-[#8A6A12]"}, String(vendidas))),
+        // 03/12/2026 (maleta não bipada): material não bipado é cobrado inteiro (regra de 28/11/2026). Mostra qual é e o valor, para ela bipar se a maleta voltou.
+        matItens.length>0 && e("div",{className:"flex flex-col gap-0.5 border border-[#DC2626]/50 bg-[#FEF2F2] px-2 py-1.5 text-[#991B1B]"},
+          e("b",{className:"font-semibold"}, "Material não bipado: cobrado inteiro no acerto"),
+          matItens.map(function(m){ return e("div",{key:m.cond+"|"+m.codigo, className:"flex items-center justify-between gap-2"}, e("span",{className:"min-w-0 break-words"}, m.codigo+(m.desc ? " · "+m.desc : "")+(m.qtd>1 ? " ("+m.qtd+")" : "")), e("b",{className:"whitespace-nowrap font-semibold"}, BR(m.valor*m.qtd))); }),
+          e("span",null, "Se a maleta ou o material voltou, bipe antes de concluir.")),
         e("div",{className:"grid grid-cols-2 gap-[6px]"},
           e("button",{type:"button", onClick:function(){ setConfirma(false); setFil("todas"); }, className:"h-10 rounded-lg border border-[#C9A13B] bg-white text-[13px] font-semibold"}, "Voltar à bipagem"),
           e("button",{type:"button", onClick:concluir, className:"h-10 rounded-lg bg-[#C9A13B] text-[13px] font-semibold text-[#1F1B0E]"}, "Confirmar e concluir"))),

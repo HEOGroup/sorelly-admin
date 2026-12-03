@@ -527,13 +527,17 @@ function PecasMini(p){
   var feitaN = normal.filter(function(i){ return ok[i.codigo]; }).length, feitaB = bb.filter(function(i){ return ok[i.codigo]; }).length;
   var cabLado = function(t2, dir){ return e("div",{key:"t"+dir, className:"flex min-h-6 items-center justify-center border-b border-white/[.18] bg-[#25437A] text-[11px] font-medium"+(dir ? " border-l border-l-white/[.38]" : "")}, t2); };
   var listaLado = function(itens, dir){ return e("div",{key:"l"+dir, className:"min-h-0 overflow-y-auto [scrollbar-width:none]"+(dir ? " border-l border-white/[.38]" : "")}, e(GradeFicha,{cols:COLS_BR, apert:true, cab:CAB_BR, linhas:itens.map(function(i){ return [btnConf(i), codPeca(i), origemTxt(i), vlBr(i)]; })}), itens.length===0 && e("div",{className:MSG}, "Nenhum brinde lançado.")); };
-  var rodLado = function(feitas, n, d, lc, dir){ return e("div",{key:"r"+dir, className:"border-t border-white/[.38]"+(dir ? " border-l border-l-white/[.38]" : "")},
-    e(Par,{t:"Quantidade conferida", v:feitas+"/"+n, cor:n>0 && feitas===n ? "text-success" : ""}), e(Par,{t:"Direito", v:BK(d)}), e(Par,{t:"Valor lançado", v:BK(lc)}), e(Par,{t:"Saldo", v:saldoTxt(d, lc)})); };
+  // 03/12/2026 (caso Mayara, "R$ 8 contra R$ 4"): com a compensação, o saldo de cada lado mostrava a conta separada (BB −R$ 8) enquanto o "A pagar a mais" era R$ 4.
+  // Agora o BB que passou do direito BB aparece como coberto pelo Normal e entra no saldo do Normal; o saldo do Normal fecha com o "A pagar a mais". Acerto da 0.21.284 (separado) segue a conta antiga.
+  var cobreN = p.l.brindes.separado ? 0 : r2(Math.max(0, lB-dB));
+  var rodLado = function(feitas, n, d, lc, dir, usado){ return e("div",{key:"r"+dir, className:"border-t border-white/[.38]"+(dir ? " border-l border-l-white/[.38]" : "")},
+    e(Par,{t:"Quantidade conferida", v:feitas+"/"+n, cor:n>0 && feitas===n ? "text-success" : ""}), e(Par,{t:"Direito", v:BK(d)}), e(Par,{t:"Valor lançado", v:BK(lc)}),
+    cobreN>0.009 && e(Par,{t:dir ? "Coberto pelo Normal" : "BB coberto pelo Normal", v:BK(cobreN)}), e(Par,{t:"Saldo", v:saldoTxt(d, usado)})); };
   var brindes = e("div",{className:ABA},
     e("div",{className:"grid min-h-0 flex-1 grid-cols-2 grid-rows-[auto_minmax(0,1fr)_auto]"},
       cabLado("Brindes Normal", 0), cabLado("Brindes BB", 1),
       listaLado(normal, 0), listaLado(bb, 1),
-      rodLado(feitaN, normal.length, dN, lN, 0), rodLado(feitaB, bb.length, dB, lB, 1)),
+      rodLado(feitaN, normal.length, dN, lN, 0, r2(lN+cobreN)), rodLado(feitaB, bb.length, dB, lB, 1, r2(lB-cobreN))),
     e("div",{className:"shrink-0 border-t border-white/[.38]"}, e(GradeFicha,{cols:"repeat(4,minmax(min-content,1fr))", cab:["Direito total", "Total lançado", "Saldo geral", "A pagar a mais"], linhas:[[e("b",null,BK(r2(dN+dB))), e("b",null,BK(r2(lN+lB))), saldoTxt(r2(dN+dB), r2(lN+lB)), e("b",{className:maisBr>0 ? "text-destructive" : ""}, BK(maisBr))]]})));
   var trocas = (r.trocas||[]).length>0 && e("div",{key:"tr", className:ABA}, e("div",{className:ROL}, e(GradeFicha,{cols:"4.5rem minmax(min-content,1fr) 5.5rem", cab:["Troca", "Código da peça", "Valor"], linhas:r.trocas.reduce(function(o, t){ var aj = t.tipo==="anterior" ? (t.novaValor||0)-(t.antigaValor||0) : (t.novaValor||0);   // cada troca vira 3 linhas: a peça que voltou, a que ficou e o ajuste
     return o.concat([["Voltou", e("b",{className:"tabular-nums"}, t.antigaCod), e("span",{className:"tabular-nums"}, BK(t.antigaValor))], ["Ficou", e("b",{className:"tabular-nums"}, t.novaCod), e("span",{className:"tabular-nums"}, BK(t.novaValor))], [aj>=0 ? "Soma" : "Desconta", "—", e("b",{className:"tabular-nums"}, BK(Math.abs(aj)))]]); }, [])})),

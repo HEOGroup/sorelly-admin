@@ -3,6 +3,16 @@
 Uma linha por decisão, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema é como é e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisão nova entra aqui no mesmo dia. O que virou regra de tela também está em `design/PADRAO-VISUAL.md`; regras de negócio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 03/12/2026 — App da representante: 7 pontos das representantes (0.21.393)
+Leonardo trouxe a pesquisa com as representantes e pediu "arruma tudo".
+- Crédito de troca: o acerto da representante busca os créditos de Garantia › Créditos no servidor (`/api/representante/creditos`); ao enviar o acerto, o servidor baixa o crédito usado, do mais antigo para o mais novo, e o que sobra vira crédito novo com o saldo. Crédito lançado à mão no acerto continua só no acerto.
+- Kit novo: a entrega acha as peças pelo código da DevMaster gravado no cadastro do kit em Kits novos (o kit novo nascia sem esse código e chegava zerado). Kit novo que a equipe põe na listagem da representante passa a aparecer para ela.
+- Bipagem: antes de contratar leitor pago, medir. O app registra tempo até ler cada peça, quadros tentados, peça digitada, tempo para abrir a câmera e modelo do aparelho (módulo `bipm`, sem tabela nova), em lotes.
+- Pix acima do total: já resolvido na 0.21.386.
+- Brindes BB × Normal: a conta foi corrigida na 0.21.388; agora o Consolidado também mostra a parte do BB coberta pelo Normal.
+- Maleta não bipada: continua cobrada inteira (regra de 28/11); a tela mostra separado (coluna Materiais e aviso na confirmação).
+- Listagem: Excluir em cada revendedora e Mudar horário da retirada; a exclusão só oferece kit que o servidor aceita tirar (antes "voltava" sozinho).
+
 ## 03/12/2026 — Listagens: acabamento da fila, resumo do dia e filtro por representante (0.21.391)
 Pedidos do Marcus em sequência, vistos na porta 3000 antes de publicar.
 - Cada listagem é um bloco fechado por linha branca fina; título em células (representante, data, horário, kits) só no canto esquerdo, com a borda da célula do nome alinhada à divisão da coluna Horário; cabeçalho das colunas repetido dentro de cada bloco; todas as listagens sempre abertas; rolagem para no começo de cada listagem; fonte e linhas 15% menores.

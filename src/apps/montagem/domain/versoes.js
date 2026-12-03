@@ -3,6 +3,14 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.393", data:"2026-12-03", titulo:"App da representante: crédito de garantia no acerto, peças do kit novo, medição da bipagem, maleta, brindes e listagem", itens:[
+  {tipo:"correção", area:"App da representante › Acerto", txt:"O crédito de troca lançado em Garantia › Créditos não aparecia no acerto da representante (a conta dela não abre o setor Garantia). Agora o acerto busca os créditos da revendedora no servidor, mostra e desconta; ao enviar o acerto, o servidor baixa o crédito usado (o que sobrar vira um crédito novo com o saldo)."},
+  {tipo:"correção", area:"App da representante › Kits novos › Entrega", txt:"O kit novo chegava sem peças na entrega porque não tinha o código da revendedora na DevMaster. Agora a entrega usa o código gravado no cadastro do kit em Kits novos. Kit novo que a equipe põe numa listagem da representante também passa a aparecer para ela."},
+  {tipo:"novo", area:"App da representante › Bipagem", txt:"Registro da bipagem para decidir sobre leitor pago: tempo até ler cada peça, quadros tentados, quantas vezes a peça foi digitada, tempo para abrir a câmera e modelo do aparelho. Enviado em lotes, sem atrasar a tela."},
+  {tipo:"melhoria", area:"App da representante › Devolução e Acerto", txt:"Maleta ou material não bipado agora aparece separado (coluna Materiais e aviso na confirmação): fica claro que ele é cobrado inteiro no acerto e que dá para bipar antes de concluir."},
+  {tipo:"correção", area:"Representantes › Consolidado › Brindes", txt:"O saldo de brindes mostrava diferença entre BB e Normal (ex.: R$ 8 × R$ 4). Agora mostra a parte do BB coberta pelo crédito Normal, igual à conta do acerto."},
+  {tipo:"melhoria", area:"App da representante › Listagens", txt:"Botão Excluir em cada revendedora e opção Mudar horário da retirada na listagem. A exclusão só oferece os kits que podem sair; os outros dizem o motivo e com quem falar."},
+ ]},
  {v:"0.21.392", data:"2026-12-03", titulo:"Kits novos chegam ao app da representante no Admin", itens:[
   {tipo:"correção", area:"App da representante › Kits novos", txt:"Os kits novos que a Michele direciona iam só para o app antigo das lojas; a conta da representante no Admin nunca recebia esses dados e a tela Kits novos ficava vazia. Agora cada representante recebe só os kits novos dela (pelo código do Agendamento), e Agendar e Recusar (também pela porta das Listagens) gravam pelo servidor, com a mesma regra do app antigo: agendou entra na listagem escolhida; recusou volta para a Michele e conta para o bloqueio."},
  ]},
