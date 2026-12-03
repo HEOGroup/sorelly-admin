@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.385", data:"2026-12-03", titulo:"Sábado com 15 vagas no atendimento interno", itens:[
+  {tipo:"melhoria", area:"Atendimento interno › Agenda", txt:"A pedido do Marcus, o sábado passou de 9 para 15 atendimentos no dia, igual aos outros dias. Continua só até as 11h e com até 3 revendedoras no mesmo horário."},
+ ]},
  {v:"0.21.384", data:"2026-12-03", titulo:"Brindes do acerto não travam mais quando a DevMaster demora", itens:[
   {tipo:"correção", area:"App da representante › Acerto › Brindes", txt:"Se a DevMaster falhava no momento em que o acerto abria, os brindes ficavam em \"Condicionais da revendedora não carregadas\" até recarregar o app, sem aceitar peça digitada nem bipada (caso da Mayara, 45 min no acerto). Agora o app tenta carregar de novo sozinho e também a cada bipe, avisando \"Carregando as condicionais\"."},
  ]},
