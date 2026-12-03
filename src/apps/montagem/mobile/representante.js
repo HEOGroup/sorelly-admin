@@ -85,6 +85,19 @@ var CARTEIRA_DEMO = {};   // 01/11/2026 (Marcus): carteira fictícia saiu; a car
 var nomeBonito = function(x){ return String(x||"").toLowerCase().replace(/(^|[ -])([a-zà-ú])/g, function(m, p, b){ return p+b.toUpperCase(); }); };
 var LISTA_REVS = {};   // uma lista por representante
 var semAcento = function(x){ return String(x||"").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/s+/g, " ").trim(); };
+// FICHA DA REVENDEDORA PELO CÓDIGO (03/12/2026, Marcus: Kits novos ligado à página da revendedora). A ficha (perfisRev) é guardada pelo NOME, e o nome do kit
+// pode ser outro ("Ana Carolina" no kit, "Ana Carolina de Souza Borba Bicalhos" na ficha): a página mostrava "Pendente". Agora a ficha do mesmo código da
+// DevMaster completa o que falta; o que está gravado pelo nome continua valendo mais. Índice por código guardado por objeto (não refaz a cada desenho).
+var IDX_FICHA_COD = new WeakMap();
+var codFicha = function(c){ return String(c||"").replace(/\D/g, "").replace(/^0+/, ""); };
+function perfilDaRev(perfis, sel){
+  perfis = perfis || {}; var porNome = perfis[sel.rev], c = codFicha(sel.cod || sel.codRev);
+  if(!c) return porNome || {};
+  var m = IDX_FICHA_COD.get(perfis);
+  if(!m){ m = {}; Object.keys(perfis).forEach(function(n){ var k = perfis[n] && codFicha(perfis[n].revCod); if(k) (m[k] = m[k] || []).push(n); }); IDX_FICHA_COD.set(perfis, m); }
+  var outros = (m[c] || []).filter(function(n){ return n!==sel.rev; });
+  return outros.length ? Object.assign.apply(null, [{}].concat(outros.map(function(n){ return perfis[n]; }), [porNome || {}])) : (porNome || {});
+}
 // código do vendedor na DevMaster (lista do Agendamento): resolve nomes repetidos como Jessica e Thalita
 function codigoRep(s, rep){ var cc = repCodDaConta(); if(cc) return cc;   // conta de representante: o código do vendedor é o da própria conta
   var v = REPRESENTANTES_VER.find(function(x){ return x.rep===rep && x.cod; }); if(v) return v.cod; var r = ((s.agend && s.agend.config && s.agend.config.representantes) || []).find(function(x){ return x.ativo && x.nome===rep; }); return r ? r.codigo : ""; }
@@ -1561,7 +1574,7 @@ function AppRepresentante(p){
           if(r2.ok){ setGravEntrega({est:"", msg:""}); setTela("proxkit"); }
           else setGravEntrega({est:"erro", msg:r2.motivo==="nao-gravou" ? "Não consegui gravar a entrega. Confira os avisos e tente de novo." : "O servidor ainda não confirmou a entrega. Ela está salva neste aparelho. Confira a internet e toque em Concluir de novo."}); }); }}); })();
   var blocoClaro = "rounded-2xl border "+LINHA_CARD+" bg-white p-3 text-[13px] text-[#111827]";
-  var perfilAtual = sel ? (s.perfisRev[sel.rev] || {}) : {};
+  var perfilAtual = sel ? perfilDaRev(s.perfisRev, sel) : {};
   var fone1 = perfilAtual.fone1!==undefined ? perfilAtual.fone1 : (sel && sel.fone) || "";
   var fone2 = perfilAtual.fone2 || "";
   var refsBase = [];

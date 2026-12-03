@@ -3,6 +3,10 @@
 Uma linha por decisão, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema é como é e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisão nova entra aqui no mesmo dia. O que virou regra de tela também está em `design/PADRAO-VISUAL.md`; regras de negócio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 03/12/2026 — Ficha de Kits novos na página da revendedora pelo código (0.21.380)
+- Marcus: "conectar a aba de Kits novos (contatos de referência, endereço, profissão, endereço e local de trabalho) com o admin das representantes, na página da revendedora". A ligação já existia desde 26/11/2026 (servidor grava a ficha `pr_<código>` no rpo a cada rodada; 545 de 546 revendedoras com kit no admin das representantes têm ficha). Falha achada: a página procurava a ficha só pelo NOME; com nome diferente entre kit e ficha (6 casos em 03/12) aparecia "Pendente". Agora procura também pelo código da DevMaster; o que está gravado pelo nome vale mais.
+- Contatos de referência: quase todos "Pendente" porque Kits novos não tem esses dados (73 de 2.873 cadastros; nenhum de dezembro; o kit que chega da Kommo vem com os contatos vazios). Não é falha da ligação: falta preencher na origem.
+
 ## 03/12/2026 — Acerto registrado não é dívida anterior dele mesmo (0.21.379)
 - Natasha (Priscila Loyola, acerto de 30/11/2026): finalizou com R$ 2,00 da diferença do brinde ainda sem pagar. Ao reabrir, a Calculadora contava esses R$ 2,00 como "dívida anterior" do próprio acerto: valor do acerto R$ 1.697,60, falta R$ 89,20, brinde reduzido e kit novo "não liberado". O registro gravado estava certo (R$ 1.612,40, falta R$ 2,00, kit novo liberado). Correção: a Calculadora e o pedido de kit novo ao Financeiro ignoram o acerto do próprio atendimento, como a lista do dia já fazia (16/11/2026). A dívida de R$ 2,00 na Inadimplência é real e continua.
 

@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.380", data:"2026-12-03", titulo:"Página da revendedora acha a ficha de Kits novos pelo código", itens:[
+  {tipo:"correção", area:"Admin das representantes › Revendedora", txt:"A ficha (endereço da casa, profissão, trabalho e contatos de referência que vêm de Kits novos e da DevMaster) era procurada só pelo nome. Quando o nome do kit era diferente do nome da ficha (ex.: \"Ana Carolina\" e \"Ana Carolina de Souza Borba Bicalhos\"), a página mostrava \"Pendente\". Agora ela procura também pelo código da DevMaster. O que a representante digitou continua valendo mais."},
+ ]},
  {v:"0.21.379", data:"2026-12-03", titulo:"Acerto registrado com diferença em aberto não vira dívida dele mesmo", itens:[
   {tipo:"correção", area:"Atendimento interno › Calculadora de acertos", txt:"Ao reabrir um acerto já registrado com valor em aberto (ex.: R$ 2,00 da diferença do brinde), a tela contava esse valor como \"dívida anterior\" do próprio acerto: o pagamento ia primeiro para a dívida, o acerto ficava 99,9% pago, o brinde caía e o kit novo aparecia como não liberado (Priscila Loyola, 30/11/2026: R$ 1.697,60 e falta R$ 89,20 no lugar de R$ 1.612,40 e falta R$ 2,00). Agora só conta dívida de OUTRO acerto. O registro gravado já estava certo."},
  ]},
