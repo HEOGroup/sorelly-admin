@@ -35,7 +35,7 @@ function garantir() {
 function pontos(d) {
   const f = (d && d.acertoForm) || {}, lidos = (f.devolucaoBip && f.devolucaoBip.lidos) || {};
   const nLidos = Object.keys(lidos).reduce((t, k) => t + (Number(lidos[k]) > 0 ? Number(lidos[k]) : 1), 0);
-  return nLidos * 3 + (f.brindes || []).length * 5 + (Number(f.vendaBruta) > 0 ? 20 : 0) + (f.pagamentos || []).length * 4 + (f.trocas || []).length * 4
+  return nLidos * 3 + (f.brindes || []).length * 5 + (Number(f.vendaBruta) > 0 ? 20 : 0) + ((f.pagamentos || []).length + (f.pagExcluidos || []).length) * 4 + (f.trocas || []).length * 4
     + (f.pecasProxCodigos || []).length * 2 + (f.condicionaisSelecionadas || []).length + (Number(f.pecasVendidas) > 0 ? 5 : 0);
 }
 const chaveRep = (eu, v) => String((eu.repCod ? eu.repCod : v) || "").trim().slice(0, 60);

@@ -63,7 +63,7 @@ import React from "react";
 
 // quanto do acerto já foi feito (peças bipadas, brindes, venda, pagamentos...): decide qual cópia é a mais completa (26/11/2026)
 function pontosAcerto(f){ f = f || {}; var lidos = (f.devolucaoBip && f.devolucaoBip.lidos) || {}, n = 0; Object.keys(lidos).forEach(function(k){ var q = Number(lidos[k]); n += q>0 ? q : 1; });
-  return n*3 + (f.brindes||[]).length*5 + (Number(f.vendaBruta)>0 ? 20 : 0) + (f.pagamentos||[]).length*4 + (f.trocas||[]).length*4 + (f.pecasProxCodigos||[]).length*2 + (f.condicionaisSelecionadas||[]).length + (Number(f.pecasVendidas)>0 ? 5 : 0); }
+  return n*3 + (f.brindes||[]).length*5 + (Number(f.vendaBruta)>0 ? 20 : 0) + ((f.pagamentos||[]).length+(f.pagExcluidos||[]).length)*4 + (f.trocas||[]).length*4 + (f.pecasProxCodigos||[]).length*2 + (f.condicionaisSelecionadas||[]).length + (Number(f.pecasVendidas)>0 ? 5 : 0); }
 // Moeda com centavos (,00) sempre visíveis: usada só no app da representante — o BK() global (lib/format) fica arredondado pras outras telas do admin.
 function BK(n){ return "R$ " + Number(n||0).toLocaleString("pt-BR",{minimumFractionDigits:2, maximumFractionDigits:2}); }
 var MESES_CHEIOS = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
@@ -993,14 +993,14 @@ function AppRepresentante(p){
                   e("td",{className:TDB+"border-r px-2 py-1 leading-4"}, [rotF, ctP, dtP].filter(Boolean).join(" · ")),
                   e("td",{className:TDB+"border-r px-2 py-1 text-right whitespace-nowrap "+MONO}, BK(vP)),
                   e("td",{className:TDB+"px-2 py-1 text-right whitespace-nowrap leading-4 "+stCor}, status, faltaComp && e("b",{className:"ml-1 text-[#B91C1C]", "aria-label":"Falta o comprovante"}, "!"), e(Icon,{n:aberto ? "chevrondown" : "chevron", s:11, className:"ml-1 inline-block align-middle text-[#8A6A12]"}))),
-                aberto && e("tr",{key:"det"}, e("td",{colSpan:3, className:TDB+"bg-[#F6EFDF] p-0"}, e("div",{className:"flex flex-col"},
+                aberto && e("tr",{key:"det", "data-pagaberto":"1"}, e("td",{colSpan:3, className:TDB+"bg-[#F6EFDF] p-0"}, e("div",{className:"flex flex-col"},   // 03/12/2026: sem esta marca, tocar em "Excluir lançamento" contava como toque fora e fechava o cartão antes do clique
                     dtP && lin2("Data", dtP),
                     !p.pid && lin2("Forma", rotF),
                     !p.pid && lin2("Comprovante", p.anexo ? "✓ Anexado" : "Não exigido"),
                     faltaComp && lin2("Comprovante", e("span",{className:"font-semibold text-[#B91C1C]"}, "Falta anexar")),
                     p.pid && cartaoPag(p),
                     p.jaPagoLink ? null : e("button",{type:"button", onClick:function(){ if(p.pid && kitSel) d({type:"REP_PAG", op:"remover", kitId:kitSel.id, pid:p.pid, ctx:ctxPed(acertoForm.pagamentos.filter(function(x,j){return j!==i;}))});
-                        setPagAberto(""); setAcertoForm(Object.assign({}, acertoForm, {pagamentos:acertoForm.pagamentos.filter(function(x,j){return j!==i;})})); },
+                        setPagAberto(""); setAcertoForm(Object.assign({}, acertoForm, {pagamentos:acertoForm.pagamentos.filter(function(x,j){return j!==i;}), pagExcluidos:(acertoForm.pagExcluidos||[]).concat([p.pid || "i"+i])})); },   // pagExcluidos: a cópia salva continua "tão completa" e o lançamento excluído não volta ao reabrir o acerto
                       className:"h-8 w-full cursor-pointer px-2 text-right text-[11px] font-semibold text-[#B91C1C] underline"}, "Excluir lançamento"))))); };
             var CAIXA = "flex flex-col overflow-hidden rounded-lg border border-[#C9A13B]/60 bg-white text-[#111827]", BDRX = "border-t border-[#C9A13B]/40";
             var CABP = function(ch, t1, t3){ var th = "bg-[#F3EAD3] px-2 py-1 text-[11px] font-semibold leading-4 text-[#8A6A12] "; return e("thead",{key:"cab"+ch}, e("tr",{className:"h-7"}, e("th",{className:th+"border-r border-[#C9A13B]/60 text-left"}, t1), e("th",{className:th+"border-r border-[#C9A13B]/60 text-right"}, "Valor"), e("th",{className:th+"text-right"}, t3||"Status"))); };
