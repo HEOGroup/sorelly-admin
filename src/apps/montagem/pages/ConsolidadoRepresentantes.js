@@ -47,7 +47,7 @@ function linha(r, c){
   var condNec = kitNovo || (ac && an.promPrec), condOk = !condNec || !!(rec.prom && rec.prom.ok);
   var dinTot = r2((r.pagamentos||[]).filter(function(p){ return p.forma==="dinheiro"; }).reduce(function(t,p){ return t+(p.valor||0); }, 0)), din = rec.din || {};
   var repDinOk = !!(rec.rep && rec.rep.din && rec.rep.din.ok);
-  var contaB = conferirBrindes(r.brindesLancados || (r.formSnapshot||{}).brindes, r.brindeNormal||0, r.brindeSelect||0), tx = taxaDe(r);
+  var contaB = conferirBrindes(r.brindesLancados || (r.formSnapshot||{}).brindes, r.brindeNormal||0, r.brindeSelect||0, !(r.memoria && r.memoria.brindeSeparado)), tx = taxaDe(r);   // mesma função e mesma regra da calculadora (03/12/2026); só acerto gravado pela 0.21.284 segue a conta separada
   return {r:r, ac:ac, repos:repos, condNec:condNec, condOk:condOk, dinTot:dinTot, din:din, repDinOk:repDinOk, brindes:contaB, tx:tx, status:statusDe(r), pago:pago, devido:devido, falta:falta, rec:rec, an:an};
 }
 

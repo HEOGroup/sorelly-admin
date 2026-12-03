@@ -63,7 +63,7 @@ import React from "react";
 
 // quanto do acerto já foi feito (peças bipadas, brindes, venda, pagamentos...): decide qual cópia é a mais completa (26/11/2026)
 function pontosAcerto(f){ f = f || {}; var lidos = (f.devolucaoBip && f.devolucaoBip.lidos) || {}, n = 0; Object.keys(lidos).forEach(function(k){ var q = Number(lidos[k]); n += q>0 ? q : 1; });
-  return n*3 + (f.brindes||[]).length*5 + (Number(f.vendaBruta)>0 ? 20 : 0) + (f.pagamentos||[]).length*4 + (f.trocas||[]).length*4 + (f.pecasProxCodigos||[]).length*2 + (f.condicionaisSelecionadas||[]).length + (Number(f.pecasVendidas)>0 ? 5 : 0); }
+  return n*3 + (f.brindes||[]).length*5 + (Number(f.vendaBruta)>0 ? 20 : 0) + ((f.pagamentos||[]).length+(f.pagExcluidos||[]).length)*4 + (f.trocas||[]).length*4 + (f.pecasProxCodigos||[]).length*2 + (f.condicionaisSelecionadas||[]).length + (Number(f.pecasVendidas)>0 ? 5 : 0); }
 // Moeda com centavos (,00) sempre visíveis: usada só no app da representante — o BK() global (lib/format) fica arredondado pras outras telas do admin.
 function BK(n){ return "R$ " + Number(n||0).toLocaleString("pt-BR",{minimumFractionDigits:2, maximumFractionDigits:2}); }
 var MESES_CHEIOS = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
@@ -135,6 +135,10 @@ function carteiraRep(s, rep, reais){
     var dL = diaL[k.lid] || hojeISO, rel = dL===hojeISO ? "hoje" : dL>hojeISO ? "futuro" : "passado", pv = prevDe["c"+(k.codRev||"")] || prevDe["n"+semAcento(k.rev)];
     return {vendaApp:appDe[semAcento(k.rev)]||0, cod:k.codRev||"", id:k.id, rev:k.rev, fone:k.fone||"", bairro:k.endereco||k.bairro, vendas:k.vendas||[], cond:k.valor, hora:rel==="passado" ? null : k.horaAtend, hoje:true, diaRel:rel,
       data:rel!=="hoje" && pv ? dmISO(pv) : dmISO(dL), prev:pv ? dmISO(pv) : "", agenda:dmISO(dL), nova:(k.tipoKit||"").indexOf("kit_novo")===0, tipoKit:k.tipoKit, status:k.status, lid:k.lid}; });   // prev = acerto previsto (app/DevMaster), agenda = dia da listagem (01/12/2026, Marcus: cartão Vendido · Acerto · Acerto previsto · Data agendada)
+  // 03/12/2026 (Mayara: "fiz o acerto final e saíram"): kit de listagem JÁ PASSADA cuja revendedora não tem mais condicional aberta na DevMaster (não está na carteira real) sai da lista.
+  // Só vale com a carteira carregada (sem ela, nada some); kit novo e listagem de hoje ou futura ficam sempre.
+  if(reais && reais.length){ var ativaR = {}; reais.forEach(function(it){ ativaR["c"+String(it.cod||"").padStart(6,"0")] = 1; ativaR["n"+semAcento(it.nome)] = 1; });
+    hojeK = hojeK.filter(function(k){ return k.diaRel!=="passado" || k.nova || ativaR["c"+String(k.cod||"").padStart(6,"0")] || ativaR["n"+semAcento(k.rev)]; }); }
   // 26/11/2026 (Marcus): "Ana Ca" mostrava "Ana Caroline" e "Ana Caroline Macedo Santos" (mesmo código, dois kits de hoje) e o toque na de baixo abria a de cima. Um código = um cartão: fica o nome mais completo e as vendas do outro entram se faltarem
   (function(){ var porCod = {}, fora = [];
     hojeK.forEach(function(k){ var c = k.cod; if(!c) return; var o = porCod[c]; if(!o){ porCod[c] = k; return; }
@@ -723,10 +727,13 @@ function AppRepresentante(p){
     return function(){ vivo = false; }; }, [codsProx]);
   var pxRef = React.useRef(0); pxRef.current = (acertoForm.pecasProxCodigos||[]).length;
   var csS = useState(null), pecasCondAtivas = csS[0], setPecasCondAtivas = csS[1], revCodBrinde = String((kitSel && kitSel.codRev) || (sel && sel.cod) || "");
+  // 03/12/2026 (Mayara, 45 min num acerto): uma falha da DevMaster ao abrir o acerto deixava os brindes travados em "Condicionais não carregadas" até recarregar o app. Agora tenta de novo sozinho (3 s, 6 s, 12 s...) e a cada bipe enquanto não carregar.
+  var ctS = useState(0), condTent = ctS[0], setCondTent = ctS[1], condCarregando = useRef(false);
   useEffect(function(){
     if(!revCodBrinde || !apiAtiva()){ setPecasCondAtivas(null); return; }
-    var vivo = true;
+    var vivo = true, espera = null; condCarregando.current = true;
     chamar("GET", "/representante/condicionais?cod="+encodeURIComponent(revCodBrinde)).then(function(r){
+      condCarregando.current = false;
       if(!vivo) return; var m = {};
       indexar(r.condicionais);
       var conds = r.condicionais||[], maisNova = conds.reduce(function(t,c){ return String(c.emissao||"")>t ? String(c.emissao||"") : t; }, "");   // origem automática (Marcus, 27/11/2026): com 2 ou mais condicionais abertas, a mais recente é o kit novo; as outras são o kit antigo
@@ -734,9 +741,11 @@ function AppRepresentante(p){
         if(!m[k]) m[k] = {valor:Number(i.valor)||0, desc:i.desc||"", qtd:0, origem:org, origens:[]};   // 28/11/2026: o mesmo código pode vir em duas linhas ou em duas condicionais: a quantidade soma e cada unidade guarda a sua origem
         m[k].qtd += q; for(var u = 0; u<q; u++) m[k].origens.push(org); }); }); });
       setPecasCondAtivas(m);
-    }).catch(function(){ if(vivo) setPecasCondAtivas(null); });
-    return function(){ vivo = false; };
-  }, [revCodBrinde]);
+    }).catch(function(){ condCarregando.current = false; if(!vivo) return; setPecasCondAtivas(null);
+      if(condTent<8) espera = setTimeout(function(){ if(vivo) setCondTent(function(n){ return n+1; }); }, Math.min(30000, 3000*Math.pow(2, condTent))); });
+    return function(){ vivo = false; condCarregando.current = false; clearTimeout(espera); };
+  }, [revCodBrinde, condTent]);   // eslint-disable-line react-hooks/exhaustive-deps
+  var recarregarCond = function(){ if(!pecasCondAtivas && !condCarregando.current && revCodBrinde && apiAtiva()) setCondTent(function(n){ return n+1; }); };
   // Situação da peça na condicional (Marcus, 27/11/2026): Brinde (já lançada), Troca, Vendida (não voltou na conferência da devolução) ou Liberada.
   var situacaoPeca = function(k){
     var kk = normalizarCodigo(k);
@@ -766,6 +775,7 @@ function AppRepresentante(p){
     var c0 = String(lido||"").trim().toUpperCase().replace(/\s+/g, ""); if(!c0) return;
     var sei = conhecido(c0), cod = normalizarCodigo(sei && sei.codigo ? sei.codigo : c0), pc = pecasCondAtivas && pecasCondAtivas[cod];
     if(!pc){ bipeErro();
+      if(!pecasCondAtivas){ recarregarCond(); setAvisoBipB({tipo:"buscando", codigo:cod, texto:"Carregando as condicionais da revendedora. Bipe de novo em alguns segundos"}); return; }
       if(/^\d{4,}$/.test(c0) && !sei){ setAvisoBipB({tipo:"buscando", codigo:c0, texto:"Identificando a peça"}); identificar(c0).then(function(r){ setAvisoBipB(r && r.codigo ? {tipo:"fora", codigo:r.codigo, texto:"Peça fora das condicionais ativas"} : {tipo:"nao", codigo:c0, texto:NAO_ACHEI}); }); return; }
       setAvisoBipB(sei && sei.nao ? {tipo:"nao", codigo:c0, texto:NAO_ACHEI} : {tipo:"fora", codigo:cod, texto: pecasCondAtivas ? "Peça fora das condicionais ativas" : "Condicionais da revendedora não carregadas"}); return; }
     var sit = situacaoPeca(cod), catB = catDe(cod);
@@ -814,7 +824,7 @@ function AppRepresentante(p){
         sugestoes.length>0 && e("div",{className:"absolute inset-x-0 top-full z-30 mt-1 flex max-h-[216px] flex-col overflow-y-auto rounded-lg border-2 border-[#C9A13B] bg-white shadow-2xl"}, sugestoes.map(function(k){ var pc = pecasCondAtivas[k], st = situacaoPeca(k), livre = st==="Liberada";
           return e("button",{key:"sg"+k, type:"button", onClick:function(){ if(livre) lancarBrinde(k); }, className:"grid min-h-9 cursor-pointer grid-cols-[1fr_1fr_1fr] items-center gap-2 border-b border-[#E5E7EB] bg-white px-2 text-[13px] last:border-b-0 hover:bg-[#FEF3C7]"}, e("b",{className:"text-left text-[#111827]"}, k), e("span",{className:"text-center text-[#111827]"}, BK(pc.valor)), e("b",{className:"text-right "+(livre ? "text-[#15803D]" : "text-[#B45309]")}, st)); }))),
       !jaAcertado && semResultado && e("p",{className:"text-[11px] font-semibold text-[#B91C1C]"}, "Nenhuma peça das condicionais ativas começa com "+digitado+"."),
-      !jaAcertado && codOk && !naCond && e("p",{className:"text-[11px] font-semibold text-[#B91C1C]"}, pecasCondAtivas ? "Peça fora das condicionais ativas." : "Condicionais da revendedora não carregadas."),
+      !jaAcertado && codOk && !naCond && e("p",{className:"text-[11px] font-semibold text-[#B91C1C]"}, pecasCondAtivas ? "Peça fora das condicionais ativas." : "Carregando as condicionais da revendedora..."),
       !jaAcertado && codOk && naCond && situ!=="Liberada" && e("p",{className:"text-[11px] font-semibold text-[#B91C1C]"}, "Essa peça já está como "+situ.toLowerCase()+"."),
       e("div",{key:"resbr", className:"flex flex-col overflow-hidden rounded-lg border border-[#C9A13B]/60 bg-white text-[#111827]"},
         e("div",{className:"grid grid-cols-2 bg-[#F3EAD3] text-[11px] font-semibold text-[#8A6A12]"}, cats.map(function(c, i){ return e("span",{key:c.k, className:"flex min-h-7 items-center px-2 "+(i ? "border-l border-[#C9A13B]/40" : "")}, c.nome); })),
@@ -966,6 +976,11 @@ function AppRepresentante(p){
                         if(pid && acertoForm.pagamentos.some(function(x){ return x.pid===pid; })) return;   // este lançamento já entrou
                         var parteDiv = Math.max(0, Math.min(Number(lancForm.valor)||0, faltaDiv, ehDiv && lancForm.divida==null ? faltaDiv : (Number(lancForm.divida)||0)));   // parte da dívida anterior; o resto é do acerto atual (mesmo comprovante, um só pedido ao Financeiro)
                         var novoPag = Object.assign({}, lancForm, {divida:Math.round(parteDiv*100)/100}, pedeCta ? {descricao:"", pid:pid} : {descricao:(formaDe(fm).descricoes||[])[0] || formaDe(fm).label});   // Pix, link e cartão: o sistema usa a conta fixa dela ou pergunta à empresa; dinheiro e inadimplência não pedem conta
+                        // 03/12/2026 (Mayara): o pedido ao financeiro não passa do "A pagar" (trava do reducer, REP_PAG pedir). Antes a linha entrava assim mesmo e ficava em "Aguardar conta" sem nunca ir ao financeiro. Agora avisa aqui, com o máximo, e não lança.
+                        if(pedeCta && kitSel){ var apL = ctxPed(acertoForm.pagamentos.concat([novoPag])).aPagar || 0;
+                          var jaL = ((s.dp && s.dp.pix) || []).filter(function(x){ return x.origem==="rep" && x.kitId===kitSel.id && x.status!=="cancelado"; }).reduce(function(t, x){ return t+(Number(x.valor)||0); }, 0);
+                          if(apL>0 && jaL+(Number(lancForm.valor)||0) > apL+0.009){ var maxL = Math.max(0, Math.round((apL-jaL)*100)/100);
+                            window.alert(maxL>0.009 ? "O "+formaDe(fm).label+" não pode passar do total a pagar deste acerto. Lance no máximo "+BK(maxL)+"." : "Este acerto já tem pedido ao financeiro no valor total a pagar. Nada foi lançado."); return; } }
                         if(pedeCta && kitSel) d({type:"REP_PAG", op:"pedir", kitId:kitSel.id, rev:sel.rev, rep:l.rep, pid:pid, divida:novoPag.divida, forma:lancForm.forma, valor:lancForm.valor, parcelas:lancForm.parcelas||1, data:lancForm.data, anexo:lancForm.anexo, ctx:ctxPed(acertoForm.pagamentos.concat([novoPag]))});
                         else if(kitSel) d({type:"REP_PAG", op:"ctx", kitId:kitSel.id, ctx:ctxPed(acertoForm.pagamentos.concat([novoPag]))});
                         setAcertoForm(Object.assign({}, acertoForm, {pagamentos:acertoForm.pagamentos.concat([novoPag])}));
@@ -993,14 +1008,14 @@ function AppRepresentante(p){
                   e("td",{className:TDB+"border-r px-2 py-1 leading-4"}, [rotF, ctP, dtP].filter(Boolean).join(" · ")),
                   e("td",{className:TDB+"border-r px-2 py-1 text-right whitespace-nowrap "+MONO}, BK(vP)),
                   e("td",{className:TDB+"px-2 py-1 text-right whitespace-nowrap leading-4 "+stCor}, status, faltaComp && e("b",{className:"ml-1 text-[#B91C1C]", "aria-label":"Falta o comprovante"}, "!"), e(Icon,{n:aberto ? "chevrondown" : "chevron", s:11, className:"ml-1 inline-block align-middle text-[#8A6A12]"}))),
-                aberto && e("tr",{key:"det"}, e("td",{colSpan:3, className:TDB+"bg-[#F6EFDF] p-0"}, e("div",{className:"flex flex-col"},
+                aberto && e("tr",{key:"det", "data-pagaberto":"1"}, e("td",{colSpan:3, className:TDB+"bg-[#F6EFDF] p-0"}, e("div",{className:"flex flex-col"},   // 03/12/2026: sem esta marca, tocar em "Excluir lançamento" contava como toque fora e fechava o cartão antes do clique
                     dtP && lin2("Data", dtP),
                     !p.pid && lin2("Forma", rotF),
                     !p.pid && lin2("Comprovante", p.anexo ? "✓ Anexado" : "Não exigido"),
                     faltaComp && lin2("Comprovante", e("span",{className:"font-semibold text-[#B91C1C]"}, "Falta anexar")),
                     p.pid && cartaoPag(p),
                     p.jaPagoLink ? null : e("button",{type:"button", onClick:function(){ if(p.pid && kitSel) d({type:"REP_PAG", op:"remover", kitId:kitSel.id, pid:p.pid, ctx:ctxPed(acertoForm.pagamentos.filter(function(x,j){return j!==i;}))});
-                        setPagAberto(""); setAcertoForm(Object.assign({}, acertoForm, {pagamentos:acertoForm.pagamentos.filter(function(x,j){return j!==i;})})); },
+                        setPagAberto(""); setAcertoForm(Object.assign({}, acertoForm, {pagamentos:acertoForm.pagamentos.filter(function(x,j){return j!==i;}), pagExcluidos:(acertoForm.pagExcluidos||[]).concat([p.pid || "i"+i])})); },   // pagExcluidos: a cópia salva continua "tão completa" e o lançamento excluído não volta ao reabrir o acerto
                       className:"h-8 w-full cursor-pointer px-2 text-right text-[11px] font-semibold text-[#B91C1C] underline"}, "Excluir lançamento"))))); };
             var CAIXA = "flex flex-col overflow-hidden rounded-lg border border-[#C9A13B]/60 bg-white text-[#111827]", BDRX = "border-t border-[#C9A13B]/40";
             var CABP = function(ch, t1, t3){ var th = "bg-[#F3EAD3] px-2 py-1 text-[11px] font-semibold leading-4 text-[#8A6A12] "; return e("thead",{key:"cab"+ch}, e("tr",{className:"h-7"}, e("th",{className:th+"border-r border-[#C9A13B]/60 text-left"}, t1), e("th",{className:th+"border-r border-[#C9A13B]/60 text-right"}, "Valor"), e("th",{className:th+"text-right"}, t3||"Status"))); };
@@ -1676,9 +1691,7 @@ function AppRepresentante(p){
                 e("p",{className:"text-[12px] text-[#6B7280]"}, r.fone||"—"))),
         !vazio && r.fone && e("a",{href:"https://wa.me/55"+r.fone.replace(/\D/g,""), target:"_blank", rel:"noreferrer", "aria-label":"WhatsApp de "+r.nome,
           className:"grid size-8 shrink-0 place-items-center rounded-full bg-emerald-500 text-white"}, e(Icon,{n:"whats", s:14}))); }));
-  var botaoCondicionais = e("button",{className:"flex w-full items-center gap-3 "+blocoClaro+" text-left"},
-    e("span",{className:"grid size-9 shrink-0 place-items-center rounded-xl", style:{background:"#0891B21F", color:"#0891B2"}}, e(Icon,{n:"lock", s:16})),
-    e("b",{className:"text-[14px] text-[#111827]"},"Condicionais"));
+  // 03/12/2026 (Marcus): o botão "Condicionais" saiu da página da revendedora (não abria nada; as condicionais ficam no admin)
   var blocoStatusHoje = sel && sel.hoje && e("div",{className:"flex flex-col gap-2"},
     // 05/11/2026 (Marcus): bloco compacto, uma linha só (listagem de hoje · tipo do kit · situação)
     e("div",{className:"flex min-h-8 items-center justify-between gap-2 rounded-2xl border "+LINHA_CARD+" bg-white px-3 py-1"},
@@ -1826,7 +1839,7 @@ function AppRepresentante(p){
       e("button",{onClick:function(){ setPerguntaPre(false); setTela("preacerto"); }, className:"h-8 rounded-xl text-[13px] font-bold "+ouro}, "Sim, atualizar"),
       e("button",{onClick:function(){ setPerguntaPre(false); abrirAcertoNovo(); }, className:"h-8 rounded-xl bg-white/10 text-[13px] font-semibold text-white"}, "Não, seguir para o acerto")));
   var telaRev = sel && e("div",{className:"mt-3 flex flex-col gap-2"},
-    janelaPergunta, blocoNome, blocoStatusHoje, linhaAtendimento, botaoPreAcerto, blocoEnderecos, blocoRefs, botaoCondicionais, blocoSolicitar);
+    janelaPergunta, blocoNome, blocoStatusHoje, linhaAtendimento, botaoPreAcerto, blocoEnderecos, blocoRefs, blocoSolicitar);
   var ponto = function(k){ return e("span",{className:"size-2 shrink-0 rounded-full "+PONTO_CEL[STATUS_TP[k.status]]}); };
   var fmtDataISO = function(iso){ if(!iso) return ""; var p = iso.split("-"); return p[2]+"/"+p[1]; };
   var hojeISOStr = isoDia(new Date());

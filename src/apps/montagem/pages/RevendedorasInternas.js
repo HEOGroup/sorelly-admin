@@ -334,7 +334,7 @@ function Detalhes(p){
 
 // ── Tela Revendedoras internas (modelo 1 aprovado pelo Marcus em 28/10/2026, docs/rascunhos/revendedoras-internas-calendario-neutro.html) ──
 // Em cima (Lista): calendário do mês (segunda a domingo, dia da semana escrito dentro do dia) e a lista de horários do dia escolhido, com a MESMA altura; embaixo, a tabela.
-// Botão Calendário: mês inteiro, com a listagem de cada dia. Regras da agenda em domain/revendedoras-internas.js: 3 por horário, 15 por dia, sábado até 11h, domingo fechado.
+// Botão Calendário: mês inteiro, com a listagem de cada dia. Regras da agenda em domain/revendedoras-internas.js: 3 por horário, 15 por dia, sábado até 17h, domingo fechado.
 var NDIA = ["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
 var ALTURA_AGENDA = 304;
 var BARRA_OURO = {background:"linear-gradient(90deg,#9A6F1E,#E8B84B 48%,#F5E7BE)", color:"#1a1306"};
@@ -388,7 +388,7 @@ function HorariosDoDia(p){
   var horas = horasDoDia(iso);
   var candidatas = escolhendo ? lista.filter(function(r){ return !r.agend && (!busca || r.nome.toLowerCase().indexOf(busca.toLowerCase())>=0); }).sort(function(a,b){ return proximoAcerto(a).localeCompare(proximoAcerto(b)); }).slice(0,7) : [];
   return e("div",{className:"flex h-full flex-col"}, cab,
-    w===6 && e("div",{className:"mb-1 rounded-md border border-[rgba(251,191,36,.45)] bg-[rgba(251,191,36,.12)] px-2 py-0.5 text-[13px]"},"Sábado: só marca até as 11h (das 08:00 às 10:30)."),
+    w===6 && e("div",{className:"mb-1 rounded-md border border-[rgba(251,191,36,.45)] bg-[rgba(251,191,36,.12)] px-2 py-0.5 text-[13px]"},"Sábado: só marca até as 17h (máximo 15 no dia)."),
     e("div",{className:"min-h-0 flex-1 overflow-y-auto"}, horas.map(function(h, i){
       var no = marc.filter(function(x){ return x.hora===h; }), fim = HORAS_AGENDA[HORAS_AGENDA.indexOf(h)+1] || "18:00", cheio = no.length>=CAP_HORA, motivo = motivoNaoMarcar(lista, iso, h, null);
       return e(React.Fragment,{key:h},
@@ -417,7 +417,7 @@ function CalendarioGrande(p){
       e("h3",{className:"min-w-[170px] text-center text-[15px] font-bold"}, MESES[mes]+" de "+ano),
       e("button",{type:"button", onClick:function(){ var t = new Date(ano, mes+1, 1); p.setMes([t.getFullYear(), t.getMonth()]); }, className:"h-8 rounded-lg border border-border bg-[#1d1d21] px-3 text-[13px]"}, "Próximo mês ▶"),
       e("button",{type:"button", onClick:function(){ var t = parteData(hoje); p.setMes([t.getFullYear(), t.getMonth()]); }, className:"h-8 rounded-lg border border-border bg-[#1d1d21] px-3 text-[13px]"}, "Hoje"),
-      e("span",{className:"flex-1"}), e("span",{className:"text-[12.5px]"},"Clique no dia para abrir os horários. Domingo não marca. Sábado só até 11h.")),
+      e("span",{className:"flex-1"}), e("span",{className:"text-[11px]"},"Clique no dia para abrir os horários. Domingo não marca. Sábado só até 17h.")),
     e("div",{className:"grid grid-cols-7 gap-[5px] p-2.5"}, [].concat.apply([], sem).map(function(d, i){
       if(!d) return e("div",{key:i});
       var iso = isoDe(d), w = d.getDay();
@@ -430,7 +430,7 @@ function CalendarioGrande(p){
         marc.slice(0,5).map(function(x){ return e("button",{key:x.r.id, type:"button", onClick:function(ev){ ev.stopPropagation(); p.abrir(x.r.id); }, title:x.r.nome, className:"grid h-[21px] grid-cols-[32px_1fr] items-center rounded-[5px] border bg-[#25252b] text-[11.5px] "+BORDA},
           e("i",{className:"text-center font-bold not-italic text-[#E8B84B]"}, x.hora.slice(0,2)+"h"), e("span",{className:"truncate pr-8 text-center"}, curto(x.r.nome))); }),
         marc.length>5 && e("div",{className:"text-center text-[11.5px] font-bold"},"+"+(marc.length-5)+" marcadas"),
-        e("div",{className:"mt-auto text-center text-[11.5px] font-bold "+corVagas(v, cap)}, (v<=0 ? "Dia lotado" : v+" vagas")+(w===6 ? " · até 11h" : "")));
+        e("div",{className:"mt-auto text-center text-[11px] font-bold "+corVagas(v, cap)}, (v<=0 ? "Dia lotado" : v+" vagas")+(w===6 ? " · até 17h" : "")));
     })));
 }
 
