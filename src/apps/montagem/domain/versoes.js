@@ -3,6 +3,10 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.388", data:"2026-12-03", titulo:"Brindes: o Consolidado usa a mesma regra e a mesma função da calculadora", itens:[
+  {tipo:"correção", area:"Representantes & Kits › Consolidado Representante › Brindes", txt:"O Consolidado chamava a conta de brindes sem dizer a regra e caía na conta antiga (saldos separados). Agora usa a mesma função da calculadora: o crédito Normal cobre peça Normal e BB, o crédito BB só cobre BB, e só há diferença quando o Normal inteiro não cobre. Acerto gravado pela 0.21.284 segue a conta dele."},
+  {tipo:"correção", area:"Representantes & Kits › Regras dos acertos", txt:"O texto das regras oficiais (tela, arquivo de regras e leitura do Sorelly Intel) ainda dizia que os saldos não se compensam. Corrigido: vale a compensação de 28/11/2026. Ganhou 17 testes dos cenários de brinde (470 conferências)."},
+ ]},
  {v:"0.21.387", data:"2026-12-03", titulo:"Sábado do atendimento interno até as 17h", itens:[
   {tipo:"melhoria", area:"Atendimento interno › Agenda", txt:"A pedido do Marcus, o sábado agora marca até as 17h (último horário 16:30–17:00); antes era só até as 11h. Continuam 15 no dia e até 3 no mesmo horário."},
  ]},

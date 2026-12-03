@@ -92,7 +92,8 @@ Condições novas: as mesmas tabelas, com três linhas trocadas (Ouro e Prata):
 
 - Venda abaixo de R$ 300,00: sem comissão e sem brinde.
 - Brinde Select: só peça com código que começa com BB. Brinde Normal: qualquer peça do kit.
-- Normal e Select têm saldos separados. Não há transferência nem acúmulo. Saldo não usado é perdido.
+- **Compensação (regra vigente desde 28/11/2026, 0.21.285; reafirmada em 03/12/2026):** o crédito Normal vale para peça Normal e BB; o crédito BB só vale para peça BB. O BB consome primeiro o crédito BB; o que passar dele consome o Normal que sobrou depois das peças Normal. Só há diferença quando o Normal inteiro não cobre. O BB que sobra **não** cobre o Normal. Saldo não usado é perdido. Uma função só (`conferirBrindes`) faz a conta na calculadora, no registro e no Consolidado.
+- *Revogado:* "Normal e Select têm saldos separados, sem transferência" (0.21.284, 28/11/2026). Vale só para o registro gravado nessa versão (`memoria.brindeSeparado`), que não é recalculado.
 - Brinde é em reais inteiros, por categoria, depois de todas as penalidades.
 - Só a tabela muda entre Ouro e Prata. Todas as outras regras são iguais.
 
