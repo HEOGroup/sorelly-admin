@@ -199,7 +199,7 @@ async function incluirNaListagem(item, resp, repNome, lid) {
       supId: null, supEm: null, bipId: null, iniB: null, fimB: null, valorReal: null, divReg: false, corrigido: false, retEm: null, retPor: null, ultimaHora: false,
       atrasado: horasAteRetirada(l) < PRAZO_PEDIDO_HORAS, aval: null, ordem: kits.filter((x) => x.lid === l.id).length + 1,
       tipoKit: item.expositor ? "kit_novo_exp" : "kit_novo", cond: { nums: [], pegas: false, nova: "" }, origemNova: item.id, porApp: true, fone: "", codRev: codRevK ? codRevK.padStart(6, "0") : null,
-      horaAtend: null, periodoAtend: resp.periodo || null, regrasVersaoId: null, remarcacoes: 0, remarcacoesLista: [], origem: "app", repCod: String(resp.representanteCod), rep: repNome, criadoEm: new Date().toISOString(),
+      horaAtend: null, periodoAtend: resp.periodo || null, regrasVersaoId: null, remarcacoes: 0, remarcacoesLista: [], origem: "app", repCod: String(resp.representanteCod), rep: l.rep || repNome, criadoEm: new Date().toISOString(),   // 03/12/2026: o nome da listagem (o do Agendamento, "Anne Asley"), não o do quadro ("Anne")
     };
     await gravarItens("rpo", { ["k_" + id]: k }, "app", "sincronizar", cli);
     return { lid: l.id, kitId: id };

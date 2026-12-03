@@ -105,7 +105,9 @@ function CardNova(p){
 function KitsNovosRep(p){
   var cx = use(), s = cx.state, d = cx.dispatch, l = p.l;
   var minhas = (s.novas||[]).filter(function(n){return n.rep===l.rep && n.status!=="aguardando";});
-  var minhasL = s.listagens.filter(function(x){return x.rep===l.rep && !x.fechada;});
+  // 03/12/2026: só listagens de hoje em diante (listagens antigas que ficaram sem fechar apareciam para escolher, todas com prazo encerrado)
+  var hojeL = (function(){ var h = new Date(); return h.getFullYear()+"-"+String(h.getMonth()+1).padStart(2,"0")+"-"+String(h.getDate()).padStart(2,"0"); })();
+  var minhasL = s.listagens.filter(function(x){return x.rep===l.rep && !x.fechada && (!x.data || x.data>=hojeL);}).sort(function(a,b){ return String(a.data||"").localeCompare(String(b.data||"")); });
   if(!minhas.length) return e("div",{className:"rounded-2xl bg-[#1C1C1E] p-4 text-center text-[13px] text-[#8E8E93]"},"Nenhuma revendedora nova direcionada para você.");
   return e("div",{className:"flex flex-col gap-2.5"},
     minhas.map(function(n){ return e(CardNova,{key:n.id, n:n, d:d, s:s, minhasL:minhasL, rep:l.rep, onAceitou:p.onAceitou}); }),

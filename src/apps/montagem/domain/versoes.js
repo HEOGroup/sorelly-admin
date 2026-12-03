@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.394", data:"2026-12-03", titulo:"Kit novo agendado pela representante: nome da listagem e só listagens de hoje em diante", itens:[
+  {tipo:"correção", area:"App da representante › Kits novos", txt:"O kit novo que entra na listagem leva o nome da representante igual ao da listagem (ex.: \"Anne Asley\", não só \"Anne\" do quadro). No Agendar aparecem só as listagens de hoje em diante (as antigas que ficaram sem fechar apareciam, todas com prazo encerrado)."},
+ ]},
  {v:"0.21.393", data:"2026-12-03", titulo:"App da representante: crédito de garantia no acerto, peças do kit novo, medição da bipagem, maleta, brindes e listagem", itens:[
   {tipo:"correção", area:"App da representante › Acerto", txt:"O crédito de troca lançado em Garantia › Créditos não aparecia no acerto da representante (a conta dela não abre o setor Garantia). Agora o acerto busca os créditos da revendedora no servidor, mostra e desconta; ao enviar o acerto, o servidor baixa o crédito usado (o que sobrar vira um crédito novo com o saldo)."},
   {tipo:"correção", area:"App da representante › Kits novos › Entrega", txt:"O kit novo chegava sem peças na entrega porque não tinha o código da revendedora na DevMaster. Agora a entrega usa o código gravado no cadastro do kit em Kits novos. Kit novo que a equipe põe numa listagem da representante também passa a aparecer para ela."},
