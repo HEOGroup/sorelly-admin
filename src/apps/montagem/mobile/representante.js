@@ -1676,9 +1676,7 @@ function AppRepresentante(p){
                 e("p",{className:"text-[12px] text-[#6B7280]"}, r.fone||"—"))),
         !vazio && r.fone && e("a",{href:"https://wa.me/55"+r.fone.replace(/\D/g,""), target:"_blank", rel:"noreferrer", "aria-label":"WhatsApp de "+r.nome,
           className:"grid size-8 shrink-0 place-items-center rounded-full bg-emerald-500 text-white"}, e(Icon,{n:"whats", s:14}))); }));
-  var botaoCondicionais = e("button",{className:"flex w-full items-center gap-3 "+blocoClaro+" text-left"},
-    e("span",{className:"grid size-9 shrink-0 place-items-center rounded-xl", style:{background:"#0891B21F", color:"#0891B2"}}, e(Icon,{n:"lock", s:16})),
-    e("b",{className:"text-[14px] text-[#111827]"},"Condicionais"));
+  // 03/12/2026 (Marcus): o botão "Condicionais" saiu da página da revendedora (não abria nada; as condicionais ficam no admin)
   var blocoStatusHoje = sel && sel.hoje && e("div",{className:"flex flex-col gap-2"},
     // 05/11/2026 (Marcus): bloco compacto, uma linha só (listagem de hoje · tipo do kit · situação)
     e("div",{className:"flex min-h-8 items-center justify-between gap-2 rounded-2xl border "+LINHA_CARD+" bg-white px-3 py-1"},
@@ -1826,7 +1824,7 @@ function AppRepresentante(p){
       e("button",{onClick:function(){ setPerguntaPre(false); setTela("preacerto"); }, className:"h-8 rounded-xl text-[13px] font-bold "+ouro}, "Sim, atualizar"),
       e("button",{onClick:function(){ setPerguntaPre(false); abrirAcertoNovo(); }, className:"h-8 rounded-xl bg-white/10 text-[13px] font-semibold text-white"}, "Não, seguir para o acerto")));
   var telaRev = sel && e("div",{className:"mt-3 flex flex-col gap-2"},
-    janelaPergunta, blocoNome, blocoStatusHoje, linhaAtendimento, botaoPreAcerto, blocoEnderecos, blocoRefs, botaoCondicionais, blocoSolicitar);
+    janelaPergunta, blocoNome, blocoStatusHoje, linhaAtendimento, botaoPreAcerto, blocoEnderecos, blocoRefs, blocoSolicitar);
   var ponto = function(k){ return e("span",{className:"size-2 shrink-0 rounded-full "+PONTO_CEL[STATUS_TP[k.status]]}); };
   var fmtDataISO = function(iso){ if(!iso) return ""; var p = iso.split("-"); return p[2]+"/"+p[1]; };
   var hojeISOStr = isoDia(new Date());

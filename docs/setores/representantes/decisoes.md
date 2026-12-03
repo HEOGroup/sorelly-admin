@@ -3,6 +3,7 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam de representantes, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+- **03/12/2026** (Marcus, diário geral, seção "Página da revendedora sem o botão Condicionais (0.21.382)"): **o botão "Condicionais" sai da página da revendedora no admin das representantes; as condicionais ficam no admin.**
 - **03/12/2026** (Marcus, diário geral, seção "Listagens da representante: unificar as três portas (0.21.381)"): **"Sim, unificar": Listagens > Adicionar, Revendedora > Agendar e Kits novos > Incluir usam uma validação só (vaga, prazo de 2 dias úteis até 07:30, uma listagem por dia, 10 reposições por semana); o kit novo deixa o prazo de 48 h e segue o mesmo prazo; Listagens > Adicionar ganha saída e a lista das revendedoras novas direcionadas.**
 - **03/12/2026** (Marcus, diário geral, seção "Ficha de Kits novos na página da revendedora pelo código (0.21.380)"): **a página da revendedora no admin das representantes acha a ficha de Kits novos também pelo código da DevMaster (antes só pelo nome); contatos de referência dependem de serem preenchidos em Kits novos.**
 - **02/12/2026** (Lucas, diário geral, seção "Direcionar: troca da forma de pagamento com o pedido na fila (0.21.374)"): **enquanto o pagamento está em "Aguardar conta", a representante troca a forma no cartão do pagamento; o Direcionar é avisado de novo; quem responde pode trocar para qualquer forma.**

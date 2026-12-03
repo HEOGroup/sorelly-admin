@@ -3,6 +3,9 @@
 Uma linha por decisão, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema é como é e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisão nova entra aqui no mesmo dia. O que virou regra de tela também está em `design/PADRAO-VISUAL.md`; regras de negócio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 03/12/2026 — Página da revendedora sem o botão Condicionais (0.21.382)
+- Marcus: "condicionais ali embaixo pode tirar porque tá dentro do admin". O botão saiu da página da revendedora no admin das representantes (ele não tinha ação nenhuma).
+
 ## 03/12/2026 — Listagens da representante: unificar as três portas (0.21.381)
 - Marcus: "Sim, unificar". A representante colocava revendedora na listagem por três portas, cada uma com regra própria: Listagens > dia > Adicionar (sem kit novo, sem saída, sem limite de reposição), Revendedora > Agendar (4 tipos) e Kits novos > Incluir (prazo antigo de 48 h). Regra única agora, em `domain/listagem-inclusao.js` (`validarInclusao`), chamada pelo reducer em ADD_KIT e NOVA_INCLUIR: listagem aberta e com vaga (15 no dia, viagem sem limite), prazo de 2 dias úteis até 07:30 para acerto, reposição e kit novo (só retirar condicional fica sem prazo), uma listagem por dia, 10 reposições por semana (só para a representante).
 - Kit novo: o prazo de 48 h corridas saiu; vale o mesmo prazo dos outros. Representante fora do prazo não inclui; Michele fora do prazo só com autorização do Marcus ou do Nickolas (o kit entra como atrasado). Regra anotada em Kits novos › Regras.

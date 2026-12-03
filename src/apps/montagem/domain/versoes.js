@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.382", data:"2026-12-03", titulo:"Página da revendedora sem o botão Condicionais", itens:[
+  {tipo:"melhoria", area:"Admin das representantes › Revendedora", txt:"O botão \"Condicionais\" no fim da página da revendedora saiu, a pedido do Marcus. Ele não abria nada, e as condicionais já ficam no admin."},
+ ]},
  {v:"0.21.381", data:"2026-12-03", titulo:"Listagens da representante: uma validação só para as três portas", itens:[
   {tipo:"melhoria", area:"App da representante › Listagens", txt:"Revendedora entra na listagem por três portas (Listagens > Adicionar, Revendedora > Agendar e Kits novos > Incluir) e cada uma tinha regras diferentes. Agora as três usam a mesma validação (domain/listagem-inclusao.js): listagem aberta e com vaga (15 no dia), prazo de 2 dias úteis até 07:30, uma listagem por dia e no máximo 10 reposições por semana. Acerto, reposição e kit novo seguem o mesmo prazo; só retirar condicional continua sem prazo."},
   {tipo:"melhoria", area:"App da representante › Listagens", txt:"Em Listagens > dia > Adicionar, o menu de atendimento agora tem Acerto + kit, Acerto + retirada (saída), Reposição e Condicional, e uma lista \"Revendedoras novas para você (kit novo)\" mostra as revendedoras novas que a Michele direcionou: um toque em Incluir coloca o kit novo na listagem do dia."},
