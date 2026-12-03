@@ -160,6 +160,9 @@ export const SLUG_DA_ABA = {
   inadrel: "inadimplencia-relatorios",
   inadreg: "inadimplencia-regras",   // setor de Inadimplência (11/11/2026)
   criativos: "criativos",
+  muralcriativos: "mural-de-criativos",   // app das revendedoras: grupos de artes (03/12/2026)
+  muralnovidades: "mural-de-novidades",
+  notifapp: "notificacoes-do-app",
   encomendas: "encomendas-e-reposicoes",
   encida: "ida-na-empresa",
   enctop50: "top-50",

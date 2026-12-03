@@ -408,6 +408,8 @@
 .ph-duotone.ph-tag:after { content: "\e479"; margin-left: -1em; }
 .ph-duotone.ph-text-aa:before { content: "\e6ee"; opacity: 0.2; }
 .ph-duotone.ph-text-aa:after { content: "\e6ef"; margin-left: -1em; }
+.ph-duotone.ph-textbox:before { content: "\eb0a"; opacity: 0.2; }
+.ph-duotone.ph-textbox:after { content: "\eb0b"; margin-left: -1em; }
 .ph-duotone.ph-timer:before { content: "\e492"; opacity: 0.2; }
 .ph-duotone.ph-timer:after { content: "\e493"; margin-left: -1em; }
 .ph-duotone.ph-trash:before { content: "\e4a6"; opacity: 0.2; }
@@ -667,6 +669,7 @@
 .ph-fill.ph-table:before { content: "\e476"; }
 .ph-fill.ph-tag:before { content: "\e478"; }
 .ph-fill.ph-text-aa:before { content: "\e6ee"; }
+.ph-fill.ph-textbox:before { content: "\eb0a"; }
 .ph-fill.ph-timer:before { content: "\e492"; }
 .ph-fill.ph-trash:before { content: "\e4a6"; }
 .ph-fill.ph-tray:before { content: "\e4aa"; }

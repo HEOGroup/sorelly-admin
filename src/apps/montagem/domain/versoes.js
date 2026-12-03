@@ -3,6 +3,12 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.396", data:"2026-12-03", titulo:"Marketing: Mural de criativos, Mural de novidades e Notificações do app", itens:[
+  {tipo:"novo", area:"Marketing › Mural de criativos", txt:"Os grupos de artes que as revendedoras veem no app (Artes e criativos): criar grupo com nome, tags e capa, enviar imagens (até 20 por vez, 10 MB cada) ou colar o link, escolher a capa, renomear, remover e excluir o grupo. Mesmos dados do admin antigo."},
+  {tipo:"novo", area:"Marketing › Mural de novidades", txt:"Comunicados, lançamentos e funcionalidades do app (Novidades): rascunho, publicar, arquivar e excluir; capa, texto com negrito, listas e links, botão que abre uma tela do app ou um link, data para publicar e para expirar."},
+  {tipo:"novo", area:"Marketing › Notificações do app", txt:"Notificação no celular das revendedoras: enviar agora ou agendar (uma vez ou repetindo por dia, semana, mês ou dias da semana), para todas ou para revendedoras escolhidas. Histórico com a entrega, reenviar falhas, cancelar; agendamentos com editar, cancelar e excluir."},
+  {tipo:"melhoria", area:"Tecnologia", txt:"Ponte com o backend do admin antigo (/api/app-marketing), que continua sendo o que o app lê: as telas novas gravam nos mesmos dados, sem mudar o app."},
+ ]},
  {v:"0.21.395", data:"2026-12-03", titulo:"Kit novo da representante sem prazo encerrado", itens:[
   {tipo:"melhoria", area:"App da representante › Kits novos e Listagens", txt:"A representante agenda o kit novo em qualquer listagem aberta com vaga, mesmo depois do prazo de 2 dias úteis: saiu o aviso \"Prazo encerrado... Só a Deysiane libera\" e o botão não fica mais travado. Em Listagens › Adicionar, as revendedoras novas continuam aparecendo depois do prazo. Acerto e reposição seguem com o prazo."},
  ]},

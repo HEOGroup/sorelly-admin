@@ -3,6 +3,12 @@
 Uma linha por decisão, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema é como é e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisão nova entra aqui no mesmo dia. O que virou regra de tela também está em `design/PADRAO-VISUAL.md`; regras de negócio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 03/12/2026 — Marketing do app no admin novo: Mural de criativos, Mural de novidades e Notificações do app (0.21.396)
+- Pedido do Marketing pelo Leonardo: trazer do admin antigo o Mural de criativos, o Mural de novidades e as Notificações (programar push para as revendedoras), no layout do admin novo. A equipe passa a usar só o admin novo.
+- Como ficou: o app das revendedoras continua lendo do backend do admin antigo (api.sorellyjoias.com.br/admin), que segue no ar fazendo o trabalho pesado (imagens no S3/CDN, agendamentos no EventBridge, envio pela fila do app). As telas novas falam com ele pela ponte `/api/app-marketing` (`src/server/admin-antigo-api.js`), com a conta técnica `painel-novo@users.local` (setor marketing). Só os caminhos dessas 3 telas passam; acesso no admin novo = setor Marketing e Diretoria (módulo mk).
+- Imagens: o navegador envia direto ao S3 do app (bucket cdn-894792045056); a regra de CORS do bucket ganhou sorelly-admin.vercel.app e localhost:3000 (a de admin.sorellyjoias.com.br continua).
+- Telas em `pages/app-marketing/` (Marketing › Mural de criativos, Mural de novidades, Notificações do app). O nome Notificações do app separa do sino de avisos do sistema.
+
 ## 03/12/2026 — Kit novo da representante sem prazo encerrado (0.21.395)
 - Leonardo: "retira isso de prazo encerrado". O kit novo agendado pela representante (Kits novos › Agendar e Listagens › Adicionar) não tem mais o prazo de 2 dias úteis; só precisa de listagem aberta com vaga. Fora do prazo, o kit entra marcado como atrasado. Acerto e reposição seguem com o prazo; o lado da Michele (Kits novos › Colocar na listagem com autorização fora do prazo) não mudou. Muda a regra unificada da 0.21.381 só para o kit novo.
 
