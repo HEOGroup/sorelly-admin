@@ -9,7 +9,7 @@ import { condNums, condOk, condVisiveisPre } from "@/apps/montagem/domain/condic
 import { dividasAnteriores } from "@/apps/montagem/domain/comissoes";
 import { contaDoRegistro, novaChanceUsada } from "@/apps/montagem/domain/acerto-derivado";
 import { calcularAcerto, vezCobravel, versaoDoKit, versaoVigente, versaoEfetiva, versaoComissaoAntiga, comissaoEspecialDe, modalidadeDe, versaoDaRevendedora, versaoDaEntrega, hojeIso } from "@/apps/montagem/domain/consignado";
-import { lancamentoConferido, contasDefinidas } from "@/apps/montagem/domain/atendimento-interno";
+import { lancamentoConferido, contasDefinidas, vaiAoDirecionar } from "@/apps/montagem/domain/atendimento-interno";
 import { BIPADORAS, DIRETORIA, KITNOVO, SUPERVISORA, montadorValido, nomeDe, papelDe } from "@/apps/montagem/domain/equipe";
 import { capacidadeListagem, dataPagamento, ehAtencao, kitsNaListagem, listagemCheia, motivoNaoMonta, nomeMes, resumoBipadora, resumoMontadora, soEncomendas } from "@/apps/montagem/domain/regras";
 import { kit } from "@/apps/montagem/domain/seed";
@@ -1449,6 +1449,7 @@ function reducer(s, a){
       // 12/11/2026 (Marcus): a diferença do brinde também sobe para o Direcionar (antes só os pagamentos subiam, e o pedido sumia da fila)
       novoF.linhas.forEach(function(l, i){ if((l.tipo!=="pagamento" && l.tipo!=="brinde") || l.isento) return;
         if(l.tipo==="brinde"){ if(!contasDefinidas(l)) abertasF.push({forma:l.forma ? formaDp(l.forma) : "pix", valor:l.valor, linha:i, brinde:true}); return; }   // forma escolhida no Atendimento chega ao Direcionar (19/11/2026)
+        if(!vaiAoDirecionar(l)) return;   // acerto na loja não espera conta (03/12/2026)
         if(contasDefinidas(l)) pagosF.push({forma:l.forma, valor:l.valor, cnpj:"", parc:l.parcelas||0, obs:l.partes.map(function(q){ return q.descricao; }).join(" + "), linha:i, pagId:"LF"+a.internoId+"#"+i});   // 01/12/2026: valor + vínculo com a linha do lançamento (pagId), para o Pix pago continuar com o destino ao reabrir
         else abertasF.push({forma:formaDp(l.forma), valor:l.valor, linha:i}); });
       return Object.assign({}, sF, dpReduz(sF, {op:"int_pedir", internoId:a.internoId, nome:a.nome, atendente:a.por||"", vendas:a.vendas||0, aPagar:a.aPagar||0, abertas:abertasF, pagos:pagosF}).patch);

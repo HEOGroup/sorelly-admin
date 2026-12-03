@@ -34,6 +34,9 @@ function contasDefinidas(l){
   var soma = ps.reduce(function(t,p){ return t+(p.valor||0); }, 0);
   return ps.length>0 && !ps.some(function(p){ return !p.descricao || p.pend===true; }) && Math.abs(soma-l.valor)<=0.009;   // pend = conta ainda não confirmada na tela do financeiro
 }
+// 03/12/2026 (Lucas, Ketlyn/Edna): pagamento que NÃO espera conta do Financeiro não vai para a fila do Direcionar. "Acerto na loja" (a revendedora paga depois, na loja) ia como Pix.
+var FORA_DO_DIRECIONAR = ["acerto_loja"];
+function vaiAoDirecionar(l){ return !!l && FORA_DO_DIRECIONAR.indexOf(l.forma)<0; }
 function contasEnviadas(l){ return l.enviada===true || (l.partes||[]).some(function(p){ return p.comprovante || p.ok; }); }
 function statusLinhaFin(l){
   if(l.isento) return "isento";
@@ -60,4 +63,4 @@ function statusPedidoFin(lf){
   if(et.indexOf("enviado")>=0) return {k:"pagamento", t:"Aguardando pagamento", cor:"#38BDF8"};
   return {k:"comprovante", t:"Comprovante enviado", cor:"#38BDF8"};
 }
-export { etapaLinhaFin, statusPedidoFin, statusLinhaFin, lancamentoConferido, contasDefinidas, contasEnviadas };
+export { etapaLinhaFin, statusPedidoFin, statusLinhaFin, lancamentoConferido, contasDefinidas, contasEnviadas, vaiAoDirecionar };

@@ -139,8 +139,13 @@ var brl = function(v){ return "R$ "+(Math.round((v||0)*100)/100).toLocaleString(
 var FORMAS_DP = ["pix", "maquininha", "link", "desconto"];
 var NOME_FORMA_DP = {pix:"Pix", maquininha:"cartão", link:"link", desconto:"desconto"};
 // quem pediu trocou a forma: guarda quem, quando e de qual para qual; o alerta do Direcionar toca de novo (02/12/2026)
-function marcaMudou(p, por, de, para){ var ts = Date.now(); p.formaMudouEm = ts; p.formaMudouPor = por;
+function marcaMudou(p, por, de, para){ var ts = Date.now(); p.formaMudouEm = ts; p.formaMudouPor = por; p.mudouTipo = "forma";
   p.historico = (p.historico||[]).concat([{ts:ts, por:por, acao:"trocou a forma: "+NOME_FORMA_DP[de]+" para "+NOME_FORMA_DP[para]}]); }
+// 03/12/2026 (Lucas): quem pediu mudou o VALOR com o pedido na fila: avisa de novo quem responde ("Valor do pagamento alterado"), como na troca de forma
+var reaisDp = function(n){ return "R$ "+Number(n||0).toLocaleString("pt-BR", {minimumFractionDigits:2, maximumFractionDigits:2}); };
+function marcaValor(p, por, de, para){ var ts = Date.now(); p.formaMudouEm = ts; p.formaMudouPor = por; p.mudouTipo = "valor";
+  p.historico = (p.historico||[]).concat([{ts:ts, por:por, acao:"alterou o valor: "+de+" para "+para}]); }
+var valoresTxt = function(ps){ return (ps||[]).map(function(z){ return reaisDp(z.valor); }).join(" + ") || reaisDp(0); };
 // ação do reducer: {type:"DP", op, ...}
 function dpReduz(s, a){
   var dp = JSON.parse(JSON.stringify(s.dp || dpDemo())), por = a.por || "—", recusa = function(t){ return {patch:{}, msg:t}; }, ok = function(msg){ return {patch:{dp:dp}, msg:msg}; };
@@ -240,8 +245,10 @@ function dpReduz(s, a){
       var novoI = {id:idI, origem:"interno", internoId:a.internoId, atendente:a.atendente||"", quem:a.nome||"", vendas:a.vendas||0, aPagar:a.aPagar||valI, pagos:a.pagos||[], valor:valI,
         partes:partesI, linhas:a.abertas.map(function(l){ return l.linha; }), obs:"", recebidoEm:pI ? pI.recebidoEm : Date.now(), status:"fila", divisoes:[], forma:partesI[0].forma};
       if(pI && pI.historico) novoI.historico = pI.historico;
-      if(naFila && pI.formaMudouEm){ novoI.formaMudouEm = pI.formaMudouEm; novoI.formaMudouPor = pI.formaMudouPor; }
+      if(naFila && pI.formaMudouEm){ novoI.formaMudouEm = pI.formaMudouEm; novoI.formaMudouPor = pI.formaMudouPor; if(pI.mudouTipo) novoI.mudouTipo = pI.mudouTipo; }
+      var valsDe = function(ps){ return (ps||[]).map(function(z){ return r2(z.valor||0); }).join("|"); };
       if(mudou) marcaMudou(novoI, a.atendente||por, mudou.de, mudou.para);
+      else if(naFila && valsDe(pI.partes)!==valsDe(partesI)) marcaValor(novoI, a.atendente||por, valoresTxt(pI.partes), valoresTxt(partesI));   // valor de algum pagamento mudou (ou um pagamento saiu ou entrou)
       if(pI && pI.junto) novoI.junto = true;   // reenviar o acerto não desfaz o "Pix juntos" escolhido no Direcionar
       dp.pix = pI ? dp.pix.map(function(x){ return x.id===idI ? novoI : x; }) : dp.pix.concat([novoI]); return ok(); }
     // Pedido de kit novo (11/11/2026): média das vendas abaixo do mínimo no atendimento interno. A atendente pede; o Financeiro aceita ou não no Direcionar.

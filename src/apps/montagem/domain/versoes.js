@@ -3,6 +3,11 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.378", data:"2026-12-03", titulo:"Acerto na loja fora do Direcionar e aviso de valor alterado", itens:[
+  {tipo:"correção", area:"Atendimento interno › Calculadora de acertos", txt:"Pagamento em Acerto na loja (a revendedora paga depois, na loja) não entra mais na fila do Direcionar. Antes ele ia como Pix: a funcionária trocava o pagamento, reenviava e o Direcionar continuava com o valor antigo (Ketlyn Lacerdas da Luz, R$ 1.302,40)."},
+  {tipo:"correção", area:"Atendimento interno › Calculadora de acertos", txt:"Pedido que ficou na fila com Acerto na loja como Pix mostra de novo o botão Reenviar com as alterações; reenviar acerta a fila do Direcionar."},
+  {tipo:"novo", area:"Financeiro › Pagamentos › Direcionar", txt:"Quem pediu mudou o VALOR de um pagamento com o pedido na fila: o aviso toca de novo (\"Valor do pagamento alterado\"), a linha mostra \"Valor alterado por\" e o histórico guarda os valores de antes e de depois."},
+ ]},
  {v:"0.21.377", data:"2026-12-03", titulo:"Fechamento das pastas antigas: trabalho pronto que tinha ficado fora da master", itens:[
   {tipo:"novo", area:"Encomendas › Expositores", txt:"Aba Entregas dos Expositores (chamado da Agatha, 23/11/2026): registrar a entrega do expositor com o comprovante do Pix. Tinha ficado só nas pastas pub-2311b e pub-2411."},
   {tipo:"melhoria", area:"Garantia › Créditos", txt:"Créditos de garantia no padrão planilha: bloco, barra com Buscar, Situação, Período, Lançado por e Colunas, e a tabela com filtro nas colunas (feito em 27/11/2026, não publicado)."},

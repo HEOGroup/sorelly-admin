@@ -61,7 +61,7 @@ function NovaVendaAlerta(p){
     // 02/12/2026 (Lucas): quem pediu trocou a forma de pagamento com o pedido na fila: o aviso toca de novo ("Forma alterada")
     fila.forEach(function(x){ var chv = x.id+"@"+(x.formaMudouEm||0); if(vistosRef.current[chv]) return; vistosRef.current[chv] = true;
       var quando = Math.max(x.recebidoEm||0, x.formaMudouEm||0);
-      if(quando >= aberturaRef.current-TOLERANCIA_MS) novos.push({id:x.id, nome:x.origem==="rep" ? (x.revendedora || x.quem) : x.quem, valor:x.valor||0, origem:x.origem, mudou:!!x.formaMudouEm && x.formaMudouEm>(x.recebidoEm||0)}); });
+      if(quando >= aberturaRef.current-TOLERANCIA_MS) novos.push({id:x.id, nome:x.origem==="rep" ? (x.revendedora || x.quem) : x.quem, valor:x.valor||0, origem:x.origem, mudou:!!x.formaMudouEm && x.formaMudouEm>(x.recebidoEm||0), valorMudou:x.mudouTipo==="valor"}); });
     if(novos.length) setPendentes(function(l){ return l.filter(function(y){ return !novos.some(function(n){ return n.id===y.id; }); }); });
     if(novos.length){ setPendentes(function(l){ return novos.concat(l); }); chamar(); }
   }, [idsFila, recebe, s.usuario]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -81,7 +81,7 @@ function NovaVendaAlerta(p){
   var fechar = function(){ try{ window.speechSynthesis && window.speechSynthesis.cancel(); }catch(x){} setPendentes([]); avisarAbas(); };
   // 19/11/2026 (Marcus: "os avisos tampam a tela"): faixa fina no TOPO, no meio, em uma linha só; antes era um cartão grande no canto de baixo, em cima dos valores do Acerto
   return e("div",{role:"alert", "aria-live":"assertive", className:"fixed left-1/2 top-1.5 z-[60] flex max-w-[min(52rem,calc(100vw-1rem))] -translate-x-1/2 flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-lg bg-popover px-3 py-1.5 shadow-2xl ring-2 ring-[var(--bloco-titulo)]"},
-    e("b",{className:"text-[11px]"}, ultimo.teste ? "Nova venda · teste" : ultimo.mudou ? "Forma de pagamento alterada" : "Nova venda"),
+    e("b",{className:"text-[11px]"}, ultimo.teste ? "Nova venda · teste" : ultimo.mudou ? (ultimo.valorMudou ? "Valor do pagamento alterado" : "Forma de pagamento alterada") : "Nova venda"),
     e("span",{className:"min-w-0 text-[13px] font-semibold text-foreground"}, ultimo.nome+(mais>0 ? " e mais "+mais : "")),
     e("b",{className:MONO+" whitespace-nowrap text-[13px] text-foreground"}, BK(ultimo.valor)),
     e("span",{className:"flex gap-2"},
