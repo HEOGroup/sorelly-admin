@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.390", data:"2026-12-03", titulo:"Revendedoras que saíram não aparecem mais na lista da representante", itens:[
+  {tipo:"correção", area:"App da representante › Revendedoras", txt:"Kits de listagens antigas continuavam na lista mesmo depois do acerto final, quando a revendedora saiu (caso da Mayara: Ivanilda, Talita, Kellms e Sthefany). Agora o kit de listagem passada só aparece se a revendedora ainda tem condicional aberta na DevMaster. Kit novo e listagens de hoje e futuras continuam aparecendo sempre."},
+ ]},
  {v:"0.21.389", data:"2026-12-03", titulo:"Peças que voltaram: cobrar uma de várias unidades iguais", itens:[
   {tipo:"correção", area:"App da representante › Acerto › Peças que voltaram", txt:"Com código de várias unidades (ex.: 4 peças iguais) todas marcadas como devolvidas, tocar no círculo zerava as 4 e não dava para cobrar só 1 vendida. Agora cada toque tira UMA unidade (4/4 → 3/4); tocar numa peça incompleta marca todas de novo."},
  ]},
