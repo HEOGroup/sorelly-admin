@@ -723,10 +723,13 @@ function AppRepresentante(p){
     return function(){ vivo = false; }; }, [codsProx]);
   var pxRef = React.useRef(0); pxRef.current = (acertoForm.pecasProxCodigos||[]).length;
   var csS = useState(null), pecasCondAtivas = csS[0], setPecasCondAtivas = csS[1], revCodBrinde = String((kitSel && kitSel.codRev) || (sel && sel.cod) || "");
+  // 03/12/2026 (Mayara, 45 min num acerto): uma falha da DevMaster ao abrir o acerto deixava os brindes travados em "Condicionais não carregadas" até recarregar o app. Agora tenta de novo sozinho (3 s, 6 s, 12 s...) e a cada bipe enquanto não carregar.
+  var ctS = useState(0), condTent = ctS[0], setCondTent = ctS[1], condCarregando = useRef(false);
   useEffect(function(){
     if(!revCodBrinde || !apiAtiva()){ setPecasCondAtivas(null); return; }
-    var vivo = true;
+    var vivo = true, espera = null; condCarregando.current = true;
     chamar("GET", "/representante/condicionais?cod="+encodeURIComponent(revCodBrinde)).then(function(r){
+      condCarregando.current = false;
       if(!vivo) return; var m = {};
       indexar(r.condicionais);
       var conds = r.condicionais||[], maisNova = conds.reduce(function(t,c){ return String(c.emissao||"")>t ? String(c.emissao||"") : t; }, "");   // origem automática (Marcus, 27/11/2026): com 2 ou mais condicionais abertas, a mais recente é o kit novo; as outras são o kit antigo
@@ -734,9 +737,11 @@ function AppRepresentante(p){
         if(!m[k]) m[k] = {valor:Number(i.valor)||0, desc:i.desc||"", qtd:0, origem:org, origens:[]};   // 28/11/2026: o mesmo código pode vir em duas linhas ou em duas condicionais: a quantidade soma e cada unidade guarda a sua origem
         m[k].qtd += q; for(var u = 0; u<q; u++) m[k].origens.push(org); }); }); });
       setPecasCondAtivas(m);
-    }).catch(function(){ if(vivo) setPecasCondAtivas(null); });
-    return function(){ vivo = false; };
-  }, [revCodBrinde]);
+    }).catch(function(){ condCarregando.current = false; if(!vivo) return; setPecasCondAtivas(null);
+      if(condTent<8) espera = setTimeout(function(){ if(vivo) setCondTent(function(n){ return n+1; }); }, Math.min(30000, 3000*Math.pow(2, condTent))); });
+    return function(){ vivo = false; condCarregando.current = false; clearTimeout(espera); };
+  }, [revCodBrinde, condTent]);   // eslint-disable-line react-hooks/exhaustive-deps
+  var recarregarCond = function(){ if(!pecasCondAtivas && !condCarregando.current && revCodBrinde && apiAtiva()) setCondTent(function(n){ return n+1; }); };
   // Situação da peça na condicional (Marcus, 27/11/2026): Brinde (já lançada), Troca, Vendida (não voltou na conferência da devolução) ou Liberada.
   var situacaoPeca = function(k){
     var kk = normalizarCodigo(k);
@@ -766,6 +771,7 @@ function AppRepresentante(p){
     var c0 = String(lido||"").trim().toUpperCase().replace(/\s+/g, ""); if(!c0) return;
     var sei = conhecido(c0), cod = normalizarCodigo(sei && sei.codigo ? sei.codigo : c0), pc = pecasCondAtivas && pecasCondAtivas[cod];
     if(!pc){ bipeErro();
+      if(!pecasCondAtivas){ recarregarCond(); setAvisoBipB({tipo:"buscando", codigo:cod, texto:"Carregando as condicionais da revendedora. Bipe de novo em alguns segundos"}); return; }
       if(/^\d{4,}$/.test(c0) && !sei){ setAvisoBipB({tipo:"buscando", codigo:c0, texto:"Identificando a peça"}); identificar(c0).then(function(r){ setAvisoBipB(r && r.codigo ? {tipo:"fora", codigo:r.codigo, texto:"Peça fora das condicionais ativas"} : {tipo:"nao", codigo:c0, texto:NAO_ACHEI}); }); return; }
       setAvisoBipB(sei && sei.nao ? {tipo:"nao", codigo:c0, texto:NAO_ACHEI} : {tipo:"fora", codigo:cod, texto: pecasCondAtivas ? "Peça fora das condicionais ativas" : "Condicionais da revendedora não carregadas"}); return; }
     var sit = situacaoPeca(cod), catB = catDe(cod);
@@ -814,7 +820,7 @@ function AppRepresentante(p){
         sugestoes.length>0 && e("div",{className:"absolute inset-x-0 top-full z-30 mt-1 flex max-h-[216px] flex-col overflow-y-auto rounded-lg border-2 border-[#C9A13B] bg-white shadow-2xl"}, sugestoes.map(function(k){ var pc = pecasCondAtivas[k], st = situacaoPeca(k), livre = st==="Liberada";
           return e("button",{key:"sg"+k, type:"button", onClick:function(){ if(livre) lancarBrinde(k); }, className:"grid min-h-9 cursor-pointer grid-cols-[1fr_1fr_1fr] items-center gap-2 border-b border-[#E5E7EB] bg-white px-2 text-[13px] last:border-b-0 hover:bg-[#FEF3C7]"}, e("b",{className:"text-left text-[#111827]"}, k), e("span",{className:"text-center text-[#111827]"}, BK(pc.valor)), e("b",{className:"text-right "+(livre ? "text-[#15803D]" : "text-[#B45309]")}, st)); }))),
       !jaAcertado && semResultado && e("p",{className:"text-[11px] font-semibold text-[#B91C1C]"}, "Nenhuma peça das condicionais ativas começa com "+digitado+"."),
-      !jaAcertado && codOk && !naCond && e("p",{className:"text-[11px] font-semibold text-[#B91C1C]"}, pecasCondAtivas ? "Peça fora das condicionais ativas." : "Condicionais da revendedora não carregadas."),
+      !jaAcertado && codOk && !naCond && e("p",{className:"text-[11px] font-semibold text-[#B91C1C]"}, pecasCondAtivas ? "Peça fora das condicionais ativas." : "Carregando as condicionais da revendedora..."),
       !jaAcertado && codOk && naCond && situ!=="Liberada" && e("p",{className:"text-[11px] font-semibold text-[#B91C1C]"}, "Essa peça já está como "+situ.toLowerCase()+"."),
       e("div",{key:"resbr", className:"flex flex-col overflow-hidden rounded-lg border border-[#C9A13B]/60 bg-white text-[#111827]"},
         e("div",{className:"grid grid-cols-2 bg-[#F3EAD3] text-[11px] font-semibold text-[#8A6A12]"}, cats.map(function(c, i){ return e("span",{key:c.k, className:"flex min-h-7 items-center px-2 "+(i ? "border-l border-[#C9A13B]/40" : "")}, c.nome); })),

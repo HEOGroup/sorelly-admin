@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.384", data:"2026-12-03", titulo:"Brindes do acerto não travam mais quando a DevMaster demora", itens:[
+  {tipo:"correção", area:"App da representante › Acerto › Brindes", txt:"Se a DevMaster falhava no momento em que o acerto abria, os brindes ficavam em \"Condicionais da revendedora não carregadas\" até recarregar o app, sem aceitar peça digitada nem bipada (caso da Mayara, 45 min no acerto). Agora o app tenta carregar de novo sozinho e também a cada bipe, avisando \"Carregando as condicionais\"."},
+ ]},
  {v:"0.21.383", data:"2026-12-03", titulo:"Excluir lançamento de pagamento no acerto voltou a funcionar", itens:[
   {tipo:"correção", area:"App da representante › Acerto", txt:"Tocar em \"Excluir lançamento\" fechava o cartão do pagamento antes do clique, e nada era excluído (caso da Mayara: Pix digitado com valor errado). Agora o botão exclui. O lançamento excluído também não volta mais quando o acerto é reaberto (a cópia salva no servidor guardava a versão com o Pix antigo)."},
  ]},
