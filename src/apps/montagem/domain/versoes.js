@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.386", data:"2026-12-03", titulo:"Pix acima do total do acerto é barrado na hora, com o valor máximo", itens:[
+  {tipo:"correção", area:"App da representante › Acerto › Pagamentos", txt:"Pix, link ou cartão acima do total a pagar não vai ao financeiro (trava contra pedido repetido). Antes a linha entrava assim mesmo e ficava parada em \"Aguardar conta\", com o aviso \"já tem pedido de pagamento\" (caso da Mayara: Pix de R$ 1.571,00 num acerto de R$ 1.567,00). Agora o app avisa na hora o valor máximo e não lança a linha."},
+ ]},
  {v:"0.21.385", data:"2026-12-03", titulo:"Sábado com 15 vagas no atendimento interno", itens:[
   {tipo:"melhoria", area:"Atendimento interno › Agenda", txt:"A pedido do Marcus, o sábado passou de 9 para 15 atendimentos no dia, igual aos outros dias. Continua só até as 11h e com até 3 revendedoras no mesmo horário."},
  ]},
