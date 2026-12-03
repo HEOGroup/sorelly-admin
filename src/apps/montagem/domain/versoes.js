@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.389", data:"2026-12-03", titulo:"Peças que voltaram: cobrar uma de várias unidades iguais", itens:[
+  {tipo:"correção", area:"App da representante › Acerto › Peças que voltaram", txt:"Com código de várias unidades (ex.: 4 peças iguais) todas marcadas como devolvidas, tocar no círculo zerava as 4 e não dava para cobrar só 1 vendida. Agora cada toque tira UMA unidade (4/4 → 3/4); tocar numa peça incompleta marca todas de novo."},
+ ]},
  {v:"0.21.388", data:"2026-12-03", titulo:"Brindes: o Consolidado usa a mesma regra e a mesma função da calculadora", itens:[
   {tipo:"correção", area:"Representantes & Kits › Consolidado Representante › Brindes", txt:"O Consolidado chamava a conta de brindes sem dizer a regra e caía na conta antiga (saldos separados). Agora usa a mesma função da calculadora: o crédito Normal cobre peça Normal e BB, o crédito BB só cobre BB, e só há diferença quando o Normal inteiro não cobre. Acerto gravado pela 0.21.284 segue a conta dele."},
   {tipo:"correção", area:"Representantes & Kits › Regras dos acertos", txt:"O texto das regras oficiais (tela, arquivo de regras e leitura do Sorelly Intel) ainda dizia que os saldos não se compensam. Corrigido: vale a compensação de 28/11/2026. Ganhou 17 testes dos cenários de brinde (470 conferências)."},
