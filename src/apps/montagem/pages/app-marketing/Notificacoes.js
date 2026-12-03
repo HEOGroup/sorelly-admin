@@ -4,7 +4,7 @@
 // histórico dos envios com a entrega, reenviar falhas, cancelar, e a lista de agendamentos (editar, cancelar, excluir).
 import { BlocoPainel, PADRAO_BLOCOS } from "@/apps/montagem/components/bloco-painel";
 import { Janela } from "@/apps/montagem/components/padrao";
-import { Botao, CampoSel, MenuMulti, Rotulo } from "@/apps/montagem/components/padrao-fin";
+import { Botao, CampoSel, MenuMulti } from "@/apps/montagem/components/padrao-fin";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { api, Campo, campoParaIso, dataHora, Erro, isoParaCampo, rotuloRota, Texto, useRotasApp, Vazio } from "@/apps/montagem/pages/app-marketing/comum";
 import { useAoAbrirEVoltar } from "@/apps/montagem/lib/aba-visivel";
@@ -118,7 +118,7 @@ function JanelaNotificacao(p){
     f.quando==="agendar" && e(Campo,{t:editar ? "Primeiro envio (horário de Brasília)" : "Data e hora (horário de Brasília)", id:"nt-data", tipo:"datetime-local", value:f.data, onChange:function(v){ set("data", v); }}),
     f.quando==="agendar" && !editar && e(CampoSel,{t:"Repetição", id:"nt-modo", value:f.modo, opcoes:[["UNICO", "Uma vez só"], ["RECORRENTE", "Repetir"]], onChange:function(v){ set("modo", v); }}),
     f.quando==="agendar" && rec && e(CampoSel,{t:"Frequência", id:"nt-freq", value:f.frequencia, opcoes:[["", "Escolha"]].concat(FREQ), onChange:function(v){ set("frequencia", v); }}),
-    f.quando==="agendar" && rec && f.frequencia==="SEMANAL_DIAS" && e("div",null, e(Rotulo,{t:"Dias da semana", id:"nt-dias"}), e(MenuMulti,{t:"Dias da semana", opcoes:DIAS, valor:f.dias, onChange:function(v){ set("dias", v); }, plural:"dias", vazio:"Nenhum"})),
+    f.quando==="agendar" && rec && f.frequencia==="SEMANAL_DIAS" && e(MenuMulti,{t:"Dias da semana", opcoes:DIAS, valor:f.dias, onChange:function(v){ set("dias", v); }, plural:"dias", vazio:"Nenhum"}),
     f.quando==="agendar" && rec && e(CampoSel,{t:"Término", id:"nt-fim", value:f.termino, opcoes:[["INDEFINIDO", "Sem data para terminar"], ["POR_OCORRENCIAS", "Depois de um número de envios"], ["POR_SEMANAS", "Por um número de semanas"]], onChange:function(v){ set("termino", v); }}),
     f.quando==="agendar" && rec && f.termino==="POR_OCORRENCIAS" && e(Campo,{t:"Número de envios", id:"nt-tot", tipo:"number", min:1, value:f.total, onChange:function(v){ set("total", v); }}),
     f.quando==="agendar" && rec && f.termino==="POR_SEMANAS" && e(Campo,{t:"Número de semanas (a partir do primeiro envio)", id:"nt-sem", tipo:"number", min:1, value:f.semanas, onChange:function(v){ set("semanas", v); }}),

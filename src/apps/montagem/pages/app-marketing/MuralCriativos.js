@@ -4,7 +4,7 @@
 // Todo grupo criado aparece no app na hora (não existe rascunho).
 import { BlocoPainel, PADRAO_BLOCOS } from "@/apps/montagem/components/bloco-painel";
 import { Janela } from "@/apps/montagem/components/padrao";
-import { Botao, MenuMulti, Rotulo } from "@/apps/montagem/components/padrao-fin";
+import { Botao, MenuMulti } from "@/apps/montagem/components/padrao-fin";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { api, Campo, dataHora, enviarParaS3, Erro, Vazio } from "@/apps/montagem/pages/app-marketing/comum";
 import { useAoAbrirEVoltar } from "@/apps/montagem/lib/aba-visivel";
@@ -74,7 +74,7 @@ function JanelaGrupo(p){
   var imgs = g.images || [];
   var dados = e("div",{key:"d", className:"flex flex-col gap-2"},
     e(Campo,{t:"Nome do grupo", id:"mc-nome", value:nome, max:120, onChange:setNome}),
-    e("div",null, e(Rotulo,{t:"Tags", id:"mc-tags"}), e(MenuMulti,{t:"Tags", opcoes:TAGS, valor:tags, onChange:setTags, plural:"tags", vazio:"Nenhuma"})),
+    e(MenuMulti,{t:"Tags", opcoes:TAGS, valor:tags, onChange:setTags, plural:"tags", vazio:"Nenhuma"}),
     e("p",{className:"text-[13px] text-foreground"}, imgs.length+(imgs.length===1 ? " imagem" : " imagens")+" · criado por "+(g.createdByName || "—")),
     g.coverUrl ? e("img",{src:g.coverUrl, alt:"Capa do grupo", loading:"lazy", decoding:"async", className:"max-h-56 w-full rounded-md object-contain"}) : e("p",{className:"text-[13px] text-foreground"}, "Sem capa. Use o botão Capa em uma das imagens."),
     e("div",{className:"flex flex-wrap justify-center gap-2"},
@@ -113,7 +113,7 @@ function JanelaNovo(p){
   };
   return e(Janela,{t:"Novo grupo", sub:"O grupo aparece no app assim que for criado", fechar:p.fechar, colunas:[e("div",{key:"c", className:"flex flex-col gap-2"},
       e(Campo,{t:"Nome do grupo", id:"mn-nome", value:nome, max:120, ph:"Ex.: Dia dos Namorados", onChange:setNome}),
-      e("div",null, e(Rotulo,{t:"Tags", id:"mn-tags"}), e(MenuMulti,{t:"Tags", opcoes:TAGS, valor:tags, onChange:setTags, plural:"tags", vazio:"Nenhuma"})),
+      e(MenuMulti,{t:"Tags", opcoes:TAGS, valor:tags, onChange:setTags, plural:"tags", vazio:"Nenhuma"}),
       e("div",{className:"flex flex-wrap items-center justify-center gap-2"},
         e("input",{ref:ref, type:"file", accept:TIPOS.join(","), className:"hidden", onChange:function(ev){ setArq((ev.target.files || [])[0] || null); ev.target.value = ""; }}),
         e(Botao,{onClick:function(){ if(ref.current) ref.current.click(); }}, arq ? "Trocar a capa" : "Escolher a capa"),
