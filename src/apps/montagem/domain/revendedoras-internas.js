@@ -183,7 +183,10 @@ function situacaoDoRegistro(contatos, hojeIso){
 var TIPOS_MULTA = {remarcado:1, nao_veio:1, desmarcado:1};
 function remarcacoesDoCiclo(registro, desdeIso, hojeIso){
   var corte = desdeIso || somaDias(hojeIso || isoDe(new Date()), -60);
-  return (registro||[]).filter(function(c){ return TIPOS_MULTA[c.tipo] && (c.data||"") >= corte; });
+  // A MESMA ocorrência gravada duas vezes (mesmo dia, tipo, nova data e hora) conta UMA vez só: caso da Carolina, 12/11/2026, em que o "desmarcado" de 10/11 foi cobrado como 1ª e 2ª vez (−8% e −50% em vez de −5% e −15%).
+  var visto = {};
+  return (registro||[]).filter(function(c){ if(!(TIPOS_MULTA[c.tipo] && (c.data||"") >= corte)) return false;
+    var k = [c.data, c.tipo, c.dia||"", c.hora||""].join("|"); if(visto[k]) return false; visto[k] = true; return true; });
 }
 // Escada da regra do sistema (domain/consignado.js, REMARCACAO; Marcus confirmou em 28/10/2026): 1ª −5 pontos de comissão e −15% de brinde; 2ª −8 e −50%; 3ª ou mais −15 e −100%. Isenta não conta nem sobe a escada.
 var ESCADA = [{comissaoPct:5, brindePct:15}, {comissaoPct:8, brindePct:50}, {comissaoPct:15, brindePct:100}];

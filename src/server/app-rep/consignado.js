@@ -228,10 +228,10 @@ async function vendasAnteriores(revCod) {
     return [];
   }
 }
-// quanto ficou em aberto nos acertos anteriores (mesma conta da Inadimplência: valor devido + excedente + multas − pago)
+// quanto ficou em aberto nos acertos anteriores (mesma conta da Inadimplência, devidoDe em domain/comissoes.js: valor devido + excedente + multas + cobranças à parte da conta única − pago)
 function faltaDe(r) {
   const pago = lista(r.pagamentos).filter((p) => p.forma !== "acerto_loja").reduce((t, p) => t + (Number(p.valor) || 0), 0);
-  return r2(Math.max(0, (r.valorDevido || r.valorAcerto || 0) + (r.excedenteBrinde || 0) + (r.multas || 0) - pago - (r.abatidoDivida || 0)));
+  return r2(Math.max(0, (r.valorDevido || r.valorAcerto || 0) + (r.excedenteBrinde || 0) + (r.multas || 0) + (r.contaUnica ? (r.cobrancasAParte || 0) : 0) - pago - (r.abatidoDivida || 0)));
 }
 
 export async function contextoAcerto(rep, revCod) {

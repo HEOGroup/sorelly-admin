@@ -1291,6 +1291,7 @@ function reducer(s, a){
       if(tpMulta && !String(a.motivo||"").trim()) return com(s, {}, "Escolha o motivo antes de registrar.", "alerta");
       if(tpMulta && a.isenta && !String(a.prova||"").trim()) return com(s, {}, "Isenção só com a prova do motivo (atestado, boletim, comprovante).", "alerta");
       var livreRg = tpMulta && !a.isenta && remarcacaoLivre(rg, a.tipo, hojeRg);
+      if(tpMulta && (rg.registro||[]).some(function(x){ return x.data===hojeRg && x.tipo===a.tipo && (x.dia||"")===(comDia ? a.dia||"" : "") && (x.hora||"")===(comDia ? (a.hora||"08:00") : ""); })) return com(s, {}, "Esta ocorrência já está registrada hoje.", "alerta");   // trava: a mesma ocorrência não entra duas vezes no mesmo dia (caso Carolina, 12/11/2026)
       var ent = {data:hojeRg, tipo:a.tipo, motivo:a.motivo||"", quem:a.quem||a.por||"", por:a.por||"", autor:a.quem||a.por||"", autorizado:a.autorizado||"", isenta:tpMulta && (!!a.isenta || livreRg), livre:livreRg || undefined, prova:tpMulta && a.isenta ? String(a.prova||"").trim() : undefined, dia:comDia ? a.dia : "", hora:comDia ? (a.hora||"08:00") : "", ciclo:a.tipo==="ciclo" ? Number(a.ciclo)||0 : 0, texto:String(a.texto||"").trim(), origem:"sistema", ts:agoraRg};
       var patchRg = {registro:[ent].concat(rg.registro||[])}, intsRg = s.internos||[], exRg = intsRg.find(function(x){ return x.id===rg.internoId && x.status!=="acertado"; });
       if(comDia && !primeiroMarcado(rg)) patchRg.primeira = {dia:ent.dia, desde:cicloDe(rg)};   // primeiro dia marcado do ciclo: é dele que o prazo de 5 dias úteis conta

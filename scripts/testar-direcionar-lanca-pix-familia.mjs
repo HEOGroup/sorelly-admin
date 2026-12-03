@@ -63,13 +63,16 @@ try {
   t("reabrir retira o Pix da Família", ((st.ff && st.ff.pix) || []).length===0, JSON.stringify(st.ff && st.ff.pix));
 } catch(err) { t("reducer rodou", false, String(err && err.stack || err).slice(0, 400)); }
 
-console.log("6) conta de PRESTADOR do sócio não lança Pix do sócio");
+console.log("6) conta de PRESTADOR do sócio lança Pix do sócio COM a conta do prestador (regra de 25/11/2026)");
 try {
-  const ffP = Object.assign(ff0(), {prest:[{id:"pr1", nome:"Prestador Teste", ativo:true, responsavelId:"anamaria"}]});
+  const ffP = Object.assign(ff0(), {prest:[{id:"pr1", nome:"Prestador Teste", ativo:true, responsavelId:"anamaria"}], contasBanc:[{id:"cbP1", nome:"Prestador Teste", prestadorId:"pr1", ativo:true}]});
   const b2 = Object.assign({}, base, {ff:ffP, dp:{pix:[{id:"dpxB", status:"fila", valor:400, origem:"rep", quem:"Rep Teste", revendedora:"Rev B", repOrigem:"Rep Teste", recebidoEm:Date.now(), divisoes:[], pagos:[]}], regras:[], contasRep:{}, contasRepExtra:{}}});
   let st2 = reducer(b2, {type:"DP", op:"divisao", id:"dpxB", divisoes:[{destinoId:"dsA", valor:400, via:"pix", conta:"Prestador Teste"}]});
   st2 = reducer(st2, {type:"DP", op:"confirma", id:"dpxB", por:"Lucas"});
-  t("Pix para o prestador não entra como Pix do sócio", ((st2.ff && st2.ff.pix) || []).length===0, JSON.stringify(st2.ff && st2.ff.pix));
+  const px2 = (st2.ff && st2.ff.pix) || [];
+  t("Pix para o prestador entra como Pix do sócio, com a conta do prestador", px2.length===1 && px2[0].personaId==="anamaria" && px2[0].valor===400 && px2[0].contaId==="cbP1" && !px2[0].casa, JSON.stringify(px2));
+  st2 = reducer(st2, {type:"DP", op:"reabre", id:"dpxB", por:"Lucas"});
+  t("reabrir retira esse Pix", ((st2.ff && st2.ff.pix) || []).length===0, JSON.stringify(st2.ff && st2.ff.pix));
   t("o ajudante reconhece a conta do prestador", ffm.contaDePrestador(ffP, "anamaria", "Prestador Teste")===true && ffm.contaDePrestador(ffP, "anamaria", "Itaú")===false);
 } catch(err) { t("teste 6 rodou", false, String(err && err.stack || err).slice(0, 400)); }
 

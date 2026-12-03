@@ -3,6 +3,14 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.377", data:"2026-12-03", titulo:"Fechamento das pastas antigas: trabalho pronto que tinha ficado fora da master", itens:[
+  {tipo:"novo", area:"Encomendas › Expositores", txt:"Aba Entregas dos Expositores (chamado da Agatha, 23/11/2026): registrar a entrega do expositor com o comprovante do Pix. Tinha ficado só nas pastas pub-2311b e pub-2411."},
+  {tipo:"melhoria", area:"Garantia › Créditos", txt:"Créditos de garantia no padrão planilha: bloco, barra com Buscar, Situação, Período, Lançado por e Colunas, e a tabela com filtro nas colunas (feito em 27/11/2026, não publicado)."},
+  {tipo:"correção", area:"Admin das representantes", txt:"A conta do servidor do que ficou em aberto (faltaDe) soma as cobranças à parte da conta única, como a Inadimplência já soma (decisão registrada, código faltava)."},
+  {tipo:"correção", area:"Encomendas", txt:"Pedido feito pelo link entra sempre em Novo; o aceite da taxa fica guardado (pedido do Marcus de 27/11/2026, não publicado)."},
+  {tipo:"correção", area:"Atendimento Sorelly", txt:"A mesma ocorrência (remarcou, desmarcou, não veio) gravada duas vezes conta uma vez só na escada de multa, e o segundo registro igual no mesmo dia é recusado (caso de 12/11/2026, não publicado)."},
+  {tipo:"melhoria", area:"Tecnologia", txt:"A trava do caminho pelo menu só cobra o caminho quando a resposta mexeu numa tela (28/11/2026). Volta o gerador do mapa de telas (scripts/mapa-telas.mjs) e o teste do Direcionar segue a regra de 25/11."}
+ ]},
  {v:"0.21.376", data:"2026-12-02", titulo:"Lançamento: todos os Pix de todos os meses numa tabela só", itens:[
   {tipo:"melhoria", area:"Financeiro › Pagamentos sem NF › Lançamento", txt:"O seletor Ver do bloco Pagamentos do mês ganhou \"Todos os Pix de todos os meses\": os Pix de todos os fornecedores e de todos os meses numa tabela só, com a coluna Mês e o filtro em cada coluna (valor, fornecedor, revendedora, data). Clicar no Pix abre a data dele embaixo, no mês certo."},
   {tipo:"melhoria", area:"Financeiro › Pagamentos sem NF › Lançamento", txt:"A tela lembra a última visão escolhida no Ver (por data, todos os Pix do mês ou todos os Pix de todos os meses) enquanto o sistema está aberto: sair da tela e voltar abre na mesma visão. Recarregar a página volta para Por data de pagamento."},

@@ -22,19 +22,19 @@ O que este mapa NÃO mostra: abas que trocam DENTRO de uma tela (sem endereço p
 | O que | Quantos |
 |---|---|
 | Setores no menu lateral | 32 |
-| Linhas de menu (uma por tela em cada setor; a mesma tela pode estar em dois setores) | 224 |
-| Telas diferentes no menu (abas com rota) | 211 |
-| Componentes diferentes abertos pelo menu (arquivo + nome exportado) | 211 |
+| Linhas de menu (uma por tela em cada setor; a mesma tela pode estar em dois setores) | 226 |
+| Telas diferentes no menu (abas com rota) | 213 |
+| Componentes diferentes abertos pelo menu (arquivo + nome exportado) | 213 |
 | Itens "em breve" (no menu, sem tela) | 8 |
-| Itens do menu sem rota | 0 |
-| Rotas de tela do admin em rotas.js | 247 |
-| Rotas fora do menu (órfãs) | 34 |
-| Rotas do app Kits novos (/kits-novos) | 5 |
-| Arquivos em pages/ sem rota própria | 165 |
-| … desses, que NENHUM arquivo importa | 14 |
+| Itens do menu sem rota | 1 |
+| Rotas de tela do admin em rotas.js | 244 |
+| Rotas fora do menu (órfãs) | 29 |
+| Rotas do app Kits novos (/kits-novos) | 0 |
+| Arquivos em pages/ sem rota própria | 167 |
+| … desses, que NENHUM arquivo importa | 15 |
 | Páginas do Next fora do roteador (app/**/page.js) | 6 |
-| Rotas do servidor (app/**/route.js) | 144 |
-| Avisos do script | 0 |
+| Rotas do servidor (app/**/route.js) | 165 |
+| Avisos do script | 1 |
 
 ## Índice dos setores
 
@@ -45,14 +45,14 @@ O que este mapa NÃO mostra: abas que trocam DENTRO de uma tela (sem endereço p
 | SorellyChat | `/whatssorelly` | 1 |
 | Dashboard | `/visao-geral` | 1 |
 | Apps | `/apps` | 1 |
-| Financeiro | `/financeiro/pf-resumo` | 53 |
+| Financeiro | `/financeiro/pf-resumo` | 59 |
 | Fiscal | `/fiscal/painel` | 3 |
 | Agendamento | `/agendamento/painel` | 7 |
 | Cadastro de revendedoras | `/cadastro-de-revendedoras/aprovacao-de-cadastros` | 17 |
 | Revendedoras | `/revendedoras/ativas` | 3 |
 | Metas | `/metas/revendedoras` | 5 |
 | Pontual | `/pontual/clientes` | 5 |
-| Representantes & Kits | `/representantes-kits/listagens` | 16 |
+| Representantes & Kits | `/representantes-kits/consolidado-representantes` | 14 |
 | Produção | `/producao/resumo` | 3 |
 | Link de pagamento | `/link-de-pagamento/painel` | 7 |
 | Atendimento interno | `/atendimento-interno/revendedoras` | 5 |
@@ -122,11 +122,12 @@ Setor `financeiro`.
 | Pagamentos › Resumo geral | `/financeiro/pf-resumo` | `src/apps/montagem/pages/pf/Resumo.js` | `AbaPfResumo` | `pfresumo` | Geral |
 | Pagamentos › Direcionar | `/financeiro/direcionar-pix` | `src/apps/montagem/pages/DirecionarPix.js` | `AbaDirecionar` | `direcionar` | — |
 | Pagamentos › Contas das representantes | `/financeiro/pagamentos-contas-das-representantes` | `src/apps/montagem/pages/ContasRepresentantes.js` | `AbaContasRepresentantes` | `dirregras` | Regras e contas |
+| Pagamentos › Destinos | `/financeiro/destinos-de-pagamento` | `src/apps/montagem/pages/cp/Destinos.js` | `AbaDestinos` | `findestinos` | — |
 | Pagamentos › Chaves Pix | `/financeiro/chaves-pix-dos-bancos` | `src/apps/montagem/pages/ChavesPixBancos.js` | `AbaChavesPixBancos` | `chavespixbanco` | — |
-| Contas bancárias | `/financeiro/caixa` | `src/apps/montagem/pages/Caixa.js` | `AbaCaixa` | `caixa` | Caixa |
+| Contas bancárias › Saldos | `/financeiro/caixa` | `src/apps/montagem/pages/Caixa.js` | `AbaCaixa` | `caixa` | Caixa; Contas bancárias |
+| Contas bancárias › Bancos | `/financeiro/bancos-cadastro` | `src/apps/montagem/pages/ConfigContas.js` | `AbaContasCadastro` | `fincontas` | — |
 | Faturas | `/financeiro/ff-faturas-do-cartao` | `src/apps/montagem/pages/FinFamiliarFaturas.js` | `AbaFfFaturas` | `fffaturas` | Faturas do cartão |
-| Contas › A pagar | `/financeiro/contas-a-pagar` | `src/apps/montagem/pages/ContasPagarLista.js` | `AbaCtaLista` | `ctalista` | A pagar / Pagas |
-| Contas › Pagas | `/financeiro/contas-pagas` | `src/apps/montagem/pages/ContasPagarLista.js` | `AbaCtaPagas` | `pagaspordia` | Contas pagas |
+| Contas › A pagar / Pagas | `/financeiro/contas-a-pagar` | `src/apps/montagem/pages/ContasPagarLista.js` | `AbaCtaLista` | `ctalista` | A pagar |
 | Contas › Comissões › Representantes | `/financeiro/comissoes` | `src/apps/montagem/pages/Comissoes.js` | `AbaComissoes` | `comissoes` | Comissões; Comissões dos representantes |
 | Contas › Comissões › Comissão interna | `/financeiro/comissoes-de-todos` | `src/apps/montagem/pages/ComissoesTodos.js` | `AbaComissoesTodos` | `comisstodos` | — |
 | Contas › Comissões › Agendamento | `/financeiro/comissoes-bonus-agendamento` | `src/apps/montagem/pages/Agendamento.js` | `AbaAgComissoes` | `agbonus` | Comissões do Agendamento |
@@ -141,15 +142,18 @@ Setor `financeiro`.
 | Receber › Contas a receber | `/financeiro/contas-a-receber` | `src/apps/montagem/pages/ContasReceberLista.js` | `AbaCtaReceber` | `revreceber` | — |
 | Receber › Faturamento › Faturamento | `/financeiro/previsao-de-faturamento` | `src/apps/montagem/pages/PrevisaoFaturamento.js` | `AbaPrevisaoFaturamento` | `previsaofat` | Consolidado do faturamento |
 | Receber › Faturamento › Consolidado interno | `/financeiro/atendimento-interno-consolidado` | `src/apps/montagem/pages/ConsolidadoInterno.js` | `AbaConsolidadoInterno` | `intcons` | Consolidado Sorelly |
-| Receber › Representantes › Consolidado dos representantes | `/financeiro/consolidado-representantes` | `src/apps/montagem/pages/ConsolidadoRepresentantes.js` | `AbaConsolidadoRep` | `consrep` | Consolidado Representante |
 | Receber › Representantes › Comissões dos representantes | `/financeiro/comissoes` | `src/apps/montagem/pages/Comissoes.js` | `AbaComissoes` | `comissoes` | Comissões |
 | Família › Home da família | `/financeiro/ff-home` | `src/apps/montagem/pages/FinFamiliar.js` | `AbaFfHome` | `ffhome` | Financeiro familiar · Home |
+| Família › Contas › A pagar | `/financeiro/ff-contas-a-pagar` | `src/apps/montagem/pages/FinFamiliar.js` | `AbaFfContas` | `ffcontas` | Contas a pagar da família |
 | Família › Contas › Pagas | `/financeiro/ff-contas-pagas` | `src/apps/montagem/pages/FinFamiliar.js` | `AbaFfPagas` | `ffpagas` | Contas pagas da família |
-| Família › Contas › Pagar | `/financeiro/ff-contas-a-pagar` | `src/apps/montagem/pages/FinFamiliar.js` | `AbaFfContas` | `ffcontas` | Contas a pagar da família |
+| Família › Gasto por casa | `/financeiro/ff-gasto-por-casa` | `src/apps/montagem/pages/FfGastoPorCasa.js` | `AbaFfCasas` | `ffcasas` | — |
 | Família › PIX revendedoras | `/financeiro/ff-pix-revendedoras` | `src/apps/montagem/pages/FinFamiliar.js` | `AbaFfPix` | `ffpix` | PIX revendedoras (família) |
 | Família › Sócios | `/financeiro/ff-socios` | `src/apps/montagem/pages/FinFamiliarSocios.js` | `AbaFfSocios` | `ffsocios` | — |
 | Família › Cadastro de prestadores | `/financeiro/ff-prestadores` | `src/apps/montagem/pages/FinFamiliar.js` | `AbaFfPrest` | `ffprest` | — |
 | Família › Pró-labores | `/financeiro/ff-pro-labores` | `src/apps/montagem/pages/FinFamiliar.js` | `AbaFfProlab` | `ffprolab` | — |
+| Família › Relatório | `/financeiro/ff-relatorio` | `src/apps/montagem/pages/FinFamiliar.js` | `AbaFfRelatorio` | `ffrelatorio` | Relatório da família |
+| Família › Histórico | `/financeiro/ff-historico` | `src/apps/montagem/pages/FinFamiliar.js` | `AbaFfHist` | `ffhist` | Histórico da família |
+| Família › Configurações | `/financeiro/ff-configuracoes` | `src/apps/montagem/pages/FinFamiliar.js` | `AbaFfConfig` | `ffconfig` | Configurações da família |
 | PIX dos sócios | `/financeiro/ff-pix-revendedoras` | `src/apps/montagem/pages/FinFamiliar.js` | `AbaFfPix` | `ffpix` | PIX revendedoras (família); PIX revendedoras · exige autorização `ff_pix,ff_pix_ver` |
 | Relatórios › Resultado do mês | `/financeiro/resultado-do-mes` | `src/apps/montagem/pages/ResultadoMes.js` | `AbaResultadoMes` | `resultado` | — |
 | Relatórios › Dinheiro | `/financeiro/dinheiro` | `src/apps/montagem/pages/Dinheiro.js` | `AbaDinheiro` | `dinheiro` | — |
@@ -158,13 +162,13 @@ Setor `financeiro`.
 | Relatórios › Estoque Sorelly | `/financeiro/estoque-sorelly` | `src/apps/montagem/pages/EstoqueSorelly.js` | `AbaEstoqueSorelly` | `estoquesorelly` | — |
 | Relatórios › Análise de custos | `/financeiro/contas-a-pagar-empresa-e-familia` | `src/apps/montagem/pages/ContasPagarEmpresa.js` | `AbaCtaPagar` | `ctapagar` | — |
 | Relatórios › Taxas e adquirentes | `/financeiro/adquirentes-e-taxas` | `src/apps/montagem/pages/Adquirentes.js` | `AbaAdquirentes` | `adquirentes` | Adquirentes e taxas |
-| Cadastro › Bancos | `/financeiro/bancos` | `src/apps/montagem/pages/CadastroFin.js` | `AbaFinBancos` | `finbancos` | — |
+| Cadastro › Bancos da DevMaster | `/financeiro/bancos` | `src/apps/montagem/pages/CadastroFin.js` | `AbaFinBancos` | `finbancos` | — |
 | Cadastro › Formas de pagamento | `/financeiro/formas-de-pagamento` | `src/apps/montagem/pages/CadastroFin.js` | `AbaFinFormas` | `finformas` | — |
 | Cadastro › Numerários | `/financeiro/numerarios` | `src/apps/montagem/pages/CadastroFin.js` | `AbaFinNumerarios` | `finnumerarios` | — |
-| Pagamentos › Destinos | `/financeiro/destinos-de-pagamento` | `src/apps/montagem/pages/cp/Destinos.js` | `AbaDestinos` | `findestinos` | — |
 | Controle › Arrumar na DevMaster | `/financeiro/arrumar-na-devmaster` | `src/apps/montagem/pages/ArrumarDevmaster.js` | `AbaArrumarDevmaster` | `findm` | — |
 | Controle › Atividades | `/financeiro/atividades-do-financeiro` | `src/apps/montagem/pages/AtividadesFinanceiro.js` | `AbaAtividadesFinanceiro` | `finativ` | — |
 | Saldo das contas › Contas Pix | `/financeiro/chaves-pix-e-regras` | `src/apps/montagem/pages/ChavesPix.js` | `AbaChavesPix` | `chavespix` | fora do menu: abre só pelo endereço |
+| Contas a pagar › Contas pagas | `/financeiro/contas-pagas` | `src/apps/montagem/pages/ContasPagarLista.js` | `AbaCtaPagas` | `pagaspordia` | Pagas · fora do menu: abre só pelo endereço |
 | Contas a pagar › Empréstimos | `/financeiro/emprestimos` | `src/apps/montagem/pages/Emprestimos.js` | `AbaEmprestimos` | `emprestimos` | fora do menu: abre só pelo endereço |
 | Contas a pagar › Contas a pagar da família | `/financeiro/contas-da-familia` | `src/apps/montagem/pages/ContasPagarLista.js` | `AbaCtaFamilia` | `ctafam` | A pagar · fora do menu: abre só pelo endereço |
 | Contas a pagar › Contas pagas da família | `/financeiro/contas-pagas-da-familia` | `src/apps/montagem/pages/ContasPagarLista.js` | `AbaCtaFamiliaPagas` | `ctafamp` | Pagas · fora do menu: abre só pelo endereço |
@@ -215,7 +219,7 @@ Setor `cadastro`.
 | Kits novos › Entregues | `/cadastro-de-revendedoras/kits-novos-entregues` | `src/apps/montagem/pages/KitsNovosEmbutido.js` | `AbaKitsEntreguesEmbutido` | `knentregues` | Entregues (kits novos) |
 | Indicações › Funil | `/cadastro-de-revendedoras/indicacoes` | `src/apps/montagem/pages/Indicacoes.js` | `AbaIndicacoes` | `indicacoes` | Funil de indicações |
 | Indicações › Resgates de prêmios | `/cadastro-de-revendedoras/indicacoes-resgates` | `src/apps/montagem/pages/Indicacoes.js` | `AbaIndResgatesPag` | `indresgates` | — |
-| Indicações › Retiradas | `/cadastro-de-revendedoras/indicacoes-retiradas` | `src/apps/montagem/pages/Indicacoes.js` | `AbaIndRetiradasPag` | `indretiradas` | — |
+| Indicações › Agenda | `/cadastro-de-revendedoras/indicacoes-retiradas` | `src/apps/montagem/pages/Indicacoes.js` | `AbaIndRetiradasPag` | `indretiradas` | Agenda de retiradas |
 | Indicações › Revendedoras e moedas | `/cadastro-de-revendedoras/indicacoes-revendedoras` | `src/apps/montagem/pages/Indicacoes.js` | `AbaIndRevendedorasPag` | `indrevs` | — |
 | Indicações › Histórico | `/cadastro-de-revendedoras/indicacoes-historico` | `src/apps/montagem/pages/Indicacoes.js` | `AbaIndHistoricoPag` | `indhistorico` | Histórico de indicações |
 | Desempenho › Desempenho do cadastro | `/cadastro-de-revendedoras/desempenho-do-cadastro` | `src/apps/montagem/pages/DesempenhoCadastro.js` | `AbaDesempenhoCadastro` | `desempenhocad` | — |
@@ -263,22 +267,20 @@ Setor `representantes`.
 
 | Nome no menu | Endereço | Arquivo da tela | Componente | Aba | Outros nomes e observações |
 |---|---|---|---|---|---|
-| Montagem › Listagens | `/representantes-kits/listagens` | `src/apps/montagem/pages/Painel.js` | `AbaPainel` | `painel` | — |
-| Montagem › Condicionais | `/representantes-kits/condicionais` | `src/apps/montagem/pages/Condicionais.js` | `AbaCondicionais` | `condicionais` | — |
-| Montagem › Preferências do kit | `/representantes-kits/preferencias-do-kit` | `src/apps/montagem/pages/PreferenciasKit.js` | `AbaPreferenciasKit` | `prefkit` | — |
-| Bipagem › Visão geral da bipagem | `/representantes-kits/visao-bipagem` | `src/apps/montagem/pages/VisaoBipagem.js` | `AbaVisaoBipagem` | `visaobip` | — |
-| Bipagem › Meu desempenho | `/representantes-kits/meu-desempenho` | `src/apps/montagem/pages/MeuDesempenho.js` | `AbaMeuDesempenho` | `meudesemp` | — |
-| Bipagem › Comissões da bipagem | `/representantes-kits/comissoes-bipagem` | `src/apps/montagem/pages/ComissoesTodos.js` | `AbaComisBipagem` | `comisbip` | exige autorização `comissao_bipagem` |
-| Acompanhamento › Consolidado | `/representantes-kits/consolidado` | `src/apps/montagem/pages/Consolidado.js` | `AbaConsolidado` | `consolidado` | — |
-| Acompanhamento › Equipe e comissões | `/representantes-kits/equipe` | `src/apps/montagem/pages/Equipe.js` | `AbaEquipe` | `equipe` | — |
-| Acompanhamento › Produtividade da montagem | `/representantes-kits/produtividade-da-montagem` | `src/apps/montagem/pages/ProdutividadeMontagem.js` | `AbaProdutividadeMontagem` | `prodmont` | — |
-| Acompanhamento › Registros | `/representantes-kits/registros` | `src/apps/montagem/pages/Registros.js` | `AbaRegistros` | `registros` | — |
-| Acompanhamento › Relatórios | `/representantes-kits/relatorios` | `src/apps/montagem/pages/Relatorios.js` | `AbaRelatorios` | `relatorios` | — |
-| Representantes › Painel | `/representantes-kits/painel-representantes` | `src/apps/montagem/pages/RepresentantesApp.js` | `AbaRepresentantesApp` | `reppainel` | Painel das representantes |
-| Representantes › Consolidado dos representantes | `/financeiro/consolidado-representantes` | `src/apps/montagem/pages/ConsolidadoRepresentantes.js` | `AbaConsolidadoRep` | `consrep` | Consolidado Representante · tela do setor Financeiro |
+| Consolidado | `/representantes-kits/consolidado-representantes` | `src/apps/montagem/pages/ConsolidadoRepresentantes.js` | `AbaConsolidadoRep` | `consrep` | Consolidado Representante |
+| Listagens | `/representantes-kits/listagens` | `src/apps/montagem/pages/Painel.js` | `AbaPainel` | `painel` | — |
+| Equipe e comissões | `/representantes-kits/equipe` | `src/apps/montagem/pages/Equipe.js` | `AbaEquipe` | `equipe` | — |
+| Preferências do kit | `/representantes-kits/preferencias-do-kit` | `src/apps/montagem/pages/PreferenciasKit.js` | `AbaPreferenciasKit` | `prefkit` | — |
+| Preferências antigo | `/representantes-kits/preferencias-antigo` | `src/apps/montagem/pages/PreferenciasAntigo.js` | `AbaPreferenciasAntigo` | `prefantigo` | — |
 | Regras › Regras dos representantes | `/representantes-kits/regras-representantes` | `src/apps/montagem/pages/RegrasRepresentantes.js` | `AbaRegrasRepresentantes` | `regrasrep` | fora do menu: abre só pelo endereço |
 | Regras › Regras dos acertos | `/representantes-kits/regras-acertos` | `src/apps/montagem/pages/RegrasAcertos.js` | `AbaRegrasAcertos` | `regrasacerto` | fora do menu: abre só pelo endereço |
+| Kits (interno) › Meu desempenho | `/representantes-kits/meu-desempenho` | `src/apps/montagem/pages/MeuDesempenho.js` | `AbaMeuDesempenho` | `meudesemp` | fora do menu: abre só pelo endereço |
+| Kits (interno) › Comissões da bipagem | `/representantes-kits/comissoes-bipagem` | `src/apps/montagem/pages/ComissoesTodos.js` | `AbaComisBipagem` | `comisbip` | fora do menu: abre só pelo endereço |
+| Kits (interno) › Condicionais (conferir na Listagens) | `/representantes-kits/condicionais` | — | — | `condicionais` | fora do menu: abre só pelo endereço · SEM ROTA em rotas.js |
+| Kits (interno) › Consolidado das listagens | `/representantes-kits/consolidado` | `src/apps/montagem/pages/Consolidado.js` | `AbaConsolidado` | `consolidado` | fora do menu: abre só pelo endereço |
 | Kits (interno) › Regras | `/representantes-kits/regras` | `src/apps/montagem/pages/Regras.js` | `AbaRegras` | `regras` | fora do menu: abre só pelo endereço |
+| Kits (interno) › Produtividade da montagem | `/representantes-kits/produtividade-da-montagem` | `src/apps/montagem/pages/ProdutividadeMontagem.js` | `AbaProdutividadeMontagem` | `prodmont` | fora do menu: abre só pelo endereço |
+| Kits (interno) › Registros | `/representantes-kits/registros` | `src/apps/montagem/pages/Registros.js` | `AbaRegistros` | `registros` | fora do menu: abre só pelo endereço |
 
 ## Produção
 
@@ -286,9 +288,9 @@ Setor `producao`.
 
 | Nome no menu | Endereço | Arquivo da tela | Componente | Aba | Outros nomes e observações |
 |---|---|---|---|---|---|
-| Produção | `/producao/resumo` | `src/apps/montagem/pages/producao/ProdGrade.js` | `AbaProdGrade` | `producao` | inclui o botão Cadastro (só Diretoria) |
-| Estoque | `/producao/estoque` | `src/apps/montagem/pages/producao/ProdEstoque.js` | `AbaProdEstoque` | `prodestoque` | exige autorização `producao_externa,producao_ver,producao_envio`; antigas: Produção externa, Envio e devolução |
-| Fechamento | `/producao/fechamento` | `src/apps/montagem/pages/producao/ProdFechamento.js` | `AbaProdFechamento` | `prodfechamento` | exige autorização `producao_externa,producao_ver,producao_confere,producao_libera`; antigas: Pagamento por produção, Fechamento por pessoa |
+| Produção | `/producao/resumo` | `src/apps/montagem/pages/producao/ProdGrade.js` | `AbaProdGrade` | `producao` | — |
+| Estoque | `/producao/estoque` | `src/apps/montagem/pages/producao/ProdEstoque.js` | `AbaProdEstoque` | `prodestoque` | exige autorização `producao_externa,producao_ver,producao_envio` |
+| Fechamento | `/producao/fechamento` | `src/apps/montagem/pages/producao/ProdFechamento.js` | `AbaProdFechamento` | `prodfechamento` | exige autorização `producao_externa,producao_ver,producao_confere,producao_libera` |
 
 ## Link de pagamento
 
@@ -527,11 +529,6 @@ App separado, com casca própria (`src/apps/kits-novos/App.js`). As mesmas telas
 
 | Endereço | Arquivo da tela | Componente |
 |---|---|---|
-| `/kits-novos/kits` | `src/apps/kits-novos/pages/Kits.js` | `AbaKits` |
-| `/kits-novos/pendencias` | `src/apps/kits-novos/pages/Pendencias.js` | `AbaPendencias` |
-| `/kits-novos/consolidado` | `src/apps/kits-novos/pages/Consolidado.js` | `AbaConsolidado` |
-| `/kits-novos/regras` | `src/apps/kits-novos/pages/Regras.js` | `AbaRegras` |
-| `/kits-novos/configurador` | `src/apps/kits-novos/pages/Config.js` | `AbaConfig` |
 
 ## Telas sem menu (rotas órfãs)
 
@@ -542,19 +539,14 @@ Rotas que existem em `rotas.js` mas não estão em nenhum setor do menu. Abrem s
 | `/agendamento-abertura` | `agendamento-abertura` | `src/apps/montagem/pages/AgendamentoPainel.js` | `AbaAgPainel` | Abertura do mês | aba `agabertura` fora do menu de todos os setores |
 | `/agendamento-configurador` | `agendamento-configurador` | `src/apps/montagem/pages/AgendamentoPainel.js` | `AbaAgPainel` | Configurador do Agendamento | aba `agconfig` fora do menu de todos os setores |
 | `/agendamento-historico` | `agendamento-historico` | `src/apps/montagem/pages/AgendamentoAnalises.js` | `AbaAgAnalises` | Histórico do Agendamento | aba `aghistorico` fora do menu de todos os setores |
-| `/ff-gasto-por-casa` | `ff-gasto-por-casa` | `src/apps/montagem/pages/FfGastoPorCasa.js` | `AbaFfCasas` | Gasto por casa | aba `ffcasas` fora do menu de todos os setores |
-| `/ff-relatorio` | `ff-relatorio` | `src/apps/montagem/pages/FinFamiliar.js` | `AbaFfRelatorio` | Relatório da família | aba `ffrelatorio` fora do menu de todos os setores |
-| `/ff-historico` | `ff-historico` | `src/apps/montagem/pages/FinFamiliar.js` | `AbaFfHist` | Histórico da família | aba `ffhist` fora do menu de todos os setores |
-| `/ff-configuracoes` | `ff-configuracoes` | `src/apps/montagem/pages/FinFamiliar.js` | `AbaFfConfig` | Configurações da família | aba `ffconfig` fora do menu de todos os setores |
 | `/comissoes-metas-agendamento` | `comissoes-metas-agendamento` | `src/apps/montagem/pages/Agendamento.js` | `AbaAgMetas` | Metas e bônus do Agendamento | aba `agmetas` fora do menu de todos os setores |
 | `/representantes` | `representantes` | `src/apps/montagem/pages/AvalRep.js` | `AbaAvalRep` | Representantes | aba `avalrep` fora do menu de todos os setores |
 | `/regras-reposicao` | `regras-reposicao` | `src/apps/montagem/pages/RegrasReposicao.js` | `AbaRegrasReposicao` | Regras de reposição e encomendas | aba `regreposicao` fora do menu de todos os setores |
+| `/painel-representantes` | `painel-representantes` | `src/apps/montagem/pages/RepresentantesApp.js` | `AbaRepresentantesApp` | Painel das representantes | aba `reppainel` fora do menu de todos os setores |
 | `/configurador-comissoes` | `configurador-comissoes` | `src/apps/montagem/pages/ConfigComissoes.js` | `AbaConfigComissoes` | Configurador de comissões | aba `comconfig` fora do menu de todos os setores |
 | `/configuracoes-representantes` | `configuracoes-representantes` | `src/apps/montagem/pages/ConfigRepresentantes.js` | `AbaConfigRepresentantes` | Configurações | aba `configrep` fora do menu de todos os setores |
 | `/kits-novos-configurador` | `kits-novos-configurador` | `src/apps/montagem/pages/KitsNovosEmbutido.js` | `AbaConfigKNEmbutido` | Configurador (kits novos) | aba `knconfigurador` fora do menu de todos os setores |
 | `/configurador` | `configurador` | `src/apps/montagem/pages/ConfiguradorGeral.js` | `AbaConfiguradorGeral` | Configurador | aba `config` fora do menu de todos os setores |
-| `/producao-codigos` | `producao-codigos` | `src/apps/montagem/pages/Producao.js` | `AbaProdCadastro` | Códigos e categorias | aba `prodcod` fora do menu de todos os setores |
-| `/producao-pagamentos` | `producao-pagamentos` | `src/apps/montagem/pages/Producao.js` | `AbaProdExterna` | Pagamentos | aba `prodpag` fora do menu de todos os setores |
 | `/cadastro-de-pecas-compras` | `cadastro-de-pecas-compras` | `src/apps/montagem/pages/CadastroPecas.js` | `AbaPecasCompras` | Compras | aba `cpcompras` fora do menu de todos os setores |
 | `/cadastro-de-pecas-faturas-ellos` | `cadastro-de-pecas-faturas-ellos` | `src/apps/montagem/pages/CadastroPecas.js` | `AbaPecasFaturasEllos` | Faturas Ellos | aba `cpfe` fora do menu de todos os setores |
 | `/ida-na-empresa` | `ida-na-empresa` | `src/apps/montagem/pages/EncomendasTelas.js` | `AbaEncIda` | Ida na empresa | aba `encida` fora do menu de todos os setores |
@@ -578,15 +570,28 @@ Rotas que existem em `rotas.js` mas não estão em nenhum setor do menu. Abrem s
 
 | Endereço digitado | Vai para (nas linhas de rotas.js, como está escrito no código) | Onde está escrito |
 |---|---|---|
-| `/app-representante` | `"/apps"` | `src/router/rotas.js` linha 227 |
-| `/financeiro/pix-representantes` | `"/" + ENDERECO_DA_ABA.direcionar` | `src/router/rotas.js` linha 228 |
+| `/condicionais` | `"/" + ENDERECO_DA_ABA.painel` | `src/router/rotas.js` linha 126 |
+| `/producao/casa` | `"/producao/estoque"` | `src/router/rotas.js` linha 141 |
+| `/producao/pagamentos` | `"/producao/estoque"` | `src/router/rotas.js` linha 142 |
+| `/producao/envio-e-devolucao` | `"/producao/estoque"` | `src/router/rotas.js` linha 143 |
+| `/producao/pagamento-por-producao` | `"/producao/fechamento"` | `src/router/rotas.js` linha 144 |
+| `/producao/funcionarias` | `"/producao/resumo"` | `src/router/rotas.js` linha 145 |
+| `/producao/codigos` | `"/producao/resumo"` | `src/router/rotas.js` linha 146 |
+| `/app-representante` | `"/apps"` | `src/router/rotas.js` linha 229 |
+| `/financeiro/pix-representantes` | `"/" + ENDERECO_DA_ABA.direcionar` | `src/router/rotas.js` linha 230 |
 | `/melhorias` | `/chamados` (aba `melhorias`) | `src/apps/montagem/router/slugs.js` (`ABA_DO_SLUG`) |
 | `/pagamentos-regras-do-pix` | `/financeiro/pagamentos-contas-das-representantes` (aba `dirregras`) | `src/apps/montagem/router/slugs.js` (`ABA_DO_SLUG`) |
 | `/pix-representantes` | `/financeiro/direcionar-pix` (aba `direcionar`) | `src/apps/montagem/router/slugs.js` (`ABA_DO_SLUG`) |
 | `/producao` | `/producao/resumo` (aba `producao`) | `src/apps/montagem/router/slugs.js` (`ABA_DO_SLUG`) |
+| `/producao-casa` | `/producao/estoque` (aba `prodestoque`) | `src/apps/montagem/router/slugs.js` (`ABA_DO_SLUG`) |
+| `/producao-codigos` | `/producao/resumo` (aba `producao`) | `src/apps/montagem/router/slugs.js` (`ABA_DO_SLUG`) |
 | `/producao-configuracoes` | `/producao/resumo` (aba `producao`) | `src/apps/montagem/router/slugs.js` (`ABA_DO_SLUG`) |
+| `/producao-envio-e-devolucao` | `/producao/estoque` (aba `prodestoque`) | `src/apps/montagem/router/slugs.js` (`ABA_DO_SLUG`) |
 | `/producao-faixas` | `/producao/resumo` (aba `producao`) | `src/apps/montagem/router/slugs.js` (`ABA_DO_SLUG`) |
+| `/producao-funcionarias` | `/producao/resumo` (aba `producao`) | `src/apps/montagem/router/slugs.js` (`ABA_DO_SLUG`) |
 | `/producao-lancamento` | `/producao/resumo` (aba `producao`) | `src/apps/montagem/router/slugs.js` (`ABA_DO_SLUG`) |
+| `/producao-pagamento-por-producao` | `/producao/fechamento` (aba `prodfechamento`) | `src/apps/montagem/router/slugs.js` (`ABA_DO_SLUG`) |
+| `/producao-pagamentos` | `/producao/estoque` (aba `prodestoque`) | `src/apps/montagem/router/slugs.js` (`ABA_DO_SLUG`) |
 | `/producao-painel` | `/producao/resumo` (aba `producao`) | `src/apps/montagem/router/slugs.js` (`ABA_DO_SLUG`) |
 | `/producao-premiacao` | `/producao/resumo` (aba `producao`) | `src/apps/montagem/router/slugs.js` (`ABA_DO_SLUG`) |
 | `/montagem/<nome antigo>` | o endereço novo da mesma tela | `src/router/rotas.js` (função `Antigo`) |
@@ -597,14 +602,15 @@ Abas que existem em `abas.js` ou em `slugs.js` mas não têm linha em `rotas.js`
 
 | Aba | Título | Nome em slugs.js | Achada em | No menu? | Observação |
 |---|---|---|---|---|---|
-| `celrep` | App da representante | `app-representante` | `slugs.js` | não | o endereço desvia para `"/apps"` (rotas.js linha 227) |
+| `condicionais` | Condicionais (conferir na Listagens) | `condicionais` | `slugs.js` | SIM | o endereço desvia para `"/" + ENDERECO_DA_ABA.painel` (rotas.js linha 126) |
+| `celrep` | App da representante | `app-representante` | `slugs.js` | não | o endereço desvia para `"/apps"` (rotas.js linha 229) |
 | `dircontas` | Contas das representantes | (sem nome) | `abas.js` | não | — |
 
 ## Arquivos de pages/ sem rota
 
 Arquivos dentro de `pages/` que nenhuma rota abre direto. A maioria é PARTE de outra tela (bloco, janela, aba interna): a coluna "Quem importa" diz qual. Os marcados **NINGUÉM IMPORTA** podem ser tela antiga ou duplicada: confirme antes de usar ou de apagar.
 
-### Ninguém importa (14)
+### Ninguém importa (15)
 
 | Arquivo |
 |---|
@@ -618,12 +624,13 @@ Arquivos dentro de `pages/` que nenhuma rota abre direto. A maioria é PARTE de 
 | `src/apps/montagem/pages/SepararPecas.js` |
 | `src/apps/montagem/pages/SimuladorPix.js` |
 | `src/apps/montagem/pages/avaliacoes/Visao.js` |
-| `src/apps/montagem/pages/cp/Destinos.js` |
 | `src/apps/montagem/pages/link-pagamento/Historico.js` |
 | `src/apps/montagem/pages/pf/PontualPainel.js` |
+| `src/apps/montagem/pages/producao/ProdControleCasa.js` |
+| `src/apps/montagem/pages/producao/ProdPagamentoProducao.js` |
 | `src/apps/montagem/pages/trafego/Criativos.js` |
 
-### Parte de outra tela (151)
+### Parte de outra tela (152)
 
 | Arquivo | Quem importa (até 3) | Total |
 |---|---|---|
@@ -632,7 +639,6 @@ Arquivos dentro de `pages/` que nenhuma rota abre direto. A maioria é PARTE de 
 | `src/apps/montagem/pages/ComissoesKitNovo.js` | `src/apps/montagem/pages/Comissoes.js` | 1 |
 | `src/apps/montagem/pages/Config.js` | `src/apps/montagem/pages/ComissoesTodos.js`, `src/apps/montagem/pages/ConfiguradorGeral.js` | 2 |
 | `src/apps/montagem/pages/ConfigAvisos.js` | `src/apps/montagem/pages/AcessosAutorizacoes.js`, `src/apps/montagem/pages/ConfiguradorGeral.js` | 2 |
-| `src/apps/montagem/pages/ConfigContas.js` | `src/apps/montagem/pages/Caixa.js` | 1 |
 | `src/apps/montagem/pages/ContasPagarDiario.js` | `src/apps/montagem/pages/ContasPagar.js` | 1 |
 | `src/apps/montagem/pages/Faturamento.js` | `src/apps/montagem/pages/PrevisaoFaturamento.js` | 1 |
 | `src/apps/montagem/pages/FinFamiliarResumo.js` | `src/apps/montagem/pages/FinFamiliarSocios.js` | 1 |
@@ -667,7 +673,7 @@ Arquivos dentro de `pages/` que nenhuma rota abre direto. A maioria é PARTE de 
 | `src/apps/montagem/pages/cadpecas/PrazosForn.js` | `src/apps/montagem/pages/cadpecas/Pedidos.js` | 1 |
 | `src/apps/montagem/pages/cadpecas/Solicitacoes.js` | `src/apps/montagem/pages/CadastroPecas.js` | 1 |
 | `src/apps/montagem/pages/cadpecas/visualCad.js` | `src/apps/montagem/pages/cadpecas/Banho.js`, `src/apps/montagem/pages/cadpecas/Calculadora.js`, `src/apps/montagem/pages/cadpecas/Compras.js` | 10 |
-| `src/apps/montagem/pages/compras/CompraCadastros.js` | `src/apps/montagem/pages/compras/EstoqueCadastros.js` | 1 |
+| `src/apps/montagem/pages/compras/CompraCadastros.js` | `src/apps/montagem/pages/compras/EstoqueCadastros.js`, `src/apps/montagem/pages/compras/EstoqueMaterial.js` | 2 |
 | `src/apps/montagem/pages/compras/CompraConfig.js` | `src/apps/montagem/pages/compras/EstoqueCadastros.js` | 1 |
 | `src/apps/montagem/pages/compras/Compras.js` | `src/apps/montagem/pages/compras/PainelComprasEstoque.js` | 1 |
 | `src/apps/montagem/pages/compras/EstoqueCadastros.js` | `src/apps/montagem/pages/ComprasEstoque.js`, `src/apps/montagem/pages/MaterialGrafico.js` | 2 |
@@ -714,8 +720,8 @@ Arquivos dentro de `pages/` que nenhuma rota abre direto. A maioria é PARTE de 
 | `src/apps/montagem/pages/expositores/SemKit.js` | `src/apps/montagem/pages/ExpositoresModulo.js` | 1 |
 | `src/apps/montagem/pages/expositores/comum.js` | `src/apps/montagem/pages/expositores/Clientes.js`, `src/apps/montagem/pages/expositores/Danificados.js`, `src/apps/montagem/pages/expositores/Entregas.js` | 9 |
 | `src/apps/montagem/pages/expositores/janelas.js` | `src/apps/montagem/pages/expositores/Fila.js`, `src/apps/montagem/pages/expositores/Quadro.js` | 2 |
-| `src/apps/montagem/pages/fila-montagem/Montar.js` | `src/apps/montagem/pages/Painel.js` | 1 |
-| `src/apps/montagem/pages/fila-montagem/comum.js` | `src/apps/montagem/pages/ProdutividadeMontagem.js`, `src/apps/montagem/pages/fila-montagem/Montar.js` | 2 |
+| `src/apps/montagem/pages/fila-montagem/Montar.js` | `src/apps/montagem/pages/Painel.js`, `src/apps/montagem/pages/PreferenciasAntigo.js` | 2 |
+| `src/apps/montagem/pages/fila-montagem/comum.js` | `src/apps/montagem/pages/PreferenciasAntigo.js`, `src/apps/montagem/pages/ProdutividadeMontagem.js`, `src/apps/montagem/pages/fila-montagem/Montar.js` | 3 |
 | `src/apps/montagem/pages/fiscal/Configuracao.js` | `src/apps/montagem/pages/Fiscal.js` | 1 |
 | `src/apps/montagem/pages/fiscal/ContasAnual.js` | `src/apps/montagem/pages/Fiscal.js` | 1 |
 | `src/apps/montagem/pages/fiscal/EntradasSaidas.js` | `src/apps/montagem/pages/Fiscal.js`, `src/apps/montagem/pages/fiscal/Painel.js` | 2 |
@@ -750,24 +756,21 @@ Arquivos dentro de `pages/` que nenhuma rota abre direto. A maioria é PARTE de 
 | `src/apps/montagem/pages/pf/PorPedido.js` | `src/apps/montagem/pages/pf/JanelaLancarPag.js`, `src/apps/montagem/pages/pf/Lancamentos.js` | 2 |
 | `src/apps/montagem/pages/pf/extrato.js` | `src/apps/montagem/pages/pf/Lancamentos.js`, `src/apps/montagem/pages/pf/Maquininha.js` | 2 |
 | `src/apps/montagem/pages/pf/mq-extrato.js` | `src/apps/montagem/pages/pf/Maquininha.js`, `src/server/acerto-link.js` | 2 |
-| `src/apps/montagem/pages/pf/ui.js` | `src/apps/montagem/pages/pf/Fornecedores.js`, `src/apps/montagem/pages/pf/JanelaEditarPag.js`, `src/apps/montagem/pages/pf/JanelaLancarPag.js` | 14 |
+| `src/apps/montagem/pages/pf/ui.js` | `src/apps/montagem/pages/pf/Fornecedores.js`, `src/apps/montagem/pages/pf/JanelaEditarPag.js`, `src/apps/montagem/pages/pf/JanelaLancarPag.js` | 15 |
 | `src/apps/montagem/pages/preferencias-kit/Analise.js` | `src/apps/montagem/pages/PreferenciasKit.js` | 1 |
 | `src/apps/montagem/pages/preferencias-kit/Formulario.js` | `src/apps/montagem/pages/PreferenciasKit.js` | 1 |
 | `src/apps/montagem/pages/preferencias-kit/Importar.js` | `src/apps/montagem/pages/PreferenciasKit.js` | 1 |
 | `src/apps/montagem/pages/preferencias-kit/Revendedoras.js` | `src/apps/montagem/pages/PreferenciasKit.js` | 1 |
 | `src/apps/montagem/pages/preferencias-kit/resposta.js` | `src/apps/montagem/pages/preferencias-kit/Formulario.js`, `src/apps/montagem/pages/preferencias-kit/Revendedoras.js` | 2 |
 | `src/apps/montagem/pages/preferencias-kit/visual.js` | `src/apps/montagem/pages/PreferenciasKit.js`, `src/apps/montagem/pages/fila-montagem/Montar.js`, `src/apps/montagem/pages/preferencias-kit/Analise.js` | 7 |
-| `src/apps/montagem/pages/producao/ProdConfig.js` | `src/apps/montagem/pages/Producao.js` | 1 |
-| `src/apps/montagem/pages/producao/ProdControleCasa.js` | `src/apps/montagem/pages/Producao.js` | 1 |
+| `src/apps/montagem/pages/producao/ProdConfig.js` | `src/apps/montagem/pages/producao/ProdGrade.js` | 1 |
 | `src/apps/montagem/pages/producao/ProdEditorDia.js` | `src/apps/montagem/pages/producao/ProdGrade.js` | 1 |
-| `src/apps/montagem/pages/producao/ProdExterna.js` | `src/apps/montagem/pages/Producao.js` | 1 |
-| `src/apps/montagem/pages/producao/ProdGrade.js` | `src/apps/montagem/pages/Producao.js` | 1 |
-| `src/apps/montagem/pages/producao/ProdModelos.js` | `src/apps/montagem/pages/producao/ProdGrade.js` | 1 |
-| `src/apps/montagem/pages/producao/ProdNotas.js` | `src/apps/montagem/pages/Producao.js` | 1 |
-| `src/apps/montagem/pages/producao/ProdPagamentoProducao.js` | `src/apps/montagem/pages/Producao.js` | 1 |
-| `src/apps/montagem/pages/producao/ProdPagamentos.js` | `src/apps/montagem/App.js`, `src/apps/montagem/pages/Producao.js`, `src/apps/montagem/pages/producao/ProdPagamentoProducao.js` | 3 |
+| `src/apps/montagem/pages/producao/ProdExterna.js` | `src/apps/montagem/pages/producao/ProdEstoque.js` | 1 |
+| `src/apps/montagem/pages/producao/ProdModelos.js` | `src/apps/montagem/pages/producao/ProdEstoque.js`, `src/apps/montagem/pages/producao/ProdGrade.js` | 2 |
+| `src/apps/montagem/pages/producao/ProdNotas.js` | `src/apps/montagem/pages/producao/ProdEstoque.js` | 1 |
+| `src/apps/montagem/pages/producao/ProdPagamentos.js` | `src/apps/montagem/App.js`, `src/apps/montagem/pages/producao/ProdFechamento.js`, `src/apps/montagem/pages/producao/ProdPagamentoProducao.js` | 3 |
 | `src/apps/montagem/pages/producao/ProdPecasCasa.js` | `src/apps/montagem/pages/producao/ProdExterna.js` | 1 |
-| `src/apps/montagem/pages/producao/visualProd.js` | `src/apps/montagem/pages/Producao.js`, `src/apps/montagem/pages/producao/ProdConfig.js`, `src/apps/montagem/pages/producao/ProdControleCasa.js` | 11 |
+| `src/apps/montagem/pages/producao/visualProd.js` | `src/apps/montagem/pages/producao/ProdConfig.js`, `src/apps/montagem/pages/producao/ProdControleCasa.js`, `src/apps/montagem/pages/producao/ProdEditorDia.js` | 12 |
 | `src/apps/montagem/pages/rh/FichaExperiencia.js` | `src/apps/montagem/pages/RH.js` | 1 |
 | `src/apps/montagem/pages/rh/FormularioFunc.js` | `src/apps/montagem/pages/RH.js` | 1 |
 | `src/apps/montagem/pages/rh/JoiasVisao.js` | `src/apps/montagem/pages/RH.js` | 1 |
@@ -777,6 +780,11 @@ Arquivos dentro de `pages/` que nenhuma rota abre direto. A maioria é PARTE de 
 | `src/apps/montagem/pages/trafego/Investimento.js` | `src/apps/montagem/pages/Trafego.js` | 1 |
 | `src/apps/montagem/pages/trafego/MesAMes.js` | `src/apps/montagem/pages/Trafego.js` | 1 |
 | `src/apps/montagem/pages/trafego/comum.js` | `src/apps/montagem/pages/Criativos.js`, `src/apps/montagem/pages/FotosCatalogo.js`, `src/apps/montagem/pages/Inadimplencia.js` | 19 |
+| `src/apps/kits-novos/pages/Config.js` | `src/apps/montagem/pages/KitsNovosEmbutido.js` | 1 |
+| `src/apps/kits-novos/pages/Consolidado.js` | `src/apps/montagem/pages/KitsNovosEmbutido.js` | 1 |
+| `src/apps/kits-novos/pages/Kits.js` | `src/apps/montagem/pages/KitsNovosEmbutido.js` | 1 |
+| `src/apps/kits-novos/pages/Pendencias.js` | `src/apps/montagem/pages/KitsNovosEmbutido.js` | 1 |
+| `src/apps/kits-novos/pages/Regras.js` | `src/apps/montagem/pages/KitsNovosEmbutido.js` | 1 |
 | `src/apps/kits-novos/pages/RepCadastro.js` | `src/apps/montagem/pages/KitsNovosEmbutido.js` | 1 |
 
 ## Páginas do Next fora do roteador
@@ -807,6 +815,7 @@ Uma linha por `route.js` de `app/`. O código de cada uma costuma chamar `src/se
 | `/api/app-rep/pedidos-data/[id]` | PATCH | `app/api/app-rep/pedidos-data/[id]/route.js` |
 | `/api/app-rep/pedidos-data` | GET | `app/api/app-rep/pedidos-data/route.js` |
 | `/api/app-rep/sincronizar` | GET, POST | `app/api/app-rep/sincronizar/route.js` |
+| `/api/arquivo/[arquivo]` | GET | `app/api/arquivo/[arquivo]/route.js` |
 | `/api/arrumar-devmaster` | GET | `app/api/arrumar-devmaster/route.js` |
 | `/api/atividades-fin` | GET | `app/api/atividades-fin/route.js` |
 | `/api/auth/cadastro` | POST | `app/api/auth/cadastro/route.js` |
@@ -817,7 +826,13 @@ Uma linha por `route.js` de `app/`. O código de cada uma costuma chamar `src/se
 | `/api/automatico/dia` | GET, POST | `app/api/automatico/dia/route.js` |
 | `/api/automatico/fotos-dm` | GET, POST | `app/api/automatico/fotos-dm/route.js` |
 | `/api/automatico/reposicao` | GET, POST | `app/api/automatico/reposicao/route.js` |
+| `/api/automatico/uso-app` | GET | `app/api/automatico/uso-app/route.js` |
 | `/api/cadastro-fin` | GET | `app/api/cadastro-fin/route.js` |
+| `/api/cadastro/campanhas/[id]` | GET | `app/api/cadastro/campanhas/[id]/route.js` |
+| `/api/cadastro/campanhas` | GET | `app/api/cadastro/campanhas/route.js` |
+| `/api/cadastro/desempenho` | GET | `app/api/cadastro/desempenho/route.js` |
+| `/api/cadastro/leads/[id]` | GET, POST | `app/api/cadastro/leads/[id]/route.js` |
+| `/api/cadastro/leads` | GET | `app/api/cadastro/leads/route.js` |
 | `/api/chat/conv` | POST | `app/api/chat/conv/route.js` |
 | `/api/chat/mesclar` | POST | `app/api/chat/mesclar/route.js` |
 | `/api/chat/midia/[key]` | GET | `app/api/chat/midia/[key]/route.js` |
@@ -837,11 +852,17 @@ Uma linha por `route.js` de `app/`. O código de cada uma costuma chamar `src/se
 | `/api/consignado/ingest/comissoes/gasolina-visto` | POST | `app/api/consignado/ingest/comissoes/gasolina-visto/route.js` |
 | `/api/consignado/ingest/comissoes/km` | POST | `app/api/consignado/ingest/comissoes/km/route.js` |
 | `/api/consignado/ingest/comissoes` | GET | `app/api/consignado/ingest/comissoes/route.js` |
+| `/api/consignado/ingest/conferencia` | GET | `app/api/consignado/ingest/conferencia/route.js` |
 | `/api/consignado/ingest/contexto` | GET | `app/api/consignado/ingest/contexto/route.js` |
 | `/api/consignado/ingest/formas-pagamento` | GET | `app/api/consignado/ingest/formas-pagamento/route.js` |
 | `/api/consignado/ingest/movimento` | POST | `app/api/consignado/ingest/movimento/route.js` |
 | `/api/consignado/ingest/perfil` | GET, PUT | `app/api/consignado/ingest/perfil/route.js` |
 | `/api/consignado/ingest/pre-acerto` | PUT | `app/api/consignado/ingest/pre-acerto/route.js` |
+| `/api/consignado/ingest/regras` | GET | `app/api/consignado/ingest/regras/route.js` |
+| `/api/consolidado/condicionais-revendedora` | GET | `app/api/consolidado/condicionais-revendedora/route.js` |
+| `/api/consolidado/fechamento-previa` | GET, POST | `app/api/consolidado/fechamento-previa/route.js` |
+| `/api/consolidado/pecas-condicionais` | GET | `app/api/consolidado/pecas-condicionais/route.js` |
+| `/api/consolidado/qtd-condicionais` | GET | `app/api/consolidado/qtd-condicionais/route.js` |
 | `/api/contas-dm` | GET | `app/api/contas-dm/route.js` |
 | `/api/contas-receber/antecipados` | GET, POST | `app/api/contas-receber/antecipados/route.js` |
 | `/api/contas-receber/comprovantes` | GET, POST | `app/api/contas-receber/comprovantes/route.js` |
@@ -853,11 +874,11 @@ Uma linha por `route.js` de `app/`. O código de cada uma costuma chamar `src/se
 | `/api/contas-receber/venda` | GET | `app/api/contas-receber/venda/route.js` |
 | `/api/contas/[id]` | PATCH | `app/api/contas/[id]/route.js` |
 | `/api/contas` | GET | `app/api/contas/route.js` |
-| `/api/copia-navegador` | POST | `app/api/copia-navegador/route.js` |
 | `/api/criativos/upload` | POST | `app/api/criativos/upload/route.js` |
 | `/api/denuncias/[id]` | PATCH | `app/api/denuncias/[id]/route.js` |
 | `/api/denuncias/consulta` | POST | `app/api/denuncias/consulta/route.js` |
 | `/api/denuncias` | GET, POST | `app/api/denuncias/route.js` |
+| `/api/denuncias/visto` | POST | `app/api/denuncias/visto/route.js` |
 | `/api/devmaster2/[codigo]` | GET | `app/api/devmaster2/[codigo]/route.js` |
 | `/api/devmaster2/revendedoras-com-kit-ativo` | GET | `app/api/devmaster2/revendedoras-com-kit-ativo/route.js` |
 | `/api/devmaster2` | GET | `app/api/devmaster2/route.js` |
@@ -880,7 +901,6 @@ Uma linha por `route.js` de `app/`. O código de cada uma costuma chamar `src/se
 | `/api/estado/[modulo]` | GET, PUT | `app/api/estado/[modulo]/route.js` |
 | `/api/estado` | GET | `app/api/estado/route.js` |
 | `/api/expositores/revendedoras` | GET | `app/api/expositores/revendedoras/route.js` |
-| `/api/faturamento/dia` | POST | `app/api/faturamento/dia/route.js` |
 | `/api/fotos/dm` | GET | `app/api/fotos/dm/route.js` |
 | `/api/funcionarias` | GET | `app/api/funcionarias/route.js` |
 | `/api/indicacoes/acao` | POST | `app/api/indicacoes/acao/route.js` |
@@ -888,10 +908,13 @@ Uma linha por `route.js` de `app/`. O código de cada uma costuma chamar `src/se
 | `/api/indicacoes/revendedoras` | GET | `app/api/indicacoes/revendedoras/route.js` |
 | `/api/kit/preferences` | GET | `app/api/kit/preferences/route.js` |
 | `/api/kits-atrasados` | GET | `app/api/kits-atrasados/route.js` |
+| `/api/kits-novos-devmaster` | GET, POST | `app/api/kits-novos-devmaster/route.js` |
 | `/api/kommo/cadastro` | GET | `app/api/kommo/cadastro/route.js` |
+| `/api/kommo/kits-novos` | GET, POST | `app/api/kommo/kits-novos/route.js` |
 | `/api/listagens/app/[id]/itens/[itemId]` | DELETE | `app/api/listagens/app/[id]/itens/[itemId]/route.js` |
 | `/api/listagens/app/[id]/itens` | POST | `app/api/listagens/app/[id]/itens/route.js` |
 | `/api/listagens/app` | GET, POST | `app/api/listagens/app/route.js` |
+| `/api/media-kit` | GET | `app/api/media-kit/route.js` |
 | `/api/metas/revendedoras` | GET | `app/api/metas/revendedoras/route.js` |
 | `/api/meus-dados/[codigo]` | GET, POST | `app/api/meus-dados/[codigo]/route.js` |
 | `/api/meus-dados` | GET, POST | `app/api/meus-dados/route.js` |
@@ -907,6 +930,7 @@ Uma linha por `route.js` de `app/`. O código de cada uma costuma chamar `src/se
 | `/api/montagem/revendedoras/[id]/aneis` | GET | `app/api/montagem/revendedoras/[id]/aneis/route.js` |
 | `/api/montagem/revendedoras/[id]` | GET | `app/api/montagem/revendedoras/[id]/route.js` |
 | `/api/montagem/revendedoras/[id]/vendas` | GET | `app/api/montagem/revendedoras/[id]/vendas/route.js` |
+| `/api/numerarios` | GET | `app/api/numerarios/route.js` |
 | `/api/pedido-link/[codigo]/comprovante` | POST | `app/api/pedido-link/[codigo]/comprovante/route.js` |
 | `/api/pedido-link/[codigo]/enviar` | POST | `app/api/pedido-link/[codigo]/enviar/route.js` |
 | `/api/pedido-link/[codigo]/foto-pedido` | GET | `app/api/pedido-link/[codigo]/foto-pedido/route.js` |
@@ -921,6 +945,7 @@ Uma linha por `route.js` de `app/`. O código de cada uma costuma chamar `src/se
 | `/api/perfil/senha` | PATCH | `app/api/perfil/senha/route.js` |
 | `/api/pf/link` | POST | `app/api/pf/link/route.js` |
 | `/api/pix-adiantados` | GET, POST | `app/api/pix-adiantados/route.js` |
+| `/api/point-nf` | GET | `app/api/point-nf/route.js` |
 | `/api/pos-vendas/contatos` | GET | `app/api/pos-vendas/contatos/route.js` |
 | `/api/precos-pecas` | GET | `app/api/precos-pecas/route.js` |
 | `/api/preferencias-app` | GET | `app/api/preferencias-app/route.js` |
@@ -928,7 +953,11 @@ Uma linha por `route.js` de `app/`. O código de cada uma costuma chamar `src/se
 | `/api/representante/avisos` | GET, POST | `app/api/representante/avisos/route.js` |
 | `/api/representante/condicionais` | GET | `app/api/representante/condicionais/route.js` |
 | `/api/representante/eu` | GET | `app/api/representante/eu/route.js` |
+| `/api/representante/links` | GET | `app/api/representante/links/route.js` |
+| `/api/representante/multas` | GET | `app/api/representante/multas/route.js` |
 | `/api/representante/peca` | GET | `app/api/representante/peca/route.js` |
+| `/api/representante/pix-conta` | GET | `app/api/representante/pix-conta/route.js` |
+| `/api/representante/rascunho` | GET, PUT, DELETE | `app/api/representante/rascunho/route.js` |
 | `/api/representante/revendedoras` | GET | `app/api/representante/revendedoras/route.js` |
 | `/api/representantes/painel` | GET | `app/api/representantes/painel/route.js` |
 | `/api/revendedoras/[cod]` | GET | `app/api/revendedoras/[cod]/route.js` |
@@ -947,4 +976,4 @@ Uma linha por `route.js` de `app/`. O código de cada uma costuma chamar `src/se
 
 O que o script não conseguiu interpretar ou achou estranho. Lista vazia = tudo foi lido.
 
-Nenhum aviso.
+- Menu Representantes & Kits › Kits (interno) › Condicionais (conferir na Listagens): a aba `condicionais` não tem rota em rotas.js (clicar não abre tela).

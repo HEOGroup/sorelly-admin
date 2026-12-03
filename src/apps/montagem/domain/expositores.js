@@ -433,6 +433,25 @@ function exReduz(s, a){
       ex[chObs] = {txt:txtObs, por:por, em:agora}; return ok(txtObs ? "Observação da revendedora "+codObs+" salva." : "Observação da revendedora "+codObs+" apagada.");
     }
 
+    // ----- entrega do expositor (chamado da Agatha, 16/11/2026; feito em 23/11/2026) -----
+    // Quem entregou (a representante ou o João) e, se foi o João, o comprovante do Pix da entrega. UMA CHAVE POR ENTREGA (ex["ent_"+id]), pelo mesmo motivo das observações:
+    // o módulo sincroniza por chave e uma pessoa não apaga o registro da outra. O arquivo fica no servidor (/api/anexos, módulo ex); aqui só a chave. Pode salvar sem comprovante (fica "Falta comprovante").
+    case "entrega_set": {
+      var idEn = trim(a.id); if(!/^[0-9a-z]{4,24}$/.test(idEn)) return recusa("Registro de entrega inválido.");
+      var codEn = trim(a.cod); if(!/^[0-9A-Za-z]{1,12}$/.test(codEn)) return recusa("Escolha a revendedora.");
+      if(["representante", "joao"].indexOf(a.entregaPor)<0) return recusa("Escolha quem fez a entrega: representante ou João.");
+      var dtEn = trim(a.data) || hoje; if(!ehDia(dtEn)) return recusa("Informe a data da entrega.");
+      var chEn = "ent_"+idEn, antEn = ex[chEn] && !ex[chEn].apagado ? ex[chEn] : null;
+      var compEn = a.comp===undefined ? (antEn ? antEn.comp : null) : (a.comp && /^an_[a-z0-9]{6,40}$/.test(trim(a.comp.key)) ? {key:trim(a.comp.key), nome:trim(a.comp.nome).slice(0, 120)} : null);
+      if(a.entregaPor!=="joao") compEn = null;   // só a entrega pelo João tem Pix para comprovar
+      ex[chEn] = {id:idEn, cod:codEn, nome:trim(a.nome).slice(0, 120), data:dtEn, por:a.entregaPor, comp:compEn, quem:por, em:agora};
+      return ok("Entrega da revendedora "+codEn+" registrada ("+(a.entregaPor==="joao" ? "João" : "representante")+").");
+    }
+    case "entrega_del": {
+      var idDe = trim(a.id), chDe = "ent_"+idDe; if(!ex[chDe] || ex[chDe].apagado) return recusa("Nada para apagar.");
+      ex[chDe] = {id:idDe, apagado:true, quem:por, em:agora}; return ok("Registro de entrega apagado.");
+    }
+
     // ----- base de clientes -----
     case "cliente_edit": {
       var cl = ex.clientes.find(function(x){ return x.id===a.id; }); if(!cl) return recusa("Cliente não encontrada.");

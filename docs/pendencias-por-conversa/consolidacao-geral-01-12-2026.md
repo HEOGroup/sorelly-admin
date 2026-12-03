@@ -51,7 +51,7 @@ Estado e próximo passo resumidos. Nomes de pessoas e valores individuais: arqui
 | FIN-02 | P1 | Pix e condicionais em acerto de outra revendedora | A verificar | Rastrear por IDs; P0 se ativo |
 | FIN-03 | P1 | Fila de uma revendedora | A conferir | IDs e histórico |
 | FIN-04 | P1 | Reaparição de uma revendedora na fila | A conferir | Só unir ao FIN-02 com prova por ID |
-| FIN-05 | P1 | Representantes a pagar no Direcionar | Publicado 0.21.359–361 | O diff `sorelly-direc-e` (`prestadoresRepsPf`, casa por nome) parece substituído pela master; confirmar e classificar |
+| FIN-05 | P1 | Representantes a pagar no Direcionar | Publicado 0.21.359–361 | Diff `sorelly-direc-e` SUBSTITUÍDO pela master (03/12, seção 0.F) |
 | FIN-06 | P1 | Destino de prestador pelo primeiro nome (`pf-mes.js`) | Condição no código | Vincular por ID |
 | FIN-07 | P1 | Maquininhas, Getnet e desempates | A conferir e decidir | Vínculos por ID/CNPJ |
 | FIN-08 | P1 | Falha de salvamento em Contas a pagar/receber | A verificar | Reproduzir isolado; P0 se ativo |
@@ -91,7 +91,7 @@ Estado e próximo passo resumidos. Nomes de pessoas e valores individuais: arqui
 | KIT-09 | P2 | 85 listagens e 210 kits de novembro | Decisão | Nada será excluído sem ordem |
 | KIT-10 | P2 | Foto maior e uma linha de agenda de 01/12 | A identificar | Qual foto; vínculo por ID |
 | KIT-11 | P2 | Ajustes remanescentes de Listagens | A reconciliar | Sem reabrir o entregue |
-| KIT-12 | P2 | Encaminhar agendamento (`wt-fluxo`) | Preservado | Comparar com o fluxo atual |
+| KIT-12 | P2 | Encaminhar agendamento (`wt-fluxo`) | Preservado, NÃO integrado (03/12, seção 0.F) | Marcus decide: a master publicou o contrário |
 | KIT-13 | P1 | 55 kits sem dia de retirada | A reconciliar | Estado atual |
 | KIT-14 | P1 | Envio KNK11-24 e representante sem código | A reconciliar | Rodada de 27/11: 0 enviados, 1 erro |
 | KIT-15 | P2 | **Novo (KITS NOVOS).** Caso de indicação não achado no `kndados`; decisão A50 (Admin como fonte única de telefone, CPF e endereço?) | A decidir | Arquivo privado |
@@ -155,6 +155,38 @@ Limites da leitura: KITS NOVOS APP REP foi lida nas ~240 mensagens mais recentes
 - Comparação do estado atual com os pontos: `app-rep`, `listagens-348` e `sorelly-direc-e` iguais ao ponto da noite; `sorelly-acertos`, `sorelly-admin` e `wt-fluxo` iguais ao ponto da manhã, menos 2 linhas em `.claude/launch.json` (configuração do botão do servidor, sem código).
 - Pastas com alterações sem commit: 26. Duas não tinham ponto e ganharam em 02/12 (só referências novas, nenhum arquivo mexido), no repositório de Downloads: `refs/recuperacao/2026-12-02/Projetos-do-downloads-sorelly-rh` (29 arquivos, RH de 18/11) e `refs/recuperacao/2026-12-02/Downloads-sorelly-admin-raiz` (pasta antiga de Downloads, 468 arquivos). Cinco pastas têm só `.claude/launch.json` alterado. A pasta `scratchpad\wt-trava` fica dentro de `AppData\Local\Temp` (pode ser limpa pelo Windows); o ponto `scratchpad-wt-trava` guarda o conteúdo.
 - Os pontos ficam só neste computador (não são cópia externa). Nenhuma limpeza foi feita.
+
+### 0.F Fechamento do código das pastas antigas (03/12/2026, 0.21.377) — VALE SOBRE 0.D.5
+Método: cada pasta (2 repositórios, 52 pastas de trabalho, 9 ramos locais, 5 commits soltos e 4 stashes) foi comparada com a master 0.21.376. Conta só a linha que nunca existiu em nenhuma versão da master. Resultado: quase tudo já estava publicado ou foi refeito depois. O que sobrou está abaixo.
+
+Cópia independente (fora dos repositórios): `C:\Sorelly\copias-privadas\2026-12-03\` = 2 pacotes Git verificados (`git bundle`: todos os `refs/recuperacao`, as tags `recuperar-*`, os ramos locais e os 4 stashes, guardados em `refs/recuperacao/2026-12-03/stash-*`) + `historico-conversas-03-12-2026.zip`. Fica no mesmo disco C: (não há outro disco). Restaurar: `git fetch <pacote>.bundle 'refs/recuperacao/*:refs/recuperacao/*'`.
+
+| Trabalho | Origem | Situação | Onde está |
+|---|---|---|---|
+| Aba Entregas dos Expositores | pub-2311b, pub-2411 (23/11) | Publicado | 0.21.377 |
+| Créditos de garantia no padrão planilha | sorelly-admin (27/11) | Publicado | 0.21.377 |
+| `faltaDe` soma cobranças à parte (servidor) | sorelly-admin (28/11) | Publicado | 0.21.377 |
+| Pedido por link entra em Novo | sorelly-admin (27/11) | Publicado | 0.21.377 |
+| Multa: ocorrência gravada duas vezes conta uma | commit `e26956c3` (12/11, pasta wt-trava) | Publicado | 0.21.377 |
+| Trava do caminho só quando mexe em tela | ramo `config/hook-caminho-28-11` e sorelly-acertos | Publicado | 0.21.377 |
+| Gerador do mapa de telas | sorelly-admin | Publicado | 0.21.377 |
+| Teste do Direcionar na regra de 25/11 | sorelly-acertos | Publicado (16 ok) | 0.21.377 |
+| Encaminhar ao Agendamento + Consolidado tira da fila (KIT-12) | wt-fluxo; versão maior em sorelly-acertos (30/11) | NÃO integrado: decisão. A master publicou o contrário ("botão de encaminhar será combinado à parte", DirecionarPix) | `refs/recuperacao/2026-12-01/Sorelly-sorelly-acertos/local` |
+| Três saldos em Contas a receber, "Quem pagou: Revendedora", completar pedido sem duplicar | sorelly-acertos (30/11) | NÃO integrado: dinheiro, falta conferir com número real | mesmo ponto (`lib/pago-por-revendedora.js`, `ContasReceberLista.js`, `pagamento-conta.js`, `server/recebimentos-antecipados.js`) |
+| Pix do acerto vai ao CNPJ da maquininha (regra 12) | sorelly-acertos (30/11) | NÃO integrado: escolhe o destino do dinheiro; não aplica limpo | mesmo ponto (`domain/direcionar-pix.js`) |
+| Destino do prestador pelo primeiro nome, com dúvida | sorelly-acertos (30/11) | NÃO integrado: refazer por ID (FIN-06). Defeito real na master: `pf-mes.js:70` usa `/s+/g` em vez de `/\s+/g` | mesmo ponto (`pf-mes.js`, `testar-destino-primeiro-nome.mjs`) |
+| Financeiro familiar: Registrar pagamento direto da PF | sorelly-acertos (30/11) | NÃO integrado: grava repasse real, sem registro do pedido | mesmo ponto (`FinFamiliarSocios.js`, `financeiro-familiar.js`) |
+| Solicitações do Link: colunas ocultas | sorelly-acertos (28/11) | Incompleto: fora do padrão (h-8, alinhado à esquerda) | mesmo ponto (`link-pagamento/Solicitacoes.js`) |
+| Totais de revendedoras informados (REV_FIXAS) | sorelly-admin (27/11) | NÃO integrado: conferir 30/09 e 29 a 31/10 no Faturamento diário antes | `refs/recuperacao/2026-12-01/Sorelly-sorelly-admin/local` (`state/fd-patches.js`) |
+| Pix adiantado: corte pelo último acerto da DevMaster | Downloads (23/11) | NÃO integrado: regra de dinheiro a confirmar; não aplica limpo | `refs/recuperacao/2026-12-02/Downloads-sorelly-admin-raiz/local` (`AtendimentoInternoCalculadora.js`) |
+| Coluna DevMaster no Resumo de Pix | Downloads (24/11) | NÃO integrado: confirmar se vale depois da tela de Pix de 02/12 | mesmo ponto (`pages/pf/Resumo.js`) |
+| Som da nova venda (caixa registradora, uma vez) | Downloads (24/11) | NÃO integrado: pedido sem registro; o arquivo mudou em 02/12 | mesmo ponto (`components/nova-venda.js`) |
+| Top 100 das Encomendas: colunas novas | pub-2411, Downloads (24/11) | NÃO integrado: a média foi substituída (0.21.356/357); tirar as colunas de mês precisa do Marcus. Defeito na master: `app/api/encomendas/venda-app/route.js` importa `vendaAppDoSetor`, que não existe (rota sem uso) | `refs/recuperacao/2026-12-01/Projetos-pub-2411/local` (repositório de Downloads) |
+| Stash "pasta antes de atualizar 19/11" (222 arquivos, base antiga) | repositório principal | Guardado; triagem fina não feita (1.374 linhas nunca na master, a maior parte em docs) | `refs/recuperacao/2026-12-03/stash-pasta-antes-de-atualizar-19-11` |
+| Substituído pela master | direc-e (FIN-05), pub-kn, calculadora de 27/11, leitor, links, ocupacao, Comissões, Avisos, Kits novos, RH, menu, trava de produção, Família (`8bb917b9`), Atendimento (`93d02a45`), Contas a receber (23/11), Quem pagou (`24c415e4`), Leonardo e login, listagens-348, pub-1118h, pub-leitor4, sorelly-dir, app-rep | Nada a fazer | pontos de recuperação |
+| Sobras (logs, scripts de uma vez com nomes, skills `.agents`) | várias | Não vão ao Git | pontos de recuperação + pacotes |
+
+`icones-phosphor.css` alterado em várias pastas (inclusive a oficial) é arquivo gerado pelo `npm run dev`: não é trabalho.
 
 ### 0.E Conferência em leitura de FIN-01 e PROD-04 (02/12/2026, 11h30)
 Só leitura (consultas SELECT nos módulos `pf` e `cp`). Nada foi lançado, pago, baixado nem corrigido. Nomes e valores por pessoa: arquivo privado `fin01-prod04-conferencia-02-12-2026.local.md`.

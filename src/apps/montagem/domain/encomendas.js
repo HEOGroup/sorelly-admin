@@ -562,7 +562,7 @@ function erReduz(s, a){
       return ok(formalReg ? "Recusa registrada" : "Pedido registrado");
     }
     // Pedido por LINK (17/11/2026, Marcus): a revendedora abriu o link do setor (vale 48 h), mandou as fotos com cor e observação curta e aceitou (ou não) a taxa.
-    // Aceitou: já entra em Separando (pula Confirmar taxa). Não aceitou: entra em Confirmar taxa, para a equipe perguntar. linkId evita criar o mesmo pedido duas vezes.
+    // 27/11/2026: sempre entra em Novo (aceitando a taxa ou não); o aceite fica em taxaAceita. linkId evita criar o mesmo pedido duas vezes.
     case "ped_criar_link": {
       var Lk = a.pedido || {}; if(!trim(Lk.revendedora)) return recusa("Informe a revendedora.");
       if(a.linkId && er.pedidos.some(function(x){ return x.linkId===a.linkId; })) return ok("Pedido do link já estava no funil");
@@ -581,10 +581,9 @@ function erReduz(s, a){
       pLk.fotos = fotosL.map(function(f){ return {key:f.key, nome:"", origem:"cliente", nota:trim(f.nota).slice(0, 200)}; });
       if(textosL.length) pLk.itens = textosL.map(function(t){ return {id:"I"+(++er.seq), txt:[capL(t.cor), trim(t.obs)].filter(Boolean).join(" · ")+" (sem foto)", ok:false}; });
       if(Lk.entrega){ var enL = Lk.entrega; pLk.enderecoEntrega = [enL.rua, enL.bairro, enL.cidade, enL.complemento].map(trim).filter(Boolean).join(" · "); pLk.horarioEntrega = [enL.horario, enL.horarioObs].map(trim).filter(Boolean).join(" · "); }
-      if(ehEncL) pLk.status = "novo";   // encomenda para o próximo kit: sem taxa e sem Confirmar taxa
-      else if(pLk.taxa>0 && Lk.aceite){ pLk.taxaAceita = {por:"Revendedora (link)", em:agora}; pLk.status = "separando"; }
-      else if(pLk.taxa>0) pLk.status = "aceite";
-      else pLk.status = "separando";
+      // 27/11/2026 (Marcus): todo pedido por link ENTRA EM NOVO (antes pulava para Separando e ficava vermelho por falta de comprovante). A equipe avança; o aceite da taxa fica guardado.
+      if(!ehEncL && pLk.taxa>0 && Lk.aceite) pLk.taxaAceita = {por:"Revendedora (link)", em:agora};
+      pLk.status = "novo";
       hist(pLk, "", pLk.status, (ehEncL ? "Encomenda" : "Reposição"+(Lk.retirada ? " com retirada na empresa em "+trim(Lk.retirada.dia)+" às "+trim(Lk.retirada.hora) : ""))+" recebida pelo link da revendedora ("+fotosL.length+(fotosL.length===1 ? " foto" : " fotos")+(textosL.length ? " e "+textosL.length+(textosL.length===1 ? " descrição" : " descrições")+" sem foto" : "")+")"+(pLk.taxaAceita ? ", taxa de "+formatarReais(pLk.taxa)+" aceita por ela" : pLk.taxa>0 ? ", falta ela aceitar a taxa" : ""));
       er.pedidos.push(pLk);
       return ok("Pedido do link entrou no funil");
