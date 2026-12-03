@@ -417,7 +417,7 @@ function CalendarioGrande(p){
       e("h3",{className:"min-w-[170px] text-center text-[15px] font-bold"}, MESES[mes]+" de "+ano),
       e("button",{type:"button", onClick:function(){ var t = new Date(ano, mes+1, 1); p.setMes([t.getFullYear(), t.getMonth()]); }, className:"h-8 rounded-lg border border-border bg-[#1d1d21] px-3 text-[13px]"}, "Próximo mês ▶"),
       e("button",{type:"button", onClick:function(){ var t = parteData(hoje); p.setMes([t.getFullYear(), t.getMonth()]); }, className:"h-8 rounded-lg border border-border bg-[#1d1d21] px-3 text-[13px]"}, "Hoje"),
-      e("span",{className:"flex-1"}), e("span",{className:"text-[12.5px]"},"Clique no dia para abrir os horários. Domingo não marca. Sábado só até 17h.")),
+      e("span",{className:"flex-1"}), e("span",{className:"text-[11px]"},"Clique no dia para abrir os horários. Domingo não marca. Sábado só até 17h.")),
     e("div",{className:"grid grid-cols-7 gap-[5px] p-2.5"}, [].concat.apply([], sem).map(function(d, i){
       if(!d) return e("div",{key:i});
       var iso = isoDe(d), w = d.getDay();
@@ -430,7 +430,7 @@ function CalendarioGrande(p){
         marc.slice(0,5).map(function(x){ return e("button",{key:x.r.id, type:"button", onClick:function(ev){ ev.stopPropagation(); p.abrir(x.r.id); }, title:x.r.nome, className:"grid h-[21px] grid-cols-[32px_1fr] items-center rounded-[5px] border bg-[#25252b] text-[11.5px] "+BORDA},
           e("i",{className:"text-center font-bold not-italic text-[#E8B84B]"}, x.hora.slice(0,2)+"h"), e("span",{className:"truncate pr-8 text-center"}, curto(x.r.nome))); }),
         marc.length>5 && e("div",{className:"text-center text-[11.5px] font-bold"},"+"+(marc.length-5)+" marcadas"),
-        e("div",{className:"mt-auto text-center text-[11.5px] font-bold "+corVagas(v, cap)}, (v<=0 ? "Dia lotado" : v+" vagas")+(w===6 ? " · até 17h" : "")));
+        e("div",{className:"mt-auto text-center text-[11px] font-bold "+corVagas(v, cap)}, (v<=0 ? "Dia lotado" : v+" vagas")+(w===6 ? " · até 17h" : "")));
     })));
 }
 
