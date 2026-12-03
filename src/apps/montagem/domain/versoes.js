@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.398", data:"2026-12-03", titulo:"Kit novo: Agendar só marca o dia da entrega", itens:[
+  {tipo:"correção", area:"App da representante › Kits novos e Listagens", txt:"O kit novo já chega à representante montado pelo setor de Kits novos; ao agendar, ele entrava na listagem e a Montagem montava outro. Agora o Agendar só marca o dia da entrega (hoje ou até 60 dias), que aparece no quadro da Michele, e o kit não entra na listagem. Dá para marcar a entrega de hoje mesmo sem listagem, com listagem cheia ou depois do prazo, e trocar o dia depois."},
+ ]},
  {v:"0.21.397", data:"2026-12-03", titulo:"Kit novo: toques repetidos no Agendar não criam o kit de novo", itens:[
   {tipo:"correção", area:"App da representante › Kits novos", txt:"Tocar várias vezes em Agendar criava o mesmo kit novo várias vezes na listagem (Jaqueline, da Jessica Castro, entrou 5 vezes). Agora o servidor nunca cria o mesmo kit novo duas vezes, e a tela ignora os toques enquanto o primeiro envio não termina."},
  ]},

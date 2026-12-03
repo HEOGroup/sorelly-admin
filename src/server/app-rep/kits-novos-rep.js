@@ -3,13 +3,11 @@
 // e os kits só chegavam ao app antigo das lojas, que elas não usam mais. Aqui:
 //  - respostaKnRep: só os kits novos direcionados a ela, pelo mesmo código que o envio ao app antigo usa (sincronizar.js › repCodDe).
 //    Kit que não é dela desce só como marca {id, status:"aguardando"} (sem nome nem dado), para sumir da tela dela quando a Michele redireciona ou o kit volta.
-//  - responderKitNovoRep: Agendar (entra na listagem que ela escolheu) e Recusar, com a mesma regra das respostas do app antigo (sincronizar.js › aplicarResposta).
+//  - responderKitNovoRep: Agendar (marca o dia da entrega; não entra em listagem) e Recusar, com a mesma regra das respostas do app antigo (sincronizar.js › aplicarResposta).
 import { consulta } from "../db.js";
-import { lerPrefixos } from "../estado-itens.js";
 import { nomeDaRep } from "../rep-filtro.js";
 import { lerModulo } from "./base.js";
 import { aplicarResposta, codigosDasReps, repCodDe } from "./sincronizar.js";
-import { montarListagens } from "../../apps/montagem/domain/app-rep.js";
 
 const VIVOS = ["direcionada", "na listagem"];
 const ehKit = (k, item) => k.startsWith("k_") && !!item && !!item.id && String(item.id).startsWith("KN");
@@ -33,7 +31,11 @@ export async function respostaKnRep(desde, repCod) {
   return { modulo: "kn", versao, conteudo };
 }
 
-// POST /api/representante/kits-novos {id, acao:"agendar", lid} | {id, acao:"recusar", motivo}
+const DIA_MS = 86400000;
+const isoLocal = (t) => new Date(t - 3 * 3600000).toISOString().slice(0, 10);   // dia em Brasília (UTC-3, sem horário de verão)
+// POST /api/representante/kits-novos {id, acao:"agendar", data:"AAAA-MM-DD"} | {id, acao:"recusar", motivo}
+// Agendar (03/12/2026, Leonardo: "só marcar a data"; Mayara não conseguia marcar a entrega de hoje): grava só o dia da entrega, de hoje até 60 dias.
+// O kit novo já vem montado pelo setor de Kits novos, então não entra em listagem nenhuma (antes entrava e a Montagem montava outro).
 export async function responderKitNovoRep(eu, b) {
   const cods = codigos(eu.repCods && eu.repCods.length ? eu.repCods : eu.repCod);
   const id = String((b && b.id) || ""), acao = b && b.acao;
@@ -43,16 +45,17 @@ export async function responderKitNovoRep(eu, b) {
   if (!ehKit("k_" + id, item) || !dela(item, reps, cods)) return { ok: false, erro: "Esse kit novo não está mais com você. Atualize a página." };
   const resp = { externalId: id, representanteCod: repCodDe(item, reps).cod, status: acao === "agendar" ? "agendado" : "recusado", agendadoPara: null, periodo: null,
     motivo: acao === "recusar" ? String(b.motivo || "").trim().slice(0, 300) || "Recusou pelo app" : null, respondidoEm: new Date().toISOString() };
-  let lid = null;
   if (acao === "agendar") {
     if (item.status !== "direcionada") return { ok: false, erro: "Esse kit novo já está em uma listagem." };
-    const rpo = await lerPrefixos("rpo", ["l_", "lx_"]);
-    const l = montarListagens(rpo).find((x) => x.id === String(b.lid || ""));
-    if (!l || !cods.includes(String(l.repCod || "")) || l.fechada) return { ok: false, erro: "Essa listagem não está aberta. Atualize a página e escolha outra." };
-    resp.agendadoPara = l.data; lid = l.id;
+    const data = String((b && b.data) || ""), agora = Date.now();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || isNaN(Date.parse(data + "T12:00:00Z"))) return { ok: false, erro: "Escolha o dia da entrega." };
+    if (data < isoLocal(agora)) return { ok: false, erro: "Escolha hoje ou um dia depois de hoje." };
+    if (data > isoLocal(agora + 60 * DIA_MS)) return { ok: false, erro: "Escolha um dia dentro dos próximos 60 dias." };
+    if (item.agendamentoApp && item.agendamentoApp.data === data) return { ok: true, status: item.status, data };   // mesmo dia de novo (toque repetido): nada muda
+    resp.agendadoPara = data;
   }
-  const a = await aplicarResposta(item, resp, lid);
+  const a = await aplicarResposta(item, resp, null, true);
   if (a.erro) return { ok: false, erro: a.erro };
   if (!a.novo) return { ok: false, erro: "Nada mudou nesse kit novo. Atualize a página." };
-  return { ok: true, status: a.novo.status, lid: a.novo.lid || null };
+  return { ok: true, status: a.novo.status, data: resp.agendadoPara || null };
 }

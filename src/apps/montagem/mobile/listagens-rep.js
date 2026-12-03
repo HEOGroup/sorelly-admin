@@ -228,14 +228,14 @@ function BuscaAdicionar(p){
   var ja = {}; dia.kits.forEach(function(k){ ja[k.rev] = 1; });
   var norm = q.trim().toLowerCase(), lista = (p.carteira || []).filter(function(x){ return !ja[x.rev] && (!norm || String(x.rev).toLowerCase().indexOf(norm)>=0 || String(x.cod||"").indexOf(norm)>=0); }).slice(0, 8);
   // 03/12/2026 (Leonardo: "retira isso de prazo encerrado"): o prazo vale para acerto e reposição; kit novo continua entrando depois dele
-  var soPrazo = !!lid && dia.fechou && !dia.cheia;
-  var bloqueio = !lid ? "Crie a listagem deste dia primeiro." : dia.cheia ? "Listagem cheia." : dia.fechou ? "Prazo encerrado para acerto e reposição: só a Deysiane inclui. Kit novo ainda pode entrar." : "";
+  var bloqueio = !lid ? "Crie a listagem deste dia primeiro." : dia.cheia ? "Listagem cheia." : dia.fechou ? "Prazo encerrado para acerto e reposição: só a Deysiane inclui." : "";
   var escolher = function(x){ setR(x); setF({tipoKit:"acerto_kit", mod:modalidadeDe(p.s, x.rev), obs:""}); };
   var set = function(k, v){ var o = Object.assign({}, f); o[k] = v; setF(o); };
-  // 03/12/2026 (Marcus: "unificar"): o kit novo também entra por aqui. Revendedoras novas direcionadas para ela (Kits novos) entram na listagem do dia com a mesma validação dos outros atendimentos.
+  // 03/12/2026 (Marcus: "unificar"): o kit novo também aparece por aqui. Revendedoras novas direcionadas para ela (Kits novos).
   var novas = (p.s.novas||[]).filter(function(n){ return n.rep===p.rep && n.status==="direcionada"; });
-  // 03/12/2026: na conta de representante a inclusão vai pelo servidor (components/kits-novos-rep.js › responderNova); a validação é a mesma
-  var incluirNova = function(n){ if(!dia.ls[0]) return; responderNova(p.s, p.d, n, "agendar", dia.ls[0]).then(function(ok){ if(ok && p.aoAceitarNova) p.aoAceitarNova(n, mensagemApresentacao(n, p.rep)); }); };
+  // 03/12/2026 (Leonardo: "só marcar a data"): o kit novo já vem montado pelo setor de Kits novos; aqui só marca este dia como o da entrega (components/kits-novos-rep.js › responderNova).
+  // Não entra na listagem, então vale com listagem cheia, fechada, sem listagem ou depois do prazo.
+  var marcarNova = function(n){ var jaMarcada = n.agendamentoApp && n.agendamentoApp.data; responderNova(p.s, p.d, n, "agendar", p.iso).then(function(ok){ if(ok && !jaMarcada && p.aoAceitarNova) p.aoAceitarNova(n, mensagemApresentacao(n, p.rep)); }); };
   var cab = e("div",{className:"flex items-center justify-between gap-2"}, e("b",{className:"text-[13px] text-[#5B4410]"}, "Adicionar em "+tituloDoDia(p.iso)), e("button",{type:"button", onClick:p.fechar, className:"h-8 px-2 text-[13px] font-bold text-[#957321]"}, "Fechar"));
   if(r && !bloqueio) return e("div",{className:CARD+" flex flex-col gap-2 p-2.5"}, cab,
     e("div",{className:"flex items-baseline justify-between gap-2 bg-[#F0E7D0] px-3 py-1.5"}, e("b",{className:"text-[13px] text-[#5B4410]"}, r.rev), e("span",{className:"text-[12px] text-[#374151]"}, (r.cod ? "Cód. "+r.cod+" · " : "")+reais((r.vendas||[])[0]))),
@@ -246,11 +246,13 @@ function BuscaAdicionar(p){
     e("div",{className:"grid grid-cols-2 gap-2"}, e("button",{type:"button", onClick:function(){ setR(null); }, className:BT_BRANCO}, "Voltar"),
       e("button",{type:"button", onClick:function(){ p.adicionar(r, lid, {tipoKit:f.tipoKit, obs:f.obs.trim(), modalidade:f.mod!==modalidadeDe(p.s, r.rev) ? f.mod : ""}); setR(null); setQ(""); }, className:BT_OURO}, "Adicionar")));
   var novasUI = novas.length>0 && e("div",{key:"n", className:"overflow-hidden border border-[#E4D3A3]"},
-    e("p",{className:"bg-[#F0E7D0] px-3 py-1 text-[11px] font-bold text-[#5B4410]"}, "Revendedoras novas para você (kit novo)"),
-    novas.map(function(n){ return e("button",{key:n.id, type:"button", onClick:function(){ incluirNova(n); }, className:"flex w-full items-center justify-between gap-2 border-t border-[#DCC99A] px-3 py-1.5 text-left"},
-      e("span",{className:"min-w-0 flex-1 text-[13px] font-semibold text-[#111827]"}, n.nome+(n.expositor ? " · com expositor" : "")), e("span",{className:"shrink-0 text-[13px] font-bold text-[#957321]"}, "Incluir")); }));
+    e("p",{className:"bg-[#F0E7D0] px-3 py-1 text-[11px] font-bold text-[#5B4410]"}, "Revendedoras novas (kit novo já montado): marcar a entrega neste dia"),
+    novas.map(function(n){ var neste = n.agendamentoApp && n.agendamentoApp.data===p.iso;
+      return e("button",{key:n.id, type:"button", disabled:neste, onClick:function(){ marcarNova(n); }, className:"flex w-full items-center justify-between gap-2 border-t border-[#DCC99A] px-3 py-1.5 text-left"},
+        e("span",{className:"min-w-0 flex-1 text-[13px] font-semibold text-[#111827]"}, n.nome+(n.expositor ? " · com expositor" : "")),
+        e("span",{className:"shrink-0 text-[13px] font-bold "+(neste ? "text-emerald-700" : "text-[#957321]")}, neste ? "✓ Marcada" : "Marcar entrega")); }));
   return e("div",{className:CARD+" flex flex-col gap-2 p-2.5"}, cab,
-    bloqueio ? [e("p",{key:"b", className:"border border-[#E4D3A3] bg-[#F3EAD3] px-3 py-2 text-[12px] font-semibold text-[#5B4410]"}, bloqueio), soPrazo && novasUI] : [
+    bloqueio ? [e("p",{key:"b", className:"border border-[#E4D3A3] bg-[#F3EAD3] px-3 py-2 text-[12px] font-semibold text-[#5B4410]"}, bloqueio), novasUI] : [
       e("input",{key:"q", autoFocus:true, value:q, onChange:function(ev){ setQ(ev.target.value); }, placeholder:"Buscar revendedora pelo nome", "aria-label":"Buscar revendedora", className:CAMPO}),
       e("div",{key:"l", className:"overflow-hidden border border-[#E4D3A3]"},
         lista.length===0 ? e("p",{className:"px-3 py-2 text-[13px] font-semibold text-[#4B5563]"}, "Nenhuma revendedora encontrada.")

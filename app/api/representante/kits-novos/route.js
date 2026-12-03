@@ -2,9 +2,9 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 // RESPOSTA DA REPRESENTANTE AO KIT NOVO pelo app do Admin (03/12/2026). A conta dela só lê o módulo kn; a resposta passa por aqui,
 // com a mesma regra das respostas do app antigo (src/server/app-rep/kits-novos-rep.js › responderKitNovoRep).
-//   POST /api/representante/kits-novos {id, acao:"agendar", lid}   -> o kit novo entra na listagem dela (aberta e com vaga)
-//   POST /api/representante/kits-novos {id, acao:"recusar", motivo} -> o kit volta para a Michele e a recusa conta para o bloqueio
-//   Resposta: {ok:true, status, lid} ou {ok:false, erro} (texto para a tela dela)
+//   POST /api/representante/kits-novos {id, acao:"agendar", data:"AAAA-MM-DD"} -> marca o dia da entrega (hoje até 60 dias); o kit já vem montado e não entra em listagem
+//   POST /api/representante/kits-novos {id, acao:"recusar", motivo}            -> o kit volta para a Michele e a recusa conta para o bloqueio
+//   Resposta: {ok:true, status, data} ou {ok:false, erro} (texto para a tela dela)
 import { corpo, erro, json, rota } from "@/server/http";
 import { responderKitNovoRep } from "@/server/app-rep/kits-novos-rep";
 

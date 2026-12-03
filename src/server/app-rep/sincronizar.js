@@ -267,9 +267,12 @@ async function puxarRespostas(r) {
 // UMA resposta (agendou/recusou) aplicada no kit novo: listagem, módulo kn e quadro da Michele. Usada pelas respostas do app antigo (puxarRespostas)
 // e, desde 03/12/2026, pela representante no app do Admin (kits-novos-rep.js › responderKitNovoRep), com a listagem que ela escolheu (lid).
 // Devolve {novo} (gravado), {} (nada a fazer) ou {erro}. Com lid e sem vaga: erro, e nada é gravado (a tela dela avisa na hora).
-export async function aplicarResposta(item, resp, lid) {
+// semListagem (03/12/2026, Leonardo: "só marcar a data"): o kit novo chega à representante já montado pelo setor de Kits novos; pôr na listagem fazia a Montagem
+// montar outro. Então o Agendar do app do Admin só grava a data da entrega (kn e quadro da Michele); o kit fica "direcionada" e nenhuma listagem muda.
+export async function aplicarResposta(item, resp, lid, semListagem) {
   const dec = decidirResposta(item, resp);
   if (!dec) return {};
+  if (semListagem && dec.listagem === "incluir") dec.listagem = null;
   let lis = null, novo = dec.novo;
   if (dec.listagem === "incluir") {
     lis = await incluirNaListagem(item, resp, item.rep, lid);
