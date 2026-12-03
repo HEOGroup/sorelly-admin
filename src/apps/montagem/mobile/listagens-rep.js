@@ -8,8 +8,8 @@ import { ETAPA } from "@/apps/montagem/components/fila";
 import { NovaListagemRep } from "@/apps/montagem/mobile/nova-listagem-rep";
 import { MOTIVOS_EXCLUSAO, NOMES_DIA, NOMES_MES, QUEM_DESMARCOU, acaoDoKitExcluido, dataDe, ddmm, isoDeData, passouPrazo, prazoDaListagem, tituloDoDia } from "@/apps/montagem/domain/listagem-regras";
 import { capacidadeListagem } from "@/apps/montagem/domain/regras";
-import { NOME_TIPO, TIPOS_CARTEIRA, validarInclusao } from "@/apps/montagem/domain/listagem-inclusao";
-import { mensagemApresentacao } from "@/apps/montagem/components/kits-novos-rep";
+import { NOME_TIPO, TIPOS_CARTEIRA } from "@/apps/montagem/domain/listagem-inclusao";
+import { mensagemApresentacao, responderNova } from "@/apps/montagem/components/kits-novos-rep";
 import { codigoRetirada } from "@/apps/montagem/components/dialogos";
 import { MONO } from "@/apps/montagem/ui/input";
 import { isoDia } from "@/apps/montagem/lib/format";
@@ -211,7 +211,8 @@ function BuscaAdicionar(p){
   var set = function(k, v){ var o = Object.assign({}, f); o[k] = v; setF(o); };
   // 03/12/2026 (Marcus: "unificar"): o kit novo também entra por aqui. Revendedoras novas direcionadas para ela (Kits novos) entram na listagem do dia com a mesma validação dos outros atendimentos.
   var novas = (p.s.novas||[]).filter(function(n){ return n.rep===p.rep && n.status==="direcionada"; });
-  var incluirNova = function(n){ var erro = validarInclusao(p.s, dia.ls[0], {rev:n.nome, tipoKit:"kit_novo", porRep:true}); p.d({type:"NOVA_INCLUIR", id:n.id, lid:lid, quem:"rep"}); if(!erro && p.aoAceitarNova) p.aoAceitarNova(n, mensagemApresentacao(n, p.rep)); };
+  // 03/12/2026: na conta de representante a inclusão vai pelo servidor (components/kits-novos-rep.js › responderNova); a validação é a mesma
+  var incluirNova = function(n){ if(!dia.ls[0]) return; responderNova(p.s, p.d, n, "agendar", dia.ls[0]).then(function(ok){ if(ok && p.aoAceitarNova) p.aoAceitarNova(n, mensagemApresentacao(n, p.rep)); }); };
   var cab = e("div",{className:"flex items-center justify-between gap-2"}, e("b",{className:"text-[13px] text-[#5B4410]"}, "Adicionar em "+tituloDoDia(p.iso)), e("button",{type:"button", onClick:p.fechar, className:"h-8 px-2 text-[13px] font-bold text-[#957321]"}, "Fechar"));
   if(r && !bloqueio) return e("div",{className:CARD+" flex flex-col gap-2 p-2.5"}, cab,
     e("div",{className:"flex items-baseline justify-between gap-2 bg-[#F0E7D0] px-3 py-1.5"}, e("b",{className:"text-[13px] text-[#5B4410]"}, r.rev), e("span",{className:"text-[12px] text-[#374151]"}, (r.cod ? "Cód. "+r.cod+" · " : "")+reais((r.vendas||[])[0]))),

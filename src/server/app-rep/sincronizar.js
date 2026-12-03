@@ -180,10 +180,11 @@ async function ajustarListagem(acao, item, resp) {
 }
 
 // agendou: põe o kit novo na listagem aberta da representante naquele dia (se houver e couber)
-async function incluirNaListagem(item, resp, repNome) {
+// lid (03/12/2026): a representante escolheu a listagem no app do Admin (kits-novos-rep.js); vale só essa listagem, se for dela, aberta e com vaga
+async function incluirNaListagem(item, resp, repNome, lid) {
   return emTransacao("rpo", async (cli) => {
     const rpo = await lerPrefixosCli(cli, "rpo", ["l_", "lx_", "k_", "kx_", "ke_"]);
-    const ls = montarListagens(rpo).filter((l) => String(l.repCod) === String(resp.representanteCod) && !l.fechada && l.data === resp.agendadoPara);
+    const ls = montarListagens(rpo).filter((l) => String(l.repCod) === String(resp.representanteCod) && !l.fechada && (lid ? l.id === lid : l.data === resp.agendadoPara));
     const kits = montarKits(rpo);
     const l = ls.find((x) => kits.filter((k) => k.lid === x.id).length < capacidade(x));
     if (!l) return null;
@@ -246,20 +247,35 @@ async function puxarRespostas(r) {
     const item = kn["k_" + resp.externalId];
     if (!item || (!item.rep && !item.repCod) || repCodDe(item, reps).cod !== String(resp.representanteCod)) continue;   // kit já é de outra representante (redirecionado) ou já voltou: ignora
     try {
-      const dec = decidirResposta(item, resp);
-      if (!dec) continue;
-      let lis = null, novo = dec.novo;
-      if (dec.listagem === "incluir") { lis = await incluirNaListagem(item, resp, item.rep); if (lis) novo = Object.assign({}, novo, { status: "na listagem", lid: lis.lid, kitId: lis.kitId }); }
-      else if (dec.listagem) lis = await ajustarListagem(dec.listagem, item, resp);
-      if (dec.listagem && dec.listagem !== "incluir" && lis && !lis.ok) {   // não deu para mexer na listagem: o kit fica como está e a Michele vê o motivo no kit
-        const texto = (dec.atend === "recusado" ? "Recusou pelo app, mas " : "Reagendou pelo app, mas ") + lis.motivo;
-        await marcarDivergencia(item.id, texto); r.erros.push("resposta " + resp.externalId + ": " + texto); continue;
-      }
-      await gravarModulo("kn", { ["k_" + item.id]: novo }, "app-rep"); r.respostas++;
-      await respostaNoKit(resp, item).catch((e) => r.erros.push("resposta no kit " + resp.externalId + ": " + e.message));
+      const a = await aplicarResposta(item, resp);
+      if (a.erro) r.erros.push("resposta " + resp.externalId + ": " + a.erro);
+      if (a.novo) r.respostas++;
+      if (a.erroKit) r.erros.push("resposta no kit " + resp.externalId + ": " + a.erroKit);
     } catch (e) { r.erros.push("resposta " + resp.externalId + ": " + e.message); }
   }
   if (maior && maior !== cursor) await gravarItens("rpo", { ks_cursor: { desde: maior, em: new Date().toISOString() } }, "app", "sincronizar");
+}
+
+// UMA resposta (agendou/recusou) aplicada no kit novo: listagem, módulo kn e quadro da Michele. Usada pelas respostas do app antigo (puxarRespostas)
+// e, desde 03/12/2026, pela representante no app do Admin (kits-novos-rep.js › responderKitNovoRep), com a listagem que ela escolheu (lid).
+// Devolve {novo} (gravado), {} (nada a fazer) ou {erro}. Com lid e sem vaga: erro, e nada é gravado (a tela dela avisa na hora).
+export async function aplicarResposta(item, resp, lid) {
+  const dec = decidirResposta(item, resp);
+  if (!dec) return {};
+  let lis = null, novo = dec.novo;
+  if (dec.listagem === "incluir") {
+    lis = await incluirNaListagem(item, resp, item.rep, lid);
+    if (lis) novo = Object.assign({}, novo, { status: "na listagem", lid: lis.lid, kitId: lis.kitId });
+    else if (lid) return { erro: "Essa listagem está cheia ou fechada: escolha outra listagem." };
+  } else if (dec.listagem) lis = await ajustarListagem(dec.listagem, item, resp);
+  if (dec.listagem && dec.listagem !== "incluir" && lis && !lis.ok) {   // não deu para mexer na listagem: o kit fica como está e a Michele vê o motivo no kit
+    const texto = (dec.atend === "recusado" ? "Recusou pelo app, mas " : "Reagendou pelo app, mas ") + lis.motivo;
+    await marcarDivergencia(item.id, texto); return { erro: texto };
+  }
+  await gravarModulo("kn", { ["k_" + item.id]: novo }, "app-rep");
+  let erroKit = null;
+  await respostaNoKit(resp, item).catch((e) => { erroKit = e.message; });
+  return { novo, erroKit };
 }
 
 // ENTREGA (30/11/2026): o kit novo só vira Entregue em Kits novos quando a representante entregou e a revendedora ASSINOU (kitNovoEntregue no kit da listagem).

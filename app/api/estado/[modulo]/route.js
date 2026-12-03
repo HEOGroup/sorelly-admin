@@ -16,6 +16,7 @@ import { protegerStatusComprador } from "@/server/trava-status-comprador";
 import { respostaComisRep, respostaItensRep } from "@/server/rep-filtro";
 import { gravarItensRep } from "@/server/rep-gravar";
 import { gravarPagRep, respostaPagRep } from "@/server/rep-pag";
+import { respostaKnRep } from "@/server/app-rep/kits-novos-rep";
 import { entregarAvisos } from "@/server/compras-chat";
 
 const MODULO = /^[a-z][a-zA-Z0-9_]{0,29}$/;
@@ -42,7 +43,7 @@ export const GET = rota(async (req, { eu, params, url }) => {
   if (q !== null && !/^-?\d+$/.test(q)) throw invalido("desde");
   const desde = q === null ? undefined : Number(q);
   if (!podeModulo(eu, modulo)) return nega();
-  if (eu.repCod) return json(modulo === "comis" ? await respostaComisRep(desde, eu.repCods) : modulo === "pag" ? await respostaPagRep(desde, eu.repCods) : await respostaItensRep(modulo, desde, eu.repCods));   // conta de representante: só o que é dela
+  if (eu.repCod) return json(modulo === "comis" ? await respostaComisRep(desde, eu.repCods) : modulo === "pag" ? await respostaPagRep(desde, eu.repCods) : modulo === "kn" ? await respostaKnRep(desde, eu.repCods) : await respostaItensRep(modulo, desde, eu.repCods));   // conta de representante: só o que é dela
   if (ehModuloItens(modulo)) return getItens(modulo, desde);
   const v = await consulta("select versao from sorelly.estado_modulo where modulo = $1", [modulo]);
   const versao = v.rows[0] ? v.rows[0].versao : 0;
@@ -62,6 +63,9 @@ export const PUT = rota(async (req, { eu, params }) => {
   if (b.patches !== undefined ? !obj(b.patches) : !obj(b.chaves)) throw invalido("chaves");
   if (!podeModulo(eu, modulo)) return nega();
   // CONTA DE REPRESENTANTE (23/11/2026): grava só as chaves do app que são DELA, em rpo e rpf (src/server/rep-gravar.js). Nenhum outro módulo.
+  // kn (kits novos, 03/12/2026): a conta dela só LÊ. Agendar e Recusar vão por POST /api/representante/kits-novos; o que a tela mandar aqui é ignorado, sem erro
+  // (o espelho s.novas → s.kn da tela pode tentar subir uma cópia; responder 403 faria a tela repetir o envio).
+  if (eu.repCod && modulo === "kn") { const v = await consulta("select versao from sorelly.estado_modulo where modulo = 'kn'"); return json({ ok: true, versao: v.rows[0] ? v.rows[0].versao : 0, ignoradas: Object.keys(b.chaves || b.patches || {}) }); }
   if (eu.repCod) { if (modulo === "pag" && b.chaves) return json({ ok: true, ...(await gravarPagRep(b.chaves, eu)) }); if (!ehModuloItens(modulo) || !b.chaves) return nega(); return json({ ok: true, ...(await gravarItensRep(modulo, b.chaves, eu)) }); }
   if (ehModuloItens(modulo)) { if (!b.chaves) throw invalido("chaves"); return putItens(modulo, b.chaves, eu); }
   if (eu.perfil !== "ADMIN" && modulo !== "mel" && modulo !== "kn" && modulo !== "pag" && modulo !== "int" && modulo !== "aci" && modulo !== "agrev" && modulo !== "rhsol" && modulo !== "finativ") {   // mel e kn: qualquer funcionário pode criar o módulo ao enviar o 1º pedido / 1º kit novo

@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.392", data:"2026-12-03", titulo:"Kits novos chegam ao app da representante no Admin", itens:[
+  {tipo:"correção", area:"App da representante › Kits novos", txt:"Os kits novos que a Michele direciona iam só para o app antigo das lojas; a conta da representante no Admin nunca recebia esses dados e a tela Kits novos ficava vazia. Agora cada representante recebe só os kits novos dela (pelo código do Agendamento), e Agendar e Recusar (também pela porta das Listagens) gravam pelo servidor, com a mesma regra do app antigo: agendou entra na listagem escolhida; recusou volta para a Michele e conta para o bloqueio."},
+ ]},
  {v:"0.21.391", data:"2026-12-03", titulo:"Listagens: fila no padrão azul, resumo do dia, ficha compacta e condicionais por tipo", itens:[
   {tipo:"melhoria", area:"Representantes › Kits › Listagens", txt:"Cada listagem é um bloco fechado por linha branca fina, com título em células (representante, data, horário, kits) e cabeçalho das colunas dentro do bloco. Todas as listagens ficam abertas, a rolagem para no começo de cada uma, fonte e linhas 15% menores. Colunas por etapa (Condicionais, Montagem, Bipagem, Retirada) com Feito, botão da vez ou Pendente; linha verde quando a bipagem está feita. Filtro por representante ao lado do Dia. Na virada do dia, linha roxa com o resumo (listagens, atendimentos, representantes). Horário do atendimento mostrado em :00 ou :30."},
   {tipo:"melhoria", area:"Representantes › Kits › Listagens › Ficha", txt:"Ficha compacta e mais estreita, títulos REVENDEDORA, VENDAS E KIT, CONDICIONAIS e LINHA DO TEMPO; linha do tempo em tabela (etapa, status, data e horário). Venda do aplicativo lida do app da revendedora; abaixo de R$ 500 aparece como Não considerada."},
