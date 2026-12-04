@@ -33,7 +33,7 @@ function ConfDevolucao(p){
     var vivo = true; setCarga({est:"carregando", msg:"", conds:[]});
     chamar("GET", "/representante/condicionais?cod="+encodeURIComponent(p.cod)).then(function(r){
       if(!vivo) return;
-      setCarga({est:"ok", msg:"", todas:r.condicionais || [], conds:[]});
+      setCarga({est:"ok", msg:"", todas:r.condicionais || [], conds:[], daBase:r.daBase || null});   // daBase: a DevMaster não respondeu e as peças vieram da cópia (04/12/2026)
     }).catch(function(x){ if(vivo) setCarga({est:"erro", msg:(x && x.message) || "Não consegui buscar as peças na DevMaster.", conds:[]}); });
     return function(){ vivo = false; };
   }, [p.cod, tentativa]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -101,6 +101,7 @@ function ConfDevolucao(p){
           var cel = valorMat>0.009 ? [["Venda prévia", liq], ["Materiais", Math.round(valorMat*100)/100], ["Acerto prévio", d0.totalAPagar||0]] : [["Venda prévia", liq], ["Acerto prévio", d0.totalAPagar||0]];
           return e("div",{className:"grid gap-px border-t border-[#E4D3A3] bg-[#E4D3A3] "+(cel.length===3 ? "grid-cols-3" : "grid-cols-2")}, cel.map(function(o){
             return e("div",{key:o[0], className:"flex h-7 min-w-0 items-center justify-center gap-1 whitespace-nowrap bg-white px-1 text-[13px] text-[#8A6A12]"}, e("span",null,o[0]), e("b",{className:"font-semibold text-[#3B2F0B]"}, "R$ "+o[1].toLocaleString("pt-BR",{minimumFractionDigits:2, maximumFractionDigits:2}))); })); })()),
+      carga.daBase && e("p",{className:"border border-[#F59E0B]/60 bg-[#FEF3C7] px-3 py-1 text-center text-[13px] font-semibold text-[#92400E]"}, "A DevMaster não respondeu: peças da cópia das "+new Date(carga.daBase).toTimeString().slice(0,5)+"."),
       e(CameraBipagem,{aoLer:ler, onde:"devolucao"}),
       e("form",{onSubmit:function(ev){ ev.preventDefault(); if(codigo.trim()){ marcarDigitado("devolucao"); ler(codigo); } setCodigo(""); setTimeout(function(){ var el = document.getElementById("conf-dev-codigo"); if(el) el.focus(); }, 0); }, className:"grid gap-[6px]", style:{gridTemplateColumns:"minmax(0, 3fr) repeat(2, minmax(0, 1fr))"}},
         e("input",{id:"conf-dev-codigo", enterKeyHint:"go", autoComplete:"off", inputMode:"text", value:codigo, onChange:function(ev){ setCodigo(ev.target.value); }, placeholder:"Código da peça", autoCapitalize:"characters", className:"h-8 w-full min-w-0 rounded-lg bg-white px-3 text-left text-[13px] text-[#111827] outline-none border border-[#C9A13B]/70"}),

@@ -8,6 +8,9 @@ import { consultarTabela, todasAsPaginas } from "@/server/devmaster2";
 import { nomeNormal, vendedores } from "@/server/revendedoras";
 import { codigosDe } from "@/server/rep-codigos";
 import { consulta } from "@/server/db";
+import { CAMPOS_CAB, baseDoCliente, gruposDaBase, itensDaBase, produtosDaBase, validasNaBase } from "@/server/condicionais-base";
+// BASE PRÓPRIA (04/12/2026, Marcus): o cabeçalho das condicionais continua vindo AO VIVO da DevMaster (1 consulta rápida). As peças vêm da cópia sincronizada
+// (src/server/condicionais-base.js) quando a assinatura da condicional bate com a da cópia; senão, da DevMaster. Com a DevMaster fora do ar, usa a cópia inteira e devolve daBase (horário).
 
 const GRUPOS = { "01": "Anéis", "02": "Brincos", "04": "Colares", "06": "Pulseiras", "07": "Tornozeleiras", "08": "Suporte", "11": "Religiosos", "14": "Material de uso geral", "16": "Sorelly Premium", "19": "Brincos Select", "30": "Brinco Duo", "42": "Anéis Select", "45": "Bracelete", BD: "Collection" };
 const sem = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
@@ -32,33 +35,48 @@ export const GET = rota(async (req, { eu, url }) => {
     cod = String(ach.itens[0].aam_codigo).trim();
   }
   if (!/^\d{1,10}$/.test(cod)) return erro("Informe ?cpf=11 números ou ?cod=código da revendedora.", 400);
-  const cods = await todasAsPaginas("dmafi", { filtro: { afi_cliente: cod, afi_status: "A" }, campos: ["afi_codigo", "afi_data", "afi_prevdevol", "afi_vendedor", "afi_qtditens", "afi_valormerc"] });
+  let cods, daBase = null;
+  try { cods = await todasAsPaginas("dmafi", { filtro: { afi_cliente: cod, afi_status: "A" }, campos: CAMPOS_CAB }); }
+  catch (e) { const b = await baseDoCliente(cod).catch(() => null); if (!b || !b.em) throw e; cods = b.cabs; daBase = b.em; }
   const kits = cods.filter((x) => x.afi_vendedor !== "04" && x.afi_vendedor !== "91" && Number(String(x.afi_prevdevol || "0").slice(0, 4)) < 2100);
-  const mapa = await vendedores();
+  const mapa = await vendedores().catch((e) => { if (daBase) return new Map(); throw e; });
   // A representante só vê revendedora com condicional no vendedor dela; a Diretoria vê todas.
   if (eu.repCod ? (kits.length && !kits.some((x) => codigosDe(eu).includes(x.afi_vendedor))) : (eu.perfil !== "ADMIN" && kits.length && !kits.some((x) => sem(mapa.get(x.afi_vendedor)).split(" ")[0] === sem(eu.nome).split(" ")[0]))) return erro("Essa revendedora não é da sua carteira.", 403);
   // ?recente=1: só o kit mais novo (o que está sendo ENTREGUE). A revendedora costuma ter o kit anterior ainda aberto até o acerto; esse não entra na conferência do kit novo.
   if (url.searchParams.get("recente") === "1") { kits.sort((a, b) => String(b.afi_data).localeCompare(String(a.afi_data))); kits.splice(1); }
   const numeros = kits.map((x) => x.afi_codigo);
   const resumo = url.searchParams.get("resumo") === "1";   // ?resumo=1: só número, peças, valor e previsão (sem a lista de peças): é o que o acerto usa para saber quais condicionais voltam
-  const itens = numeros.length && !resumo ? await todasAsPaginas("dmafj", { filtro: { afj_condicional: { in: numeros } }, campos: ["afj_condicional", "afj_produto", "afj_descricao", "afj_quantidade", "afj_valorun"] }) : [];
-  // ?produto=MP0063: quantas unidades desse produto há em cada condicional aberta (kit apoio de Natal, 24/11/2026); só leitura
-  const produto = String(url.searchParams.get("produto") || "").trim().toUpperCase(), qtdProduto = new Map();
-  if (/^[A-Z0-9]{3,12}$/.test(produto) && numeros.length) {
-    const ip = await todasAsPaginas("dmafj", { filtro: { afj_condicional: { in: numeros }, afj_produto: produto }, campos: ["afj_condicional", "afj_quantidade"] });
-    ip.forEach((i) => qtdProduto.set(i.afj_condicional, (qtdProduto.get(i.afj_condicional) || 0) + (Number(i.afj_quantidade) || 0)));
+  // peças: da cópia quando a condicional não mudou desde a última sincronização (ou com a DevMaster fora do ar); o resto, ao vivo
+  const produto = String(url.searchParams.get("produto") || "").trim().toUpperCase(), querProduto = /^[A-Z0-9]{3,12}$/.test(produto) && numeros.length > 0;
+  let itens = [];
+  if (numeros.length && (!resumo || querProduto)) {
+    const valida = daBase ? new Set(numeros) : await validasNaBase(kits).catch(() => new Set());
+    const daCopia = numeros.filter((x) => valida.has(x)), aoVivo = numeros.filter((x) => !valida.has(x));
+    const [ib, iv] = await Promise.all([itensDaBase(daCopia).catch(() => null),
+      aoVivo.length ? todasAsPaginas("dmafj", { filtro: { afj_condicional: { in: aoVivo } }, campos: ["dm_id", "afj_condicional", "afj_produto", "afj_descricao", "afj_quantidade", "afj_valorun"] }) : []]);
+    const ib2 = ib || (daCopia.length ? await todasAsPaginas("dmafj", { filtro: { afj_condicional: { in: daCopia } }, campos: ["dm_id", "afj_condicional", "afj_produto", "afj_descricao", "afj_quantidade", "afj_valorun"] }) : []);   // cópia indisponível: tudo ao vivo
+    itens = ib2.concat(iv).sort((a, b) => (Number(a.dm_id) || 0) - (Number(b.dm_id) || 0));
   }
+  // ?produto=MP0063: quantas unidades desse produto há em cada condicional aberta (kit apoio de Natal, 24/11/2026); só leitura
+  const qtdProduto = new Map();
+  if (querProduto) itens.filter((i) => String(i.afj_produto || "").trim().toUpperCase() === produto).forEach((i) => qtdProduto.set(i.afj_condicional, (qtdProduto.get(i.afj_condicional) || 0) + (Number(i.afj_quantidade) || 0)));
+  if (resumo) itens = [];
   const prods = [...new Set(itens.map((i) => String(i.afj_produto || "").trim()))], grupoDe = new Map(), barrasDe = new Map();
-  for (let i = 0; i < prods.length; i += 100) {
+  const pb = await produtosDaBase(prods).catch(() => new Map());
+  pb.forEach((v, k) => { grupoDe.set(k, v.grupo); barrasDe.set(k, v.barras); });
+  const semCopia = prods.filter((p) => !pb.has(p));
+  for (let i = 0; i < semCopia.length; i += 100) {
     // aaa_codbarras = número do código de barras da etiqueta (24/11/2026, Marcus: a representante bipa a etiqueta e o sistema acha a peça; conferido em 7 peças)
-    const r = await consultarTabela("dmaaa", { registros: 100, filtro: { aaa_codigo: { in: prods.slice(i, i + 100) } }, campos: ["aaa_codigo", "aaa_grupo", "aaa_codbarras"] });
+    const r = await consultarTabela("dmaaa", { registros: 100, filtro: { aaa_codigo: { in: semCopia.slice(i, i + 100) } }, campos: ["aaa_codigo", "aaa_grupo", "aaa_codbarras"] }).catch((e) => { if (daBase) return { itens: [] }; throw e; });
     (r.itens || []).forEach((x) => { grupoDe.set(String(x.aaa_codigo).trim(), String(x.aaa_grupo || "").trim()); barrasDe.set(String(x.aaa_codigo).trim(), String(x.aaa_codbarras || "").trim()); });
   }
-  // nome do grupo = descrição oficial da DevMaster (dmaad), numa consulta só; o mapa fixo GRUPOS fica só de reserva (29/11/2026)
-  const oficial = new Map();
-  try {
+  // nome do grupo = descrição oficial da DevMaster (dmaad), guardada na cópia; ao vivo só se a cópia não tiver; o mapa fixo GRUPOS fica só de reserva (29/11/2026)
+  const oficial = new Map(), bonito = (d) => d.toLowerCase().replace(/(^|\s)(?!de\s|do\s|da\s)(\S)/g, (m, a, b) => a + b.toUpperCase());
+  const gb = await gruposDaBase().catch(() => null);
+  if (gb) Object.entries(gb).forEach(([k, d]) => { if (String(d || "").trim()) oficial.set(k, bonito(String(d).trim())); });
+  else try {
     const gr = await consultarTabela("dmaad", { registros: 200, campos: ["aad_codigo", "aad_descricao"] });
-    (gr.itens || []).forEach((x) => { const d = String(x.aad_descricao || "").trim(); if (d) oficial.set(String(x.aad_codigo).trim(), d.toLowerCase().replace(/(^|\s)(?!de\s|do\s|da\s)(\S)/g, (m, a, b) => a + b.toUpperCase())); });
+    (gr.itens || []).forEach((x) => { const d = String(x.aad_descricao || "").trim(); if (d) oficial.set(String(x.aad_codigo).trim(), bonito(d)); });
   } catch { /* sem a tabela de grupos: usa o mapa de reserva */ }
   const condicionais = kits.sort((a, b) => String(b.afi_data).localeCompare(String(a.afi_data))).map((c) => {
     const por = new Map();
@@ -72,5 +90,5 @@ export const GET = rota(async (req, { eu, url }) => {
     });
     return { numero: c.afi_codigo, emissao: d10(c.afi_data), previsao: d10(c.afi_prevdevol), vendedor: mapa.get(c.afi_vendedor) || c.afi_vendedor, pecas: Number(c.afi_qtditens) || 0, valor: Number(c.afi_valormerc) || 0, produtoQtd: qtdProduto.get(c.afi_codigo) || 0, grupos: [...por.values()].sort((a, b) => a.cod.localeCompare(b.cod)) };
   });
-  return json({ cod, total: condicionais.length, condicionais });
+  return json({ cod, total: condicionais.length, condicionais, daBase: daBase ? new Date(daBase).toISOString() : null });
 });

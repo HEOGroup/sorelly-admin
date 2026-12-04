@@ -943,7 +943,8 @@ function AppRepresentante(p){
     if(!codDm || pecasCarga.est==="carregando") return;   // clique duplicado não dispara outra consulta
     if(pecasCarga.dados && pecasCarga.cod===codDm){ setTela("confdev"); return; }   // já carregadas: reaproveita
     var cod = codDm; setPecasCarga({cod:cod, est:"carregando", dados:null, msg:""});
-    chamar("GET", "/representante/condicionais?cod="+encodeURIComponent(cod)).then(function(r){ setPecasCarga({cod:cod, est:"ok", dados:r.condicionais || [], msg:""}); setTela("confdev"); })
+    chamar("GET", "/representante/condicionais?cod="+encodeURIComponent(cod)).then(function(r){ setPecasCarga({cod:cod, est:"ok", dados:r.condicionais || [], msg:""}); setTela("confdev");
+      if(r && r.daBase) d({type:"AVISO", txt:"A DevMaster não respondeu: peças da cópia das "+new Date(r.daBase).toTimeString().slice(0,5)+". Confira antes de finalizar.", tom:"atencao"}); })   // 04/12/2026: base própria das condicionais
       .catch(function(x){ setPecasCarga({cod:cod, est:"erro", dados:null, msg:(x && x.message) || "Não consegui buscar as peças na DevMaster."}); });
   };
   var carregandoPecas = pecasCarga.est==="carregando" && pecasCarga.cod===codDm;

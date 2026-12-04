@@ -3,6 +3,10 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.406", data:"2026-12-04", titulo:"Base própria das condicionais, sincronizada com a DevMaster", itens:[
+  {tipo:"novo", area:"Servidor › Condicionais", txt:"A pedido do Marcus, o admin guarda uma cópia de todas as condicionais abertas e das peças delas (sorelly.dm_cond, dm_cond_item, dm_produto). Sincroniza a cada 2 minutos das 07h às 20h, de segunda a sábado, buscando só o que mudou, e confere tudo às 04h. Estado em /api/automatico/condicionais?situacao=1."},
+  {tipo:"melhoria", area:"App da representante › Acerto, brindes e peças que voltaram", txt:"As peças das condicionais vêm da cópia quando a condicional não mudou na DevMaster (o cabeçalho continua sendo conferido ao vivo); a tela abre mais rápido e consulta menos a DevMaster. Se a DevMaster não responder, usa a cópia e avisa o horário dela."},
+ ]},
  {v:"0.21.405", data:"2026-12-04", titulo:"Acerto não leva mais dados de uma revendedora para outra", itens:[
   {tipo:"correção", area:"App da representante › Acerto", txt:"Quem deixava um acerto aberto sem finalizar e abria outra revendedora levava junto o acerto anterior (condicionais marcadas, peças bipadas e peças de fora): o acerto do Jaderson abriu com as 87 peças da Aline (Francieli). Agora cada acerto tem dono (código da revendedora): ao trocar de revendedora o formulário começa limpo, o rascunho de uma não é gravado na outra e um rascunho de outra revendedora não é recuperado. Acerto que já estava misturado é limpo com aviso. O acerto deixado aberto continua guardado no rascunho da própria revendedora."},
  ]},
