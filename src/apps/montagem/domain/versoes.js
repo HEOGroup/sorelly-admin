@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.403", data:"2026-12-04", titulo:"Aviso claro quando a listagem do dia está cheia", itens:[
+  {tipo:"melhoria", area:"App da representante › Revendedora e Listagens", txt:"Com a listagem do dia em 15/15, o aviso dizia \"escolha outra listagem\", mas a representante só tem uma por dia (a Dayanne não conseguia iniciar o acerto de uma revendedora fora da listagem). Agora diz o que fazer: tirar da listagem quem não será atendida nesse dia ou agendar para outro dia. O limite de 15 continua o mesmo; o aviso da Diretoria e da Montagem não mudou."},
+ ]},
  {v:"0.21.402", data:"2026-12-04", titulo:"Revendedoras: filtro por data do acerto e por cidade/bairro", itens:[
   {tipo:"melhoria", area:"App da representante › Revendedoras", txt:"No botão de filtros entraram o período do acerto previsto (atalhos Hoje, Próximos 7 dias e Este mês, ou de/até) e a região (cidade e bairro da DevMaster, com quantas revendedoras há em cada um). O contador mostra quantas sobraram e o botão Limpar filtros volta a lista inteira. A busca também acha pelo bairro."},
  ]},
