@@ -103,7 +103,7 @@ export async function gravarPagRep(chaves, eu) {
     if (v === null) {   // apagar: só pedido dela que o Financeiro ainda não resolveu
       if (existe === undefined || existe === null) continue;
       if (!ehDela(k, existe, kits)) { nega(k); continue; }
-      const temComp = k.startsWith("dp_") ? !!existe.comprovante : (existe.linhas || []).some(comComp);
+      const temComp = k.startsWith("dp_") ? !!(existe.comprovante && existe.comprovante.nome) : (existe.linhas || []).some(comComp);   // 04/12/2026: {nome:""} = comprovante removido, não conta
       if (temComp) { nega(k); avisos.push("Esse pagamento já tem comprovante. Ele não pode mais ser apagado; fale com o Financeiro."); continue; }
       gravar[k] = null; if (k.startsWith("dp_") && existe.status !== "fila") desfazer.push(existe.id); continue;
     }

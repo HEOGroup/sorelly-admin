@@ -1555,7 +1555,7 @@ function reducer(s, a){
       if(a.op==="pedir"){ if(!a.kitId || !a.pid || !(a.valor>0)) return s;
         if(pidEmOutroKit(s, a.pid, a.kitId)) return com(s, {}, "Esse pagamento ficou com o código de outro acerto e não foi enviado. Exclua e lance de novo.", "atencao");   // 02/12/2026: nunca junta pagamento de dois acertos
         // trava de repetição (Marcus, 30/11/2026: a mesma revendedora apareceu 3 vezes no Direcionar, 3 pedidos de R$ 928,20 para um acerto de R$ 928,20): o que já foi pedido neste acerto, mais este pedido, não passa do "A pagar". Pedido repetido não entra de novo; pagar em duas partes continua valendo. Cancelado não conta.
-        var apPed = a.ctx && a.ctx.aPagar>0 ? a.ctx.aPagar : 0;
+        var apPed = a.ctx && a.ctx.aPagar>0 ? a.ctx.aPagar + (Number(a.ctx.dividaAnt)||0) : 0;   // 04/12/2026: com a dívida anterior em aberto o teto é acerto + dívida (o pedido leva a parte da dívida em "divida")
         if(apPed && !((s.dp && s.dp.pix) || []).some(function(x){ return x.pid===a.pid; })){
           var jaPed = ((s.dp && s.dp.pix) || []).filter(function(x){ return x.origem==="rep" && x.kitId===a.kitId && x.status!=="cancelado"; }).reduce(function(t, x){ return t+(Number(x.valor)||0); }, 0);
           if(jaPed + a.valor > apPed + 0.009) return com(s, {}, jaPed>0.009 ? "Esse acerto já tem pedido de pagamento. Nada foi enviado de novo." : "O valor passa do total a pagar do acerto. Nada foi enviado ao financeiro.", "atencao"); }

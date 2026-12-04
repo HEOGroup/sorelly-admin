@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.409", data:"2026-12-04", titulo:"Pix do acerto com dívida anterior e comprovante removido", itens:[
+  {tipo:"correção", area:"App da representante › Acerto › Pagamentos", txt:"Com dívida anterior lançada, o Pix podia ir só até o total do acerto, sem a dívida: não dava para pagar tudo num pagamento só. Agora o limite é o acerto mais a dívida em aberto."},
+  {tipo:"correção", area:"App da representante › Acerto › Pagamentos", txt:"Tirar o comprovante de um pagamento deixava uma marca de comprovante vazio no pedido ao financeiro. Excluir o lançamento depois não tirava o pedido, e ele continuava descontando do que falta pagar."}]},
  {v:"0.21.408", data:"2026-12-04", titulo:"Listagem enviada pela representante sai de \"aguardando confirmação\"", itens:[
   {tipo:"correção", area:"App da representante › Listagens", txt:"A listagem enviada ficava para sempre em \"Enviada · aguardando confirmação do sistema…\", mesmo já gravada no banco. A confirmação conferia todas as gravações da tela, e a de comissões era recusada pelo servidor. Agora confere só a listagem e os kits."},
   {tipo:"correção", area:"Servidor › Comissões", txt:"A conta da representante não recebe mais recusa ao gravar comissões: o servidor aceita e ignora, como nos kits novos. O km do período e o aviso da gasolina dela continuam subindo pelo caminho próprio do app."}]},
