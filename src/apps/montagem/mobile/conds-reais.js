@@ -8,7 +8,9 @@ import { e, useEffect, useState } from "@/shared/react";
 function useCondsReais(s, d, k){
   var perfil = (s.perfisRev||{})[k.rev] || {};
   var cpf = String(perfil.cpf||"").replace(/\D/g,""), cod = String(k.codRev||"").replace(/\D/g,"");
-  var chave = cod ? "cod="+cod : cpf.length===11 ? "cpf="+cpf : "";
+  // 03/12/2026 (kit novo "zerado"): kit novo sem código nem CPF é achado pelo cadastro dele no setor Kits novos (o servidor lê o código da DevMaster gravado lá)
+  var nova = String(k.origemNova||"").replace(/[^A-Za-z0-9_-]/g,"");
+  var chave = cod ? "cod="+cod : cpf.length===11 ? "cpf="+cpf : nova ? "nova="+nova : "";
   var bs = useState({est:"", aviso:""}), busca = bs[0], setBusca = bs[1];
   useEffect(function(){
     if(!chave){ setBusca({est:"semcpf", aviso:""}); return; }

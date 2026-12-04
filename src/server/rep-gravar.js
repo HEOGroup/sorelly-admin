@@ -6,7 +6,7 @@
 import { emTransacao, gravarItens, lerPrefixosCli, versaoItens } from "./estado-itens.js";
 import { nomeDaRep } from "./rep-filtro.js";
 import { conferirSemDerrubar } from "./acerto-conferir.js";
-import { gravarModulo, lerModulo } from "./app-rep/base.js";
+import { pool } from "./db.js";
 import { LAPIDE, STATUS_TIRAR, idDaChave, prefixo, vivo } from "../apps/montagem/domain/app-rep.js";
 
 const PREFIXOS = { rpo: ["l", "k", "ke", "en", "pr", "pd"], rpf: ["a", "ar", "km", "gv"] };
@@ -19,12 +19,39 @@ const CAMPOS_EQUIPE = ["id", "lid", "rev", "rep", "repCod", "origem", "valor", "
 const obj = (v) => v && typeof v === "object" && !Array.isArray(v);
 
 // créditos da Garantia usados no acerto: marca "Usado no acerto" (mesma regra do app da loja, app-rep/consignado.js)
-async function usarCreditos(ids, acertoId, kitId) {
+// 03/12/2026 (crédito não aparecia no acerto da representante): a tela manda os ids que vieram de /api/representante/creditos e o valor que o acerto usou (garantiaUsada).
+// Mesma regra do setor Garantia (domain/garantias-rev.js, credito_usar, 30/11/2026): consome só o valor usado, do crédito mais antigo para o mais novo; a sobra volta como crédito novo.
+// Sem valor usado (registro antigo), todos os ids ficam usados. O mesmo kit nunca consome duas vezes. Lê e grava o gr travado (for update), para não perder crédito lançado ao mesmo tempo.
+const quando = (em) => { const t = typeof em === "number" ? em : Date.parse(em || ""); return Number.isFinite(t) ? t : 0; };
+export function consumirCreditos(creditos, ids, valorUsado, marca, seq0) {
+  const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+  if (marca.kitId && creditos.some((c) => c && c.usado && c.usado.kitId === marca.kitId)) return null;   // este acerto já consumiu
+  let falta = valorUsado == null || !Number.isFinite(Number(valorUsado)) ? null : Math.max(0, r2(valorUsado)), seq = seq0;
+  const alvo = creditos.filter((c) => c && ids.includes(String(c.id)) && !c.usado).sort((a, b) => quando(a.em) - quando(b.em));
+  const troca = new Map(), extras = [];
+  alvo.forEach((c) => {
+    if (falta === null) { troca.set(String(c.id), Object.assign({}, c, { usado: Object.assign({}, marca) })); return; }
+    if (falta <= 0.004) return;
+    const tira = Math.min(r2(c.valor), falta), resto = r2(r2(c.valor) - tira); falta = r2(falta - tira);
+    if (resto > 0.004) extras.push({ id: "CG" + (++seq), em: c.em, revendedora: c.revendedora, cod: c.cod || "", valor: resto, obs: ("Saldo do crédito " + c.id + (c.obs ? " · " + c.obs : "")).slice(0, 300), por: c.por, origem: c.origem, usado: null });
+    troca.set(String(c.id), Object.assign({}, c, { valor: tira, usado: Object.assign({}, marca, { valor: tira }) }));
+  });
+  if (!troca.size) return null;
+  return { creditos: creditos.map((c) => (c && troca.get(String(c.id))) || c).concat(extras), seq };
+}
+async function usarCreditos(ids, acertoId, kitId, valorUsado) {
   if (!ids.length) return;
-  const gr = await lerModulo("gr"), creditos = Array.isArray(gr.creditos) ? gr.creditos : [];
-  let mudou = false;
-  const novos = creditos.map((c) => { if (!ids.includes(String(c.id)) || c.usado) return c; mudou = true; return Object.assign({}, c, { usado: { em: Date.now(), kitId: kitId || null, acertoId, por: "Acerto (representante)" } }); });
-  if (mudou) await gravarModulo("gr", { creditos: novos });
+  const cli = await pool().connect();
+  try {
+    await cli.query("begin");
+    const r = await cli.query("select conteudo->'creditos' as creditos, conteudo->'seq' as seq from sorelly.estado_modulo where modulo = 'gr' for update");
+    const lista = r.rows[0] && Array.isArray(r.rows[0].creditos) ? r.rows[0].creditos : [];
+    const res = consumirCreditos(lista, ids, valorUsado, { em: Date.now(), kitId: kitId || null, acertoId, por: "Acerto (representante)" }, Number(r.rows[0] && r.rows[0].seq) || 0);
+    if (!res) { await cli.query("rollback"); return; }
+    await cli.query(`update sorelly.estado_modulo set conteudo = conteudo || jsonb_build_object('creditos', $1::jsonb, 'seq', $2::int), versao = versao + 1, atualizado_por = 'app-rep', atualizado_em = now() where modulo = 'gr'`,
+      [JSON.stringify(res.creditos), res.seq]);
+    await cli.query("commit");
+  } catch (e) { await cli.query("rollback").catch(() => {}); throw e; } finally { cli.release(); }
 }
 
 // {versao, aceitas:[chaves], devolver:{chave: valor que vale no servidor}, avisos:[frases]}
@@ -96,7 +123,7 @@ export async function gravarItensRep(modulo, chaves, eu) {
         // 28/11/2026 (Marcus): antes de gravar, o servidor refaz a conta do acerto com as regras oficiais e carimba o resultado (conferenciaServidor). Divergência não recusa o acerto: fica marcada para a auditoria (GET /api/consignado/ingest/conferencia).
         const confSrv = conferirSemDerrubar(v);
         gravar[k] = Object.assign({}, v, { repCod: dono(existe), rep: nome, origem: "app", recebimento: existe ? existe.recebimento || null : null, fin: existe ? existe.fin : undefined, recebidoEm: (existe && existe.recebidoEm) || new Date().toISOString() }, confSrv ? { conferenciaServidor: confSrv } : {});
-        if (!existe && Array.isArray(v.creditosGarantiaUsados) && v.creditosGarantiaUsados.length) creditos.push({ ids: v.creditosGarantiaUsados.map(String), acertoId: id, kitId: v.kitId || null });
+        if (!existe && Array.isArray(v.creditosGarantiaUsados) && v.creditosGarantiaUsados.length) creditos.push({ ids: v.creditosGarantiaUsados.map(String), acertoId: id, kitId: v.kitId || null, valorUsado: v.garantiaUsada });
       } else if (p === "ar") {
         if (!minha(vale("a_" + id))) { nega(k); continue; }
         const ax = at["ax_" + id];
@@ -116,7 +143,7 @@ export async function gravarItensRep(modulo, chaves, eu) {
     Object.keys(gravar).forEach((k) => { if (JSON.stringify(gravar[k]) !== JSON.stringify(chaves[k])) devolver[k] = gravar[k]; });
     return { versao, aceitas: Object.keys(gravar), devolver, avisos };
   });
-  for (const c of creditos) await usarCreditos(c.ids, c.acertoId, c.kitId).catch((e) => console.error("[rep-gravar] créditos de garantia", e));
+  for (const c of creditos) await usarCreditos(c.ids, c.acertoId, c.kitId, c.valorUsado).catch((e) => console.error("[rep-gravar] créditos de garantia", e));
   if (r.versao == null) r.versao = await versaoItens(modulo);
   if (fora.length) r.ignoradas = fora.length;
   return r;

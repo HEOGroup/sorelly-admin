@@ -120,6 +120,25 @@ Pedidos do Marcus em sequência, vistos na 3000 antes de publicar.
 - Configurações: Formulário do app em tabela compacta (Ordem, Nome, Tipo, Resposta no app, Fotos, No app, Ações) com o botão novo "Visualização no app"; Importar com a mesma barra e blocos azuis. Regras do formulário, versão e importação não mudaram. No celular as tabelas viram cartões e os campos têm letra de 16 px (sem zoom).
 - As peças de `visual.js` (botões, campos, blocos, rótulos de estado) ficaram retas, azuis e de 22 px; rótulo de estado é só a cor da letra (sem pílula). Dourado só em Novo bloco e Importar.
 
+## 03/12/2026 — Marketing do app no admin novo: Mural de criativos, Mural de novidades e Notificações do app (0.21.396)
+- Pedido do Marketing pelo Leonardo: trazer do admin antigo o Mural de criativos, o Mural de novidades e as Notificações (programar push para as revendedoras), no layout do admin novo. A equipe passa a usar só o admin novo.
+- Como ficou: o app das revendedoras continua lendo do backend do admin antigo (api.sorellyjoias.com.br/admin), que segue no ar fazendo o trabalho pesado (imagens no S3/CDN, agendamentos no EventBridge, envio pela fila do app). As telas novas falam com ele pela ponte `/api/app-marketing` (`src/server/admin-antigo-api.js`), com a conta técnica `painel-novo@users.local` (setor marketing). Só os caminhos dessas 3 telas passam; acesso no admin novo = setor Marketing e Diretoria (módulo mk).
+- Imagens: o navegador envia direto ao S3 do app (bucket cdn-894792045056); a regra de CORS do bucket ganhou sorelly-admin.vercel.app e localhost:3000 (a de admin.sorellyjoias.com.br continua).
+- Telas em `pages/app-marketing/` (Marketing › Mural de criativos, Mural de novidades, Notificações do app). O nome Notificações do app separa do sino de avisos do sistema.
+
+## 03/12/2026 — Kit novo da representante sem prazo encerrado (0.21.395)
+- Leonardo: "retira isso de prazo encerrado". O kit novo agendado pela representante (Kits novos › Agendar e Listagens › Adicionar) não tem mais o prazo de 2 dias úteis; só precisa de listagem aberta com vaga. Fora do prazo, o kit entra marcado como atrasado. Acerto e reposição seguem com o prazo; o lado da Michele (Kits novos › Colocar na listagem com autorização fora do prazo) não mudou. Muda a regra unificada da 0.21.381 só para o kit novo.
+
+## 03/12/2026 — App da representante: 7 pontos das representantes (0.21.393)
+Leonardo trouxe a pesquisa com as representantes e pediu "arruma tudo".
+- Crédito de troca: o acerto da representante busca os créditos de Garantia › Créditos no servidor (`/api/representante/creditos`); ao enviar o acerto, o servidor baixa o crédito usado, do mais antigo para o mais novo, e o que sobra vira crédito novo com o saldo. Crédito lançado à mão no acerto continua só no acerto.
+- Kit novo: a entrega acha as peças pelo código da DevMaster gravado no cadastro do kit em Kits novos (o kit novo nascia sem esse código e chegava zerado). Kit novo que a equipe põe na listagem da representante passa a aparecer para ela.
+- Bipagem: antes de contratar leitor pago, medir. O app registra tempo até ler cada peça, quadros tentados, peça digitada, tempo para abrir a câmera e modelo do aparelho (módulo `bipm`, sem tabela nova), em lotes.
+- Pix acima do total: já resolvido na 0.21.386.
+- Brindes BB × Normal: a conta foi corrigida na 0.21.388; agora o Consolidado também mostra a parte do BB coberta pelo Normal.
+- Maleta não bipada: continua cobrada inteira (regra de 28/11); a tela mostra separado (coluna Materiais e aviso na confirmação).
+- Listagem: Excluir em cada revendedora e Mudar horário da retirada; a exclusão só oferece kit que o servidor aceita tirar (antes "voltava" sozinho).
+
 ## 03/12/2026 — Listagens: acabamento da fila, resumo do dia e filtro por representante (0.21.391)
 Pedidos do Marcus em sequência, vistos na porta 3000 antes de publicar.
 - Cada listagem é um bloco fechado por linha branca fina; título em células (representante, data, horário, kits) só no canto esquerdo, com a borda da célula do nome alinhada à divisão da coluna Horário; cabeçalho das colunas repetido dentro de cada bloco; todas as listagens sempre abertas; rolagem para no começo de cada listagem; fonte e linhas 15% menores.

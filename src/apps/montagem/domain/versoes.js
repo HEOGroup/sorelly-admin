@@ -3,6 +3,39 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.399", data:"2026-12-04", titulo:"Montar kit no celular: ordem de separação inteligente", itens:[
+  {tipo:"novo", area:"Representantes › Kits › Listagens › Ver como montadora", txt:"A montadora abre o kit e vê a ordem de separação por categoria: faixa de peças pela tabela do valor aprovado, metais, tamanhos e modelos prioritários (só de venda comprovada na DevMaster), preferências e fotos da revendedora em duas colunas. Quantidade colocada começa em zero; abaixo do mínimo abre a exceção. Visual igual ao da tela inicial da Pamela, topo compacto."},
+  {tipo:"novo", area:"Montagem › Observações", txt:"As observações que a revendedora escreve no app são organizadas por categoria (sem IA, só regras), com o texto original sempre à mão."},
+ ]},
+ {v:"0.21.398", data:"2026-12-03", titulo:"Kit novo: Agendar só marca o dia da entrega", itens:[
+  {tipo:"correção", area:"App da representante › Kits novos e Listagens", txt:"O kit novo já chega à representante montado pelo setor de Kits novos; ao agendar, ele entrava na listagem e a Montagem montava outro. Agora o Agendar só marca o dia da entrega (hoje ou até 60 dias), que aparece no quadro da Michele, e o kit não entra na listagem. Dá para marcar a entrega de hoje mesmo sem listagem, com listagem cheia ou depois do prazo, e trocar o dia depois."},
+ ]},
+ {v:"0.21.397", data:"2026-12-03", titulo:"Kit novo: toques repetidos no Agendar não criam o kit de novo", itens:[
+  {tipo:"correção", area:"App da representante › Kits novos", txt:"Tocar várias vezes em Agendar criava o mesmo kit novo várias vezes na listagem (Jaqueline, da Jessica Castro, entrou 5 vezes). Agora o servidor nunca cria o mesmo kit novo duas vezes, e a tela ignora os toques enquanto o primeiro envio não termina."},
+ ]},
+ {v:"0.21.396", data:"2026-12-03", titulo:"Marketing: Mural de criativos, Mural de novidades e Notificações do app", itens:[
+  {tipo:"novo", area:"Marketing › Mural de criativos", txt:"Os grupos de artes que as revendedoras veem no app (Artes e criativos): criar grupo com nome, tags e capa, enviar imagens (até 20 por vez, 10 MB cada) ou colar o link, escolher a capa, renomear, remover e excluir o grupo. Mesmos dados do admin antigo."},
+  {tipo:"novo", area:"Marketing › Mural de novidades", txt:"Comunicados, lançamentos e funcionalidades do app (Novidades): rascunho, publicar, arquivar e excluir; capa, texto com negrito, listas e links, botão que abre uma tela do app ou um link, data para publicar e para expirar."},
+  {tipo:"novo", area:"Marketing › Notificações do app", txt:"Notificação no celular das revendedoras: enviar agora ou agendar (uma vez ou repetindo por dia, semana, mês ou dias da semana), para todas ou para revendedoras escolhidas. Histórico com a entrega, reenviar falhas, cancelar; agendamentos com editar, cancelar e excluir."},
+  {tipo:"melhoria", area:"Tecnologia", txt:"Ponte com o backend do admin antigo (/api/app-marketing), que continua sendo o que o app lê: as telas novas gravam nos mesmos dados, sem mudar o app."},
+ ]},
+ {v:"0.21.395", data:"2026-12-03", titulo:"Kit novo da representante sem prazo encerrado", itens:[
+  {tipo:"melhoria", area:"App da representante › Kits novos e Listagens", txt:"A representante agenda o kit novo em qualquer listagem aberta com vaga, mesmo depois do prazo de 2 dias úteis: saiu o aviso \"Prazo encerrado... Só a Deysiane libera\" e o botão não fica mais travado. Em Listagens › Adicionar, as revendedoras novas continuam aparecendo depois do prazo. Acerto e reposição seguem com o prazo."},
+ ]},
+ {v:"0.21.394", data:"2026-12-03", titulo:"Kit novo agendado pela representante: nome da listagem e só listagens de hoje em diante", itens:[
+  {tipo:"correção", area:"App da representante › Kits novos", txt:"O kit novo que entra na listagem leva o nome da representante igual ao da listagem (ex.: \"Anne Asley\", não só \"Anne\" do quadro). No Agendar aparecem só as listagens de hoje em diante (as antigas que ficaram sem fechar apareciam, todas com prazo encerrado)."},
+ ]},
+ {v:"0.21.393", data:"2026-12-03", titulo:"App da representante: crédito de garantia no acerto, peças do kit novo, medição da bipagem, maleta, brindes e listagem", itens:[
+  {tipo:"correção", area:"App da representante › Acerto", txt:"O crédito de troca lançado em Garantia › Créditos não aparecia no acerto da representante (a conta dela não abre o setor Garantia). Agora o acerto busca os créditos da revendedora no servidor, mostra e desconta; ao enviar o acerto, o servidor baixa o crédito usado (o que sobrar vira um crédito novo com o saldo)."},
+  {tipo:"correção", area:"App da representante › Kits novos › Entrega", txt:"O kit novo chegava sem peças na entrega porque não tinha o código da revendedora na DevMaster. Agora a entrega usa o código gravado no cadastro do kit em Kits novos. Kit novo que a equipe põe numa listagem da representante também passa a aparecer para ela."},
+  {tipo:"novo", area:"App da representante › Bipagem", txt:"Registro da bipagem para decidir sobre leitor pago: tempo até ler cada peça, quadros tentados, quantas vezes a peça foi digitada, tempo para abrir a câmera e modelo do aparelho. Enviado em lotes, sem atrasar a tela."},
+  {tipo:"melhoria", area:"App da representante › Devolução e Acerto", txt:"Maleta ou material não bipado agora aparece separado (coluna Materiais e aviso na confirmação): fica claro que ele é cobrado inteiro no acerto e que dá para bipar antes de concluir."},
+  {tipo:"correção", area:"Representantes › Consolidado › Brindes", txt:"O saldo de brindes mostrava diferença entre BB e Normal (ex.: R$ 8 × R$ 4). Agora mostra a parte do BB coberta pelo crédito Normal, igual à conta do acerto."},
+  {tipo:"melhoria", area:"App da representante › Listagens", txt:"Botão Excluir em cada revendedora e opção Mudar horário da retirada na listagem. A exclusão só oferece os kits que podem sair; os outros dizem o motivo e com quem falar."},
+ ]},
+ {v:"0.21.392", data:"2026-12-03", titulo:"Kits novos chegam ao app da representante no Admin", itens:[
+  {tipo:"correção", area:"App da representante › Kits novos", txt:"Os kits novos que a Michele direciona iam só para o app antigo das lojas; a conta da representante no Admin nunca recebia esses dados e a tela Kits novos ficava vazia. Agora cada representante recebe só os kits novos dela (pelo código do Agendamento), e Agendar e Recusar (também pela porta das Listagens) gravam pelo servidor, com a mesma regra do app antigo: agendou entra na listagem escolhida; recusou volta para a Michele e conta para o bloqueio."},
+ ]},
  {v:"0.21.391", data:"2026-12-03", titulo:"Listagens: fila no padrão azul, resumo do dia, ficha compacta e condicionais por tipo", itens:[
   {tipo:"melhoria", area:"Representantes › Kits › Listagens", txt:"Cada listagem é um bloco fechado por linha branca fina, com título em células (representante, data, horário, kits) e cabeçalho das colunas dentro do bloco. Todas as listagens ficam abertas, a rolagem para no começo de cada uma, fonte e linhas 15% menores. Colunas por etapa (Condicionais, Montagem, Bipagem, Retirada) com Feito, botão da vez ou Pendente; linha verde quando a bipagem está feita. Filtro por representante ao lado do Dia. Na virada do dia, linha roxa com o resumo (listagens, atendimentos, representantes). Horário do atendimento mostrado em :00 ou :30."},
   {tipo:"melhoria", area:"Representantes › Kits › Listagens › Ficha", txt:"Ficha compacta e mais estreita, títulos REVENDEDORA, VENDAS E KIT, CONDICIONAIS e LINHA DO TEMPO; linha do tempo em tabela (etapa, status, data e horário). Venda do aplicativo lida do app da revendedora; abaixo de R$ 500 aparece como Não considerada."},

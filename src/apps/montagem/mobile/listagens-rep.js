@@ -5,11 +5,13 @@
 // Regras (prazo, uma listagem por dia, uma revendedora por dia, avisos): domain/listagem-regras.js e state/reducer.js (CRIAR_LISTAGEM, ADD_KIT, REMOVER_KIT).
 // A barra preta de cima, com a seta ‹, fica em mobile/representante.js; o estado `sub` ({t, v, mes, dia}) vem de lá para a seta voltar uma tela por vez.
 import { ETAPA } from "@/apps/montagem/components/fila";
-import { NovaListagemRep } from "@/apps/montagem/mobile/nova-listagem-rep";
+import { HORARIOS, NovaListagemRep } from "@/apps/montagem/mobile/nova-listagem-rep";
+import { STATUS_TIRAR } from "@/apps/montagem/domain/app-rep";
+import { repCodDaConta } from "@/apps/montagem/lib/api";
 import { MOTIVOS_EXCLUSAO, NOMES_DIA, NOMES_MES, QUEM_DESMARCOU, acaoDoKitExcluido, dataDe, ddmm, isoDeData, passouPrazo, prazoDaListagem, tituloDoDia } from "@/apps/montagem/domain/listagem-regras";
 import { capacidadeListagem } from "@/apps/montagem/domain/regras";
-import { NOME_TIPO, TIPOS_CARTEIRA, validarInclusao } from "@/apps/montagem/domain/listagem-inclusao";
-import { mensagemApresentacao } from "@/apps/montagem/components/kits-novos-rep";
+import { NOME_TIPO, TIPOS_CARTEIRA } from "@/apps/montagem/domain/listagem-inclusao";
+import { mensagemApresentacao, responderNova } from "@/apps/montagem/components/kits-novos-rep";
 import { codigoRetirada } from "@/apps/montagem/components/dialogos";
 import { MONO } from "@/apps/montagem/ui/input";
 import { isoDia } from "@/apps/montagem/lib/format";
@@ -137,7 +139,9 @@ function BlocoRev(p){
   return e("div",{className:"border-t border-[#DCC99A] first:border-t-0"},
     e("div",{className:"flex items-center justify-between gap-2 bg-[#F0E7D0] px-3 py-1.5"},
       e("button",{type:"button", onClick:function(){ if(p.abrirRev) p.abrirRev(k); }, className:"min-w-0 flex-1 text-left text-[13px] font-semibold text-[#5B4410]"}, k.rev),
-      e(Situacao,{status:k.status})),
+      e(Situacao,{status:k.status}),
+      // 03/12/2026 (3 de 5 representantes não achavam como excluir): botão em cada revendedora, abre a exclusão já com ela escolhida
+      p.excluir && k.status!=="retirado" && e("button",{type:"button", onClick:function(){ p.excluir(k.id); }, "aria-label":"Excluir "+k.rev+" da listagem", className:"h-6 shrink-0 rounded-md border border-[#DC2626]/60 bg-white px-2 text-[11px] font-semibold text-[#B91C1C]"}, "Excluir")),
     e("div",{className:"grid gap-px bg-[#E4D3A3]", style:{gridTemplateColumns:"repeat("+cels.length+",minmax(0,1fr))"}}, cels),
     e(VendaInformadaRep,{key:k.id+":"+(k.vendaRep ? k.vendaRep.em : ""), k:k, d:p.d, rep:p.rep, app:appDoKit}),
     !ed && k.obsMontagem && e("p",{className:"border-t border-[#E4D3A3] bg-white px-3 py-1.5 text-[12px] text-[#111827]"}, e("b",{className:"text-[#957321]"}, "Observações: "), k.obsMontagem),
@@ -152,11 +156,15 @@ function TelaDia(p){
   var sem = dia.ls.length===0, podeCriar = sem && p.iso>=hojeIso && !passouPrazo({data:p.iso}, Date.now(), s.cfg), enviada = !!(l0 && l0.enviadaEm);
   var gs = useState(l0 ? (l0.obsGeral||"") : ""), geral = gs[0], setGeral = gs[1];
   var tabela = dia.kits.length===0 ? (sem ? null : e("p",{className:"px-3 py-2 text-[13px] font-semibold text-[#4B5563]"}, "Nenhuma revendedora na listagem ainda."))
-    : dia.kits.map(function(k){ return e(BlocoRev,{key:k.id, k:k, s:s, d:p.d, rep:p.rep, carteira:p.carteira, enviada:enviada, abrirRev:p.abrirRev}); });
+    : dia.kits.map(function(k){ return e(BlocoRev,{key:k.id, k:k, s:s, d:p.d, rep:p.rep, carteira:p.carteira, enviada:enviada, abrirRev:p.abrirRev, excluir:function(id){ p.irExcluir(p.iso, id); }}); });
   var acoes = [["", "Ações da listagem…"]];
   if(!sem && !dia.fechou && !dia.cheia) acoes.push(["add","Adicionar da minha carteira"]);
   if(dia.kits.length>0) acoes.push(["excluir","Excluir uma revendedora…"]);
-  var aviso = dia.fechou && !sem ? "Prazo encerrado: só a Deysiane inclui mais revendedoras." : dia.cheia ? "Listagem cheia ("+dia.vagas.replace("/"," de ")+"). Crie outra listagem em outro dia." : "";
+  // 03/12/2026 (3 de 5 representantes não conseguiam mudar o horário da retirada): o horário muda aqui enquanto nenhum kit do dia foi retirado
+  var podeHora = !!l0 && !l0.fechada && !dia.kits.some(function(k){ return k.status==="retirado"; });
+  if(podeHora) acoes.push(["hora","Mudar horário da retirada…"]);
+  var hs = useState(null), hora = hs[0], setHora = hs[1];
+  var aviso = dia.fechou && !sem ? "Prazo encerrado para acerto e reposição: só a Deysiane inclui. Kit novo ainda pode entrar." : dia.cheia ? "Listagem cheia ("+dia.vagas.replace("/"," de ")+"). Crie outra listagem em outro dia." : "";
   var temBipado = dia.kits.some(function(k){ return k.status==="bipado"; });
   return e("div",{className:"flex flex-col gap-2"},
     e("div",{className:"flex flex-col border border-[#BFA064] bg-white"},
@@ -172,15 +180,27 @@ function TelaDia(p){
     !sem && l0 && enviada && e(ConfirmaEnvio,{s:s, d:p.d, l:l0}),
     temBipado && l0 && e("div",{className:CARD+" flex items-center justify-between gap-2 px-3 py-2"}, e("span",{className:"text-[13px] font-semibold text-[#111827]"}, "Código de retirada"), e("b",{className:MONO+" text-[20px] tracking-[.3em] text-[#957321]"}, codigoRetirada(l0))),
     aviso && e("p",{className:"border border-[#E4D3A3] bg-[#F3EAD3] px-3 py-2 text-[12px] font-semibold text-[#5B4410]"}, aviso),
-    acoes.length>1 && e("select",{value:"", "aria-label":"Ações da listagem", onChange:function(ev){ var v = ev.target.value; if(v==="add") p.irAdicionar(dia.ls[0].id); else if(v==="excluir") p.irExcluir(p.iso); }, className:CAMPO}, acoes.map(function(o){ return e("option",{key:o[0], value:o[0]}, o[1]); })),
+    hora && podeHora && e("div",{className:CARD+" flex flex-col gap-2 p-2.5"},
+      e("div",{className:"grid grid-cols-2 gap-2"},
+        e("label",{className:ROTULO}, "Horário da retirada", e("select",{value:hora.h1, onChange:function(ev){ setHora({h1:ev.target.value, h2:hora.h2===ev.target.value ? "" : hora.h2}); }, className:CAMPO}, HORARIOS.map(function(h){ return e("option",{key:h, value:h}, h); }))),
+        e("label",{className:ROTULO}, "Segundo horário", e("select",{value:hora.h2, onChange:function(ev){ setHora({h1:hora.h1, h2:ev.target.value}); }, className:CAMPO}, [e("option",{key:"n", value:""}, "Sem segundo")].concat(HORARIOS.filter(function(h){ return h!==hora.h1; }).map(function(h){ return e("option",{key:h, value:h}, h); }))))),
+      e("div",{className:"grid grid-cols-2 gap-2"},
+        e("button",{type:"button", onClick:function(){ setHora(null); }, className:BT_BRANCO}, "Cancelar"),
+        e("button",{type:"button", onClick:function(){ p.d({type:"LISTAGEM_HORARIO", lid:l0.id, horario:hora.h1, horario2:hora.h2, por:p.rep}); setHora(null); }, className:BT_OURO}, "Salvar horário"))),
+    acoes.length>1 && e("select",{value:"", "aria-label":"Ações da listagem", onChange:function(ev){ var v = ev.target.value; if(v==="add") p.irAdicionar(dia.ls[0].id); else if(v==="excluir") p.irExcluir(p.iso); else if(v==="hora") setHora({h1:l0.horario||"10:00", h2:l0.horario2||""}); }, className:CAMPO}, acoes.map(function(o){ return e("option",{key:o[0], value:o[0]}, o[1]); })),
     podeCriar && e("button",{type:"button", onClick:function(){ p.irNova(p.iso); }, className:BT_OURO}, "Criar listagem neste dia"));
 }
 
 function TelaExcluir(p){
-  var s = p.s, dia = doDia(s, p.minhas, p.iso), cand = dia.kits.filter(function(k){ return k.status!=="retirado"; });
-  var st = useState({id:cand[0] ? cand[0].id : "", quem:"revendedora", motivo:MOTIVOS_EXCLUSAO[0]}), f = st[0], set = function(k,v){ var o = Object.assign({}, f); o[k] = v; st[1](o); };
+  // 03/12/2026: o servidor só aceita tirar kit da representante que ainda não entrou na montagem (STATUS_TIRAR, src/server/rep-gravar.js). Antes a tela oferecia todos,
+  // o kit saía e voltava sozinho. Agora só aparecem os que dá para tirar; os outros ficam listados com o aviso de falar com a Deysiane.
+  var conta = !!repCodDaConta(), tiravel = function(k){ return !!STATUS_TIRAR[k.status] && (!conta || k.origem==="app"); };
+  var s = p.s, dia = doDia(s, p.minhas, p.iso), cand = dia.kits.filter(tiravel), presos = dia.kits.filter(function(k){ return k.status!=="retirado" && !tiravel(k); });
+  var ini = cand.find(function(k){ return k.id===p.kitId; }) || cand[0];
+  var st = useState({id:ini ? ini.id : "", quem:"revendedora", motivo:MOTIVOS_EXCLUSAO[0]}), f = st[0], set = function(k,v){ var o = Object.assign({}, f); o[k] = v; st[1](o); };
   var kitSel = cand.find(function(k){ return k.id===f.id; }) || cand[0];
-  if(!kitSel) return e("div",{className:"flex flex-col gap-2.5"}, e("p",{className:"rounded-xl bg-[#FEF3C7] px-3 py-2 text-[12px] font-semibold text-[#92400E]"}, "Não há revendedora para excluir neste dia."), e("button",{type:"button", onClick:p.voltar, className:BT_BRANCO}, "Voltar"));
+  var avisoPresos = presos.length>0 && e("p",{className:"rounded-xl bg-[#FEF3C7] px-3 py-2 text-[12px] font-semibold text-[#92400E]"}, presos.map(function(k){ return k.rev; }).join(", ")+": a montagem já começou ou o kit foi incluído pela empresa. Para tirar, fale com a Deysiane.");
+  if(!kitSel) return e("div",{className:"flex flex-col gap-2.5"}, avisoPresos || e("p",{className:"rounded-xl bg-[#FEF3C7] px-3 py-2 text-[12px] font-semibold text-[#92400E]"}, "Não há revendedora para excluir neste dia."), e("button",{type:"button", onClick:p.voltar, className:BT_BRANCO}, "Voltar"));
   var ac = acaoDoKitExcluido(kitSel.status), nome = (QUEM_DESMARCOU.find(function(q){ return q[0]===f.quem; }) || [])[1];
   return e("div",{className:"flex flex-col gap-2.5"},
     e("div",{className:"rounded-2xl bg-[#202023] p-3 text-white"}, e("b",{className:"mb-1.5 block text-[15px]", style:{color:"#FFFFFF"}}, "Excluir da listagem"),
@@ -197,7 +217,8 @@ function TelaExcluir(p){
         ac.k==="montadora" && e(Linha,{r:"Aviso para", v:"Montadora (kit montando)"})),
       e("p",{className:"rounded-xl bg-[#FEF3C7] px-3 py-2 text-[12px] font-semibold text-[#92400E]"}, ac.texto),
       e("button",{type:"button", onClick:function(){ p.d({type:"REMOVER_KIT", id:kitSel.id, quem:f.quem, motivo:f.motivo, por:p.rep}); p.voltar(); }, className:"flex h-8 w-full items-center justify-center rounded-xl bg-[#DC2626] text-[13px] font-bold txt-branco"}, "Excluir da listagem"),
-      e("button",{type:"button", onClick:p.voltar, className:BT_BRANCO}, "Cancelar")));
+      e("button",{type:"button", onClick:p.voltar, className:BT_BRANCO}, "Cancelar")),
+    avisoPresos);
 }
 
 // BUSCADOR NA PRÓPRIA TELA (Marcus, 27/11/2026): escolhe a revendedora; código, vendas e tipo de kit já vêm do cadastro. Só falta o tipo de atendimento e as observações.
@@ -206,12 +227,15 @@ function BuscaAdicionar(p){
   var es = useState(null), r = es[0], setR = es[1], fs = useState({tipoKit:"acerto_kit", mod:"padrao", obs:""}), f = fs[0], setF = fs[1];
   var ja = {}; dia.kits.forEach(function(k){ ja[k.rev] = 1; });
   var norm = q.trim().toLowerCase(), lista = (p.carteira || []).filter(function(x){ return !ja[x.rev] && (!norm || String(x.rev).toLowerCase().indexOf(norm)>=0 || String(x.cod||"").indexOf(norm)>=0); }).slice(0, 8);
-  var bloqueio = !lid ? "Crie a listagem deste dia primeiro." : dia.fechou ? "Prazo encerrado: só a Deysiane inclui mais revendedoras." : dia.cheia ? "Listagem cheia." : "";
+  // 03/12/2026 (Leonardo: "retira isso de prazo encerrado"): o prazo vale para acerto e reposição; kit novo continua entrando depois dele
+  var bloqueio = !lid ? "Crie a listagem deste dia primeiro." : dia.cheia ? "Listagem cheia." : dia.fechou ? "Prazo encerrado para acerto e reposição: só a Deysiane inclui." : "";
   var escolher = function(x){ setR(x); setF({tipoKit:"acerto_kit", mod:modalidadeDe(p.s, x.rev), obs:""}); };
   var set = function(k, v){ var o = Object.assign({}, f); o[k] = v; setF(o); };
-  // 03/12/2026 (Marcus: "unificar"): o kit novo também entra por aqui. Revendedoras novas direcionadas para ela (Kits novos) entram na listagem do dia com a mesma validação dos outros atendimentos.
+  // 03/12/2026 (Marcus: "unificar"): o kit novo também aparece por aqui. Revendedoras novas direcionadas para ela (Kits novos).
   var novas = (p.s.novas||[]).filter(function(n){ return n.rep===p.rep && n.status==="direcionada"; });
-  var incluirNova = function(n){ var erro = validarInclusao(p.s, dia.ls[0], {rev:n.nome, tipoKit:"kit_novo", porRep:true}); p.d({type:"NOVA_INCLUIR", id:n.id, lid:lid, quem:"rep"}); if(!erro && p.aoAceitarNova) p.aoAceitarNova(n, mensagemApresentacao(n, p.rep)); };
+  // 03/12/2026 (Leonardo: "só marcar a data"): o kit novo já vem montado pelo setor de Kits novos; aqui só marca este dia como o da entrega (components/kits-novos-rep.js › responderNova).
+  // Não entra na listagem, então vale com listagem cheia, fechada, sem listagem ou depois do prazo.
+  var marcarNova = function(n){ var jaMarcada = n.agendamentoApp && n.agendamentoApp.data; responderNova(p.s, p.d, n, "agendar", p.iso).then(function(ok){ if(ok && !jaMarcada && p.aoAceitarNova) p.aoAceitarNova(n, mensagemApresentacao(n, p.rep)); }); };
   var cab = e("div",{className:"flex items-center justify-between gap-2"}, e("b",{className:"text-[13px] text-[#5B4410]"}, "Adicionar em "+tituloDoDia(p.iso)), e("button",{type:"button", onClick:p.fechar, className:"h-8 px-2 text-[13px] font-bold text-[#957321]"}, "Fechar"));
   if(r && !bloqueio) return e("div",{className:CARD+" flex flex-col gap-2 p-2.5"}, cab,
     e("div",{className:"flex items-baseline justify-between gap-2 bg-[#F0E7D0] px-3 py-1.5"}, e("b",{className:"text-[13px] text-[#5B4410]"}, r.rev), e("span",{className:"text-[12px] text-[#374151]"}, (r.cod ? "Cód. "+r.cod+" · " : "")+reais((r.vendas||[])[0]))),
@@ -221,17 +245,20 @@ function BuscaAdicionar(p){
     e("label",{className:ROTULO}, "Observações e preferências de peças", e("textarea",{value:f.obs, maxLength:400, rows:2, onChange:function(ev){ set("obs", ev.target.value); }, placeholder:"Ex.: priorizar anéis, brincos pequenos, evitar peças grandes", className:"w-full rounded-lg bg-white px-2 py-1 text-[13px] font-normal text-[#111827] outline-none ring-1 ring-[#BFA064]"})),
     e("div",{className:"grid grid-cols-2 gap-2"}, e("button",{type:"button", onClick:function(){ setR(null); }, className:BT_BRANCO}, "Voltar"),
       e("button",{type:"button", onClick:function(){ p.adicionar(r, lid, {tipoKit:f.tipoKit, obs:f.obs.trim(), modalidade:f.mod!==modalidadeDe(p.s, r.rev) ? f.mod : ""}); setR(null); setQ(""); }, className:BT_OURO}, "Adicionar")));
+  var novasUI = novas.length>0 && e("div",{key:"n", className:"overflow-hidden border border-[#E4D3A3]"},
+    e("p",{className:"bg-[#F0E7D0] px-3 py-1 text-[11px] font-bold text-[#5B4410]"}, "Revendedoras novas (kit novo já montado): marcar a entrega neste dia"),
+    novas.map(function(n){ var neste = n.agendamentoApp && n.agendamentoApp.data===p.iso;
+      return e("button",{key:n.id, type:"button", disabled:neste, onClick:function(){ marcarNova(n); }, className:"flex w-full items-center justify-between gap-2 border-t border-[#DCC99A] px-3 py-1.5 text-left"},
+        e("span",{className:"min-w-0 flex-1 text-[13px] font-semibold text-[#111827]"}, n.nome+(n.expositor ? " · com expositor" : "")),
+        e("span",{className:"shrink-0 text-[13px] font-bold "+(neste ? "text-emerald-700" : "text-[#957321]")}, neste ? "✓ Marcada" : "Marcar entrega")); }));
   return e("div",{className:CARD+" flex flex-col gap-2 p-2.5"}, cab,
-    bloqueio ? e("p",{className:"border border-[#E4D3A3] bg-[#F3EAD3] px-3 py-2 text-[12px] font-semibold text-[#5B4410]"}, bloqueio) : [
+    bloqueio ? [e("p",{key:"b", className:"border border-[#E4D3A3] bg-[#F3EAD3] px-3 py-2 text-[12px] font-semibold text-[#5B4410]"}, bloqueio), novasUI] : [
       e("input",{key:"q", autoFocus:true, value:q, onChange:function(ev){ setQ(ev.target.value); }, placeholder:"Buscar revendedora pelo nome", "aria-label":"Buscar revendedora", className:CAMPO}),
       e("div",{key:"l", className:"overflow-hidden border border-[#E4D3A3]"},
         lista.length===0 ? e("p",{className:"px-3 py-2 text-[13px] font-semibold text-[#4B5563]"}, "Nenhuma revendedora encontrada.")
           : lista.map(function(x){ return e("button",{key:x.id, type:"button", onClick:function(){ escolher(x); }, className:"flex w-full items-center justify-between gap-2 border-t border-[#DCC99A] px-3 py-1.5 text-left first:border-t-0"},
               e("span",{className:"min-w-0 flex-1 text-[13px] font-semibold text-[#111827]"}, x.rev), e("span",{className:"shrink-0 text-[13px] font-bold text-[#957321]"}, "Escolher")); })),
-      novas.length>0 && e("div",{key:"n", className:"overflow-hidden border border-[#E4D3A3]"},
-        e("p",{className:"bg-[#F0E7D0] px-3 py-1 text-[11px] font-bold text-[#5B4410]"}, "Revendedoras novas para você (kit novo)"),
-        novas.map(function(n){ return e("button",{key:n.id, type:"button", onClick:function(){ incluirNova(n); }, className:"flex w-full items-center justify-between gap-2 border-t border-[#DCC99A] px-3 py-1.5 text-left"},
-          e("span",{className:"min-w-0 flex-1 text-[13px] font-semibold text-[#111827]"}, n.nome+(n.expositor ? " · com expositor" : "")), e("span",{className:"shrink-0 text-[13px] font-bold text-[#957321]"}, "Incluir")); }))]);
+      novasUI]);
 }
 
 // MINHAS LISTAGENS: todas as listagens com o status real
@@ -250,7 +277,7 @@ function ListagensRep(p){
   var s = p.s, sub = p.sub, setSub = p.setSub, minhas = p.minhas, bs = useState(false), buscaAberta = bs[0], setBuscaAberta = bs[1];
   var vai = function(patch){ setSub(Object.assign({}, sub, patch)); };
   if(sub.t==="nova") return e(NovaListagemRep,{s:s, d:p.d, rep:p.rep, ouro:p.ouro, data:sub.dia || undefined, aoCancelar:function(){ setSub({t:sub.dia ? "dia" : "lista", v:sub.v, mes:sub.mes, dia:sub.dia}); }, aoCriar:function(f){ setSub({t:"dia", v:sub.v, mes:sub.mes, dia:f.data}); }});
-  if(sub.t==="excluir") return e(TelaExcluir,{s:s, d:p.d, rep:p.rep, minhas:minhas, iso:sub.dia, voltar:function(){ vai({t:"dia"}); }});
+  if(sub.t==="excluir") return e(TelaExcluir,{s:s, d:p.d, rep:p.rep, minhas:minhas, iso:sub.dia, kitId:sub.kitId||"", voltar:function(){ vai({t:"dia"}); }});
   if(sub.t==="minhas") return e(MinhasListagens,{s:s, minhas:minhas, abrir:function(iso){ setSub({t:"lista", v:sub.v, dia:iso, mes:iso.slice(0,7)}); }});
   var hojeIso = isoDia(new Date()), selIso = sub.dia || hojeIso;
   return e("div",{className:"flex flex-col gap-2"},
@@ -258,7 +285,7 @@ function ListagensRep(p){
       e("button",{type:"button", onClick:function(){ vai({t:"minhas"}); }, className:BT_BRANCO}, "Minhas listagens"),
       e("button",{type:"button", onClick:function(){ vai({t:"nova", dia:null}); }, className:BT_OURO}, "+ Nova listagem")),
     e(Calendario,{s:s, minhas:minhas, mes:sub.mes || selIso.slice(0,7), sel:selIso, aoMes:function(m){ vai({mes:m}); }, aoEscolher:function(iso){ vai({t:"lista", dia:iso, mes:iso.slice(0,7)}); }}),
-    e(TelaDia,{s:s, d:p.d, rep:p.rep, carteira:p.carteira, minhas:minhas, iso:selIso, abrirRev:p.abrirRev, irAdicionar:function(){ setBuscaAberta(true); }, irExcluir:function(iso){ vai({t:"excluir", dia:iso}); }, irNova:function(iso){ vai({t:"nova", dia:iso}); }}),
+    e(TelaDia,{s:s, d:p.d, rep:p.rep, carteira:p.carteira, minhas:minhas, iso:selIso, abrirRev:p.abrirRev, irAdicionar:function(){ setBuscaAberta(true); }, irExcluir:function(iso, id){ vai({t:"excluir", dia:iso, kitId:id||""}); }, irNova:function(iso){ vai({t:"nova", dia:iso}); }}),
     buscaAberta && e(BuscaAdicionar,{s:s, d:p.d, rep:p.rep, minhas:minhas, iso:selIso, carteira:p.carteira, adicionar:p.adicionar, aoAceitarNova:p.aoAceitarNova, fechar:function(){ setBuscaAberta(false); }}),
     !buscaAberta && e("button",{type:"button", onClick:function(){ setBuscaAberta(true); }, className:BT_BRANCO}, "+ Adicionar revendedora numa listagem"));
 }

@@ -6,6 +6,7 @@
 import { bipar, condicionaisConf, descBonita, itensDe, totaisDe, totaisKit, unidadesDe, unir } from "@/apps/montagem/domain/conferencia-pecas";
 import { nomeDe } from "@/apps/montagem/domain/equipe";
 import { AvisoBip, avisoUnidades, CameraBipagem, conhecido, indexar, useNomes } from "@/apps/montagem/mobile/bip-comum";
+import { marcarDigitado } from "@/apps/montagem/lib/metricas-bip";
 import { useCondsReais } from "@/apps/montagem/mobile/conds-reais";
 import { bipeErro, bipeOk } from "@/apps/montagem/mobile/leitor-camera";
 import { e, useEffect, useState } from "@/shared/react";
@@ -97,8 +98,8 @@ function ConfEntregaKit(p){
     e("div",{className:"flex shrink-0 flex-col gap-1"},
       topo(e("div",{className:"grid grid-cols-3 gap-px border-t border-[#E4D3A3] bg-[#E4D3A3]"}, [["todas","Todas",tot.pecas],["pendentes","Não conferidas",pendentes],["conferidas","Conferidas",conferidas]].map(function(o){ var on = fil===o[0];
         return e("button",{key:o[0], type:"button", "aria-pressed":on, onClick:function(){ setFil(o[0]); }, className:"flex h-7 min-w-0 items-center justify-center gap-1.5 text-[13px] "+(on ? "bg-[#C9A13B] text-[#1F1B0E]" : "bg-white text-[#8A6A12]")}, e("span",null,o[1]), e("b",{className:"font-semibold"}, String(o[2]))); }))),
-      e(CameraBipagem,{aoLer:ler}),
-      e("form",{onSubmit:function(ev){ ev.preventDefault(); if(codigo.trim()) ler(codigo); setCodigo(""); setTimeout(function(){ var el = document.getElementById("conf-kit-codigo"); if(el) el.focus(); }, 0); }, className:"grid gap-[6px]", style:{gridTemplateColumns:"minmax(0, 3fr) repeat(2, minmax(0, 1fr))"}},
+      e(CameraBipagem,{aoLer:ler, onde:"entrega"}),
+      e("form",{onSubmit:function(ev){ ev.preventDefault(); if(codigo.trim()){ marcarDigitado("entrega"); ler(codigo); } setCodigo(""); setTimeout(function(){ var el = document.getElementById("conf-kit-codigo"); if(el) el.focus(); }, 0); }, className:"grid gap-[6px]", style:{gridTemplateColumns:"minmax(0, 3fr) repeat(2, minmax(0, 1fr))"}},
         e("input",{id:"conf-kit-codigo", enterKeyHint:"go", autoComplete:"off", inputMode:"text", value:codigo, onChange:function(ev){ setCodigo(ev.target.value); }, placeholder:"Código da peça", autoCapitalize:"characters", className:"h-8 w-full min-w-0 rounded-lg bg-white px-3 text-left text-[13px] text-[#111827] outline-none border border-[#C9A13B]/70"}),
         e("button",{type:"submit", className:BT+" bg-[#C9A13B] text-[#1F1B0E]"},"Bipar"),
         e("button",{type:"button", onClick:function(){ setColunas(colunas===1 ? 2 : 1); }, className:BT+" border border-[#C9A13B] bg-white text-[#3B2F0B]"}, colunas===1 ? "2 colunas" : "1 coluna")),

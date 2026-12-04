@@ -813,6 +813,20 @@ function reducer(s, a){
       if(acX.k==="montadora" && kX.montId) alX.push({id:"AM"+agora, tipo:"listagem_excluida", chave:"listagem_excluida_mont:"+kX.id, ref:kX.id, titulo:"Kit cancelado: pare de montar", texto:kX.rev+": a representante excluiu este kit da listagem. "+acX.texto, para:[kX.montId], aba:"painel", dados:null, cor:"#DC2626", ts:agora, lidoPor:[]});
       return com(s, {kits:s.kits.filter(function(x){ return x.id!==kX.id; }), kitsExcluidos:[regX].concat(s.kitsExcluidos||[]).slice(0,300), alertas:alX.concat(s.alertas||[]).slice(0,200)}, kX.rev+" saiu da listagem. A Deysiane foi avisada"+(acX.k==="montadora" ? " e a montadora também" : ""));
     }
+    // 03/12/2026 (3 de 5 representantes não conseguiam mudar o horário da retirada): troca os horários da listagem (até 2), enquanto nenhum kit do dia foi retirado.
+    // A listagem regravada sobe para o servidor pelo mesmo caminho da criação (l_, rep-gravar.js confere o formato HH:MM) e a Montagem vê o horário novo.
+    case "LISTAGEM_HORARIO": {
+      var lH = s.listagens.find(function(x){ return x.id===a.lid; }), okH = function(h){ return /^\d{2}:\d{2}$/.test(String(h||"")); };
+      if(!lH) return s;
+      if(lH.fechada || s.kits.some(function(k){ return k.lid===lH.id && k.status==="retirado"; })) return com(s, {}, "Algum kit desta listagem já foi retirado: o horário não muda mais.", "alerta");
+      if(!okH(a.horario) || (a.horario2 && !okH(a.horario2))) return com(s, {}, "Escolha um horário válido.", "alerta");
+      var h2H = a.horario2 && a.horario2!==a.horario ? a.horario2 : "";
+      if(lH.horario===a.horario && (lH.horario2||"")===h2H) return s;
+      var txtH = (lH.rep||"A representante").split(" ")[0]+" mudou o horário da retirada de "+tituloDoDia(lH.data)+": "+(lH.horario||"")+(lH.horario2 ? " e "+lH.horario2 : "")+" → "+a.horario+(h2H ? " e "+h2H : "")+".";
+      var alH = {id:"AH"+agora, tipo:"listagem_excluida", chave:"listagem_horario:"+lH.id+":"+agora, ref:lH.id, titulo:"Horário da retirada alterado", texto:txtH, para:destinosDe(s, "listagem_excluida"), aba:"painel", dados:null, cor:"#D97706", ts:agora, lidoPor:[]};
+      return com(s, {listagens:s.listagens.map(function(x){ return x.id!==lH.id ? x : Object.assign({}, x, {horario:a.horario, horario2:h2H}); }), alertas:[alH].concat(s.alertas||[]).slice(0,200)},
+        "Horário da retirada: "+a.horario+(h2H ? " e "+h2H : ""));
+    }
     case "FECHAR_MES": {
       if(s.mesFechado) return s;
       var total = s.montadoras.reduce(function(t,m){return t+resumoMontadora(m,s).liquido;},0)
@@ -1120,7 +1134,7 @@ function reducer(s, a){
         pecasADevolver:a.pecasADevolver!=null?a.pecasADevolver:null, condicionaisSelecionadas:a.condicionaisSelecionadas||[],
         pagamentos:a.pagamentos||[], acordo:a.acordo||null, recusouNegociar:!!a.recusouNegociar,
         brindesLancados:ctK && ctK.brindeBloqueado ? [] : (a.brindesLancados||[]), excedenteBrinde:ctK ? ctK.excedenteBrinde : (a.excedenteBrinde||0), contaUnica:!!ctK, totalAPagar:ctK ? ctK.totalAPagar : null, cobrancasAParte:ctK ? ctK.cobrancasAParte : null,
-        memoria:ctK ? ctK.memoria : null, garantiaUsada:ctK ? ctK.garantiaUsada : null, creditoGarantiaSobra:ctK ? ctK.garantiaSobra : 0, novaChance:!!(ctK && ctK.novaChance), kitApoio:a.kitApoio||null, semAssinatura:a.semAssinatura||null,
+        memoria:ctK ? ctK.memoria : null, garantiaUsada:ctK ? ctK.garantiaUsada : null, creditoGarantiaSobra:ctK ? ctK.garantiaSobra : 0, creditosGarantiaUsados:Array.isArray(a.creditosGarantiaUsados) ? a.creditosGarantiaUsados.slice(0, 50) : [],novaChance:!!(ctK && ctK.novaChance), kitApoio:a.kitApoio||null, semAssinatura:a.semAssinatura||null,
         pecasProxCodigos:a.pecasProxCodigos||[], pecasProxLiberadas:a.pecasProxLiberadas||0, kitNovoOk:!!a.kitNovoOk, expositoresMarcados:a.expositoresMarcados||[],
         assinatura:a.assinatura||null, regrasLidas:!!a.regrasLidas}, res);
       var lpU1 = usarLinksNoAcerto(s.lp, a.pagamentos, registro.id, agoraSPLp(), k.rev);   // links de pagamento usados como pagamento ficam marcados (não descontam duas vezes)

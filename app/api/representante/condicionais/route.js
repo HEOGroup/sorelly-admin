@@ -7,6 +7,7 @@ import { erro, json, rota } from "@/server/http";
 import { consultarTabela, todasAsPaginas } from "@/server/devmaster2";
 import { nomeNormal, vendedores } from "@/server/revendedoras";
 import { codigosDe } from "@/server/rep-codigos";
+import { consulta } from "@/server/db";
 
 const GRUPOS = { "01": "Anéis", "02": "Brincos", "04": "Colares", "06": "Pulseiras", "07": "Tornozeleiras", "08": "Suporte", "11": "Religiosos", "14": "Material de uso geral", "16": "Sorelly Premium", "19": "Brincos Select", "30": "Brinco Duo", "42": "Anéis Select", "45": "Bracelete", BD: "Collection" };
 const sem = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
@@ -16,6 +17,13 @@ export const GET = rota(async (req, { eu, url }) => {
   // A revendedora nova ainda não tem o código no sistema: a ligação com a DevMaster é pelo CPF (aam_cpfcnpj, só números). Também aceita ?cod=.
   let cod = url.searchParams.get("cod") || "";
   const cpf = String(url.searchParams.get("cpf") || "").replace(/\D/g, "");
+  // ?nova=KNLK... (03/12/2026, kit novo chegava "zerado" na entrega): o kit novo ainda sem código/CPF no Admin usa o código gravado no cadastro dele em Kits novos (kndados r_<id>.dm.cod)
+  const nova = String(url.searchParams.get("nova") || "").replace(/^KN/, "");
+  if (!cod && !cpf && /^[A-Za-z0-9_-]{3,40}$/.test(nova)) {
+    const r = await consulta("select conteudo->$1->'dm'->>'cod' as cod from sorelly.estado_modulo where modulo = 'kndados'", ["r_" + nova]);
+    cod = String((r.rows[0] && r.rows[0].cod) || "").replace(/\D/g, "");
+    if (!cod) return json({ cod: null, total: 0, condicionais: [], aviso: "Esse kit novo ainda não foi cadastrado na DevMaster: avise o setor Kits novos." });
+  }
   if (!cod && cpf) {
     if (cpf.length !== 11) return erro("CPF inválido: precisa ter 11 números.", 400);
     const ach = await consultarTabela("dmaam", { registros: 5, filtro: { aam_cpfcnpj: cpf }, campos: ["aam_codigo", "aam_nome"] });
