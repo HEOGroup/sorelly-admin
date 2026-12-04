@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.413", data:"2026-12-04", titulo:"Reiniciar bipagem de verdade: o rascunho antigo não volta mais", itens:[
+  {tipo:"correção", area:"Representantes & Kits › Celular da representante › Acerto › Bipagem das peças que voltam", txt:"Depois de Reiniciar bipagem, as peças bipadas voltavam e davam \"Já bipado\". O servidor guarda a versão mais completa do rascunho (a com mais peças bipadas) e o app a recuperava por cima do reinício. Agora o reinício é carimbado: rascunho com reinício mais antigo nunca volta por cima de um mais novo, no aparelho e no servidor. O reinício também limpa o resumo da conclusão (venda e peças vendidas) e a leitura nunca usa estado velho. Não mexe em pagamentos, brindes, comissões nem condicionais."}]},
  {v:"0.21.412", data:"2026-12-04", titulo:"Botão Reiniciar bipagem na devolução do acerto", itens:[
   {tipo:"novo", area:"Representantes & Kits › Celular da representante › Acerto › Bipagem das peças que voltam", txt:"Novo botão \"Reiniciar bipagem\" ao lado de \"Concluir bipagem\". Pede confirmação, apaga todas as peças bipadas e as de fora, e deixa recomeçar do zero."}]},
  {v:"0.21.411", data:"2026-12-04", titulo:"Consolidado dos representantes abre para todas as contas", itens:[

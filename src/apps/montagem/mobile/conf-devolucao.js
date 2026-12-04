@@ -52,16 +52,23 @@ function ConfDevolucao(p){
   // Materiais MP (Suporte, grupo 08) e MU (Material de uso geral, grupo 14) não geram comissão nem desconto: o que é cobrado entra inteiro e soma ao acerto. (Os valores só alimentam o acerto; não aparecem aqui.)
   var ehMat = function(i){ return ehMaterialCobrado(i.codigo); };
   var valorMat = conds.reduce(function(t, c){ return t+itensDe(c).reduce(function(x, i){ return x+(ehMat(i) ? cobrado(c, i)*i.valor : 0); }, 0); }, 0), valorSemi = valorVendido-valorMat;
-  var guardar = function(novo){ novo = Object.assign({}, novo, {confirmou:true}); setConf(novo); p.aoSalvar({lidos:novo.lidos||{}, erros:novo.erros||[], hist:novo.hist||[], maleta:!!novo.maleta, confirmou:true, ultimo:null}); };
+  // confRef: o estado MAIS NOVO da conferência, atualizado na hora (antes de o React redesenhar). Leitura da câmera e toque logo depois de guardar ou reiniciar nunca usam o estado velho (04/12/2026, P0).
+  var confRef = React.useRef(conf); confRef.current = conf;
+  var guardar = function(novo){ novo = Object.assign({}, novo, {confirmou:true}); confRef.current = novo; setConf(novo); p.aoSalvar({lidos:novo.lidos||{}, erros:novo.erros||[], hist:novo.hist||[], maleta:!!novo.maleta, confirmou:true, ultimo:null}); };
+  // REINICIAR BIPAGEM (04/12/2026, P0): zera a contagem local, o formulário do acerto (lidos, resumo da conclusão, venda e peças vendidas derivadas) e carimba o reinício,
+  // para nenhum rascunho antigo (aparelho ou servidor) ressuscitar as peças bipadas. Não mexe em pagamentos, brindes, comissões nem condicionais escolhidas.
+  var reiniciar = function(){ var novo = {lidos:{}, erros:[], hist:[], maleta:false, ultimo:null, confirmou:true};
+    jaFim.current = false; setReinicia(false); setConfirma(false); setFil("todas"); setDescAberta(""); setCodigo(""); confRef.current = novo; setConf(novo);
+    p.aoSalvar({lidos:{}, erros:[], hist:[], maleta:false, confirmou:true, ultimo:null, resumo:null, reinicio:Date.now()}); };
   var ler = function(c0){
     if(!conds.length) return;
     var c1 = String(c0||"").trim().toUpperCase().replace(/\s+/g, ""), sei = conhecido(c1);
-    var antes = JSON.stringify((conf.lidos)||{}), novo = bipar(conds, conf, sei && sei.codigo ? sei.codigo : c1);
+    var cf0 = confRef.current, antes = JSON.stringify((cf0.lidos)||{}), novo = bipar(conds, cf0, sei && sei.codigo ? sei.codigo : c1);
     if(JSON.stringify(novo.lidos||{})!==antes){   // contou uma peça nova: guarda a chave dela para o "Desfazer"
-      var chave = Object.keys(novo.lidos).find(function(k){ return (novo.lidos[k]||0)!==((conf.lidos||{})[k]||0); });
-      novo = Object.assign({}, novo, {hist:(conf.hist||[]).concat([chave])});
+      var chave = Object.keys(novo.lidos).find(function(k){ return (novo.lidos[k]||0)!==((cf0.lidos||{})[k]||0); });
+      novo = Object.assign({}, novo, {hist:(cf0.hist||[]).concat([chave])});
     }
-    if(novo===conf) return;
+    if(novo===cf0) return;
     if(novo.ultimo && novo.ultimo.tipo==="ok") bipeOk(); else bipeErro();   // bip de sucesso só quando a peça é reconhecida e registrada
     guardar(novo);
   };
@@ -80,10 +87,10 @@ function ConfDevolucao(p){
     try{ p.aoSalvar({lidos:conf.lidos||{}, erros:(conf.erros||[]).map(function(x){ var c = conhecido(x.codigo); return c && c.codigo ? Object.assign({}, x, {codigo:c.codigo, barras:x.codigo}) : x; }), hist:conf.hist||[], maleta:!!conf.maleta, confirmou:true, ultimo:null, resumo:{voltaram:voltaram, saiu:tot.pecas, vendidas:vendidas, valorVendido:Math.round(valorSemi*100)/100, materiais:Math.round(valorMat*100)/100, materiaisItens:matItens, vendaItens:vendaItens, conds:conds.map(function(c){ return c.numero; }), em:Date.now()}}); p.aoVoltar(); }catch(x){ jaFim.current = false; setConfirma(false); } };
   var pares = function(a, n){ var m = n===1 ? 1 : 2, o = []; for(var k = 0; k<a.length; k += m) o.push(a.slice(k, k+m)); return o; };
   // UMA UNIDADE POR LINHA (03/12/2026, Marcus): tocar na linha muda só aquela unidade (devolvida ↔ não devolvida); a contagem continua em condicional|código.
-  var alternar = function(i, ok, l, ch){ var lid = Object.assign({}, conf.lidos), h = (conf.hist||[]).slice();
+  var alternar = function(i, ok, l, ch){ var cf1 = confRef.current, lid = Object.assign({}, cf1.lidos), h = (cf1.hist||[]).slice();
     if(ok){ var n = l-1; if(n>0) lid[ch] = n; else delete lid[ch]; var ix = h.lastIndexOf(ch); if(ix>=0) h.splice(ix, 1); }
     else if(l<i.qtd){ lid[ch] = l+1; h.push(ch); }
-    guardar(Object.assign({}, conf, {lidos:lid, hist:h, ultimo:null})); };
+    guardar(Object.assign({}, cf1, {lidos:lid, hist:h, ultimo:null})); };
   // Lista unificada (só apresentação): cada categoria aparece uma vez; cada peça guarda a condicional de origem (chave numero|codigo).
   var cats = [], ixc = {};
   conds.forEach(function(c){ c.grupos.forEach(function(g){ if(!(g.cod in ixc)){ ixc[g.cod] = cats.length; cats.push({cod:g.cod, nome:g.nome, its:[]}); } g.itens.forEach(function(i){ cats[ixc[g.cod]].its.push({c:c, i:i}); }); }); });
@@ -156,7 +163,7 @@ function ConfDevolucao(p){
         e("b",{className:"font-semibold"}, "Apagar todas as peças bipadas e começar de novo?"),
         e("div",{className:"grid grid-cols-2 gap-[6px]"},
           e("button",{type:"button", onClick:function(){ setReinicia(false); }, className:"h-10 rounded-lg border border-[#C9A13B] bg-white text-[13px] font-semibold text-[#3B2F0B]"}, "Não"),
-          e("button",{type:"button", onClick:function(){ setReinicia(false); setFil("todas"); setDescAberta(""); guardar({lidos:{}, erros:[], hist:[], maleta:false, ultimo:null}); }, className:"h-10 rounded-lg bg-[#DC2626] text-[13px] font-semibold text-white"}, "Sim, reiniciar"))),
+          e("button",{type:"button", onClick:reiniciar, className:"h-10 rounded-lg bg-[#DC2626] text-[13px] font-semibold text-white"}, "Sim, reiniciar"))),
       !confirma && !reinicia && e("div",{className:"grid grid-cols-2 gap-[6px]"},
         e("button",{type:"button", onClick:function(){ setReinicia(true); }, className:BT+" border border-[#DC2626] bg-white text-[#991B1B]"}, "Reiniciar bipagem"),
         e("button",{type:"button", onClick:function(){ setConfirma(true); }, className:BT+" border border-[#C9A13B] bg-[#F3E9D0] text-[#3B2F0B]"}, "Concluir bipagem"))));

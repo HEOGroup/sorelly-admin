@@ -54,6 +54,9 @@ function unidadesDe(conds, conf, codigo){
 function unidadesLinhas(i, l){ var n = Math.max(1, Number(i && i.qtd)||1), o = []; for(var u = 0; u<n; u++) o.push({u:u, n:n, ok:u<(Number(l)||0)}); return o; }
 // "1 de 2" só quando o código tem mais de uma unidade; vazio quando é uma só.
 function rotuloUnidade(u){ return u && u.n>1 ? (u.u+1)+" de "+u.n : ""; }
+// REINÍCIO DA BIPAGEM (04/12/2026, P0): "Reiniciar bipagem" grava a hora em devolucaoBip.reinicio. Rascunho (aparelho ou servidor) com reinício MAIS ANTIGO nunca volta por cima de um mais novo,
+// mesmo que tenha mais peças bipadas: a regra "o mais completo vence" só vale entre rascunhos do mesmo reinício.
+function reinicioDe(f){ return Number(f && f.devolucaoBip && f.devolucaoBip.reinicio) || 0; }
 // Resultado ao finalizar: o que faltou e o que veio a mais (peça que não é do kit)
 function resultado(conds, conf){
   var faltas = [], esperadas = 0, lidas = 0;
@@ -75,4 +78,4 @@ var MATERIAL_VENDIDO = ["MP0062"];
 function ehMaterialCobrado(codigo){ var c = String(codigo||"").toUpperCase(); return /^(MP|MU)/.test(c) && MATERIAL_VENDIDO.indexOf(c)<0; }
 function ehMaterialVendido(codigo){ return MATERIAL_VENDIDO.indexOf(String(codigo||"").toUpperCase())>=0; }
 
-export { ehMaterialCobrado, ehMaterialVendido, condicionaisDoKit, condicionaisConf, unir, itensDe, totaisDe, totaisKit, bipar, unidadesDe, unidadesLinhas, rotuloUnidade, resultado, descBonita };
+export { ehMaterialCobrado, ehMaterialVendido, condicionaisDoKit, condicionaisConf, unir, itensDe, totaisDe, totaisKit, bipar, unidadesDe, unidadesLinhas, rotuloUnidade, reinicioDe, resultado, descBonita };
