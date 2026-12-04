@@ -8,7 +8,7 @@ import { acumularFaturamento } from "@/apps/montagem/domain/saldos-contas";
 import { condNums, condOk, condVisiveisPre } from "@/apps/montagem/domain/condicionais";
 import { dividasAnteriores } from "@/apps/montagem/domain/comissoes";
 import { contaDoRegistro, novaChanceUsada } from "@/apps/montagem/domain/acerto-derivado";
-import { calcularAcerto, vezCobravel, versaoDoKit, versaoVigente, versaoEfetiva, versaoComissaoAntiga, comissaoEspecialDe, modalidadeDe, versaoDaRevendedora, versaoDaEntrega, hojeIso } from "@/apps/montagem/domain/consignado";
+import { calcularAcerto, vezCobravel, versaoDoKit, versaoCondicoes2, versaoVigente, versaoEfetiva, versaoComissaoAntiga, comissaoEspecialDe, modalidadeDe, versaoDaRevendedora, versaoDaEntrega, hojeIso } from "@/apps/montagem/domain/consignado";
 import { lancamentoConferido, contasDefinidas, vaiAoDirecionar } from "@/apps/montagem/domain/atendimento-interno";
 import { BIPADORAS, DIRETORIA, KITNOVO, SUPERVISORA, montadorValido, nomeDe, papelDe } from "@/apps/montagem/domain/equipe";
 import { dataPagamento, ehAtencao, motivoNaoMonta, nomeMes, resumoBipadora, resumoMontadora, soEncomendas } from "@/apps/montagem/domain/regras";
@@ -67,6 +67,7 @@ import { ppReduz } from "@/apps/montagem/domain/pedidos-pecas";
 import { contaDePrestador, contaPrestadorDe, ffReduz } from "@/apps/montagem/domain/financeiro-familiar";
 import { MODELO_PADRAO } from "@/apps/montagem/domain/condicional-modelo";
 import { CHAVE, ajustaDiv, com, kitDe, mapKit, novo, registroListagem } from "@/apps/montagem/state/store";
+import { ajustarRegistroMulta } from "@/apps/montagem/domain/multas-livres";
 import { uneItau } from "@/apps/montagem/domain/itau-unico";
 
 // Carimbo da versão das regras na ENTREGA do kit à revendedora (Marcus, 26/10/2026): o acerto desse kit usa as regras da data da entrega.
@@ -1053,7 +1054,7 @@ function reducer(s, a){
       var isentaR = a.responsavel ? a.responsavel!=="revendedora" : !!a.isenta;
       return com(s, {kits: mapKit(s, a.id, function(x){
           var lista = (x.remarcacoesLista||[]).concat([{em:agora, data:a.data||"", isenta:isentaR, motivo:a.motivo||"", responsavel:a.responsavel || (isentaR ? "" : "revendedora"), prova:!!a.prova, por:a.por||"", origem:"manual"}]), paR = x.preAcerto||{};
-          return {remarcacoesLista:lista, remarcacoes:lista.length, preAcerto:Object.assign({}, paR, {editada:true, edicoes:(paR.edicoes||[]).concat([{em:agora, por:a.por||"", campo:"remarcacoes", de:lista.length-1, para:lista.length, justificativa:a.motivo||"", origem:"manual"}])})}; })},
+          return {remarcacoesLista:lista, remarcacoes:lista.length, preAcerto:Object.assign({}, paR, {editada:true, edicoes:(paR.edicoes||[]).concat([{em:agora, por:a.por||"", campo:"remarcacoes", de:lista.length-1, para:lista.length, justificativa:a.justificativa||a.motivo||"", origem:"manual"}])})}; })},
         "Remarcação registrada para "+k.rev+(isentaR?" (isenta)":""), "atencao");
     }
     // Representante remove uma remarcação lançada por engano (botão X na lista).
@@ -1089,6 +1090,15 @@ function reducer(s, a){
           return {preAcerto:Object.assign({}, pa, {atrasoDias:dias, em:agora, dataOriginal:a.dataOriginal || pa.dataOriginal || null, primeiraData:pa.primeiraData || a.dataOriginal || null, origem:og, conferido:true, confirmada:true, por:a.por || pa.por || "", edicoes:ed})}; })},
         "Pré-acerto salvo para "+k.rev);
     }
+    // MULTA SOBRE O VALOR PENDENTE ANTES DE FINALIZAR (04/12/2026, multas livres): fica no KIT (sincroniza como as remarcações e o atraso) e a calculadora lê dali (form.multaEdit). valor null = volta ao cálculo automático.
+    case "KIT_MULTA_VALOR": {
+      k = kitDe(s, a.id); if(!k) return s;
+      if(!String(a.justificativa||"").trim()) return com(s, {}, "Escreva a justificativa da multa", "alerta");
+      var edKM = a.valor==null ? null : {valor:Math.max(0, Math.round((Number(a.valor)||0)*100)/100), anterior:Math.round((Number(a.anterior)||0)*100)/100, por:a.por||"", em:new Date(agora).toISOString(), justificativa:String(a.justificativa).trim()};
+      return com(s, {kits: mapKit(s, a.id, function(x){ var paM = x.preAcerto||{};
+          return {multaEdit:edKM, preAcerto:Object.assign({}, paM, {edicoes:(paM.edicoes||[]).concat([{em:agora, por:a.por||"", campo:"multa_pendente", de:BK(a.anterior||0), para:BK(edKM ? edKM.valor : (a.auto||0)), justificativa:String(a.justificativa).trim(), origem:"manual"}])})}; })},
+        edKM ? "Multa de "+k.rev+" ajustada para "+BK(edKM.valor) : "Multa de "+k.rev+" voltou ao cálculo automático");
+    }
     // MULTAS AUTOMÁTICAS (26/11/2026, Marcus): o sistema calcula o atraso e as remarcações (rota /api/representante/multas) e grava aqui; a representante só confirma.
     // Zerar dias ou remarcações fica escondido (toque duplo) e cada edição é anotada em preAcerto.edicoes (quem, quando, de, para) para a tela de análise de depois.
     case "KIT_MULTAS": {
@@ -1098,10 +1108,19 @@ function reducer(s, a){
           for(n=0; n<cob; n++) lista.push({em:agora, isenta:false, motivo:"", auto:true});
           for(n=0; n<isn; n++) lista.push({em:agora, isenta:true, motivo:"Autorizada", auto:true});
           var pa = x.preAcerto||{};
-          return {remarcacoesLista:lista, remarcacoes:lista.length, preAcerto:{atrasoDias:Math.max(0, Math.min(99, Math.floor(a.atrasoDias||0))), em:agora, auto:a.auto||pa.auto||null, confirmada:!!a.confirmada, editada:!!a.editada || !!pa.editada,
+          // RESTAURAR (04/12/2026, multas livres): volta ao que o sistema calculou (a.auto) e tira a marca de "editada"; a mudança fica no histórico (edicao) com justificativa.
+          return {remarcacoesLista:lista, remarcacoes:lista.length, preAcerto:{atrasoDias:Math.max(0, Math.min(99, Math.floor(a.atrasoDias||0))), em:agora, auto:a.auto||pa.auto||null, confirmada:!!a.confirmada, conferido:!!a.restaurar && (!!pa.conferido || !!a.confirmada), editada:a.restaurar ? false : (!!a.editada || !!pa.editada),
             primeiraData:pa.primeiraData || (a.auto && a.auto.referencia) || null, origem:"automatico",   // 28/11/2026: a primeira data de referência fica guardada; mudança de data depois não a apaga
             edicoes:(pa.edicoes||[]).concat(a.edicao ? [Object.assign({em:agora, por:a.por||""}, a.edicao)] : [])}}; })},
         a.edicao ? "Multa editada em "+k.rev : "");
+    }
+    // MULTA SOBRE O VALOR PENDENTE DE UM ACERTO JÁ FINALIZADO (04/12/2026, multas livres): valor = novo valor em R$ (0 retira), null = volta ao cálculo automático. Vira ajuste financeiro no registro (domain/multas-livres.js).
+    // Antes de finalizar, a mesma mudança fica em form.multaEdit da calculadora (tela), sem passar por aqui.
+    case "ACERTO_MULTA_VALOR": {
+      k = kitDe(s, a.id); if(!k) return s;
+      if(!String(a.justificativa||"").trim()) return com(s, {}, "Escreva a justificativa da multa", "alerta");
+      var edM = a.valor==null ? null : {valor:Math.max(0, Math.round((Number(a.valor)||0)*100)/100), por:a.por||"", em:new Date(agora).toISOString(), justificativa:String(a.justificativa).trim()};
+      return ajustaAcertoDaMulta(s, a, edM, a.valor==null ? "restaurar" : edM.valor>0 ? "multa_valor" : "multa_retirada") || com(s, {}, "Não achei o acerto finalizado deste kit para ajustar a multa", "alerta");
     }
     // Fecha o acerto de um kit de revenda normal: calcula comissão/brinde pela regra carimbada no kit e grava no consolidado.
     case "ACERTO_REGISTRAR": {
@@ -1872,6 +1891,21 @@ function reducer(s, a){
 }
 
 // depois de qualquer ação: mudou o Controle de pagamentos, o cartão da maquininha única vai para a Maquininha Banho (sincMaqUnica)
-function reducerComSinc(s, a){ var n = reducer(s, a); if(n && s && n!==s && (n.pf!==s.pf || n.cpe!==s.cpe)) n = garantirCharmeLinda(n);   // Charme e Linda (25/11/2026): o servidor pode devolver a lista antiga; o que faltar volta
+// MULTAS LIVRES (04/12/2026): depois de qualquer mudança nas remarcações ou no atraso, se o kit JÁ TEM acerto finalizado, o registro do acerto é recalculado e o ajuste fica gravado (quem, quando, antes, depois, justificativa).
+// Pagamentos e conferência da empresa não mudam. Devolve null quando o kit não tem acerto finalizado (nada a ajustar).
+var EVENTO_MULTA = {KIT_REMARCAR:"remarcacao_nova", KIT_REMARCAR_EDITAR:"remarcacao_editada", KIT_REMARCAR_REMOVER:"remarcacao_retirada", KIT_PRE_ACERTO:"atraso", KIT_MULTAS:"restaurar"};
+function ajustaAcertoDaMulta(s1, a, multaEdit, evento){
+  var k = kitDe(s1, a.id), regs = s1.acertosConsignado || [], ix = -1; if(!k || k.status!=="acertado") return null;
+  regs.forEach(function(r, i){ if(ix<0 && r && r.kitId===k.id && r.tipo==="acerto" && !r.cancelado) ix = i; });
+  if(ix<0) return null;
+  // a conta refaz com a MESMA versão de regras do acerto: as condições de 28/11 gravam regrasCondicoes 2
+  var reg = regs[ix], lista = k.remarcacoesLista || [], dias = (k.preAcerto || {}).atrasoDias || 0;
+  if(multaEdit===undefined && JSON.stringify(reg.remarcacoes||[])===JSON.stringify(lista) && (reg.atrasoDias||0)===dias) return s1;   // nada mudou no registro
+  var out = ajustarRegistroMulta(reg, {remarcacoes:lista, atrasoDias:dias, multaEdit:multaEdit}, reg.regrasCondicoes===2 ? versaoCondicoes2() : versaoDoKit(s1, k), {por:a.por||"", em:Date.now(), justificativa:String(a.justificativa || a.motivo || (a.edicao && a.edicao.justificativa) || "").trim(), evento:evento || EVENTO_MULTA[a.type] || ""});
+  var nova = regs.slice(); nova[ix] = out.reg;
+  return com(s1, {acertosConsignado:nova}, "Multa ajustada no acerto de "+k.rev+(out.semRecalculo ? " (acerto antigo: valor não recalculado)" : ": devido de "+BK(out.ajuste.de.devido)+" para "+BK(out.ajuste.para.devido)), "atencao");
+}
+function reducerComSinc(s, a){ var n = reducer(s, a); if(n && s && n!==s && EVENTO_MULTA[a.type]){ var nm = ajustaAcertoDaMulta(n, a); if(nm) n = nm; }
+  if(n && s && n!==s && (n.pf!==s.pf || n.cpe!==s.cpe)) n = garantirCharmeLinda(n);   // Charme e Linda (25/11/2026): o servidor pode devolver a lista antiga; o que faltar volta
   return n && s && n!==s && n.lancFin!==s.lancFin && n.pf ? sincMaqUnica(n) : n; }
 export { reducerComSinc as reducer, sincMaqUnica };

@@ -21,7 +21,7 @@ import { NovaListagemRep } from "@/apps/montagem/mobile/nova-listagem-rep";
 import { ListagensRep } from "@/apps/montagem/mobile/listagens-rep";
 import { limiteReposSemana as limiteReposSemanaDe, reposicoesNaSemana } from "@/apps/montagem/domain/listagem-inclusao";
 import { passouPrazo, prazoDaListagem } from "@/apps/montagem/domain/listagem-regras";
-import { PreAcertoRep, TabelaPenalidades } from "@/apps/montagem/mobile/pre-acerto-rep";
+import { PreAcertoRep, TabelaPenalidades, MultaValorRep, HistoricoMultas, itensHistoricoMultas } from "@/apps/montagem/mobile/pre-acerto-rep";
 import { TelaAssinatura } from "@/apps/montagem/mobile/assinatura";
 import { CampoReaisAuto, CampoReais, CampoDinheiro, rotuloPagamento } from "@/apps/montagem/mobile/campos";
 import { MenuForma } from "@/apps/montagem/mobile/menu-forma";
@@ -549,10 +549,13 @@ function AppRepresentante(p){
   var maAuto = multasAuto[codMulta] || null, paK = (kitSel && kitSel.preAcerto) || {};
   useEffect(function(){ if(!maAuto || !maAuto.achou || !kitSel || jaAcertado || paK.confirmada || paK.editada) return;
     var cobK = vezCobravel(kitSel.remarcacoesLista||[]), isK = (kitSel.remarcacoesLista||[]).length - cobK, r0 = maAuto.remarcacoes || {};
-    if(!paK.auto || (paK.atrasoDias||0)!==maAuto.atrasoDias || cobK!==(r0.cobraveis||0) || isK!==(r0.isentas||0)) d({type:"KIT_MULTAS", id:kitSel.id, atrasoDias:maAuto.atrasoDias, cobraveis:r0.cobraveis||0, isentas:r0.isentas||0, auto:{atrasoDias:maAuto.atrasoDias, cobraveis:r0.cobraveis||0, referencia:maAuto.referencia||""}});
+    if(!paK.auto || (paK.atrasoDias||0)!==maAuto.atrasoDias || cobK!==(r0.cobraveis||0) || isK!==(r0.isentas||0)) d({type:"KIT_MULTAS", id:kitSel.id, atrasoDias:maAuto.atrasoDias, cobraveis:r0.cobraveis||0, isentas:r0.isentas||0, auto:{atrasoDias:maAuto.atrasoDias, cobraveis:r0.cobraveis||0, isentas:r0.isentas||0, referencia:maAuto.referencia||""}});
   }, [maAuto, kitSel && kitSel.id, paK.confirmada, paK.editada, paK.auto && 1]);   // eslint-disable-line react-hooks/exhaustive-deps
   var atrasoPre = kitSel && kitSel.preAcerto ? (kitSel.preAcerto.atrasoDias||0) : 0;
   useEffect(function(){ if(tela!=="calcacerto" || !kitSel || jaAcertado) return; if((acertoForm.atrasoDias||0)!==atrasoPre) setAcertoForm(function(f0){ return Object.assign({}, f0, {atrasoDias:atrasoPre}); }); }, [tela, atrasoPre, acertoForm.atrasoDias, selId]);
+  // MULTA SOBRE O PENDENTE (04/12/2026, multas livres): vale a do kit (sincroniza); a calculadora só espelha no formulário
+  var multaKitTxt = JSON.stringify((kitSel && kitSel.multaEdit) || null);
+  useEffect(function(){ if(tela!=="calcacerto" || !kitSel || jaAcertado) return; if(JSON.stringify(acertoForm.multaEdit || null)!==multaKitTxt) setAcertoForm(function(f0){ return Object.assign({}, f0, {multaEdit:JSON.parse(multaKitTxt)}); }); }, [tela, multaKitTxt, acertoForm.multaEdit, selId]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(function(){ if(!avisoConta) return; var tm = setTimeout(function(){ setAvisoConta(null); }, 12000); return function(){ clearTimeout(tm); }; }, [avisoConta]);
   // LINK DE PAGAMENTO NO ACERTO (26/11/2026, Leonardo: "a representante não tem que anexar o comprovante"; "o importante é o link: tem comprovante e foi pago, não pode ter divergência").
   // O valor vem SEMPRE do link (servidor: /api/representante/links, com o saldo de cada link). Três caminhos:
@@ -1067,7 +1070,8 @@ function AppRepresentante(p){
             return {pgs:pgs, vDiv:vDiv, vAc:vAc, linhaPag:linhaPag, CAIXA:CAIXA, BDRX:BDRX, CABP:CABP, LD:LD, TBL:TBL};
   };
   var calcAcertoScreen = kitSel && e("div",{"data-calc-acerto":"1", className:"flex flex-col gap-1.5 pb-72"},
-    // Multa por remarcação: SOMENTE LEITURA (02/11/2026, Marcus). Remarcações e dias de atraso vêm do Pré-acerto; aqui chegam travados ("é o sistema"). Valor pendente saiu: é da Inadimplência.
+    // MULTAS LIVRES (04/12/2026, Marcus): SUBSTITUI a regra de 02/11/2026 (somente leitura) e a de 26/11/2026 (o sistema calcula, ela só confirma). A representante adiciona, edita, retira e restaura as multas do próprio atendimento
+    // a qualquer momento (antes, durante e depois do acerto), sem autorização da empresa; o cálculo automático continua e "Restaurar" volta a ele. Toda mudança pede justificativa e fica no histórico. Depois do acerto vira ajuste financeiro (domain/multas-livres.js).
     blocoAcordeao(1, "calendario", "#7C3AED", "Multas do acerto",
       (kitSel.remarcacoesLista||[]).length ? (kitSel.remarcacoesLista.length)+" remarcação(ões) · "+vezCobravel(kitSel.remarcacoesLista)+" com multa" : "Nenhuma remarcação neste kit",
       checkOk,
@@ -1075,9 +1079,20 @@ function AppRepresentante(p){
         var escR = versaoSel && versaoSel.remarcacao && vezAtual>0 ? versaoSel.remarcacao[Math.min(vezAtual, versaoSel.remarcacao.length)-1] : {comissaoPct:0, brindePct:0};
         var dias = acertoForm.atrasoDias||0, at = versaoSel && versaoSel.novas ? atrasoAcerto(dias, versaoSel.novas) : {comissaoPct:0, brindePct:0, tudo:false};
         var totC = at.tudo ? "Tudo" : "−"+Math.min(100, escR.comissaoPct+at.comissaoPct)+"%", totB = at.tudo ? "Tudo" : "−"+Math.min(100, escR.brindePct+at.brindePct)+"%";
+        var rgAc = jaAcertado ? (s.acertosConsignado||[]).filter(function(r0){ return r0 && r0.kitId===kitSel.id && r0.tipo==="acerto" && !r0.cancelado; })[0] || null : null, porRep = (l && l.rep) || "";
+        var mvAuto = rgAc ? (rgAc.memoria && rgAc.memoria.multaAuto!=null ? rgAc.memoria.multaAuto : (rgAc.multas||0)) : (dv.multaAuto||0), mvAtual = rgAc ? (rgAc.multas||0) : (dv.multasSoma||0), mvEd = rgAc ? !!(rgAc.memoria && rgAc.memoria.multaEditada) : !!dv.multaEditada;
+        var mudaMultaValor = function(valor, just){ var agoraIso = new Date().toISOString();
+          if(rgAc){ d({type:"ACERTO_MULTA_VALOR", id:kitSel.id, valor:valor, justificativa:just, por:porRep}); return; }
+          d({type:"KIT_MULTA_VALOR", id:kitSel.id, valor:valor, anterior:dv.multasSoma||0, auto:dv.multaAuto||0, justificativa:just, por:porRep}); };   // antes de finalizar a multa mora no kit (sincroniza); a calculadora lê dali
+        var livreOk = !!(versaoSel && versaoSel.novas) && !(dv.novas && !multasConferidas);
         return [dv.novas && !multasConferidas
             ? e("p",{key:"pend", className:"text-[13px]"}, "Confirme o pré-acerto.")
-            : e("div",{key:"cel", className:"border border-[#C9A13B]/60"}, e(TabelaPenalidades,{rem:escR, at:at})),
+            : livreOk
+              ? e("div",{key:"livre", className:"flex flex-col gap-1.5"},
+                  e(PreAcertoRep,{key:"pl"+kitSel.id+"-"+(((kitSel.preAcerto||{}).edicoes||[]).length)+"-"+(kitSel.remarcacoesLista||[]).length, livre:true, embutido:true, kit:kitSel, versao:versaoSel, rev:sel.rev, prevista:previstaTxt, previstaIso:(l && l.data) || "", por:porRep, d:d, onVoltar:function(){}, onSalvar:function(){}}),
+                  e(MultaValorRep,{auto:mvAuto, atual:mvAtual, editada:mvEd, aoMudar:mudaMultaValor}),
+                  e(HistoricoMultas,{itens:itensHistoricoMultas(kitSel, acertoForm, rgAc)}))
+              : e("div",{key:"cel", className:"border border-[#C9A13B]/60"}, e(TabelaPenalidades,{rem:escR, at:at})),
           at.tudo && e("p",{key:"jur", className:"text-[13px] font-bold"}, "60 dias ou mais: perde toda a comissão e todo o brinde. Vai para o jurídico (nota promissória).")];
       })()),
     blocoAcordeao(0, "lista", "#CA8A04", "Condicionais e bipagem",
@@ -1862,7 +1877,7 @@ function AppRepresentante(p){
     e("div",{className:"grid grid-cols-2 gap-2"}, botaoAgendar, botaoRealizar),
     blocoAgendaForm, painelRealizar);
   // Pré-acerto: a representante preenche antes (remarcações e dias de atraso); no acerto chegam travados
-  var MOSTRAR_PRE_ACERTO = false;   // 26/11/2026 (Marcus): a representante não preenche mais multa na mão; o sistema calcula (blocoMultas, no acerto)
+  var MOSTRAR_PRE_ACERTO = false;   // 04/12/2026: o botão Pré-acerto continua oculto, mas a multa agora é livre no acordeão "Multas do acerto" (substitui a regra de 26/11/2026)
   // BLOCO DE MULTAS no topo do acerto (26/11/2026, Marcus): o sistema já trouxe o atraso e as remarcações; ela só confirma. Depois de confirmar, fica fixo, sem botão à vista.
   // Toque duplo no bloco abre a edição escondida: só dá para ZERAR os dias de atraso ou as remarcações (sem motivo); cada edição fica anotada em preAcerto.edicoes.
   var blocoPre = (function(){
@@ -1880,7 +1895,7 @@ function AppRepresentante(p){
   var janelaPergunta = sel && perguntaPre && e("div",{role:"dialog", "aria-label":"Atualizar remarcações e multas", className:"absolute inset-0 z-30 grid place-items-center bg-black/60 p-4"},   // absolute, não fixed: a janela fica DENTRO do celular (05/11/2026)
     e("div",{className:"flex w-full max-w-[300px] flex-col gap-3 rounded-2xl bg-[#1C1C1E] p-4"},
       e("p",{className:"text-center text-[13px] font-bold"}, "Você gostaria de atualizar remarcações e multas?"),
-      e("p",{className:"text-center text-[11px]"}, "Depois que o acerto começa, esses dados ficam travados."),
+      e("p",{className:"text-center text-[11px]"}, "Você pode mudar remarcações e multas a qualquer momento, até depois do acerto."),
       e("button",{onClick:function(){ setPerguntaPre(false); setTela("preacerto"); }, className:"h-8 rounded-xl text-[13px] font-bold "+ouro}, "Sim, atualizar"),
       e("button",{onClick:function(){ setPerguntaPre(false); abrirAcertoNovo(); }, className:"h-8 rounded-xl bg-white/10 text-[13px] font-semibold text-white"}, "Não, seguir para o acerto")));
   var telaRev = sel && e("div",{className:"mt-3 flex flex-col gap-2"},

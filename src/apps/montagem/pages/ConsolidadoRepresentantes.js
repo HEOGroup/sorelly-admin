@@ -457,6 +457,8 @@ function partesMulta(r, pct, falta){
   if(atr>0) o.push({l:"Atraso no acerto", v:atr+(atr===1 ? " dia" : " dias"), t:"atraso "+atr+"d", c:"text-destructive"});
   if(r.juridico) o.push({l:"Jurídico", v:"Sim", t:"jurídico", c:"text-destructive", d:"60 dias de atraso: perde comissão e brinde e vai ao jurídico"});
   if(multa>0) o.push({l:"Multa de "+(r.regrasNovas ? r.regrasNovas.multaPendentePct : 10)+"% sobre o pendente", v:BK(multa), t:"multa "+BK(multa), c:"text-destructive", d:"Multa de "+(r.regrasNovas ? r.regrasNovas.multaPendentePct : 10)+"% sobre o valor pendente"});
+  var aj = r.ajustesMulta || [];
+  if(aj.length>0){ var ul = aj[aj.length-1]; o.push({l:"Ajuste de multa", v:aj.length+(aj.length===1 ? " ajuste" : " ajustes")+" · "+BK(ul.de.devido)+" → "+BK(ul.para.devido), t:"ajuste de multa", c:"text-white", d:"Último ajuste por "+(ul.por||"a representante")+": "+(ul.justificativa||"sem justificativa")+(ul.credito>0 ? "\nCrédito a favor da revendedora: "+BK(ul.credito) : "")}); }
   if(pz) o.push({l:"Prazo para quitar", v:pz.atraso>0 ? pz.atraso+" dias de atraso · +"+pz.pct+"%" : "dia "+pz.dias+" de "+pz.prazo, t:pz.atraso>0 ? pz.atraso+"d de atraso" : pz.dias+"/"+pz.prazo+" dias", c:pz.atraso>0 ? "text-destructive" : "text-white", d:pz.atraso>0 ? "Prazo vencido: multa de atraso de "+pz.pct+"% sobre o pendente" : "Prazo para quitar o valor pendente"});
   if(pz) o.push({l:"Kit novo", v:"Bloqueado", t:"kit bloqueado", c:"text-destructive", d:"Próximo kit só depois de quitar o valor pendente"});
   return o;

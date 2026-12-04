@@ -3,6 +3,8 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam de representantes, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+- **04/12/2026** (Marcus, diário geral, seção "Multas livres no admin da representante (v0.21.407)"): **a representante adiciona, edita, retira e restaura as multas do próprio atendimento a qualquer momento (antes, durante e depois do acerto), com justificativa; depois de finalizado vira ajuste financeiro rastreável. SUBSTITUI EXPRESSAMENTE as regras de 02/11/2026 (multa somente leitura) e de 26/11/2026 (o sistema calcula, ela só confirma).** Ainda só no código, sem publicar.
+
 - **03/12/2026** (Marcus, diário geral, seção "Preferências: topo do menu, três abas e padronização visual"): **menu Consolidado | Listagens | Preferências | Equipe e comissões; Preferências com abas Listagem, Relatórios e Configurações (Formulário do app e Importar), mesma moldura e filtros nas três; Listagem sem ação de montagem.** Ainda só na porta 3000.
 
 - **03/12/2026** (Leonardo, diário geral, seção "Kit novo da representante sem prazo encerrado (0.21.395)"): **"retira isso de prazo encerrado": a representante agenda kit novo depois do prazo, em listagem aberta com vaga; acerto e reposição seguem com o prazo.**

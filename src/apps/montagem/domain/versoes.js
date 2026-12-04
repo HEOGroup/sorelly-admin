@@ -3,6 +3,10 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.407", data:"2026-12-04", titulo:"Multas livres no admin da representante", itens:[
+  {tipo:"novo", area:"Representantes › Calculadora de acertos", txt:"A representante adiciona, edita, retira e restaura (valor automático) as multas do próprio atendimento, a qualquer momento: antes, durante e depois do acerto. Vale para remarcação, atraso do acerto e multa sobre o valor pendente. A calculadora recalcula devido e comissão na hora."},
+  {tipo:"novo", area:"Representantes › Consolidado", txt:"Acerto já finalizado é corrigido por ajuste financeiro rastreável dentro do registro: guarda quem, quando, valor anterior, novo valor e justificativa. Pagamentos confirmados, recebimentos e histórico original não mudam; se o pago passar do novo devido, a diferença fica como crédito, sem estorno automático. O Consolidado mostra a linha Ajuste de multa."},
+  {tipo:"melhoria", area:"Regras", txt:"Esta regra substitui expressamente as de 02/11/2026 (multa somente leitura) e de 26/11/2026 (o sistema calcula, ela só confirma). Sem autorização individual da empresa para os próprios atendimentos."}]},
  {v:"0.21.406", data:"2026-12-04", titulo:"Base própria das condicionais, sincronizada com a DevMaster", itens:[
   {tipo:"novo", area:"Servidor › Condicionais", txt:"A pedido do Marcus, o admin guarda uma cópia de todas as condicionais abertas e das peças delas (sorelly.dm_cond, dm_cond_item, dm_produto). Sincroniza a cada 2 minutos das 07h às 20h, de segunda a sábado, buscando só o que mudou, e confere tudo às 04h. Estado em /api/automatico/condicionais?situacao=1."},
   {tipo:"melhoria", area:"App da representante › Acerto, brindes e peças que voltaram", txt:"As peças das condicionais vêm da cópia quando a condicional não mudou na DevMaster (o cabeçalho continua sendo conferido ao vivo); a tela abre mais rápido e consulta menos a DevMaster. Se a DevMaster não responder, usa a cópia e avisa o horário dela."},
