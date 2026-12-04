@@ -212,6 +212,8 @@ export const SLUG_DA_ABA = {
   revbase: "revendedoras-ativas",
   revkits: "revendedoras-kits-e-vendas",
   revcond: "revendedoras-condicional",
+  condcentral: "condicionais-e-estoque-condicionais",   // setor Condicionais e estoque (04/12/2026): /condicionais-e-estoque/condicionais
+  estqcentral: "condicionais-e-estoque-estoque",        // /condicionais-e-estoque/estoque
   metrev: "metas-revendedoras",
   metacomp: "metas-acompanhamento",
   methist: "metas-historico",

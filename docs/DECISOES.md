@@ -4600,3 +4600,10 @@ Marcus mandou reduzir as seis telas para três e encerrar o setor. Produção pr
 ## 04/12/2026 — Montagem: botão ao lado do contador e cronômetro HH:MM:SS (Marcus)
 - Concluir separação (esquerda, dourado, 48 px) e "Peças colocadas" com [ − ] 0 [ + ] (direita) na mesma linha, grade de duas colunas. Mesmas regras de quantidade, mínimo, máximo, exceção e bloqueio antes de iniciar.
 - Cronômetro: "Montagem em andamento · HH:MM:SS" = agora − início gravado no kit (`iniM`) − pausas (`pausaMs`); congela em `pausadoEm`. Um intervalo só em `OrdemSeparacao`, sem gravar a cada segundo. Saiu o "Desde hh:mm".
+
+## 04/12/2026 — Base própria das condicionais e setor Condicionais e estoque (Marcus, Leonardo)
+- Marcus: "manter uma base centralizada de todas as condicionais no nosso banco, com sincronização automática". Leonardo aprovou de 2 em 2 minutos, em horário comercial (07h às 20h, segunda a sábado), e conferência completa às 04h (`vercel.json`).
+- Base própria: `src/server/condicionais-base.js` (tabelas `sorelly.dm_cond`, `dm_cond_item`, `dm_produto`, `dm_cliente`, `dm_estoque`, `dm_sync`; migrações `banco/migracoes/2026-12-04-condicionais-*.sql`). A API da DevMaster não tem "alterado em": cada rodada lê só os cabeçalhos das abertas e compara uma assinatura; peças só das que mudaram. Estoque (dmabq, saldo diferente de zero, todos os almoxarifados): resumo por faixa de 1.000 linhas, regrava só as faixas que mudaram.
+- O acerto da representante (`/api/representante/condicionais`) lê as peças da cópia quando a condicional não mudou; o cabeçalho continua ao vivo. Com a DevMaster fora, usa a cópia e avisa o horário.
+- Marcus (12h): as telas que já existem (Listagens, Consolidado, Montagem, Bipagem) ficam como estão. A base vira um SETOR NOVO, "Condicionais e estoque" (`pages/CondicionaisEstoque.js`, `/api/condicionais-estoque`), com o controle geral das condicionais (interno e representantes) para consultas e cobranças, e o estoque de TODOS os almoxarifados em paralelo.
+- Almoxarifado 99 (Sped) é fiscal: aparece em coluna própria e fica fora do "total em estoque". Por enquanto só a Diretoria abre o setor (o servidor confere).
