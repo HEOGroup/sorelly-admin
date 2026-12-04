@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.415", data:"2026-12-04", titulo:"Condicionais e estoque abre sem erro", itens:[
+  {tipo:"correção", area:"Condicionais e estoque", txt:"As duas telas mostravam \"Algo deu errado\" ao abrir: a linha de total do rodapé estava no formato errado. Agora o total fica em cada coluna (quantidade, peças, valores)."}]},
  {v:"0.21.414", data:"2026-12-04", titulo:"Setor novo: Condicionais e estoque, lidos da base própria", itens:[
   {tipo:"novo", area:"Condicionais e estoque › Condicionais", txt:"A pedido do Marcus, todas as condicionais abertas (atendimento interno, representantes, expositores e encomendas) numa tela só, com revendedora, cidade, celular, origem, tipo, vendedor, previsão de devolução, peças, valor e saldo. Clicar na linha abre as peças. Busca e filtros por origem, tipo e devolução (vencidas, até 7 e 30 dias, sem previsão). Lê a base própria, não a DevMaster."},
   {tipo:"novo", area:"Condicionais e estoque › Estoque", txt:"Estoque da DevMaster em todos os almoxarifados (Principal, Novo, Serenety, Hess & Oliveira, Axis e Sped), um produto por linha, com o que está fora em condicional (interno e representantes), preço, custo e valores. O Sped (fiscal) fica fora do total em estoque. Filtros: com estoque, estoque negativo, em condicional e em condicional sem estoque."},

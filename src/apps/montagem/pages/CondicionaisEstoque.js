@@ -28,6 +28,8 @@ var vermelhoSeNeg = function(k){ return function(l){ return l[k]<0 ? "text-destr
 var unicos = function(l, k){ var o = []; l.forEach(function(x){ if(x[k] && o.indexOf(x[k])<0) o.push(x[k]); }); return o.sort(function(a, b){ return a.localeCompare(b, "pt-BR"); }); };
 var CLS_TABELA = CLS_FINA_ESPACO;
 var NADA = [];   // lista vazia fixa (uma nova a cada desenho refaria os useMemo)
+// linha de total do rodapé: UMA célula por coluna (o totalRodape da TabelaPlanilha não junta colunas); primeira = texto, as somadas = valor, o resto vazio
+var rodapeCols = function(cols, rotulo, somas){ return cols.map(function(c, i){ return i===0 ? rotulo : somas[c.k]!==undefined ? somas[c.k] : ""; }); };
 var semServidor = function(titulo){ return e(Pagina,{className:PAGINA_CHEIA+" [&_*]:!normal-case"}, e(BlocoPainel,{titulo:titulo, compacto:true}, e(BarraTabela,null, e(CelulaBarra,{rotulo:"Aviso"}, e(AvisoMini,{erro:true}, "Esta tela lê o servidor. Entre no sistema com o servidor ligado."))))); };
 
 // ── CONDICIONAIS ──
@@ -47,7 +49,7 @@ function PecasDaCondicional(p){
     chamar("GET", "/condicionais-estoque?v=pecas&cond="+encodeURIComponent(p.cond)).then(function(r){ if(vivo) setDados(r); }).catch(function(x){ if(vivo) setDados({erro:x.message}); });
     return function(){ vivo = false; };
   }, [p.cond, setDados]);
-  var rodape = useMemo(function(){ return function(ls){ return [{span:4, t:"total · "+inteiro(ls.length)+(ls.length===1 ? " linha" : " linhas")}, qtd(soma(ls, "qtd")), "", BKC(soma(ls, "total")), qtd(soma(ls, "voltou")), qtd(soma(ls, "vendido"))]; }; }, []);
+  var rodape = useMemo(function(){ return function(ls){ return rodapeCols(COLS_PECAS, "total · "+inteiro(ls.length)+(ls.length===1 ? " linha" : " linhas"), {qtd:qtd(soma(ls, "qtd")), total:BKC(soma(ls, "total")), voltou:qtd(soma(ls, "voltou")), vendido:qtd(soma(ls, "vendido"))}); }; }, []);
   if(!dados) return e(AvisoMini,null, "Lendo as peças…");
   if(dados.erro) return e(AvisoMini,{erro:true}, dados.erro);
   return e("div",{className:CLS_TABELA}, e(TabelaPlanilha,{fina:true, grade:true, semCaixaAlta:true, semContagem:true, semLimpar:true, compacta:true, cols:COLS_PECAS, linhas:dados.itens, chave:"id", totalRodape:rodape, vazio:"Nenhuma peça nesta condicional."}));
@@ -76,7 +78,7 @@ function AbaCondicionaisCentral(){
       return !q || norm(l.id+" "+l.cliente+" "+l.nome+" "+l.vendedor+" "+l.representante+" "+l.cidade+" "+l.celular).indexOf(q)>=0;
     });
   }, [todas, busca, origem, tipo, devol]);
-  var rodape = useMemo(function(){ return function(ls){ return [{span:12, t:"total · "+inteiro(ls.length)+(ls.length===1 ? " condicional" : " condicionais")+" · "+inteiro(unicos(ls, "cliente").length)+" revendedoras"}, inteiro(soma(ls, "pecas")), BKC(soma(ls, "valor")), BKC(soma(ls, "saldo")), ""]; }; }, []);
+  var rodape = useMemo(function(){ return function(ls){ return rodapeCols(COLS_COND, "total · "+inteiro(ls.length)+(ls.length===1 ? " condicional" : " condicionais"), {nome:inteiro(unicos(ls, "cliente").length)+" revendedoras", pecas:inteiro(soma(ls, "pecas")), valor:BKC(soma(ls, "valor")), saldo:BKC(soma(ls, "saldo"))}); }; }, []);
   var detalhe = useMemo(function(){ return function(l){ return e(PecasDaCondicional,{cond:l.id}); }; }, []);
   if(!apiAtiva()) return semServidor("Condicionais abertas");
   return e(Pagina,{className:PAGINA_CHEIA+" [&_*]:!normal-case"},
@@ -134,8 +136,9 @@ function AbaEstoqueCentral(){
     });
   }, [todas, busca, grupo, mostrar, almox]);
   var rodape = useMemo(function(){ return function(ls){
-    return [{span:6, t:"total · "+inteiro(ls.length)+(ls.length===1 ? " produto" : " produtos")}].concat(almox.map(function(a){ return qtd(soma(ls, "a"+a.cod)); }),
-      [qtd(soma(ls, "estoque")), qtd(soma(ls, "interno")), qtd(soma(ls, "rep")), BKC(soma(ls, "vEstoque")), BKC(soma(ls, "cEstoque")), BKC(soma(ls, "vCond"))]); }; }, [almox]);
+    var somas = {estoque:qtd(soma(ls, "estoque")), interno:qtd(soma(ls, "interno")), rep:qtd(soma(ls, "rep")), vEstoque:BKC(soma(ls, "vEstoque")), cEstoque:BKC(soma(ls, "cEstoque")), vCond:BKC(soma(ls, "vCond"))};
+    almox.forEach(function(a){ somas["a"+a.cod] = qtd(soma(ls, "a"+a.cod)); });
+    return rodapeCols(cols, "total · "+inteiro(ls.length)+(ls.length===1 ? " produto" : " produtos"), somas); }; }, [almox, cols]);
   if(!apiAtiva()) return semServidor("Estoque da DevMaster");
   return e(Pagina,{className:PAGINA_CHEIA+" [&_*]:!normal-case"},
     e(BlocoPainel,{titulo:"Estoque da DevMaster", compacto:true},
