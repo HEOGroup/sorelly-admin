@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.411", data:"2026-12-04", titulo:"Consolidado dos representantes abre para todas as contas", itens:[
+  {area:"Representantes & Kits › Consolidado", tipo:"correção", texto:"A lista de telas da conta não corta mais o Consolidado dos representantes: as meninas do Agendamento voltam a ver a aba."}]},
  {v:"0.21.410", data:"2026-12-04", titulo:"Peça com duas unidades do mesmo código nunca agrupa: uma linha por unidade", itens:[
   {tipo:"melhoria", area:"Representantes & Kits › Celular da representante › Conferência das peças (devolução, entrega do kit e peças do kit)", txt:"Código com 2 ou mais unidades aparecia numa linha só (\"1/2\"). Agora cada unidade é uma linha própria, com \"1 de 2\" e \"2 de 2\", e tocar marca só aquela unidade. Os filtros (Devolvidas, Não devolvidas, Conferidas, Não conferidas) contam por unidade. A contagem salva continua por condicional e código: conferência já gravada segue valendo."},
   {tipo:"melhoria", area:"Representantes & Kits › Celular da representante › Acerto", txt:"Cobranças de materiais (apoio e bolsinhas) e Peças do próximo mês passam a listar uma linha por unidade, sem \"2 ×\" nem coluna agrupada. A lista de peças que faltaram repete o código por unidade (sem \"×2\"). Os brindes já eram uma linha por unidade."}]},
