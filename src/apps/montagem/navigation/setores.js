@@ -86,9 +86,9 @@ var MENU_REPRESENTANTES = [
   // 27/11/2026 (Marcus): nenhuma aba dentro de outra; ordem do fluxo: Consolidado, Listagens, Equipe e, por último, Preferências do kit. 01/12/2026: Condicionais saiu do menu e entrou em Listagens (a chave "condicionais" continua só como PERMISSÃO no RH → Acessos)
   M("Consolidado","consrep"),
   M("Listagens","painel"),
-  M("Equipe e comissões","equipe"),
-  M("Preferências do kit","prefkit"),
-  M("Preferências antigo","prefantigo")   // 01/12/2026 (Marcus): a Fila de montagem do admin antigo, com o mesmo nome que ele pediu
+  M("Preferências","prefrev"),   // 03/12/2026 (Marcus): Listagem, Relatórios e Configurações (Formulário do app e Importar); sem acesso para montadoras. A rota prefkit (Configuração) continua, fora do topo.
+  M("Equipe e comissões","equipe")
+  // 03/12/2026 (Marcus): "Preferências antigo" (prefantigo) saiu do topo; a rota e o código continuam (endereço /representantes-kits/preferencias-antigo). A montagem começa só por Listagens → Montar kit.
   // 20/11/2026 (Marcus): saíram do menu Regras dos representantes, Regras dos acertos e Regras da montagem: as regras já estão no banco do servidor e no PDF. As telas continuam abrindo pelo endereço.
 ];
 
@@ -222,7 +222,7 @@ var SETORES = [
     {nome:"Regras", telas:[T("regrasrep","Regras dos representantes"), T("regrasacerto","Regras dos acertos")]},
     {nome:"Kits (interno)", telas:[T("meudesemp"), T("comisbip","Comissões da bipagem"), T("painel"), T("condicionais"),
       T("consolidado"), T("regras"),
-      T("prefkit","Preferências do kit"), T("prefantigo","Preferências antigo"), T("prodmont","Produtividade da montagem"),
+      T("prefrev","Preferências"), T("prefkit","Configuração de Preferências"), T("prefantigo","Preferências antigo"), T("prodmont","Produtividade da montagem"),
       T("equipe"), T("registros")]},
   ]},
   // Produção de peças: setor próprio (16/11/2026, pedido do Marcus). Saiu de Representantes & Kits › Montagem; a tela e os dados são os mesmos (`pages/Producao.js`, `domain/producao.js`).

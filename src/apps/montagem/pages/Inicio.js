@@ -3,7 +3,7 @@
 // os setores que a pessoa pode abrir e, embaixo, o dia dela: rotina de hoje, comunicados da Diretoria, equipe agora (foto e situação) e telas visitadas.
 // A Diretoria ainda vê "Para você decidir hoje". Mensagens em domain/mensagens-fe.js; foto e situação em lib/perfil.js; setores e visitas em lib/inicio-setores.js.
 import { rotDoDia, daPessoa, rotResumo } from "@/apps/montagem/domain/rotina";
-import { nomeDe, papelDe, grupoDe, REPRESENTANTES_VER } from "@/apps/montagem/domain/equipe";
+import { nomeDe, papelDe, grupoDe, montadorValido, REPRESENTANTES_VER } from "@/apps/montagem/domain/equipe";
 import { mensagemDaVez, msAteTrocar } from "@/apps/montagem/domain/mensagens-fe";
 import { apiAtiva, chamar, ehAdmin, repCodDaConta, guardaNomeRep } from "@/apps/montagem/lib/api";
 // App da representante (mobile/, ~1 MB de código): carregado SÓ para conta de representante (30/11/2026, docs/PERFORMANCE.md). Antes vinha no Início de todo mundo.
@@ -11,6 +11,7 @@ var AppRepresentante = React.lazy(function(){ return import("@/apps/montagem/mob
 var ExemploRep = React.lazy(function(){ return import("@/apps/montagem/mobile/exemplo-representante").then(function(m){ return {default:m.ExemploRep}; }); });
 var ProtecaoRep = React.lazy(function(){ return import("@/apps/montagem/mobile/protecao-rep").then(function(m){ return {default:m.ProtecaoRep}; }); });
 var AvisoObrigatorioRep = React.lazy(function(){ return import("@/apps/montagem/mobile/aviso-obrigatorio").then(function(m){ return {default:m.AvisoObrigatorioRep}; }); });
+var InicioMontagem = React.lazy(function(){ return import("@/apps/montagem/mobile/montagem-app").then(function(m){ return {default:m.InicioMontagem}; }); });
 var carregandoRep = function(){ return e("p",{className:"py-10 text-center text-[13px]"}, "Carregando…"); };
 import { AVISOS_LIGADOS } from "@/apps/montagem/domain/avisos-rep";
 import { setoresInicio, visitados } from "@/apps/montagem/lib/inicio-setores";
@@ -185,5 +186,12 @@ function InicioRepresentante(){
   return e(React.Suspense,{fallback:carregandoRep()}, e("div",{className:cod ? "flex min-h-0 w-full flex-1 flex-col" : "mx-auto flex w-full max-w-[430px] flex-col items-center py-2"}, e(ProtecaoRep,{key:"prot-"+(cod || l.id)}, e(AppRepresentante,{key:cod ? "rep-"+cod : l.id, l:l, foto:cod ? (quem ? quem.foto : "") : (ver ? fotoDoServidor(ver.id) || "" : ""), semMoldura:cod ? "cheia" : true})),
     AVISOS_LIGADOS && cod && avisosPend && avisosPend.length>0 && e(AvisoObrigatorioRep,{key:"avisos", avisos:avisosPend, onConfirmar:function(id){ return chamar("POST", "/representante/avisos", {id:id}); }, onFim:function(){ setAvisosPend([]); }})));
 }
-function AbaInicioGeral(){ var cx = use(); if(typeof window!=="undefined" && new URLSearchParams(window.location.search).get("exemplo")==="1") return e(React.Suspense,{fallback:carregandoRep()}, e(ExemploRep)); return repCodDaConta() || grupoDe(cx.state.usuario)==="representante" ? e(InicioRepresentante) : e(AbaInicio); }
+// INÍCIO DE QUEM MONTA KIT (04/12/2026, Marcus): a montadora abre direto a entrada das montadoras (mobile/montagem-app.js: kit atual, próximo kit e listagens), em qualquer tela.
+// A supervisão da montagem (grupo "supervisora") vê a mesma entrada só no celular; no computador o Início dela continua o de sempre. Vale também no "Atuar como" da Diretoria.
+var celularAgora = function(){ return typeof window!=="undefined" && !!window.matchMedia && window.matchMedia("(max-width: 767px)").matches; };
+var ehMontadora = function(id){ return montadorValido(id) && papelDe(id)!=="supervisao"; };
+function AbaInicioGeral(){ var cx = use(), u = cx.state.usuario; if(typeof window!=="undefined" && new URLSearchParams(window.location.search).get("exemplo")==="1") return e(React.Suspense,{fallback:carregandoRep()}, e(ExemploRep));
+  if(repCodDaConta() || grupoDe(u)==="representante") return e(InicioRepresentante);
+  if(ehMontadora(u) || (grupoDe(u)==="supervisora" && celularAgora())) return e(React.Suspense,{fallback:carregandoRep()}, e(InicioMontagem));
+  return e(AbaInicio); }
 export { AbaInicioGeral as AbaInicio };

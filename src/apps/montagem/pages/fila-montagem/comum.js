@@ -4,6 +4,7 @@
 import { Aviso } from "@/apps/montagem/components/padrao-fin";
 import { papelDe } from "@/apps/montagem/domain/equipe";
 import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
+import { pegarPre } from "@/apps/montagem/lib/pre-servidor";
 import { e, useEffect, useState } from "@/shared/react";
 
 // Dinheiro (valor do kit e bônus) só a supervisão e a diretoria veem; a montadora nunca vê valor (regra do protótipo).
@@ -11,9 +12,11 @@ function veDinheiro(s){ var p = papelDe(s.usuario); return p==="supervisao" || p
 
 // GET no servidor: {dados, erro, carregando, recarregar}. caminho vazio = não lê.
 function useServidor(caminho){
-  var sd = useState(null), se = useState(""), sc = useState(false), sn = useState(0);
+  var sd = useState(function(){ var h = caminho ? pegarPre(caminho) : null; return h ? h.dados : null; }), se = useState(""), sc = useState(false), sn = useState(0);
   useEffect(function(){
     if(!caminho || !apiAtiva()) return undefined;
+    var pre = sn[0]===0 ? pegarPre(caminho) : null;   // 03/12/2026: o botão Montar já leu esta rota antes de trocar de tela; usa a mesma resposta, sem buscar de novo
+    if(pre){ sd[1](pre.dados); se[1](""); return undefined; }
     var vivo = true; sc[1](true);
     chamar("GET", caminho).then(function(j){ if(vivo){ sd[1](j); se[1](""); } })
       .catch(function(x){ if(vivo) se[1](x.message || "Não foi possível ler o servidor."); })

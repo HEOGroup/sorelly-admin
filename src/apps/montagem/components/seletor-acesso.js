@@ -15,6 +15,7 @@ import * as sons from "@/apps/montagem/lib/sons";
 import { e, useEffect, useRef, useState } from "@/shared/react";
 import { useNavigate } from "react-router-dom";
 import { caminhoDaAba } from "@/apps/montagem/router/slugs";
+import { sufixoAtuando } from "@/apps/montagem/lib/atuando";
 
 // Troca da própria senha (precisa da atual). Aparece dentro do menu da conta.
 function TrocarSenha(){
@@ -63,11 +64,12 @@ function PilulaSituacao(p){ p = p || {};
 
 // Lista de usuários (27/11/2026, Marcus): Marcus (id 16) e Vanessa (id 9001) fixos no topo; os demais em ordem alfabética, sem grupos; busca sem acento, teclado, ESC e clique fora.
 var semAcento = function(t){ return String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); };
+var FIXOS = [16, 9001, 1];   // 16 Marcus, 9001 Vanessa, 1 Pamela (o mesmo cadastro e ID da Pamela de sempre, uma entrada só)
 function listaUsuarios(){
   var vistos = {}, todos = [];
   SETORES_LOGIN().forEach(function(gr){ gr[1].forEach(function(x){ var chave = semAcento(x && x.nome).trim(); if(x && !vistos[x.id] && !vistos["n"+chave]){ vistos[x.id] = 1; vistos["n"+chave] = 1; todos.push({id:x.id, nome:x.nome, papel:PAPEL_LB[gr[0]]}); } }); });
-  var fixos = [16, 9001].map(function(id){ return todos.find(function(x){ return x.id===id; }); }).filter(Boolean);
-  var resto = todos.filter(function(x){ return x.id!==16 && x.id!==9001; }).sort(function(a, b){ return a.nome.localeCompare(b.nome, "pt-BR", {sensitivity:"base"}); });
+  var fixos = FIXOS.map(function(id){ return todos.find(function(x){ return x.id===id; }); }).filter(Boolean);   // Marcus, Vanessa — Representante e Pamela — Montadora (atalho fixo, 04/12/2026)
+  var resto = todos.filter(function(x){ return FIXOS.indexOf(x.id)<0; }).sort(function(a, b){ return a.nome.localeCompare(b.nome, "pt-BR", {sensitivity:"base"}); });
   return {fixos:fixos, resto:resto};
 }
 function SeletorUsuarios(p){
@@ -87,10 +89,10 @@ function SeletorUsuarios(p){
       e("input",{autoFocus:true, value:q, onChange:function(ev){ setQ(ev.target.value); setSel(0); }, placeholder:"Buscar usuário", "aria-label":"Buscar usuário", className:"mb-1 h-7 w-full shrink-0 rounded-md border border-border bg-black/20 px-2 text-[12px] outline-none focus:border-primary"}), // padrao-ok (Marcus 27/11/2026: 12 px, linha 26 px, reticências)
       e("div",{ref:lista, role:"listbox", className:"min-h-0 flex-1 overflow-y-auto", style:{scrollbarWidth:"thin"}},
         itens.length===0 && e("p",{className:"px-2 py-1.5 text-[12px] font-medium"}, "Ninguém encontrado."), // padrao-ok (Marcus 27/11/2026: 12 px, linha 26 px, reticências)
-        itens.map(function(x, i){ var atual = x.id===p.atual, fixo = x.id===16 || x.id===9001;
+        itens.map(function(x, i){ var atual = x.id===p.atual;
           return e("button",{key:x.id, type:"button", role:"option", "aria-selected":atual, "data-sel":i===sel ? "1" : "0", onMouseEnter:function(){ setSel(i); }, onClick:function(){ p.onEscolher(x.id); },
             className:"flex h-[26px] w-full shrink-0 cursor-pointer items-center gap-2 overflow-hidden whitespace-nowrap rounded-md px-2 text-left text-[12px] leading-none outline-none "+(i===sel ? "bg-white/10" : "")+(atual ? " font-bold" : " font-medium")}, // padrao-ok (Marcus 27/11/2026: 12 px, linha 26 px, reticências)
-            e("span",{className:"min-w-0 flex-1 truncate", title:x.nome}, x.id===9001 ? "Vanessa — Representante" : x.nome), // padrao-ok (Marcus 27/11/2026: 12 px, linha 26 px, reticências)
+            e("span",{className:"min-w-0 flex-1 truncate", title:x.nome}, x.id===9001 ? "Vanessa — Representante" : x.id===1 ? "Pamela — Montadora" : x.nome),// padrao-ok (Marcus 27/11/2026: 12 px, linha 26 px, reticências)
             atual && e(Icon,{n:"check", s:14, className:"shrink-0"})); }))));
 }
 
@@ -103,7 +105,7 @@ function ContaMenu(p){
   var sSom = useState(sons.config()), som = sSom[0], setSom = sSom[1];
   useEffect(function(){ return sons.assinar(function(){ setSom(sons.config()); }); }, []);
   var pf = usePerfil(), quem = pf.pessoas[s.usuario] || {}, meu = pf.meuId!=null ? (pf.pessoas[pf.meuId] || {}) : null;
-  var escolher = function(id){ d({type:"LOGIN", id:id, atuando:true}); setAberto(false); navigate(caminhoDaAba("inicio")); };   // ao trocar de pessoa, vai para o Início dela (as abas do Marcus não vão junto; voltando para si, as dele voltam)
+  var escolher = function(id){ d({type:"LOGIN", id:id, atuando:true}); setAberto(false); navigate(caminhoDaAba("inicio")+sufixoAtuando(id)); };   // ao trocar de pessoa, vai para o Início dela (as abas do Marcus não vão junto; voltando para si, as dele voltam)
   var sair = function(){ setAberto(false); if(comLogin) srv.sair(); else d({type:"SAIR"}); };
   var trocarFoto = function(ev){
     var f = ev.target.files && ev.target.files[0]; ev.target.value = ""; if(!f) return;

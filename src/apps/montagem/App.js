@@ -52,6 +52,7 @@ import { NovaVendaAlerta } from "@/apps/montagem/components/nova-venda";
 import { AvisoMelhorias } from "@/apps/montagem/components/aviso-melhorias";
 import { BotaoNotificacoes } from "@/apps/montagem/components/botao-notificacoes";
 import { ContaMenu } from "@/apps/montagem/components/seletor-acesso";
+import { atuandoNaUrl, ehMontadora } from "@/apps/montagem/lib/atuando";
 import { IrPara } from "@/apps/montagem/components/ir-para";
 import { TelaLogin } from "@/apps/montagem/components/tela-login";
 import { ABAS, COR_ABA, GRUPOS_MENU } from "@/apps/montagem/navigation/abas";
@@ -140,6 +141,20 @@ function CascaRepresentante(){
     e("div",{"aria-hidden":true, style:{flex:"none", height:"env(safe-area-inset-bottom, 0px)", background:"#F2F3F5"}}));
 }
 
+// CASCA DA MONTADORA (04/12/2026, Marcus: "o admin da montadora deve funcionar como o admin da representante"): quem monta kit (conta real ou "Atuar como" da Diretoria) nasce direto no celular,
+// em qualquer largura de janela: sem menu lateral, sem busca, sem setores e sem abas do Admin. No computador a coluna fica centralizada com a largura do celular. A página é sempre a entrada das montadoras.
+var InicioMontagemCasca = React.lazy(function(){ return import("@/apps/montagem/mobile/montagem-app").then(function(m){ return {default:m.InicioMontagem}; }); });
+function CascaMontadora(){
+  useEffect(function(){ var m = document.querySelector("meta[name=viewport]"), antes = m ? m.getAttribute("content") : null;
+    if(m) m.setAttribute("content", String(antes||"width=device-width, initial-scale=1").replace(/,?s*viewport-fit=[a-z]+/, "")+", viewport-fit=cover");
+    return function(){ if(m && antes!=null) m.setAttribute("content", antes); }; }, []);
+  return e("div",{className:"fixed inset-0 flex flex-col", style:{height:"100dvh", overscrollBehavior:"none", touchAction:"manipulation", background:"#FBF7EC"}},
+    e("style",null,"html,body{overscroll-behavior:none;background:#FBF7EC}"),
+    e("div",{"aria-hidden":true, style:{flex:"none", height:"env(safe-area-inset-top, 0px)", background:"#0B0B0D"}}),
+    e("main",{className:"mx-auto flex min-h-0 w-full max-w-[430px] flex-1 flex-col overflow-y-auto overflow-x-hidden bg-[#FBF7EC] px-4 py-2 text-[#111827]"},
+      e(React.Suspense,{fallback:e("p",{className:"py-10 text-center text-[15px]"}, "Carregando…"), key:"mont"}, e(InicioMontagemCasca))));
+}
+
 function App(){
   // a conta que entrou pode trazer o grupo de acesso, o nome e o contato do chat (funcionário fora da lista de 43 nomes)
   if(srv.apiAtiva() && srv.pessoaDaConta()){ definirContaEquipe(Number(srv.pessoaDaConta()), srv.grupoDaConta(), srv.nomeDaConta()); definirCidConta(Number(srv.pessoaDaConta()), srv.cidDaConta()); }
@@ -155,7 +170,7 @@ function App(){
   // Servidor ligado (lib/api.js): sem login pede e-mail e senha; com login restaura quem é (pessoaId) e guarda no sistema. O token vencido ou a saída voltam para a entrada.
   var sn = useState(0), recarregar = function(){ sn[1](function(x){ return x+1; }); };
   useEffect(function(){ window.addEventListener("sorelly-saiu", recarregar); return function(){ window.removeEventListener("sorelly-saiu", recarregar); }; }, []);
-  useEffect(function(){ if(!srv.apiAtiva() || !srv.token()) return; srv.chamar("GET", "/auth/eu").then(function(j){ if(j.usuario){ var antesC = srv.contaTexto(); srv.guardaPerfil(j.usuario.perfil, j.usuario.pessoaId, {repCod:j.usuario.repCod, abas:j.usuario.abas, ocultar:j.usuario.ocultar, grupo:j.usuario.grupo || srv.grupoPorSetores(j.usuario.setores), cid:j.usuario.cid, nome:j.usuario.nome}); if(antesC!==srv.contaTexto()) recarregar(); } if(j.usuario && j.usuario.pessoaId!=null && j.usuario.pessoaId!==s.usuario) d({type:"LOGIN", id:j.usuario.pessoaId, manterAba:true}); }).catch(function(){}); }, [sn[0]]);
+  useEffect(function(){ if(!srv.apiAtiva() || !srv.token()) return; srv.chamar("GET", "/auth/eu").then(function(j){ if(j.usuario){ var antesC = srv.contaTexto(); srv.guardaPerfil(j.usuario.perfil, j.usuario.pessoaId, {repCod:j.usuario.repCod, abas:j.usuario.abas, ocultar:j.usuario.ocultar, grupo:j.usuario.grupo || srv.grupoPorSetores(j.usuario.setores), cid:j.usuario.cid, nome:j.usuario.nome}); if(antesC!==srv.contaTexto()) recarregar(); } if(j.usuario && j.usuario.pessoaId!=null){ var comoMont = atuandoNaUrl(j.usuario.pessoaId), alvo = comoMont!=null ? comoMont : j.usuario.pessoaId; if(alvo!==s.usuario) d({type:"LOGIN", id:alvo, manterAba:true, atuando:comoMont!=null}); } }).catch(function(){}); }, [sn[0]]);   // ?atuando=ID (Marcus vendo uma montadora) sobrevive a atualizar a página (04/12/2026)
   // Rotina do dia vinda do servidor: combinados e checks de hoje, ao abrir e ao voltar para a aba (30/11/2026: sem relógio, docs/PERFORMANCE.md)
   useEffect(function(){ if(!srv.apiAtiva() || !srv.token()) return; var t = function(){ var n = new Date(), p = function(x){ return String(x).padStart(2, "0"); }, dia = n.getFullYear()+"-"+p(n.getMonth()+1)+"-"+p(n.getDate());
       Promise.all([srv.chamar("GET", "/rotina/itens"), srv.chamar("GET", "/rotina/registros?data="+dia)]).then(function(r){ d({type:"ROT", op:"sync", itens:r[0].itens, dia:dia, reg:r[1].reg}); }).catch(function(){}); }; t(); return aoVoltarParaAba(t, 60000); }, [sn[0], s.usuario]);
@@ -383,6 +398,8 @@ function App(){
     // TRAVADO COMO APP (Marcus, 23/11/2026: "não pode quebrar para cima e para baixo"): a página não rola nem balança; só o miolo do app rola, o topo fica preso e o "Sair da conta" fica embaixo.
     e(CascaRepresentante),
     e(Aviso));
+  // MONTADORA (conta real ou "Atuar como" da Diretoria): só o celular, sem a estrutura do Admin (04/12/2026)
+  if(s.logado && ehMontadora(s.usuario)) return e(Ctx.Provider,{value:ctxValor}, e(CascaMontadora), e(Aviso));
   // sem entrar, só a tela de usuário e senha (a senha é ignorada no protótipo)
   // (a tela de usuário e senha saiu a pedido do Marcus, 16/10/2026: o sistema já abre aberto; a troca de pessoa é no seletor de acesso do topo)
   return e(Ctx.Provider,{value:ctxValor},

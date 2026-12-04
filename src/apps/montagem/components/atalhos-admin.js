@@ -13,5 +13,5 @@ function AtalhosAdmin(p){
       return e("button",{key:it[1], type:"button", onClick:function(){ d({type:"ABA", aba:it[1]}); }, className:"flex h-8 items-center gap-1.5 rounded-lg bg-white/10 px-3 text-[12.5px] font-semibold text-white hover:bg-white/20"}, e(Icon,{n:it[2]||"chevron", s:13}), it[0]); })));
 }
 // o que o app da revendedora gera no admin
-var ATALHOS_REVENDEDORA = [["Preferências do kit", "prefkit", "gem"], ["Link de pagamento", "linkpag", "banco"], ["Erros em produtos", "marketing", "alert"]];
+var ATALHOS_REVENDEDORA = [["Preferências do kit", "prefrev", "gem"], ["Link de pagamento", "linkpag", "banco"], ["Erros em produtos", "marketing", "alert"]];
 export { AtalhosAdmin, ATALHOS_REVENDEDORA };

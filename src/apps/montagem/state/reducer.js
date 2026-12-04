@@ -620,8 +620,30 @@ function reducer(s, a){
     case "PAUSAR": return com(s, {kits: mapKit(s, a.id, function(){ return {pausadoEm:agora}; })}, "Montagem pausada", "atencao");
     case "RETOMAR": return com(s, {kits: mapKit(s, a.id, function(x){
       return {pausaMs: x.pausaMs + (agora - x.pausadoEm), pausadoEm:null}; })}, "Montagem retomada");
+    // 04/12/2026: tipos de peça já marcados como separados na montagem em andamento (tela Montar kit). Fica no kit para a montadora retomar de onde parou, em qualquer aparelho. Sem aviso na tela.
+    // 04/12/2026 (Marcus: "a montadora separa quantidades"): o valor de sep["t:tipo"] pode ser a QUANTIDADE separada (número). a.fx = {"t:tipo": {min, max}} é a faixa do motor naquele momento;
+    // quantidade fora da faixa é recusada (a categoria não conclui) e a faixa fica gravada no kit (fx) junto com a quantidade, para a bipagem e o histórico.
+    case "SEPARAR_M": { k = kitDe(s, a.id); if(!k || k.status!=="montando") return s;
+      var sepN = a.sep || {}, fxN = a.fx || null;
+      if(fxN && Object.keys(fxN).some(function(c){ var q = sepN[c], f = fxN[c]; return typeof q==="number" && f && (q<f.min || q>f.max || q!==Math.round(q)); })) return com(s, {}, "Quantidade fora da faixa indicada", "alerta");
+      return com(s, {kits: mapKit(s, a.id, function(x){ var o = {sep: sepN}; if(fxN){ var f2 = Object.assign({}, x.fx || {}); Object.keys(fxN).forEach(function(c){ if(typeof sepN[c]==="number") f2[c] = {min:fxN[c].min, max:fxN[c].max}; }); Object.keys(f2).forEach(function(c){ if(!sepN[c]) delete f2[c]; }); o.fx = f2; } return o; })}); }
+    // 03/12/2026 (Marcus: "o sistema decide, a montadora executa"): EXCEÇÃO OPERACIONAL. A montadora não muda quantidade: quando falta peça para fechar um tipo, ela só REGISTRA quantas faltaram (falta 0 = retira o registro).
+    // O kit não conclui com falta aberta; só a supervisão ou a Diretoria autoriza (EXCECAO_M_OK). Fica no kit (exc), por tipo de peça.
+    case "EXCECAO_M": {
+      k = kitDe(s, a.id); if(!k || k.status!=="montando" || !a.tipo) return s;
+      var exM = Object.assign({}, k.exc || {}), nF = Math.max(0, Math.round(Number(a.falta) || 0)), sepM = Object.assign({}, k.sep || {});
+      if(nF>0){ exM[a.tipo] = {falta:nF, por:s.usuario, em:agora}; delete sepM["t:"+a.tipo]; } else delete exM[a.tipo];
+      return com(s, {kits: mapKit(s, a.id, function(){ var o = {exc: exM, sep: sepM}; if(k.fx && nF>0){ o.fx = Object.assign({}, k.fx); delete o.fx["t:"+a.tipo]; } return o; })}, nF>0 ? "Falta de peça registrada em "+k.rev : "Registro de falta retirado", nF>0 ? "atencao" : undefined);
+    }
+    case "EXCECAO_M_OK": {
+      if(["supervisao","familia"].indexOf(papelDe(s.usuario))<0) return com(s, {}, "Só a supervisão autoriza falta de peça", "alerta");
+      k = kitDe(s, a.id); if(!k || !k.exc || !k.exc[a.tipo]) return s;
+      var exO = Object.assign({}, k.exc); exO[a.tipo] = Object.assign({}, exO[a.tipo], {okPor:s.usuario, okEm:agora});
+      return com(s, {kits: mapKit(s, a.id, function(){ return {exc: exO}; })}, "Falta de peça autorizada em "+k.rev);
+    }
     case "CONCLUIR_M": {
       k = kitDe(s, a.id); if(!k || k.status!=="montando") return s;
+      if(k.exc && Object.keys(k.exc).some(function(t){ return !k.exc[t].okPor; })) return com(s, {}, "Há falta de peça sem autorização da supervisão", "alerta");
       if(!montadorValido(k.montId)) return com(s, {}, "Informe quem montou este kit", "alerta");
       if(!a.condPegas && !condOk(k, "m")) return com(s, {}, "Marque as condicionais que pegou antes de concluir", "alerta");
       var sup = ehAtencao(k.valor, s.cfg);

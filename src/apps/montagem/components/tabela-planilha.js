@@ -11,6 +11,7 @@
 // soNoTexto: true (com aoClicar) = só o CURSOR muda: em cima da letra é o de clicar e fora da letra é a mãozinha de arrastar a planilha. O clique vale na linha INTEIRA (arrastar sem soltar não abre; só o clique parado abre). Contas a pagar, 12/11/2026.
 // semLimpar: true esconde o botão "Limpar filtros e ordem" (a coluna filtrada já fica de outra cor; o menu da coluna tem "Limpar o filtro desta coluna"). maozinha: true = cursor de mão de arrastar na planilha toda (Contas a pagar, 12/11/2026). No filtro da coluna, Enter na busca deixa só o que a busca achou e fecha o menu.
 // semFiltro: true tira o funil (filtro e ordem) do título das colunas (Metas › Regras, 02/11/2026). cols[].semFiltro: o mesmo, só nessa coluna (e título com margem mínima; Produção, dias do mês, 22/11/2026).
+// larguraTabela = "812rem" (04/12/2026, Preferências › Listagem): largura TOTAL da tabela de colunas fixas (w), a soma das colunas; sem isso o layout fixo espremia tudo na largura da tela. A planilha rola para o lado por dentro.
 // cols[].w = largura FIXA da coluna (ex.: "9rem"): a tabela passa a usar layout fixo e várias tabelas com as mesmas larguras ficam alinhadas umas embaixo das outras (Chaves Pix, 12/11/2026).
 // cols[].fixa = true (ou "8rem" = distância da esquerda, para duas colunas fixas): a coluna fica fixa à esquerda; a cor de fundo vem de --bgl da linha (linhaCls) ou do padrão quando a planilha rola para o lado (use na primeira coluna; Contas bancárias, 12/11/2026).
 // alturaMax = "calc(100vh - 8rem)": a planilha rola por dentro e o cabeçalho (nomes das colunas) fica fixo no topo (Contas bancárias, 12/11/2026).
@@ -138,6 +139,12 @@ function TabelaPlanilha(p){
   var sf = useState(p.filtroInicial || {}), filtros = sf[0], setFiltros = sf[1];
   var so = useState(null), ordem = so[0], setOrdem = so[1];   // {k, dir}
   var spg = useState(1), pag = spg[0], setPag = spg[1];
+  // 04/12/2026 (Preferências › Listagem), tudo opcional e só para quem pede:
+  // cabFixo: "22px" = altura de cada linha do cabeçalho; com alturaMax, as barras de grupo (cabAcima) e os títulos ficam TODOS presos no topo, um embaixo do outro. Barra com fixa:true também fica presa à esquerda.
+  // cabAcima[][].aoClicar / .ativo / .dica = a barra do grupo vira botão (abre o resumo do grupo; não ordena nem filtra).
+  // rolagemContinua (com limite): sem rodapé "Mostrar mais"; o próximo lote entra sozinho perto do fim da rolagem. chaveLote: mudou = volta ao primeiro lote e ao topo.
+  // preencher: a grade continua até o fim da área com linhas vazias (sem dado; não são registros).
+  var svz = useState(0), nVazias = svz[0], setVazias = svz[1], sentRef = useRef(null), maisRef = useRef(false), pediuRef = useRef(-1), nVisRef = useRef(0);
   var sdr = useState(null), levando = sdr[0], setLevando = sdr[1], sal = useState(null), alvoDrop = sal[0], setAlvoDrop = sal[1];   // mover coluna: qual está sendo levada e sobre qual está passando
   var sa = useState(null), aberto = sa[0], setAberto = sa[1], sdt = useState({}), detAbertos = sdt[0], setDetAbertos = sdt[1];
   // MODO CELULAR (17/11/2026, Marcus: "a tela não pode ficar jogando para o lado no celular"): abaixo de 640 px cada linha vira um CARTÃO (sem rolar para o lado). semCartoes: true = mantém a tabela.
@@ -164,7 +171,7 @@ function TabelaPlanilha(p){
     if(ks.length) l = l.slice().sort(function(a, b){ for(var i=0;i<ks.length;i++){ var r = CMP.compare(String(a[ks[i].k] ?? ""), String(b[ks[i].k] ?? "")); if(r) return r*ks[i].dir; } return 0; });
     return l;
   }, [p.linhas, p.cols, filtros, ordem, p.agrupar]);
-  useEffect(function(){ setPag(1); }, [filtros, ordem]);
+  useEffect(function(){ setPag(1); pediuRef.current = -1; if(p.rolagemContinua && wrapRef.current) wrapRef.current.scrollTop = 0; }, [filtros, ordem, p.chaveLote]);   // eslint-disable-line react-hooks/exhaustive-deps -- só filtro, ordem ou lote novo reiniciam
   var pagOn = !!(p.paginas && p.limite), nPag = pagOn ? Math.max(1, Math.ceil(linhas.length/p.limite)) : 1, pagAtual = Math.min(pag, nPag);
   var lim = (p.limite && !pagOn) ? p.limite*pag : 0, agrupado = !!(lim && p.agrupar && p.grupoAberto), vis = linhas, temMais = false;
   if(agrupado){   // com grupos, o limite vale POR GRUPO aberto (senão o primeiro grupo comia todas as linhas); grupo fechado entra com UMA linha, só para desenhar o título
@@ -173,6 +180,28 @@ function TabelaPlanilha(p){
   } else if(lim && linhas.length>lim){ vis = linhas.slice(0, lim); temMais = true; }
   if(pagOn && !agrupado) vis = linhas.slice((pagAtual-1)*p.limite, pagAtual*p.limite);
   useEffect(function(){ if(p.onFiltradas) p.onFiltradas(linhas); }, [linhas]);   // eslint-disable-line react-hooks/exhaustive-deps
+  maisRef.current = !!(p.rolagemContinua && temMais); nVisRef.current = vis.length;
+  var nVis = vis.length;
+  useEffect(function(){   // rolagem contínua: pede o próximo lote UMA vez por tamanho de lista (sem repetir nem pular: a lista sempre começa da primeira linha)
+    if(!p.rolagemContinua) return undefined;
+    var w = wrapRef.current, pede = function(){ if(!maisRef.current || pediuRef.current===nVisRef.current) return; pediuRef.current = nVisRef.current; setPag(function(n){ return n+1; }); };
+    var perto = function(){ if(w && w.scrollTop+w.clientHeight>=w.scrollHeight-600) pede(); };
+    var io = null, s0 = sentRef.current;
+    if(s0 && typeof IntersectionObserver!=="undefined"){ io = new IntersectionObserver(function(es){ if(es.some(function(x){ return x.isIntersecting; })) pede(); }); io.observe(s0); }
+    if(w) w.addEventListener("scroll", perto, {passive:true});
+    perto();
+    return function(){ if(w) w.removeEventListener("scroll", perto); if(io) io.disconnect(); };
+  }, [p.rolagemContinua, celular, nVis, temMais, setPag]);
+  useEffect(function(){   // preencher: quantas linhas vazias cabem entre a última linha e o fim da área
+    if(!p.preencher) return undefined;
+    var w = wrapRef.current; if(!w) return undefined;
+    var mede = function(){ var tb = w.querySelector("table"); if(!tb) return; var vz = tb.querySelectorAll("tr[data-vazia]"), ref = vz[0] || tb.querySelector("tbody tr"), hl = ref ? ref.offsetHeight : 0; if(!hl) return;
+      var n = maisRef.current ? 0 : Math.max(0, Math.min(200, Math.floor((w.clientHeight-(tb.offsetHeight-vz.length*hl)-1)/hl)));
+      setVazias(function(a){ return a===n ? a : n; }); };
+    mede(); var ro = typeof ResizeObserver!=="undefined" ? new ResizeObserver(mede) : null; if(ro) ro.observe(w);
+    return function(){ if(ro) ro.disconnect(); };
+  }, [p.preencher, celular, nVis, temMais, nVazias, setVazias]);
+  var topoCab = (p.cabFixo && p.cabAcima && p.cabAcima.length) ? "calc("+p.cabFixo+" * "+p.cabAcima.length+")" : 0;   // os títulos ficam presos logo abaixo das barras de grupo
   // linha branca de BAIXO dos blocos travados (fecha o contorno): largura = soma das larguras (rem) das colunas travadas de cada lado
   var remDe = function(w){ var m = /^([\d.]+)rem$/.exec(String(w||"")); return m ? Number(m[1]) : 0; };
   var wEsq = p.cols.filter(function(c){ return c.fixa && !c.semTopo; }).reduce(function(s2, c){ return s2+remDe(c.w); }, 0), wDir = p.cols.filter(function(c){ return c.fixaDir!==undefined && !c.semTopo && !c.moldura; }).reduce(function(s2, c){ return s2+remDe(c.w); }, 0);
@@ -189,7 +218,7 @@ function TabelaPlanilha(p){
               // figura que acompanha o mouse: bloco SÓLIDO com o nome da coluna (a do navegador é transparente)
               try{ var fig = document.createElement("div"); fig.textContent = c.t; fig.style.cssText = "position:fixed;top:-100px;left:-100px;padding:0 16px;height:32px;line-height:32px;background:#2563eb;color:#fff;font:600 13px Inter,sans-serif;border:2px solid #fff;border-radius:6px;white-space:nowrap"; document.body.appendChild(fig); ev.dataTransfer.setDragImage(fig, 20, 16); setTimeout(function(){ document.body.removeChild(fig); }, 0); }catch(x){} } : undefined,
             onDragEnd:p.aoMoverColuna ? function(){ setLevando(null); setAlvoDrop(null); } : undefined,
-            onDragOver:(p.aoMoverColuna && !c.fixa) ? function(ev){ ev.preventDefault(); if(alvoDrop!==c.k) setAlvoDrop(c.k); } : undefined, onDrop:(p.aoMoverColuna && !c.fixa) ? function(ev){ ev.preventDefault(); var de = ev.dataTransfer.getData("text/plain"); setLevando(null); setAlvoDrop(null); if(de) p.aoMoverColuna(de, c.k); } : undefined, style:Object.assign({}, c.corTopo ? {borderTop:"3px solid "+c.corTopo} : {}, c.faixa ? {boxShadow:"inset 0 3px 0 "+c.faixa} : {}, c.corFundo ? {boxShadow:"inset 0 0 0 100px "+c.corFundo} : {}, c.w ? {width:c.w, minWidth:c.w} : {}, p.alturaMax ? {position:"sticky", top:0, zIndex:5} : {}, c.fixaDir!==undefined ? {position:"sticky", right:(c.fixaDir==="0" ? 0 : "calc("+c.fixaDir+")"), zIndex:15, boxShadow:sombraFixa(c, "dir", true), top:(p.alturaMax ? 0 : undefined)} : {}, c.fixa ? {top:(p.alturaMax ? 0 : undefined), position:"sticky", left:(typeof c.fixa==="string" && c.fixa!=="0" ? "calc("+c.fixa+" - 1px)" : 0), zIndex:15, boxShadow:sombraFixa(c, "esq", true)} : {}), className:"relative h-[30px] cursor-default border-b border-border bg-transparent p-0 text-center"+(c.pulso ? " pulso-leve" : "")+(p.grade ? (escura ? " border-x border-x-white/15" : " border-x border-x-[#1a1306]/25") : "")+(c.sep ? (escura ? " border-l-2 border-l-[#E8B84B]" : " border-l-2 border-l-[#1a1306]") : "")},
+            onDragOver:(p.aoMoverColuna && !c.fixa) ? function(ev){ ev.preventDefault(); if(alvoDrop!==c.k) setAlvoDrop(c.k); } : undefined, onDrop:(p.aoMoverColuna && !c.fixa) ? function(ev){ ev.preventDefault(); var de = ev.dataTransfer.getData("text/plain"); setLevando(null); setAlvoDrop(null); if(de) p.aoMoverColuna(de, c.k); } : undefined, style:Object.assign({}, c.corTopo ? {borderTop:"3px solid "+c.corTopo} : {}, c.faixa ? {boxShadow:"inset 0 3px 0 "+c.faixa} : {}, c.corFundo ? {boxShadow:"inset 0 0 0 100px "+c.corFundo} : {}, c.w ? {width:c.w, minWidth:c.w} : {}, p.alturaMax ? {position:"sticky", top:topoCab, zIndex:5} : {}, c.fixaDir!==undefined ? {position:"sticky", right:(c.fixaDir==="0" ? 0 : "calc("+c.fixaDir+")"), zIndex:15, boxShadow:sombraFixa(c, "dir", true), top:(p.alturaMax ? topoCab : undefined)} : {}, c.fixa ? {top:(p.alturaMax ? topoCab : undefined), position:"sticky", left:(typeof c.fixa==="string" && c.fixa!=="0" ? "calc("+c.fixa+" - 1px)" : 0), zIndex:15, boxShadow:sombraFixa(c, "esq", true)} : {}), className:"relative h-[30px] cursor-default border-b border-border bg-transparent p-0 text-center"+(c.pulso ? " pulso-leve" : "")+(p.grade ? (escura ? " border-x border-x-white/15" : " border-x border-x-[#1a1306]/25") : "")+(c.sep ? (escura ? " border-l-2 border-l-[#E8B84B]" : " border-l-2 border-l-[#1a1306]") : "")},
             (p.semFiltro || c.semFiltro) ? e("div",{className:"flex h-[30px] w-full items-center justify-center whitespace-nowrap "+(c.semFiltro ? "px-0.5" : "px-2.5")+" "+cabTx+" "+(escura ? "text-foreground" : "text-[#1a1306]")}, c.t) : e("button",{type:"button", onClick:function(){ setAberto(aberto===c.k ? null : c.k); }, title:"Filtrar e ordenar "+c.t, className:"flex h-[30px] w-full items-center justify-center gap-1.5 whitespace-nowrap px-2.5 "+cabTx+" cursor-default "+(escura ? "hover:bg-white/10 " : "hover:bg-black/10 ")+(f ? (escura ? "bg-[#E8B84B]/25 text-[#F5E7BE]" : "bg-[#1a1306] text-[#F5E7BE]") : (escura ? "text-foreground" : "text-[#1a1306]"))},
               c.t, o!==0 && e("span",{"aria-hidden":true}, o===1 ? "▲" : "▼"), e("span",{"aria-hidden":true, className:f ? "" : "opacity-60"}, f ? "◆" : "▾")),
             c.acao && e("button",{type:"button", title:c.acao.titulo, "aria-label":c.acao.titulo, onClick:function(ev){ ev.stopPropagation(); c.acao.onClick(); }, className:"absolute right-1 top-1 grid size-6 place-items-center rounded text-[13px] font-bold "+(escura ? "text-foreground hover:bg-white/15" : "text-[#1a1306] hover:bg-black/15")}, c.acao.rotulo),
@@ -221,6 +250,10 @@ function TabelaPlanilha(p){
     if(aberta) corpo.push(e("tr",{key:"d"+chv}, e("td",{colSpan:ncols, className:"border-b border-border bg-black/25 p-2"}, det)));
   });
   if(sep) corpo = topo.concat(base.length ? [linhaCab("cab")] : [], base);
+  var extras = [], clsTd = (p.fina ? FINA_TD : "h-8 whitespace-nowrap border-b border-border px-2.5 text-[13px]")+(p.grade ? " border-x !border-white/25" : "");
+  if(p.rolagemContinua && temMais && !celular) extras.push(e("tr",{key:"__mais", ref:sentRef, "data-carregando":"", style:{overflowAnchor:"none"}}, e("td",{colSpan:ncols, className:clsTd+" text-center", style:{background:"var(--bloco-titulo)"}}, e("span",{className:"sticky left-2 float-left"}, "Carregando mais linhas…"))));
+  for(var vz = 0; vz<nVazias && p.preencher && !celular; vz++) extras.push(e("tr",{key:"__v"+vz, "aria-hidden":true, "data-vazia":""}, p.cols.map(function(c){ return e("td",{key:c.k, "data-fixa":(c.fixa || c.fixaDir!==undefined) ? "" : undefined, style:Object.assign({}, c.fixa ? {position:"sticky", left:(typeof c.fixa==="string" && c.fixa!=="0" ? "calc("+c.fixa+" - 1px)" : 0), zIndex:10, background:"var(--bgl,#1c1d21)", boxShadow:sombraFixa(c, "esq")} : {}, c.fixaDir!==undefined ? {position:"sticky", right:(c.fixaDir==="0" ? 0 : "calc("+c.fixaDir+")"), zIndex:10, background:"var(--bgl,#1c1d21)", boxShadow:sombraFixa(c, "dir")} : {}), className:clsTd+" text-center"+(c.sep ? " border-l-2 border-l-[#E8B84B]" : "")}); })));
+  if(extras.length) corpo = (corpo.length ? corpo : [e("tr",{key:"__vazio"}, e("td",{colSpan:ncols, className:clsTd+" text-center"}, e("span",{className:"sticky left-2 float-left"}, p.vazio || "Nenhum registro.")))]).concat(extras);
   var cartoesEl = null;
   if(celular){
     var lista = [], ult2;
@@ -237,7 +270,7 @@ function TabelaPlanilha(p){
       lista.push(e("div",{key:chv2, onClick:p.detalhe ? alterna2 : p.aoClicar ? function(){ p.aoClicar(l); } : undefined, className:"flex flex-col gap-1.5 border-b border-border px-2.5 py-2"+((p.detalhe || p.aoClicar) ? " cursor-pointer" : "")+(p.linhaCls ? " "+(p.linhaCls(l) || "") : "")},
         titulo && e("div",{className:"break-words text-center text-[13px] font-bold"+(titulo.c.cor ? " "+titulo.c.cor(l) : "")}, (p.detalhe ? (aberta2 ? "▾ " : "▸ ") : ""), titulo.v),
         resto.length>0 && e("div",{className:"grid grid-cols-2 gap-x-3 gap-y-1.5"}, resto.map(function(x){ return e("div",{key:x.c.k, className:"min-w-0 text-center"},
-          e("p",{className:"text-[11px] font-semibold uppercase tracking-[.05em] text-foreground"}, x.c.t),
+          e("p",{className:"text-[11px] font-semibold text-foreground"}, x.c.tCel || x.c.t),
           e("div",{className:"break-words text-[13px]"+(x.c.cor ? " "+x.c.cor(l) : "")}, x.v)); })),
         acoes.length>0 && e("div",{className:"flex flex-wrap items-center justify-center gap-2"}, acoes.map(function(x){ return e("div",{key:x.c.k}, x.v); }))));
       if(aberta2) lista.push(e("div",{key:"d"+chv2, className:"border-b border-border bg-black/25 p-2"}, det2));
@@ -245,6 +278,7 @@ function TabelaPlanilha(p){
     var rod = p.totalRodape ? p.totalRodape(linhas).map(function(x, j){ return {t:(p.cols[j] || {}).t, v:x}; }).filter(function(x){ return x.v!==null && x.v!==undefined && x.v!=="" && x.v!==false; }) : [];
     cartoesEl = e("div",{className:"overflow-hidden rounded-lg border border-border", style:{background:"#1c1d21"}},
       lista.length ? lista : e("p",{className:"px-2.5 py-2 text-center text-[13px]"}, p.vazio || "Nenhum registro."),
+      (p.rolagemContinua && temMais) && e("div",{ref:sentRef, className:"px-2.5 py-1 text-center text-[11px] text-white", style:{background:"var(--bloco-titulo)"}}, "Carregando mais linhas…"),
       rod.length>0 && e("div",{className:"grid grid-cols-2 gap-x-3 gap-y-1.5 border-t-2 border-white/30 bg-white/5 px-2.5 py-2"}, rod.map(function(x, j){ return e("div",{key:j, className:"min-w-0 text-center"}, e("p",{className:"text-[11px] font-semibold uppercase tracking-[.05em] text-foreground"}, x.t), e("div",{className:"break-words text-[13px] font-semibold tabular-nums"}, x.v)); })));
   }
   return e("div",{ref:raiz, className:"flex flex-col gap-2"+(p.cheia ? " h-full" : "")},
@@ -252,10 +286,11 @@ function TabelaPlanilha(p){
       !p.semContagem && e("span",{className:"font-semibold"}, linhas.length.toLocaleString("pt-BR")+" de "+p.linhas.length.toLocaleString("pt-BR")),
       (nFiltros>0 || ordem) && !p.semLimpar && e("button",{type:"button", onClick:function(){ setFiltros({}); setOrdem(null); }, className:"h-8 rounded-md border border-border bg-card px-3 text-[13px] hover:bg-white/10"}, "Limpar filtros e ordem")),
     celular ? cartoesEl : (    e("div",{className:"relative"+(p.cheia ? " min-h-0 flex-1" : "")}, e("div",{ref:wrapRef, onMouseDown:desce, onClickCapture:clicou, onMouseMove:maoSoSeRola, onMouseLeave:maoSoSeRola, "data-sem-arrastar":"", style:p.cheia ? {height:"100%"} : (p.alturaMax ? {maxHeight:p.alturaMax, overflowY:"auto"} : undefined), className:"overflow-x-auto rounded-lg border border-border"+(p.barraGrossa ? " barra-grossa" : p.barraFina ? " barra-fina" : "")+(p.compacta ? " w-fit max-w-full" : "")+((centro || p.maozinha) ? " cursor-grab [&[data-arrastando]_*]:!cursor-grabbing" : "")},
-      e("table",{className:(p.compacta ? "" : "w-full ")+"border-collapse text-[13px]"+(p.cols.some(function(c){ return c.w; }) ? " table-fixed" : ""), style:{height:p.cheia ? "100%" : undefined, background:escura ? "#1c1d21" : "linear-gradient(90deg,#9A6F1E,#E8B84B 48%,#F5E7BE) left "+(p.totalLinha ? 33 : 0)+"px/100% "+(30*(1+(p.cabAcima ? p.cabAcima.length : 0)))+"px no-repeat"}},   // topo dourado: UM degradê do começo ao fim da tabela (02/11/2026)
+      e("table",{className:(p.compacta || p.larguraTabela ? "" : "w-full ")+"border-collapse text-[13px]"+(p.cols.some(function(c){ return c.w; }) ? " table-fixed" : ""), style:{width:p.larguraTabela || undefined, height:p.cheia ? "100%" : undefined, background:escura ? "#1c1d21" : "linear-gradient(90deg,#9A6F1E,#E8B84B 48%,#F5E7BE) left "+(p.totalLinha ? 33 : 0)+"px/100% "+(30*(1+(p.cabAcima ? p.cabAcima.length : 0)))+"px no-repeat"}},   // topo dourado: UM degradê do começo ao fim da tabela (02/11/2026)
+        p.larguraTabela ? e("colgroup",null, p.cols.map(function(c){ return e("col",{key:c.k, style:{width:c.w}}); })) : null,   // larguraTabela: cada coluna com a sua largura (a 1ª linha, a das barras de grupo, não diz a largura das colunas)
         (p.cabPorGrupo && p.agrupar) ? null   // cabPorGrupo: sem cabeçalho no topo da tabela (ele fica dentro de cada grupo)
         : (p.cabSoAberto && p.agrupar && p.grupoAberto) ? null  // cabSoAberto: cabeçalho fora do topo: só aparece no corpo, depois dos grupos fechados e antes dos abertos (Marcus, 10/11/2026)
-        : e("thead",null, p.totalLinha && e("tr",null, p.totalLinha(linhas).map(function(x, j){ return e("th",{key:j, colSpan:x && x.span ? x.span : 1, className:(p.totalSimples ? "h-8 whitespace-nowrap border-b border-border px-2.5 text-[13px] tabular-nums cursor-grab"+(p.grade ? " border-x !border-white/25" : "") : "h-8 whitespace-nowrap border-b border-border bg-[#4ade80]/15 px-2.5 text-[13px] font-semibold tabular-nums cursor-grab")+cel}, x && x.span ? x.t : x); })), (p.cabAcima || []).map(function(lin, i){ return e("tr",{key:"ca"+i}, lin.map(function(g, j){ return e("th",{key:j, colSpan:g.span || 1, style:g.cor ? {boxShadow:"inset 0 0 0 100px "+g.cor} : undefined, className:"h-[30px] whitespace-nowrap border-b px-2.5 text-center text-[11px] font-semibold "+(p.semCaixaAlta ? "" : "uppercase tracking-[.05em] ")+(escura ? "border-white/15 text-foreground" : "border-[#1a1306]/25 text-[#1a1306]")+(g.sep ? (escura ? " border-l-2 border-l-[#E8B84B]" : " border-l-2 border-l-[#1a1306]") : "")}, g.t); })); }), linhaCab("cab")),
+        : e("thead",null, p.totalLinha && e("tr",null, p.totalLinha(linhas).map(function(x, j){ return e("th",{key:j, colSpan:x && x.span ? x.span : 1, className:(p.totalSimples ? "h-8 whitespace-nowrap border-b border-border px-2.5 text-[13px] tabular-nums cursor-grab"+(p.grade ? " border-x !border-white/25" : "") : "h-8 whitespace-nowrap border-b border-border bg-[#4ade80]/15 px-2.5 text-[13px] font-semibold tabular-nums cursor-grab")+cel}, x && x.span ? x.t : x); })), (p.cabAcima || []).map(function(lin, i){ return e("tr",{key:"ca"+i}, lin.map(function(g, j){ var clicaG = g.aoClicar ? function(ev){ ev.stopPropagation(); g.aoClicar(); } : undefined; return e("th",{key:j, colSpan:g.span || 1, onClick:clicaG, title:g.dica || undefined, role:g.aoClicar ? "button" : undefined, tabIndex:g.aoClicar ? 0 : undefined, "aria-expanded":g.aoClicar ? !!g.ativo : undefined, onKeyDown:g.aoClicar ? function(ev){ if(ev.key==="Enter" || ev.key===" "){ ev.preventDefault(); g.aoClicar(); } } : undefined, "data-barra":"", "data-ativo":g.ativo ? "" : undefined, style:Object.assign({}, g.cor ? {boxShadow:"inset 0 0 0 100px "+g.cor} : {}, (p.cabFixo && p.alturaMax) ? {position:"sticky", top:"calc("+p.cabFixo+" * "+i+")", zIndex:(g.fixa ? 16 : 6)} : {}, (p.cabFixo && g.fixa) ? {left:0} : {}), className:(g.aoClicar ? "cursor-pointer hover:brightness-125 " : "")+"h-[30px] whitespace-nowrap border-b px-2.5 text-center "+cabTx+" "+(escura ? "border-white/15 text-foreground" : "border-[#1a1306]/25 text-[#1a1306]")+(g.sep ? (escura ? " border-l-2 border-l-[#E8B84B]" : " border-l-2 border-l-[#1a1306]") : "")}, g.t, g.aoClicar && e("span",{"aria-hidden":true, className:"ml-1"}, g.ativo ? "▾" : "▸")); })); }), linhaCab("cab")),
         e("tbody",null,
           p.totalCab && corpo.length>0 && e("tr",{key:"total-cab"}, p.totalCab(linhas).map(function(x, j){ return e("td",{key:j, className:"h-8 whitespace-nowrap border-b-2 border-white/30 bg-white/5 px-2.5 text-[13px] font-semibold tabular-nums"+cel}, x); })),
           corpo.length ? corpo : e("tr",null, e("td",{colSpan:ncols, className:"h-8 px-2.5 text-center text-[13px] text-muted-foreground"}, p.vazio || "Nenhum registro."))),
@@ -271,7 +306,7 @@ function TabelaPlanilha(p){
         e("button",{type:"button", disabled:pagAtual>=nPag, title:"Última página", "aria-label":"Última página", onClick:function(){ setPag(nPag); }, className:"grid size-6 place-items-center rounded border border-border text-[11px] hover:bg-white/10 disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent"}, "»")),
       e("div",{className:"flex flex-1 items-center justify-end"},
         /* padrao-ok: campo menor a pedido do Marcus */ p.aoMudarLimite && e("select",{value:p.limite, title:"Linhas por página", "aria-label":"Linhas por página", onChange:function(ev){ setPag(1); p.aoMudarLimite(Number(ev.target.value)); }, className:"h-6 w-16 rounded border border-border bg-card px-1 text-[11px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary"}, (p.opcoesLimite || [50, 100, 200, 500]).map(function(n0){ return e("option",{key:n0, value:n0}, n0); })))),
-    (lim>0 && temMais) && e("div",{className:"flex flex-wrap items-center justify-center gap-3 text-[13px]"},
+    (lim>0 && temMais && !p.rolagemContinua) && e("div",{className:"flex flex-wrap items-center justify-center gap-3 text-[13px]"},
       e("span",null, agrupado ? "Mostrando "+lim.toLocaleString("pt-BR")+" linhas em cada grupo aberto" : "Mostrando "+vis.length.toLocaleString("pt-BR")+" de "+linhas.length.toLocaleString("pt-BR")),
       e("button",{type:"button", onClick:function(){ setPag(pag+1); }, className:"h-[30px] whitespace-nowrap rounded-md border border-white/60 bg-white/10 px-2.5 text-[11px] font-semibold text-white hover:bg-white/25"}, "Mostrar mais "+p.limite.toLocaleString("pt-BR"))));
 }

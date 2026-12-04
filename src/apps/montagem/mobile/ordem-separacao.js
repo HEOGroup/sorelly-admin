@@ -1,0 +1,248 @@
+// Sorelly Admin · montagem — mobile/ordem-separacao.js
+// ORDEM DE SEPARAÇÃO DA MONTADORA (04/12/2026, Montagem inteligente; visual igual ao da tela inicial da montadora: estilo único em mobile/estilo-montagem.js).
+// Topo preto com ondas douradas (nome, modalidade, VALOR DO KIT, peças previstas e separadas, progresso, botão Iniciar montagem), depois as categorias em sequência vertical na ordem operacional.
+// TODAS as categorias pendentes começam ABERTAS (várias ao mesmo tempo, sem acordeão exclusivo); as concluídas começam fechadas. O estado de abertura guarda só o que a pessoa tocou.
+// Cada cartão mostra só o que existe: A Separar (faixa) · B distribuição (anéis: metais e tamanhos) · C priorizar (só venda comprovada) · D preferências (só se ela respondeu) · E quantidade colocada e conclusão.
+// Antes de iniciar, os controles de concluir ficam desabilitados e sem texto explicativo. Concluir REGISTRA a quantidade (não é bipagem) e fecha SÓ aquele cartão depois que o dado gravado no kit confirma; sem confirmação em 1,5 s aparece o erro.
+// Montagem 3.1 (04/12/2026): topo compacto, sem barra e sem rodapé fixo (o progresso é só o texto "N de M categorias concluídas"); bloco Observações organizado logo após o topo; QUANTIDADE COLOCADA começa em 0
+// (máximo trava o "+"; o mínimo só vale ao concluir: abaixo dele abre a exceção com mínimo, colocadas e diferença); fotos reais em duas colunas dentro da categoria; prioridades só em frases úteis de venda comprovada.
+// Peça só de DESENHO: faixas, distribuição de anéis e prioridades vêm de domain/composicao-kit.js (ordemSeparacao); quem grava é pages/fila-montagem/Montar.js. Sem R$ por categoria, sem relatório de vendas, sem disponibilidade de estoque.
+// Propriedades: voltar, cheia, nome, linha, valorKit (número | null), ordem | null, semOrdem (texto), lendoPreco, recarregar, avisos,
+//   feitos {"t:tipo": número (quantidade separada) | true (registro antigo)} = o que está GRAVADO no kit, exc {tipo:{falta, okPor}} (falta = quantas faltaram para o MÍNIMO), separa(chave, quantidade | null, {min, max}),
+//   podeFalta, registrarFalta(tipo, n), podeAutorizar, autorizar(tipo), prefsDe(tipo) → [{k, titulo, x, ehAneis, aneis, pedidos}], outras (mesmo formato), obs,
+//   iniciado, tempo, iniciar, conferindo, erro, concluir, livre (sem kit da listagem: não trava), children (janelas).
+import { BT_PRINCIPAL, CARTAO, FUNDO, MARROM, OURO, SUAVE, TEXTO, ondasDoCabecalho } from "@/apps/montagem/mobile/estilo-montagem";
+import { NOME_CATEGORIA, organizarObservacoes } from "@/apps/montagem/domain/observacoes-kit";
+import { e, useState, useEffect, useMemo } from "@/shared/react";
+
+var VERDE = "#15803D", VERM = "#B91C1C", PRATA = "#B8C0CC";
+var ETIQ = "inline-flex min-h-8 items-center gap-1 rounded-md bg-[#FBF7EC] px-2 py-0.5 text-[15px] font-medium leading-tight text-[#111827] ring-1 ring-[#DCC99A]";
+var BT = "flex h-11 min-w-0 items-center justify-center rounded-lg px-3 text-[15px] font-semibold outline-none ";
+var BT_PASSO = "size-11 rounded-lg bg-white text-[20px] font-semibold text-[#5B4410] outline-none ring-1 ring-[#BFA064] disabled:opacity-40";
+var LINK = "h-11 px-1 text-[15px] font-semibold underline outline-none";
+var ORDEM = ["brincos", "select", "aneis", "colares", "pulseiras", "conjuntos", "trios", "infantil", "masculino", "tornozeleiras", "flanela"];   // ordem operacional da separação (Marcus, 04/12/2026); o que não estiver aqui vai para o fim
+var brl = function(n){ return "R$ "+Number(n || 0).toLocaleString("pt-BR", {minimumFractionDigits:2, maximumFractionDigits:2}); };
+var faixaTxt = function(min, max){ return min===max ? String(min) : min+"–"+max; };
+var corMetal = function(m){ var s = String(m || "").toLowerCase(); return s.indexOf("ouro")>=0 && s.indexOf("prata")>=0 ? "#F0E7D0" : s.indexOf("ouro")>=0 ? "#FBEFC9" : s.indexOf("prata")>=0 ? "#E7EBF0" : "#FBF7EC"; };
+
+function Metal(p){ var o = Math.max(0, Math.min(100, Math.round(Number(p.ouro) || 0)));
+  return e("div",{className:"flex items-center gap-2"}, e("span",{className:"shrink-0 text-[15px] font-semibold tabular-nums", style:{color:"#7A5C0C"}}, "Ouro "+o+"%"),
+    e("div",{className:"flex h-2 min-w-0 flex-1 overflow-hidden rounded-full", style:{background:PRATA}, role:"img", "aria-label":"Ouro "+o+"%, prata "+(100-o)+"%"}, e("i",{className:"block h-full", style:{width:o+"%", background:OURO}})),
+    e("span",{className:"shrink-0 text-[15px] font-semibold tabular-nums", style:{color:"#3E4958"}}, "Prata "+(100-o)+"%")); }
+// foto da revendedora: grade de duas colunas, quadrada, sem deformar; carrega só quando chega perto (lazy); link quebrado some em vez de mostrar ícone feio; toque amplia
+function Miniatura(p){
+  var s = useState(false);
+  if(s[0]) return null;
+  return e("button",{type:"button", "aria-label":"Ampliar foto "+(p.i+1)+" de "+p.n, onClick:function(ev){ p.abrir(ev.currentTarget, p.i); }, className:"block aspect-square w-full overflow-hidden rounded-[10px] bg-[#F0E7D0] outline-none ring-1 ring-[#DCC99A]"},
+    e("img",{src:p.url, alt:"Foto "+(p.i+1)+" enviada pela revendedora", loading:"lazy", decoding:"async", onError:function(){ s[1](true); }, className:"size-full object-cover"}));
+}
+function GradeFotos(p){ return e("div",{className:"grid w-full grid-cols-2 gap-2"}, p.urls.map(function(u, i){ return e(Miniatura,{key:u+i, url:u, i:i, n:p.urls.length, abrir:function(el, k){ p.abrirFotos(p.urls, el, k); }}); })); }
+
+// preferências de um bloco: barra de metal, etiquetas por metal (filhos, letras: o metal aparece UMA vez por grupo), escolhas em etiquetas, linhas simples e o botão das fotos (a imagem só carrega no modal).
+function Pref(p){
+  var b = p.b, x = b.x, pedidos = (b.pedidos || []).map(function(v){ return String(Number(v)); }), cs = [], ss = useState(-1), sel = ss[0], fotos = (x.imagens || []).filter(function(u){ return typeof u==="string" && u; });
+  if(x.ouroPct!=null && !p.semBarra) cs.push(e(Metal,{key:"m", ouro:x.ouroPct}));
+  if(b.ehAneis && pedidos.length) cs.push(e("div",{key:"an", className:"flex flex-wrap items-center gap-1"}, e("span",{className:"text-[15px]", style:{color:TEXTO}}, "Tamanhos pedidos"),
+    pedidos.slice().sort(function(m, n){ return Number(m)-Number(n); }).map(function(v){ return e("span",{key:v, className:"inline-flex h-8 min-w-8 items-center justify-center rounded-md bg-white px-2 text-[15px] font-semibold tabular-nums ring-1 ring-[#DCC99A]", style:{color:TEXTO}}, v); })));
+  var simples = [], etiquetas = [];
+  x.linhas.forEach(function(l, i){
+    if(b.ehAneis && /tamanho/i.test(l.rotulo) && l.valores.length) return;
+    if(l.tag){ etiquetas.push(l); return; }
+    if(l.valores.length){ cs.push(e("div",{key:"l"+i, className:"flex flex-wrap items-center gap-1"}, e("span",{className:"text-[15px]", style:{color:SUAVE}}, l.rotulo.split(" (selecione")[0]),
+      l.valores.map(function(v, j){ var hex = l.hex && l.hex[j]; return e("span",{key:j, className:ETIQ}, hex && e("i",{className:"block size-2.5 rounded-full ring-1 ring-black/10", style:{background:hex}}), v); }))); return; }
+    simples.push({r:l.rotulo, v:l.vende!=null ? (l.vende ? (l.metal || "Vende") : "Não vende") : (l.metal || ""), cor:l.vende===false ? VERM : /ouro/i.test(String(l.metal || "")) && !/prata/i.test(String(l.metal || "")) ? "#7A5C0C" : TEXTO});
+  });
+  if(etiquetas.length){
+    var grupos = [], cur = sel>=0 && sel<etiquetas.length ? etiquetas[sel] : null;
+    etiquetas.forEach(function(l, i){ var m = l.metal || "", g = grupos.find(function(a){ return a.m===m; }); if(!g){ g = {m:m, ls:[]}; grupos.push(g); } g.ls.push({l:l, i:i}); });
+    cs.push(e("div",{key:"et", className:"flex flex-col gap-1.5"}, grupos.map(function(g){
+      return e("div",{key:g.m || "-", className:"flex flex-wrap items-center gap-1"}, g.m && e("span",{className:"w-12 shrink-0 text-[15px] font-semibold", style:{color:/prata/i.test(g.m) && !/ouro/i.test(g.m) ? "#3E4958" : "#7A5C0C"}}, g.m),
+        g.ls.map(function(a){ return e("button",{key:a.l.rotulo, type:"button", "aria-pressed":sel===a.i, onClick:function(){ ss[1](sel===a.i ? -1 : a.i); }, className:"inline-flex min-h-9 min-w-9 items-center justify-center rounded-md px-2 text-[15px] font-semibold leading-tight outline-none ring-1 "+(sel===a.i ? "ring-2 ring-[#111827]" : "ring-[#DCC99A]"), style:{background:corMetal(a.l.metal), color:TEXTO}}, a.l.rotulo); }));
+    }), cur && e("p",{className:"rounded-lg bg-[#FBF7EC] px-2.5 py-1.5 text-[15px] leading-snug ring-1 ring-[#DCC99A]", style:{color:TEXTO}}, e("b",null, cur.rotulo), cur.metal ? ": "+cur.metal : "")));
+  }
+  if(simples.length) cs.push(e("div",{key:"s"}, simples.map(function(l, i){ return e("div",{key:i, className:"flex min-w-0 items-baseline justify-between gap-3 border-b border-[#EFE6CC] py-1 text-[15px] leading-snug last:border-b-0"}, e("span",{className:"min-w-0 break-words", style:{color:TEXTO}}, l.r), e("b",{className:"shrink-0 text-right font-semibold", style:{color:l.cor}}, l.v)); })));
+  if(fotos.length) cs.push(e("div",{key:"f", className:"flex flex-col gap-1.5"}, p.nota && e("p",{className:"rounded-lg bg-[#FBF7EC] px-2.5 py-1.5 text-[15px] leading-snug ring-1 ring-[#DCC99A]", style:{color:TEXTO}}, e("b",null, "Observação dela: "), p.nota), e(GradeFotos,{urls:fotos, abrirFotos:p.abrirFotos})));
+  if(!cs.length) return null;
+  return e("div",{className:"flex flex-col gap-1.5"}, p.titulo && e("p",{className:"break-words text-[15px] font-semibold leading-tight", style:{color:MARROM}}, b.titulo), cs);
+}
+
+// bloco de preferência sem nada para mostrar (ex.: flanela): a seção inteira some
+function prefVazia(b, semBarra){ var x = b.x, pedidos = (b.pedidos || []).length>0 && b.ehAneis;
+  return !(x.ouroPct!=null && !semBarra) && !pedidos && !(x.linhas || []).some(function(l){ return l.valores.length || l.tag || l.vende!=null || l.metal || l.rotulo; }) && !(x.imagens || []).some(function(u){ return typeof u==="string" && u; }); }
+
+// OBSERVAÇÕES logo depois do topo: o que a revendedora escreveu, organizado por categoria (domain/observacoes-kit.js, regras sem IA). O texto original fica a um toque. Sem observação, o bloco nem existe.
+function Observacoes(p){
+  var s = useState(false), aberto = s[0], g = p.org.porCategoria;
+  return e("section",{className:CARTAO},
+    e("h2",{className:"flex items-center gap-2 bg-[#F0E7D0] px-3 py-2 text-[17px] font-semibold leading-tight", style:{color:MARROM}},
+      e("svg",{viewBox:"0 0 20 20", width:18, height:18, "aria-hidden":true, fill:"none", stroke:"currentColor", strokeWidth:1.6}, e("path",{d:"M3 4h14v9H8l-4 3.5V13H3z"}), e("path",{d:"M6.5 7.5h7M6.5 10h4.5"})), "Observações"),
+    e("div",{className:"flex flex-col gap-2.5 px-3 py-2.5"},
+      g.map(function(gr){
+        return e("div",{key:gr.categoriaId || "-", className:"flex flex-col gap-0.5"},
+          e("p",{className:"text-[15px] font-semibold", style:{color:MARROM}}, gr.categoriaId ? (NOME_CATEGORIA[gr.categoriaId] || p.nomes[gr.categoriaId] || gr.categoriaId) : "Outros pedidos"),
+          e("ul",{className:"flex flex-col gap-1"}, gr.itens.map(function(it){
+            var us = it.referenciaFotoId ? p.fotos[it.referenciaFotoId] : null;
+            return e("li",{key:it.id, className:"flex items-start justify-between gap-2 text-[15px] leading-snug", style:{color:TEXTO}},
+              e("span",{className:"min-w-0 flex-1 break-words"}, it.textoOrganizado, it.confianca==="baixa" && e("span",{style:{color:SUAVE}}, " (como ela escreveu)")),
+              us && us.length>0 && e("div",{className:"w-12 shrink-0"}, e(Miniatura,{url:us[0], i:0, n:us.length, abrir:function(el, k){ p.abrirFotos(us, el, k); }})));
+          })));
+      }),
+      e("button",{type:"button", "aria-expanded":aberto, onClick:function(){ s[1](!aberto); }, className:LINK+" self-start", style:{color:MARROM}}, aberto ? "Esconder o texto original" : "Ver o texto original"),
+      aberto && e("p",{className:"whitespace-pre-wrap rounded-lg bg-[#FBF7EC] px-2.5 py-2 text-[15px] leading-snug ring-1 ring-[#DCC99A]", style:{color:TEXTO}}, p.org.original)));
+}
+
+// foto ampliada: a imagem só é pedida aqui; Esc e o botão fecham; anterior e próxima quando há mais de uma
+function FotosModal(p){
+  var n = p.urls.length, i = Math.max(0, Math.min(n-1, p.i));
+  useEffect(function(){ var f = function(ev){ if(ev.key==="Escape") p.fechar(); else if(ev.key==="ArrowRight" && i<n-1) p.ir(i+1); else if(ev.key==="ArrowLeft" && i>0) p.ir(i-1); }; window.addEventListener("keydown", f); return function(){ window.removeEventListener("keydown", f); }; }, [i, n]);   // eslint-disable-line react-hooks/exhaustive-deps -- p.fechar e p.ir são estáveis na prática
+  var seta = function(rot, dir, ok){ return e("button",{type:"button", "aria-label":rot, disabled:!ok, onClick:function(){ p.ir(i+dir); }, className:"flex size-12 shrink-0 items-center justify-center rounded-full bg-white text-[20px] font-semibold text-[#111827] outline-none disabled:opacity-30"}, dir<0 ? "‹" : "›"); };
+  return e("div",{role:"dialog", "aria-modal":true, "aria-label":"Fotos da preferência", className:"fixed inset-0 z-[90] flex flex-col bg-black/90 p-3"},
+    e("div",{className:"flex items-center justify-between gap-2 text-white"}, e("span",{className:"text-[15px] font-semibold tabular-nums"}, (i+1)+" de "+n),
+      e("button",{type:"button", autoFocus:true, onClick:p.fechar, className:"flex h-11 items-center justify-center rounded-lg bg-white px-4 text-[15px] font-semibold text-[#111827] outline-none"}, "Fechar")),
+    e("div",{className:"flex min-h-0 flex-1 items-center justify-center gap-2", onClick:function(ev){ if(ev.target===ev.currentTarget) p.fechar(); }},
+      n>1 && seta("Foto anterior", -1, i>0),
+      e("img",{src:p.urls[i], alt:"Foto "+(i+1)+" enviada pela revendedora", loading:"lazy", decoding:"async", style:{maxWidth:n>1 ? "calc(100% - 7rem)" : "100%", maxHeight:"100%", objectFit:"contain"}}),
+      n>1 && seta("Próxima foto", 1, i<n-1)));
+}
+
+function OrdemSeparacao(p){
+  var sf = useState(null), falta = sf[0], sx = useState({}), abertos = sx[0], sq = useState({}), qtds = sq[0], ssv = useState({}), sv = ssv[0], srb = useState(null), reabre = srb[0], sfz = useState(null), foto = sfz[0];   // falta = {id, n} · abertos = só o que a pessoa tocou · qtds = quantidade ainda não confirmada · sv = {tipo: "salvando"|"erro"} · reabre = tipo esperando confirmação · foto = {urls, i}
+  var ref = useState(function(){ return {}; })[0];   // guarda o dado gravado mais recente e o botão que abriu a foto (para devolver o foco)
+  var o = p.ordem || null, feitos = p.feitos || {}, exc = p.exc || {}, est = {};
+  ref.feitos = feitos;
+  var tipos = o ? o.tipos.slice().sort(function(a, b){ var i = ORDEM.indexOf(a.id), j = ORDEM.indexOf(b.id); return (i<0 ? 99 : i)-(j<0 ? 99 : j); }) : [];
+  tipos.forEach(function(t){ var x = exc[t.id]; est[t.id] = x && x.okPor ? "autorizado" : x ? "falta" : feitos["t:"+t.id] ? "ok" : "pendente"; });
+  var feita = function(t){ var s = est[t.id], v = feitos["t:"+t.id]; return s==="ok" ? (typeof v==="number" ? v : t.q) : s==="autorizado" ? Math.max(0, t.min-exc[t.id].falta) : 0; };
+  var joias = tipos.filter(function(t){ return !t.fixo; }), separadas = joias.reduce(function(n, t){ return n+feita(t); }, 0);
+  var prevMin = joias.reduce(function(n, t){ return n+t.min; }, 0), prevMax = joias.reduce(function(n, t){ return n+t.max; }, 0);
+  var prontas = tipos.filter(function(t){ return est[t.id]==="ok" || est[t.id]==="autorizado"; }).length, completo = tipos.length>0 && prontas===tipos.length;
+  var livre = !!p.livre, liberada = livre || !!(o && o.liberada), temValor = !!o && o.valor!==null && o.valor!==undefined;   // temValor só decide o aviso
+  var estaAberto = function(t){ return abertos[t.id]!==undefined ? abertos[t.id] : !(est[t.id]==="ok" || est[t.id]==="autorizado"); };   // pendente = aberta; concluída = fechada, até a pessoa mexer
+  var abrir = function(id, v){ sx[1](function(a0){ var q = Object.assign({}, a0); q[id] = v; return q; }); };
+
+  // fotos por categoria (só as do kit aberto) e observações organizadas: o organizador roda UMA vez por texto (useMemo), nunca a cada toque, abertura ou quantidade.
+  var fotosPorCat = {};
+  tipos.forEach(function(t){ var us = []; ((p.prefsDe ? p.prefsDe(t.id) : null) || []).forEach(function(b){ (b.x.imagens || []).forEach(function(u){ if(typeof u==="string" && u && us.indexOf(u)<0) us.push(u); }); }); if(us.length) fotosPorCat[t.id] = us; });
+  var fotoChave = Object.keys(fotosPorCat).map(function(k){ return k+":"+fotosPorCat[k].length; }).join(",");
+  var org = useMemo(function(){ var r = p.obs ? organizarObservacoes(p.obs, {fotos:fotosPorCat}) : null; return r && r.itens.length ? r : null; }, [p.obs, fotoChave]);   // eslint-disable-line react-hooks/exhaustive-deps -- fotosPorCat só muda quando fotoChave muda
+  var obsDaFoto = {}; if(org) org.itens.forEach(function(it){ if(it.referenciaFotoId) (obsDaFoto[it.referenciaFotoId] = obsDaFoto[it.referenciaFotoId] || []).push(it.textoOrganizado); });
+  var nomeCat = {}; tipos.forEach(function(t){ nomeCat[t.id] = t.nome; });
+
+  // salvamento: a categoria só conclui quando o dado GRAVADO no kit mostra a quantidade. Sem isso em 1,5 s, o cartão avisa o erro e nada fica marcado.
+  var salvandoIds = Object.keys(sv).filter(function(k){ return sv[k]==="salvando"; });
+  useEffect(function(){
+    var ok = salvandoIds.filter(function(id){ return !!feitos["t:"+id]; });
+    if(!ok.length) return;
+    ssv[1](function(a0){ var q = Object.assign({}, a0); ok.forEach(function(id){ delete q[id]; }); return q; });
+    sx[1](function(a0){ var q = Object.assign({}, a0); ok.forEach(function(id){ q[id] = false; }); return q; });   // fecha SÓ a categoria concluída; as outras ficam como estavam
+  }, [feitos, sv]);   // eslint-disable-line react-hooks/exhaustive-deps -- ssv e sx são estados fixos; salvandoIds deriva de sv
+  useEffect(function(){
+    if(!salvandoIds.length) return undefined;
+    var t = setTimeout(function(){ ssv[1](function(a0){ var q = Object.assign({}, a0); Object.keys(q).forEach(function(id){ if(q[id]==="salvando" && !ref.feitos["t:"+id]) q[id] = "erro"; }); return q; }); }, 1500);
+    return function(){ clearTimeout(t); };
+  }, [sv]);   // eslint-disable-line react-hooks/exhaustive-deps -- depende só de sv: o relógio de 1 s da tela pai não pode reiniciar o prazo
+
+  var abrirFotos = function(urls, el, i){ ref.gatilho = el; sfz[1]({urls:urls, i:i || 0}); };
+  var fecharFotos = function(){ sfz[1](null); var g = ref.gatilho; if(g && g.focus) setTimeout(function(){ try { g.focus({preventScroll:true}); } catch(er) { /* sem foco */ } }, 0); };   // volta ao mesmo ponto: o modal não mexe na rolagem
+
+  // ---------- 1. topo preto com ondas douradas (o mesmo da tela inicial) ----------
+  // topo: fundo escuro uniforme (as ondas douradas só enfeitam a faixa de cima, longe dos números); 1) Voltar pequeno + nome 19 px 2) linha dourada 3) valor do kit 23 px 4) três indicadores numa faixa 5) montagem iniciada
+  var ind = function(rot, val){ return e("div",{className:"min-w-0 flex-1 px-1 text-center"}, e("p",{className:"text-[13px] leading-tight text-white/80"}, rot), e("b",{className:"block whitespace-nowrap text-[17px] leading-tight tabular-nums text-white"}, val)); };
+  var topo = e("header",{className:"relative -mx-4 -mt-2 rounded-b-[26px] bg-[#0B0B0D] px-4 pb-3 pt-2"}, e("div",{className:"pointer-events-none absolute inset-x-0 top-0 h-12 overflow-hidden rounded-t-none opacity-50", "aria-hidden":true}, ondasDoCabecalho()),
+    e("div",{className:"relative z-10 flex items-center gap-2.5"},
+      e("button",{type:"button", onClick:p.voltar, "aria-label":"Voltar para as listagens", className:"flex h-9 shrink-0 items-center rounded-md bg-white/10 px-2 text-[14px] font-semibold text-white outline-none ring-1 ring-white/20"}, "‹ Voltar"),
+      e("h1",{className:"min-w-0 flex-1 break-words text-[19px] font-semibold leading-tight text-white"}, p.nome)),
+    e("p",{className:"relative z-10 mt-0.5 text-[14px] leading-snug text-[#E8CF7A]"}, p.linha),
+    p.valorKit>0 && e("div",{className:"relative z-10 mt-1.5 flex items-baseline justify-between gap-3"}, e("span",{className:"text-[14px] font-semibold text-white/85"}, "Valor do kit"), e("b",{className:"whitespace-nowrap text-[23px] leading-tight tabular-nums", style:{color:OURO}}, brl(p.valorKit))),   // padrao-ok: valor do kit em 23 px, pedido do Marcus no refinamento do topo (04/12/2026)
+    o && e("div",{className:"relative z-10 mt-2 flex items-stretch divide-x divide-white/20 rounded-lg bg-white/[0.07] py-1.5"}, ind("Previstas", faixaTxt(prevMin, prevMax)), ind("Separadas", separadas), ind("Categorias", prontas+"/"+tipos.length)),
+    o && e("div",{className:"relative z-10 mt-2"}, p.iniciado ? e("p",{className:"flex items-center justify-center gap-1.5 text-[14px] font-semibold text-[#4ADE80]"}, e("i",{className:"block size-2 rounded-full", style:{background:"#4ADE80"}}), "Montagem iniciada"+(p.tempo ? " · "+p.tempo : ""))
+      : e("button",{type:"button", onClick:p.iniciar, disabled:!!p.conferindo || !liberada, className:BT_PRINCIPAL.replace("h-12", "h-11")}, p.conferindo ? "Conferindo…" : "Iniciar montagem")),
+    p.erro && e("p",{role:"alert", className:"relative z-10 mt-2 text-[15px] font-semibold leading-snug text-[#FCA5A5]"}, p.erro));
+
+  // ---------- 2. uma categoria: cabeçalho bege compacto e conteúdo só com o que existe ----------
+  var rotulo = function(t){ return e("p",{className:"text-[15px] font-semibold", style:{color:MARROM}}, t); };
+  var cartao = function(t, n){
+    var st = est[t.id], x = exc[t.id], aberto = estaAberto(t), aFalta = !!falta && falta.id===t.id, chave = "t:"+t.id, feitaV = feitos[chave], faixa = {min:t.min, max:t.max}, saving = sv[t.id]==="salvando", erroSv = sv[t.id]==="erro";
+    var qtd = qtds[t.id]!=null ? Math.max(0, Math.min(t.max, qtds[t.id])) : 0, comFalta = x ? Math.max(0, t.min-x.falta) : 0;   // a contagem SEMPRE começa em 0; o máximo trava o "+", o mínimo só vale ao concluir
+    var pronta = st==="ok" || st==="autorizado";
+    var direita = st==="ok" ? [feita(t)+" separadas", VERDE] : st==="autorizado" ? ["Autorizada "+comFalta, VERDE] : null;
+    var muda = function(v){ sq[1](function(a0){ var q = Object.assign({}, a0); q[t.id] = Math.max(0, Math.min(t.max, v)); return q; }); };
+    var mudaPor = function(d){ sq[1](function(a0){ var q = Object.assign({}, a0), at = a0[t.id]!=null ? a0[t.id] : 0; q[t.id] = Math.max(0, Math.min(t.max, at+d)); return q; }); };   // relativo ao valor mais recente: toque rápido não perde contagem
+    // concluir: dentro da faixa grava; abaixo do mínimo abre a exceção (mínimo, colocadas, diferença) e NADA é marcado como concluído
+    var confirma = function(){ if(saving || !p.iniciado) return;
+      if(qtd<t.min){ sf[1]({id:t.id, n:t.min-qtd, qtd:qtd}); return; }
+      ssv[1](function(a0){ var q = Object.assign({}, a0); q[t.id] = "salvando"; return q; }); p.separa(chave, qtd, faixa); };
+    var prefs0 = (p.prefsDe ? p.prefsDe(t.id) : null) || [], prio = t.prioridades || [], acao = null, extra = null, bloqueado = !p.iniciado || saving;
+    var ehAneis = t.id==="aneis", dist = t.dist || null, prefs = prefs0.filter(function(b){ return !prefVazia(b, ehAneis && !!dist && !!dist.metais); });
+    var iFoto = prefs.findIndex(function(b){ return (b.x.imagens || []).some(function(u){ return typeof u==="string" && u; }); });   // a observação ligada à foto aparece UMA vez, junto das fotos
+    var linhasOk = t.linhas.reduce(function(a, l){ return a+l.min; }, 0)===t.min && t.linhas.reduce(function(a, l){ return a+l.max; }, 0)===t.max;   // distribuição só aparece quando as partes fecham com o total
+    var mostraLinhas = !ehAneis && linhasOk && (t.linhas.length>1 || (t.linhas[0] && t.linhas[0].rotulo!==t.nome));
+    var metais = mostraLinhas ? t.linhas.filter(function(l){ return l.rotulo==="Ouro" || l.rotulo==="Prata"; }) : [], demais = mostraLinhas ? t.linhas.filter(function(l){ return l.rotulo!=="Ouro" && l.rotulo!=="Prata"; }) : [];
+    var cxMetais = function(lista){ return e("div",{className:"mt-1 grid grid-cols-2 gap-2"}, lista.map(function(l){ return e("div",{key:l.nome || l.rotulo, className:"rounded-lg px-2.5 py-1.5 text-center ring-1 ring-[#DCC99A]", style:{background:l.rotulo==="Ouro" ? "#FBEFC9" : "#E7EBF0"}}, e("p",{className:"text-[15px] font-semibold", style:{color:l.rotulo==="Ouro" ? "#7A5C0C" : "#3E4958"}}, l.rotulo), e("p",{className:"text-[17px] font-bold tabular-nums", style:{color:TEXTO}}, faixaTxt(l.min, l.max))); })); };
+    var linhaVal = function(r, mn, mx, k){ return e("div",{key:k || r, className:"flex items-baseline justify-between gap-3 border-b border-[#EFE6CC] py-1 text-[15px] leading-snug last:border-b-0"}, e("span",{className:"min-w-0 break-words", style:{color:TEXTO}}, r), e("b",{className:"shrink-0 tabular-nums", style:{color:TEXTO}}, faixaTxt(mn, mx))); };
+    if(st==="autorizado"){ acao = e("p",{className:"text-[15px] font-semibold", style:{color:VERDE}}, "✓ Autorizada pela supervisão com "+comFalta+" peças");
+      if(p.podeAutorizar) extra = e("button",{type:"button", onClick:function(){ p.registrarFalta(t.id, 0); }, className:LINK, style:{color:MARROM}}, "Retirar autorização"); }
+    else if(st==="falta"){ acao = p.podeAutorizar ? e("button",{type:"button", onClick:function(){ p.autorizar(t.id); }, className:BT_PRINCIPAL}, "Autorizar com "+comFalta) : e("p",{className:"text-[15px] font-semibold", style:{color:VERM}}, "Aguardando a supervisão");
+      extra = e("button",{type:"button", onClick:function(){ p.registrarFalta(t.id, 0); }, className:LINK, style:{color:MARROM}}, (x.falta===1 ? "Faltou 1" : "Faltaram "+x.falta)+" · retirar aviso"); }
+    else if(st==="ok"){
+      acao = e("p",{className:"text-[15px] font-semibold", style:{color:VERDE}}, typeof feitaV==="number" ? "✓ Separação confirmada: "+feitaV+" peças" : "✓ Separação confirmada");
+      extra = reabre===t.id ? e("div",{className:"flex w-full flex-col gap-1.5 rounded-lg bg-[#FBF7EC] px-2.5 py-2 ring-1 ring-[#DCC99A]"}, e("p",{className:"text-[15px] leading-snug", style:{color:TEXTO}}, "Reabrir apaga a quantidade confirmada desta categoria."),
+          e("div",{className:"flex items-center justify-end gap-1.5"}, e("button",{type:"button", onClick:function(){ srb[1](null); }, className:BT+"bg-white text-[#5B4410] ring-1 ring-[#BFA064]"}, "Cancelar"),
+            e("button",{type:"button", onClick:function(){ srb[1](null); if(typeof feitaV==="number") muda(feitaV); p.separa(chave, null, faixa); abrir(t.id, true); }, className:BT+"bg-[#0B0B0D] text-white"}, "Reabrir")))   // reabrir devolve a contagem que já estava gravada (não volta a zero)
+        : e("button",{type:"button", onClick:function(){ srb[1](t.id); }, className:LINK, style:{color:MARROM}}, "Reabrir para corrigir"); }
+    else { acao = e("div",{className:"flex flex-col gap-2"}, rotulo("Quantidade colocada"),
+        e("div",{className:"flex items-center justify-center gap-3"},
+          e("button",{type:"button", "aria-label":"Menos uma peça", disabled:bloqueado || qtd<=0, onClick:function(){ mudaPor(-1); }, className:BT_PASSO}, "−"),
+          e("b",{className:"w-16 text-center text-[24px] tabular-nums", "aria-live":"polite", style:{color:TEXTO}}, qtd),   // padrao-ok: quantidade colocada em 24 px, pedido do Marcus na Montagem 3.1 (04/12/2026)
+          e("button",{type:"button", "aria-label":"Mais uma peça", disabled:bloqueado || qtd>=t.max, onClick:function(){ mudaPor(1); }, className:BT_PASSO}, "+")),
+        e("button",{type:"button", disabled:bloqueado, onClick:confirma, className:BT_PRINCIPAL}, saving ? "Salvando…" : "Concluir separação"),
+        erroSv && e("p",{role:"alert", className:"text-[15px] font-semibold leading-snug", style:{color:VERM}}, "Não foi possível salvar. Nada foi marcado. Toque em Concluir separação de novo.")); }
+    return e("section",{key:t.id, className:CARTAO},
+      e("button",{type:"button", "aria-expanded":aberto, onClick:function(){ abrir(t.id, !aberto); }, className:"flex min-h-12 w-full items-center gap-2.5 px-3 py-1.5 text-left outline-none "+(st==="falta" ? "bg-[#FBE3E3]" : "bg-[#F0E7D0]")},
+        e("span",{className:"grid size-7 shrink-0 place-items-center rounded-full text-[15px] font-bold tabular-nums "+(pronta ? "bg-[#15803D] text-white" : "bg-[#0B0B0D] text-[#E8B84B]")}, pronta ? "✓" : n+1),
+        e("span",{className:"min-w-0 flex-1 break-words text-[17px] font-semibold leading-tight", style:{color:MARROM}}, t.nome),
+        direita ? e("span",{className:"shrink-0 text-[15px] font-bold tabular-nums", style:{color:direita[1]}}, direita[0]) : e("span",{className:"shrink-0 text-[17px] font-bold tabular-nums", style:{color:MARROM}}, faixaTxt(t.min, t.max)),
+        st==="falta" && e("span",{className:"shrink-0 text-[15px] font-semibold", style:{color:VERM}}, "Falta"),
+        e("span",{"aria-hidden":true, className:"shrink-0 text-[15px]", style:{color:MARROM}}, aberto ? "▴" : "▾")),
+      aberto && e("div",{className:"flex flex-col gap-2.5 px-3 py-2.5"},
+        e("div",null, rotulo("Separar"),
+          e("p",{className:"leading-tight", style:{color:TEXTO}}, e("b",{className:"text-[20px] tabular-nums"}, faixaTxt(t.min, t.max)), e("span",{className:"text-[17px] font-medium"}, t.max===1 ? " peça" : " peças"))),
+        ehAneis && dist && dist.metais && dist.metais.length>0 && e("div",null, rotulo("Metais"), cxMetais(dist.metais)),
+        ehAneis && dist && dist.tamanhos && dist.tamanhos.length>0 && e("div",null, rotulo("Tamanhos"), dist.tamanhos.map(function(l){ return linhaVal(l.rotulo, l.min, l.max); })),
+        mostraLinhas && e("div",null, rotulo("Distribuição"), metais.length>0 && cxMetais(metais), demais.map(function(l){ return linhaVal(l.rotulo, l.min, l.max, l.nome); })),
+        prio.length>0 && e("div",null, rotulo(ehAneis ? "Modelos prioritários" : "Priorizar"), e("ul",{className:"mt-0.5 flex flex-col gap-0.5"}, prio.map(function(tx, i){ return e("li",{key:i, className:"text-[15px] leading-snug", style:{color:TEXTO}}, "• "+tx); }))),
+        prefs.length>0 && e("div",null, e("div",{className:"mb-1"}, rotulo("Preferências")), e("div",{className:"flex flex-col gap-2"}, prefs.map(function(b, bi){ return e(Pref,{key:b.k, b:b, abrirFotos:abrirFotos, titulo:prefs.length>1, semBarra:ehAneis && !!dist && !!dist.metais, nota:bi===iFoto ? (obsDaFoto[t.id] || []).join(" ") : ""}); }))),
+        aFalta ? e("div",{className:"flex flex-col gap-2 rounded-lg bg-[#FBF7EC] px-2.5 py-2 ring-1 ring-[#DCC99A]"},
+          e("p",{role:"alert", className:"text-[17px] font-semibold leading-tight", style:{color:VERM}}, "Abaixo do mínimo"),
+          e("div",{className:"grid grid-cols-3 divide-x divide-[#DCC99A] text-center"}, [["Mínimo", t.min, TEXTO], ["Colocadas", falta.qtd, TEXTO], ["Faltam", falta.n, VERM]].map(function(c){
+            return e("div",{key:c[0], className:"px-1"}, e("p",{className:"text-[15px]", style:{color:SUAVE}}, c[0]), e("b",{className:"text-[20px] tabular-nums", style:{color:c[2]}}, c[1])); })),
+          !p.podeFalta && e("p",{className:"text-[15px] leading-snug", style:{color:TEXTO}}, "Complete o mínimo ou chame a supervisão para registrar a falta."),
+          e("div",{className:"flex items-center justify-end gap-1.5"},
+            e("button",{type:"button", onClick:function(){ sf[1](null); }, className:BT+"bg-white text-[#5B4410] ring-1 ring-[#BFA064]"}, "Voltar e contar"),
+            p.podeFalta && e("button",{type:"button", onClick:function(){ p.registrarFalta(t.id, falta.n); sf[1](null); }, className:BT+"bg-[#0B0B0D] text-white"}, "Avisar a supervisão")))
+          : e("div",{className:"flex flex-col gap-1 border-t border-[#EFE6CC] pt-2"}, acao, extra && e("div",{className:"flex justify-end"}, extra))));
+  };
+  var bloco = function(titulo, corpo){ return e("section",{className:CARTAO}, e("h2",{className:"bg-[#F0E7D0] px-3 py-2 text-[17px] font-semibold leading-tight", style:{color:MARROM}}, titulo), e("div",{className:"flex flex-col gap-2 px-3 py-2.5"}, corpo)); };
+
+  // ---------- 3. rodapé só depois de iniciar: progresso e conclusão geral ----------
+  // sem rodapé fixo e sem progresso repetido: o progresso mora só no topo; a conclusão da montagem fica no fim da lista, no fluxo da página (nunca cobre botão)
+  var fim = p.iniciado && o && e("button",{type:"button", onClick:p.concluir, disabled:!livre && !completo, className:BT_PRINCIPAL}, "Concluir montagem");
+
+  var avisos = (p.avisos || []).filter(function(a, i, l){ return a && l.indexOf(a)===i; });
+  return e("div",{className:(p.cheia ? "-mx-4 -mb-2 -mt-2 " : "")+"flex min-h-[calc(100dvh-5rem)] shrink-0 flex-col gap-3 overflow-x-hidden px-4 pb-8 pt-2 font-[Inter,sans-serif] [&>*]:shrink-0 [&_*]:!normal-case", style:{background:FUNDO}},   // shrink-0: dentro de um painel de altura fixa os cartões não podem encolher
+    topo,
+    avisos.map(function(a, i){ return e("p",{key:i, className:"rounded-lg bg-[#FEF3C7] px-3 py-2 text-[15px] leading-snug ring-1 ring-[#E8CF7A]", style:{color:TEXTO}}, a); }),
+    !o && e("section",{role:"alert", className:"rounded-xl bg-[#FEF2F2] px-3 py-2.5 ring-1 ring-[#FCA5A5]"}, e("p",{className:"text-[17px] font-semibold", style:{color:VERM}}, "Sem ordem de separação"), e("p",{className:"text-[15px] leading-snug", style:{color:TEXTO}}, p.semOrdem || "Kit sem valor aprovado.")),
+    o && !liberada && e("section",{role:"alert", className:"flex items-center justify-between gap-3 rounded-xl bg-[#FEF2F2] px-3 py-2.5 ring-1 ring-[#FCA5A5]"},
+      e("div",{className:"min-w-0"}, e("p",{className:"text-[17px] font-semibold", style:{color:VERM}}, p.lendoPreco ? "Conferindo a ordem…" : "Ordem não liberada"),
+        !p.lendoPreco && e("p",{className:"text-[15px] leading-snug", style:{color:TEXTO}}, !temValor ? "A conferência do kit não foi lida. Sem ela, a montagem não inicia. Avise a supervisão." : "A ordem não cabe no valor autorizado. Avise a supervisão.")),
+      !p.lendoPreco && !temValor && p.recarregar && e("button",{type:"button", onClick:p.recarregar, className:BT+"bg-white text-[#5B4410] ring-1 ring-[#BFA064]"}, "Ler de novo")),
+    org && e(Observacoes,{org:org, nomes:nomeCat, fotos:fotosPorCat, abrirFotos:abrirFotos}),
+    tipos.map(cartao),
+    p.outras && p.outras.length>0 && bloco("Outras preferências", p.outras.map(function(b){ return e(Pref,{key:b.k, b:b, abrirFotos:abrirFotos, titulo:true}); })),
+    fim,
+    foto && e(FotosModal,{urls:foto.urls, i:foto.i, ir:function(i){ sfz[1]({urls:foto.urls, i:i}); }, fechar:fecharFotos}),
+    p.children);
+}
+
+export { OrdemSeparacao };

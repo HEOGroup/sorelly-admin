@@ -12,7 +12,6 @@ import { BlocoErrosBipagem } from "@/apps/montagem/components/erros-bipagem";
 import { CelaBotoes } from "@/apps/montagem/components/ficha-condicional";
 import { FilaPlanilha, chaveGrupo, listagemConcluida, nomeProprio } from "@/apps/montagem/components/fila-planilha";
 import { MenuDias } from "@/apps/montagem/components/menu-dias";
-import { MontarKit } from "@/apps/montagem/pages/fila-montagem/Montar";
 import { Pagina } from "@/apps/montagem/components/padrao";
 import { BarraTabela, BuscaMini, CLS_FINA_ESPACO, PAGINA_CHEIA } from "@/apps/montagem/components/planilha-cheia";
 import { Aviso, Botao } from "@/apps/montagem/components/padrao-fin";
@@ -26,7 +25,11 @@ import { BK } from "@/apps/montagem/lib/format";
 import { abasDoPapel } from "@/apps/montagem/navigation/perfis";
 import { use } from "@/apps/montagem/state/context";
 import { MONO } from "@/apps/montagem/ui/input";
-import { e, useState } from "@/shared/react";
+import { e, useState, React } from "@/shared/react";
+// A tela Montar kit carrega só quando alguém abre um kit (04/12/2026): a Listagens não leva o pacote dela junto.
+var MontarKit = React.lazy(function(){ return import("@/apps/montagem/pages/fila-montagem/Montar").then(function(m){ return {default:m.MontarKit}; }); });
+var MontarSemApp = React.lazy(function(){ return import("@/apps/montagem/pages/fila-montagem/Montar").then(function(m){ return {default:m.MontarSemApp}; }); });
+var ESPERA_MONTAR = e("p",{className:"py-10 text-center text-[13px]"}, "Carregando…");
 
 // botão do topo, do mesmo tamanho do menu suspenso do Consolidado (18 px, 10 px, peso regular)
 var BTN_BARRA = "inline-flex h-[18px] items-center justify-center whitespace-nowrap rounded border border-white/25 bg-white/10 px-1.5 text-[10px] font-normal normal-case text-white hover:bg-white/20";
@@ -42,16 +45,6 @@ var DA_SITUACAO = {
   bipagem:function(k){ return ["montado", "bipando", "supervisao"].indexOf(k.status)>=0; },
   prontos:function(k){ return ["bipado", "retirado"].indexOf(k.status)>=0; }
 };
-
-// Revendedora que ainda não está no app: sem preferências para mostrar, mas a montagem pode começar (Marcus, 24/11/2026: clicar na revendedora sempre vai para a tela nova)
-function MontarSemApp(p){
-  var cx = use(), s = cx.state, k = (s.kits||[]).find(function(x){ return x.id===p.kitId; });
-  var pode = k && (k.status==="pendente" || k.status==="ajuste") && (papelDe(s.usuario)==="montadora" || papelDe(s.usuario)==="supervisao");
-  return e("div",{className:"flex flex-col gap-2.5"},
-    e(PageHead,{t:"Montar kit", sub:k ? k.rev : ""}, e(Botao,{onClick:p.voltar}, "Voltar para as listagens")),
-    e(Aviso,{tom:"amarelo"}, "Esta revendedora ainda não está no app, então não há preferências para mostrar."),
-    pode && e("div",{className:"flex justify-center"}, e(Botao,{principal:true, onClick:function(){ cx.dispatch({type:"INICIAR_M", id:k.id, montId:s.usuario}); p.voltar(); }}, "Iniciar montagem")));
-}
 
 function AbaPainel(){
   var cx = use(), s = cx.state, d = cx.dispatch;
@@ -90,8 +83,11 @@ function AbaPainel(){
 
   // 03/12/2026 (Marcus): o bloco "Aguardando impressão" saiu da aba; a impressão da condicional em Falta é pelo botão Imprimi da própria ficha
 
-  if(montar && montar.id==null) return e(Pagina,null, e(MontarSemApp,{kitId:montar.kit, voltar:function(){ sm[1](null); }}));
-  if(montar) return e(Pagina,null, e(MontarKit,{key:montar.id, id:montar.id, kitId:montar.kit, voltar:function(){ sm[1](null); }}));
+  if(montar && montar.id==null) return e(Pagina,null, e(React.Suspense,{fallback:ESPERA_MONTAR}, e(MontarSemApp,{kitId:montar.kit, voltar:function(){ sm[1](null); }})));
+  if(montar && montar.cel) return e(Pagina,null,   // visão da montadora no celular (04/12/2026): moldura de 390 px, sem valores
+    e("p",{className:"mb-1 text-center text-[11px] font-semibold text-white"}, "Visão da montadora no celular. Os botões Iniciar e Concluir funcionam de verdade."),
+    e("div",{className:"mx-auto w-[390px] max-w-full overflow-hidden rounded-xl border-2 border-white/60 px-4 py-2"}, e(React.Suspense,{fallback:ESPERA_MONTAR}, e(MontarKit,{key:montar.id+"c", id:montar.id, kitId:montar.kit, celular:true, voltar:function(){ sm[1](null); }}))));
+  if(montar) return e(Pagina,null, e(React.Suspense,{fallback:ESPERA_MONTAR}, e(MontarKit,{key:montar.id, id:montar.id, kitId:montar.kit, voltar:function(){ sm[1](null); }})));
   return e(Pagina,{className:PAGINA_CHEIA+" [&_*]:!normal-case [&>section:first-child_h2]:!text-[16px] [&>section:first-child_h2]:!font-bold"},   // padrao-ok: título de 16 px, igual ao Consolidado (27/11/2026)
     e(BlocoErrosBipagem),
     papelDe(s.usuario)==="bipadora" && e(BarraBipadora),
@@ -104,7 +100,7 @@ function AbaPainel(){
           celulaBarra("Situação", e(SelConsolidado,{valor:fSit, aoMudar:setFSit, rotulo:"Situação", ops:SITUACOES}))),   // 03/12/2026 (Marcus): listagens sempre abertas; o botão Abrir/Fechar todas saiu
         conferir>0 && e("p",{className:"border-b border-white/25 px-3 py-0.5 text-center text-[10px] font-normal text-warning"}, conferir+(conferir>1 ? " kits acima de " : " kit acima de ")+BK(s.cfg.limiteAtencao)+" esperando a conferência da Deysiane")),
       e(BlocoPainel,{titulo:"Kits", compacto:true, semBarra:true},   // 03/12/2026 (Marcus): sem a barra "Kits", só "Listagens"
-        e(FilaPlanilha,{listagens:doDia, fechadas:fechadas, setFechadas:setFechadas, abrir:abrir, pode:pode, filtroKit:filtroKit, abrirMontar:function(id, kit){ sm[1]({id:id, kit:kit}); }}))),
+        e(FilaPlanilha,{listagens:doDia, fechadas:fechadas, setFechadas:setFechadas, abrir:abrir, pode:pode, filtroKit:filtroKit, abrirMontar:function(id, kit, cel){ sm[1]({id:id, kit:kit, cel:!!cel}); }}))),
     e(DlgNovoKit,{lid: dlg.tipo==="kit" ? dlg.lid : null, fechar:fechar}),
     e(DlgRetirada,{lid: dlg.tipo==="ret" ? dlg.lid : null, fechar:fechar}));
 }

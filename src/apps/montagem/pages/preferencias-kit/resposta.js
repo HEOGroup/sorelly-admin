@@ -1,6 +1,6 @@
 // Sorelly Admin · montagem — pages/preferencias-kit/resposta.js
 // Mostra e edita a RESPOSTA de uma revendedora em UM bloco, e desenha a PRÉVIA de um bloco como a revendedora o veria no app.
-import { Janela } from "@/apps/montagem/components/padrao";
+import { JanelaPref } from "@/apps/montagem/pages/preferencias-kit/moldura";
 import { ALFABETO, METAIS, pkExibirResposta, pkNormalizarResposta } from "@/apps/montagem/domain/preferencias-kit";
 import { Area, Bolinha, Bt, BarraMetal, Chip, MCOR, Painel, Selo, usePk } from "@/apps/montagem/pages/preferencias-kit/visual";
 import { Ph } from "@/apps/montagem/components/chat/chat-ui";
@@ -11,21 +11,21 @@ var MAX_VISIVEL = 12;
 // ---------- resposta mostrada (já pronta de pkExibirResposta) ----------
 function RespostaView(p){
   var x = p.exibir;
-  if(!x || x.vazio) return e("p",{className:"text-center text-[12px] text-white/55"}, "Sem resposta.");
+  if(!x || x.vazio) return e("p",{className:"text-center text-[10px] text-white"}, "Sem resposta.");
   var soMetal = x.linhas.filter(function(l){ return !l.valores.length && l.vende==null; }), comValores = x.linhas.filter(function(l){ return l.valores.length; }), vend = x.linhas.filter(function(l){ return l.vende!=null; });
-  return e("div",{className:"flex flex-col items-center gap-1.5"},
-    x.vende!==null && e(Selo,{cor:x.vende ? "#4ADE80" : "#94A3B8", ic:x.vende ? "check-circle" : "x-circle"}, x.vende ? "Vende" : "Não vende"),
+  return e("div",{className:"flex flex-col items-center gap-0.5 text-[10px] font-normal text-white"},
+    x.vende!==null && e(Selo,{cor:x.vende ? "#4ADE80" : "#F87171", ic:x.vende ? "check-circle" : "x-circle"}, x.vende ? "Vende" : "Não vende"),
     x.ouroPct!=null && e("div",{className:"w-full max-w-xs"}, e(BarraMetal,{ouro:x.ouroPct})),
     comValores.map(function(l, i){
-      return e("div",{key:"v"+i, className:"flex flex-wrap items-center justify-center gap-1 text-[12.5px]"}, e("span",{className:"font-bold text-white/85"}, l.rotulo+":"),
-        l.valores.map(function(v, j){ var hex = l.hex && l.hex[j]; return e("span",{key:j, className:"inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[11.5px]"}, hex && e(Bolinha,{cor:hex, s:11}), v); }));
+      return e("div",{key:"v"+i, className:"flex flex-wrap items-center justify-center gap-x-1"}, e("span",{className:"font-bold"}, l.rotulo+":"),
+        l.valores.map(function(v, j){ var hex = l.hex && l.hex[j]; return e("span",{key:j, className:"inline-flex items-center gap-0.5"}, hex && e(Bolinha,{cor:hex, s:9}), v+(j<l.valores.length-1 ? "," : "")); }));
     }),
-    soMetal.length>0 && e("div",{className:"flex flex-wrap items-center justify-center gap-1"}, soMetal.map(function(l, i){
-      return e("span",{key:i, className:"inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[11.5px]"}, e("b",null, l.rotulo), l.metal && e("span",{style:{color:MCOR[l.metal]}}, "· "+l.metal)); })),
-    vend.length>0 && e("div",{className:"flex flex-wrap items-center justify-center gap-1"}, vend.map(function(l, i){
-      return e("span",{key:i, className:"inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[11.5px]"}, e("b",null, l.rotulo), e("span",{style:{color:l.vende ? (MCOR[l.metal] || "#4ADE80") : "#94A3B8"}}, "· "+(l.vende ? (l.metal || "Vende") : "Não vende"))); })),
-    x.imagens && x.imagens.length>0 && e("div",{className:"flex flex-wrap items-center justify-center gap-1.5"}, x.imagens.map(function(u, i){
-      return e("a",{key:i, href:u, target:"_blank", rel:"noopener noreferrer", title:"Abrir imagem"}, e("img",{src:u, alt:"Imagem enviada "+(i+1), loading:"lazy", className:"size-14 rounded-lg object-cover ring-1 ring-white/25"})); })));
+    soMetal.length>0 && e("div",{className:"flex flex-wrap items-center justify-center gap-x-2"}, soMetal.map(function(l, i){
+      return e("span",{key:i}, e("b",null, l.rotulo), l.metal && e("span",{style:{color:MCOR[l.metal]}}, " · "+l.metal)); })),
+    vend.length>0 && e("div",{className:"flex flex-wrap items-center justify-center gap-x-2"}, vend.map(function(l, i){
+      return e("span",{key:i}, e("b",null, l.rotulo), e("span",{style:{color:l.vende ? (MCOR[l.metal] || "#4ADE80") : "#F87171"}}, " · "+(l.vende ? (l.metal || "Vende") : "Não vende"))); })),
+    x.imagens && x.imagens.length>0 && e("div",{className:"flex flex-wrap items-center justify-center gap-1"}, x.imagens.map(function(u, i){
+      return e("a",{key:i, href:u, target:"_blank", rel:"noopener noreferrer", title:"Abrir imagem"}, e("img",{src:u, alt:"Imagem enviada "+(i+1), loading:"lazy", className:"size-10 object-cover ring-1 ring-white/40"})); })));
 }
 
 // ---------- prévia do bloco (como aparece no app da revendedora) ----------
@@ -78,7 +78,7 @@ function Seg(p){
   return e("div",{className:"flex flex-wrap items-center justify-center gap-1"}, [""].concat(p.opcoes).map(function(o){
     return e(Chip,{key:o||"-", on:p.v===o, onClick:function(){ p.set(o); }, titulo:o || "Sem resposta"}, o ? (p.curto ? (CURTO[o] || o) : o) : "—"); }));
 }
-function Linha(p){ return e("div",{className:"flex flex-col items-center gap-1 rounded-lg bg-white/5 px-2 py-1.5"}, e("span",{className:"text-[12px] font-bold text-white/85"}, p.t), p.children); }
+function Linha(p){ return e("div",{className:"flex flex-col items-center gap-1 border border-white/25 px-2 py-1"}, e("span",{className:"text-[10px] font-bold text-white"}, p.t), p.children); }
 
 function EditorResposta(p){
   var b = p.bloco, ctx = usePk(), pk = ctx.pk;
@@ -95,8 +95,8 @@ function EditorResposta(p){
   var gold = function(){ return r.goldPercent==null ? null : r.goldPercent; };
   var ouroEdit = function(){ return e("div",{className:"flex flex-col items-center gap-1"},
     e("div",{className:"flex items-center gap-2"}, e("input",{type:"range", min:0, max:100, step:5, value:gold()==null ? 50 : gold(), "aria-label":"Porcentagem de ouro", onChange:function(ev){ var v = +ev.target.value; set(function(c){ c.goldPercent = v; }); }, className:"w-44 accent-[#E8B84B]"}),
-      gold()==null ? e("span",{className:"text-[11.5px] text-white/55"}, "Sem proporção") : e("b",{className:"text-[12px]"}, gold()+"% ouro"),
-      gold()!=null && e(Bt,{className:"py-1!", onClick:function(){ set(function(c){ delete c.goldPercent; }); }}, "Limpar")),
+      gold()==null ? e("span",{className:"text-[10px] text-white"}, "Sem proporção") : e("b",{className:"text-[11px]"}, gold()+"% ouro"),
+      gold()!=null && e(Bt,{onClick:function(){ set(function(c){ delete c.goldPercent; }); }}, "Limpar")),
     gold()!=null && e("div",{className:"w-full max-w-xs"}, e(BarraMetal,{ouro:gold()}))); };
   var campos = [];
   if(b.type==="id") campos.push(e(Linha,{key:"c", t:b.colorField.label}, chips(b.colorField.key, b.colorField.options.map(function(o){ return o.value; }), b.colorField.options.map(function(o){ return o.hex; }))));
@@ -120,9 +120,9 @@ function EditorResposta(p){
   var n = pkNormalizarResposta(b, r), valido = !!n.resposta;
   var salvar = function(){ pk("resposta_set", {revendedoraId:p.rev.id, key:b.key, resposta:n.resposta, fonte:"manual"}); p.fechar(); };
   var remover = function(){ pk("resposta_set", {revendedoraId:p.rev.id, key:b.key, resposta:null, fonte:"manual"}); p.fechar(); };
-  return e(Janela,{t:b.title, sub:"Resposta de "+p.rev.nome, fechar:p.fechar,
+  return e(JanelaPref,{t:b.title, sub:"Resposta de "+p.rev.nome, fechar:p.fechar,
     colunas:[
-      e(Painel,{key:"a", t:"Resposta atual", ic:"eye"}, e(RespostaView,{exibir:pkExibirResposta(b, r)}), !valido && e("p",{className:"text-[11.5px] text-white/55"}, "Preencha ao menos uma opção para salvar."), n.avisos.map(function(a, i){ return e("p",{key:i, className:"text-[11.5px] text-[#FDE68A]"}, a); })),
+      e(Painel,{key:"a", t:"Resposta atual", ic:"eye"}, e(RespostaView,{exibir:pkExibirResposta(b, r)}), !valido && e("p",{className:"text-[10px] text-white"}, "Preencha ao menos uma opção para salvar."), n.avisos.map(function(a, i){ return e("p",{key:i, className:"text-[10px] text-[#FDE68A]"}, a); })),
       e(Painel,{key:"b", t:"Edição", ic:"pencil-simple"}, campos)],
     rodape:[e(Bt,{key:"s", tipo:"forte", ic:"floppy-disk", disabled:!valido, onClick:salvar}, "Salvar resposta"), p.resposta && e(Bt,{key:"r", tipo:"perigo", ic:"trash", onClick:remover}, "Remover resposta"), e(Bt,{key:"c", onClick:p.fechar}, "Cancelar")]});
 }

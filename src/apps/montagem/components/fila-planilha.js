@@ -33,7 +33,8 @@ import { tudoNoBanco } from "@/apps/montagem/lib/sync-modulos";
 import { use } from "@/apps/montagem/state/context";
 import { MONO } from "@/apps/montagem/ui/input";
 import { Relogio, RelogioB } from "@/apps/montagem/ui/relogio";
-import { e, useState } from "@/shared/react";
+import { e, useEffect, useRef, useState } from "@/shared/react";
+import { preCarregar } from "@/apps/montagem/lib/pre-servidor";
 
 var parar = function(ev){ ev.stopPropagation(); };   // botão dentro da linha não abre a ficha
 // cor SÓ do estado, na letra da coluna Situação (nada de selo colorido)
@@ -41,6 +42,8 @@ var COR_SIT = {bipado:"text-success", retirado:"text-success", supervisao:"text-
 // botão pequeno de contorno branco, sem fundo cinza; o principal leva o azul do bloco (o mesmo da tela Condicionais)
 var BTN = "inline-flex h-[18px] min-w-16 items-center justify-center gap-1 whitespace-nowrap rounded border px-2 text-[10px] font-semibold text-white hover:bg-white/10 disabled:opacity-40 ";   // botão de 18 px, padrão compacto de 25/11/2026
 function Bt(p){
+  // carregando (03/12/2026): botão desabilitado com indicador de progresso enquanto a tela seguinte lê os dados (sem tela intermediária)
+  if(p.carregando) return e("button",{type:"button", disabled:true, "aria-busy":"true", title:"Carregando os dados do kit", className:BTN+"border-white/60 bg-transparent"}, e("span",{"aria-hidden":"true", className:"inline-block size-2.5 animate-spin rounded-full border border-white/40 border-t-white"}), "Carregando...");
   return e("button",{type:"button", onClick:p.onClick, disabled:p.off, title:p.titulo, "aria-label":p.rotulo, className:(p.estreito ? BTN.replace("min-w-16", "w-[18px] min-w-0").replace("px-2.5", "px-0") : p.mini ? BTN.replace("min-w-16", "min-w-12").replace("px-2", "px-1.5") : BTN)+(p.principal ? "border-white bg-[var(--bloco-titulo)] hover:brightness-125" : "border-white/60 bg-transparent")}, p.children);
 }
 var vazio = e("span",null,"—");
@@ -94,10 +97,12 @@ function etapasDoKit(k){
 // FICHA do kit (01/12/2026, Marcus): card no centro, no estilo da ficha do Consolidado. Topo: nome, kit, etapa atual e o botão da próxima ação (abre o fluxo que já existe).
 // Esquerda: dados em tabelas (representante, atendimento, últimas vendas, média, venda do app). Direita: linha do tempo do kit. Abaixo: andamento, condicionais, finalizar bipagem (supervisão) e Ações.
 // A venda informada pela representante NÃO se lança aqui: o lançamento e a edição são no Admin da Representante (mobile/listagens-rep.js); esta ficha só exibe (03/12/2026, Marcus).
+// 03/12/2026: kit em montagem com falta de peça registrada pela montadora e ainda sem autorização da supervisão (ordem de separação, EXCECAO_M)
+var faltaPeca = function(k){ return k.status==="montando" && !!k.exc && Object.keys(k.exc).some(function(t){ return !k.exc[t].okPor; }); };
 function FichaKit(p){
-  var s = p.s, d = p.d, k = p.k, l = p.l, sup = p.sup, lista = p.lista, papel = sup ? "sup" : p.euBip ? "b" : "m";
+  var s = p.s, d = p.d, k = p.k, l = p.l, sup = p.sup, lista = p.lista;
   var idx = lista.findIndex(function(x){ return x.k.id===k.id; }), ant = idx>0 ? lista[idx-1] : null, prox = idx>=0 && idx<lista.length-1 ? lista[idx+1] : null;
-  var tipo = TIPO_KIT[k.tipoKit] || TIPO_KIT.acerto_kit, semKit = !!SEM_KIT[k.tipoKit], sit = k.pausadoEm ? "Pausado" : STATUS_LB[k.status];
+  var tipo = TIPO_KIT[k.tipoKit] || TIPO_KIT.acerto_kit, semKit = !!SEM_KIT[k.tipoKit], sit = faltaPeca(k) ? "Falta de peça" : k.pausadoEm ? "Pausado" : STATUS_LB[k.status];
   var corSitK = k.pausadoEm ? "text-white" : (COR_SIT[k.status] || "");
   var et = p.etapa({k:k, l:l}), precond = k.status==="precond";
   var dia = tituloAba(String(l.data||"sem-data").slice(0, 10));
@@ -114,9 +119,12 @@ function FichaKit(p){
   // PRÓXIMA AÇÃO (Marcus, 02/12/2026): a 1ª etapa depois da solicitação é Condicionais confirmadas; só depois vem a montagem. Continuar montagem só abre a tela de preferências do MESMO kit (nada é marcado como montado pela navegação).
   var acao = null;
   if(precond) acao = p.pode ? {txt:"Confirmar condicionais", fn:irCond, dentro:true} : {txt:"Aguarda confirmação das condicionais", cor:"text-warning"};
-  else if(k.status==="pendente" || k.status==="ajuste" || k.status==="montando") acao = (et.fn && (k.status!=="montando" || k.montId===s.usuario || sup)) ? {txt:"Continuar montagem", fn:et.fn} : {txt:et.txt, cor:et.cor};
+  else if((k.status==="pendente" || k.status==="ajuste" || k.status==="montando") && !(sup || papelDe(s.usuario)==="montadora")) acao = {txt:"Ok", fn:function(){}, ok:true};   // 03/12/2026 (Marcus): concluídas as condicionais, quem não monta só dá Ok; a montagem fica para quem tem acesso de montar
+  else if(k.status==="pendente" || k.status==="ajuste" || k.status==="montando") acao = (et.fn && (k.status!=="montando" || k.montId===s.usuario || sup)) ? {txt:"Montar kit", fn:et.fn, montar:true} : {txt:et.txt, cor:et.cor};
   else acao = et.fn ? {txt:String(et.txt).replace(/\s*›$/, ""), fn:et.fn, dentro:et.dentro} : {txt:et.txt, cor:et.cor};
-  var botaoAcao = acao.fn ? e(Bt,{principal:true, titulo:"Abrir o fluxo deste kit", onClick:function(){ if(acao.dentro){ if(precond) irCond(); else { var alvo = document.getElementById("fin-"+k.id); if(alvo) alvo.scrollIntoView({block:"center"}); } return; } p.fechar(); acao.fn(); }}, acao.txt+" ›")
+  var acionar = function(){ if(acao.montar){ acao.fn(); return; }   /* montar: fica nesta ficha até os dados chegarem; a tela só troca quando prontos */  if(acao.dentro){ if(precond) irCond(); else { var alvo = document.getElementById("fin-"+k.id); if(alvo) alvo.scrollIntoView({block:"center"}); } return; } p.fechar(); acao.fn(); };
+  var carregandoAcao = !!acao.montar && p.abrindo===k.id, rotuloAcao = acao.ok ? acao.txt : acao.txt+" ›";
+  var botaoAcao = acao.fn ? e(Bt,{principal:true, titulo:"Abrir o fluxo deste kit", carregando:carregandoAcao, onClick:acionar}, rotuloAcao)
     : e("span",{className:"font-semibold "+(acao.cor || "")}, acao.txt);
   // FICHA COMPACTA (03/12/2026, Marcus): cabeçalho (revendedora, cadastro, representante, tipo, listagem, horário), faixa das 6 etapas com a atual em destaque, e embaixo dois blocos alinhados
   // (Vendas e valor do kit | Condicionais + Próxima ação). Dados, linha do tempo e andamento ficam no "Histórico" do rodapé. Mesmas cores azuis da ficha original.
@@ -152,29 +160,38 @@ function FichaKit(p){
     linhaV("valor", "Valor do kit", e(KitValor,{k:k, ro:false, sugestao:calc && calc.sugerido>0 ? calc.sugerido : null, key:k.id+":"+k.valor+":"+k.status}), "—", "text-warning", true));   // um valor só: o definido; sem definição, o da tabela de kit pela média dos acertos (nada é gravado sozinho)
   var esquerda = vendasBloco ? e("div",{className:"flex min-w-0 flex-col"}, vendasBloco) : null;
   // CENTRO: condicionais (conferir e confirmar aqui mesmo) e a próxima ação
-  var confirmadaPor = k.cond && k.cond.liberadoEm ? e("div",{key:"conf", className:F_LIN+" text-success"}, "Confirmadas por "+(k.cond.liberadoPor ? nomeDe(k.cond.liberadoPor) : "—")+" em "+(dataHora(k.cond.liberadoEm) || "Sem horário")) : null;
+  var confirmadaPor = k.cond && k.cond.liberadoEm ? "✓ Confirmado por "+(k.cond.liberadoPor ? nomeDe(k.cond.liberadoPor) : "—")+" em "+(dataHora(k.cond.liberadoEm) || "Sem horário") : null;   // responsável e data/hora reais da confirmação (cond.liberadoPor / liberadoEm)
   // CONDICIONAIS depois da conferência (03/12/2026, Marcus): cada condicional é UMA linha em colunas fixas (Número · Situação · Montadora pegou · Bipadora conferiu · Ação), separada da seguinte;
   // Falta ganha "Reabrir" (tira a marca e volta para A conferir; pedido da Marjory). Mesmas ações COND_CHK, COND_FALTA e COND_IMPRESSA de antes.
-  var GC = "grid grid-cols-[4.5rem_7.5rem_5.5rem_minmax(0,1fr)_minmax(0,1fr)_7.5rem] items-stretch border-b border-white/30 text-center text-[11px] min-h-7 ";
+  // 03/12/2026 (Marcus: "Confirmadas por Marcus mas as condicionais continuam A conferir"): depois de confirmar, a situação vem do MESMO registro salvo na conferência (chkP, faltas, impressas),
+  // e os controles de conferência (caixas da montadora/bipadora, Falta) saem desta etapa. Só a supervisão trata uma Falta (Imprimi, Reabrir).
+  // 03/12/2026 (Marcus): 3 colunas iguais (Número | Tipo | Situação) em toda a largura; a coluna Ação só existe quando a supervisão precisa tratar uma Falta. Dados em fonte normal.
+  var temAcao = sup && nums.some(function(n){ return condEstado(k, n).falta; });
+  var GC = (temAcao ? "grid grid-cols-4" : "grid grid-cols-3")+" items-stretch border-b border-white/30 text-center text-[11px] min-h-7 ";
   var celC = function(cls, filho){ return e("div",{className:F_CEL+" "+cls}, filho); };
-  var conferirPosterior = !precond && nums.length>0 && e(FBloco,{t:"CONDICIONAIS", semBorda:true}, confirmadaPor,
-    e("div",{className:GC+CAB+"font-semibold border-white/[.18]"}, celC("", "Número"), celC("", "Tipo"), celC("", "Situação"), celC("", papel==="b" ? "—" : "Montadora"), celC("", papel==="m" ? "—" : "Bipadora"), celC("", "Ação")),
-    nums.map(function(n){ var st = condEstado(k, n), feito = papel==="b" ? st.b : papel==="m" ? st.m : st.m && st.b;
-    var marca = function(pp, marcado){ return e("label",{className:"inline-flex cursor-pointer items-center justify-center gap-1.5"+(st.falta ? " opacity-60" : "")}, e("input",{type:"checkbox", checked:marcado, disabled:st.falta, onChange:function(){ d({type:"COND_CHK", id:k.id, num:n, papel:pp, v:!marcado, por:s.usuario}); }}), marcado ? "Sim" : "Não"); };
-    return e("div",{key:n, className:GC+"bg-[#172643]"},
-      celC("border-r border-white/[.18] "+MONO+" font-semibold", n),
-      celC("border-r border-white/[.18]", tipoCond(k, n)),
-      celC("border-r border-white/[.18] font-semibold "+(st.falta ? "text-destructive" : st.imp ? "text-primary" : feito ? "text-success" : "text-white"), st.falta ? "Falta" : st.imp ? "Impressa" : feito ? "Conferida" : "A conferir"),
-      celC("border-r border-white/[.18]", (papel==="m" || papel==="sup") ? marca("m", st.m) : "—"),
-      celC("border-r border-white/[.18]", (papel==="b" || papel==="sup") ? marca("b", st.b) : "—"),
-      celC("gap-1", [
-        !st.falta && !st.imp && !feito && e(Bt,{key:"f", onClick:function(){ d({type:"COND_FALTA", id:k.id, num:n, por:s.usuario}); }}, "Falta"),
-        st.falta && sup && e(Bt,{key:"i", onClick:function(){ d({type:"COND_IMPRESSA", id:k.id, num:n, por:s.usuario}); }}, "Imprimi"),
-        st.falta && e(Bt,{key:"r", titulo:"Tirar a marca de Falta e voltar para A conferir", onClick:function(){ d({type:"COND_FALTA_DESFAZ", id:k.id, num:n}); }}, "Reabrir")])); }),
+  var BD = "border-r border-white/[.18] ", BDU = temAcao ? BD : "";   // BDU: a última coluna não leva borda direita quando não há Ação
+  var conferirPosterior = !precond && nums.length>0 && e(FBloco,{t:"CONDICIONAIS", semBorda:true},
+    e("div",{className:GC+CAB+"font-semibold border-white/[.18]"}, celC(BD, "Número"), celC(BD, "Tipo"), celC(BDU, "Situação"), temAcao && celC("", "Ação")),
+    // 03/12/2026 (Marcus): as linhas dividem toda a altura do bloco até o rodapé (altura mínima legível; rolagem interna quando são muitas)
+    e("div",{className:"flex min-h-0 flex-1 flex-col overflow-y-auto"}, nums.map(function(n){ var st = condEstado(k, n), feito = st.p || (st.m && st.b);
+    return e("div",{key:n, className:GC+"flex-1 shrink-0 bg-[#172643]"},
+      celC(BD+MONO, n),
+      celC(BD, tipoCond(k, n)),
+      celC(BDU+(st.falta ? "text-destructive" : st.imp ? "text-primary" : feito ? "text-success" : "text-white"), st.falta ? "Falta" : st.imp ? "Impressa" : feito ? "Conferida" : "A conferir"),
+      temAcao && celC("gap-1", st.falta ? [
+        !st.imp && e(Bt,{key:"i", onClick:function(){ d({type:"COND_IMPRESSA", id:k.id, num:n, por:s.usuario}); }}, "Imprimi"),
+        e(Bt,{key:"r", titulo:"Tirar a marca de Falta e voltar para A conferir", onClick:function(){ d({type:"COND_FALTA_DESFAZ", id:k.id, num:n}); }}, "Reabrir")] : "—")); })),
     novas.length>0 && e("div",{className:F_LIN}, novas.length>1 ? "Novas condicionais: " : "Nova condicional: ", e("b",{className:MONO+" font-semibold"}, novas.join("   "))));
   var centro = e("div",{className:"flex min-w-0 flex-col border-l border-white/[.38]"},
     e("div",{id:"cond-"+k.id, className:"flex flex-1 flex-col"}, precond ? e(PainelCondicionais,{k:k, d:d, pode:!!p.pode, usuario:s.usuario, kits:s.kits}) : (conferirPosterior || e(PainelCondicionais,{k:k, d:d, pode:false, usuario:s.usuario, kits:s.kits}))),
-    !precond && acao.txt!=="—" && e("div",{className:F_LIN+" mt-auto min-h-8 justify-end gap-2 border-b-0 border-t border-white/[.18] bg-[#172643] py-1"}, botaoAcao));   // 03/12/2026: o botão fica no pé do bloco (sem faixa vazia no meio) e some quando não há ação ("—")   // 03/12/2026: sem bloco "Próxima ação"; o botão (Continuar montagem etc.) fica no pé do bloco de condicionais
+    // LINHA ÚNICA depois de confirmar (03/12/2026, Marcus): metade esquerda = quem confirmou e quando; metade direita = botão Montagem › (só com permissão; sem ela fica sem ação de montagem)
+    !precond && confirmadaPor && conferirPosterior && e("div",{className:"mt-auto grid min-h-8 grid-cols-2 items-stretch border-t border-white/[.18] bg-[#172643] text-center text-[11px]"},
+      e("div",{className:F_CEL+" border-r border-white/[.18] text-success"}, confirmadaPor),
+      // a célula INTEIRA é o botão (fundo azul, sem margem interna, 100% da largura e da altura da metade)
+      acao.fn ? e("button",{type:"button", onClick:acionar, disabled:carregandoAcao, "aria-busy":carregandoAcao ? "true" : undefined, title:"Abrir o fluxo deste kit", className:"flex h-full min-h-8 w-full items-center justify-center gap-1.5 border-0 bg-[#e8b84b] px-0 text-[11px] font-semibold text-[#111] shadow-[0_0_10px_rgba(232,184,75,.45)] transition hover:brightness-110 hover:shadow-[0_0_18px_rgba(232,184,75,.85)] disabled:cursor-wait disabled:opacity-80"},   /* dourado de Preferências do Kit (BTNP: #e8b84b, texto #111, brilho ao passar o mouse) */
+        carregandoAcao ? [e("span",{key:"s", "aria-hidden":"true", className:"inline-block size-2.5 animate-spin rounded-full border border-white/40 border-t-white"}), "Carregando..."] : rotuloAcao)
+      : e("div",{className:F_CEL}, acao.txt!=="—" ? botaoAcao : null)),
+    !precond && !(confirmadaPor && conferirPosterior) && acao.txt!=="—" && e("div",{className:F_LIN+" mt-auto min-h-8 justify-end gap-2 border-b-0 border-t border-white/[.18] bg-[#172643] py-1"}, botaoAcao));   // 03/12/2026: o botão fica no pé do bloco (sem faixa vazia no meio) e some quando não há ação ("—")   // 03/12/2026: sem bloco "Próxima ação"; o botão (Continuar montagem etc.) fica no pé do bloco de condicionais
   // DIREITA: linha do tempo (feito = verde, pendente = cinza, linha vertical ligando os pontos)
   // 03/12/2026 (Marcus: "mais compacto"): a linha do tempo se divide em dois blocos curtos, sempre visíveis: Preparação do novo kit (direita) e Acerto e retorno (esquerda, embaixo de Montagem e bipagem)
   // 03/12/2026 (Marcus): só o título; as 6 etapas dividem a altura do bloco (flex-1), sem área vazia embaixo; "Sem horário" fica apagado (não é conclusão destacada)
@@ -184,9 +201,9 @@ function FichaKit(p){
     e("div",{key:"cab", className:GT+CAB}, e("div",{className:F_CEL+" font-semibold"}, "Etapa"), e("div",{className:F_CEL+" font-semibold"}, "Status"), e("div",{className:F_CEL+" font-semibold"}, "Data e horário")),
     etapasDoKit(k).filter(function(x){ return x.g===g; }).map(function(x){
       return e("div",{key:x.rot, className:GT+"flex-1 bg-[#172643]"},
-        e("div",{className:F_CEL+" border-r border-white/[.18]"}, x.rot+(x.feito && x.por ? " · "+x.por : "")),
+        e("div",{className:F_CEL+" border-r border-white/[.18]"}, x.rot+(x.feito && x.por && x.rot!=="Condicionais" ? " · "+x.por : "")),   // Condicionais: só o nome (quem e quando já estão no bloco de cima)
         e("div",{className:F_CEL+" border-r border-white/[.18] "+(x.feito ? "text-success" : "text-white/60")}, x.feito ? "Feito" : "Pendente"),
-        e("div",{className:F_CEL+" "+MONO+" "+(x.feito && x.quando ? "text-success" : "text-white/60")}, x.feito ? (x.quando || "—") : "—")); })); };
+        e("div",{className:F_CEL+" "+MONO+" "+(x.feito && x.quando && x.rot!=="Condicionais" ? "text-success" : "text-white/60")}, x.feito && x.rot!=="Condicionais" ? (x.quando || "—") : "—")); })); };
   var finalizar = sup && k.status==="bipando" && e("div",{id:"fin-"+k.id}, e(FBloco,{t:"Finalizar a bipagem"}, e("div",{className:"overflow-x-auto bg-[#172643] px-3 py-2"}, e(LinhaFinalizar,{k:k, fechar:null}))));
   // 2ª FAIXA: Vendas e valor do kit | Linha do tempo do kit (a única, sempre visível; sem botão Histórico nem menu no cabeçalho). Os registros de acerto e retorno continuam guardados em etapasDoKit.
   var faixa2 = e("div",{className:"grid "+(esquerda ? "md:grid-cols-2" : "")}, esquerda, e("div",{className:"flex min-w-0 flex-col"+(esquerda ? " border-l border-white/[.38]" : "")}, linhaTempo("Preparação do novo kit", "LINHA DO TEMPO")));
@@ -215,8 +232,17 @@ function FilaPlanilha(p){
   var euBipando = euBip && s.kits.some(function(k){ return k.bipId===euBip && k.status==="bipando"; });
 
   // Montar e clicar na revendedora levam SEMPRE à tela nova (ficha das preferências com Iniciar montagem) (Marcus, 24/11/2026)
-  var abrirKit = function(k){ if(k.status==="precond"){ setCondId(k.id); return; }   // kit esperando a conferência das condicionais: abre a ficha de conferir (ainda não monta)
-    var rp = prefDoApp(k.rev); if(p.abrirMontar) p.abrirMontar(rp && rp.id!=null ? rp.id : null, k.id); else setFichaId(k.id); };   // sempre a tela nova (24/11/2026: o bloco antigo não existe mais); sem cadastro no app, a tela nova avisa
+  // SEM TELA INTERMEDIÁRIA (03/12/2026, Marcus): o botão fica em "Carregando..." na tela atual, lê os dados do kit (mesma rota da tela nova, reaproveitada) e só então troca de tela;
+  // erro ou demora (15 s) = continua na tela, reabilita o botão e mostra aviso com "Tentar novamente". Clique duplo é ignorado enquanto carrega.
+  var sab = useState(null), abrindo = sab[0], ser = useState(null), erroAbrir = ser[0], vivoRef = useRef(true);
+  useEffect(function(){ vivoRef.current = true; return function(){ vivoRef.current = false; }; }, []);
+  var abrirKit = function(k, cel){ if(k.status==="precond"){ setCondId(k.id); return; }   // kit esperando a conferência das condicionais: abre a ficha de conferir (ainda não monta)
+    if(abrindo) return;
+    var rp = prefDoApp(k.rev); if(!p.abrirMontar){ setFichaId(k.id); return; }
+    if(!(rp && rp.id!=null)){ p.abrirMontar(null, k.id); return; }   // sem cadastro no app: a tela nova só avisa, não há o que carregar
+    sab[1](k.id); ser[1](null);
+    preCarregar("/montagem/revendedoras/"+rp.id).then(function(){ if(!vivoRef.current) return; sab[1](null); p.abrirMontar(rp.id, k.id, !!cel); },
+      function(x){ if(!vivoRef.current) return; sab[1](null); ser[1]({k:k, msg:(x && x.message) || "Não foi possível ler os dados do kit."}); }); };   // sempre a tela nova (24/11/2026: o bloco antigo não existe mais); sem cadastro no app, a tela nova avisa
   // Montar direto na linha: abre a janela do kit (preferências, condicionais e iniciar). Texto vermelho = kit sem montador informado.
   // Quem montou: só o nome (Marcus, 24/11/2026). O botão fica na coluna "Fazer", logo depois da Situação.
   // PASSO A PASSO (Marcus, 24/11/2026: "status, um botão Montar que vai para a outra tela; depois de montado fica Bipar; depois Liberar para a representante"):
@@ -248,14 +274,16 @@ function FilaPlanilha(p){
   // coluna "Fazer" do layout anterior (botões pequenos); a ficha usa etapaDe para o botão do topo
   var celFazer = function(l){
     var k = l.k, st = k.status, grande = soEncomendas(k, s.cfg), proibido = euMont && grande && !ehEncomendas(s, s.usuario);
-    var botao = function(txt, off, titulo, principal, fn){ return e("div",{className:"flex items-center justify-center", onClick:parar}, e(Bt,{mini:true, principal:principal, off:off, titulo:titulo, onClick:fn}, txt)); };   // 02/12/2026: botão mais estreito e no meio da linha
+    var botao = function(txt, off, titulo, principal, fn, abre){ return e("div",{className:"flex items-center justify-center", onClick:parar}, e(Bt,{mini:true, principal:principal, off:off, titulo:titulo, onClick:fn, carregando:!!abre && abrindo===k.id}, txt)); };   // 02/12/2026: botão mais estreito e no meio da linha
     var texto = function(t){ return e("span",{className:"whitespace-nowrap"}, t); };
     var abrirFicha = function(){ setFichaId(k.id); };
+    // 04/12/2026 (Marcus): só a supervisão e a diretoria; abre o mesmo kit com a tela de celular da montadora (sem valores), para conferir o que ela vê
+    var verMont = function(){ return sup && p.abrirMontar ? e("div",{className:"mt-0.5 flex items-center justify-center", onClick:parar}, e(Bt,{mini:true, titulo:"Ver este kit como a montadora vê no celular", onClick:function(){ abrirKit(k, true); }}, "Ver como montadora")) : null; };
     if(st==="pendente" || st==="ajuste"){
       var deOutra = st==="pendente" && !!k.designada && k.designada!==s.usuario && !sup;
-      return podeMontar ? botao("Montar", proibido || deOutra, proibido ? "Kit acima do limite: só o setor Encomendas monta ("+nomesEncomendas(s)+")" : deOutra ? "Pedido para "+nomeDe(k.designada) : "Abrir a ficha do kit e iniciar a montagem", true, function(){ abrirKit(k); }) : texto("Aguarda montar");
+      return podeMontar ? e("div",null, botao("Montar", proibido || deOutra, proibido ? "Kit acima do limite: só o setor Encomendas monta ("+nomesEncomendas(s)+")" : deOutra ? "Pedido para "+nomeDe(k.designada) : "Abrir a ficha do kit e iniciar a montagem", true, function(){ abrirKit(k); }, true), verMont()) : texto("Aguarda montar");
     }
-    if(st==="montando") return (k.montId===s.usuario || sup) ? botao("Abrir", false, "Abrir a ficha deste kit", false, function(){ abrirKit(k); }) : texto("Em montagem");
+    if(st==="montando") return (k.montId===s.usuario || sup) ? e("div",null, botao("Abrir", false, "Abrir a ficha deste kit", false, function(){ abrirKit(k); }, true), verMont()) : texto("Em montagem");
     if(st==="montado") return euBip ? botao("Bipar", !!euBipando, euBipando ? "Finalize o kit atual antes de iniciar outro" : "Iniciar a bipagem deste kit", true, function(){ d({type:"INICIAR_B", id:k.id, bipId:euBip}); }) : texto("Aguarda bipar");
     if(st==="bipando") return (sup || k.bipId===euBip) ? botao("Finalizar", false, "Abrir a ficha e finalizar a bipagem", true, abrirFicha) : texto("Em bipagem");
     if(st==="bipado") return sup ? botao("Liberar", false, "Fazer a retirada: liberar o kit para a representante", true, function(){ p.abrir("ret", l.l.id); }) : texto("Pronto");
@@ -273,6 +301,12 @@ function FilaPlanilha(p){
   var celEtapa = function(l, rot){
     var k = l.k, et = etapasDoKit(k).filter(function(y){ return y.rot===rot; })[0] || {};
     if(et.feito) return e("span",{className:"font-semibold text-success", title:et.quando ? "Feito em "+et.quando : "Feito"}, "Feito");
+    if(rot==="Montagem" && ETAPA_DA_VEZ[k.status]===rot){
+      var pend = e("span",{className:"font-semibold text-white"}, "Pendente");
+      // 04/12/2026 (Marcus): supervisão e diretoria veem ao lado o atalho "Ver como montadora" (abre o kit na tela de celular, sem valores)
+      if(!(sup && p.abrirMontar && (k.status==="pendente" || k.status==="ajuste" || k.status==="montando"))) return pend;
+      return e("div",{className:"flex items-center justify-center gap-1", onClick:parar}, pend, e(Bt,{mini:true, titulo:"Ver este kit como a montadora vê no celular", onClick:function(){ abrirKit(k, true); }, carregando:abrindo===k.id}, "Ver como montadora"));
+    }   // 03/12/2026 (Marcus): na lista a Montagem não tem botão, só "Pendente" em branco forte; o botão Montagem › fica na ficha
     if(ETAPA_DA_VEZ[k.status]===rot && !(k.status==="precond" && condResumoPre(k).faltas)) return celFazer(l);
     return e("span",{className:"text-white/60"}, "Pendente");
   };
@@ -292,7 +326,7 @@ function FilaPlanilha(p){
       var pos = fila.indexOf(k), tipo = TIPO_KIT[k.tipoKit] || TIPO_KIT.acerto_kit, semKit = !!SEM_KIT[k.tipoKit], ac = andamentoCond(k), rp = condResumoPre(k);
       var media = semKit ? "—" : k.tipoKit.indexOf("kit_novo")===0 ? "Nova" : k.tipoKit==="reposicao" ? "Reposição" : k.status==="semvalor" ? "—" : k.vendas.length ? BK(media3(k.vendas)) : "Sem vendas";
       // 03/12/2026 (Marcus): sem bloco "Aguardando impressão" na aba; condicional em Falta aparece só como "Pendente" na coluna Situação
-      var sit = k.pausadoEm ? "Pausado" : (k.status==="precond" && rp.faltas) ? "Pendente" : STATUS_LB[k.status];
+      var sit = faltaPeca(k) ? "Falta de peça" : k.pausadoEm ? "Pausado" : (k.status==="precond" && rp.faltas) ? "Pendente" : STATUS_LB[k.status];
       linhas.push({id:k.id, k:k, l:l, grupo:g,
         ordem:k.designada ? "Pedido" : pos>=0 ? (pos+1)+"º" : "—", hora:meiaHora(k.horaAtend), nome:(k.prio ? "★ " : "")+k.rev, tipo:tipo[1], pref:textoPref(k)==="Sem preferências" ? "Não" : "Sim",
         media:media, valor:semKit ? "—" : k.status==="semvalor" ? "Sem valor" : (k.valor!=null ? BK(k.valor) : "—"),
@@ -382,7 +416,11 @@ function FilaPlanilha(p){
   var abertaCond = condId && linhas.find(function(x){ return x.id===condId; });
   return e("div",{className:"flex min-h-0 flex-1 flex-col"},
     janelaKit && e(JanelaMontar,{key:janelaKit, kitId:janelaKit, fechar:function(){ setJanelaKit(null); }}),
-    aberta && e(FichaKit,{key:aberta.id, s:s, d:d, k:aberta.k, l:aberta.l, sup:sup, euBip:euBip, lista:linhas, abrirRet:function(){ p.abrir("ret", aberta.l.id); }, etapa:etapaDe, pode:!!p.pode, fechar:function(){ setFichaId(null); }, ir:setFichaId}),
+    aberta && e(FichaKit,{key:aberta.id, s:s, d:d, k:aberta.k, l:aberta.l, sup:sup, euBip:euBip, abrindo:abrindo, lista:linhas, abrirRet:function(){ p.abrir("ret", aberta.l.id); }, etapa:etapaDe, pode:!!p.pode, fechar:function(){ setFichaId(null); }, ir:setFichaId}),
+    erroAbrir && e("div",{role:"alert", className:"fixed bottom-6 left-1/2 z-[95] flex -translate-x-1/2 items-center gap-3 rounded border border-white/60 bg-[#2D5190] px-3 py-2 text-[13px] text-white shadow-lg"},
+      e("span",null, "Não foi possível abrir a montagem de "+nomeProprio(erroAbrir.k.rev)+": "+erroAbrir.msg),
+      e(Bt,{principal:true, onClick:function(){ var kk = erroAbrir.k; ser[1](null); abrirKit(kk); }}, "Tentar novamente"),
+      e(Bt,{onClick:function(){ ser[1](null); }}, "Fechar")),
     abertaCond && e(FichaCondicional,{key:"c"+abertaCond.id, k:abertaCond.k, l:abertaCond.l, lista:listaCond, d:d, kits:s.kits, usuario:s.usuario, pode:!!p.pode, fechar:function(){ setCondId(null); }, ir:setCondId}),
     e("div",{ref:refLista, onScrollCapture:function(ev){ if(ev.target && ev.target.classList && ev.target.classList.contains("overflow-x-auto")) POS_LISTA = ev.target.scrollTop; }, style:{"--lh":"22px", zoom:0.85}, className:CLS_FINA_ESPACO+TAB_PAL+AJUSTE+" [&_td[colspan]]:!text-white [&_tr]:!cursor-default [&_td]:!cursor-default"},
       e(TabelaPlanilha,{key:"fila", fina:true, semFiltro:true, cols:cols, linhas:linhas, chave:"id", grade:true, semContagem:true, semLimpar:true, semCaixaAlta:true, semMao:true,

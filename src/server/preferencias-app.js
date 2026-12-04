@@ -2,11 +2,16 @@
 // Rotas usadas no app (guia em docs/app-sorelly/API-LEITURA.md): GET /revendedoras/kit-preferences (lista, 100 por página) e GET /revendedoras/kit-preferences/:id (respostas).
 // MOBILE_API_URL já termina em /api; MOBILE_API_KEY é o ADMIN_SECRET do app (só no servidor). A carga roda em SEGUNDO PLANO e guarda tudo no banco
 // (sorelly.preferencia_app): a tela abre na hora e cada atualização relê só quem mudou desde a última vez. Sem telefone e sem e-mail: a tela não precisa.
+import http from "node:http";
+import https from "node:https";
 import { consulta } from "./db.js";
+import { agenteTls } from "./representantes-app.js";
 import { listaRevendedoras } from "./revendedoras.js";
 
 const G = globalThis;
-const A_CADA = 24 * 60 * 60 * 1000;   // relê o app no máximo uma vez por dia (ou quando a Diretoria pede)
+// 04/12/2026 (Marcus): a base pesada (todas as preferências do app) é renovada na PRIMEIRA consulta de cada dia, no horário de São Paulo, e reusada o resto do dia.
+// O botão Atualizar força uma leitura nova. Nunca rodam duas leituras juntas (s.rodando). Leitura que falha não apaga nada: a última base válida continua no banco.
+const diaSP = (ms) => new Date(ms - 3 * 3600 * 1000).toISOString().slice(0, 10);
 const SIMULTANEAS = 8;
 const estado = () => (G.__sorellyPrefApp = G.__sorellyPrefApp || { rodando: false, etapa: "", feitos: 0, total: 0, erro: "", concluidaEm: 0, verificouBanco: false });
 
@@ -17,17 +22,34 @@ function config() {
 }
 
 // GET com até 3 novas tentativas (o app responde 429 ou 5xx de vez em quando). 404 não tenta de novo (revendedora que não existe).
+// 04/12/2026: o `fetch` do Node não usa as autoridades do sistema, então o Avast do PC do Marcus derrubava a leitura com "fetch failed (UNABLE_TO_VERIFY_LEAF_SIGNATURE)".
+// Agora a chamada usa o mesmo agente TLS do painel das representantes (src/server/representantes-app.js: autoridades padrão + do sistema). A verificação do certificado continua LIGADA.
+function pedirApp(rota, base, chave) {
+  const url = new URL(base + rota), lib = url.protocol === "http:" ? http : https;
+  return new Promise((resolve, reject) => {
+    const req = lib.request(url, { method: "GET", ...(lib === https ? { agent: agenteTls() } : {}), headers: { Authorization: "Bearer " + chave, "X-App-Version": "3.5.0", Accept: "application/json" }, timeout: 30000 }, (res) => {
+      const partes = [];
+      res.on("data", (c) => partes.push(c));
+      res.on("end", () => resolve({ status: res.statusCode, texto: Buffer.concat(partes).toString("utf8") }));
+    });
+    req.on("timeout", () => req.destroy(Object.assign(new Error("tempo esgotado"), { code: "TIMEOUT" })));
+    req.on("error", reject);
+    req.end();
+  });
+}
 export async function lerApp(rota, tentativa = 0) {
   const { base, chave } = config();
   try {
-    const r = await fetch(base + rota, { headers: { Authorization: "Bearer " + chave, "X-App-Version": "3.5.0", Accept: "application/json" }, signal: AbortSignal.timeout(30000) });
+    const r = await pedirApp(rota, base, chave);
     if (r.status === 404) throw Object.assign(new Error("Revendedora não encontrada no app."), { statusCode: 404 });
-    if (!r.ok) throw new Error("o app respondeu " + r.status);
-    return await r.json();
+    if (r.status < 200 || r.status >= 300) throw new Error("o app respondeu " + r.status);
+    return JSON.parse(r.texto);
   } catch (x) {
     if (x && x.statusCode === 404) throw x;
     if (tentativa < 3) { await new Promise((z) => setTimeout(z, 800 * (tentativa + 1))); return lerApp(rota, tentativa + 1); }
-    throw Object.assign(new Error("O app não respondeu: " + (x && x.message)), { statusCode: 503 });
+    // 04/12/2026: "fetch failed" sozinho não diz nada; a causa de verdade (certificado, DNS, tempo esgotado, conexão recusada) vem em x.cause.code
+    const causa = x && x.cause ? (x.cause.code || x.cause.name || "") : (x && x.code) || "";
+    throw Object.assign(new Error("O app não respondeu: " + (x && x.message) + (causa ? " (" + causa + ")" : "")), { statusCode: 503 });
   }
 }
 const ler = lerApp;
@@ -152,7 +174,7 @@ export async function iniciarPreferencias({ forcar = false } = {}) {
     s.verificouBanco = true;
     try { await garantirTabela(); const r = await consulta("select concluida_em from sorelly.preferencia_app_estado where id = 1"); if (r.rows[0] && r.rows[0].concluida_em) s.concluidaEm = new Date(r.rows[0].concluida_em).getTime(); } catch (x) { /* sem banco: tenta ler do app mesmo assim */ }
   }
-  if (forcar || !s.concluidaEm || Date.now() - s.concluidaEm > A_CADA) sincronizarPreferencias().catch(() => {});
+  if (forcar || !s.concluidaEm || diaSP(s.concluidaEm) !== diaSP(Date.now())) sincronizarPreferencias().catch(() => {});
 }
 
 // ISO em UTC -> horário de São Paulo ("2026-11-02T19:12:41"), igual ao resto do módulo
@@ -176,32 +198,57 @@ function listaComPrazo() {
 }
 
 // Só entram na tela as revendedoras com kit ativo na DevMaster (Marcus, 02/11/2026: as outras ficam guardadas, mas não aparecem nem contam).
-// O app não manda o código da DevMaster nesta rota, então o cruzamento é pelo nome (sem acento, sem caixa).
+// 04/12/2026 (Marcus): UMA linha por código da DevMaster (duas condicionais de kit = uma linha). O cruzamento é pelo CÓDIGO (o id do app é o código do cliente na DevMaster);
+// o nome só decide quando o código não bate. Quem tem kit ativo e não tem cadastro no app TAMBÉM entra, sem resposta. Expositor ou encomenda sozinhos não contam como kit.
+// Respostas de quem não tem kit ativo continuam guardadas no banco (nada é apagado).
+const cod6 = (c) => String(c == null ? "" : c).replace(/\D/g, "").padStart(6, "0");
+const primeira = (n) => norm(n).split(" ")[0] || "";
 export async function dadosPreferencias() {
   await garantirTabela();
   const r = await consulta("select id, nome, cidade, estado, tem_prefs, atualizado_em, observacoes, respostas from sorelly.preferencia_app order by nome");
   const s = estado();
-  let kit = null, devmasterCarregando = false;
+  let ativos = null, devmasterCarregando = false;
   try {
     const l = await listaComPrazo();
     if (l === NO_PRAZO) devmasterCarregando = true;
-    else { kit = new Map(); l.itens.filter((i) => (i.conds || []).some((c) => !SEM_KIT.includes(c.t))).forEach((i) => { if (!kit.has(norm(i.nome))) kit.set(norm(i.nome), i); }); }
-  } catch (x) { kit = null; }   // DevMaster fora do ar: mostra todas, avisando
-  const mapa = (x) => { const k = kit && kit.get(norm(x.nome)); return { x, k }; };
-  const todas = r.rows.map(mapa), vistas = kit ? todas.filter((a) => a.k) : todas;
+    else ativos = l.itens.filter((i) => (i.conds || []).some((c) => !SEM_KIT.includes(c.t)));
+  } catch (x) { ativos = null; }   // DevMaster fora do ar: mostra todas, avisando
+  const linha = (x, k) => ({ id: x.id, idExterno: k ? String(k.cod || x.id) : x.id, nome: x.nome, cidade: x.cidade, estado: x.estado, representante: k ? k.representante : "",
+    preferencias: x.tem_prefs && x.atualizado_em ? { atualizadoEm: sp(x.atualizado_em), fonte: "app", atualizadoPor: "app", observacoes: x.observacoes || "", respostas: x.respostas || {} } : null });
+  let revendedoras, cruzamento = null, foraComRespostas = 0;
+  if (!ativos) revendedoras = r.rows.map((x) => linha(x, null));
+  else {
+    const porCod = new Map(), porNome = new Map();
+    ativos.forEach((i) => { const c = cod6(i.cod); if (c !== "000000" && !porCod.has(c)) porCod.set(c, i); if (!porNome.has(norm(i.nome))) porNome.set(norm(i.nome), i); });
+    const dona = new Map();   // código da DevMaster -> registro do app que ficou com a linha
+    cruzamento = { porCodigo: 0, porNome: 0, repetidas: 0, semApp: 0 };
+    const melhor = (a1, b1) => { if (!!a1.tem_prefs !== !!b1.tem_prefs) return a1.tem_prefs ? a1 : b1; return new Date(b1.atualizado_em || 0) > new Date(a1.atualizado_em || 0) ? b1 : a1; };
+    r.rows.forEach((x) => {
+      const pc = porCod.get(cod6(x.id));
+      let k = pc && (norm(pc.nome) === norm(x.nome) || primeira(pc.nome) === primeira(x.nome)) ? pc : null, via = "porCodigo";
+      if (!k) { k = porNome.get(norm(x.nome)) || null; via = "porNome"; }
+      if (!k) { if (x.tem_prefs) foraComRespostas++; return; }
+      const c = cod6(k.cod), ja = dona.get(c);
+      if (ja) { cruzamento.repetidas++; dona.set(c, { x: melhor(ja.x, x), k, via: ja.via }); } else { dona.set(c, { x, k, via }); cruzamento[via]++; }
+    });
+    revendedoras = [...dona.values()].map(({ x, k }) => linha(x, k));
+    ativos.forEach((i) => { const c = cod6(i.cod); if (dona.has(c)) return; dona.set(c, null); cruzamento.semApp++;
+      revendedoras.push({ id: "dm" + c, idExterno: String(i.cod), nome: i.nome, cidade: i.cidade || "", estado: i.uf || "", representante: i.representante || "", semApp: true, preferencias: null }); });
+    revendedoras.sort((a1, b1) => String(a1.nome).localeCompare(String(b1.nome), "pt-BR"));
+  }
   // "Já montado" (18/11/2026): última montagem de cada revendedora (Fila de montagem e Listagens), no horário de São Paulo
   let registros = [];
   try { const { ultimasMontagens } = await import("./montagem-kit.js"); registros = [...(await ultimasMontagens()).entries()].map(([id, em]) => ({ id: "m" + id, revendedoraId: id, concluidoEm: sp(em) })); } catch (x) { registros = []; }
   return {
     registros,
-    status: { rodando: s.rodando, etapa: s.etapa, feitos: s.feitos, total: s.total, erro: s.erro, concluidaEm: s.concluidaEm || null },
+    status: { rodando: s.rodando, etapa: s.etapa, feitos: s.feitos, total: s.total, erro: s.erro, concluidaEm: s.concluidaEm || null, baseDeHoje: !!s.concluidaEm && diaSP(s.concluidaEm) === diaSP(Date.now()) },
     total: r.rows.length,                                   // todas as revendedoras do app
-    semFiltro: !kit,                                        // true = a DevMaster não respondeu (ou ainda está carregando), nada foi filtrado
+    semFiltro: !ativos,                                     // true = a DevMaster não respondeu (ou ainda está carregando), nada foi filtrado
     devmasterCarregando,                                    // true = a lista de kit ativo ainda está carregando no servidor: a tela pergunta de novo
-    comKitNaDevmaster: kit ? kit.size : null,              // revendedoras com kit ativo na DevMaster
-    foraDoKit: kit ? todas.length - vistas.length : 0,      // do app, guardadas, sem kit ativo: não aparecem nem contam
-    foraDoKitComRespostas: kit ? todas.filter((a) => !a.k && a.x.tem_prefs).length : 0,
-    revendedoras: vistas.map(({ x, k }) => ({ id: x.id, idExterno: x.id, nome: x.nome, cidade: x.cidade, estado: x.estado, representante: k ? k.representante : "",
-      preferencias: x.tem_prefs && x.atualizado_em ? { atualizadoEm: sp(x.atualizado_em), fonte: "app", atualizadoPor: "app", observacoes: x.observacoes || "", respostas: x.respostas || {} } : null })),
+    comKitNaDevmaster: ativos ? ativos.length : null,       // revendedoras com kit ativo na DevMaster (uma por código)
+    cruzamento,                                             // como cada linha foi achada: pelo código, pelo nome, registros repetidos do app e kit ativo sem cadastro no app
+    foraDoKit: ativos ? r.rows.length - (cruzamento.porCodigo + cruzamento.porNome + cruzamento.repetidas) : 0,   // do app, guardadas, sem kit ativo: não aparecem nem contam
+    foraDoKitComRespostas: foraComRespostas,
+    revendedoras,
   };
 }

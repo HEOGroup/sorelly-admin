@@ -186,7 +186,8 @@ export const SLUG_DA_ABA = {
   cpforn: "cadastro-de-pecas-fornecedores",
   cpdev: "cadastro-de-pecas-devmaster",
   cpcfg: "cadastro-de-pecas-configuracoes",
-  prefkit: "preferencias-do-kit",
+  prefrev: "preferencias-das-revendedoras",   // 03/12/2026: análise gerencial (Listagem e Relatórios)
+  prefkit: "preferencias-do-kit",   // 03/12/2026: virou "Configuração de Preferências" (Formulário do app e Importar); o endereço não mudou
   prefantigo: "preferencias-antigo",   // Fila de montagem do admin antigo (01/12/2026)
   prodmont: "produtividade-da-montagem",   // bônus, regras e equipe da montagem (18/11/2026)
   desempenhocad: "desempenho-do-cadastro",

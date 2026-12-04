@@ -13,6 +13,7 @@ import { diferencaModulo, gravarModulo } from "@/server/estado-modulo";
 import { protegerSaldos } from "@/server/trava-saldos";
 import { protegerProducao } from "@/server/trava-producao";
 import { protegerStatusComprador } from "@/server/trava-status-comprador";
+import { protegerMontagem } from "@/server/trava-montagem";
 import { respostaComisRep, respostaItensRep } from "@/server/rep-filtro";
 import { gravarItensRep } from "@/server/rep-gravar";
 import { gravarPagRep, respostaPagRep } from "@/server/rep-pag";
@@ -111,7 +112,9 @@ export const PUT = rota(async (req, { eu, params }) => {
   const ajustar = modulo === "pr" && eu.perfil !== "ADMIN" ? (guardado, novo) => { const n = protegerProducao(guardado, novo); if (n) console.warn("[trava pr] gravação de " + eu.id + " mexia em " + n + " dia(s) travado(s); devolvido(s)"); return novo; } : undefined;
   // Status comprador (30/11/2026): página desatualizada não apaga status que algum material ainda usa (vale para todos, inclusive a Diretoria)
   const ajustarCe = modulo === "ce" ? (guardado, novo) => { const n = protegerStatusComprador(guardado, novo); if (n) console.warn("[trava ce] gravação de " + eu.id + " tirava " + n + " status comprador em uso; devolvido(s)"); return novo; } : undefined;
-  const ajustar2 = ajustar || ajustarCe;
+  // Trava da montagem (04/12/2026, src/server/trava-montagem.js): duas montadoras no mesmo kit, início repetido, conclusão sem início ou duplicada. Vale para todos; só a conclusão sem início é liberada à Diretoria.
+  const ajustarLst = modulo === "lst" ? (guardado, novo) => { const t = protegerMontagem(guardado, novo, { diretoria: eu.perfil === "ADMIN" }); if (t.devolvidos) console.warn("[trava lst] gravação de " + eu.id + " devolvida em " + t.devolvidos + " kit(s): " + t.motivos.join("; ")); return novo; } : undefined;
+  const ajustar2 = ajustar || ajustarCe || ajustarLst;
   const saida = {};   // 30/11/2026: chaves em que o servidor trocou arquivo (data URL) por link /api/arquivo/... voltam para a tela em `devolver`
   const versao = b.patches ? await gravarModulo(modulo, b.patches, "patch", eu.id, ajustar2, saida) : await gravarModulo(modulo, b.chaves, "chaves", eu.id, ajustar2, saida);
   // AVISOS DAS COMPRAS NO SORELLYCHAT (18/11/2026, src/server/compras-chat.js): DEPOIS de gravar, entrega os avisos novos dos pedidos. Nunca duplica (id fixo) e

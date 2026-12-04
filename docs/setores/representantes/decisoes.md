@@ -3,6 +3,7 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam de representantes, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+- **03/12/2026** (Marcus, diário geral, seção "Preferências: topo do menu, três abas e padronização visual"): **menu Consolidado | Listagens | Preferências | Equipe e comissões; Preferências com abas Listagem, Relatórios e Configurações (Formulário do app e Importar), mesma moldura e filtros nas três; Listagem sem ação de montagem.** Ainda só na porta 3000.
 - **03/12/2026** (Marcus, diário geral, seção "Listagens: acabamento da fila, resumo do dia e filtro por representante (0.21.391)"): **blocos fechados por listagem, título em células, resumo do dia, filtro por representante, colunas por etapa, horário em :00/:30 só na tela.**
 - **03/12/2026** (Marcus, diário geral, seção "Listagens dos representantes no padrão do Consolidado: uma linha por revendedora (0.21.383)"): **Listagens com cabeçalho azul recolhível por listagem, uma linha por revendedora (Horário do agendamento, Revendedora, Tipo, Valor do kit, Situação, Fazer, Condicionais, Conferência, Montadora, Montagem, Bipadora); pendentes abertas, concluídas recolhidas.**
 - **03/12/2026** (Marcus, diário geral, seção "Página da revendedora sem o botão Condicionais (0.21.382)"): **o botão "Condicionais" sai da página da revendedora no admin das representantes; as condicionais ficam no admin.**
@@ -250,3 +251,5 @@ Ver pendencias.md (tabela de 30/11/2026).
 - 02/12/2026 (a pedido do Marcus): a regra por acertos (últimos 4 acertos, tabela única de condicionais, linha do tempo nova) foi DESFEITA; reserva em side-session-notes/…/ficha-acertos-reserva.
 
 - **03/12/2026** (Marcus): a regra "Normal e BB nunca se compensam" da 0.21.284 está **REVOGADA** (já tinha sido pela 0.21.285 em 28/11/2026). Vale: o crédito Normal cobre peça Normal e BB; o crédito BB só cobre BB; diferença só quando o Normal inteiro não cobre. Consolidado e calculadora usam a mesma função (`conferirBrindes`). Detalhe no diário geral.
+
+- **03/12/2026** (Marcus, só na porta 3000, sem publicar): entrada das montadoras no celular pelo Início, "abrir não inicia" com conferência no servidor ao iniciar, e recomendação de composição do kit por tipo de peça (tabela "Peças por kit" × vendido nos últimos até 4 acertos × preferências do app; regra PROPOSTA). Montadora nunca vê valor. Detalhe e pendências no diário geral (`docs/DECISOES.md`, 03/12/2026).

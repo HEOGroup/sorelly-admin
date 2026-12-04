@@ -6,18 +6,26 @@
 import { PAGINA_CHEIA } from "@/apps/montagem/components/planilha-cheia";
 import { Janela } from "@/apps/montagem/components/padrao";
 import { Aviso, Bloco, Botao, CampoSel, Rotulo, Segmentado, brl } from "@/apps/montagem/components/padrao-fin";
+import { composicaoKit, ordemSeparacao, prefsPorTipo, tipoDeExibicao, tipoDoTitulo } from "@/apps/montagem/domain/composicao-kit";
+import { modalidadeDe } from "@/apps/montagem/domain/consignado";
+import { nomeDe, papelDe } from "@/apps/montagem/domain/equipe";
 import { pkBlocos, pkExibirResposta } from "@/apps/montagem/domain/preferencias-kit";
+import { pecasPara } from "@/apps/montagem/domain/regras";
+import { STATUS_LB, TIPO_KIT } from "@/apps/montagem/domain/status";
 import { calculoMediaKitComInformada, sugerido } from "@/apps/montagem/domain/vendas";
 import { useVendasMensais } from "@/apps/montagem/lib/vendas-mensais";
-import { chamar } from "@/apps/montagem/lib/api";
+import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
 import { use } from "@/apps/montagem/state/context";
 import { PageHead } from "@/apps/montagem/ui/page";
 import { Bolinha } from "@/apps/montagem/pages/preferencias-kit/visual";
 import { CampoDin, CampoTexto } from "@/apps/montagem/pages/trafego/comum";
 import { dataHoraBR, duracao, gravarInicio, horaSP, isoDeHora, lerInicio, relogio, useServidor, veDinheiro } from "@/apps/montagem/pages/fila-montagem/comum";
-import { e, useEffect, useState } from "@/shared/react";
+import { e, useEffect, useState, React } from "@/shared/react";
 
-var VERDE = "#4ADE80", VERMELHO = "#F87171", BRANCO = "#FFFFFF";
+// ordem de separação do celular (03/12/2026): app de celular baixa só quando abre
+var OrdemCelular = React.lazy(function(){ return import("@/apps/montagem/mobile/ordem-separacao").then(function(m){ return {default:m.OrdemSeparacao}; }); });
+
+var VERDE ="#4ADE80", VERMELHO = "#F87171", BRANCO = "#FFFFFF";
 var horaAgora = function(){ return horaSP(new Date().toISOString()); };
 
 // rótulo à esquerda e valor à direita, numa linha baixa
@@ -49,6 +57,37 @@ function BarraOuro(p){
   return e("div",null,
     e("div",{className:"flex h-2.5 overflow-hidden rounded-full bg-[#cfd6e4]"}, e("i",{className:"block h-full", style:{width:p.ouro+"%", background:"#e8b84b"}})),
     e("div",{className:"mt-1 flex justify-between text-[11px] "+MUT}, e("span",null, "Ouro "+pct1(p.ouro)+"%"), e("span",null, "Prata "+pct1(100-p.ouro)+"%")));
+}
+
+// tela estreita (celular): a montagem vira uma coluna só, com um bloco por tipo de peça
+function useEstreito(){
+  var st = useState(function(){ return typeof window!=="undefined" && !!window.matchMedia && window.matchMedia("(max-width: 767px)").matches; });
+  useEffect(function(){ if(!window.matchMedia) return undefined; var mq = window.matchMedia("(max-width: 767px)"), f = function(){ st[1](mq.matches); }; f(); if(mq.addEventListener) mq.addEventListener("change", f); else mq.addListener(f); return function(){ if(mq.removeEventListener) mq.removeEventListener("change", f); else mq.removeListener(f); }; }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- st é estado fixo
+  return st[0];
+}
+
+// RECOMENDAÇÃO DE UM TIPO DE PEÇA (04/12/2026; conta em domain/composicao-kit.js, a mesma do teste scripts/testar-composicao-kit.mjs): quanto separar, o que ela vendeu e o porquê.
+// O valor estimado só aparece para quem vê dinheiro (o servidor nem envia preço para a montadora). Conflito entre o app e o histórico fica em vermelho, nunca escondido.
+var pecasTxt = function(n){ return n+(n===1 ? " peça" : " peças"); };
+var frase = function(t){ var q = String(t || "").toLowerCase(); return q.charAt(0).toUpperCase()+q.slice(1); };
+function RecomendaB(p){
+  var t = p.t;
+  return e("div",{className:"rounded-lg border "+LINHA2+" bg-white px-3 py-2.5"},
+    e("div",{className:"flex items-baseline justify-between gap-3"}, e("span",{className:"text-[13px] font-semibold"}, "Sugestão"), e("b",{className:"text-[20px] tabular-nums", style:{color:OURO}}, pecasTxt(t.recomendado))),
+    t.linhas.length>1 && e("div",{className:"mt-1 flex flex-col gap-0.5"}, t.linhas.map(function(l){ return e(Def,{key:l.nome, r:l.nome}, l.q+" (tabela "+l.tabela+")"); })),
+    t.linhas.length===1 && t.ouro!==null && e("div",{className:"mt-1"}, e(Def,{r:"Ouro / Prata"}, t.ouro+" / "+t.prata)),
+    e("div",{className:"mt-2 flex flex-col gap-0.5 border-t "+LINHA2+" pt-2"},
+      e(Def,{r:"Tabela do kit"}, pecasTxt(t.tabela)),
+      e(Def,{r:"Vendido nos acertos lidos"}, p.semVendas ? p.semVendas : pecasTxt(t.vendido)),
+      e(Def,{r:"No último acerto"}, p.semVendas ? p.semVendas : pecasTxt(t.ultimo)),
+      e(Def,{r:"Venda recente (app)"}, t.recente===null ? "sem leitura" : pecasTxt(t.recente)),
+      p.dinheiro && t.estimado!==null && e(Def,{r:"Valor de referência (histórico)"}, brl(t.estimado))),
+    t.itens.length>0 && e("div",{className:"mt-2 border-t "+LINHA2+" pt-2"}, e(Rot,null, "Mais vendidas"),
+      t.itens.slice(0, 3).map(function(i, n){ return e("div",{key:n, className:"flex items-baseline justify-between gap-3 text-[11px]"}, e("span",{className:"min-w-0"}, frase(i.t)), e("span",{className:"shrink-0 tabular-nums"}, i.q)); })),
+    e("div",{className:"mt-2 border-t "+LINHA2+" pt-2 text-[11px] leading-snug "+MUT}, t.justificativa.concat(t.fonteMetal ? ["Ouro e prata: "+t.fonteMetal+"."] : []).map(function(j, n){ return e("p",{key:n}, j); })),
+    t.conflitos.length>0 && e("div",{className:"mt-2 rounded-md border border-[#fca5a5] bg-[#fef2f2] px-2 py-1.5 text-[11px] font-semibold leading-snug", style:{color:VERM2}}, t.conflitos.map(function(c, n){ return e("p",{key:n}, /^CONFLITO/.test(c) ? c : "Conflito: "+c); }),
+      // quem vê dinheiro (supervisão e diretoria) pode SIMULAR o histórico no lugar da restrição; não grava nada e some ao sair da tela
+      p.podeDecidir && (t.travaPref>0 || p.decidido) && e("button",{type:"button", onClick:p.aoDecidir, className:"mt-1 h-8 w-full rounded-lg border border-[#d3d9e6] bg-white text-[13px] font-semibold text-[#141b2e]"}, p.decidido ? "Voltar à restrição dela" : "Simular com o histórico (não grava)")));
 }
 
 // anéis: vendidos nos últimos 4 meses (DevMaster) em barras, do mais vendido para o menos; número dourado = tamanho que ela escolheu no app
@@ -136,19 +175,43 @@ function ConcluirMontagem(p){
 }
 
 function MontarKit(p){
-  var cx = use(), s = cx.state, dinheiro = veDinheiro(s);
+  var cx = use(), s = cx.state, estreitoJanela = useEstreito(), estreito = !!p.celular || estreitoJanela, dinheiro = !p.celular && veDinheiro(s);   // p.celular: supervisão vendo como a montadora (celular, sem valores)
   var det = useServidor("/montagem/revendedoras/"+p.id), equipe = useServidor("/montagem/equipe"), d = det.dados;
-  var si = useState(function(){ return lerInicio(p.id); }), inicio = si[0];
-  var sa = useState(Date.now()), sj = useState(false), so = useState({}), feitos = so[0];
-  useEffect(function(){ if(!inicio) return undefined; var t = setInterval(function(){ sa[1](Date.now()); }, 1000); return function(){ clearInterval(t); }; }, [inicio]);   // eslint-disable-line react-hooks/exhaustive-deps -- sa é estado fixo
-  var iniciar = function(){ var iso = new Date().toISOString(); gravarInicio(p.id, iso); si[1](iso);
-    if(p.kitId) cx.dispatch({type:"INICIAR_M", id:p.kitId, montId:s.usuario}); };   // vindo da Listagens: o kit mostra quem iniciou e o cronômetro (como na listagem antiga)
-  var marca = function(k){ var o = Object.assign({}, feitos); o[k] = !o[k]; so[1](o); };
-  var ssel = useState(0), szm = useState(null);
-  var sv = useState(null), vd = sv[0], nomeRev = d ? d.nome : "";
   // 02/12/2026: kit com código DevMaster usa a MESMA base e a MESMA conta da Ficha da revendedora e do valor automático (rota /api/media-kit, calculoMediaKit)
   var kitM = p.kitId ? (s.kits||[]).find(function(x){ return x.id===p.kitId; }) : null, lgM = kitM ? (s.listagens||[]).find(function(x){ return x.id===kitM.lid; }) : null;
+  // RETOMAR (04/12/2026): o início fica neste navegador e também no kit (INICIAR_M grava iniM no servidor). Kit já em montagem aberto em outro aparelho continua de onde estava.
+  var si = useState(function(){ return lerInicio(p.id); }), inicio = si[0] || (kitM && kitM.status==="montando" && kitM.iniM ? new Date(kitM.iniM).toISOString() : null);
+  var sa = useState(Date.now()), sj = useState(false), so = useState(function(){ return (kitM && kitM.sep) || {}; }), feitos = so[0], sci = useState(null), conf = sci[0];
+  useEffect(function(){ if(!inicio) return undefined; var t = setInterval(function(){ sa[1](Date.now()); }, 1000); return function(){ clearInterval(t); }; }, [inicio]);   // eslint-disable-line react-hooks/exhaustive-deps -- sa é estado fixo
+  // INICIAR CONFERE NO SERVIDOR (04/12/2026): abrir a tela não inicia nem reserva nada. Ao tocar em Iniciar, a tela lê o kit de novo no servidor (a cópia local pode ter até 20 s):
+  // se outra pessoa já iniciou, não inicia e avisa; se a leitura falhar, não inicia e deixa tentar de novo. Kit que já é desta pessoa só retoma o cronômetro.
+  var comeca = function(desde){ var iso = desde || new Date().toISOString(); gravarInicio(p.id, iso); si[1](iso); sci[1](null);
+    if(p.kitId && !desde) cx.dispatch({type:"INICIAR_M", id:p.kitId, montId:s.usuario}); };   // vindo da Listagens: o kit mostra quem iniciou e o cronômetro (como na listagem antiga)
+  var iniciar = function(){
+    if(conf && conf.conferindo) return;
+    if(!p.kitId || !apiAtiva()){ comeca(); return; }
+    if((s.kits||[]).some(function(x){ return x.id!==p.kitId && x.montId===s.usuario && x.status==="montando"; })){ sci[1]({erro:"Conclua ou devolva o kit atual antes de iniciar outro."}); return; }
+    sci[1]({conferindo:true});
+    chamar("GET", "/estado?m=lst.0").then(function(r){
+      var ks = ((((r || {}).modulos || {}).lst || {}).conteudo || {}).kits, k = Array.isArray(ks) ? ks.find(function(x){ return x.id===p.kitId; }) : null;
+      if(!k){ sci[1]({erro:"Este kit não está mais na listagem. Volte e abra de novo."}); return; }
+      if(k.status==="montando" && k.montId===s.usuario){ comeca(new Date(k.iniM || Date.now()).toISOString()); return; }
+      if(["pendente","ajuste"].indexOf(k.status)<0){ sci[1]({erro:k.status==="montando" ? "Este kit já foi iniciado por "+(k.montId ? nomeDe(k.montId) : "outra pessoa")+". Volte e abra o próximo." : "Este kit não está mais na fila (situação: "+(STATUS_LB[k.status] || k.status)+")."}); return; }
+      if(k.designada && k.designada!==s.usuario && !dinheiro){ sci[1]({erro:"Este kit foi pedido para "+nomeDe(k.designada)+"."}); return; }
+      comeca();
+    }).catch(function(){ sci[1]({erro:"Não deu para conferir o kit no servidor. Toque em Iniciar montagem de novo."}); });
+  };
+  var marca = function(k){ var o = Object.assign({}, feitos); o[k] = !o[k]; so[1](o);
+    if(p.kitId && kitM && kitM.status==="montando") cx.dispatch({type:"SEPARAR_M", id:p.kitId, sep:o}); };   // fica no kit: a montadora retoma de onde parou
+  // 04/12/2026: celular = quantidade separada por categoria, dentro da faixa do motor. Grava a quantidade em kit.sep e a faixa em kit.fx (o reducer recusa quantidade fora da faixa).
+  var separa = function(k, q, fx){ var o = Object.assign({}, feitos); if(q) o[k] = q; else delete o[k]; so[1](o); var f = {}; if(q) f[k] = fx;
+    if(p.kitId && kitM && kitM.status==="montando") cx.dispatch({type:"SEPARAR_M", id:p.kitId, sep:o, fx:f}); };
+  var ssel = useState(0), szm = useState(null);
+  var sv = useState(null), vd = sv[0], nomeRev = d ? d.nome : "";
+  var sdc = useState({}), decis = sdc[0];   // simulação de "usar o histórico" por tipo (só supervisão e diretoria; não grava)
   var vmM = useVendasMensais(lgM && lgM.rep, lgM && lgM.repCod, dinheiro && kitM ? kitM.codRev : null);
+  // RECOMENDAÇÃO DE COMPOSIÇÃO (04/12/2026): peças vendidas por tipo nos últimos até 4 acertos (rota só leitura). O id do app é o código da revendedora na DevMaster.
+  var codComp = String((kitM && kitM.codRev) || p.id || "").replace(/\D/g, ""), compS = useServidor(codComp ? "/montagem/composicao?cod="+codComp : "");
   var sa2 = useState(null), aneis = sa2[0];
   useEffect(function(){ if(!nomeRev) return undefined; var vivo = true; chamar("GET", "/montagem/revendedoras/"+p.id+"/aneis?nome="+encodeURIComponent(nomeRev)).then(function(j){ if(vivo) sa2[1](j || {erro:true}); }).catch(function(){ if(vivo) sa2[1]({erro:true}); }); return function(){ vivo = false; }; }, [nomeRev, p.id]);   // eslint-disable-line react-hooks/exhaustive-deps -- sa2 é estado fixo
   useEffect(function(){ if(!dinheiro || !nomeRev) return undefined; var vivo = true; chamar("GET", "/montagem/revendedoras/"+p.id+"/vendas?nome="+encodeURIComponent(nomeRev)).then(function(j){ if(vivo) sv[1](j || {}); }).catch(function(){ if(vivo) sv[1]({erro:true}); }); return function(){ vivo = false; }; }, [dinheiro, nomeRev, p.id]);   // eslint-disable-line react-hooks/exhaustive-deps -- sv é estado fixo
@@ -180,12 +243,61 @@ function MontarKit(p){
   var nFotos = function(bl){ var r = pkExibirResposta(bl, ans[bl.key]); return r.vazio ? 0 : r.imagens.length; };
   var aviso = d.doCache ? "O app não respondeu agora: as preferências são a última cópia guardada." : d.configSync===false ? "A configuração do kit não respondeu: as respostas podem incluir blocos já removidos." : "";
 
+  // RECOMENDAÇÃO DE COMPOSIÇÃO: a tabela "Peças por kit" do valor do kit, redistribuída pelo que ela vendeu e pelo que respondeu no app (domain/composicao-kit.js).
+  // Quem não vê dinheiro usa só o valor JÁ definido na listagem (a quantidade de peças não mostra valor); sem valor definido, não há quantidade.
+  var linhasPref = [];
+  blocos.forEach(function(bl){ var r = pkExibirResposta(bl, ans[bl.key]); if(r.vazio) return; linhasPref.push({titulo:bl.title, vende:r.vende, ouroPct:r.ouroPct});
+    r.linhas.forEach(function(l){ if(l.vende==null) return; var mt = String(l.metal || ""), ou = /ouro/i.test(mt), pr = /prata/i.test(mt); linhasPref.push({titulo:l.rotulo, vende:l.vende, ouroPct:l.vende && ou!==pr ? (ou ? 100 : 0) : null}); }); });
+  var valorTab = kitDef ? kit.valor : (dinheiro ? kitSug : null), tabelaKit = valorTab>0 ? pecasPara(valorTab, s.cfg) : null, cd = compS.dados;
+  var prata = modalidadeDe(s, kit ? kit.rev : d.nome)==="prata";
+  var comp = tabelaKit ? composicaoKit({tabela:tabelaKit, vendas:cd ? cd.vendas : null, recente:null, prefs:temPrefs ? prefsPorTipo(linhasPref, m ? m.ouro : null) : null, modalidade:prata ? "prata" : "padrao",
+    valorKit:dinheiro ? valorKit : null, precos:dinheiro && cd ? cd.precos : null, semValores:!dinheiro, decisoes:dinheiro ? decis : null}) : null;
+  if(comp && !comp.ok) comp = null;
+  var compEstado = compS.erro && !cd ? "As vendas por tipo não carregaram agora: a quantidade é a da tabela." : !cd && codComp ? "Lendo as vendas por tipo de peça…" : "";
+  var semVendasTxt = cd ? "" : compS.erro ? "sem leitura" : "lendo…";
+  var tipoDe = function(bl){ var id = tipoDoTitulo(bl.title); return comp && id ? comp.tipos.find(function(t){ return t.id===id; }) || null : null; };
+  var erroIni = conf && conf.erro ? e("p",{role:"alert", className:"text-[11px] font-semibold leading-snug", style:{color:VERM2}}, conf.erro) : null;
+  var btIniciar = inicio ? e("div",{className:"flex h-8 w-full items-center justify-center rounded-lg border "+LINHA2+" bg-white text-[13px] font-semibold tabular-nums", style:{color:VERDE2}}, "Montando há "+relogio(sa[0]-Date.parse(inicio)))
+    : e("button",{type:"button", onClick:iniciar, disabled:!!(conf && conf.conferindo), className:BTN}, conf && conf.conferindo ? "Conferindo o kit…" : "Iniciar montagem");
+  var btConcluir = e("button",{type:"button", onClick:function(){ sj[1](true); }, className:BTNP}, "Concluir montagem");
+  var janelas = [szm[0] && e("div",{key:"zm", className:"fixed inset-0 z-[90] flex items-center justify-center bg-black/85 p-4", onClick:function(){ szm[1](null); }}, e("img",{src:szm[0], alt:"Foto ampliada", loading:"lazy", decoding:"async", style:{maxWidth:"92vw", maxHeight:"88vh", objectFit:"contain"}})),
+    sj[0] && e(ConcluirMontagem,{key:"cm", kitId:p.kitId, dispatch:cx.dispatch, rev:{id:d.id, nome:d.nome}, temPrefs:temPrefs, inicio:inicio, equipe:equipe.dados, dinheiro:dinheiro,
+      fechar:function(){ sj[1](false); }, concluido:function(){ si[1](null); sj[1](false); p.voltar(true); }})];
+
+  // CELULAR = ORDEM DE SEPARAÇÃO (03/12/2026, Marcus: "o sistema decide, a montadora executa"). Sem sugestão, sem conflito para decidir e sem quantidade editável:
+  // a quantidade de cada tipo é a da tabela do valor APROVADO (ordemSeparacao, só regra vigente); o que ela vendeu e as preferências dela vão junto para escolher os modelos.
+  // Marcar "Separei" e registrar falta de peça só com a montagem iniciada. Concluir só com tudo separado ou com a falta autorizada pela supervisão. Desenho em mobile/ordem-separacao.js.
+  if(estreito){
+    var ordem = tabelaKit ? ordemSeparacao({tabela:tabelaKit, vendas:cd ? cd.vendas : null, prefs:temPrefs ? prefsPorTipo(linhasPref, m ? m.ouro : null) : null, modalidade:prata ? "prata" : "padrao", teto:kitDef ? kit.valor : null, precos:cd ? cd.precoLista : null, tamanhos:aneis && aneis.tamanhos ? aneis.tamanhos : null}) : null;   // teto = valor aprovado na Listagens; preço de lista lido da DevMaster
+    if(ordem && !ordem.ok) ordem = null;
+    var naOrdem = function(id){ return !!(id && ordem && ordem.tipos.some(function(t){ return t.id===id; })); };
+    var blocoPref = function(bl){ var r = pkExibirResposta(bl, ans[bl.key]), ehA = /^an[eé]is$/i.test(String(bl.title || "").trim()), ped = [];
+      if(ehA) r.linhas.forEach(function(l){ if(/tamanho/i.test(l.rotulo)) l.valores.forEach(function(v){ ped.push(v); }); });
+      return {k:bl.key, titulo:bl.title, x:r, ehAneis:ehA, aneis:aneis, pedidos:ped}; };
+    var prefsDe = function(id){ if(!temPrefs) return null; var bs = blocos.filter(function(bl){ return tipoDeExibicao(bl.title)===id && !pkExibirResposta(bl, ans[bl.key]).vazio; }); return bs.length ? bs.map(blocoPref) : null; };
+    var soltos = temPrefs ? blocos.filter(function(bl){ return !naOrdem(tipoDeExibicao(bl.title)) && !pkExibirResposta(bl, ans[bl.key]).vazio; }) : [];
+    var montandoK = !!(kit && kit.status==="montando"), etapa = kit ? (kit.pausadoEm ? "Pausado" : STATUS_LB[kit.status] || "") : (inicio ? "Montando" : "Na fila"), tipoTxt = kit ? (TIPO_KIT[kit.tipoKit] || TIPO_KIT.acerto_kit)[1] : "";
+    var resumoM = [];
+    if(!temPrefs) resumoM.push(["Preferências no app", "não respondeu"]);
+    var fotoPeca = function(cod){ return chamar("GET", "/montagem/foto?cod="+encodeURIComponent(cod)).then(function(j){ return j && j.url ? j.url : null; }); };
+    var falta = function(id, n){ if(n>0){ var o2 = Object.assign({}, feitos); delete o2["t:"+id]; so[1](o2); } cx.dispatch({type:"EXCECAO_M", id:p.kitId, tipo:id, falta:n}); };
+    return e(React.Suspense,{fallback:e("p",{className:"py-10 text-center text-[13px]"}, "Carregando…")}, e(OrdemCelular,{
+      voltar:p.voltar, cheia:!!p.celular, nome:kit && kit.rev ? kit.rev : d.nome, linha:[tipoTxt, prata ? "Kit 100% Prata" : "Kit padrão", etapa].filter(Boolean).join(" · "),
+      valorKit:kitDef ? kit.valor : null, lendoPreco:!cd && !compS.erro && !!codComp, recarregar:compS.recarregar, abrirFoto:function(u){ szm[1](u); }, fotoPeca:fotoPeca,
+      ordem:ordem, semOrdem:kitDef ? "Não há linha na tabela de peças para o valor deste kit. Avise a supervisão." : "Este kit ainda não tem valor aprovado. A supervisão define o valor nas Listagens.",
+      vendasEstado:cd ? "" : compS.erro ? "Sem leitura agora" : codComp ? "Lendo…" : "Sem código da revendedora", resumo:resumoM, avisos:[aviso].filter(Boolean),
+      feitos:p.kitId && kit ? (kit.sep || {}) : feitos, exc:(kit && kit.exc) || {}, separa:separa, podeFalta:!!p.kitId && montandoK, registrarFalta:falta, podeAutorizar:veDinheiro(s), autorizar:function(id){ cx.dispatch({type:"EXCECAO_M_OK", id:p.kitId, tipo:id}); },
+      prefsDe:prefsDe, outras:soltos.length ? soltos.map(blocoPref) : null, obs:String(pf.observations || "").trim() ? obs : "",
+      iniciado:!!inicio, tempo:inicio ? relogio(sa[0]-Date.parse(inicio)) : "", iniciar:function(){ if(!p.kitId || (ordem && ordem.liberada)) iniciar(); }, conferindo:!!(conf && conf.conferindo), erro:conf && conf.erro ? conf.erro : "",
+      concluir:function(){ sj[1](true); }, livre:!p.kitId}, janelas));
+  }
+
   var painelRev = e(Painel,{t:"Revendedora", s:"Listagens"},
     e(Corpo,null,
       e("button",{type:"button", onClick:p.voltar, className:BTNV}, "‹ Voltar para as listagens"),
       e("div",{className:"flex items-center gap-3"},
         e("div",{className:"flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e8b84b] font-bold text-[#111] "+G15}, iniciais),
-        e("div",{className:"min-w-0"}, e("div",{className:G15+" font-semibold leading-tight"}, d.nome), e("div",{className:"text-[13px] "+MUT}, regiao))),
+        e("div",{className:"min-w-0"}, e("div",{className:G15+" font-semibold leading-tight"}, kit && kit.rev ? kit.rev : d.nome), e("div",{className:"text-[13px] "+MUT}, regiao))),
       dinheiro && e("div",{className:"rounded-lg border "+LINHA2+" bg-white px-3.5 py-3"},
         e(Rot,null, kitDef ? "Valor do kit" : "Valor do kit sugerido"),
         e("div",{className:"text-[20px] font-bold tabular-nums", style:{color:valorKit>0 ? OURO : VERM2}}, valorKit>0 ? brl(valorKit) : (!vd ? "…" : "Não definido")),
@@ -199,10 +311,13 @@ function MontarKit(p){
         vd && vd.prev && e(Def,{r:"Acerto previsto"}, dBr(vd.prev)),
         dinheiro && vd && (vapp!==null || vd.appMes) && e(Def,{r:vapp===null ? "Venda no app (mês)" : "Venda no app"}, brl(vapp!==null ? vapp : vd.appMes.total))),
       m && e("div",null, e(Rot,null, "Ouro e prata"), e(BarraOuro,{ouro:m.ouro})),
-      e("div",{className:"mt-auto flex flex-col gap-2 pt-1"},
-        inicio ? e("div",{className:"flex h-8 items-center justify-center rounded-lg border "+LINHA2+" bg-white text-[13px] font-semibold tabular-nums", style:{color:VERDE2}}, "Montando há "+relogio(sa[0]-Date.parse(inicio)))
-               : e("button",{type:"button", onClick:iniciar, className:BTN}, "Iniciar montagem"),
-        e("button",{type:"button", onClick:function(){ sj[1](true); }, className:BTNP}, "Concluir montagem"))));
+      comp && e("div",{className:"flex flex-col gap-1.5 border-t "+LINHA2+" pt-2.5"},
+        e(Def,{r:"Peças sugeridas (não conferido)"}, String(comp.total)),
+        e(Def,{r:"Vendeu nos acertos lidos"}, !cd ? (compS.erro ? "sem leitura" : "…") : cd.vendas.total+" em "+cd.vendas.acertos.length+(cd.vendas.acertos.length===1 ? " acerto" : " acertos")),
+        dinheiro && comp.estimado!==null && e(Def,{r:comp.saldo!==null ? "Valor de referência (histórico)" : "Valor de referência (parcial)"}, brl(comp.estimado)),
+        dinheiro && comp.saldo!==null && e(Def,{r:"Diferença para o valor do kit", cor:comp.saldo<0 ? VERM2 : VERDE2}, brl(comp.saldo)),
+        comp.conflitos>0 && e(Def,{r:"Conflitos app × histórico", cor:VERM2}, String(comp.conflitos))),
+      e("div",{className:"mt-auto flex flex-col gap-2 pt-1"}, erroIni, btIniciar, btConcluir)));
 
   var painelCats = tem && e(Painel,{t:"Categorias", s:feitosN+" de "+blocos.length},
     e("div",{className:"shrink-0 px-3.5 pt-2.5"}, e("div",{className:"h-1.5 overflow-hidden rounded-full bg-[#e1e5ef]"}, e("i",{className:"block h-full rounded-full", style:{width:(feitosN/blocos.length*100)+"%", background:"#16a34a"}}))),
@@ -232,16 +347,54 @@ function MontarKit(p){
     painelCats, painelFotos,
     temObs && e(Painel,{t:"Observações", s:"da revendedora", cls:"lg:col-span-2 lg:max-h-44"}, e(Corpo,null, e("p",{className:"whitespace-pre-wrap text-[13px] leading-snug"}, obs))));
 
-  var painelResp = tem && e(Painel,{t:"Respostas dela", s:b.title, cls:"lg:col-span-full xl:col-span-1"}, e(Corpo,null, e(RespostaB,{b:b, r:ans[b.key], ehAneis:ehAneis, aneis:aneis, pedidos:pedidos})));
+  var tSel = tem ? tipoDe(b) : null;
+  var painelResp = tem && e(Painel,{t:"Respostas dela", s:b.title, cls:"lg:col-span-full xl:col-span-1"}, e(Corpo,null,
+    tSel && e(RecomendaB,{t:tSel, dinheiro:dinheiro, semVendas:semVendasTxt}),
+    !tSel && compEstado && tabelaKit && e("p",{className:"text-[11px] "+MUT}, compEstado),
+    e(RespostaB,{b:b, r:ans[b.key], ehAneis:ehAneis, aneis:aneis, pedidos:pedidos})));
 
   return e("div",{className:PAGINA_CHEIA+" [&_*]:!normal-case flex flex-col bg-[#c99b2b] p-2 xl:h-[calc(100vh-3.4rem)]"},
     aviso && e("div",{className:"mb-2 shrink-0 rounded-lg bg-[#fff4d6] px-3 py-1.5 text-[13px] text-[#141b2e]"}, aviso),
     e("div",{className:"grid min-h-0 flex-1 gap-2 lg:grid-cols-[18rem_minmax(0,1fr)] xl:grid-cols-[18.5rem_minmax(0,1fr)_21.5rem]"},
       painelRev, colMeio, painelResp,
       !tem && e("p",{className:"col-span-full text-center text-[13px]"}, temPrefs ? "Nenhum bloco ativo no formulário do app." : "Esta revendedora ainda não salvou preferências de kit. Dá para montar e concluir mesmo assim.")),
-    szm[0] && e("div",{className:"fixed inset-0 z-[90] flex items-center justify-center bg-black/85 p-4", onClick:function(){ szm[1](null); }}, e("img",{src:szm[0], alt:"Foto ampliada", style:{maxWidth:"92vw", maxHeight:"88vh", objectFit:"contain"}})),
-    sj[0] && e(ConcluirMontagem,{kitId:p.kitId, dispatch:cx.dispatch, rev:{id:d.id, nome:d.nome}, temPrefs:temPrefs, inicio:inicio, equipe:equipe.dados, dinheiro:dinheiro,
-      fechar:function(){ sj[1](false); }, concluido:function(){ si[1](null); sj[1](false); p.voltar(true); }}));
+    janelas);
 }
 
-export { MontarKit };
+// Revendedora que ainda não está no app: sem preferências para mostrar, mas a montagem pode começar (Marcus, 24/11/2026: clicar na revendedora sempre vai para a tela nova).
+// Veio de pages/Painel.js em 04/12/2026, sem mudar nada, para a entrada das montadoras no celular (mobile/montagem-app.js) usar a mesma peça.
+function MontarSemApp(p){
+  var cx = use(), s = cx.state, k = (s.kits||[]).find(function(x){ return x.id===p.kitId; });
+  var pode = k && (k.status==="pendente" || k.status==="ajuste") && (papelDe(s.usuario)==="montadora" || papelDe(s.usuario)==="supervisao");
+  // 04/12/2026 (Marcus): sem preferências NÃO some a orientação. O resumo das vendas dela por tipo de peça (DevMaster) e a tabela do valor do kit continuam aqui; nada de preferência é inventado.
+  var dinheiro = veDinheiro(s), cod = String((k && k.codRev) || "").replace(/\D/g, ""), cs = useServidor(cod ? "/montagem/composicao?cod="+cod : ""), cdx = cs.dados, an = useServidor(k && k.rev && cod ? "/montagem/revendedoras/"+cod+"/aneis?nome="+encodeURIComponent(k.rev) : "").dados;
+  var tab = k && k.valor>0 ? pecasPara(k.valor, s.cfg) : null;
+  var comp = tab ? composicaoKit({tabela:tab, vendas:cdx ? cdx.vendas : null, recente:null, prefs:null, modalidade:k && modalidadeDe(s, k.rev)==="prata" ? "prata" : "padrao", valorKit:dinheiro ? k.valor : null, precos:dinheiro && cdx ? cdx.precos : null, semValores:!dinheiro}) : null;
+  if(comp && !comp.ok) comp = null;
+  // CELULAR (03/12/2026): a mesma ordem de separação da tela com app, sem o bloco de preferências. Iniciar, marcar, registrar falta e concluir ficam no próprio kit da listagem.
+  if(p.celular){
+    var prataS = !!k && modalidadeDe(s, k.rev)==="prata", ordemS = tab ? ordemSeparacao({tabela:tab, vendas:cdx ? cdx.vendas : null, prefs:null, modalidade:prataS ? "prata" : "padrao", teto:k && k.valor>0 ? k.valor : null, precos:cdx ? cdx.precoLista : null, tamanhos:an && an.tamanhos ? an.tamanhos : null}) : null;
+    if(ordemS && !ordemS.ok) ordemS = null;
+    var supS = papelDe(s.usuario)==="supervisao", meuS = !!k && k.status==="montando" && (k.montId===s.usuario || supS), feitosS = (k && k.sep) || {};
+    return e(React.Suspense,{fallback:e("p",{className:"py-10 text-center text-[13px]"}, "Carregando…")}, e(OrdemCelular,{
+      voltar:p.voltar, cheia:true, nome:k ? k.rev : "Kit", linha:[k ? (TIPO_KIT[k.tipoKit] || TIPO_KIT.acerto_kit)[1] : "", prataS ? "Kit 100% Prata" : "Kit padrão", k ? (k.pausadoEm ? "Pausado" : STATUS_LB[k.status] || "") : ""].filter(Boolean).join(" · "),
+      valorKit:k && k.valor>0 ? k.valor : null, lendoPreco:!cdx && !cs.erro && !!cod, recarregar:cs.recarregar, fotoPeca:function(c){ return chamar("GET", "/montagem/foto?cod="+encodeURIComponent(c)).then(function(j){ return j && j.url ? j.url : null; }); }, ordem:ordemS, semOrdem:k && k.valor>0 ? "Não há linha na tabela de peças para o valor deste kit. Avise a supervisão." : "Este kit ainda não tem valor aprovado. A supervisão define o valor nas Listagens.",
+      vendasEstado:cdx ? "" : cs.erro ? "Sem leitura agora" : cod ? "Lendo…" : "Sem código da revendedora", resumo:[["Preferências no app", "sem cadastro"]],
+      feitos:feitosS, exc:(k && k.exc) || {}, separa:function(ch, q, fx){ var o2 = Object.assign({}, feitosS), f2 = {}; if(q){ o2[ch] = q; f2[ch] = fx; } else delete o2[ch]; cx.dispatch({type:"SEPARAR_M", id:k.id, sep:o2, fx:f2}); },
+      podeFalta:meuS, registrarFalta:function(id, n){ cx.dispatch({type:"EXCECAO_M", id:k.id, tipo:id, falta:n}); }, podeAutorizar:veDinheiro(s), autorizar:function(id){ cx.dispatch({type:"EXCECAO_M_OK", id:k.id, tipo:id}); },
+      iniciado:meuS, tempo:meuS && k.iniM ? "Desde "+horaSP(new Date(k.iniM).toISOString()) : "", iniciar:function(){ if(pode && ordemS && ordemS.liberada) cx.dispatch({type:"INICIAR_M", id:k.id, montId:s.usuario}); }, erro:k && !pode && !meuS ? "Este kit não está liberado para você montar agora." : "",
+      concluir:function(){ cx.dispatch({type:"CONCLUIR_M", id:k.id}); p.voltar(true); }}));
+  }
+  return e("div",{className:"flex flex-col gap-2.5"},
+    e(PageHead,{t:"Montar kit", sub:k ? k.rev : ""}, e(Botao,{onClick:p.voltar}, "Voltar para as listagens")),
+    e(Aviso,{tom:"amarelo"}, "Esta revendedora ainda não está no app, então não há preferências para mostrar."+(comp ? " A orientação abaixo vem só das vendas dela e da tabela do kit." : "")),
+    comp && e(Painel,{t:"Sugestão por tipo de peça", s:pecasTxt(comp.total)},
+      e("div",{className:"flex flex-col gap-1.5 px-3 py-3"},
+        comp.tipos.map(function(t){ return e(Def,{key:t.id, r:t.nome}, pecasTxt(t.recomendado)+" · vendeu "+(cdx ? t.vendido : "…")+(t.ouro!==null && t.recomendado>0 ? " · "+t.ouro+" ouro, "+t.prata+" prata" : "")); }),
+        e("p",{className:"mt-1 text-[11px] leading-snug "+MUT}, cdx ? "Vendas dos últimos acertos lidos na DevMaster." : cs.erro ? "As vendas não carregaram agora: a quantidade é a da tabela." : "Lendo as vendas…"),
+        comp.limitacoes.map(function(l, i){ return e("p",{key:i, className:"text-[11px] leading-snug "+MUT}, l); }))),
+    !comp && e(Aviso,{tom:"amarelo"}, k && !(k.valor>0) ? "O valor deste kit ainda não foi definido pela supervisão: sem quantidade sugerida por tipo." : "Sem leitura das vendas dela por enquanto."),
+    pode && e("div",{className:"flex justify-center"}, e(Botao,{principal:true, onClick:function(){ cx.dispatch({type:"INICIAR_M", id:k.id, montId:s.usuario}); p.voltar(); }}, "Iniciar montagem")));
+}
+
+export { MontarKit, MontarSemApp };
