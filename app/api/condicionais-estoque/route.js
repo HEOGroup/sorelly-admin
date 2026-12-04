@@ -4,7 +4,7 @@ export const runtime = "nodejs";
 //   GET ?v=condicionais          -> todas as condicionais abertas (interno e representantes), com cliente, vendedor, origem e tipo
 //   GET ?v=pecas&cond=095104     -> peças de uma condicional
 //   GET ?v=estoque               -> estoque por produto em todos os almoxarifados + o que está fora em condicional
-// Por enquanto só a Diretoria (como as outras telas de dados da DevMaster).
+// Quem abre: toda conta de funcionário (Marcus, 04/12/2026: "todos os setores"). Conta de representante não chega aqui (rota() recusa: não está em ROTAS_REP).
 import { erro, json, rota } from "@/server/http";
 import { estoqueGeral, listaCondicionais, pecasDaCondicional } from "@/server/condicionais-estoque";
 
@@ -18,4 +18,4 @@ export const GET = rota(async (req, { url }) => {
   }
   if (v === "estoque") return json(await estoqueGeral());
   return erro("Informe ?v=condicionais, ?v=pecas ou ?v=estoque.", 400);
-}, { diretoria: true });
+});

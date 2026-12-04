@@ -237,7 +237,7 @@ var SETORES = [
   {id:"atendimento", nome:"Atendimento interno", ic:"calendario", cor:"#E8B84B", menu:MENU_ATENDIMENTO, semAbas:true, areas:[
     {nome:"Revendedoras na empresa", telas:[T("intrevs","Revendedoras"), T("intlist","Listagens"), T("intbipenv","Bipagem de envio"), T("intcalc","Atendimento Sorelly"), T("intcons","Consolidado Sorelly")]}]},
   {id:"condest", nome:"Condicionais e estoque", ic:"lista", cor:"#14B8A6", menu:MENU_CONDEST, semAbas:true, areas:[
-    {nome:"Condicionais e estoque", telas:[T("condcentral","Condicionais"), T("estqcentral","Estoque")]}]},   // por enquanto só a Diretoria (o servidor confere)
+    {nome:"Condicionais e estoque", telas:[T("condcentral","Condicionais"), T("estqcentral","Estoque")]}]},   // de todos os setores (Marcus, 04/12/2026); conta de representante não abre
   {id:"estoque", nome:"Materiais & Estoque", ic:"cubos", cor:"#6366F1", menu:MENU_ESTOQUE, areas:[
     {nome:"Compras", telas:[T("compras","Painel"), T("cevisao","Visão geral"), T("cequadro","Quadro de compras"), T("ceplanilha","Planilha de compras")]},   // Quadro e Planilha ficam só no endereço (fora do menu): os links antigos continuam abrindo o Funil
     {nome:"Estoque", telas:[T("ceestoque","Estoque de material"), T("cemov","Movimentos"), T("cesol","Pedidos de material"), T("ceprecos","Tabela de preços")]},

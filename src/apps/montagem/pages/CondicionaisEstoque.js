@@ -96,7 +96,9 @@ function AbaCondicionaisCentral(){
 
 // ── ESTOQUE ──
 var MOSTRAR = [["", "Todos os produtos"], ["estoque", "Com estoque"], ["negativo", "Estoque negativo"], ["condicional", "Em condicional"], ["semestoque", "Em condicional sem estoque"]];
-var SPED = "99";   // almoxarifado fiscal (Sped): fica de fora do "total em estoque"
+var SPED = "99";   // almoxarifado Sped: coluna própria, fora do "total em estoque" até o Marcus confirmar se soma (04/12/2026: ele disse que não é só fiscal)
+// O que está em condicional JÁ SAIU do estoque da empresa (Marcus, 04/12/2026: "o que tá com a revendedora tá no estoque dela; quando ela devolve, devolve as peças").
+// Por isso "Total geral" = total em estoque + em condicional (interno e representantes).
 
 function AbaEstoqueCentral(){
   var sd = useState(null), dados = sd[0], setDados = sd[1];
@@ -113,16 +115,18 @@ function AbaEstoqueCentral(){
     return dados.linhas.map(function(r){
       var o = {id:r[0], descricao:r[1], grupo:r[2], preco:r[3], custo:r[4], ref:r[5], interno:r[6+na], rep:r[7+na], estoque:0};
       dados.almox.forEach(function(a, i){ o["a"+a.cod] = r[6+i]; if(a.cod!==SPED) o.estoque += r[6+i]; });
-      o.cond = o.interno+o.rep; o.vEstoque = o.estoque*o.preco; o.cEstoque = o.estoque*o.custo; o.vCond = o.cond*o.preco;
+      o.cond = o.interno+o.rep; o.geral = o.estoque+o.cond; o.vEstoque = o.estoque*o.preco; o.cEstoque = o.estoque*o.custo; o.vCond = o.cond*o.preco; o.vGeral = o.geral*o.preco; o.cGeral = o.geral*o.custo;
       return o;
     });
   }, [dados]);
   var grupos = useMemo(function(){ return unicos(todas, "grupo"); }, [todas]);
   var cols = useMemo(function(){
     return [{k:"id", t:"Código"}, {k:"descricao", t:"Produto"}, {k:"grupo", t:"Grupo"}, {k:"ref", t:"Referência do fornecedor"}, {k:"preco", t:"Preço", fmt:BKC}, {k:"custo", t:"Custo", fmt:BKC}]
-      .concat(almox.map(function(a){ return {k:"a"+a.cod, t:a.nome+(a.cod===SPED ? " (fiscal)" : ""), fmt:qtd, cor:vermelhoSeNeg("a"+a.cod)}; }),
-        [{k:"estoque", t:"Total em estoque", fmt:qtd, cor:vermelhoSeNeg("estoque")}, {k:"interno", t:"Em condicional (interno)", fmt:qtd}, {k:"rep", t:"Em condicional (representantes)", fmt:qtd},
-          {k:"vEstoque", t:"Estoque a preço de venda", fmt:BKC}, {k:"cEstoque", t:"Estoque a custo", fmt:BKC}, {k:"vCond", t:"Condicional a preço de venda", fmt:BKC}]);
+      .concat(almox.map(function(a){ return {k:"a"+a.cod, t:a.nome, fmt:qtd, cor:vermelhoSeNeg("a"+a.cod)}; }),
+        [{k:"estoque", t:"Total em estoque (sem Sped)", fmt:qtd, cor:vermelhoSeNeg("estoque")}, {k:"interno", t:"Em condicional (interno)", fmt:qtd}, {k:"rep", t:"Em condicional (representantes)", fmt:qtd},
+          {k:"geral", t:"Total geral (estoque + condicional)", fmt:qtd, cor:vermelhoSeNeg("geral")},
+          {k:"vEstoque", t:"Estoque a preço de venda", fmt:BKC}, {k:"cEstoque", t:"Estoque a custo", fmt:BKC}, {k:"vCond", t:"Condicional a preço de venda", fmt:BKC},
+          {k:"vGeral", t:"Total geral a preço de venda", fmt:BKC}, {k:"cGeral", t:"Total geral a custo", fmt:BKC}]);
   }, [almox]);
   var linhas = useMemo(function(){
     var q = norm(busca).trim();
@@ -136,7 +140,7 @@ function AbaEstoqueCentral(){
     });
   }, [todas, busca, grupo, mostrar, almox]);
   var rodape = useMemo(function(){ return function(ls){
-    var somas = {estoque:qtd(soma(ls, "estoque")), interno:qtd(soma(ls, "interno")), rep:qtd(soma(ls, "rep")), vEstoque:BKC(soma(ls, "vEstoque")), cEstoque:BKC(soma(ls, "cEstoque")), vCond:BKC(soma(ls, "vCond"))};
+    var somas = {estoque:qtd(soma(ls, "estoque")), interno:qtd(soma(ls, "interno")), rep:qtd(soma(ls, "rep")), vEstoque:BKC(soma(ls, "vEstoque")), cEstoque:BKC(soma(ls, "cEstoque")), vCond:BKC(soma(ls, "vCond")), geral:qtd(soma(ls, "geral")), vGeral:BKC(soma(ls, "vGeral")), cGeral:BKC(soma(ls, "cGeral"))};
     almox.forEach(function(a){ somas["a"+a.cod] = qtd(soma(ls, "a"+a.cod)); });
     return rodapeCols(cols, "total · "+inteiro(ls.length)+(ls.length===1 ? " produto" : " produtos"), somas); }; }, [almox, cols]);
   if(!apiAtiva()) return semServidor("Estoque da DevMaster");

@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.416", data:"2026-12-04", titulo:"Condicionais e estoque para todos os setores e total geral do estoque", itens:[
+  {tipo:"melhoria", area:"Condicionais e estoque", txt:"A pedido do Marcus (\"todos os setores\"), o setor abre para toda conta de funcionário, não só para a Diretoria. Conta de representante continua sem acesso."},
+  {tipo:"melhoria", area:"Condicionais e estoque › Estoque", txt:"O Marcus confirmou que a peça em condicional já saiu do estoque (está com a revendedora até ela devolver). Novas colunas: Total geral (estoque + condicional), Total geral a preço de venda e Total geral a custo. O Sped segue em coluna própria, fora do total, até o Marcus confirmar se soma."}]},
  {v:"0.21.415", data:"2026-12-04", titulo:"Condicionais e estoque abre sem erro", itens:[
   {tipo:"correção", area:"Condicionais e estoque", txt:"As duas telas mostravam \"Algo deu errado\" ao abrir: a linha de total do rodapé estava no formato errado. Agora o total fica em cada coluna (quantidade, peças, valores)."}]},
  {v:"0.21.414", data:"2026-12-04", titulo:"Setor novo: Condicionais e estoque, lidos da base própria", itens:[
