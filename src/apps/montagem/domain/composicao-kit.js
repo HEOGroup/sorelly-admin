@@ -72,10 +72,15 @@ function fraseDe(rotulo, tipoId){
 // Anéis não repetem o metal aqui: o bloco Metais já mostra. Cada frase só nasce de venda dela (DevMaster); sem evidência, nada.
 function prioridadesDe(g, prata, tipoId){
   var out = []; if(!g || !(Number(g.q) >= MIN_ORIENT)) return out;
-  var m = (Number(g.ouro) || 0)+(Number(g.prata) || 0), t = TIPO_FRASE[tipoId];
-  if(!prata && tipoId!=="aneis" && m>=MIN_METAL){ var metal = g.ouro/m>=PCT_METAL ? "ouro" : g.prata/m>=PCT_METAL ? "prata" : null; if(metal) out.push(t ? t[0].charAt(0).toUpperCase()+t[0].slice(1)+" em "+metal : "Modelos em "+metal); }
-  var car = g.car || {};
-  Object.keys(car).filter(function(k){ return car[k]>=MIN_CAR && car[k]>=g.q*PCT_CAR; }).sort(function(a, b){ return car[b]-car[a] || (a<b ? -1 : 1); }).forEach(function(k){ if(out.length<MAX_PRIOR) out.push(fraseDe(k, tipoId)); });
+  var m = (Number(g.ouro) || 0)+(Number(g.prata) || 0), t = TIPO_FRASE[tipoId], car = g.car || {}, cm = g.cm || {};
+  // característica vendida quase sempre no MESMO metal (80% ou mais, e pelo menos MIN_CAR peças) leva o metal na frase: "Pulseiras com cristais em ouro"
+  Object.keys(car).filter(function(k){ return car[k]>=MIN_CAR && car[k]>=g.q*PCT_CAR; }).sort(function(a, b){ return car[b]-car[a] || (a<b ? -1 : 1); }).forEach(function(k){
+    if(out.length>=MAX_PRIOR) return;
+    var mt = prata ? [] : ["ouro", "prata"].filter(function(x){ return (cm[k+"|"+x] || 0)>=Math.max(MIN_CAR, car[k]*0.8); });
+    out.push(fraseDe(k, tipoId)+(mt.length===1 ? " em "+mt[0] : ""));
+  });
+  // sem característica que se repita, resta só o metal dominante (a venda dela comprova), nunca um modelo inventado
+  if(!out.length && !prata && tipoId!=="aneis" && m>=MIN_METAL){ var metal = g.ouro/m>=PCT_METAL ? "ouro" : g.prata/m>=PCT_METAL ? "prata" : null; if(metal) out.push(t ? t[0].charAt(0).toUpperCase()+t[0].slice(1)+" em "+metal : "Modelos em "+metal); }
   return out;
 }
 // ANÉIS: metais e tamanhos são duas formas de olhar a MESMA quantidade (cada lista soma o total, nunca é peça a mais). Metal: histórico dela (MIN_METAL peças com metal) ou, sem ele, a barra do app; sem os dois, nada.
@@ -132,11 +137,11 @@ function resumoVendas(itens, maxAcertos){
     var k = classificarItem(i.c, i.t), nome = String(i.t || "").replace(/\s+/g, " ").trim();
     acertos[pos].pecas += q;
     if(!k.tipo){ semLinha.q += q; soma(semLinha.itens, nome, q, i.c, k.metal); return; }
-    var g = tipos[k.tipo] || (tipos[k.tipo] = {q:0, ouro:0, prata:0, ultimo:0, valor:0, pecasComValor:0, itens:[], car:{}});
+    var g = tipos[k.tipo] || (tipos[k.tipo] = {q:0, ouro:0, prata:0, ultimo:0, valor:0, pecasComValor:0, itens:[], car:{}, cm:{}});
     g.q += q; total += q; if(k.metal) g[k.metal] += q; if(pos===0) g.ultimo += q;
     if(Number(i.v)>0){ g.valor += Number(i.v)*q; g.pecasComValor += q; }
     soma(g.itens, nome, q, i.c, k.metal);
-    caracteristicas(nome).forEach(function(c){ g.car[c] = (g.car[c] || 0)+q; });   // características que se repetem: base da orientação (prioridadesDe)
+    caracteristicas(nome).forEach(function(c){ g.car[c] = (g.car[c] || 0)+q; if(k.metal) g.cm[c+"|"+k.metal] = (g.cm[c+"|"+k.metal] || 0)+q; });   // características que se repetem: base da orientação (prioridadesDe); cm = a mesma característica cruzada com o metal em que foi vendida
   });
   var ordena = function(l){ l.sort(function(a, b){ return b.q-a.q || (a.t<b.t ? -1 : a.t>b.t ? 1 : 0); }); };
   Object.keys(tipos).forEach(function(k){ ordena(tipos[k].itens); }); ordena(semLinha.itens);

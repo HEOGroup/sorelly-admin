@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.400", data:"2026-12-04", titulo:"Admin da montadora: tela cheia, listagens até 3 dias, cronômetro e acabamento", itens:[
+  {tipo:"melhoria", area:"Representantes › Kits › Listagens › Ver como montadora", txt:"A tela da montadora ocupa a largura toda do celular, sem faixas laterais e sem rebote ao puxar a tela. A tela inicial mostra só as listagens de hoje até 3 dias à frente (data do Brasil); quem tem montagem em andamento mantém o acesso. Kit sem horário não mostra mais o traço."},
+  {tipo:"melhoria", area:"Representantes › Kits › Listagens › Ver como montadora", txt:"Montar kit: símbolo Sorelly no topo, cronômetro Montagem em andamento em HH:MM:SS (calculado do início gravado no kit, continua ao recarregar), botão Concluir separação ao lado do contador Peças colocadas, observações da revendedora dentro da categoria certa e fonte Plus Jakarta Sans com números em dourado escuro e prioridades com marcador dourado."}]},
  {v:"0.21.399", data:"2026-12-04", titulo:"Montar kit no celular: ordem de separação inteligente", itens:[
   {tipo:"novo", area:"Representantes › Kits › Listagens › Ver como montadora", txt:"A montadora abre o kit e vê a ordem de separação por categoria: faixa de peças pela tabela do valor aprovado, metais, tamanhos e modelos prioritários (só de venda comprovada na DevMaster), preferências e fotos da revendedora em duas colunas. Quantidade colocada começa em zero; abaixo do mínimo abre a exceção. Visual igual ao da tela inicial da Pamela, topo compacto."},
   {tipo:"novo", area:"Montagem › Observações", txt:"As observações que a revendedora escreve no app são organizadas por categoria (sem IA, só regras), com o texto original sempre à mão."},

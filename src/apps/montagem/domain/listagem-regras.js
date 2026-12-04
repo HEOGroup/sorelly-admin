@@ -50,4 +50,11 @@ function acaoDoKitExcluido(status){
 var INICIO_OPERACAO = "2026-12-01";
 function naOperacao(l){ return !!l && (!l.data || String(l.data).slice(0, 10) >= INICIO_OPERACAO); }
 
-export { INICIO_OPERACAO, naOperacao, NOMES_DIA, NOMES_MES, MOTIVOS_EXCLUSAO, QUEM_DESMARCOU, dataDe, isoDeData, nomeDoDia, ddmm, tituloDoDia, diaUtilAntes, prazoDaListagem, passouPrazo, listagensDoDia, kitsDoDia, kitDaRevNoDia, acaoDoKitExcluido };
+// JANELA DA MONTADORA (04/12/2026, Marcus): a tela inicial da montadora mostra só hoje e os 3 dias corridos seguintes (hoje 04/12 = até 07/12). Só visualização: nada é apagado nem alterado.
+// A data de hoje é a do Brasil (America/Sao_Paulo). Listagem sem data continua à vista. Quem tem montagem em andamento mantém o acesso (a tela decide).
+var DIAS_A_FRENTE_MONTADORA = 3;
+function hojeBrasil(agora){ return new Date(agora || Date.now()).toLocaleDateString("en-CA", {timeZone:"America/Sao_Paulo"}); }
+function maisDias(iso, n){ var p = String(iso).slice(0, 10).split("-").map(Number), d = new Date(Date.UTC(p[0], p[1]-1, p[2]+n)); return d.toISOString().slice(0, 10); }
+function naJanelaMontadora(l, hoje, dias){ if(!l || !l.data) return !!l; var d = String(l.data).slice(0, 10); return d >= hoje && d <= maisDias(hoje, dias==null ? DIAS_A_FRENTE_MONTADORA : dias); }
+
+export { DIAS_A_FRENTE_MONTADORA, hojeBrasil, maisDias, naJanelaMontadora, INICIO_OPERACAO, naOperacao, NOMES_DIA, NOMES_MES, MOTIVOS_EXCLUSAO, QUEM_DESMARCOU, dataDe, isoDeData, nomeDoDia, ddmm, tituloDoDia, diaUtilAntes, prazoDaListagem, passouPrazo, listagensDoDia, kitsDoDia, kitDaRevNoDia, acaoDoKitExcluido };

@@ -86,7 +86,7 @@ function AbaPainel(){
   if(montar && montar.id==null) return e(Pagina,null, e(React.Suspense,{fallback:ESPERA_MONTAR}, e(MontarSemApp,{kitId:montar.kit, voltar:function(){ sm[1](null); }})));
   if(montar && montar.cel) return e(Pagina,null,   // visão da montadora no celular (04/12/2026): moldura de 390 px, sem valores
     e("p",{className:"mb-1 text-center text-[11px] font-semibold text-white"}, "Visão da montadora no celular. Os botões Iniciar e Concluir funcionam de verdade."),
-    e("div",{className:"mx-auto w-[390px] max-w-full overflow-hidden rounded-xl border-2 border-white/60 px-4 py-2"}, e(React.Suspense,{fallback:ESPERA_MONTAR}, e(MontarKit,{key:montar.id+"c", id:montar.id, kitId:montar.kit, celular:true, voltar:function(){ sm[1](null); }}))));
+    e("div",{className:"mx-auto w-[390px] max-w-full overflow-hidden rounded-xl border-2 border-white/60 px-0 py-2"}, e(React.Suspense,{fallback:ESPERA_MONTAR}, e(MontarKit,{key:montar.id+"c", id:montar.id, kitId:montar.kit, celular:true, voltar:function(){ sm[1](null); }}))));
   if(montar) return e(Pagina,null, e(React.Suspense,{fallback:ESPERA_MONTAR}, e(MontarKit,{key:montar.id, id:montar.id, kitId:montar.kit, voltar:function(){ sm[1](null); }})));
   return e(Pagina,{className:PAGINA_CHEIA+" [&_*]:!normal-case [&>section:first-child_h2]:!text-[16px] [&>section:first-child_h2]:!font-bold"},   // padrao-ok: título de 16 px, igual ao Consolidado (27/11/2026)
     e(BlocoErrosBipagem),

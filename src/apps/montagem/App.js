@@ -149,9 +149,10 @@ function CascaMontadora(){
     if(m) m.setAttribute("content", String(antes||"width=device-width, initial-scale=1").replace(/,?s*viewport-fit=[a-z]+/, "")+", viewport-fit=cover");
     return function(){ if(m && antes!=null) m.setAttribute("content", antes); }; }, []);
   return e("div",{className:"fixed inset-0 flex flex-col", style:{height:"100dvh", overscrollBehavior:"none", touchAction:"manipulation", background:"#FBF7EC"}},
-    e("style",null,"html,body{overscroll-behavior:none;background:#FBF7EC}"),
+    // 04/12/2026: a página não rola mais (só a coluna da montadora): sem "puxar" o topo e sem faixa vazia acima do cabeçalho. overscroll-behavior-y:contain trava o rebote da coluna (iOS 16+; em iOS mais antigo o rebote pode ficar, é limite do navegador).
+    e("style",null,"html,body{overscroll-behavior:none;overflow:hidden;height:100%;width:100%;position:fixed;inset:0;background:#0B0B0D;margin:0}"),
     e("div",{"aria-hidden":true, style:{flex:"none", height:"env(safe-area-inset-top, 0px)", background:"#0B0B0D"}}),
-    e("main",{className:"mx-auto flex min-h-0 w-full max-w-[430px] flex-1 flex-col overflow-y-auto overflow-x-hidden bg-[#FBF7EC] px-4 py-2 text-[#111827]"},
+    e("main",{style:{overscrollBehaviorY:"contain", WebkitOverflowScrolling:"touch"}, className:"mx-auto flex min-h-0 w-full max-w-[430px] flex-1 flex-col overflow-y-auto overflow-x-hidden bg-[#FBF7EC] px-0 py-2 text-[#111827]"},   // largura total, sem margem lateral: os cartões trazem o próprio espaço de 10 px
       e(React.Suspense,{fallback:e("p",{className:"py-10 text-center text-[15px]"}, "Carregando…"), key:"mont"}, e(InicioMontagemCasca))));
 }
 

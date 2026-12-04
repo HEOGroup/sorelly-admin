@@ -182,7 +182,7 @@ function MontarKit(p){
   // RETOMAR (04/12/2026): o início fica neste navegador e também no kit (INICIAR_M grava iniM no servidor). Kit já em montagem aberto em outro aparelho continua de onde estava.
   var si = useState(function(){ return lerInicio(p.id); }), inicio = si[0] || (kitM && kitM.status==="montando" && kitM.iniM ? new Date(kitM.iniM).toISOString() : null);
   var sa = useState(Date.now()), sj = useState(false), so = useState(function(){ return (kitM && kitM.sep) || {}; }), feitos = so[0], sci = useState(null), conf = sci[0];
-  useEffect(function(){ if(!inicio) return undefined; var t = setInterval(function(){ sa[1](Date.now()); }, 1000); return function(){ clearInterval(t); }; }, [inicio]);   // eslint-disable-line react-hooks/exhaustive-deps -- sa é estado fixo
+  useEffect(function(){ if(!inicio || p.celular) return undefined; var t = setInterval(function(){ sa[1](Date.now()); }, 1000); return function(){ clearInterval(t); }; }, [inicio]);   // eslint-disable-line react-hooks/exhaustive-deps -- sa é estado fixo · performance-ok: cronômetro na tela, só redesenha; não busca dado nem grava
   // INICIAR CONFERE NO SERVIDOR (04/12/2026): abrir a tela não inicia nem reserva nada. Ao tocar em Iniciar, a tela lê o kit de novo no servidor (a cópia local pode ter até 20 s):
   // se outra pessoa já iniciou, não inicia e avisa; se a leitura falhar, não inicia e deixa tentar de novo. Kit que já é desta pessoa só retoma o cronômetro.
   var comeca = function(desde){ var iso = desde || new Date().toISOString(); gravarInicio(p.id, iso); si[1](iso); sci[1](null);
@@ -288,7 +288,7 @@ function MontarKit(p){
       vendasEstado:cd ? "" : compS.erro ? "Sem leitura agora" : codComp ? "Lendo…" : "Sem código da revendedora", resumo:resumoM, avisos:[aviso].filter(Boolean),
       feitos:p.kitId && kit ? (kit.sep || {}) : feitos, exc:(kit && kit.exc) || {}, separa:separa, podeFalta:!!p.kitId && montandoK, registrarFalta:falta, podeAutorizar:veDinheiro(s), autorizar:function(id){ cx.dispatch({type:"EXCECAO_M_OK", id:p.kitId, tipo:id}); },
       prefsDe:prefsDe, outras:soltos.length ? soltos.map(blocoPref) : null, obs:String(pf.observations || "").trim() ? obs : "",
-      iniciado:!!inicio, tempo:inicio ? relogio(sa[0]-Date.parse(inicio)) : "", iniciar:function(){ if(!p.kitId || (ordem && ordem.liberada)) iniciar(); }, conferindo:!!(conf && conf.conferindo), erro:conf && conf.erro ? conf.erro : "",
+      iniciado:!!inicio, inicioMs:inicio ? Date.parse(inicio) : null, iniciar:function(){ if(!p.kitId || (ordem && ordem.liberada)) iniciar(); }, conferindo:!!(conf && conf.conferindo), erro:conf && conf.erro ? conf.erro : "",
       concluir:function(){ sj[1](true); }, livre:!p.kitId}, janelas));
   }
 
@@ -382,7 +382,7 @@ function MontarSemApp(p){
       vendasEstado:cdx ? "" : cs.erro ? "Sem leitura agora" : cod ? "Lendo…" : "Sem código da revendedora", resumo:[["Preferências no app", "sem cadastro"]],
       feitos:feitosS, exc:(k && k.exc) || {}, separa:function(ch, q, fx){ var o2 = Object.assign({}, feitosS), f2 = {}; if(q){ o2[ch] = q; f2[ch] = fx; } else delete o2[ch]; cx.dispatch({type:"SEPARAR_M", id:k.id, sep:o2, fx:f2}); },
       podeFalta:meuS, registrarFalta:function(id, n){ cx.dispatch({type:"EXCECAO_M", id:k.id, tipo:id, falta:n}); }, podeAutorizar:veDinheiro(s), autorizar:function(id){ cx.dispatch({type:"EXCECAO_M_OK", id:k.id, tipo:id}); },
-      iniciado:meuS, tempo:meuS && k.iniM ? "Desde "+horaSP(new Date(k.iniM).toISOString()) : "", iniciar:function(){ if(pode && ordemS && ordemS.liberada) cx.dispatch({type:"INICIAR_M", id:k.id, montId:s.usuario}); }, erro:k && !pode && !meuS ? "Este kit não está liberado para você montar agora." : "",
+      iniciado:meuS, inicioMs:meuS && k.iniM ? Number(k.iniM) : null, pausaMs:k && k.pausaMs || 0, pausadoEm:k && k.pausadoEm ? Number(k.pausadoEm) : null, iniciar:function(){ if(pode && ordemS && ordemS.liberada) cx.dispatch({type:"INICIAR_M", id:k.id, montId:s.usuario}); }, erro:k && !pode && !meuS ? "Este kit não está liberado para você montar agora." : "",
       concluir:function(){ cx.dispatch({type:"CONCLUIR_M", id:k.id}); p.voltar(true); }}));
   }
   return e("div",{className:"flex flex-col gap-2.5"},

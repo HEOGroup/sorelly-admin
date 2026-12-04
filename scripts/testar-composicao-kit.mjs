@@ -153,15 +153,15 @@ igual(caracteristicas("BRINCO ARGOLA FOLHEADO OURO 18K LISO COM PONTO DE LUZ (CR
 const venda = (t, q, c) => ({ d: "2026-11-1" + (c || 0), c: "X1", t, q });
 const itensB = [venda("BRINCO ARGOLA FOLHEADO OURO 18K LISO", 3), venda("BRINCO ARGOLA FOLHEADO OURO 18K CRAVEJADO PRETO", 3, 1), venda("BRINCO ARGOLA FOLHEADO OURO 18K PONTO DE LUZ", 2, 2), venda("BRINCO FOLHEADO PRATA CORAÇÃO", 1, 3)];
 const RB = resumoVendas(itensB, 4).tipos.brincos;
-igual(prioridadesDe(RB, false, "brincos"), ["Brincos em ouro", "Argolas", "Brincos cravejados", "Brincos lisos"], "orientação: ouro dominante e as características que mais se repetem, sem relatório");
+igual(prioridadesDe(RB, false, "brincos"), ["Argolas em ouro", "Brincos cravejados em ouro", "Brincos lisos em ouro"], "orientação: ouro dominante e as características que mais se repetem, sem relatório");
 igual(prioridadesDe(RB, true, "brincos"), ["Argolas", "Brincos cravejados", "Brincos lisos"], "orientação: Kit 100% Prata não pede modelo em ouro");
 igual(prioridadesDe(resumoVendas([venda("BRINCO ARGOLA FOLHEADO OURO 18K LISO", 5)], 4).tipos.brincos, false), [], "orientação: amostra pequena (5 peças) não orienta");
 const itensP = [venda("PULSEIRA FOLHEADA OURO 18K CRISTAL", 3), venda("PULSEIRA FOLHEADA OURO 18K CRISTAL LISA", 2, 1), venda("PULSEIRA FOLHEADA OURO 18K ELOS", 1, 2)];
-igual(prioridadesDe(resumoVendas(itensP, 4).tipos.pulseiras, false, "pulseiras"), ["Pulseiras em ouro", "Pulseiras com cristais"], "orientação: pulseira vira frase útil (tipo + característica), nunca a palavra solta Cristais");
+igual(prioridadesDe(resumoVendas(itensP, 4).tipos.pulseiras, false, "pulseiras"), ["Pulseiras com cristais em ouro"], "orientação: pulseira vira frase útil (tipo + característica), nunca a palavra solta Cristais");
 ok(!prioridadesDe(resumoVendas(itensP, 4).tipos.pulseiras, false, "pulseiras").some((x) => /^(Cristais|Ouro|Lisos)$/.test(x)), "orientação: nenhuma palavra solta na lista");
 igual(prioridadesDe(null, false), [], "orientação: sem venda não inventa nada");
 const OB = ordemSeparacao({ tabela, vendas: resumoVendas(itensB, 4), modalidade: "padrao" });
-igual(de(OB, "brincos").prioridades, ["Brincos em ouro", "Argolas", "Brincos cravejados", "Brincos lisos"], "ordem: a orientação do tipo vai na ordem de separação");
+igual(de(OB, "brincos").prioridades, ["Argolas em ouro", "Brincos cravejados em ouro", "Brincos lisos em ouro"], "ordem: a orientação do tipo vai na ordem de separação");
 
 const tamsV = [{ tam: "18", qtd: 5 }, { tam: "16", qtd: 3 }, { tam: "20", qtd: 2 }, { tam: "14", qtd: 1 }, { tam: "Sem tamanho", qtd: 9 }];
 const vendaA = { tipos: { aneis: { q: 14, ouro: 10, prata: 4, itens: [], car: {} } }, acertos: [], total: 14 };

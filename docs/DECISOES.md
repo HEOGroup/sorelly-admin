@@ -4570,3 +4570,19 @@ Marcus mandou reduzir as seis telas para três e encerrar o setor. Produção pr
 - Ficha da revendedora (Listagens) passa a usar o desenho da Ficha do atendimento do Consolidado, via peças em components/visual-consolidado.js; o Consolidado não foi alterado.
 - 02/12/2026: Ficha da revendedora com média nova (app >= R$ 500 = atual + 3 anteriores; senão 4 anteriores; fonte: /api/representante/revendedoras, campos vm e vendaApp), painel de condicionais com Confirmar (LIBERAR_COND: quem e quando) e Continuar montagem. O valor automático gravado no kit (média das 3 últimas vendas) NÃO mudou: pendência para o Marcus decidir se passa a usar a regra nova. Kit sem condicional aberta segue sem conferência (regra do reducer); DevMaster ainda não consultada = aviso, sem confirmação automática.
 - 02/12/2026 (a pedido do Marcus): a regra por acertos (últimos 4 acertos, tabela única de condicionais, linha do tempo nova) foi DESFEITA; reserva em side-session-notes/…/ficha-acertos-reserva.
+
+## 04/12/2026 — Montagem inteligente: compactar e auditar (Marcus)
+- Tela Montar kit: topo mais baixo, contador numa linha ("Peças colocadas [−] 0 [+]" e "Concluir separação"), observações da revendedora dentro da categoria certa (restrição em destaque), texto original recolhido, rótulos "Priorizar · pelas vendas" e "Preferências dela (app)", "Tamanhos vendidos" nos anéis. Frases de prioridade vêm só das vendas (metal x característica em `g.cm`). Auditoria: 50/50 vem da tabela de linhas e do controle do app (padrão 50); quantidades = linha da tabela x corte pelo preço de lista; personalização por histórico não está ativa, exceto anéis. Nada de regra comercial mudou.
+
+## 04/12/2026 — Admin da montadora: tela cheia, sem rebote, listagens até D+3, logo (Marcus)
+- Faixas laterais: o `main` da casca tinha px-4 e os cartões mais 16 px; agora o `main` tem px-0 e os cartões 10 px (header e fundo vão de borda a borda). O quadro de 390 px da Painel também ficou sem px-4.
+- Rebote: `html,body` agora ficam fixos (overflow hidden) e só a coluna rola, com `overscroll-behavior-y: contain`. Limite: iOS anterior ao 16 pode manter um rebote leve.
+- Janela da montadora: só hoje + 3 dias corridos (data de America/Sao_Paulo, `naJanelaMontadora` em `domain/listagem-regras.js`; teste `scripts/testar-janela-montadora.mjs`). Listagem fora da janela só continua se tiver kit montando ou voltado para ajuste. Só visualização.
+- Logo oficial (`/logo-sorelly.png`) no canto superior direito da Montar kit; nome do kit em linha própria.
+
+## 04/12/2026 — Refinamento visual dos cartões da montadora (Marcus)
+- Fonte Plus Jakarta Sans (latin, variável 500-800, arquivo próprio em `src/styles/fontes/`, declarada em `fontes.css`) só nas duas telas da montadora; Inter fica de reserva. Nome da categoria 17/700, quantidade principal 23/700 azul quase preto, subtítulos 14/600, números da distribuição 16/700 dourado escuro em fundo bege muito claro, prioridades com marcador lateral dourado, botão Concluir 16/700 em h-11. Estrutura e regras iguais.
+
+## 04/12/2026 — Montagem: botão ao lado do contador e cronômetro HH:MM:SS (Marcus)
+- Concluir separação (esquerda, dourado, 48 px) e "Peças colocadas" com [ − ] 0 [ + ] (direita) na mesma linha, grade de duas colunas. Mesmas regras de quantidade, mínimo, máximo, exceção e bloqueio antes de iniciar.
+- Cronômetro: "Montagem em andamento · HH:MM:SS" = agora − início gravado no kit (`iniM`) − pausas (`pausaMs`); congela em `pausadoEm`. Um intervalo só em `OrdemSeparacao`, sem gravar a cada segundo. Saiu o "Desde hh:mm".

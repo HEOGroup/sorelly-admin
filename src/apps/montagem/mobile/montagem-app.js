@@ -7,9 +7,10 @@
 import { tituloAba } from "@/apps/montagem/components/menu-dias";
 import { modalidadeDe } from "@/apps/montagem/domain/consignado";
 import { nomeDe, papelDe } from "@/apps/montagem/domain/equipe";
-import { naOperacao } from "@/apps/montagem/domain/listagem-regras";
+import { hojeBrasil, naJanelaMontadora, naOperacao } from "@/apps/montagem/domain/listagem-regras";
 import { motivoNaoMonta, podeAtencao, proximoPara, soEncomendas, soMelhores } from "@/apps/montagem/domain/regras";
 import { SEM_KIT, STATUS_LB, TIPO_KIT } from "@/apps/montagem/domain/status";
+import { useAoAbrirEVoltar } from "@/apps/montagem/lib/aba-visivel";
 import * as srv from "@/apps/montagem/lib/api";
 import { fotoDoServidor, usePerfil } from "@/apps/montagem/lib/perfil";
 import { preCarregar } from "@/apps/montagem/lib/pre-servidor";
@@ -52,7 +53,9 @@ function InicioMontagem(){
   var prefsOk = usePrefsApp();
   var sm = useState(null), montar = sm[0], sab = useState(null), abrindo = sab[0], ser = useState(null), erro = ser[0], sf = useState({}), fechadas = sf[0], sr = useState(false), regras = sr[0];
   var vivo = useRef(true), rolagem = useRef(null);
+  var sh = useState(hojeBrasil()), hoje = sh[0];   // vira o dia sozinho: a janela de 3 dias é refeita ao passar da meia-noite (sem buscar dado, só confere a data)
   useEffect(function(){ vivo.current = true; return function(){ vivo.current = false; }; }, []);
+  useAoAbrirEVoltar(function(){ sh[1](hojeBrasil()); });   // a data é conferida ao abrir e ao voltar para a aba (celular que fica aberto de um dia para o outro)
   // volta do kit: devolve a rolagem de antes (o kit só abre e fecha; nada foi iniciado)
   useEffect(function(){
     if(montar || rolagem.current===null) return;
@@ -76,7 +79,9 @@ function InicioMontagem(){
     montar.id==null ? e(MontarSemApp,{kitId:montar.kit, voltar:voltar, celular:true}) : e(MontarKit,{key:montar.id, id:montar.id, kitId:montar.kit, voltar:voltar, celular:true}));   // celular:true = uma coluna e sem dinheiro, em qualquer largura de janela
 
   var kits = s.kits || [];
-  var lsts = (s.listagens || []).filter(function(l){ return !l.fechada && naOperacao(l); })
+  // janela de 04/12/2026: hoje + 3 dias (data do Brasil). Listagem fora da janela só continua à vista se tiver kit em montagem ou voltado para ajuste (o trabalho em andamento nunca some).
+  var emAndamento = {}; kits.forEach(function(k){ if(k.status==="montando" || k.status==="ajuste") emAndamento[k.lid] = true; });
+  var lsts = (s.listagens || []).filter(function(l){ return !l.fechada && naOperacao(l) && (naJanelaMontadora(l, hoje) || emAndamento[l.id]); })
     .sort(function(a, b){ var x = String(a.data || "")+" "+String(minutosDe(a.horario)+100000), y = String(b.data || "")+" "+String(minutosDe(b.horario)+100000); return x<y ? -1 : x>y ? 1 : 0; });
   var lstDe = function(k){ return (s.listagens || []).find(function(l){ return l.id===k.lid; }) || null; };
   var meu = kits.find(function(k){ return k.montId===eu && k.status==="montando"; }) || null;
@@ -121,7 +126,7 @@ function InicioMontagem(){
   // Sair (conta da própria montadora) ou Encerrar "Atuar como" (Diretoria vendo a montadora: volta para a conta que entrou). Não depende de menu lateral.
   var contaReal = srv.apiAtiva() ? srv.pessoaDaConta() : "", atuando = !!contaReal && String(contaReal)!==String(eu);
   var sairOuVoltar = function(){ if(atuando){ cx.dispatch({type:"LOGIN", id:Number(contaReal), atuando:true}); navigate(caminhoDaAba("inicio")); } else if(srv.apiAtiva()) srv.sair(); else cx.dispatch({type:"SAIR"}); };
-  var cabecalho = e("header",{className:"relative -mx-4 -mt-2 rounded-b-[34px] bg-[#0B0B0D] px-5 pb-5 pt-3"}, ondas,
+  var cabecalho = e("header",{className:"relative -mx-2.5 -mt-2 rounded-b-[28px] bg-[#0B0B0D] px-4 pb-4 pt-2.5"}, ondas,
     e("div",{className:"relative z-10 mb-2 flex justify-end"}, e("button",{type:"button", onClick:sairOuVoltar, className:"flex h-9 items-center rounded-lg bg-white/10 px-3 text-[14px] font-semibold text-white outline-none ring-1 ring-white/20"}, atuando ? "Encerrar “Atuar como”" : "Sair")),
     e("div",{className:"relative z-10 flex items-center justify-between gap-3"},
       e("div",{className:"flex min-w-0 items-center gap-3"}, e(Avatar,{foto:foto, nome:nomeCheio}),
@@ -136,8 +141,8 @@ function InicioMontagem(){
     var acao = null;
     if(minha) acao = e("button",{type:"button", onClick:function(){ abrir(k); }, disabled:!!abrindo || !prefsOk, className:BT_LINHA_VAZIO}, rotBotao(k, "Continuar"));
     else if(pode) acao = e("button",{type:"button", onClick:function(){ abrir(k); }, disabled:!!abrindo || !prefsOk || !!meu, title:meu ? "Termine o kit atual antes de pegar outro" : "Abrir a montagem deste kit", className:BT_LINHA}, rotBotao(k, "Montar kit"));
-    return e("li",{key:k.id, className:"flex items-center gap-3 border-t border-[#E4D3A3] px-3 py-2 first:border-t-0 "+(eDest ? "border-l-4 border-l-[#C9A13B] bg-[#FBF1D4]" : "bg-white")},
-      e("span",{className:"w-[3.1rem] shrink-0 text-[15px] font-semibold tabular-nums text-[#5B4410]"}, k.horaAtend || "—"),
+    return e("li",{key:k.id, className:"flex items-center gap-2.5 border-t border-[#E4D3A3] px-2.5 py-1.5 first:border-t-0 "+(eDest ? "border-l-4 border-l-[#C9A13B] bg-[#FBF1D4]" : "bg-white")},
+      k.horaAtend && e("span",{className:"w-[3.1rem] shrink-0 text-[15px] font-semibold tabular-nums text-[#5B4410]"}, k.horaAtend),   // sem horário (kit novo, 04/12/2026): nada de traço; o nome ocupa a linha toda
       e("div",{className:"min-w-0 flex-1"},
         e("p",{className:"break-words text-[16px] font-semibold leading-snug text-[#111827]"}, k.rev),
         e("p",{className:"text-[14px] leading-snug text-[#4B5563]"}, tipoTxt(k)+" · ", e("span",{className:"font-semibold", style:{color:COR_SIT[sit.c]}}, sit.t))),
@@ -149,7 +154,7 @@ function InicioMontagem(){
     if(!ks.length) return null;
     var fechada = !!fechadas[l.id];
     return e("section",{key:l.id, className:"overflow-hidden rounded-xl bg-white ring-1 ring-[#DCC99A]"},
-      e("button",{type:"button", "aria-expanded":!fechada, onClick:function(){ var o = Object.assign({}, fechadas); o[l.id] = !fechada; sf[1](o); }, className:"flex min-h-11 w-full items-center justify-between gap-2 bg-[#F0E7D0] px-3 py-1.5 text-left outline-none"},
+      e("button",{type:"button", "aria-expanded":!fechada, onClick:function(){ var o = Object.assign({}, fechadas); o[l.id] = !fechada; sf[1](o); }, className:"flex min-h-10 w-full items-center justify-between gap-2 bg-[#F0E7D0] px-2.5 py-1 text-left outline-none"},
         e("span",{className:"min-w-0 break-words text-[16px] font-semibold leading-snug text-[#5B4410]"}, (l.rep || "Sem representante")+(ddmm(l.data) ? " · "+ddmm(l.data) : "")),
         e("span",{className:"flex shrink-0 items-center gap-1.5 text-[15px] font-medium text-[#5B4410]"}, retirada(l) ? "Retirada "+retirada(l) : "", e("span",{"aria-hidden":true, className:"text-[15px]"}, fechada ? "▸" : "▾"))),
       !fechada && e("ul",{className:"flex flex-col"}, ks.map(linha)));
@@ -160,7 +165,7 @@ function InicioMontagem(){
     "Na fila "+conta(["pendente", "ajuste"])+" · Montando "+conta(["montando"])+" · Para conferir "+conta(["supervisao"])+" · Aguardando condicionais "+conta(["precond", "condicional"])+" · Para bipar "+conta(["montado"])+" · ",
     e("button",{type:"button", onClick:function(){ navigate(caminhoDaAba("painel")); }, className:"font-semibold text-[#8A6A12] underline outline-none"}, "Abrir as Listagens completas"));
 
-  return e("div",{"data-montagem-inicio":true, className:"-mx-4 -mb-2 -mt-2 flex min-h-[calc(100dvh-5rem)] flex-col gap-3 bg-[#FBF7EC] px-4 pb-8 pt-2 font-[Inter,sans-serif] [&_*]:!normal-case"},
+  return e("div",{"data-montagem-inicio":true, className:"-mb-2 -mt-2 flex min-h-[calc(100dvh-5rem)] flex-col gap-2.5 bg-[#FBF7EC] px-2.5 pb-8 pt-2 font-['Plus_Jakarta_Sans',Inter,sans-serif] [&_*]:!normal-case"},
     cabecalho,
     erro && e("section",{role:"alert", className:"rounded-xl bg-[#FEF2F2] px-3 py-2.5 ring-1 ring-[#FCA5A5]"},
       e("p",{className:"text-[16px] font-semibold text-[#B91C1C]"}, "Não abriu o kit de "+erro.k.rev),
@@ -168,8 +173,8 @@ function InicioMontagem(){
       e("button",{type:"button", onClick:function(){ abrir(erro.k); }, className:BT_LINHA_VAZIO+" mt-2 w-full"}, "Tentar novamente")),
     e("h2",{className:"px-1 pt-1 text-[17px] font-semibold text-[#5B4410]"}, "Listagens abertas"),
     resumoSup,
-    grupos.length===0 ? e("p",{className:"px-1 text-[15px] text-[#4B5563]"}, "Nenhuma listagem com kit para montar agora.")
-      : e("div",{className:"flex flex-col gap-2.5"}, grupos),
+    grupos.length===0 ? e("p",{className:"px-1 text-[15px] text-[#4B5563]"}, "Nenhuma listagem com kit para montar nos próximos 3 dias.")
+      : e("div",{className:"flex flex-col gap-2"}, grupos),
     // 3. regras, discretas, no fim da página
     e("div",{className:"px-1 pt-1"},
       e("button",{type:"button", "aria-expanded":regras, onClick:function(){ sr[1](!regras); }, className:"text-[14px] font-medium text-[#8A6A12] underline outline-none"}, regras ? "Esconder as regras" : "Regras da montagem"),

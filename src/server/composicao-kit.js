@@ -80,7 +80,7 @@ export async function vendasPorTipo(cod, { comValores = false } = {}) {
   if (!c) throw Object.assign(new Error("Informe o código da revendedora."), { statusCode: 400 });
   const mapa = G.__sorellyCompVendas || (G.__sorellyCompVendas = new Map());
   let g = mapa.get(c);
-  if (!g || !g.pl || !g.v2 || Date.now() - g.em > TTL) {   // sem preço de lista guardado (leitura falhou): lê de novo no próximo pedido
+  if (!g || !g.pl || !g.v3 || Date.now() - g.em > TTL) {   // sem preço de lista guardado (leitura falhou): lê de novo no próximo pedido
     const de = new Date(); de.setMonth(de.getMonth() - MESES);
     const vendas = await todasAsPaginas("dmach", { filtro: { ach_cliente: c, ach_emissao: { gte: `${de.toISOString().slice(0, 10)}T00:00:00` } }, campos: ["ach_codigo", "ach_emissao", "ach_datacanc"] }, 2);
     const dia = new Map();
@@ -89,7 +89,7 @@ export async function vendasPorTipo(cod, { comValores = false } = {}) {
     const itens = codigos.length ? await todasAsPaginas("dmaci", { filtro: { aci_venda: { in: codigos } }, campos: CAMPOS_ITEM }, 6) : [];
     const lista = itens.filter(vendido).map((it) => ({ d: dia.get(String(it.aci_venda)) || "", c: String(it.aci_produto || ""), t: String(it.aci_descricao || ""), q: Number(it.aci_quantidade) || 0, v: Number(it.aci_valorun) || 0 }));
     let pl = null; try { pl = await precosDeLista(c); } catch (e) { pl = null; }   // sem preço de lista a tela não libera a montagem; as vendas continuam lidas
-    g = { em: Date.now(), resumo: resumoVendas(lista, MAX_ACERTOS), vendasLidas: codigos.length, pl, v2: true };
+    g = { em: Date.now(), resumo: resumoVendas(lista, MAX_ACERTOS), vendasLidas: codigos.length, pl, v3: true };
     if (mapa.size >= MAX_GUARDADAS) mapa.delete(mapa.keys().next().value);
     mapa.set(c, g);
   }
