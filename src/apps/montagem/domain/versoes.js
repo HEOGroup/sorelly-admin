@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.402", data:"2026-12-04", titulo:"Revendedoras: filtro por data do acerto e por cidade/bairro", itens:[
+  {tipo:"melhoria", area:"App da representante › Revendedoras", txt:"No botão de filtros entraram o período do acerto previsto (atalhos Hoje, Próximos 7 dias e Este mês, ou de/até) e a região (cidade e bairro da DevMaster, com quantas revendedoras há em cada um). O contador mostra quantas sobraram e o botão Limpar filtros volta a lista inteira. A busca também acha pelo bairro."},
+ ]},
  {v:"0.21.401", data:"2026-12-04", titulo:"Revendedora repetida na lista da representante", itens:[
   {tipo:"correção", area:"App da representante › Revendedoras", txt:"A revendedora aparecia duas vezes quando o kit da listagem tinha o nome curto e a DevMaster o nome completo (ex.: \"Eduarda Camille\" e \"Eduarda Camille Fressato\"). Agora a lista também reconhece a revendedora pelo código e mostra um cartão só, com o telefone, a cidade e a venda do app dela."},
  ]},

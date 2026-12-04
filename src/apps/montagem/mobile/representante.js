@@ -140,7 +140,7 @@ function carteiraRep(s, rep, reais){
     var dL = diaL[k.lid] || hojeISO, rel = dL===hojeISO ? "hoje" : dL>hojeISO ? "futuro" : "passado", pv = prevDe["c"+(k.codRev||"")] || (cod6(k.codRev) && prevDe["c"+cod6(k.codRev)]) || prevDe["n"+semAcento(k.rev)];
     var rc = realCod[cod6(k.codRev)];   // a mesma revendedora na carteira real (pelo código): dela vêm a venda do app e o telefone quando o kit não tem
     return {vendaApp:(rc && rc.vendaApp) || appDe[semAcento(k.rev)] || 0, cod:k.codRev||"", id:k.id, rev:k.rev, fone:k.fone || (rc && rc.celular) || "", bairro:(k.endereco || (k.bairro && k.bairro!=="—" ? k.bairro : "")) || (rc && rc.cidade) || k.bairro, vendas:k.vendas||[], cond:k.valor, hora:rel==="passado" ? null : k.horaAtend, hoje:true, diaRel:rel,
-      data:rel!=="hoje" && pv ? dmISO(pv) : dmISO(dL), prev:pv ? dmISO(pv) : "", agenda:dmISO(dL), nova:(k.tipoKit||"").indexOf("kit_novo")===0, tipoKit:k.tipoKit, status:k.status, lid:k.lid}; });   // prev = acerto previsto (app/DevMaster), agenda = dia da listagem (01/12/2026, Marcus: cartão Vendido · Acerto · Acerto previsto · Data agendada)
+      data:rel!=="hoje" && pv ? dmISO(pv) : dmISO(dL), prev:pv ? dmISO(pv) : "", prevISO:pv||"", cidade:(rc && rc.cidade) || "", bairroR:(rc && rc.bairro) || "", agenda:dmISO(dL), nova:(k.tipoKit||"").indexOf("kit_novo")===0, tipoKit:k.tipoKit, status:k.status, lid:k.lid}; });   // prev = acerto previsto (app/DevMaster), agenda = dia da listagem (01/12/2026, Marcus: cartão Vendido · Acerto · Acerto previsto · Data agendada)
   // 03/12/2026 (Mayara: "fiz o acerto final e saíram"): kit de listagem JÁ PASSADA cuja revendedora não tem mais condicional aberta na DevMaster (não está na carteira real) sai da lista.
   // Só vale com a carteira carregada (sem ela, nada some); kit novo e listagem de hoje ou futura ficam sempre.
   if(reais && reais.length){ var ativaR = {}; reais.forEach(function(it){ ativaR["c"+String(it.cod||"").padStart(6,"0")] = 1; ativaR["n"+semAcento(it.nome)] = 1; });
@@ -157,17 +157,17 @@ function carteiraRep(s, rep, reais){
   var feito = function(rev){ return (s.acertosConsignado||[]).find(function(a){ return a.tipo==="acerto" && a.rev===rev && (a.data||"").slice(0,7)===mesAtual; }); };
   var comFeito = function(c){ var a = feito(c.rev); return a ? Object.assign({}, c, {vendas:[a.vendaBruta].concat((c.vendas||[]).slice(1)), realizado:{data:dmISO(a.data), mes:MESES_CHEIOS[+a.data.slice(5,7)-1]}}) : c; };
   var peds = (s.p45 && s.p45.pedidos) || [];
-  var comPedido = function(c){ if(c.hoje) return c; var pd = peds.filter(function(x){ return (x.status==="registrada" || x.status==="aprovada") && x.nome.toLowerCase()===c.rev.toLowerCase(); }).slice(-1)[0]; return pd ? Object.assign({}, c, {data:dmISO(pd.novaData), prev:dmISO(pd.novaData)}) : c; };
+  var comPedido = function(c){ if(c.hoje) return c; var pd = peds.filter(function(x){ return (x.status==="registrada" || x.status==="aprovada") && x.nome.toLowerCase()===c.rev.toLowerCase(); }).slice(-1)[0]; return pd ? Object.assign({}, c, {data:dmISO(pd.novaData), prev:dmISO(pd.novaData), prevISO:String(pd.novaData||"").slice(0,10)}) : c; };
   // carteira REAL: todas as revendedoras da representante (DevMaster), menos as que já estão na listagem de hoje
   var jaHoje = {}; hojeK.forEach(function(k){ jaHoje["n"+semAcento(k.rev)] = 1; var c = cod6(k.cod); if(c) jaHoje["c"+c] = 1; });
   var reaisC = (reais||[]).filter(function(it){ return !jaHoje["n"+semAcento(it.nome)] && !jaHoje["c"+cod6(it.cod)]; }).map(function(it){
     var vs = (it.vendas||[]).map(function(v){ return v.v; }), md = vs.length ? vs.reduce(function(t,x){ return t+x; }, 0)/vs.length : 0;
     // 26/11/2026 (Marcus: Ana Claudia da Lysie mostrava no mês atual a venda do mês anterior): "vendas" são as 3 últimas vendas, não os 3 meses. Os botões atual/anterior/retrasado usam o mês de calendário (vm); sem vm, fica como antes.
     if(it.vm){ var hj = new Date(); vs = [0,1,2].map(function(i){ var dd = new Date(hj.getFullYear(), hj.getMonth()-i, 1); return it.vm[dd.getFullYear()+"-"+String(dd.getMonth()+1).padStart(2,"0")] || 0; }); }
-    return comPedido(comFeito({vendaApp:it.vendaApp||0, id:"R"+it.cod, rev:it.nome, fone:it.celular||"", bairro:it.cidade||"", vendas:vs, cond:Math.round(md/500)*500, hora:null, hoje:false, data:dmISO(String(it.prevDevol||"").slice(0,10)), prev:dmISO(String(it.prevDevol||"").slice(0,10)), agenda:"", cod:it.cod})); });   // fora de listagem: sem data agendada
+    return comPedido(comFeito({vendaApp:it.vendaApp||0, id:"R"+it.cod, rev:it.nome, fone:it.celular||"", bairro:it.cidade||"", vendas:vs, cond:Math.round(md/500)*500, hora:null, hoje:false, data:dmISO(String(it.prevDevol||"").slice(0,10)), prev:dmISO(String(it.prevDevol||"").slice(0,10)), prevISO:String(it.prevDevol||"").slice(0,10), cidade:it.cidade||"", bairroR:it.bairro||"", agenda:"", cod:it.cod})); });   // fora de listagem: sem data agendada
   return hojeK.map(comFeito).sort(function(a, b){ return (b.rev===DEMO_REV ? 1 : 0) - (a.rev===DEMO_REV ? 1 : 0); }).concat(reaisC).concat((CARTEIRA_DEMO[rep]||[]).map(function(c,i){ var dt = new Date(); dt.setDate(dt.getDate()+c.dias);
     var ag = (perfis[c.rev]||{}).agendado;
-    return comPedido(comFeito(Object.assign({id:"C"+i, hoje:false, data: ag && ag.data ? dmISO(ag.data) : dm(dt), prev:dm(dt), agenda: ag && ag.data ? dmISO(ag.data) : "", hora: ag ? (ag.hora||null) : c.hora}, c))); }));
+    return comPedido(comFeito(Object.assign({id:"C"+i, hoje:false, data: ag && ag.data ? dmISO(ag.data) : dm(dt), prev:dm(dt), prevISO:isoDia(dt), agenda: ag && ag.data ? dmISO(ag.data) : "", hora: ag ? (ag.hora||null) : c.hora}, c))); }));
 }
 function AppRepresentante(p){
   var cx = use(), s = cx.state, d = cx.dispatch, l = p.l;
@@ -217,6 +217,7 @@ function AppRepresentante(p){
   var lsel = useState(l.id), lidPed = lsel[0], setLidPed = lsel[1];
   var so = useState("data"), sortBy = so[0], setSortBy = so[1];
   var fa = useState(false), filtrosAbertos = fa[0], setFiltrosAbertos = fa[1];
+  var flS = useState({de:"", ate:"", cidade:"", bairro:""}), filtroRev = flS[0], setFiltroRev = flS[1];   // 04/12/2026: filtro da aba Revendedoras por período do acerto previsto e por cidade/bairro (pedido no grupo das representantes)
   var me = useState(false), menuAberto = me[0], setMenuAberto = me[1];
   var mso = useState(false), mostrarSolicitar = mso[0], setMostrarSolicitar = mso[1];
   var nlA = useState(false), novaListagemAberta = nlA[0], setNovaListagemAberta = nlA[1];
@@ -1875,10 +1876,19 @@ function AppRepresentante(p){
   var mudaFalta = function(k, dlt){ var o = Object.assign({}, notas); var at = Object.assign({nota:0, faltas:0}, o[k.id]); at.faltas = Math.max(0, at.faltas+dlt); o[k.id] = at; setNotas(o); };
   var dataChave = function(r){ var p = (r.data||"").split("/"); return p.length===2 ? (+p[1])*100+(+p[0]) : 0; };
   var nrmBusca = function(t){ return String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim(); };   // busca sem acento e sem maiúscula: nome, telefone e cidade/endereço (Marcus, 24/11/2026)
+  // filtro por período do acerto previsto (de/até) e por cidade/bairro da DevMaster; sem data prevista, a revendedora sai quando há período escolhido
+  var filtroAtivo = !!(filtroRev.de || filtroRev.ate || filtroRev.cidade || filtroRev.bairro);
+  var cidadeDe = function(r){ return String(r.cidade||"").trim(); }, bairroDe = function(r){ return String(r.bairroR||"").trim(); };
+  var contar = function(lista, fn){ var m = {}; lista.forEach(function(r){ var v = fn(r); if(v) m[v] = (m[v]||0)+1; }); return Object.keys(m).sort(function(a,b){ return a.localeCompare(b, "pt-BR"); }).map(function(k){ return {v:k, n:m[k]}; }); };
+  var cidadesRev = contar(cart, cidadeDe), bairrosRev = contar(cart.filter(function(r){ return !filtroRev.cidade || cidadeDe(r)===filtroRev.cidade; }), bairroDe);
   var filtradas = cart.filter(function(r){
+    if(filtroRev.de && !(r.prevISO && r.prevISO>=filtroRev.de)) return false;
+    if(filtroRev.ate && !(r.prevISO && r.prevISO<=filtroRev.ate)) return false;
+    if(filtroRev.cidade && cidadeDe(r)!==filtroRev.cidade) return false;
+    if(filtroRev.bairro && bairroDe(r)!==filtroRev.bairro) return false;
     if(!busca) return true;
     var q = nrmBusca(busca), dq = busca.replace(/\D/g, ""), pf = s.perfisRev[r.rev] || {};
-    return nrmBusca(r.rev).indexOf(q)>=0 || nrmBusca(r.bairro).indexOf(q)>=0 || nrmBusca(pf.enderecoCasa).indexOf(q)>=0 || nrmBusca(pf.enderecoTrabalho).indexOf(q)>=0 || (dq.length>=3 && String(r.fone||"").replace(/\D/g, "").indexOf(dq)>=0);
+    return nrmBusca(r.rev).indexOf(q)>=0 || nrmBusca(r.bairro).indexOf(q)>=0 || nrmBusca(r.cidade).indexOf(q)>=0 || nrmBusca(r.bairroR).indexOf(q)>=0 || nrmBusca(pf.enderecoCasa).indexOf(q)>=0 || nrmBusca(pf.enderecoTrabalho).indexOf(q)>=0 || (dq.length>=3 && String(r.fone||"").replace(/\D/g, "").indexOf(dq)>=0);
   }).sort(function(a,b){
     if(sortBy==="vendasMais") return vendMes(b)-vendMes(a);
     if(sortBy==="vendasMenos") return vendMes(a)-vendMes(b);
@@ -2098,17 +2108,45 @@ function AppRepresentante(p){
         e("button",{onClick:function(){setTela("inicio");}, "aria-label":"Voltar ao início", className:douradoArrow},
           e(Icon,{n:"chevron", s:15, className:"rotate-180"})),
         e("b",{className:douradoTitulo}, "Revendedoras"),
-        e("span",{className:"ml-auto whitespace-nowrap text-[13px] font-semibold tabular-nums text-amber-200"}, reais===null ? "Carregando…" : (busca && filtradas.length!==cart.length ? filtradas.length+" de "+cart.length : String(cart.length))+(cart.length===1 && !busca ? " revendedora" : " revendedoras"))),
+        e("span",{className:"ml-auto whitespace-nowrap text-[13px] font-semibold tabular-nums text-amber-200"}, reais===null ? "Carregando…" : ((busca || filtroAtivo) && filtradas.length!==cart.length ? filtradas.length+" de "+cart.length : String(cart.length))+(cart.length===1 && !busca && !filtroAtivo ? " revendedora" : " revendedoras"))),
       e("div",{className:"flex items-center gap-2"},
         e("input",{value:busca, onChange:function(ev){setBusca(ev.target.value);}, placeholder:"Buscar revendedora",
           className:"h-10 flex-1 rounded-xl bg-white px-3 text-sm text-[#111827] outline-none ring-1 ring-black/5 placeholder:text-[#9CA3AF]"}),
         e("button",{onClick:function(){setFiltrosAbertos(!filtrosAbertos);}, "aria-label":"Filtros",
-          className:"grid size-10 shrink-0 place-items-center rounded-xl "+(filtrosAbertos ? "bg-amber-200 text-[#1B1409]" : "bg-white/10 "+BR)},
+          className:"grid size-10 shrink-0 place-items-center rounded-xl "+(filtrosAbertos || filtroAtivo ? "bg-amber-200 text-[#1B1409]" : "bg-white/10 "+BR)},
           e(Icon,{n:"settings", s:16}))),
       filtrosAbertos && e("div",{className:"flex items-center gap-1.5"}, [
         {k:"data", lb:"Data"}, {k:"vendasMais", lb:"+ Vendas"}, {k:"vendasMenos", lb:"− Vendas"}].map(function(o){
         return e("button",{key:o.k, onClick:function(){setSortBy(o.k);},
-          className:"rounded-full px-2.5 py-1 text-[11px] font-semibold "+(sortBy===o.k ? "bg-amber-200 text-[#1B1409]" : "bg-white/8 "+BR)}, o.lb); }))),
+          className:"rounded-full px-2.5 py-1 text-[11px] font-semibold "+(sortBy===o.k ? "bg-amber-200 text-[#1B1409]" : "bg-white/8 "+BR)}, o.lb); })),
+      filtrosAbertos && (function(){
+        var muda = function(o){ setFiltroRev(Object.assign({}, filtroRev, o)); };
+        var hj = new Date(), iso = function(dt){ return isoDia(dt); };
+        var atalhos = [
+          {lb:"Hoje", de:iso(hj), ate:iso(hj)},
+          {lb:"Próximos 7 dias", de:iso(hj), ate:iso(new Date(hj.getFullYear(), hj.getMonth(), hj.getDate()+6))},
+          {lb:"Este mês", de:iso(new Date(hj.getFullYear(), hj.getMonth(), 1)), ate:iso(new Date(hj.getFullYear(), hj.getMonth()+1, 0))}];
+        var campo = "h-9 min-w-0 flex-1 rounded-xl bg-white px-2 text-[13px] text-[#111827] outline-none ring-1 ring-black/5";
+        return e("div",{className:"flex flex-col gap-2"},
+          e("p",{className:"text-[11px] font-semibold "+BR}, "Acerto previsto"),
+          e("div",{className:"flex flex-wrap items-center gap-1.5"}, atalhos.map(function(a){ var on = filtroRev.de===a.de && filtroRev.ate===a.ate;
+            return e("button",{key:a.lb, type:"button", onClick:function(){ muda(on ? {de:"", ate:""} : {de:a.de, ate:a.ate}); },
+              className:"rounded-full px-2.5 py-1 text-[11px] font-semibold "+(on ? "bg-amber-200 text-[#1B1409]" : "bg-white/8 "+BR)}, a.lb); })),
+          e("div",{className:"flex items-center gap-2"},
+            e("input",{type:"date", "aria-label":"Acerto previsto a partir de", value:filtroRev.de, onChange:function(ev){ muda({de:ev.target.value}); }, className:campo}),
+            e("span",{className:"text-[11px] "+BR}, "até"),
+            e("input",{type:"date", "aria-label":"Acerto previsto até", value:filtroRev.ate, onChange:function(ev){ muda({ate:ev.target.value}); }, className:campo})),
+          e("p",{className:"text-[11px] font-semibold "+BR}, "Região"),
+          e("div",{className:"flex items-center gap-2"},
+            e("select",{"aria-label":"Cidade", value:filtroRev.cidade, onChange:function(ev){ muda({cidade:ev.target.value, bairro:""}); }, className:campo},
+              e("option",{value:""}, "Todas as cidades"),
+              cidadesRev.map(function(c){ return e("option",{key:c.v, value:c.v}, c.v+" ("+c.n+")"); })),
+            e("select",{"aria-label":"Bairro", value:filtroRev.bairro, onChange:function(ev){ muda({bairro:ev.target.value}); }, className:campo},
+              e("option",{value:""}, "Todos os bairros"),
+              bairrosRev.map(function(c){ return e("option",{key:c.v, value:c.v}, c.v+" ("+c.n+")"); }))),
+          filtroAtivo && e("button",{type:"button", onClick:function(){ setFiltroRev({de:"", ate:"", cidade:"", bairro:""}); },
+            className:"self-start rounded-full bg-white/8 px-2.5 py-1 text-[11px] font-semibold "+BR}, "Limpar filtros"));
+      })()),
     tela==="rev" && sel && e("div",{className:"sticky -top-2 z-20 -mx-4 -mt-2 flex items-center gap-2 bg-[#0B0B0D] px-4 pb-3 pt-4"},
       e("button",{onClick:function(){setTela("revs");}, "aria-label":"Voltar pra Revendedoras", className:douradoArrow},
         e(Icon,{n:"chevron", s:15, className:"rotate-180"})),
