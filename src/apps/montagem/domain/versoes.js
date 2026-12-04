@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.408", data:"2026-12-04", titulo:"Listagem enviada pela representante sai de \"aguardando confirmação\"", itens:[
+  {tipo:"correção", area:"App da representante › Listagens", txt:"A listagem enviada ficava para sempre em \"Enviada · aguardando confirmação do sistema…\", mesmo já gravada no banco. A confirmação conferia todas as gravações da tela, e a de comissões era recusada pelo servidor. Agora confere só a listagem e os kits."},
+  {tipo:"correção", area:"Servidor › Comissões", txt:"A conta da representante não recebe mais recusa ao gravar comissões: o servidor aceita e ignora, como nos kits novos. O km do período e o aviso da gasolina dela continuam subindo pelo caminho próprio do app."}]},
  {v:"0.21.407", data:"2026-12-04", titulo:"Multas livres no admin da representante", itens:[
   {tipo:"novo", area:"Representantes › Calculadora de acertos", txt:"A representante adiciona, edita, retira e restaura (valor automático) as multas do próprio atendimento, a qualquer momento: antes, durante e depois do acerto. Vale para remarcação, atraso do acerto e multa sobre o valor pendente. A calculadora recalcula devido e comissão na hora."},
   {tipo:"novo", area:"Representantes › Consolidado", txt:"Acerto já finalizado é corrigido por ajuste financeiro rastreável dentro do registro: guarda quem, quando, valor anterior, novo valor e justificativa. Pagamentos confirmados, recebimentos e histórico original não mudam; se o pago passar do novo devido, a diferença fica como crédito, sem estorno automático. O Consolidado mostra a linha Ajuste de multa."},

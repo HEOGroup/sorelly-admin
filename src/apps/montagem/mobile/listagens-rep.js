@@ -16,7 +16,7 @@ import { codigoRetirada } from "@/apps/montagem/components/dialogos";
 import { MONO } from "@/apps/montagem/ui/input";
 import { isoDia } from "@/apps/montagem/lib/format";
 import { modalidadeDe } from "@/apps/montagem/domain/consignado";
-import { tudoNoBanco } from "@/apps/montagem/lib/sync-modulos";
+import { pendentesNoBanco } from "@/apps/montagem/lib/sync-modulos";
 import { e, useEffect, useState } from "@/shared/react";
 
 var CARD = "rounded-md border border-[#BFA064] bg-white";
@@ -92,12 +92,15 @@ function statusListagem(s, l){
 }
 var ETAPAS_LISTAGEM = ["Enviada", "Recebida", "Em montagem", "Em bipagem", "Disponível para retirada"];
 
-// confirmação REAL: só vira "Recebida" quando o banco do Admin já tem a listagem e os kits (tudoNoBanco)
+// confirmação REAL: só vira "Recebida" quando o banco do Admin já tem a listagem e os kits.
+// 04/12/2026 (representante: "Enviada · aguardando confirmação do sistema…" que nunca saía): conferia TODOS os módulos (tudoNoBanco) e qualquer outra gravação
+// pendente (ex.: comissões, recusada pelo servidor) segurava a listagem para sempre. Agora confere só onde a listagem e os kits ficam (rpo no app; lst no admin).
+var MODS_LISTAGEM = ["rpo", "lst"];
 function ConfirmaEnvio(p){
   var l = p.l, st = useState(0), tick = st[1];
   useEffect(function(){
     if(l.recebidaEm) return undefined;
-    var iv = setInterval(function(){ if(tudoNoBanco()){ p.d({type:"LISTAGEM_RECEBIDA", lid:l.id}); } tick(function(n){ return n+1; }); }, 1500);
+    var iv = setInterval(function(){ if(!pendentesNoBanco(MODS_LISTAGEM).length){ p.d({type:"LISTAGEM_RECEBIDA", lid:l.id}); } tick(function(n){ return n+1; }); }, 1500);   // performance-ok: só confere o estado local da tela (sem chamada ao servidor) e para quando a listagem é confirmada
     return function(){ clearInterval(iv); };
   }, [l.id, l.recebidaEm]);
   var atual = statusListagem(p.s, l), idx = ETAPAS_LISTAGEM.indexOf(atual);
