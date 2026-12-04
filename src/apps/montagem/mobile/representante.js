@@ -128,14 +128,18 @@ function carteiraRep(s, rep, reais){
   var perfis = s.perfisRev||{};
   var lids = s.listagens.filter(function(x){return x.rep===rep;}).map(function(x){return x.id;});
   var appDe = {}; (reais||[]).forEach(function(it){ if(it.vendaApp>0) appDe[semAcento(it.nome)] = it.vendaApp; });   // venda lançada no app da revendedora desde o último acerto
+  // 04/12/2026 (Edlaine: "Eduarda Camille" e "Eduarda Camille Fressato" repetidas): o kit guarda o nome curto e a carteira o nome completo da DevMaster. Agora também casa pelo CÓDIGO.
+  var cod6 = function(c){ var t = String(c||"").replace(/\D/g, ""); return t ? t.padStart(6,"0") : ""; };
+  var realCod = {}; (reais||[]).forEach(function(it){ var c = cod6(it.cod); if(c) realCod[c] = it; });
   // DATA DO CARTÃO (01/12/2026, Marcus: "a maioria com data de hoje"): todo kit de QUALQUER listagem aberta dela (há listagens abertas desde 07/11) saía com a data de hoje e "Acerto hoje".
   // Agora: listagem de HOJE = hoje; nas outras vale a data do acerto do APP (a mesma do app da representante; o servidor manda em prevDevol, sem ela a da DevMaster) e, sem nenhuma, o dia da listagem.
   // "hoje:true" continua = kit em listagem (abre o acerto).
   var hojeISO = isoDia(new Date()), diaL = {}; s.listagens.forEach(function(x){ if(x.rep===rep) diaL[x.id] = String(x.data||"").slice(0,10); });
-  var prevDe = {}; (reais||[]).forEach(function(it){ var pv = String(it.prevDevol||"").slice(0,10); if(pv){ prevDe["c"+it.cod] = pv; prevDe["n"+semAcento(it.nome)] = pv; } });
+  var prevDe = {}; (reais||[]).forEach(function(it){ var pv = String(it.prevDevol||"").slice(0,10); if(pv){ prevDe["c"+it.cod] = pv; if(cod6(it.cod)) prevDe["c"+cod6(it.cod)] = pv; prevDe["n"+semAcento(it.nome)] = pv; } });
   var hojeK = s.kits.filter(function(k){return lids.indexOf(k.lid)>=0;}).map(function(k){
-    var dL = diaL[k.lid] || hojeISO, rel = dL===hojeISO ? "hoje" : dL>hojeISO ? "futuro" : "passado", pv = prevDe["c"+(k.codRev||"")] || prevDe["n"+semAcento(k.rev)];
-    return {vendaApp:appDe[semAcento(k.rev)]||0, cod:k.codRev||"", id:k.id, rev:k.rev, fone:k.fone||"", bairro:k.endereco||k.bairro, vendas:k.vendas||[], cond:k.valor, hora:rel==="passado" ? null : k.horaAtend, hoje:true, diaRel:rel,
+    var dL = diaL[k.lid] || hojeISO, rel = dL===hojeISO ? "hoje" : dL>hojeISO ? "futuro" : "passado", pv = prevDe["c"+(k.codRev||"")] || (cod6(k.codRev) && prevDe["c"+cod6(k.codRev)]) || prevDe["n"+semAcento(k.rev)];
+    var rc = realCod[cod6(k.codRev)];   // a mesma revendedora na carteira real (pelo código): dela vêm a venda do app e o telefone quando o kit não tem
+    return {vendaApp:(rc && rc.vendaApp) || appDe[semAcento(k.rev)] || 0, cod:k.codRev||"", id:k.id, rev:k.rev, fone:k.fone || (rc && rc.celular) || "", bairro:(k.endereco || (k.bairro && k.bairro!=="—" ? k.bairro : "")) || (rc && rc.cidade) || k.bairro, vendas:k.vendas||[], cond:k.valor, hora:rel==="passado" ? null : k.horaAtend, hoje:true, diaRel:rel,
       data:rel!=="hoje" && pv ? dmISO(pv) : dmISO(dL), prev:pv ? dmISO(pv) : "", agenda:dmISO(dL), nova:(k.tipoKit||"").indexOf("kit_novo")===0, tipoKit:k.tipoKit, status:k.status, lid:k.lid}; });   // prev = acerto previsto (app/DevMaster), agenda = dia da listagem (01/12/2026, Marcus: cartão Vendido · Acerto · Acerto previsto · Data agendada)
   // 03/12/2026 (Mayara: "fiz o acerto final e saíram"): kit de listagem JÁ PASSADA cuja revendedora não tem mais condicional aberta na DevMaster (não está na carteira real) sai da lista.
   // Só vale com a carteira carregada (sem ela, nada some); kit novo e listagem de hoje ou futura ficam sempre.
@@ -155,8 +159,8 @@ function carteiraRep(s, rep, reais){
   var peds = (s.p45 && s.p45.pedidos) || [];
   var comPedido = function(c){ if(c.hoje) return c; var pd = peds.filter(function(x){ return (x.status==="registrada" || x.status==="aprovada") && x.nome.toLowerCase()===c.rev.toLowerCase(); }).slice(-1)[0]; return pd ? Object.assign({}, c, {data:dmISO(pd.novaData), prev:dmISO(pd.novaData)}) : c; };
   // carteira REAL: todas as revendedoras da representante (DevMaster), menos as que já estão na listagem de hoje
-  var jaHoje = {}; hojeK.forEach(function(k){ jaHoje[semAcento(k.rev)] = 1; });
-  var reaisC = (reais||[]).filter(function(it){ return !jaHoje[semAcento(it.nome)]; }).map(function(it){
+  var jaHoje = {}; hojeK.forEach(function(k){ jaHoje["n"+semAcento(k.rev)] = 1; var c = cod6(k.cod); if(c) jaHoje["c"+c] = 1; });
+  var reaisC = (reais||[]).filter(function(it){ return !jaHoje["n"+semAcento(it.nome)] && !jaHoje["c"+cod6(it.cod)]; }).map(function(it){
     var vs = (it.vendas||[]).map(function(v){ return v.v; }), md = vs.length ? vs.reduce(function(t,x){ return t+x; }, 0)/vs.length : 0;
     // 26/11/2026 (Marcus: Ana Claudia da Lysie mostrava no mês atual a venda do mês anterior): "vendas" são as 3 últimas vendas, não os 3 meses. Os botões atual/anterior/retrasado usam o mês de calendário (vm); sem vm, fica como antes.
     if(it.vm){ var hj = new Date(); vs = [0,1,2].map(function(i){ var dd = new Date(hj.getFullYear(), hj.getMonth()-i, 1); return it.vm[dd.getFullYear()+"-"+String(dd.getMonth()+1).padStart(2,"0")] || 0; }); }

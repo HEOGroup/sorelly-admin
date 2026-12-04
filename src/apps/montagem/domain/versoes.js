@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.401", data:"2026-12-04", titulo:"Revendedora repetida na lista da representante", itens:[
+  {tipo:"correção", area:"App da representante › Revendedoras", txt:"A revendedora aparecia duas vezes quando o kit da listagem tinha o nome curto e a DevMaster o nome completo (ex.: \"Eduarda Camille\" e \"Eduarda Camille Fressato\"). Agora a lista também reconhece a revendedora pelo código e mostra um cartão só, com o telefone, a cidade e a venda do app dela."},
+ ]},
  {v:"0.21.400", data:"2026-12-04", titulo:"Admin da montadora: tela cheia, listagens até 3 dias, cronômetro e acabamento", itens:[
   {tipo:"melhoria", area:"Representantes › Kits › Listagens › Ver como montadora", txt:"A tela da montadora ocupa a largura toda do celular, sem faixas laterais e sem rebote ao puxar a tela. A tela inicial mostra só as listagens de hoje até 3 dias à frente (data do Brasil); quem tem montagem em andamento mantém o acesso. Kit sem horário não mostra mais o traço."},
   {tipo:"melhoria", area:"Representantes › Kits › Listagens › Ver como montadora", txt:"Montar kit: símbolo Sorelly no topo, cronômetro Montagem em andamento em HH:MM:SS (calculado do início gravado no kit, continua ao recarregar), botão Concluir separação ao lado do contador Peças colocadas, observações da revendedora dentro da categoria certa e fonte Plus Jakarta Sans com números em dourado escuro e prioridades com marcador dourado."}]},
