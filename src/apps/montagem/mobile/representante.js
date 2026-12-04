@@ -97,6 +97,12 @@ var CARTEIRA_DEMO = {};   // 01/11/2026 (Marcus): carteira fictícia saiu; a car
 var nomeBonito = function(x){ return String(x||"").toLowerCase().replace(/(^|[ -])([a-zà-ú])/g, function(m, p, b){ return p+b.toUpperCase(); }); };
 var LISTA_REVS = {};   // uma lista por representante
 var semAcento = function(x){ return String(x||"").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/s+/g, " ").trim(); };
+// DONO DO ACERTO (04/12/2026, Francieli: o acerto do Jaderson abriu com as 87 peças bipadas da Aline). O formulário do acerto ficava na memória ao trocar de revendedora
+// e o rascunho da nova era gravado com os dados da anterior. Agora o formulário tem dono (código da revendedora, ou o nome quando não há código).
+function donoRev(x){ if(!x) return null; var c = String(x.cod || x.codRev || "").replace(/\D/g, ""); return {c:c ? c.padStart(6,"0") : "", n:semAcento(x.rev)}; }
+function mesmoDono(a, b){ if(!a || !b) return true; if(a.c && b.c) return a.c===b.c; return a.n===b.n; }
+// formulário antigo (sem dono gravado) cujas condicionais marcadas não são de nenhuma condicional aberta desta revendedora
+function condsDeOutra(form, lista){ var marc = (form && form.condicionaisSelecionadas) || [], nums = (lista||[]).map(function(c){ return String(c.numero); }); return marc.length>0 && nums.length>0 && !marc.some(function(n){ return nums.indexOf(String(n))>=0; }); }
 // FICHA DA REVENDEDORA PELO CÓDIGO (03/12/2026, Marcus: Kits novos ligado à página da revendedora). A ficha (perfisRev) é guardada pelo NOME, e o nome do kit
 // pode ser outro ("Ana Carolina" no kit, "Ana Carolina de Souza Borba Bicalhos" na ficha): a página mostrava "Pendente". Agora a ficha do mesmo código da
 // DevMaster completa o que falta; o que está gravado pelo nome continua valendo mais. Índice por código guardado por objeto (não refaz a cada desenho).
@@ -343,6 +349,7 @@ function AppRepresentante(p){
   var rascRef = useRef(undefined), pularSalvar = useRef(false), rsS = useState(0), rascTick = rsS[0], setRascTick = rsS[1];
   // CÓPIA POR KIT (Lucas, 26/11/2026: "não fique zerando até elas realmente finalizarem"): cada acerto em andamento fica guardado no SERVIDOR (rascunho por kit) até o acerto ser FINALIZADO;
   // sair da tela, recarregar, versão nova ou erro não apagam. Ao abrir o acerto do kit de novo, volta tudo (peças bipadas, brindes, venda, pagamentos).
+  var formDono = useRef(null);   // de quem é o acerto que está na memória (donoRev)
   var maisCompleto = function(a, b){ if(!a) return b || null; if(!b) return a; return pontosAcerto(b.acertoForm)>pontosAcerto(a.acertoForm) ? b : a; };
   if(rascRef.current===undefined){ rascRef.current = null; try{ var rr = JSON.parse(localStorage.getItem(CHAVE_RASCUNHO)||"null"); if(rr && rr.rep===l.rep && Date.now()-(rr.em||0) < 12*3600*1000 && TELAS_RASCUNHO.indexOf(rr.tela)>=0) rascRef.current = rr; }catch(x){} }
   useEffect(function(){   // devolve a representante ao ponto onde estava assim que a lista de revendedoras carregar
@@ -354,18 +361,25 @@ function AppRepresentante(p){
     var kitR = alvo.hoje ? s.kits.find(function(k){ return k.id===alvo.id; }) : null, jaR = (s.acertosConsignado||[]).some(function(x){ return x.kitId===alvo.id && x.tipo==="acerto"; });
     if(alvo.hoje && !kitR && !jaR && r.tela!=="rev" && Date.now()-(r.esperaDesde || (r.esperaDesde = Date.now())) < 20000){ rascRef.current = r; setTimeout(function(){ setRascTick(function(n){ return n+1; }); }, 1500); return; }   // kit ainda carregando: espera (26/11/2026: o acerto da Crislaine foi zerado aqui)
     var telaR = r.tela!=="rev" && (!kitR || jaR) ? "rev" : (r.tela==="assinaracerto" ? "calcacerto" : r.tela);   // a tela de assinatura do acerto não existe mais (30/11/2026)
+    var outraR = r.dono && !mesmoDono(r.dono, donoRev(alvo)); if(outraR) jaR = true;   // rascunho gravado com o formulário de outra revendedora: abre limpo
+    formDono.current = donoRev(alvo);
     setSel(alvo.id); setAcertoForm(Object.assign({}, FORM_ACERTO_VAZIO, jaR ? {} : (r.acertoForm||{}), jaR || !(r.acertoForm||{}).pagamentos ? {} : {pagamentos:pagamentosDoProprioAtendimento(s.acertosConsignado, alvo.id, r.acertoForm.pagamentos), condicionaisSelecionadas:condicionaisDoProprioAtendimento(s.acertosConsignado, alvo.id, r.acertoForm.condicionaisSelecionadas)}));   // o acerto em andamento nunca é jogado fora (antes zerava ao voltar na ficha) setBrindeIn(r.brindeIn || BRINDE_IN_VAZIO); setConfVolta(r.confVolta || "calcacerto"); setTela(telaR);
   }, [cart.length, reais, rascTick]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(function(){   // guarda o rascunho a cada mudança dentro do atendimento
     if(rascRef.current) return;   // ainda restaurando: não sobrescreve
     if(pularSalvar.current){ pularSalvar.current = false; return; }
+    var dnS = donoRev(sel); if(sel && formDono.current && !mesmoDono(formDono.current, dnS)) return;   // o formulário na memória ainda é de outra revendedora: não grava no rascunho desta
     try{
-      if(TELAS_RASCUNHO.indexOf(tela)>=0 && sel) enviarRasc({rep:l.rep, selId:sel.id, rev:sel.rev, tela:tela, confVolta:confVolta, acertoForm:acertoForm, brindeIn:brindeIn, em:Date.now()});   // vai para o banco (servidor)
+      if(TELAS_RASCUNHO.indexOf(tela)>=0 && sel) enviarRasc({rep:l.rep, selId:sel.id, rev:sel.rev, dono:dnS, tela:tela, confVolta:confVolta, acertoForm:acertoForm, brindeIn:brindeIn, em:Date.now()});   // vai para o banco (servidor)
       else if(TELAS_SAIDA.indexOf(tela)>=0) encerrarRasc();
       if(TELAS_RASCUNHO.indexOf(tela)>=0 && sel){ try{ localStorage.setItem(CHAVE_RASCUNHO, JSON.stringify({rep:l.rep, selId:sel.id, rev:sel.rev, tela:tela, confVolta:confVolta, acertoForm:acertoForm, brindeIn:brindeIn, em:Date.now()})); }catch(x){ localStorage.removeItem(CHAVE_RASCUNHO); } }
       else if(TELAS_SAIDA.indexOf(tela)>=0) localStorage.removeItem(CHAVE_RASCUNHO);
     }catch(x){}
   }, [tela, acertoForm, brindeIn, confVolta, selId]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // trocou de revendedora: o acerto da anterior (ainda guardado no rascunho DELA) sai da memória; vem depois do efeito de guardar para ele não gravar o formulário antigo na nova
+  useEffect(function(){ if(!sel) return; var dn = donoRev(sel);
+    if(formDono.current && !mesmoDono(formDono.current, dn)){ setAcertoForm(Object.assign({}, FORM_ACERTO_VAZIO)); setBrindeIn(BRINDE_IN_VAZIO); }
+    formDono.current = dn; }, [selId]);   // eslint-disable-line react-hooks/exhaustive-deps
   // RASCUNHO NO SERVIDOR (26/11/2026, Marcus: a bateria da Jessica acabou antes de salvar o acerto): o mesmo rascunho vai para o admin (rota /api/representante/rascunho) 1 s depois de cada mudança.
   // Sem sinal: fica pendente e sai sozinho a cada 15 s e quando a internet volta. Ao abrir o app, vale o rascunho mais novo entre o do aparelho e o do servidor (outro celular continua de onde parou).
   var envRasc = useRef({t:null, pend:null, enviado:false});
@@ -645,6 +659,10 @@ function AppRepresentante(p){
     setRegEscolha(null); setBrindeIn(BRINDE_IN_VAZIO); setLancAberto(false); setNegociarAberto(false); setBlocoAberto(0); setTela("calcacerto"); setPendAbrir(null);
   }, [pendAbrir, selId, condicionaisRev.length]);
   useEffect(function(){ garAplicRef.current = chaveGar; if(credGarantia>0 && acertoForm.garantia!==credGarantia) setAcertoForm(function(f0){ return Object.assign({}, f0, {garantia:credGarantia}); }); }, [credGarantia, selId, tela]);   // o crédito lançado pela Garantia vale sempre (a representante não digita) // eslint-disable-line react-hooks/exhaustive-deps
+  // 04/12/2026: acerto que já estava contaminado antes da correção (rascunho sem dono): as condicionais marcadas não são de nenhuma condicional aberta desta revendedora → limpa e avisa
+  useEffect(function(){ if(!sel || !kitSel || jaAcertado || !condicionaisRev.length || !condsDeOutra(acertoForm, condicionaisRev)) return;
+    setAcertoForm(Object.assign({}, FORM_ACERTO_VAZIO)); setBrindeIn(BRINDE_IN_VAZIO);
+    d({type:"AVISO", txt:"O acerto aberto tinha peças de outra revendedora e foi limpo. Faça o acerto de "+sel.rev+" do começo.", tom:"alerta"}); }, [selId, condicionaisRev.map(function(c){ return c.numero; }).join(",")]);   // eslint-disable-line react-hooks/exhaustive-deps
   var autoSelRef = useRef({});   // 30/11/2026 (Marcus): todas as condicionais elegíveis já nascem selecionadas; roda uma vez por acerto e nunca desfaz escolha da representante
   useEffect(function(){ if(!kitSel || jaAcertado || !condicionaisRev.length || autoSelRef.current[kitSel.id]) return; autoSelRef.current[kitSel.id] = true;
     var prox = condProximoCiclo(condicionaisRev);   // 04/12/2026: a condicional do kit novo (já emitida, devolução no próximo ciclo) NÃO nasce marcada
@@ -1803,7 +1821,8 @@ function AppRepresentante(p){
     // Andrielle Taborda vem com o exemplo que o Marcus pediu já preenchido (condicionais + venda + 1 remarcação), pra testar o resto.
     var demoAndrielle = sel.rev==="Andrielle Taborda", demoMarcia = sel.rev==="Márcia Camargo";   // Márcia: acerto normal de R$ 12.268,00, sem kit novo
     var pgsPedidos = pagamentosDoPedido(s.lancFin, kitSel.id, s);   // pagamentos que ela já lançou e pediu conta antes de sair da tela
-    if(apiAtiva()){ var kidB = kitSel.id; chamar("GET", "/representante/rascunho?rep="+encodeURIComponent(l.rep)+"&kitId="+encodeURIComponent(kidB)).then(function(j){ var x = j && j.rascunho; if(!x) return; var c = maisCompleto(x.dados, x.melhor); if(!c || pontosAcerto(c.acertoForm)<=0) return;
+    if(apiAtiva()){ var kidB = kitSel.id; chamar("GET", "/representante/rascunho?rep="+encodeURIComponent(l.rep)+"&kitId="+encodeURIComponent(kidB)).then(function(j){ var x = j && j.rascunho; if(!x) return; var dnB = donoRev(sel), deOutra = function(z){ return !!z && ((z.dono && !mesmoDono(z.dono, dnB)) || (!z.dono && condsDeOutra(z.acertoForm, condicionaisRev))); };   // 04/12/2026: rascunho com o acerto de outra revendedora não volta
+      var c = maisCompleto(deOutra(x.dados) ? null : x.dados, deOutra(x.melhor) ? null : x.melhor); if(!c || pontosAcerto(c.acertoForm)<=0) return;
       setAcertoForm(function(f0){ if(pontosAcerto(f0)>=pontosAcerto(c.acertoForm)) return f0; var f = Object.assign({}, FORM_ACERTO_VAZIO, c.acertoForm||{}); var ps = pagamentosDoProprioAtendimento(s.acertosConsignado, kidB, f.pagamentos||[]); f.condicionaisSelecionadas = condicionaisDoProprioAtendimento(s.acertosConsignado, kidB, f.condicionaisSelecionadas||[]); (f0.pagamentos||[]).forEach(function(z){ if(!ps.some(function(y){ return y.pid===z.pid; })) ps = ps.concat([z]); }); f.pagamentos = ps; d({type:"AVISO", txt:"Acerto recuperado do servidor: continua de onde parou.", tom:"ok"}); return f; }); }).catch(function(){}); }
     setAcertoForm(Object.assign({}, FORM_ACERTO_VAZIO, demoAndrielle ? {vendaBruta:3000, condicionaisSelecionadas:["091719","092240"]} : demoMarcia ? {vendaBruta:12268, condicionaisSelecionadas:["093801","093802"]} : {}, {vendasAnteriores:vendasAntSistema()}, pgsPedidos.length ? {pagamentos:pgsPedidos} : {}));
     if(demoAndrielle && !(kitSel.remarcacoesLista||[]).length) d({type:"KIT_REMARCAR", id:kitSel.id, isenta:false, motivo:""});
@@ -2216,4 +2235,4 @@ function AppRepresentante(p){
         })));
 }
 
-export { MESES_ABR, mesesApp, PCT_REVENDEDORA, CARTEIRA_DEMO, carteiraRep, condProximoCiclo, AppRepresentante };
+export { MESES_ABR, mesesApp, PCT_REVENDEDORA, CARTEIRA_DEMO, carteiraRep, condProximoCiclo, donoRev, mesmoDono, condsDeOutra, AppRepresentante };
