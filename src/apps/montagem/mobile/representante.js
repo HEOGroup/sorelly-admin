@@ -67,7 +67,17 @@ import React from "react";
 function pontosAcerto(f){ f = f || {}; var lidos = (f.devolucaoBip && f.devolucaoBip.lidos) || {}, n = 0; Object.keys(lidos).forEach(function(k){ var q = Number(lidos[k]); n += q>0 ? q : 1; });
   return n*3 + (f.brindes||[]).length*5 + (Number(f.vendaBruta)>0 ? 20 : 0) + ((f.pagamentos||[]).length+(f.pagExcluidos||[]).length)*4 + (f.trocas||[]).length*4 + (f.pecasProxCodigos||[]).length*2 + (f.condicionaisSelecionadas||[]).length + (Number(f.pecasVendidas)>0 ? 5 : 0); }
 // Moeda com centavos (,00) sempre visíveis: usada só no app da representante — o BK() global (lib/format) fica arredondado pras outras telas do admin.
-function BK(n){ return "R$ " + Number(n||0).toLocaleString("pt-BR",{minimumFractionDigits:2, maximumFractionDigits:2}); }
+// 04/12/2026 (Thalita, Rhayane): o kit novo pode ser emitido na DevMaster ANTES do acerto (condicional 098692 de 03/12, devolução 03/01) e entrava marcado como se voltasse,
+// enquanto a do kit atual ficava fora. Condicional com devolução a mais de 15 dias, quando há outra que vence antes disso, é do próximo ciclo: não nasce marcada.
+// Acerto antecipado (todas vencem depois de 15 dias) continua com todas marcadas. A representante pode marcar à mão.
+function condProximoCiclo(lista){
+  var lim = new Date(); lim.setDate(lim.getDate()+15); var limISO = lim.getFullYear()+"-"+String(lim.getMonth()+1).padStart(2,"0")+"-"+String(lim.getDate()).padStart(2,"0");
+  var pv = function(c){ return String((c && c.previsao) || "").slice(0,10); };
+  var temAtual = (lista||[]).some(function(c){ var p = pv(c); return !p || p<=limISO; }), r = {};
+  if(temAtual) (lista||[]).forEach(function(c){ var p = pv(c); if(p && p>limISO) r[c.numero] = true; });
+  return r;
+}
+function BK(n){ return"R$ " + Number(n||0).toLocaleString("pt-BR",{minimumFractionDigits:2, maximumFractionDigits:2}); }
 var MESES_CHEIOS = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
 var MESES_ABR = ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
 function mesesApp(){ var h = new Date(), r = []; for(var i=0;i<3;i++){ r.push(MESES_ABR[new Date(h.getFullYear(), h.getMonth()-i, 1).getMonth()]); } return r; } // [atual, anterior, retrasado] = índices de k.vendas
@@ -434,7 +444,7 @@ function AppRepresentante(p){
     condCarregada.current[kitSel.id] = true; var nomeRev = sel.rev;
     chamar("GET", "/representante/condicionais?resumo=1&produto="+KIT_APOIO.codigo+"&cod="+encodeURIComponent(codDm)).then(function(r){
       var abertas = (r.condicionais||[]).slice();   // todas as abertas (kit e reposição; expositor e encomenda a rota já tira). O kit novo só é emitido na DevMaster depois do acerto.
-      var reais = abertas.map(function(c){ return {numero:c.numero, pecas:c.pecas, valor:c.valor, previsao:c.previsao, apoioQtd:c.produtoQtd||0, devmaster:true}; });
+      var reais = abertas.map(function(c){ return {numero:c.numero, pecas:c.pecas, valor:c.valor, previsao:c.previsao, emissao:c.emissao||"", apoioQtd:c.produtoQtd||0, devmaster:true}; });
       var manuais = ((s.perfisRev[nomeRev]||{}).condicionaisAbertas||[]).filter(function(c){ return c.manual && !reais.some(function(x){ return x.numero===c.numero; }); });
       d({type:"REV_COND_DEFINIR", rev:nomeRev, lista:reais.concat(manuais)});
     }).catch(function(){ condCarregada.current[kitSel.id] = false; });
@@ -637,7 +647,8 @@ function AppRepresentante(p){
   useEffect(function(){ garAplicRef.current = chaveGar; if(credGarantia>0 && acertoForm.garantia!==credGarantia) setAcertoForm(function(f0){ return Object.assign({}, f0, {garantia:credGarantia}); }); }, [credGarantia, selId, tela]);   // o crédito lançado pela Garantia vale sempre (a representante não digita) // eslint-disable-line react-hooks/exhaustive-deps
   var autoSelRef = useRef({});   // 30/11/2026 (Marcus): todas as condicionais elegíveis já nascem selecionadas; roda uma vez por acerto e nunca desfaz escolha da representante
   useEffect(function(){ if(!kitSel || jaAcertado || !condicionaisRev.length || autoSelRef.current[kitSel.id]) return; autoSelRef.current[kitSel.id] = true;
-    setAcertoForm(function(f){ return (f.condicionaisSelecionadas||[]).length || (f.devolucaoBip && Object.keys(f.devolucaoBip.lidos||{}).length) ? f : Object.assign({}, f, {condicionaisSelecionadas:condicionaisRev.map(function(c){ return c.numero; })}); }); }, [kitSel && kitSel.id, condicionaisRev.length]);   // eslint-disable-line react-hooks/exhaustive-deps
+    var prox = condProximoCiclo(condicionaisRev);   // 04/12/2026: a condicional do kit novo (já emitida, devolução no próximo ciclo) NÃO nasce marcada
+    setAcertoForm(function(f){ return (f.condicionaisSelecionadas||[]).length || (f.devolucaoBip && Object.keys(f.devolucaoBip.lidos||{}).length) ? f : Object.assign({}, f, {condicionaisSelecionadas:condicionaisRev.filter(function(c){ return !prox[c.numero]; }).map(function(c){ return c.numero; })}); }); }, [kitSel && kitSel.id, condicionaisRev.length]);   // eslint-disable-line react-hooks/exhaustive-deps
   var toggleCondicional = function(numero){ var o = acertoForm.condicionaisSelecionadas.slice(), i = o.indexOf(numero);
     if(i>=0) o.splice(i,1); else o.push(numero); setAcertoForm(Object.assign({}, acertoForm, {condicionaisSelecionadas:o})); };
   var expositoresRev = sel ? ((s.perfisRev[sel.rev]||{}).expositores || []) : [];
@@ -1058,11 +1069,12 @@ function AppRepresentante(p){
           return e("button",{key:o[0], type:"button", onClick:function(){ trocarModalidade(o[0]); }, "aria-pressed":ativo, title:"Troca de modalidade: avisar com no mínimo 10 dias", className:"h-6 rounded-md px-2 text-[11px] font-semibold ring-1 "+(ativo ? (o[0]==="prata" ? "bg-[#334155] ring-[#334155] " : "bg-[#C9A13B] ring-[#C9A13B] ")+BR : "bg-white text-[#8A6A12] ring-[#C9A13B]/60")}, o[1]); }))),
         condicionaisRev.length===0
           ? e("p",{className:"border-t border-[#C9A13B]/40 px-2.5 py-1.5 text-[13px]"},"Nenhuma condicional em aberto cadastrada para essa revendedora.")
-          : condicionaisRev.map(function(c){ var on = acertoForm.condicionaisSelecionadas.indexOf(c.numero)>=0;
+          : condicionaisRev.map(function(c){ var on = acertoForm.condicionaisSelecionadas.indexOf(c.numero)>=0, proxC = condProximoCiclo(condicionaisRev)[c.numero], pv = String(c.previsao||"").slice(0,10).split("-");
               return e("label",{key:c.numero, className:"flex min-h-8 cursor-pointer items-center gap-2 border-t border-[#C9A13B]/40 px-2.5 text-[13px]"},
                 e("input",{type:"checkbox", className:"sr-only", checked:on, onChange:function(){ toggleCondicional(c.numero); }}),
                 e("span",{className:"relative h-4 w-7 shrink-0 rounded-full transition-colors "+(on ? "bg-[#C9A13B]" : "bg-[#D9CFB3]")}, e("span",{className:"absolute top-0.5 size-3 rounded-full bg-white transition-all "+(on ? "left-[14px]" : "left-0.5")})),
-                e("span",{className:"min-w-0 flex-1"}, "Condicional "+c.numero),
+                e("span",{className:"min-w-0 flex-1 leading-tight"}, "Condicional "+c.numero,   // 04/12/2026 (Thalita): só número e peças não diziam qual era o kit novo (190 × 192 peças); agora mostra a devolução e marca o kit novo
+                  pv.length===3 && e("span",{className:"block text-[11px] "+(proxC ? "font-semibold text-[#B45309]" : "text-[#6B7280]")}, (proxC ? "Kit novo · " : "")+"devolução "+pv[2]+"/"+pv[1]+(proxC ? " · não volta neste acerto" : ""))),
                 e("span",{className:MONO+" shrink-0 whitespace-nowrap text-right"}, c.pecas+" peças")); }),
         e("div",{className:"flex min-h-8 items-center justify-between gap-2 border-t border-[#C9A13B]/60 bg-[#F8F3E8] px-2.5 text-[13px] font-semibold"}, e("span",null,"Total selecionado"), e("span",{className:MONO}, pecasCondSelecionadas+" peças"))),
         // Conferência da bipagem (30/11/2026, Marcus): Total, Devolvidas e Não devolvidas. "Vendidas" só aparece depois, em Vendas e pagamentos.
@@ -2204,4 +2216,4 @@ function AppRepresentante(p){
         })));
 }
 
-export { MESES_ABR, mesesApp, PCT_REVENDEDORA, CARTEIRA_DEMO, carteiraRep, AppRepresentante };
+export { MESES_ABR, mesesApp, PCT_REVENDEDORA, CARTEIRA_DEMO, carteiraRep, condProximoCiclo, AppRepresentante };

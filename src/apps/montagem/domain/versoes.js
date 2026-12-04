@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.404", data:"2026-12-04", titulo:"Acerto: condicional do kit novo não entra marcada", itens:[
+  {tipo:"correção", area:"App da representante › Acerto › Condicionais e bipagem", txt:"Quando o kit novo já tinha sido emitido na DevMaster antes do acerto, a condicional dele entrava marcada como se voltasse, e as peças da condicional antiga davam \"Peça fora destas condicionais\" na bipagem (Thalita, revendedora Rhayane). Agora a condicional com devolução a mais de 15 dias, quando há outra vencendo antes, aparece como \"Kit novo · não volta neste acerto\" e não nasce marcada. Cada condicional mostra a data de devolução. Acerto antecipado continua com todas marcadas."},
+ ]},
  {v:"0.21.403", data:"2026-12-04", titulo:"Aviso claro quando a listagem do dia está cheia", itens:[
   {tipo:"melhoria", area:"App da representante › Revendedora e Listagens", txt:"Com a listagem do dia em 15/15, o aviso dizia \"escolha outra listagem\", mas a representante só tem uma por dia (a Dayanne não conseguia iniciar o acerto de uma revendedora fora da listagem). Agora diz o que fazer: tirar da listagem quem não será atendida nesse dia ou agendar para outro dia. O limite de 15 continua o mesmo; o aviso da Diretoria e da Montagem não mudou."},
  ]},
