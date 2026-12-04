@@ -21,6 +21,7 @@ function ConfDevolucao(p){
   var cf = useState(function(){ return Object.assign({}, p.inicial || {}, {confirmou:true}); }), conf = cf[0], setConf = cf[1];   // sem etapa de confirmar condicionais: já nasce confirmada
   var cd = useState(""), codigo = cd[0], setCodigo = cd[1];
   var cfm = useState(false), confirma = cfm[0], setConfirma = cfm[1], jaFim = React.useRef(false);   // confirmação de Concluir bipagem e trava de conclusão dupla
+  var rz = useState(false), reinicia = rz[0], setReinicia = rz[1];   // confirmação de Reiniciar bipagem
   var nt = useState(0), tentativa = nt[0], setTentativa = nt[1];
   var fl = useState("todas"), fil = fl[0], setFil = fl[1];   // filtro: todas | vendidas (Não devolvidas) | devolvidas
   var fc = useState({}), fechados = fc[0], setFechados = fc[1];   // categorias recolhidas
@@ -150,7 +151,15 @@ function ConfDevolucao(p){
         e("div",{className:"grid grid-cols-2 gap-[6px]"},
           e("button",{type:"button", onClick:function(){ setConfirma(false); setFil("todas"); }, className:"h-10 rounded-lg border border-[#C9A13B] bg-white text-[13px] font-semibold"}, "Voltar à bipagem"),
           e("button",{type:"button", onClick:concluir, className:"h-10 rounded-lg bg-[#C9A13B] text-[13px] font-semibold text-[#1F1B0E]"}, "Confirmar e concluir"))),
-      !confirma && e("button",{type:"button", onClick:function(){ setConfirma(true); }, className:BT+" border border-[#C9A13B] bg-[#F3E9D0] text-[#3B2F0B]"}, "Concluir bipagem")));
+      // 04/12/2026 (Marcus, pedido urgente): "Reiniciar bipagem" zera as peças lidas e as de fora para recomeçar do zero; pede confirmação antes
+      !confirma && reinicia && e("div",{className:"flex flex-col gap-1.5 border border-[#DC2626]/60 bg-[#FEF2F2] px-3 py-2 text-[13px] text-[#991B1B]", role:"alertdialog"},
+        e("b",{className:"font-semibold"}, "Apagar todas as peças bipadas e começar de novo?"),
+        e("div",{className:"grid grid-cols-2 gap-[6px]"},
+          e("button",{type:"button", onClick:function(){ setReinicia(false); }, className:"h-10 rounded-lg border border-[#C9A13B] bg-white text-[13px] font-semibold text-[#3B2F0B]"}, "Não"),
+          e("button",{type:"button", onClick:function(){ setReinicia(false); setFil("todas"); setDescAberta(""); guardar({lidos:{}, erros:[], hist:[], maleta:false, ultimo:null}); }, className:"h-10 rounded-lg bg-[#DC2626] text-[13px] font-semibold text-white"}, "Sim, reiniciar"))),
+      !confirma && !reinicia && e("div",{className:"grid grid-cols-2 gap-[6px]"},
+        e("button",{type:"button", onClick:function(){ setReinicia(true); }, className:BT+" border border-[#DC2626] bg-white text-[#991B1B]"}, "Reiniciar bipagem"),
+        e("button",{type:"button", onClick:function(){ setConfirma(true); }, className:BT+" border border-[#C9A13B] bg-[#F3E9D0] text-[#3B2F0B]"}, "Concluir bipagem"))));
 }
 
 export { ConfDevolucao };

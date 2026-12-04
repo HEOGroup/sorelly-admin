@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.412", data:"2026-12-04", titulo:"Botão Reiniciar bipagem na devolução do acerto", itens:[
+  {tipo:"novo", area:"Representantes & Kits › Celular da representante › Acerto › Bipagem das peças que voltam", txt:"Novo botão \"Reiniciar bipagem\" ao lado de \"Concluir bipagem\". Pede confirmação, apaga todas as peças bipadas e as de fora, e deixa recomeçar do zero."}]},
  {v:"0.21.411", data:"2026-12-04", titulo:"Consolidado dos representantes abre para todas as contas", itens:[
   {area:"Representantes & Kits › Consolidado", tipo:"correção", texto:"A lista de telas da conta não corta mais o Consolidado dos representantes: as meninas do Agendamento voltam a ver a aba."}]},
  {v:"0.21.410", data:"2026-12-04", titulo:"Peça com duas unidades do mesmo código nunca agrupa: uma linha por unidade", itens:[
