@@ -3,6 +3,10 @@
 Uma linha por decisão, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema é como é e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisão nova entra aqui no mesmo dia. O que virou regra de tela também está em `design/PADRAO-VISUAL.md`; regras de negócio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 04/12/2026 — Peça com duas unidades do mesmo código nunca agrupa (0.21.410)
+- Marcus: "as peças que têm duas da mesma unidade não podem nunca se agrupar, precisam sempre estar separadas, mesmo que seja o mesmo código". Vale para as 3 telas do admin das representantes: conferência das peças (devolução, entrega do kit e peças do kit), brindes e cobranças do acerto. Cada unidade é uma linha própria ("1 de 2", "2 de 2"); tocar marca só aquela unidade.
+- Como funciona: a contagem salva continua por condicional|código (`lidos`), sem mudar o formato; as primeiras N unidades aparecem conferidas. Peças novas em `unidadesLinhas` e `rotuloUnidade` (`domain/conferencia-pecas.js`). `unir` continua só para contar. Peças do próximo mês e a lista de faltas também saem por unidade. Brindes já eram uma linha por unidade.
+
 ## 04/12/2026 — Multas livres no admin da representante (v0.21.407; só no código, sem publicar)
 - **Pedido do Marcus:** a representante adiciona, edita, retira e restaura (valor automático) multas a qualquer momento, no campo de multas da calculadora, também depois do pré-acerto e depois do acerto finalizado, sem pedir autorização à empresa para os próprios atendimentos.
 - **SUBSTITUI EXPRESSAMENTE:** (1) a regra de **02/11/2026** ("multa por remarcação somente leitura no acerto; só muda pelo Pré-acerto") e (2) a regra de **26/11/2026** ("o sistema calcula as multas, ela só confirma"). Essas duas linhas do diário e qualquer texto igual em outros arquivos são ANTIGOS: vale esta.

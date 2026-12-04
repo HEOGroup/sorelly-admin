@@ -3,7 +3,7 @@
 // e sem valores de venda, comissão e acerto. Fica fixo: nome da revendedora, contadores (Todas, Não devolvidas, Devolvidas), câmera de 190 px (mobile/bip-comum.js, a mesma das outras bipagens) e a linha Código/Bipar/colunas.
 // A lista rola no meio e "Concluir bipagem" fica no rodapé fixo. A conferência é gravada no acerto (acertoForm.devolucaoBip) a cada peça: voltar não perde nada.
 // As condicionais selecionadas formam UM kit só. O que não voltou foi vendido. Nada é gravado como erro de ninguém: peça de fora só fica registrada.
-import { bipar, descBonita, ehMaterialCobrado, ehMaterialVendido, itensDe, totaisKit, unidadesDe, unir } from "@/apps/montagem/domain/conferencia-pecas";
+import { bipar, descBonita, ehMaterialCobrado, ehMaterialVendido, itensDe, rotuloUnidade, totaisKit, unidadesDe, unidadesLinhas, unir } from "@/apps/montagem/domain/conferencia-pecas";
 import { chamar } from "@/apps/montagem/lib/api";
 import { AvisoBip, avisoUnidades, CameraBipagem, conhecido, indexar, useNomes } from "@/apps/montagem/mobile/bip-comum";
 import { marcarDigitado } from "@/apps/montagem/lib/metricas-bip";
@@ -78,15 +78,19 @@ function ConfDevolucao(p){
   var concluir = function(){ if(jaFim.current) return; jaFim.current = true;   // uma conclusão só: toque duplo não grava duas vezes
     try{ p.aoSalvar({lidos:conf.lidos||{}, erros:(conf.erros||[]).map(function(x){ var c = conhecido(x.codigo); return c && c.codigo ? Object.assign({}, x, {codigo:c.codigo, barras:x.codigo}) : x; }), hist:conf.hist||[], maleta:!!conf.maleta, confirmou:true, ultimo:null, resumo:{voltaram:voltaram, saiu:tot.pecas, vendidas:vendidas, valorVendido:Math.round(valorSemi*100)/100, materiais:Math.round(valorMat*100)/100, materiaisItens:matItens, vendaItens:vendaItens, conds:conds.map(function(c){ return c.numero; }), em:Date.now()}}); p.aoVoltar(); }catch(x){ jaFim.current = false; setConfirma(false); } };
   var pares = function(a, n){ var m = n===1 ? 1 : 2, o = []; for(var k = 0; k<a.length; k += m) o.push(a.slice(k, k+m)); return o; };
-  // 03/12/2026 (Marcus: 4 peças iguais, ela vendeu 1): peça com 2 ou mais unidades toda devolvida perde UMA unidade por toque (4/4 → 3/4); antes zerava tudo e não dava para cobrar só uma
-  var alternar = function(i, ok, l, ch){ if(ok && i.qtd>1 && l>1){ var l1 = Object.assign({}, conf.lidos), h1 = (conf.hist||[]).slice(), ix = h1.lastIndexOf(ch); l1[ch] = l-1; if(ix>=0) h1.splice(ix, 1); guardar(Object.assign({}, conf, {lidos:l1, hist:h1, ultimo:null})); return; }
-    if(ok){ var l2 = Object.assign({}, conf.lidos); delete l2[ch]; guardar(Object.assign({}, conf, {lidos:l2, hist:(conf.hist||[]).filter(function(k){ return k!==ch; }), ultimo:null})); return; } var falta = i.qtd-l, h = (conf.hist||[]).slice(), lid = Object.assign({}, conf.lidos); for(var q = 0; q<falta; q++) h.push(ch); lid[ch] = i.qtd; guardar(Object.assign({}, conf, {lidos:lid, hist:h, ultimo:null})); };
+  // UMA UNIDADE POR LINHA (03/12/2026, Marcus): tocar na linha muda só aquela unidade (devolvida ↔ não devolvida); a contagem continua em condicional|código.
+  var alternar = function(i, ok, l, ch){ var lid = Object.assign({}, conf.lidos), h = (conf.hist||[]).slice();
+    if(ok){ var n = l-1; if(n>0) lid[ch] = n; else delete lid[ch]; var ix = h.lastIndexOf(ch); if(ix>=0) h.splice(ix, 1); }
+    else if(l<i.qtd){ lid[ch] = l+1; h.push(ch); }
+    guardar(Object.assign({}, conf, {lidos:lid, hist:h, ultimo:null})); };
   // Lista unificada (só apresentação): cada categoria aparece uma vez; cada peça guarda a condicional de origem (chave numero|codigo).
   var cats = [], ixc = {};
   conds.forEach(function(c){ c.grupos.forEach(function(g){ if(!(g.cod in ixc)){ ixc[g.cod] = cats.length; cats.push({cod:g.cod, nome:g.nome, its:[]}); } g.itens.forEach(function(i){ cats[ixc[g.cod]].its.push({c:c, i:i}); }); }); });
   // Suporte (08) e Material de uso geral (14), códigos oficiais da DevMaster, vão para o fim; o resto mantém a ordem recebida
   cats = cats.map(function(g, k){ return {g:g, k:k+((g.cod==="08" || g.cod==="14") ? 1000 : 0)}; }).sort(function(a, b){ return a.k-b.k; }).map(function(x){ return x.g; });
-  var vis = cats.map(function(g){ return {cod:g.cod, nome:g.nome, all:g.its, its:g.its.filter(function(x){ var l = lido(x.c, x.i); return fil==="devolvidas" ? l>0 : fil==="vendidas" ? cobrado(x.c, x.i)>0 : true; })}; }).filter(function(g){ return g.its.length; });
+  // uma linha por unidade: cada unidade do mesmo código é uma linha própria (03/12/2026)
+  var vis = cats.map(function(g){ var linhas = []; g.its.forEach(function(x){ unidadesLinhas(x.i, lido(x.c, x.i)).forEach(function(u){ linhas.push({c:x.c, i:x.i, u:u.u, n:u.n, ok:u.ok}); }); });
+    return {cod:g.cod, nome:g.nome, all:g.its, its:linhas.filter(function(x){ return fil==="devolvidas" ? x.ok : fil==="vendidas" ? !x.ok : true; })}; }).filter(function(g){ return g.its.length; });
   var ult = conf.ultimo;
   return e("div",{className:"flex h-full min-h-0 flex-col gap-1"},
     // TOPO FIXO: nome, contadores, câmera (125 px) e linha Código/Bipar/colunas
@@ -119,12 +123,12 @@ function ConfDevolucao(p){
       vis.map(function(g){ var gf = g.all.reduce(function(t, x){ return t+lido(x.c, x.i); }, 0), gt = g.all.reduce(function(t, x){ return t+x.i.qtd; }, 0), fech = !!fechados[g.cod];
         return e("div",{key:g.cod, className:"flex shrink-0 flex-col border border-[#C9A13B]/50 bg-white"},
           e("button",{type:"button", "aria-expanded":!fech, onClick:function(){ setFechados(function(o){ var n = Object.assign({}, o); if(n[g.cod]) delete n[g.cod]; else n[g.cod] = true; return n; }); }, className:"flex h-8 w-full items-center justify-between bg-[#F3EAD3] px-3 text-[13px] font-semibold text-[#8A6A12]"}, e("span",null,g.nome), e("span",{className:gf===gt ? "text-[#15803D]" : ""}, gf+"/"+gt)),
-          !fech && pares(g.its, colunas).map(function(par, pi){ var aberto = par.filter(function(x){ return descAberta===x.c.numero+"|"+x.i.codigo; })[0];
+          !fech && pares(g.its, colunas).map(function(par, pi){ var aberto = par.filter(function(x){ return descAberta===x.c.numero+"|"+x.i.codigo+"|"+x.u; })[0];
             return e("div",{key:"p"+pi, className:"flex flex-col border-t border-[#E8DCC0]"},
-              e("div",{className:"grid divide-[#E8DCC0] "+(colunas===2 ? "grid-cols-1 min-[360px]:grid-cols-2 min-[360px]:divide-x" : "grid-cols-1")}, par.map(function(x){ var c = x.c, i = x.i, l = lido(c, i), ok = l>=i.qtd, ch = c.numero+"|"+i.codigo, sel = descAberta===ch;
-                return e("div",{key:ch, role:"button", tabIndex:0, "aria-expanded":sel, onClick:function(){ setDescAberta(function(a){ return a===ch ? "" : ch; }); }, className:"flex h-10 min-w-0 cursor-pointer touch-manipulation select-none items-center gap-2 px-3 text-left outline-none "+(sel ? "relative z-10 ring-2 ring-inset ring-[#C9A13B] "+(ok ? "bg-[#E5E7EB]" : "bg-[#F8F4EA]") : ok ? "bg-[#E5E7EB]" : l>0 ? "bg-[#FEF9C3]" : "bg-white")},
-                  e("button",{type:"button", "aria-pressed":!ok, "aria-label":ok ? (i.qtd>1 && l>1 ? "Marcar uma unidade como não devolvida" : "Marcar peça como não devolvida") : "Marcar peça como devolvida", onClick:function(ev){ ev.stopPropagation(); marcarDigitado("devolucao", "toque_lista"); alternar(i, ok, l, ch); }, className:"-m-2 grid size-8 shrink-0 place-items-center outline-none"}, e("span",{className:"grid size-4 place-items-center rounded-full text-[11px] font-bold "+(ok ? "bg-[#9CA3AF]" : cobrado(c, i)>0 ? "bg-[#16A34A] text-white" : "bg-white ring-1 ring-[#9CA3AF]")}, !ok && cobrado(c, i)>0 ? "✓" : "")),
-                  e("span",{className:"flex min-w-0 items-center gap-1.5 text-[13px] "+(ok ? "text-[#6B7280]" : "text-[#111827]")}, i.codigo+(i.qtd>1 ? "  "+l+"/"+i.qtd : "")),
+              e("div",{className:"grid divide-[#E8DCC0] "+(colunas===2 ? "grid-cols-1 min-[360px]:grid-cols-2 min-[360px]:divide-x" : "grid-cols-1")}, par.map(function(x){ var c = x.c, i = x.i, l = lido(c, i), ok = x.ok, ch = c.numero+"|"+i.codigo, chu = ch+"|"+x.u, sel = descAberta===chu;
+                return e("div",{key:chu, role:"button", tabIndex:0, "aria-expanded":sel, onClick:function(){ setDescAberta(function(a){ return a===chu ? "" : chu; }); }, className:"flex h-10 min-w-0 cursor-pointer touch-manipulation select-none items-center gap-2 px-3 text-left outline-none "+(sel ? "relative z-10 ring-2 ring-inset ring-[#C9A13B] "+(ok ? "bg-[#E5E7EB]" : "bg-[#F8F4EA]") : ok ? "bg-[#E5E7EB]" : "bg-white")},
+                  e("button",{type:"button", "aria-pressed":!ok, "aria-label":ok ? "Marcar peça como não devolvida" : "Marcar peça como devolvida", onClick:function(ev){ ev.stopPropagation(); marcarDigitado("devolucao", "toque_lista"); alternar(i, ok, l, ch); }, className:"-m-2 grid size-8 shrink-0 place-items-center outline-none"}, e("span",{className:"grid size-4 place-items-center rounded-full text-[11px] font-bold "+(ok ? "bg-[#9CA3AF]" : "bg-[#16A34A] text-white")}, ok ? "" : "✓")),
+                  e("span",{className:"flex min-w-0 items-center gap-1.5 text-[13px] "+(ok ? "text-[#6B7280]" : "text-[#111827]")}, i.codigo+(i.qtd>1 ? "  "+rotuloUnidade(x) : "")),
                   e("span",{className:"ml-auto whitespace-nowrap text-[13px] "+(ok ? "text-[#6B7280]" : "text-[#111827]")}, BR(i.valor))); })),
               aberto && (function(x){ var i = x.i;
                 return e("div",{className:"flex flex-col gap-1 border-t border-[#C9A13B]/60 bg-[#F8F4EA] px-3 py-2"},

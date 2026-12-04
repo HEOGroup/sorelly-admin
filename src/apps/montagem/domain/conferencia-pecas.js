@@ -49,6 +49,11 @@ function unidadesDe(conds, conf, codigo){
   (conds||[]).forEach(function(c){ itensDe(c).forEach(function(i){ if(!bate(i, cod)) return; o.total += i.qtd; o.lidas += Math.min(i.qtd, ((conf||{}).lidos||{})[c.numero+"|"+i.codigo]||0); }); });
   return o;
 }
+// UMA LINHA POR UNIDADE (03/12/2026, Marcus): peça com 2 ou mais unidades do mesmo código NUNCA aparece agrupada ("1/2"). Cada unidade é uma linha própria, mesmo com o mesmo código.
+// A contagem continua guardada por condicional|código (conf.lidos, sem mudar o formato salvo): as primeiras `l` unidades aparecem conferidas, as outras pendentes. A etiqueta não identifica a unidade.
+function unidadesLinhas(i, l){ var n = Math.max(1, Number(i && i.qtd)||1), o = []; for(var u = 0; u<n; u++) o.push({u:u, n:n, ok:u<(Number(l)||0)}); return o; }
+// "1 de 2" só quando o código tem mais de uma unidade; vazio quando é uma só.
+function rotuloUnidade(u){ return u && u.n>1 ? (u.u+1)+" de "+u.n : ""; }
 // Resultado ao finalizar: o que faltou e o que veio a mais (peça que não é do kit)
 function resultado(conds, conf){
   var faltas = [], esperadas = 0, lidas = 0;
@@ -70,4 +75,4 @@ var MATERIAL_VENDIDO = ["MP0062"];
 function ehMaterialCobrado(codigo){ var c = String(codigo||"").toUpperCase(); return /^(MP|MU)/.test(c) && MATERIAL_VENDIDO.indexOf(c)<0; }
 function ehMaterialVendido(codigo){ return MATERIAL_VENDIDO.indexOf(String(codigo||"").toUpperCase())>=0; }
 
-export { ehMaterialCobrado, ehMaterialVendido, condicionaisDoKit, condicionaisConf, unir, itensDe, totaisDe, totaisKit, bipar, unidadesDe, resultado, descBonita };
+export { ehMaterialCobrado, ehMaterialVendido, condicionaisDoKit, condicionaisConf, unir, itensDe, totaisDe, totaisKit, bipar, unidadesDe, unidadesLinhas, rotuloUnidade, resultado, descBonita };
