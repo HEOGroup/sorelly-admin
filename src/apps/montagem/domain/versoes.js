@@ -3,6 +3,12 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.423", data:"2026-12-05", titulo:"Direcionar: Pagamento já realizado e Isentar", itens:[
+  {tipo:"novo", area:"Financeiro › Pagamentos › Direcionar", txt:"Botão Pagamento já realizado no pedido aberto: registra o valor recebido, a data real, a conta que recebeu e o comprovante. Pode ser parcial ou dividido em mais de uma conta. Com o saldo em zero o pedido sai da fila e guarda todo o histórico. Não pede pagamento de novo: o valor não passa do saldo e um recebimento igual não entra duas vezes."},
+  {tipo:"novo", area:"Financeiro › Pagamentos › Direcionar", txt:"Um Pix só paga todos os pedidos do mesmo acerto na fila (caso Kethlin: R$ 986,70 + R$ 22,00 = R$ 1.008,70). O valor enche o primeiro pedido e o resto vai para o próximo, sem duplicar dinheiro."},
+  {tipo:"novo", area:"Financeiro › Pagamentos › Direcionar", txt:"Botão Isentar: isenta o valor total ou só uma parte de um pagamento (diferença de brinde, R$ 2, R$ 5, R$ 10...), sempre com motivo. Guarda quem isentou, valor, data e motivo. Dá para desfazer a isenção e estornar um recebimento. Isenção nunca conta como dinheiro recebido. O pedido mostra Devido, Recebido, Isentado e Saldo."},
+  {tipo:"melhoria", area:"Atendimento interno e Admin das representantes", txt:"A conta, o comprovante e o valor isento voltam para a linha do acerto (atendimento interno e representante). Isenção parcial deixa a linha valendo só o que será recebido e guarda o valor original; desfazer a isenção devolve o valor."},
+  {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"O botão Registrar recebimento ficava desligado e mudo quando faltava a conta que recebeu, e parecia que nada atualizava. Agora ele sempre responde e mostra em vermelho o que falta, sem registrar nada."}]},
  {v:"0.21.422", data:"2026-12-05", titulo:"Direcionar: seletor abre em Contas, com o CNPJ 34 aberto", itens:[
   {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"A pedido do Marcus: o seletor de conta do Pix abre direto na aba Contas, com o CNPJ 34 - Sorelly já aberto, e a conta Sicredi do CNPJ 34 (a oficial, nunca o Rotativo) fica à vista para escolher. Sem conta nova e sem mudar regra financeira."}]},
  {v:"0.21.421", data:"2026-12-05", titulo:"Direcionar: seletor só com Pagamentos e Contas e CNPJ 34 Sicredi pré-selecionado", itens:[

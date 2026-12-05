@@ -17,6 +17,7 @@ import { TIPOS_DESTINO, direcionado, faltaDe, hojeIsoCp, numerarioDoDestino } fr
 import { sugerir, dpReduz, duplicadosNaFila, LIMITE_ALTO_PADRAO } from "@/apps/montagem/domain/direcionar-pix";
 import { chavesDoDestino } from "@/apps/montagem/lib/chave-do-destino";
 import { PedidosKit } from "@/apps/montagem/pages/dp/PedidosKit";
+import { RealizadoIsentar } from "@/apps/montagem/components/dp-realizado-isentar";
 import { menuMini } from "@/apps/montagem/pages/ContasReceberLista";
 import { pagamentosDaProducao, hojeSP as hojeProd } from "@/apps/montagem/domain/producao";
 import { destinoGetnetInterno } from "@/apps/montagem/domain/getnet-pontual";
@@ -580,6 +581,9 @@ function AbaDirecionarReal(){
           c.edita && podeJuntar && sel.status!=="direcionado" ? e("button",{type:"button", onClick:function(){ alternaJunto(!junto); }, title:junto ? "Volta a dar uma conta para cada Pix" : "A revendedora pagou tudo em um Pix só: uma conta para os Pix somados", className:"h-6 w-full whitespace-nowrap rounded-md border border-border bg-card px-3 text-[13px] leading-none hover:bg-white/10"}, junto ? "Separar os Pix" : "Juntar os Pix") : null,
           c.edita && temSugestao ? e("button",{type:"button", onClick:usarTodas, className:"h-6 w-full whitespace-nowrap rounded-md border border-border bg-card px-3 text-[13px] leading-none hover:bg-white/10"}, "Usar todas as sugestões") : null,
           c.edita && temSocio ? e("select",{value:casaDiv, "aria-label":"Para quê é o Pix do sócio", title:"Para quê é o Pix do sócio: uma das casas ou pessoal", onChange:function(ev){ setCasa(ev.target.value); }, className:CAMPO+" w-full text-center"}, e("option",{value:""}, "Escolha para quê"), e("option",{value:"pessoal"}, "Pessoal (sem casa)"), CASAS_PIX.map(function(k){ return e("option",{key:k[0], value:k[0]}, k[1]); })) : null,
+          // PAGAMENTO JÁ REALIZADO e ISENTAR (Marcus, 05/12/2026, P0): registra o que a revendedora já pagou (valor, data real, conta, comprovante) e isenta valores; mostra devido, recebido, isentado e saldo
+          sel.status==="fila" ? e(RealizadoIsentar,{sel:sel, irmaos:irmaosSel, edita:c.edita && !c.exemplo, por:c.por, d:c.d, partes:partesBase.map(function(z, i){ return {n:i, forma:z.forma, valor:z.valor, brinde:z.brinde}; }), opcoesDest:optDest,
+            contasDoDestino:function(id){ var dd = destinoDe(id); return dd.tipo==="CNPJ" ? (contasPorCnpj[dd.cnpjId] || []) : contasDe(dd); }, rotuloConta:function(id, ct){ return rotuloDestino(destinoDe(id), ct); }}) : null,
           c.edita && sel.status!=="direcionado" ? e("button",{type:"button", onClick:confirmar, disabled:!podeEnviar, className:BOTAO_OK+"w-full "+(podeEnviar ? "border-primary bg-primary/20 text-primary hover:bg-primary/30" : "border-border bg-card text-foreground opacity-60")}, "OK · enviar") : null,
           // CANCELAR COM HISTÓRICO (Marcus, 01/12/2026): o pedido sai da fila sem apagar nada; guarda motivo, quem e quando, e passa o comprovante para o pedido mantido
           c.edita && !canc && sel.status!=="direcionado" ? e("button",{type:"button", onClick:function(){ setCanc({motivo:"Pedido repetido", ref:""}); }, className:"h-6 w-full whitespace-nowrap rounded-md border border-border bg-card px-3 text-[13px] leading-none hover:bg-white/10"}, "Cancelar pedido") : null,

@@ -165,6 +165,24 @@ function sincCompFornecedor(s){
 }
 // data LOCAL (dia no relógio de quem confirmou): toISOString() usa UTC e jogava o Pix das 21h para o dia seguinte (revisão de 18/11/2026)
 function dataLocalDe(ts){ var d = new Date(ts || Date.now()); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2, "0")+"-"+String(d.getDate()).padStart(2, "0"); }
+// 05/12/2026 (Marcus, P0): isenção desfeita no Direcionar. As linhas do acerto (atendimento interno e representante) voltam a valer o que era cobrado e a linha isenta volta a ser cobrada, sem conta e sem comprovante.
+// Só mexe em linha marcada por isenção (isencaoPedido) e que ainda não tem comprovante: nada de dinheiro recebido some.
+function desfazIsencaoNasLinhas(s, it){
+  if(!it) return s;
+  var volta = function(l, pt){ if(!l || !l.isencaoPedido || (l.partes||[]).some(function(q){ return q.comprovante; }) || (l.isento && pt && pt.forma==="desconto")) return l;
+    var l2 = Object.assign({}, l), vNovo = pt && pt.forma!=="desconto" ? pt.valor : (l.valorOriginal!=null ? l.valorOriginal : l.valor);
+    if(l2.isento && pt && pt.forma!=="desconto"){ l2.isento = false; delete l2.desconto; }
+    if(l2.valorOriginal!=null){ l2.valor = vNovo; if(Math.abs(vNovo-l2.valorOriginal)<0.005) delete l2.valorOriginal; }
+    if(l2.valorOriginal==null && !l2.isento) delete l2.isencaoPedido;
+    delete l2.auto; l2.partes = [{descricao:"", valor:l2.valor, comprovante:null, ok:false}]; l2.enviada = false; return l2; };
+  var lf = (s.lancFin||[]).map(function(x){
+    if(it.internoId && x.internoId===it.internoId){ var mudou = false, ln2 = x.linhas.map(function(l, i){ var n = (it.linhas||[]).indexOf(i), l2 = n<0 ? l : volta(l, (it.partes||[])[n]); if(l2!==l) mudou = true; return l2; });
+      return mudou ? Object.assign({}, x, {finalizado:false, conferido:false, linhas:ln2}) : x; }
+    if(it.pid && it.kitId && x.id===idPedidoRep(it.kitId)) return Object.assign({}, x, {linhas:x.linhas.map(function(l){ return l.pid===it.pid ? volta(l, (it.partes||[])[0]) : l; })});
+    return x; });
+  var n2 = Object.assign({}, s, {lancFin:lf});
+  return it.pid && it.kitId ? sincContasRep(n2) : n2;
+}
 function reducer(s, a){
   var k, agora = Date.now();
   switch(a.type){
@@ -477,6 +495,13 @@ function reducer(s, a){
     case "CP": { var rCp = cpReduz(s, a); return com(s, rCp.patch, rCp.msg); }
     case "ITAU_UNIR": return com(uneItau(s), {}, "Itaú: uma conta só (Itaú Marco PJ)");
     case "DP": { var rDp = dpReduz(s, a), sDp = com(s, rDp.patch, rDp.msg);
+      // 05/12/2026 (Marcus, P0): pagamento já realizado e isenção. Fechou pelo saldo = segue o MESMO caminho do "confirma" (a conta volta ao acerto e ao atendimento; Financeiro, Família e fornecedor lançam sozinhos). A data do pagamento é a real (manter).
+      if((a.op==="realizado" || a.op==="isentar" || a.op==="concluir_saldo") && rDp.patch.dp){ var sRz = sDp;   // a.ids: vários pedidos do mesmo acerto dividem um pagamento só
+        ((a.ids && a.ids.length) ? a.ids : [a.id]).forEach(function(idz){ var pRz = rDp.patch.dp.pix.find(function(x){ return x.id===idz; });
+          if(pRz && pRz.status==="direcionado" && pRz.fechadoPorSaldo) sRz = reducer(sRz, {type:"DP", op:"confirma", id:idz, por:a.por, manter:true}); });
+        return sRz; }
+      if(a.op==="isenta_desfaz" && rDp.patch.dp) return desfazIsencaoNasLinhas(sDp, rDp.patch.dp.pix.find(function(x){ return x.id===a.id; }));   // devolve o valor e a cobrança na linha do acerto
+      if(a.op==="estorna_recebimento") return sDp;
       if(a.op==="limpar_fila"){ var lfL = sDp.lancFin||[]; ((s.dp && s.dp.pix)||[]).filter(function(x){ return x.status==="fila" && x.pid && x.kitId; }).forEach(function(x){ lfL = repRemoverPedido(lfL, x.kitId, x.pid); }); return Object.assign({}, sDp, {lancFin:lfL}); }
       if(a.op==="cancelar" && rDp.patch.dp){ var pCn = rDp.patch.dp.pix.find(function(x){ return x.id===a.id; });   // pedido da representante cancelado: a linha do acerto sai do recebido e fica no histórico (01/12/2026)
         if(pCn && pCn.status==="cancelado" && pCn.pid && pCn.kitId){ var refCn = a.ref ? rDp.patch.dp.pix.find(function(x){ return x.id===a.ref; }) : null; return Object.assign({}, sDp, {lancFin:repCancelarPedido(sDp.lancFin, pCn.kitId, pCn.pid, refCn ? refCn.pid : "", pCn.motivoCancelamento, a.por)}); }
@@ -486,18 +511,22 @@ function reducer(s, a){
         if(pDp && pDp.pid && pDp.kitId && pDp.status==="direcionado"){ var nomeD = function(id){ var d = ((s.cp && s.cp.destinos) || []).find(function(z){ return z.id===id; }); return d ? d.nome : ""; };
           var descD = (pDp.divisoes||[]).map(function(d){ return nomeD(d.destinoId)+(d.conta ? " · "+d.conta : ""); }).join(" + ") || "Conta definida";
           var lfD = (sDp.lancFin||[]).map(function(x){ if(x.id!==idPedidoRep(pDp.kitId)) return x;
-            return Object.assign({}, x, {linhas:x.linhas.map(function(l){ if(l.pid!==pDp.pid) return l; var q0 = (l.partes||[])[0] || {}; return Object.assign({}, l, {enviada:true, partes:[{descricao:descD, valor:l.valor, comprovante:q0.comprovante||null, ok:false}]}); })}); });
+            return Object.assign({}, x, {linhas:x.linhas.map(function(l){ if(l.pid!==pDp.pid) return l; var q0 = (l.partes||[])[0] || {};
+            if(((pDp.partes||[])[0] || {}).forma==="desconto") return Object.assign({}, l, {isento:true, desconto:true, isencaoPedido:true, enviada:true, partes:[], auto:"Isenção · "+(pDp.confirmadoPor||"")});   // 05/12/2026: isenção total: a linha do acerto fica isenta, sem conta e sem comprovante
+            var vRp = pDp.valorOriginal!=null && Math.abs(pDp.valor-l.valor)>0.009 ? pDp.valor : l.valor, ajRp = vRp!==l.valor ? {valorOriginal:l.valorOriginal!=null ? l.valorOriginal : l.valor, valor:vRp, isencaoPedido:true} : {};   // isenção parcial: a linha passa a valer só o que será recebido (o valor original fica guardado)
+            return Object.assign({}, l, ajRp, {enviada:true, partes:[{descricao:descD, valor:vRp, comprovante:q0.comprovante || ((pDp.recebimentos||[]).filter(function(z){ return z.comprovante && !z.estornadoEm; })[0] || {}).comprovante || null, ok:false}]}); })}); });
           sDp = sincContasRep(Object.assign({}, sDp, {lancFin:lfD})); }
         // pedido do atendimento interno (09/11/2026): cada parte (forma#n) é uma linha do lançamento; a conta escolhida volta para a Atendimento Sorelly
         // 23/11/2026 (Lucas): cartão ou link para o fornecedor da Maquininha Banho: a funcionária informa bandeira e parcelas ao anexar o comprovante
         var ehMqBanho = function(d){ if(!d.via || d.via==="pix" || !sDp.pf) return false; var dz = ((s.cp && s.cp.destinos) || []).find(function(z){ return z.id===d.destinoId; }); if(!dz || dz.tipo!=="FORNECEDOR") return false; var fz = fornDoDestino(sDp.pf, dz.nome); return !!fz && fz.id===sDp.pf.mqFornId; };
         if(pDp && pDp.internoId && pDp.status==="direcionado"){ var nomeI = function(id){ var d = ((s.cp && s.cp.destinos) || []).find(function(z){ return z.id===id; }); return d ? d.nome : ""; };
-          var porLinha = {}; (pDp.partes||[]).forEach(function(pt, n){ var li = (pDp.linhas||[])[n]; if(li==null) return; var ds = (pDp.divisoes||[]).filter(function(d){ return d.parte===(pt.forma||"pix")+"#"+n; });
-            if(pt.forma==="desconto"){ porLinha[li] = "desconto"; return; }   // 01/12/2026 (Lucas): diferença do brinde em desconto = linha isenta, sem conta e sem comprovante
-            if(ds.length) porLinha[li] = ds.map(function(d){ var pt0 = {descricao:nomeI(d.destinoId)+(d.conta ? " · "+d.conta : ""), valor:d.valor, comprovante:null, ok:false}; if(ehMqBanho(d)) pt0.mqBanho = true; return pt0; }); });
+          var porLinha = {}, valLinha = {}, isentaLinha = {}, ajVal = function(l, i){ var nv = valLinha[i]; return pDp.valorOriginal!=null && nv!=null && Math.abs(nv-l.valor)>0.009 ? {valorOriginal:l.valorOriginal!=null ? l.valorOriginal : l.valor, valor:nv, isencaoPedido:true} : null; };   // 05/12/2026: isenção parcial: a linha vale o que será recebido
+          (pDp.partes||[]).forEach(function(pt, n){ var li = (pDp.linhas||[])[n]; if(li==null) return; valLinha[li] = pt.valor; var ds = (pDp.divisoes||[]).filter(function(d){ return d.parte===(pt.forma||"pix")+"#"+n; });
+            if(pt.forma==="desconto"){ porLinha[li] = "desconto"; if(pt.isenta) isentaLinha[li] = true; return; }   // 01/12/2026 (Lucas): diferença do brinde em desconto = linha isenta, sem conta e sem comprovante
+            if(ds.length) porLinha[li] = ds.map(function(d){ var rcI = d.recId ? (pDp.recebimentos||[]).filter(function(z){ return z.id===d.recId; })[0] : null, pt0 = {descricao:nomeI(d.destinoId)+(d.conta ? " · "+d.conta : ""), valor:d.valor, comprovante:rcI && rcI.comprovante ? rcI.comprovante : null, ok:false}; /* 05/12/2026: o comprovante do pagamento já realizado segue para a linha do atendimento */ if(ehMqBanho(d)) pt0.mqBanho = true; return pt0; }); });
           sDp = Object.assign({}, sDp, {lancFin:(sDp.lancFin||[]).map(function(x){ if(x.internoId!==pDp.internoId) return x;
-            return Object.assign({}, x, {linhas:x.linhas.map(function(l, i){ if(porLinha[i]==="desconto") return Object.assign({}, l, {isento:true, desconto:true, enviada:true, partes:[], auto:"Desconto · "+(pDp.confirmadoPor||"")});
-              return porLinha[i] ? Object.assign({}, l, {partes:porLinha[i].map(function(q){ return q.mqBanho && !q.band && bandMqDe(l) ? Object.assign({}, q, {band:bandMqDe(l), parc:parcMqDe(l) || q.parc}) : q; }), enviada:true, auto:"Direcionar · "+(pDp.confirmadoPor||"")}) : l; })}); })}); } }
+            return Object.assign({}, x, {linhas:x.linhas.map(function(l, i){ if(porLinha[i]==="desconto") return Object.assign({}, l, {isento:true, desconto:true, enviada:true, partes:[], auto:(isentaLinha[i] ? "Isenção · " : "Desconto · ")+(pDp.confirmadoPor||"")}, isentaLinha[i] ? {isencaoPedido:true} : null);
+              return porLinha[i] ? Object.assign({}, l, ajVal(l, i), {partes:porLinha[i].map(function(q){ return q.mqBanho && !q.band && bandMqDe(l) ? Object.assign({}, q, {band:bandMqDe(l), parc:parcMqDe(l) || q.parc}) : q; }), enviada:true, auto:"Direcionar · "+(pDp.confirmadoPor||"")}) : l; })}); })}); } }
       // 17/11/2026 (Marcus): Pix confirmado com destino FORNECEDOR vira pagamento do fornecedor sozinho (parcela mais antiga em aberto; só conta como pago com o comprovante). Reabrir retira o que ainda não tem comprovante.
       if(a.op==="confirma" && rDp.patch.dp){ var pFo = rDp.patch.dp.pix.find(function(x){ return x.id===a.id; });
         if(pFo && pFo.status==="direcionado" && sDp.pf){
