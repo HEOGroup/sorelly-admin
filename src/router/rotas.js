@@ -137,6 +137,7 @@ const montagem = {
     pagina("producao-resumo", () => import("@/apps/montagem/pages/producao/ProdGrade"), "AbaProdGrade"),
     pagina("producao-estoque", () => import("@/apps/montagem/pages/producao/ProdEstoque"), "AbaProdEstoque"),
     pagina("producao-fechamento", () => import("@/apps/montagem/pages/producao/ProdFechamento"), "AbaProdFechamento"),
+    pagina("producao-regras", () => import("@/apps/montagem/pages/producao/ProdRegras"), "AbaProdRegras"),
     // 01/12/2026 (Marcus): o setor Produção ficou com TRÊS telas (Produção, Estoque, Fechamento); os endereços das seis antigas redirecionam
     { path: "producao/casa", element: e(Navigate, { to: "/producao/estoque", replace: true }) },
     { path: "producao/pagamentos", element: e(Navigate, { to: "/producao/estoque", replace: true }) },
