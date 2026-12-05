@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.418", data:"2026-12-05", titulo:"Produção: Fechamento em três blocos e aba Regras", itens:[
+  {tipo:"melhoria", area:"Produção › Produção › Fechamento", txt:"Fechamento reorganizado em três blocos (produção externa, bônus da Serenity e produção em casa), com seletor de visão e matriz diária por pessoa. Bônus da Serenity continua por dia (R$ 15, R$ 20 e R$ 25 por 300, 350 e 400 peças)."},
+  {tipo:"novo", area:"Produção › Produção › Regras", txt:"Nova aba Regras, só de consulta, com as regras de cada modalidade: valor por peça (R$ 0,45 até 30/11 e R$ 0,30 desde 01/12, com exceção), ciclo mensal 21 a 20, pagamento até o dia 30 e bônus pago no dia 12."}]},
  {v:"0.21.417", data:"2026-12-04", titulo:"Listagens e kits voltam a gravar (erro 413)", itens:[
   {tipo:"correção", area:"Sistema › Gravação no banco", txt:"Desde 14:19 as mudanças em Listagens, Montagem e Bipagem não gravavam: cada envio levava cerca de 570 kits que não tinham mudado (só a ordem dos campos era diferente da do banco) e passou do limite de 4,5 MB da Vercel. Agora só vai o kit que mudou de verdade."}]},
  {v:"0.21.416", data:"2026-12-04", titulo:"Condicionais e estoque para todos os setores e total geral do estoque", itens:[
