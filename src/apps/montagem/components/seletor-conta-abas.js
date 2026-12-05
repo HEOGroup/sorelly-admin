@@ -19,7 +19,8 @@ function SeletorContaAbas(p){
     var esc = function(ev){ if(ev.key==="Escape") setAberto(null); };
     window.addEventListener("keydown", esc); return function(){ window.removeEventListener("keydown", esc); };
   }, [aberto]);
-  var abre = function(ev){ if(aberto){ setAberto(null); return; } var r = ev.currentTarget.getBoundingClientRect(); setAberto({r:{l:r.left, b:r.bottom, w:r.width}, aba:0, q:"", exp:{}, foco:null}); };
+  var abre = function(ev){ if(aberto){ setAberto(null); return; } var r = ev.currentTarget.getBoundingClientRect(); var n34 = (p.contas || []).filter(function(no){ return /CNPJ 34/i.test(no.nome); })[0];   // 05/12/2026 (Marcus): abre em Contas, com o CNPJ 34 já aberto (conta Sicredi à vista)
+    setAberto({r:{l:r.left, b:r.bottom, w:r.width}, aba:1, q:"", exp:{}, foco:n34 ? "c/"+n34.nome : null}); };
   var escolhe = function(id, conta, no){ setAberto(null); p.onEscolher(id, conta || "", no || {}); };
   var q = aberto ? norm(aberto.q) : "";
   var largura = aberto ? Math.min(window.innerWidth-8, Math.max(aberto.r.w, 600)) : 0;

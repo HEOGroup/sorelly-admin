@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.422", data:"2026-12-05", titulo:"Direcionar: seletor abre em Contas, com o CNPJ 34 aberto", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"A pedido do Marcus: o seletor de conta do Pix abre direto na aba Contas, com o CNPJ 34 - Sorelly já aberto, e a conta Sicredi do CNPJ 34 (a oficial, nunca o Rotativo) fica à vista para escolher. Sem conta nova e sem mudar regra financeira."}]},
  {v:"0.21.421", data:"2026-12-05", titulo:"Direcionar: seletor só com Pagamentos e Contas e CNPJ 34 Sicredi pré-selecionado", itens:[
   {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"A pedido do Marcus: a aba Sugestões saiu do seletor de conta do Pix (ficam só Pagamentos e Contas) e \"Liquidar rotativo\" não aparece mais como conta para receber. O Pix sem conta definida vem pré-selecionado em CNPJ 34 - Sorelly - Sicredi (conta oficial, nunca o Rotativo), usando o cadastro que já existe em Contas. Conta já escolhida, regra de conta fixa e pagamento feito não mudam; nada é enviado sozinho: o Financeiro confirma."}]},
  {v:"0.21.420", data:"2026-12-05", titulo:"Chave Pix das contas da família no admin das representantes", itens:[
