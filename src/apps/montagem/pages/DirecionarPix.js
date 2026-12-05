@@ -321,10 +321,9 @@ function AbaDirecionarReal(){
       fornAbertos.filter(function(f){ return f.destinoId && !rows.some(function(r){ return r.destinoId===f.destinoId; }); }).sort(function(x, y){ return String(x.dMin||"9").localeCompare(String(y.dMin||"9")); }).forEach(function(f){ if(rest>0.004) push(f.destinoId, f.total, "Paga parte de "+f.nome+" (falta "+BKC(f.total)+")", 0); });
       return rows;
     }
-    // 2) nada disso serviu: tudo no MESMO CNPJ, o mais no negativo, nas contas negativas dele
-    var comCnpj = negativas.filter(function(x){ return cp.destinos.some(function(z){ return z.cnpjId===x.bloco; }); });
-    if(comCnpj.length){ var bl = comCnpj[0].bloco, dn = cp.destinos.filter(function(z){ return z.cnpjId===bl; })[0], mesmas = comCnpj.filter(function(x){ return x.bloco===bl; });
-      mesmas.forEach(function(x, k){ if(rest>0.004) push(dn.id, k===mesmas.length-1 ? rest : -x.saldo, "CNPJ "+bl+": "+x.nome+" está no negativo (−"+BKC(-x.saldo)+")"+(ehRotativo(x.nome) ? " · o Pix vai para o Sicredi, que liquida o Rotativo" : ""), 7, contaPixDe(todasC, bl, x.nome)); }); }
+    // 2) 05/12/2026 (Marcus): nada disso serviu = Pix sem conta definida: vem pré-selecionado na conta oficial do CNPJ 34 (Sorelly · Sicredi; nunca o Rotativo). Só pré-seleciona: o Financeiro confirma e envia.
+    var d34 = cp.destinos.filter(function(z){ return z.ativo && z.cnpjId==="34"; })[0], c34 = contasPixDoCnpj(s, "34").filter(function(n){ return /sicredi/i.test(n); })[0];
+    if(d34 && c34) push(d34.id, rest, "Conta oficial do CNPJ 34 · Sicredi", 7, c34);
     else if(fz && fz.opcoes[0]) push(fz.opcoes[0].destinoId, rest, fz.opcoes[0].motivo, fz.opcoes[0].regra);
     return rows;
   };
@@ -502,14 +501,10 @@ function AbaDirecionarReal(){
     var seletor = function(valorAtual, contaAtual, onEscolher, primeiro, rotulo){ var d = valorAtual ? destinoDe(valorAtual) : null, txt = d ? rotuloEscolha(d, contaAtual) : primeiro;
       // 01/12/2026 (Marcus): rótulo só com o nome curto; favorecido e forma da DevMaster ficam na dica; sem chave Pix cadastrada, a linha diz qual cadastro falta
       var chv = d && d.tipo==="FORNECEDOR" ? (chavesDoDestino(s, d)[0] || null) : null, dicaX = (chv && chv.fav ? "Favorecido: "+chv.fav+". " : "")+(d && escritaDm(d) ? "Forma na DevMaster: "+escritaDm(d) : ""), faltaChv = !!d && d.tipo==="FORNECEDOR" && !/^Pontual/i.test(d.nome||"") && !chv;
-      // motivo curto na linha da sugestão (01/12/2026); o texto inteiro fica no motivo e na dica ao passar o mouse
-      var motCurto = function(m){ m = String(m||""); return /rotativo/i.test(m) ? "Liquidar rotativo" : /negativ/i.test(m) ? "Conta mais negativa" : m.replace(/^CNPJ \d+:\s*/, "").split(/ \(|, | · /)[0]; };
-      // 02/12/2026 (Marcus): contas negativas do Pix, da mais negativa para a menos negativa (mesmo saldo do painel Contas negativas); conta que o rotativo liquida (Sicredi) mostra o saldo do rotativo
-      var negAbas = (function(){ var m = {}; negativas.forEach(function(x){ var d = cp.destinos.filter(function(z){ return z.ativo && z.cnpjId===x.bloco; })[0]; if(!d) return; var cta = contaPixDe(todasC, x.bloco, x.nome), k = d.id+"|"+cta; if(!m[k] || x.saldo<m[k].saldo) m[k] = {destinoId:d.id, conta:cta, nome:rotuloEscolha(d, cta), saldo:x.saldo}; }); return Object.keys(m).map(function(k){ return m[k]; }).sort(function(a, b){ return a.saldo-b.saldo; }); })();
-      var sugAbas = pl.map(function(x){ var dx = destinoDe(x.destinoId), mot = x.regra===1 && !x.conta ? "Link do CNPJ "+(dx.cnpjId||"")+" · manter o CNPJ" : x.motivo, ng = negAbas.filter(function(n){ return n.destinoId===x.destinoId && n.conta===(x.conta||""); })[0]; return {nome:rotuloEscolha(dx, x.conta||""), destinoId:x.destinoId, conta:x.conta||"", valor:x.valor, saldo:ng ? ng.saldo : null, regra:x.regra, motivo:mot, motivoCurto:/^Link do CNPJ/.test(mot||"") ? "Manter o CNPJ do link" : motCurto(mot)}; });
+      // 05/12/2026 (Marcus): a aba Sugestões saiu do seletor (só Pagamentos e Contas); a sugestão do sistema continua pré-selecionada na célula e só vale quando o Financeiro confirma
       var pagAbas = fornMesAba.map(function(x){ return {id:x.id, nome:x.nome, total:x.aPagar, pago:x.pago, falta:x.saldo, limite:x.ate ? x.ate.slice(8,10)+"/"+x.ate.slice(5,7) : "", destinoId:x.destinoId, prestador:!!x.prestador, representante:!!x.representante, janela:x.janela||""}; });
       var ctsAbas = f==="pix" ? arvoreDe("pix").reduce(function(t, g){ return /^empresa$/i.test(g.nome) ? t.concat(g.itens) : /fam[ií]lia/i.test(g.nome) ? t.concat([g]) : t; }, []) : [];
-      var base = c.edita && !trava && f==="pix" ? e("div",{title:dicaX, className:"w-full"}, e(SeletorContaAbas,{sugestoes:sugAbas, negativas:negAbas, fmtNeg:dinheiroC, pagamentos:pagAbas, contas:ctsAbas, carregando:!s.saldosContas, fmt:BKC, texto:txt, rotulo:rotulo, onEscolher:onEscolher, vazio:!d}))
+      var base = c.edita && !trava && f==="pix" ? e("div",{title:dicaX, className:"w-full"}, e(SeletorContaAbas,{pagamentos:pagAbas, contas:ctsAbas, carregando:!s.saldosContas, fmt:BKC, texto:txt, rotulo:rotulo, onEscolher:onEscolher, vazio:!d}))
         : c.edita && !trava ? e("div",{title:dicaX, className:"w-full"}, e(SeletorConta,{nos:arvoreDe(f), centro:true, larg:580, texto:txt, rotulo:rotulo, onEscolher:onEscolher, vazio:!d, compacto:true})) : e("span",{className:NOME, title:dicaX}, d ? txt : "—");
       return faltaChv ? e("div",{className:"flex w-full flex-col items-center gap-0.5"}, base, e("span",{className:"text-[11px]", style:{color:"#f5c14b"}}, "Falta a chave Pix no cadastro de "+d.nome)) : base; };
     var txtValor = function(v){ return e("div",{className:"flex justify-center"}, e("span",{className:"whitespace-nowrap text-[13px] tabular-nums"}, BKC(v))); };

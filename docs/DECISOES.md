@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 05/12/2026 — Direcionar: seletor de conta simplificado e CNPJ 34 Sicredi pré-selecionado (0.21.421)
+- Marcus: tirar completamente a aba Sugestões do seletor de conta do Pix; ficam só **Pagamentos** e **Contas**. "Liquidar rotativo" não é conta para receber Pix (o Rotativo já não aparece em Contas).
+- Pix **sem conta definida** vem pré-selecionado em **CNPJ 34 - Sorelly - Sicredi** (substitui a sugestão antiga da conta mais negativa). Só pré-seleciona: nada é enviado sozinho; conta já escolhida, conta fixa da representante, maquininha e pagamento feito não mudam. Reutiliza o cadastro de contas (Saldo das contas), sem conta nova.
+- Código: `components/seletor-conta-abas.js` e `pages/DirecionarPix.js` (`planoBase`, passo 2).
+
 ## 05/12/2026 — Chave Pix das contas da família no admin das representantes (0.21.420)
 - **Conta da família sem chave na própria conta usa a chave da MESMA pessoa no MESMO banco** (Controle de pagamentos › Chaves, `pes|Pessoa|Banco`). Pedido do Marcus ("Sim, corrige"), depois da auditoria de 03/12/2026: Conta Marcus — Nubank, Conta Ana Beatriz - Sicredi e Pix rev. Ana Beatriz apareciam "sem chave" para a representante.
 - Nunca a chave de outro banco nem de outra pessoa. Duas chaves da pessoa no banco: vale a sem complemento ("Sicredi" ganha de "Sicredi · Beaté Cosméticos"). Se ainda sobrar mais de uma: "sem chave" (o Financeiro escolhe). Conta ligada a prestador continua com a chave do prestador.
