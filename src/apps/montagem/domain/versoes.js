@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.418", data:"2026-12-05", titulo:"Chave Pix das contas da família no admin das representantes", itens:[
+  {tipo:"correção", area:"Representantes & Kits › Celular da representante › Pagamentos › Pix", txt:"A pedido do Marcus: conta da família sem chave na própria conta (ex.: Conta Marcus — Nubank, Conta Ana Beatriz - Sicredi, Pix rev. Ana Beatriz) aparecia \"sem chave\" para a representante. Agora sai a chave da mesma pessoa no mesmo banco, cadastrada em Controle de pagamentos › Chaves. Nunca a chave de outro banco nem de outra pessoa; com duas chaves no banco vale a sem complemento (Sicredi ganha de Sicredi · Beaté); se ainda sobrar mais de uma, continua \"sem chave\". Conferido com os pagamentos reais: das contas já enviadas, só faltam as 4 sem chave cadastrada (Linda, Ana Decorações, Madalosso e Thiago - Totem de fotos)."}]},
  {v:"0.21.417", data:"2026-12-04", titulo:"Listagens e kits voltam a gravar (erro 413)", itens:[
   {tipo:"correção", area:"Sistema › Gravação no banco", txt:"Desde 14:19 as mudanças em Listagens, Montagem e Bipagem não gravavam: cada envio levava cerca de 570 kits que não tinham mudado (só a ordem dos campos era diferente da do banco) e passou do limite de 4,5 MB da Vercel. Agora só vai o kit que mudou de verdade."}]},
  {v:"0.21.416", data:"2026-12-04", titulo:"Condicionais e estoque para todos os setores e total geral do estoque", itens:[

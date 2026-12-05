@@ -14,6 +14,8 @@ export function estadoDosModulos(m) {
 }
 
 const semAc = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+// banco sem complemento: "Caixa Econômica" e "Caixa" = "caixa"; "Nubank Casa" = "nubank"; "Sicredi - Pró Labore" e "Sicredi · Beaté" = "sicredi"
+const bancoBase = (b) => semAc(b).replace(/^(conta\s+)?(banco\s+)?(d[oa]\s+)?/, "").split(/[\s·\-(]+/)[0] || "";
 const tipoDe = (ch) => { const s = String(ch || "").trim(), d = s.replace(/\D/g, ""); if (s.indexOf("@") >= 0) return "EMAIL"; if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(s)) return "ALEATORIA"; if (d.length === 14) return "CNPJ"; if (d.length === 11) return "CPF"; return "TELEFONE"; };
 
 // CONTA DA FAMÍLIA (30/11/2026, auditoria): o Direcionar grava "Sócio · Conta" (ex.: "Marcus · Conta Rebel Mode"). A leitura comum olha só o sócio e pega a PRIMEIRA chave com o nome dele,
@@ -37,6 +39,15 @@ function contaDaFamilia(estado, rotulo) {
     if (pr && chaveValida(pr.chavePix)) return { chave: String(pr.chavePix).trim(), tipo: pr.chavePixTipo || tipoDe(pr.chavePix), empresa: pr.nome, numerario: num, banco };
     const cch = cp.chaves || {}, k = pr ? Object.keys(cch).map((id) => cch[id]).filter((c) => c && (c.grupo === "ffp" || c.grupo === "prest") && chaveValida(c.chave) && semAc(c.nome) === semAc(pr.nome)) : [];
     if (k.length === 1) return { chave: String(k[0].chave).trim(), tipo: k[0].chaveTipo || tipoDe(k[0].chave), empresa: k[0].favorecido || pr.nome, numerario: num, banco: k[0].banco || banco };
+  }
+  // 05/12/2026 (auditoria de 03/12, pedido do Marcus): conta própria sem chave na conta → a chave da MESMA pessoa no MESMO banco (Controle de pagamentos › Chaves, "pes|Pessoa|Banco").
+  // Ex.: "Marcus · Conta Marcus — Nubank" → chave "Marcus · Nubank". Nunca a chave de outro banco. Duas chaves no banco: vale a sem complemento ("Sicredi" ganha de "Sicredi · Beaté");
+  // se ainda sobrar mais de uma, "sem chave" (o financeiro escolhe).
+  if (cb && !cb.prestadorId) {
+    const cch = cp.chaves || {}, base = bancoBase(cb.banco);
+    let k = base ? Object.keys(cch).map((id) => cch[id]).filter((c) => c && c.grupo === "pes" && chaveValida(c.chave) && semAc(c.nome) === semAc(d.nome) && bancoBase(c.banco) === base) : [];
+    if (k.length > 1) k = k.filter((c) => !/ · |\(/.test(String(c.banco || "")));
+    if (k.length === 1) return { chave: String(k[0].chave).trim(), tipo: k[0].chaveTipo || tipoDe(k[0].chave), empresa: k[0].favorecido || d.nome, numerario: num, banco: k[0].banco || banco };
   }
   return { semChave: true, numerario: num, empresa: d.nome };
 }

@@ -3,6 +3,11 @@
 Uma linha por decisão, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema é como é e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisão nova entra aqui no mesmo dia. O que virou regra de tela também está em `design/PADRAO-VISUAL.md`; regras de negócio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 05/12/2026 — Chave Pix das contas da família no admin das representantes (0.21.418)
+- **Conta da família sem chave na própria conta usa a chave da MESMA pessoa no MESMO banco** (Controle de pagamentos › Chaves, `pes|Pessoa|Banco`). Pedido do Marcus ("Sim, corrige"), depois da auditoria de 03/12/2026: Conta Marcus — Nubank, Conta Ana Beatriz - Sicredi e Pix rev. Ana Beatriz apareciam "sem chave" para a representante.
+- Nunca a chave de outro banco nem de outra pessoa. Duas chaves da pessoa no banco: vale a sem complemento ("Sicredi" ganha de "Sicredi · Beaté Cosméticos"). Se ainda sobrar mais de uma: "sem chave" (o Financeiro escolhe). Conta ligada a prestador continua com a chave do prestador.
+- Código: `src/server/rep-pix-conta.js` (`contaDaFamilia`, `bancoBase`). Teste: `node scripts/testar-pix-conta-representante.mjs` (25 certos, bloco 8).
+
 ## 04/12/2026 — Peça com duas unidades do mesmo código nunca agrupa (0.21.410)
 - Marcus: "as peças que têm duas da mesma unidade não podem nunca se agrupar, precisam sempre estar separadas, mesmo que seja o mesmo código". Vale para as 3 telas do admin das representantes: conferência das peças (devolução, entrega do kit e peças do kit), brindes e cobranças do acerto. Cada unidade é uma linha própria ("1 de 2", "2 de 2"); tocar marca só aquela unidade.
 - Como funciona: a contagem salva continua por condicional|código (`lidos`), sem mudar o formato; as primeiras N unidades aparecem conferidas. Peças novas em `unidadesLinhas` e `rotuloUnidade` (`domain/conferencia-pecas.js`). `unir` continua só para contar. Peças do próximo mês e a lista de faltas também saem por unidade. Brindes já eram uma linha por unidade.
