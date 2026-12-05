@@ -729,3 +729,6 @@ Janela da Pontual: data do pedido com calendário (clicar abre o calendário; a 
 - Conferido com dados reais (só leitura): antes, 0 prestadores; depois, 7 (Leci, Higor, Madalosso R$ 9.844,40 com vencimento em 07/12, Som Confraternização, Dávila, Lucas Castilho, Ana Decorações).
 
 - (05/12/2026, Marcus) Direcionar: forma de pagamento da revendedora travada (só a original ou Isentar - Vender como Brinde) e isenção automática até R$ 10,00 no servidor e na tela. Detalhes em `docs/regras/FINANCEIRO-CONTAS-E-DIRECIONAR.md`.
+
+## 05/12/2026 — Confirmados x conciliação DevMaster; uma linha por acerto; Conciliar pendências
+Confirmar = aprovação do Financeiro no Admin (usuário e data/hora na parte: confPor, confEm); não depende de venda, título ou baixa na DevMaster. Conciliação DevMaster é independente e posterior (botão Conciliar pendências: só leitura, só conta da empresa com vínculo seguro). Quatro blocos com uma linha por acerto. Texto completo em docs/DECISOES.md de 05/12/2026 (v0.21.427).

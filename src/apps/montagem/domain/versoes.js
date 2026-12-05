@@ -3,6 +3,13 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.427", data:"2026-12-05", titulo:"Direcionar: uma linha por acerto, pagamentos individuais, confirmação com responsável e conciliação DevMaster", itens:[
+  "Financeiro › Pagamentos › Direcionar: nos quatro blocos cada acerto aparece em uma linha só, agrupado pelo identificador real (kit da representante ou código do atendimento interno), nunca pelo nome; mesma revendedora com acertos diferentes leva a data na linha",
+  "O topo do acerto abre uma linha por pagamento (forma, conta, valor, comprovante, status e ações próprias); Pix dividido aparece em linhas separadas e só Juntar Pix une pagamentos",
+  "Confirmar, Desfazer, Rejeitar (com motivo escrito) e anexar comprovante valem por pagamento; cada confirmação guarda o usuário e a data e hora (confPor, confEm) e preserva o comprovante",
+  "O acerto avança sozinho para Conferência quando todo pagamento pendente já tem comprovante; vai para Confirmados só quando todos estão confirmados pelo Financeiro",
+  "Regra fixa: Confirmados é a aprovação do Financeiro no Admin e NÃO depende de venda, título ou baixa na DevMaster; a conciliação com a DevMaster é outro processo, posterior, e nunca desfaz uma confirmação manual",
+  "Botão Conciliar pendências: cruza os pagamentos pendentes com as baixas da DevMaster (só leitura) e confirma sozinho só conta da empresa com vínculo seguro (mesmo cliente, conta compatível, centavos exatos, um único candidato); fornecedor, prestador, sócio, família e Pontual seguem com comprovante e conferência do Financeiro"]},
  {v:"0.21.426", data:"2026-12-05", titulo:"App da representante: comprovante anexa sem esperar a conta", itens:[
   {tipo:"corrigido", area:"Representantes e Kits › Consolidado (app da representante › Acerto)", txt:"O comprovante agora pode ser anexado já ao lançar o pagamento (Pix, crédito, débito, link e dinheiro), sem esperar a conta do financeiro: às vezes ela recebe a conta pessoalmente. E o cartão do pagamento que ainda não tem conta mostra o botão Anexar comprovante em vez de ficar vazio. Continua obrigatório anexar antes de finalizar o acerto."}]},
  {v:"0.21.425", data:"2026-12-05", titulo:"App da representante: reabrir acerto gravado sem pagamento", itens:[

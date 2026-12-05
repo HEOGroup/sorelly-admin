@@ -3,6 +3,27 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 05/12/2026 (Marcus) — REGRA FIXA: Confirmados = aprovação do Financeiro no Admin; DevMaster é outro processo
+- **Confirmar** (Direcionar) significa só que o Financeiro conferiu e aprovou o pagamento no Admin. NÃO exige venda, título, faturamento nem baixa na DevMaster. A falta de baixa na DevMaster nunca desfaz uma confirmação manual.
+- Ao confirmar, a parte do pagamento guarda `ok:true`, o comprovante, `confPor` (usuário) e `confEm` (data e hora). Quando todas as partes do acerto estão ok, o acerto vai para Confirmados e o Consolidado e o admin da representante leem o mesmo estado.
+- **Conciliação com a DevMaster** é processo independente e posterior (botão "Conciliar pendências"). Um pagamento pode estar ao mesmo tempo "Confirmado no Admin" e "Aguardando conciliação DevMaster" (sem `conc`).
+- Mantidas: confirmação automática da conta da empresa por baixa inequívoca; fornecedor, prestador, sócio, família e Pontual seguem com comprovante e conferência do Financeiro.
+- Conferido em 05/12: Cristiane Castorina (R$ 375,00), Gabriela Marques (R$ 215,00) e Aline Aparecida (R$ 1.031,60) estavam com `ok:false` e sem `viaConfere` no servidor: a aprovação do Marcus NÃO estava gravada. O código do botão não depende da DevMaster (teste na 3110: 0 chamadas à DevMaster, `conferido:true`).
+
+## 05/12/2026 — Direcionar: Conciliar pendências com a DevMaster (Marcus)
+
+- Pedido: conciliar e dar baixa nos pagamentos pendentes, sem clicar um por um. Botão **Conciliar pendências** na tela Direcionar (não existe central nova).
+- Regra (código em `domain/conciliar-devmaster.js`, teste em `scripts/testar-conciliar-devmaster.mjs`, 20 casos): só **conta da empresa** (CNPJ 34, 46, 59, 67) confirma sozinha. Vínculo exigido: código do cliente, numerário da conta (tabela dmacd), soma das partes do lançamento naquela conta igual à soma das baixas do mesmo título (centavos, sem tolerância), baixa `dmabf` de entrada, tipo REC, não estornada, e um único candidato dos dois lados. Nome serve só para achar o código (nome inteiro e único no cadastro).
+- Não confirma: fornecedor, prestador, sócio, família, Maquininha Banho/Pontual (pedem comprovante + conferência do Financeiro); Acerto com loja (segue dívida); dinheiro; conta não identificada; diferença de valor; possível duplicidade; cliente sem código.
+- Gravação: operação oficial `FIN_ETAPA` + `FIN_LINHA`, com `conc` na parte (origem "Confirmado por conciliação DevMaster", título, código da baixa, numerário, cliente, data da DevMaster, hora da confirmação) e `conferidoPor` = "Conciliação DevMaster". A data original do pagamento não muda. É confirmação administrativa, não conferência de extrato.
+- Execução real de 05/12/2026 (Admin operacional, mesmo banco): **35 pagamentos, R$ 21.231,45**, em 35 lançamentos; 22 ficaram conferidos por inteiro e 13 em parte. Relido do banco depois de recarregar; repetir deu zero. Seguem pendentes 469 partes: 227 conferência financeira, 92 conta não identificada, 68 diferença de valor, 57 sem baixa na conta, 18 sem código, 6 possível duplicidade, 1 parcela de inadimplência.
+- Rejeitar: motivo escrito obrigatório, guardado em `rejeicoes` do lançamento (motivo, quem, quando). O comprovante e o histórico continuam.
+- Código do botão só na pasta de edição (porta 3110), sem publicar.
+
+## 05/12/2026 — Direcionar: uma linha por acerto nos quatro blocos (Marcus)
+
+- Chave do acerto = kit (representante) ou código do atendimento interno; o pagamento automático usa o kit/código do próprio lançamento. Nunca o nome. Lançamento automático LFR_AC… que repete o pedido LFR_P… do mesmo kit não entra na soma (registro financeiro intacto). Mesma revendedora com acertos diferentes no bloco: data (e hora, se preciso) ao lado do nome. Exemplo conferido: Bruna dos Santos, R$ 200,00 + R$ 569,60 = R$ 769,60. Só tela, sem junção nem baixa.
+
 ## 05/12/2026 — App da representante: comprovante anexa sem esperar a conta (0.21.426)
 - Pedido do Marcus: "a representante não está conseguindo anexar o comprovante, ela precisa anexar sem ter a conta selecionada, porque às vezes ela recebe a conta pessoalmente".
 - Feito: o campo Comprovante aparece ao lançar o pagamento em qualquer forma (menos Inadimplência). Em Pix, crédito, débito e link ele é opcional (o pedido de conta segue ao financeiro já com o comprovante); onde não há pedido de conta continua como antes. O cartão do pagamento sem conta (pedido que ainda não chegou ao financeiro) ganhou o botão Anexar comprovante.
