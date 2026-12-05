@@ -524,7 +524,7 @@ function AppRepresentante(p){
     d({type:"DP", op:"juntar_pedidos", id:(((s.dp && s.dp.pix) || []).filter(function(y){ return y.pid===p.pid; })[0] || {}).id, ids:[o.id], por:"Representante"});
     setAcertoForm(function(f0){ return Object.assign({}, f0, {pagamentos:f0.pagamentos.map(function(x){ if(x.pid===p.pid) return Object.assign({}, x, {componente:tipoDe(p.pid), grupoPix:grupo, transferido:tot});
       if(x.pid===o.pid) return Object.assign({}, x, {componente:tipoDe(o.pid), grupoPix:grupo, transferido:tot, juntadoA:p.pid, mesmoComp:true}); return x; })}); }); };
-  var cartaoPag = function(p){ var es = estPag(p), ehPix = p.forma==="pix"; if(!es) return null;
+  var cartaoPag = function(p){ var es = estPag(p), ehPix = p.forma==="pix"; var semPedido = !es; if(!es) es = {aguardando:true, partes:[]};   // 05/12/2026 (Marcus): sem conta (ou sem o pedido ter chegado ao financeiro) o comprovante ainda se anexa
     var inputAnexo = function(){ return e("input",{type:"file", accept:"image/*,application/pdf,.pdf,.jpg,.jpeg,.png,.heic,.webp", className:"hidden", "aria-label":"Anexar o comprovante do pagamento", onChange:function(ev){ var fl = ev.target.files && ev.target.files[0]; if(!fl) return;
     var salva = function(dados){ var an = {nome:fl.name, tipo:fl.type, dados:dados, tamanho:fl.size};
     setAcertoForm(function(f0){ return Object.assign({}, f0, {pagamentos:f0.pagamentos.map(function(x){ return x.pid===p.pid ? Object.assign({}, x, {anexo:an}) : x; })}); });
@@ -545,9 +545,9 @@ function AppRepresentante(p){
       ehPix && !es.pago && !p.juntadoA && kitSel && outrosPixJuntar(p).length>0 && e("div",{className:"flex flex-col gap-1 p-1.5"},   // 05/12/2026 (Marcus): junta dois Pix do mesmo acerto num só, antes ou depois de receber a conta; o comprovante e a composição ficam
         outrosPixJuntar(p).map(function(o){ return e("button",{key:"jt"+o.id, type:"button", onClick:function(){ juntaPix(p, o); }, className:btn, style:est}, "Juntar com o Pix de "+BK(o.valor)); })),
       es.aguardando && e("div",{className:"flex flex-col gap-1 p-1.5"},   // 26/11/2026 (Marcus): o comprovante já pode ser anexado enquanto a conta não chega; ver, trocar e remover antes de finalizar
-        e("span",null,"Enviado ao financeiro. A conta aparecerá aqui em breve."),
+        e("span",null, semPedido ? "Sem conta ainda. Anexe o comprovante agora." : "Enviado ao financeiro. A conta aparecerá aqui em breve."),
         // 02/12/2026 (Lucas): enquanto a conta não chega, ela troca a forma de pagamento; o financeiro é avisado de novo
-        !jaAcertado && kitSel && e(MenuForma,{value:p.forma, label:"Forma de pagamento", opcoes:[["pix","Pix"],["credito","Crédito"],["debito","Débito"],["link","Link Representante"]].filter(function(o){ return formas.some(function(x){ return x.k===o[0]; }); }).map(function(o){ return {k:o[0], label:o[1]}; }),
+        !semPedido && !jaAcertado && kitSel && e(MenuForma,{value:p.forma, label:"Forma de pagamento", opcoes:[["pix","Pix"],["credito","Crédito"],["debito","Débito"],["link","Link Representante"]].filter(function(o){ return formas.some(function(x){ return x.k===o[0]; }); }).map(function(o){ return {k:o[0], label:o[1]}; }),
           onChange:function(k){ if(!k || k===p.forma) return; d({type:"REP_PAG", op:"forma", kitId:kitSel.id, pid:p.pid, forma:k, parcelas:p.parcelas||1, rep:l.rep});
             setAcertoForm(function(f0){ return Object.assign({}, f0, {pagamentos:f0.pagamentos.map(function(x){ return x.pid===p.pid ? Object.assign({}, x, {forma:k, parcelas:k==="credito" ? (x.parcelas||1) : 1}) : x; })}); }); }}),
         !p.anexo ? e("label",{className:btn, style:est}, "Anexar comprovante", inputAnexo())
@@ -1033,8 +1033,8 @@ function AppRepresentante(p){
                   return e("button",{key:"lk"+x.id, type:"button", onClick:function(){ usarLink(x); setLancAberto(false); setLancForm(LANC_VAZIO); }, className:"h-8 w-full rounded-lg text-[13px] font-bold ring-1 ring-[#CA8A04]", style:{background:"#F6EFDF", color:"#7A5D12"}},
                     "Usar link pago de "+BK(x.saldo)+" · "+String(x.pagoEm||"").slice(0, 10).split("-").reverse().slice(0, 2).join("/")); }),
                 fm && fm!=="acerto_loja" ? e("div",{className:"flex flex-col gap-2"},
-                  pedeComp && e("label",{className:"flex h-8 cursor-pointer items-center justify-between gap-1.5 rounded-lg bg-white px-2.5 text-[13px] ring-1 "+(lancForm.anexo ? "ring-[#CA8A04]" : "ring-[#C9A13B]/50")},
-                    e("span",{className:"min-w-0"}, lancForm.anexo ? "📎 "+lancForm.anexo.nome : "Comprovante *"),
+                  fm!=="acerto_loja" && e("label",{className:"flex h-8 cursor-pointer items-center justify-between gap-1.5 rounded-lg bg-white px-2.5 text-[13px] ring-1 "+(lancForm.anexo ? "ring-[#CA8A04]" : "ring-[#C9A13B]/50")},   // 05/12/2026 (Marcus): o comprovante se anexa SEM esperar a conta do financeiro (às vezes ela recebe a conta pessoalmente); só é obrigatório onde não há pedido de conta
+                    e("span",{className:"min-w-0"}, lancForm.anexo ? "📎 "+lancForm.anexo.nome : pedeComp ? "Comprovante *" : "Comprovante"),
                     e("span",{className:"shrink-0 font-bold"}, lancForm.anexo ? "Trocar" : "Anexar"),
                     e("input",{type:"file", accept:"image/*,application/pdf,.pdf,.jpg,.jpeg,.png,.heic,.webp", className:"hidden", "aria-label":"Anexar o comprovante (foto ou documento)", onChange:function(ev){ var fl = ev.target.files && ev.target.files[0]; if(!fl) return;
                       if(fl.type.indexOf("image/")===0){ fotoPequena(fl, function(c){ if(c) setLancForm(Object.assign({}, lancForm, {anexo:{nome:fl.name, tipo:"image/jpeg", dados:c.url, tamanho:c.url.length}})); else window.alert("Não consegui abrir essa foto. Tente de novo."); }); return; }

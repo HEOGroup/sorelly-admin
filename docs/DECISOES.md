@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 05/12/2026 — App da representante: comprovante anexa sem esperar a conta (0.21.426)
+- Pedido do Marcus: "a representante não está conseguindo anexar o comprovante, ela precisa anexar sem ter a conta selecionada, porque às vezes ela recebe a conta pessoalmente".
+- Feito: o campo Comprovante aparece ao lançar o pagamento em qualquer forma (menos Inadimplência). Em Pix, crédito, débito e link ele é opcional (o pedido de conta segue ao financeiro já com o comprovante); onde não há pedido de conta continua como antes. O cartão do pagamento sem conta (pedido que ainda não chegou ao financeiro) ganhou o botão Anexar comprovante.
+- Não mudou: o comprovante continua obrigatório antes de Finalizar o acerto em todo pagamento com pedido de conta.
+
 ## 05/12/2026 — App da representante: reabrir acerto gravado sem pagamento (0.21.425)
 - Pedido do Marcus (caso Bianca Canute, representante Edlaine): "não pode fechar um acerto sem as contas... tem que poder reabrir". O acerto tinha sido gravado com Não quis negociar e sem nenhum pagamento (R$ 2.273,40 pendentes), e o app só deixava ver o acerto depois de gravado.
 - Feito: botão Reabrir acerto (com confirmação) na tela do acerto gravado e no Resumo do acerto. O servidor cancela o registro a_<id> (mesma marca `cancelado` do cancelamento do app antigo), devolve o kit a não atendido e a tela refaz o acerto com o formulário guardado.

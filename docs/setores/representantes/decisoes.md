@@ -268,3 +268,8 @@ Ver pendencias.md (tabela de 30/11/2026).
 - Feito: botão Reabrir acerto (com confirmação) na tela do acerto gravado e no Resumo do acerto. O servidor cancela o registro a_<id> (mesma marca `cancelado` do cancelamento do app antigo), devolve o kit a não atendido e a tela refaz o acerto com o formulário guardado.
 - Limite (para nunca duplicar dinheiro): só reabre sem pagamento lançado, sem dívida anterior abatida, sem crédito de garantia usado, sem conferência do agendamento ou do financeiro e com kit novo ou reposição ainda não entregues. Nos outros casos a empresa desfaz.
 - NÃO feito (a decidir com o Marcus): travar o Finalizar acerto quando não há pagamento. Hoje Não quis negociar é um caminho permitido; proibir travaria a revendedora que realmente não pagou. Reabrir acerto que já tem pagamento também ficou de fora.
+
+## 05/12/2026 — App da representante: comprovante anexa sem esperar a conta (0.21.426)
+- Pedido do Marcus: "a representante não está conseguindo anexar o comprovante, ela precisa anexar sem ter a conta selecionada, porque às vezes ela recebe a conta pessoalmente".
+- Feito: o campo Comprovante aparece ao lançar o pagamento em qualquer forma (menos Inadimplência). Em Pix, crédito, débito e link ele é opcional (o pedido de conta segue ao financeiro já com o comprovante); onde não há pedido de conta continua como antes. O cartão do pagamento sem conta (pedido que ainda não chegou ao financeiro) ganhou o botão Anexar comprovante.
+- Não mudou: o comprovante continua obrigatório antes de Finalizar o acerto em todo pagamento com pedido de conta.
