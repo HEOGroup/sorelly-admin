@@ -3,6 +3,12 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 05/12/2026 — App da representante: reabrir acerto gravado sem pagamento (0.21.425)
+- Pedido do Marcus (caso Bianca Canute, representante Edlaine): "não pode fechar um acerto sem as contas... tem que poder reabrir". O acerto tinha sido gravado com Não quis negociar e sem nenhum pagamento (R$ 2.273,40 pendentes), e o app só deixava ver o acerto depois de gravado.
+- Feito: botão Reabrir acerto (com confirmação) na tela do acerto gravado e no Resumo do acerto. O servidor cancela o registro a_<id> (mesma marca `cancelado` do cancelamento do app antigo), devolve o kit a não atendido e a tela refaz o acerto com o formulário guardado.
+- Limite (para nunca duplicar dinheiro): só reabre sem pagamento lançado, sem dívida anterior abatida, sem crédito de garantia usado, sem conferência do agendamento ou do financeiro e com kit novo ou reposição ainda não entregues. Nos outros casos a empresa desfaz.
+- NÃO feito (a decidir com o Marcus): travar o Finalizar acerto quando não há pagamento. Hoje Não quis negociar é um caminho permitido; proibir travaria a revendedora que realmente não pagou. Reabrir acerto que já tem pagamento também ficou de fora.
+
 ## 05/12/2026 — Direcionar: Juntar escolhe o pagamento; botões alinhados na tabela (0.21.424)
 - Pedido do Marcus (acerto da Debora Michelle, representante Jessica Castro: Pix R$ 1.105,60 + Pix R$ 164,00 = R$ 1.269,60, mais R$ 50,00 em dinheiro = R$ 1.319,60). O botão Juntar da linha abre a lista dos outros Pix elegíveis do acerto (valor, tipo, conta) e só junta o escolhido, com confirmação. Elegível = Pix de representante, mesmo acerto, na fila, sem recebimento nem isenção.
 - A junção preserva a composição (Acerto e Diferença do brinde), o mesmo comprovante e o total do acerto; o valor transferido é um só e o recebimento não duplica. Tudo na tabela Pagamentos do acerto; nada de formulário no Resumo financeiro. Linhas com a mesma altura; botões Juntar, Confirmar/Direcionar e Pago alinhados.

@@ -262,3 +262,9 @@ Ver pendencias.md (tabela de 30/11/2026).
 - **03/12/2026** (Marcus): a regra "Normal e BB nunca se compensam" da 0.21.284 está **REVOGADA** (já tinha sido pela 0.21.285 em 28/11/2026). Vale: o crédito Normal cobre peça Normal e BB; o crédito BB só cobre BB; diferença só quando o Normal inteiro não cobre. Consolidado e calculadora usam a mesma função (`conferirBrindes`). Detalhe no diário geral.
 
 - **03/12/2026** (Marcus, só na porta 3000, sem publicar): entrada das montadoras no celular pelo Início, "abrir não inicia" com conferência no servidor ao iniciar, e recomendação de composição do kit por tipo de peça (tabela "Peças por kit" × vendido nos últimos até 4 acertos × preferências do app; regra PROPOSTA). Montadora nunca vê valor. Detalhe e pendências no diário geral (`docs/DECISOES.md`, 03/12/2026).
+
+## 05/12/2026 — App da representante: reabrir acerto gravado sem pagamento (0.21.425)
+- Pedido do Marcus (caso Bianca Canute, representante Edlaine): "não pode fechar um acerto sem as contas... tem que poder reabrir". O acerto tinha sido gravado com Não quis negociar e sem nenhum pagamento (R$ 2.273,40 pendentes), e o app só deixava ver o acerto depois de gravado.
+- Feito: botão Reabrir acerto (com confirmação) na tela do acerto gravado e no Resumo do acerto. O servidor cancela o registro a_<id> (mesma marca `cancelado` do cancelamento do app antigo), devolve o kit a não atendido e a tela refaz o acerto com o formulário guardado.
+- Limite (para nunca duplicar dinheiro): só reabre sem pagamento lançado, sem dívida anterior abatida, sem crédito de garantia usado, sem conferência do agendamento ou do financeiro e com kit novo ou reposição ainda não entregues. Nos outros casos a empresa desfaz.
+- NÃO feito (a decidir com o Marcus): travar o Finalizar acerto quando não há pagamento. Hoje Não quis negociar é um caminho permitido; proibir travaria a revendedora que realmente não pagou. Reabrir acerto que já tem pagamento também ficou de fora.

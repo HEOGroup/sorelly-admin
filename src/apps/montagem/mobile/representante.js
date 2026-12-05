@@ -11,7 +11,7 @@ import { comisEfetiva, itensComissao, pctDaRep, totalDividaAnterior } from "@/ap
 import { mensagemEntrega, abrirPdfAcerto } from "@/apps/montagem/domain/mensagem-fechamento";
 import { condicionaisConf, condicionaisDoKit, itensDe, reinicioDe, totaisDe, totaisKit } from "@/apps/montagem/domain/conferencia-pecas";
 import { resumoDoRegistro, tabelasDoResumo, textoCliente, textoEmpresa } from "@/apps/montagem/domain/resumo-acerto";
-import { confirmarNoBanco } from "@/apps/montagem/lib/sync-modulos";
+import { confirmarNoBanco, recarregarModulos } from "@/apps/montagem/lib/sync-modulos";
 import { CarregaConds } from "@/apps/montagem/mobile/conds-reais";
 import { atrasoAcerto, linhasAtraso, textoNegociacao, vezCobravel, versaoDoKit, versaoVigente, PARCELAS_CARTAO,
   AVISO_BB, NOVAS_PADRAO, MEDIA_N, codigoBrindeValido, normalizarCodigo, limitarCodigo, codigoPecaValido, formasPagamentoPadrao, textoRegras, textoRegrasPrata, versaoEfetiva, comissaoEspecialDe, modalidadeDe, MODALIDADE_LB } from "@/apps/montagem/domain/consignado";
@@ -462,9 +462,30 @@ function AppRepresentante(p){
       var manuais = ((s.perfisRev[nomeRev]||{}).condicionaisAbertas||[]).filter(function(c){ return c.manual && !reais.some(function(x){ return x.numero===c.numero; }); });
       d({type:"REV_COND_DEFINIR", rev:nomeRev, lista:reais.concat(manuais)});
     }).catch(function(){ condCarregada.current[kitSel.id] = false; });
-  }, [kitSel && kitSel.id, codDm]);
+  }, [kitSel && kitSel.id, codDm, !!(kitSel && (s.acertosConsignado||[]).some(function(r){ return r.kitId===kitSel.id && r.tipo==="acerto"; }))]);   // 05/12/2026: acerto reaberto volta a carregar as condicionais
   // Depois de registrado, o acerto deste kit NÃO conta como dívida anterior (senão o pendente é contado duas vezes e a mensagem de fechamento sai errada)
   var regDoKit = kitSel ? (s.acertosConsignado||[]).find(function(r0){ return r0.kitId===kitSel.id && r0.tipo==="acerto"; }) : null;
+  // REABRIR ACERTO (05/12/2026, Marcus: "não pode fechar um acerto sem as contas... tem que poder reabrir"; caso Bianca Canute, Edlaine). O servidor cancela o registro (src/server/rep-reabrir.js: só enquanto a empresa não conferiu e sem pagamento, dívida abatida ou crédito usado),
+  // o kit volta a "não atendido" e esta tela refaz o formulário com o que já estava preenchido (formSnapshot guardado no registro antes de ele sair da lista).
+  var rbS = useState(null), reabrindo = rbS[0], setReabrindo = rbS[1], rcS = useState(false), confReabrir = rcS[0], setConfReabrir = rcS[1];
+  var podeReabrir = !!(jaAcertado && regDoKit && sel && kitSel && apiAtiva() && !EXEMPLO && sel.rev!==DEMO_REV && !(regDoKit.pagamentos||[]).length && !(regDoKit.abatidoDivida>0) && !(regDoKit.garantiaUsada>0)
+    && !(regDoKit.recebimento && (regDoKit.recebimento.ok || regDoKit.recebimento.inicioTs)) && !kitSel.kitNovoEntregue && !kitSel.reposicaoEntregue);
+  var reabrirAcerto = function(){
+    if(!podeReabrir || (reabrindo && reabrindo.est==="enviando")) return;
+    var kid = kitSel.id, snap = regDoKit.formSnapshot || {};
+    setConfReabrir(false); setReabrindo({est:"enviando", msg:"", kid:kid, form:snap});
+    chamar("POST", "/representante/acerto-reabrir", {kitId:kid}).then(function(){ recarregarModulos(["rpf", "rpo"]); })
+      .catch(function(x){ setReabrindo({est:"erro", msg:(x && x.message) || "Não consegui reabrir o acerto.", kid:kid, form:snap}); });
+  };
+  useEffect(function(){
+    if(!reabrindo || reabrindo.est!=="enviando") return undefined;
+    if(kitSel && kitSel.id===reabrindo.kid && !jaAcertado){   // o servidor devolveu o kit como "não atendido": volta ao formulário, sem a negociação recusada (ela lança os pagamentos ou negocia de novo)
+      setAcertoForm(Object.assign({}, FORM_ACERTO_VAZIO, reabrindo.form, {recusouNegociar:false}));
+      setRegEscolha(null); setBrindeIn(BRINDE_IN_VAZIO); setLancAberto(false); setNegociarAberto(false); setBlocoAberto(0); setGravAcerto({est:"", msg:""}); setTela("calcacerto"); setReabrindo(null);
+      d({type:"AVISO", txt:"Acerto reaberto. Lance os pagamentos e finalize de novo.", tom:"ok"}); return undefined; }
+    var t = setTimeout(function(){ setReabrindo(function(r){ return r && r.est==="enviando" ? Object.assign({}, r, {est:"erro", msg:"O servidor ainda não devolveu o kit. Atualize a tela e confira."}) : r; }); }, 15000);
+    return function(){ clearTimeout(t); };
+  }, [reabrindo, kitSel && kitSel.status, jaAcertado, kitSel && kitSel.id]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(function(){ if(tela!=="resumoacerto" || !kitSel) return undefined; var vivo = true; setConfSrv({est:"verificando", local:false});   // 30/11/2026: o Resumo diz se o servidor já tem o acerto (também ao reabrir depois de uma interrupção)
     confirmarGravacao(null).then(function(r){ if(vivo) setConfSrv({est:r.ok ? "ok" : "pend", local:!!r.local}); }); return function(){ vivo = false; }; }, [tela, kitSel && kitSel.id]);   // eslint-disable-line react-hooks/exhaustive-deps
   var cenDemo = abrirEf && abrirEf.cenario && sel && sel.rev===abrirEf.rev && !jaAcertado ? abrirEf.cenario : null;   // exemplo "Acerto completo" (28/11/2026): dívida anterior, materiais e estado dos Pix são SIMULADOS aqui, sem gravar nada
@@ -708,6 +729,11 @@ function AppRepresentante(p){
   var BT_OURO2 = "min-h-[44px] w-full rounded-lg bg-[#C9A13B] text-[13px] font-semibold text-[#101010] disabled:opacity-40", BT_BORDA2 = "min-h-[40px] w-full rounded-lg border border-[#DCC99A] bg-white text-[12px] font-medium text-[#806421] disabled:opacity-40";
   var avisoErro = function(txt){ return e("p",{role:"alert", className:"rounded-lg border border-[#B91C1C]/40 bg-[#FBEAEA] px-2 py-1.5 text-[12px] font-medium text-[#B91C1C]"}, txt); };
   var avisoClaro = function(txt, ok){ return e("p",{className:"rounded-lg border px-2 py-1.5 text-[12px] font-medium "+(ok ? "border-[#16803D]/40 bg-[#EAF5ED] text-[#16803D]" : "border-[#DCC99A] bg-[#F5F1E6] text-[#806421]")}, txt); };
+  // REABRIR ACERTO (05/12/2026): botão com confirmação, na tela do acerto gravado e no resumo. Só aparece quando o servidor aceita reabrir (sem pagamento, dívida abatida ou conferência da empresa).
+  var blocoReabrir = !podeReabrir ? null : reabrindo && reabrindo.est==="enviando" ? avisoClaro("Reabrindo o acerto...", false)
+    : confReabrir ? e("div",{key:"rbc", className:"flex flex-col gap-1.5"}, avisoClaro("Reabrir o acerto? Ele volta para edição e só vale de novo quando você finalizar.", false),
+        e("div",{className:"grid grid-cols-2 gap-2"}, e("button",{type:"button", onClick:function(){ setConfReabrir(false); }, className:BT_BORDA2}, "Não"), e("button",{type:"button", onClick:reabrirAcerto, className:BT_OURO2}, "Sim, reabrir")))
+    : e("div",{key:"rbb", className:"flex flex-col gap-1.5"}, reabrindo && reabrindo.est==="erro" && avisoErro(reabrindo.msg), e("button",{type:"button", onClick:function(){ setConfReabrir(true); }, className:BT_BORDA2}, "Reabrir acerto"));
 
   var checkOk = e("span",{className:"grid size-6 shrink-0 place-items-center rounded-full bg-[#CA8A0426] text-[#CA8A04]"}, e(Icon,{n:"check", s:13}));
   var badgeTxt = function(txt, cor){ return ["#374151","#64748B"].indexOf(cor)>=0 ? e("span",{"aria-label":"Pendente", className:"size-6 shrink-0 rounded-full ring-1 ring-white/25"}) : checkOk; };   // 02/11/2026 (Marcus): nada escrito nas abas, só o check; pendente = círculo vazio
@@ -1444,7 +1470,7 @@ function AppRepresentante(p){
           ? e("div",{className:"flex flex-col gap-2"}, gravAcerto.est==="erro" && avisoErro(gravAcerto.msg), gravAcerto.est==="gravando" && avisoClaro("Gravando o acerto e aguardando a confirmação do servidor...", false),
               e("button",{disabled:gravAcerto.est==="gravando", onClick:function(){ finalizarAcerto(); }, className:"h-11 rounded-2xl text-[14px] font-bold disabled:opacity-40 "+ouro}, gravAcerto.est==="gravando" ? "Gravando..." : "Tentar de novo"))
           : e("div",{className:"flex flex-col gap-2"}, e("p",{className:"rounded-2xl bg-white/5 px-3 py-2 text-center text-[12.5px] font-bold text-amber-200"},"Acerto já registrado — só consulta."),
-              e("button",{onClick:function(){ setTela("resumoacerto"); }, className:"h-11 rounded-2xl text-[14px] font-bold "+ouro},"Ver resumo do acerto")))
+              e("button",{onClick:function(){ setTela("resumoacerto"); }, className:"h-11 rounded-2xl text-[14px] font-bold "+ouro},"Ver resumo do acerto"), blocoReabrir))
       : [
         // venda abaixo do mínimo (R$ 500): a representante justifica antes de confirmar (Marcus, 29/10/2026)
         vendaBaixa && e("div",{key:"vb", className:"flex flex-col gap-1 rounded-xl border border-white/10 bg-white/5 p-1.5"},
@@ -1541,6 +1567,7 @@ function AppRepresentante(p){
         : avisoClaro(confSrv.est==="verificando" ? "Confirmando com o servidor..." : confSrv.local ? "✓ Acerto gravado (exemplo: só em memória)." : "✓ Acerto gravado e confirmado pelo servidor.", confSrv.est==="ok"),
       tabs.map(function(t, i){ return e(React.Fragment,{key:"t"+i}, tabClara(t.titulo, t.cab||null, t.linhas.map(function(x){ return [x[0], x[1], COR_RES[x[2]]||"", x[3]]; }))); }),
       botoesCopiar(rsGravado),
+      blocoReabrir,
       e("button",{onClick:function(){ setTela("proxkit"); }, className:BT_OURO2}, "Continuar")); })();
   // PRÓXIMO KIT (Marcus, 30/11/2026): tela INDEPENDENTE, aberta depois que o acerto foi gravado. O acerto nunca depende do kit novo.
   // Duas saídas: entregar (conferência → assinatura → entrega registrada em KITNOVO_ENTREGAR renovacao, sem duplicar o acerto) ou não entregar (motivo gravado no acerto). Comissão de entrega só existe com entrega efetiva.
