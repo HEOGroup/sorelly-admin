@@ -211,6 +211,28 @@ titulo("13. Correções de 28/11/2026: caso real dos R$ 24,00, brindes sem compe
   confere("acerto antigo gravado sem excedente continua conferindo", conferirRegistro(Object.assign({}, rgA, ctA.res, {memoria:Object.assign({}, ctA.memoria, {brindeSeparado:undefined})}), V1).ok, true);
   const ctN = contaDoRegistro(base(V1, fA)); confere("acerto novo grava a conta com compensação na memória", ctN.memoria.brindeSeparado, false); confere("acerto novo: sem excedente (Normal complementa o BB)", ctN.excedenteBrinde, 0);
 
+  // 03/12/2026 (Marcus): regra vigente = crédito Normal vale para Normal e BB; crédito BB só para BB. Direito Normal 100 e BB 100 nos cenários.
+  const cb = (ln, lb, dn, db, comp) => C.conferirBrindes([{cat:"normal", valor:ln}, {cat:"bb", valor:lb}], dn, db, comp);
+  confere("cenário 1: Normal sobra R$ 36 e BB passa R$ 30: sobra R$ 6, sem excedente", cb(64, 130, 100, 100).excedente, 0); confere("cenário 1: saldo Normal R$ 6,00", cb(64, 130, 100, 100).restanteNormal, 6);
+  confere("cenário 2: Normal sobra R$ 20 e BB passa R$ 30: R$ 10 a pagar", cb(80, 130, 100, 100).excedente, 10);
+  confere("cenário 3: Normal passa R$ 30 e BB sobra R$ 36: R$ 30 a pagar (BB não cobre Normal)", cb(130, 64, 100, 100).excedente, 30);
+  confere("cenário 4: tudo zerado: sem diferença", cb(0, 0, 0, 0).excedente, 0);
+  confere("cenário 5: Normal sobra R$ 50 e BB passa R$ 50: sem diferença", cb(50, 150, 100, 100).excedente, 0);
+  confere("padrão da função (sem 4º argumento) = compensa", cb(64, 130, 100, 100).separado, false);
+  confere("histórico (compensa=false): o mesmo cenário 1 cobra R$ 30,00", cb(64, 130, 100, 100, false).excedente, 30);
+  confere("peça BB só com crédito Normal (direito BB zero): sem excedente", C.conferirBrindes([{cat:"bb", valor:40}], 100, 0).excedente, 0);
+  confere("peça BB só com crédito Normal: restam R$ 60,00 no Normal", C.conferirBrindes([{cat:"bb", valor:40}], 100, 0).restanteNormal, 60);
+  confere("crédito BB não paga peça Normal", C.conferirBrindes([{cat:"normal", valor:40}], 0, 100).excedente, 40);
+  confere("código BB: BB0001, BBCL0001 e BBP0001 valem como Select", [C.codigoBrindeValido("bb","BB0001"), C.codigoBrindeValido("bb","BBCL0001"), C.codigoBrindeValido("bb","BBP0001")].every(Boolean), true);
+  confere("código BB: AB0001 e BBABC0001 não valem como Select", [C.codigoBrindeValido("bb","AB0001"), C.codigoBrindeValido("bb","BBABC0001")].some(Boolean), false);
+  // calculadora = Consolidado: o Consolidado chama a mesma função com os direitos gravados; com remarcação (multa no brinde) os dois dão o mesmo resultado
+  for (const vez of [0, 1]) {
+    const fv = {vendaBruta:1554, brindes:[{cat:"normal", valor:50, codigo:"N1"}, {cat:"bb", valor:150, codigo:"BB0001"}], pagamentos:[pg(1010.10)]};
+    x = derivarAcerto(base(V1, fv, {vez})); const cc = C.conferirBrindes(fv.brindes, x.libN, x.libS, true);
+    confere("calculadora = Consolidado (vez "+vez+"): excedente", cc.excedente, x.excedenteBrinde); confere("calculadora = Consolidado (vez "+vez+"): saldo Normal", cc.restanteNormal, x.confBrinde.restanteNormal);
+    if (vez===1) console.log("  info: vez 1, direito Normal "+x.libN+" / BB "+x.libS);
+  }
+
   // Bipagem: duas unidades do mesmo código (duas linhas na mesma condicional e uma em cada condicional)
   const P = await jiti.import("@/apps/montagem/domain/conferencia-pecas");
   const it = (q) => ({codigo:"A2421016", desc:"ANEL", qtd:q, valor:50, barras:"00033139"});

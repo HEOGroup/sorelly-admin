@@ -216,8 +216,8 @@ function pkExibirResposta(b, r){
   if(!x) return o;
   if(b.type==="id"){ var hex = {}; b.colorField.options.forEach(function(c){ hex[c.value] = c.hex; }); o.linhas.push({rotulo:b.colorField.label, valores:x[b.colorField.key]||[], hex:(x[b.colorField.key]||[]).map(function(v){ return hex[v]||null; }), metal:null}); }
   if(b.type==="slider"){ if(x.goldPercent!=null) o.ouroPct = x.goldPercent; b.fields.forEach(function(f){ if(x[f.key]) o.linhas.push({rotulo:f.label, valores:x[f.key], metal:null, grade:f.kind==="grade"}); }); }
-  if(b.type==="filhos") Object.keys(x).forEach(function(k){ if(k!=="images") o.linhas.push({rotulo:k, valores:[], metal:x[k]}); });
-  if(b.type==="letras") Object.keys(x).filter(function(k){ return k!=="images"; }).sort().forEach(function(k){ o.linhas.push({rotulo:k, valores:[], metal:x[k]}); });
+  if(b.type==="filhos") Object.keys(x).forEach(function(k){ if(k!=="images") o.linhas.push({rotulo:k, valores:[], metal:x[k], tag:true}); });
+  if(b.type==="letras") Object.keys(x).filter(function(k){ return k!=="images"; }).sort().forEach(function(k){ o.linhas.push({rotulo:k, valores:[], metal:x[k], tag:true}); });
   if(b.type==="vend" || b.type==="vendsimple"){ o.vende = x.selling; if(x.selling){ if(b.type==="vend"){ if(x.goldPercent!=null) o.ouroPct = x.goldPercent; if(b.metalField && x.metal) o.linhas.push({rotulo:b.metalField.label, valores:[], metal:x.metal}); b.fields.forEach(function(f){ if(x[f.key]) o.linhas.push({rotulo:f.label, valores:x[f.key], metal:null, grade:f.kind==="grade"}); }); } } }
   if(b.type==="vendmetal") b.items.concat(Object.keys(x).filter(function(k){ return k!=="images" && b.items.indexOf(k)<0; })).forEach(function(k){ if(x[k]) o.linhas.push({rotulo:k, valores:[], metal:x[k].selling ? (x[k].metal||null) : null, vende:x[k].selling}); });
   return o;

@@ -9,6 +9,7 @@ import { podeModulo } from "@/server/permissoes";
 import { ehModuloItens, respostaItens } from "@/server/estado-itens";
 import { respostaComisRep, respostaItensRep } from "@/server/rep-filtro";
 import { respostaPagRep } from "@/server/rep-pag";
+import { respostaKnRep } from "@/server/app-rep/kits-novos-rep";
 import { diferencaModulo } from "@/server/estado-modulo";
 
 const MODULO = /^[a-z][a-zA-Z0-9_]{0,29}$/;
@@ -38,10 +39,10 @@ export const GET = rota(async (req, { eu, url }) => {
     // 30/11/2026: quem já tem uma versão recebe só as chaves que mudaram depois dela (src/server/estado-modulo.js › diferencaModulo); sem histórico completo, o módulo inteiro
     const inteiros = [];
     await Promise.all(buscar.map(async (m) => {
-      const dif = eu.repCod && (m === "pag" || m === "comis") ? null : await diferencaModulo(m, desde[m], versao[m]);
+      const dif = eu.repCod && (m === "pag" || m === "comis" || m === "kn") ? null : await diferencaModulo(m, desde[m], versao[m]);
       if (dif) modulos[m] = dif; else inteiros.push(m);
     }));
-    const pularRep = (m) => eu.repCod && (m === "pag" || m === "comis");   // conta de representante: pag e comis vêm filtrados logo abaixo (não lê o módulo inteiro à toa)
+    const pularRep = (m) => eu.repCod && (m === "pag" || m === "comis" || m === "kn");   // conta de representante: pag, comis e kn vêm filtrados logo abaixo (não lê o módulo inteiro à toa)
     const ler = inteiros.filter((m) => !pularRep(m));
     if (ler.length) {
       const r = await consulta("select modulo, conteudo, versao from sorelly.estado_modulo where modulo = any($1::text[])", [ler]);
@@ -50,6 +51,7 @@ export const GET = rota(async (req, { eu, url }) => {
   }
   if (eu.repCod && normais.includes("pag")) modulos.pag = await respostaPagRep(desde.pag > 0 ? desde.pag : undefined, eu.repCods);   // conta de representante: só os pedidos de conta dos kits dela
   if (eu.repCod && normais.includes("comis")) modulos.comis = await respostaComisRep(desde.comis > 0 ? desde.comis : undefined, eu.repCods);   // conta de representante: só a comissão dela
+  if (eu.repCod && normais.includes("kn")) modulos.kn = await respostaKnRep(desde.kn > 0 ? desde.kn : undefined, eu.repCods);   // conta de representante: só os kits novos dela (03/12/2026)
   for (const m of itens) modulos[m] = eu.repCod ? await respostaItensRep(m, desde[m] > 0 ? desde[m] : undefined, eu.repCods) : await respostaItens(m, desde[m] > 0 ? desde[m] : undefined);   // conta de representante: só o que é dela
   return json({ modulos, semAcesso });
 });

@@ -160,6 +160,9 @@ export const SLUG_DA_ABA = {
   inadrel: "inadimplencia-relatorios",
   inadreg: "inadimplencia-regras",   // setor de Inadimplência (11/11/2026)
   criativos: "criativos",
+  muralcriativos: "mural-de-criativos",   // app das revendedoras: grupos de artes (03/12/2026)
+  muralnovidades: "mural-de-novidades",
+  notifapp: "notificacoes-do-app",
   encomendas: "encomendas-e-reposicoes",
   encida: "ida-na-empresa",
   enctop50: "top-50",
@@ -187,7 +190,8 @@ export const SLUG_DA_ABA = {
   cpforn: "cadastro-de-pecas-fornecedores",
   cpdev: "cadastro-de-pecas-devmaster",
   cpcfg: "cadastro-de-pecas-configuracoes",
-  prefkit: "preferencias-do-kit",
+  prefrev: "preferencias-das-revendedoras",   // 03/12/2026: análise gerencial (Listagem e Relatórios)
+  prefkit: "preferencias-do-kit",   // 03/12/2026: virou "Configuração de Preferências" (Formulário do app e Importar); o endereço não mudou
   prefantigo: "preferencias-antigo",   // Fila de montagem do admin antigo (01/12/2026)
   prodmont: "produtividade-da-montagem",   // bônus, regras e equipe da montagem (18/11/2026)
   desempenhocad: "desempenho-do-cadastro",
@@ -209,6 +213,8 @@ export const SLUG_DA_ABA = {
   revbase: "revendedoras-ativas",
   revkits: "revendedoras-kits-e-vendas",
   revcond: "revendedoras-condicional",
+  condcentral: "condicionais-e-estoque-condicionais",   // setor Condicionais e estoque (04/12/2026): /condicionais-e-estoque/condicionais
+  estqcentral: "condicionais-e-estoque-estoque",        // /condicionais-e-estoque/estoque
   metrev: "metas-revendedoras",
   metacomp: "metas-acompanhamento",
   methist: "metas-historico",

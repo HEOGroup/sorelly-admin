@@ -217,7 +217,7 @@ function mensagemRegras(r, origem){
 
 // ── Regras da agenda (Marcus, 28/10/2026) ──
 // Até 3 revendedoras no MESMO horário e até 15 por dia, horários de 1 hora das 08h às 18h (inclui 11h–12h e 12h–13h).
-// Sábado: só marca até as 11h (08h, 09h e 10h), no máximo 9 no dia. Domingo: sem atendimento, não marca nada.
+// Sábado: marca até as 17h (era até as 11h), no máximo 15 no dia (era 9) — ambos mudados em 03/12/2026. Domingo: sem atendimento, não marca nada.
 var CAP_HORA = 3;
 // horários de meia em meia hora (Tamara, 03/11/2026: 08:00, 08:30, 09:00...). Os limites (3 por horário, 15 por dia) ficam como estavam e serão revistos com ela.
 var HORAS_AGENDA = ["08:00","08:30","09:00","09:30","10:00","10:30","11:00","11:30","12:00","12:30","13:00","13:30","14:00","14:30","15:00","15:30","16:00","16:30","17:00","17:30"];
@@ -226,8 +226,11 @@ function diaDaSemana(iso){ return parteData(iso).getDay(); }
 var FERIADOS_AG = {};
 function definirFeriadosAgenda(lista){ var m = {}; (lista||[]).forEach(function(f){ if(f && f.data) m[f.data] = f.nome || "Feriado"; }); FERIADOS_AG = m; }
 function feriadoDe(iso){ return FERIADOS_AG[iso] || ""; }
-function horasDoDia(iso){ var w = diaDaSemana(iso); return w===0 || feriadoDe(iso) ? [] : w===6 ? HORAS_AGENDA.filter(function(h){ return h<"11:00"; }) : HORAS_AGENDA; }
-function capacidadeDia(iso){ var w = diaDaSemana(iso); return w===0 || feriadoDe(iso) ? 0 : w===6 ? 9 : 15; }
+// 03/12/2026 (Marcus): sábado vai até as 17h (último horário 16:30–17:00); antes só até as 11h
+var FIM_SABADO = "17:00";
+function horasDoDia(iso){ var w = diaDaSemana(iso); return w===0 || feriadoDe(iso) ? [] : w===6 ? HORAS_AGENDA.filter(function(h){ return h<FIM_SABADO; }) : HORAS_AGENDA; }
+// 03/12/2026 (Marcus): sábado passou de 9 para 15 no dia, igual aos outros dias (3 por horário)
+function capacidadeDia(iso){ var w = diaDaSemana(iso); return w===0 || feriadoDe(iso) ? 0 : 15; }
 // marcadas num dia: [{r, hora}] vindas de r.agend (dia e hora marcados na revendedora)
 function marcadasDoDia(lista, iso){ return (lista||[]).filter(function(r){ return r.agend && r.agend.data===iso; }).map(function(r){ return {r:r, hora:r.agend.hora}; }); }
 function vagasDoDia(lista, iso){ return capacidadeDia(iso) - marcadasDoDia(lista, iso).length; }
@@ -268,7 +271,7 @@ function remarcacaoLivre(r, tipo, hojeIso){
 
 function motivoNaoMarcar(lista, iso, hora, ignorarId){
   var w = diaDaSemana(iso); if(feriadoDe(iso)) return "Feriado ("+feriadoDe(iso)+"): sem atendimento."; if(w===0) return "Domingo: sem atendimento.";
-  if(horasDoDia(iso).indexOf(hora)<0) return w===6 ? "Sábado só marca até as 11h." : "Horário fora do atendimento.";
+  if(horasDoDia(iso).indexOf(hora)<0) return w===6 ? "Sábado só marca até as 17h." : "Horário fora do atendimento.";
   var outros = marcadasDoDia((lista||[]).filter(function(r){ return r.id!==ignorarId; }), iso);
   if(outros.length>=capacidadeDia(iso)) return "Dia lotado ("+capacidadeDia(iso)+" marcadas).";
   if(outros.filter(function(x){ return x.hora===hora; }).length>=CAP_HORA) return "Horário cheio ("+CAP_HORA+" no mesmo horário).";

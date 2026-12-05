@@ -52,6 +52,7 @@ import { NovaVendaAlerta } from "@/apps/montagem/components/nova-venda";
 import { AvisoMelhorias } from "@/apps/montagem/components/aviso-melhorias";
 import { BotaoNotificacoes } from "@/apps/montagem/components/botao-notificacoes";
 import { ContaMenu } from "@/apps/montagem/components/seletor-acesso";
+import { atuandoNaUrl, ehMontadora } from "@/apps/montagem/lib/atuando";
 import { IrPara } from "@/apps/montagem/components/ir-para";
 import { TelaLogin } from "@/apps/montagem/components/tela-login";
 import { ABAS, COR_ABA, GRUPOS_MENU } from "@/apps/montagem/navigation/abas";
@@ -61,6 +62,7 @@ import { abasDoPapel, comAbasProducao, PAPEL_LB } from "@/apps/montagem/navigati
 import { APPS_TOPO, SETORES, SETORES_BAIXO, ondeEsta, primeiraTelaDoSetor } from "@/apps/montagem/navigation/setores";
 import { DIRETORIA, abasVetadas, telasDaPessoa, BIPA_RETORNO_PADRAO, definirBlocos, definirContaEquipe, grupoDe, nomeDe, papelDe, pessoaConhecida, podeGerirAgend } from "@/apps/montagem/domain/equipe";
 import { definirCidConta } from "@/apps/montagem/domain/chat-contatos";
+var TELAS_CONDEST = ["condcentral", "estqcentral"];   // setor Condicionais e estoque: aberto a todas as contas de funcionário (Marcus, 04/12/2026: "todos os setores")
 import { quemBipa } from "@/apps/montagem/domain/retornos";
 import { CHAVE, inicial, paraSalvar } from "@/apps/montagem/state/store";
 import { Ctx } from "@/apps/montagem/state/context";
@@ -140,6 +142,21 @@ function CascaRepresentante(){
     e("div",{"aria-hidden":true, style:{flex:"none", height:"env(safe-area-inset-bottom, 0px)", background:"#F2F3F5"}}));
 }
 
+// CASCA DA MONTADORA (04/12/2026, Marcus: "o admin da montadora deve funcionar como o admin da representante"): quem monta kit (conta real ou "Atuar como" da Diretoria) nasce direto no celular,
+// em qualquer largura de janela: sem menu lateral, sem busca, sem setores e sem abas do Admin. No computador a coluna fica centralizada com a largura do celular. A página é sempre a entrada das montadoras.
+var InicioMontagemCasca = React.lazy(function(){ return import("@/apps/montagem/mobile/montagem-app").then(function(m){ return {default:m.InicioMontagem}; }); });
+function CascaMontadora(){
+  useEffect(function(){ var m = document.querySelector("meta[name=viewport]"), antes = m ? m.getAttribute("content") : null;
+    if(m) m.setAttribute("content", String(antes||"width=device-width, initial-scale=1").replace(/,?s*viewport-fit=[a-z]+/, "")+", viewport-fit=cover");
+    return function(){ if(m && antes!=null) m.setAttribute("content", antes); }; }, []);
+  return e("div",{className:"fixed inset-0 flex flex-col", style:{height:"100dvh", overscrollBehavior:"none", touchAction:"manipulation", background:"#FBF7EC"}},
+    // 04/12/2026: a página não rola mais (só a coluna da montadora): sem "puxar" o topo e sem faixa vazia acima do cabeçalho. overscroll-behavior-y:contain trava o rebote da coluna (iOS 16+; em iOS mais antigo o rebote pode ficar, é limite do navegador).
+    e("style",null,"html,body{overscroll-behavior:none;overflow:hidden;height:100%;width:100%;position:fixed;inset:0;background:#0B0B0D;margin:0}"),
+    e("div",{"aria-hidden":true, style:{flex:"none", height:"env(safe-area-inset-top, 0px)", background:"#0B0B0D"}}),
+    e("main",{style:{overscrollBehaviorY:"contain", WebkitOverflowScrolling:"touch"}, className:"mx-auto flex min-h-0 w-full max-w-[430px] flex-1 flex-col overflow-y-auto overflow-x-hidden bg-[#FBF7EC] px-0 py-2 text-[#111827]"},   // largura total, sem margem lateral: os cartões trazem o próprio espaço de 10 px
+      e(React.Suspense,{fallback:e("p",{className:"py-10 text-center text-[15px]"}, "Carregando…"), key:"mont"}, e(InicioMontagemCasca))));
+}
+
 function App(){
   // a conta que entrou pode trazer o grupo de acesso, o nome e o contato do chat (funcionário fora da lista de 43 nomes)
   if(srv.apiAtiva() && srv.pessoaDaConta()){ definirContaEquipe(Number(srv.pessoaDaConta()), srv.grupoDaConta(), srv.nomeDaConta()); definirCidConta(Number(srv.pessoaDaConta()), srv.cidDaConta()); }
@@ -155,7 +172,7 @@ function App(){
   // Servidor ligado (lib/api.js): sem login pede e-mail e senha; com login restaura quem é (pessoaId) e guarda no sistema. O token vencido ou a saída voltam para a entrada.
   var sn = useState(0), recarregar = function(){ sn[1](function(x){ return x+1; }); };
   useEffect(function(){ window.addEventListener("sorelly-saiu", recarregar); return function(){ window.removeEventListener("sorelly-saiu", recarregar); }; }, []);
-  useEffect(function(){ if(!srv.apiAtiva() || !srv.token()) return; srv.chamar("GET", "/auth/eu").then(function(j){ if(j.usuario){ var antesC = srv.contaTexto(); srv.guardaPerfil(j.usuario.perfil, j.usuario.pessoaId, {repCod:j.usuario.repCod, abas:j.usuario.abas, ocultar:j.usuario.ocultar, grupo:j.usuario.grupo || srv.grupoPorSetores(j.usuario.setores), cid:j.usuario.cid, nome:j.usuario.nome}); if(antesC!==srv.contaTexto()) recarregar(); } if(j.usuario && j.usuario.pessoaId!=null && j.usuario.pessoaId!==s.usuario) d({type:"LOGIN", id:j.usuario.pessoaId, manterAba:true}); }).catch(function(){}); }, [sn[0]]);
+  useEffect(function(){ if(!srv.apiAtiva() || !srv.token()) return; srv.chamar("GET", "/auth/eu").then(function(j){ if(j.usuario){ var antesC = srv.contaTexto(); srv.guardaPerfil(j.usuario.perfil, j.usuario.pessoaId, {repCod:j.usuario.repCod, abas:j.usuario.abas, ocultar:j.usuario.ocultar, grupo:j.usuario.grupo || srv.grupoPorSetores(j.usuario.setores), cid:j.usuario.cid, nome:j.usuario.nome}); if(antesC!==srv.contaTexto()) recarregar(); } if(j.usuario && j.usuario.pessoaId!=null){ var comoMont = atuandoNaUrl(j.usuario.pessoaId), alvo = comoMont!=null ? comoMont : j.usuario.pessoaId; if(alvo!==s.usuario) d({type:"LOGIN", id:alvo, manterAba:true, atuando:comoMont!=null}); } }).catch(function(){}); }, [sn[0]]);   // ?atuando=ID (Marcus vendo uma montadora) sobrevive a atualizar a página (04/12/2026)
   // Rotina do dia vinda do servidor: combinados e checks de hoje, ao abrir e ao voltar para a aba (30/11/2026: sem relógio, docs/PERFORMANCE.md)
   useEffect(function(){ if(!srv.apiAtiva() || !srv.token()) return; var t = function(){ var n = new Date(), p = function(x){ return String(x).padStart(2, "0"); }, dia = n.getFullYear()+"-"+p(n.getMonth()+1)+"-"+p(n.getDate());
       Promise.all([srv.chamar("GET", "/rotina/itens"), srv.chamar("GET", "/rotina/registros?data="+dia)]).then(function(r){ d({type:"ROT", op:"sync", itens:r[0].itens, dia:dia, reg:r[1].reg}); }).catch(function(){}); }; t(); return aoVoltarParaAba(t, 60000); }, [sn[0], s.usuario]);
@@ -273,6 +290,7 @@ function App(){
   if(permitidas && permitidas.indexOf("melhorias")<0) permitidas = permitidas.concat(["melhorias"]);
   if(permitidas && permitidas.indexOf("regrasguias")<0) permitidas = permitidas.concat(["regrasguias"]);
   if(permitidas && permitidas.indexOf("consrep")<0) permitidas = permitidas.concat(["consrep"]);   // Consolidado dos representantes: de todo funcionário (Marcus, 30/11/2026); os totais seguem só para quem tem "valores"
+  if(permitidas) permitidas = permitidas.concat(TELAS_CONDEST.filter(function(t){ return permitidas.indexOf(t)<0; }));   // setor Condicionais e estoque: de todos os setores (Marcus, 04/12/2026)
   if(permitidas && permitidas.indexOf("segdocs")<0) permitidas = permitidas.concat(["segdocs"]);   // PGR e PCMSO: de todo colaborador, cada um vê só o do próprio CNPJ (17/11/2026)   // Regras (guias em PDF): de todo mundo (Marcus, 05/11/2026)
   if(permitidas && permitidas.indexOf("informativos")<0) permitidas = permitidas.concat(["informativos"]);   // Folders e informativos (Representantes) também são de todo mundo (Marcus, 04/11/2026)   // Folders (Cadastro de revendedoras) são de todo mundo (Marcus, 04/11/2026): PDFs e mensagens para qualquer pessoa mandar à candidata
   if(permitidas && permitidas.indexOf("aulas")<0) permitidas = permitidas.concat(["aulas"]);   // as aulas do setor são de todo mundo (cada um vê só as do seu setor)   // pedir melhorias é de todo mundo (28/10/2026)
@@ -296,7 +314,7 @@ function App(){
   var abasDoSetor = function(id){ var st = SETORES.find(function(x){ return x.id===id; }); if(!st) return []; if(st.direto) return [st.direto.aba]; var r = [];
     (st.areas||[]).forEach(function(ar){ (ar.telas||[]).forEach(function(tl){ if(tl.aba) r.push(tl.aba); }); (ar.grupos||[]).forEach(function(g){ (g.telas||[]).forEach(function(tl){ if(tl.aba) r.push(tl.aba); }); }); }); return r; };
   if(abasConta) abasConta = comAbasProducao([].concat.apply([], abasConta.map(function(k){ return k.indexOf("set_")===0 ? abasDoSetor(k.slice(4)) : [k]; })));   // 01/12/2026: telas antigas da Produção na conta abrem Estoque e Fechamento
-  if(abasConta && permitidas) permitidas = permitidas.filter(function(k){ return srv.repCodDaConta() ? k==="inicio" : abasConta.indexOf(k)>=0 || ["inicio","whats","melhorias","aulas","regrasguias","segdocs"].indexOf(k)>=0; });   // conta de representante: só Início e as telas dela (sem Chat, Chamados, Aulas e Regras gerais)
+  if(abasConta && permitidas) permitidas = permitidas.filter(function(k){ return srv.repCodDaConta() ? k==="inicio" : abasConta.indexOf(k)>=0 || ["inicio","whats","melhorias","aulas","regrasguias","segdocs","consrep"].concat(TELAS_CONDEST).indexOf(k)>=0; });   // 04/12/2026 (Marcus): o Consolidado dos representantes é de todo funcionário e a lista de telas da conta não o corta mais (as meninas do Agendamento ficavam sem a aba); conta de representante: só Início e as telas dela (sem Chat, Chamados, Aulas e Regras gerais)
   if(papel==="basico" && abasConta && permitidas) permitidas = permitidas.concat(abasConta.filter(function(k){ return permitidas.indexOf(k)<0 && ["apps","celfunc","celrep","celrev"].indexOf(k)<0; }));   // Acesso básico + telas que a Diretoria liberou na conta (ex.: Encomendas para Elen, Agatha e Eduarda; 29/10/2026)
   if(papel==="basico" && permitidas) permitidas = permitidas.concat(telasDaPessoa(s.usuario).filter(function(k){ return permitidas.indexOf(k)<0; }));   // telas da pessoa (Diego: Tráfego pago), valem mesmo sem a lista de telas na conta
   // Acesso total SEM o RH (Marcus, 24/11/2026): Priscila (37) e Amanda de Miranda (32) não abrem nenhuma tela do setor RH (nem digitando o endereço)
@@ -383,6 +401,8 @@ function App(){
     // TRAVADO COMO APP (Marcus, 23/11/2026: "não pode quebrar para cima e para baixo"): a página não rola nem balança; só o miolo do app rola, o topo fica preso e o "Sair da conta" fica embaixo.
     e(CascaRepresentante),
     e(Aviso));
+  // MONTADORA (conta real ou "Atuar como" da Diretoria): só o celular, sem a estrutura do Admin (04/12/2026)
+  if(s.logado && ehMontadora(s.usuario)) return e(Ctx.Provider,{value:ctxValor}, e(CascaMontadora), e(Aviso));
   // sem entrar, só a tela de usuário e senha (a senha é ignorada no protótipo)
   // (a tela de usuário e senha saiu a pedido do Marcus, 16/10/2026: o sistema já abre aberto; a troca de pessoa é no seletor de acesso do topo)
   return e(Ctx.Provider,{value:ctxValor},

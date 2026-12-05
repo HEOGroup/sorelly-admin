@@ -35,7 +35,7 @@ function garantir() {
 function pontos(d) {
   const f = (d && d.acertoForm) || {}, lidos = (f.devolucaoBip && f.devolucaoBip.lidos) || {};
   const nLidos = Object.keys(lidos).reduce((t, k) => t + (Number(lidos[k]) > 0 ? Number(lidos[k]) : 1), 0);
-  return nLidos * 3 + (f.brindes || []).length * 5 + (Number(f.vendaBruta) > 0 ? 20 : 0) + (f.pagamentos || []).length * 4 + (f.trocas || []).length * 4
+  return nLidos * 3 + (f.brindes || []).length * 5 + (Number(f.vendaBruta) > 0 ? 20 : 0) + ((f.pagamentos || []).length + (f.pagExcluidos || []).length) * 4 + (f.trocas || []).length * 4
     + (f.pecasProxCodigos || []).length * 2 + (f.condicionaisSelecionadas || []).length + (Number(f.pecasVendidas) > 0 ? 5 : 0);
 }
 const chaveRep = (eu, v) => String((eu.repCod ? eu.repCod : v) || "").trim().slice(0, 60);
@@ -69,7 +69,9 @@ export const PUT = rota(async (req, { eu }) => {
     where sorelly.rascunho_rep.atualizado_em <= excluded.atualizado_em returning atualizado_em`,
   [rep, kitId, String(b.rev || "").slice(0, 120), JSON.stringify(b.dados), String(eu.nome || ""), em]);
   // a versão mais completa: só troca quando a nova tem tanto ou mais do acerto feito
-  await consulta("update sorelly.rascunho_rep set melhor = $3::jsonb, melhor_pontos = $4, melhor_em = now() where rep = $1 and kit_id = $2 and (melhor is null or $4 >= coalesce(melhor_pontos, 0))", [rep, kitId, JSON.stringify(b.dados), pts]).catch(() => {});
+  // 04/12/2026 (P0, Reiniciar bipagem): rascunho com reinício da bipagem MAIS NOVO que o do "melhor" substitui o melhor mesmo com menos pontos; senão as peças bipadas antes do reinício voltavam
+  const reinicio = Math.floor(Number((((b.dados.acertoForm || {}).devolucaoBip) || {}).reinicio)) || 0;
+  await consulta("update sorelly.rascunho_rep set melhor = $3::jsonb, melhor_pontos = $4, melhor_em = now() where rep = $1 and kit_id = $2 and (melhor is null or $4 >= coalesce(melhor_pontos, 0) or $5::bigint > coalesce(nullif(melhor #>> '{acertoForm,devolucaoBip,reinicio}', '')::numeric, 0)::bigint)", [rep, kitId, JSON.stringify(b.dados), pts, reinicio]).catch(() => {});
   return json({ ok: true, gravou: r.rowCount > 0, em });
 });
 

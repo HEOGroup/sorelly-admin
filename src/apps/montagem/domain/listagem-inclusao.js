@@ -3,7 +3,8 @@
 // Antes eram três portas com regras diferentes: Listagens > dia > Adicionar, Revendedora > Agendar e Kits novos > Incluir.
 // Agora as três chamam validarInclusao (pelo reducer: ADD_KIT e NOVA_INCLUIR). Regras (docs/negocio/FLUXO-LISTAGEM-A-RETIRADA.md, seção E):
 //  · listagem aberta e com vaga (15 no dia; viagem sem limite);
-//  · representante não inclui depois do prazo (2 dias úteis antes, até 07:30; só a Deysiane libera). Vale para acerto, reposição e kit novo;
+//  · representante não inclui depois do prazo (2 dias úteis antes, até 07:30; só a Deysiane libera). Vale para acerto e reposição
+//    (kit novo agendado pela representante ficou sem prazo em 03/12/2026, pedido do Leonardo);
 //    só retirar a condicional (condicional e saída) não tem prazo;
 //  · a revendedora entra em UMA listagem por dia;
 //  · reposição: no máximo repPorSemana por semana (Encomendas e reposições › Regras, padrão 10).
@@ -34,8 +35,12 @@ function validarInclusao(s, l, o){
   o = o || {};
   var agora = o.agora || Date.now(), tipo = o.tipoKit || "acerto_kit";
   if(!l || l.fechada) return "Essa listagem está fechada.";
-  if(listagemCheia(s, l.id)) return "Listagem de "+l.horario+" já está com "+kitsNaListagem(s, l.id)+"/"+capacidadeListagem(l)+" revendedoras: escolha outra listagem";
-  if(o.porRep && !SEM_KIT[tipo] && !o.semAgendamento && passouPrazo(l, agora, s.cfg)) return "Prazo encerrado para "+tituloDoDia(l.data)+" ("+prazoDaListagem(l, s.cfg).texto+"). Só a Deysiane libera.";
+  // 04/12/2026 (Dayanne: "não me deixa iniciar o acerto"): a representante tem UMA listagem por dia, então "escolha outra listagem" não servia para ela. O aviso dela diz o que fazer; a regra dos 15 não mudou.
+  if(listagemCheia(s, l.id)) return o.porRep
+    ? "Sua listagem de "+String(tituloDoDia(l.data)||"").replace(/^./, function(c){ return c.toLowerCase(); })+" ("+l.horario+") já tem "+kitsNaListagem(s, l.id)+"/"+capacidadeListagem(l)+" revendedoras, o limite. Para incluir "+(o.rev || "esta revendedora")+", tire da listagem quem não será atendida nesse dia ou agende para outro dia."
+    : "Listagem de "+l.horario+" já está com "+kitsNaListagem(s, l.id)+"/"+capacidadeListagem(l)+" revendedoras: escolha outra listagem";
+  // 03/12/2026 (Leonardo: "retira isso de prazo encerrado"): kit novo agendado pela representante não tem prazo (o kit entra marcado como atrasado)
+  if(o.porRep && !SEM_KIT[tipo] && tipo.indexOf("kit_novo")!==0 && !o.semAgendamento && passouPrazo(l, agora, s.cfg)) return "Prazo encerrado para "+tituloDoDia(l.data)+" ("+prazoDaListagem(l, s.cfg).texto+"). Só a Deysiane libera.";
   var ja = o.rev ? kitDaRevNoDia(s, o.rev, l.data, o.ignorarKitId || null) : null;
   if(ja && (o.porRep || ja.lid===l.id)) return o.rev+" já está em uma listagem de "+tituloDoDia(l.data)+". Cada revendedora entra em uma listagem por dia.";
   if(o.porRep && tipo==="reposicao"){

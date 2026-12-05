@@ -15,6 +15,10 @@ var ehObj = function(v){ return v!==null && typeof v==="object" && !Array.isArra
 var js = function(v){ try { return JSON.stringify(v===undefined ? null : v); } catch(x){ return ""; } };
 var idDe = function(x){ return ehObj(x) && (typeof x.id==="string" || typeof x.id==="number") ? x.id : undefined; };
 var chaveId = function(id){ return typeof id+":"+id; };
+// 04/12/2026 (Listagens sem gravar desde 14:19, erro 413): o banco (jsonb) devolve os campos de cada kit em outra ordem. A comparação por texto achava ~570 kits
+// "alterados" só pela ordem dos campos e cada envio levava a lista quase inteira, até passar do limite de 4,5 MB da Vercel. Agora a ordem dos campos não conta.
+var canon = function(v){ if(Array.isArray(v)) return v.map(canon); if(ehObj(v)){ var o = {}; Object.keys(v).sort().forEach(function(k){ if(v[k]!==undefined) o[k] = canon(v[k]); }); return o; } return v; };
+var jsc = function(v){ try { return JSON.stringify(canon(v===undefined ? null : v)); } catch(x){ return ""; } };
 
 // lista em que todo item é um objeto com id próprio e sem repetir
 function ehListaIds(a){
@@ -36,15 +40,16 @@ function diff(base, atual){
   }
   // lista vazia de um lado: vale como lista de itens se o outro lado for (ex.: primeiro material cadastrado numa lista vazia)
   if(Array.isArray(base) && Array.isArray(atual) && ehListaIds(base) && ehListaIds(atual) && (base.length || atual.length)){
-    var antes = {}; base.forEach(function(x){ antes[chaveId(x.id)] = js(x); });
+    var antes = {}; base.forEach(function(x){ antes[chaveId(x.id)] = jsc(x); });
     var agora = {}, u = [], p = [], primeiroVelho = -1;
-    atual.forEach(function(x, i){ var k = chaveId(x.id); agora[k] = 1; if(!(k in antes)){ u.push(x); } else { if(primeiroVelho<0) primeiroVelho = i; if(antes[k]!==js(x)) u.push(x); } });
+    atual.forEach(function(x, i){ var k = chaveId(x.id); agora[k] = 1; if(!(k in antes)){ u.push(x); } else { if(primeiroVelho<0) primeiroVelho = i; if(antes[k]!==jsc(x)) u.push(x); } });
     // novos que estão antes do primeiro item que já existia: a tela põe os mais novos no começo (unshift)
     if(primeiroVelho>0) atual.slice(0, primeiroVelho).forEach(function(x){ if(!(chaveId(x.id) in antes)) p.push(x.id); });
     var r2 = base.filter(function(x){ return !agora[chaveId(x.id)]; }).map(function(x){ return x.id; });
     if(!u.length && !r2.length) return null;   // só mudou a ordem: a ordem do servidor fica
     var a = {u:u}; if(r2.length) a.r = r2; if(p.length) a.p = p; return {$a:a};
   }
+  if(jsc(base)===jsc(atual)) return null;   // só a ordem dos campos mudou
   return {$set:atual};
 }
 

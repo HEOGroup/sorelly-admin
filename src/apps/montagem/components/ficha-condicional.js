@@ -23,7 +23,7 @@ var corSit = function(sit){ return COR_ST[sit] || (/falta/.test(sit) ? "text-des
 // Botões e campo SEM fundo cinza (Marcus, 16/11/2026): contorno branco fino sobre o fundo da janela; o principal leva o azul do bloco.
 var BT = "inline-flex h-[18px] min-w-24 items-center justify-center whitespace-nowrap rounded border px-3.5 text-[10px] font-medium text-white hover:bg-white/10 disabled:opacity-40 ";
 function Botao(p){
-  return e("button",{type:"button", onClick:p.onClick, disabled:p.desabilitado, title:p.title, "aria-label":p.rotulo, className:(p.estreito ? BT.replace("min-w-24", "w-8 min-w-0").replace("px-3.5", "px-0") : BT)+(p.principal ? "border-white bg-[var(--bloco-titulo)] hover:brightness-125" : "border-white/40 bg-transparent")}, p.children);
+  return e("button",{type:"button", onClick:p.onClick, disabled:p.desabilitado, title:p.title, "aria-label":p.rotulo, className:(p.estreito ? BT.replace("min-w-24", "w-8 min-w-0").replace("px-3.5", "px-0") : p.pequeno ? BT.replace("min-w-24", "min-w-12").replace("px-3.5", "px-1.5") : BT)+(p.principal ? "border-white bg-[var(--bloco-titulo)] hover:brightness-125" : "border-white/40 bg-transparent")}, p.children);
 }
 var CAMPO = "h-[18px] min-w-0 rounded border border-white/40 bg-transparent px-2 text-[10px] text-foreground outline-none placeholder:text-white/60 focus-visible:ring-1 focus-visible:ring-white/70";
 // botões dentro da tabela, centralizados na célula (Marcus: "Achei e Falta têm que ficar como botão")
@@ -42,10 +42,12 @@ function AddNum(p){
     var outro = (p.kits || []).find(function(x){ return x.id!==p.id && ((x.cond && x.cond.nums) || []).indexOf(n)>=0; });
     if(outro){ setAviso("O número "+n+" já está na conferência de "+outro.rev+". Confira o número."); return; }
     setAviso(""); p.d({type:"COND_ADD_NUM", id:p.id, num:n}); setV("");
+    if(p.aoFechar) p.aoFechar();   // adicionou: recolhe o campo
   };
-  return e("div",{className:"flex flex-wrap items-center justify-center gap-2"},
-    e("input",{value:v, onChange:function(ev){ setV(ev.target.value); setAviso(""); }, onKeyDown:function(ev){ if(ev.key==="Enter") add(); }, placeholder:"Número", "aria-label":"Número da condicional à mão", className:CAMPO+" w-40"}),
+  return e("div",{className:p.linha ? "flex items-center gap-2" : "flex flex-wrap items-center justify-center gap-2"},
+    e("input",{value:v, onChange:function(ev){ setV(ev.target.value); setAviso(""); }, onKeyDown:function(ev){ if(ev.key==="Enter") add(); }, placeholder:"Número", "aria-label":"Número da condicional à mão", className:CAMPO+(p.linha ? " w-28" : " w-40")}),
     e(Botao,{desabilitado:!v.trim(), onClick:add}, "Adicionar"),
+    p.aoFechar && e(Botao,{onClick:p.aoFechar}, "Cancelar"),
     aviso && e("span",{role:"alert", className:"text-destructive"}, aviso));
 }
 
@@ -97,26 +99,42 @@ function FichaCondicional(p){
 var quandoCurto = function(ts){ var d0 = new Date(ts); if(!isFinite(d0.getTime())) return ""; var z = function(n){ return String(n).padStart(2, "0"); }; return z(d0.getDate())+"/"+z(d0.getMonth()+1)+" · "+z(d0.getHours())+":"+z(d0.getMinutes()); };
 function PainelCondicionais(p){
   var k = p.k, d = p.d, pode = p.pode, res = condResumoPre(k), nums = res.nums, lib = res.lib, c = k.cond || {};
+  var ab = useState(false), abrirAdd = ab[0], setAbrirAdd = ab[1];   // 03/12/2026: o campo de "adicionar condicional" fica recolhido; o + do cabeçalho abre
   var linha = function(n){
     var st = condEstado(k, n), sit = st.p ? "Conferida" : st.imp ? "Impressa" : st.falta ? "Falta" : "A conferir";
-    return e("div",{key:n, className:"grid grid-cols-[5.5rem_5rem_1fr_auto] items-center border-b border-white/[.18] bg-[#172643] text-center text-[11px] min-h-6"},
-      e("span",{className:MONO+" tabular-nums border-r border-white/[.18] py-px"}, n), e("span",{className:"border-r border-white/[.18] py-px"}, (c.prev||{})[n] ? diaCurto((c.prev||{})[n]) : "—"), e("span",{className:corSit(sit)}, sit),
-      e("span",{className:"flex items-center justify-end gap-1 px-1"}, !lib && pode && e(Botao,{onClick:function(){ d({type:"COND_CHK_PRE", id:k.id, num:n, v:!st.p}); }}, st.p ? "Desfazer" : "Achei"),
-        !lib && pode && !st.p && e(Botao,{desabilitado:st.falta, onClick:function(){ d({type:"COND_FALTA", id:k.id, num:n, por:p.usuario}); }}, st.falta ? "Pedida" : "Falta")));
+    // 03/12/2026 (Marcus): cada condicional é UMA linha em 4 colunas fixas (Número · Devolução · Situação · Ações), separada da seguinte por uma borda mais clara.
+    // Situação: Conferida (verde), Falta (vermelho), Impressa e A conferir (pendente). Falta tem "Achei" (marca conferida) e "Reabrir" (volta para A conferir); Conferida tem "Desfazer".
+    // 03/12/2026 (Marcus: "botões menores; se é Falta tem que imprimir"): botões pequenos; condicional em Falta ganha "Imprimi" (COND_IMPRESSA) até ser impressa
+    var acoes = !lib && pode && (st.p ? [e(Botao,{pequeno:true, key:"d", title:"Voltar para A conferir", onClick:function(){ d({type:"COND_CHK_PRE", id:k.id, num:n, v:false}); }}, "Desfazer")]
+      : st.falta ? [e(Botao,{pequeno:true, key:"a", title:"Achou: marcar como conferida", onClick:function(){ d({type:"COND_CHK_PRE", id:k.id, num:n, v:true}); }}, "Achei"),
+        !st.imp && e(Botao,{pequeno:true, key:"i", title:"Falta: imprimir e marcar como impressa", onClick:function(){ d({type:"COND_IMPRESSA", id:k.id, num:n, por:p.usuario}); }}, "Imprimi"),
+        e(Botao,{pequeno:true, key:"r", title:"Tirar a marca de Falta e voltar para A conferir", onClick:function(){ d({type:"COND_FALTA_DESFAZ", id:k.id, num:n}); }}, "Reabrir")]
+      : [e(Botao,{pequeno:true, key:"a", onClick:function(){ d({type:"COND_CHK_PRE", id:k.id, num:n, v:true}); }}, "Achei"), e(Botao,{pequeno:true, key:"f", onClick:function(){ d({type:"COND_FALTA", id:k.id, num:n, por:p.usuario}); }}, "Falta")]);
+    return e("div",{key:n, className:"grid grid-cols-[4.5rem_4.5rem_7.5rem_minmax(5.5rem,1fr)_10rem] items-stretch border-b border-white/30 bg-[#172643] text-center text-[11px] min-h-7"},
+      e("span",{className:MONO+" flex items-center justify-center tabular-nums border-r border-white/[.18] py-px font-semibold"}, n), e("span",{className:"flex items-center justify-center border-r border-white/[.18] py-px"}, (c.prev||{})[n] ? diaCurto((c.prev||{})[n]) : "—"), e("span",{className:"flex items-center justify-center whitespace-nowrap border-r border-white/[.18] py-px"}, tipoCond(k, n)), e("span",{className:"flex items-center justify-center border-r border-white/[.18] font-semibold "+corSit(sit)}, sit),
+      e("span",{className:"flex items-center justify-center gap-2 px-2 py-1"}, acoes || null));
   };
   var achar = function(){ nums.forEach(function(n){ var st = condEstado(k, n); if(!st.p && !st.falta) d({type:"COND_CHK_PRE", id:k.id, num:n, v:true}); }); };
   var aviso = function(txt, cor){ return e("div",{className:F_LIN+" "+(cor || "")}, txt); };
-  return e(FBloco,{t:"Condicionais"+(nums.length ? " · "+res.feitas+" de "+nums.length : ""), dir:e("span",{className:corSit(res.sit)}, res.sit)},
-    nums.length>0 && e("div",{className:"grid grid-cols-[5.5rem_5rem_1fr_auto] border-b border-white/[.18] bg-[#1f3358] text-center text-[11px] min-h-6 items-center"}, e("span",null,"Número"), e("span",null,"Devolução"), e("span",null,"Situação"), e("span",{className:"px-1"},"Conferir")),
+  // + pequeno no cabeçalho (à direita) abre o campo de número; Adicionar ou Cancelar recolhem de novo
+  var maisBt = !lib && pode && e("button",{type:"button", title:"Adicionar condicional", "aria-label":"Adicionar condicional", onClick:function(){ setAbrirAdd(!abrirAdd); }, className:"grid size-[22px] place-items-center rounded border border-white/60 text-[11px] leading-none text-white hover:bg-white/20"}, "+");
+  return e(FBloco,{semBorda:true, t:"CONDICIONAIS"},
+    nums.length>0 && e("div",{className:"grid grid-cols-[4.5rem_4.5rem_7.5rem_minmax(5.5rem,1fr)_10rem] border-b border-white/[.18] bg-[var(--bloco-titulo)] font-semibold text-center text-[11px] min-h-6 items-center"}, e("span",null,"Número"), e("span",null,"Devolução"), e("span",null,"Tipo"), e("span",null,"Situação"), e("span",null,"Conferir")),
     nums.map(linha),
+    // 03/12/2026 (Marcus): o + abre a nova condicional como uma linha a mais da própria tabela (embaixo das outras), não no topo
+    abrirAdd && !lib && pode && e("div",{className:"flex min-h-7 flex-nowrap items-center justify-center gap-2 whitespace-nowrap border-b border-white/30 bg-[#172643] px-2 py-1 text-center text-[11px]"}, e(AddNum,{id:k.id, d:d, kits:p.kits, linha:true, aoFechar:function(){ setAbrirAdd(false); }})),
     nums.length===0 && (c.condBuscaEm ? aviso("Sem condicionais abertas: o kit segue para a montagem sem conferência (regra atual).") : aviso("Condicionais ainda não consultadas na DevMaster: sem confirmação automática.", "text-warning")),
-    (c.novaDm || []).length>0 && aviso("Condicional nova deste kit (fora da conferência): "+c.novaDm.join("  ")),
     lib && c.liberadoEm && aviso("Confirmadas por "+(c.liberadoPor ? nomeDe(c.liberadoPor) : "—")+" em "+(quandoCurto(c.liberadoEm) || "Sem horário"), "text-success"),
-    !lib && pode && e("div",{className:F_LIN+" flex-wrap"}, e("span",null, "Número que não veio da DevMaster:"), e(AddNum,{id:k.id, d:d, kits:p.kits})),
-    !lib && pode && e("div",{className:F_LIN+" justify-end border-b-0 py-1"},
+    // RODAPÉ (03/12/2026, Marcus): uma linha só, à direita: Achei todas | Confirmar condicionais (Achei todas ≠ Confirmar; mesma lógica de antes).
+    !lib && pode && e("div",{className:F_LIN+" min-h-8 flex-1 flex-nowrap items-center justify-end gap-2 whitespace-nowrap border-b-0 px-2 py-1"},
+      maisBt,
       nums.length>0 && !res.ok && e(Botao,{onClick:achar}, "Achei todas"),
       e(Botao,{principal:true, desabilitado:!res.ok, title:res.ok ? "Confirmar as condicionais e liberar o kit para a montagem" : "Confira todas antes de confirmar", onClick:function(){ d({type:"LIBERAR_COND", ids:[k.id], por:p.usuario}); }}, "Confirmar condicionais")),
     !lib && !pode && aviso("Só quem tem a permissão Condicionais confirma.", "text-warning"));
 }
 
-export { FichaCondicional, PainelCondicionais, CelaBotoes, Botao, COR_ST, corSit };
+/** Tipo da condicional (03/12/2026, Marcus: "uma coluna que diz se é expositor, joias..."): vem da DevMaster (cond.tipo[número]); sem informação mostra "—". */
+var TIPO_COND = {"Expositor":"Expositor", "Encomenda":"Encomenda", "Reposição":"Reposição", "Kit principal":"Kit principal", "Kit novo":"Kit novo", "Reposição / peças do próximo mês":"Próximo mês"};
+function tipoCond(k, n){ var t = k && k.cond && k.cond.tipo ? k.cond.tipo[n] : ""; return t ? (TIPO_COND[t] || t) : "—"; }
+
+export { FichaCondicional, PainelCondicionais, CelaBotoes, Botao, COR_ST, corSit, tipoCond };

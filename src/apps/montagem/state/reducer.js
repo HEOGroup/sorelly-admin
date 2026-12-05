@@ -8,13 +8,13 @@ import { acumularFaturamento } from "@/apps/montagem/domain/saldos-contas";
 import { condNums, condOk, condVisiveisPre } from "@/apps/montagem/domain/condicionais";
 import { dividasAnteriores } from "@/apps/montagem/domain/comissoes";
 import { contaDoRegistro, novaChanceUsada } from "@/apps/montagem/domain/acerto-derivado";
-import { calcularAcerto, vezCobravel, versaoDoKit, versaoVigente, versaoEfetiva, versaoComissaoAntiga, comissaoEspecialDe, modalidadeDe, versaoDaRevendedora, versaoDaEntrega, hojeIso } from "@/apps/montagem/domain/consignado";
+import { calcularAcerto, vezCobravel, versaoDoKit, versaoCondicoes2, versaoVigente, versaoEfetiva, versaoComissaoAntiga, comissaoEspecialDe, modalidadeDe, versaoDaRevendedora, versaoDaEntrega, hojeIso } from "@/apps/montagem/domain/consignado";
 import { lancamentoConferido, contasDefinidas, vaiAoDirecionar } from "@/apps/montagem/domain/atendimento-interno";
 import { BIPADORAS, DIRETORIA, KITNOVO, SUPERVISORA, montadorValido, nomeDe, papelDe } from "@/apps/montagem/domain/equipe";
 import { dataPagamento, ehAtencao, motivoNaoMonta, nomeMes, resumoBipadora, resumoMontadora, soEncomendas } from "@/apps/montagem/domain/regras";
 import { kit } from "@/apps/montagem/domain/seed";
 import { SEM_KIT } from "@/apps/montagem/domain/status";
-import { calculoMediaKit, sugerido } from "@/apps/montagem/domain/vendas";
+import { calculoMediaKitComInformada, sugerido } from "@/apps/montagem/domain/vendas";
 import { destinosDe } from "@/apps/montagem/domain/avisos";
 import { acaoDoKitExcluido, listagensDoDia, passouPrazo, prazoDaListagem, tituloDoDia } from "@/apps/montagem/domain/listagem-regras";
 import { validarInclusao } from "@/apps/montagem/domain/listagem-inclusao";
@@ -67,6 +67,7 @@ import { ppReduz } from "@/apps/montagem/domain/pedidos-pecas";
 import { contaDePrestador, contaPrestadorDe, ffReduz } from "@/apps/montagem/domain/financeiro-familiar";
 import { MODELO_PADRAO } from "@/apps/montagem/domain/condicional-modelo";
 import { CHAVE, ajustaDiv, com, kitDe, mapKit, novo, registroListagem } from "@/apps/montagem/state/store";
+import { ajustarRegistroMulta } from "@/apps/montagem/domain/multas-livres";
 import { uneItau } from "@/apps/montagem/domain/itau-unico";
 
 // Carimbo da versão das regras na ENTREGA do kit à revendedora (Marcus, 26/10/2026): o acerto desse kit usa as regras da data da entrega.
@@ -620,8 +621,30 @@ function reducer(s, a){
     case "PAUSAR": return com(s, {kits: mapKit(s, a.id, function(){ return {pausadoEm:agora}; })}, "Montagem pausada", "atencao");
     case "RETOMAR": return com(s, {kits: mapKit(s, a.id, function(x){
       return {pausaMs: x.pausaMs + (agora - x.pausadoEm), pausadoEm:null}; })}, "Montagem retomada");
+    // 04/12/2026: tipos de peça já marcados como separados na montagem em andamento (tela Montar kit). Fica no kit para a montadora retomar de onde parou, em qualquer aparelho. Sem aviso na tela.
+    // 04/12/2026 (Marcus: "a montadora separa quantidades"): o valor de sep["t:tipo"] pode ser a QUANTIDADE separada (número). a.fx = {"t:tipo": {min, max}} é a faixa do motor naquele momento;
+    // quantidade fora da faixa é recusada (a categoria não conclui) e a faixa fica gravada no kit (fx) junto com a quantidade, para a bipagem e o histórico.
+    case "SEPARAR_M": { k = kitDe(s, a.id); if(!k || k.status!=="montando") return s;
+      var sepN = a.sep || {}, fxN = a.fx || null;
+      if(fxN && Object.keys(fxN).some(function(c){ var q = sepN[c], f = fxN[c]; return typeof q==="number" && f && (q<f.min || q>f.max || q!==Math.round(q)); })) return com(s, {}, "Quantidade fora da faixa indicada", "alerta");
+      return com(s, {kits: mapKit(s, a.id, function(x){ var o = {sep: sepN}; if(fxN){ var f2 = Object.assign({}, x.fx || {}); Object.keys(fxN).forEach(function(c){ if(typeof sepN[c]==="number") f2[c] = {min:fxN[c].min, max:fxN[c].max}; }); Object.keys(f2).forEach(function(c){ if(!sepN[c]) delete f2[c]; }); o.fx = f2; } return o; })}); }
+    // 03/12/2026 (Marcus: "o sistema decide, a montadora executa"): EXCEÇÃO OPERACIONAL. A montadora não muda quantidade: quando falta peça para fechar um tipo, ela só REGISTRA quantas faltaram (falta 0 = retira o registro).
+    // O kit não conclui com falta aberta; só a supervisão ou a Diretoria autoriza (EXCECAO_M_OK). Fica no kit (exc), por tipo de peça.
+    case "EXCECAO_M": {
+      k = kitDe(s, a.id); if(!k || k.status!=="montando" || !a.tipo) return s;
+      var exM = Object.assign({}, k.exc || {}), nF = Math.max(0, Math.round(Number(a.falta) || 0)), sepM = Object.assign({}, k.sep || {});
+      if(nF>0){ exM[a.tipo] = {falta:nF, por:s.usuario, em:agora}; delete sepM["t:"+a.tipo]; } else delete exM[a.tipo];
+      return com(s, {kits: mapKit(s, a.id, function(){ var o = {exc: exM, sep: sepM}; if(k.fx && nF>0){ o.fx = Object.assign({}, k.fx); delete o.fx["t:"+a.tipo]; } return o; })}, nF>0 ? "Falta de peça registrada em "+k.rev : "Registro de falta retirado", nF>0 ? "atencao" : undefined);
+    }
+    case "EXCECAO_M_OK": {
+      if(["supervisao","familia"].indexOf(papelDe(s.usuario))<0) return com(s, {}, "Só a supervisão autoriza falta de peça", "alerta");
+      k = kitDe(s, a.id); if(!k || !k.exc || !k.exc[a.tipo]) return s;
+      var exO = Object.assign({}, k.exc); exO[a.tipo] = Object.assign({}, exO[a.tipo], {okPor:s.usuario, okEm:agora});
+      return com(s, {kits: mapKit(s, a.id, function(){ return {exc: exO}; })}, "Falta de peça autorizada em "+k.rev);
+    }
     case "CONCLUIR_M": {
       k = kitDe(s, a.id); if(!k || k.status!=="montando") return s;
+      if(k.exc && Object.keys(k.exc).some(function(t){ return !k.exc[t].okPor; })) return com(s, {}, "Há falta de peça sem autorização da supervisão", "alerta");
       if(!montadorValido(k.montId)) return com(s, {}, "Informe quem montou este kit", "alerta");
       if(!a.condPegas && !condOk(k, "m")) return com(s, {}, "Marque as condicionais que pegou antes de concluir", "alerta");
       var sup = ehAtencao(k.valor, s.cfg);
@@ -791,6 +814,20 @@ function reducer(s, a){
       if(acX.k==="montadora" && kX.montId) alX.push({id:"AM"+agora, tipo:"listagem_excluida", chave:"listagem_excluida_mont:"+kX.id, ref:kX.id, titulo:"Kit cancelado: pare de montar", texto:kX.rev+": a representante excluiu este kit da listagem. "+acX.texto, para:[kX.montId], aba:"painel", dados:null, cor:"#DC2626", ts:agora, lidoPor:[]});
       return com(s, {kits:s.kits.filter(function(x){ return x.id!==kX.id; }), kitsExcluidos:[regX].concat(s.kitsExcluidos||[]).slice(0,300), alertas:alX.concat(s.alertas||[]).slice(0,200)}, kX.rev+" saiu da listagem. A Deysiane foi avisada"+(acX.k==="montadora" ? " e a montadora também" : ""));
     }
+    // 03/12/2026 (3 de 5 representantes não conseguiam mudar o horário da retirada): troca os horários da listagem (até 2), enquanto nenhum kit do dia foi retirado.
+    // A listagem regravada sobe para o servidor pelo mesmo caminho da criação (l_, rep-gravar.js confere o formato HH:MM) e a Montagem vê o horário novo.
+    case "LISTAGEM_HORARIO": {
+      var lH = s.listagens.find(function(x){ return x.id===a.lid; }), okH = function(h){ return /^\d{2}:\d{2}$/.test(String(h||"")); };
+      if(!lH) return s;
+      if(lH.fechada || s.kits.some(function(k){ return k.lid===lH.id && k.status==="retirado"; })) return com(s, {}, "Algum kit desta listagem já foi retirado: o horário não muda mais.", "alerta");
+      if(!okH(a.horario) || (a.horario2 && !okH(a.horario2))) return com(s, {}, "Escolha um horário válido.", "alerta");
+      var h2H = a.horario2 && a.horario2!==a.horario ? a.horario2 : "";
+      if(lH.horario===a.horario && (lH.horario2||"")===h2H) return s;
+      var txtH = (lH.rep||"A representante").split(" ")[0]+" mudou o horário da retirada de "+tituloDoDia(lH.data)+": "+(lH.horario||"")+(lH.horario2 ? " e "+lH.horario2 : "")+" → "+a.horario+(h2H ? " e "+h2H : "")+".";
+      var alH = {id:"AH"+agora, tipo:"listagem_excluida", chave:"listagem_horario:"+lH.id+":"+agora, ref:lH.id, titulo:"Horário da retirada alterado", texto:txtH, para:destinosDe(s, "listagem_excluida"), aba:"painel", dados:null, cor:"#D97706", ts:agora, lidoPor:[]};
+      return com(s, {listagens:s.listagens.map(function(x){ return x.id!==lH.id ? x : Object.assign({}, x, {horario:a.horario, horario2:h2H}); }), alertas:[alH].concat(s.alertas||[]).slice(0,200)},
+        "Horário da retirada: "+a.horario+(h2H ? " e "+h2H : ""));
+    }
     case "FECHAR_MES": {
       if(s.mesFechado) return s;
       var total = s.montadoras.reduce(function(t,m){return t+resumoMontadora(m,s).liquido;},0)
@@ -821,8 +858,25 @@ function reducer(s, a){
     // Condicional não está no kit: vai o pedido para a Deysiane imprimir; ela marca como impressa
     case "COND_FALTA": {
       k = kitDe(s, a.id); if(!k) return s;
-      return com(s, {kits: mapKit(s, a.id, function(x){ var f = Object.assign({}, (x.cond||{}).faltas); f[a.num] = {por:a.por||null, em:agora};
-        return {cond:Object.assign({}, x.cond, {faltas:f})}; })}, "Pedido para imprimir a condicional "+a.num+" enviado à Deysiane", "atencao");
+      return com(s, {kits: mapKit(s, a.id, function(x){ var f = Object.assign({}, (x.cond||{}).faltas), pc = Object.assign({}, (x.cond||{}).chkP); f[a.num] = {por:a.por||null, em:agora}; pc[a.num] = false;   // 03/12/2026: marcar Falta tira o "conferida" desse número (um estado só)
+        return {cond:Object.assign({}, x.cond, {faltas:f, chkP:pc})}; })}, "Pedido para imprimir a condicional "+a.num+" enviado à Deysiane", "atencao");
+    }
+    // 03/12/2026 (pedido da Marjory: marcou Falta, achou depois e não conseguia mudar): "Reabrir" tira a marca de Falta e volta para "A conferir"; o registro de impressão (se houve) fica
+    case "COND_FALTA_DESFAZ": {
+      k = kitDe(s, a.id); if(!k) return s;
+      return com(s, {kits: mapKit(s, a.id, function(x){ var f = Object.assign({}, (x.cond||{}).faltas); delete f[a.num];
+        return {cond:Object.assign({}, x.cond, {faltas:f})}; })}, "Condicional "+a.num+" reaberta: volta para conferir");
+    }
+    case "KIT_VENDA_INFORMADA": {
+      // 03/12/2026 (Marcus): venda que a revendedora informou à representante (WhatsApp). Grava valor, quem e quando; valor null/0 limpa. Só alimenta a média (maior entre app e informada); não é pagamento.
+      k = kitDe(s, a.id); if(!k) return s;
+      if(a.valor!==null && !(typeof a.valor==="number" && isFinite(a.valor) && a.valor>0)) return s;   // valor inválido não grava; só null limpa
+      var viV = typeof a.valor==="number" && isFinite(a.valor) && a.valor>0 ? Math.round(a.valor*100)/100 : null;
+      // vínculo por ID: codRev (revendedora) e lid (listagem = ciclo do kit); hist guarda cada lançamento (valor, quem, quando; null = removida), no máximo 20
+      return com(s, {kits: mapKit(s, a.id, function(x){ var por = a.por || s.usuario || null, ant = x.vendaRep && x.vendaRep.hist ? x.vendaRep.hist : (x.vendaRep ? [{valor:x.vendaRep.valor, por:x.vendaRep.por, em:x.vendaRep.em}] : []);
+        var hist = ant.concat([{valor:viV, por:por, em:agora}]).slice(-20);
+        return {vendaRep: viV===null ? {valor:null, por:por, em:agora, codRev:x.codRev || null, lid:x.lid || null, hist:hist} : {valor:viV, por:por, em:agora, codRev:x.codRev || null, lid:x.lid || null, hist:hist}}; })},
+        viV===null ? "Venda informada pela representante removida: "+k.rev : "Venda informada pela representante: "+k.rev);
     }
     case "COND_IMPRESSA": {
       k = kitDe(s, a.id); if(!k) return s;
@@ -833,8 +887,8 @@ function reducer(s, a){
     // é a funcionária de condicionais — por isso um campo (chkP) separado do chkM/chkB, sem mexer no fluxo delas.
     case "COND_CHK_PRE": {
       k = kitDe(s, a.id); if(!k) return s;
-      return com(s, {kits: mapKit(s, a.id, function(x){ var p = Object.assign({}, (x.cond||{}).chkP); p[a.num] = !!a.v;
-        return {cond:Object.assign({}, x.cond, {chkP:p})}; })});
+      return com(s, {kits: mapKit(s, a.id, function(x){ var p = Object.assign({}, (x.cond||{}).chkP), f = Object.assign({}, (x.cond||{}).faltas); p[a.num] = !!a.v; if(a.v) delete f[a.num];   // 03/12/2026: achou = conferida e a marca de Falta sai (antes a Falta ficava e a tela seguia dizendo "1 falta")
+        return {cond:Object.assign({}, x.cond, {chkP:p, faltas:f})}; })});
     }
     // A funcionária de condicionais achou um número que não veio da DevMaster (ou a lista dela estava errada)
     // e digita na mão. Já entra conferida, porque ela só digita o que já está com ela em mãos.
@@ -860,12 +914,12 @@ function reducer(s, a){
       // Regra 2 (Marcus, 16/11/2026, papel da DevMaster da Maria Eduarda): entram só as condicionais ANTIGAS, as que voltam no acerto. A condicional NOVA
       // (a do kit que a revendedora vai receber, emitida depois da listagem, com previsão uns 30 dias à frente) NÃO entra em cond.nums: fica em cond.novaDm.
       // Corte: previsão de devolução até (dia da listagem + cfg.condPrevDias, padrão 15). Lara: 094059 (prev 14/11) entra; 097106 (prev 15/12) fica fora.
-      var lgC = s.listagens.find(function(x){ return x.id===kCn.lid; }), limC = null;
-      if(lgC && lgC.data){ var dtC = new Date(String(lgC.data).slice(0, 10)+"T12:00:00Z"); dtC.setUTCDate(dtC.getUTCDate() + (((s.cfg||{}).condPrevDias)||15)); limC = dtC.toISOString().slice(0, 10); }
       var todasC = (a.conds||[]).filter(function(c){ return c && c.numero; });
-      var tardeC = limC ? todasC.filter(function(c){ return c.previsao && String(c.previsao).slice(0, 10) > limC; }) : [], cedoC = todasC.filter(function(c){ return tardeC.indexOf(c)<0; });
-      var tardeNums = tardeC.map(function(c){ return c.numero; });
-      var fazCond = !cdC.condBuscaEm && kCn.status!=="precond", fazRegra = !!cdC.condBuscaEm && cdC.condRegra!==2 && a.conds!==undefined;
+      // REGRA 3 (Marcus, 03/12/2026: "colocar todas as condicionais em aberto"): vale a regra 2 só como história. Agora TODA condicional aberta da DevMaster entra em cond.nums (sem corte de previsão),
+      // e o TIPO de cada uma (Expositor, Encomenda, Reposição, Kit principal, Kit novo) fica em cond.tipo. cond.novaDm não é mais usado (fica vazio). Kit já buscado pela regra 2 é buscado de novo e só ACRESCENTA números (nada que a funcionária marcou ou digitou se perde).
+      var tardeC = [], cedoC = todasC;
+      var tardeNums = [];
+      var fazCond = (!cdC.condBuscaEm && kCn.status!=="precond") || (!!cdC.condBuscaEm && cdC.condRegra!==4 && a.conds!==undefined), fazRegra = false;
       var temMedia = a.media!==undefined && a.media!==null;
       var fazValor = !cdC.valorBuscaEm && temMedia;
       var fazBase = !!cdC.valorBuscaEm && cdC.mediaRegra!==4 && temMedia && kCn.status==="semvalor";   // kit sem valor com a base antiga (3 vendas): renova só a base
@@ -880,7 +934,7 @@ function reducer(s, a){
       // com a MESMA base (rota /api/media-kit): últimos 4 acertos, venda do app de R$ 500,00 ou mais como o ciclo mais recente (sem repetir acerto fechado), tabela de kit.
       // Vale só para kit ainda sem busca de valor: valor já confirmado, automático antigo ou manual NÃO muda. Antes (16/11/2026): média das 3 últimas vendas.
       if(fazValor || fazBase){
-        var calcC = calculoMediaKit(a.media.acertos, a.media.vendaApp, s.cfg, a.media.info);
+        var calcC = calculoMediaKitComInformada(a.media.acertos, a.media.vendaApp, kCn.vendaRep, s.cfg, a.media.info);   // 03/12/2026: maior entre a venda do app e a informada pela representante
         if(fazValor) condC.valorBuscaEm = agora;
         condC.mediaRegra = 4; condC.mediaN = calcC.n; condC.mediaApp = calcC.app.usado; condC.histIncompleto = calcC.histIncompleto || undefined;
         if(calcC.n){
@@ -902,7 +956,8 @@ function reducer(s, a){
       if(fazCond){
         var jaC = condNums(kCn), prevC = Object.assign({}, cdC.prev), numsC = jaC.slice();
         cedoC.forEach(function(c){ if(numsC.indexOf(c.numero)<0) numsC.push(c.numero); if(!prevC[c.numero] && c.previsao) prevC[c.numero] = c.previsao; });
-        condC.nums = numsC; condC.prev = prevC; condC.condBuscaEm = agora; condC.condDm = cedoC.length; condC.condRegra = 2; condC.novaDm = tardeNums;
+        var tipoC = Object.assign({}, cdC.tipo); cedoC.forEach(function(c){ if(c.tipo) tipoC[c.numero] = c.tipo; });
+        condC.nums = numsC; condC.prev = prevC; condC.tipo = tipoC; condC.condBuscaEm = agora; condC.condDm = cedoC.length; condC.condRegra = 4; condC.novaDm = [];
         kitC.cond = condC;
         var travaC = ((s.cfg||{}).condConferenciaPrevia!==false) && numsC.length>jaC.length && condVisiveisPre(kitC).length>0 && (kCn.tipoKit==="acerto_kit" || kCn.tipoKit==="acerto_kit_exp");
         if(travaC) kitC.status = "precond";
@@ -999,7 +1054,7 @@ function reducer(s, a){
       var isentaR = a.responsavel ? a.responsavel!=="revendedora" : !!a.isenta;
       return com(s, {kits: mapKit(s, a.id, function(x){
           var lista = (x.remarcacoesLista||[]).concat([{em:agora, data:a.data||"", isenta:isentaR, motivo:a.motivo||"", responsavel:a.responsavel || (isentaR ? "" : "revendedora"), prova:!!a.prova, por:a.por||"", origem:"manual"}]), paR = x.preAcerto||{};
-          return {remarcacoesLista:lista, remarcacoes:lista.length, preAcerto:Object.assign({}, paR, {editada:true, edicoes:(paR.edicoes||[]).concat([{em:agora, por:a.por||"", campo:"remarcacoes", de:lista.length-1, para:lista.length, justificativa:a.motivo||"", origem:"manual"}])})}; })},
+          return {remarcacoesLista:lista, remarcacoes:lista.length, preAcerto:Object.assign({}, paR, {editada:true, edicoes:(paR.edicoes||[]).concat([{em:agora, por:a.por||"", campo:"remarcacoes", de:lista.length-1, para:lista.length, justificativa:a.justificativa||a.motivo||"", origem:"manual"}])})}; })},
         "Remarcação registrada para "+k.rev+(isentaR?" (isenta)":""), "atencao");
     }
     // Representante remove uma remarcação lançada por engano (botão X na lista).
@@ -1035,6 +1090,15 @@ function reducer(s, a){
           return {preAcerto:Object.assign({}, pa, {atrasoDias:dias, em:agora, dataOriginal:a.dataOriginal || pa.dataOriginal || null, primeiraData:pa.primeiraData || a.dataOriginal || null, origem:og, conferido:true, confirmada:true, por:a.por || pa.por || "", edicoes:ed})}; })},
         "Pré-acerto salvo para "+k.rev);
     }
+    // MULTA SOBRE O VALOR PENDENTE ANTES DE FINALIZAR (04/12/2026, multas livres): fica no KIT (sincroniza como as remarcações e o atraso) e a calculadora lê dali (form.multaEdit). valor null = volta ao cálculo automático.
+    case "KIT_MULTA_VALOR": {
+      k = kitDe(s, a.id); if(!k) return s;
+      if(!String(a.justificativa||"").trim()) return com(s, {}, "Escreva a justificativa da multa", "alerta");
+      var edKM = a.valor==null ? null : {valor:Math.max(0, Math.round((Number(a.valor)||0)*100)/100), anterior:Math.round((Number(a.anterior)||0)*100)/100, por:a.por||"", em:new Date(agora).toISOString(), justificativa:String(a.justificativa).trim()};
+      return com(s, {kits: mapKit(s, a.id, function(x){ var paM = x.preAcerto||{};
+          return {multaEdit:edKM, preAcerto:Object.assign({}, paM, {edicoes:(paM.edicoes||[]).concat([{em:agora, por:a.por||"", campo:"multa_pendente", de:BK(a.anterior||0), para:BK(edKM ? edKM.valor : (a.auto||0)), justificativa:String(a.justificativa).trim(), origem:"manual"}])})}; })},
+        edKM ? "Multa de "+k.rev+" ajustada para "+BK(edKM.valor) : "Multa de "+k.rev+" voltou ao cálculo automático");
+    }
     // MULTAS AUTOMÁTICAS (26/11/2026, Marcus): o sistema calcula o atraso e as remarcações (rota /api/representante/multas) e grava aqui; a representante só confirma.
     // Zerar dias ou remarcações fica escondido (toque duplo) e cada edição é anotada em preAcerto.edicoes (quem, quando, de, para) para a tela de análise de depois.
     case "KIT_MULTAS": {
@@ -1044,10 +1108,19 @@ function reducer(s, a){
           for(n=0; n<cob; n++) lista.push({em:agora, isenta:false, motivo:"", auto:true});
           for(n=0; n<isn; n++) lista.push({em:agora, isenta:true, motivo:"Autorizada", auto:true});
           var pa = x.preAcerto||{};
-          return {remarcacoesLista:lista, remarcacoes:lista.length, preAcerto:{atrasoDias:Math.max(0, Math.min(99, Math.floor(a.atrasoDias||0))), em:agora, auto:a.auto||pa.auto||null, confirmada:!!a.confirmada, editada:!!a.editada || !!pa.editada,
+          // RESTAURAR (04/12/2026, multas livres): volta ao que o sistema calculou (a.auto) e tira a marca de "editada"; a mudança fica no histórico (edicao) com justificativa.
+          return {remarcacoesLista:lista, remarcacoes:lista.length, preAcerto:{atrasoDias:Math.max(0, Math.min(99, Math.floor(a.atrasoDias||0))), em:agora, auto:a.auto||pa.auto||null, confirmada:!!a.confirmada, conferido:!!a.restaurar && (!!pa.conferido || !!a.confirmada), editada:a.restaurar ? false : (!!a.editada || !!pa.editada),
             primeiraData:pa.primeiraData || (a.auto && a.auto.referencia) || null, origem:"automatico",   // 28/11/2026: a primeira data de referência fica guardada; mudança de data depois não a apaga
             edicoes:(pa.edicoes||[]).concat(a.edicao ? [Object.assign({em:agora, por:a.por||""}, a.edicao)] : [])}}; })},
         a.edicao ? "Multa editada em "+k.rev : "");
+    }
+    // MULTA SOBRE O VALOR PENDENTE DE UM ACERTO JÁ FINALIZADO (04/12/2026, multas livres): valor = novo valor em R$ (0 retira), null = volta ao cálculo automático. Vira ajuste financeiro no registro (domain/multas-livres.js).
+    // Antes de finalizar, a mesma mudança fica em form.multaEdit da calculadora (tela), sem passar por aqui.
+    case "ACERTO_MULTA_VALOR": {
+      k = kitDe(s, a.id); if(!k) return s;
+      if(!String(a.justificativa||"").trim()) return com(s, {}, "Escreva a justificativa da multa", "alerta");
+      var edM = a.valor==null ? null : {valor:Math.max(0, Math.round((Number(a.valor)||0)*100)/100), por:a.por||"", em:new Date(agora).toISOString(), justificativa:String(a.justificativa).trim()};
+      return ajustaAcertoDaMulta(s, a, edM, a.valor==null ? "restaurar" : edM.valor>0 ? "multa_valor" : "multa_retirada") || com(s, {}, "Não achei o acerto finalizado deste kit para ajustar a multa", "alerta");
     }
     // Fecha o acerto de um kit de revenda normal: calcula comissão/brinde pela regra carimbada no kit e grava no consolidado.
     case "ACERTO_REGISTRAR": {
@@ -1080,7 +1153,7 @@ function reducer(s, a){
         pecasADevolver:a.pecasADevolver!=null?a.pecasADevolver:null, condicionaisSelecionadas:a.condicionaisSelecionadas||[],
         pagamentos:a.pagamentos||[], acordo:a.acordo||null, recusouNegociar:!!a.recusouNegociar,
         brindesLancados:ctK && ctK.brindeBloqueado ? [] : (a.brindesLancados||[]), excedenteBrinde:ctK ? ctK.excedenteBrinde : (a.excedenteBrinde||0), contaUnica:!!ctK, totalAPagar:ctK ? ctK.totalAPagar : null, cobrancasAParte:ctK ? ctK.cobrancasAParte : null,
-        memoria:ctK ? ctK.memoria : null, garantiaUsada:ctK ? ctK.garantiaUsada : null, creditoGarantiaSobra:ctK ? ctK.garantiaSobra : 0, novaChance:!!(ctK && ctK.novaChance), kitApoio:a.kitApoio||null, semAssinatura:a.semAssinatura||null,
+        memoria:ctK ? ctK.memoria : null, garantiaUsada:ctK ? ctK.garantiaUsada : null, creditoGarantiaSobra:ctK ? ctK.garantiaSobra : 0, creditosGarantiaUsados:Array.isArray(a.creditosGarantiaUsados) ? a.creditosGarantiaUsados.slice(0, 50) : [],novaChance:!!(ctK && ctK.novaChance), kitApoio:a.kitApoio||null, semAssinatura:a.semAssinatura||null,
         pecasProxCodigos:a.pecasProxCodigos||[], pecasProxLiberadas:a.pecasProxLiberadas||0, kitNovoOk:!!a.kitNovoOk, expositoresMarcados:a.expositoresMarcados||[],
         assinatura:a.assinatura||null, regrasLidas:!!a.regrasLidas}, res);
       var lpU1 = usarLinksNoAcerto(s.lp, a.pagamentos, registro.id, agoraSPLp(), k.rev);   // links de pagamento usados como pagamento ficam marcados (não descontam duas vezes)
@@ -1482,10 +1555,10 @@ function reducer(s, a){
       if(a.op==="pedir"){ if(!a.kitId || !a.pid || !(a.valor>0)) return s;
         if(pidEmOutroKit(s, a.pid, a.kitId)) return com(s, {}, "Esse pagamento ficou com o código de outro acerto e não foi enviado. Exclua e lance de novo.", "atencao");   // 02/12/2026: nunca junta pagamento de dois acertos
         // trava de repetição (Marcus, 30/11/2026: a mesma revendedora apareceu 3 vezes no Direcionar, 3 pedidos de R$ 928,20 para um acerto de R$ 928,20): o que já foi pedido neste acerto, mais este pedido, não passa do "A pagar". Pedido repetido não entra de novo; pagar em duas partes continua valendo. Cancelado não conta.
-        var apPed = a.ctx && a.ctx.aPagar>0 ? a.ctx.aPagar : 0;
+        var apPed = a.ctx && a.ctx.aPagar>0 ? a.ctx.aPagar + (Number(a.ctx.dividaAnt)||0) : 0;   // 04/12/2026: com a dívida anterior em aberto o teto é acerto + dívida (o pedido leva a parte da dívida em "divida")
         if(apPed && !((s.dp && s.dp.pix) || []).some(function(x){ return x.pid===a.pid; })){
           var jaPed = ((s.dp && s.dp.pix) || []).filter(function(x){ return x.origem==="rep" && x.kitId===a.kitId && x.status!=="cancelado"; }).reduce(function(t, x){ return t+(Number(x.valor)||0); }, 0);
-          if(jaPed + a.valor > apPed + 0.009) return com(s, {}, "Esse acerto já tem pedido de pagamento. Nada foi enviado de novo.", "atencao"); }
+          if(jaPed + a.valor > apPed + 0.009) return com(s, {}, jaPed>0.009 ? "Esse acerto já tem pedido de pagamento. Nada foi enviado de novo." : "O valor passa do total a pagar do acerto. Nada foi enviado ao financeiro.", "atencao"); }
         var sPed = com(s, {lancFin:repPedirConta(s.lancFin, s.px, a, agora)});   // sem aviso de sucesso: o botão só vira "Aguardando" (Marcus, 27/11/2026)
         var fmL = {pix:"Pix", link:"Link de pagamento", credito:"Cartão de crédito", debito:"Cartão de débito"}[a.forma] || a.forma;
         var sPed2 = Object.assign({}, sPed, dpReduz(sPed, {op:"rep_pedir", kitId:a.kitId, pid:a.pid, rev:a.rev, rep:a.rep, forma:a.forma, valor:a.valor, divida:a.divida||0, obs:"Pagamento"+(a.parcelas>1 ? " em "+a.parcelas+"x" : "")+" · pedido pelo admin das representantes", comprovante:a.anexo && a.anexo.nome ? {nome:a.anexo.nome} : null}).patch);
@@ -1818,6 +1891,21 @@ function reducer(s, a){
 }
 
 // depois de qualquer ação: mudou o Controle de pagamentos, o cartão da maquininha única vai para a Maquininha Banho (sincMaqUnica)
-function reducerComSinc(s, a){ var n = reducer(s, a); if(n && s && n!==s && (n.pf!==s.pf || n.cpe!==s.cpe)) n = garantirCharmeLinda(n);   // Charme e Linda (25/11/2026): o servidor pode devolver a lista antiga; o que faltar volta
+// MULTAS LIVRES (04/12/2026): depois de qualquer mudança nas remarcações ou no atraso, se o kit JÁ TEM acerto finalizado, o registro do acerto é recalculado e o ajuste fica gravado (quem, quando, antes, depois, justificativa).
+// Pagamentos e conferência da empresa não mudam. Devolve null quando o kit não tem acerto finalizado (nada a ajustar).
+var EVENTO_MULTA = {KIT_REMARCAR:"remarcacao_nova", KIT_REMARCAR_EDITAR:"remarcacao_editada", KIT_REMARCAR_REMOVER:"remarcacao_retirada", KIT_PRE_ACERTO:"atraso", KIT_MULTAS:"restaurar"};
+function ajustaAcertoDaMulta(s1, a, multaEdit, evento){
+  var k = kitDe(s1, a.id), regs = s1.acertosConsignado || [], ix = -1; if(!k || k.status!=="acertado") return null;
+  regs.forEach(function(r, i){ if(ix<0 && r && r.kitId===k.id && r.tipo==="acerto" && !r.cancelado) ix = i; });
+  if(ix<0) return null;
+  // a conta refaz com a MESMA versão de regras do acerto: as condições de 28/11 gravam regrasCondicoes 2
+  var reg = regs[ix], lista = k.remarcacoesLista || [], dias = (k.preAcerto || {}).atrasoDias || 0;
+  if(multaEdit===undefined && JSON.stringify(reg.remarcacoes||[])===JSON.stringify(lista) && (reg.atrasoDias||0)===dias) return s1;   // nada mudou no registro
+  var out = ajustarRegistroMulta(reg, {remarcacoes:lista, atrasoDias:dias, multaEdit:multaEdit}, reg.regrasCondicoes===2 ? versaoCondicoes2() : versaoDoKit(s1, k), {por:a.por||"", em:Date.now(), justificativa:String(a.justificativa || a.motivo || (a.edicao && a.edicao.justificativa) || "").trim(), evento:evento || EVENTO_MULTA[a.type] || ""});
+  var nova = regs.slice(); nova[ix] = out.reg;
+  return com(s1, {acertosConsignado:nova}, "Multa ajustada no acerto de "+k.rev+(out.semRecalculo ? " (acerto antigo: valor não recalculado)" : ": devido de "+BK(out.ajuste.de.devido)+" para "+BK(out.ajuste.para.devido)), "atencao");
+}
+function reducerComSinc(s, a){ var n = reducer(s, a); if(n && s && n!==s && EVENTO_MULTA[a.type]){ var nm = ajustaAcertoDaMulta(n, a); if(nm) n = nm; }
+  if(n && s && n!==s && (n.pf!==s.pf || n.cpe!==s.cpe)) n = garantirCharmeLinda(n);   // Charme e Linda (25/11/2026): o servidor pode devolver a lista antiga; o que faltar volta
   return n && s && n!==s && n.lancFin!==s.lancFin && n.pf ? sincMaqUnica(n) : n; }
 export { reducerComSinc as reducer, sincMaqUnica };

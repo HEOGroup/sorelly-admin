@@ -47,7 +47,7 @@ function linha(r, c){
   var condNec = kitNovo || (ac && an.promPrec), condOk = !condNec || !!(rec.prom && rec.prom.ok);
   var dinTot = r2((r.pagamentos||[]).filter(function(p){ return p.forma==="dinheiro"; }).reduce(function(t,p){ return t+(p.valor||0); }, 0)), din = rec.din || {};
   var repDinOk = !!(rec.rep && rec.rep.din && rec.rep.din.ok);
-  var contaB = conferirBrindes(r.brindesLancados || (r.formSnapshot||{}).brindes, r.brindeNormal||0, r.brindeSelect||0), tx = taxaDe(r);
+  var contaB = conferirBrindes(r.brindesLancados || (r.formSnapshot||{}).brindes, r.brindeNormal||0, r.brindeSelect||0, !(r.memoria && r.memoria.brindeSeparado)), tx = taxaDe(r);   // mesma função e mesma regra da calculadora (03/12/2026); só acerto gravado pela 0.21.284 segue a conta separada
   return {r:r, ac:ac, repos:repos, condNec:condNec, condOk:condOk, dinTot:dinTot, din:din, repDinOk:repDinOk, brindes:contaB, tx:tx, status:statusDe(r), pago:pago, devido:devido, falta:falta, rec:rec, an:an};
 }
 
@@ -457,6 +457,8 @@ function partesMulta(r, pct, falta){
   if(atr>0) o.push({l:"Atraso no acerto", v:atr+(atr===1 ? " dia" : " dias"), t:"atraso "+atr+"d", c:"text-destructive"});
   if(r.juridico) o.push({l:"Jurídico", v:"Sim", t:"jurídico", c:"text-destructive", d:"60 dias de atraso: perde comissão e brinde e vai ao jurídico"});
   if(multa>0) o.push({l:"Multa de "+(r.regrasNovas ? r.regrasNovas.multaPendentePct : 10)+"% sobre o pendente", v:BK(multa), t:"multa "+BK(multa), c:"text-destructive", d:"Multa de "+(r.regrasNovas ? r.regrasNovas.multaPendentePct : 10)+"% sobre o valor pendente"});
+  var aj = r.ajustesMulta || [];
+  if(aj.length>0){ var ul = aj[aj.length-1]; o.push({l:"Ajuste de multa", v:aj.length+(aj.length===1 ? " ajuste" : " ajustes")+" · "+BK(ul.de.devido)+" → "+BK(ul.para.devido), t:"ajuste de multa", c:"text-white", d:"Último ajuste por "+(ul.por||"a representante")+": "+(ul.justificativa||"sem justificativa")+(ul.credito>0 ? "\nCrédito a favor da revendedora: "+BK(ul.credito) : "")}); }
   if(pz) o.push({l:"Prazo para quitar", v:pz.atraso>0 ? pz.atraso+" dias de atraso · +"+pz.pct+"%" : "dia "+pz.dias+" de "+pz.prazo, t:pz.atraso>0 ? pz.atraso+"d de atraso" : pz.dias+"/"+pz.prazo+" dias", c:pz.atraso>0 ? "text-destructive" : "text-white", d:pz.atraso>0 ? "Prazo vencido: multa de atraso de "+pz.pct+"% sobre o pendente" : "Prazo para quitar o valor pendente"});
   if(pz) o.push({l:"Kit novo", v:"Bloqueado", t:"kit bloqueado", c:"text-destructive", d:"Próximo kit só depois de quitar o valor pendente"});
   return o;
@@ -527,13 +529,17 @@ function PecasMini(p){
   var feitaN = normal.filter(function(i){ return ok[i.codigo]; }).length, feitaB = bb.filter(function(i){ return ok[i.codigo]; }).length;
   var cabLado = function(t2, dir){ return e("div",{key:"t"+dir, className:"flex min-h-6 items-center justify-center border-b border-white/[.18] bg-[#25437A] text-[11px] font-medium"+(dir ? " border-l border-l-white/[.38]" : "")}, t2); };
   var listaLado = function(itens, dir){ return e("div",{key:"l"+dir, className:"min-h-0 overflow-y-auto [scrollbar-width:none]"+(dir ? " border-l border-white/[.38]" : "")}, e(GradeFicha,{cols:COLS_BR, apert:true, cab:CAB_BR, linhas:itens.map(function(i){ return [btnConf(i), codPeca(i), origemTxt(i), vlBr(i)]; })}), itens.length===0 && e("div",{className:MSG}, "Nenhum brinde lançado.")); };
-  var rodLado = function(feitas, n, d, lc, dir){ return e("div",{key:"r"+dir, className:"border-t border-white/[.38]"+(dir ? " border-l border-l-white/[.38]" : "")},
-    e(Par,{t:"Quantidade conferida", v:feitas+"/"+n, cor:n>0 && feitas===n ? "text-success" : ""}), e(Par,{t:"Direito", v:BK(d)}), e(Par,{t:"Valor lançado", v:BK(lc)}), e(Par,{t:"Saldo", v:saldoTxt(d, lc)})); };
+  // 03/12/2026 (caso Mayara, "R$ 8 contra R$ 4"): com a compensação, o saldo de cada lado mostrava a conta separada (BB −R$ 8) enquanto o "A pagar a mais" era R$ 4.
+  // Agora o BB que passou do direito BB aparece como coberto pelo Normal e entra no saldo do Normal; o saldo do Normal fecha com o "A pagar a mais". Acerto da 0.21.284 (separado) segue a conta antiga.
+  var cobreN = p.l.brindes.separado ? 0 : r2(Math.max(0, lB-dB));
+  var rodLado = function(feitas, n, d, lc, dir, usado){ return e("div",{key:"r"+dir, className:"border-t border-white/[.38]"+(dir ? " border-l border-l-white/[.38]" : "")},
+    e(Par,{t:"Quantidade conferida", v:feitas+"/"+n, cor:n>0 && feitas===n ? "text-success" : ""}), e(Par,{t:"Direito", v:BK(d)}), e(Par,{t:"Valor lançado", v:BK(lc)}),
+    cobreN>0.009 && e(Par,{t:dir ? "Coberto pelo Normal" : "BB coberto pelo Normal", v:BK(cobreN)}), e(Par,{t:"Saldo", v:saldoTxt(d, usado)})); };
   var brindes = e("div",{className:ABA},
     e("div",{className:"grid min-h-0 flex-1 grid-cols-2 grid-rows-[auto_minmax(0,1fr)_auto]"},
       cabLado("Brindes Normal", 0), cabLado("Brindes BB", 1),
       listaLado(normal, 0), listaLado(bb, 1),
-      rodLado(feitaN, normal.length, dN, lN, 0), rodLado(feitaB, bb.length, dB, lB, 1)),
+      rodLado(feitaN, normal.length, dN, lN, 0, r2(lN+cobreN)), rodLado(feitaB, bb.length, dB, lB, 1, r2(lB-cobreN))),
     e("div",{className:"shrink-0 border-t border-white/[.38]"}, e(GradeFicha,{cols:"repeat(4,minmax(min-content,1fr))", cab:["Direito total", "Total lançado", "Saldo geral", "A pagar a mais"], linhas:[[e("b",null,BK(r2(dN+dB))), e("b",null,BK(r2(lN+lB))), saldoTxt(r2(dN+dB), r2(lN+lB)), e("b",{className:maisBr>0 ? "text-destructive" : ""}, BK(maisBr))]]})));
   var trocas = (r.trocas||[]).length>0 && e("div",{key:"tr", className:ABA}, e("div",{className:ROL}, e(GradeFicha,{cols:"4.5rem minmax(min-content,1fr) 5.5rem", cab:["Troca", "Código da peça", "Valor"], linhas:r.trocas.reduce(function(o, t){ var aj = t.tipo==="anterior" ? (t.novaValor||0)-(t.antigaValor||0) : (t.novaValor||0);   // cada troca vira 3 linhas: a peça que voltou, a que ficou e o ajuste
     return o.concat([["Voltou", e("b",{className:"tabular-nums"}, t.antigaCod), e("span",{className:"tabular-nums"}, BK(t.antigaValor))], ["Ficou", e("b",{className:"tabular-nums"}, t.novaCod), e("span",{className:"tabular-nums"}, BK(t.novaValor))], [aj>=0 ? "Soma" : "Desconta", "—", e("b",{className:"tabular-nums"}, BK(Math.abs(aj)))]]); }, [])})),

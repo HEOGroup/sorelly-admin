@@ -16,7 +16,7 @@ function config() {
 // Antivírus e proxies do Windows (Avast) trocam o certificado da conexão segura; o Node sozinho não confia neles. Como em src/server/devmaster2.js: além das autoridades padrão,
 // usamos as do sistema. A verificação do certificado continua LIGADA (nada de rejectUnauthorized:false).
 let agente = null;
-function agenteTls() {
+export function agenteTls() {
   if (agente) return agente;
   let ca;
   try { ca = [...tls.getCACertificates("default"), ...tls.getCACertificates("system")]; } catch (x) { ca = undefined; }

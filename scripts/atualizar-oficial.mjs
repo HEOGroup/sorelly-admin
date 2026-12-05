@@ -3,7 +3,7 @@
 // Este script traz a master publicada para a pasta oficial. O servidor da 3000 (npm run dev) vê os arquivos novos e a tela atualiza sozinha.
 //   node scripts/atualizar-oficial.mjs            → atualiza uma vez (o iniciar-servidor-unico.cmd chama antes de ligar o servidor)
 //   node scripts/atualizar-oficial.mjs --vigiar   → confere a cada 2 minutos (o .cmd deixa rodando junto com o servidor)
-// Regras: só roda na pasta oficial; não mexe se alguém editou arquivo do Git lá (a pasta oficial não é lugar de trabalho); nunca apaga dado *.local.*.
+// Regras: só roda na pasta oficial; não mexe se alguém editou arquivo do Git lá nem se existe a trava do modo edição (logs/edicao-3000.json); nunca apaga dado *.local.*.
 import { execSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -18,8 +18,13 @@ const git = (c) => execSync("git " + c, { cwd: RAIZ, encoding: "utf8", stdio: ["
 const agora = () => new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
 const anota = (t) => { const l = "[" + agora() + "] " + t; console.log(l); try { fs.mkdirSync(path.dirname(LOG), { recursive: true }); fs.appendFileSync(LOG, l + "\n"); } catch { /* sem log, segue */ } };
 
+const TRAVA = path.join(RAIZ, "logs", "edicao-3000.json");   // MODO EDIÇÃO (03/12/2026): uma sessão edita direto na pasta oficial; ver scripts/edicao-3000.mjs
+let avisouTrava = false;
+
 function atualizar() {
   try {
+    if (fs.existsSync(TRAVA)) { if (!avisouTrava) { avisouTrava = true; anota("MODO EDIÇÃO ativo (logs/edicao-3000.json): não atualizei e não mexi em nada. Liberar: node scripts/edicao-3000.mjs liberar"); } return false; }
+    avisouTrava = false;
     git("fetch -q origin master");
     const atual = git("rev-parse HEAD"), alvo = git("rev-parse origin/master");
     if (atual === alvo) return false;

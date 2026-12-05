@@ -64,7 +64,8 @@ export function tiposDasCondicionais(lista) {
   const tipos = new Map();
   const comuns = [];
   for (const x of lista) {
-    if (x.afi_vendedor === "04" || ano(x) >= 2100) tipos.set(x.afi_codigo, "Expositor");
+    // REGRA DO EXPOSITOR (Marcus, 03/12/2026): previsão de devolução depois de 2050 E menos de 50 peças (não depende mais do vendedor 04)
+    if (ano(x) > 2050 && (Number(x.afi_qtditens) || 0) < 50) tipos.set(x.afi_codigo, "Expositor");
     else if (x.afi_vendedor === "91") tipos.set(x.afi_codigo, "Encomenda");
     else if (x.afi_xreposicao === "S") tipos.set(x.afi_codigo, "Reposição");
     else comuns.push(x);

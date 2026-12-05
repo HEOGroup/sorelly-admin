@@ -16,7 +16,7 @@ function regrasDaVersao(v){
   var N = v.novas, G = v.gerais, pb = v.pagamentoBrinde, c2 = v.condicoes===2;
   return {
     comissaoEBrinde:{kitNormal:faixas(v.faixas), kitPrata:faixas(v.prata.faixas), abaixoDe:G.minRenovar, abaixoTexto:"Venda abaixo desse valor não tem comissão nem brinde."},
-    brinde:{saldos:"Normal e Select (código BB) têm saldos separados. Não há transferência nem acúmulo. Saldo não usado é perdido.",
+    brinde:{saldos:"Normal e Select (código BB) têm saldos próprios. O crédito Normal vale para peça Normal e BB; o crédito BB só vale para peça BB. O BB que passar do seu crédito consome o Normal que sobrou. Só há diferença quando o Normal inteiro não cobre. Saldo não usado é perdido.",
       arredondamento:N.brindeArredondamento==="matematico" ? "Reais inteiros, por categoria, depois de todas as penalidades. Arredondamento matemático (R$ 162,68 = R$ 163,00)." : "Reais inteiros, por categoria, depois de todas as penalidades. Arredonda para cima.",
       basePendencia:N.baseCompleta ? "Acerto completo: joias, taxa, materiais, tags e kit de apoio. Ficam fora a diferença de brinde e a multa." : "Valor do acerto: joias e taxa.",
       diferencaComPendencia:N.semExcedenteComPendencia ? "Proibida. Com valor pendente os brindes têm de caber no direito; a diferença não vira cobrança nem dívida." : "Soma no valor a pagar e é quitada por último."},

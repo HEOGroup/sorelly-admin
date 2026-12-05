@@ -14,6 +14,7 @@
 // Nada é presumido: o que o aparelho aplicou de verdade aparece no diagnóstico (segure o dedo 1 segundo sobre a imagem da câmera).
 // Segurança do uso: a imagem NÃO sai do aparelho e nada é gravado; só o número lido sobe. A câmera e o som desligam ao sair da tela.
 import { e, useEffect, useRef, useState } from "@/shared/react";
+import { enviarBip, marcarBip } from "@/apps/montagem/lib/metricas-bip";   // 03/12/2026: medição da bipagem (tempo por peça, tentativas, aparelho), antes de pensar em SDK pago
 
 var ALTURA_CAMERA = 190;   // px no celular (28/11/2026, Marcus: era 144)
 var FORMATOS = ["code_128", "code_39", "code_93", "ean_13", "ean_8", "upc_a", "upc_e", "itf", "codabar"];
@@ -116,7 +117,9 @@ function LeitorCamera(p){
   var lerRef = useRef(p.aoLer); lerRef.current = p.aoLer;
   useEffect(function(){
     var vivo = true, stream = null, timer = null, quadro = 0, v = null, ultimo = {cod:"", ts:0}, previo = "", dg = {n:0, ms:0, bruto:"", fmt:"", motor:"", t:0, n0:0, fixo:"", area:""};
+    var med = {t0:Date.now(), pronto:0, tUlt:0, nUlt:0, soma:0, somaUlt:0, escMin:1, fechou:false}, onde = p.onde || "";   // medição (lib/metricas-bip.js)
     function parar(){
+      if(med.pronto && !med.fechou){ med.fechou = true; marcarBip({tipo:"fechou", onde:onde, ms:Date.now()-med.pronto, quadros:dg.n, msQuadro:Math.round(med.soma/Math.max(1, dg.n)), escala:med.escMin, motor:dg.motor}); enviarBip("fechou"); }
       vivo = false; if(timer) clearTimeout(timer);
       try { if(v && quadro && v.cancelVideoFrameCallback) v.cancelVideoFrameCallback(quadro); } catch(x){}
       fechar(stream); try { if(v) v.srcObject = null; } catch(x){}
@@ -133,7 +136,7 @@ function LeitorCamera(p){
     (async function(){
       if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ setEstado({est:"erro", msg:"Este aparelho ou navegador não abre a câmera aqui. Digite o código da peça."}); return; }
       try { stream = await abrirCamera(); }
-      catch(x){ setEstado({est:"erro", msg: x && x.name==="NotAllowedError" ? "A câmera está bloqueada. Permita o uso da câmera nas configurações do celular, ou digite o código." : "Não consegui abrir a câmera. Digite o código da peça."}); return; }
+      catch(x){ marcarBip({tipo:"erro", onde:onde, erro:String((x && x.name) || x).slice(0, 60)}); setEstado({est:"erro", msg: x && x.name==="NotAllowedError" ? "A câmera está bloqueada. Permita o uso da câmera nas configurações do celular, ou digite o código." : "Não consegui abrir a câmera. Digite o código da peça."}); return; }
       if(!vivo){ parar(); return; }
       v = ref.current; if(!v){ parar(); return; }
       // ── Ajustes da câmera: só o que o aparelho diz que aceita (getCapabilities); depois confere o que ficou (getSettings) ──
@@ -212,6 +215,8 @@ function LeitorCamera(p){
       };
       if(!vivo){ parar(); return; }
       setLuzOn(luz); setEstado({est:"lendo", msg:"", flash:0, luz:lanterna, zoom:passos.length > 1 ? z : 0});
+      med.pronto = med.tUlt = Date.now(); var cfgM = cfgDe();
+      marcarBip({tipo:"abriu", onde:onde, ms:med.pronto-med.t0, motor:dg.motor, imagem:(cfgM.width || v.videoWidth)+"x"+(cfgM.height || v.videoHeight), qps:cfgM.frameRate ? Math.round(cfgM.frameRate) : null, lente:tp, nomeLente:String(tr.label||"").slice(0, 60), zoom:cfgM.zoom != null ? cfgM.zoom : null});
       var agendar = function(){
         if(!vivo) return;
         if(v.requestVideoFrameCallback && !document.hidden) quadro = v.requestVideoFrameCallback(passo);   // chama só quando existe quadro NOVO
@@ -223,6 +228,7 @@ function LeitorCamera(p){
           try {
             var t0 = performance.now(), cod = await detectar(), agora = Date.now(); if(!vivo) return;
             dg.n++; dg.ms = Math.round(performance.now() - t0); if(cod) dg.bruto = cod + " (" + dg.fmt + ")";
+            med.soma += dg.ms; if(escala < med.escMin) med.escMin = escala;
             // aparelho lento: diminui um pouco a imagem lida, até 60%
             if(dg.ms > 160) lento++; else if(lento) lento--;
             if(lento > 8 && escala > 0.6){ escala = Math.round((escala - 0.1) * 10) / 10; lento = 0; }
@@ -238,6 +244,9 @@ function LeitorCamera(p){
                   ultimo = {cod:cod, ts:agora}; if(!p.semBip) bipeOk();
                   setEstado(function(x){ return Object.assign({}, x, {flash:agora}); });
                   setTimeout(function(){ if(vivo) setEstado(function(x){ return Object.assign({}, x, {flash:0}); }); }, 600);
+                  var qM = dg.n - med.nUlt;   // medição: tempo desde a leitura anterior (ou desde a câmera pronta) e quadros tentados até ler esta peça
+                  marcarBip({tipo:"leitura", onde:onde, origem:"camera", ms:agora - med.tUlt, quadros:qM, msQuadro:Math.round((med.soma - med.somaUlt)/Math.max(1, qM)), fmt:dg.fmt, escala:escala});
+                  med.tUlt = agora; med.nUlt = dg.n; med.somaUlt = med.soma;
                   lerRef.current(cod);
                 } else ultimo.ts = agora;   // a mesma etiqueta parada na mira: não conta nem toca de novo
               }
@@ -261,9 +270,9 @@ function LeitorCamera(p){
       var zx = await import("zxing-wasm/reader");
       var r = await zx.readBarcodes(cx.getImageData(0, 0, c.width, c.height), Object.assign({}, OPC_ZX, {tryDownscale:true, tryInvert:true}));
       var cod = r && r[0] ? String(r[0].text || "").trim().toUpperCase().replace(/\s+/g, "") : "";
-      if(cod){ if(!p.semBip) bipeOk(); setFotoMsg("Li " + cod); lerRef.current(cod); setTimeout(function(){ setFotoMsg(""); }, 2500); }
-      else setFotoMsg("Não achei código nessa foto.");
-    } catch(x){ setFotoMsg("Não consegui ler a foto. Digite o código."); }
+      if(cod){ marcarBip({tipo:"leitura", onde:p.onde||"", origem:"foto"}); if(!p.semBip) bipeOk(); setFotoMsg("Li " + cod); lerRef.current(cod); setTimeout(function(){ setFotoMsg(""); }, 2500); }
+      else { marcarBip({tipo:"foto_sem_codigo", onde:p.onde||""}); setFotoMsg("Não achei código nessa foto."); }
+    } catch(x){ marcarBip({tipo:"foto_sem_codigo", onde:p.onde||""}); setFotoMsg("Não consegui ler a foto. Digite o código."); }
   }
   var alternarLuz = function(){ if(!ctl.current.luz) return; var novo = !luzOn; setLuzOn(novo); ctl.current.luz(novo); };
   var soltar = function(){ if(toque.current){ clearTimeout(toque.current); toque.current = null; } };

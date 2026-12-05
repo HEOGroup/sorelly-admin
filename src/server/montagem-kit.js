@@ -133,6 +133,9 @@ export async function criarRegistro(b, eu) {
   if (Date.parse(b.concluidoEm) < Date.parse(b.iniciadoEm)) throw Object.assign(new Error("O horário de término não pode ser antes do início."), { statusCode: 400 });
   const valor = b.valorKit == null || b.valorKit === "" ? 0 : Number(b.valorKit);
   if (!isFinite(valor) || valor < 0) throw Object.assign(new Error("Valor do kit inválido."), { statusCode: 400 });
+  // 04/12/2026 (Marcus): sem conclusão duplicada. A mesma revendedora com o MESMO horário de início já registrado devolve o registro que existe (clique duplo, tela reaberta, rede lenta), sem gravar outro.
+  const ja = await consulta(`select ${COLS_REG} from sorelly.montagem_kit_registro where "resellerId" = $1 and "iniciadoEm" = ($2::timestamptz at time zone 'UTC') limit 1`, [resellerId, b.iniciadoEm]);
+  if (ja.rows[0]) return regDto(ja.rows[0]);
   const r = await consulta(`insert into sorelly.montagem_kit_registro (id, "resellerId", "resellerNome", "staffNome", "valorKit", "usouPreferencias", "iniciadoEm", "concluidoEm", "montadoPorNome", "montadoPorEmail", "updatedAt")
     values ($1, $2, $3, $4, $5, $6, ($7::timestamptz at time zone 'UTC'), ($8::timestamptz at time zone 'UTC'), $9, $10, (now() at time zone 'UTC')) returning ${COLS_REG}`,
   [randomUUID(), resellerId, resellerNome, staffNome, r2(valor), b.usouPreferencias === true, b.iniciadoEm, b.concluidoEm, String(eu?.nome || ""), String(eu?.email || "")]);

@@ -7,7 +7,7 @@
 import { consulta } from "./db.js";
 import { garantirTabela, versaoItens } from "./estado-itens.js";
 
-export const MODULOS_REP = ["rpo", "rpf", "inicio", "rc", "pag", "comis"];   // pag = pedidos de conta (Direcionar Pix): só os dos kits dela (src/server/rep-pag.js)
+export const MODULOS_REP = ["rpo", "rpf", "inicio", "rc", "pag", "comis", "kn"];   // pag = pedidos de conta (Direcionar Pix): só os dos kits dela (src/server/rep-pag.js)   // kn = kits novos (03/12/2026): só leitura, só os direcionados a ela (src/server/app-rep/kits-novos-rep.js)
 export const ROTAS_REP = ["/api/estado", "/api/auth/eu", "/api/saude", "/api/representante", "/api/perfil/eu"];   // /api/perfil/eu = a própria representante troca a foto dela (23/11/2026)   // /api/representante/* (revendedoras, condicionais, eu): cada rota confere o código dela (23/11/2026)
 export const rotaPermitidaRep = (caminho) => ROTAS_REP.some((p) => caminho === p || caminho.startsWith(p + "/"));
 
@@ -35,9 +35,13 @@ export async function respostaItensRep(modulo, desde, repCod) {
   const parcial = desde !== undefined && desde > 0 && desde <= v;
   const meu = `(valor->>'repCod' = any($1::text[]) or (coalesce(valor->>'repCod', '') = '' and cardinality($2::text[]) > 0 and lower(valor->>'rep') = any($2::text[])))`;
   const ids = (pref) => `(select substr(chave, ${pref.length + 1}) from sorelly.estado_item where modulo = $4 and left(chave, ${pref.length}) = '${pref}' and ${meu})`;
+  // 03/12/2026: kit que a EQUIPE pôs numa listagem dela (ex.: kit novo incluído pela Michele) existe só como kx_ inteiro (_full), sem k_, e não descia para ela.
+  // rep-gravar.js (kitMeu) já aceitava os eventos desse kit; agora ela também o vê (com os eventos ke_/en_/eb_ dele).
+  const kitsEquipe = `(select substr(chave, 4) from sorelly.estado_item where modulo = $4 and left(chave, 3) = 'kx_' and valor->>'_full' = 'true' and valor->>'lid' in ${ids("l_")})`;
   const filtro = modulo === "rpo"
     ? `(left(chave,2)='l_' and substr(chave,3) in ${ids("l_")}) or (left(chave,3)='lx_' and substr(chave,4) in ${ids("l_")})
        or (left(chave,2)='k_' and substr(chave,3) in ${ids("k_")}) or (left(chave,3) in ('kx_','ke_','en_','eb_') and substr(chave,4) in ${ids("k_")})
+       or (left(chave,3) in ('kx_','ke_','en_','eb_') and substr(chave,4) in ${kitsEquipe})
        or (left(chave,3) in ('pa_','pr_','pd_') and valor->>'repCod' = any($1::text[]))`
     : `(left(chave,2)='a_' and substr(chave,3) in ${ids("a_")}) or (left(chave,3) in ('ax_','ar_') and substr(chave,4) in ${ids("a_")})
        or (left(chave,3) in ('km_','gv_') and valor->>'repCod' = any($1::text[]))`;

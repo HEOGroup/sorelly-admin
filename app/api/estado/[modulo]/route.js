@@ -13,9 +13,11 @@ import { diferencaModulo, gravarModulo } from "@/server/estado-modulo";
 import { protegerSaldos } from "@/server/trava-saldos";
 import { protegerProducao } from "@/server/trava-producao";
 import { protegerStatusComprador } from "@/server/trava-status-comprador";
+import { protegerMontagem } from "@/server/trava-montagem";
 import { respostaComisRep, respostaItensRep } from "@/server/rep-filtro";
 import { gravarItensRep } from "@/server/rep-gravar";
 import { gravarPagRep, respostaPagRep } from "@/server/rep-pag";
+import { respostaKnRep } from "@/server/app-rep/kits-novos-rep";
 import { entregarAvisos } from "@/server/compras-chat";
 
 const MODULO = /^[a-z][a-zA-Z0-9_]{0,29}$/;
@@ -42,7 +44,7 @@ export const GET = rota(async (req, { eu, params, url }) => {
   if (q !== null && !/^-?\d+$/.test(q)) throw invalido("desde");
   const desde = q === null ? undefined : Number(q);
   if (!podeModulo(eu, modulo)) return nega();
-  if (eu.repCod) return json(modulo === "comis" ? await respostaComisRep(desde, eu.repCods) : modulo === "pag" ? await respostaPagRep(desde, eu.repCods) : await respostaItensRep(modulo, desde, eu.repCods));   // conta de representante: só o que é dela
+  if (eu.repCod) return json(modulo === "comis" ? await respostaComisRep(desde, eu.repCods) : modulo === "pag" ? await respostaPagRep(desde, eu.repCods) : modulo === "kn" ? await respostaKnRep(desde, eu.repCods) : await respostaItensRep(modulo, desde, eu.repCods));   // conta de representante: só o que é dela
   if (ehModuloItens(modulo)) return getItens(modulo, desde);
   const v = await consulta("select versao from sorelly.estado_modulo where modulo = $1", [modulo]);
   const versao = v.rows[0] ? v.rows[0].versao : 0;
@@ -62,6 +64,11 @@ export const PUT = rota(async (req, { eu, params }) => {
   if (b.patches !== undefined ? !obj(b.patches) : !obj(b.chaves)) throw invalido("chaves");
   if (!podeModulo(eu, modulo)) return nega();
   // CONTA DE REPRESENTANTE (23/11/2026): grava só as chaves do app que são DELA, em rpo e rpf (src/server/rep-gravar.js). Nenhum outro módulo.
+  // kn (kits novos, 03/12/2026): a conta dela só LÊ. Agendar e Recusar vão por POST /api/representante/kits-novos; o que a tela mandar aqui é ignorado, sem erro
+  // (o espelho s.novas → s.kn da tela pode tentar subir uma cópia; responder 403 faria a tela repetir o envio).
+  // comis (04/12/2026): mesma coisa. O km do período e o "Entendi" da gasolina da representante já sobem pelo rpf (km_, gv_; src/server/rep-gravar.js) e o admin junta em comis.
+  // A tela dela também tentava subir a cópia de comis; o 403 deixava a gravação pendente para sempre e a listagem enviada ficava em "aguardando confirmação do sistema".
+  if (eu.repCod && (modulo === "kn" || modulo === "comis")) { const v = await consulta("select versao from sorelly.estado_modulo where modulo = $1", [modulo]); return json({ ok: true, versao: v.rows[0] ? v.rows[0].versao : 0, ignoradas: Object.keys(b.chaves || b.patches || {}) }); }
   if (eu.repCod) { if (modulo === "pag" && b.chaves) return json({ ok: true, ...(await gravarPagRep(b.chaves, eu)) }); if (!ehModuloItens(modulo) || !b.chaves) return nega(); return json({ ok: true, ...(await gravarItensRep(modulo, b.chaves, eu)) }); }
   if (ehModuloItens(modulo)) { if (!b.chaves) throw invalido("chaves"); return putItens(modulo, b.chaves, eu); }
   if (eu.perfil !== "ADMIN" && modulo !== "mel" && modulo !== "kn" && modulo !== "pag" && modulo !== "int" && modulo !== "aci" && modulo !== "agrev" && modulo !== "rhsol" && modulo !== "finativ") {   // mel e kn: qualquer funcionário pode criar o módulo ao enviar o 1º pedido / 1º kit novo
@@ -111,7 +118,9 @@ export const PUT = rota(async (req, { eu, params }) => {
   const ajustar = modulo === "pr" && eu.perfil !== "ADMIN" ? (guardado, novo) => { const n = protegerProducao(guardado, novo); if (n) console.warn("[trava pr] gravação de " + eu.id + " mexia em " + n + " dia(s) travado(s); devolvido(s)"); return novo; } : undefined;
   // Status comprador (30/11/2026): página desatualizada não apaga status que algum material ainda usa (vale para todos, inclusive a Diretoria)
   const ajustarCe = modulo === "ce" ? (guardado, novo) => { const n = protegerStatusComprador(guardado, novo); if (n) console.warn("[trava ce] gravação de " + eu.id + " tirava " + n + " status comprador em uso; devolvido(s)"); return novo; } : undefined;
-  const ajustar2 = ajustar || ajustarCe;
+  // Trava da montagem (04/12/2026, src/server/trava-montagem.js): duas montadoras no mesmo kit, início repetido, conclusão sem início ou duplicada. Vale para todos; só a conclusão sem início é liberada à Diretoria.
+  const ajustarLst = modulo === "lst" ? (guardado, novo) => { const t = protegerMontagem(guardado, novo, { diretoria: eu.perfil === "ADMIN" }); if (t.devolvidos) console.warn("[trava lst] gravação de " + eu.id + " devolvida em " + t.devolvidos + " kit(s): " + t.motivos.join("; ")); return novo; } : undefined;
+  const ajustar2 = ajustar || ajustarCe || ajustarLst;
   const saida = {};   // 30/11/2026: chaves em que o servidor trocou arquivo (data URL) por link /api/arquivo/... voltam para a tela em `devolver`
   const versao = b.patches ? await gravarModulo(modulo, b.patches, "patch", eu.id, ajustar2, saida) : await gravarModulo(modulo, b.chaves, "chaves", eu.id, ajustar2, saida);
   // AVISOS DAS COMPRAS NO SORELLYCHAT (18/11/2026, src/server/compras-chat.js): DEPOIS de gravar, entrega os avisos novos dos pedidos. Nunca duplica (id fixo) e

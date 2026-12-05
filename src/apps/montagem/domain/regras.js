@@ -86,15 +86,18 @@ function podeAtencao(id, s){
   if(tot < s.cfg.minKitsRestricao) return true;
   return rankingNota(s).slice(0, s.cfg.topN).some(function(m){return m.id===id;});
 }
+// data da listagem como AAAA-MM-DD (listagem sem data vai depois das que têm)
+function dataDe(l){ var d = String((l && l.data) || "").slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : "9999-99-99"; }
 function filaMontagem(s){
   var itens = [];
   s.listagens.filter(function(l){return !l.fechada && naOperacao(l);}).forEach(function(l){
     var pi=0, ni=0;
     s.kits.filter(function(k){return k.lid===l.id && k.status==="pendente" && !k.designada;})
       .sort(function(a,b){return a.ordem-b.ordem;})
-      .forEach(function(k){ itens.push({k:k, c:[minutos(l.horario), k.prio?0:1, k.prio?pi++:ni++, l.id]}); });
+      .forEach(function(k){ itens.push({k:k, c:[dataDe(l), minutos(l.horario), k.prio?0:1, k.prio?pi++:ni++, l.id]}); });
   });
-  itens.sort(function(a,b){ for(var i=0;i<4;i++){ if(a.c[i]<b.c[i]) return -1; if(a.c[i]>b.c[i]) return 1; } return 0; });
+  // 04/12/2026 (Marcus): primeiro a DATA completa do agendamento, depois o horário; o resto da ordem de antes (prioridade, posição, listagem) vale quando data e horário empatam
+  itens.sort(function(a,b){ for(var i=0;i<5;i++){ if(a.c[i]<b.c[i]) return -1; if(a.c[i]>b.c[i]) return 1; } return 0; });
   return itens.map(function(x){return x.k;});
 }
 function proximoPara(id, s){

@@ -3,7 +3,7 @@
 // "Liberar kit", vê o resumo (condicionais, peças e valor) e "Começar a bipar". Cada peça lida ganha o OK; código que não é do kit dá erro.
 // Ao finalizar, o que faltou (ou veio a mais) sobe como erro de quem bipou o kit na empresa. No computador não há leitor de código de barras:
 // ficam o campo para digitar o código e o botão de simular a leitura (para testar).
-import { condicionaisDoKit, descBonita, itensDe, resultado, totaisDe, totaisKit } from "@/apps/montagem/domain/conferencia-pecas";
+import { condicionaisDoKit, descBonita, itensDe, resultado, rotuloUnidade, totaisDe, totaisKit, unidadesLinhas } from "@/apps/montagem/domain/conferencia-pecas";
 import { nomeDe } from "@/apps/montagem/domain/equipe";
 import { useCondsReais } from "@/apps/montagem/mobile/conds-reais";
 import { LeitorCamera } from "@/apps/montagem/mobile/leitor-camera";
@@ -80,7 +80,7 @@ function ConfPecas(p){
     r.erros===0 ? e("div",{className:"flex flex-col gap-1 rounded-xl bg-[#DCFCE7] px-3 py-2.5"}, e("b",{className:"text-[13px] text-[#15803D]"},"Conferência concluída: "+r.lidas+" de "+r.esperadas+" peças, sem faltas."), r.nSobras>0 && e("span",{className:"text-[12px] text-[#92400E]"}, r.porQuantidade ? "Sobraram "+r.nSobras+" peça(s) no total." : "Peça(s) de outro kit (ficaram com a revendedora, só registrado): "+r.sobras.map(function(x){ return x.codigo; }).join(", ")))
     : e("div",{className:"flex flex-col gap-1.5 rounded-xl bg-[#FEE2E2] px-3 py-2.5"},
         e("b",{className:"text-[13px] text-[#991B1B]"}, r.porQuantidade ? "Quantidade conferida: "+r.lidas+" de "+r.esperadas+" peças" : "Conferência concluída com "+r.erros+(r.erros===1 ? " erro" : " erros")),
-        r.nFaltas>0 && e("span",{className:"text-[12px] text-[#991B1B]"}, r.porQuantidade ? "Faltaram "+r.nFaltas+" peça(s) no total." : "Faltaram "+r.nFaltas+" peça(s): "+r.faltas.map(function(f){ return f.codigo+(f.qtd>1 ? " (×"+f.qtd+")" : ""); }).join(", ")),
+        r.nFaltas>0 && e("span",{className:"text-[12px] text-[#991B1B]"}, r.porQuantidade ? "Faltaram "+r.nFaltas+" peça(s) no total." : "Faltaram "+r.nFaltas+" peça(s): "+r.faltas.map(function(f){ return Array(Math.max(1, f.qtd||1)).fill(f.codigo).join(", "); }).join(", ")),
         r.nSobras>0 && e("span",{className:"text-[12px] text-[#92400E]"},"Peça(s) de outro kit (ficaram com a revendedora, só registrado): "+r.sobras.map(function(x){ return x.codigo; }).join(", ")),
         e("span",{className:"text-[11.5px] text-[#991B1B]"}, "Registrado como erro de "+bipadora+" (quem bipou o kit) no Consolidado e na Listagem.")),
     r.porQuantidade && r.erros>0 && e("div",{className:CARD+" flex flex-col gap-2"},
@@ -116,12 +116,13 @@ function ConfPecas(p){
         on && c.grupos.map(function(g){ var gf = g.itens.reduce(function(t,i){ return t+lido(c,i); },0), gt = g.itens.reduce(function(t,i){ return t+i.qtd; },0);
           return e("div",{key:g.cod, className:"flex flex-col gap-1"},
             e("p",{className:"mt-1 flex items-center justify-between rounded-lg bg-[#F3F4F6] px-2 py-1 text-[11px] font-bold text-[#6B7280]"}, e("span",null,g.nome), e("span",{className:MONO}, gf+"/"+gt)),
-            g.itens.map(function(i){ var l = lido(c,i), ok = l>=i.qtd;
-              return e("div",{key:i.codigo,
-                className:"flex items-start gap-2 rounded-lg px-2 py-1.5 text-left "+(ok ? "bg-[#F0FDF4]" : l>0 ? "bg-[#FEF9C3]" : "bg-white ring-1 ring-[#F3F4F6]")},
+            g.itens.map(function(i){ var l = lido(c,i);   // uma linha por unidade (03/12/2026, Marcus): o mesmo código com 2 unidades aparece em 2 linhas, nunca agrupado
+              return unidadesLinhas(i, l).map(function(un){ var ok = un.ok;
+              return e("div",{key:i.codigo+"#"+un.u,
+                className:"flex items-start gap-2 rounded-lg px-2 py-1.5 text-left "+(ok ? "bg-[#F0FDF4]" : "bg-white ring-1 ring-[#F3F4F6]")},
                 e("span",{className:"mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-black "+(ok ? "bg-[#16A34A] txt-branco" : "bg-[#E5E7EB] text-[#9CA3AF]")}, ok ? "✓" : ""),
-                e("span",{className:"min-w-0 flex-1"}, e("b",{className:MONO+" block text-[12px] text-[#111827]"}, i.codigo), e("span",{className:"block text-[11px] leading-tight text-[#6B7280]"}, descBonita(i.desc))),
-                e("span",{className:"flex shrink-0 flex-col items-end"}, e("b",{className:MONO+" text-[11.5px] "+(ok ? "text-[#15803D]" : "text-[#6B7280]")}, l+"/"+i.qtd), e("span",{className:MONO+" text-[10.5px] text-[#6B7280]"}, BR(i.valor)))); })); })); }),
+                e("span",{className:"min-w-0 flex-1"}, e("b",{className:MONO+" block text-[12px] text-[#111827]"}, i.codigo+(i.qtd>1 ? "  "+rotuloUnidade(un) : "")), e("span",{className:"block text-[11px] leading-tight text-[#6B7280]"}, descBonita(i.desc))),
+                e("span",{className:"flex shrink-0 flex-col items-end"}, e("b",{className:MONO+" text-[11.5px] "+(ok ? "text-[#15803D]" : "text-[#6B7280]")}, ok ? "1/1" : "0/1"), e("span",{className:MONO+" text-[10.5px] text-[#6B7280]"}, BR(i.valor)))); }); })); })); }),
     (conf.erros||[]).length>0 && e("div",{className:"flex flex-col gap-1 rounded-xl bg-[#FEF3C7] px-3 py-2"},
       e("b",{className:"text-[12.5px] text-[#92400E]"},"Peças de outro kit — pode deixar, só registrado ("+conf.erros.length+")"), e("span",{className:MONO+" text-[12px] text-[#92400E]"}, conf.erros.map(function(x){ return x.codigo; }).join(", "))),
     !confirmar ? e("button",{onClick:function(){ setConfirmar(true); }, className:BTN},"Finalizar a conferência")

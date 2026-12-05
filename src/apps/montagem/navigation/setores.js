@@ -86,9 +86,9 @@ var MENU_REPRESENTANTES = [
   // 27/11/2026 (Marcus): nenhuma aba dentro de outra; ordem do fluxo: Consolidado, Listagens, Equipe e, por último, Preferências do kit. 01/12/2026: Condicionais saiu do menu e entrou em Listagens (a chave "condicionais" continua só como PERMISSÃO no RH → Acessos)
   M("Consolidado","consrep"),
   M("Listagens","painel"),
-  M("Equipe e comissões","equipe"),
-  M("Preferências do kit","prefkit"),
-  M("Preferências antigo","prefantigo")   // 01/12/2026 (Marcus): a Fila de montagem do admin antigo, com o mesmo nome que ele pediu
+  M("Preferências","prefrev"),   // 03/12/2026 (Marcus): Listagem, Relatórios e Configurações (Formulário do app e Importar); sem acesso para montadoras. A rota prefkit (Configuração) continua, fora do topo.
+  M("Equipe e comissões","equipe")
+  // 03/12/2026 (Marcus): "Preferências antigo" (prefantigo) saiu do topo; a rota e o código continuam (endereço /representantes-kits/preferencias-antigo). A montagem começa só por Listagens → Montar kit.
   // 20/11/2026 (Marcus): saíram do menu Regras dos representantes, Regras dos acertos e Regras da montagem: as regras já estão no banco do servidor e no PDF. As telas continuam abrindo pelo endereço.
 ];
 
@@ -113,6 +113,8 @@ var MENU_RH = [
 var MENU_REVENDEDORAS = [M("Cadastro","revbase"), M("Kits e vendas","revkits"), M("Condicional","revcond")];
 var MENU_METAS = [M("Revendedoras","metrev"), M("Acompanhamento","metacomp"), M("Histórico","methist"), M("Notificações","metnotif"), M("Regras","metregras")];   // Metas das revendedoras (retomadas em 02/11/2026); as outras telas (Campanha, Simulador, Acompanhamento, Brindes, Histórico, Regras) vêm depois
 var MENU_PONTUAL = [M("Clientes","pontclientes"), M("Tabelas de preço","pontprecos"), M("Inadimplência","pontinad"), M("Pós-venda","pontposvenda"), M("Regras","pontregras")];   // Pontual, empresa de banho do Valdir (06/11/2026): demonstração com 250 clientes inventados
+// Condicionais e estoque (04/12/2026, Marcus: "setor novo onde tem o controle geral das condicionais, tanto dos atendimentos internos quanto das representantes"; estoque de todos os almoxarifados "em paralelo"). Lê a base própria, não a DevMaster.
+var MENU_CONDEST = [M("Condicionais","condcentral"), M("Estoque","estqcentral")];
 var MENU_ATENDIMENTO = [M("Revendedoras","intrevs"), M("Listagens","intlist"), M("Bipagem de envio","intbipenv"), M("Atendimento Sorelly","intcalc"), M("Consolidado Sorelly","intcons")];
 // Materiais e estoque (17/11/2026, Marcus: "igual ao Financeiro"): as abas de dentro da tela viraram itens do menu, na ordem do fluxo: painel → visão geral → estoque (saldo, entradas e saídas, retiradas) → tabela de preços → cadastros → configurações.
 // Quadro de compras e Planilha de compras saíram do menu (o Painel faz os dois) e continuam só como endereço.
@@ -141,7 +143,7 @@ var MENU_JURIDICO = [
 // 13/11/2026 (Marcus): toda cobrança num setor só, com um botão no topo por público: Revendedoras, Funcionários (compra de peças) e Representantes.
 var MENU_INAD = [{nome:"Revendedoras", itens:[M("Dívidas","inaddiv"), M("Cobrança do dia","inadcob"), M("Pagamentos","inadpag"), M("Serasa","inadser"), M("Kits em atraso","inadkit"), M("Relatórios","inadrel"), M("Regras","inadreg")]}, {nome:"Funcionários", itens:[M("Visão geral","cfvisao"), M("Devendo","cfdevendo"), M("Quitadas","cfquitados"), M("Relatórios mensais","cfrelatorio"), M("Funcionárias","cffunc"), M("Regras","cfregras"), M("Configuração","cfconfig")]}, {nome:"Representantes", itens:[M("Inadimplência","inadimp"), M("Compras de joias","comprasrep")]}];
 var MENU_SERVICOS = [M("Segurança", undefined, {breve:true}), M("Limpeza e zeladoria", undefined, {breve:true})];
-var MENU_MARKETING = [M("Marketing","marketing"), M("Fotos de catálogo","fotoscat"), M("Relatório diário","relmkt"), M("Campanhas", undefined, {breve:true}), M("Tráfego pago","trafego"), M("Criativos","criativos"), Object.assign(M("Modelos","modelos"), {perm:"modelos_ver"})];   // Modelos veio das Encomendas para o Marketing em 12/11/2026 (pedido do Marcus); só quem tem a autorização modelos_ver
+var MENU_MARKETING = [M("Marketing","marketing"), M("Fotos de catálogo","fotoscat"), M("Relatório diário","relmkt"), M("Campanhas", undefined, {breve:true}), M("Tráfego pago","trafego"), M("Criativos","criativos"), M("Mural de criativos","muralcriativos"), M("Mural de novidades","muralnovidades"), M("Notificações do app","notifapp"), Object.assign(M("Modelos","modelos"), {perm:"modelos_ver"})];   // Modelos veio das Encomendas para o Marketing em 12/11/2026 (pedido do Marcus); só quem tem a autorização modelos_ver
 
 var SETORES = [
   // Grupo "Geral" (28/10/2026, reorganização do menu lateral): Início, SorellyChat e Dashboard juntos no topo.
@@ -222,7 +224,7 @@ var SETORES = [
     {nome:"Regras", telas:[T("regrasrep","Regras dos representantes"), T("regrasacerto","Regras dos acertos")]},
     {nome:"Kits (interno)", telas:[T("meudesemp"), T("comisbip","Comissões da bipagem"), T("painel"), T("condicionais"),
       T("consolidado"), T("regras"),
-      T("prefkit","Preferências do kit"), T("prefantigo","Preferências antigo"), T("prodmont","Produtividade da montagem"),
+      T("prefrev","Preferências"), T("prefkit","Configuração de Preferências"), T("prefantigo","Preferências antigo"), T("prodmont","Produtividade da montagem"),
       T("equipe"), T("registros")]},
   ]},
   // Produção de peças: setor próprio (16/11/2026, pedido do Marcus). Saiu de Representantes & Kits › Montagem; a tela e os dados são os mesmos (`pages/Producao.js`, `domain/producao.js`).
@@ -234,6 +236,8 @@ var SETORES = [
     {nome:"Link de pagamento", telas:[T("linkpag","Solicitações"), T("linkdesc","Descontados no acerto"), T("linkrel","Relatório de links de pagamento"), T("linkanal","Análises"), T("linktaxas","Taxas e recebimentos"), T("linkmeios","Meios e acessos"), T("linkreps","Representantes")]}]},
   {id:"atendimento", nome:"Atendimento interno", ic:"calendario", cor:"#E8B84B", menu:MENU_ATENDIMENTO, semAbas:true, areas:[
     {nome:"Revendedoras na empresa", telas:[T("intrevs","Revendedoras"), T("intlist","Listagens"), T("intbipenv","Bipagem de envio"), T("intcalc","Atendimento Sorelly"), T("intcons","Consolidado Sorelly")]}]},
+  {id:"condest", nome:"Condicionais e estoque", ic:"lista", cor:"#14B8A6", menu:MENU_CONDEST, semAbas:true, areas:[
+    {nome:"Condicionais e estoque", telas:[T("condcentral","Condicionais"), T("estqcentral","Estoque")]}]},   // de todos os setores (Marcus, 04/12/2026); conta de representante não abre
   {id:"estoque", nome:"Materiais & Estoque", ic:"cubos", cor:"#6366F1", menu:MENU_ESTOQUE, areas:[
     {nome:"Compras", telas:[T("compras","Painel"), T("cevisao","Visão geral"), T("cequadro","Quadro de compras"), T("ceplanilha","Planilha de compras")]},   // Quadro e Planilha ficam só no endereço (fora do menu): os links antigos continuam abrindo o Funil
     {nome:"Estoque", telas:[T("ceestoque","Estoque de material"), T("cemov","Movimentos"), T("cesol","Pedidos de material"), T("ceprecos","Tabela de preços")]},
@@ -293,7 +297,7 @@ var SETORES = [
     {nome:"Segurança", telas:[B("Segurança")]},
     {nome:"Limpeza", telas:[B("Limpeza e zeladoria")]}]},
   {id:"marketing", nome:"Marketing", ic:"megafone", cor:"#EC4899", menu:MENU_MARKETING, semAbas:true, areas:[
-    {nome:"Marketing", telas:[T("marketing","Marketing"), T("fotoscat","Fotos de catálogo"), T("relmkt","Relatório diário"), B("Campanhas"), T("trafego","Tráfego pago"), T("criativos","Criativos"), T("modelos","Modelos")]}]},
+    {nome:"Marketing", telas:[T("marketing","Marketing"), T("fotoscat","Fotos de catálogo"), T("relmkt","Relatório diário"), B("Campanhas"), T("trafego","Tráfego pago"), T("criativos","Criativos"), T("muralcriativos","Mural de criativos"), T("muralnovidades","Mural de novidades"), T("notifapp","Notificações do app"), T("modelos","Modelos")]}]},
   // Regras (05/11/2026, Marcus): setor próprio, todos os funcionários veem; só o Guia resumido e o Guia da revendedora em PDF (saiu de Cadastro de revendedoras → Folders)
   {id:"regrasguias", nome:"Regras", ic:"book", cor:"#E8B84B", direto:T("regrasguias","Regras")},
   // PGR e PCMSO (17/11/2026, Maria e Marcus): aba só para os documentos de segurança; todo colaborador abre, e vê só os do próprio CNPJ
