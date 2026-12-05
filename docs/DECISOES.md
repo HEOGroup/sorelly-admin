@@ -3,6 +3,9 @@
 Uma linha por decisão, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema é como é e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisão nova entra aqui no mesmo dia. O que virou regra de tela também está em `design/PADRAO-VISUAL.md`; regras de negócio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 05/12/2026 — Direcionar: Direcionado em azul e Confirmado em verde (0.21.418)
+- Marcus: "ali no direcionado, fila confirmado, coloca azul amarelo pra direcionado verde para confirmado". Na lista de solicitações de pagamento (Financeiro › Pagamentos › Direcionar): Na fila = amarelo, Direcionado = azul, Confirmado = verde. Linha fechada: amarelo se há pedido na fila, azul se há direcionado, verde se tudo confirmado. Código: `COR_STAT` em `pages/DirecionarPix.js`.
+
 ## 04/12/2026 — Peça com duas unidades do mesmo código nunca agrupa (0.21.410)
 - Marcus: "as peças que têm duas da mesma unidade não podem nunca se agrupar, precisam sempre estar separadas, mesmo que seja o mesmo código". Vale para as 3 telas do admin das representantes: conferência das peças (devolução, entrega do kit e peças do kit), brindes e cobranças do acerto. Cada unidade é uma linha própria ("1 de 2", "2 de 2"); tocar marca só aquela unidade.
 - Como funciona: a contagem salva continua por condicional|código (`lidos`), sem mudar o formato; as primeiras N unidades aparecem conferidas. Peças novas em `unidadesLinhas` e `rotuloUnidade` (`domain/conferencia-pecas.js`). `unir` continua só para contar. Peças do próximo mês e a lista de faltas também saem por unidade. Brindes já eram uma linha por unidade.
