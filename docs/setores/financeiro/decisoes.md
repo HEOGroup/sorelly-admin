@@ -727,3 +727,5 @@ Janela da Pontual: data do pedido com calendário (clicar abre o calendário; a 
 - Causa: o Madalosso está cadastrado como prestador. A lista de prestadores do Direcionar parava no fim do mês atual, e a dos fornecedores já usava o corte por data (hoje + 15 dias) desde 30/11/2026. No último dia do mês, todas as contas dos prestadores eram de dezembro e a lista ficou vazia.
 - Decisão: prestadores usam o mesmo corte dos fornecedores: vencidos + até hoje + 15 dias. Depois disso, aparecem em "Adiantar próximo mês".
 - Conferido com dados reais (só leitura): antes, 0 prestadores; depois, 7 (Leci, Higor, Madalosso R$ 9.844,40 com vencimento em 07/12, Som Confraternização, Dávila, Lucas Castilho, Ana Decorações).
+
+- (05/12/2026, Marcus) Direcionar: forma de pagamento da revendedora travada (só a original ou Isentar - Vender como Brinde) e isenção automática até R$ 10,00 no servidor e na tela. Detalhes em `docs/regras/FINANCEIRO-CONTAS-E-DIRECIONAR.md`.

@@ -18,6 +18,9 @@ Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela t
 - **Correção do relato "nada atualizou" (05/12/2026, Kethlin):** o banco mostrou os dois pedidos ainda na fila, sem nenhum recebimento: nada foi gravado. Causa: o botão Registrar recebimento ficava desligado e mudo enquanto faltava a conta que recebeu. Agora ele sempre responde e mostra em vermelho o que falta ("Falta escolher: a conta que recebeu. Nada foi registrado.").
 - Campos novos no pedido (`dp.pix`): `recebimentos[]`, `isencoes[]`, `valorOriginal`, `fechadoPorSaldo`. Motor: `dpReduz` (ops `realizado`, `isentar`, `isenta_desfaz`, `estorna_recebimento`, `concluir_saldo`) em `domain/direcionar-pix.js`; ligação com as linhas do acerto em `state/reducer.js` (caso `DP`); tela em `components/dp-realizado-isentar.js`. Teste: `node scripts/testar-direcionar-realizado.mjs` (64 verificações, inclui o formato real gravado da Kethlin).
 
+## 05/12/2026 — Direcionar: forma de pagamento travada e isenção automática até R$ 10,00
+- Marcus: o Financeiro não troca Pix por cartão, link ou desconto; o seletor mostra só a forma original e Isentar - Vender como Brinde. Valores pendentes de até R$ 10,00 (diferença de brinde, parte pequena ao lado de outro pagamento, saldo residual) são isentados sozinhos ao concluir, também no servidor; R$ 10,01 segue cobrança normal. Teto de R$ 10,00 por pedido. Regra completa em `regras/FINANCEIRO-CONTAS-E-DIRECIONAR.md`; teste `scripts/testar-direcionar-isencao-auto.mjs`.
+
 ## 05/12/2026 — Direcionar: seletor de conta simplificado e CNPJ 34 Sicredi pré-selecionado (0.21.421)
 - Marcus: tirar completamente a aba Sugestões do seletor de conta do Pix; ficam só **Pagamentos** e **Contas**. "Liquidar rotativo" não é conta para receber Pix (o Rotativo já não aparece em Contas).
 - Pix **sem conta definida** vem pré-selecionado em **CNPJ 34 - Sorelly - Sicredi** (substitui a sugestão antiga da conta mais negativa). Só pré-seleciona: nada é enviado sozinho; conta já escolhida, conta fixa da representante, maquininha e pagamento feito não mudam. Reutiliza o cadastro de contas (Saldo das contas), sem conta nova.
@@ -4639,3 +4642,10 @@ Marcus mandou reduzir as seis telas para trÃªs e encerrar o setor. ProduÃ§Ã
 
 ## 05/12/2026 Â· ProduÃ§Ã£o: Fechamento em trÃªs blocos, aba Regras e dados de novembro (Marcus)
 Fechamento reorganizado e aba Regras criada (v0.21.419). BÃ´nus da Serenity por dia, nÃ£o por peÃ§a. Dados gravados: nomes completos de Nicole, Ana e Sandra; dia 25/11 da Crisbele preenchido com a mÃ©dia. Detalhes em `docs/setores/producao/decisoes.md`.
+## 04/12/2026 — Montagem: botão ao lado do contador e cronômetro HH:MM:SS (Marcus)
+- Concluir separação (esquerda, dourado, 48 px) e "Peças colocadas" com [ − ] 0 [ + ] (direita) na mesma linha, grade de duas colunas. Mesmas regras de quantidade, mínimo, máximo, exceção e bloqueio antes de iniciar.
+- Cronômetro: "Montagem em andamento · HH:MM:SS" = agora − início gravado no kit (`iniM`) − pausas (`pausaMs`); congela em `pausadoEm`. Um intervalo só em `OrdemSeparacao`, sem gravar a cada segundo. Saiu o "Desde hh:mm".
+
+
+## 04/12/2026 · Comissão nova vale; alerta no botão Comissão antiga (Marcus)
+A equipe do atendimento interno vinha usando a comissão antiga porque a revendedora pedia. O Marcus mandou deixar claro que a comissão NOVA já vale (funcionárias: tabela nova dos acertos a partir de 01/12/2026, mudada em 11/11/2026). Ao ligar o botão 'Comissão antiga' (pages/AtendimentoInternoCalculadora.js) aparece um alerta de confirmação. Regra em docs/regras/REPRESENTANTES-E-COMISSOES.md, seção 7.
