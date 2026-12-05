@@ -8,7 +8,7 @@ import { CAMPO } from "@/apps/montagem/components/padrao-fin";
 import { nomePropio as bonito } from "@/apps/montagem/lib/nome-conta";
 import { e, Fragment, useEffect, useState } from "@/shared/react";
 
-var ABAS = ["Pagamentos", "Contas"];
+var ABAS = ["Contas bancárias", "Pagamentos"];   // 05/12/2026 (Marcus): Contas bancárias à esquerda (abre aqui, tudo recolhido) e Pagamentos à direita
 var norm = function(t){ return String(t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); };
 var LIN = "flex min-h-[22px] w-full items-center gap-2 border-b border-white/15 px-2 text-[11px] leading-tight hover:bg-[#B8862B]/30";
 
@@ -19,8 +19,7 @@ function SeletorContaAbas(p){
     var esc = function(ev){ if(ev.key==="Escape") setAberto(null); };
     window.addEventListener("keydown", esc); return function(){ window.removeEventListener("keydown", esc); };
   }, [aberto]);
-  var abre = function(ev){ if(aberto){ setAberto(null); return; } var r = ev.currentTarget.getBoundingClientRect(); var n34 = (p.contas || []).filter(function(no){ return /CNPJ 34/i.test(no.nome); })[0];   // 05/12/2026 (Marcus): abre em Contas, com o CNPJ 34 já aberto (conta Sicredi à vista)
-    setAberto({r:{l:r.left, b:r.bottom, w:r.width}, aba:1, q:"", exp:{}, foco:n34 ? "c/"+n34.nome : null}); };
+  var abre = function(ev){ if(aberto){ setAberto(null); return; } var r = ev.currentTarget.getBoundingClientRect(); setAberto({r:{l:r.left, b:r.bottom, w:r.width}, aba:0, q:"", exp:{}, foco:null}); };
   var escolhe = function(id, conta, no){ setAberto(null); p.onEscolher(id, conta || "", no || {}); };
   var q = aberto ? norm(aberto.q) : "";
   var largura = aberto ? Math.min(window.innerWidth-8, Math.max(aberto.r.w, 600)) : 0;
@@ -43,6 +42,7 @@ function SeletorContaAbas(p){
   var rotFolha = function(no, trilha){
     var fam = /fam[ií]lia/i.test(trilha[0] || ""), nome = bonito(no.cols ? no.cols[0] : no.nome), titular = fam ? trilha[1] : "";
     if(titular && norm(nome).slice(-norm(titular).length-1)===" "+norm(titular)) nome = nome.slice(0, nome.length-String(titular).length-1);   // "Greicy Anamaria" sob o titular Anamaria vira "Greicy"
+    if(!fam && trilha[0]) return bonito(trilha[0]).split(/ [·-] /)[0]+" - "+nome;   // 05/12/2026 (Marcus): conta com o CNPJ na frente, ex.: CNPJ 34 - Itaú
     return titular ? nome+" · "+bonito(titular) : nome; };
   var filtra = function(no, trilha){
     if(!q) return no;
@@ -64,7 +64,7 @@ function SeletorContaAbas(p){
     if(!n.length) return e("p",{className:"px-2 py-2 text-center text-[11px]"}, p.carregando ? "Carregando contas…" : "Nenhuma conta encontrada.");
     return n.map(function(no){ return arvore(no, 0, "c", []); });
   };
-  var corpo = !aberto ? null : aberto.aba===0 ? corpoPag() : corpoContas();
+  var corpo = !aberto ? null : aberto.aba===0 ? corpoContas() : corpoPag();
   var painel = aberto && e("div",{className:"fixed z-[95] overflow-hidden rounded-md border border-[#6f8fbf] bg-[#15213a] text-white shadow-lg", style:{left:Math.max(4, Math.min(aberto.r.l, window.innerWidth-largura-4)), top:aberto.r.b+1, width:largura}, onClick:function(ev){ ev.stopPropagation(); }},
     e("div",{className:"grid grid-cols-2 border-b border-white/15 bg-[#1F3358] text-[11px] font-semibold"}, ABAS.map(function(t, i){ return e("button",{key:t, type:"button", onClick:function(){ setAberto(Object.assign({}, aberto, {aba:i, q:""})); }, className:"h-5 border-r border-white/15 last:border-r-0 "+(aberto.aba===i ? "bg-[#2d4a7c] shadow-[inset_0_-2px_0_#B8862B]" : "hover:bg-white/10")}, t); })),
     e("div",{className:"relative border-b border-white/15 px-0.5 py-px"}, e("input",{type:"text", autoFocus:true, value:aberto.q, placeholder:"Buscar em "+ABAS[aberto.aba], "aria-label":"Buscar em "+ABAS[aberto.aba], onChange:function(ev){ setAberto(Object.assign({}, aberto, {q:ev.target.value})); }, className:"h-5 w-full rounded border border-[#5b7db5] bg-[#2a4272] px-6 text-center text-[11px] text-white outline-none placeholder:text-[#9fc3ee]"}), aberto.q ? e("button",{type:"button", "aria-label":"Limpar a busca", onClick:function(){ setAberto(Object.assign({}, aberto, {q:""})); }, className:"absolute right-1.5 top-1/2 grid h-4 w-4 -translate-y-1/2 place-items-center text-[13px] leading-none hover:bg-white/10"}, "×") : null),

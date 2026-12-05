@@ -3,6 +3,12 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 05/12/2026 — Direcionar: Juntar escolhe o pagamento; botões alinhados na tabela (0.21.424)
+- Pedido do Marcus (acerto da Debora Michelle, representante Jessica Castro: Pix R$ 1.105,60 + Pix R$ 164,00 = R$ 1.269,60, mais R$ 50,00 em dinheiro = R$ 1.319,60). O botão Juntar da linha abre a lista dos outros Pix elegíveis do acerto (valor, tipo, conta) e só junta o escolhido, com confirmação. Elegível = Pix de representante, mesmo acerto, na fila, sem recebimento nem isenção.
+- A junção preserva a composição (Acerto e Diferença do brinde), o mesmo comprovante e o total do acerto; o valor transferido é um só e o recebimento não duplica. Tudo na tabela Pagamentos do acerto; nada de formulário no Resumo financeiro. Linhas com a mesma altura; botões Juntar, Confirmar/Direcionar e Pago alinhados.
+- Entrou junto: isenção automática até R$ 10,00, forma travada, Pago na linha. O teste do "realizado" foi atualizado: saldo residual de R$ 8,70 agora vira isenção automática.
+- Regularização real da Debora (registrar o Pix e a conta) só depois de conferir o comprovante, a conta e a data; não foi gravado nada no banco.
+
 ## 05/12/2026 — Direcionar: Pagamento já realizado e Isentar (0.21.423)
 - Marcus (P0): resolver os acertos pendentes no Admin oficial. Caso real: Kethlin Gabrielly dos Santos (representante Jessica Castro), R$ 986,70 + R$ 22,00 (diferença do brinde, pedido à parte do mesmo acerto), mas ela pagou R$ 1.008,70 de uma vez em 04/12/2026.
 - **Pagamento já realizado** (botão no pedido aberto do Direcionar): registra valor, data real (não pode ser futura), forma, conta que recebeu e comprovante. Pode ser parcial ou em mais de uma conta. Não passa do saldo e recebimento igual (valor, data e conta) não entra duas vezes. Saldo zero = o pedido sai da fila e segue o MESMO caminho do "Confirmar" (conta volta ao acerto, Financeiro, Família, fornecedor). A data lançada é a do pagamento real.

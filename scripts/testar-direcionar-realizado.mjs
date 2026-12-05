@@ -157,7 +157,10 @@ t("recebido R$ 986,70 e R$ 22,00 = R$ 1.008,70, uma conta só", PR(sr, "ra").rec
 t("as linhas do acerto da representante receberam a conta", sr.lancFin[0].linhas.every(l => contasDefinidas(l) && /CNPJ 34/.test(l.partes[0].descricao)), JSON.stringify(sr.lancFin[0].linhas.map(l => l.partes)));
 t("repetir o mesmo pagamento = recusado (pedidos já fora da fila)", B(sr, { op: "realizado", id: "ra", ids: ["ra", "rb"], valor: 1008.70, data: "2026-12-04", destinoId: "D34", conta: "Sicredi" }).dp === sr.dp);
 let sr2 = B(baseRep(), { op: "realizado", id: "ra", ids: ["ra", "rb"], valor: 1000, data: "2026-12-04", destinoId: "D34", conta: "Sicredi" });
-t("R$ 1.000,00: o primeiro fecha (R$ 986,70) e o segundo recebe R$ 13,30 e fica com saldo R$ 8,70", PR(sr2, "ra").status === "direcionado" && PR(sr2, "rb").status === "fila" && saldoPedido(PR(sr2, "rb")).saldo === 8.70, JSON.stringify(saldoPedido(PR(sr2, "rb"))));
+// 05/12/2026 (Marcus): saldo residual até R$ 10,00 de pedido com pagamento recebido vira isenção automática; o R$ 8,70 que sobra fecha o pedido como isentado
+t("R$ 1.000,00: o primeiro fecha (R$ 986,70), o segundo recebe R$ 13,30 e o saldo de R$ 8,70 vira isenção automática", PR(sr2, "ra").status === "direcionado" && PR(sr2, "rb").status === "direcionado" && saldoPedido(PR(sr2, "rb")).recebido === 13.30 && saldoPedido(PR(sr2, "rb")).isentado === 8.70 && saldoPedido(PR(sr2, "rb")).saldo === 0, JSON.stringify(saldoPedido(PR(sr2, "rb"))));
+let sr3 = B(baseRep(), { op: "realizado", id: "ra", ids: ["ra", "rb"], valor: 990, data: "2026-12-04", destinoId: "D34", conta: "Sicredi" });
+t("R$ 990,00: sobra R$ 18,70 (acima de R$ 10,00), não isenta sozinho e o segundo continua na fila", PR(sr3, "rb").status === "fila" && saldoPedido(PR(sr3, "rb")).saldo === 18.70 && saldoPedido(PR(sr3, "rb")).isentado === 0, JSON.stringify(saldoPedido(PR(sr3, "rb"))));
 t("acima do total do acerto = recusado e nada gravado", B(baseRep(), { op: "realizado", id: "ra", ids: ["ra", "rb"], valor: 1008.71, data: "2026-12-04", destinoId: "D34" }).dp.pix.every(x => !x.recebimentos));
 t("pedidos de acertos diferentes não dividem pagamento", (() => { const b = baseRep(); b.dp.pix[1].kitId = "K2"; return B(b, { op: "realizado", id: "ra", ids: ["ra", "rb"], valor: 1008.70, data: "2026-12-04", destinoId: "D34" }).dp.pix.every(x => !x.recebimentos); })());
 

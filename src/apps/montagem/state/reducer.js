@@ -178,7 +178,7 @@ function desfazIsencaoNasLinhas(s, it){
   var lf = (s.lancFin||[]).map(function(x){
     if(it.internoId && x.internoId===it.internoId){ var mudou = false, ln2 = x.linhas.map(function(l, i){ var n = (it.linhas||[]).indexOf(i), l2 = n<0 ? l : volta(l, (it.partes||[])[n]); if(l2!==l) mudou = true; return l2; });
       return mudou ? Object.assign({}, x, {finalizado:false, conferido:false, linhas:ln2}) : x; }
-    if(it.pid && it.kitId && x.id===idPedidoRep(it.kitId)) return Object.assign({}, x, {linhas:x.linhas.map(function(l){ return l.pid===it.pid ? volta(l, (it.partes||[])[0]) : l; })});
+    if(it.pid && it.kitId && x.id===idPedidoRep(it.kitId)) return Object.assign({}, x, {linhas:x.linhas.map(function(l){ return l.pid===it.pid ? volta(l, (it.partes||[]).every(function(z){ return z.forma==="desconto"; }) ? (it.partes||[])[0] : {forma:"pix", valor:Math.round(((it.partes||[]).reduce(function(t0, z){ return t0+(z.forma==="desconto" ? 0 : z.valor); }, 0))*100)/100}) : l; })});
     return x; });
   var n2 = Object.assign({}, s, {lancFin:lf});
   return it.pid && it.kitId ? sincContasRep(n2) : n2;
@@ -503,6 +503,20 @@ function reducer(s, a){
       if(a.op==="isenta_desfaz" && rDp.patch.dp) return desfazIsencaoNasLinhas(sDp, rDp.patch.dp.pix.find(function(x){ return x.id===a.id; }));   // devolve o valor e a cobrança na linha do acerto
       if(a.op==="estorna_recebimento") return sDp;
       if(a.op==="limpar_fila"){ var lfL = sDp.lancFin||[]; ((s.dp && s.dp.pix)||[]).filter(function(x){ return x.status==="fila" && x.pid && x.kitId; }).forEach(function(x){ lfL = repRemoverPedido(lfL, x.kitId, x.pid); }); return Object.assign({}, sDp, {lancFin:lfL}); }
+      if(a.op==="juntar_pedidos" && rDp.patch.dp){ var pPr = rDp.patch.dp.pix.find(function(x){ return x.id===a.id; });   // 05/12/2026: dois Pix viram um também na linha do acerto da representante (as linhas somem para o histórico, a principal soma)
+        if(pPr && pPr.kitId && pPr.pid){ var lfJ = sDp.lancFin; rDp.patch.dp.pix.filter(function(x){ return x.juntadoA===a.id && x.pid; }).forEach(function(o){ lfJ = repCancelarPedido(lfJ, o.kitId, o.pid, "", o.motivoCancelamento, a.por); });
+          lfJ = (lfJ||[]).map(function(x){ return x.id!==idPedidoRep(pPr.kitId) ? x : Object.assign({}, x, {linhas:x.linhas.map(function(l){ return l.pid===pPr.pid ? Object.assign({}, l, {valor:pPr.valor}, pPr.status==="direcionado" ? {partes:[{descricao:(pPr.divisoes||[]).map(function(dv){ var dz = ((s.cp && s.cp.destinos) || []).find(function(z){ return z.id===dv.destinoId; }); return (dz ? dz.nome : "")+(dv.conta ? " · "+dv.conta : ""); }).join(" + ") || "Conta definida", valor:pPr.valor, comprovante:((l.partes||[])[0] || {}).comprovante || pPr.comprovante || null, ok:false}]} : {partes:[]}) : l; })}); });   // conta já enviada: a representante continua vendo a conta, agora com o valor somado (05/12/2026)
+          var pidsJ = rDp.patch.dp.pix.filter(function(x){ return x.juntadoA===a.id && x.pid; }).map(function(x){ return x.pid; });
+          // 05/12/2026 (Marcus): a junção NÃO apaga a composição. O registro do acerto mantém uma linha para cada componente ("Pix - Acerto", "Pix - Diferença do brinde"), com o mesmo grupo e o mesmo comprovante; o valor transferido é um só.
+          var lfAntes = (sDp.lancFin||[]).filter(function(x){ return x.id===idPedidoRep(pPr.kitId); })[0], lnAntes = function(pid){ return lfAntes ? (lfAntes.linhas||[]).filter(function(l){ return l.pid===pid; })[0] : null; };
+          var ehBr = function(pid){ var ln = lnAntes(pid), px = rDp.patch.dp.pix.filter(function(x){ return x.pid===pid; })[0]; return !!((ln && ln.tipo==="brinde") || (px && (px.partes||[]).some(function(t){ return t.brinde; }))); };
+          var acJ = (sDp.acertosConsignado||[]).map(function(r){ if(r.kitId!==pPr.kitId) return r;
+            var pgs = r.pagamentos||[], pPrin = pgs.filter(function(q){ return q.pid===pPr.pid; })[0], aSai = pgs.filter(function(q){ return pidsJ.indexOf(q.pid)>=0; }); if(!pPrin || !aSai.length) return r;
+            var anx = pPrin.anexo || (aSai.filter(function(q){ return q.anexo; })[0] || {}).anexo || null, grupo = "G"+pPr.pid, tot = Math.round((pPrin.valor+aSai.reduce(function(t0, q){ return t0+(q.valor||0); }, 0))*100)/100;
+            return Object.assign({}, r, {pagamentos:pgs.map(function(q){ var dentro = q===pPrin || pidsJ.indexOf(q.pid)>=0; if(!dentro) return q;
+              return Object.assign({}, q, {componente:ehBr(q.pid) ? "Diferença do brinde" : "Acerto", grupoPix:grupo, transferido:tot, mesmoComp:q!==pPrin, anexo:q===pPrin ? anx : null, anexoDoGrupo:q!==pPrin ? anx : null}); })}); });
+          return Object.assign({}, sDp, {lancFin:lfJ, acertosConsignado:acJ}); }
+        return sDp; }
       if(a.op==="cancelar" && rDp.patch.dp){ var pCn = rDp.patch.dp.pix.find(function(x){ return x.id===a.id; });   // pedido da representante cancelado: a linha do acerto sai do recebido e fica no histórico (01/12/2026)
         if(pCn && pCn.status==="cancelado" && pCn.pid && pCn.kitId){ var refCn = a.ref ? rDp.patch.dp.pix.find(function(x){ return x.id===a.ref; }) : null; return Object.assign({}, sDp, {lancFin:repCancelarPedido(sDp.lancFin, pCn.kitId, pCn.pid, refCn ? refCn.pid : "", pCn.motivoCancelamento, a.por)}); }
         return sDp; }
@@ -512,8 +526,9 @@ function reducer(s, a){
           var descD = (pDp.divisoes||[]).map(function(d){ return nomeD(d.destinoId)+(d.conta ? " · "+d.conta : ""); }).join(" + ") || "Conta definida";
           var lfD = (sDp.lancFin||[]).map(function(x){ if(x.id!==idPedidoRep(pDp.kitId)) return x;
             return Object.assign({}, x, {linhas:x.linhas.map(function(l){ if(l.pid!==pDp.pid) return l; var q0 = (l.partes||[])[0] || {};
-            if(((pDp.partes||[])[0] || {}).forma==="desconto") return Object.assign({}, l, {isento:true, desconto:true, isencaoPedido:true, enviada:true, partes:[], auto:"Isenção · "+(pDp.confirmadoPor||"")});   // 05/12/2026: isenção total: a linha do acerto fica isenta, sem conta e sem comprovante
-            var vRp = pDp.valorOriginal!=null && Math.abs(pDp.valor-l.valor)>0.009 ? pDp.valor : l.valor, ajRp = vRp!==l.valor ? {valorOriginal:l.valorOriginal!=null ? l.valorOriginal : l.valor, valor:vRp, isencaoPedido:true} : {};   // isenção parcial: a linha passa a valer só o que será recebido (o valor original fica guardado)
+            var descRp = Math.round((pDp.partes||[]).reduce(function(t0, z){ return t0+(z.forma==="desconto" ? z.valor : 0); }, 0)*100)/100;   // 05/12/2026: isenção em QUALQUER parte do pedido da representante (antes só valia na primeira)
+            if((pDp.partes||[]).length && (pDp.partes||[]).every(function(z){ return z.forma==="desconto"; })) return Object.assign({}, l, {isento:true, desconto:true, isencaoPedido:true, enviada:true, partes:[], auto:"Isenção · "+(pDp.confirmadoPor||"")});   // 05/12/2026: isenção total: a linha do acerto fica isenta, sem conta e sem comprovante
+            var efRp = Math.round((pDp.valor-descRp)*100)/100, vRp = (pDp.valorOriginal!=null || descRp>0) && Math.abs(efRp-l.valor)>0.009 ? efRp : l.valor, ajRp = vRp!==l.valor ? {valorOriginal:l.valorOriginal!=null ? l.valorOriginal : l.valor, valor:vRp, isencaoPedido:true} : {};   // isenção parcial: a linha passa a valer só o que será recebido (o valor original fica guardado)
             return Object.assign({}, l, ajRp, {enviada:true, partes:[{descricao:descD, valor:vRp, comprovante:q0.comprovante || ((pDp.recebimentos||[]).filter(function(z){ return z.comprovante && !z.estornadoEm; })[0] || {}).comprovante || null, ok:false}]}); })}); });
           sDp = sincContasRep(Object.assign({}, sDp, {lancFin:lfD})); }
         // pedido do atendimento interno (09/11/2026): cada parte (forma#n) é uma linha do lançamento; a conta escolhida volta para a Atendimento Sorelly

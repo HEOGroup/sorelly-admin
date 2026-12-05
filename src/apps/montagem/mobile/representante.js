@@ -42,7 +42,7 @@ import { N1, hoje, hora, isoDia } from "@/apps/montagem/lib/format";
 import { TelaRegrasComissoes } from "@/apps/montagem/mobile/regras-comissoes-app";
 import { IPhone17ProMax } from "@/apps/montagem/mobile/iphone";
 import { plim } from "@/apps/montagem/components/aviso-pagamentos";
-import { pedeConta, pidEmOutroKit, novoPidPag, estadoPagRep, pagamentosDoPedido, pagamentosDoProprioAtendimento, condicionaisDoProprioAtendimento } from "@/apps/montagem/domain/pagamento-rep";
+import { idPedidoRep, pedeConta, pidEmOutroKit, novoPidPag, estadoPagRep, pagamentosDoPedido, pagamentosDoProprioAtendimento, condicionaisDoProprioAtendimento } from "@/apps/montagem/domain/pagamento-rep";
 import { chavePixRep } from "@/apps/montagem/domain/pix-regras";
 import { CartaoPixConta } from "@/apps/montagem/mobile/cartao-pix-conta";
 import { creditosDaRevendedora } from "@/apps/montagem/domain/garantias-rev";
@@ -490,10 +490,19 @@ function AppRepresentante(p){
     if((cenDemo || (abrirEf && abrirEf.cenario && sel && sel.rev===abrirEf.rev)) && pg.pid && String(pg.pid).indexOf("dx_")===0){   // Pix do exemplo: o Financeiro "responde" só em memória (a: aguardando · b: conta e comprovante · c: pago)
       var qd = String(pg.pid).charAt(3), cDx = String(pg.pid).slice(-1)==="2" ? "PIX - SAFRA - 34" : "PIX - SICREDI - SERENITY - 59";
       return qd==="a" ? {aguardando:true, conta:"", partes:[], auto:"", ts:0, pago:false, comp:!!pg.anexo} : {aguardando:false, conta:cDx, partes:[cDx], auto:"", ts:0, pago:qd==="c", comp:true}; }
-    return pg.pid && kitSel ? estadoPagRep(s.lancFin, kitSel.id, pg.pid) : null; };
+    return pg.pid && kitSel ? estadoPagRep(s.lancFin, kitSel.id, pg.juntadoA || pg.pid) : null; };   // Pix juntado: a conta e o estado são os do Pix único (05/12/2026)
   var rotPag = function(pg){ if(pg.forma==="acerto_loja") return "Inadimplência"; var es = estPag(pg); return es && es.aguardando ? formaDe(pg.forma).label+(pg.forma==="credito" && pg.parcelas>1 ? " "+pg.parcelas+"x" : "") : rotuloPagamento(es ? Object.assign({}, pg, {descricao:es.conta}) : pg); };
   // CARTÃO DO PAGAMENTO (layout aprovado em 27/11/2026, recuperado em 28/11/2026): abre ao tocar no status da linha. Traz a conta de recebimento e o comprovante DAQUELE pagamento.
   var contaCurta = function(c){ var pc = String(c||"").split(" - "); return pc.length>2 ? pc[1].charAt(0).toUpperCase()+pc[1].slice(1).toLowerCase()+" "+pc[pc.length-1] : String(c||""); };   // "Sicredi 59"
+  // JUNTAR PIX (05/12/2026, Marcus): dois Pix do mesmo acerto viram um só; o Direcionar, o Consolidado e esta tela mostram o mesmo. A composição (Acerto e Diferença do brinde) fica escrita e o comprovante é um só.
+  var outrosPixJuntar = function(p){ return ((s.dp && s.dp.pix) || []).filter(function(x){ return kitSel && x.origem==="rep" && x.kitId===kitSel.id && x.pid && x.pid!==p.pid && (x.status==="fila" || x.status==="direcionado") && (x.forma||"pix")==="pix" && !(x.recebimentos||[]).some(function(z){ return !z.estornadoEm; }) && !(x.isencoes||[]).some(function(z){ return !z.estornadoEm; }); })
+    .filter(function(x){ var meu = ((s.dp && s.dp.pix) || []).filter(function(y){ return y.pid===p.pid; })[0]; return !!meu && (meu.status==="fila" || meu.status==="direcionado"); }); };
+  var juntaPix = function(p, o){ if(!kitSel) return; if(!window.confirm("Juntar os dois Pix em um só (R$ "+(Math.round(((Number(p.valor)||0)+(Number(o.valor)||0))*100)/100).toFixed(2).replace(".", ",")+")? O comprovante é um só e os dois valores continuam escritos.")) return;
+    var lf = (s.lancFin||[]).filter(function(x){ return x.id===idPedidoRep(kitSel.id); })[0], tipoDe = function(pid){ var ln = lf ? (lf.linhas||[]).filter(function(q){ return q.pid===pid; })[0] : null; return ln && ln.tipo==="brinde" ? "Diferença do brinde" : "Acerto"; };
+    var grupo = "G"+p.pid, tot = Math.round(((Number(p.valor)||0)+(Number(o.valor)||0))*100)/100;
+    d({type:"DP", op:"juntar_pedidos", id:(((s.dp && s.dp.pix) || []).filter(function(y){ return y.pid===p.pid; })[0] || {}).id, ids:[o.id], por:"Representante"});
+    setAcertoForm(function(f0){ return Object.assign({}, f0, {pagamentos:f0.pagamentos.map(function(x){ if(x.pid===p.pid) return Object.assign({}, x, {componente:tipoDe(p.pid), grupoPix:grupo, transferido:tot});
+      if(x.pid===o.pid) return Object.assign({}, x, {componente:tipoDe(o.pid), grupoPix:grupo, transferido:tot, juntadoA:p.pid, mesmoComp:true}); return x; })}); }); };
   var cartaoPag = function(p){ var es = estPag(p), ehPix = p.forma==="pix"; if(!es) return null;
     var inputAnexo = function(){ return e("input",{type:"file", accept:"image/*,application/pdf,.pdf,.jpg,.jpeg,.png,.heic,.webp", className:"hidden", "aria-label":"Anexar o comprovante do pagamento", onChange:function(ev){ var fl = ev.target.files && ev.target.files[0]; if(!fl) return;
     var salva = function(dados){ var an = {nome:fl.name, tipo:fl.type, dados:dados, tamanho:fl.size};
@@ -512,6 +521,8 @@ function AppRepresentante(p){
       linhaDivergente(p) && linksLivres().length>0 && e("div",{className:"flex flex-col gap-1 p-1.5"},   // o valor digitado não bate com o link pago: vale o link (26/11/2026)
         e("span",{className:"font-semibold text-[#92400E]"}, "Valor diferente do link pago"),
         linksLivres().map(function(x){ return e("button",{key:"usar"+x.id, type:"button", onClick:function(){ usarLink(x, p); }, className:btn, style:est}, "Usar o link de "+BK(x.saldo)); })),
+      ehPix && !es.pago && !p.juntadoA && kitSel && outrosPixJuntar(p).length>0 && e("div",{className:"flex flex-col gap-1 p-1.5"},   // 05/12/2026 (Marcus): junta dois Pix do mesmo acerto num só, antes ou depois de receber a conta; o comprovante e a composição ficam
+        outrosPixJuntar(p).map(function(o){ return e("button",{key:"jt"+o.id, type:"button", onClick:function(){ juntaPix(p, o); }, className:btn, style:est}, "Juntar com o Pix de "+BK(o.valor)); })),
       es.aguardando && e("div",{className:"flex flex-col gap-1 p-1.5"},   // 26/11/2026 (Marcus): o comprovante já pode ser anexado enquanto a conta não chega; ver, trocar e remover antes de finalizar
         e("span",null,"Enviado ao financeiro. A conta aparecerá aqui em breve."),
         // 02/12/2026 (Lucas): enquanto a conta não chega, ela troca a forma de pagamento; o financeiro é avisado de novo
@@ -1040,12 +1051,13 @@ function AppRepresentante(p){
             var linhaPag = function(p,i,modo){ var vP = modo==="divida" ? vDiv(p) : modo==="acerto" ? vAc(p) : (Number(p.valor)||0), es = estPag(p), kP = (p.pid || "i"+i)+(modo==="divida" ? "d" : ""), aberto = pagAberto===kP, hojeP = isoDia(new Date());
               var lkP = String(p.descricao||"").split(" - "), rotF = p.forma==="link" && p.jaPagoLink && lkP.length>2 ? "Link "+lkP[1].charAt(0)+lkP[1].slice(1).toLowerCase()+" "+lkP[lkP.length-1] : p.forma==="link" && p.pid ? "Link Representante" : p.pid && p.forma==="credito" ? "Crédito"+(p.parcelas>1 ? " "+p.parcelas+"x" : "") : p.pid && p.forma==="debito" ? "Débito" : p.jaPagoLink || !p.pid ? rotPag(p) : formaDe(p.forma).label+(p.forma==="credito" && p.parcelas>1 ? " "+p.parcelas+"x" : "");
               rotF = rotF || formaDe(p.forma).label || "Forma não informada";
+              if(p.componente) rotF = "Pix - "+p.componente;   // Pix juntado: cada parte continua escrita (Acerto / Diferença do brinde)
               var ctP = es && !es.aguardando && es.conta ? contaCurta(es.conta).replace(/^(PIX|LINK|CR[ÉE]DITO|D[ÉE]BITO)\s*-\s*/i, "") : "";
               ctP = ctP.charAt(0).toUpperCase()+ctP.slice(1).toLowerCase();
               if(ctP && (rotF.toLowerCase().indexOf(ctP.toLowerCase())>=0 || ctP.length>28)) ctP = "";
               var dtP = p.data && (p.data!==hojeP || p.forma==="link") ? p.data.split("-").reverse().slice(0,2).join("/") : "";
               var status = p.forma==="acerto_loja" ? "" : !p.pid ? "Pago" : !es || es.aguardando ? "Aguardar conta" : es.pago ? "Pago" : p.anexo ? "Aguardando" : "Conta recebida";
-              var faltaComp = !!p.pid && !p.anexo && !(es && es.aguardando) && (Number(p.valor)||0)>0 && !jaAcertado;
+              var faltaComp = !!p.pid && !p.anexo && !p.juntadoA && !(es && es.aguardando) && (Number(p.valor)||0)>0 && !jaAcertado;
               var stCor = status==="Pago" ? "text-[#15803D]" : status==="Aguardando" ? "text-[#B45309]" : status==="Aguardar conta" ? "text-[#1D4ED8]" : status==="Conta recebida" ? "text-[#8A6A12]" : "";
               var lin2 = function(r, v){ return e("div",{key:r, className:"flex min-h-7 items-center justify-between gap-3 border-b border-[#C9A13B]/30 px-2 text-[12px]"}, e("span",{className:"shrink-0"}, r), e("span",{className:"min-w-0 text-right"}, v)); };
               var TDB = "border-t border-[#C9A13B]/60 !text-[12px] ";
@@ -1059,7 +1071,7 @@ function AppRepresentante(p){
                     !p.pid && lin2("Forma", rotF),
                     !p.pid && lin2("Comprovante", p.anexo ? "✓ Anexado" : "Não exigido"),
                     faltaComp && lin2("Comprovante", e("span",{className:"font-semibold text-[#B91C1C]"}, "Falta anexar")),
-                    p.pid && cartaoPag(p),
+                    p.pid && (p.juntadoA ? lin2("Comprovante", "Mesmo comprovante · Pix único de "+BK(p.transferido||0)) : cartaoPag(p)),
                     p.jaPagoLink ? null : e("button",{type:"button", onClick:function(){ if(p.pid && kitSel) d({type:"REP_PAG", op:"remover", kitId:kitSel.id, pid:p.pid, ctx:ctxPed(acertoForm.pagamentos.filter(function(x,j){return j!==i;}))});
                         setPagAberto(""); setAcertoForm(Object.assign({}, acertoForm, {pagamentos:acertoForm.pagamentos.filter(function(x,j){return j!==i;}), pagExcluidos:(acertoForm.pagExcluidos||[]).concat([p.pid || "i"+i])})); },   // pagExcluidos: a cópia salva continua "tão completa" e o lançamento excluído não volta ao reabrir o acerto
                       className:"h-8 w-full cursor-pointer px-2 text-right text-[11px] font-semibold text-[#B91C1C] underline"}, "Excluir lançamento"))))); };
