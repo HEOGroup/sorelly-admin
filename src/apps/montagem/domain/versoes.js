@@ -3,6 +3,14 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.428", data:"2026-12-06", titulo:"Faturamento e Estoque: Vendas e Notas fiscais, com acertos e pagamentos integrados", itens:[
+  "Faturamento e Estoque › Vendas: lista de vendas da DevMaster (lida ao vivo, cache de 3 minutos) ligada aos acertos do Admin: representante (rpf), atendimento interno (int, sem duplicar o aci) e pagamentos do Direcionar (pag), sempre por identificador (kit, acerto, código do atendimento), nunca por nome ou valor",
+  "Uma condicional liga a uma venda só; mais de uma possível aparece como Vínculo pendente. Acerto faturado até 62 dias depois é ligado à venda do mês consultado, sem aparecer duas vezes",
+  "Colunas financeiras seguem as etapas do Direcionar: A pagar (devido oficial: acerto + brinde excedente + multas), Na fila, Direcionados, Conferência, Confirmados, Conciliados e Falta pagar (devido menos tudo o que já foi informado em qualquer etapa); pagamento acima do devido é sinalizado",
+  "Detalhe da operação em cinco blocos; operação ainda não faturada mostra Sem documentos emitidos e o aviso de que aguarda faturamento na DevMaster",
+  "Faturamento e Estoque › Notas fiscais: lista de documentos fiscais com o mesmo detalhe",
+  "Acesso: Vendas e Notas fiscais abrem para Diretoria, Financeiro e quem a Diretoria liberar em RH › Acessos; o servidor confere a permissão em cada chamada. Só leitura: nada grava na DevMaster",
+  "Não incluído: a cópia local da DevMaster (documentos-base) e os robôs de atualização continuam desligados"]},
  {v:"0.21.427", data:"2026-12-05", titulo:"Direcionar: uma linha por acerto, pagamentos individuais, confirmação com responsável e conciliação DevMaster", itens:[
   "Financeiro › Pagamentos › Direcionar: nos quatro blocos cada acerto aparece em uma linha só, agrupado pelo identificador real (kit da representante ou código do atendimento interno), nunca pelo nome; mesma revendedora com acertos diferentes leva a data na linha",
   "O topo do acerto abre uma linha por pagamento (forma, conta, valor, comprovante, status e ações próprias); Pix dividido aparece em linhas separadas e só Juntar Pix une pagamentos",

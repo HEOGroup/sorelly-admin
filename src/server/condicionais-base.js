@@ -19,7 +19,7 @@ import { municipios, nomeNormal, vendedores } from "@/server/revendedoras";
 export const CAMPOS_CAB = ["dm_id", "afi_codigo", "afi_cliente", "afi_vendedor", "afi_status", "afi_data", "afi_prevdevol", "afi_qtditens", "afi_valormerc", "afi_qtdvendido", "afi_qtdretitens", "afi_valorsaldo", "afi_dtfechamento", "afi_xreposicao", "afi_obs"];
 const CAMPOS_PROD = ["dm_id", "aaa_codigo", "aaa_descricao", "aaa_grupo", "aaa_subgrupo", "aaa_codbarras", "aaa_precobase", "aaa_precovenda", "aaa_custopadrao", "aaa_status", "aaa_datacadastro", "aaa_fornecedor", "aaa_codrefforn"];
 const CAMPOS_EST = ["dm_id", "abq_produto", "abq_almox", "abq_saldoatual", "abq_customedio", "abq_custo", "abq_prevent", "abq_prevsai", "abq_qtdemp", "abq_qtdped"];
-const CAMPOS_CLI = ["aam_codigo", "aam_nome", "aam_municipio", "aam_estado", "aam_celular", "aam_whatsapp", "aam_situacao"];
+export const CAMPOS_CLI = ["aam_codigo", "aam_nome", "aam_municipio", "aam_estado", "aam_celular", "aam_whatsapp", "aam_situacao"];
 const CAMPOS_ITEM = ["dm_id", "afj_condicional", "afj_item", "afj_produto", "afj_descricao", "afj_quantidade", "afj_valorun", "afj_qtdretorno", "afj_qtdvendido"];
 const LOTE_ITENS = 40;   // condicionais por consulta de peças (~4.000 linhas)
 const s = (v) => String(v == null ? "" : v).trim();
@@ -113,7 +113,7 @@ async function sincronizarEstoque(completa) {
   return { linhas: linhas.length, faixasRegravadas: mudaram.length };
 }
 
-async function gravarClientes(lista) {
+export async function gravarClientes(lista) {
   const mun = await municipios(lista.map((p) => String(p.aam_municipio || "")));
   const col = (f) => lista.map(f), m = (p) => mun.get(String(p.aam_municipio || "")) || {};
   await consulta(`insert into sorelly.dm_cliente (codigo, nome, celular, cidade, uf, situacao, atualizado_em)
@@ -147,12 +147,13 @@ async function trocarItens(lote, itens) {
 }
 
 // trava simples: uma sincronização por vez (uma rodada que ficou presa libera sozinha em 6 minutos)
-async function pegarTrava() {
-  await consulta("insert into sorelly.dm_sync (chave, valor, em) values ('trava', '{\"livre\":true}', now() - interval '1 hour') on conflict (chave) do nothing");
-  const r = await consulta("update sorelly.dm_sync set valor = '{\"livre\":false}', em = now() where chave = 'trava' and (valor->>'livre' = 'true' or em < now() - interval '6 minutes') returning chave");
+// (05/12/2026: aceita o nome da trava, para a base dos documentos usar a mesma peça com a chave 'trava_docs'; sem argumento, é a 'trava' de sempre)
+export async function pegarTrava(chave = "trava", minutos = 6) {
+  await consulta("insert into sorelly.dm_sync (chave, valor, em) values ($1, '{\"livre\":true}', now() - interval '1 hour') on conflict (chave) do nothing", [chave]);
+  const r = await consulta("update sorelly.dm_sync set valor = '{\"livre\":false}', em = now() where chave = $1 and (valor->>'livre' = 'true' or em < now() - ($2::int * interval '1 minute')) returning chave", [chave, minutos]);
   return r.rowCount > 0;
 }
-const soltarTrava = () => consulta("update sorelly.dm_sync set valor = '{\"livre\":true}' where chave = 'trava'").catch(() => {});
+export const soltarTrava = (chave = "trava") => consulta("update sorelly.dm_sync set valor = '{\"livre\":true}' where chave = $1", [chave]).catch(() => {});
 
 export async function sincronizarCondicionais({ completa = false, orcamentoMs = 50000 } = {}) {
   const t0 = Date.now(), resto = () => orcamentoMs - (Date.now() - t0);

@@ -137,7 +137,9 @@ function bordasFixas(c, topo){ var o = [], t0 = topo ? 0 : -1, b = function(k, s
 function TabelaPlanilha(p){
   var escura = !p.dourada;   // layout D por padrão (11/11/2026)
   var sf = useState(p.filtroInicial || {}), filtros = sf[0], setFiltros = sf[1];
-  var so = useState(null), ordem = so[0], setOrdem = so[1];   // {k, dir}
+  var so = useState(p.ordemInicial || null), ordem = so[0], setOrdem = so[1];   // {k, dir}; ordemInicial/aoMudarOrdem/aoMudarFiltros (06/12/2026): quem remonta a tabela (ir e voltar entre telas) guarda e devolve a ordem e os filtros de coluna
+  useEffect(function(){ if(p.aoMudarOrdem) p.aoMudarOrdem(ordem); }, [ordem]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(function(){ if(p.aoMudarFiltros) p.aoMudarFiltros(filtros); }, [filtros]);   // eslint-disable-line react-hooks/exhaustive-deps
   var spg = useState(1), pag = spg[0], setPag = spg[1];
   // 04/12/2026 (Preferências › Listagem), tudo opcional e só para quem pede:
   // cabFixo: "22px" = altura de cada linha do cabeçalho; com alturaMax, as barras de grupo (cabAcima) e os títulos ficam TODOS presos no topo, um embaixo do outro. Barra com fixa:true também fica presa à esquerda.
