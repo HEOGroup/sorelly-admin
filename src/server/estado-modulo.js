@@ -68,13 +68,30 @@ function semArquivos(v) {
 //   - chave que chegou igual ao que está guardado não conta: nada mudou = nada gravado, versão igual e nenhuma linha no histórico.
 //   - módulos de ARQUIVO_FORA (src/server/arquivos-modulo.js): data URL de imagem/PDF vira link /api/arquivo/... e o arquivo vai para anexo_modulo.
 //     As chaves trocadas voltam em `saida.devolver` (a rota manda para a tela, que passa a usar o link).
-export async function gravarModulo(modulo, chegou, modo, por, ajustar, saida) {
+// `antes` (05/12/2026, trava atômica dos acertos repetidos): função chamada DENTRO da transação, com a linha do módulo já travada, antes de ler e juntar.
+//   Recebe a consulta da própria transação e pode tirar chaves de `chegou`. Duas gravações juntas passam uma de cada vez: a segunda só confere depois que a primeira gravou.
+export async function gravarModulo(modulo, chegou, modo, por, ajustar, saida, antes) {
   await garantirTabelas();
-  const chaves = Object.keys(chegou);
   const c = await pool().connect();
+  try {
+    const versao = await gravarComCliente(c, modulo, chegou, modo, por, ajustar, saida, antes);
+    // limpeza de vez em quando, por módulo (usa o índice (modulo, em); a limpeza da tabela inteira por data varria 36 GB)
+    if (Math.random() < 0.005) consulta("delete from sorelly.estado_modulo_log where modulo = $1 and em < now() - interval '45 days'", [modulo]).catch(() => {});
+    return versao;
+  } finally {
+    c.release();
+  }
+}
+// a gravação em si, numa conexão já aberta (separada para o teste de concorrência: scripts/testar-trava-acertos-atomica.mjs entrega uma conexão simulada)
+export async function gravarComCliente(c, modulo, chegou, modo, por, ajustar, saida, antes) {
   try {
     await c.query("begin");
     await c.query("insert into sorelly.estado_modulo (modulo, conteudo, versao, atualizado_por) values ($1, '{}'::jsonb, 0, $2) on conflict (modulo) do nothing", [modulo, por]);
+    if (antes) {
+      await c.query("select versao from sorelly.estado_modulo where modulo = $1 for update", [modulo]);   // trava a linha do módulo ANTES de conferir
+      await antes((sql, params) => c.query(sql, params));
+    }
+    const chaves = Object.keys(chegou);
     const at = ajustar
       ? await c.query("select conteudo as parte, versao from sorelly.estado_modulo where modulo = $1 for update", [modulo])
       : await c.query("select (select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) from jsonb_each(conteudo) e where e.key = any($2::text[])) as parte, versao from sorelly.estado_modulo where modulo = $1 for update", [modulo, chaves]);
@@ -98,14 +115,10 @@ export async function gravarModulo(modulo, chegou, modo, por, ajustar, saida) {
     const registro = {}; Object.keys(mudou).forEach((k) => { registro[k] = semArquivos(k in chegou ? chegou[k] : mudou[k]); });
     await c.query("insert into sorelly.estado_modulo_log (modulo, versao, tipo, dados, por) values ($1, $2, $3, $4::jsonb, $5)", [modulo, versao, modo, JSON.stringify(registro), por]);
     await c.query("commit");
-    // limpeza de vez em quando, por módulo (usa o índice (modulo, em); a limpeza da tabela inteira por data varria 36 GB)
-    if (Math.random() < 0.005) consulta("delete from sorelly.estado_modulo_log where modulo = $1 and em < now() - interval '45 days'", [modulo]).catch(() => {});
     return versao;
   } catch (e) {
     await c.query("rollback").catch(() => {});
     throw e;
-  } finally {
-    c.release();
   }
 }
 

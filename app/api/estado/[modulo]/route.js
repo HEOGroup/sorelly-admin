@@ -15,6 +15,8 @@ import { protegerSaldos } from "@/server/trava-saldos";
 import { protegerProducao } from "@/server/trava-producao";
 import { protegerStatusComprador } from "@/server/trava-status-comprador";
 import { protegerMontagem } from "@/server/trava-montagem";
+import { protegerAcertosRepetidos } from "@/server/trava-acertos";
+import { protegerCreditoAci } from "@/server/trava-creditos";
 import { respostaComisRep, respostaItensRep } from "@/server/rep-filtro";
 import { gravarItensRep } from "@/server/rep-gravar";
 import { gravarPagRep, respostaPagRep } from "@/server/rep-pag";
@@ -125,12 +127,24 @@ export const PUT = rota(async (req, { eu, params }) => {
   // Trava da montagem (04/12/2026, src/server/trava-montagem.js): duas montadoras no mesmo kit, início repetido, conclusão sem início ou duplicada. Vale para todos; só a conclusão sem início é liberada à Diretoria.
   const ajustarLst = modulo === "lst" ? (guardado, novo) => { const t = protegerMontagem(guardado, novo, { diretoria: eu.perfil === "ADMIN" }); if (t.devolvidos) console.warn("[trava lst] gravação de " + eu.id + " devolvida em " + t.devolvidos + " kit(s): " + t.motivos.join("; ")); return novo; } : undefined;
   const ajustar2 = ajustar || ajustarCe || ajustarLst;
+  // Trava dos acertos repetidos (05/12/2026, src/server/trava-acertos.js): o mesmo atendimento interno não ganha um segundo registro de acerto. Não apaga nem muda o que já está guardado.
+  // ATÔMICA (05/12/2026): a conferência roda DENTRO da transação da gravação, com o módulo travado (`antes` de gravarModulo). Duas gravações no mesmo instante passam uma de cada vez.
+  let acertosRepetidos = [];
+  const chegouAci = b.patches || b.chaves, modoAci = b.patches ? "patch" : "chaves";
+  const antesAci = modulo === "aci" ? async (consultaTravada) => {
+    acertosRepetidos = await protegerAcertosRepetidos(chegouAci, modoAci, consultaTravada);
+    // crédito de pagamento a mais (src/server/trava-creditos.js): o mesmo crédito não é usado por dois acertos, nem com duas telas ao mesmo tempo
+    const cred = await protegerCreditoAci(chegouAci, modoAci, consultaTravada);
+    if (cred.length) console.warn("[trava crédito] gravação de " + eu.id + ": " + cred.map((x) => x.chave + " (" + x.motivo + (x.recusado ? ", R$ " + x.recusado.toFixed(2) : "") + ")").join("; "));
+  } : undefined;
   const saida = {};   // 30/11/2026: chaves em que o servidor trocou arquivo (data URL) por link /api/arquivo/... voltam para a tela em `devolver`
-  const versao = b.patches ? await gravarModulo(modulo, b.patches, "patch", eu.id, ajustar2, saida) : await gravarModulo(modulo, b.chaves, "chaves", eu.id, ajustar2, saida);
+  const versao = b.patches ? await gravarModulo(modulo, b.patches, "patch", eu.id, ajustar2, saida, antesAci) : await gravarModulo(modulo, b.chaves, "chaves", eu.id, ajustar2, saida, antesAci);
+  if (acertosRepetidos.length) console.warn("[trava aci] gravação de " + eu.id + " repetia o acerto de " + acertosRepetidos.length + " atendimento(s): " + acertosRepetidos.map((x) => (x.internoId || x.chave) + ": " + x.ja).join("; "));
   // AVISOS DAS COMPRAS NO SORELLYCHAT (18/11/2026, src/server/compras-chat.js): DEPOIS de gravar, entrega os avisos novos dos pedidos. Nunca duplica (id fixo) e
   // nunca desfaz a gravação: se o chat falhar, o pedido continua salvo e o aviso fica pendente (o pedido mostra "Tentar de novo").
   if (modulo === "ce" && ((b.patches && b.patches.pedidos) || (b.chaves && b.chaves.pedidos))) {
     try { await entregarAvisos(null); } catch (e) { console.warn("[compras-chat] " + (e && e.message)); }
   }
+  if (acertosRepetidos.length) return json({ ok: true, versao, ...(saida.devolver ? { devolver: saida.devolver } : {}), ignoradas: acertosRepetidos.map((x) => x.chave) });
   return json(saida.devolver ? { ok: true, versao, devolver: saida.devolver } : { ok: true, versao });
 });

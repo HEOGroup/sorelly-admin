@@ -17,6 +17,11 @@ var CENARIOS = {
   D:{id:"D", nome:"D · Com multas", vendas:[2100, 1940, 2230, 1850], multas:{cobraveis:2, isentas:1, atrasoDias:7}, pendencia:0, pix:"a"},
   E:{id:"E", nome:"E · Com dívida", vendas:[2100, 1940, 2230, 1850], multas:null, pendencia:0, pix:"c", dividaAnterior:150, pagList:true},
   F:{id:"F", nome:"F · Pagou a mais", vendas:[2100, 1940, 2230, 1850], multas:null, pendencia:0, pix:"c", extra:80},
+  H:{id:"H", nome:"H · Sem penalidades (antecipado)", vendas:[2100, 1940, 2230, 1850], multas:{cobraveis:0, isentas:0, atrasoDias:0, antecipado:true}, pendencia:0, pix:"a"},   // 05/12/2026: cenários do pré-acerto simples (H a L)
+  I:{id:"I", nome:"I · Dentro da carência (3 dias úteis)", vendas:[2100, 1940, 2230, 1850], multas:{cobraveis:0, isentas:0, atrasoDias:3}, pendencia:0, pix:"a"},
+  J:{id:"J", nome:"J · Limite da carência (5 dias úteis)", vendas:[2100, 1940, 2230, 1850], multas:{cobraveis:0, isentas:0, atrasoDias:5}, pendencia:0, pix:"a"},
+  K:{id:"K", nome:"K · 6 dias úteis (1 dia excedente)", vendas:[2100, 1940, 2230, 1850], multas:{cobraveis:0, isentas:0, atrasoDias:6}, pendencia:0, pix:"a"},
+  L:{id:"L", nome:"L · Remarcação pedida pela revendedora", vendas:[2100, 1940, 2230, 1850], multas:{cobraveis:1, isentas:0, atrasoDias:0, antecipado:true}, pendencia:0, pix:"a"},
   G:{id:"G", nome:"G · Conferência limpa", vendas:[2100, 1940, 2230, 1850], multas:null, pendencia:0, pix:"c", limpa:true}   // 30/11/2026: acerto novo, condicionais marcadas e nenhuma peça bipada
 };
 // O cenário fica no ENDEREÇO (?exemplo=1&cen=B): atualizar a página mantém o cenário, sem gravar nada no navegador.

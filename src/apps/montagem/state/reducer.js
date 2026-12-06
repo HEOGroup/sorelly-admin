@@ -8,6 +8,7 @@ import { acumularFaturamento } from "@/apps/montagem/domain/saldos-contas";
 import { condNums, condOk, condVisiveisPre } from "@/apps/montagem/domain/condicionais";
 import { dividasAnteriores } from "@/apps/montagem/domain/comissoes";
 import { contaDoRegistro, novaChanceUsada } from "@/apps/montagem/domain/acerto-derivado";
+import { aplicadasParaConta } from "@/apps/montagem/domain/pre-acerto-sugestao";
 import { calcularAcerto, vezCobravel, versaoDoKit, versaoCondicoes2, versaoVigente, versaoEfetiva, versaoComissaoAntiga, comissaoEspecialDe, modalidadeDe, versaoDaRevendedora, versaoDaEntrega, hojeIso } from "@/apps/montagem/domain/consignado";
 import { lancamentoConferido, contasDefinidas, vaiAoDirecionar } from "@/apps/montagem/domain/atendimento-interno";
 import { BIPADORAS, DIRETORIA, KITNOVO, SUPERVISORA, montadorValido, nomeDe, papelDe } from "@/apps/montagem/domain/equipe";
@@ -1134,6 +1135,18 @@ function reducer(s, a){
           return {preAcerto:Object.assign({}, pa, {atrasoDias:dias, em:agora, dataOriginal:a.dataOriginal || pa.dataOriginal || null, primeiraData:pa.primeiraData || a.dataOriginal || null, origem:og, conferido:true, confirmada:true, por:a.por || pa.por || "", edicoes:ed})}; })},
         "Pré-acerto salvo para "+k.rev);
     }
+    // PENALIDADES COMO SUGESTÃO (05/12/2026, Marcus: pré-acerto simples; domain/pre-acerto-sugestao.js). a.estado = {itens, historico}. Só confirmada ou editada entra na conta: o atraso vira preAcerto.atrasoDias e a remarcação vira
+    // a quantidade de remarcações com multa em remarcacoesLista (as isentas e as lançadas à mão ficam como estão). a.confirmar = "Iniciar acerto" (marca o pré-acerto como conferido).
+    // Sugestão pendente vale zero. Nada aqui mexe em pagamentos, garantia ou peças.
+    case "KIT_PENALIDADES": {
+      k = kitDe(s, a.id); if(!k) return s;
+      return com(s, {kits: mapKit(s, a.id, function(x){
+          var ap = aplicadasParaConta(a.estado), pa = x.preAcerto||{}, base = (x.remarcacoesLista||[]).filter(function(r0){ return r0.isenta || !r0.auto; }), n;
+          for(n=0; n<Math.min(20, ap.vez); n++) base.push({em:agora, isenta:false, motivo:"", auto:true, sugestao:true});
+          return {penalidades:a.estado, remarcacoesLista:base, remarcacoes:base.length,
+            preAcerto:Object.assign({}, pa, {atrasoDias:Math.max(0, Math.min(99, Math.floor(ap.atrasoDias||0))), em:agora, origem:"sugestao", por:a.por || pa.por || "", confirmada:a.confirmar ? true : !!pa.confirmada, conferido:a.confirmar ? true : !!pa.conferido})}; })},
+        a.confirmar ? "Pré-acerto de "+k.rev+" confirmado" : "");
+    }
     // MULTA SOBRE O VALOR PENDENTE ANTES DE FINALIZAR (04/12/2026, multas livres): fica no KIT (sincroniza como as remarcações e o atraso) e a calculadora lê dali (form.multaEdit). valor null = volta ao cálculo automático.
     case "KIT_MULTA_VALOR": {
       k = kitDe(s, a.id); if(!k) return s;
@@ -1778,7 +1791,7 @@ function reducer(s, a){
     case "CONF_LIBERAR": case "CONF_INICIAR": case "CONF_REINICIAR": {
       var cb0 = Object.assign({}, s.confBip||{}), anC = cb0[a.kitId] || {};
       if(a.type==="CONF_LIBERAR") cb0[a.kitId] = Object.assign({}, anC, {lib:agora});
-      else if(a.type==="CONF_INICIAR") cb0[a.kitId] = Object.assign({}, anC, {ini:agora, lidos:{}, erros:[], ultimo:null});
+      else if(a.type==="CONF_INICIAR"){ cb0[a.kitId] = Object.assign({}, anC, {ini:agora, lidos:{}, erros:[], ultimo:null}); delete cb0[a.kitId].metodo; delete cb0[a.kitId].contagem; }   // 06/12/2026: trocar de contagem manual para bipagem não deixa o método antigo
       else if(anC.sel) cb0[a.kitId] = {sel:anC.sel}; else delete cb0[a.kitId];   // conferir de novo mantém só a escolha das condicionais
       return com(s, {confBip:cb0}, a.type==="CONF_LIBERAR" ? "Kit liberado: pode começar a bipar" : null);
     }
@@ -1803,20 +1816,27 @@ function reducer(s, a){
     }
     // ENTREGA DO PRÓXIMO KIT (30/11/2026, Marcus): a representante escolhe quais condicionais saem. Só antes de começar a conferir.
     case "CONF_SELECIONAR": {
-      var kS = kitDe(s, a.kitId), cfS = (s.confBip||{})[a.kitId] || {}; if(!kS || cfS.ini || cfS.fim) return s;
+      // 06/12/2026 (Marcus, reversibilidade): a escolha NÃO trava mais depois de começar a bipar. Tirar uma condicional remove só as peças conferidas DELA (as outras ficam).
+      // Mudar a escolha de uma conferência já concluída reabre a conferência (o resultado fechado deixa de valer). Só a entrega JÁ assinada (kitNovoEntregue) fica protegida.
+      var kS = kitDe(s, a.kitId), cfS = (s.confBip||{})[a.kitId] || {}; if(!kS || kS.kitNovoEntregue) return s;
       var existeS = condicionaisDoKit(kS).map(function(c){ return c.numero; }), selS = (a.sel||[]).filter(function(n, i, v){ return existeS.indexOf(n)>=0 && v.indexOf(n)===i; });
-      var cbS = Object.assign({}, s.confBip||{}); cbS[a.kitId] = Object.assign({}, cfS, {sel:selS});
+      var antesS = Array.isArray(cfS.sel) ? cfS.sel : [], tiradasS = antesS.filter(function(n){ return selS.indexOf(n)<0; });
+      var novoS = Object.assign({}, cfS, {sel:selS});
+      if(tiradasS.length && cfS.lidos){ var lidosS = {}; Object.keys(cfS.lidos).forEach(function(ch){ if(tiradasS.indexOf(ch.split("|")[0])<0) lidosS[ch] = cfS.lidos[ch]; }); novoS.lidos = lidosS; novoS.ultimo = null; }
+      if(cfS.fim){ ["fim", "resultado", "total", "nota", "notaEm", "contagem", "metodo"].forEach(function(ch){ delete novoS[ch]; }); if(cfS.metodo==="contagem_manual" || !Object.keys(novoS.lidos||{}).length) delete novoS.ini; }
+      var cbS = Object.assign({}, s.confBip||{}); cbS[a.kitId] = novoS;
       return com(s, {confBip:cbS}, null);
     }
     // CONTAGEM MANUAL por condicional (30/11/2026): a representante informa quantas peças contou em cada condicional. Não cria bipagem individual (lidos vazio); o método fica gravado como contagem manual.
     // Diferença: falta vira erro de quem bipou o kit (mesma regra da conferência por quantidade); sobra fica só registrada.
     case "CONF_CONTAGEM": {
-      var kM = kitDe(s, a.kitId), cfM = (s.confBip||{})[a.kitId] || {}; if(!kM || cfM.fim) return s;
+      var kM = kitDe(s, a.kitId), cfM = (s.confBip||{})[a.kitId] || {}; if(!kM || kM.kitNovoEntregue) return s;   // 06/12/2026: contagem já registrada pode ser corrigida até a entrega ser assinada
       var condsM = condicionaisConf(kM, cfM); if(!condsM.length) return com(s, {}, "Escolha as condicionais antes de contar", "alerta");
       var ctM = a.contagem||{}, esperM = 0, lidasM = 0, faltasM = [], sobrasM = [], porCondM = [];
       condsM.forEach(function(c){ var ex = totaisDe(c).pecas, ct = Math.max(0, parseInt(ctM[c.numero], 10)||0); esperM += ex; lidasM += Math.min(ex, ct);
         if(ct<ex) faltasM.push({cond:c.numero, codigo:"Condicional "+c.numero, desc:"", qtd:ex-ct}); else if(ct>ex) sobrasM.push({codigo:"Condicional "+c.numero, qtd:ct-ex});
         porCondM.push({cond:c.numero, esperado:ex, contado:ct}); });
+      if(cfM.fim && cfM.metodo==="contagem_manual" && JSON.stringify(cfM.contagem)===JSON.stringify(porCondM)) return s;   // mesma contagem de novo (toque duplo): não repete o histórico
       var nFM = faltasM.reduce(function(t,f){ return t+f.qtd; },0), nSM = sobrasM.reduce(function(t,x){ return t+x.qtd; },0);
       var resM = {esperadas:esperM, lidas:lidasM, faltas:faltasM, nFaltas:nFM, sobras:sobrasM, nSobras:nSM, erros:nFM, conds:condsM.map(function(c){ return c.numero; }), porQuantidade:true, metodo:"contagem_manual", porCondicional:porCondM};
       var ptM = gravaConferencia(s, kM, resM, Object.assign({}, cfM, {lib:cfM.lib||agora, ini:agora, fim:agora, lidos:{}, erros:[], metodo:"contagem_manual", contagem:porCondM, resultado:resM}), agora), bipM = ptM._bipadora; delete ptM._bipadora;
@@ -1893,10 +1913,17 @@ function reducer(s, a){
     }
     case "CONF_DESFAZER": {   // 30/11/2026: corrige UMA conferência equivocada da entrega (tira uma unidade de uma peça); só com a conferência aberta
       var kD = kitDe(s, a.kitId), cfD = (s.confBip||{})[a.kitId], chD = a.cond+"|"+a.codigo; if(!kD || !cfD || !cfD.ini || cfD.fim) return s;
+      if(a.fora!==undefined){ var cbF0 = Object.assign({}, s.confBip); cbF0[a.kitId] = Object.assign({}, cfD, {erros:(cfD.erros||[]).filter(function(x, ix){ return ix!==a.fora; }), ultimo:null}); return com(s, {confBip:cbF0}, null); }   // 06/12/2026: desfaz uma peça "de outro kit" bipada por engano
       var nD = (cfD.lidos||{})[chD]||0; if(nD<=0) return s;
       var lidosD = Object.assign({}, cfD.lidos); if(nD<=1) delete lidosD[chD]; else lidosD[chD] = nD-1;
       var cbD = Object.assign({}, s.confBip); cbD[a.kitId] = Object.assign({}, cfD, {lidos:lidosD, ultimo:null});
       return com(s, {confBip:cbD}, null);
+    }
+    case "CONF_REABRIR": {   // 06/12/2026 (reversibilidade): reabre a conferência CONCLUÍDA para corrigir peças ou a contagem; só antes de a entrega ser assinada. Mantém as peças já conferidas.
+      var kRb = kitDe(s, a.kitId), cfRb = (s.confBip||{})[a.kitId]; if(!kRb || kRb.kitNovoEntregue || !cfRb || !cfRb.fim) return s;
+      var nRb = Object.assign({}, cfRb); ["fim", "resultado", "total", "nota", "notaEm"].forEach(function(ch){ delete nRb[ch]; }); if(cfRb.metodo==="contagem_manual" || (cfRb.resultado||{}).porQuantidade) delete nRb.ini;
+      var cbRb = Object.assign({}, s.confBip); cbRb[a.kitId] = nRb;
+      return com(s, {confBip:cbRb}, null);
     }
     case "CONF_FINALIZAR": {
       var kF = kitDe(s, a.kitId), cfF = (s.confBip||{})[a.kitId]; if(!kF || !cfF || !cfF.ini || cfF.fim) return s;

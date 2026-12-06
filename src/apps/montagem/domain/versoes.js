@@ -3,6 +3,13 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.431", data:"2026-12-06", titulo:"Admin das representantes: acerto sem travas, créditos de garantia com confirmação e trava contra acerto duplicado", itens:[
+  "Pré-acerto simples: atraso e remarcação aparecem como sugestão; a representante confirma, edita ou não aplica, com justificativa e histórico",
+  "Crédito de garantia: vem sozinho do setor Garantia e só reduz a venda (antes da comissão) depois de Confirmar uso do crédito; Não utilizar desfaz na hora e o crédito fica guardado",
+  "Brindes: peça BB pode usar o saldo Normal, inclusive direto; código válido com letra a mais é aceito; diferença de brinde de até R$ 10,00 não trava o acerto; lançamento manual só de código do catálogo oficial, sem valor digitado",
+  "Finalizar acerto: mostra o que falta com atalho para o bloco; o acerto finaliza sem assinatura; a entrega do novo kit continua com assinatura obrigatória",
+  "Entrega do próximo kit: dá para incluir ou retirar condicional depois de bipar (as outras continuam conferidas), trocar bipagem por contagem manual e corrigir a conferência",
+  "Segurança: o servidor recusa o mesmo acerto gravado duas vezes e o mesmo crédito usado duas vezes (trava atômica), com auditoria das alterações"]},
  {v:"0.21.430", data:"2026-12-06", titulo:"Pagamentos 2.0: data do pagamento, acerto confirmado sozinho, comprovante em modal e beneficiários", itens:[
   "Direcionar: nova coluna Data (DD/MM/AAAA) na tabela dos pagamentos e datas distintas no resumo financeiro (ex.: 27/11 e 02/12/2026); data vem do comprovante ou do extrato, nunca a de hoje; a dica da célula mostra confirmação e acerto. Consolidado das representantes e do atendimento interno mostram a data",
   "Acerto preso em Conferência: quando todas as linhas já estão confirmadas (ok ou isenta) o acerto vira Confirmado sozinho, sem novo clique; pendência real continua em Conferência",

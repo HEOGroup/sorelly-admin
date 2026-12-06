@@ -428,7 +428,7 @@ function limitarCodigo(c){ return normalizarCodigo(c).slice(0, 12); }
 function codigoPecaValido(c){ return /^(?=.*[A-Z])(?=.*[0-9])[A-Z0-9]{3,12}$/.test(normalizarCodigo(c)); }
 function codigoBrindeValido(cat, codigo){
   var c = normalizarCodigo(codigo);
-  if(cat==="bb") return /^BB[A-Z]{0,2}\d{1,7}$/.test(c);
+  if(cat==="bb") return /^BB(?=[A-Z0-9]*\d)[A-Z0-9]{1,10}$/.test(c);   // 06/12/2026 (Marcus): BB também pode terminar com letra (BB1234L) e ter tamanhos diferentes; antes exigia terminar em número e a peça não lançava
   return codigoPecaValido(c);
 }
 // Confere os brindes lançados contra o que foi liberado. O que passa do liberado é excedente e entra no total a pagar.

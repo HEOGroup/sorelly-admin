@@ -54,3 +54,12 @@ Código principal: `src/apps/montagem/domain/comissoes.js`, `representantes.js`,
 
 ## 5. Regra de trabalho
 Mudou uma regra? Atualize (1) o sistema, (2) o manual (HTML, PDF e imagens), (3) `decisoes.md` e o diário geral, no mesmo dia.
+
+## 6. REGRA PERMANENTE: nada operacional é irreversível (Marcus, 06/12/2026)
+Vale para todo o admin das representantes e para toda função nova. Antes de criar um bloqueio, leia esta seção.
+1. **Durante o atendimento, toda ação operacional se desfaz:** voltar à etapa anterior, editar, cancelar, excluir ou refazer. Vale para condicionais e bipagem, multas e penalidades, crédito de garantia, trocas, brindes, pagamentos lançados, peças do próximo mês, devolução de peças e entrega do próximo kit.
+2. **Uma etapa não trava porque outra começou.** Bipar não trava a escolha das condicionais nem o método (bipagem ou contagem manual). Tirar uma condicional remove só as conferências dela; as outras ficam. Quantidades, valores e progresso recalculam sozinhos.
+3. **Confirmação só quando algo se perde** (peças já conferidas, valor já lançado). O texto diz o que sai e o que fica.
+4. **O que já foi efetivado não some em silêncio:** pagamento confirmado, documento fiscal, movimentação de estoque, entrega assinada. Para esses há correção ou estorno, com a permissão que já existe, e o histórico fica. Hoje: acerto gravado reabre pelo botão de reabrir; entrega assinada (`kitNovoEntregue`) fecha a conferência.
+5. **Proteções contra duplicidade e erro continuam:** registro do acerto (`temReg`, trava do servidor), erro de bipagem substituído (nunca somado duas vezes) e travas financeiras (conta do Pix, comprovante, diferença de brinde acima de R$ 10,00).
+6. **No código:** a ação do reducer aceita ser refeita; a tela mostra o caminho de volta (Voltar, Corrigir, Conferir de novo). Aviso "fica travado" só existe se houver uma efetivação por trás, e o texto diz qual.

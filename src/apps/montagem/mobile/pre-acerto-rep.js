@@ -147,14 +147,16 @@ function MultaValorRep(p){
   var auto = p.auto||0, atual = p.atual||0, editada = !!p.editada, num = parseReais(val);
   var abre = function(m){ setJust(""); setVal(m==="edit" ? String(atual).replace(".", ",") : ""); setModo(m); };
   var ok = !!just.trim() && (modo!=="edit" || num!=null);
-  var confirma = function(){ p.aoMudar(modo==="rest" ? null : modo==="ret" ? 0 : num, just.trim()); setModo(null); setJust(""); setVal(""); };
+  var sai = function(){ if(p.aoSair) p.aoSair(); };   // dentro da calculadora: confirmar ou cancelar recolhe o bloco (05/12/2026)
+  var confirma = function(){ p.aoMudar(modo==="rest" ? null : modo==="ret" ? 0 : num, just.trim()); setModo(null); setJust(""); setVal(""); sai(); };
   var BT = "h-8 min-w-0 flex-1 rounded-md bg-white px-1 text-[11px] font-bold ring-1 ring-[#C9A13B]/50";
   var linha = function(r, v, forte){ return e("tr",{key:r}, e("td",{className:TD+" text-left"+(forte ? " font-bold" : "")}, r), e("td",{className:TD+" "+NUM}, v)); };
   return e("div",{className:BORDA},
-    e("div",{className:CAB}, e("span",null, "Multa sobre o valor pendente")),
-    e("table",{className:"w-full table-fixed border-collapse"}, e("tbody",null,
+    e("div",{className:CAB}, e("span",null, "Multa sobre o valor pendente"),
+      !modo && auto===0 && atual===0 && !editada && e("button",{type:"button", onClick:function(){ abre("edit"); }, className:"h-6 rounded-md bg-[#1F1A10] px-2 text-[11px] font-bold txt-branco"}, "+ Adicionar")),   // sem multa: o botão mora no cabeçalho, no mesmo padrão de Remarcações (05/12/2026)
+    !(auto===0 && atual===0 && !editada) && e("table",{className:"w-full table-fixed border-collapse"}, e("tbody",null,   // 05/12/2026: sem multa não mostra tabela zerada
       linha("Calculada pelo sistema", BRL(auto)), linha("Aplicada neste acerto", BRL(atual), true), linha("Situação", editada ? "Editada pela representante" : "Automática"))),
-    !modo && e("div",{className:"flex gap-1.5 p-1.5"},
+    !modo && !(auto===0 && atual===0 && !editada) && e("div",{className:"flex gap-1.5 p-1.5"},
       e("button",{type:"button", onClick:function(){ abre("edit"); }, className:BT}, atual>0 ? "Editar" : "Adicionar multa"),
       atual>0 && e("button",{type:"button", onClick:function(){ abre("ret"); }, className:BT}, "Retirar"),
       editada && e("button",{type:"button", onClick:function(){ abre("rest"); }, className:BT}, "Restaurar")),
@@ -163,8 +165,8 @@ function MultaValorRep(p){
       modo==="edit" && e("input",{value:val, inputMode:"decimal", onChange:function(ev){ setVal(ev.target.value); }, placeholder:"Valor da multa em R$", "aria-label":"Valor da multa", className:CAMPO}),
       e("input",{value:just, onChange:function(ev){ setJust(ev.target.value); }, placeholder:"Justificativa", "aria-label":"Justificativa da multa", className:CAMPO}),
       e("div",{className:"grid grid-cols-2 gap-1.5"},
-        e("button",{type:"button", onClick:function(){ setModo(null); }, className:"h-8 rounded-md bg-white text-[11px] font-bold ring-1 ring-[#C9A13B]/50"}, "Cancelar"),
-        e("button",{type:"button", disabled:!ok, onClick:confirma, className:"h-8 rounded-md bg-[#1F1A10] text-[11px] font-bold txt-branco disabled:opacity-40"}, modo==="edit" ? "Salvar" : modo==="ret" ? "Retirar" : "Restaurar"))));
+        e("button",{type:"button", onClick:function(){ setModo(null); sai(); }, className:"h-8 rounded-md bg-white text-[11px] font-bold ring-1 ring-[#C9A13B]/50"}, "Cancelar"),
+        e("button",{type:"button", disabled:!ok, onClick:confirma, className:"h-8 rounded-md bg-[#1F1A10] text-[11px] font-bold txt-branco disabled:opacity-40"}, modo==="edit" ? "Confirmar" : modo==="ret" ? "Retirar" : "Restaurar"))));
 }
 // HISTÓRICO das multas (quem, quando, de, para, justificativa). itens = [{em, por, txt, just}] em qualquer ordem; mostra do mais novo para o mais antigo.
 function HistoricoMultas(p){
@@ -183,4 +185,5 @@ function itensHistoricoMultas(kit, form, registro){
   ((registro && registro.ajustesMulta) || []).forEach(function(x){ o.push({em:x.em, por:x.por, txt:"Ajuste do acerto: devido "+BRL(x.de.devido)+" → "+BRL(x.para.devido)+(x.credito>0 ? " · crédito "+BRL(x.credito) : "")+(x.semRecalculo ? " · valor não recalculado" : ""), just:x.justificativa}); });
   return o;
 }
-export { PreAcertoRep, TabelaPenalidades, MultaValorRep, HistoricoMultas, itensHistoricoMultas };
+var ESTILO_PRE = {BORDA:BORDA, CAB:CAB, TH:TH, TD:TD, NUM:NUM, CAMPO:CAMPO, BTN_ESCURO:"h-6 rounded-md bg-[#1F1A10] px-2 text-[11px] font-bold txt-branco disabled:opacity-40", BTN_CLARO:"h-6 rounded-md bg-white px-2 text-[11px] font-bold text-[#1F1A10] ring-1 ring-[#C9A13B]/50"};   // 05/12/2026: peças de estilo do pré-acerto para quem monta bloco no mesmo padrão
+export { PreAcertoRep, TabelaPenalidades, MultaValorRep, HistoricoMultas, itensHistoricoMultas, ESTILO_PRE };
