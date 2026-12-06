@@ -103,7 +103,8 @@ function decidir(estado, id, decisao, o){
   if(!x) return {estado:est, erro:"Penalidade não encontrada."};
   if(["confirmada", "editada", "naoAplicada", "pendente"].indexOf(decisao)<0) return {estado:est, erro:"Decisão inválida."};
   var just = String(o.justificativa||"").trim();
-  if((decisao==="editada" || decisao==="naoAplicada") && !just) return {estado:est, erro:"Escreva a justificativa."};
+  // 06/12/2026 (diretoria): "Não aplicar" é um clique só, sem justificativa. O responsável, a data e a hora continuam gravados (por, em e histórico).
+  if(decisao==="editada" && !just) return {estado:est, erro:"Escreva a justificativa."};
   if(decisao==="editada"){
     var ap = o.aplicado || {}, v = x.tipo==="atraso" ? ap.dias : ap.vez;
     if(!(v>=0) || v!==Math.floor(v)) return {estado:est, erro:"Informe um número inteiro."};

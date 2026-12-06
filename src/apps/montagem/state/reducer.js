@@ -1201,15 +1201,16 @@ function reducer(s, a){
       var res = ctK ? ctK.res : calcularAcerto({vendaBruta:a.vendaBruta, devolvida:a.devolvida||0, garantia:a.garantia||0, vez:vezCobravel(k.remarcacoesLista),
         valorPago:(a.valorPago||0) > abK.pago+0.009 ? a.valorPago : Math.max(0, (a.valorPago||0)-abK.total), atrasoDias:(modK==="prata" || versaoK.novas) ? (a.atrasoDias||0) : 0, diasQuitacao:a.diasQuitacao||0}, versaoK);
       // Revendedora recusou negociar o que faltava: sem brinde de jeito nenhum, vira nota promissória (executada em 48h úteis).
-      if(a.recusouNegociar) res = Object.assign({}, res, {brindeNormal:0, brindeSelect:0, fatorPagamento:0});
+      var recusaK = !!(a.recusouNegociar && res.pendente>0.009);   // 06/12/2026 (incidente Vanuza): recusa só vale com valor em aberto
+      if(recusaK) res = Object.assign({}, res, {brindeNormal:0, brindeSelect:0, fatorPagamento:0});
       var registro = Object.assign({id:"AC"+agora, kitId:k.id, rev:k.rev, rep:(function(){ var l = s.listagens.find(function(x){return x.id===k.lid;}); return l?l.rep:null; })(),
         tipo:"acerto", tipoKit:k.tipoKit||"acerto_kit", data:isoDia(new Date(agora)), regrasVersaoId:vUsoK.id, regrasCondicoes:vUsoK.condicoes||1, modalidade:modK, atrasoDias:a.atrasoDias||0, diasQuitacao:a.diasQuitacao||0, abatidoDivida:Math.round((abK.total+manAbat)*100)/100, dividaManual:manK && semDivReg ? {valor:Math.round(manK.valor*100)/100, ref:manK.ref||"", obs:manK.obs||"", por:manK.por||"", em:manK.em||agora, pago:manAbat, pagamentos:[]} : null, regrasNovas:vUsoK.novas ? copiaNovas(vUsoK.novas) : null, hora:new Date(agora).toTimeString().slice(0,5), vendaBruta:a.vendaBruta, garantia:a.garantia||0, pecasCond:a.pecasCond||0,
         reagendamentos:(k.remarcacoesLista||[]).length, remarcacoes:(k.remarcacoesLista||[]).slice(), formSnapshot:a.formSnapshot||null, motivoVendaBaixa:a.motivoVendaBaixa||"", recebimento:null,
         vendaDigitada:a.vendaDigitada!=null ? a.vendaDigitada : a.vendaBruta, trocas:a.trocas||[], tagsDanificadas:a.tagsDanificadas||0, tagsValor:a.tagsValor||0,
         pecasVendidas:a.pecasVendidas||null, pecasBrinde:a.pecasBrinde||null, pecasTrocas:a.pecasTrocas||null,
         pecasADevolver:a.pecasADevolver!=null?a.pecasADevolver:null, condicionaisSelecionadas:a.condicionaisSelecionadas||[],
-        pagamentos:a.pagamentos||[], acordo:a.acordo||null, recusouNegociar:!!a.recusouNegociar,
-        brindesLancados:ctK && ctK.brindeBloqueado ? [] : (a.brindesLancados||[]), excedenteBrinde:ctK ? ctK.excedenteBrinde : (a.excedenteBrinde||0), contaUnica:!!ctK, totalAPagar:ctK ? ctK.totalAPagar : null, cobrancasAParte:ctK ? ctK.cobrancasAParte : null,
+        pagamentos:a.pagamentos||[], acordo:a.acordo||null, recusouNegociar:recusaK,
+        brindesLancados:ctK && ctK.brindeBloqueado ? [] : (a.brindesLancados||[]), brindesSemDireito:ctK && ctK.brindeBloqueado ? (a.brindesLancados||[]).slice(0, 60) : [], excedenteBrinde:ctK ? ctK.excedenteBrinde : (a.excedenteBrinde||0), contaUnica:!!ctK, totalAPagar:ctK ? ctK.totalAPagar : null, cobrancasAParte:ctK ? ctK.cobrancasAParte : null,
         memoria:ctK ? ctK.memoria : null, garantiaUsada:ctK ? ctK.garantiaUsada : null, creditoGarantiaSobra:ctK ? ctK.garantiaSobra : 0, creditosGarantiaUsados:Array.isArray(a.creditosGarantiaUsados) ? a.creditosGarantiaUsados.slice(0, 50) : [],novaChance:!!(ctK && ctK.novaChance), kitApoio:a.kitApoio||null, semAssinatura:a.semAssinatura||null,
         pecasProxCodigos:a.pecasProxCodigos||[], pecasProxLiberadas:a.pecasProxLiberadas||0, kitNovoOk:!!a.kitNovoOk, expositoresMarcados:a.expositoresMarcados||[],
         assinatura:a.assinatura||null, regrasLidas:!!a.regrasLidas}, res);
@@ -1671,13 +1672,14 @@ function reducer(s, a){
       var vUsoI = ctI && ctI.versao ? ctI.versao : vEf; if(vUsoI.condicoes===2) antigaI = false;   // versão aplicada na data do acerto; a comissão antiga não existe nas condições de 28/11/2026
       var resI = ctI ? ctI.res : calcularAcerto({vendaBruta:a.vendaBruta, devolvida:0, garantia:a.garantia||0, vez:vezCobravel(it.remarcacoesLista),
         valorPago:(a.valorPago||0) > abI.pago+0.009 ? a.valorPago : Math.max(0, (a.valorPago||0)-abI.total), atrasoDias:(modI==="prata" || vEf.novas) ? (a.atrasoDias||0) : 0, diasQuitacao:a.diasQuitacao||0, semTaxa:true}, vEf);
-      if(a.recusouNegociar) resI = Object.assign({}, resI, {brindeNormal:0, brindeSelect:0, fatorPagamento:0});
+      var recusaI = !!(a.recusouNegociar && resI.pendente>0.009);   // 06/12/2026: recusa só vale com valor em aberto
+      if(recusaI) resI = Object.assign({}, resI, {brindeNormal:0, brindeSelect:0, fatorPagamento:0});
       var regI = Object.assign({id:"AC"+agora, internoId:it.id, rev:it.nome, rep:"Atendimento interno", origem:"interno", tipo:"acerto",
         data:isoDia(new Date(agora)), regrasVersaoId:vUsoI.id, regrasCondicoes:vUsoI.condicoes||1, regraAntiga:antigaI, modalidade:modI, atrasoDias:a.atrasoDias||0, diasQuitacao:a.diasQuitacao||0, abatidoDivida:abI.total, regrasNovas:vUsoI.novas ? copiaNovas(vUsoI.novas) : null, hora:new Date(agora).toTimeString().slice(0,5), vendaBruta:a.vendaBruta, garantia:a.garantia||0, pecasCond:a.pecasCond||0,
         reagendamentos:(it.remarcacoesLista||[]).length, formSnapshot:a.formSnapshot||null, recebimento:null,
         pecasVendidas:a.pecasVendidas||null, pecasBrinde:a.pecasBrinde||null, pecasTrocas:a.pecasTrocas||null, pecasADevolver:a.pecasADevolver!=null ? a.pecasADevolver : null,
-        condicionaisSelecionadas:a.condicionaisSelecionadas||[], pagamentos:a.pagamentos||[], acordo:a.acordo||null, recusouNegociar:!!a.recusouNegociar,
-        brindesLancados:ctI && ctI.brindeBloqueado ? [] : (a.brindesLancados||[]), excedenteBrinde:ctI ? ctI.excedenteBrinde : (a.excedenteBrinde||0), contaUnica:!!ctI, totalAPagar:ctI ? ctI.totalAPagar : null, cobrancasAParte:ctI ? ctI.cobrancasAParte : null,
+        condicionaisSelecionadas:a.condicionaisSelecionadas||[], pagamentos:a.pagamentos||[], acordo:a.acordo||null, recusouNegociar:recusaI,
+        brindesLancados:ctI && ctI.brindeBloqueado ? [] : (a.brindesLancados||[]), brindesSemDireito:ctI && ctI.brindeBloqueado ? (a.brindesLancados||[]).slice(0, 60) : [], excedenteBrinde:ctI ? ctI.excedenteBrinde : (a.excedenteBrinde||0), contaUnica:!!ctI, totalAPagar:ctI ? ctI.totalAPagar : null, cobrancasAParte:ctI ? ctI.cobrancasAParte : null,
         memoria:ctI ? ctI.memoria : null, garantiaUsada:ctI ? ctI.garantiaUsada : null, creditoGarantiaSobra:ctI ? ctI.garantiaSobra : 0, novaChance:!!(ctI && ctI.novaChance), pecasProxCodigos:a.pecasProxCodigos||[], pecasProxLiberadas:a.pecasProxLiberadas||0,
         kitNovoOk:!!a.kitNovoOk, expositoresMarcados:a.expositoresMarcados||[], assinatura:a.assinatura||null, regrasLidas:!!a.regrasLidas, por:a.por||"", inicioTs:it.inicioTs||null, fimTs:it.fimTs||null}, resI);
       // termo assinado: fica na ficha da revendedora (quando ela voltar no mês seguinte, aparece que leu, confirmou e assinou)

@@ -20,6 +20,8 @@ function Sugestao(p){
   var ok = !!just.trim() && (modo!=="edit" || valido);
   var sai = function(){ if(p.aoSair) p.aoSair(); };   // dentro da calculadora: confirmar ou cancelar recolhe o bloco
   var confirma = function(){ p.aoDecidir(x.id, modo==="edit" ? "editada" : "naoAplicada", {aplicado:atraso ? {dias:n} : {vez:n}, justificativa:just.trim()}); setModo(null); sai(); };
+  // 06/12/2026 (diretoria): "Não aplicar" = um clique. Tira a penalidade da conta, fecha a edição, sem justificativa, sem outra pergunta. Quem, quando e a hora ficam no registro.
+  var naoAplica = function(){ p.aoDecidir(x.id, "naoAplicada", {aplicado:atraso ? {dias:0} : {vez:0}, justificativa:""}); setModo(null); sai(); };
   var situacao = x.decisao==="pendente" ? "Aguardando" : x.decisao==="confirmada" ? "Confirmada" : x.decisao==="editada" ? "Editada: "+(atraso ? x.aplicado.dias : x.aplicado.vez)+" "+unidade : "Não aplicada";
   var corSit = x.decisao==="confirmada" ? "text-[#15803D]" : x.decisao==="pendente" ? "text-[#B45309]" : "";
   var ref = dataBr(s.referencia);
@@ -38,18 +40,17 @@ function Sugestao(p){
         e("div",{className:"flex justify-end gap-1"},
           e("button",{type:"button", onClick:function(){ p.aoDecidir(x.id, "confirmada", {}); sai(); }, className:ESCURO}, "Confirmar"),
           e("button",{type:"button", onClick:function(){ abre("edit"); }, className:CLARO}, "Editar"),
-          e("button",{type:"button", onClick:function(){ abre("nao"); }, className:CLARO}, "Não aplicar")))),
+          e("button",{type:"button", onClick:naoAplica, className:CLARO}, "Não aplicar")))),
     modo && e("tr",null,
       e("td",{colSpan:4, className:"border border-[#C9A13B]/60 bg-[#FBF6E8] p-1.5"},
         e("div",{className:"flex flex-col gap-1.5"},
           e("p",{className:"text-[11px]"}, s.motivo),
           modo==="edit" && e("input",{value:val, inputMode:"numeric", onChange:function(ev){ setVal(ev.target.value.replace(/\D/g, "")); }, placeholder:atraso ? "Dias úteis de atraso" : "Remarcações com multa", "aria-label":atraso ? "Dias úteis de atraso" : "Remarcações com multa", className:CAMPO}),
-          modo==="nao" && e("p",{className:"text-[11px] font-bold"}, "Não aplicar esta penalidade?"),
           e("input",{value:just, onChange:function(ev){ setJust(ev.target.value); }, placeholder:"Justificativa", "aria-label":"Justificativa", className:CAMPO}),
           e("div",{className:"grid gap-1.5 "+(modo==="edit" && x.decisao!=="naoAplicada" ? "grid-cols-3" : "grid-cols-2")},   // botões do formulário: mesma altura do campo (h-8) e mesma largura
             e("button",{type:"button", onClick:function(){ setModo(null); sai(); }, className:CLARO+" !h-8"}, "Cancelar"),
-            modo==="edit" && x.decisao!=="naoAplicada" && e("button",{type:"button", onClick:function(){ setModo("nao"); setJust(""); }, className:CLARO+" !h-8"}, "Não aplicar"),
-            e("button",{type:"button", disabled:!ok, onClick:confirma, className:ESCURO+" !h-8"}, modo==="edit" ? "Confirmar" : "Não aplicar"))))));
+            modo==="edit" && x.decisao!=="naoAplicada" && e("button",{type:"button", onClick:naoAplica, className:CLARO+" !h-8"}, "Não aplicar"),
+            e("button",{type:"button", disabled:!ok, onClick:confirma, className:ESCURO+" !h-8"}, "Confirmar"))))));
 }
 
 // p: {nome, vencimento (ISO), sugestoes:{itens, semPenalidades, semVencimento}, estado (preAcerto.penalidades), aoDecidir(id, decisao, dados), aoAdicionar(), aoIniciar(), textoIniciar, semIniciar, aoSair(), aoFechar()}

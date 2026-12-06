@@ -83,7 +83,9 @@ function derivarAcerto(p){
   var acordoValido = acordoFechado && !(versao && versao.gerais.acordoLiberaBrinde===false);
   // regra de 11/11/2026 (Marcus: "só a tabela vale"): o acordo NÃO libera o brinde nem tira a multa. O brinde segue a tabela do valor em aberto (até 5% = 80%, até 10% = 50%, acima = sem brinde) e a multa de 10% do pendente vale. Antes, o acordo contava como acerto pago.
   var previaPaga = previaBase && acordoValido && !regraNova ? calcularAcerto(entrada(baseAcerto), versao) : previaBase;
-  var previaAcerto = previaPaga && form.recusouNegociar ? Object.assign({}, previaPaga, {brindeNormal:0, brindeSelect:0, fatorPagamento:0}) : previaPaga;
+  // 06/12/2026 (incidente Vanuza): a recusa de negociar só vale ENQUANTO existe valor em aberto. Pagou tudo depois de marcar a recusa = a marca perde o efeito (antes zerava o brinde de quem quitou e os brindes lançados sumiam do registro).
+  var recusaVale = !!(form.recusouNegociar && previaPaga && previaPaga.pendente>0.009);
+  var previaAcerto = previaPaga && recusaVale ? Object.assign({}, previaPaga, {brindeNormal:0, brindeSelect:0, fatorPagamento:0}) : previaPaga;
 
   var conds = p.condicionais || [];
   var pecasCondSelecionadas = conds.filter(function(c){ return form.condicionaisSelecionadas.indexOf(c.numero)>=0; }).reduce(function(t,c){ return t+c.pecas; }, 0);
@@ -116,7 +118,7 @@ function derivarAcerto(p){
   var faixaMinBrinde = versao ? Math.min.apply(null, versao.faixas.filter(function(f){return f.bn+f.bb>0;}).map(function(f){return f.min;}).concat([Infinity])) : 500;
   var brindeBloqueio = !previaAcerto ? null
     : previaAcerto.vendaLiquida < faixaMinBrinde ? {curto:"Venda abaixo de "+BK(faixaMinBrinde), frase:"Venda líquida abaixo de "+BK(faixaMinBrinde)+" não tem brinde."}
-    : form.recusouNegociar ? {curto:"Bloqueado — sem negociação", frase:"Revendedora não quis negociar o valor em aberto. Sem brinde. Sem kit novo. O caso vai para o setor de Inadimplência; sem negociação em 48 horas depois do aviso final, a nota promissória vai para execução no valor pendente."}
+    : recusaVale ? {curto:"Bloqueado — sem negociação", frase:"Revendedora não quis negociar o valor em aberto. Sem brinde. Sem kit novo. O caso vai para o setor de Inadimplência; sem negociação em 48 horas depois do aviso final, a nota promissória vai para execução no valor pendente."}
     : !form.pagamentos.length && !(creditoInformado>0.004) && !acordoValido ? {porPagamento:true, aguardando:true, curto:"Aguardando pagamento", frase:"O brinde só é liberado depois do pagamento do acerto. Lance os pagamentos ou feche a negociação."}
     : previaAcerto.fatorPagamento===0 ? {porPagamento:true, curto: ehPrata ? "Bloqueado — só com pagamento integral" : "Bloqueado — falta mais de "+tetoFalta+"%", frase: ehPrata
         ? "No Kit 100% Prata o brinde só sai depois do pagamento integral. Falta pagar para liberar."
@@ -130,7 +132,7 @@ function derivarAcerto(p){
   // (até 5% = 80%, até 10% = 50%, acima = sem brinde) e muda sozinho a cada pagamento. Antes, quem devia mais de 10% via o brinde cheio e quem devia menos via o brinde reduzido.
   // O pagamento quita primeiro a dívida antiga, depois o acerto (joias e taxa) e só então a diferença do brinde, as tags e os materiais: a falta que define o brinde é a do acerto.
   var escolhaProvisoria = !!(previaAcerto && brindeBloqueio && brindeBloqueio.aguardando) && !p.finalizado;
-  var previaCheia = previaAcerto && !form.recusouNegociar ? calcularAcerto(entrada(baseAcerto), versao) : null;
+  var previaCheia = previaAcerto && !recusaVale ? calcularAcerto(entrada(baseAcerto), versao) : null;
   var previaBrinde = escolhaProvisoria ? previaCheia : previaAcerto;
   var libN = previaBrinde ? Math.round(previaBrinde.brindeNormal*fatorBrinde) : 0, libS = previaBrinde ? Math.round(previaBrinde.brindeSelect*fatorBrinde) : 0;
   // EDIÇÃO DO DIREITO DE BRINDE (30/11/2026, pedido das representantes): o automático continua; ela corrige o Liberado de cada categoria. Guarda o automático para mostrar a diferença.
@@ -161,7 +163,7 @@ function derivarAcerto(p){
   // regras de 27/10/2026: a multa do valor pendente soma no total a pagar (decisão do Marcus, 26/10/2026)
   // 06/11/2026 (Marcus): o acerto em si NÃO gera multa. A multa de 10% sobre o pendente só nasce se ela NÃO pagar no momento do acerto: com o acerto finalizado (p.finalizado), com acordo ou com recusa de negociar.
   // Enquanto o atendimento está em andamento (nada lançado ou pagamento parcial a caminho) o valor a pagar é só o do acerto (ex.: venda R$ 788,00 − 30% = R$ 551,60).
-  var multaAplica = !!(novas && previaAcerto && (p.finalizado || acordoExistente || form.recusouNegociar));
+  var multaAplica = !!(novas && previaAcerto && (p.finalizado || acordoExistente || recusaVale));
   var multaAuto = multaAplica ? (previaAcerto.multas||0) : 0;
   // MULTA LIVRE (04/12/2026, Marcus; substitui a trava de 02/11 e 26/11/2026): a representante pode adicionar, editar ou retirar a multa sobre o valor pendente a qualquer momento (form.multaEdit = valor final em R$, 0 = retirada). O cálculo automático continua: multaAuto mostra o que o sistema calculou e "restaurar" volta a ele (multaEdit = null).
   var multaEditada = !!(previaAcerto && form.multaEdit && form.multaEdit.valor!=null && form.multaEdit.valor>=0);

@@ -59,7 +59,12 @@ let d = S.decidir(est, "atraso:"+VENC, "confirmada", {por:"Rep Teste", em:10}); 
 confere("confirmar sem justificativa funciona", d.erro, ""); confere("atraso entra na conta", S.aplicadasParaConta(est).atrasoDias, 6);
 const comAtraso = conta({atrasoDias:6}, {vez:0}); confere("comissão cai 1 ponto (40%→ −1)", comAtraso.res.comissaoPct, base.res.comissaoPct-1);
 d = S.decidir(est, "remarcacao:1", "editada", {aplicado:{vez:0}, por:"Rep Teste", em:11}); confere("editar pede justificativa", d.erro, "Escreva a justificativa.");
-d = S.decidir(est, "remarcacao:1", "naoAplicada", {por:"Rep Teste", em:11}); confere("não aplicar pede justificativa", d.erro, "Escreva a justificativa.");
+// 06/12/2026 (diretoria): "Não aplicar" é um clique só, sem justificativa; o responsável e a hora ficam gravados.
+d = S.decidir(est, "remarcacao:1", "naoAplicada", {por:"Rep Teste", em:11}); confere("não aplicar NÃO pede justificativa", d.erro||"", "");
+{ const xi = d.estado.itens.find(i => i.id==="remarcacao:1"), hi = d.estado.historico[d.estado.historico.length-1];
+  confere("não aplicar num clique: decisão gravada", xi.decisao, "naoAplicada"); confere("não aplicar num clique: responsável gravado", xi.por, "Rep Teste"); confere("não aplicar num clique: hora gravada", xi.em, 11);
+  confere("não aplicar num clique: entra no histórico", hi.id+"|"+hi.por+"|"+hi.em, "remarcacao:1|Rep Teste|11"); }
+d = S.decidir(est, "remarcacao:1", "editada", {por:"Rep Teste", em:11, aplicado:{vez:1}}); confere("editar continua pedindo justificativa", d.erro, "Escreva a justificativa.");
 d = S.decidir(est, "remarcacao:1", "naoAplicada", {por:"Rep Teste", em:12, justificativa:"Motivo de saúde com comprovante"}); est = d.estado;
 confere("não aplicada vale zero", S.aplicadasParaConta(est).vez, 0); confere("histórico guarda a retirada", est.historico.length, 2);
 confere("histórico: quem", est.historico[1].por, "Rep Teste"); confere("histórico: justificativa", est.historico[1].justificativa, "Motivo de saúde com comprovante");

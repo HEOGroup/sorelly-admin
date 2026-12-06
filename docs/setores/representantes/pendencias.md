@@ -2,6 +2,10 @@
 
 Atualizado em 06/12/2026. Item resolvido sai daqui e vai para `decisoes.md`.
 
+## INCIDENTE DE 06/12/2026: BRINDES NÃO REGISTRADOS (v0.21.432)
+- **Resolvido:** acerto da Edlaine das 19h13 corrigido em produção (5 brindes na lista, diferença de R$ 10,00 isenta). Causa corrigida no código: recusa de negociar só vale com valor em aberto. Detalhes: `docs/DECISOES.md`, seção do incidente.
+- **Pendente:** (1) `brindesSemDireito` ainda não aparece em nenhuma tela; (2) conferir com a Edlaine se os 7 brindes do acerto de 05/12 às 16h00 (sem pagamento, com recusa) foram entregues; (3) acerto da Bruna de 04/12 (venda abaixo da faixa) teve 2 brindes lançados sem direito: conferir; (4) o Marcus pode trocar a isenção de R$ 10,00 por cobrança de R$ 5,00.
+
 ## RODADA DE 06/12/2026: INTEGRAÇÃO, HOMOLOGAÇÃO E PUBLICAÇÃO (v0.21.431)
 **Integrado numa cópia limpa da master (`0bf314a0`), só com os trechos desta frente:** motor de créditos, crédito de garantia com confirmação, trava atômica contra acerto duplicado, trava contra crédito usado duas vezes, auditoria, pré-acerto com sugestão, brindes (BB usa Normal, código com letra a mais, tolerância de R$ 10,00), finalização sem assinatura, reversibilidade da entrega do próximo kit. Os trechos de PAGAMENTOS 2.0 e VENDAS E NOTAS que estavam nos mesmos arquivos da 3110 ficaram como estão na master. As tabelas A, B e T abaixo descrevem o estado ANTES desta rodada; os itens A1 a A8 foram na v0.21.431.
 

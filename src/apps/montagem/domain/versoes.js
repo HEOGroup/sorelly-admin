@@ -3,6 +3,11 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.432", data:"2026-12-06", titulo:"Admin das representantes: brindes não somem mais do acerto e Não aplicar com um clique", itens:[
+  "Correção: a marca 'não quis negociar' só vale enquanto existe valor em aberto. Quem pagou tudo depois de marcar mantém o direito ao brinde e os brindes lançados ficam no registro, no Resumo e no Consolidado",
+  "Brinde lançado sem direito (regra) não some mais calado: fica guardado à parte no registro do acerto",
+  "Pré-acerto: Não aplicar tira a penalidade com um clique, sem justificativa e sem outra pergunta; responsável, data e hora continuam gravados",
+  "Roteiro novo de persistência dos brindes (Normal, BB, BB com saldo Normal, manual, incluir e excluir, voltar etapas, sem assinatura, recarregar, Resumo e Consolidado)"], area:"Representantes & Kits", tipo:"correção"},
  {v:"0.21.431", data:"2026-12-06", titulo:"Admin das representantes: acerto sem travas, créditos de garantia com confirmação e trava contra acerto duplicado", itens:[
   "Pré-acerto simples: atraso e remarcação aparecem como sugestão; a representante confirma, edita ou não aplica, com justificativa e histórico",
   "Crédito de garantia: vem sozinho do setor Garantia e só reduz a venda (antes da comissão) depois de Confirmar uso do crédito; Não utilizar desfaz na hora e o crédito fica guardado",
