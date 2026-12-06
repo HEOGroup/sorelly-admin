@@ -11,6 +11,7 @@ import { respostaComisRep, respostaItensRep } from "@/server/rep-filtro";
 import { respostaPagRep } from "@/server/rep-pag";
 import { respostaKnRep } from "@/server/app-rep/kits-novos-rep";
 import { diferencaModulo } from "@/server/estado-modulo";
+import { sobrepor } from "@/server/decisoes-3110";
 
 const MODULO = /^[a-z][a-zA-Z0-9_]{0,29}$/;
 
@@ -49,6 +50,7 @@ export const GET = rota(async (req, { eu, url }) => {
       r.rows.forEach((l) => { modulos[l.modulo] = { versao: l.versao, conteudo: l.conteudo || {} }; });
     }
   }
+  if (!eu.repCod && modulos.pag && modulos.pag.conteudo) modulos.pag.conteudo = sobrepor("pag", modulos.pag.conteudo);   // 3110: decisões locais por cima (só com SIMULACAO_ACERTOS=1)
   if (eu.repCod && normais.includes("pag")) modulos.pag = await respostaPagRep(desde.pag > 0 ? desde.pag : undefined, eu.repCods);   // conta de representante: só os pedidos de conta dos kits dela
   if (eu.repCod && normais.includes("comis")) modulos.comis = await respostaComisRep(desde.comis > 0 ? desde.comis : undefined, eu.repCods);   // conta de representante: só a comissão dela
   if (eu.repCod && normais.includes("kn")) modulos.kn = await respostaKnRep(desde.kn > 0 ? desde.kn : undefined, eu.repCods);   // conta de representante: só os kits novos dela (03/12/2026)

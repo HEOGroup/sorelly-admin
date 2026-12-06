@@ -10,6 +10,7 @@ import { consulta } from "@/server/db";
 import { podeModulo } from "@/server/permissoes";
 import { donoDaChave, ehModuloItens, gravarItens, versaoItens, respostaItens } from "@/server/estado-itens";
 import { diferencaModulo, gravarModulo } from "@/server/estado-modulo";
+import { sobrepor, ativo as ativo3110, overlayDe, registrar as registrarDecisao } from "@/server/decisoes-3110";
 import { protegerSaldos } from "@/server/trava-saldos";
 import { protegerProducao } from "@/server/trava-producao";
 import { protegerStatusComprador } from "@/server/trava-status-comprador";
@@ -27,12 +28,15 @@ const nega = () => erro("Você não tem acesso a este módulo.", 403);
 // GET ?desde=<versão> devolve só as chaves que mudaram depois (o navegador junta). PUT grava SÓ as chaves do admin (lx_, kx_, ax_);
 // as do app (gravadas pelas rotas de serviço) são ignoradas aqui: um navegador com cópia velha nunca apaga o que o app mandou.
 async function getItens(modulo, desde) {
-  return json(await respostaItens(modulo, desde));
+  const resp = await respostaItens(modulo, desde);
+  if (ativo3110(modulo)) { const ov = overlayDe(modulo); if (Object.keys(ov).length) return json(resp.igual ? { modulo, versao: resp.versao, conteudo: ov, parcial: true } : { ...resp, conteudo: { ...(resp.conteudo || {}), ...ov } }); }   // 3110 (05/12/2026): decisões do admin (ax_) por cima; o banco da simulação desfaz a gravação
+  return json(resp);
 }
 async function putItens(modulo, chaves, eu) {
   const doAdmin = {}, ignoradas = [];
   Object.entries(chaves).forEach(([k, v]) => { if (donoDaChave(k) === "admin") doAdmin[k] = v; else ignoradas.push(k); });
   const versao = Object.keys(doAdmin).length ? await gravarItens(modulo, doAdmin, "admin", eu.id) : await versaoItens(modulo);
+  if (ativo3110(modulo) && Object.keys(doAdmin).length) registrarDecisao(modulo, doAdmin, {}, String(eu.id));   // 3110: guarda a decisão (só ax_)
   return json({ ok: true, versao, ignoradas });
 }
 
@@ -50,10 +54,10 @@ export const GET = rota(async (req, { eu, params, url }) => {
   const versao = v.rows[0] ? v.rows[0].versao : 0;
   if (desde !== undefined && versao > 0 && versao === desde) return json({ modulo, versao, igual: true });
   const dif = desde > 0 ? await diferencaModulo(modulo, desde, versao) : null;   // 30/11/2026: só as chaves que mudaram depois de `desde`
-  if (dif) return json({ modulo, ...dif });
+  if (dif) return json({ modulo, ...dif, conteudo: sobrepor(modulo, dif.conteudo) });   // 3110: decisões locais por cima
   const r = await consulta("select conteudo, versao, atualizado_em from sorelly.estado_modulo where modulo = $1", [modulo]);
   const l = r.rows[0];
-  return json({ modulo, versao: l ? l.versao : 0, conteudo: l ? l.conteudo : {}, atualizadoEm: l ? l.atualizado_em : null });
+  return json({ modulo, versao: l ? l.versao : 0, conteudo: sobrepor(modulo, l ? l.conteudo : {}), atualizadoEm: l ? l.atualizado_em : null });
 });
 
 export const PUT = rota(async (req, { eu, params }) => {

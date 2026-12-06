@@ -8,6 +8,7 @@ import { gravarModulo } from "./estado-modulo.js";
 import { nomeDaRep } from "./rep-filtro.js";
 import { vivo } from "../apps/montagem/domain/app-rep.js";
 import { diff } from "../apps/montagem/lib/estado-patch.js";
+import { nomeRepPadrao } from "../apps/montagem/lib/nome-conta.js";
 
 const obj = (v) => v && typeof v === "object" && !Array.isArray(v);
 const KIT = /^[A-Za-z0-9_-]{1,64}$/;
@@ -119,7 +120,7 @@ export async function gravarPagRep(chaves, eu) {
       }
       if (!(Number(v.valor) > 0) || !v.pid) { nega(k); continue; }
       const fech = await pidsFechados(kitId); if (fech && !fech[v.pid]) { nega(k); continue; }   // acerto finalizado sem esse pagamento: pedido trocado não volta (Lucas, 26/11/2026)
-      gravar[k] = Object.assign({}, v, { origem: "rep", repOrigem: nome, quem: "Representante " + nome, status: "fila", divisoes: [], kitId });
+      gravar[k] = Object.assign({}, v, { origem: "rep", repOrigem: nomeRepPadrao(nome), quem: "Representante " + nomeRepPadrao(nome), status: "fila", divisoes: [], kitId });
     } else {
       const antigas = (existe && existe.linhas) || [], porPid = {}; antigas.forEach((l) => { if (l && l.pid) porPid[l.pid] = l; });
       const fechL = await pidsFechados(kitId);

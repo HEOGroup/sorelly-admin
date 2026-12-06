@@ -8,7 +8,9 @@
 //   3. sorelly.estado_modulo_log: TODA gravação fica registrada (quem, quando, o que mudou), por 45 dias. Dá para refazer qualquer módulo.
 //   4. sorelly.estado_modulo_copia: cópia de todos os módulos uma vez por dia (chamada pela rotina diária), por 30 dias.
 import { consulta, pool } from "./db.js";
+import { ativo as decisoesAtivo, overlayDe, registrar as registrarDecisao } from "./decisoes-3110.js";
 import { aplicar, juntarSemApagar, seqNuncaVolta } from "../apps/montagem/lib/estado-patch.js";
+import { protegerCorrecoes } from "@/apps/montagem/domain/correcao-valor";   // 05/12/2026: valor corrigido e histórico só mudam pela rota do servidor
 import { MODULOS_ARQUIVO_FORA, extrairArquivos, gravarArquivos } from "./arquivos-modulo.js";
 
 let pronta = null;
@@ -77,7 +79,9 @@ export async function gravarModulo(modulo, chegou, modo, por, ajustar, saida) {
       ? await c.query("select conteudo as parte, versao from sorelly.estado_modulo where modulo = $1 for update", [modulo])
       : await c.query("select (select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) from jsonb_each(conteudo) e where e.key = any($2::text[])) as parte, versao from sorelly.estado_modulo where modulo = $1 for update", [modulo, chaves]);
     const guardado = (at.rows[0] && at.rows[0].parte) || {};
+    if (decisoesAtivo(modulo)) { const ov = overlayDe(modulo); Object.keys(ov).forEach((k) => { if (ajustar || chaves.includes(k)) guardado[k] = ov[k]; }); }   // 3110: a base é o que o Marcus já decidiu
     let novo = juntar(guardado, chegou, modo);
+    if (modulo === "pag") { const n = protegerCorrecoes(guardado, novo, !!(saida && saida.correcaoServidor)); if (n) console.warn("[trava correção] gravação de " + por + " mexia em valor corrigido ou enviado em " + n + " item(ns); devolvido(s)"); }   // 05/12/2026: vale para tela, app da representante e qualquer chamada direta
     if (ajustar) novo = ajustar(guardado, novo);
     const achados = new Map();
     if (MODULOS_ARQUIVO_FORA.includes(modulo)) chaves.forEach((k) => {
@@ -88,6 +92,7 @@ export async function gravarModulo(modulo, chegou, modo, por, ajustar, saida) {
     const mudou = {};
     Object.keys(novo).forEach((k) => { if (novo[k] !== undefined && (!(k in guardado) || !mesmoValor(guardado[k], novo[k]))) mudou[k] = novo[k]; });
     if (!Object.keys(mudou).length) { await c.query("commit"); return at.rows[0] ? at.rows[0].versao : 0; }
+    if (decisoesAtivo(modulo)) registrarDecisao(modulo, mudou, guardado, por);   // 3110: guarda a decisão no registro local (o banco volta atrás)
     const r = await c.query("update sorelly.estado_modulo set conteudo = conteudo || $2::jsonb, versao = versao + 1, atualizado_por = $3, atualizado_em = now() where modulo = $1 returning versao", [modulo, JSON.stringify(mudou), por]);
     const versao = r.rows[0].versao;
     const registro = {}; Object.keys(mudou).forEach((k) => { registro[k] = semArquivos(k in chegou ? chegou[k] : mudou[k]); });

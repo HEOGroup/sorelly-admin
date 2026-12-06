@@ -34,7 +34,7 @@ import { dpReduz, dpDemo } from "@/apps/montagem/domain/direcionar-pix";
 import { pxAplicar, pxReduz } from "@/apps/montagem/domain/pix-regras";
 import { idPedidoRep, pedeConta, pidEmOutroKit, repPedirConta, repRemoverPedido, repCancelarPedido, sincContasRep, conflitosDeAtendimento } from "@/apps/montagem/domain/pagamento-rep";
 import { garantirCharmeLinda } from "@/apps/montagem/domain/charme-linda";
-import { pfReduz, fornDoDestino, contaDoDestino } from "@/apps/montagem/domain/pf";
+import { pfReduz, fornDoDestino, contaDoDestino, ehRepresentante } from "@/apps/montagem/domain/pf";
 import { rotReduz } from "@/apps/montagem/domain/rotina";
 import { cfReduz , lancFinDoPagamento } from "@/apps/montagem/domain/cobranca-func";
 import { clReduz } from "@/apps/montagem/domain/cadastro-leads";
@@ -546,14 +546,14 @@ function reducer(s, a){
       if(a.op==="confirma" && rDp.patch.dp){ var pFo = rDp.patch.dp.pix.find(function(x){ return x.id===a.id; });
         if(pFo && pFo.status==="direcionado" && sDp.pf){
           var itFo = [], itMq = []; (pFo.divisoes||[]).forEach(function(d, n){ var dest = ((s.cp && s.cp.destinos) || []).find(function(z){ return z.id===d.destinoId; }); if(!dest || (dest.tipo!=="FORNECEDOR" && !(dest.tipo==="PRESTADOR" && !dest.prestFamId))) return;   // fornecedor ou prestador da empresa (Lucas, 26/11/2026)
-            var fo = dest.tipo==="FORNECEDOR" ? fornDoDestino(sDp.pf, dest.nome) : contaDoDestino(sDp.pf, dest.nome); if(!fo) return;
+            var fo = dest.tipo==="FORNECEDOR" ? fornDoDestino(sDp.pf, dest.nome) : contaDoDestino(sDp.pf, dest.nome); if(!fo || (dest.tipo==="REPRESENTANTE" && !ehRepresentante(fo))) return;   // 05/12/2026: Pix direto para representante MEI abate a dívida dela em Negociações (mesma ponte do prestador); destino REPRESENTANTE só liga a cadastro de representante
             var lfFo = null; if(pFo.pid && pFo.kitId) lfFo = {repId:idPedidoRep(pFo.kitId), pid:pFo.pid};   // representante: o comprovante vem da calculadora de acerto (lancFin do acerto, linha do pagamento)
             if(pFo.internoId && d.parte){ var nP = parseInt(String(d.parte).split("#")[1]), liP = (pFo.linhas||[])[nP], kP = (pFo.divisoes||[]).filter(function(z){ return z.parte===d.parte; }).indexOf(d); if(liP!=null && kP>=0) lfFo = {internoId:pFo.internoId, li:liP, k:kP}; }   // onde o comprovante do atendimento interno vai aparecer
             // 23/11/2026 (Lucas): cartão ou link NÃO vira Pix do fornecedor; se o fornecedor é o da Maquininha Banho, vira passada na maquininha (bandeira e parcelas vêm do comprovante da funcionária)
             if(d.via && d.via!=="pix"){ if(fo.id===sDp.pf.mqFornId) itMq.push({origemPix:pFo.id+"#"+n, lf:lfFo, rev:pFo.revendedora||pFo.quem||pFo.repOrigem||"", valor:d.valor, data:dataLocalDe(pFo.confirmadoEm), via:d.via, conta:d.conta||""}); return; }
             itFo.push({origemPix:pFo.id+"#"+n, lf:lfFo, fornId:fo.id, chave:d.janela||"", valor:d.valor, data:dataLocalDe(pFo.confirmadoEm), revendedora:pFo.revendedora||pFo.quem||pFo.repOrigem||"", conta:d.conta||"", por:pFo.confirmadoPor||""}); });
           if(itFo.length || itMq.length){ var rPx2 = pfReduz(sDp, {op:"pix_dir", itens:itFo, mq:itMq}); if(rPx2.patch && rPx2.patch.pf) sDp = Object.assign({}, sDp, {pf:rPx2.patch.pf}); sDp = sincCompFornecedor(sDp); } } }   // comprovante já anexado na hora: entra direto como Pago (30/11/2026)
-      if(a.op==="reabre" && sDp.pf){ var rPx3 = pfReduz(sDp, {op:"pix_dir_desfaz", id:a.id}); if(rPx3.patch && rPx3.patch.pf) sDp = Object.assign({}, sDp, {pf:rPx3.patch.pf}); }
+      if(a.op==="reabre" && sDp.pf){ var rPx3 = pfReduz(sDp, {op:"pix_dir_desfaz", id:a.id, por:a.por}); if(rPx3.patch && rPx3.patch.pf) sDp = Object.assign({}, sDp, {pf:rPx3.patch.pf}); }
       // 18/11/2026 (Marcus): Pix confirmado para um PRESTADOR DA FAMÍLIA vira repasse no Financeiro familiar sozinho e abate a dívida dele (conta corrente). Reabrir retira.
       if(a.op==="confirma" && rDp.patch.dp && sDp.ff){ var pFa = rDp.patch.dp.pix.find(function(x){ return x.id===a.id; });
         if(pFa && pFa.status==="direcionado"){ (pFa.divisoes||[]).forEach(function(d, n){ var dst = ((s.cp && s.cp.destinos) || []).find(function(z){ return z.id===d.destinoId; }); if(!dst || !dst.prestFamId || (d.via && d.via!=="pix")) return;   // só Pix abate a dívida: link e maquininha não

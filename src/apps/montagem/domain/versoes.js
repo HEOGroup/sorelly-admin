@@ -3,6 +3,13 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.429", data:"2026-12-06", titulo:"Pagamentos 2.0: conferência de comprovantes, correção de valor e conta, unificação, nomes padronizados", itens:[
+  "Conferência inteligente: o servidor lê o comprovante (cache) e o código compara valor, conta, CNPJ (inclusive parcialmente mascarado, por posição), beneficiário, parcelas, duplicidade e soma das partes. A leitura só recomenda; nada confirma sozinho",
+  "Correção de valor e de conta com histórico e auditoria: valor original, corrigido, motivo e quem; valor corrigido em vermelho; edição só na conta Marcus Hess (o servidor confere); tolerância de R$ 10,00 no acerto completo (Consolidado)",
+  "Direcionar: unificar e desagrupar Pix pagos em uma transferência; nomes das representantes em Nome Próprio e atendimento interno como Sorelly (gravação e telas); reabertura e estorno de Pix de fornecedor ou representante MEI saem e voltam do abatimento em Negociações sem duplicar",
+  "Servidor: rota de leitura de comprovantes, rota de correção de valor e rota de Pix de representante MEI; no ambiente de edição (3110) as decisões ficam num registro local e o banco volta atrás (simulação). Em produção essas camadas ficam inertes",
+  "Não incluído (continua em desenvolvimento): direcionamento automático por maquininha única e por Link + CNPJ, robô noturno e a tela Pagamentos Automáticos"
+ ]},
  {v:"0.21.428", data:"2026-12-06", titulo:"Faturamento e Estoque: Vendas e Notas fiscais, com acertos e pagamentos integrados", itens:[
   "Faturamento e Estoque › Vendas: lista de vendas da DevMaster (lida ao vivo, cache de 3 minutos) ligada aos acertos do Admin: representante (rpf), atendimento interno (int, sem duplicar o aci) e pagamentos do Direcionar (pag), sempre por identificador (kit, acerto, código do atendimento), nunca por nome ou valor",
   "Uma condicional liga a uma venda só; mais de uma possível aparece como Vínculo pendente. Acerto faturado até 62 dias depois é ligado à venda do mês consultado, sem aparecer duas vezes",

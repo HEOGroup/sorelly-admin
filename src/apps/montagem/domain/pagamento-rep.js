@@ -102,7 +102,10 @@ function sincContasRep(st){
     var lf = pedidoDe(lfs, r.kitId); if(!lf) return r;
     var ps = r.pagamentos.map(function(p){ if(!p.pid) return p;
       var l = lf.linhas.find(function(x){ return x.pid===p.pid; });
-      if(!l || !(contasDefinidas(l) && contasEnviadas(l))) return p;
+      if(!l) return p;
+      // VALOR CORRIGIDO (IA ou Marcus, 05/12/2026): o valor operacional do pagamento do acerto segue o do lançamento (fonte única); o informado original fica em corr.orig. Os totais e o Consolidado leem este valor.
+      if(l.corr && l.corr.hist && l.corr.hist.length && (Math.round((Number(p.valor)||0)*100)!==l.corr.atual || !p.corr || p.corr.hist.length!==l.corr.hist.length)) p = Object.assign({}, p, {valor:l.corr.atual/100, corr:l.corr});
+      if(!(contasDefinidas(l) && contasEnviadas(l))) return p;
       var d = l.partes.map(function(q){ return q.descricao; }).join(" + "); if(l.forma==="pix") d = rotuloPixDaConta(st, d);
       if(p.descricao===d) return p;
       if(l.forma==="pix" && rotuloReconhecido(st, p.descricao) && !rotuloReconhecido(st, d)) return p;   // não piora o que já está certo (ver LOOP ENTRE NAVEGADORES)

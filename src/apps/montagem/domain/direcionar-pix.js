@@ -3,6 +3,7 @@
 // REPRESENTANTES (chegam do app). Cada pedido pode ser dividido em vários destinos. O sistema SUGERE com o motivo escrito; o Lucas CONFIRMA SEMPRE (até o sistema ficar bem feito, decisão do Marcus).
 // Regras em lista, na ordem de prioridade, com liga/desliga (s.dp.regras); texto em REGRAS-DE-PIX.md. Estado s.dp = {v, pix:[...], regras:[...]}.
 // DADOS DE TESTE: os pedidos internos vieram das mensagens que as atendentes mandaram ao Marcus em 23/10/2026 (sem CPF nem chave Pix).
+import { nomeRepPadrao } from "@/apps/montagem/lib/nome-conta";
 var r2 = function(n){ return Math.round((n||0)*100)/100; };
 var uid = function(p){ return p+Date.now().toString(36)+Math.floor(Math.random()*46656).toString(36); };
 
@@ -219,7 +220,7 @@ function dpReduz(s, a){
       if(!(p2.divisoes||[]).length && alvo2>0.009) return recusa("Escolha pelo menos um destino."); if(Math.abs(soma-alvo2)>0.009) return recusa("A soma dos destinos precisa fechar com "+brl(alvo2)+"."); p2.status = "direcionado"; p2.confirmadoPor = por; if(!a.manter) p2.confirmadoEm = Date.now(); return ok("Pix direcionado"); }
     // pedido de conta feito no app da representante (acerto): entra na fila do Direcionar; quando o financeiro confirma, a conta volta para o app (reducer DP)
     case "rep_pedir": { if(!a.pid || !(a.valor>0)) return recusa("Pedido sem valor."); if(dp.pix.some(function(x){ return x.pid===a.pid; })) return ok();
-      dp.pix.push({id:"r"+a.pid, origem:"rep", atendente:"", quem:"Representante "+(a.rep||""), repOrigem:a.rep||"", revendedora:a.rev||"", kitId:a.kitId, pid:a.pid, vendas:0, aPagar:a.valor, pagos:[], valor:a.valor, divida:r2(a.divida||0), maq:"", obs:a.obs||"", recebidoEm:Date.now(), status:"fila", divisoes:[], forma:a.forma==="link" ? "link" : (a.forma==="credito" || a.forma==="debito") ? "maquininha" : "pix", comprovante:a.comprovante||null}); return ok(); }
+      dp.pix.push({id:"r"+a.pid, origem:"rep", atendente:"", quem:"Representante "+nomeRepPadrao(a.rep||""), repOrigem:nomeRepPadrao(a.rep||""), revendedora:a.rev||"", kitId:a.kitId, pid:a.pid, vendas:0, aPagar:a.valor, pagos:[], valor:a.valor, divida:r2(a.divida||0), maq:"", obs:a.obs||"", recebidoEm:Date.now(), status:"fila", divisoes:[], forma:a.forma==="link" ? "link" : (a.forma==="credito" || a.forma==="debito") ? "maquininha" : "pix", comprovante:a.comprovante||null}); return ok(); }
     // vendas, valor a pagar e demais pagamentos do acerto (dinheiro, link, cartão, Pix já direcionado) para o financeiro ver tudo, como no Interno
     case "rep_ctx": { dp.pix.forEach(function(x){ if(x.kitId!==a.kitId || x.origem!=="rep") return; var ctx = a.ctx || {};
         x.vendas = ctx.vendas>0 ? ctx.vendas : 0; x.aPagar = ctx.aPagar>0 ? ctx.aPagar : x.valor;
@@ -255,6 +256,23 @@ function dpReduz(s, a){
     case "junta": { var pJt = pix(a.id); if(!pJt) return recusa("Pix não encontrado."); if(pJt.status!=="fila") return recusa("Só pedido na fila junta ou separa os Pix. Reabra o pedido primeiro.");
       pJt.junto = !!a.junto; pJt.divisoes = []; return ok(a.junto ? "Pix juntos em um pagamento" : "Pix separados de novo"); }
     // CANCELAR COM HISTÓRICO (Marcus, 01/12/2026): o pedido não some. Vira status "cancelado" com quem cancelou, quando e por quê; sai da fila e NÃO registra recebimento. Se é repetição de outro pedido (ref), o comprovante do cancelado passa para o mantido.
+    // UNIFICAR PAGAMENTOS (Marcus, 05/12/2026): pedidos Pix direcionados do MESMO acerto pagos em UMA transferência viram uma linha com composição. Só marca (uni = {gid, ts, por}); não muda valor, divisão, comprovante,
+    // recebimento nem confirmação, e não confirma nada. Recusa: menos de 2, outro acerto, forma que não é Pix, contas diferentes, comprovantes diferentes, já unificado. Desagrupar só tira a marca.
+    case "unifica": { var idsU = (a.ids||[]).filter(function(i, k, l){ return l.indexOf(i)===k; }); if(idsU.length<2) return recusa("Escolha dois ou mais pagamentos.");
+      var psU = idsU.map(pix); if(psU.some(function(z){ return !z; })) return recusa("Pagamento não encontrado.");
+      if(psU.some(function(z){ return z.status!=="direcionado" || z.auto; })) return recusa("Só pagamento já direcionado pode ser unificado.");
+      if(psU.some(function(z){ return z.uni && z.uni.gid; })) return recusa("Um dos pagamentos já está unificado. Desagrupe antes.");
+      var chU = function(z){ return String(z.kitId || z.internoId || ""); }; if(!chU(psU[0]) || psU.some(function(z){ return chU(z)!==chU(psU[0]); })) return recusa("Só pagamentos do mesmo acerto podem ser unificados.");
+      if(psU.some(function(z){ return partesDoPedido(z).some(function(q){ return (q.forma||"pix")!=="pix"; }) || (z.divisoes||[]).some(function(d){ return (d.via||"pix")!=="pix"; }); })) return recusa("Só Pix com Pix. A forma de pagamento não muda.");
+      var ctU = {}; psU.forEach(function(z){ (z.divisoes||[]).forEach(function(d){ ctU[(d.destinoId||"")+"|"+(d.conta||"")] = 1; }); }); if(Object.keys(ctU).length!==1) return recusa("As contas dos pagamentos são diferentes: não é a mesma transferência.");
+      var cpU = {}; psU.forEach(function(z){ if(z.comprovante && z.comprovante.nome) cpU[z.comprovante.nome] = 1; }); if(Object.keys(cpU).length>1) return recusa("Os comprovantes são diferentes: não é a mesma transferência.");
+      var gU = uid("ug"), tsU = Date.now(), totU = r2(psU.reduce(function(t, z){ return t+(z.divisoes||[]).reduce(function(u, d){ return u+d.valor; }, 0); }, 0));
+      psU.forEach(function(z){ z.uni = {gid:gU, ts:tsU, por:por}; z.historico = (z.historico||[]).concat([{ts:tsU, por:por, acao:"unificou "+psU.length+" pagamentos em uma transferência de R$ "+totU.toFixed(2).replace(".", ",")}]); });
+      return ok("Pagamentos unificados"); }
+    case "desagrupa": { var psD = dp.pix.filter(function(z){ return z.uni && z.uni.gid===a.gid; }); if(!psD.length) return recusa("Grupo não encontrado.");
+      psD.forEach(function(z){ delete z.uni; z.historico = (z.historico||[]).concat([{ts:Date.now(), por:por, acao:"desagrupou a transferência unificada (registros originais mantidos)"}]); });
+      return ok("Pagamentos desagrupados"); }
+
     // JUNTAR PEDIDOS do mesmo acerto (Marcus, 05/12/2026: dois Pix da representante viram UM Pix): só pedidos Pix de representante, mesmo acerto, na fila, sem recebimento nem isenção.
     // O pedido principal soma os valores; os outros saem da fila com histórico (nunca apaga). Contas já escolhidas saem (o valor mudou). Valor total do acerto não muda.
     case "juntar_pedidos": { var pJ = pix(a.id), idsJ = (a.ids||[]).filter(function(i){ return i!==a.id; }); if(!pJ) return recusa("Pedido não encontrado."); if(!idsJ.length) return recusa("Escolha o pedido a juntar.");
