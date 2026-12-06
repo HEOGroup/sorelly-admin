@@ -3,6 +3,11 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.430", data:"2026-12-06", titulo:"Pagamentos 2.0: data do pagamento, acerto confirmado sozinho, comprovante em modal e beneficiários", itens:[
+  "Direcionar: nova coluna Data (DD/MM/AAAA) na tabela dos pagamentos e datas distintas no resumo financeiro (ex.: 27/11 e 02/12/2026); data vem do comprovante ou do extrato, nunca a de hoje; a dica da célula mostra confirmação e acerto. Consolidado das representantes e do atendimento interno mostram a data",
+  "Acerto preso em Conferência: quando todas as linhas já estão confirmadas (ok ou isenta) o acerto vira Confirmado sozinho, sem novo clique; pendência real continua em Conferência",
+  "Negociações: coluna Comprovante ao lado da conta (Ver abre o mesmo arquivo em janela por cima, sem sair da dezena; Extrato; traço) e valores do resumo centralizados no Direcionar",
+  "Beneficiários pessoa reconhecidos na conferência (Rebel Mode, Dávila, Lucas, representantes, Greicy, Ana Beatriz)"]},
  {v:"0.21.429", data:"2026-12-06", titulo:"Pagamentos 2.0: conferência de comprovantes, correção de valor e conta, unificação, nomes padronizados", itens:[
   "Conferência inteligente: o servidor lê o comprovante (cache) e o código compara valor, conta, CNPJ (inclusive parcialmente mascarado, por posição), beneficiário, parcelas, duplicidade e soma das partes. A leitura só recomenda; nada confirma sozinho",
   "Correção de valor e de conta com histórico e auditoria: valor original, corrigido, motivo e quem; valor corrigido em vermelho; edição só na conta Marcus Hess (o servidor confere); tolerância de R$ 10,00 no acerto completo (Consolidado)",

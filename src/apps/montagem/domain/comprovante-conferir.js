@@ -34,6 +34,21 @@ var ESTAB_GETNET = {"57771337":"Full Acessórios da Moda (Getnet · Pontual)"}, 
 // Beneficiários de FORNECEDOR aprovados pela direção (05/12/2026): Nisis Joias Ltda (CNPJ 67.142.988/0001-02) recebe pelo fornecedor Pontual (o Admin já lança "Nisis Joias Ltda" como conta da Pontual em Negociações).
 // Chave = raiz do CNPJ. Só o CNPJ decide; nome parecido sozinho nunca cria vínculo (comprovante com documento ilegível cai em revisão).
 var BENEF_FORNECEDOR = {"67142988":{nome:"Nisis Joias", forn:"Pontual", nomeRe:/NISIS\s+J/}};
+// Beneficiários PESSOA reconhecidos pela direção (06/12/2026, 3110). Vínculo seguro = nome completo + banco + (quando o comprovante traz) o trecho do documento + o destino escrito no Admin. Nome parecido sozinho nunca vincula.
+// Resultado: o achado "conta" confere e o pagamento abate o destino (Rebel Mode, Dávila, Lucas, Pix Representantes). Lucas: apuração mensal da obrigação ainda por revisar.
+var BENEF_PESSOA = [
+  {nome:"Maicon Willian de Souza", re:/MAICON +WILLIAN +DE +SOUZA/, banco:"NU", desc:/REBEL/, destino:"Rebel Mode (prestador do Marcus)"},
+  {nome:"Davila Aline Freire de Araujo", re:/DAVILA +ALINE +FREIRE/, banco:"NU", desc:/DAVILA/, destino:"Dávila (produção domiciliar)"},
+  {nome:"Lucas Oliveira da Rocha", re:/LUCAS +OLIVEIRA +DA +ROCHA/, banco:"NU", desc:/LUCAS/, destino:"Lucas (prestador Sorelly)"},
+  {nome:"Jessica Tobias Silva", re:/JESSICA +TOBIAS +SILVA/, banco:"BCO", doc:"641699", desc:/JESSICA +TOBIAS/, destino:"Pix Representantes (Jessica Tobias)"},
+  {nome:"Mayara H C Almeida", re:/MAYARA +H +C +ALMEIDA/, banco:"BCO", doc:"972939", desc:/MAYARA/, destino:"Pix Representantes (Mayara Heloise)"},
+  {nome:"Thalita Torazzi Arndt", re:/THALITA +TORAZZI +ARNDT/, banco:"BCO", doc:"500649", desc:/THALITA/, destino:"Pix Representantes (Thalita Torazzi)"},
+  {nome:"Veridiana da Rosa Lemke Fausto", re:/VERIDIANA +DA +ROSA +LEMKE/, banco:"NU", desc:/VERIDIANA/, destino:"Pix Representantes (Veridiana)"},
+  {nome:"Greicy Schereder Estetica Avancada Ltda", re:/GREICY +SCHEREDER/, desc:/GREICY/, destino:"Greicy — Família Anamaria"},
+  {nome:"Ana Beatriz Hess de Oliveira", re:/ANA +BEATRIZ +HESS/, banco:"COOP SICREDI", desc:/ANA BEATRIZ/, destino:"Família Ana Beatriz"}
+];
+function benefPessoa(L, desc){ var n = semAcento(L.nomeDest), d = semAcento(desc), b = semAcento(L.bancoDest||""); if(!n || !d) return null;
+  return BENEF_PESSOA.filter(function(x){ return x.re.test(n) && x.desc.test(d) && (!x.banco || b.indexOf(x.banco)===0) && (!x.doc || !L.docMasc || String(L.docMasc).replace(/[^0-9]/g,"").indexOf(x.doc)>=0 || String(L.docDest||"").indexOf(x.doc)>=0); })[0] || null; }
 var PORN = {}; CONTAS.forEach(function(c){ PORN[c.n] = c; });
 
 // "InfinitePay", "SafraPay", "Sicredi", "Itaú"... -> banco/adquirente padronizado (null se não reconhece)
@@ -113,6 +128,7 @@ function conferir(adm, raw, grupo, vistos){
   else if(!vazia && /PONTUAL|NISIS/.test(descU) && (BENEF_FORNECEDOR[L.docDest.slice(0, 8)] || (L.docDest.length!==14 && L.docDest.length!==11 && BENEF_FORNECEDOR["67142988"].nomeRe.test(semAcento(L.nomeDest))))){
     if(L.docDest.length===14){ canal = "pontual"; ach.push({k:"conta", t:"Beneficiário "+BENEF_FORNECEDOR[L.docDest.slice(0, 8)].nome+" (CNPJ confere): conta do fornecedor "+BENEF_FORNECEDOR[L.docDest.slice(0, 8)].forn+", aprovada pela direção"}); }
     else marca("revisao", "conta", "Nome Nisis Joias (fornecedor Pontual) sem CNPJ legível no comprovante: confirmar pelo documento"); }
+  else if(!vazia && cp.externo && (benefPessoa(L, adm.descricao))){ var bp = benefPessoa(L, adm.descricao); canal = "pessoa"; ach.push({k:"conta", t:"Beneficiário "+bp.nome+" reconhecido (cadastro de beneficiários, direção 06/12/2026): "+bp.destino}); }
   else if(cp.externo){ if(vazia) marca("revisao", "conta", "Beneficiário "+(cp.externo==="pf" ? "é pessoa física" : "é outro CNPJ")+" e o Admin está sem conta");
     else if(ca && ca.length) marca("conta_divergente", "conta", "Admin aponta conta da empresa; comprovante vai para "+(cp.externo==="pf" ? "pessoa física" : "outro CNPJ"));
     else if(cp.externo==="cnpj" && nomeCom()) marca("revisao", "conta", "Beneficiário externo com o mesmo nome do Admin: a conta do fornecedor não foi identificada com segurança");

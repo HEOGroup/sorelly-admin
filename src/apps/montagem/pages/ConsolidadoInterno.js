@@ -9,6 +9,8 @@ import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { BK, N1, isoDia } from "@/apps/montagem/lib/format";
 import { use } from "@/apps/montagem/state/context";
 import { e, useState } from "@/shared/react";
+// DATA DO PAGAMENTO (Marcus, 06/12/2026): datas distintas dos pagamentos do lançamento (comprovante ou extrato); sem data conhecida = traço
+function datasPagTxt(lf){ var m = {}; ((lf && lf.linhas) || []).forEach(function(q){ (q.partes||[]).forEach(function(p){ if(/^[0-9]{4}-[0-9]{2}-[0-9]{2}/.test(p.dataPagamento||"")) m[p.dataPagamento.slice(0, 10)] = 1; }); }); var ds = Object.keys(m).sort(); if(!ds.length) return "—"; var br = function(d){ return d.slice(8, 10)+"/"+d.slice(5, 7)+"/"+d.slice(0, 4); }; if(ds.length===1) return br(ds[0]); var u = br(ds[ds.length-1]); return ds.slice(0, -1).map(function(d){ return d.slice(0, 4)===u.slice(6) ? br(d).slice(0, 5) : br(d); }).join(", ")+" e "+u; }
 
 var MESES = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
 var nomeMes = function(m){ var p = m.split("-"); return MESES[+p[1]-1]+"/"+p[0]; };
@@ -46,7 +48,7 @@ function AbaConsolidadoInterno(){
     var tp = x.tipo || "acerto", precisa = tp==="acerto" && (r.valorAcerto||0)>0.009;
     var fin = lf ? (lf.conferido ? "Conferido" : "Em conferência") : precisa ? "Sem lançamento" : "Não se aplica";
     return {id:x.id, data:x.data, hora:x.hora || "—", nome:x.nome, tipo:TIPO[tp]||tp, venda:r.vendaLiquida!=null ? r.vendaLiquida : null, pct:r.comissaoPct!=null ? r.comissaoPct : null, acerto:r.valorAcerto!=null ? r.valorAcerto : null, pago:f.pag, f_dinheiro:somaForma(r,"dinheiro"), f_pix:somaForma(r,"pix"), f_link:somaForma(r,"link"), f_credito:somaForma(r,"credito"), f_debito:somaForma(r,"debito"), f_acerto_loja:somaForma(r,"acerto_loja"),
-      fin:fin, _links:links, bipou:primeiro(x.bipou), atendeu:primeiro(x.atendeu), kit:x.kitNovo ? "Sim" : "Não",
+      dtPag:datasPagTxt(lf), fin:fin, _links:links, bipou:primeiro(x.bipou), atendeu:primeiro(x.atendeu), kit:x.kitNovo ? "Sim" : "Não",
       continua:x.continua ? (CONTINUA[x.continua]||x.continua)+(x.continua==="sim" && x.novaCond ? " · nova "+x.novaCond : "")+(x.continua==="outro_dia" && x.renovaDia ? " · "+x.renovaDia.split("-").reverse().join("/") : "") : "—",
       inicio:x.inicioTs ? hm(x.inicioTs) : (x.chegada || "—"), fim:x.fimTs ? hm(x.fimTs) : "—", dur:f.dur, _x:x}; });
   var faixa = e("div",{className:"flex flex-wrap items-center gap-x-3 gap-y-1 border-b-2 border-[var(--bloco-titulo)] bg-[var(--bloco-titulo)] px-2 py-1 text-white"},
@@ -56,6 +58,7 @@ function AbaConsolidadoInterno(){
     {k:"venda", t:"Venda", fmt:din, render:din}, {k:"pct", t:"Comissão %", fmt:function(v){ return v==null ? "—" : v+"%"; }, render:function(v){ return v==null ? "—" : v+"%"; }},
     {k:"acerto", t:"Valor do acerto", fmt:din, render:din}, {k:"pago", t:"Valor pago", fmt:din, render:din},
     ].concat(FORMAS.map(function(fm){ return {k:"f_"+fm[0], t:fm[1], fmt:din, render:din}; }), [
+    {k:"dtPag", t:"Data do pagamento"},
     {k:"fin", t:"Financeiro", render:function(v){ return selo(v, COR_FIN[v]); }},
     {k:"_links", t:"Comprovantes", fmt:function(v){ return v && v.length ? v.length+" anexado"+(v.length>1 ? "s" : "") : "—"; }, render:function(v){ return v && v.length ? e("span",{className:"flex flex-wrap items-center justify-center gap-x-2"}, v.map(function(k, i){ return e("a",{key:i, href:k.u, target:"_blank", rel:"noreferrer", title:k.c, onClick:function(ev){ ev.stopPropagation(); }, className:"underline"}, "Ver "+(i+1)); })) : "—"; }},
     {k:"bipou", t:"Quem bipou"}, {k:"atendeu", t:"Quem atendeu"}, {k:"kit", t:"Levou kit novo"},

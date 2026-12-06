@@ -4873,3 +4873,9 @@ Ordem do Marcus no chat. Tudo gravado só na 3110 (overlay `decisoes-3110.json`;
 - **Nomes das representantes:** `nomeRepPadrao` (`lib/nome-conta.js`): Nome Próprio; "Interno..." → Sorelly. Aplicado na origem de novos pedidos (`direcionar-pix.js`, `server/rep-pag.js`), nas colunas do Direcionar e nos registros existentes (`dp.repOrigem`, `lf.por`; original guardado em `repOrigemOriginal`/`porOriginal`, histórico no dp). 65 registros. Quatro lançamentos "Jessica" sem pedido (LFR_ACD11, 12, 13, 15) ficaram sem mudança: não dá para saber se é Castro ou Tobias sem o código.
 - **Confirmações do Marcus:** 17 no primeiro arquivo + 6 no segundo = 23, todas preservadas (`confPor` Marcus). A diferença 16 x 17 vinha do primeiro arquivo ter ganhado um lançamento (LFIRVRD6985) depois da primeira contagem. Nenhuma das 112 partes confirmadas antes desta rodada se perdeu.
 - **Publicação:** NÃO feita. O ambiente de edição tem 105 arquivos alterados de várias sessões e está 8 commits atrás da master; os arquivos compartilhados misturam trabalho de outras sessões. Cópia de segurança em ramo local de recuperação (sem push).
+
+
+## 06/12/2026 (Marcus) · Pagamentos 2.0: datas, acerto confirmado sozinho, comprovante em modal
+- Direcionar ganha coluna Data (do pagamento: comprovante ou extrato, nunca a de hoje) e datas distintas no resumo; Consolidado mostra a data.
+- Acerto com todas as linhas ok/isentas é Confirmado sozinho (etapa nasce do estado das partes).
+- Negociações: coluna Comprovante ao lado da conta; Ver abre modal sem sair da tela. Contas da Pontual padronizadas como Nisis Joias (Point = Prime Brutos).
