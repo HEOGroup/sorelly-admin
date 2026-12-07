@@ -19,7 +19,8 @@ function useCondicionaisKits(s, d){
       var l = porId[k.lid];
       // base antiga (3 vendas): kit sem valor só renova a base; kit com valor AUTOMÁTICO (não manual) passa para a regra de 4 acertos (ordem do Marcus de 02/12/2026, reducer KIT_COND_NUMS)
       var baseVelha = (k.status==="semvalor" || (k.defAuto===true && !k.manual && k.valor!=null)) && k.cond && k.cond.valorBuscaEm && k.cond.mediaRegra!==4;
-      return k.codRev && TIPOS[k.tipoKit] && ANTES_DA_MONTAGEM[k.status] && (!(k.cond && k.cond.condBuscaEm) || !(k.cond && k.cond.valorBuscaEm) || k.cond.condRegra!==4 || baseVelha) &&!feito.current[k.id] && l && !l.fechada && String(l.data) >= hoje;
+      var semValor = k.status==="semvalor" && k.valor==null;   // 07/12/2026: kit sem valor busca a média de novo (uma vez por sessão) até receber o valor automático
+      return k.codRev && TIPOS[k.tipoKit] && ANTES_DA_MONTAGEM[k.status] && (!(k.cond && k.cond.condBuscaEm) || !(k.cond && k.cond.valorBuscaEm) || k.cond.condRegra!==4 || baseVelha || semValor) &&!feito.current[k.id] && l && !l.fechada && String(l.data) >= hoje;
     });
     if(!alvo.length) return;
     alvo.forEach(function(k){ feito.current[k.id] = 1; });

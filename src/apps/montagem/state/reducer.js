@@ -985,7 +985,9 @@ function reducer(s, a){
       var tardeNums = [];
       var fazCond = (!cdC.condBuscaEm && kCn.status!=="precond") || (!!cdC.condBuscaEm && cdC.condRegra!==4 && a.conds!==undefined), fazRegra = false;
       var temMedia = a.media!==undefined && a.media!==null;
-      var fazValor = !cdC.valorBuscaEm && temMedia;
+      // 07/12/2026 (Marcus: "o valor do kit é automático"): kit ainda SEM valor recebe o valor sempre que a média chega, não só na primeira busca
+      // (antes, kit buscado pela regra antiga ficava em "Aguardando valor" para sempre: a busca nova só renovava a base).
+      var fazValor = temMedia && (!cdC.valorBuscaEm || (kCn.status==="semvalor" && (kCn.valor===null || kCn.valor===undefined)));
       var fazBase = !!cdC.valorBuscaEm && cdC.mediaRegra!==4 && temMedia && kCn.status==="semvalor";   // kit sem valor com a base antiga (3 vendas): renova só a base
       // 02/12/2026 (Marcus: "Atualizar os 27"): kit com valor AUTOMÁTICO da regra antiga (3 vendas), não manual e ainda não montado passa para a regra de 4 acertos.
       // Antes da ordem, o levantamento só de leitura deu 27 kits com valor diferente (20 sobem, 7 descem, saldo +R$ 25.000,00); os demais só renovam a base.
@@ -1005,10 +1007,11 @@ function reducer(s, a){
           kitC.vendas = calcC.valores; condC.mediaAuto = Math.round(calcC.media*100)/100;
           // histórico incompleto com menos de 4 acertos: a média pode estar errada; fica para a supervisão
           if(fazValor && !calcC.histIncompleto && (kCn.tipoKit==="acerto_kit" || kCn.tipoKit==="acerto_kit_exp") && (kCn.valor===null || kCn.valor===undefined) && (s.cfg||{}).valorAutomatico!==false){
-            if(!(calcC.media > s.cfg.limiteAnaliseVendas)){
-              kitC.valor = calcC.sugerido; kitC.manual = false; kitC.defPor = SUPERVISORA.id; kitC.defEm = agora; kitC.defAuto = true;
-              if(kitC.status==="semvalor") kitC.status = "pendente";
-            }
+            // 07/12/2026 (Marcus): média acima do limite de análise (cfg.limiteAnaliseVendas) também recebe o valor da tabela; a análise de vendas vira AVISO
+            // para a supervisão (cond.analise), sem travar a montagem. A supervisão continua podendo mudar o valor nas Listagens.
+            kitC.valor = calcC.sugerido; kitC.manual = false; kitC.defPor = SUPERVISORA.id; kitC.defEm = agora; kitC.defAuto = true;
+            if(calcC.media > s.cfg.limiteAnaliseVendas) condC.analise = {media:Math.round(calcC.media*100)/100, limite:s.cfg.limiteAnaliseVendas, em:agora};
+            if(kitC.status==="semvalor") kitC.status = "pendente";
           }
           if(fazRecalc && !calcC.histIncompleto && !(calcC.media > s.cfg.limiteAnaliseVendas) && calcC.sugerido>0 && calcC.sugerido!==kCn.valor){
             condC.valorAntes = kCn.valor; condC.recalc4Em = agora;

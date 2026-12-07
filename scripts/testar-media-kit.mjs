@@ -73,7 +73,8 @@ s2 = reducer(est2, { type: "KIT_COND_NUMS", kitId: "K1", conds: [], media: entra
 t("valor manual já definido não muda", s2.kits[0].valor === 9000 && s2.kits[0].manual === true, s2.kits[0]);
 const est3 = JSON.parse(JSON.stringify(est)); est3.kits[0].cond.valorBuscaEm = "antes"; est3.kits[0].vendas = [1534, 2076, 1152];
 s2 = reducer(est3, { type: "KIT_COND_NUMS", kitId: "K1", conds: [], media: entrada });
-t("kit sem valor com base antiga: renova só a base (Usar sugerido = ficha), não grava valor", s2.kits[0].valor === null && s2.kits[0].status === "semvalor" && JSON.stringify(s2.kits[0].vendas) === JSON.stringify(cF.valores), s2.kits[0]);
+// 07/12/2026 (Marcus: "o valor do kit é automático"): antes ficava sem valor para sempre ("Aguardando valor do kit"); agora recebe o valor da ficha e vai para a fila
+t("kit sem valor com base antiga: recebe o valor da ficha e sai de semvalor", s2.kits[0].valor === cF.sugerido && s2.kits[0].status === "pendente" && s2.kits[0].defAuto === true && JSON.stringify(s2.kits[0].vendas) === JSON.stringify(cF.valores), s2.kits[0]);
 const est4 = JSON.parse(JSON.stringify(est));
 s2 = reducer(est4, { type: "KIT_COND_NUMS", kitId: "K1", conds: [], media: Object.assign({}, entrada, { acertos: entrada.acertos.slice(0, 2), info: { histCompleto: false } }) });
 t("histórico incompleto: valor fica para a supervisão", s2.kits[0].valor === null && s2.kits[0].cond.histIncompleto === true, s2.kits[0]);

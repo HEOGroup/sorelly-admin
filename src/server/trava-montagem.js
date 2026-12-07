@@ -14,13 +14,16 @@
 //      (defEm) igual ou mais antiga é de tela atrasada: o valor guardado fica (res.valorMantido). No início, valorM passa a ser o valor guardado.
 //   7. KIT EMITIDO NA DEVMASTER (07/12/2026, regra da direção): kit com a marca `emitidoDm` (src/server/kits-emitidos.js) está feito. Não prende a montadora (regra 2),
 //      não volta a "montando" e a marca não some por gravação de tela que ainda não a tinha.
+//   8. SOMENTE LEITURA PARA AS OUTRAS (07/12/2026, Marcus: "um kit pode ter somente uma montadora responsável pela edição em cada momento"): kit guardado como
+//      "montando" com a montadora X só muda por gravação da própria X, da supervisão da montagem ou da Diretoria. Qualquer outra pessoa (outra montadora que abriu
+//      em "Ver", tela antiga com cópia velha, chamada direta à API) recebe o kit de volta como está guardado: não soma, não tira, não conclui, não registra falta e não devolve.
 // O que for recusado volta como estava guardado (o kit inteiro) e o chamador recebe quantos foram devolvidos. Nunca lança erro: o resto da gravação segue.
 const lista = (v) => (Array.isArray(v) ? v : []);
 const INICIAVEL = ["pendente", "ajuste"];
 const CONCLUIDO = ["montado", "supervisao", "bipando", "bipado", "retirado", "acertado"];
 
 /** Ajusta `novo.kits` em relação a `guardado.kits`. Devolve {devolvidos, motivos}. */
-export function protegerMontagem(guardado, novo, { diretoria = false } = {}) {
+export function protegerMontagem(guardado, novo, { diretoria = false, supervisao = false, editor = null } = {}) {
   const res = { devolvidos: 0, valorMantido: 0, motivos: [] };
   if (!novo || !Array.isArray(novo.kits)) return res;
   const antes = new Map(lista(guardado && guardado.kits).map((k) => [String(k && k.id), k]));
@@ -39,6 +42,9 @@ export function protegerMontagem(guardado, novo, { diretoria = false } = {}) {
   novo.kits = novo.kits.map((kNovo) => {
     const k0 = kNovo && antes.get(String(kNovo.id));
     if (!k0 || k0 === kNovo) return kNovo;
+    // 8: kit de outra montadora em montagem: só leitura para quem não é a dona (nem supervisão, nem Diretoria)
+    if (k0.status === "montando" && k0.montId != null && editor != null && !diretoria && !supervisao && String(editor) !== String(k0.montId)
+      && JSON.stringify(kNovo) !== JSON.stringify(k0)) return volta(k0, "kit em montagem com outra montadora: somente leitura");
     let k1 = valorOficial(k0, kNovo);
     // início: a ordem de separação passa a valer para o valor autorizado guardado (valorM), mesmo que a tela tenha calculado com outro
     if (k1.status === "montando" && k0.status !== "montando" && Number(k1.valor) > 0 && Number(k1.valorM) !== Number(k1.valor)) k1 = { ...k1, valorM: k1.valor };

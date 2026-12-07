@@ -8,7 +8,7 @@
 //    não é uma das que voltam e foi emitida no ciclo atual (no máximo DIAS_CICLO antes do atendimento; emissão antecipada de dias ou semanas conta);
 // 3. uma nova = FEITO; duas ou mais = DIVERGÊNCIA (não se escolhe); nenhuma = PENDENTE (ou EM MONTAGEM, se alguém está montando).
 // Funções PURAS: só leem, não gravam e não chamam nada. O servidor (src/server/kits-emitidos.js) lê a DevMaster e grava a marca `emitidoDm` no kit.
-import { maisDias, naJanelaMontadora, naOperacao } from "./listagem-regras";
+import { maisDias, naOperacao } from "./listagem-regras";
 
 export var VALOR_MINIMO_EMISSAO = 5000;   // "valor superior a R$ 5.000": R$ 5.000,00 exatos não contam
 export var DIAS_CICLO = 20;            // a anterior (ciclo passado) foi emitida cerca de 30 dias antes do atendimento
@@ -62,8 +62,8 @@ export function condicionalNova(kit, dataListagem, conds){
 
 // kits que o servidor confere: listagem aberta, de DIAS_PARA_TRAS atrás até hoje + 3, kit ainda a fazer, com código da revendedora e ainda sem a marca
 export function kitsParaConferir(conteudo, hoje){
-  var ls = {}, ini = maisDias(hoje, -DIAS_PARA_TRAS), fim = maisDias(hoje, 3);
-  ((conteudo && conteudo.listagens) || []).forEach(function(l){ var d = dia(l && l.data); if(l && !l.fechada && d >= ini && d <= fim) ls[l.id] = d; });
+  var ls = {}, ini = maisDias(hoje, -DIAS_PARA_TRAS);   // 07/12/2026: sem limite para a frente (a emissão pode ser antecipada e a fila mostra datas futuras)
+  ((conteudo && conteudo.listagens) || []).forEach(function(l){ var d = dia(l && l.data); if(l && !l.fechada && d >= ini) ls[l.id] = d; });
   return ((conteudo && conteudo.kits) || []).filter(function(k){
     return k && ls[k.lid] && STATUS_A_FAZER.indexOf(k.status) >= 0 && s(k.codRev) && !k.emitidoDm;
   }).map(function(k){ return {kit:k, data:ls[k.lid]}; });
@@ -80,6 +80,23 @@ export function acharEmitidos(lista, conds, ambiguos){
     else if(ambiguos) v.forEach(function(x){ ambiguos.push({kitId:x.id, numero:n}); });
   });
   return achados;
+}
+
+// SITUAÇÃO OFICIAL (07/12/2026, Marcus: "a Pamela e a Deysiane devem consultar a mesma situação oficial"): {kitId: {s, n, e, c}} para todo kit a fazer
+// das listagens abertas de DIAS_PARA_TRAS atrás em diante (sem limite para a frente). s = FEITO | PENDENTE | EM_MONTAGEM | DIVERGENCIA; n/e = número e emissão da condicional nova;
+// c = a condicional inteira (só o servidor usa, para gravar a marca). Kit já marcado = FEITO pela marca. Condicional nova repetida em dois kits = DIVERGENCIA no que não tem marca.
+export function situacoesDaFila(conteudo, hoje, conds){
+  var ls = {}, ini = maisDias(hoje, -DIAS_PARA_TRAS), out = {}, uso = {};
+  ((conteudo && conteudo.listagens) || []).forEach(function(l){ var d = dia(l && l.data); if(l && !l.fechada && d >= ini) ls[l.id] = d; });
+  ((conteudo && conteudo.kits) || []).forEach(function(k){
+    if(!k || !ls[k.lid] || STATUS_A_FAZER.indexOf(k.status) < 0) return;
+    if(k.emitidoDm){ out[k.id] = {s:"FEITO", n:k.emitidoDm.numero, e:k.emitidoDm.emissao || ""}; (uso[k.emitidoDm.numero] = uso[k.emitidoDm.numero] || []).push(k.id); return; }
+    var r = analisarKit(k, ls[k.lid], conds);
+    out[k.id] = {s:r.situacao, n:r.nova ? r.nova.numero : null, e:r.nova ? r.nova.emissao : "", c:r.nova || null};
+    if(r.nova) (uso[r.nova.numero] = uso[r.nova.numero] || []).push(k.id);
+  });
+  Object.keys(uso).forEach(function(n){ if(uso[n].length > 1) uso[n].forEach(function(id){ if(out[id].c) out[id] = {s:"DIVERGENCIA", n:n, e:out[id].e, c:null}; }); });
+  return out;
 }
 
 // AUDITORIA (só leitura): todos os kits das listagens de `de` até `ate` (qualquer situação no Admin), com a situação real pela DevMaster.
@@ -111,13 +128,77 @@ export function marcarEmitidos(kits, achados, agora){
 }
 
 // feito na DevMaster: marca gravada no kit, ou achado agora pelo servidor (mapa da última conferência)
-export function kitFeito(k, mapa){ return !!(k && (k.emitidoDm || (mapa && mapa[k.id]))); }
+// mapa = situação oficial do servidor ({kitId:{s, n, e}}) ou, no formato antigo, {kitId:condicional}
+export function situacaoDm(k, mapa){
+  if(!k) return "";
+  if(k.emitidoDm) return "FEITO";
+  var x = mapa && mapa[k.id];
+  return x ? (x.s || (x.numero ? "FEITO" : "")) : "";
+}
+export function kitFeito(k, mapa){ return situacaoDm(k, mapa)==="FEITO"; }
 
-// FILA DA TELA DA MONTADORA (07/12/2026): Listagens abertas = SÓ hoje até hoje + 3 (data do Brasil), sem exceção para listagem antiga.
-// Kit feito na DevMaster sai da fila e não prende a montadora. Kit antigo realmente em andamento continua só em "Meu kit em andamento" (quem tem é a dona).
+// POR QUE O KIT AINDA NÃO TEM VALOR (07/12/2026, Marcus: "só quando faltar realmente um dado obrigatório"): o valor é automático (reducer KIT_COND_NUMS);
+// aqui só se explica o dado que falta, sem inventar valor.
+export function motivoSemValor(k){
+  var c = (k && k.cond) || {};
+  if(k && k.tipoKit && String(k.tipoKit).indexOf("kit_novo")===0) return "Valor com o setor Kit novo";
+  if(!(k && k.codRev)) return "Sem código da revendedora · supervisão define o valor";
+  if(c.histIncompleto) return "Histórico incompleto · supervisão define o valor";
+  if(c.mediaRegra===4 && !c.mediaN) return "Sem acertos anteriores · supervisão define o valor";
+  return "Calculando o valor do kit";
+}
+
+// o que ainda pede ação da montagem (inclui a conferência da supervisão)
+export var PENDENTE_MONTAGEM = STATUS_A_FAZER.concat(["supervisao"]);
+
+// FILA OPERACIONAL DA MONTADORA (07/12/2026, 3ª decisão do Marcus: "a Pamela deve receber somente a fila operacional efetiva"; substitui "toda pendência antiga").
+// Só TAREFA REAL de montagem, da listagem VIGENTE de cada revendedora (código do cadastro, kit.codRev), de hoje em diante:
+//   - tarefa = kit liberado para montar (pendente), de volta para ajuste, em montagem, ou à espera só do valor (semvalor, com o motivo na linha).
+//     "Aguardando condicionais" (precond, condicional) é pendência do acerto, não da montagem: não entra. Conferência da supervisão e bipagem também não.
+//   - kit feito na DevMaster (marca ou situação oficial FEITO) nunca entra;
+//   - CICLO: kit de listagem anterior da MESMA revendedora, a menos de DIAS_CICLO dias da listagem mais nova dela, foi substituído (o mesmo ciclo nunca vira duas tarefas);
+//   - listagem PASSADA não entra na fila principal (o histórico e as pendências administrativas ficam nas Listagens do Admin). Montagem antiga de verdade em andamento
+//     (status montando, não emitida) fica acessível em `excecoes`, à parte, para não perder montagem legítima.
+var TAREFA_MONTAGEM = {pendente:1, ajuste:1, montando:1, semvalor:1};
+var SEM_KIT_NOVO = {condicional:1, saiu:1};   // o mesmo SEM_KIT de domain/status.js (acerto sem kit novo); copiado aqui porque o servidor também lê este arquivo
 export function filaDaMontadora(s0, hoje, mapa){
-  var listagens = (s0.listagens || []).filter(function(l){ return !l.fechada && naOperacao(l) && naJanelaMontadora(l, hoje); });
-  var naJanela = {}; listagens.forEach(function(l){ naJanela[l.id] = true; });
-  var kits = (s0.kits || []).filter(function(k){ return !kitFeito(k, mapa); });
-  return {listagens:listagens, kits:kits, naJanela:naJanela};
+  var ini = maisDias(hoje, -DIAS_PARA_TRAS);
+  var ls = {}; (s0.listagens || []).forEach(function(l){ var d = dia(l.data); if(l && !l.fechada && naOperacao(l) && (!d || d >= ini)) ls[l.id] = l; });
+  var dataDe = function(k){ var l = k && ls[k.lid]; return l ? dia(l.data) : ""; };
+  // listagem mais nova de cada revendedora (pelo código do cadastro), entre as listagens abertas
+  var maisNova = {}; (s0.kits || []).forEach(function(k){ var c = s(k && k.codRev), d = dataDe(k); if(c && d && (!maisNova[c] || d > maisNova[c])) maisNova[c] = d; });
+  var substituido = function(k){ var c = s(k.codRev), d = dataDe(k), m = c && maisNova[c]; return !!(m && d && m > d && maisDias(d, DIAS_CICLO) > m); };
+  var kits = [], excecoes = [];
+  (s0.kits || []).forEach(function(k){
+    if(!k || !ls[k.lid] || !TAREFA_MONTAGEM[k.status] || SEM_KIT_NOVO[k.tipoKit] || situacaoDm(k, mapa)==="FEITO") return;
+    var d = dataDe(k);
+    if(d && d < hoje){ if(k.status==="montando") excecoes.push(k); return; }
+    if(substituido(k) && k.status!=="montando") return;
+    kits.push(k);
+  });
+  var naJanela = {}; kits.forEach(function(k){ naJanela[k.lid] = true; });
+  var listagens = Object.keys(naJanela).map(function(id){ return ls[id]; });
+  return {listagens:listagens, kits:kits, naJanela:naJanela, excecoes:excecoes};
+}
+
+// LISTAGENS DO ADMIN (07/12/2026, Marcus: "separação, bipagem e emissão DevMaster são distintas"; "uma condicional não significa bipado").
+// etapaMontagem: a etapa da MONTAGEM (separação das peças) e a situação na DEVMASTER, cada uma no seu campo, a partir da MESMA situação oficial da tela da montadora (mapa).
+//   montagem: Pendente | Montando | Separado (montado, conferência da supervisão e tudo depois: bipagem, retirada)
+//   dm: Feito · cond. N | Conferir (identificação ambígua) | Não emitido (conferido e ainda sem a condicional nova) | Não verificado (DevMaster fora do ar) | "" (fora da conferência)
+//   grupo (para os contadores, um por kit): feitos > conferir > montando > separados > pendentes
+var SEPARADO = {supervisao:1, montado:1, bipando:1, bipado:1, retirado:1, acertado:1};
+export var GRUPOS_MONTAGEM = [["pendentes", "Pendentes"], ["montando", "Montando"], ["separados", "Separados"], ["feitos", "Feitos"], ["conferir", "Conferir"]];
+export function etapaMontagem(k, mapa, fora){
+  var st = situacaoDm(k, mapa), x = mapa && k ? mapa[k.id] : null, n = k && k.emitidoDm ? k.emitidoDm.numero : x && x.n;
+  var montagem = !k ? "" : k.status==="montando" ? "Montando" : SEPARADO[k.status] ? "Separado" : "Pendente";
+  var dm = st==="FEITO" ? "Feito"+(n ? " · cond. "+n : "") : st==="DIVERGENCIA" ? "Conferir"
+    : st==="PENDENTE" || st==="EM_MONTAGEM" ? "Não emitido" : fora && k && STATUS_A_FAZER.indexOf(k.status) >= 0 ? "Não verificado" : "";
+  var grupo = st==="FEITO" ? "feitos" : st==="DIVERGENCIA" ? "conferir" : montagem==="Montando" ? "montando" : montagem==="Separado" ? "separados" : "pendentes";
+  return {montagem:montagem, dm:dm, grupo:grupo, sit:st};
+}
+// contadores das Listagens: contam os MESMOS kits que a lista mostra (cada kit em um grupo só; a soma = total de kits)
+export function contarMontagem(kits, mapa, fora){
+  var c = {pendentes:0, montando:0, separados:0, feitos:0, conferir:0};
+  (kits || []).forEach(function(k){ c[etapaMontagem(k, mapa, fora).grupo]++; });
+  return c;
 }

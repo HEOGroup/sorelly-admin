@@ -173,7 +173,7 @@ function OrdemSeparacao(p){
     e("p",{className:"relative z-10 mt-0.5 text-[14px] leading-snug text-[#E8CF7A]"}, p.linha),
     p.valorKit>0 && e("div",{className:"relative z-10 mt-0.5 flex items-baseline justify-between gap-3"}, e("span",{className:"text-[14px] font-semibold text-white/85"}, "Valor do kit"), e("b",{className:"whitespace-nowrap text-[23px] leading-tight tabular-nums", style:{color:OURO}}, brl(p.valorKit))),   // padrao-ok: valor do kit em 23 px, pedido do Marcus no refinamento do topo (04/12/2026)
     o && e("div",{className:"relative z-10 mt-1.5 flex items-stretch divide-x divide-white/20 rounded-lg bg-white/[0.07] py-1"}, ind("Previstas", faixaTxt(prevMin, prevMax)), ind("Separadas", separadas)),
-    o && e("div",{className:"relative z-10 mt-1.5"}, p.iniciado ? e("p",{className:"flex items-center justify-center gap-1.5 whitespace-nowrap text-[13px] font-semibold tabular-nums text-[#4ADE80] min-[360px]:text-[14px]"}, e("i",{className:"block size-2 rounded-full", style:{background:"#4ADE80"}}), (p.pausadoEm ? "Montagem pausada" : "Montagem em andamento")+(duracaoTxt || p.tempo ? " · "+(duracaoTxt || p.tempo) : ""))
+    o && e("div",{className:"relative z-10 mt-1.5"}, p.leitura ? e("p",{className:"text-center text-[14px] font-semibold leading-snug text-amber-200"}, p.leitura) : p.iniciado ? e("p",{className:"flex items-center justify-center gap-1.5 whitespace-nowrap text-[13px] font-semibold tabular-nums text-[#4ADE80] min-[360px]:text-[14px]"}, e("i",{className:"block size-2 rounded-full", style:{background:"#4ADE80"}}), (p.pausadoEm ? "Montagem pausada" : "Montagem em andamento")+(duracaoTxt || p.tempo ? " · "+(duracaoTxt || p.tempo) : ""))
       : e("button",{type:"button", onClick:p.iniciar, disabled:!!p.conferindo || !liberada, className:BT_PRINCIPAL.replace("h-12", "h-11")}, p.conferindo ? "Conferindo…" : "Iniciar montagem")),
     p.erro && e("p",{role:"alert", className:"relative z-10 mt-2 text-[15px] font-semibold leading-snug text-[#FCA5A5]"}, p.erro));
 
@@ -196,7 +196,7 @@ function OrdemSeparacao(p){
       if(qtd<t.min){ if(qtd>0 && p.podeFalta){ p.registrarFalta(t.id, t.min-qtd, qtd); return; } sf[1]({id:t.id, n:t.min-qtd, qtd:qtd}); return; }
       if(x && p.podeFalta) p.registrarFalta(t.id, 0);   // a falta antiga deixou de existir com a faixa nova: sai o registro e entra a quantidade
       ssv[1](function(a0){ var q = Object.assign({}, a0); q[t.id] = "salvando"; return q; }); p.separa(chave, qtd, faixa); };
-    var prefs0 = (p.prefsDe ? p.prefsDe(t.id) : null) || [], prio = t.prioridades || [], acao = null, extra = null, bloqueado = !p.iniciado || saving;
+    var prefs0 = (p.prefsDe ? p.prefsDe(t.id) : null) || [], prio = t.prioridades || [], acao = null, extra = null, bloqueado = !p.iniciado || saving || !!p.leitura;   // somente leitura (07/12/2026): nenhum controle grava
     var ehAneis = t.id==="aneis", dist = t.dist || null, prefs = prefs0.filter(function(b){ return !prefVazia(b, ehAneis && !!dist && !!dist.metais); });
     var linhasOk = t.linhas.reduce(function(a, l){ return a+l.min; }, 0)===t.min && t.linhas.reduce(function(a, l){ return a+l.max; }, 0)===t.max;   // distribuição só aparece quando as partes fecham com o total
     var mostraLinhas = !ehAneis && linhasOk && (t.linhas.length>1 || (t.linhas[0] && t.linhas[0].rotulo!==t.nome));
@@ -221,7 +221,7 @@ function OrdemSeparacao(p){
       extra = reabre===t.id ? e("div",{className:"flex w-full flex-col gap-1.5 rounded-lg bg-[#FBF7EC] px-2.5 py-2 ring-1 ring-[#DCC99A]"}, e("p",{className:"text-[15px] leading-snug", style:{color:TEXTO}}, "Reabrir apaga a quantidade confirmada desta categoria."),
           e("div",{className:"flex items-center justify-end gap-1.5"}, e("button",{type:"button", onClick:function(){ srb[1](null); }, className:BT+"bg-white text-[#5B4410] ring-1 ring-[#BFA064]"}, "Cancelar"),
             e("button",{type:"button", onClick:function(){ srb[1](null); if(typeof feitaV==="number") muda(feitaV); p.separa(chave, null, faixa); abrir(t.id, true); }, className:BT+"bg-[#0B0B0D] text-white"}, "Reabrir")))   // reabrir devolve a contagem que já estava gravada (não volta a zero)
-        : e("button",{type:"button", onClick:function(){ srb[1](t.id); }, className:LINK, style:{color:MARROM}}, "Reabrir para corrigir"); }
+        : p.leitura ? null : e("button",{type:"button", onClick:function(){ srb[1](t.id); }, className:LINK, style:{color:MARROM}}, "Reabrir para corrigir"); }
     else { acao = e("div",{className:"flex flex-col gap-1.5"},
         rever && e("p",{role:"alert", className:"text-[14px] font-semibold leading-snug", style:{color:"#92400E"}}, "Faixa atualizada: "+faixaTxt(t.min, t.max)+". Você tinha "+sit[t.id].qtd+". Confira e conclua de novo."),
         // duas colunas na mesma linha (04/12/2026, Marcus): à esquerda o botão dourado Concluir separação; à direita "Peças colocadas" em cima e [ − ] 0 [ + ] embaixo
@@ -264,7 +264,7 @@ function OrdemSeparacao(p){
 
   // ---------- 3. rodapé só depois de iniciar: progresso e conclusão geral ----------
   // sem rodapé fixo e sem progresso repetido: o progresso mora só no topo; a conclusão da montagem fica no fim da lista, no fluxo da página (nunca cobre botão)
-  var fim = p.iniciado && o && e("button",{type:"button", onClick:p.concluir, disabled:!livre && !completo, className:BT_PRINCIPAL}, comFaltas ? "Concluir separação com falta" : "Concluir montagem");
+  var fim = !p.leitura && p.iniciado && o && e("button",{type:"button", onClick:p.concluir, disabled:!livre && !completo, className:BT_PRINCIPAL}, comFaltas ? "Concluir separação com falta" : "Concluir montagem");
 
   var avisos = (p.avisos || []).filter(function(a, i, l){ return a && l.indexOf(a)===i; });
   return e("div",{className:(p.cheia ? "-mb-2 -mt-2 px-2.5 " : "px-4 ")+"flex min-h-[calc(100dvh-5rem)] shrink-0 flex-col gap-2.5 overflow-x-hidden pb-8 pt-2 font-['Plus_Jakarta_Sans',Inter,sans-serif] [&>*]:shrink-0 [&_*]:!normal-case", style:{background:FUNDO}},   // shrink-0: dentro de um painel de altura fixa os cartões não podem encolher

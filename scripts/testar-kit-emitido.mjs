@@ -47,14 +47,31 @@ const conds = [
   cond("095634", "007261", "2026-10-29", 10035), cond("098525", "007261", "2026-12-01", 10001),
 ];
 
-// 1 a 3: filtro de datas
+// 1 a 3: FILA OPERACIONAL DA MONTADORA (07/12/2026, 3ª decisão do Marcus): só tarefa real de montagem da listagem vigente, de hoje em diante
 const s0 = { listagens, kits: [kaylane, vanessa, carla, hojeK, d3, d4] };
 const f0 = ke.filaDaMontadora(s0, HOJE, {});
 const datas = f0.listagens.map((l) => l.data);
-confere("1 listagem de 01/12 não aparece em 07/12", !datas.includes("2026-12-01"));
-confere("2 listagem de 02/12 não aparece em 07/12", !datas.includes("2026-12-02"));
-confere("3 aparecem hoje, D+1, D+2 e D+3 e não D+4", ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10"].every((d) => datas.includes(d)) && !datas.includes("2026-12-11"), datas.join(","));
-confere("3b listagem sem data continua à vista", ke.filaDaMontadora({ listagens: [{ id: "x" }], kits: [] }, HOJE, {}).listagens.length === 1);
+confere("1 listagem passada não volta para a fila principal (01/12 e 02/12)", !datas.includes("2026-12-01") && !datas.includes("2026-12-02"), datas.join(","));
+confere("1b kit antigo realmente em montagem (Vanessa) fica à parte, em exceções", f0.excecoes.some((k) => k.id === "van") && !f0.kits.some((k) => k.id === "van"));
+confere("2 aguardando condicionais antiga (Carla) não aparece nem em exceções", !f0.kits.some((k) => k.id === "car") && !f0.excecoes.some((k) => k.id === "car"));
+confere("2b pendência antiga confirmada PENDENTE pela DevMaster continua fora (fica com a supervisão)", !ke.filaDaMontadora(s0, HOJE, { car: { s: "PENDENTE" } }).kits.some((k) => k.id === "car"));
+confere("3 aparecem hoje e o futuro (D+3 e D+4)", ["2026-12-07", "2026-12-10", "2026-12-11"].every((d) => datas.includes(d)), datas.join(","));
+confere("3b listagem sem data com kit liberado continua à vista", ke.filaDaMontadora({ listagens: [{ id: "x" }], kits: [kit("sx", "x", "1", "pendente")] }, HOJE, {}).listagens.length === 1);
+confere("3c listagem com tudo feito (bipado e emitido na DevMaster) não aparece",
+  ke.filaDaMontadora({ listagens, kits: [kit("bp", "l07", "1", "bipado"), kit("fe", "l08", "2", "pendente", { emitidoDm: { numero: "9" } })] }, HOJE, {}).listagens.length === 0);
+confere("3d kit FEITO pela situação oficial sai da fila", !ke.filaDaMontadora(s0, HOJE, { d4: { s: "FEITO", n: "5" } }).kits.some((k) => k.id === "d4"));
+// ciclo e vínculo pela revendedora (código do cadastro)
+const lc = listagens.concat([L("l30", "2026-12-30"), L("l05", "2026-12-05")]);
+const fc = ke.filaDaMontadora({ listagens: lc, kits: [kit("v1", "l08", "777", "pendente"), kit("v2", "l10", "777", "pendente"), kit("w1", "l07", "888", "pendente"), kit("w2", "l30", "888", "pendente")] }, HOJE, {});
+confere("C1 mesma revendedora em duas listagens do MESMO ciclo: só a vigente (10/12) vira tarefa", !fc.kits.some((k) => k.id === "v1") && fc.kits.some((k) => k.id === "v2"));
+confere("C2 mesma revendedora em ciclos diferentes (07/12 e 30/12): as duas são tarefas", fc.kits.some((k) => k.id === "w1") && fc.kits.some((k) => k.id === "w2"));
+const fs1 = ke.filaDaMontadora({ listagens: lc, kits: [kit("x1", "l05", "999", "pendente"), kit("x2", "l07", "999", "pendente")] }, HOJE, {});
+confere("C3 listagem antiga (05/12) substituída pela atual (07/12): uma tarefa só", fs1.kits.length === 1 && fs1.kits[0].id === "x2" && fs1.excecoes.length === 0);
+confere("C4 aguardando condicionais de hoje não é tarefa de montagem", !ke.filaDaMontadora({ listagens, kits: [kit("p1", "l07", "1", "precond"), kit("p2", "l07", "2", "condicional")] }, HOJE, {}).kits.length);
+confere("C5 acerto sem kit novo (Acerto + saiu) não é tarefa", !ke.filaDaMontadora({ listagens, kits: [kit("s1", "l07", "1", "pendente", { tipoKit: "saiu" })] }, HOJE, {}).kits.length);
+const fe = ke.filaDaMontadora({ listagens, kits: [Object.assign({}, vanessa, { emitidoDm: { numero: "1" } })] }, HOJE, {});
+confere("C6 kit antigo já emitido na DevMaster: nem fila nem exceções", !fe.kits.length && !fe.excecoes.length);
+confere("C7 nova montagem realmente pendente (hoje, liberada) aparece", ke.filaDaMontadora({ listagens, kits: [hojeK] }, HOJE, {}).kits.some((k) => k.id === "hoj"));
 
 // 4, 5, 9: condicional nova x antiga x pequena
 const ck = ke.condicionalNova(kaylane, "2026-12-02", conds);
@@ -94,7 +111,7 @@ confere("10c conferir de novo não duplica nem muda a marca", m2.marcados === 0 
 const s1 = { listagens, kits: m1.kits.concat([hojeK]) };
 const f1 = ke.filaDaMontadora(s1, HOJE, {});
 confere("7 com a marca gravada e sem a conferência na memória, o kit não volta para a fila", !f1.kits.some((k) => k.id === "kay" || k.id === "car"));
-confere("7b Vanessa (sem condicional nova) continua em andamento para a dona", f1.kits.some((k) => k.id === "van" && k.status === "montando" && k.montId === 16));
+confere("7b Vanessa (sem condicional nova) continua em andamento, à parte (exceções)", f1.excecoes.some((k) => k.id === "van" && k.status === "montando" && k.montId === 16));
 
 // liberar a montadora: reducer e trava do servidor
 const ini = inicial();
@@ -139,6 +156,54 @@ const aud = ke.auditarKits({ listagens, kits: [kaylane, vanessa, carla, dup1, du
 const sit = Object.fromEntries(aud.map((x) => [x.kitId, x.situacao]));
 confere("12 auditoria: Kaylane e Carla FEITO, Vanessa EM_MONTAGEM, a mesma condicional em dois kits DIVERGÊNCIA",
   sit.kay === "FEITO" && sit.car === "FEITO" && sit.van === "EM_MONTAGEM" && sit.du1 === "DIVERGENCIA" && sit.du2 === "DIVERGENCIA", JSON.stringify(sit));
+
+// ALINHAMENTO FINAL (07/12/2026): valor automático, motivo do impedimento, situação oficial, etapas das Listagens, somente leitura
+// valor: média acima do limite de análise recebe o valor da tabela (análise vira aviso)
+const ini2 = inicial();
+const est = (acertos, extra) => Object.assign({}, ini2, { cfg: Object.assign({}, ini2.cfg, { limiteAnaliseVendas: 1000, valorAutomatico: true }), usuario: "x",
+  listagens: [{ id: "LV", data: "2099-12-02", rep: "T" }], kits: [Object.assign({ id: "KV", lid: "LV", rev: "T", codRev: "1", tipoKit: "acerto_kit", status: "semvalor", valor: null, vendas: [], cond: { condBuscaEm: "x", condRegra: 2 } }, extra || {})] });
+const ac3 = [{ d: "2026-10-30", v: 3400 }, { d: "2026-09-30", v: 3500 }, { d: "2026-08-31", v: 3600 }];
+const kv = reducer(est(), { type: "KIT_COND_NUMS", kitId: "KV", conds: [], media: { acertos: ac3, vendaApp: null, info: { histCompleto: true } } }).kits[0];
+confere("V1 média acima do limite de análise recebe o valor automático e vai para a fila", kv.valor > 0 && kv.status === "pendente" && kv.defAuto === true && kv.cond.analise && kv.cond.analise.limite === 1000, JSON.stringify(kv));
+const kv2 = reducer(est(null, { cond: { condBuscaEm: "x", condRegra: 4, valorBuscaEm: "antes", mediaRegra: 4 } }), { type: "KIT_COND_NUMS", kitId: "KV", conds: [], media: { acertos: ac3, vendaApp: null, info: { histCompleto: true } } }).kits[0];
+confere("V2 kit já buscado pela regra antiga e ainda sem valor recebe o valor (Yanka)", kv2.valor > 0 && kv2.status === "pendente", JSON.stringify(kv2));
+const kv3 = reducer(est(), { type: "KIT_COND_NUMS", kitId: "KV", conds: [], media: { acertos: [], vendaApp: null, info: { histCompleto: true } } }).kits[0];
+confere("V3 sem acertos anteriores: sem valor e o motivo é contextual", kv3.valor === null && ke.motivoSemValor(kv3) === "Sem acertos anteriores · supervisão define o valor", ke.motivoSemValor(kv3));
+const kv4 = reducer(est(null, { valor: 9000, status: "pendente", manual: true }), { type: "KIT_COND_NUMS", kitId: "KV", conds: [], media: { acertos: ac3, vendaApp: null, info: { histCompleto: true } } }).kits[0];
+confere("V4 valor mudado pela direção (manual) fica como está", kv4.valor === 9000 && kv4.manual === true);
+confere("V5 motivos: kit novo, sem código e histórico incompleto",
+  ke.motivoSemValor(kit("m1", "l07", "1", "semvalor", { tipoKit: "kit_novo" })) === "Valor com o setor Kit novo"
+  && /Sem código/.test(ke.motivoSemValor(kit("m2", "l07", "", "semvalor"))) && /Histórico incompleto/.test(ke.motivoSemValor(kit("m3", "l07", "1", "semvalor", { cond: { histIncompleto: true } }))));
+// situação oficial (a mesma para a montadora e para as Listagens)
+const so = ke.situacoesDaFila({ listagens, kits: [kaylane, vanessa, carla, Object.assign({}, hojeK, { emitidoDm: { numero: "777", emissao: "2026-12-05" } })] }, HOJE, conds);
+confere("S1 situação oficial: Kaylane e Carla FEITO, Vanessa EM_MONTAGEM, kit marcado FEITO pela marca",
+  so.kay.s === "FEITO" && so.car.s === "FEITO" && so.van.s === "EM_MONTAGEM" && so.hoj.s === "FEITO" && so.hoj.n === "777", JSON.stringify(so));
+const sd = ke.situacoesDaFila({ listagens, kits: [dup1, dup2] }, HOJE, [cond("888", "000333", "2026-12-05", 9000)]);
+confere("S2 a mesma condicional nova em dois kits = DIVERGÊNCIA nos dois", sd.du1.s === "DIVERGENCIA" && sd.du2.s === "DIVERGENCIA");
+// etapas das Listagens do Admin: montagem, DevMaster e contadores dos mesmos kits
+const mapa = { a: { s: "PENDENTE" }, b: { s: "EM_MONTAGEM" }, c: { s: "DIVERGENCIA", n: "9" }, d: { s: "FEITO", n: "098519" } };
+const kitsE = [kit("a", "l07", "1", "pendente"), kit("b", "l07", "2", "montando", { montId: 11 }), kit("c", "l07", "3", "pendente"), kit("d", "l07", "4", "pendente"),
+  kit("e", "l07", "5", "bipado", { emitidoDm: { numero: "098600" } }), kit("f", "l07", "6", "montado")];
+const ee = Object.fromEntries(kitsE.map((k) => [k.id, ke.etapaMontagem(k, mapa, false)]));
+confere("E1 montagem e DevMaster separadas: bipado com condicional = Separado + Feito · cond.; montado sem conferência = Separado sem DevMaster",
+  ee.e.montagem === "Separado" && ee.e.dm === "Feito · cond. 098600" && ee.f.montagem === "Separado" && ee.f.dm === "" && ee.d.montagem === "Pendente" && ee.d.dm === "Feito · cond. 098519", JSON.stringify(ee));
+confere("E2 Conferir, Não emitido e Montando", ee.c.dm === "Conferir" && ee.a.dm === "Não emitido" && ee.b.montagem === "Montando" && ee.b.dm === "Não emitido");
+const cc = ke.contarMontagem(kitsE, mapa, false);
+confere("E3 contadores = os mesmos kits da lista (soma = total)", cc.pendentes === 1 && cc.montando === 1 && cc.separados === 1 && cc.feitos === 2 && cc.conferir === 1
+  && Object.values(cc).reduce((x, y) => x + y, 0) === kitsE.length, JSON.stringify(cc));
+confere("E4 DevMaster fora do ar: kit a fazer = Não verificado, nunca Feito", ke.etapaMontagem(kit("g", "l07", "7", "pendente"), null, true).dm === "Não verificado");
+// somente leitura: a trava do servidor (regra 8)
+const dona = kit("rl", "l07", "8", "montando", { montId: 16, iniM: 3, sep: { brincos: 4 } });
+const nv1 = { kits: [Object.assign({}, dona, { sep: { brincos: 9 } })] }, tr1 = protegerMontagem({ kits: [dona] }, nv1, { editor: 11 });
+confere("R1 outra montadora não altera o kit em montagem (servidor devolve)", tr1.devolvidos === 1 && nv1.kits[0].sep.brincos === 4, tr1.motivos.join(";"));
+const nv2 = { kits: [Object.assign({}, dona, { sep: { brincos: 9 } })] }, tr2 = protegerMontagem({ kits: [dona] }, nv2, { editor: 16 });
+confere("R2 a dona do kit continua gravando", tr2.devolvidos === 0 && nv2.kits[0].sep.brincos === 9, tr2.motivos.join(";"));
+const nv3 = { kits: [Object.assign({}, dona, { sep: { brincos: 9 } })] }, tr3 = protegerMontagem({ kits: [dona] }, nv3, { editor: 3, supervisao: true });
+confere("R3 a supervisão continua podendo corrigir", tr3.devolvidos === 0 && nv3.kits[0].sep.brincos === 9);
+const nv4 = { kits: [Object.assign({}, dona, { status: "pendente", montId: null, iniM: null, sep: {} })] }, tr4 = protegerMontagem({ kits: [dona] }, nv4, { editor: 11 });
+confere("R4 outra montadora não devolve nem pega o kit da colega", tr4.devolvidos === 1 && nv4.kits[0].status === "montando" && nv4.kits[0].montId === 16);
+const nv5 = { kits: [dona] }, tr5 = protegerMontagem({ kits: [dona] }, nv5, { editor: 11 });
+confere("R5 cópia igual (tela só lendo) não é recusada", tr5.devolvidos === 0);
 
 console.log(falhas ? falhas + " de " + total + " conferências FALHARAM" : "OK: " + total + " conferências passaram");
 process.exitCode = falhas ? 1 : 0;

@@ -3,6 +3,15 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.436", data:"2026-12-07", titulo:"Montagem: fila operacional da montadora, valor do kit automático e situação da DevMaster nas Listagens", itens:[
+  "Valor do kit automático: média acima do limite de análise e kit buscado pela regra antiga recebem o valor da tabela; a análise de vendas vira aviso para a supervisão",
+  "Aviso só quando falta dado de verdade: sem acertos anteriores, histórico incompleto, sem código da revendedora ou valor com o setor Kit novo",
+  "Tela da montadora: só tarefa real de montagem da listagem vigente de cada revendedora, de hoje em diante; aguardando condicionais, listagem antiga e kit já emitido ficam nas Listagens do Admin",
+  "Montagem antiga ainda em andamento fica numa seção à parte; a mesma revendedora no mesmo ciclo vira uma tarefa só",
+  "Linha com o nome da revendedora e o valor do kit; o botão mostra a situação (Montar, Continuar, Em montagem + nome, dourado)",
+  "Kit de outra montadora abre em somente leitura; o servidor recusa gravação de quem não é a dona do kit",
+  "Listagens do Admin: colunas Montagem, DevMaster (Feito · cond., Conferir, Não emitido, Não verificado) e Responsável, e contadores por listagem; uma leitura só da DevMaster para as duas telas"
+ ], area:"Montagem", tipo:"melhoria"},
  {v:"0.21.435", data:"2026-12-07", titulo:"Montagem: kit emitido na DevMaster conferido por revendedora, não pela data da listagem", itens:[
   "Correção: a condicional nova que já entrou na lista de condicionais abertas da revendedora agora conta como kit feito (antes era tratada como a que volta)",
   "A condicional nova é a que vem depois da anterior na sequência da DevMaster; emissão antecipada de dias conta como feito",

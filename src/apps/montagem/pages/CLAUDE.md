@@ -32,7 +32,7 @@ Acesso é por setor (ver CLAUDE.md da raiz). Nomes de pessoas aqui são só quem
 - Para testes: metade dos kits sem valor, metade com valor.
 
 ## Análise de vendas
-- OBRIGATÓRIA quando a média da Calculadora passa de R$ 2.500. A supervisão sobe 3 prints da DevMaster ("Itens das Vendas") lidos por IA; quando a API da DevMaster sair, vira automático.
+- OBRIGATÓRIA quando a média da Calculadora passa de R$ 2.500. **(07/12/2026, Marcus: "o valor do kit é automático"): não trava mais o kit; o valor da tabela entra sozinho e a análise vira aviso para a supervisão (`cond.analise`). Ver `docs/DECISOES.md` de 07/12/2026.** A supervisão sobe 3 prints da DevMaster ("Itens das Vendas") lidos por IA; quando a API da DevMaster sair, vira automático.
 - Relatório: kit/período, nº de pedidos e peças, % ouro e prata, quantidades por tipo. Como misturar vendas reais com preferências da revendedora: em aberto (preferências vieram aleatórias, não confiar nelas).
 
 ## Peças por kit (faixa MÍNIMO e MÁXIMO, não valor fechado)

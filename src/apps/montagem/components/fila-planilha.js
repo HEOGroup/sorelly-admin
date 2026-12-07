@@ -23,6 +23,8 @@ import { FBloco, FPar, FichaJanela, F_CEL, F_LIN, Rodape, TAB_PAL, refAjuste } f
 import { condEstado, condLiberadaHoje, condNovas, condNums, condResumoPre } from "@/apps/montagem/domain/condicionais";
 import { modalidadeDe } from "@/apps/montagem/domain/consignado";
 import { nomeDe, papelDe } from "@/apps/montagem/domain/equipe";
+import { GRUPOS_MONTAGEM, contarMontagem, etapaMontagem } from "@/apps/montagem/domain/kit-emitido";
+import { useSituacaoDm } from "@/apps/montagem/lib/situacao-dm";
 import { ehEncomendas, filaMontagem, nomesEncomendas, semMontador, soEncomendas } from "@/apps/montagem/domain/regras";
 import { pkResumoRevendedora, pkSituacao } from "@/apps/montagem/domain/preferencias-kit";
 import { SEM_KIT, STATUS_LB, TIPO_KIT } from "@/apps/montagem/domain/status";
@@ -215,6 +217,8 @@ function FichaKit(p){
 
 function FilaPlanilha(p){
   var cx = use(), s = cx.state, d = cx.dispatch;
+  // 07/12/2026: a MESMA situação oficial da DevMaster da tela da montadora (lib/situacao-dm.js); a supervisão vê Montagem, Responsável e DevMaster separados
+  var dmSit = useSituacaoDm(false), etapaM = function(k){ return etapaMontagem(k, dmSit.sit, dmSit.fora); };
   usePrefsApp();   // 19/11/2026 (Marcus): a revendedora de cada kit já vem ligada às preferências dela (lidas do app, pelo nome); refaz a tabela quando a leitura chega
   // preferências da revendedora do kit: "Sem preferências", ou Pendente / Já montado com o resumo de ouro e prata
   var textoPref = function(k){
@@ -302,9 +306,10 @@ function FilaPlanilha(p){
   var ETAPA_DA_VEZ = {semvalor:"Condicionais", precond:"Condicionais", pendente:"Montagem", ajuste:"Montagem", montando:"Montagem", supervisao:"Montagem", montado:"Bipagem", bipando:"Bipagem", bipado:"Retirada"};
   var celEtapa = function(l, rot){
     var k = l.k, et = etapasDoKit(k).filter(function(y){ return y.rot===rot; })[0] || {};
-    if(et.feito) return e("span",{className:"font-semibold text-success", title:et.quando ? "Feito em "+et.quando : "Feito"}, "Feito");
+    if(et.feito) return rot==="Montagem" ? e("span",{className:"font-semibold text-success", title:"Peças separadas"+(et.quando ? " em "+et.quando : "")+(et.por ? " por "+et.por : "")}, "Separado")   // 07/12/2026: separado ≠ emitido na DevMaster (coluna DevMaster)
+      : e("span",{className:"font-semibold text-success", title:et.quando ? "Feito em "+et.quando : "Feito"}, "Feito");
     if(rot==="Montagem" && ETAPA_DA_VEZ[k.status]===rot){
-      var pend = e("span",{className:"font-semibold text-white"}, "Pendente");
+      var pend = k.status==="montando" ? e("span",{className:"whitespace-nowrap font-semibold text-primary"}, "Montando"+(k.montId!=null ? " · "+nomeDe(k.montId) : "")) : e("span",{className:"font-semibold text-white"}, "Pendente");
       // 04/12/2026 (Marcus): supervisão e diretoria veem ao lado o atalho "Ver como montadora" (abre o kit na tela de celular, sem valores)
       if(!(sup && p.abrirMontar && (k.status==="pendente" || k.status==="ajuste" || k.status==="montando"))) return pend;
       return e("div",{className:"flex items-center justify-center gap-1", onClick:parar}, pend, e(Bt,{mini:true, titulo:"Ver este kit como a montadora vê no celular", onClick:function(){ abrirKit(k, true); }, carregando:abrindo===k.id}, "Ver como montadora"));
@@ -337,7 +342,7 @@ function FilaPlanilha(p){
         cond:k.status==="precond" ? (rp.faltas ? rp.sit : rp.nums.length ? rp.feitas+" de "+rp.nums.length : "—") : ac.total ? (ac.faltas ? ac.faltas+" falta" : ac.feitas+" de "+ac.total) : "—",
         condn:rp.nums.length ? rp.nums.join(" ") : "—",
         bip:k.bipId ? nomeDe(k.bipId) : "—", tbip:k.status==="bipando" ? "bipando" : (k.fimB ? tempoFim(k.fimB-k.iniB, k.fimB) : "—"),
-        nova:condNovas(k).length ? condNovas(k).join(", ") : "—", acao:"", etapa:etapaDe({k:k, l:l}).txt,
+        nova:condNovas(k).length ? condNovas(k).join(", ") : "—", acao:"", dm:semKit ? "—" : etapaM(k).dm || "—", etapa:etapaDe({k:k, l:l}).txt,
         eL:"Feito", eC:etapaFeita(k, "Condicionais") ? "Feito" : "Pendente", eM:etapaFeita(k, "Montagem") ? "Feito" : "Pendente", eB:etapaFeita(k, "Bipagem") ? "Feito" : "Pendente", eP:etapaFeita(k, "Kit na prateleira") ? "Feito" : "Pendente", eR:etapaFeita(k, "Retirada") ? "Feito" : "Pendente"});
     });
   });
@@ -367,9 +372,11 @@ function FilaPlanilha(p){
     // Etapa feita = "Feito" (verde); a etapa da vez mostra o botão de antes (Conferir, Montar, Abrir, Bipar, Liberar); as demais = "Pendente".
     {k:"eC", t:"Condicionais", render:function(v, l){ return celEtapa(l, "Condicionais"); }},
     {k:"eM", t:"Montagem", render:function(v, l){ return celEtapa(l, "Montagem"); }},
+    // 07/12/2026 (Marcus): DevMaster = a emissão da condicional nova (kit feito), separada da montagem e da bipagem. Feito · cond. N / Conferir / Não emitido / Não verificado
+    {k:"dm", t:"DevMaster", cor:function(l){ return /^Feito/.test(l.dm) ? "text-success font-semibold" : l.dm==="Conferir" ? "text-warning font-semibold" : l.dm==="Não verificado" ? "text-white/60" : ""; }},
     {k:"eB", t:"Bipagem", render:function(v, l){ return celEtapa(l, "Bipagem"); }},   // 03/12/2026 (Marcus): bipagem pronta = coluna com o tom um pouco diferente; coluna Kit na prateleira saiu
     {k:"eR", t:"Retirada", render:function(v, l){ return celEtapa(l, "Retirada"); }},
-    {k:"mont", t:"Montadora", render:function(v, l){ return celMont(l.k); }},
+    {k:"mont", t:"Responsável", render:function(v, l){ return celMont(l.k); }},
     {k:"tmont", t:"Tempo", render:function(v, l){ var k = l.k; return k.status==="montando" ? (k.pausadoEm ? e("span",{className:"text-white"}, "pausado") : e(Relogio,{k:k, curto:true, className:"font-semibold text-primary"})) : e("span",{className:MONO}, v); }},
     {k:"bip", t:"Bipadora", render:function(v, l){ var k = l.k; return k.bipId ? e("span",{className:k.bipId===euBip ? "font-semibold text-primary" : ""}, nomeDe(k.bipId)) : vazio; }},
     {k:"tbip", t:"Bipagem", render:function(v, l){ var k = l.k; return k.status==="bipando" ? e(RelogioB,{desde:k.iniB, curto:true, className:"font-semibold text-primary"}) : e("span",{className:MONO}, v); }},
@@ -396,8 +403,10 @@ function FilaPlanilha(p){
     if(l.viagem) blocosTxt.push("Viagem para "+l.destino);
     var blocoCls = "flex min-w-0 items-center justify-center whitespace-nowrap border-r border-white/25 px-2 last:border-r-0";
     var txt = blocosTxt.map(function(x, i){ return e("div",{key:i, className:blocoCls}, e("span",{style:{fontSize:FONTE_GRUPO, fontWeight:700}}, x)); });
+    var cont = contarMontagem(ls.map(function(x){ return x.k; }).filter(function(k){ return !SEM_KIT[k.tipoKit]; }), dmSit.sit, dmSit.fora);
+    var contTxt = GRUPOS_MONTAGEM.map(function(g){ return g[1]+" "+cont[g[0]]; }).join(" | ");   // 07/12/2026 (Marcus): Pendentes | Montando | Separados | Feitos | Conferir
     var botoes = sup && semValor>0 ? e("div",{className:"flex items-center gap-1.5", onClick:parar}, e(Bt,{titulo:"Confirmar os valores sugeridos", onClick:function(){ d({type:"CONFIRMAR_SUGERIDOS", lid:l.id}); }}, "Confirmar valores")) : null;
-    return {span:cols.length, rotulo:e("div",{className:"flex min-h-7 items-stretch justify-between gap-4"}, e("div",{className:"grid items-stretch border-r border-white/25", style:{gridTemplateColumns:"var(--col1, 11rem) 6.5rem 4.5rem 4.5rem"+(l.viagem ? " 12rem" : "")}}, txt), botoes && e("div",{className:"flex items-center px-2"}, botoes)), resto:[]};   // blocos só no canto esquerdo, larguras fixas (iguais em todas as listagens)
+    return {span:cols.length, rotulo:e("div",{className:"flex min-h-7 items-stretch justify-between gap-4"}, e("div",{className:"grid items-stretch border-r border-white/25", style:{gridTemplateColumns:"var(--col1, 11rem) 6.5rem 4.5rem 4.5rem"+(l.viagem ? " 12rem" : "")}}, txt), e("div",{className:"flex items-center gap-2 px-2"}, e("span",{className:"whitespace-nowrap text-[13px] font-semibold", title:"Kits desta listagem: montagem e DevMaster"}, contTxt), botoes)), resto:[]};   // blocos só no canto esquerdo, larguras fixas (iguais em todas as listagens)
   };
 
   // 03/12/2026 (Marcus): na virada de um dia para o outro, uma linha "Listagens do dia" com o resumo: listagens, atendimentos (kits) e representantes daquele dia

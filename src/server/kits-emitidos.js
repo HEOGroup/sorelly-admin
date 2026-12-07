@@ -8,7 +8,7 @@
 import { consulta } from "@/server/db";
 import { todasAsPaginas } from "@/server/devmaster2";
 import { gravarModulo } from "@/server/estado-modulo";
-import { JANELA_EMISSAO_DIAS, acharEmitidos, auditarKits, kitsParaConferir, marcarEmitidos } from "../apps/montagem/domain/kit-emitido.js";
+import { JANELA_EMISSAO_DIAS, auditarKits, kitsParaConferir, marcarEmitidos, situacoesDaFila } from "../apps/montagem/domain/kit-emitido.js";
 import { hojeBrasil, maisDias } from "../apps/montagem/domain/listagem-regras.js";
 
 const TTL = 60 * 1000;
@@ -42,21 +42,30 @@ async function condicionaisDe(clientes, desde) {
   return tudo;
 }
 
-// {ok, hoje, lidoEm, conferidos, achados:{kitId:{numero, emissao, valor, pecas}}, marcados} | {ok:false, erro}
+// {ok, hoje, lidoEm, conferidos, situacoes:{kitId:{s, n, e}}, achados:{kitId:{numero, emissao, valor, pecas}}, marcados, ambiguos} | {ok:false, erro}
+// situacoes = a SITUAÇÃO OFICIAL (situacoesDaFila): a mesma para a tela da montadora e para as Listagens do Admin. Sem valor em dinheiro.
 export async function conferirKitsEmitidos({ forcar = false } = {}) {
   const hoje = hojeBrasil();
   const c = G.__kitsEmitidos;
   if (!forcar && c && c.hoje === hoje && Date.now() - c.lidoEm < TTL) return c;
   const conteudo = await lerLst();
   const lista = kitsParaConferir(conteudo, hoje);
-  if (!lista.length) return (G.__kitsEmitidos = { ok: true, hoje, lidoEm: Date.now(), conferidos: 0, achados: {}, marcados: 0 });
   const clientes = [...new Set(lista.map((x) => String(x.kit.codRev).trim()))];
   const desde = maisDias(lista.reduce((m, x) => (x.data < m ? x.data : m), hoje), -JANELA_EMISSAO_DIAS);
-  let conds;
-  try { conds = await condicionaisDe(clientes, desde); }
-  catch (e) { console.warn("[kits emitidos] DevMaster: " + (e && e.message)); return { ok: false, erro: "DevMaster fora do ar agora. Nada foi mudado." }; }
-  const ambiguos = [];
-  const achados = acharEmitidos(lista, conds, ambiguos);
+  let conds = [];
+  if (clientes.length) {
+    try { conds = await condicionaisDe(clientes, desde); }
+    catch (e) { console.warn("[kits emitidos] DevMaster: " + (e && e.message)); return { ok: false, erro: "DevMaster fora do ar agora. Nada foi mudado." }; }
+  }
+  const sit = situacoesDaFila(conteudo, hoje, conds);
+  const situacoes = {}, achados = {}, ambiguos = [];
+  const marcado = new Set(conteudo.kits.filter((k) => k && k.emitidoDm).map((k) => k.id));
+  Object.keys(sit).forEach((id) => {
+    const x = sit[id];
+    situacoes[id] = { s: x.s, n: x.n || null, e: x.e || "" };
+    if (x.s === "FEITO" && x.c && !marcado.has(id)) achados[id] = x.c;
+    if (x.s === "DIVERGENCIA" && x.n) ambiguos.push({ kitId: id, numero: x.n });
+  });
   if (ambiguos.length) console.warn("[kits emitidos] mesma condicional em mais de um kit, nada marcado: " + ambiguos.map((x) => x.numero + " (" + x.kitId + ")").join(", "));
   let marcados = 0;
   if (Object.keys(achados).length) {
@@ -69,5 +78,5 @@ export async function conferirKitsEmitidos({ forcar = false } = {}) {
       if (marcados) console.warn("[kits emitidos] " + marcados + " kit(s) marcado(s) como emitidos na DevMaster: " + Object.keys(achados).map((id) => achados[id].numero).join(", "));
     } catch (e) { console.warn("[kits emitidos] gravação: " + (e && e.message)); }
   }
-  return (G.__kitsEmitidos = { ok: true, hoje, lidoEm: Date.now(), conferidos: lista.length, achados, marcados, ambiguos });
+  return (G.__kitsEmitidos = { ok: true, hoje, lidoEm: Date.now(), conferidos: Object.keys(sit).length, situacoes, achados, marcados, ambiguos });
 }
