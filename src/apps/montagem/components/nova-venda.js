@@ -59,7 +59,9 @@ function NovaVendaAlerta(p){
     if(!recebe){ return; }
     var novos = [];
     // 02/12/2026 (Lucas): quem pediu trocou a forma de pagamento com o pedido na fila: o aviso toca de novo ("Forma alterada")
-    fila.forEach(function(x){ var chv = x.id+"@"+(x.formaMudouEm||0); if(vistosRef.current[chv]) return; vistosRef.current[chv] = true;
+    // 07/12/2026 (Marcus): pagamento COMPLEMENTAR (o acerto já tinha outro pedido antes) não é venda nova: não toca
+    var todos = (s.dp && s.dp.pix) || [], complementar = function(x){ var ac = x.internoId || x.kitId; return !!ac && todos.some(function(y){ return y && y.id!==x.id && y.status!=="cancelado" && (y.internoId || y.kitId)===ac && (y.recebidoEm||0)<(x.recebidoEm||0); }); };
+    fila.forEach(function(x){ var chv = x.id+"@"+(x.formaMudouEm||0); if(vistosRef.current[chv]) return; vistosRef.current[chv] = true; if(!x.formaMudouEm && complementar(x)) return;
       var quando = Math.max(x.recebidoEm||0, x.formaMudouEm||0);
       if(quando >= aberturaRef.current-TOLERANCIA_MS) novos.push({id:x.id, nome:x.origem==="rep" ? (x.revendedora || x.quem) : x.quem, valor:x.valor||0, origem:x.origem, mudou:!!x.formaMudouEm && x.formaMudouEm>(x.recebidoEm||0), valorMudou:x.mudouTipo==="valor"}); });
     if(novos.length) setPendentes(function(l){ return l.filter(function(y){ return !novos.some(function(n){ return n.id===y.id; }); }); });

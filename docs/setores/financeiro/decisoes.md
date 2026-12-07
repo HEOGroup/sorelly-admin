@@ -3,6 +3,11 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 07/12/2026 (direção) — Regras automáticas na chegada, 1ª etapa
+- Pix de acerto com link ou maquininha de UM CNPJ vai sozinho, no servidor, para a conta mais negativa desse CNPJ (representantes e Atendimento Interno). Complemento herda a conta anterior quando é uma só e elegível.
+- Brinde até R$ 10,00 isentado na chegada, sem clique. Dívida e pagamento comum ficam de fora.
+- Robô noturno e Contas Automáticas 2.0 seguem desligados. Detalhes no `docs/DECISOES.md` (07/12/2026, "Regras automáticas na chegada").
+
 ## 05/12/2026 (Marcus) — Cadastros financeiros: fonte única por informação e vínculos dos numerários
 - **Numerário é a ORIGEM do pagamento na DevMaster (caixa ou banco), não "da pessoa".** Compartilhar é normal: PS (prestadores comuns), RP (representantes MEI), PPP (produção de peças), PXM/PXA/PAB (contas pessoais). Numerário sem vínculo NÃO é erro: só pede ação se teve pagamento em 90 dias.
 - **Aprovados pela direção:** representante MEI = RP (Veridiana da Rosa, Thalita Torazzi, Nagela Hess, Jessica Tobias); prestador comum = PS (Compufix – Franciele, Telma – Fotografia, Thiago – Totem de fotos); contas: Itaú Empresas 34 = PI3, Unicred 34 = PU3, Caixa 59 = PCS. **Mayara e Marciane ficam PENDENTES** (nome de uma palavra só não prova identidade; falta decisão da direção).

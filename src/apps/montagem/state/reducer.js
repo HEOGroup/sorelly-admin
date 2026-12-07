@@ -523,7 +523,7 @@ function reducer(s, a){
       if(a.op==="ca2_faixa" && a.patch && (a.patch.destino || a.patch.ativa===true)){ var dtC = a.patch.destino || ((cfgFaixa(s.dp, a.rep, a.faixa) || {}).destino), mC = ca2DestinoValido(s, dtC, diaSP(Date.now()), a.faixa); if(mC) return com(s, {}, mC, "atencao"); }
       var rDp = dpReduz(s, a), sDp = com(s, rDp.patch, rDp.msg);
       // 05/12/2026 (Marcus, P0): pagamento já realizado e isenção. Fechou pelo saldo = segue o MESMO caminho do "confirma" (a conta volta ao acerto e ao atendimento; Financeiro, Família e fornecedor lançam sozinhos). A data do pagamento é a real (manter).
-      if((a.op==="realizado" || a.op==="isentar" || a.op==="concluir_saldo") && rDp.patch.dp){ var sRz = sDp;   // a.ids: vários pedidos do mesmo acerto dividem um pagamento só
+      if((a.op==="realizado" || a.op==="isentar" || a.op==="isenta_brinde_auto" || a.op==="concluir_saldo") && rDp.patch.dp){ var sRz = sDp;   // a.ids: vários pedidos do mesmo acerto dividem um pagamento só
         ((a.ids && a.ids.length) ? a.ids : [a.id]).forEach(function(idz){ var pRz = rDp.patch.dp.pix.find(function(x){ return x.id===idz; });
           if(pRz && pRz.status==="direcionado" && pRz.fechadoPorSaldo) sRz = reducer(sRz, {type:"DP", op:"confirma", id:idz, por:a.por, manter:true}); });
         return sRz; }

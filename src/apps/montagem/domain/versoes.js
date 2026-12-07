@@ -3,6 +3,19 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.451", data:"2026-12-07", titulo:"Direcionar: tabela de pagamentos com isenção, comprovante por pagamento, datas e colunas sem sobreposição", itens:[
+   "Isenção do brinde aparece como Isenção · Brinde · conta — · comprovante — (sem Ver e sem menu de arquivo) · Isentado. A dica mostra o motivo e se foi automática.",
+   "Linha de brinde ou isenção na fila não mostra mais os comprovantes do acerto (Ver (3)): cada comprovante fica só no pagamento dele.",
+   "Data só quando é efetiva: data do pagamento ou, na isenção, a data em que foi isentada. Envio do acerto e chegada do pedido ficam na dica, nunca como data do pagamento.",
+   "Isenção automática não fica em Aguarda confirmação no resumo. Pagamento complementar do mesmo acerto não toca o alerta de Nova venda.",
+   "Colunas Modo e Status mais largas, Parcelas e Ações menores; texto maior que a coluna desce de linha em vez de passar por cima da vizinha."
+ ], area:"Financeiro › Pagamentos › Direcionar", tipo:"correção"},
+ {v:"0.21.450", data:"2026-12-07", titulo:"Direcionar: regras automáticas na chegada (Pix do link ou da maquininha e brinde até R$ 10,00)", itens:[
+   "Pix de acerto com link ou maquininha de UM CNPJ vai sozinho para a conta desse CNPJ com o saldo mais negativo, assim que o pedido chega. Vale para representantes e para o Atendimento Interno. Quem decide é o servidor; não depende de conta padrão, sugestão da tela nem clique.",
+   "Pix complementar do mesmo acerto herda a conta do Pix anterior quando ela é uma só, do mesmo CNPJ e ainda elegível.",
+   "Diferença de brinde até R$ 10,00 é isentada quando chega, sem clique em Confirmar: fica Isento, com histórico, e volta ao acerto. Não vale para dívida nem pagamento comum.",
+   "Sem conta elegível, com dois CNPJs, Getnet, limite de R$ 1.500,00 ou exceção do Atendimento Interno: o pedido fica na fila com o motivo. Robô noturno e Contas Automáticas 2.0 continuam desligados."
+ ], area:"Financeiro › Pagamentos › Direcionar", tipo:"novo"},
  {v:"0.21.449", data:"2026-12-07", titulo:"Admin das representantes: comprovante anexado no formulário de novo pagamento vai para o Pix já lançado", itens:[
   "Caso da Edlaine (acerto 467): o comprovante do Pix de R$ 1.052,40 foi anexado no formulário de novo pagamento, com valor R$ 0,00, e o Pix lançado continuou sem comprovante; o acerto não fechava",
   "Agora, sem valor digitado e com um único pagamento lançado sem comprovante, a tela pergunta e anexa o arquivo a esse pagamento; não cria pagamento novo",

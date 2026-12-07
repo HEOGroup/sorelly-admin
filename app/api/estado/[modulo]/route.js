@@ -142,13 +142,31 @@ export const PUT = rota(async (req, { eu, params }) => {
     const cred = await protegerCreditoAci(chegouAci, modoAci, consultaTravada);
     if (cred.length) console.warn("[trava crédito] gravação de " + eu.id + ": " + cred.map((x) => x.chave + " (" + x.motivo + (x.recusado ? ", R$ " + x.recusado.toFixed(2) : "") + ")").join("; "));
   } : undefined;
+  // regras na chegada (abaixo): só pedido do atendimento interno que NÃO existia antes desta gravação (reabrir ou editar na tela nunca dispara a regra)
+  let novosPI = [];
+  if (modulo === "pag") {
+    const chegouPag = b.patches || b.chaves || {}, ks = Object.keys(chegouPag).filter((k) => k.startsWith("dp_PI") && chegouPag[k]);
+    if (ks.length) { const ja = await consulta("select e.key from sorelly.estado_modulo m, jsonb_each(m.conteudo) e where m.modulo = 'pag' and e.key = any($1::text[])", [ks]); const tem = new Set(ja.rows.map((x) => x.key)), ov = overlayDe("pag"); novosPI = ks.filter((k) => !tem.has(k) && !(k in ov)); }
+  }
   const saida = {};   // 30/11/2026: chaves em que o servidor trocou arquivo (data URL) por link /api/arquivo/... voltam para a tela em `devolver`
-  const versao = b.patches ? await gravarModulo(modulo, b.patches, "patch", eu.id, ajustar2, saida, antesAci) : await gravarModulo(modulo, b.chaves, "chaves", eu.id, ajustar2, saida, antesAci);
+  let versao = b.patches ? await gravarModulo(modulo, b.patches, "patch", eu.id, ajustar2, saida, antesAci) : await gravarModulo(modulo, b.chaves, "chaves", eu.id, ajustar2, saida, antesAci);
   if (acertosRepetidos.length) console.warn("[trava aci] gravação de " + eu.id + " repetia o acerto de " + acertosRepetidos.length + " atendimento(s): " + acertosRepetidos.map((x) => (x.internoId || x.chave) + ": " + x.ja).join("; "));
   // AVISOS DAS COMPRAS NO SORELLYCHAT (18/11/2026, src/server/compras-chat.js): DEPOIS de gravar, entrega os avisos novos dos pedidos. Nunca duplica (id fixo) e
   // nunca desfaz a gravação: se o chat falhar, o pedido continua salvo e o aviso fica pendente (o pedido mostra "Tentar de novo").
   if (modulo === "ce" && ((b.patches && b.patches.pedidos) || (b.chaves && b.chaves.pedidos))) {
     try { await entregarAvisos(null); } catch (e) { console.warn("[compras-chat] " + (e && e.message)); }
+  }
+  // REGRAS NA CHEGADA, 1ª ETAPA (07/12/2026, src/server/robo-noturno.js): pedido NOVO do atendimento interno (chave dp_PI<atendimento>) gravado aqui recebe na hora a conta do CNPJ do link ou da maquininha
+  // e a isenção do brinde até R$ 10,00, se ainda estiver na fila. O que a regra decidir volta em `devolver`. Qualquer falha aqui NUNCA desfaz a gravação: o pedido só continua na fila.
+  if (modulo === "pag" && novosPI.length) {
+    const internosFila = [...new Set(novosPI.map((k) => k.slice(5).replace(/~\d+$/, "")).filter(Boolean))];
+    if (internosFila.length) {
+      try {
+        const { regrasNaChegada } = await import("@/server/robo-noturno");
+        const rc = await regrasNaChegada({ internos: internosFila, ids: novosPI.map((k) => k.slice(3)) });
+        if (rc && rc.versao) { versao = rc.versao; saida.devolver = Object.assign({}, saida.devolver, rc.chaves); }
+      } catch (e) { console.warn("[regras na chegada] não rodou para " + internosFila.join(", ") + ": " + ((e && e.message) || e)); }
+    }
   }
   if (acertosRepetidos.length) return json({ ok: true, versao, ...(saida.devolver ? { devolver: saida.devolver } : {}), ignoradas: acertosRepetidos.map((x) => x.chave) });
   return json(saida.devolver ? { ok: true, versao, devolver: saida.devolver } : { ok: true, versao });

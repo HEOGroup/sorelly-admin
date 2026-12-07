@@ -421,6 +421,12 @@ function dpReduz(s, a){
     case "concluir_saldo": { var pCs = pix(a.id); if(!pCs || pCs.status!=="fila") return recusa("Pedido não está na fila."); autoIsenta(pCs, por);
       if(!fechaPeloSaldo(pCs, por)) return recusa("Ainda falta "+brl(saldoPedido(pCs).saldo)+"."); return ok("O pedido saiu da fila"); }
     // ISENTAR (Marcus, 05/12/2026): total ou parcial, em qualquer valor, só com motivo e por escolha de quem isenta. a.n = posição do pagamento no pedido. Isenção NÃO é dinheiro recebido.
+    // REGRAS NA CHEGADA, 1ª ETAPA (direção, 07/12/2026): diferença de BRINDE até R$ 10,00 é isentada quando o pedido chega, sem clique em Confirmar (mesma isentaPedido, marcada automática).
+    // Só parte marcada como brinde de pedido de representante ou do atendimento interno; nunca dívida, pagamento comum ou pedido com pagamento já recebido. Teto de R$ 10,00 por pedido (somando as isenções vivas).
+    case "isenta_brinde_auto": { var pBa = pix(a.id); if(!pBa || pBa.status!=="fila" || (pBa.origem!=="rep" && pBa.origem!=="interno") || vivos(pBa.recebimentos).length) return recusa("");
+      var roomBa = r2(LIMITE_ISENCAO_AUTO-vivos(pBa.isencoes).reduce(function(t, z){ return t+z.valor; }, 0)), nBa = 0, ptsBa = partesDoPedido(pBa);
+      ptsBa.forEach(function(z, i){ if(!z.brinde || z.forma==="desconto" || !(z.valor>0.004) || z.valor>roomBa+0.004) return; var vBa = r2(z.valor); if(!isentaPedido(pBa, i, vBa, MOTIVO_ISENCAO_AUTO, por, true)){ roomBa = r2(roomBa-vBa); nBa++; } });
+      if(!nBa) return recusa(""); fechaPeloSaldo(pBa, por); return ok(); }
     case "isentar": { var pIs = pix(a.id); if(!pIs) return recusa("Pedido não encontrado."); if(pIs.status!=="fila") return recusa("Só pedido na fila recebe isenção. Reabra o pedido primeiro.");
       var vIs = r2(a.valor), mtIs = String(a.motivo||"").trim(); if(!(vIs>0)) return recusa("Informe o valor a isentar."); if(mtIs.length<3) return recusa("Escreva o motivo da isenção.");
       var erIs = isentaPedido(pIs, parseInt(a.n||0, 10), vIs, mtIs, por, false); if(erIs) return recusa(erIs);

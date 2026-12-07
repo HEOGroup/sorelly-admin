@@ -8,7 +8,9 @@ import { gravarModulo } from "@/server/estado-modulo";
 import { ativo as simulacaoAtiva, overlayDe, sobrepor } from "@/server/decisoes-3110";
 import { VERSAO_CA2, diaSP, reservasValem } from "@/apps/montagem/domain/contas-automaticas";
 import { pfReduz } from "@/apps/montagem/domain/pf";
-import { roboCfg, horaNaJanela, rodarRobo } from "@/apps/montagem/domain/robo-noturno";
+import { roboCfg, horaNaJanela, rodarRobo, diferencas } from "@/apps/montagem/domain/robo-noturno";
+import { dpPlanoChegada } from "@/apps/montagem/domain/direcionamento-cnpj";
+import { duplicadosNaFila } from "@/apps/montagem/domain/direcionar-pix";
 
 const lerModulo = async (m) => { const r = await consulta("select conteudo from sorelly.estado_modulo where modulo = $1", [m]); return (r.rows[0] && r.rows[0].conteudo) || {}; };
 const horaBR = (ms) => Number(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", hour: "2-digit", hour12: false }).format(new Date(ms))) % 24;
@@ -108,7 +110,7 @@ export async function direcionarAoPedir(kits, { por = "Automático (servidor)", 
   if (!lista.length) return { rodou: false, motivo: "Sem acerto" };
   const agora = Date.now(), dpc = dpcTeste || sobrepor("dpc", await lerModulo("dpc"));   // dpcTeste: só teste e homologação (a rota lê sempre o módulo gravado)
   if (dpc.ca2 && dpc.ca2.ativa === true) return rodarContasAutomaticas({ kits: lista, por: "Contas Automáticas 2.0 (na hora do pedido)" });   // 07/12/2026: motor 2.0 ligado = a mesma rodada do 2.0, só para os acertos deste envio
-  if (!(dpc.auto && dpc.auto.servidor === true)) return { rodou: false, motivo: "Direcionamento automático desligado" };
+  if (!(dpc.auto && dpc.auto.servidor === true)) return regrasNaChegada({ kits: lista }, { por, dpc, sc: scTeste });   // 07/12/2026 (1ª etapa): com o direcionamento completo desligado, valem só as regras na chegada
   const itens = await lerPag(lista);
   if (!Object.keys(itens).some((k) => k.startsWith("dp_") && itens[k].status === "fila" && itens[k].origem === "rep")) return { rodou: false, motivo: "Nada na fila" };
   const red = rodaReducer(await carregarReducer());
@@ -132,6 +134,74 @@ export async function direcionarAoPedir(kits, { por = "Automático (servidor)", 
 }
 
 // o que a tela mostra: configuração, última rodada e as rodadas com pedido direcionado (mais novas primeiro)
+// REGRAS NA CHEGADA, 1ª ETAPA (direção, 07/12/2026). Roda no SERVIDOR logo depois que o pedido chega ao Direcionar (envio da representante em rep-pag.js e envio do atendimento interno
+// em /api/estado/pag), sem ninguém abrir a tela e sem depender de conta "padrão", sugestão da tela ou clique. Só duas regras, pelo MESMO reducer da tela:
+//   (1) Pix de acerto com link ou maquininha de UM CNPJ = conta desse CNPJ com o saldo mais negativo (domain/direcionamento-cnpj.js, dpPlanoChegada; complemento herda a conta do Pix anterior);
+//   (2) diferença de BRINDE até R$ 10,00 = isenta automática (op isenta_brinde_auto), com histórico e volta ao acerto.
+// Não liga o robô noturno nem o Contas Automáticas 2.0 (com o 2.0 ligado, quem decide é ele). Sem regra válida o pedido fica na fila, com o motivo. Grava com a trava de conflito; reenvio não duplica
+// (só pedido ainda na fila entra; o que já foi direcionado ou isentado não muda). Devolve {rodou, direcionados, isentados, chaves:{dp_..., lf_...}, fila, versao}.
+const naFilaDaChegada = (v) => v && v.status === "fila" && (v.origem === "rep" || v.origem === "interno") && !v.demo && !/simula[cç][aã]o/i.test(String(v.revendedora || "") + " " + String(v.quem || ""));
+async function lerPagDaChegada(kits, internos) {
+  const ov = overlayDe("pag"), itens = {};
+  const dps = await consulta("select e.key, e.value from sorelly.estado_modulo m, jsonb_each(m.conteudo) e where m.modulo = 'pag' and e.key like 'dp\\_%' and (e.value->>'kitId' = any($1::text[]) or e.value->>'internoId' = any($2::text[]))", [kits, internos]);
+  dps.rows.forEach((x) => { itens[x.key] = x.value; });
+  const lfChaves = kits.map((k) => "lf_LFR_P" + k).concat(internos.map((i) => "lf_LF" + i));
+  const lfs = await consulta("select e.key, e.value from sorelly.estado_modulo m, jsonb_each(m.conteudo) e where m.modulo = 'pag' and e.key = any($1::text[])", [lfChaves]);
+  lfs.rows.forEach((x) => { itens[x.key] = x.value; });
+  Object.keys(ov).forEach((k) => { const v = ov[k] || {}; if (lfChaves.includes(k) || (k.startsWith("dp_") && (kits.includes(String(v.kitId || "")) || internos.includes(String(v.internoId || ""))))) itens[k] = ov[k]; });   // 3110: decisões por cima
+  Object.keys(itens).forEach((k) => { if (!itens[k] || itens[k]._apagado) delete itens[k]; });
+  return itens;
+}
+export async function regrasNaChegada({ kits = [], internos = [], ids = null } = {}, { por = "Automático (servidor)", dpc: dpcTeste, sc: scTeste, agora = Date.now(), seco = false } = {}) {
+  const K = [...new Set(kits.map(String).filter(Boolean))], I = [...new Set(internos.map(String).filter(Boolean))];
+  if (!K.length && !I.length) return { rodou: false, motivo: "Sem acerto" };
+  const dpc = dpcTeste || sobrepor("dpc", await lerModulo("dpc"));
+  if (dpc.ca2 && dpc.ca2.ativa === true) return { rodou: false, motivo: "Contas Automáticas 2.0 ligado: quem decide é o motor 2.0" };
+  const itens = await lerPagDaChegada(K, I);
+  const alvo = Object.keys(itens).filter((k) => k.startsWith("dp_") && naFilaDaChegada(itens[k]) && (!ids || ids.includes(itens[k].id))).map((k) => itens[k].id);   // ids: só os pedidos que acabaram de chegar
+  if (!alvo.length) return { rodou: false, motivo: "Nada na fila" };
+  const red = rodaReducer(await carregarReducer());
+  const [cp, lp, sc] = await Promise.all([lerModulo("cp"), lerModulo("lp"), scTeste || lerModulo("sc")]);
+  const hoje = diaSP(agora);
+  const s0 = Object.assign(montarEstado(itens, dpc, cp, lp, sc), { ca2Hoje: hoje, ca2Agora: agora });
+  const dups = {}; duplicadosNaFila(s0.dp).forEach((x) => { dups[x.id] = 1; });
+  let s = s0; const isentados = [], direcionados = [], fila = [];
+  const pedido = (id) => ((s.dp && s.dp.pix) || []).find((x) => x.id === id);
+  for (const id of alvo) {
+    const a = pedido(id), rot = { id, kitId: a.kitId || "", internoId: a.internoId || "", origem: a.origem, quem: a.quem || a.revendedora || "", valor: a.valor };
+    if (dups[id]) { fila.push(Object.assign(rot, { motivo: "Possível pedido repetido: fica para uma pessoa" })); continue; }
+    // (2) brinde até R$ 10,00
+    if ((a.partes || []).some((z) => z.brinde && z.forma !== "desconto")) {
+      const sb = red(s, { type: "DP", op: "isenta_brinde_auto", id, por: "Automático" }), pb = ((sb.dp && sb.dp.pix) || []).find((x) => x.id === id);
+      if (pb && JSON.stringify(pb.isencoes || []) !== JSON.stringify(a.isencoes || [])) { s = Object.assign({}, sb, { aviso: s.aviso }); isentados.push(Object.assign({}, rot, { valor: (pb.isencoes || []).filter((z) => z.auto).reduce((t, z) => t + z.valor, 0), saiu: pb.status !== "fila" })); }
+    }
+    const p = pedido(id); if (!p || p.status !== "fila") continue;
+    // (1) Pix do link ou da maquininha de um CNPJ
+    const pl = dpPlanoChegada(s, id, hoje, agora);
+    if (!pl.ok) { if (pl.motivo) fila.push(Object.assign(rot, { motivo: pl.motivo })); continue; }
+    const s1 = red(s, { type: "DP", op: "divisao", id, divisoes: pl.divisoes, por: "Automático" }), s2 = red(s1, { type: "DP", op: "confirma", id, por: "Automático", auto: pl.texto });
+    const p2 = ((s2.dp && s2.dp.pix) || []).find((x) => x.id === id);
+    if (!p2 || p2.status !== "direcionado") { fila.push(Object.assign(rot, { motivo: (s1.aviso && s1.aviso.txt) || (s2.aviso && s2.aviso.txt) || "A regra não fechou o pedido" })); continue; }
+    const reg = { acertoId: p2.kitId || p2.internoId || "", pixId: id, origem: pl.origemRegra || "", cnpj: pl.cnpj || "", conta: pl.conta, saldo: pl.saldo, regra: pl.regra, herdada: !!pl.herdada, etapa: "chegada-1", em: agora };
+    if (pl.link) { reg.link = pl.link.ref; reg.linkOrigem = pl.link.origem; } if (pl.contasConsideradas) reg.contasConsideradas = pl.contasConsideradas;
+    s = Object.assign({}, s2, { aviso: s.aviso, dp: Object.assign({}, s2.dp, { pix: s2.dp.pix.map((x) => (x.id === id ? Object.assign({}, x, { autoDirecionamento: reg }) : x)) }) });
+    direcionados.push(Object.assign(rot, { regra: pl.regra, conta: pl.conta, cnpj: pl.cnpj, texto: pl.texto }));
+  }
+  const dif = diferencas(s0, s);
+  if (dif.outros.length) return { rodou: false, motivo: "As regras mudariam algo fora do previsto (" + dif.outros.join(", ") + "): nada foi gravado", direcionados: 0, isentados: 0, fila };
+  const chaves = {}, vistos = {};
+  const novoPix = {}; ((s.dp && s.dp.pix) || []).forEach((p) => { novoPix[p.id] = p; }); const novoLf = {}; (s.lancFin || []).forEach((l) => { novoLf[l.id] = l; });
+  dif.pix.forEach((pid) => { chaves["dp_" + pid] = Object.assign({}, novoPix[pid], { autoServidor: { etapa: "chegada-1", em: agora } }); vistos["dp_" + pid] = guarda(itens["dp_" + pid]); });
+  dif.lf.forEach((lid) => { chaves["lf_" + lid] = novoLf[lid]; vistos["lf_" + lid] = guarda(itens["lf_" + lid]); });
+  const resumo = { ts: agora, dia: hoje, por, naChegada: true, kits: K, internos: I, direcionados: direcionados.length, isentados: isentados.length, naFila: fila.length };
+  if (seco || !Object.keys(chaves).length) return Object.assign({ rodou: true, chaves: seco ? chaves : {}, itens: direcionados, isencoes: isentados, fila }, resumo);
+  const ajustar = (guardado, novo) => { Object.keys(vistos).forEach((k) => { if (guarda(guardado[k]) !== vistos[k]) throw Object.assign(new Error("Pedido mexido durante as regras na chegada"), { conflito: true }); }); return novo; };
+  let versao = 0;
+  try { versao = await gravarModulo("pag", chaves, "chaves", por, ajustar); }
+  catch (e) { if (e && e.conflito) return Object.assign({ rodou: false, motivo: "O pedido foi mexido durante as regras: nada foi gravado", chaves: {} }, resumo, { direcionados: 0, isentados: 0 }); throw e; }
+  return Object.assign({ rodou: true, chaves, versao, itens: direcionados, isencoes: isentados, fila }, resumo);
+}
+
 export async function estadoDoRobo() {
   const dpc = await lerModulo("dpc"), reg = await lerRegistros();
   const rodadas = Object.keys(reg).filter((k) => k !== "rb_ultima" && k !== "rb_lock" && reg[k] && Array.isArray(reg[k].itens)).map((k) => reg[k]).sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 30);
