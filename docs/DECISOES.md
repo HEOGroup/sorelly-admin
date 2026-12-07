@@ -3,6 +3,13 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 07/12/2026 (P0) — Carteira da representante na virada do ano (0.21.456)
+- **Caso:** Bruna Ribeiro (DH) não achava a Manuelly Coutinho Laurindo (010634) em Revendedoras para resolver o Pix de R$ 255,00 do acerto 000398.
+- **Causa:** a lista de revendedoras (`src/server/revendedoras.js`) lia só condicional aberto com devolução prevista em 2026. A condicional nova dela (098572, emitida em 02/12) volta em 02/01/2027. Na DH eram 12 revendedoras nessa situação.
+- **Regra:** a carteira = toda revendedora com condicional aberto da representante, com devolução em qualquer data até 2099 (2100 em diante continua expositor). Cópia da lista sobe para `revs_base_v12`. Busca também pelo código da DevMaster.
+- **Conferência:** DH 96 revendedoras = 96 ativas no cadastro do app (131 ligadas, 35 sem condicional aberto). Teste: `scripts/testar-carteira-virada-ano.mjs` (8/8).
+- **Manuelly:** a correção da Sara (tirar a 095774) já está no banco oficial desde 07/12 10:05. O acerto dela nunca foi finalizado; o rascunho com o Pix R$ 255,00 (pid pmx80lwxmo2x) vale até 10/12/2026 17:39. Ao abrir o cartão, a Bruna anexa o comprovante e finaliza o MESMO acerto. Nada foi gravado no banco.
+
 ## 07/12/2026 — Direcionar: saldos e nome das contas (0.21.455)
 - **Nome da conta da empresa = Banco + final do CNPJ** (Sicredi 34, Sicredi Rotativo 34, Sicredi 46, Sicredi 59, Sicredi 67, Unicred 34, Unicred 46, Safra 34, Safra 46, Itaú 59). Nunca "Sicredi Serenity". Só na tela (`nomeContaEmpresa` em `lib/nome-conta.js`): id, CNPJ, numerário, chave Pix e vínculos ficam como estão. Duas contas que dariam o mesmo nome ficam com o nome do cadastro.
 - **Saldos ao vivo:** o Direcionar lê o módulo `sc` a cada 5 s com o `pag`; a leitura em lote (`/api/estado`) devolve a hora da última gravação (`em`), mostrada no título de Contas negativas.
