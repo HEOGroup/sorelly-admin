@@ -3,8 +3,14 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
- {v:"0.21.441", data:"2026-12-07", titulo:"Direcionar: botão Conciliar pendências sai da tela", itens:[
+ {v:"0.21.442", data:"2026-12-07", titulo:"Direcionar: botão Conciliar pendências sai da tela", itens:[
    "O botão Conciliar pendências não aparece mais no Direcionar (como já estava na 3110)."], area:"Financeiro › Pagamentos › Direcionar", tipo:"correção"},
+ {v:"0.21.441", data:"2026-12-07", titulo:"Admin das representantes: diferença de brindes com pagamento parcial", itens:[
+  "Acerto com pagamento parcial: o direito de brinde cai (tabela de pagamento) e a diferença era cobrada sobre esse direito reduzido; pagar quita o acerto, o direito volta a 100% e a cobrança ficava maior que o necessário (caso de 07/12: R$ 229,60 pedidos, R$ 71,60 bastavam)",
+  "Agora a diferença a cobrar é medida no direito cheio; o botão mostra \"OK, completar o pagamento\" com só o que falta do acerto; o acerto só fecha quitado, então o acerto gravado segue igual ao Consolidado",
+  "Calculadora do atendimento interno e acerto finalizado não mudam; teste scripts/testar-diferenca-brinde-parcial.mjs",
+  "Bloco Brindes volta a duas colunas (Normal | BB), cada uma com Liberado, Lançado e Restante; sem coluna Descrição; Excedente a pagar numa linha só, na largura toda, quando houver",
+ ], area:"Admin das representantes › Acerto › Brindes", tipo:"correção"},
  {v:"0.21.440", data:"2026-12-07", titulo:"Pagamentos 2.0: pacote completo do Direcionar, número do acerto, comprovantes e regras automáticas", itens:[
    "Direcionar: uma linha por acerto com nove células, coluna Data nas quatro tabelas, dívida anterior em linha própria, anexo direto na coluna, valor corrigido na linha e edição do pagamento na própria tela.",
    "Pix já pago vai direto para Conferência; maquininha vai direto para Conferência; pedido de link vai para o setor Link de pagamento (aba Solicitações de acertos).",
