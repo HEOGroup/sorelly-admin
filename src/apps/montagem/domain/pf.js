@@ -719,11 +719,13 @@ function destinoSaldo(pf, chave){
 // SALDO TRANSFERIDO IDENTIFICADO (Lucas, 07/12/2026: "qualquer valor passado ao próximo mês tem que ter discriminado que era referente a um saldo do mês que foi transferido"):
 // cada parcela movida ou criada guarda saldoTransf {de: data de pagamento de origem, valor, em}; parcela antiga sem o campo usa adiadaDe
 // sem o nome de quem passou (Lucas, 07/12/2026: "pode só remover a parte de quem passou")
+// parcelas antigas (antes de 07/12/2026, sem saldoTransf): dia em que o saldo foi passado, pela 1ª vez que a parcela aparece no histórico do módulo (sorelly.estado_modulo_log, Lucas, 07/12/2026: "ajuste as antigas")
+var SALDO_ANTIGO_EM = {"2026-10-15":"2026-11-18", "2026-11-03":"2026-12-07", "2026-11-06":"2026-11-19", "2026-11-16":"2026-11-25", "2026-11-23":"2026-11-30", "2026-11-30":"2026-12-07", "2026-12-03":"2026-12-04"};
 function origemSaldoTxt(p){
   if(!p || !(p.saldoTransf || p.adiadaDe)) return "";
-  var st = p.saldoTransf || {}, d = String(st.de || p.adiadaDe || "");
+  var st = p.saldoTransf || {}, d = String(st.de || p.adiadaDe || ""), em = st.em || (!p.saldoTransf ? SALDO_ANTIGO_EM[d] : "");
   var txt = "Saldo de "+d.slice(8,10)+"/"+d.slice(5,7)+"/"+d.slice(0,4)+" transferido";
-  return txt+(st.em ? " em "+String(st.em).slice(8,10)+"/"+String(st.em).slice(5,7) : "");
+  return txt+(em ? " em "+String(em).slice(8,10)+"/"+String(em).slice(5,7) : "");
 }
 function adiarSaldo(pf, chave, valor){   // muda o pf; devolve o destino ou null
   var fid = parseInt(chave.split("|")[0]), j = janelasDoForn(pf, fid).find(function(x){ return x.chave===chave; }), dst = destinoSaldo(pf, chave);
