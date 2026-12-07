@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.446", data:"2026-12-07", titulo:"Funil de compras: filtros de Mês e Fornecedor", itens:[
+  {tipo:"melhoria", area:"Materiais e estoque → Funil de compras", txt:"Dois filtros novos na faixa: Mês (Todos os meses ou cada mês com compra ou solicitação, ex.: Dezembro 2026) e Fornecedor (Todos os fornecedores ou um do cadastro). Valem no quadro e na planilha e funcionam junto com os outros filtros."}
+ ]},
  {v:"0.21.445", data:"2026-12-07", titulo:"Direcionar: atualização a cada 5 segundos, entrada mais recente no topo e comprovante da representante leva o pagamento para Conferência", itens:[
    "As quatro tabelas mostram no topo o acerto que entrou por último naquela etapa (fila: pedido recebido; Direcionados: direcionado; Conferência: comprovante chegou). A coluna Data continua com o dia do atendimento.",
    "Com a tela aberta e visível, ela lê a cada 5 segundos só o que mudou nos pagamentos; espera enquanto um campo está em edição ou uma janela está aberta. O título mostra a hora da última atualização.",

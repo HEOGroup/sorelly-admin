@@ -92,3 +92,6 @@ Lista separada por palavras-chave em 01/11/2026: pode ter decisão de outro seto
 ## 07/12/2026 — Compras: SEM NF e Baixar NF (Nickolas, v0.21.444)
 - `pagamentoFinalizado(p)` = todas as partes do plano pagas (sem plano: compra marcada paga). `semArquivoNF(p)` = compra efetuada, não é sem nota (CNPJ Sem Nota / fornecedor sem NF) e sem ARQUIVO da NF (só o número não basta).
 - Tela: selo vermelho "SEM NF" no cartão e no detalhe (aviso, não trava nenhuma etapa; substitui o amarelo "Aguardando documento — NF"); "Compra sem nota" sem vermelho; com arquivo, "Baixar NF" só com o pagamento finalizado (antes: "NF anexada · o download libera quando o pagamento for finalizado").
+
+## 07/12/2026 — Funil de compras: filtros Mês e Fornecedor (Nickolas, v0.21.446)
+- `pages/compras/PainelComprasEstoque.js`: Mês = compra SOLICITADA ou COMPRADA no mês (meses que existem nas compras, mais novo primeiro); Fornecedor = cadastro ativo (pelo id ou pelo mesmo nome digitado, sem acento e maiúsculas). Junto com os filtros existentes; "Limpar" limpa os dois.
