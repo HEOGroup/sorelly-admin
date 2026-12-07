@@ -231,7 +231,7 @@ titulo("13. Correções de 28/11/2026: caso real dos R$ 24,00, brindes sem compe
   // calculadora = Consolidado: o Consolidado chama a mesma função com os direitos gravados; com remarcação (multa no brinde) os dois dão o mesmo resultado
   for (const vez of [0, 1]) {
     const fv = {vendaBruta:1554, brindes:[{cat:"normal", valor:50, codigo:"N1"}, {cat:"bb", valor:150, codigo:"BB0001"}], pagamentos:[pg(1010.10)]};
-    x = derivarAcerto(base(V1, fv, {vez})); const cc = C.conferirBrindes(fv.brindes, x.libN, x.libS, true);
+    x = derivarAcerto(base(V1, fv, {vez, finalizado:true})); const cc = C.conferirBrindes(fv.brindes, x.libN, x.libS, true);   // 07/12/2026: o Consolidado lê acerto FINALIZADO; em andamento, com pagamento parcial, a diferença a cobrar é a do direito cheio (testar-diferenca-brinde-parcial.mjs)
     confere("calculadora = Consolidado (vez "+vez+"): excedente", cc.excedente, x.excedenteBrinde); confere("calculadora = Consolidado (vez "+vez+"): saldo Normal", cc.restanteNormal, x.confBrinde.restanteNormal);
     if (vez===1) console.log("  info: vez 1, direito Normal "+x.libN+" / BB "+x.libS);
   }

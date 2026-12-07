@@ -814,7 +814,8 @@ function AppRepresentante(p){
   var irPagar = function(){ pidLanc.current = null; setLancForm(Object.assign({}, LANC_VAZIO, {valor: restanteTotal>0.009 ? Math.round(restanteTotal*100)/100 : null})); setLancAberto(true); setBlocoAberto(3); };   // volta aos pagamentos com o valor da diferença já preenchido
   // 06/12/2026 (Marcus): a tolerância de fechamento vigente (até R$ 10,00, domain/tolerancia-acerto.js, só com pagamento lançado e dentro da vigência) também vale aqui: resto de até R$ 10,00 não trava o acerto por diferença de brinde
   var tolFech = hojeIso()>=TOLERANCIA_ACERTO.inicio && hojeIso()<=TOLERANCIA_ACERTO.fim && (acertoForm.pagamentos||[]).some(function(q){ return (Number(q.valor)||0)>0; }) ? TOLERANCIA_ACERTO.limiteCent/100 : 0;
-  var travaExcedente = excedenteBrinde>0.009 && restanteTotal>tolFech+0.009;   // brinde acima do liberado: a diferença precisa ser paga antes de seguir (Marcus, 03/11/2026)
+  // brindeAcimaDoPago: brinde acima do direito de AGORA (pagamento parcial) só fecha com o acerto quitado, sem tolerância: assim o acerto gravado sempre tem direito cheio ou brinde dentro do direito (Consolidado igual à calculadora)
+  var travaExcedente = (excedenteBrinde>0.009 && restanteTotal>tolFech+0.009) || (!!dv.brindeAcimaDoPago && restanteTotal>0.009);   // brinde acima do liberado: a diferença precisa ser paga antes de seguir (Marcus, 03/11/2026). 07/12/2026: com pagamento parcial, o que falta é o acerto (o direito volta ao quitar)
   // MULTAS CONFERIDAS ANTES DE FINALIZAR (Marcus, 28/11/2026). Com histórico no sistema (maAuto.achou): a representante confirma o cálculo. Sem histórico: ela preenche o pré-acerto (fatos, não percentuais).
   // Enquanto a consulta não volta (multasCarregando) nada é pedido. Sem conferência, o acerto não fecha.
   var multasCarregando = tela==="calcacerto" && !!codMulta && apiAtiva() && !maAuto;
@@ -946,9 +947,6 @@ function AppRepresentante(p){
     var digitado = normalizarCodigo(f.codigo), sugestoes = (pecasCondAtivas && digitado.length>=1) ? Object.keys(pecasCondAtivas).filter(function(k){ return k.indexOf(digitado)===0; }).slice(0,30) : [], semResultado = !!pecasCondAtivas && digitado.length>=1 && sugestoes.length===0;
     var setF = function(patch){ var o = {}; o.normal = Object.assign({}, f, patch); setBrindeIn(Object.assign({}, brindeIn, o)); };
     var cats = [["normal","Normal",libN,confBrinde.lancadoNormal,dv.excedenteNormal||0], ["bb","BB (Select)",libS,confBrinde.lancadoSelect,dv.excedenteSelect||0]].map(function(g){ return {k:g[0], nome:g[1], dir:g[2], sel:g[3], efet:g[4], nom:g[3]-g[2]}; });
-    // 07/12/2026 (diretoria): totais numa tabela de 3 colunas (Descrição | Normal | BB), no padrão de Vendas e pagamentos. O rótulo aparece uma vez; nada corta em 360 px.
-    var RB = "grid grid-cols-[minmax(0,1fr)_6.25rem_6.25rem] border-t border-[#C9A13B]/40", CV = MONO+" flex min-h-8 items-center justify-end whitespace-nowrap border-l border-[#C9A13B]/40 px-2 text-[13px] ";
-    var linha = function(k, rot, fn, forte){ return e("div",{key:k, className:RB+(forte ? " bg-[#EFE5CC] font-semibold text-[#5B4410]" : "")}, e("span",{className:"flex min-h-8 min-w-0 items-center px-2 text-[13px]"}, rot), cats.map(function(c){ var r = fn(c); return e("span",{key:c.k, className:CV+(r[1]||"")}, r[0]); })); };
     var exMot = function(c){ return c.k==="bb" ? (dv.excedenteSelect||0) : (dv.excedenteNormal||0); };   // 30/11/2026: Restante e Excedente vêm do motor (conferirBrindes), nunca de conta feita na tela
     var bipar = function(){ if(!f.codigo) return; marcarDigitado("brindes"); bipBrinde(f.codigo); setF({codigo:"", valor:null}); };
     return e("div",{key:"bnovo", className:"flex flex-col gap-1.5"},
@@ -984,14 +982,17 @@ function AppRepresentante(p){
                 aberto && !jaAcertado && e("div",{className:"flex flex-col"}, e("button",{type:"button", onClick:function(){ var novaOrg = x.b.origem==="antiga" ? "nova" : "antiga"; setExclBrinde(-1); setAcertoForm(Object.assign({}, acertoForm, {brindes:acertoForm.brindes.map(function(y,j){ return j===x.i ? Object.assign({}, y, {origem:novaOrg, origemEditada:true}) : y; })})); }, className:"mx-2 mb-1 h-7 cursor-pointer rounded-lg text-[11px] font-semibold ring-1 ring-[#C9A13B]/60", style:{background:"#F6EFDF", color:"#7A5D12"}}, x.b.origem==="antiga" ? "Kit novo" : "Kit antigo"),
                   catDe(x.b.codigo)==="bb" && e("button",{type:"button", onClick:function(){ var novaCat = x.b.cat==="bb" ? "normal" : "bb"; setExclBrinde(-1); setAcertoForm(Object.assign({}, acertoForm, {brindes:acertoForm.brindes.map(function(y,j){ return j===x.i ? Object.assign({}, y, {cat:novaCat, catEditada:true}) : y; })})); }, className:"mx-2 mb-1 h-7 cursor-pointer rounded-lg text-[11px] font-semibold ring-1 ring-[#C9A13B]/60", style:{background:"#F6EFDF", color:"#7A5D12"}}, x.b.cat==="bb" ? "Usar saldo Normal" : "Usar saldo BB"),   // 06/12/2026 (Marcus): peça BB pode ir direto no saldo Normal; peça Normal nunca vai para o saldo BB (o botão só existe em código BB)
                   e("button",{type:"button", onClick:function(){ setExclBrinde(-1); setAcertoForm(Object.assign({}, acertoForm, {brindes:acertoForm.brindes.filter(function(y,j){return j!==x.i;})})); }, className:"mx-2 mb-1 h-7 cursor-pointer rounded-lg bg-[#DC2626] text-[11px] font-semibold text-white"}, "Excluir"))); })); })),
-        e("div",{key:"cabsal", className:RB+" bg-[#F3EAD3] text-[11px] font-semibold text-[#8A6A12]"}, e("span",{className:"flex min-h-7 items-center px-2"}, "Descrição"), cats.map(function(c){ return e("span",{key:c.k, className:"flex min-h-7 items-center justify-end border-l border-[#C9A13B]/40 px-2"}, c.k==="bb" ? "BB" : c.nome); })),
-        linha("lib", dv.escolhaProvisoria ? "Liberado provisório" : "Liberado", function(c){ return [dv.escolhaProvisoria && c.dir<0.009 ? "A definir" : BK(c.dir)]; }),
-        linha("lan", "Lançado", function(c){ return [BK(c.sel)]; }),
-        // 07/12/2026 (diretoria, 2ª rodada): só Liberado, Lançado e Saldo. O BB que passa do crédito continua usando o saldo do Normal (motor conferirBrindes, sem mudança); a linha Compensação saiu.
-        // Saldo Normal = restante do motor; saldo BB = crédito BB que sobrou (o mesmo dinheiro nunca aparece duas vezes).
-        linha("sal", "Saldo", function(c){ return [exMot(c)>0.009 ? BK(0) : BK(c.k==="bb" ? (confBrinde.separado ? confBrinde.restanteSelect : Math.max(0, Math.round((c.dir-c.sel)*100)/100)) : confBrinde.restanteNormal)]; }, true),
-        // Excedente a pagar: UMA linha, o valor ocupa as duas colunas (não é do Normal nem do BB). É o mesmo valor somado em Vendas e pagamentos (dv.excedenteBrinde: Normal + BB, já sem o que não é cobrado).
-        excedenteBrinde>0.009 && e("div",{key:"exc", className:"grid grid-cols-[minmax(0,1fr)_12.5rem] border-t border-[#C9A13B]/40"}, e("span",{className:"flex min-h-8 min-w-0 items-center px-2 text-[13px]"}, "Excedente a pagar"), e("span",{className:MONO+" flex min-h-8 items-center justify-end whitespace-nowrap border-l border-[#C9A13B]/40 px-2 text-[13px] text-[#B45309]"}, BK(excedenteBrinde))),
+        // 07/12/2026 (diretoria, 3ª rodada): volta o formato de duas colunas de 50% (Normal | BB), cada uma com Liberado, Lançado e Restante embaixo das suas peças; sem coluna Descrição e sem linha de compensação.
+        // Restante Normal = restante do motor; Restante BB = crédito BB que sobrou (o BB acima do crédito segue usando o saldo do Normal no motor conferirBrindes, sem mudança).
+        e("div",{key:"totb", className:"grid grid-cols-2 border-t border-[#C9A13B]/40"}, cats.map(function(c, ci){
+          var rest = exMot(c)>0.009 ? 0 : (c.k==="bb" ? (confBrinde.separado ? confBrinde.restanteSelect : Math.max(0, Math.round((c.dir-c.sel)*100)/100)) : confBrinde.restanteNormal);
+          var lin = function(k, rot, val, forte){ return e("div",{key:k, className:"grid min-h-8 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1.5 border-b border-[#C9A13B]/30 px-2 text-[13px] last:border-b-0"+(forte ? " bg-[#EFE5CC] font-semibold text-[#5B4410]" : "")}, e("span",{className:"min-w-0"}, rot), e("span",{className:MONO+" whitespace-nowrap text-right"}, val)); };
+          return e("div",{key:"tot"+c.k, className:"flex min-w-0 flex-col "+(ci ? "border-l border-[#C9A13B]/40" : "")},
+            lin("lib", dv.escolhaProvisoria ? "Liberado provisório" : "Liberado", dv.escolhaProvisoria && c.dir<0.009 ? "A definir" : BK(c.dir)),
+            lin("lan", "Lançado", BK(c.sel)),
+            lin("res", "Restante", BK(rest), true)); })),
+        // Excedente a pagar: UMA linha na largura toda, só quando há valor devido (dv.excedenteBrinde, o mesmo somado em Vendas e pagamentos).
+        excedenteBrinde>0.009 && e("div",{key:"exc", className:"grid min-h-8 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1.5 border-t border-[#C9A13B]/40 px-2 text-[13px] font-semibold"}, e("span",null, "Excedente a pagar"), e("span",{className:MONO+" whitespace-nowrap text-right text-[#B45309]"}, BK(excedenteBrinde))),
       ));
   };
 
@@ -1412,7 +1413,7 @@ function AppRepresentante(p){
             avisoBrinde && e("p",{key:"bavi", className:"rounded-lg border border-[#C9A13B]/60 bg-white px-2 py-1 text-[13px] font-semibold text-[#B45309]", role:"alert"}, "Retire o excedente ou conclua o pagamento"),
             blocoBrindesNovo(),
             e("button",{key:"bok", onClick:function(){ if(travaExcedente){ irPagar(); return; } setAcertoForm(Object.assign({}, acertoForm, {brindesOk:true})); setBlocoAberto(3); },
-              className:"h-10 w-full rounded-lg text-[13px] font-semibold "+BR2, style:{background:"#C9A13B"}}, travaExcedente ? "OK, pagar a diferença" : acertoForm.brindesOk ? "✓ Brindes confirmados" : "OK, escolhi os brindes"))],
+              className:"h-10 w-full rounded-lg text-[13px] font-semibold "+BR2, style:{background:"#C9A13B"}}, travaExcedente ? (excedenteBrinde>0.009 ? "OK, pagar a diferença" : "OK, completar o pagamento") : acertoForm.brindesOk ? "✓ Brindes confirmados" : "OK, escolhi os brindes"))],
       // 2ª linha do título: as penalidades que reduziram o brinde (remarcação, atraso, falta de pagamento)
       previaAcerto && !brindeBloqueio ? [previaAcerto.descontoRemarcacao.brindePct>0 ? "Remarcação −"+previaAcerto.descontoRemarcacao.brindePct+"%" : "", previaAcerto.atrasoBrindePct>0 ? "Atraso −"+Math.round(previaAcerto.atrasoBrindePct)+"%" : "", previaAcerto.fatorPagamento<1 ? "Pagamento −"+Math.round(100-previaAcerto.fatorPagamento*100)+"%" : ""].filter(Boolean).join(" · ") : ""),
     // 26/11/2026 (Marcus): saiu o bloco Kit apoio bolsinhas. O MP0063 é peça como qualquer outra: vai no bip, e o que não voltar já conta como vendido.

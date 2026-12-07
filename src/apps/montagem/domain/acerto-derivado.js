@@ -149,8 +149,16 @@ function derivarAcerto(p){
   // a diferença não vira cobrança nem dívida, e a tela não fecha o acerto enquanto a escolha não couber.
   var excProibido = !!(novas && versao.novas.semExcedenteComPendencia) && !!previaAcerto && !escolhaProvisoria && brindeLiberado && faltaAtual>0.009 && confBrinde.excedente>0.009;
   var cobraExc = (brindeLiberado || escolhaProvisoria) && !excProibido;
-  var excedenteBrinde = cobraExc ? confBrinde.excedente : 0;   // brinde bloqueado não gera excedente: a peça não é liberada
-  var excedenteNormal = cobraExc ? confBrinde.excedenteNormal : 0, excedenteSelect = cobraExc ? confBrinde.excedenteSelect : 0;   // a diferença de cada saldo, para a tela mostrar uma a uma
+  // 07/12/2026 (caso Jaqueline Thainara: venda R$ 2.076,00, pago R$ 1.174,00, falta R$ 71,60 = 5,75%): com pagamento parcial o direito cai (50%) e a diferença era cobrada
+  // sobre o direito REDUZIDO (R$ 158,00). Mas o pagamento quita primeiro o acerto: ao pagar, o direito volta a 100% e a diferença some (ela pagaria R$ 158,00 a mais).
+  // Atendimento em andamento: a diferença a COBRAR é medida no direito cheio (o que ela deve depois de quitar o acerto). O direito mostrado continua o de agora, e brinde acima dele
+  // ainda trava o acerto (brindeAcimaDoPago) até completar o pagamento ou tirar o brinde. Liberado editado à mão, acerto finalizado e condições de 28/11 seguem como antes.
+  // Só no admin das representantes, acerto em aberto (p.dividaSoExplicita: a mesma marca da tela dela); a calculadora do atendimento interno não muda.
+  var parcialReduz = cobraExc && !!p.dividaSoExplicita && !p.finalizado && !escolhaProvisoria && brindeLiberado && faltaAtual>0.009 && !!previaCheia && edBr.normal==null && edBr.bb==null;
+  var confCobra = parcialReduz ? conferirBrindes(form.brindes, Math.round(previaCheia.brindeNormal*fatorBrinde), Math.round(previaCheia.brindeSelect*fatorBrinde), brindeCompensa) : confBrinde;
+  var brindeAcimaDoPago = parcialReduz && confBrinde.excedente>0.009;
+  var excedenteBrinde = cobraExc ? confCobra.excedente : 0;   // brinde bloqueado não gera excedente: a peça não é liberada
+  var excedenteNormal = cobraExc ? confCobra.excedenteNormal : 0, excedenteSelect = cobraExc ? confCobra.excedenteSelect : 0;   // a diferença de cada saldo, para a tela mostrar uma a uma
   // Cobranças que somam ao valor do acerto e não geram comissão: materiais (MP e MU) não devolvidos na bipagem. O valor vem da bipagem das peças que voltaram (form.materiaisValor).
   var materiaisValor = Math.max(0, form.materiaisValor||0);
   // Aviso para a tela: o direito mudou depois do pagamento e ainda há brinde escolhido. "bloqueado" = não pode liberar (tirar os brindes); "reduzir" = diminuir os brindes ou pagar a diferença.
@@ -158,7 +166,7 @@ function derivarAcerto(p){
   if(previaAcerto && !escolhaProvisoria && form.brindes.length){
     if(brindeBloqueio) brindeAviso = {tipo:"bloqueado", texto:brindeBloqueio.porPagamento ? "O direito ao brinde mudou: com o valor pago, o brinde não pode ser liberado. Complete o pagamento ou retire os brindes escolhidos." : "Sem direito a brinde neste acerto. Retire os brindes escolhidos."};
     else if(excProibido) brindeAviso = {tipo:"reduzir", texto:"Com valor pendente não existe diferença de brinde. Direito: Normal "+BK(libN)+" · Select "+BK(libS)+". Retire ou troque os brindes até caber no direito, ou complete o pagamento."};
-    else if(libN<cheioN || libS<cheioS) brindeAviso = {tipo:"reduzir", texto:"O direito ao brinde mudou com o pagamento: Normal de "+BK(cheioN)+" para "+BK(libN)+" · Select de "+BK(cheioS)+" para "+BK(libS)+"."+(confBrinde.excedente>0.009 ? " Diminua os brindes ou pague a diferença de "+BK(confBrinde.excedente)+"." : "")};
+    else if(libN<cheioN || libS<cheioS) brindeAviso = {tipo:"reduzir", texto:"O direito ao brinde mudou com o pagamento: Normal de "+BK(cheioN)+" para "+BK(libN)+" · Select de "+BK(cheioS)+" para "+BK(libS)+"."+(brindeAcimaDoPago ? " Complete o pagamento do acerto"+(excedenteBrinde>0.009 ? " e a diferença de "+BK(excedenteBrinde) : "")+" ou diminua os brindes." : confBrinde.excedente>0.009 ? " Diminua os brindes ou pague a diferença de "+BK(confBrinde.excedente)+"." : "")};
   }
   // Brinde escolhido que NÃO pode sair se o acerto fechar agora (sem pagamento ou falta acima do teto): a tela não deixa finalizar com ele. A escolha antecipada não garante a liberação.
   var brindeSemDireito = !!(previaAcerto && form.brindes.length && ((brindeBloqueio && brindeBloqueio.porPagamento) || excProibido));
@@ -190,7 +198,7 @@ function derivarAcerto(p){
     acordoExistente:acordoExistente, acordoValido:acordoValido, acordoFora:acordoFora, acordoFechado:acordoFechado, previaAcerto:previaAcerto, pecasCondSelecionadas:pecasCondSelecionadas, pecasADevolver:pecasADevolver,
     kitNovoMin:kitNovoMin, pctPagoAcerto:pctPagoAcerto, kitNovoLiberado:kitNovoLiberado, pagamentoParcial:pagamentoParcial, tetoFalta:tetoFalta, faixaMinBrinde:faixaMinBrinde,
     brindeBloqueio:brindeBloqueio, brindeLiberado:brindeLiberado, escolhaProvisoria:escolhaProvisoria, brindeAviso:brindeAviso, brindeSemDireito:brindeSemDireito, brindeCheioN:cheioN, brindeCheioS:cheioS, libN:libN, libS:libS, confBrinde:confBrinde, excedenteBrinde:excedenteBrinde, excedenteNormal:excedenteNormal, excedenteSelect:excedenteSelect, materiaisValor:materiaisValor, multasSoma:multasSoma, multaAuto:multaAuto, multaEditada:multaEditada, brindeSeparado:!brindeCompensa, restanteBruto:restanteBruto, restanteAcerto:restanteAcerto, restanteAcertoBruto:restanteAcertoBruto,
-    totalAPagar:totalAPagar, multaAplica:multaAplica, restanteTotal:restanteTotal, libNAuto:libNAuto, libSAuto:libSAuto, dividaAnterior:dividaAnt, dividaManualAtiva:dividaManualAtiva, abateDivida:abateDivida, blocoDivida:blocoDivida, novas:novas, minimo:minimo, kitNovoRegra:kitNovoRegra,
+    brindeAcimaDoPago:brindeAcimaDoPago, totalAPagar:totalAPagar, multaAplica:multaAplica, restanteTotal:restanteTotal, libNAuto:libNAuto, libSAuto:libSAuto, dividaAnterior:dividaAnt, dividaManualAtiva:dividaManualAtiva, abateDivida:abateDivida, blocoDivida:blocoDivida, novas:novas, minimo:minimo, kitNovoRegra:kitNovoRegra,
     creditoPagamento:{informado:creditoInformado, aplicado:creditoAplicado, itens:creditoItens}, garantiaRecusada:garantiaFora && garantiaOferta(form)>0, garantiaDisponivel:garantiaOferta(form),
     baseAcerto:baseAcerto, cobrancas:cobrancas, garantiaUsada:garantiaUsada, garantiaSobra:garantiaSobra, novaChanceDisponivel:novaChanceDisponivel, novaChanceAplicada:novaChanceAplicada, excedenteProibido:excProibido,
     dataAcerto:dataAcerto, condicoes:c2 ? 2 : 1, regras:versao ? {id:versao.id, condicoes:c2 ? 2 : 1, vigenciaDesde:versao.vigenciaDesde||null, modalidade:versao.modalidade||"padrao"} : null};
