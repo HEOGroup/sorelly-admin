@@ -8,6 +8,7 @@ import { nomeDaRep } from "./rep-filtro.js";
 import { conferirSemDerrubar } from "./acerto-conferir.js";
 import { ehAjusteDeMulta, mesclarAjusteDeMulta } from "../apps/montagem/domain/multas-livres.js";
 import { pool } from "./db.js";
+import { carimbarRefinalizacao } from "../apps/montagem/domain/reabrir-acerto.js";
 import { LAPIDE, STATUS_TIRAR, idDaChave, prefixo, vivo, montarAcertos } from "../apps/montagem/domain/app-rep.js";
 import { acertoDoMesmoKit } from "./trava-acertos.js";
 import { limitarPecasProx } from "../apps/montagem/domain/consignado.js";
@@ -162,8 +163,14 @@ export async function gravarItensRep(modulo, chaves, eu) {
         if (vv.tipo === "acerto") vv = limitarPecasProx(vv);   // 07/12/2026: peças do próximo mês nunca passam de 100 nem da quantidade liberada
         // 28/11/2026 (Marcus): antes de gravar, o servidor refaz a conta do acerto com as regras oficiais e carimba o resultado (conferenciaServidor). Divergência não recusa o acerto: fica marcada para a auditoria (GET /api/consignado/ingest/conferencia).
         const confSrv = conferirSemDerrubar(vv);
-        gravar[k] = Object.assign({}, vv, { repCod: dono(existe), rep: nome, origem: "app", recebimento: existe ? existe.recebimento || null : null, fin: existe ? existe.fin : undefined, recebidoEm: (existe && existe.recebidoEm) || new Date().toISOString() }, confSrv ? { conferenciaServidor: confSrv } : {});
-        if (!existe && Array.isArray(v.creditosGarantiaUsados) && v.creditosGarantiaUsados.length) creditos.push({ ids: v.creditosGarantiaUsados.map(String), acertoId: id, kitId: v.kitId || null, valorUsado: v.garantiaUsada });
+        // 07/12/2026 (diretoria, reabertura por 60 minutos): acerto REABERTO pela representante (cancelado com reaberto:true) que ela finaliza de novo = o MESMO registro volta a valer, com os dados corrigidos.
+        // A primeira finalização e o histórico das reaberturas são carimbos do servidor: a tela nunca muda. O mesmo kit continua sem um segundo acerto.
+        const reab = !!(existe && existe.cancelado && existe.cancelado.reaberto), agoraIso = new Date().toISOString();
+        if (reab && (vv.tipo !== "acerto" || String(vv.kitId || "") !== String(existe.kitId || "") || acertoDoMesmoKit(at, gravar, k, vv))) { nega(k, "Esse atendimento já foi finalizado. Atualize a tela."); continue; }
+        gravar[k] = Object.assign({}, vv, { repCod: dono(existe), rep: nome, origem: "app", recebimento: existe ? existe.recebimento || null : null, fin: existe ? existe.fin : undefined, recebidoEm: (existe && existe.recebidoEm) || agoraIso },
+          existe ? { primeiraFinalizacaoEm: existe.primeiraFinalizacaoEm, reaberturas: existe.reaberturas } : { primeiraFinalizacaoEm: agoraIso }, confSrv ? { conferenciaServidor: confSrv } : {});
+        if (reab) gravar[k] = carimbarRefinalizacao(gravar[k], existe, agoraIso);
+        if ((!existe || reab) && Array.isArray(v.creditosGarantiaUsados) && v.creditosGarantiaUsados.length) creditos.push({ ids: v.creditosGarantiaUsados.map(String), acertoId: id, kitId: v.kitId || null, valorUsado: v.garantiaUsada });
       } else if (p === "ar") {
         if (!minha(vale("a_" + id))) { nega(k); continue; }
         const ax = at["ax_" + id];

@@ -57,6 +57,7 @@ import { inadDoServidor, inadReduz } from "@/apps/montagem/domain/inadimplencia"
 import { fcReduz } from "@/apps/montagem/domain/fotos-catalogo";
 import { fxReduz } from "@/apps/montagem/domain/fiscal";
 import { agoraSP as agoraSPLp, lpReduz, usarLinksNoAcerto } from "@/apps/montagem/domain/link-pagamento";
+import { liberarLinksDoAcerto, tirarAbatimentosDoAcerto } from "@/apps/montagem/domain/reabrir-acerto";
 import { erReduz, erMigrar } from "@/apps/montagem/domain/encomendas";
 import { exReduz, exMigrar } from "@/apps/montagem/domain/expositores";
 import { eqReduz } from "@/apps/montagem/domain/equipes";
@@ -1233,6 +1234,10 @@ function reducer(s, a){
     case "ACERTO_REGISTRAR": {
       k = kitDe(s, a.id); if(!k) return s;
       if(k.status==="acertado" && (s.acertosConsignado||[]).some(function(r0){ return r0.kitId===k.id && r0.tipo==="acerto"; })) return s;   // dois toques em "Finalizar acerto" não geram dois registros nem comissão em dobro
+      // 07/12/2026 (diretoria, reabertura por 60 minutos): acerto reaberto pela representante é finalizado com o MESMO código (o servidor guardou em kit.acertoReaberto). O que ele tinha abatido de dívida antiga
+      // e os links que ele tinha usado saem antes da conta nova, para nada contar duas vezes (o servidor já desfez o mesmo ao reabrir; aqui vale para a cópia da tela).
+      var reabA = k.acertoReaberto && k.acertoReaberto.id ? k.acertoReaberto : null;
+      if(reabA) s = Object.assign({}, s, {acertosConsignado:tirarAbatimentosDoAcerto(s.acertosConsignado, reabA.id), lp:liberarLinksDoAcerto(s.lp, reabA.id, agora, k.rev)});
       var cfA = conflitosDeAtendimento(s.acertosConsignado, k.id, a.pagamentos, a.condicionaisSelecionadas);   // 01/12/2026: pagamento ou condicional que já está no acerto de OUTRA revendedora (rascunho misturado): não registra
       if(cfA.ha) return com(s, {}, "Este acerto traz "+(cfA.pids.length ? "um pagamento" : "uma condicional")+" que já está no acerto de outra revendedora. Saia do atendimento, abra de novo e confira os pagamentos e as condicionais antes de finalizar.", "alerta");
       // 07/12/2026 (Marcus, regularização da Manuelly): só a regularização da direção (a.regularizacao com autorizadoPor e motivo; a tela nunca manda) registra sem o comprovante. O pagamento fica "informado": nada é confirmado.
@@ -1255,7 +1260,7 @@ function reducer(s, a){
       // Revendedora recusou negociar o que faltava: sem brinde de jeito nenhum, vira nota promissória (executada em 48h úteis).
       var recusaK = !!(a.recusouNegociar && res.pendente>0.009);   // 06/12/2026 (incidente Vanuza): recusa só vale com valor em aberto
       if(recusaK) res = Object.assign({}, res, {brindeNormal:0, brindeSelect:0, fatorPagamento:0});
-      var registro = Object.assign({id:"AC"+agora, kitId:k.id, rev:k.rev, rep:(function(){ var l = s.listagens.find(function(x){return x.id===k.lid;}); return l?l.rep:null; })(),
+      var registro = Object.assign({id:reabA ? reabA.id : "AC"+agora, kitId:k.id, rev:k.rev, rep:(function(){ var l = s.listagens.find(function(x){return x.id===k.lid;}); return l?l.rep:null; })(),
         tipo:"acerto", tipoKit:k.tipoKit||"acerto_kit", data:isoDia(new Date(agora)), regrasVersaoId:vUsoK.id, regrasCondicoes:vUsoK.condicoes||1, modalidade:modK, atrasoDias:a.atrasoDias||0, diasQuitacao:a.diasQuitacao||0, abatidoDivida:Math.round((abK.total+manAbat)*100)/100, dividaManual:manK && semDivReg ? {valor:Math.round(manK.valor*100)/100, ref:manK.ref||"", obs:manK.obs||"", por:manK.por||"", em:manK.em||agora, pago:manAbat, pagamentos:[]} : null, regrasNovas:vUsoK.novas ? copiaNovas(vUsoK.novas) : null, hora:new Date(agora).toTimeString().slice(0,5), vendaBruta:a.vendaBruta, garantia:a.garantia||0, pecasCond:a.pecasCond||0,
         reagendamentos:(k.remarcacoesLista||[]).length, remarcacoes:(k.remarcacoesLista||[]).slice(), formSnapshot:a.formSnapshot||null, motivoVendaBaixa:a.motivoVendaBaixa||"", recebimento:null,
         vendaDigitada:a.vendaDigitada!=null ? a.vendaDigitada : a.vendaBruta, trocas:a.trocas||[], tagsDanificadas:a.tagsDanificadas||0, tagsValor:a.tagsValor||0,
@@ -1271,7 +1276,7 @@ function reducer(s, a){
       var lpU1 =usarLinksNoAcerto(s.lp, a.pagamentos, registro.id, agoraSPLp(), k.rev);   // links de pagamento usados como pagamento ficam marcados (não descontam duas vezes)
       // Venda do app só entra na média quando é de R$ 500 ou mais (Marcus, 04/11/2026): abaixo disso a revendedora pode ter marcado só uma venda ou outra.
       var vendaAppOk = (a.vendaBruta||0) >= (s.cfg.minVendaApp||0) && (a.vendaBruta||0) > 0;
-      return com(s, {kits: mapKit(s, a.id, function(k1){ var o = {acerto:res, status:"acertado", acertoAssinado:!!a.assinatura}; if(vendaAppOk) o.vendas = [a.vendaBruta].concat((k1.vendas||[]).slice(1)); return o; }),
+      return com(s, {kits: mapKit(s, a.id, function(k1){ var o = {acerto:res, status:"acertado", acertoAssinado:!!a.assinatura}; if(k1.acertoReaberto) o.acertoReaberto = null; if(vendaAppOk) o.vendas = [a.vendaBruta].concat((k1.vendas||[]).slice(1)); return o; }),
         acertosConsignado:[registro].concat(aplicarAbatimento(s.acertosConsignado||[], abK, (a.pagamentos||[])[0], registro.id, agora)), lp:lpU1 || s.lp, perfisRev:a.kitNovoOk ? carimboEntrega(s, k.rev) : s.perfisRev},
         "Acerto de "+k.rev+" registrado: "+BK(res.valorAcerto)+" (comissão "+BK(res.comissao)+")");
     }

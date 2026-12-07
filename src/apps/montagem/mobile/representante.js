@@ -49,6 +49,7 @@ import { N1, hoje, hora, isoDia } from "@/apps/montagem/lib/format";
 import { TelaRegrasComissoes } from "@/apps/montagem/mobile/regras-comissoes-app";
 import { IPhone17ProMax } from "@/apps/montagem/mobile/iphone";
 import { plim } from "@/apps/montagem/components/aviso-pagamentos";
+import { minutosParaReabrir } from "@/apps/montagem/domain/reabrir-acerto";
 import { idPedidoRep, pedeConta, pidEmOutroKit, novoPidPag, estadoPagRep, pagamentosDoPedido, pagamentosDoProprioAtendimento, condicionaisDoProprioAtendimento } from "@/apps/montagem/domain/pagamento-rep";
 import { chavePixRep } from "@/apps/montagem/domain/pix-regras";
 import { CartaoPixConta } from "@/apps/montagem/mobile/cartao-pix-conta";
@@ -321,7 +322,8 @@ function AppRepresentante(p){
     // 01/12/2026: "hoje" no rótulo só quando a listagem é de hoje (diaRel); listagem de outro dia mostra o tipo sem "hoje", e a que já passou volta a "Acerto previsto"
     var ehHoje = r.hoje && r.diaRel!=="futuro" && r.diaRel!=="passado", sfx = ehHoje ? " hoje" : "";
     var tk = r.tipoKit || "", tipoHoje = r.realizado || !r.hoje || r.diaRel==="passado" ? null : tk.indexOf("kit_novo")===0 ? {sigla:"KIT NOVO", lb:"Kit novo"+sfx, cor:"#6D28D9"} : tk==="reposicao" ? {sigla:"REPOSIÇÃO", lb:"Reposição"+sfx, cor:"#0E7490"} : tk==="saiu" || tk==="condicional" ? {sigla:"SAÍDA", lb:tk==="saiu" ? "Saída"+sfx+" · retirar condicional" : "Retirar condicional"+sfx, cor:"#B91C1C"} : null;
-    var estado = tipoHoje ? {lb:tipoHoje.lb, cor:tipoHoje.cor} : r.realizado ? {lb:"✓ Acerto realizado · "+r.realizado.mes, cor:"#15803D"} : ehHoje ? {lb:"Acerto hoje", cor:"#B45309"} : r.hora || r.diaRel==="futuro" ? {lb:"Acerto previsto", cor:"#1D4ED8"} : {lb:"Acerto previsto", cor:"#9CA3AF"};
+    var feitoHj = !!(ehHoje && r.status==="acertado");   // 07/12/2026 (diretoria): atendimento de hoje finalizado sai de "Agendado · Hoje" e vira "Realizado", em azul
+    var estado = tipoHoje ? {lb:tipoHoje.lb, cor:tipoHoje.cor} : feitoHj ? {lb:"Realizado", cor:"#1D4ED8"} : r.realizado ? {lb:"✓ Acerto realizado · "+r.realizado.mes, cor:"#15803D"} : ehHoje ? {lb:"Acerto hoje", cor:"#B45309"} : r.hora || r.diaRel==="futuro" ? {lb:"Acerto previsto", cor:"#1D4ED8"} : {lb:"Acerto previsto", cor:"#9CA3AF"};
     // endereço favorito (estrela na ficha da revendedora): é onde ela prefere ser atendida no acerto, e é o que aparece na lista
     var pf = s.perfisRev[r.rev] || {}, fav = pf.enderecoFavorito;
     var endCard = fav==="trabalho" ? (pf.enderecoTrabalho || r.bairro) : fav==="casa" ? (pf.enderecoCasa!==undefined ? pf.enderecoCasa : r.bairro) : r.bairro;
@@ -345,7 +347,7 @@ function AppRepresentante(p){
         !(tipoHoje && tk!=="reposicao") && (r.realizado ? num("✓ Realizado", r.realizado.data, "#15803D", true) : num("Prev. Dev.", r.prev || "—", "#1D4ED8", true)),
         tipoHoje && tk!=="reposicao"
           ? e("div",{className:"min-w-0 flex-1 px-1 pb-1.5 pt-1 text-center"}, e("p",{className:"text-[11px] font-semibold leading-tight", style:{color:estado.cor}}, estado.lb), e("p",{className:"whitespace-nowrap text-[13px] font-bold leading-tight tabular-nums", style:{color:estado.cor}}, r.agenda || r.data), r.hora && e("p",{className:"text-[11px] font-semibold leading-tight", style:{color:estado.cor}}, r.hora))
-          : e("div",{className:"min-w-0 flex-1 px-1 pb-1.5 pt-1 text-center"}, e("p",{className:"text-[11px] font-semibold leading-tight text-[#7A6B3F]"}, "Agendado"), e("p",{className:"whitespace-nowrap text-[13px] font-bold leading-tight tabular-nums", style:{color:ehHoje ? "#B45309" : "#111827"}}, ehHoje ? "Hoje" : (r.agenda || "—")), r.agenda && r.hora && e("p",{className:"text-[11px] font-semibold leading-tight", style:{color:ehHoje ? "#B45309" : "#111827"}}, r.hora))));
+          : e("div",{className:"min-w-0 flex-1 px-1 pb-1.5 pt-1 text-center"}, e("p",{className:"text-[11px] font-semibold leading-tight", style:{color:feitoHj ? "#1D4ED8" : "#7A6B3F"}}, feitoHj ? "Realizado" : "Agendado"), e("p",{className:"whitespace-nowrap text-[13px] font-bold leading-tight tabular-nums", style:{color:feitoHj ? "#1D4ED8" : ehHoje ? "#B45309" : "#111827"}}, ehHoje ? "Hoje" : (r.agenda || "—")), r.agenda && r.hora && e("p",{className:"text-[11px] font-semibold leading-tight", style:{color:feitoHj ? "#1D4ED8" : ehHoje ? "#B45309" : "#111827"}}, r.hora))));
   };
   // Revendedora aberta: contatos de referência e pedidos (kit, reposição, saiu = só retirar a condicional)
   // 05/11/2026: ao AGENDAR, a revendedora da carteira (id "R"+código) vira o kit da listagem (id novo). O id guardado deixava de existir e o celular ficava em branco:
@@ -490,7 +492,9 @@ function AppRepresentante(p){
   // REABRIR ACERTO (05/12/2026, Marcus: "não pode fechar um acerto sem as contas... tem que poder reabrir"; caso Bianca Canute, Edlaine). O servidor cancela o registro (src/server/rep-reabrir.js: só enquanto a empresa não conferiu e sem pagamento, dívida abatida ou crédito usado),
   // o kit volta a "não atendido" e esta tela refaz o formulário com o que já estava preenchido (formSnapshot guardado no registro antes de ele sair da lista).
   var rbS = useState(null), reabrindo = rbS[0], setReabrindo = rbS[1], rcS = useState(false), confReabrir = rcS[0], setConfReabrir = rcS[1];
-  var podeReabrir = !!(jaAcertado && regDoKit && sel && kitSel && apiAtiva() && !EXEMPLO && sel.rev!==DEMO_REV && !(regDoKit.pagamentos||[]).length && !(regDoKit.abatidoDivida>0) && !(regDoKit.garantiaUsada>0)
+  // 07/12/2026 (diretoria): REABERTURA COMPLETA POR 60 MINUTOS a partir da PRIMEIRA finalização (não reinicia), também com pagamento lançado, dívida abatida ou crédito de garantia (regras em domain/reabrir-acerto.js).
+  var minReabrir = regDoKit ? minutosParaReabrir(regDoKit, Date.now()) : -1;
+  var podeReabrir = !!(jaAcertado && regDoKit && sel && kitSel && apiAtiva() && !EXEMPLO && sel.rev!==DEMO_REV && minReabrir>0
     && !(regDoKit.recebimento && (regDoKit.recebimento.ok || regDoKit.recebimento.inicioTs)) && !kitSel.kitNovoEntregue && !kitSel.reposicaoEntregue);
   var reabrirAcerto = function(){
     if(!podeReabrir || (reabrindo && reabrindo.est==="enviando")) return;
@@ -797,7 +801,8 @@ function AppRepresentante(p){
   var blocoReabrir = !podeReabrir ? null : reabrindo && reabrindo.est==="enviando" ? avisoClaro("Reabrindo o acerto...", false)
     : confReabrir ? e("div",{key:"rbc", className:"flex flex-col gap-1.5"}, avisoClaro("Reabrir o acerto? Ele volta para edição e só vale de novo quando você finalizar.", false),
         e("div",{className:"grid grid-cols-2 gap-2"}, e("button",{type:"button", onClick:function(){ setConfReabrir(false); }, className:BT_BORDA2}, "Não"), e("button",{type:"button", onClick:reabrirAcerto, className:BT_OURO2}, "Sim, reabrir")))
-    : e("div",{key:"rbb", className:"flex flex-col gap-1.5"}, reabrindo && reabrindo.est==="erro" && avisoErro(reabrindo.msg), e("button",{type:"button", onClick:function(){ setConfReabrir(true); }, className:BT_BORDA2}, "Reabrir acerto"));
+    : e("div",{key:"rbb", className:"flex flex-col gap-1.5"}, reabrindo && reabrindo.est==="erro" && avisoErro(reabrindo.msg), avisoClaro("Edição disponível por mais "+minReabrir+(minReabrir===1 ? " minuto." : " minutos."), false),
+        e("button",{type:"button", onClick:function(){ setConfReabrir(true); }, className:BT_BORDA2}, "Reabrir acerto"));
 
   var checkOk = e("span",{className:"grid size-6 shrink-0 place-items-center rounded-full bg-[#CA8A0426] text-[#CA8A04]"}, e(Icon,{n:"check", s:13}));
   var badgeTxt = function(txt, cor){ return ["#374151","#64748B"].indexOf(cor)>=0 ? e("span",{"aria-label":"Pendente", className:"size-6 shrink-0 rounded-full ring-1 ring-white/25"}) : checkOk; };   // 02/11/2026 (Marcus): nada escrito nas abas, só o check; pendente = círculo vazio
@@ -1764,14 +1769,15 @@ function AppRepresentante(p){
     atdsRev.length===0 ? avisoClaro("Nenhum atendimento registrado.", false)
       : atdsRev.map(function(r0){ return e("div",{key:r0.id, className:"flex flex-col gap-1"},
           tabClara((NOME_ATD[r0.tipo] || "Atendimento")+" · "+dataAtd(r0), null, linhasAtd(r0)),
-          e("button",{type:"button", onClick:function(){ setAtdId(r0.id); setTela("atendimento"); }, className:"h-8 w-full rounded-lg border border-[#DCC99A] bg-white text-[13px] font-semibold text-[#806421]"}, "Ver resumo completo")); }));
+          e("button",{type:"button", onClick:function(){ setAtdId(r0.id); setTela("atendimento"); }, className:"h-8 w-full rounded-lg border border-[#DCC99A] bg-white text-[13px] font-semibold text-[#806421]"}, "Ver resumo completo"),
+          regDoKit && r0.id===regDoKit.id ? blocoReabrir : null); }));   // 07/12/2026 (caso Thalita/Larissa): o bloco verde saiu da ficha e o Reabrir ficou sem caminho; agora fica aqui, no acerto do kit de hoje
   var atdSel = tela==="atendimento" && atdId ? atdsRev.find(function(r0){ return r0.id===atdId; }) : null;
   var telaAtendimento = sel && atdSel && (function(){ var voltar = function(){ setTela("atendimentos"); };
     if(atdSel.tipo==="acerto"){ var x = rsAtd(atdSel);
       return e("div",{className:TELA_CLARA}, cabecaClara("Resumo do acerto", voltar, sel.rev, atdSel.kitId || null),
         tabelasDoResumo(x).map(function(t, i){ return e(React.Fragment,{key:"t"+i}, tabClara(t.titulo, t.cab||null, t.linhas.map(function(y){ return [y[0], y[1], COR_RES[y[2]]||"", y[3]]; }))); }),
         x.vendidasLista && x.vendidasLista.length>0 && tabClara("Peças vendidas", ["Código", "Valor"], x.vendidasLista.map(function(i){ return [i.codigo, BK(i.valor)]; })),
-        botoesCopiar(x)); }
+        botoesCopiar(x), regDoKit && atdSel.id===regDoKit.id ? blocoReabrir : null); }
     return e("div",{className:TELA_CLARA}, cabecaClara(NOME_ATD[atdSel.tipo] || "Atendimento", voltar, sel.rev, null),
       tabClara(null, ["Descrição", "Valor"], [["Data", dataAtd(atdSel)]].concat(linhasAtd(atdSel), [
         atdSel.metodoConferencia && ["Conferência", atdSel.metodoConferencia==="contagem_manual" ? "Contagem manual" : "Bipagem"],
@@ -2030,7 +2036,7 @@ function AppRepresentante(p){
     // 05/11/2026 (Marcus): bloco compacto, uma linha só (listagem de hoje · tipo do kit · situação)
     e("div",{className:"flex min-h-8 items-center justify-between gap-2 rounded-2xl border "+LINHA_CARD+" bg-white px-3 py-1"},
       e("span",{className:"min-w-0 flex-1 text-[13px] leading-tight text-[#111827]"}, e("b",null,"Hoje"), " · "+(TIPO_KIT[sel.tipoKit]||TIPO_KIT.acerto_kit)[0]),
-      badge(STATUS_REP[sel.status]||STATUS_LB[sel.status]||"", STATUS_TP[sel.status])));
+      sel.status==="acertado" ? badge("Realizado", "info") : badge(STATUS_REP[sel.status]||STATUS_LB[sel.status]||"", STATUS_TP[sel.status])));   // 07/12/2026 (diretoria): atendimento finalizado = "Realizado", em azul
   // 07/12/2026 (diretoria): os blocos verdes "Acerto registrado", "Kit novo entregue" e "Reposição entregue" saíram da ficha: o atendimento concluído fica em "Atendimentos registrados" (fim da página), lido dos mesmos registros
   var botaoAtendimentos = sel && e("button",{type:"button", onClick:function(){ setTela("atendimentos"); setAtdId(null); }, className:"flex h-8 w-full items-center justify-center gap-2 rounded-xl border border-[#C9A13B]/50 bg-white text-[13px] font-semibold text-[#8A6A12]"},
     e(Icon,{n:"calendario", s:13}), "Atendimentos registrados");

@@ -3,6 +3,14 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.457", data:"2026-12-07", titulo:"Admin das representantes: reabrir o acerto por 60 minutos, também com pagamento, e status Realizado em azul", itens:[
+   "Reabrir acerto: a representante reabre o próprio acerto até 60 minutos depois da primeira finalização (o prazo não reinicia), também com pagamento lançado, dívida anterior abatida ou crédito de garantia",
+   "O acerto reaberto é o mesmo: mesmo código e mesmo número; ao finalizar de novo ele volta a valer com os dados corrigidos e o histórico guarda os valores de antes e de depois",
+   "Nada conta duas vezes: a reabertura desfaz a dívida anterior abatida e o crédito de garantia usado; o link de pagamento é liberado ao finalizar; os pagamentos ficam no Direcionar pelo mesmo código",
+   "O botão Reabrir acerto aparece na tela de conclusão, no resumo e em Atendimentos registrados (lista e resumo completo), com os minutos que faltam",
+   "Correção: depois de reabrir, o servidor recusava pagamento novo porque ainda tratava o acerto como finalizado (caso Thalita/Larissa)",
+   "Não reabre: prazo encerrado, acerto já conferido pelo agendamento ou pelo financeiro e kit novo ou reposição já entregue",
+   "Atendimento de hoje finalizado sai de Agendado · Hoje e mostra Realizado, em azul, na lista de revendedoras e na ficha"]},
  {v:"0.21.454", data:"2026-12-07", titulo:"Compra do estoque: quadro do estoque enxuto e link para a Tabela de preços", itens:[
   {tipo:"melhoria", area:"Materiais e estoque → Compras", txt:"No quadro Estoque no momento da solicitação: Quantidade atual estoque (na cor da situação: vermelho abaixo do mínimo, amarelo perto do mínimo, verde acima), Mínimo no momento, Quantidade solicitada e Saldo no momento. Saíram Origem, Solicitado em, Responsável e Mínimo atual. Link Verificar tabela de preços abre Material gráfico › Tabela de preços já filtrada no item."}
  ]},

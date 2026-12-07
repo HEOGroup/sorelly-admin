@@ -37,7 +37,8 @@ export async function revendedorasDaRep(codigos) {
 }
 // pids dos pagamentos do acerto já finalizado do kit (null = acerto ainda aberto)
 async function pidsDoAcerto(kitId) {
-  const r = await consulta("select valor from sorelly.estado_item where modulo = 'rpf' and valor->>'kitId' = $1 and valor->>'tipo' = 'acerto'", [kitId]);
+  // 07/12/2026 (caso Thalita/Larissa): acerto REABERTO (cancelado) ou apagado não é acerto finalizado. Antes ele continuava "fechando" o kit e o pagamento novo lançado na correção era recusado.
+  const r = await consulta("select valor from sorelly.estado_item where modulo = 'rpf' and valor->>'kitId' = $1 and valor->>'tipo' = 'acerto' and coalesce(valor->>'_apagado', '') <> 'true' and (valor->'cancelado' is null or jsonb_typeof(valor->'cancelado') = 'null')", [kitId]);
   if (!r.rows.length) return null;
   const pids = {}; r.rows.forEach((x) => ((x.valor && x.valor.pagamentos) || []).forEach((p) => { if (p && p.pid) pids[p.pid] = 1; }));
   return pids;
