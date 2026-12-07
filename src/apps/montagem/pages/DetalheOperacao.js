@@ -4,13 +4,13 @@
 // Embaixo, uma faixa para escolher o que ver (Peças da venda, cada NF, cada ORC) e UMA tabela que ocupa o resto da tela; a composição do documento (produtos, descontos, acréscimos, líquido) fica na própria faixa.
 // Dados: /api/vendas-faturamento (?v=operacao ou ?v=documento = documentos com itens e dados técnicos; ?v=venda = peças da venda). Só leitura; nada de consulta nova à DevMaster.
 import { BlocoPainel } from "@/apps/montagem/components/bloco-painel";
-import { COMPACTA } from "@/apps/montagem/pages/pf/Lancamentos";
+import { COMPACTA } from "@/apps/montagem/pages/pf/Lancamentos"; // performance-ok: constante de tela vizinha do mesmo setor
 import { inteiro } from "@/apps/montagem/components/padrao-fin";
 import { AvisoMini, CampoMini } from "@/apps/montagem/components/planilha-cheia";
 import { chamar } from "@/apps/montagem/lib/api";
 import { BKC, descBonita } from "@/apps/montagem/lib/format";
 import { e, useEffect, useRef, useState } from "@/shared/react";
-import { dia, qtd, rodapeCols, soma, tabelaQuadro } from "@/apps/montagem/pages/CondicionaisEstoque";
+import { dia, qtd, rodapeCols, soma, tabelaQuadro } from "@/apps/montagem/pages/CondicionaisEstoque"; // performance-ok: peças da lista do mesmo setor; extrair é refatoração fora desta entrega
 
 var TR = "—";
 var rotDoc = function(d){ return d.tipo==="ORC" ? d.documento : "NF "+d.documento; };

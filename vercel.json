@@ -58,18 +58,6 @@
       "schedule": "0 7 * * *"
     },
     {
-      "path": "/api/automatico/documentos",
-      "schedule": "*/15 10-22 * * 1-6"
-    },
-    {
-      "path": "/api/automatico/documentos?completa=1",
-      "schedule": "30 7 * * 1-6"
-    },
-    {
-      "path": "/api/automatico/documentos?completa=1&total=1",
-      "schedule": "30 7 * * 0"
-    },
-    {
       "path": "/api/automatico/direcionar",
       "schedule": "0 * * * *"
     },

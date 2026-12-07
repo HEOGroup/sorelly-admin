@@ -39,6 +39,11 @@ var minutosDe = function(h){ var m = /^(\d{1,2}):(\d{2})$/.exec(String(h || ""))
 var BT_MINI = "flex h-8 min-w-[4.5rem] shrink-0 items-center justify-center rounded-lg bg-[#C9A13B] px-2.5 text-[14px] font-semibold text-[#111] outline-none disabled:opacity-50";
 var BT_MINI_VAZIO = "flex h-8 min-w-[4.5rem] shrink-0 items-center justify-center rounded-lg bg-white px-2.5 text-[14px] font-semibold text-[#5B4410] ring-1 ring-[#BFA064] outline-none disabled:opacity-50";
 
+// KIT EMITIDO NA DEVMASTER = KIT FEITO (07/12/2026): a situação oficial vem de lib/situacao-dm.js, a MESMA leitura das Listagens do Admin.
+// botão pequeno da linha (07/12/2026, Marcus: "botões menores", referência Acertos do admin das representantes)
+var BT_MINI = "flex h-8 min-w-[4.5rem] shrink-0 items-center justify-center rounded-lg bg-[#C9A13B] px-2.5 text-[14px] font-semibold text-[#111] outline-none disabled:opacity-50";
+var BT_MINI_VAZIO = "flex h-8 min-w-[4.5rem] shrink-0 items-center justify-center rounded-lg bg-white px-2.5 text-[14px] font-semibold text-[#5B4410] ring-1 ring-[#BFA064] outline-none disabled:opacity-50";
+
 // elemento que rola de verdade (o Admin pode rolar a janela ou um painel interno): a rolagem é guardada ao abrir um kit e devolvida ao voltar
 function elementoRolagem(){
   var el = document.querySelector("[data-montagem-inicio]");
@@ -107,9 +112,8 @@ function InicioMontagem(){
   // kit que ESTA pessoa pode pegar agora (as mesmas regras do botão Montar das Listagens): na fila ou de volta para ajuste, não pedido para outra, dentro do limite dela
   var podePegar = function(k){
     if(SEM_KIT[k.tipoKit] || conferir(k)) return false;
-    if(k.status==="ajuste") return k.montId===eu || sup;
+    if(k.status==="ajuste") return true;   // MONTAGEM LIVRE (07/12/2026, Marcus: "libera pra qualquer uma montar qualquer coisa")
     if(k.status!=="pendente") return false;
-    if(k.designada && k.designada!==eu && !sup) return false;
     if(motivoNaoMonta(s, k, eu)) return false;
     if(!sup && !soEncomendas(k, s.cfg) && soMelhores(k.valor, s.cfg) && !podeAtencao(eu, s)) return false;
     return true;

@@ -9,6 +9,7 @@ Acesso é por setor (ver CLAUDE.md da raiz). Nomes de pessoas aqui são só quem
 - Menu Representantes: App da Representante, Consolidado, Comissões, Configurador de comissões, Inadimplência, Regras (somente leitura, bem descrita), Configurações (edita tudo; o que muda no admin muda no app). Regras de comissão/remessa/inadimplência: ver domain/CLAUDE.md. Perfis Ana Maria, Mariana, Tamara (agendamento) e Nayale (financeiro) só veem Consolidado, Comissões e Inadimplência.
 - "Jurídico" virou "Cobrança". Financeiro familiar é separado do Financeiro Sorelly.
 - Nomes oficiais: "Calculadora de Acertos", "Análise de vendas", "Revendedoras / Previstos / Realizados".
+- **REGRA FIXA (07/12/2026, diretoria): na Calculadora de Acertos da representante (`mobile/representante.js`, `mobile/pre-acerto-simples.js`), o bloco "Vendas e pagamentos" é a referência visual oficial.** Bloco novo ou mexido reusa as medidas dele (caixa branca, borda dourada fina, cabeçalho bege 11 px, linha 32 px, texto 13 px normal, valores à direita, total bege, botão principal 40 px, ação pequena 28 px). Nada de estilo isolado por bloco, campo da largura da tela para 1 ou 2 dígitos, nem texto entre as linhas da tabela. Edição = tabela "Descrição | Valor" com o campo dentro da coluna Valor. Conferir em 360, 390 e 430 px. Detalhes: `docs/DECISOES.md` de 07/12/2026.
 
 ## Listagens (setor de montagem e bipagem; responsável Deysiane)
 - Colunas: Ordem, Horário, Nome, Tipo (mais à direita), Montadora, tempo, bipadora, horário finalizado. Sem bairro.
@@ -32,7 +33,7 @@ Acesso é por setor (ver CLAUDE.md da raiz). Nomes de pessoas aqui são só quem
 - Para testes: metade dos kits sem valor, metade com valor.
 
 ## Análise de vendas
-- OBRIGATÓRIA quando a média da Calculadora passa de R$ 2.500. A supervisão sobe 3 prints da DevMaster ("Itens das Vendas") lidos por IA; quando a API da DevMaster sair, vira automático.
+- OBRIGATÓRIA quando a média da Calculadora passa de R$ 2.500. **(07/12/2026, Marcus: "o valor do kit é automático"): não trava mais o kit; o valor da tabela entra sozinho e a análise vira aviso para a supervisão (`cond.analise`). Ver `docs/DECISOES.md` de 07/12/2026.** A supervisão sobe 3 prints da DevMaster ("Itens das Vendas") lidos por IA; quando a API da DevMaster sair, vira automático.
 - Relatório: kit/período, nº de pedidos e peças, % ouro e prata, quantidades por tipo. Como misturar vendas reais com preferências da revendedora: em aberto (preferências vieram aleatórias, não confiar nelas).
 
 ## Peças por kit (faixa MÍNIMO e MÁXIMO, não valor fechado)

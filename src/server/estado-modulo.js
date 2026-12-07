@@ -15,7 +15,8 @@ import { protegerComprovantes, protegerComprovanteRecebido } from "@/apps/montag
 import { MODULOS_ARQUIVO_FORA, extrairArquivos, gravarArquivos } from "./arquivos-modulo.js";
 import { protegerDirecionamentoAuto } from "./trava-direcionamento.js";
 import { travarCobrancaFunc, travarPedidoInterno } from "./numero-acerto.js";
-import { protegerIdentidadeAcerto, tirarPartesRepetidas, protegerAbatimentoUnico, protegerConfirmados, tirarSemVinculo } from "./identidade-acerto.js";   // 06/12/2026: um acerto, uma identidade (o kit); parte e abatimento nunca em dobro; confirmado não volta sozinho; pagamento sem vínculo não entra
+import { carimbarBrindeAParte, manterMarcaGuardada, internosComBrindeMudado, marcarBrindeNoAcerto } from "./brinde-a-parte.js";   // 07/12/2026: diferença do brinde do atendimento interno paga ou isenta à parte não vira dívida falsa
+import { protegerIdentidadeAcerto, tirarPartesRepetidas, protegerAbatimentoUnico, protegerConfirmados, tirarSemVinculo, ORIGEM_FF } from "./identidade-acerto.js";   // 06/12/2026: um acerto, uma identidade (o kit); parte e abatimento nunca em dobro; confirmado não volta sozinho; pagamento sem vínculo não entra
 
 let pronta = null;
 export function garantirTabelas() {
@@ -76,15 +77,22 @@ function semArquivos(v) {
 //   Recebe a consulta da própria transação e pode tirar chaves de `chegou`. Duas gravações juntas passam uma de cada vez: a segunda só confere depois que a primeira gravou.
 export async function gravarModulo(modulo, chegou, modo, por, ajustar, saida, antes) {
   await garantirTabelas();
-  const c = await pool().connect();
+  const c = await pool().connect(), s2 = saida || (modulo === "pag" ? {} : saida);
+  let versao;
   try {
-    const versao = await gravarComCliente(c, modulo, chegou, modo, por, ajustar, saida, antes);
+    versao = await gravarComCliente(c, modulo, chegou, modo, por, ajustar, s2, antes);
     // limpeza de vez em quando, por módulo (usa o índice (modulo, em); a limpeza da tabela inteira por data varria 36 GB)
     if (Math.random() < 0.005) consulta("delete from sorelly.estado_modulo_log where modulo = $1 and em < now() - interval '45 days'", [modulo]).catch(() => {});
-    return versao;
   } finally {
     c.release();
   }
+  // 07/12/2026 (auditoria financeira): a linha do brinde de um atendimento interno mudou de estado (comprovante, conferência, isenção, estorno): o acerto dele é remarcado.
+  // Roda DEPOIS de gravar e com a conexão já devolvida (nunca segura duas conexões). Falha aqui não desfaz o pagamento gravado: scripts/conferir-brinde-a-parte.mjs acerta depois.
+  if (modulo === "pag" && s2 && s2.brindeMudou && s2.brindeMudou.length) {
+    try { await marcarBrindeNoAcerto(s2.brindeMudou, consulta, gravarModulo); }
+    catch (e) { console.warn("[brinde à parte] acerto não remarcado (" + s2.brindeMudou.join(", ") + "): " + ((e && e.message) || e)); }
+  }
+  return versao;
 }
 // a gravação em si, numa conexão já aberta (separada para o teste de concorrência: scripts/testar-trava-acertos-atomica.mjs entrega uma conexão simulada)
 export async function gravarComCliente(c, modulo, chegou, modo, por, ajustar, saida, antes) {
@@ -109,7 +117,7 @@ export async function gravarComCliente(c, modulo, chegou, modo, por, ajustar, sa
     if (modulo === "pag" && !(saida && saida.motorCa2)) { const dv = protegerDirecionamentoAuto(guardado, novo, chegou, modo); if (dv.length) { console.warn("[um destino só] gravação de " + por + " chegou depois do direcionamento automático em " + dv.join(", ") + ": vale o que já estava gravado"); if (saida) dv.forEach((k) => { (saida.devolver = saida.devolver || {})[k] = novo[k]; }); } }   // 07/12/2026 (Contas Automáticas 2.0)
     // 06/12/2026 (Pagamentos 2.0): parte repetida na mesma linha (pag) e abatimento repetido do Direcionar em Negociações (pf) não entram.
     // A tela recebe de volta o que ficou valendo (saida.devolver). Falha nesta conferência nunca derruba a gravação.
-    if (modulo === "pag" || modulo === "pf") {
+    if (modulo === "pag" || modulo === "pf" || modulo === "ff") {   // 07/12/2026: o Pix do Direcionar na Família (ff.pix e ff.repasses) também não entra duas vezes
       try {
         // 06/12/2026 (lacunas L1, L2 e L3): pagamento novo sem vínculo não entra; cópia velha de uma tela não desfaz pedido direcionado nem parte confirmada;
         // toda confirmação nova leva o carimbo de quem gravou. Lote de correção do servidor (correcaoServidor) não passa por estas duas conferências.
@@ -125,19 +133,38 @@ export async function gravarComCliente(c, modulo, chegou, modo, por, ajustar, sa
             (chaves || []).forEach((k) => { if (/^dp_/.test(k) && (guardado[k] === undefined || guardado[k] === null) && novo[k] && typeof novo[k] === "object" && novo[k].internoId) { delete novo[k]; semAc.push(k + " (conferência falhou)"); } });
             console.warn("[acerto não gravado] a conferência do atendimento interno falhou em " + por + ": " + ((eInt && eInt.message) || eInt));
           }   // 07/12/2026: pedido do atendimento interno só com acerto gravado; carimba o número do acerto
-          if (semAc.length) { console.warn("[acerto não gravado] gravação de " + por + " pedia pagamento sem atendimento gravado ou sem vendas: " + semAc.join("; ")); if (saida) semAc.forEach((x) => { (saida.devolver = saida.devolver || {})[x.split(" ")[0]] = null; }); }
+          if (semAc.length) { console.warn("[acerto não gravado] gravação de " + por + " pedia pagamento sem atendimento gravado ou sem vendas: " + semAc.join("; ")); if (saida) semAc.forEach((x) => { (saida.devolver = saida.devolver || {})[x.split(" ")[0]] = null; });
+            // 07/12/2026 (auditoria financeira): a recusa NUNCA é muda. A funcionária vê o aviso na hora (a tela mostra saida.avisos) e o botão de reenviar volta na Calculadora de acertos.
+            if (saida) saida.avisos = (saida.avisos || []).concat(semAc.map((x) => { const k = x.split(" ")[0], nome = ((x.match(/\((.*)\)$/) || [])[1] || "").replace(/^conferência falhou$/, "");
+              return /^dp_(PI)?WS/.test(k) ? "O pedido de pagamento" + (nome ? " de " + nome : "") + " NÃO foi para o Financeiro: pedido pelo chat não tem acerto gravado. Abra o atendimento na Calculadora de acertos e envie por lá."
+                : "O pedido de pagamento" + (nome ? " de " + nome : "") + " NÃO foi para o Financeiro: o atendimento ainda não estava gravado no sistema. Espere alguns segundos e clique em Reenviar ao financeiro."; })); }
           const conf = protegerConfirmados(guardado, novo, chaves, { por }), velhas = conf.filter((x) => x.velha);
           if (velhas.length) console.warn("[confirmado não volta] gravação de " + por + " vinha de cópia velha: " + velhas.map((x) => x.chave + " (" + x.motivo + ")").join("; "));
           if (saida) conf.forEach((x) => { (saida.devolver = saida.devolver || {})[x.chave] = novo[x.chave]; });
         }
-        const rep = modulo === "pag" ? tirarPartesRepetidas(guardado, novo, chaves) : protegerAbatimentoUnico(guardado, novo);
+        const rep = modulo === "pag" ? tirarPartesRepetidas(guardado, novo, chaves) : modulo === "ff" ? protegerAbatimentoUnico(guardado, novo, ORIGEM_FF) : protegerAbatimentoUnico(guardado, novo);
         if (rep.length) {
-          console.warn("[pagamento único] gravação de " + por + " repetia " + (modulo === "pag" ? "parte de pagamento" : "abatimento do Direcionar") + ": " + rep.map((x) => x.chave + (x.origem ? " " + x.origem : "")).join("; "));
+          console.warn("[pagamento único] gravação de " + por + " repetia " + (modulo === "pag" ? "parte de pagamento" : modulo === "ff" ? "Pix do Direcionar na Família" : "abatimento do Direcionar") + ": " + rep.map((x) => x.chave + (x.origem ? " " + x.origem : "")).join("; "));
           if (saida) rep.forEach((x) => { (saida.devolver = saida.devolver || {})[x.chave] = novo[x.chave]; });
         }
       } catch (e) { console.warn("[pagamento único] conferência não rodou: " + ((e && e.message) || e)); }
     }
     if (ajustar) novo = ajustar(guardado, novo);
+    // 07/12/2026 (auditoria financeira, src/server/brinde-a-parte.js): a marca do brinde pago ou isento à parte no acerto interno é do SERVIDOR e vem do lançamento gravado em pag.
+    // Dentro de um ponto de retorno: se a leitura falhar, a transação continua valendo e a marca fica como estava guardada.
+    if (modulo === "aci" && chaves.some((k) => /^a_/.test(k))) {
+      let ponto = false;
+      const lerSalvo = async (sql, params) => { if (!ponto) { await c.query("savepoint brinde_a_parte"); ponto = true; } return c.query(sql, params); };   // o ponto de retorno só existe quando há leitura a fazer
+      try {
+        const mk = await carimbarBrindeAParte(lerSalvo, guardado, novo, chaves, !!(saida && saida.soMarcaBrinde), chegou);
+        if (ponto) { await c.query("release savepoint brinde_a_parte"); ponto = false; }
+        if (saida && !saida.soMarcaBrinde) mk.forEach((k) => { (saida.devolver = saida.devolver || {})[k] = novo[k]; });
+      } catch (e) {
+        if (ponto) await c.query("rollback to savepoint brinde_a_parte").catch(() => {});
+        manterMarcaGuardada(guardado, novo, chaves);
+        console.warn("[brinde à parte] conferência não rodou em " + por + ": " + ((e && e.message) || e));
+      }
+    }
     const achados = new Map();
     if (MODULOS_ARQUIVO_FORA.includes(modulo)) chaves.forEach((k) => {
       const antes = novo[k], depois = extrairArquivos(antes, achados);
@@ -147,6 +174,7 @@ export async function gravarComCliente(c, modulo, chegou, modo, por, ajustar, sa
     const mudou = {};
     Object.keys(novo).forEach((k) => { if (novo[k] !== undefined && (!(k in guardado) || !mesmoValor(guardado[k], novo[k]))) mudou[k] = novo[k]; });
     if (!Object.keys(mudou).length) { await c.query("commit"); return at.rows[0] ? at.rows[0].versao : 0; }
+    if (modulo === "pag" && saida) { try { const bm = internosComBrindeMudado(guardado, mudou); if (bm.length) saida.brindeMudou = (saida.brindeMudou || []).concat(bm); } catch (e) { console.warn("[brinde à parte] " + ((e && e.message) || e)); } }
     if (decisoesAtivo(modulo)) registrarDecisao(modulo, mudou, guardado, por);   // 3110: guarda a decisão no registro local (o banco volta atrás)
     const r = await c.query("update sorelly.estado_modulo set conteudo = conteudo || $2::jsonb, versao = versao + 1, atualizado_por = $3, atualizado_em = now() where modulo = $1 returning versao", [modulo, JSON.stringify(mudou), por]);
     const versao = r.rows[0].versao;

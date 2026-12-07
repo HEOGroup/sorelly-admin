@@ -211,7 +211,6 @@ function MontarKit(p){
       if(!k){ sci[1]({erro:"Este kit não está mais na listagem. Volte e abra de novo."}); return; }
       if(k.status==="montando" && k.montId===s.usuario){ comeca(new Date(k.iniM || Date.now()).toISOString()); return; }
       if(["pendente","ajuste"].indexOf(k.status)<0){ sci[1]({erro:k.status==="montando" ? "Este kit já foi iniciado por "+(k.montId ? nomeDe(k.montId) : "outra pessoa")+". Volte e abra o próximo." : "Este kit não está mais na fila (situação: "+(STATUS_LB[k.status] || k.status)+")."}); return; }
-      if(k.designada && k.designada!==s.usuario && !dinheiro){ sci[1]({erro:"Este kit foi pedido para "+nomeDe(k.designada)+"."}); return; }
       if(valorDiferente(kitM, k)){ cx.dispatch(acaoValorSrv(k)); sci[1]({erro:TXT_VALOR_MUDOU}); return; }   // 07/12/2026: valor mudou nas Listagens depois que esta tela leu o kit
       comeca();
     }).catch(function(){ sci[1]({erro:"Não deu para conferir o kit no servidor. Toque em Iniciar montagem de novo."}); });

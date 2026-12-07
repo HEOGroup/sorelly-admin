@@ -31,7 +31,13 @@ var LIMITE_COLUNA = 30, LIMITE_FIM = 8, PASSO = 10;   // coluna aberta mostra 30
 var COR_STATUS = {CRITICO:"text-destructive", ATENCAO:"text-warning", OK:"text-success"};
 var ROT_STATUS = {CRITICO:"Crítico", ATENCAO:"Atenção", OK:"OK"};
 var EM_ANDAMENTO = ["SOLICITADO", "AGUARDANDO_APROVACAO", "AGUARDANDO_ENTREGA"];   // situações da compra de material que já estão a caminho
-var VAZIO_F = {setor:"", sol:"", urg:"", sit:"", cls:""};
+var VAZIO_F = {setor:"", sol:"", urg:"", sit:"", cls:"", mes:"", forn:""};
+// FILTROS MÊS E FORNECEDOR (07/12/2026, Nickolas): mês = a compra foi SOLICITADA ou COMPRADA naquele mês (AAAA-MM); fornecedor = o do cadastro (pelo id ou pelo mesmo nome digitado, sem acento e sem diferença de maiúsculas)
+var MESES_NOME = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+var nomeMes = function(am){ return MESES_NOME[Number(am.slice(5, 7))-1]+" "+am.slice(0, 4); };
+var mesesDe = function(p){ var l = []; [p.solicitadoOriginalEm || p.solicitadoEm, p.solicitadoEm, p.compradoEm].forEach(function(d){ var m = String(d || "").slice(0, 7); if(/^\d{4}-\d{2}$/.test(m) && l.indexOf(m)<0) l.push(m); }); return l; };
+var semAc = function(t){ return String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim(); };
+var doFornecedor = function(p, fo){ return !!fo && (String(p.fornecedorId)===String(fo.id) || (!!p.fornecedor && semAc(p.fornecedor)===semAc(fo.nome)) || (!!p.fornecedorNome && semAc(p.fornecedorNome)===semAc(fo.nome))); };
 var num = function(n){ return Number(n || 0).toLocaleString("pt-BR"); };
 function plural(n, um, varios){ return n+" "+(n===1 ? um : varios); }
 
@@ -87,13 +93,16 @@ function PainelComprasEstoque(props){
   var mo = useState(props.modo || "quadro"), modo = mo[0], ft = useState(props.filtroInicial ? filtroDe(props.filtroInicial) : VAZIO_F), f = ft[0], svm = useState({}), vermais = svm[0];
   var sT = useState(tipos[0].id), sC = useState(""), sJ = useState(null), jan = sJ[0];
   var set = function(k, v){ ft[1](function(o){ var n = Object.assign({}, o); n[k] = v; return n; }); };
-  var ativo = !!(f.setor || f.sol || f.urg || f.sit || f.cls), mes = hoje.slice(0, 7);
+  var ativo = !!(f.setor || f.sol || f.urg || f.sit || f.cls || f.mes || f.forn), mes = hoje.slice(0, 7);
   var podeContar = x.pode("CONTAGEM"), podeComprar = x.pode("COMPRA");
 
   // ── compras
   var todas = baseLista(c);
+  var mesesOps = []; todas.forEach(function(p){ mesesDe(p).forEach(function(m){ if(mesesOps.indexOf(m)<0) mesesOps.push(m); }); }); mesesOps.sort().reverse();
+  var fornOps = (s.ce.fornecedores || []).filter(function(x){ return x.ativo!==false; }).slice().sort(function(a, b){ return String(a.nome).localeCompare(String(b.nome), "pt-BR"); });
+  var fornSel = f.forn ? fornOps.filter(function(x){ return String(x.id)===String(f.forn); })[0] || null : null;
   var lista = baseLista(c, {setorId:f.setor || undefined, urgencia:f.urg || undefined, classificacao:f.cls || undefined})
-    .filter(function(p){ return (!f.sol || p.solicitante===f.sol) && passaSituacao(p, f.sit, mes); });
+    .filter(function(p){ return (!f.sol || p.solicitante===f.sol) && passaSituacao(p, f.sit, mes) && (!f.mes || mesesDe(p).indexOf(f.mes)>=0) && (!f.forn || doFornecedor(p, fornSel)); });
   var solicitantes = Object.keys(todas.reduce(function(o, p){ if(p.solicitante) o[p.solicitante] = 1; return o; }, {})).sort();
   var colunas = COLUNAS.filter(function(col){ return lista.some(function(p){ return colunaDe(p)===col.k; }); }).map(function(col, i){
     var it = lista.filter(function(p){ return colunaDe(p)===col.k; }), final = col.k==="entregue" || col.k==="reprovada" || col.k==="cancelada", lim = final ? LIMITE_FIM : LIMITE_COLUNA;
@@ -142,6 +151,8 @@ function PainelComprasEstoque(props){
     !noEstoque && sel("Toda urgência", f.urg, function(v){ set("urg", v); }, [["ALTA", "Alta"], ["MEDIA", "Média"], ["BAIXA", "Baixa"]]),
     !noEstoque && sel("Toda classificação", f.cls, function(v){ set("cls", v); }, cfg.classificacoes.map(function(t){ return [t.id, t.nome]; })),
     !noEstoque && sel("Todas as situações", f.sit, function(v){ set("sit", v); }, SITUACOES),
+    !noEstoque && sel("Todos os meses", f.mes || "", function(v){ set("mes", v); }, mesesOps.map(function(m){ return [m, nomeMes(m)]; })),
+    !noEstoque && sel("Todos os fornecedores", f.forn || "", function(v){ set("forn", v); }, fornOps.map(function(x){ return [String(x.id), x.nome]; })),
     !noEstoque && ativo && e("button",{type:"button", onClick:function(){ ft[1](VAZIO_F); }, className:BTN}, "Limpar"),
     noEstoque && sel("Tipo", tipo, function(k){ sT[1](k); sC[1](""); }, tipos.map(function(t){ return [t.id, t.nome]; }), true),
     noEstoque && sel("Categoria", cat, function(v){ sC[1](v); }, catOps),

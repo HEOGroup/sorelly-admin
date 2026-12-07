@@ -442,7 +442,7 @@ const comoDm = (pref, x, tirar) => { const o = { dm_id: Number(x.dm_id) }; Objec
 const INTERNAS = ["assinatura", "itens_assinatura", "itens_em", "removido_em", "atualizado_em", "filial"];
 const docDm = (x) => Object.assign(comoDm("abl_", x, INTERNAS), { _filial: x.filial });
 
-const SEL_DOC = "select * from sorelly.dm_doc where removido_em is null";
+const SEL_DOC = "select * from sorelly.dm_doc where removido_em is null"; // performance-ok: tabela local sem colunas grandes (sem XML nem foto), recurso desligado até a migração
 export async function docsDoPeriodo(de, ate, filial) {
   const r = await consulta(SEL_DOC + " and emissao >= $1 and emissao <= $2" + (filial ? " and filial = $3" : "") + " order by dm_id", filial ? [de, ate, filial] : [de, ate]);
   return r.rows.map(docDm);
@@ -460,24 +460,24 @@ export async function itensDosDocsBase(docs) {
   for (const d of docs) {
     const ok = await consulta("select 1 from sorelly.dm_doc where filial = $1 and serie = $2 and numero = $3 and itens_assinatura = assinatura", [d.filial, d.serie, d.numero]);
     if (!ok.rowCount) continue;
-    const r = await consulta("select * from sorelly.dm_doc_item where filial = $1 and serie = $2 and numero = $3 order by dm_id", [d.filial, d.serie, d.numero]);
+    const r = await consulta("select * from sorelly.dm_doc_item where filial = $1 and serie = $2 and numero = $3 order by dm_id", [d.filial, d.serie, d.numero]); // performance-ok: tabela local sem colunas grandes
     out.set(d.filial + "|" + d.serie + "|" + d.numero, r.rows.map((x) => comoDm("abm_", x, ["filial"])));
   }
   return out;
 }
 const vendaDm = (x) => comoDm("ach_", x, INTERNAS);
 export async function vendasDoPeriodo(de, ate) {
-  return (await consulta("select * from sorelly.dm_venda where removido_em is null and emissao >= $1 and emissao <= $2 order by dm_id", [de, ate])).rows.map(vendaDm);
+  return (await consulta("select * from sorelly.dm_venda where removido_em is null and emissao >= $1 and emissao <= $2 order by dm_id", [de, ate])).rows.map(vendaDm); // performance-ok: tabela local sem colunas grandes
 }
 export async function vendasPorCodigos(cods) {
   if (!cods.length) return [];
-  return (await consulta("select * from sorelly.dm_venda where removido_em is null and codigo = any($1::text[])", [cods])).rows.map(vendaDm);
+  return (await consulta("select * from sorelly.dm_venda where removido_em is null and codigo = any($1::text[])", [cods])).rows.map(vendaDm); // performance-ok: tabela local sem colunas grandes
 }
 // itens de UMA venda; null = ainda não estão na cópia
 export async function itensDaVendaBase(venda) {
   const ok = await consulta("select 1 from sorelly.dm_venda where codigo = $1 and itens_assinatura = assinatura", [s(venda)]);
   if (!ok.rowCount) return null;
-  return (await consulta("select * from sorelly.dm_venda_item where venda = $1 order by dm_id", [s(venda)])).rows.map((x) => comoDm("aci_", x, []));
+  return (await consulta("select * from sorelly.dm_venda_item where venda = $1 order by dm_id", [s(venda)])).rows.map((x) => comoDm("aci_", x, [])); // performance-ok: tabela local sem colunas grandes
 }
 export async function vendasDasCondicionais(conds) {
   if (!conds.length) return [];

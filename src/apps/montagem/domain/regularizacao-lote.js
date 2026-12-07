@@ -6,7 +6,7 @@
 import { repCancelarPedido, idPedidoRep } from "@/apps/montagem/domain/pagamento-rep";
 
 var ROTULO_LOTE = "Regularização em lote autorizada pela direção";
-var copia = function(o){ return JSON.parse(JSON.stringify(o)); };
+var copia = function(o){ return JSON.parse(JSON.stringify(o)); };   // performance-ok: copia UM lançamento (poucas linhas), nunca o estado inteiro
 var marca = function(ts, regra, extra){ return Object.assign({ts:ts, por:ROTULO_LOTE, regra:regra}, extra || {}); };
 
 // 1) SOLICITAÇÃO REPETIDA (rep): cancela o pedido repetido com o mesmo efeito do cancelamento oficial (comprovante passa para o mantido) e guarda tudo no histórico.

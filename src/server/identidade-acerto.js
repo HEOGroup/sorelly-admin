@@ -98,20 +98,23 @@ export function tirarPartesRepetidas(guardado, novo, chaves) {
 // Reabrir e confirmar de novo (sai o antigo, entra o novo) continua valendo, porque o antigo não está mais na lista. Devolve [{chave, id, origem, ja}].
 // MAQUININHA BANHO (06/12/2026, lacuna L5): cartão ou link para o fornecedor da Maquininha Banho vira passada em pf.mqPassadas, com a mesma origem "<pedido>#<n>".
 // A mesma regra vale para essa lista: a origem que já tem passada não ganha outra com número diferente. Cada lista é conferida sozinha (`chave` diz qual).
+// FINANCEIRO FAMILIAR (07/12/2026, auditoria financeira, caso real de R$ 677,80): o Pix confirmado no Direcionar para uma pessoa ou prestador da família vira lançamento em ff.pix ou ff.repasses,
+// com a origem "<pedido>#<n>" em origemDirecionar. Duas telas do Financeiro confirmaram o mesmo pedido com 40 segundos de diferença e o Pix entrou duas vezes. A mesma regra passa a valer para o módulo "ff" (ORIGEM_FF).
 const LISTAS_COM_ORIGEM = ["lancamentos", "mqPassadas"];
-export function protegerAbatimentoUnico(guardado, novo) {
-  const recusados = [];
-  const comOrigem = (x) => objeto(x) && x.id !== undefined && typeof x.origemPix === "string" && x.origemPix !== "";
-  LISTAS_COM_ORIGEM.forEach((lista) => {
+export const ORIGEM_FF = { listas: ["pix", "repasses"], campo: "origemDirecionar" };
+export function protegerAbatimentoUnico(guardado, novo, opc) {
+  const recusados = [], campo = (opc && opc.campo) || "origemPix";
+  const comOrigem = (x) => objeto(x) && x.id !== undefined && typeof x[campo] === "string" && x[campo] !== "";
+  ((opc && opc.listas) || LISTAS_COM_ORIGEM).forEach((lista) => {
     const depois = novo && novo[lista];
     if (!Array.isArray(depois)) return;
     const antes = guardado && Array.isArray(guardado[lista]) ? guardado[lista] : [];
     const tinha = new Set(antes.filter((x) => objeto(x) && x.id !== undefined).map(marcaDoId)), dono = new Map();
-    depois.forEach((x) => { if (comOrigem(x) && tinha.has(marcaDoId(x)) && !x.retirado && !dono.has(x.origemPix)) dono.set(x.origemPix, x.id); });
+    depois.forEach((x) => { if (comOrigem(x) && tinha.has(marcaDoId(x)) && !x.retirado && !dono.has(x[campo])) dono.set(x[campo], x.id); });
     const fica = depois.filter((x) => {
       if (!comOrigem(x) || tinha.has(marcaDoId(x))) return true;
-      if (!dono.has(x.origemPix)) { dono.set(x.origemPix, x.id); return true; }
-      recusados.push({ chave: lista, id: x.id, origem: x.origemPix, ja: dono.get(x.origemPix) });
+      if (!dono.has(x[campo])) { dono.set(x[campo], x.id); return true; }
+      recusados.push({ chave: lista, id: x.id, origem: x[campo], ja: dono.get(x[campo]) });
       return false;
     });
     if (fica.length !== depois.length) novo[lista] = fica;

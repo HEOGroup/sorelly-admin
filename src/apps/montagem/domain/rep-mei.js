@@ -87,7 +87,7 @@ export function corrigirContaRep(lf, dp, o){
   if(!dp || !Array.isArray(dp.divisoes) || dp.divisoes.length!==1) return {ok:false, motivo:"Pix dividido ou sem conta: a troca fica para a direção."};
   if((dp.divisoes[0].via||"pix")!=="pix") return {ok:false, motivo:"Só vale para Pix."};
   var d0 = dp.divisoes[0]; if(d0.destinoId===rep.destinoId) return {ok:true, igual:true, lf:lf, dp:dp};
-  var lfN = JSON.parse(JSON.stringify(lf)), dpN = JSON.parse(JSON.stringify(dp)), ts = o.ts || Date.now();
+  var lfN = JSON.parse(JSON.stringify(lf)), dpN = JSON.parse(JSON.stringify(dp)), ts = o.ts || Date.now();   // performance-ok: copia UM lançamento e UM pedido, nunca o estado inteiro
   var ant = {destinoId:d0.destinoId, conta:d0.conta||"", janela:d0.janela||""}, texto = rep.destinoNome || rep.nome;
   var i = (lfN.linhas||[]).findIndex(function(l){ return l && String(l.pid||"")===String(o.pid||dp.pid||""); });
   if(i<0) return {ok:false, motivo:"Linha do pagamento não encontrada no acerto."};

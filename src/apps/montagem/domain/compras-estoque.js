@@ -473,6 +473,10 @@ function ajustarPlanoAoValor(rows, valor){
 // apresentação da coluna Estoque (30/11/2026): CRÍTICO + Status comprador "Aguardando entrega" (pelo id em config) = "Crítico — aguardando entrega" em amarelo.
 // Só o texto e a cor mudam: o status do material continua CRITICO para contadores, filtros e cálculos
 function aguardandoEntrega(m, cfg){ return !!(m && cfg && cfg.stcAguardandoEntregaId!=null && m.statusCompradorId!=null && String(m.statusCompradorId)===String(cfg.stcAguardandoEntregaId)); }
+// NF NAS COMPRAS (07/12/2026, Nickolas): "Baixar NF" só com o PAGAMENTO FINALIZADO no admin (todas as partes do plano pagas; sem plano, a compra marcada paga).
+// Compra efetuada sem o ARQUIVO da NF = "SEM NF" em vermelho (aviso, não trava nada). Compra sem nota (CNPJ Sem Nota ou fornecedor sem NF) = "Compra sem nota", sem vermelho.
+function pagamentoFinalizado(p){ var pl = p.plano || []; return pl.length ? pl.every(function(x){ return !!x.pago; }) : !!p.pago; }
+function semArquivoNF(p){ return PAGAVEL_STATUS.indexOf(p.status)>=0 && !semNotaFiscal(p) && !(p.nfArquivo && p.nfArquivo.key); }
 function limiteDe(p){ var v = p.limiteAprovado!=null ? p.limiteAprovado : p.decisao && p.decisao.total!=null ? p.decisao.total : null; return v>0 ? r2(v) : null; }   // sem valor na solicitação (A definir) = sem limite
 function acoesDoPedido(p){ return Object.keys(TRANSICOES).filter(function(k){ return permitidaNoPedido(p, k); }).map(function(k){ return {op:k, rotulo:TRANSICOES[k].rotulo, cap:TRANSICOES[k].cap, decide:TRANSICOES[k].decide||false}; }); }
 function podeAcaoPedido(p, op){ return permitidaNoPedido(p, op); }
@@ -1412,7 +1416,7 @@ function ceReduz(s, a){
 export { ehCategoriaGrafica, ceDemo, ceMigrar, ceReduz, hojeSP, agoraSP, somaDias, diasEntre,
   CONFIG_PADRAO, STATUS_PEDIDO, ROTULO_STATUS, TOM_STATUS, FUNIL_STATUS, HISTORICO_STATUS, PAGAVEL_STATUS, ETIQUETA_ELEGIVEL, ETIQUETAS, ROTULO_ETIQUETA, UNIDADES, ROTULO_UNIDADE, URGENCIAS, ROTULO_URGENCIA, TIPOS_ENTREGA, ROTULO_ENTREGA,
   FORMAS_PAGAMENTO, ROTULO_FORMA, FORMAS_PLANO, ROTULO_FORMA_PLANO, MOTIVOS_ORCAMENTO, ROTULO_MOTIVO_ORC, PAPEIS_COMPRAS, ROTULO_PAPEL, CAPS_COMPRAS, TRANSICOES,
-  FORMAS_DISP, ROTULO_FORMA_DISP, FORMAS_SEM_NF, REF_PRAZO, ETAPA_ANALISE, etapaFinanceira, rotuloStatusDe, faltaItem, limiteDe, aguardandoEntrega, rowsDe, linhasDoPlano, planoDoEnvio, ajustarPlanoAoValor, nfPendente, semNotaFiscal, MODOS_TRANSPORTE, ROTULO_TRANSPORTE, quemRetira, textoTransporte, textoFormaDisp, pendenciasAnalise, rotuloRefPrazo, avisosDoPedido,
+  FORMAS_DISP, ROTULO_FORMA_DISP, FORMAS_SEM_NF, REF_PRAZO, ETAPA_ANALISE, etapaFinanceira, rotuloStatusDe, faltaItem, limiteDe, aguardandoEntrega, pagamentoFinalizado, semArquivoNF, rowsDe, linhasDoPlano, planoDoEnvio, ajustarPlanoAoValor, nfPendente, semNotaFiscal, MODOS_TRANSPORTE, ROTULO_TRANSPORTE, quemRetira, textoTransporte, textoFormaDisp, pendenciasAnalise, rotuloRefPrazo, avisosDoPedido,
   SITUACOES, ROTULO_SITUACAO, ANDAMENTOS, ROTULO_ANDAMENTO, ANDAMENTO_DO_PEDIDO, andamentoMaterial, comprasDoMaterial, STATUS_SOLICITACAO, ROTULO_SOL, STATUS_MATERIAL, ROTULO_STATUS_MAT, TIPOS_MOV, ROTULO_MOV, CAPS_ESTOQUE, ROTULO_CAP_ESTOQUE,
   formatarReais, formatarDia, formatarDataHora, formatarHoras, padronizarUnidade, padronizarFornecedor, estoqueDaSolicitacao,
   papelCompras, podeCompras, veFunilCompleto, podeAprovarCompra, podeEfetuarCompra, podeEditarPlano, capacidadesEstoque, podeEstoque,

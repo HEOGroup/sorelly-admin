@@ -14,7 +14,8 @@ function soMelhores(v,c){ return v > (c.limiteMelhores!==undefined ? c.limiteMel
 // Kit grande (19/10/2026): se a venda atual (app, `vendas[0]`) OU o valor calculado do kit (`valor`, a média) passar do limite de Encomendas
 // (`cfg.limiteEncomendas`, Configurador), só montam as montadoras marcadas como Encomendas. Marcus e Deysiane liberam exceção.
 function valorRefEncomendas(k){ return Math.max(k.valor||0, (k.vendas && k.vendas[0]) || 0); }
-function soEncomendas(k, c){ var lim = c.limiteEncomendas; return lim>0 && valorRefEncomendas(k) > lim; }
+// MONTAGEM LIVRE (07/12/2026, Marcus: "libera pra qualquer uma montar qualquer coisa"): o limite de Encomendas não trava mais ninguém (qualquer montadora monta qualquer kit). O valor continua no Configurador, sem efeito.
+function soEncomendas(){ return false; }
 // Mesa maior (20/10/2026): kit com venda/média acima de `cfg.limiteMesaMaior` é montado só na mesa da Agatha (aviso, não trava)
 function mesaMaior(k, c){ var lim = c.limiteMesaMaior; return lim>0 && valorRefEncomendas(k) > lim; }
 function ehEncomendas(s, id){ var m = (s.montadoras||[]).find(function(x){ return x.id===id; }); return !!(m && m.encomendas); }
@@ -81,11 +82,8 @@ function rankingNota(s){
   return s.montadoras.filter(function(m){return m.mes.aval >= s.cfg.minAvalRanking;})
     .sort(function(a,b){return (b.mes.soma/b.mes.aval)-(a.mes.soma/a.mes.aval);});
 }
-function podeAtencao(id, s){
-  var tot = s.montadoras.reduce(function(t,m){return t+m.mes.n+m.mes.e;},0);
-  if(tot < s.cfg.minKitsRestricao) return true;
-  return rankingNota(s).slice(0, s.cfg.topN).some(function(m){return m.id===id;});
-}
+// MONTAGEM LIVRE (07/12/2026, Marcus: "libera pra qualquer uma montar qualquer coisa"): kit acima do limite de atenção não é mais só das melhores montadoras (antes: top N do ranking depois de cfg.minKitsRestricao kits no mês).
+function podeAtencao(){ return true; }
 // data da listagem como AAAA-MM-DD (listagem sem data vai depois das que têm)
 function dataDe(l){ var d = String((l && l.data) || "").slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : "9999-99-99"; }
 function filaMontagem(s){

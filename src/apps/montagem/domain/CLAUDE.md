@@ -19,19 +19,26 @@ Fonte de verdade das regras. Números ficam no Configurador, não dentro de tela
 Ordem das etapas: Condicionais → Remarcação → Crédito de garantia → Vendas + Pagamentos → Brindes → Kit novo → Peças próximo mês → Trocas → Devolução → Observações.
 - Devolução = total das condicionais − (vendidas + brindes + trocas).
 - Remarcação (comissão / brinde): 1ª −5% / −15% · 2ª −8% / **−50%** · 3ª ou mais −15% / −100%. A representante marca cada uma como "isenta de multa" (motivo justificado) ou "com multa"; só as com multa contam.
-- **MULTAS LIVRES (04/12/2026, substitui as regras de 02/11/2026 "multa somente leitura" e de 26/11/2026 "o sistema calcula, ela só confirma"):** a representante adiciona, edita, retira e restaura (valor automático) multa de remarcação, atraso do acerto e multa sobre o pendente, a qualquer momento (antes, durante e depois do acerto), com justificativa, sem autorização individual da empresa. Depois de finalizado, a mudança é ajuste rastreável em `registro.ajustesMulta` (`domain/multas-livres.js`), sem mexer em pagamento, recebimento nem histórico; pago a mais vira `credito` no ajuste. Detalhes: `docs/DECISOES.md` de 04/12/2026.
+- **MULTAS LIVRES (04/12/2026, substitui as regras de 02/11/2026 "multa somente leitura" e de 26/11/2026 "o sistema calcula, ela só confirma"):** a representante adiciona, edita, retira e restaura (valor automático) multa de remarcação, atraso do acerto e multa sobre o pendente, a qualquer momento (antes, durante e depois do acerto), sem justificativa (desde 07/12/2026; quem e quando ficam no histórico) e sem autorização individual da empresa. Depois de finalizado, a mudança é ajuste rastreável em `registro.ajustesMulta` (`domain/multas-livres.js`), sem mexer em pagamento, recebimento nem histórico; pago a mais vira `credito` no ajuste. Detalhes: `docs/DECISOES.md` de 04/12/2026.
 - **Brinde por falta de pagamento (regra que vale):** faltou até 5% → recebe 80% do brinde · de 5% a 10% → 50% · mais de 10% → perde o brinde todo.
 - Taxa de deslocamento (soma ao valor a pagar): venda abaixo de R$ 300 → **R$ 35** · de R$ 300 em diante → não paga (07/10/2026: a faixa de R$ 20 saiu, a pedido do Marcus). Devolver o kit no meio do mês com venda menor que R$ 300 também paga a taxa (regra combinada, ainda não lançada no sistema).
 - Kit novo liberado se pago ≥ 80% do acerto; abaixo disso, só com autorização do financeiro.
 - Pagamento: Pix, Link, Crédito, Débito, Dinheiro, Acerto com loja. Descrição da conta obrigatória (lista editável em Configurações). Parcelas 1x a 6x só no crédito; o valor entra inteiro, sem dividir.
 - Falta de pagamento: as parcelas negociadas somam exatamente o valor em aberto (folga R$ 0,01) para liberar brinde. Se a revendedora não quiser negociar: sem brinde e nota promissória executada em 48 h úteis.
-- Brinde só libera após pagamento confirmado. Dois cartões: Normal e Select (código "BB" + 0 a 2 letras + 4 números). Brinde BB só no BB; o saldo Normal complementa o BB (o BB que passar do seu crédito consome o saldo do Normal), mas o crédito BB nunca cobre peça Normal (decisão final de 28/11/2026, `conferirBrindes` em `consignado.js`, `compensa=true` é o padrão). O que passar do liberado vira excedente e soma ao valor a pagar. Acerto gravado com a conta separada (0.21.284, `memoria.brindeSeparado`) é revisto pela conta dele.
-- Assinatura digital obrigatória ao finalizar o acerto e na entrega de kit novo.
+- Brinde só libera após pagamento confirmado. Dois cartões: Normal e Select (código que começa com "BB", com letras e números, até 12 caracteres; pode terminar em letra, 06/12/2026). Peça BB entra no BB por padrão e pode ser lançada direto no Normal (06/12/2026); o saldo Normal complementa o BB (o BB que passar do seu crédito consome o saldo do Normal), mas o crédito BB nunca cobre peça Normal (decisão final de 28/11/2026, `conferirBrindes` em `consignado.js`, `compensa=true` é o padrão). O que passar do liberado vira excedente e soma ao valor a pagar. Acerto gravado com a conta separada (0.21.284, `memoria.brindeSeparado`) é revisto pela conta dele.
+- Assinatura: obrigatória na entrega de kit novo. O ACERTO pode ser concluído sem assinatura (diretoria, 05/12/2026; a tela de assinatura do acerto saiu em 30/11/2026): o registro guarda `semAssinatura` com quem, quando e o motivo.
+- **DECISÕES DA DIRETORIA DE 05/12/2026 (auditoria dos acertos; detalhes e pendências em `docs/DECISOES.md` da mesma data):**
+  - **Crédito de garantia:** desconta da VENDA antes da faixa, do brinde e do acerto (R$ 772,00 − R$ 112,00 = R$ 660,00). Vem sozinho do setor Garantia; a representante confirma ou não o uso (`form.garantiaNaoUsar` no motor e `form.garantiaConf` na tela: um significado só, `garantiaNaoUsada` em `acerto-derivado.js`; registro antigo sem os campos vale pela garantia gravada). Só consome com a confirmação e o acerto efetivado; nunca duas vezes.
+  - **Pagamento a mais:** o que foi pago a mais E confirmado vira crédito para o próximo acerto da mesma revendedora (`domain/credito-acerto.js`). Reduz só o valor a pagar: não muda venda, comissão nem direito de brinde. O registro que usa guarda a origem (`creditoPagamento`); saldo = valor − usos.
+  - **Diferença de brinde isenta (até R$ 10,00):** entra no brinde concedido (direito + isenção = direito efetivo), fica registrada à parte (`isencaoBrinde`), não é pagamento, venda nem recebimento e não gera dívida (`devidoDe`, `brindeConcedidoDe` em `comissoes.js`).
+  - **Autonomia:** a representante conclui o acerto sem esperar o Financeiro; o pagamento registrado vale para brinde e próximo kit. Financeiro e Consolidado separam informado, aguardando e confirmado. Pagamento pendente nunca é recebimento confirmado.
+  - **Acerto repetido:** o servidor não grava um segundo acerto para o mesmo atendimento interno (`src/server/trava-acertos.js`).
+  - Testes: `node scripts/testar-credito-acerto.mjs` e `node scripts/testar-trava-acertos.mjs`.
 
 ### Tabela do Kit Padrão (venda líquida: comissão / brinde Normal / brinde Select). O teto da faixa inclui o centavo.
 - até 299,99: 0% / R$ 0 / R$ 0
 - 300 a 499,99: 15% / R$ 0 / R$ 0
-- 500 a 699,99: 25% / R$ 48 / R$ 68
+- 500 a 699,99: 25% / R$ 44 / R$ 32 (desde 26/10/2026; antes R$ 48 / R$ 68, que hoje só vale como "comissão antiga" quando a revendedora questiona)
 - 700 a 999,99: 30% / R$ 88 / R$ 96
 - 1.000 a 1.599,99: 35% / R$ 118 / R$ 122
 - 1.600 a 2.499,99: 40% / R$ 196 / R$ 144
@@ -42,7 +49,7 @@ Ordem das etapas: Condicionais → Remarcação → Crédito de garantia → Ven
 ### Kit 100% Prata (modalidade à parte; NÃO altera o Kit Padrão)
 - Seletor "Modalidade do Kit" na ficha da revendedora, com histórico (anterior, nova, data, usuário). Aparece "Kit 100% Prata" nas listagens e nos apps.
 - Revendedora escolhe Prata no app com 10 dias de antecedência da data do acerto. Trocar de modalidade exige aviso de 10 dias.
-- Tabela (comissão / brinde Normal / brinde BB): 300 a 499,99: 20% / R$ 0 / R$ 38 · 500 a 699,99: 30% / R$ 44 / R$ 56 · 700 a 999,99: 35% / R$ 74 / R$ 82 · 1.000 a 1.599,99: 40% / R$ 112 / R$ 96 · 1.600 a 2.499,99: 45% / R$ 188 / R$ 122 · 2.500 a 4.999,99: 45% / R$ 282 / R$ 168 · 5.000 a 6.999,99: 50% / R$ 344 / R$ 224 · 7.000+: 50% / R$ 422 / R$ 262.
+- Tabela (comissão / brinde Normal / brinde BB): 300 a 499,99: 20% / R$ 0 / R$ 38 · 500 a 699,99: 30% / R$ 44 / R$ 32 (desde 26/10/2026; antes R$ 56) · 700 a 999,99: 35% / R$ 74 / R$ 82 · 1.000 a 1.599,99: 40% / R$ 112 / R$ 96 · 1.600 a 2.499,99: 45% / R$ 188 / R$ 122 · 2.500 a 4.999,99: 45% / R$ 282 / R$ 168 · 5.000 a 6.999,99: 50% / R$ 344 / R$ 224 · 7.000+: 50% / R$ 422 / R$ 262.
 - Mínimo R$ 300 em vendas para renovar o kit; abaixo disso cobra só as peças vendidas, sem kit novo.
 - Peça fora do acerto ou sem etiqueta conta como vendida. Tag riscada ou extraviada: R$ 5 cada.
 - Brinde só com pagamento integral confirmado e revendedora em dia. Crédito até 6x sem juros, parcela mínima R$ 80.
@@ -65,7 +72,7 @@ Ordem das etapas: Condicionais → Remarcação → Crédito de garantia → Ven
 
 ## Peças liberadas para o próximo mês
 Controla só a QUANTIDADE. O valor individual das peças escolhidas não interfere.
-1. Base pelo valor da venda: R$ 1.000 a 1.999,99 → 10 peças · 2.000 a 2.999,99 → 15 · 3.000 a 4.999,99 → 20 · 5.000 a 10.000 → 35.
+1. Base pelo valor da venda: R$ 1.000 a 1.999,99 → 10 peças · 2.000 a 2.999,99 → 15 · 3.000 a 4.999,99 → 20 · 5.000 a 10.000 → 35. **Desde 07/12/2026 (acertos novos, não retroativo): acima de R$ 5.000,00 → até 100 peças (R$ 5.000,00 exatos = 35). Máximo de 100 também no servidor. Código: `pecasProxDaData`/`limitarPecasProx` em `consignado.js`.**
 2. percentual_em_aberto = valor_em_aberto / valor_total_do_acerto × 100.
 3. Quitado (diferença de até R$ 0,01) → 100% da base · em aberto até 5% → 75% · acima de 5% e até 10% → 50% · acima de 10% → 0 peças.
 4. Na tela do acerto mostrar "Peças liberadas para o próximo mês: XX" e o detalhe: valor da venda, quantidade base, valor e % em aberto, % de liberação aplicado, quantidade final.

@@ -9,7 +9,7 @@ import { BlocoPainel, PADRAO_BLOCOS } from "@/apps/montagem/components/bloco-pai
 import { menuMini } from "@/apps/montagem/pages/ContasReceberLista";
 import { FILTRO_PADRAO, FORMAS, FORN_CATS, addDias, addMeses, F_PER, F_SIT, F_TIPO, NF_LABEL, PT_FORN, acertoPreset, acertoPresetAtivo, acertoResumo, agregar, alertasDe, blocosDoMes, cicloLabel,
   coletar, dataValida, janelasDoForn, pagoJanela, dividirNF, diaISO, ehPrestador, ehRepresentante, expandirParcelas, pendentesPrestadores, forn, formasDoPedido, gerarParcelas, hojeIso, mesLabel, painelTotais, parcelaSituacao, pedidoDetalhe, pedidosSemParcela, pfReduz,
-  relacaoPorMes, resumoAlertas, resumoNegociacao, saldoParcela, tabelaJanelas, temOverride, ultDia, viewMatriz, viewTempo } from "@/apps/montagem/domain/pf";
+  origemSaldoTxt, relacaoPorMes, resumoAlertas, resumoNegociacao, saldoParcela, tabelaJanelas, temOverride, ultDia, viewMatriz, viewTempo } from "@/apps/montagem/domain/pf";
 import { INPUT, MONO } from "@/apps/montagem/ui/input";
 import { Dinheiro } from "@/apps/montagem/components/padrao";
 import { Segmentado } from "@/apps/montagem/components/padrao-fin";
@@ -608,10 +608,12 @@ function JanelaDetalhe(p){
   // parcelas divididas em Com NF e Sem NF, cada parte em ordem de vencimento
   var blocosParc = D.parcelas.length ? [{t:"Parcelas com NF", com:true}, {t:"Parcelas sem NF", com:false}].map(function(g){
     var ls = D.parcelas.filter(function(x){ return !!x.registro===g.com; }).sort(function(a2, b2){ return a2.p.venc.localeCompare(b2.p.venc) || a2.i-b2.i; })
-      .map(function(x){ return {id:x.i, venc:x.p.venc, forma:x.forma.label, conta:x.p.conta || "—", valor:x.p.valor, sit:x.registro ? "Registro" : x.p.status, x:x}; });
+      .map(function(x){ return {id:x.i, venc:x.p.venc, forma:x.forma.label, conta:x.p.conta || "—", valor:x.p.valor, sit:x.registro ? "Registro" : x.p.status, origem:origemSaldoTxt(x.p) || "—", x:x}; });
     if(!ls.length) return null;
+    // coluna Origem (Lucas, 07/12/2026): parcela que veio de saldo passado de outra data diz de qual data, quem passou e quando
     return caixa(g.t+" · "+ls.length+" · "+brl(ls.reduce(function(t, r){ return t+r.valor; }, 0)), [tabJ({chave:"id", linhas:ls, cols:[
       {k:"venc", t:"Vencimento", w:"7.5rem", fmt:function(v){ return dbr(v); }}, {k:"forma", t:"Forma"}, {k:"conta", t:"Conta ou bandeira"}, {k:"valor", t:"Valor", fmt:brl},
+      {k:"origem", t:"Origem", cor:function(r){ return r.origem!=="—" ? "text-warning font-semibold" : ""; }},
       {k:"bol", t:"Boleto", w:"8rem", render:function(v, r){ if(r.x.p.forma!=="boleto") return "—"; var ar = r.x.p.arq;
         return e("span",{className:"flex items-center justify-center gap-2", onClick:function(ev){ ev.stopPropagation(); }}, ar && LKJ("Ver", function(){ abrirAnexo(ar.key); }), c.edita && e("label",{className:"cursor-pointer underline text-[#7DD3FC]"}, ar ? "Trocar" : "Anexar", e("input",{type:"file", accept:"image/*,application/pdf", className:"hidden", onChange:function(ev){ anexaB(ev, r.x.i); }}))); }},
       {k:"sit", t:"Situação", w:"7rem", cor:function(r){ return "font-semibold "+(r.sit==="Pago" ? "text-success" : (r.sit==="Registro" ? "text-white" : "text-warning")); }},

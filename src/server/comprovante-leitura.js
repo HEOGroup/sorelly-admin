@@ -14,7 +14,7 @@ const MODELO = "claude-sonnet-5-5";
 const MEMORIA = new Map();   // id -> leitura
 let pronta = null;
 function garantirTabela() {
-  if (!pronta) pronta = consulta(`create table if not exists sorelly.comprovante_leitura (
+  if (!pronta) pronta = consulta(`create table if not exists sorelly.comprovante_leitura (   -- performance-ok: create table if not exists, uma vez por processo; a migração está em banco/migracoes/2026-12-06-comprovante-leitura.sql
     arquivo text primary key, versao int not null, leitura jsonb not null, modelo text, entrada int, saida int, criado_em timestamptz not null default now())`).catch((e) => { pronta = null; throw e; });
   return pronta;
 }

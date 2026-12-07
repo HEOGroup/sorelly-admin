@@ -30,6 +30,12 @@ try {
   console.log("3) pedido novo com outro pid para o total, depois de um pedido total");
   s = base(); s = ped(s, "pEEE", 928.2, 928.2); s = ped(s, "pFFF", 928.2, 928.2);
   t("o segundo pedido total (pid novo) é recusado pelo limite", nRep(s)===1, "ficou "+nRep(s));
+  console.log("4) dívida anterior (07/12/2026): acerto já pedido inteiro + Pix só da dívida, lançado no bloco Dívida anterior");
+  s = base(); s = ped(s, "pGGG", 1360, 1360);
+  s = rd.reducer(s, {type:"REP_PAG", op:"pedir", kitId:"UT1", rev:"Cliente Ficticia", rep:"Rep Teste", pid:"pHHH", forma:"pix", valor:0.2, divida:0.2, parcelas:1, ctx:{vendas:1500, aPagar:1360, dividaAnt:0.2, pagos:[]}});
+  const pd = (s.dp.pix||[]).find(x => x.pid==="pHHH");
+  t("o Pix da dívida entra no Direcionar (fila existente)", !!pd && nRep(s)===2, "ficou "+nRep(s));
+  t("o pedido leva a parte da dívida anterior (R$ 0,20)", pd && Math.abs((pd.divida||0)-0.2)<0.005, pd && pd.divida);
 } catch(err){ falha++; console.log("  FALHA erro: "+err.message+"\n"+err.stack.split("\n").slice(0,4).join("\n")); }
 console.log("\n"+ok+" ok / "+falha+" falha");
 process.exit(falha ? 1 : 0);

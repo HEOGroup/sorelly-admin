@@ -3,6 +3,19 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 07/12/2026 (direção) — Direcionar: regra geral do CNPJ em 25 cenários; conta fixa não passa à frente (v0.21.462)
+- Pix restante de acerto com link ou maquininha de um CNPJ vai sozinho, na chegada, para a conta elegível mais negativa desse CNPJ, também com conta fixa da representante. Exceções aprovadas continuam (CNPJs diferentes, sem CNPJ, sem conta negativa, limite R$ 1.500,00). Detalhe no diário geral.
+## 07/12/2026 (direção) — Direcionar: link de CNPJ informado no pedido da representante (v0.21.460)
+- O link que a representante manda junto com o Pix (`pagos`, ex.: "LINK - SICREDI - SERENITY - 59") agora leva o Pix sozinho para a conta mais negativa do mesmo CNPJ, na chegada. Antes ficava na fila (caso Joyce, acerto 000495). Link sem CNPJ fica na fila. Não confirma recebimento. Detalhe no diário geral.
+## 07/12/2026 (direção, ultra auditoria financeira) — Brinde à parte, recusa com aviso e Pix único na Família (v0.21.457)
+- Diferença do brinde do atendimento interno paga ou isenta à parte não é dívida: o servidor marca no acerto (`brindeAParte`) o que o lançamento mostra. Só fecha a diferença do brinde; não cria crédito, venda, comissão nem recebimento. 40 acertos, R$ 465,00 de dívida falsa.
+- Calculadora do interno manda ao Direcionar só a diferença do brinde que os pagamentos ainda não cobrem (fim da cobrança em dobro).
+- Pedido de pagamento recusado pelo servidor mostra aviso na tela e pode ser reenviado. A regra "só com atendimento gravado" continua.
+- `ff.pix` e `ff.repasses`: a mesma origem do Direcionar não entra duas vezes.
+- Regularizações de 07/12 (comprovantes de R$ 93,00 e R$ 7,00, lote `ua-2026-12-07` de Negociações, Pix repetido de R$ 677,80) e casos em aberto: `docs/DECISOES.md` (07/12/2026, "ultra auditoria financeira") e `pendencias.md`, seção 5.
+- **Regularização aplicada no banco oficial (07/12, depois da publicação conferida):** `scripts/conferir-brinde-a-parte.mjs --aplicar` marcou 40 acertos internos (`aci` versões 17527 a 17529, autor `servidor:brinde-a-parte`). Dívida falsa que saiu: R$ 465,00. Só o campo `brindeAParte` mudou (conferido registro a registro contra a cópia de antes, `C:\Sorelly\lote-comprovantes\copia-aci-antes-brinde-a-parte-2026-12-07.json`). Segunda passada: "CONFERIDO", nenhuma diferença. Continuam em aberto de verdade 6 acertos (R$ 179,00), casos U4 a U6 das pendências.
+- Auditoria das filas e os dois comprovantes de outra revendedora (U11 e U12): `docs/DECISOES.md` (07/12/2026, ultra auditoria) e `pendencias.md`, seção 5.
+
 ## 07/12/2026 (direção) — Regras automáticas na chegada, 1ª etapa
 - Pix de acerto com link ou maquininha de UM CNPJ vai sozinho, no servidor, para a conta mais negativa desse CNPJ (representantes e Atendimento Interno). Complemento herda a conta anterior quando é uma só e elegível.
 - Brinde até R$ 10,00 isentado na chegada, sem clique. Dívida e pagamento comum ficam de fora.
@@ -836,6 +849,8 @@ Ordem do Marcus no chat. Tudo gravado só na 3110 (overlay `decisoes-3110.json`;
 - **Nomes das representantes:** `nomeRepPadrao` (`lib/nome-conta.js`): Nome Próprio; "Interno..." → Sorelly. Aplicado na origem de novos pedidos (`direcionar-pix.js`, `server/rep-pag.js`), nas colunas do Direcionar e nos registros existentes (`dp.repOrigem`, `lf.por`; original guardado em `repOrigemOriginal`/`porOriginal`, histórico no dp). 65 registros. Quatro lançamentos "Jessica" sem pedido (LFR_ACD11, 12, 13, 15) ficaram sem mudança: não dá para saber se é Castro ou Tobias sem o código.
 - **Confirmações do Marcus:** 17 no primeiro arquivo + 6 no segundo = 23, todas preservadas (`confPor` Marcus). A diferença 16 x 17 vinha do primeiro arquivo ter ganhado um lançamento (LFIRVRD6985) depois da primeira contagem. Nenhuma das 112 partes confirmadas antes desta rodada se perdeu.
 - **Publicação:** NÃO feita. O ambiente de edição tem 105 arquivos alterados de várias sessões e está 8 commits atrás da master; os arquivos compartilhados misturam trabalho de outras sessões. Cópia de segurança em ramo local de recuperação (sem push).
+## 05/12/2026 — Confirmados x conciliação DevMaster; uma linha por acerto; Conciliar pendências
+Confirmar = aprovação do Financeiro no Admin (usuário e data/hora na parte: confPor, confEm); não depende de venda, título ou baixa na DevMaster. Conciliação DevMaster é independente e posterior (botão Conciliar pendências: só leitura, só conta da empresa com vínculo seguro). Quatro blocos com uma linha por acerto. Texto completo em docs/DECISOES.md de 05/12/2026 (v0.21.427).
 
 - **06/12/2026 (v0.21.435):** Pix abaixo de R$ 50,00 nunca vai para prestador (vai para Itaú Marco PJ, só em parte não paga); conta tem identidade única (`contaUnica`); extrato sem o Pix mostra "Não encontrado no extrato". Detalhes em `docs/DECISOES.md` de 06/12/2026.
 
@@ -908,3 +923,5 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 - **Manuelly Coutinho Laurindo (kit U1796056388189, rep Bruna, 03/12/2026):** o rascunho original está inteiro no servidor (venda R$ 540,00, 7 peças, condicional 095774, dinheiro R$ 150,00 + Pix R$ 255,00). Conta oficial: comissão R$ 135,00, total R$ 405,00, sem diferença de brinde (a sobra do brinde normal cobre o brinde bônus). Não existe outro acerto dessa operação. O acerto nunca foi finalizado. Número único: 000398 (na 3110).
 - **Sara Jane Antunes dos Santos (a_AC1796394139918):** o registro dela levou a condicional 095774 e 61 peças bipadas da Manuelly. Venda (R$ 196,00) e pagamentos são dela e estão certos. Enquanto a 095774 estiver no registro dela, a tela recusa o acerto da Manuelly. Na 3110: ajuste `ax_` tira só a 095774 (lote x20, com `correcaoIsolamento`). No banco oficial: aguarda ordem do Marcus.
 - **Falta:** finalizar o acerto da Manuelly pelo fluxo oficial (o rascunho vale até 10/12/2026 17:39); comprovante do Pix de R$ 255,00 (não confirmado); lote oficial da Sara; decidir os 18 rascunhos abertos. A 3110 não guarda acerto novo (só ajuste `ax_`), então finalizar e recarregar não pôde ser provado na tela.
+
+- **07/12/2026 (v0.21.455):** Direcionar: conta da empresa = Banco + final do CNPJ (Sicredi 59, nunca Sicredi Serenity), só na tela; saldos lidos a cada 5 s com a hora da última gravação no título de Contas negativas. Detalhes em `docs/DECISOES.md`.

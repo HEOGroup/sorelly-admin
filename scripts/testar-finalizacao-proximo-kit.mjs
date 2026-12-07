@@ -120,7 +120,11 @@ let sb = reducer(reducer(reducer(sm1, {type:"CONF_LIBERAR", kitId:"KT-A"}), {typ
 t("peça de condicional NÃO selecionada não conta (vira fora do kit)", !("100002|AC1" in sb.confBip["KT-A"].lidos) && (sb.confBip["KT-A"].erros||[]).length===1, JSON.stringify(sb.confBip["KT-A"]));
 sb = reducer(sb, {type:"CONF_BIPAR", kitId:"KT-A", codigo:"AB1"});
 t("peça da condicional selecionada conta", sb.confBip["KT-A"].lidos["100001|AB1"]===1);
-t("depois de começar, a escolha das condicionais trava", JSON.stringify(reducer(sb, {type:"CONF_SELECIONAR", kitId:"KT-A", sel:["100001", "100002"]}).confBip["KT-A"].sel)===JSON.stringify(["100001"]));
+// 06/12/2026 (diretoria, reversibilidade): a escolha NÃO trava mais depois de começar; incluir outra condicional mantém o que já foi bipado.
+const sbMais = reducer(sb, {type:"CONF_SELECIONAR", kitId:"KT-A", sel:["100001", "100002"]}).confBip["KT-A"];
+t("depois de começar, dá para incluir outra condicional e a bipagem feita fica", JSON.stringify(sbMais.sel)===JSON.stringify(["100001", "100002"]) && sbMais.lidos["100001|AB1"]===1, JSON.stringify(sbMais));
+const sbMenos = reducer(reducer(sb, {type:"CONF_SELECIONAR", kitId:"KT-A", sel:["100001", "100002"]}), {type:"CONF_SELECIONAR", kitId:"KT-A", sel:["100002"]}).confBip["KT-A"];
+t("retirar uma condicional apaga só as peças bipadas dela", JSON.stringify(sbMenos.sel)===JSON.stringify(["100002"]) && !("100001|AB1" in (sbMenos.lidos||{})), JSON.stringify(sbMenos));
 sb = reducer(sb, {type:"CONF_FINALIZAR", kitId:"KT-A"});
 t("bipagem confere só as peças das condicionais escolhidas (5, não 9)", sb.confBip["KT-A"].resultado.esperadas===5 && JSON.stringify(sb.confBip["KT-A"].resultado.conds)===JSON.stringify(["100001"]), JSON.stringify(sb.confBip["KT-A"].resultado));
 // contagem manual
@@ -132,7 +136,12 @@ t("método gravado como contagem manual", rc.metodo==="contagem_manual" && sc1.c
 t("NÃO cria bipagem individual (lidos vazio)", Object.keys(sc1.confBip["KT-A"].lidos||{}).length===0 && (sc1.confBip["KT-A"].erros||[]).length===0);
 t("diferença por condicional gravada", JSON.stringify(rc.porCondicional)===JSON.stringify([{cond:"100001", esperado:5, contado:5}, {cond:"100002", esperado:4, contado:3}]), JSON.stringify(rc.porCondicional));
 t("a falta vira erro de bipagem (regra de sempre)", (sc1.errosBipagem||[]).length===1 && sc1.errosBipagem[0].faltas[0].cond==="100002");
-t("contar de novo depois de concluída não muda nada", JSON.stringify(reducer(sc1, {type:"CONF_CONTAGEM", kitId:"KT-A", contagem:{"100001":0, "100002":0}}).confBip["KT-A"].resultado)===JSON.stringify(rc));
+// 06/12/2026 (diretoria, reversibilidade): a contagem registrada pode ser corrigida até a entrega ser assinada. A MESMA contagem de novo (toque duplo) não muda nada.
+t("a mesma contagem de novo não muda nada (toque duplo)", reducer(sc1, {type:"CONF_CONTAGEM", kitId:"KT-A", contagem:{"100001":5, "100002":3}})===sc1);
+const rcCorr = reducer(sc1, {type:"CONF_CONTAGEM", kitId:"KT-A", contagem:{"100001":5, "100002":4}}).confBip["KT-A"].resultado;
+t("contagem corrigida depois de concluída vale (9 de 9, sem falta)", rcCorr.esperadas===9 && rcCorr.lidas===9 && rcCorr.nFaltas===0, JSON.stringify(rcCorr));
+const scEnt = Object.assign({}, sc1, {kits:sc1.kits.map(k => k.id==="KT-A" ? Object.assign({}, k, {kitNovoEntregue:{em:"2026-12-06"}}) : k)});
+t("com a entrega assinada, a contagem não muda mais", reducer(scEnt, {type:"CONF_CONTAGEM", kitId:"KT-A", contagem:{"100001":0, "100002":0}})===scEnt);
 let sc2 = reducer(sc, {type:"CONF_CONTAGEM", kitId:"KT-A", contagem:{"100001":6, "100002":4}});
 t("sobra fica só registrada (sem erro de bipagem)", sc2.confBip["KT-A"].resultado.nSobras===1 && sc2.confBip["KT-A"].resultado.erros===0 && (sc2.errosBipagem||[]).length===0, JSON.stringify(sc2.confBip["KT-A"].resultado));
 t("sem escolher condicional, vale o kit inteiro (conferência antiga)", reducer(comConds(), {type:"CONF_CONTAGEM", kitId:"KT-A", contagem:{"100001":5, "100002":4}}).confBip["KT-A"].resultado.esperadas===9);
@@ -145,7 +154,7 @@ t("entrega grava método e valor; só depois da assinatura", kE.metodoConferenci
 t("entrega não gera comissão nova (um só acerto)", se.acertosConsignado.filter(x => x.tipo==="acerto").length===1 && !se.acertosConsignado.some(x => x.tipo==="kit_novo_entrega"));
 
 console.log("9) Resumo e mensagens saem só do acerto GRAVADO");
-const { resumoDoRegistro, tabelasDoResumo, textoCliente, textoEmpresa } = await jiti.import("@/apps/montagem/domain/resumo-acerto");
+const { resumoDoRegistro, tabelasDoResumo, textoResumo } = await jiti.import("@/apps/montagem/domain/resumo-acerto");
 let sr = registrar(novoEstado(), "KT-A", {vendaBruta:2000, pagamentos:[pg(1500)]});
 const reg = acertoDe(sr, "KT-A"), rs = resumoDoRegistro(reg, {entrega:{estado:"pendente"}});
 t("resumo traz a venda e o total gravados", rs.venda===reg.memoria.vendaDigitada && rs.total===reg.totalAPagar, rs.venda+" / "+rs.total);
@@ -156,13 +165,13 @@ t("não lê o formulário da tela: mexer nele não muda o resumo", rs2.venda===r
 const tabs = tabelasDoResumo(rs), titulos = tabs.map(x => x.titulo);
 t("tabelas: condicionais, financeiro, brindes, situação do pagamento", ["Condicionais e peças", "Resumo financeiro", "Brindes e próximo mês", "Situação do pagamento"].every(x => titulos.includes(x)), JSON.stringify(titulos));
 t("sem dívida anterior, não há tabela de dívida", !titulos.includes("Dívida anterior"));
-const cli = textoCliente(rs), emp = textoEmpresa(rs);
-t("mensagem do cliente: nome, data, vendas, comissão, valor do acerto, pagamentos e saldo", /Vendas/.test(cli) && /Comissão/.test(cli) && /Valor do acerto/.test(cli) && /Pagamentos/.test(cli) && /(Valor restante|quitado)/.test(cli) && cli.includes(REV.split(" ")[0]));
-t("mensagem do cliente sem dado interno (id do acerto, representante, comprovante, status interno)", !/Acerto: AC|Representante:|comprovante|CONFIRMADO|PENDÊNCIA/i.test(cli), cli.slice(0, 200));
-t("mensagem da empresa: identificação, pagamentos com status e entrega pendente", /Acerto: AC/.test(emp) && /Representante:/.test(emp) && /Entrega do próximo kit: PENDENTE/.test(emp) && /CONFIRMADO|AGUARDANDO|PENDENTE/.test(emp));
-const rsE = resumoDoRegistro(reg, {entrega:{estado:"entregue"}}), rsN = resumoDoRegistro(reg, {entrega:{estado:"nao", motivo:"Kit indisponível"}});
-t("empresa: entregue e não entregue aparecem com o motivo", /Entregue e assinada/.test(textoEmpresa(rsE)) && /Não entregue: Kit indisponível/.test(textoEmpresa(rsN)));
+const msg = textoResumo(rs);   // 07/12/2026: UMA mensagem para representante, revendedora e empresa
+t("resumo único: nome, data, venda, comissão, valor do acerto, pagamentos e situação", /Venda bruta/.test(msg) && /Comissão/.test(msg) && /Valor do acerto/.test(msg) && /PAGAMENTOS DO ACERTO/.test(msg) && /(VALOR EM ABERTO|ACERTO QUITADO)/.test(msg) && msg.includes(REV));
+t("resumo único sem dado interno (id do acerto, comprovante)", !/Acerto: AC|comprovante/i.test(msg) && !msg.includes(reg.id), msg.slice(0, 200));
+t("resumo único: entrega pendente", msg.includes("NOVO KIT:* entrega pendente"));
+const rsE = resumoDoRegistro(reg, {entrega:{estado:"entregue", conds:["990004", "990005"]}}), rsN = resumoDoRegistro(reg, {entrega:{estado:"nao", motivo:"Kit indisponível"}});
+t("entregue (com as novas condicionais) e não entregue aparecem com o motivo", /entregue e assinado/.test(textoResumo(rsE)) && /990004 e 990005/.test(textoResumo(rsE)) && textoResumo(rsN).includes("não entregue (Kit indisponível"));
 const rsP = resumoDoRegistro(reg, {entrega:{estado:"pendente"}, estPag:() => ({pago:false, aguardando:true})});
-t("pagamento aguardando conta como Aguardando, não como Confirmado", rsP.aguardando>0 && rsP.confirmado===0 && /AGUARDANDO CONFIRMAÇÃO/.test(textoEmpresa(rsP)));
+t("pagamento aguardando conta como Aguardando, não como Confirmado", rsP.aguardando>0 && rsP.confirmado===0 && /aguardando confirmação/.test(textoResumo(rsP)));
 
 console.log("\n"+ok+" certos, "+bad+" falhas"); process.exit(bad ? 1 : 0);

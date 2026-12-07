@@ -158,6 +158,7 @@ export const PUT = rota(async (req, { eu, params }) => {
   }
   // REGRAS NA CHEGADA, 1ª ETAPA (07/12/2026, src/server/robo-noturno.js): pedido NOVO do atendimento interno (chave dp_PI<atendimento>) gravado aqui recebe na hora a conta do CNPJ do link ou da maquininha
   // e a isenção do brinde até R$ 10,00, se ainda estiver na fila. O que a regra decidir volta em `devolver`. Qualquer falha aqui NUNCA desfaz a gravação: o pedido só continua na fila.
+  if (modulo === "pag" && novosPI.length && saida.devolver) novosPI = novosPI.filter((k) => saida.devolver[k] !== null);   // 07/12/2026: pedido recusado na gravação não existe; as regras de chegada não rodam para ele (antes liam 4 módulos à toa)
   if (modulo === "pag" && novosPI.length) {
     const internosFila = [...new Set(novosPI.map((k) => k.slice(5).replace(/~\d+$/, "")).filter(Boolean))];
     if (internosFila.length) {
@@ -168,6 +169,7 @@ export const PUT = rota(async (req, { eu, params }) => {
       } catch (e) { console.warn("[regras na chegada] não rodou para " + internosFila.join(", ") + ": " + ((e && e.message) || e)); }
     }
   }
-  if (acertosRepetidos.length) return json({ ok: true, versao, ...(saida.devolver ? { devolver: saida.devolver } : {}), ignoradas: acertosRepetidos.map((x) => x.chave) });
-  return json(saida.devolver ? { ok: true, versao, devolver: saida.devolver } : { ok: true, versao });
+  const avisos = saida.avisos && saida.avisos.length ? { avisos: saida.avisos } : {};   // 07/12/2026: recusa do servidor chega à tela como aviso (lib/sync-modulos.js mostra r.avisos)
+  if (acertosRepetidos.length) return json({ ok: true, versao, ...(saida.devolver ? { devolver: saida.devolver } : {}), ...avisos, ignoradas: acertosRepetidos.map((x) => x.chave) });
+  return json(saida.devolver ? { ok: true, versao, devolver: saida.devolver, ...avisos } : { ok: true, versao, ...avisos });
 });

@@ -58,8 +58,8 @@ function Fila(p){
     var btn = function(txt, ic, off, titulo){ return e("button",{onClick:function(){ setJanelaKit(k.id); }, disabled:off, title:titulo,
       className:"inline-flex h-7 items-center justify-center gap-1 rounded-md bg-[#E8B84B] px-2 text-[12px] font-bold text-[#1B1409] hover:bg-[#F3D98B] disabled:bg-muted disabled:text-muted-foreground"}, e(Icon,{n:ic, s:12}), txt); };
     if(sem) return e("span",{className:"inline-flex items-center rounded-md bg-[#7A1F1F] px-1.5 py-0.5 text-[11.5px] font-bold text-white", title:"Este kit não tem montador informado. A bipagem e a comissão da bipadora só valem com montador."}, "Sem montador");
-    if(k.status==="pendente" || k.status==="ajuste") return podeMontar ? btn("Montar", "play", proibido || (k.status==="pendente" && !!k.designada && k.designada!==s.usuario && !sup),
-      proibido ? "Kit acima do limite: só o setor Encomendas monta ("+nomesEncomendas(s)+")" : k.designada && k.designada!==s.usuario && !sup ? "Pedido para "+nomeDe(k.designada) : "Abrir a janela do kit e iniciar a montagem") : vazio;
+    if(k.status==="pendente" || k.status==="ajuste") return podeMontar ? btn("Montar", "play", proibido,
+      proibido ? "Kit acima do limite: só o setor Encomendas monta ("+nomesEncomendas(s)+")" : "Abrir a janela do kit e iniciar a montagem") : vazio;
     if(k.montId) return e("span",{className:"inline-flex max-w-full items-center justify-center gap-1"}, e("span",{className:"truncate"}, nomeDe(k.montId)),
       k.status==="montando" && (k.montId===s.usuario || sup) && btn("Abrir", "chevron", false, "Abrir a janela deste kit"));
     return vazio;

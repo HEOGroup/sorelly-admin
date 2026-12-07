@@ -17,7 +17,7 @@
 import { Ph } from "@/apps/montagem/components/chat/chat-ui";
 import { Abas, BarraFiltros, ESTADO, Faixa, LINHA, Mosaico, Pagina, Tab, Td } from "@/apps/montagem/components/padrao";
 import { BlocoBarra } from "@/apps/montagem/components/equipe-blocos";
-import { ETAPA_ANALISE, nfPendente, PAGAVEL_STATUS, ROTULO_STATUS, STATUS_PEDIDO, TRANSICOES, dashboardCompras, diasEntre, formatarDia, formatarHoras, formatarReais, hojeSP, listarPedidos, pendenciasAnalise, podeAcaoPedido } from "@/apps/montagem/domain/compras-estoque";
+import { ETAPA_ANALISE, semArquivoNF, PAGAVEL_STATUS, ROTULO_STATUS, STATUS_PEDIDO, TRANSICOES, dashboardCompras, diasEntre, formatarDia, formatarHoras, formatarReais, hojeSP, listarPedidos, pendenciasAnalise, podeAcaoPedido } from "@/apps/montagem/domain/compras-estoque";
 import { AZUL, Avatar, Bt, Ind, Selo, cnpjCurto, corTempo, diasNaEtapa, norm, textoDias, useCompras } from "@/apps/montagem/pages/compras/pecas";
 import { useAcoes } from "@/apps/montagem/pages/compras/janelas";
 import { INPUT, MONO } from "@/apps/montagem/ui/input";
@@ -113,7 +113,7 @@ function CartaoCompra(p){
       pend.map(function(x){ return e(Selo,{key:x, cor:x==="Pronto para liberar" ? "ok" : "alerta", ic:x==="Pronto para liberar" ? "check-circle" : "warning"}, x); }),
       pd.atrasado && e(Selo,{cor:"ruim", ic:"warning"}, "Atrasada"),
       naoFecha && e(Selo,{cor:"alerta", ic:"warning", titulo:pd.planoInfo.aviso}, "Plano não fecha"),
-      !final && nfPendente(pd) && e(Selo,{cor:"alerta", ic:"file-text"}, "Aguardando documento — NF")),
+      semArquivoNF(pd) && e(Selo,{cor:"ruim", ic:"file-x"}, "SEM NF")),   // 07/12/2026: sem arquivo da NF = vermelho (aviso, não trava nada)
     tr && e(Bt,{tipo:"marca", disabled:!pode, semAut:true, titulo:tr.rotulo, className:"w-full py-1.5! text-[12px]!", onClick:function(ev){ ev.stopPropagation(); ac.iniciar(pd, op); }}, "Concluir etapa ›"),
     op==="aprovar" && pode && e(Bt,{disabled:!c.pode(TRANSICOES.liberar, pd), semAut:true, titulo:"Aprova e já faz a análise financeira (CNPJ e forma de pagamento)", ic:"lock-open", className:"w-full py-1.5! text-[11px]!", onClick:function(ev){ ev.stopPropagation(); ac.aprovarLiberar(pd); }}, "Aprovar e liberar"));
 }

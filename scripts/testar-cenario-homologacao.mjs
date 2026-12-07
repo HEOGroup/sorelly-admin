@@ -13,7 +13,7 @@ const X = await jiti.import("@/apps/montagem/mobile/exemplo-cenarios");
 let ok = 0, erro = 0; const falhas = [];
 const confere = (nome, cond, info) => { if (cond) ok++; else { erro++; falhas.push(nome + (info != null ? " (" + info + ")" : "")); } };
 const cz = X.montarCz("M"), V = C.novaVersaoRegras({ id: "rv20261027", vigenciaDesde: "2026-10-27" }), HOJE = "2026-12-08";
-const conta = (pagamentos) => derivarAcerto({ versaoBase: V, modalidade: "padrao", especial: null, vez: cz.multas.cobraveis, autoPecas: true, condicionais: [], dividaAnterior: cz.dividaAnterior, dataAcerto: HOJE,
+const conta = (pagamentos) => derivarAcerto({ versaoBase: V, modalidade: "padrao", especial: null, vez: cz.multas.cobraveis, autoPecas: true, condicionais: [], dividaAnterior: cz.dividaAnterior, dataAcerto: HOJE, dividaSoExplicita: true,
   form: Object.assign({}, FORM_ACERTO_VAZIO, { vendaBruta: cz.venda, garantia: cz.garantia, garantiaConf: true, trocas: cz.trocas, atrasoDias: cz.multas.atrasoDias, brindes: cz.brindes, devolucaoBip: cz.devolucao, materiaisValor: cz.devolucao.resumo.materiais, pagamentos }) });
 const d0 = conta([]);
 const pagDiv = cz.pagDivida.map((v) => ({ forma: "dinheiro", valor: v, divida: v, data: HOJE }));
@@ -29,8 +29,8 @@ confere("brindes AN e NO nos dois cartões", ["normal", "bb"].every((k) => ["ant
 confere("BB passa do crédito BB", d.confBrinde.lancadoSelect > d.libS);
 confere("excedente cobrado", d.excedenteBrinde > 0.009, d.excedenteBrinde);
 confere("excedente = Normal + BB do motor", Math.abs(d.excedenteBrinde - (d.excedenteNormal + d.excedenteSelect)) < 0.01);
-confere("dívida anterior quitada pelos pagamentos dela", Math.abs(d.abateDivida - cz.dividaAnterior) < 0.01, d.abateDivida);
-confere("acerto + dívida fecham em zero", Math.abs(d.restanteBruto) < 0.01, d.restanteBruto);
+confere("dívida anterior baixa só com o pagamento dela (R$ 120,00)", Math.abs(d.abateDivida - 120) < 0.01, d.abateDivida);
+confere("acerto fecha em zero e faltam R$ 60,00 da dívida", Math.abs(d.restanteAcertoBruto) < 0.01 && Math.abs(d.restanteBruto - 60) < 0.01, d.restanteBruto);
 confere("dívida fora do total do acerto", Math.abs(d.totalAPagar - d0.totalAPagar) < 0.01);
 confere("materiais e bolsinhas cobrados", cz.devolucao.resumo.materiais > 0, cz.devolucao.resumo.materiais);
 confere("trocas e garantia no cenário", cz.trocas.length === 3 && cz.garantia === 100 && cz.garantiaConf);

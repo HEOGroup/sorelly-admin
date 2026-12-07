@@ -18,7 +18,8 @@ for (const c of NOVOS.concat(ANTIGOS)) {
 t("digitar '2b-0010' vira 2B0010", C.limitarCodigo("2b-0010")==="2B0010");
 t("só números (código de barras) não é código de peça", !C.codigoPecaValido("12345678"));
 t("só letras não é código de peça", !C.codigoPecaValido("ABCD"));
-t("BB (Select) continua exigindo BB + até 2 letras + números", C.codigoBrindeValido("bb", "BBA0012") && !C.codigoBrindeValido("bb", "2B0010") && !C.codigoBrindeValido("bb", "BB0012J"));
+// 06/12/2026 (diretoria): código válido com letra a mais é aceito (BB0012J). O que não começa com BB continua fora do Select.
+t("BB (Select) exige começar com BB e ter números; letra a mais no fim vale", C.codigoBrindeValido("bb", "BBA0012") && !C.codigoBrindeValido("bb", "2B0010") && C.codigoBrindeValido("bb", "BB0012J"));
 t("corta em 12 caracteres", C.limitarCodigo("ABCDEFGH123456789").length===12);
 
 console.log("\n"+ok+" ok, "+falha+" falha(s)");

@@ -76,6 +76,8 @@
 .ph-duotone.ph-calendar-dots:after { content: "\e7b5"; margin-left: -1em; }
 .ph-duotone.ph-camera:before { content: "\e10e"; opacity: 0.2; }
 .ph-duotone.ph-camera:after { content: "\e10f"; margin-left: -1em; }
+.ph-duotone.ph-car:before { content: "\e112"; opacity: 0.2; }
+.ph-duotone.ph-car:after { content: "\e113"; margin-left: -1em; }
 .ph-duotone.ph-caret-down:before { content: "\e136"; opacity: 0.2; }
 .ph-duotone.ph-caret-down:after { content: "\e137"; margin-left: -1em; }
 .ph-duotone.ph-caret-left:before { content: "\e138"; opacity: 0.2; }
@@ -174,6 +176,8 @@
 .ph-duotone.ph-file-pdf:after { content: "\e703"; margin-left: -1em; }
 .ph-duotone.ph-file-text:before { content: "\e23a"; opacity: 0.2; }
 .ph-duotone.ph-file-text:after { content: "\e23b"; margin-left: -1em; }
+.ph-duotone.ph-file-x:before { content: "\e23c"; opacity: 0.2; }
+.ph-duotone.ph-file-x:after { content: "\e23d"; margin-left: -1em; }
 .ph-duotone.ph-file-xls:before { content: "\eb22"; opacity: 0.2; }
 .ph-duotone.ph-file-xls:after { content: "\eb23"; margin-left: -1em; }
 .ph-duotone.ph-flag:before { content: "\e244"; opacity: 0.2; }
@@ -316,6 +320,8 @@
 .ph-duotone.ph-pause:after { content: "\e39f"; margin-left: -1em; }
 .ph-duotone.ph-pause-circle:before { content: "\e3a0"; opacity: 0.2; }
 .ph-duotone.ph-pause-circle:after { content: "\e3a1"; margin-left: -1em; }
+.ph-duotone.ph-pen:before { content: "\e3aa"; opacity: 0.2; }
+.ph-duotone.ph-pen:after { content: "\e3ab"; margin-left: -1em; }
 .ph-duotone.ph-pencil:before { content: "\e3ae"; opacity: 0.2; }
 .ph-duotone.ph-pencil:after { content: "\e3af"; margin-left: -1em; }
 .ph-duotone.ph-pencil-simple:before { content: "\e3b4"; opacity: 0.2; }
@@ -505,6 +511,7 @@
 .ph-fill.ph-calendar-check:before { content: "\e712"; }
 .ph-fill.ph-calendar-dots:before { content: "\e7b4"; }
 .ph-fill.ph-camera:before { content: "\e10e"; }
+.ph-fill.ph-car:before { content: "\e112"; }
 .ph-fill.ph-caret-down:before { content: "\e136"; }
 .ph-fill.ph-caret-left:before { content: "\e138"; }
 .ph-fill.ph-caret-right:before { content: "\e13a"; }
@@ -554,6 +561,7 @@
 .ph-fill.ph-file-doc:before { content: "\eb1e"; }
 .ph-fill.ph-file-pdf:before { content: "\e702"; }
 .ph-fill.ph-file-text:before { content: "\e23a"; }
+.ph-fill.ph-file-x:before { content: "\e23c"; }
 .ph-fill.ph-file-xls:before { content: "\eb22"; }
 .ph-fill.ph-flag:before { content: "\e244"; }
 .ph-fill.ph-flask:before { content: "\e79e"; }
@@ -625,6 +633,7 @@
 .ph-fill.ph-path:before { content: "\e39c"; }
 .ph-fill.ph-pause:before { content: "\e39e"; }
 .ph-fill.ph-pause-circle:before { content: "\e3a0"; }
+.ph-fill.ph-pen:before { content: "\e3aa"; }
 .ph-fill.ph-pencil:before { content: "\e3ae"; }
 .ph-fill.ph-pencil-simple:before { content: "\e3b4"; }
 .ph-fill.ph-percent:before { content: "\e3b6"; }

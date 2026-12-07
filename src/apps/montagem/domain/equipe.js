@@ -99,7 +99,8 @@ function podeBipRetorno(id){ return podeAgendar(id) || BIPADORAS.some(function(b
 // Só Início, SorellyChat e Melhorias por enquanto (Marcus, 29/10/2026): Bruna (36), as montadoras (1 a 7, 19 a 21) e Elen, Agatha e Eduarda (39 a 41, que ainda ganham o setor Encomendas pela conta). Vale também no "atuar como". Tirar o id daqui quando for liberar telas novas.
 // Telas liberadas pela PESSOA, além do que a conta traz (05/11/2026, Marcus): Diego (46) abre Marketing › Tráfego pago mesmo que a conta tenha sido criada sem a lista de telas.
 // Castilho (47, 11/11/2026, Marcus): Marketing, Fotos de catálogo e Criativos (sem Tráfego pago, que tem os valores dos anúncios); a conta dele tem só o setor, sem lista de telas. Em 12/11/2026 o Marcus liberou também Modelos, as telas de Metas e a tela Apps.
-var TELAS_DA_PESSOA = {46:["trafego","criativos"], 47:["marketing","fotoscat","criativos","modelos","metrev","metacomp","methist","metnotif","metregras","apps"]};
+// Mariana (25, Agendamento, 07/12/2026, Marcus): também abre Representantes & Kits › Listagens (o grupo Agendamento não traz essa tela).
+var TELAS_DA_PESSOA = {25:["painel"], 46:["trafego","criativos"],47:["marketing","fotoscat","criativos","modelos","metrev","metacomp","methist","metnotif","metregras","apps"]};
 function telasDaPessoa(id){ return TELAS_DA_PESSOA[id] || []; }
 var SO_CHAT = [46, 1, 2, 3, 4, 5, 6, 7, 19, 20, 21, 64, 65, 39, 40, 41];
 function grupoDe(id){

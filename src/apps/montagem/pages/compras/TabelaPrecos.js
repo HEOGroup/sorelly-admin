@@ -11,9 +11,13 @@ import { formatarDataHora, formatarDia } from "@/apps/montagem/domain/compras-es
 import { MODELOS_PRECO, PRAZO_UNIDADES, TIPOS_VALOR, UNIDADES_PRECO, calcOpcao, numero, opcoesOrdenadas, qtdTxt, reais, reaisUnit, rotuloDe, unidadeNome } from "@/apps/montagem/domain/tabela-precos";
 import { Bt, Dialogo, Painel, useCompras } from "@/apps/montagem/pages/compras/pecas";
 import { e, useState } from "@/shared/react";
+import { pegarBuscaPreco } from "@/apps/montagem/lib/busca-precos";
 
 var CAMPO = "h-8 w-full rounded-lg border border-input bg-input/30 px-2 text-center text-[13px] outline-none";
 var ROT = "flex min-w-0 flex-col gap-1 text-center text-[11px] font-bold uppercase tracking-wide text-white";
+// ABRIR JÁ FILTRADA (07/12/2026, Nickolas): "Verificar tabela de preços" no pedido do estoque guarda aqui (só na memória) o nome do item;
+// a tela abre com a coluna Produto filtrada nos produtos que contêm esse nome (sem acento e maiúsculas). Nenhum parecido = abre sem filtro
+var semAcP = function(t){ return String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim(); };
 var porIdLista = function(l, id){ return (l || []).find(function(x){ return String(x.id)===String(id); }) || null; };
 var txt = function(v){ return v==null ? "" : String(v).replace(".", ","); };   // número guardado → texto do campo (vírgula)
 function Rot(p){ return e("label",{className:ROT+" "+(p.cls || "")}, p.t, p.children); }
@@ -119,6 +123,7 @@ function Condicoes(p){
 // ───────────── tela ─────────────
 function AbaTabelaPrecos(){
   var c = useCompras(), ce = c.ce, sv = useState("ativos"), sit = sv[0], sj = useState(null), jan = sj[0], sg = useState({}), fechados = sg[0];
+  var sb = useState(function(){ return pegarBuscaPreco(); }), buscaIni = sb[0];
   var abrir = function(k, x){ sj[1]({k:k, x:x}); }, fechar = function(){ sj[1](null); };
   var precos = (ce.precos || []).filter(function(x){ return sit==="todos" || (sit==="ativos" ? x.ativo!==false : x.ativo===false); });
   var linhas = precos.map(function(x){ var f = porIdLista(ce.fornecedores, x.fornecedorId), cat = porIdLista(ce.categorias, x.categoriaId);
@@ -135,6 +140,10 @@ function AbaTabelaPrecos(){
         e(IcBt,{ic:"pencil-simple", t:"Editar produto e preços", disabled:!c.opera, onClick:function(){ abrir("form", x); }}),
         e(IcBt,{ic:x.ativo===false ? "arrow-counter-clockwise" : "archive", t:x.ativo===false ? "Reativar" : "Arquivar", disabled:!c.opera, onClick:function(){ c.exec({op:"preco_situacao", opera:c.opera, id:x.id, ativo:x.ativo===false}); }}),
         e(IcBt,{ic:"trash", t:"Excluir", perigo:true, disabled:!c.opera, onClick:function(){ excluir(x); }})); }}]);
+  var filtroIni = (function(){ if(!buscaIni) return undefined; var chaves = semAcP(buscaIni).split(" | ").filter(Boolean), cheio = semAcP(buscaIni);
+    var acha = linhas.filter(function(l){ var n = semAcP(l.nome); return n.indexOf(cheio)>=0 || cheio.indexOf(n)>=0 || (chaves.length>1 && chaves.slice(0, 2).every(function(k){ return n.indexOf(k)>=0; })); });
+    var igual = acha.filter(function(l){ return semAcP(l.nome)===cheio; }); if(igual.length) acha = igual;   // nome igual: só ele
+    return acha.length ? {nome:new Set(acha.map(function(l){ return l.nome; }))} : undefined; })();
   var linhaGrupo = function(nome, ls){ var f = ls[0] && ls[0].f;
     return {span:cols.length, rotulo:e("div",{className:"flex flex-wrap items-center justify-center gap-x-3 gap-y-1"},
       e(Ph,{n:fechados[nome] ? "caret-right" : "caret-down", s:14}), e("b",null, nome), e("span",null, ls.length+(ls.length===1 ? " produto" : " produtos")),
@@ -145,7 +154,7 @@ function AbaTabelaPrecos(){
     e("div",{className:"flex flex-wrap items-center justify-center gap-2"},
       e(Segmentado,{opcoes:[["ativos", "Ativos"], ["arquivados", "Arquivados"], ["todos", "Todos"]], atual:sit, onMudar:sv[1]}),
       e(Bt,{tipo:"forte", ic:"plus", disabled:!c.opera, semAut:true, onClick:function(){ abrir("form", null); }}, "Cadastrar produto/preço")),
-    e(TabelaPlanilha,{chave:"id", linhas:linhas, cols:cols, agrupar:"fornecedor", linhaGrupo:linhaGrupo, grupoAberto:function(g){ return !fechados[g]; },
+    e(TabelaPlanilha,{chave:"id", linhas:linhas, cols:cols, filtroInicial:filtroIni, agrupar:"fornecedor", linhaGrupo:linhaGrupo, grupoAberto:function(g){ return !fechados[g]; },
       aoGrupo:function(g){ var n = Object.assign({}, fechados); n[g] = !n[g]; sg[1](n); }, detalhe:function(l){ return e(OpcoesProduto,{pr:l.pr}); },
       vazio:(ce.precos || []).length ? "Nenhum produto nesta situação." : "Nenhum produto cadastrado. Use \"Cadastrar produto/preço\"."}),
     jan && jan.k==="form" && e(FormProduto,{key:"f"+(jan.x ? jan.x.id : "novo"), c:c, pr:jan.x, fechar:fechar}),

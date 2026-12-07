@@ -4,7 +4,7 @@
 // Resumo no topo (3 tabelas) segue os filtros; o detalhe de uma operação mostra TODOS os documentos dela, mesmo de outro mês ou empresa (os que estão fora do filtro vêm marcados e não entram nos totais).
 import { useNavigate } from "react-router-dom";
 import { BlocoPainel } from "@/apps/montagem/components/bloco-painel";
-import { COMPACTA } from "@/apps/montagem/pages/pf/Lancamentos";
+import { COMPACTA } from "@/apps/montagem/pages/pf/Lancamentos"; // performance-ok: constante de tela vizinha do mesmo setor
 import { Pagina } from "@/apps/montagem/components/padrao";
 import { inteiro } from "@/apps/montagem/components/padrao-fin";
 import { AvisoMini, BarraTabela, BuscaMini, CampoMini, CelulaBarra, PAGINA_CHEIA, refCheia } from "@/apps/montagem/components/planilha-cheia";
@@ -14,8 +14,8 @@ import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
 import { BKC } from "@/apps/montagem/lib/format";
 import { caminhoDaAba } from "@/apps/montagem/router/slugs";
 import { e, useEffect, useMemo, useState } from "@/shared/react";
-import { DetalheOperacao, ehNF, rotDoc } from "@/apps/montagem/pages/DetalheOperacao";
-import { CLS_QUADRO, CLS_TABELA, MEMORIA, guardarLista, listaEmCache, MESES, MES_ATUAL, NADA, bloco, cabecalhoCheio, dia, fonteDados, norm, qtd, rodapeCols, semServidor, soma, tabelaQuadro, useDetalheCheio } from "@/apps/montagem/pages/CondicionaisEstoque";
+import { DetalheOperacao, ehNF, rotDoc } from "@/apps/montagem/pages/DetalheOperacao"; // performance-ok: detalhe da operação do mesmo setor
+import { CLS_QUADRO, CLS_TABELA, MEMORIA, guardarLista, listaEmCache, MESES, MES_ATUAL, NADA, bloco, cabecalhoCheio, dia, fonteDados, norm, qtd, rodapeCols, semServidor, soma, tabelaQuadro, useDetalheCheio } from "@/apps/montagem/pages/CondicionaisEstoque"; // performance-ok: peças da lista do mesmo setor; extrair é refatoração fora desta entrega
 
 var TR = "—";
 var valTr = function(v){ return v ? BKC(v) : TR; };

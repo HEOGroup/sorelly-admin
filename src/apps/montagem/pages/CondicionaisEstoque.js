@@ -6,7 +6,7 @@
 //   Estoque: um produto por linha, uma coluna por almoxarifado, e o que está fora em condicional (interno e representantes).
 // Padrão visual: receita da seção 7 de docs/design/PADRAO-VISUAL.md (Pagina cheia, BlocoPainel compacto, barra em tabela, TabelaPlanilha fina).
 import { BlocoPainel } from "@/apps/montagem/components/bloco-painel";
-import { BotaoMini, COMPACTA } from "@/apps/montagem/pages/pf/Lancamentos";
+import { BotaoMini, COMPACTA } from "@/apps/montagem/pages/pf/Lancamentos"; // performance-ok: constante e botão de tela vizinha do mesmo setor; extrair é refatoração fora desta entrega
 import { Pagina } from "@/apps/montagem/components/padrao";
 import { inteiro } from "@/apps/montagem/components/padrao-fin";
 import { AvisoMini, BarraTabela, BuscaMini, CampoMini, CelulaBarra, CLS_FINA_ESPACO, PAGINA_CHEIA, refCheia } from "@/apps/montagem/components/planilha-cheia";
@@ -17,7 +17,7 @@ import { BKC, descBonita } from "@/apps/montagem/lib/format";
 import { useLocation, useNavigate } from "react-router-dom";
 import { caminhoDaAba } from "@/apps/montagem/router/slugs";
 import { e, useEffect, useMemo, useRef, useState } from "@/shared/react";
-import { DetalheOperacao } from "@/apps/montagem/pages/DetalheOperacao";
+import { DetalheOperacao } from "@/apps/montagem/pages/DetalheOperacao"; // performance-ok: detalhe da operação é aberto sob demanda dentro da lista; mesmo setor
 
 var norm = function(t){ return String(t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); };
 var dia = function(s){ var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s||""); return m ? m[3]+"/"+m[2]+"/"+m[1] : ""; };

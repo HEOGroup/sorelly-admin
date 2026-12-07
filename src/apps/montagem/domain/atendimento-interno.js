@@ -63,4 +63,16 @@ function statusPedidoFin(lf){
   if(et.indexOf("enviado")>=0) return {k:"pagamento", t:"Aguardando pagamento", cor:"#38BDF8"};
   return {k:"comprovante", t:"Comprovante enviado", cor:"#38BDF8"};
 }
-export { etapaLinhaFin, statusPedidoFin, statusLinhaFin, lancamentoConferido, contasDefinidas, contasEnviadas, vaiAoDirecionar };
+// DIFERENÇA DO BRINDE RESOLVIDA À PARTE (direção, 07/12/2026): quanto da linha "brinde" do lançamento já está pago (parte conferida pelo Financeiro ou com o comprovante anexado,
+// a mesma medida de "sem pendência" da tela do atendimento) e quanto foi isento ou virou desconto no Direcionar (linha isenta, ou a parte isenta de uma isenção parcial).
+// Linha sem conta, sem comprovante e sem conferência não conta: continua sendo valor em aberto do acerto. Quem grava o resultado no registro do acerto (brindeAParte) é SÓ o servidor (src/server/brinde-a-parte.js); a conta fica em comissoes.js.
+function brindeAParteDoLanc(lf){
+  var pago = 0, isento = 0, total = 0;   // total = a diferença cobrada no lançamento (valor de antes de qualquer isenção): o servidor usa para saber se o lançamento é DESTE registro de acerto
+  ((lf && !lf.cancelado && lf.linhas) || []).forEach(function(l){ if(!l || l.tipo!=="brinde") return;
+    total += Number(l.valorOriginal!=null ? l.valorOriginal : l.valor)||0;
+    if(l.isento){ isento += Number(l.valorOriginal!=null ? l.valorOriginal : l.valor)||0; return; }
+    if(l.valorOriginal!=null && l.valorOriginal>l.valor+0.004) isento += l.valorOriginal-l.valor;
+    (l.partes||[]).forEach(function(q){ if(q && (q.ok || q.comprovante)) pago += Number(q.valor)||0; }); });
+  return {pago:Math.round(pago*100)/100, isento:Math.round(isento*100)/100, total:Math.round(total*100)/100};
+}
+export { etapaLinhaFin, statusPedidoFin, statusLinhaFin, lancamentoConferido, contasDefinidas, contasEnviadas, vaiAoDirecionar, brindeAParteDoLanc };

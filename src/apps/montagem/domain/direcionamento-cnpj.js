@@ -24,6 +24,9 @@ function linksDoAcerto(s, p){
   (lp.solicitacoes||[]).forEach(function(x){ if(x.status!=="pago" || norm(x.revendedora)!==nome) return;
     var ligado = (x.acertoId && x.acertoId===p.kitId) || (!x.acertoId && x.dataAcerto && dia && x.dataAcerto===dia);
     if(!ligado) return; var m = meios[x.meioId]; out.push({origem:"link-pagamento", ref:x.id, valor:Number(x.valor)||0, cnpj:m && m.cnpjId ? String(m.cnpjId) : cnpjDoTexto(x.meioId)}); });
+  // (c) link que a representante mandou junto com o Pix (p.pagos, conta "LINK - SICREDI - SERENITY - 59"): 07/12/2026, caso Joyce/Jessica acerto 000495. Antes só (a) e (b) eram lidos e o Pix ficava na fila.
+  // só pedido da representante: no atendimento interno o link já vem do lançamento (a), que é a fonte certa
+  if(p.origem==="rep") (p.pagos||[]).forEach(function(g, i){ if(!g || g.forma!=="link" || !((Number(g.valor)||0)>0.004)) return; var c = String(g.cnpj||"").match(/(34|46|59|67)/); out.push({origem:"pedido", ref:(p.id||"")+"|pagos#"+i, valor:Number(g.valor)||0, cnpj:c ? c[1] : cnpjDaLabel(g.obs)}); });
   // o mesmo link pode aparecer nos dois lugares: conta uma vez só (pelo valor e CNPJ)
   var vistos = {}; return out.filter(function(x){ var k = x.cnpj+"|"+r2(x.valor); if(vistos[k]) return false; vistos[k] = 1; return true; });
 }
@@ -207,8 +210,13 @@ function dpPlanoChegada(s, id, hojeIso, agoraMs){
   if(p.origem==="rep"){
     pl = dpPlanoPixRep(s, id, hojeIso, agoraMs); if(!pl.ok) return pl;
     if(pl.origemRegra!=="link" && pl.origemRegra!=="maquininha") return {ok:false, motivo:"Regra fora da 1ª etapa ("+pl.regra+"): direcionamento manual"};
-    if(!/^(link|maquininha)-cnpj-/.test(pl.regra)) return pl;   // conta fixa da representante no mesmo CNPJ: exceção aprovada, fica como está
     cnpj = pl.cnpj; d = dests.find(function(x){ return x.id===(pl.divisoes[0] || {}).destinoId; }); contas = contasDoCnpj(s, cnpj, hojeIso);
+    // conta fixa da representante NÃO passa à frente da mais negativa do CNPJ (direção, 07/12/2026: "nenhuma regra antiga ou conta fixa deve sobrepor essa prioridade")
+    if(!/^(link|maquininha)-cnpj-/.test(pl.regra)){ if(!d) return {ok:false, motivo:"Sem destino ativo para o CNPJ "+cnpj};
+      var ef = maisNegativaDoCnpj(s, cnpj, d.id, contas); if(!ef.ok) return ef;
+      pl = Object.assign({}, pl, {regra:(pl.origemRegra==="maquininha" ? "maquininha-cnpj-" : "link-cnpj-")+cnpj, conta:ef.conta.nome, saldo:ef.conta.saldo, contasConsideradas:ef.ef,
+        texto:(pl.origemRegra==="maquininha" ? "Maquininha" : "Link")+" CNPJ "+cnpj+" → "+ef.conta.nome+" (saldo "+ef.conta.saldo.toFixed(2).replace(".", ",")+")",
+        divisoes:partes.map(function(z, i){ return {destinoId:d.id, valor:r2(Number(z.valor)), regra:13, conta:ef.conta.nome, via:"pix", parte:(z.id || "pix#"+i)}; })}); }
   } else {
     if(((dp.auto || {}).linkCnpj)===false) return {ok:false, motivo:"Regra do Pix associado à maquininha ou link desligada"};
     var somaAc = r2((dp.pix||[]).filter(function(x){ return x.origem==="interno" && x.internoId===p.internoId && x.status!=="cancelado"; }).reduce(function(t, x){ return t+partesPix(x).filter(function(z){ return (z.forma||"pix")==="pix"; }).reduce(function(q, z){ return q+Number(z.valor); }, 0); }, 0));

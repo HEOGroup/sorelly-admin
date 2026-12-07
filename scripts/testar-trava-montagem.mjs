@@ -86,6 +86,22 @@ function grava(guardado, base, atual, opc) {
   const x = grava(g, [kit(1, "pendente")], [kit(1, "montando", { montId: 4, iniM: 9000 })]);
   confere("7 kit bipado não volta para montando", x.r.devolvidos === 1 && x.estado.kits[0].status === "bipado");
 }
+// 8. devolução para a fila (07/12/2026): só com a tentativa desta montagem no histórico
+{
+  const g = servidor([kit(1, "montando", { montId: 3, iniM: 1000 })]);
+  const a = grava(g, g.kits, [kit(1, "pendente", { montId: null, iniM: null, tentativas: [{ montId: 3, iniM: 1000, devEm: 5000, devPor: 3 }] })]);
+  confere("8a devolução com a tentativa atual passa", a.r.devolvidos === 0 && a.estado.kits[0].status === "pendente" && a.estado.kits[0].montId === null);
+  const g2 = servidor([kit(1, "montando", { montId: 4, iniM: 9000, tentativas: [{ montId: 3, iniM: 1000, devEm: 5000, devPor: 3 }] })]);   // a 3 devolveu e a 4 já assumiu
+  const b = grava(g2, [kit(1, "montando", { montId: 3, iniM: 1000 })], [kit(1, "pendente", { montId: null, iniM: null, tentativas: [{ montId: 3, iniM: 1000, devEm: 5200, devPor: 3 }] })]);
+  confere("8b devolução repetida não tira o kit de quem assumiu", b.r.devolvidos === 1 && b.estado.kits[0].status === "montando" && b.estado.kits[0].montId === 4);
+  const c = grava(g, g.kits, [kit(1, "pendente", { montId: null, iniM: null })]);
+  confere("8c tela antiga (sem tentativa) não tira o kit de quem está montando", c.r.devolvidos === 1 && c.estado.kits[0].status === "montando" && c.estado.kits[0].montId === 3);
+  const d = grava(g, g.kits, [kit(1, "pendente", { montId: null, iniM: null })], { diretoria: true });
+  confere("8d a Diretoria pode corrigir", d.r.devolvidos === 0 && d.estado.kits[0].status === "pendente");
+  const g3 = servidor([kit(1, "pendente", { tentativas: [{ montId: 3, iniM: 1000, devEm: 5000, devPor: 3 }] })]);
+  const f = grava(g3, g3.kits, [kit(1, "montando", { montId: 4, iniM: 9000, tentativas: g3.kits[0].tentativas })]);
+  confere("8e outra montadora assume o kit devolvido", f.r.devolvidos === 0 && f.estado.kits[0].montId === 4);
+}
 
 console.log(falhas ? falhas + " falha(s), " + ok + " ok" : "OK: " + ok + " conferências passaram");
 process.exit(falhas ? 1 : 0);
