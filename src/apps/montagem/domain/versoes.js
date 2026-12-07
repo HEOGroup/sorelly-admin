@@ -3,6 +3,12 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.457", data:"2026-12-07", titulo:"Atendimento interno: brinde pago à parte não vira dívida e pedido recusado avisa a tela", itens:[
+   "A diferença do brinde do atendimento interno é paga ou isenta numa linha à parte do Financeiro. O registro do acerto não sabia disso: a diferença ficava como dívida e voltava como dívida anterior no acerto seguinte e na Inadimplência. Agora o servidor marca no acerto o que foi pago ou isento à parte e a dívida falsa some. No banco oficial: 40 acertos, R$ 465,00.",
+   "Calculadora de acertos: a diferença do brinde só vira linha à parte pelo que os pagamentos do acerto ainda não cobrem. Antes, quem lançava o pagamento já com a diferença tinha a diferença cobrada duas vezes no Direcionar.",
+   "Pedido de pagamento que o servidor recusa (atendimento ainda não gravado, ou pedido pelo chat sem acerto) mostra aviso na hora. Na Calculadora, o botão Reenviar ao financeiro volta quando o pagamento não está na fila do Direcionar, mesmo com o acerto já finalizado.",
+   "Financeiro familiar: o mesmo Pix confirmado no Direcionar em duas telas não entra duas vezes (caso real de R$ 677,80)."
+ ], area:"Atendimento interno › Calculadora de acertos", tipo:"correção"},
  {v:"0.21.456", data:"2026-12-07", titulo:"Admin das representantes: carteira completa na virada do ano", itens:[
    "A tela Revendedoras lia só as condicionais com devolução prevista em 2026. O kit de dezembro volta em janeiro de 2027 e a revendedora sumia da carteira e da busca (caso Bruna DH, Manuelly 010634, acerto 000398). Agora vale qualquer devolução até 2099. Vale para todas as representantes, cada uma com a própria carteira.",
    "Bruna DH: carteira de 84 para 96 revendedoras, o mesmo número de ativas no cadastro do app (131 ligadas à DH, 96 ativas na DevMaster).",

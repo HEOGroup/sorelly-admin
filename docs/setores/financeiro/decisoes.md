@@ -3,6 +3,13 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 07/12/2026 (direção, ultra auditoria financeira) — Brinde à parte, recusa com aviso e Pix único na Família (v0.21.457)
+- Diferença do brinde do atendimento interno paga ou isenta à parte não é dívida: o servidor marca no acerto (`brindeAParte`) o que o lançamento mostra. Só fecha a diferença do brinde; não cria crédito, venda, comissão nem recebimento. 40 acertos, R$ 465,00 de dívida falsa.
+- Calculadora do interno manda ao Direcionar só a diferença do brinde que os pagamentos ainda não cobrem (fim da cobrança em dobro).
+- Pedido de pagamento recusado pelo servidor mostra aviso na tela e pode ser reenviado. A regra "só com atendimento gravado" continua.
+- `ff.pix` e `ff.repasses`: a mesma origem do Direcionar não entra duas vezes.
+- Regularizações de 07/12 (comprovantes de R$ 93,00 e R$ 7,00, lote `ua-2026-12-07` de Negociações, Pix repetido de R$ 677,80) e casos em aberto: `docs/DECISOES.md` (07/12/2026, "ultra auditoria financeira") e `pendencias.md`, seção 5.
+
 ## 07/12/2026 (direção) — Regras automáticas na chegada, 1ª etapa
 - Pix de acerto com link ou maquininha de UM CNPJ vai sozinho, no servidor, para a conta mais negativa desse CNPJ (representantes e Atendimento Interno). Complemento herda a conta anterior quando é uma só e elegível.
 - Brinde até R$ 10,00 isentado na chegada, sem clique. Dívida e pagamento comum ficam de fora.

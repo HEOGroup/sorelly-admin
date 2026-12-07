@@ -28,7 +28,8 @@ import { aoVoltarParaAba, useAoAbrirEVoltar } from "@/apps/montagem/lib/aba-visi
 import { nomeParecido as nomeParecidoPx } from "@/apps/montagem/domain/pix-adiantados";
 import { abrirAnexo } from "@/apps/montagem/lib/anexo";
 import { useIndAoVivo } from "@/apps/montagem/lib/indicacoes-servidor";
-import { statusLinhaFin, vaiAoDirecionar } from "@/apps/montagem/domain/atendimento-interno";
+import { statusLinhaFin, vaiAoDirecionar, contasDefinidas } from "@/apps/montagem/domain/atendimento-interno";
+import { estadoModulo } from "@/apps/montagem/lib/sync-modulos";
 import { DESCONTO_BRINDE_ATRASO, TOLERANCIA_CHEGADA_MIN, tempoMaxEscolhaMin, textoAntesEscolha, textoFimEscolha } from "@/apps/montagem/domain/atendimento-interno";
 import { e as eBase, useEffect, useRef, useState } from "@/shared/react";
 import React from "react";
@@ -585,14 +586,23 @@ function AtendimentoInterno(){
   var resgateInd = resgatesDela.find(function(r){ return r.etapa==="aprovado"; }) || null;
   var liberadoInd = resgateInd ? (Number(resgateInd.premioValor)||0) : (Number(sel.valorLiberado)||0);
   var excInd = ehInd ? Math.max(0, Math.round((totalInd-liberadoInd)*100)/100) : 0;
+  // 07/12/2026 (direção, auditoria financeira): a diferença do brinde só vira linha à parte pelo que os pagamentos do acerto AINDA NÃO cobrem. Antes ia sempre inteira:
+  // quem lançava o pagamento já com a diferença tinha a diferença cobrada duas vezes no Direcionar (3 casos reais em novembro/2026).
+  var difBrindeEnvio = dv.excedenteBrinde>0 ? Math.round(Math.min(dv.excedenteBrinde, dv.restanteAcerto!=null ? dv.restanteAcerto : dv.excedenteBrinde)*100)/100 : 0;
   var linhasEnvio = ehInd ? (excInd>0 ? [{tipo:"brinde", forma:sel.formaDifInd||"", valor:excInd, partes:parteVazia(excInd)}] : [])
-    : linhasPagEnvio.concat(dv.excedenteBrinde>0 ? [{tipo:"brinde", forma:"", valor:dv.excedenteBrinde, partes:parteVazia(dv.excedenteBrinde)}] : []);
+    : linhasPagEnvio.concat(difBrindeEnvio>0.009 ? [{tipo:"brinde", forma:"", valor:difBrindeEnvio, partes:parteVazia(difBrindeEnvio)}] : []);
   var chaveLinhas = function(ls){ return JSON.stringify(ls.map(function(l){ return [l.tipo, l.forma, l.valor, l.pixFfId || ""]; })); };
   var alterado = !!lancFin && chaveLinhas(linhasEnvio)!==chaveLinhas(lancFin.linhas);
   // 03/12/2026 (Lucas, Ketlyn): a fila do Direcionar ainda tem um pagamento que não espera conta (ex.: acerto na loja enviado como Pix antes da correção): o botão de reenviar volta, para acertar a fila
   var filaErrada = !!lancFin && ((s.dp && s.dp.pix) || []).some(function(x){ return x.internoId===sel.id && x.status==="fila" && (x.linhas||[]).some(function(i){ var lx = lancFin.linhas[i]; return lx && lx.tipo==="pagamento" && !vaiAoDirecionar(lx); }); });
+  // 07/12/2026 (direção, auditoria financeira): o lançamento existe, mas uma linha sem conta NÃO tem nenhum pedido no Direcionar (o servidor recusou o pedido porque o atendimento ainda não
+  // estava gravado, ou o pedido se perdeu). Antes o botão sumia e o pagamento ficava preso em "Aguardando o financeiro" sem ninguém ver. Agora o botão de reenviar volta.
+  // Só vale com os pagamentos já lidos do servidor (tela ainda carregando nunca oferece reenviar) e nunca para pedido que o Financeiro cancelou (ele continua existindo, cancelado).
+  var pedidosDoInt = ((s.dp && s.dp.pix) || []).filter(function(x){ return x.internoId===sel.id; });
+  var semPedido = !!lancFin && !lancFin.cancelado && !lancFin.finalizado && estadoModulo("pag").pronto && lancFin.linhas.some(function(l, i){
+    return (l.tipo==="brinde" || (l.tipo==="pagamento" && vaiAoDirecionar(l))) && !l.isento && !contasDefinidas(l) && !pedidosDoInt.some(function(x){ return !Array.isArray(x.linhas) || x.linhas.indexOf(i)>=0; }); });
   var fechouPagamentos = ehInd || dv.quitado || dv.acordoValido || form.recusouNegociar;
-  var podeEnviar = linhasEnvio.length>0 && fechouPagamentos && (!lancFin || alterado || filaErrada) && !travaPag && (!ehInd || !excInd || !!sel.formaDifInd);   // brinde de indicação: a funcionária escolhe COMO a revendedora pagou a diferença (Edna, 19/11/2026: ia sempre como Pix e ela pagou no crédito)
+  var podeEnviar = linhasEnvio.length>0 && fechouPagamentos && (!lancFin || alterado || filaErrada || semPedido) && (!travaPag || semPedido) && (!ehInd || !excInd || !!sel.formaDifInd);   // brinde de indicação: a funcionária escolhe COMO a revendedora pagou a diferença (Edna, 19/11/2026: ia sempre como Pix e ela pagou no crédito)
   var linhasPagFin = lancFin ? lancFin.linhas.filter(function(l){ return l.tipo==="pagamento"; }) : [];
   var semPendencia = function(ls){ return ls.length>0 && ls.every(function(l){ return l.isento || (statusLinhaFin(l)!=="aguardando" && (l.partes||[]).every(function(q){ return !!q.comprovante || !!q.ok; })); }); };   // 17/11/2026 (Edna, Gislaine): conta já conferida pelo financeiro não trava o OK, mesmo sem comprovante anexado
   var comprovantesPagOk = semPendencia(linhasPagFin);                                  // todas as contas dos pagamentos com comprovante
@@ -617,7 +627,7 @@ function AtendimentoInterno(){
     e("div",{className:"flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 bg-black/30 px-2 py-1"},
     e("div",{className:"contents"},
       e("b",{className:"text-[13px] uppercase tracking-wide"}, "Financeiro"+(lancFin ? (lancFin.conferido ? " · tudo conferido" : " · enviado às "+hhmmDeTs(lancFin.enviadoTs)) : "")),
-      (!lancFin || alterado || filaErrada) && linhasEnvio.length>0 && e(Btn,{v:"primary", ic:"check", sm:true, disabled:!podeEnviar, className:(dv.excedenteBrinde>0 && podeEnviar ? "animate-pulse shadow-[0_0_0_3px_#E8B84B,0_0_14px_3px_rgba(232,184,75,.7)]" : ""), onClick:enviarFin}, alterado || filaErrada ? "Reenviar com as alterações" : "OK, enviar ao financeiro")),
+      (!lancFin || alterado || filaErrada || semPedido) && linhasEnvio.length>0 && e(Btn,{v:"primary", ic:"check", sm:true, disabled:!podeEnviar, className:(dv.excedenteBrinde>0 && podeEnviar ? "animate-pulse shadow-[0_0_0_3px_#E8B84B,0_0_14px_3px_rgba(232,184,75,.7)]" : ""), onClick:enviarFin}, alterado || filaErrada ? "Reenviar com as alterações" : semPedido ? "Reenviar ao financeiro" : "OK, enviar ao financeiro")),
     (!lancFin || alterado) && linhasEnvio.length>0 && !fechouPagamentos && e("p",{className:"text-[13px] font-semibold text-muted-foreground"},"Para enviar: feche todas as formas de pagamento (sem valor pendente) ou resolva a negociação."),
     alterado && e("p",{className:"text-[13px] font-semibold text-warning"},"Os pagamentos mudaram depois do envio: reenvie para o financeiro conferir de novo."),
     // etapa 1: comprovantes dos pagamentos anexados → OK libera os brindes · etapa 2: depois dos brindes (e da diferença, se houver) → finaliza e o financeiro confere

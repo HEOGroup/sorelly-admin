@@ -63,3 +63,20 @@ Resolvido e na master (commit `5c71cd9` e anteriores): cruzamento do Pix da DevM
 Regras novas do Marcus em 22/11/2026: (1) fim de resposta com o caminho PELO MENU, nunca com endereço `/...` (não abre para ele); (2) clicar num setor abre a "Entrada do setor" com os nomes das abas (feito em outra conversa, v0.21.85); (3) conversa filha fica solta no grupo FINANCEIRO (só ele consegue tirar uma conversa de baixo da conversa-mãe, arrastando no menu lateral).
 
 - **18/11/2026 · Pix adiantado da revendedora (Marcus):** o acerto no Atendimento interno tem que vir com o valor que a revendedora já pagou direto ao fornecedor antes do acerto (caso Karine, R$ 634,55 no 68 Gang). CONSTRUÍDO em 19/11/2026 (v0.21.67): o Pix entra no acerto como já pago e fica marcado "usado no acerto"; veja `docs/DECISOES.md` de 19/11/2026. Falta só conferir com o primeiro acerto real da Karine.
+
+## 5. Ultra auditoria financeira de 07/12/2026: casos para a direção
+
+Cada linha é um caso sem regra ou sem evidência para corrigir sozinho. Nada foi alterado nesses registros.
+
+| # | Caso | Valor | O que falta decidir |
+|---|---|---|---|
+| U1 | Comprovante "R$ 51,00" de Caroline de S. P. (`lf_LFR_PU1795880362040`, linha 0, pedido cancelado) | R$ 51,00 | O arquivo do histórico é o Pix de R$ 687,40 de Alessandra G. de O. (outro kit). A linha parece sobra do erro antigo de mistura de acertos. Manter cancelada ou retirar. |
+| U2 | Juliana C. S. (`lf_LFR_PU1795886564676`): linhas de R$ 602,20 + R$ 7,00, um Pix só de R$ 602,20 | R$ 7,00 | Cobrar os R$ 7,00, isentar ou juntar as duas linhas. |
+| U3 | Camila B. V.: Pix de R$ 93,00 pago no Sicredi 34; pedido direcionado ao Safra 34 | R$ 93,00 | Corrigir a conta do pedido para a conta que recebeu. |
+| U4 | Brinde possivelmente cobrado em dobro (pago dentro do acerto e também à parte): Kenia J. (16/11, R$ 2,00), Eduarda P. (26/11, R$ 6,00), Pamela C. (26/11, R$ 14,00) | R$ 22,00 | Conferir os comprovantes; se pagou duas vezes, virar crédito. |
+| U5 | Diferença do brinde sem cobrança no lançamento: Jhonathan C. (11/11, R$ 24,00), Bruna dos S. (16/11, R$ 4,00), Camila B. R. (24/11, R$ 8,00); linha sem pagamento: Fabiana V. P. (28/11, R$ 4,00) | R$ 40,00 | Cobrar, isentar ou dar baixa. |
+| U6 | Acerto repetido do mesmo atendimento: Sonia R. M. (13/11, falta R$ 53,80) e Marcia R. (30/11, falta R$ 85,20; lançamentos 1857 e 1858 de Negociações) | R$ 139,00 | Qual registro vale; o outro sai pela rota de acertos repetidos. |
+| U7 | Direcionados sem lançamento no destino desde 01/12: prestador Veridiana (03/12, R$ 312,80), família Marcus (03/12, R$ 1.195,50), família Lucas (06/12, R$ 804,75) | R$ 2.313,05 | Podem ser os 3 que a direção mandou manter em Direcionados. Confirmar quais são. |
+| U8 | Maquininha Banho: passada 611 (auto 06/12, R$ 1.085,00) marcada como possível repetição da passada 520 (11/11) | R$ 1.085,00 | Retirar uma das duas (não existe "retirado" para passada). |
+| U9 | Negociações: passada 559 (R$ 526,80 × R$ 814,00), passada 596 (R$ 2.625,20), lançamento 1602 (R$ 150,00, pedido não achado) | | Conferir com o comprovante. |
+| U10 | Atendimento interno ainda sem as correções de 07/12 que valem só no admin das representantes (dívida anterior só com pagamento lançado para ela; brinde no parcial; teto do pagamento) | | Aplicar também no interno? O código diz que foi de propósito. |

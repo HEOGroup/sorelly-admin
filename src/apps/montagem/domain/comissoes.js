@@ -150,13 +150,27 @@ function isencaoBrindeDe(r){ var i = r && r.isencaoBrinde; return i && i.valor>0
 // Brinde do acerto para o Consolidado e para a auditoria: direito pela tabela, isenção (separada) e direito efetivo = direito + isenção. Diferença a pagar = diferença do acerto − isenção.
 function brindeConcedidoDe(r){
   var m = (r && r.memoria) || {}, dirN = m.brindeNormal!=null ? m.brindeNormal : (r.brindeNormal||0), dirB = m.brindeSelect!=null ? m.brindeSelect : (r.brindeSelect||0), direito = r2(dirN+dirB);
-  var usado = r2((r.brindesLancados||[]).reduce(function(t, b){ return t+(Number(b.valor)||0); }, 0)), ise = isencaoBrindeDe(r);
+  var usado = r2((r.brindesLancados||[]).reduce(function(t, b){ return t+(Number(b.valor)||0); }, 0)), ise = r2(isencaoBrindeDe(r)+brindeAParteDe(r).isento);   // 07/12/2026: a isenção dada no Direcionar (linha do brinde do atendimento interno) também é brinde concedido
   return {direito:direito, utilizado:usado, isencao:ise, direitoEfetivo:r2(direito+ise), diferenca:r2(r.excedenteBrinde||0), diferencaAPagar:r2(Math.max(0, (r.excedenteBrinde||0)-ise))};
 }
-function pagoDe(r){ return Math.max(0, r2((r.pagamentos||[]).reduce(function(t,p,i){ return ehLoja(r, p) ? t : t+valorLinha(r, i); }, 0) - (r.abatidoDivida||0) + creditoUsadoDe(r))); }
+function pagoBruto(r){ return Math.max(0, r2((r.pagamentos||[]).reduce(function(t,p,i){ return ehLoja(r, p) ? t : t+valorLinha(r, i); }, 0) - (r.abatidoDivida||0) + creditoUsadoDe(r))); }
+// DIFERENÇA DO BRINDE RESOLVIDA À PARTE (direção, 07/12/2026, auditoria financeira). No atendimento interno a diferença do brinde não entra nos pagamentos do acerto: vira uma linha própria
+// do lançamento do Financeiro (tipo "brinde"), paga ou isenta no Direcionar. O registro só guardava os pagamentos do acerto, então a diferença já paga ficava como "falta" e era cobrada de novo
+// como dívida anterior (36 acertos, R$ 2.877,06). Agora o registro guarda r.brindeAParte = {pago, isento}, gravado SÓ pelo servidor a partir do lançamento (src/server/brinde-a-parte.js; a tela nunca escreve esse campo):
+// pago conta como pago, isento sai do devido (isenção vira brinde concedido, decisão de 05/12/2026). Teto duplo: nunca passa da diferença do brinde do acerto nem do que ainda falta,
+// então não cria crédito, pagamento a mais, venda nem comissão. Isenção que já está no registro (isencaoBrinde) não é contada de novo. Sem o campo (representante, acerto antigo) a conta é a de sempre.
+var SEM_BRINDE_A_PARTE = {pago:0, isento:0};
+function brindeAParteDe(r){
+  var b = r && r.brindeAParte; if(!b || !(r.excedenteBrinde>0)) return SEM_BRINDE_A_PARTE;
+  var teto = Math.min(r2((r.excedenteBrinde||0)-isencaoBrindeDe(r)), r2(devidoBruto(r)-pagoBruto(r))); if(!(teto>0.004)) return SEM_BRINDE_A_PARTE;
+  var isento = r2(Math.min(Math.max(0, (Number(b.isento)||0)-isencaoBrindeDe(r)), teto)), pago = r2(Math.min(Math.max(0, Number(b.pago)||0), r2(teto-isento)));
+  return {pago:pago, isento:isento};
+}
+function pagoDe(r){ return r2(pagoBruto(r) + brindeAParteDe(r).pago); }
 // 28/11/2026 (Marcus): TUDO que foi cobrado no acerto e não foi pago é dívida: joias, taxa, multas, brinde a mais, tags e materiais (apoio, uso geral, maleta, expositor).
 // As cobranças à parte (tags + materiais) ficam em r.cobrancasAParte, gravadas pela conta única. Acerto antigo não tem esse campo e fica como sempre foi: registro finalizado não é recalculado.
-function devidoDe(r){ return r2((r.valorDevido!=null ? r.valorDevido : r.valorAcerto||0) + (r.excedenteBrinde||0) - isencaoBrindeDe(r) + (r.multas||0) + (r.contaUnica ? (r.cobrancasAParte||0) : 0)); }   // multas: regras de 27/10/2026 (10% do valor pendente), somam no que ela deve
+function devidoBruto(r){ return r2((r.valorDevido!=null ? r.valorDevido : r.valorAcerto||0) + (r.excedenteBrinde||0) - isencaoBrindeDe(r) + (r.multas||0) + (r.contaUnica ? (r.cobrancasAParte||0) : 0)); }   // multas: regras de 27/10/2026 (10% do valor pendente), somam no que ela deve
+function devidoDe(r){ return r2(devidoBruto(r) - brindeAParteDe(r).isento); }
 // Prazo de 15 dias para quitar o pendente (regras de 27/10/2026): dias desde o acerto, dias de atraso e % de multa de atraso (1% ao dia, teto 10%). Acerto de regras antigas: null.
 function prazoPendente(r, hoje){
   var N = r.regrasNovas; if(!N || !r.data) return null;
@@ -329,4 +343,4 @@ function dataHora(x){ var t = typeof x==="number" ? x : tsIso(x); return t ? new
 function fmtDataBR(iso){ return iso ? iso.split("-").reverse().join("/") : ""; }
 
 export { unico, nfDe, nfPrimeiros, taxaDe, relatorioTaxas, remessaPorData, janelaDe, valorLinha, ehLoja, chaveKmDia, resumoKmDia, quemNome, dataHora, fmtDataBR, COMIS0, STATUS_LISTA, statusDe, comisEfetiva, repsEfetivas, pctDaRep, pctRepNoAcerto, pctDoAcerto, nomeRepDoCodigo, grupoDaRep, corteDe, remessaDe, datasDoGrupo, datasDoMes, proximasDatas,
-  pagoDe, devidoDe, faltaDe, creditoUsadoDe, isencaoBrindeDe, brindeConcedidoDe, prazoPendente, dividasAnteriores, totalDividaAnterior, analisar, itensComissao, semVendaVinculada, registrosSemVenda, chaveFech, resumoSituacao, ehInterno, tsDe, r2 };
+  pagoDe, devidoDe, faltaDe, creditoUsadoDe, isencaoBrindeDe, brindeAParteDe, brindeConcedidoDe, prazoPendente, dividasAnteriores, totalDividaAnterior, analisar, itensComissao, semVendaVinculada, registrosSemVenda, chaveFech, resumoSituacao, ehInterno, tsDe, r2 };
