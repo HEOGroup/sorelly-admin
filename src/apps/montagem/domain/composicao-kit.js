@@ -312,7 +312,7 @@ function ordemSeparacao(en){
   });
   // TETO DO KIT (03/12/2026, Marcus: o valor aprovado na Listagens é teto absoluto). en.teto = valor aprovado; en.precos = {tipo: preço de lista médio (número ou {v})}, lido da DevMaster.
   // valor = soma de quantidade × preço de lista do tipo. Se a tabela passa do teto, TODOS os tipos encolhem na mesma proporção (ninguém zera: mínimo 1 por tipo) até caber; nunca passa da tabela.
-  // Sem preço de algum tipo não há valor (valor = null) e a ordem NÃO é liberada: nada de número inventado. "liberada" = existe valor e ele cabe no teto.
+  // Sem preço de algum tipo não há valor (valor = null): nada de número inventado, a quantidade fica a da tabela. "liberada" = valor autorizado e (sem valor lido, ou valor dentro do teto).
   var teto = Number(en.teto)>0 ? Number(en.teto) : null, pr = en.precos || null, joias = tipos.filter(function(t){ return !t.fixo; }), semPreco = [], valor = null, valorTabela = null, cortou = false, totalTabela = total;
   var somaV = function(){ return joias.reduce(function(s, t){ return s+t.q*t.preco; }, 0); };
   if(pr){
@@ -344,8 +344,13 @@ function ordemSeparacao(en){
     t.metal = metalDoTipo(t, vend[t.id], prefs[t.id], prata);   // de onde vem a orientação de metal (não muda quantidade)
   });
   return {ok:true, fonte:"tabela", kit:tab.kit || null, total:total, totalTabela:totalTabela, tipos:tipos, acertos:(en.vendas && en.vendas.acertos) || [], pecasVendidas:en.vendas ? Number(en.vendas.total) || 0 : null,
-    teto:teto, valor:valor, valorTabela:valorTabela, cortou:cortou, semPreco:semPreco, liberada:teto!==null && valor!==null && valor<=teto};
+    // 07/12/2026 (direção, "a conferência anterior NÃO pode impedir o início da separação"): sem preço lido (valor = null) a ordem vale pela tabela do valor autorizado
+    // e fica LIBERADA, com confPendente = true (a conferência de preço continua pendente e é registrada no kit ao iniciar). Valor lido acima do teto continua não liberado.
+    teto:teto, valor:valor, valorTabela:valorTabela, cortou:cortou, semPreco:semPreco, liberada:teto!==null && (valor===null || valor<=teto), confPendente:teto!==null && valor===null};
 }
+// INÍCIO DA MONTAGEM (07/12/2026): regra ÚNICA usada pela tela de celular e pela de computador (pages/fila-montagem/Montar.js).
+// pode = a ordem existe e está liberada (valor autorizado; preço lido acima do teto continua bloqueando). confPend = iniciou sem a conferência de preço (vai no INICIAR_M e fica no kit).
+function inicioDaOrdem(o){ var pode = !!(o && o.ok!==false && o.liberada); return {pode:pode, confPend:pode && !!o.confPendente}; }
 // Em qual tipo da ORDEM uma pergunta do app aparece (só exibição). Choker entra junto de colares e bracelete junto de pulseiras, como nas vendas (classificarItem);
 // isso não muda quantidade nenhuma: quem decide quantidade é a tabela.
 function tipoDeExibicao(titulo){
@@ -384,4 +389,4 @@ function prefsPorTipo(linhas, ouroGeral){
   return {tipos:tipos, ouroGeral:ouroGeral!=null ? Number(ouroGeral) : null};
 }
 
-export { caracteristicas, prioridadesDe, distribuicaoAneis, PARAMETROS, TIPOS, FATOR_MIN, FATOR_MAX, MINIMO, MIN_HISTORICO, MIN_METAL, DIF_METAL, MIN_PRECO, tipoPorId, classificarItem, resumoVendas, inteirosQueSomam, composicaoKit, ordemSeparacao, metalDoTipo, situacaoCategoria, tipoDeExibicao, tipoDoTitulo, prefsPorTipo };
+export { caracteristicas, prioridadesDe, distribuicaoAneis, PARAMETROS, TIPOS, FATOR_MIN, FATOR_MAX, MINIMO, MIN_HISTORICO, MIN_METAL, DIF_METAL, MIN_PRECO, tipoPorId, classificarItem, resumoVendas, inteirosQueSomam, composicaoKit, ordemSeparacao, inicioDaOrdem, metalDoTipo, situacaoCategoria, tipoDeExibicao, tipoDoTitulo, prefsPorTipo };

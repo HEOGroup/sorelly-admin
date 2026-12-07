@@ -6,7 +6,7 @@
 import { PAGINA_CHEIA } from "@/apps/montagem/components/planilha-cheia";
 import { Janela } from "@/apps/montagem/components/padrao";
 import { Aviso, Bloco, Botao, CampoSel, Rotulo, Segmentado, brl } from "@/apps/montagem/components/padrao-fin";
-import { composicaoKit, ordemSeparacao, prefsPorTipo, tipoDeExibicao, tipoDoTitulo } from "@/apps/montagem/domain/composicao-kit";
+import { composicaoKit, ordemSeparacao, inicioDaOrdem, prefsPorTipo, tipoDeExibicao, tipoDoTitulo } from "@/apps/montagem/domain/composicao-kit";
 import { modalidadeDe } from "@/apps/montagem/domain/consignado";
 import { nomeDe, papelDe } from "@/apps/montagem/domain/equipe";
 import { pkBlocos, pkExibirResposta } from "@/apps/montagem/domain/preferencias-kit";
@@ -200,7 +200,7 @@ function MontarKit(p){
   // INICIAR CONFERE NO SERVIDOR (04/12/2026): abrir a tela não inicia nem reserva nada. Ao tocar em Iniciar, a tela lê o kit de novo no servidor (a cópia local pode ter até 20 s):
   // se outra pessoa já iniciou, não inicia e avisa; se a leitura falhar, não inicia e deixa tentar de novo. Kit que já é desta pessoa só retoma o cronômetro.
   var comeca = function(desde){ var iso = desde || new Date().toISOString(); gravarInicio(p.id, iso); si[1](iso); sci[1](null);
-    if(p.kitId && !desde) cx.dispatch({type:"INICIAR_M", id:p.kitId, montId:s.usuario}); };   // vindo da Listagens: o kit mostra quem iniciou e o cronômetro (como na listagem antiga)
+    if(p.kitId && !desde) cx.dispatch({type:"INICIAR_M", id:p.kitId, montId:s.usuario, confPend:inicioDaOrdem(ordem).confPend}); };   // vindo da Listagens: o kit mostra quem iniciou e o cronômetro (como na listagem antiga)
   var iniciar = function(){
     if(conf && conf.conferindo) return;
     if(!p.kitId || !apiAtiva()){ comeca(); return; }
@@ -211,7 +211,6 @@ function MontarKit(p){
       if(!k){ sci[1]({erro:"Este kit não está mais na listagem. Volte e abra de novo."}); return; }
       if(k.status==="montando" && k.montId===s.usuario){ comeca(new Date(k.iniM || Date.now()).toISOString()); return; }
       if(["pendente","ajuste"].indexOf(k.status)<0){ sci[1]({erro:k.status==="montando" ? "Este kit já foi iniciado por "+(k.montId ? nomeDe(k.montId) : "outra pessoa")+". Volte e abra o próximo." : "Este kit não está mais na fila (situação: "+(STATUS_LB[k.status] || k.status)+")."}); return; }
-      if(k.designada && k.designada!==s.usuario && !dinheiro){ sci[1]({erro:"Este kit foi pedido para "+nomeDe(k.designada)+"."}); return; }
       if(valorDiferente(kitM, k)){ cx.dispatch(acaoValorSrv(k)); sci[1]({erro:TXT_VALOR_MUDOU}); return; }   // 07/12/2026: valor mudou nas Listagens depois que esta tela leu o kit
       comeca();
     }).catch(function(){ sci[1]({erro:"Não deu para conferir o kit no servidor. Toque em Iniciar montagem de novo."}); });
@@ -308,7 +307,7 @@ function MontarKit(p){
       vendasEstado:cd ? "" : compS.erro ? "Sem leitura agora" : codComp ? "Lendo…" : "Sem código da revendedora", resumo:resumoM, avisos:[aviso, avisoValorNovo(kit)].filter(Boolean),
       feitos:p.kitId && kit ? (kit.sep || {}) : feitos, exc:(kit && kit.exc) || {}, separa:leituraTxt ? nada : separa, podeFalta:!leituraTxt && !!p.kitId && montandoK, registrarFalta:leituraTxt ? nada : falta, devolver:leituraTxt ? null : devolverK,
       prefsDe:prefsDe, outras:soltos.length ? soltos.map(blocoPref) : null, obs:String(pf.observations || "").trim() ? obs : "", obsRep:String((kit && kit.obsMontagem) || "").trim(),
-      iniciado:!!inicio || !!leituraTxt, inicioMs:inicio ? Date.parse(inicio) : null, iniciar:function(){ if(leituraTxt) return; if(!p.kitId || (ordem && ordem.liberada)) iniciar(); }, conferindo:!!(conf && conf.conferindo), erro:conf && conf.erro ? conf.erro : "",
+      iniciado:!!inicio || !!leituraTxt, inicioMs:inicio ? Date.parse(inicio) : null, iniciar:function(){ if(leituraTxt) return; if(!p.kitId || inicioDaOrdem(ordem).pode) iniciar(); }, conferindo:!!(conf && conf.conferindo), erro:conf && conf.erro ? conf.erro : "",
       concluir:function(){ if(!leituraTxt) sj[1](true); }, livre:!p.kitId}, janelas));
   }
 
@@ -407,13 +406,14 @@ function MontarSemApp(p){
       podeFalta:meuS, registrarFalta:function(id, n, q){ cx.dispatch({type:"EXCECAO_M", id:k.id, tipo:id, falta:n, qtd:q}); }, devolver:meuS ? function(){ cx.dispatch({type:"DEVOLVER", id:k.id}); p.voltar(); } : null,
       iniciado:meuS || !!leituraS, inicioMs:meuS && k.iniM ? Number(k.iniM) : null, pausaMs:k && k.pausaMs || 0, pausadoEm:k && k.pausadoEm ? Number(k.pausadoEm) : null, conferindo:!!(cfS && cfS.conferindo),
       // 07/12/2026: antes de iniciar, confere o valor autorizado no servidor (a cópia desta tela pode estar atrasada). Valor diferente: entra o vigente e a montadora toca de novo.
-      iniciar:function(){ if(!(pode && ordemS && ordemS.liberada) || (cfS && cfS.conferindo)) return;
-        if(!apiAtiva()){ cx.dispatch({type:"INICIAR_M", id:k.id, montId:s.usuario}); return; }
+      iniciar:function(){ var iniS = inicioDaOrdem(ordemS); if(!(pode && iniS.pode) || (cfS && cfS.conferindo)) return;
+        var pendS = iniS.confPend;   // 07/12/2026: regra única inicioDaOrdem (domain/composicao-kit.js); sem conferência de preço inicia igual e a pendência fica no kit
+        if(!apiAtiva()){ cx.dispatch({type:"INICIAR_M", id:k.id, montId:s.usuario, confPend:pendS}); return; }
         scf[1]({conferindo:true});
         lerKitNoServidor(k.id).then(function(ks){
           if(!ks){ scf[1]({erro:"Este kit não está mais na listagem. Volte e abra de novo."}); return; }
           if(valorDiferente(k, ks)){ cx.dispatch(acaoValorSrv(ks)); scf[1]({erro:TXT_VALOR_MUDOU}); return; }
-          scf[1](null); cx.dispatch({type:"INICIAR_M", id:k.id, montId:s.usuario});
+          scf[1](null); cx.dispatch({type:"INICIAR_M", id:k.id, montId:s.usuario, confPend:pendS});
         }).catch(function(){ scf[1]({erro:"Não deu para conferir o kit no servidor. Toque em Iniciar montagem de novo."}); }); },
       erro:cfS && cfS.erro ? cfS.erro : k && !pode && !meuS && !leituraS ?"Este kit não está liberado para você montar agora." : "",
       concluir:function(){ cx.dispatch({type:"CONCLUIR_M", id:k.id}); p.voltar(true); }}));

@@ -263,7 +263,7 @@ function FilaPlanilha(p){
     var abrirFicha = function(){ setFichaId(k.id); };
     if(st==="precond") return p.pode ? acao("Pegar condicionais ›", "Abrir as condicionais deste kit: Achei e Falta", function(){ setCondId(k.id); }, condResumoPre(k).ok ? "text-success" : "text-primary") : espera("Aguarda condicionais");
     if(st==="pendente" || st==="ajuste"){
-      var deOutra = st==="pendente" && !!k.designada && k.designada!==s.usuario && !sup;
+      var deOutra = false;   // MONTAGEM LIVRE (07/12/2026, Marcus: "libera pra qualquer uma montar qualquer coisa")
       if(!podeMontar) return espera("Aguarda montar");
       if(proibido) return espera("Só o setor Encomendas monta", "text-destructive");
       if(deOutra) return espera("Pedido para "+nomeDe(k.designada));
@@ -288,7 +288,7 @@ function FilaPlanilha(p){
     // 04/12/2026 (Marcus): só a supervisão e a diretoria; abre o mesmo kit com a tela de celular da montadora (sem valores), para conferir o que ela vê
     var verMont = function(){ return sup && p.abrirMontar ? e("div",{className:"mt-0.5 flex items-center justify-center", onClick:parar}, e(Bt,{mini:true, titulo:"Ver este kit como a montadora vê no celular", onClick:function(){ abrirKit(k, true); }}, "Ver como montadora")) : null; };
     if(st==="pendente" || st==="ajuste"){
-      var deOutra = st==="pendente" && !!k.designada && k.designada!==s.usuario && !sup;
+      var deOutra = false;   // MONTAGEM LIVRE (07/12/2026, Marcus: "libera pra qualquer uma montar qualquer coisa")
       return podeMontar ? e("div",null, botao("Montar", proibido || deOutra, proibido ? "Kit acima do limite: só o setor Encomendas monta ("+nomesEncomendas(s)+")" : deOutra ? "Pedido para "+nomeDe(k.designada) : "Abrir a ficha do kit e iniciar a montagem", true, function(){ abrirKit(k); }, true), verMont()) : texto("Aguarda montar");
     }
     if(st==="montando") return (k.montId===s.usuario || sup) ? e("div",null, botao("Abrir", false, "Abrir a ficha deste kit", false, function(){ abrirKit(k); }, true), verMont()) : texto("Em montagem");

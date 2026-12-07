@@ -132,8 +132,15 @@ ok(T1.tipos.filter((t) => !t.fixo).every((t) => t.linhas.reduce((s, l) => s + l.
 ok(Math.abs(de(T1, "colares").q / 24 - de(T1, "brincos").q / 30) < 0.06, "teto: o corte é proporcional entre os tipos");
 igual(T1.tipos.reduce((s, t) => s + (t.fixo ? 0 : t.q * PL[t.id]), 0), T1.valor, "teto: o valor é a soma de quantidade × preço");
 const T2 = ordemSeparacao({ tabela, teto: 8000, precos: Object.assign({}, PL, { aneis: 0 }) });
-igual([T2.valor, T2.liberada, T2.semPreco, de(T2, "colares").q], [null, false, ["Anéis"], 24], "teto: sem preço de um tipo não há valor e a ordem não é liberada");
-igual([ordemSeparacao({ tabela, teto: 8000 }).liberada, ordemSeparacao({ tabela, precos: PL }).liberada], [false, false], "teto: sem preços lidos ou sem valor aprovado não libera");
+// 07/12/2026 (direção): a conferência de preço não bloqueia o início. Sem preço: quantidade da tabela, ordem LIBERADA e confPendente = true
+igual([T2.valor, T2.liberada, T2.confPendente, T2.semPreco, de(T2, "colares").q], [null, true, true, ["Anéis"], 24], "teto: sem preço de um tipo não há valor, a ordem é liberada pela tabela e a conferência fica pendente");
+const T2b = ordemSeparacao({ tabela, teto: 12000 });   // caso Caroline: R$ 12.000 autorizado, preços da DevMaster não lidos
+igual([T2b.liberada, T2b.confPendente, T2b.valor, T2b.total], [true, true, null, TOTAL], "caso Caroline: sem preços lidos a ordem é liberada com a quantidade da tabela");
+igual([ordemSeparacao({ tabela, precos: PL }).liberada, ordemSeparacao({ tabela }).liberada], [false, false], "teto: sem valor autorizado não libera");
+igual([T0.confPendente, T1.confPendente], [false, false], "teto: com preço lido não há conferência pendente");
+igual([m.inicioDaOrdem(T2b), m.inicioDaOrdem(T0)], [{ pode: true, confPend: true }, { pode: true, confPend: false }], "início: sem preço inicia com pendência; com preço inicia sem pendência");
+igual([m.inicioDaOrdem(ordemSeparacao({ tabela, teto: 500, precos: PL })), m.inicioDaOrdem(ordemSeparacao({ tabela })), m.inicioDaOrdem(null), m.inicioDaOrdem({ ok: false, liberada: true })],
+  [{ pode: false, confPend: false }, { pode: false, confPend: false }, { pode: false, confPend: false }, { pode: false, confPend: false }], "início: valor calculado acima do teto, sem valor autorizado ou sem ordem não inicia");
 ok(ordemSeparacao({ tabela, teto: 8000, precos: { colares: { v: 110 }, pulseiras: { v: 95 }, conjuntos: { v: 190 }, trios: { v: 150 }, brincos: { v: 75 }, select: { v: 45 }, aneis: { v: 80 }, infantil: { v: 60 }, masculino: { v: 140 }, tornozeleiras: { v: 70 } } }).valor === T1.valor, "teto: aceita o preço no formato do servidor ({v})");
 const T3 = ordemSeparacao({ tabela, teto: 500, precos: PL });
 ok(T3.valor > 500 && T3.liberada === false && T3.tipos.every((t) => t.fixo || t.q === 1), "teto: valor aprovado que não cobre 1 peça por tipo não é liberado");

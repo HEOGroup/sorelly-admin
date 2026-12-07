@@ -3,7 +3,7 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
-## 07/12/2026 (direção) — Direcionar: link de CNPJ informado no pedido da representante (v0.21.459)
+## 07/12/2026 (direção) — Direcionar: link de CNPJ informado no pedido da representante (v0.21.460)
 - O link que a representante manda junto com o Pix (`pagos`, ex.: "LINK - SICREDI - SERENITY - 59") agora leva o Pix sozinho para a conta mais negativa do mesmo CNPJ, na chegada. Antes ficava na fila (caso Joyce, acerto 000495). Link sem CNPJ fica na fila. Não confirma recebimento. Detalhe no diário geral.
 ## 07/12/2026 (direção, ultra auditoria financeira) — Brinde à parte, recusa com aviso e Pix único na Família (v0.21.457)
 - Diferença do brinde do atendimento interno paga ou isenta à parte não é dívida: o servidor marca no acerto (`brindeAParte`) o que o lançamento mostra. Só fecha a diferença do brinde; não cria crédito, venda, comissão nem recebimento. 40 acertos, R$ 465,00 de dívida falsa.

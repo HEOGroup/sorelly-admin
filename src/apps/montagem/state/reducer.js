@@ -692,15 +692,14 @@ function reducer(s, a){
       // Duas montadoras não pegam o mesmo kit: quem apertou primeiro fica com ele
       if(["pendente","ajuste"].indexOf(k.status)<0)
         return com(s, {}, k.rev+" já foi pego por "+nomeDe(k.montId)+". Seu próximo kit já foi atualizado.", "atencao");
-      if(k.status==="pendente" && k.designada && k.designada!==a.montId && !forcar)
-        return com(s, {}, "Esse kit foi pedido para "+nomeDe(k.designada)+".", "atencao");
+      // MONTAGEM LIVRE (07/12/2026, Marcus: "libera pra qualquer uma montar qualquer coisa"): o pedido para uma montadora não impede outra de montar
       var aj = k.status==="ajuste";
       // Regra do kit grande: o ajuste volta para quem montou; em kit novo só Encomendas, salvo exceção de Marcus ou Deysiane
       var mnM = (aj && k.montId===a.montId) ? "" : motivoNaoMonta(s, k, a.montId, a.excecao);
       if(mnM) return com(s, {}, mnM, "alerta");
       var usouExc = soEncomendas(k, s.cfg) && !!a.excecao && !(aj && k.montId===a.montId) && (s.montadoras.find(function(m){ return m.id===a.montId; })||{}).encomendas!==true;
       // valorM (07/12/2026) = valor autorizado para o qual a ordem de separação foi calculada no início. Se o valor mudar depois, valorM diferente de valor mostra que a composição foi recalculada.
-      return com(s, {kits: mapKit(s, a.id, function(x){ return {status:"montando", montId:a.montId, iniM:agora, valorM:x.valor>0 ? x.valor : null,
+      return com(s, {kits: mapKit(s, a.id, function(x){ return {status:"montando", montId:a.montId, iniM:agora, valorM:x.valor>0 ? x.valor : null, confPend:!!a.confPend,   // confPend (07/12/2026): começou sem a conferência de preço da DevMaster
         fimM:null, tempoM:null, pausaMs:0, pausadoEm:null, designada:null, ajustes: x.ajustes + (aj?1:0), excecaoEnc: usouExc ? s.usuario : (x.excecaoEnc||null)}; })},
         aj ? "Ajuste iniciado" : nomeDe(a.montId)+" iniciou a montagem de "+k.rev);
     }
