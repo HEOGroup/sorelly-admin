@@ -3,6 +3,17 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.448", data:"2026-12-07", titulo:"Direcionar: sem linha repetida no acerto, sem anexar comprovante e comprovante da representante que não some", itens:[
+   "Pedido complementar (por exemplo o da diferença do brinde) guardava um resumo das linhas já direcionadas. Esse resumo aparecia como mais uma linha paga e entrava no Já pago (caso Isabele Dias Teixeira, acerto 000455: R$ 1.345,20 a mais). Agora a linha some quando o mesmo pagamento já aparece pelo outro pedido do acerto. A comparação é pela identidade do pagamento (linha do lançamento), nunca pelo valor.",
+   "O Direcionar não recebe mais comprovante: saíram Anexar, Anexo, Substituir e Adicionar. Comprovante novo só pelo admin das representantes e pelo Atendimento Interno; o Financeiro vê (Ver, Histórico) e confere.",
+   "Servidor: comprovante que a representante já mandou não é apagado por uma tela com a cópia antiga do pedido (caso Camila Braga Valentini, 05/12: o comprovante chegou 6 segundos antes do direcionamento e sumiu). Tirar o comprovante continua possível pela própria representante e pela rota da direção, com histórico.",
+   "Teste novo: scripts/testar-comprovante-recebido.mjs."]},
+ {v:"0.21.447", data:"2026-12-07", titulo:"Direcionar: Direcionador (um funcionário por vez em cada acerto) e tabela de pagamentos mais limpa", itens:[
+   "Resumo financeiro ganhou a linha Direcionador, acima de Revendedora: mostra quem está direcionando o acerto aberto, ou Disponível. A vez fica no servidor (todos os computadores veem a mesma); quem chega depois só vê o acerto, sem alterar nem enviar.",
+   "A vez é renovada a cada 15 segundos com o acerto aberto e a aba visível; trocar de acerto, sair da tela ou fechar a aba solta. Navegador fechado ou conexão caída: a vez vence sozinha em 45 segundos.",
+   "Pagamentos do acerto: conta da empresa como no cadastro de contas (Sicredi 34, Safra 34, Sicredi 59), Dinheiro em vez de DINHEIRO, Valor mais estreito e Parcelas mais larga (Mastercard · 6x numa linha só).",
+   "Anexar só aparece no Pix (dinheiro, link e maquininha não pedem comprovante). Pix sem comprovante mostra só o botão Anexar; comprovante já anexado continua com Ver."],
+  },
  {v:"0.21.446", data:"2026-12-07", titulo:"Funil de compras: filtros de Mês e Fornecedor", itens:[
   {tipo:"melhoria", area:"Materiais e estoque → Funil de compras", txt:"Dois filtros novos na faixa: Mês (Todos os meses ou cada mês com compra ou solicitação, ex.: Dezembro 2026) e Fornecedor (Todos os fornecedores ou um do cadastro). Valem no quadro e na planilha e funcionam junto com os outros filtros."}
  ]},

@@ -70,3 +70,39 @@ export function protegerComprovantes(guardado, novo, permitir){
   });
   return n;
 }
+
+// COMPROVANTE QUE CHEGOU NÃO SOME (Marcus, 07/12/2026, P0 comprovantes). Caso Camila Braga Valentini, 05/12/2026: a representante gravou o comprovante
+// às 14:10:29 (dp_r… e lf_LFR_P…); às 14:10:35 o Direcionar gravou o pedido inteiro com a cópia antiga (comprovante null) e o arquivo sumiu do Financeiro.
+// Regra: no pedido e no lançamento da REPRESENTANTE (e no lançamento do Atendimento Interno, lf_LFI), gravação comum de tela nunca troca um comprovante existente por vazio. Fica o que estava guardado.
+// Tirar o comprovante: só a própria representante (rep-pag, com as regras dela) ou a direção pela rota do servidor (Remover anexo, com histórico) => permitir = true.
+// Linha casa pelo pid do pagamento (representante) ou pela posição com o mesmo tipo, forma e valor (interno). Divisão em outra quantidade de partes: cada arquivo volta uma vez só (nunca replica). Não muda ok, valor, conta nem status.
+var temComp = function(c){ return !!(c && c.nome); };
+export function protegerComprovanteRecebido(guardado, novo, permitir){
+  if(permitir) return 0;
+  var n = 0;
+  Object.keys(novo).forEach(function(k){
+    var g = guardado[k], v = novo[k];
+    if(!g || !v || typeof g!=="object" || typeof v!=="object") return;
+    if(k.indexOf("dp_r")===0){
+      if(temComp(g.comprovante) && !temComp(v.comprovante)){ novo[k] = Object.assign({}, v, {comprovante:g.comprovante}, g.comprovanteEm && !v.comprovanteEm ? {comprovanteEm:g.comprovanteEm} : {}); n++; }
+      return;
+    }
+    var rep = k.indexOf("lf_LFR_P")===0, interno = k.indexOf("lf_LFI")===0;   // 07/12/2026: Atendimento Interno também (linha casa pela posição + tipo, forma e valor)
+    if((!rep && !interno) || !Array.isArray(g.linhas) || !Array.isArray(v.linhas)) return;
+    var gPid = {}; if(rep) g.linhas.forEach(function(l){ if(l && l.pid) gPid[l.pid] = l; });
+    var mesma = function(l, i){ if(rep) return l && l.pid ? gPid[l.pid] : null; var a0 = g.linhas[i]; return a0 && l && a0.tipo===l.tipo && (a0.forma||"")===(l.forma||"") && Math.abs((Number(a0.valor)||0)-(Number(l.valor)||0))<0.005 ? a0 : null; };
+    var mexeu = false, linhas = v.linhas.map(function(l, i){
+      var a = mesma(l, i); if(!a || !Array.isArray(l.partes) || !Array.isArray(a.partes)) return l;
+      var mudou = false, partes = l.partes.slice();
+      if(l.partes.length===a.partes.length){ partes = l.partes.map(function(p, j){ var c = a.partes[j] && temComp(a.partes[j].comprovante) ? a.partes[j].comprovante : null; if(!p || !c || temComp(p.comprovante)) return p; mudou = true; return Object.assign({}, p, {comprovante:c}); }); }
+      else {   // partes mudaram (divisão): cada arquivo guardado volta UMA vez só, para a parte de mesmo valor (única) ou para a primeira sem arquivo. Nunca replica.
+        a.partes.forEach(function(gp){ var c = gp && temComp(gp.comprovante) ? gp.comprovante : null; if(!c || partes.some(function(p){ return p && p.comprovante && p.comprovante.nome===c.nome && (p.comprovante.url||"")===(c.url||""); })) return;
+          var mv = partes.map(function(p, j){ return p && !temComp(p.comprovante) && Math.abs((Number(p.valor)||0)-(Number(gp.valor)||0))<0.005 ? j : -1; }).filter(function(j){ return j>=0; });
+          var j = mv.length===1 ? mv[0] : partes.findIndex(function(p){ return p && !temComp(p.comprovante); }); if(j<0) return;
+          partes[j] = Object.assign({}, partes[j], {comprovante:c}); mudou = true; }); }
+      if(!mudou) return l; n++; mexeu = true; return Object.assign({}, l, {partes:partes});
+    });
+    if(mexeu) novo[k] = Object.assign({}, v, {linhas:linhas});
+  });
+  return n;
+}

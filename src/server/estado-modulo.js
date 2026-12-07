@@ -11,7 +11,7 @@ import { consulta, pool } from "./db.js";
 import { ativo as decisoesAtivo, overlayDe, registrar as registrarDecisao } from "./decisoes-3110.js";
 import { aplicar, juntarSemApagar, seqNuncaVolta } from "../apps/montagem/lib/estado-patch.js";
 import { protegerCorrecoes } from "@/apps/montagem/domain/correcao-valor";
-import { protegerComprovantes } from "@/apps/montagem/domain/comprovantes-direcao";   // 07/12/2026: comprovante tratado pela direção só muda pela rota do Marcus   // 05/12/2026: valor corrigido e histórico só mudam pela rota do servidor
+import { protegerComprovantes, protegerComprovanteRecebido } from "@/apps/montagem/domain/comprovantes-direcao";   // 07/12/2026: comprovante tratado pela direção só muda pela rota do Marcus   // 05/12/2026: valor corrigido e histórico só mudam pela rota do servidor
 import { MODULOS_ARQUIVO_FORA, extrairArquivos, gravarArquivos } from "./arquivos-modulo.js";
 import { protegerDirecionamentoAuto } from "./trava-direcionamento.js";
 import { travarCobrancaFunc, travarPedidoInterno } from "./numero-acerto.js";
@@ -104,6 +104,7 @@ export async function gravarComCliente(c, modulo, chegou, modo, por, ajustar, sa
     let novo = juntar(guardado, chegou, modo);
     if (modulo === "pag") { const n = protegerCorrecoes(guardado, novo, !!(saida && saida.correcaoServidor)); if (n) console.warn("[trava correção] gravação de " + por + " mexia em valor corrigido ou enviado em " + n + " item(ns); devolvido(s)"); }   // 05/12/2026: vale para tela, app da representante e qualquer chamada direta
     if (modulo === "pag") { const n = protegerComprovantes(guardado, novo, !!(saida && saida.comprovanteServidor)); if (n) console.warn("[trava comprovante] gravação de " + por + " mexia em comprovante tratado pela direção em " + n + " parte(s); devolvido(s)"); }
+    if (modulo === "pag") { const n = protegerComprovanteRecebido(guardado, novo, !!(saida && saida.comprovanteServidor) || String(por || "").startsWith("rep:")); if (n) console.warn("[comprovante recebido] gravação de " + por + " apagava comprovante já enviado (representante ou atendimento interno) em " + n + " item(ns); mantido(s)"); }   // 07/12/2026 (Marcus, P0): tela com cópia antiga não apaga comprovante que acabou de chegar
     if (modulo === "pag") { const rec = await protegerIdentidadeAcerto(c, guardado, novo, chaves, { correcaoServidor: !!(saida && saida.correcaoServidor) }); if (rec.length) console.warn("[identidade do acerto] gravação de " + por + " criava acerto repetido ou de demonstração: " + rec.join("; ")); }
     if (modulo === "pag" && !(saida && saida.motorCa2)) { const dv = protegerDirecionamentoAuto(guardado, novo, chegou, modo); if (dv.length) { console.warn("[um destino só] gravação de " + por + " chegou depois do direcionamento automático em " + dv.join(", ") + ": vale o que já estava gravado"); if (saida) dv.forEach((k) => { (saida.devolver = saida.devolver || {})[k] = novo[k]; }); } }   // 07/12/2026 (Contas Automáticas 2.0)
     // 06/12/2026 (Pagamentos 2.0): parte repetida na mesma linha (pag) e abatimento repetido do Direcionar em Negociações (pf) não entram.
