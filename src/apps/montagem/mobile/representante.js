@@ -585,7 +585,7 @@ function AppRepresentante(p){
                 e("button",{type:"button", onClick:ver, className:btn, style:est}, "Visualizar"),
                 e("label",{className:btn, style:est}, "Substituir", inputAnexo()),
                 e("button",{type:"button", onClick:tira, className:btn, style:est}, "Remover")))),
-      !es.aguardando && ehPix && [].concat.apply([], es.partes.map(function(r0){ return String(r0).split(" + "); })).map(function(rot, qi){ return e(CartaoPixConta,{key:"pxc"+p.pid+"-"+qi, rotulo:rot, kitId:kitSel ? kitSel.id : "", pid:p.pid, servidor:!!repCodDaConta() && String(p.pid||"").indexOf("dx_")!==0, valor:es.partes.length===1 && String(es.partes[0]).indexOf(" + ")<0 ? p.valor : 0, lado:qi===0 ? ladoAnexo : null}); }),   // a chave Pix da conta para ela passar à revendedora e copiar (Marcus, 04/11/2026)
+      !es.aguardando && ehPix && [].concat.apply([], es.partes.map(function(r0){ return String(r0).split(" + "); })).map(function(rot, qi){ return e(CartaoPixConta,{key:"pxc"+p.pid+"-"+qi, rotulo:rot, kitId:kitSel ? kitSel.id : "", pid:p.pid, servidor:!!repCodDaConta() && String(p.pid||"").indexOf("dx_")!==0, valor:es.partes.length===1 && String(es.partes[0]).indexOf(" + ")<0 ? p.valor : (es.valores && es.valores.length===es.partes.length && es.partes.every(function(r1){ return String(r1).indexOf(" + ")<0; }) ? es.valores[qi] || 0 : 0), lado:qi===0 ? ladoAnexo : null}); }),   // a chave Pix da conta para ela passar à revendedora e copiar (Marcus, 04/11/2026); Pix dividido: cada conta com o seu valor (07/12/2026)
       !es.aguardando && !ehPix && e("div",{className:"box-border flex w-full min-w-0 flex-col bg-white"},
         lin("Conta", contaCurta(es.conta) || "Conta não informada"),
         lk && !p.anexo && lin("Link", "Pago em "+String(lk.pagoEm||"").slice(0, 10).split("-").reverse().slice(0, 2).join("/")+(lk.comprovante ? " · buscando o comprovante" : " · a Sorelly anexa o comprovante")),
@@ -636,6 +636,11 @@ function AppRepresentante(p){
   var atrasoPre = kitSel && kitSel.preAcerto ? (kitSel.preAcerto.atrasoDias||0) : 0;
   useEffect(function(){ if(tela!=="calcacerto" || !kitSel || jaAcertado) return; if((acertoForm.atrasoDias||0)!==atrasoPre) setAcertoForm(function(f0){ return Object.assign({}, f0, {atrasoDias:atrasoPre}); }); }, [tela, atrasoPre, acertoForm.atrasoDias, selId]);
   // MULTA SOBRE O PENDENTE (04/12/2026, multas livres): vale a do kit (sincroniza); a calculadora só espelha no formulário
+  // 07/12/2026 (Marcus, caso Lysie/Tayna): pagamento em "Aguardar conta" busca a conta no servidor a cada 5 s (só nesta tela, com a aba visível e só a diferença do módulo pag).
+  // Antes a conta direcionada pelo Financeiro só chegava quando ela saía do app e voltava (leitura só ao abrir e ao voltar para a aba, 30/11/2026).
+  var esperaConta = tela==="calcacerto" && !!kitSel && !jaAcertado && (acertoForm.pagamentos||[]).some(function(p){ if(!p || !p.pid || p.juntadoA || !((Number(p.valor)||0)>0)) return false; var es = estPag(p); return !es || es.aguardando; });
+  useEffect(function(){ if(!esperaConta) return undefined; var ler = function(){ if(document.visibilityState==="visible") recarregarModulos(["pag"]); };
+    var t = setInterval(ler, 5000); return function(){ clearInterval(t); }; }, [esperaConta]);   // performance-ok: só enquanto há pagamento esperando a conta, aba visível, lê só a diferença do pag (0,3 s no ar)
   var multaKitTxt = JSON.stringify((kitSel && kitSel.multaEdit) || null);
   useEffect(function(){ if(tela!=="calcacerto" || !kitSel || jaAcertado) return; if(JSON.stringify(acertoForm.multaEdit || null)!==multaKitTxt) setAcertoForm(function(f0){ return Object.assign({}, f0, {multaEdit:JSON.parse(multaKitTxt)}); }); }, [tela, multaKitTxt, acertoForm.multaEdit, selId]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(function(){ if(!avisoConta) return; var tm = setTimeout(function(){ setAvisoConta(null); }, 12000); return function(){ clearTimeout(tm); }; }, [avisoConta]);
