@@ -3,6 +3,10 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.449", data:"2026-12-07", titulo:"Admin das representantes: comprovante anexado no formulário de novo pagamento vai para o Pix já lançado", itens:[
+  "Caso da Edlaine (acerto 467): o comprovante do Pix de R$ 1.052,40 foi anexado no formulário de novo pagamento, com valor R$ 0,00, e o Pix lançado continuou sem comprovante; o acerto não fechava",
+  "Agora, sem valor digitado e com um único pagamento lançado sem comprovante, a tela pergunta e anexa o arquivo a esse pagamento; não cria pagamento novo",
+ ], area:"Admin das representantes › Acerto › Vendas e pagamentos", tipo:"correção"},
  {v:"0.21.448", data:"2026-12-07", titulo:"Direcionar: sem linha repetida no acerto, sem anexar comprovante e comprovante da representante que não some", itens:[
    "Pedido complementar (por exemplo o da diferença do brinde) guardava um resumo das linhas já direcionadas. Esse resumo aparecia como mais uma linha paga e entrava no Já pago (caso Isabele Dias Teixeira, acerto 000455: R$ 1.345,20 a mais). Agora a linha some quando o mesmo pagamento já aparece pelo outro pedido do acerto. A comparação é pela identidade do pagamento (linha do lançamento), nunca pelo valor.",
    "O Direcionar não recebe mais comprovante: saíram Anexar, Anexo, Substituir e Adicionar. Comprovante novo só pelo admin das representantes e pelo Atendimento Interno; o Financeiro vê (Ver, Histórico) e confere.",

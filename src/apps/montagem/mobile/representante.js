@@ -549,6 +549,9 @@ function AppRepresentante(p){
     d({type:"DP", op:"juntar_pedidos", id:(((s.dp && s.dp.pix) || []).filter(function(y){ return y.pid===p.pid; })[0] || {}).id, ids:[o.id], por:"Representante"});
     setAcertoForm(function(f0){ return Object.assign({}, f0, {pagamentos:f0.pagamentos.map(function(x){ if(x.pid===p.pid) return Object.assign({}, x, {componente:tipoDe(p.pid), grupoPix:grupo, transferido:tot});
       if(x.pid===o.pid) return Object.assign({}, x, {componente:tipoDe(o.pid), grupoPix:grupo, transferido:tot, juntadoA:p.pid, mesmoComp:true}); return x; })}); }); };
+  // 07/12/2026 (P0, Edlaine): comprovante anexado no formulário de NOVO pagamento, sem valor, com UM pagamento já lançado sem comprovante: vai para esse pagamento (mesmo caminho do cartão; nada de pedido novo)
+  var pagSemComp = function(){ return (acertoForm.pagamentos||[]).filter(function(q){ return q.pid && !q.anexo && !q.juntadoA && !q.jaPagoLink && (Number(q.valor)||0)>0; }); };
+  var anexarAoPedido = function(p, an){ setAcertoForm(function(f0){ return Object.assign({}, f0, {pagamentos:f0.pagamentos.map(function(x){ return x.pid===p.pid ? Object.assign({}, x, {anexo:an}) : x; })}); }); if(kitSel) d({type:"REP_PAG", op:"comprovante", kitId:kitSel.id, pid:p.pid, anexo:an}); };
   var cartaoPag = function(p){ var es = estPag(p), ehPix = p.forma==="pix"; var semPedido = !es; if(!es) es = {aguardando:true, partes:[]};   // 05/12/2026 (Marcus): sem conta (ou sem o pedido ter chegado ao financeiro) o comprovante ainda se anexa
     var inputAnexo = function(){ return e("input",{type:"file", accept:"image/*,application/pdf,.pdf,.jpg,.jpeg,.png,.heic,.webp", className:"hidden", "aria-label":"Anexar o comprovante do pagamento", onChange:function(ev){ var fl = ev.target.files && ev.target.files[0]; if(!fl) return;
     var salva = function(dados){ var an = {nome:fl.name, tipo:fl.type, dados:dados, tamanho:fl.size};
@@ -1115,9 +1118,13 @@ function AppRepresentante(p){
                     e("span",{className:"min-w-0"}, lancForm.anexo ? "📎 "+lancForm.anexo.nome : pedeComp ? "Comprovante *" : "Comprovante"),
                     e("span",{className:"shrink-0 font-bold"}, lancForm.anexo ? "Trocar" : "Anexar"),
                     e("input",{type:"file", accept:"image/*,application/pdf,.pdf,.jpg,.jpeg,.png,.heic,.webp", className:"hidden", "aria-label":"Anexar o comprovante (foto ou documento)", onChange:function(ev){ var fl = ev.target.files && ev.target.files[0]; if(!fl) return;
-                      if(fl.type.indexOf("image/")===0){ fotoPequena(fl, function(c){ if(c) setLancForm(Object.assign({}, lancForm, {anexo:{nome:fl.name, tipo:"image/jpeg", dados:c.url, tamanho:c.url.length}})); else window.alert("Não consegui abrir essa foto. Tente de novo."); }); return; }
+                      // 07/12/2026 (P0, Edlaine): sem valor digitado e com um pagamento lançado sem comprovante, o arquivo é desse pagamento (antes ficava aqui, num pagamento de R$ 0,00, e o acerto não fechava)
+                      var poeAnexo = function(an){ var alvo = !(lancForm.valor>0) ? pagSemComp() : [];
+                        if(alvo.length===1 && window.confirm("Anexar este comprovante ao pagamento de "+BK(alvo[0].valor)+" ("+formaDe(alvo[0].forma).label+") já lançado?")){ anexarAoPedido(alvo[0], an); setLancAberto(false); setLancForm(LANC_VAZIO); return; }
+                        setLancForm(function(f0){ return Object.assign({}, f0, {anexo:an}); }); };
+                      if(fl.type.indexOf("image/")===0){ fotoPequena(fl, function(c){ if(c) poeAnexo({nome:fl.name, tipo:"image/jpeg", dados:c.url, tamanho:c.url.length}); else window.alert("Não consegui abrir essa foto. Tente de novo."); }); return; }
                       if(fl.size>400000){ window.alert("Arquivo grande demais. Envie uma foto ou um print do comprovante."); return; }
-                      var rd = new FileReader(); rd.onload = function(){ setLancForm(function(f0){ return Object.assign({}, f0, {anexo:{nome:fl.name, tipo:fl.type, dados:rd.result, tamanho:fl.size}}); }); }; rd.readAsDataURL(fl); }})),
+                      var rd = new FileReader(); rd.onload = function(){ poeAnexo({nome:fl.name, tipo:fl.type, dados:rd.result, tamanho:fl.size}); }; rd.readAsDataURL(fl); }})),   // performance-ok: só para ENVIAR o comprovante (REP_PAG); o servidor troca o data URL por link /api/arquivo
                   e("div",{className:"flex items-center gap-2"},
                     formaDe(fm).parcelas && e(MenuForma,{compacto:true, value:lancForm.parcelas||1, label:"Parcelas", opcoes:PARCELAS_CARTAO.filter(function(n){ var pm = versaoSel && versaoSel.gerais.parcelaMinimaCredito; return !pm || n===1 || !(lancForm.valor>0) || lancForm.valor/n>=pm-0.001; }).map(function(n){ return {k:n, label:n+"x"}; }), onChange:function(n){ setLancForm(Object.assign({}, lancForm, {parcelas:Number(n)})); }}),
                     e(CampoDinheiro,{value:lancForm.valor, label:"Valor do pagamento", onChange:function(v){ setLancForm(Object.assign({}, lancForm, {valor:v})); }, className:campoValor+" w-auto! min-w-0 flex-1"}),
