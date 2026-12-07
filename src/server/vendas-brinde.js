@@ -11,6 +11,7 @@
 // cada atualização lê só as vendas novas e os últimos 60 dias (para pegar cancelamento). Primeira carga: cerca de 30 segundos.
 import { todasAsPaginas } from "./devmaster2.js";
 import { consulta } from "./db.js";
+import { pegarVez } from "./cache-servidor.js";
 
 const G = globalThis;
 const INICIO = "2025-12-01";       // começo da base: cobre a janela de 12 meses da média a partir de 01/12/2026 (a carga lê para a frente, então a janela fica sempre coberta)
@@ -112,10 +113,23 @@ export async function versaoComposicao() {
 }
 
 // Dispara a carga em segundo plano quando ainda não houve carga ou já passou o intervalo (ou quando o usuário pede para atualizar).
+// 07/12/2026 (cache de vendas): a trava "rodando" valia só dentro de UM servidor; a Vercel abre vários e cada um lia a DevMaster.
+// Agora, sem forcar, só UM servidor por intervalo faz a leitura (pegarVez no banco); os outros usam o que ele gravou. Se a leitura falhar, as vendas já gravadas ficam (nunca zera).
+// Quem perde a vez espera 1 minuto antes de perguntar de novo (uma consulta pequena por minuto, no máximo).
+const VEZ_CARGA = "vendas_brinde_carga";
 export function iniciarCargaBrindes({ forcar = false } = {}) {
   const s = estado();
   if (s.rodando) return;
-  if (forcar || !s.pronto || Date.now() - s.concluidaEm > ACERTO_A_CADA) sincronizarBrindes().catch(() => {});
+  if (!(forcar || !s.pronto || Date.now() - s.concluidaEm > ACERTO_A_CADA)) return;
+  if (forcar) { sincronizarBrindes().catch(() => {}); return; }
+  if (Date.now() - (s.perguntouEm || 0) < 60 * 1000) return;
+  s.perguntouEm = Date.now();
+  pegarVez(VEZ_CARGA, ACERTO_A_CADA - 60 * 1000).then(async (minha) => {
+    if (minha) return sincronizarBrindes();
+    const r = await consulta("select concluida_em from sorelly.venda_composicao_estado where id = 1");   // outro servidor fez: anota a hora dele
+    const em = r.rows[0] && r.rows[0].concluida_em ? new Date(r.rows[0].concluida_em).getTime() : 0;
+    if (em > s.concluidaEm) { s.concluidaEm = em; s.pronto = true; }
+  }).catch(() => {});
 }
 
 // Venda sem brinde = valor de venda da DevMaster − tudo o que não é venda. Valor do acerto (o que a revendedora paga) = valor do acerto da DevMaster − o mesmo.

@@ -9,6 +9,7 @@
 // Peça independente: não grava nada. Quem usa recebe as decisões por callbacks e guarda com domain/pre-acerto-sugestao.js (decidir, reconciliar).
 import { e, useState } from "@/shared/react";
 import { PRAZO_PADRAO, efeitoDe } from "@/apps/montagem/domain/pre-acerto-sugestao";
+import { Icon } from "@/apps/montagem/ui/icon";
 
 var CAIXA = "flex flex-col overflow-hidden rounded-lg border border-[#C9A13B]/60 bg-white text-[#111827]";
 var BARRA = "flex min-h-8 items-center justify-between gap-2 bg-[#F3EAD3] px-2.5 text-[11px] font-semibold text-[#8A6A12]";
@@ -25,6 +26,10 @@ var BTN_OURO = BTN+" bg-[#C9A13B] txt-branco", BTN_BEGE = BTN+" bg-[#F3EAD3] tex
 var PASSO = "grid h-7 w-7 shrink-0 place-items-center rounded-md bg-white text-[13px] font-semibold text-[#5B4410] ring-1 ring-[#C9A13B]/60 disabled:opacity-40";   // − e + ao lado do número (mesma altura do campo)
 var MINI = "h-7 shrink-0 rounded-md bg-white px-2.5 text-[11px] font-semibold text-[#5B4410] ring-1 ring-[#C9A13B]/60 disabled:opacity-40";
 var DICA = "block text-[11px] text-[#8A6A12]";
+// Botão dourado do cabeçalho (07/12/2026, diretoria): "+ Adicionar" fechado e "Fechar ×" aberto, no mesmo lugar; nada de botão preto neste bloco
+var MINI_OURO = "h-7 shrink-0 rounded-md bg-[#C9A13B] px-2.5 text-[11px] font-semibold txt-branco";
+// campo do formulário (Motivo e Data): mesma largura, texto 13 px que cabe inteiro ("Motivo sério com prova")
+var CAMPO_FORM = "pointer-events-none inline-flex h-7 w-[11rem] items-center justify-between gap-1 whitespace-nowrap rounded-md bg-white px-2 text-[13px] text-[#111827] ring-1 ring-[#C9A13B]/60";
 var dataBr = function(iso){ var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso||""); return m ? m[3]+"/"+m[2]+"/"+m[1] : ""; };
 var diaMes = function(iso){ return dataBr(iso).slice(0, 5); };
 var pp = function(n){ return n>0 ? "−"+n+" p.p." : "0 p.p."; };
@@ -66,10 +71,43 @@ function EditorPenalidades(p){
       e("button",{type:"button", disabled:n==null, onClick:function(){ feito("editada", {aplicado:atraso ? {dias:n} : {vez:n}, justificativa:""}); }, className:BTN_OURO}, "Confirmar")));
 }
 
-// p: {nome, vencimento (ISO), sugestoes, estado (preAcerto.penalidades), aoDecidir(id, decisao, dados), aoNaoAplicarTodas(), aoAdicionar(), aoIniciar(), textoIniciar, semIniciar, aoSair(), aoFechar()}
+// NOVA REMARCAÇÃO (07/12/2026, diretoria): tabela Descrição | Informação com Motivo e Data; embaixo Cancelar | Confirmar (50% cada).
+// Motivo = os 4 responsáveis do regulamento (domain/ocorrencias-acerto.js). Multa ou isenta continua com a regra (só a causada pela revendedora pesa).
+// "Motivo sério com prova" mantém a exigência da regra: a linha Prova precisa estar marcada. Sem justificativa.
+function NovaRemarcacao(p){
+  var a1 = useState({resp:p.responsaveis[0].id, data:p.hoje, prova:false}), f = a1[0], setF = a1[1];
+  var r = p.responsaveis.filter(function(x){ return x.id===f.resp; })[0] || p.responsaveis[0];
+  var set = function(k, v){ setF(function(o){ var n = Object.assign({}, o); n[k] = v; return n; }); };
+  var ok = !!f.data && (!r.prova || f.prova);
+  return e("div",{className:"flex flex-col gap-1.5"},
+    e("div",{className:CAIXA}, p.barra,
+      e("table",{className:"w-full border-collapse"},
+        e("thead",null, e("tr",null, e("th",{className:TH+" border-t border-[#C9A13B]/40 text-left"}, "Descrição"), e("th",{className:TH+" border-t border-[#C9A13B]/40 text-right"}, "Informação"))),
+        e("tbody",null,
+          // o texto visível tem 13 px; o seletor e o calendário nativos ficam invisíveis por cima (no celular abrem a lista e o calendário do próprio aparelho)
+          e("tr",{key:"m"}, e("td",{className:TD}, "Motivo"), e("td",{className:TD+" text-right"},
+            e("span",{className:"relative inline-flex"},
+              e("span",{className:CAMPO_FORM}, r.nome, e(Icon,{n:"chevrondown", s:12, className:"shrink-0 text-[#8A6A12]"})),
+              e("select",{value:f.resp, onChange:function(ev){ set("resp", ev.target.value); }, "aria-label":"Motivo da remarcação", className:"absolute inset-0 size-full cursor-pointer opacity-0"},
+                p.responsaveis.map(function(x){ return e("option",{key:x.id, value:x.id}, x.nome); }))))),
+          e("tr",{key:"d"}, e("td",{className:TD}, "Data"), e("td",{className:TD+" text-right"},
+            e("span",{className:"relative inline-flex"},
+              e("span",{className:CAMPO_FORM+" tabular-nums"}, dataBr(f.data) || "Escolher", e(Icon,{n:"calendario", s:12, className:"shrink-0 text-[#8A6A12]"})),
+              e("input",{type:"date", value:f.data, max:p.hoje, onChange:function(ev){ set("data", ev.target.value); }, "aria-label":"Data da remarcação", className:"absolute inset-0 size-full cursor-pointer opacity-0"})))),
+          r.prova && e("tr",{key:"p"}, e("td",{className:TD}, "Prova"), e("td",{className:TD+" text-right"},
+            e("label",{className:"inline-flex cursor-pointer items-center gap-1.5"}, e("input",{type:"checkbox", "aria-label":"Prova apresentada", checked:!!f.prova, onChange:function(ev){ set("prova", ev.target.checked); }, className:"size-4 accent-[#C9A13B]"}), "Apresentada")))))),
+    e("div",{className:"grid grid-cols-2 gap-1.5"},
+      e("button",{type:"button", onClick:p.aoCancelar, className:BTN_BEGE}, "Cancelar"),
+      e("button",{type:"button", disabled:!ok, onClick:function(){ p.aoConfirmar({responsavel:r.id, isenta:!r.pesa, motivo:r.pesa ? "" : r.nome, prova:!!(r.prova && f.prova), data:f.data}); }, className:BTN_OURO}, "Confirmar")));
+}
+
+// p: {nome, vencimento (ISO), sugestoes, estado (preAcerto.penalidades), aoDecidir(id, decisao, dados), aoNaoAplicarTodas(), aoIniciar(), textoIniciar, semIniciar, aoSair(), aoFechar(),
+//     responsaveis (RESPONSAVEIS), hoje (ISO), manuais (remarcações lançadas à mão), aoRemarcar({responsavel, isenta, motivo, prova, data})}
 function PreAcertoSimples(p){
   var itens = (p.estado && p.estado.itens) || [], pend = itens.filter(function(x){ return x.decisao==="pendente"; }).length;
+  var manuais = p.manuais || [], temLinhas = itens.length>0 || manuais.length>0;
   var a1 = useState(false), edita = a1[0], setEdita = a1[1];
+  var a2 = useState(false), novo = a2[0], setNovo = a2[1];   // formulário de nova remarcação aberto
   var prazo = p.sugestoes && p.sugestoes.atraso && p.sugestoes.atraso.prazo!=null ? p.sugestoes.atraso.prazo : PRAZO_PADRAO;
   var venc = p.vencimento ? "Vencimento "+dataBr(p.vencimento) : "Sem vencimento";
   var sai = function(){ setEdita(false); if(p.aoSair) p.aoSair(); };   // confirmar ou cancelar volta à tabela; dentro da calculadora recolhe o bloco
@@ -80,23 +118,31 @@ function PreAcertoSimples(p){
       e("td",{className:NUM4}, s.tudo ? "Tudo" : pp(s.comissaoPct)),
       e("td",{className:NUM4}, s.tudo ? "Tudo" : pc(s.brindePct)),
       e("td",{className:TD4+" "+(dc==="confirmada" || dc==="editada" ? "font-semibold text-[#15803D]" : dc==="pendente" ? "font-semibold text-[#B45309]" : "")}, sit)); };
+  // remarcação lançada à mão: o efeito na comissão e no brinde vem da QUANTIDADE com multa (motor oficial), por isso a linha mostra só a classificação
+  var linhaManual = function(r, i){ return e("tr",{key:"m"+i},
+      e("td",{className:TD4}, "Remarcação"+(r.data ? " · "+diaMes(r.data) : "")),
+      e("td",{className:NUM4}, "—"), e("td",{className:NUM4}, "—"),
+      e("td",{className:TD4+" font-semibold "+(r.isenta ? "text-[#15803D]" : "text-[#B91C1C]")}, r.isenta ? "Isenta" : "Com multa")); };
+  var podeNovo = !!p.aoRemarcar && !!p.responsaveis;
+  var barra = e("div",{className:BARRA},
+    e("span",null, novo ? "Nova remarcação" : "Penalidades"),   // o nome já aparece no título da tela
+    e("div",{className:"flex items-center gap-1"},
+      podeNovo && e("button",{type:"button", "aria-expanded":novo, onClick:function(){ setNovo(!novo); }, className:MINI_OURO}, novo ? "Fechar ×" : "+ Adicionar"),
+      p.aoFechar && !novo && e("button",{type:"button", "aria-label":"Fechar multas do acerto", onClick:p.aoFechar, className:MINI}, "Fechar")));
   return e("div",{className:"flex flex-col gap-1.5 "+(p.semIniciar ? "p-0.5" : "p-1")},
     edita && itens.length>0
       ? e(EditorPenalidades,{itens:itens, prazo:prazo, aoDecidir:p.aoDecidir, aoSair:sai})
-      : e("div",{className:CAIXA},
-          e("div",{className:BARRA},
-            e("span",null, "Penalidades"),   // o nome já aparece no título da tela
-            e("div",{className:"flex items-center gap-1"},
-              e("button",{type:"button", onClick:p.aoAdicionar, className:MINI}, "+ Adicionar"),
-              p.aoFechar && e("button",{type:"button", "aria-label":"Fechar multas do acerto", onClick:p.aoFechar, className:MINI}, "Fechar"))),
-          e("table",{className:"w-full border-collapse"},
-            itens.length>0 && e("thead",null, e("tr",null, [["Penalidade","text-left"],["Comissão","text-right"],["Brindes","text-right"],["Situação","text-left"]].map(function(t){ return e("th",{key:t[0], className:TH4+" "+t[1]}, t[0]); }))),
-            !itens.length && e("tbody",null, e("tr",null, e("td",{colSpan:4, className:TD+" text-center"}, !p.semIniciar && venc+" · ", e("span",{className:"font-semibold text-[#15803D]"}, "Sem penalidades")))),
-            itens.length>0 && e("tbody",null, itens.map(linha)))),
-    itens.length>0 && !edita && e("div",{className:"grid grid-cols-2 gap-1.5"},
+      : novo
+        ? e(NovaRemarcacao,{barra:barra, responsaveis:p.responsaveis, hoje:p.hoje, aoCancelar:function(){ setNovo(false); }, aoConfirmar:function(r){ p.aoRemarcar(r); setNovo(false); }})
+        : e("div",{className:CAIXA}, barra,
+            e("table",{className:"w-full border-collapse"},
+              temLinhas && e("thead",null, e("tr",null, [["Penalidade","text-left"],["Comissão","text-right"],["Brindes","text-right"],["Situação","text-left"]].map(function(t){ return e("th",{key:t[0], className:TH4+" "+t[1]}, t[0]); }))),
+              !temLinhas && e("tbody",null, e("tr",null, e("td",{colSpan:4, className:TD+" text-center"}, !p.semIniciar && venc+" · ", e("span",{className:"font-semibold text-[#15803D]"}, "Sem penalidades")))),
+              temLinhas && e("tbody",null, itens.map(linha), manuais.map(linhaManual)))),
+    itens.length>0 && !edita && !novo && e("div",{className:"grid grid-cols-2 gap-1.5"},
       e("button",{type:"button", disabled:pend===0, onClick:function(){ p.aoNaoAplicarTodas(); sai(); }, className:BTN_BEGE}, "Não aplicar"),
       e("button",{type:"button", onClick:function(){ setEdita(true); }, className:BTN_BEGE}, "Editar")),
-    !p.semIniciar && !edita && e("button",{type:"button", onClick:p.aoIniciar, className:BTN_OURO}, p.textoIniciar || "Iniciar acerto"));
+    !p.semIniciar && !edita && !novo && e("button",{type:"button", onClick:p.aoIniciar, className:BTN_OURO}, p.textoIniciar || "Iniciar acerto"));
 }
 // BLOCO MULTAS DA CALCULADORA (07/12/2026, diretoria: "simplificação definitiva"). Mesma filosofia, mesmas peças e mesmos botões do pré-acerto.
 // Resumo: uma tabela (Redução da comissão, Redução dos brindes, Multa financeira) + Não aplicar | Editar.

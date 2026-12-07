@@ -3,6 +3,15 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 07/12/2026 (diretoria) — Cache do histórico de vendas e correção do pré-acerto (v0.21.443)
+- **Histórico sem DevMaster a cada ficha:** a rota da representante (`/api/representante/media-kit`) confere a carteira por `listaRevendedorasBase()` (memória → cópia do banco, mesmo antiga → DevMaster só sem cópia). Antes usava `listaRevendedoras()`, que montava a junção das vendas e podia disparar a leitura das vendas na DevMaster em cada servidor novo.
+- **Uma leitura por vez:** `iniciarCargaBrindes` só lê a DevMaster no servidor que pega a vez (`pegarVez("vendas_brinde_carga")`, 20 min). Fechado não é relido; os últimos 60 dias são relidos para pegar acerto novo e cancelamento. Falha mantém as vendas gravadas (nunca zera).
+- **Na tela:** `useVendasMensais` mostra na hora o último histórico bom da revendedora e atualiza por trás; falha mantém o último valor bom. Venda atual do app segue da própria fonte (60 s). Nenhum motor de média novo.
+- **Medido** (`scripts/medir-consultas-ficha.mjs`): 5 aberturas da mesma ficha = 0 consultas à DevMaster; da 2ª em diante cerca de 12 ms.
+- **Pré-acerto antigo para revendedora real:** a causa era o desvio no código. Sem histórico automático de multas (`achou:false`: revendedora fora do atendimento interno ou leitura falhou) ou depois de "+ Adicionar", a tela caía no `PreAcertoRep` (modelo antigo). Agora é sempre o `PreAcertoSimples`; sem histórico automático, a sugestão de atraso usa a mesma data que o modelo antigo usava (data original, referência automática ou data da agenda) e o mesmo motor. Continua sugestão.
+- **"+ Adicionar" ↔ "Fechar ×"** (dourado, no mesmo lugar). Nova remarcação = tabela Descrição | Informação: Motivo (Revendedora, Representante, Sorelly, Motivo sério com prova) e Data; Cancelar | Confirmar 50% cada. Multa ou isenta pela regra (`RESPONSAVEIS`); motivo sério exige a prova. Sem justificativa. Grava com o mesmo `KIT_REMARCAR` de antes.
+- Exemplo fictício: cenário **N · Sem histórico automático de multas** para homologar esse caminho.
+
 ## 07/12/2026 (diretoria, urgente) — Diferença de brindes com pagamento parcial (0.21.441)
 - **Caso:** acerto da Jaqueline Thainara (representante Lysie Karine). Venda R$ 2.076,00, acerto R$ 1.245,60, pago R$ 1.174,00. Falta R$ 71,60 (5,75%): a tabela de pagamento dá 50% do direito (Normal R$ 98,00, BB R$ 72,00). Sem multa de atraso. Brindes: Normal R$ 184,00, BB R$ 144,00 (BB0091 duas vezes = duas peças da condicional, que tem 7; não é bipagem repetida).
 - **Erro:** a diferença (R$ 158,00) era medida no direito reduzido. O botão "OK, pagar a diferença" pedia R$ 229,60. O pagamento quita o acerto primeiro, o direito volta a 100% (R$ 196,00 / R$ 144,00) e os brindes cabem: bastavam R$ 71,60.

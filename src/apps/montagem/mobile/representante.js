@@ -27,6 +27,7 @@ import { limiteReposSemana as limiteReposSemanaDe, reposicoesNaSemana } from "@/
 import { passouPrazo, prazoDaListagem } from "@/apps/montagem/domain/listagem-regras";
 import { PreAcertoRep, TabelaPenalidades, MultaValorRep, HistoricoMultas, itensHistoricoMultas, ESTILO_PRE } from "@/apps/montagem/mobile/pre-acerto-rep";
 import { PreAcertoSimples, MultasResumo } from "@/apps/montagem/mobile/pre-acerto-simples";   // 05/12/2026: pré-acerto simples, penalidade como sugestão
+import { RESPONSAVEIS } from "@/apps/montagem/domain/ocorrencias-acerto";
 import { montarPenalidades, decidir as decidirPenalidade, aplicadasParaConta, prazoDe } from "@/apps/montagem/domain/pre-acerto-sugestao";
 import { TelaAssinatura } from "@/apps/montagem/mobile/assinatura";
 import { CampoReaisAuto, CampoReais, CampoDinheiro, rotuloPagamento } from "@/apps/montagem/mobile/campos";
@@ -231,7 +232,6 @@ function AppRepresentante(p){
   var rf = useState({comExpositor:false, especial:false, valorEspecial:0}), reposForm = rf[0], setReposForm = rf[1];
   var mc = useState("acerto"), modoCalc = mc[0], setModoCalc = mc[1];
   var ab = useState(0), blocoAberto = ab[0], setBlocoAberto = ab[1];
-  var pnA = useState(false), penCompleta = pnA[0], setPenCompleta = pnA[1];   // "+ Adicionar penalidade": abre o formulário completo (remarcação ou atraso lançados à mão)
   var pab = useState(false), preAberto = pab[0], setPreAberto = pab[1];   // pré-acerto embutido: aberto sozinho enquanto pendente, recolhe ao confirmar
   var pcg = useState({cod:"", est:"", dados:null, msg:""}), pecasCarga = pcg[0], setPecasCarga = pcg[1];   // peças das condicionais carregadas ANTES de abrir a bipagem (e guardadas para a volta)
   var gmS = useState({aberto:false, cod:"", valor:null, motivo:"", erro:""}), gm = gmS[0], setGm = gmS[1];   // crédito de garantia lançado à mão (Marcus, 27/11/2026)
@@ -605,7 +605,13 @@ function AppRepresentante(p){
     return function(){ vivo = false; }; }, [tela, selId]);   // eslint-disable-line react-hooks/exhaustive-deps
   var maAuto = multasAuto[codMulta] || null, paK = (kitSel && kitSel.preAcerto) || {};
   // PRÉ-ACERTO SIMPLES (05/12/2026): penalidade de atraso e de remarcação nasce como SUGESTÃO (vencimento da condicional desta revendedora + 5 dias úteis de carência). Só o que ela confirma ou edita entra na conta.
-  var pen = kitSel && maAuto && maAuto.achou ? montarPenalidades({auto:maAuto, versao:versaoSel || versaoVigente(s), estadoSalvo:kitSel.penalidades}) : null;
+  // 07/12/2026 (diretoria: "o modelo antigo apareceu para revendedora real"): sem histórico automático (revendedora fora do atendimento interno ou leitura falhou),
+  // o pré-acerto continua o SIMPLES. A sugestão de atraso usa a mesma data que o modelo antigo usava (data original salva, referência automática ou data da agenda) e o mesmo motor.
+  // Continua sugestão: só entra na conta o que a representante confirmar. Enquanto a leitura não volta, nada aparece (multasCarregando).
+  var penCarregando = !!codMulta && apiAtiva() && !maAuto;
+  var autoPen = maAuto && maAuto.achou ? maAuto : kitSel && !penCarregando ? {achou:true, semSistema:true, referencia:paK.dataOriginal || (paK.auto && paK.auto.referencia) || (l && l.data) || "", remarcacoes:{lista:[]}} : null;
+  var pen = kitSel && autoPen ? montarPenalidades({auto:autoPen, versao:versaoSel || versaoVigente(s), estadoSalvo:kitSel.penalidades}) : null;
+  var novaRemarcacao = function(r){ if(!kitSel) return; d({type:"KIT_REMARCAR", id:kitSel.id, responsavel:r.responsavel, isenta:r.isenta, motivo:r.motivo, prova:r.prova, data:r.data, justificativa:"", por:(l && l.rep) || ""}); };
   var decidePen = function(id, decisao, dados){ if(!pen || !kitSel) return; var r0 = decidirPenalidade(pen.estado, id, decisao, {aplicado:dados && dados.aplicado, justificativa:dados && dados.justificativa, por:(l && l.rep) || "", em:Date.now()}); if(!r0.erro) d({type:"KIT_PENALIDADES", id:kitSel.id, estado:r0.estado, por:(l && l.rep) || ""}); };
   // 06/12/2026 (diretoria): "Não aplicar" do pré-acerto = um clique, descarta TODAS as sugestões ainda pendentes numa gravação só (sem justificativa, sem pergunta). Quem, quando e a hora ficam no histórico.
   var naoAplicaPendentes = function(){ if(!pen || !kitSel) return; var est = pen.estado, por = (l && l.rep) || "", em = Date.now();
@@ -2111,11 +2117,10 @@ function AppRepresentante(p){
     return e("div",{key:"pre", className:"mb-1.5 overflow-hidden rounded-xl border border-[#C9A13B]/60 bg-white text-[#1F1A10]"},
       !pend && e("button",{type:"button", "aria-expanded":aberto, onClick:function(){ if(!pend) setPreAberto(function(v){ return !v; }); }, className:"flex h-8 w-full items-center justify-between bg-[#F3EAD3] px-3 text-[13px] font-semibold text-[#8A6A12]"},
         e("span",null,"Pré-acerto"), e("span",{className:pend ? "text-[#92400E]" : "text-[#15803D]"}, pend ? "Pendente" : "Confirmado")),
-      aberto && (pen && !penCompleta
-        ? e(PreAcertoSimples,{nome:sel.rev, vencimento:pen.vencimento, sugestoes:pen.sugestoes, estado:pen.estado, versao:versaoSel || versaoVigente(s), aoDecidir:decidePen, aoNaoAplicarTodas:naoAplicaPendentes, aoAdicionar:function(){ setPenCompleta(true); },
-            aoIniciar:function(){ d({type:"KIT_PENALIDADES", id:kitSel.id, estado:pen.estado, confirmar:true, por:(l && l.rep) || ""}); setPreAberto(false); setBlocoAberto(0); }})
-        : e(PreAcertoRep,{key:"pre"+kitSel.id+(paK.auto ? "a" : ""), embutido:true, kit:kitSel, versao:versaoSel || versaoVigente(s), rev:sel.rev, prevista:previstaTxt, previstaIso:(l && l.data) || "", por:(l && l.rep) || "", d:d,
-          onVoltar:function(){}, onSalvar:function(){ setPreAberto(false); setBlocoAberto(0); }, textoSalvar:pend ? "Confirmar e iniciar acerto" : "Atualizar pré-acerto"})));
+      // 07/12/2026: SEMPRE o pré-acerto simples (o modelo antigo de várias tabelas saiu deste caminho). "+ Adicionar" abre a nova remarcação no próprio bloco.
+      aberto && pen && e(PreAcertoSimples,{nome:sel.rev, vencimento:pen.vencimento, sugestoes:pen.sugestoes, estado:pen.estado, versao:versaoSel || versaoVigente(s), aoDecidir:decidePen, aoNaoAplicarTodas:naoAplicaPendentes,
+          responsaveis:RESPONSAVEIS, hoje:hojeIso(), manuais:(kitSel.remarcacoesLista||[]).filter(function(r0){ return r0.origem==="manual"; }), aoRemarcar:novaRemarcacao,
+          aoIniciar:function(){ d({type:"KIT_PENALIDADES", id:kitSel.id, estado:pen.estado, confirmar:true, por:(l && l.rep) || ""}); setPreAberto(false); setBlocoAberto(0); }}));
   })();
   var botaoPreAcerto = MOSTRAR_PRE_ACERTO && sel && sel.hoje && kitSel && !jaAcertado && !soRepos && !soKitNovo && e("button",{onClick:function(){ setTela("preacerto"); }, className:"flex h-8 w-full items-center justify-center gap-2 rounded-xl border border-[#C9A13B]/50 bg-white text-[13px] font-extrabold text-[#8A6A12]"},
     e(Icon,{n:"calendario", s:13}), "Pré-acerto", (kitSel.remarcacoesLista||[]).length>0 || (kitSel.preAcerto && kitSel.preAcerto.atrasoDias>0) ? e("span",{className:"rounded-full bg-[#C9A13B] px-2 text-[11px] font-bold txt-branco"}, "Preenchido") : null);

@@ -1,6 +1,15 @@
 # Representantes: pendências
 
-Atualizado em 06/12/2026. Item resolvido sai daqui e vai para `decisoes.md`.
+Atualizado em 07/12/2026. Item resolvido sai daqui e vai para `decisoes.md`.
+
+## CACHE DE VENDAS E PRÉ-ACERTO (07/12/2026, v0.21.439, na 3110, não publicado)
+| Item | Situação |
+|---|---|
+| Histórico da ficha sem DevMaster a cada abertura | Feito na 3110. Medido: 0 consultas em 5 aberturas. Falta publicar. |
+| Pré-acerto antigo para revendedora real | Corrigido na 3110 (cenário N do exemplo). Na 3000 (v0.21.438) o antigo ainda aparece até publicar. |
+| "+ Adicionar" ↔ "Fechar ×" e nova remarcação Motivo / Data | Feito na 3110, visto em 360, 390 e 430 px. |
+| Tela cheia "Pré-acerto" (`tela==="preacerto"`) ainda usa o modelo antigo | Sem caminho de entrada hoje (botão oculto e pergunta desligada). Tirar quando alguém religar. |
+| Remarcação lançada à mão não tem editar nem excluir no pré-acerto simples | Não pedido. Edição segue pelo bloco Multas do acerto. |
 
 ## CONTROLE DAS SOLICITAÇÕES DE 06/12/2026 (cada uma tratada à parte; não misturar com o motor de penalidades)
 | # | Solicitação | Situação |

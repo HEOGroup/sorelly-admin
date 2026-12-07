@@ -3,6 +3,11 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.443", data:"2026-12-07", titulo:"Admin das representantes: histórico de vendas sem consultar a DevMaster a cada ficha e pré-acerto simples para todas as revendedoras", itens:[
+  {tipo:"melhoria", area:"Admin das representantes → Ficha da revendedora", txt:"Histórico de vendas guardado: a conta da representante confere a carteira pela lista guardada no banco (sem montar a junção das vendas nem disparar leitura na DevMaster). Só um servidor por vez relê as vendas na DevMaster (a cada 20 minutos, últimos 60 dias, pega acerto novo e cancelamento). A ficha mostra na hora o último histórico lido e atualiza por trás; falha mantém o último valor bom, nunca zero. Medido: 5 aberturas da mesma ficha = 0 consultas à DevMaster."},
+  {tipo:"correção", area:"Admin das representantes → Pré-acerto", txt:"O modelo antigo de várias tabelas não aparece mais: revendedora sem histórico automático de multas (fora do atendimento interno ou leitura falhou) também abre o pré-acerto simples, com a sugestão de atraso pela data da agenda e o mesmo motor. Continua sugestão: só entra na conta o que a representante confirmar."},
+  {tipo:"visual", area:"Admin das representantes → Pré-acerto", txt:"\"+ Adicionar\" dourado vira \"Fechar ×\" no mesmo lugar e abre a nova remarcação no próprio bloco: tabela Descrição | Informação com Motivo (Revendedora, Representante, Sorelly, Motivo sério com prova) e Data, e Cancelar | Confirmar com 50% cada. Multa ou isenta pela regra de sempre; motivo sério continua exigindo a prova. Sem botão preto. Exemplo fictício ganhou o cenário N (sem histórico automático)."}
+ ], area:"Admin das representantes", tipo:"melhoria"},
  {v:"0.21.442", data:"2026-12-07", titulo:"Direcionar: botão Conciliar pendências sai da tela", itens:[
    "O botão Conciliar pendências não aparece mais no Direcionar (como já estava na 3110)."], area:"Financeiro › Pagamentos › Direcionar", tipo:"correção"},
  {v:"0.21.441", data:"2026-12-07", titulo:"Admin das representantes: diferença de brindes com pagamento parcial", itens:[

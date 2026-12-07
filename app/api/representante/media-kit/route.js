@@ -6,7 +6,7 @@ export const runtime = "nodejs";
 // A conta de representante não abre /api/media-kit (ROTAS_REP); aqui ela só lê UMA revendedora e só se for da carteira dela
 // (condicional aberta com um dos códigos da conta na DevMaster, a mesma regra de /api/representante/revendedoras). A equipe continua em /api/media-kit.
 import { erro, json, rota } from "@/server/http";
-import { listaRevendedoras } from "@/server/revendedoras";
+import { listaRevendedorasBase } from "@/server/revendedoras";
 import { codigosDe } from "@/server/rep-codigos";
 import { historicoMedia, ultimasVendasDeClientes } from "@/server/vendas-brinde";
 import { vendaAppMapa } from "@/server/venda-app";
@@ -18,7 +18,8 @@ export const GET = rota(async (req, { eu, url }) => {
   const cod = String(url.searchParams.get("cod") || "").replace(/\D/g, "");
   if (!cod) return erro("Informe ?cod=código da revendedora (só números).", 400);
   const meus = codigosDe(eu);
-  const dados = await listaRevendedoras();
+  // 07/12/2026 (cache de vendas): a carteira se confere pela lista BASE (memória ou cópia do banco), sem a junção das vendas e sem disparar leitura na DevMaster
+  const dados = await listaRevendedorasBase();
   const dela = (dados.itens || []).some((i) => cod6(String(i.cod).replace(/\D/g, "")) === cod6(cod) && (i.conds || []).some((c) => meus.includes(c.vd) && c.d));
   if (!dela) return erro("Essa revendedora não é da sua carteira.", 403);
   const [u, app, hist] = await Promise.all([ultimasVendasDeClientes([cod, cod6(cod)], 4), vendaAppMapa(meus).catch(() => null), historicoMedia()]);

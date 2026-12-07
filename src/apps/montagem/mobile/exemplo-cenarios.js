@@ -32,7 +32,9 @@ var CENARIOS = {
   K:{id:"K", nome:"K · 6 dias úteis (1 dia excedente)", vendas:[2100, 1940, 2230, 1850], multas:{cobraveis:0, isentas:0, atrasoDias:6}, pendencia:0, pix:"a"},
   L:{id:"L", nome:"L · Remarcação pedida pela revendedora", vendas:[2100, 1940, 2230, 1850], multas:{cobraveis:1, isentas:0, atrasoDias:0, antecipado:true}, pendencia:0, pix:"a"},
   G:{id:"G", nome:"G · Conferência limpa", vendas:[2100, 1940, 2230, 1850], multas:null, pendencia:0, pix:"c", limpa:true},   // 30/11/2026: acerto novo, condicionais marcadas e nenhuma peça bipada
-  M:{id:"M", nome:"M · Homologação completa (venda acima de R$ 5.000)", vendas:[5400, 6100, 5900, 6300], multas:{cobraveis:1, isentas:0, atrasoDias:7}, pendencia:0, pix:"c", dividaAnterior:180, pagDivida:[120], brindes:BRINDES_M, vendidasExtra:VENDIDAS_M, garantiaConf:true, prox:PROX_M}   // 07/12/2026: penalidades ficam aguardando (confirmar em Editar); falta R$ 60,00 da dívida para pagar pelo Pix do bloco
+  M:{id:"M", nome:"M · Homologação completa (venda acima de R$ 5.000)", vendas:[5400, 6100, 5900, 6300], multas:{cobraveis:1, isentas:0, atrasoDias:7}, pendencia:0, pix:"c", dividaAnterior:180, pagDivida:[120], brindes:BRINDES_M, vendidasExtra:VENDIDAS_M, garantiaConf:true, prox:PROX_M},   // 07/12/2026: penalidades ficam aguardando (confirmar em Editar); falta R$ 60,00 da dívida para pagar pelo Pix do bloco
+  // 07/12/2026 (regressão do pré-acerto): revendedora sem histórico automático de multas (fora do atendimento interno ou leitura falhou). Antes caía no modelo antigo; agora é o simples.
+  N:{id:"N", nome:"N · Sem histórico automático de multas", vendas:[2100, 1940, 2230, 1850], multas:{falhou:true, cobraveis:0, isentas:0, atrasoDias:0}, pendencia:0, pix:"a"}
 };
 // O cenário fica no ENDEREÇO (?exemplo=1&cen=B): atualizar a página mantém o cenário, sem gravar nada no navegador.
 function cenarioAtual(){ try{ var m = String(window.location.search).match(/[?&]cen=([A-Z])/i), id = m ? m[1].toUpperCase() : "G"; return CENARIOS[id] ? id : "G"; }catch(x){ return "G"; } }   // 07/12/2026: aceita todas as letras (H a M)

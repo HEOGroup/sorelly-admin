@@ -26,17 +26,23 @@ function entradaMedia(r, codRev){
     info:{appAcerto:it.app ? it.app.acerto : null, appEm:it.app ? it.app.em : null, histCompleto:!!(r.hist && r.hist.completo)}};
 }
 
+// ÚLTIMO VALOR BOM por revendedora (07/12/2026, cache de vendas): reabrir a ficha, trocar o agendamento ou voltar à tela mostra NA HORA o que já foi lido
+// e atualiza por trás. Falha na atualização mantém o último valor bom (nunca troca por zero nem por "Sem informação").
+var ULTIMO = {};   // "cod|vendedor" -> entrada de entradaMedia
 /** {estado:"carregando"|"ok"|"sem-dados", acertos, vendaApp, info}. "sem-dados" = servidor fora ou kit sem código DevMaster: a ficha mostra "Sem informação", nunca zero. */
 function useVendasMensais(rep, vendedor, codRev){
-  var st = useState({estado:"carregando"}), r = st[0], set = st[1];
+  var chave = String(codRev || "").replace(/\D/g, "")+"|"+(vendedor || "");
+  var st = useState(function(){ return ULTIMO[chave] ? Object.assign({estado:"ok"}, ULTIMO[chave]) : {estado:"carregando"}; }), r = st[0], set = st[1];
   useEffect(function(){
     var vivo = true;
     if(!codRev || !apiAtiva()){ set({estado:"sem-dados"}); return; }
-    set({estado:"carregando"});
+    var guardado = ULTIMO[chave];
+    set(guardado ? Object.assign({estado:"ok"}, guardado) : {estado:"carregando"});
     buscarMediaKit([codRev], vendedor).then(function(d){
       if(!vivo) return;
       var x = entradaMedia(d, codRev);
-      set(x ? Object.assign({estado:"ok"}, x) : {estado:"sem-dados"});
+      if(x) ULTIMO[chave] = x;
+      set(x ? Object.assign({estado:"ok"}, x) : ULTIMO[chave] ? Object.assign({estado:"ok"}, ULTIMO[chave]) : {estado:"sem-dados"});
     });
     return function(){ vivo = false; };
   }, [rep, vendedor, codRev]);   // eslint-disable-line react-hooks/exhaustive-deps

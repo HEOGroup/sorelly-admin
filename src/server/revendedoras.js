@@ -130,6 +130,14 @@ async function lerCopia() {
   } catch { return null; }
 }
 // 30/11/2026: o "create table" que rodava a cada gravação saiu (a tabela já existe; banco novo: banco/migracoes/2026-11-30-performance.sql)
+// a cópia com a idade, sem limite (só a conferência da carteira aceita cópia antiga)
+async function lerCopiaComIdade() {
+  try {
+    const r = await consulta("select valor, extract(epoch from now() - em) * 1000 as idade from sorelly.cache_servidor where chave = $1", [CHAVE_CACHE]);
+    const l = r.rows[0];
+    return l ? { valor: l.valor, idade: Number(l.idade) } : null;
+  } catch { return null; }
+}
 async function gravarCopia(dados) {
   try {
     await consulta("insert into sorelly.cache_servidor (chave, valor, em) values ($1, $2::jsonb, now()) on conflict (chave) do update set valor = excluded.valor, em = now()", [CHAVE_CACHE, JSON.stringify(dados)]);
@@ -186,6 +194,23 @@ async function montarBase() {
   G.__sorellyRevs = { dados, em: Date.now(), v: 11 };
   await gravarCopia(dados);
   return dados;
+}
+
+// SÓ A LISTA BASE (07/12/2026, cache de vendas da ficha): para conferir a carteira da conta de representante (/api/representante/media-kit).
+// Sem a junção com as vendas (duas leituras da venda_composicao inteira) e sem disparar a carga das vendas na DevMaster.
+// Ordem: memória (10 min) → cópia do banco, mesmo antiga (a carteira quase não muda e o agendador refaz a cópia a cada 30 min) → montagem na DevMaster só sem cópia nenhuma.
+export async function listaRevendedorasBase() {
+  const m = G.__sorellyRevs;
+  if (m && m.v === 11 && Date.now() - m.em < TTL) return m.dados;
+  const v = G.__sorellyRevsVelha;
+  if (v && Date.now() - v.em < TTL) return v.dados;
+  const c = await umaVez("__sorellyRevsCopiaQualquer", lerCopiaComIdade);
+  if (c && c.valor && c.valor.itens) {
+    if (c.idade < IDADE_MAX_CACHE) G.__sorellyRevs = { dados: c.valor, em: Date.now(), v: 11 };   // cópia nova: vale para a lista completa também (como em listaBase)
+    else G.__sorellyRevsVelha = { dados: c.valor, em: Date.now() };   // cópia antiga: só para a carteira
+    return c.valor;
+  }
+  return listaBase();
 }
 
 // Lista final: base da DevMaster + vendas SEM brinde de 2026 (banco). Enquanto a carga dos brindes não termina, vão as vendas brutas e o aviso "brinde.pronto = false".
