@@ -1195,7 +1195,9 @@ function pfReduz(s, a){
     // Pix confirmado no Direcionar vira pagamento do fornecedor (17/11/2026). a.itens = [{origemPix (id#n, evita duplicar), fornId, valor, data, revendedora, conta, por}]
     case "pix_dir": { var nNovos = 0;
       (a.itens||[]).forEach(function(it){
-        if(!it.origemPix || !(it.valor>0) || pf.lancamentos.some(function(x){ return x.origemPix===it.origemPix; })) return;
+        var jaP = it.origemPix ? pf.lancamentos.find(function(x){ return x.origemPix===it.origemPix; }) : null;
+        if(jaP && jaP.retirado && jaP.retiradoMotivo==="reabertura"){ delete jaP.retirado; (jaP.hist = jaP.hist||[]).push({em:hojeIso(), por:it.por||"", antes:"Pix confirmado de novo no Direcionar: o mesmo lançamento volta a abater (nunca em dobro)"}); nNovos++; return; }   // 05/12/2026: reabertura e nova confirmação não duplicam o abatimento
+        if(!it.origemPix || !(it.valor>0) || jaP) return;
         var primD = function(t){ return normBusca(t).split(" ")[0]; }, diasD = function(a, b){ return Math.abs((Date.parse(a+"T12:00:00")-Date.parse(b+"T12:00:00"))/864e5); };
         if(pf.lancamentos.some(function(x){ return !x.origemPix && x.fornId===it.fornId && Math.abs(x.valor-it.valor)<0.01 && diasD(x.data, it.data||hojeIso())<=5 && primD(x.revendedora)===primD(it.revendedora); })) return;   // já lançado à mão: vale o manual (Lucas, 26/11/2026)
         invalidar(pf); var jEsc = it.chave ? janelaPorChave(pf, it.chave) : null, jn2 = jEsc && jEsc.fornId===it.fornId ? jEsc : janelaMaisAntigaAberta(pf, it.fornId); if(!jn2) return;   // adiantamento: cai na data escolhida no Direcionar (30/11/2026)
@@ -1212,9 +1214,10 @@ function pfReduz(s, a){
     // Pix reaberto no Direcionar: o pagamento que ainda não tem comprovante sai da lista
     case "pix_dir_desfaz": { var antes = pf.lancamentos.length;
       pf.lancamentos = pf.lancamentos.filter(function(x){ return !(x.origemPix && x.origemPix.indexOf(a.id+"#")===0 && x.aguardaComp); });
+      var nRet = 0; pf.lancamentos.forEach(function(x){ if(x.origemPix && x.origemPix.indexOf(a.id+"#")===0 && !x.aguardaComp && !x.retirado){ x.retirado = true; x.retiradoEm = hojeIso(); x.retiradoPor = a.por||""; x.retiradoMotivo = "reabertura"; (x.hist = x.hist||[]).push({em:hojeIso(), por:a.por||"", antes:"Pix reaberto, rejeitado ou estornado no Direcionar: o valor voltou ao saldo em aberto · "+brl(x.valor)}); nRet++; } });   // 05/12/2026: com comprovante também sai do abatimento (antes ficava abatendo); o histórico e o comprovante ficam
       var tiraMq = pf.mqPassadas.filter(function(x){ return x.origemPix && x.origemPix.indexOf(a.id+"#")===0; });   // cartão que o Direcionar lançou na Maquininha Banho sai junto
       tiraMq.forEach(function(p){ var mM = p.data.slice(0,7), anM = mqSomaPassadas(pf, mM); pf.mqPassadas = pf.mqPassadas.filter(function(x){ return x.id!==p.id; }); mqSincronizarBruto(pf, mM, anM); });
-      if(pf.lancamentos.length===antes && !tiraMq.length) return recusa(""); return ok("Pagamento do Direcionar retirado"); }
+      if(pf.lancamentos.length===antes && !tiraMq.length && !nRet) return recusa(""); return ok("Pagamento do Direcionar retirado"); }
     // comprovante anexado: o pagamento passa a contar como pago
     case "lanc_comp": { var l3 = pf.lancamentos.find(function(x){ return x.id===a.id; }); if(!l3) return recusa("Pagamento não encontrado.");
       l3.arqNome = a.arqNome||""; l3.arqTipo = a.arqTipo||""; l3.arqKey = a.arqKey||""; l3.arqData = a.arqData || hojeIso(); if(l3.aguardaComp) l3.aguardaComp = false;

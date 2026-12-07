@@ -137,6 +137,7 @@ const montagem = {
     pagina("producao-resumo", () => import("@/apps/montagem/pages/producao/ProdGrade"), "AbaProdGrade"),
     pagina("producao-estoque", () => import("@/apps/montagem/pages/producao/ProdEstoque"), "AbaProdEstoque"),
     pagina("producao-fechamento", () => import("@/apps/montagem/pages/producao/ProdFechamento"), "AbaProdFechamento"),
+    pagina("producao-regras", () => import("@/apps/montagem/pages/producao/ProdRegras"), "AbaProdRegras"),
     // 01/12/2026 (Marcus): o setor Produção ficou com TRÊS telas (Produção, Estoque, Fechamento); os endereços das seis antigas redirecionam
     { path: "producao/casa", element: e(Navigate, { to: "/producao/estoque", replace: true }) },
     { path: "producao/pagamentos", element: e(Navigate, { to: "/producao/estoque", replace: true }) },
@@ -259,6 +260,10 @@ const montagem = {
     pagina("revendedoras", () => import("@/apps/montagem/pages/BaseRevendedoras"), "AbaBaseRevendedoras"),
     pagina("revendedoras-ativas", () => import("@/apps/montagem/pages/RevendedorasAtivas"), "AbaRevendedorasAtivas"),
     pagina("revendedoras-kits-e-vendas", () => import("@/apps/montagem/pages/RevendedorasAtivas"), "AbaRevendedorasKits"),
+    pagina("condicionais-e-estoque-condicionais", () => import("@/apps/montagem/pages/CondicionaisEstoque"), "AbaCondicionaisCentral"),
+    pagina("condicionais-e-estoque-estoque", () => import("@/apps/montagem/pages/CondicionaisEstoque"), "AbaEstoqueCentral"),
+    pagina("condicionais-e-estoque-vendas", () => import("@/apps/montagem/pages/CondicionaisEstoque"), "AbaVendasCentral"),
+    pagina("condicionais-e-estoque-notas-fiscais", () => import("@/apps/montagem/pages/NotasFiscaisCentral"), "AbaNotasCentral"),
     pagina("revendedoras-condicional", () => import("@/apps/montagem/pages/CondicionalModelo"), "AbaCondicionalModelo"),
     pagina("metas-revendedoras", () => import("@/apps/montagem/pages/MetasRevendedoras"), "AbaMetasRevendedoras"),
     pagina("metas-acompanhamento", () => import("@/apps/montagem/pages/MetasAcompanhamento"), "AbaMetasAcompanhamento"),

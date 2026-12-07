@@ -57,18 +57,38 @@ const fam = JSON.parse(JSON.stringify(estado));
 fam.cp.destinos.push({id:"ds", nome:"Socio Teste", tipo:"FAMILIA", personaId:"socio", numerarioNome:"Pix - Socio"});
 fam.cp.chaves = {"pes|Socio Teste|Banco A":{nome:"Socio Teste", grupo:"pes", banco:"Banco A", chave:"chave-do-socio-banco-a"}, "ffp|oficina":{nome:"Oficina Teste", grupo:"ffp", chave:"chave-central-oficina"}};
 fam.ff = {prest:[{id:"pr1", nome:"Oficina Teste", chavePix:"11999990000"}, {id:"pr2", nome:"Sem Chave Teste"}],
-  contasBanc:[{id:"c1", nome:"Conta Oficina", personaId:"socio", prestadorId:"pr1", banco:"Banco B"}, {id:"c2", nome:"Conta Propria", personaId:"socio", banco:"Banco C", chavePix:"propria@exemplo.com"}, {id:"c3", nome:"Conta Sem Chave", personaId:"socio", banco:"Banco A"}, {id:"c4", nome:"Conta Prestador Sem Chave", personaId:"socio", prestadorId:"pr2"}]};
+  contasBanc:[{id:"c1", nome:"Conta Oficina", personaId:"socio", prestadorId:"pr1", banco:"Banco B"}, {id:"c2", nome:"Conta Propria", personaId:"socio", banco:"Banco C", chavePix:"propria@exemplo.com"}, {id:"c3", nome:"Conta Sem Chave", personaId:"socio", banco:"Banco Z"},{id:"c4", nome:"Conta Prestador Sem Chave", personaId:"socio", prestadorId:"pr2"}]};
 r = contasPixDaLinha(linha("Socio Teste · Conta Oficina"), fam);
 t("conta ligada a prestador: sai a chave DO PRESTADOR", r.contas[0].chave==="11999990000" && r.contas[0].empresa==="Oficina Teste", JSON.stringify(r.contas));
 r = contasPixDaLinha(linha("Socio Teste · Conta Propria"), fam);
 t("conta própria com chave: sai a chave da conta", r.contas[0].chave==="propria@exemplo.com" && r.contas[0].banco==="Banco C", JSON.stringify(r.contas));
 r = contasPixDaLinha(linha("Socio Teste · Conta Sem Chave"), fam);
-t("conta própria sem chave: semChave, nunca a chave de outra conta do sócio", !r.contas[0].chave && r.contas[0].semChave===true, JSON.stringify(r.contas));
+t("conta própria sem chave e sem chave do sócio nesse banco: semChave, nunca a chave de outro banco",!r.contas[0].chave && r.contas[0].semChave===true, JSON.stringify(r.contas));
 r = contasPixDaLinha(linha("Socio Teste · Conta Prestador Sem Chave"), fam);
 t("prestador sem chave: semChave", !r.contas[0].chave && r.contas[0].semChave===true, JSON.stringify(r.contas));
 r = contasPixDaLinha(linha("Socio Teste · Conta Que Nao Existe"), fam);
 t("conta da família fora do cadastro: naoAchou", !r.contas[0].chave && r.contas[0].naoAchou===true, JSON.stringify(r.contas));
 r = contasPixDaLinha(linha("Socio Teste · Oficina Teste"), fam);
 t("nome do prestador no lugar da conta: chave do prestador", r.contas[0].chave==="11999990000", JSON.stringify(r.contas));
+
+console.log("8) Conta própria sem chave: a chave da mesma pessoa no MESMO banco (Controle de pagamentos › Chaves), 05/12/2026");
+const f8 = JSON.parse(JSON.stringify(fam));
+f8.cp.chaves["pes|Socio Teste|Banco Y"] = {nome:"Socio Teste", grupo:"pes", banco:"Banco Y", chave:"chave-socio-banco-y"};
+f8.cp.chaves["pes|Socio Teste|Banco Y PJ"] = {nome:"Socio Teste", grupo:"pes", banco:"Banco Y · Empresa Teste", chave:"chave-socio-empresa"};
+f8.cp.chaves["pes|Socio Teste|Banco W1"] = {nome:"Socio Teste", grupo:"pes", banco:"Banco W", chave:"chave-w1"};
+f8.cp.chaves["pes|Socio Teste|Banco W2"] = {nome:"Socio Teste", grupo:"pes", banco:"Banco W", chave:"chave-w2"};
+f8.cp.chaves["pes|Outra Pessoa|Banco V"] = {nome:"Outra Pessoa", grupo:"pes", banco:"Banco V", chave:"chave-outra-pessoa"};
+f8.ff.contasBanc.push({id:"c5", nome:"Conta Banco A", personaId:"socio", banco:"Banco A Casa"}, {id:"c6", nome:"Conta Pro Labore", personaId:"socio", banco:"Banco Y - Pro Labore"},
+  {id:"c7", nome:"Conta Duas Chaves", personaId:"socio", banco:"Banco W"}, {id:"c8", nome:"Conta Banco V", personaId:"socio", banco:"Banco V"});
+r = contasPixDaLinha(linha("Socio Teste · Conta Banco A"), f8);
+t("conta do sócio no Banco A sem chave: sai a chave do sócio no Banco A", r.contas[0].chave==="chave-do-socio-banco-a" && r.contas[0].banco==="Banco A", JSON.stringify(r.contas));
+r = contasPixDaLinha(linha("Socio Teste · Conta Pro Labore"), f8);
+t("duas chaves no banco: vale a sem complemento (nunca a da empresa)", r.contas[0].chave==="chave-socio-banco-y", JSON.stringify(r.contas));
+r = contasPixDaLinha(linha("Socio Teste · Conta Duas Chaves"), f8);
+t("duas chaves iguais no mesmo banco: semChave (o financeiro escolhe)", !r.contas[0].chave && r.contas[0].semChave===true, JSON.stringify(r.contas));
+r = contasPixDaLinha(linha("Socio Teste · Conta Banco V"), f8);
+t("chave de OUTRA pessoa no mesmo banco nunca entra", !r.contas[0].chave && r.contas[0].semChave===true, JSON.stringify(r.contas));
+r = contasPixDaLinha(linha("Socio Teste · Conta Prestador Sem Chave"), f8);
+t("conta ligada a prestador continua sem a chave do sócio", !r.contas[0].chave && r.contas[0].semChave===true, JSON.stringify(r.contas));
 
 console.log("\n"+ok+" certos, "+bad+" falhas"); process.exit(bad ? 1 : 0);

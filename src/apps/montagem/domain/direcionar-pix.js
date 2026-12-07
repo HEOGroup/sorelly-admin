@@ -3,6 +3,7 @@
 // REPRESENTANTES (chegam do app). Cada pedido pode ser dividido em vários destinos. O sistema SUGERE com o motivo escrito; o Lucas CONFIRMA SEMPRE (até o sistema ficar bem feito, decisão do Marcus).
 // Regras em lista, na ordem de prioridade, com liga/desliga (s.dp.regras); texto em REGRAS-DE-PIX.md. Estado s.dp = {v, pix:[...], regras:[...]}.
 // DADOS DE TESTE: os pedidos internos vieram das mensagens que as atendentes mandaram ao Marcus em 23/10/2026 (sem CPF nem chave Pix).
+import { nomeRepPadrao } from "@/apps/montagem/lib/nome-conta";
 var r2 = function(n){ return Math.round((n||0)*100)/100; };
 var uid = function(p){ return p+Date.now().toString(36)+Math.floor(Math.random()*46656).toString(36); };
 
@@ -146,25 +147,86 @@ var reaisDp = function(n){ return "R$ "+Number(n||0).toLocaleString("pt-BR", {mi
 function marcaValor(p, por, de, para){ var ts = Date.now(); p.formaMudouEm = ts; p.formaMudouPor = por; p.mudouTipo = "valor";
   p.historico = (p.historico||[]).concat([{ts:ts, por:por, acao:"alterou o valor: "+de+" para "+para}]); }
 var valoresTxt = function(ps){ return (ps||[]).map(function(z){ return reaisDp(z.valor); }).join(" + ") || reaisDp(0); };
+// ── PAGAMENTO JÁ REALIZADO E ISENÇÃO (Marcus, 05/12/2026, P0) ──
+// Recebimento = dinheiro que entrou de verdade (valor, data real, conta que recebeu, comprovante). Isenção = valor que a empresa abre mão (nunca é dinheiro recebido).
+// Valor devido, recebido, isentado e saldo ficam separados. Estornar e desfazer não apagam: marcam quem, quando e por quê (estornadoEm / desfeitaEm).
+var vivos = function(l){ return (l||[]).filter(function(z){ return !z.estornadoEm && !z.desfeitaEm; }); };
+var hojeLocalDp = function(){ var n = new Date(); return n.getFullYear()+"-"+String(n.getMonth()+1).padStart(2, "0")+"-"+String(n.getDate()).padStart(2, "0"); };
+var meioDiaDp = function(iso){ var q = String(iso).split("-"); return new Date(Number(q[0]), Number(q[1])-1, Number(q[2]), 12, 0, 0).getTime(); };
+var dmDp = function(iso){ var q = String(iso).split("-"); return q[2]+"/"+q[1]; };
+var partesDoPedido = function(p){ return (p.partes && p.partes.length) ? p.partes : [{forma:p.forma||"pix", valor:p.valor}]; };
+// devido (antes de qualquer isenção parcial) = valorOriginal; isentado = isenções vivas + partes em desconto; saldo = o que ainda falta receber
+function saldoPedido(x){
+  var base = r2(x.valorOriginal!=null ? x.valorOriginal : x.valor), desc = r2((x.partes||[]).reduce(function(t, z){ return t+(z.forma==="desconto" ? z.valor : 0); }, 0));
+  var parc = r2(vivos(x.isencoes).filter(function(i){ return !i.total; }).reduce(function(t, i){ return t+i.valor; }, 0));
+  var isent = r2(parc+desc), rec = r2(vivos(x.recebimentos).reduce(function(t, z){ return t+z.valor; }, 0));
+  return {devido:base, recebido:rec, isentado:isent, saldo:r2(base-isent-rec)};
+}
+// o recebido é distribuído pelas partes do pedido, na ordem; cada parte recebe uma divisão por conta (parte = forma#n, a mesma chave da tela)
+function distribuirRecebido(p){
+  var ps = partesDoPedido(p), falta = ps.map(function(z){ return z.forma==="desconto" ? 0 : r2(z.valor); }), out = [];
+  vivos(p.recebimentos).slice().sort(function(a, b){ return (a.data||"").localeCompare(b.data||"") || (a.ts||0)-(b.ts||0); }).forEach(function(rc){
+    var resto = rc.valor; for(var n = 0; n<ps.length && resto>0.004; n++){ if(falta[n]<=0.004) continue; var v = r2(Math.min(resto, falta[n]));
+      out.push({destinoId:rc.destinoId, valor:v, regra:0, conta:rc.conta||"", via:rc.via||"pix", parte:(ps[n].forma||"pix")+"#"+n, casa:"", recId:rc.id}); falta[n] = r2(falta[n]-v); resto = r2(resto-v); } });
+  return out;
+}
+// saldo zero: o pedido sai da fila (direcionado) e guarda tudo; a data do pagamento é a do último recebimento
+function fechaPeloSaldo(p, por){
+  if(saldoPedido(p).saldo>0.009) return false;
+  var rec = vivos(p.recebimentos); p.divisoes = distribuirRecebido(p); p.status = "direcionado"; p.confirmadoPor = por; p.fechadoPorSaldo = true; p.confirmadoRegistroEm = Date.now();
+  p.confirmadoEm = rec.length ? meioDiaDp(rec.map(function(z){ return z.data; }).sort().pop()) : Date.now();
+  var cm = rec.filter(function(z){ return z.comprovante; })[0]; if(cm && !p.comprovante) p.comprovante = {nome:cm.comprovante.nome||"Comprovante"};   // pedido da representante: o comprovante anexado aqui vale para o acerto
+  return true;
+}
+// ISENÇÃO AUTOMÁTICA até R$ 10,00 (Marcus, 05/12/2026): diferença de brinde, parte pequena ao lado de outra parte e saldo residual de pedido com pagamento já recebido viram "Isentar - Vender como Brinde"
+// sem pedir confirmação; efetiva ao concluir (confirma, realizado, concluir_saldo). Teto de R$ 10,00 por pedido somando TODAS as isenções vivas (sem fracionar), nunca em pagamento já recebido, nunca duplica.
+var LIMITE_ISENCAO_AUTO = 10, MOTIVO_ISENCAO_AUTO = "Isenção automática até R$ 10,00 · Vender como brinde";
+function isentaPedido(pIs, nIs, vIs, mtIs, por, auto){
+  if(!(pIs.partes||[]).length) pIs.partes = partesDoPedido(pIs).map(function(z){ return {forma:z.forma||"pix", valor:r2(z.valor)}; });
+  var ptIs = pIs.partes[nIs]; if(!ptIs) return "Pagamento não encontrado no pedido."; if(ptIs.forma==="desconto") return "Este pagamento já está isento.";
+  if(vIs>ptIs.valor+0.009) return "A isenção passa do valor do pagamento ("+brl(ptIs.valor)+").";
+  if(vIs>saldoPedido(pIs).saldo+0.009) return "A isenção passa do saldo ("+brl(saldoPedido(pIs).saldo)+").";
+  if(pIs.valorOriginal==null) pIs.valorOriginal = pIs.valor;
+  var totIs = vIs>=ptIs.valor-0.009, tsIs = Date.now();
+  if(totIs){ ptIs.formaAntes = ptIs.forma; ptIs.forma = "desconto"; ptIs.isenta = true; vIs = r2(ptIs.valor); } else { ptIs.valor = r2(ptIs.valor-vIs); pIs.valor = r2(pIs.valor-vIs); }
+  var antes = pIs.divisoes||[], formaAntes = ptIs.formaAntes || ptIs.forma; pIs.divisoes = auto && totIs ? antes.filter(function(d){ return d.parte!==formaAntes+"#"+nIs; }) : auto ? antes : [];   // automática: as contas já escolhidas das outras partes ficam
+  pIs.isencoes = (pIs.isencoes||[]).concat([{id:uid("is"), n:nIs, valor:vIs, total:totIs, motivo:mtIs, por:por, ts:tsIs, auto:!!auto}]);
+  pIs.historico = (pIs.historico||[]).concat([{ts:tsIs, por:por, acao:"isentou "+reaisDp(vIs)+(totIs ? " (total do pagamento)" : " (parcial)")+(auto ? " · automático" : ""), motivo:mtIs}]);
+  return "";
+}
+function autoIsenta(p, por){
+  if(!p || p.status!=="fila") return 0;
+  var room = r2(LIMITE_ISENCAO_AUTO-vivos(p.isencoes).reduce(function(t, z){ return t+z.valor; }, 0)), n = 0; if(room<0.005) return 0;
+  var partes = (p.partes||[]).length ? p.partes : partesDoPedido(p), sd = saldoPedido(p);
+  if(vivos(p.recebimentos).length){   // saldo residual de pagamento já recebido
+    if(sd.saldo>0.009 && sd.saldo<=room+0.004){ var i = partes.findIndex(function(z){ return z.forma!=="desconto" && z.valor>=sd.saldo-0.009; }); if(i>=0 && !isentaPedido(p, i, sd.saldo, MOTIVO_ISENCAO_AUTO, por, true)) n++; }
+    return n; }
+  var abertas = partes.filter(function(z){ return z.forma!=="desconto"; }).length;
+  partes.forEach(function(z, i){ if(z.forma==="desconto" || !(z.valor>0.004) || z.valor>room+0.004 || !(z.brinde || abertas>1)) return;
+    var v = z.valor; if(!isentaPedido(p, i, v, MOTIVO_ISENCAO_AUTO, por, true)){ room = r2(room-v); abertas--; n++; } });
+  return n;
+}
+function dpPreviaAuto(p){ if(!p || p.status!=="fila") return p; var c = JSON.parse(JSON.stringify(p)); autoIsenta(c, "Automático"); return c; }   // performance-ok: copia UM pedido só (prévia da isenção automática; autoIsenta muda a cópia, nunca o estado)
 // ação do reducer: {type:"DP", op, ...}
 function dpReduz(s, a){
   var dp = JSON.parse(JSON.stringify(s.dp || dpDemo())), por = a.por || "—", recusa = function(t){ return {patch:{}, msg:t}; }, ok = function(msg){ return {patch:{dp:dp}, msg:msg}; };
   var pix = function(id){ return dp.pix.find(function(x){ return x.id===id; }); };
   switch(a.op){
     case "divisao": { var p = pix(a.id); if(!p) return recusa("Pix não encontrado."); p.divisoes = (a.divisoes||[]).map(function(d){ var o = {destinoId:d.destinoId, valor:r2(d.valor), regra:d.regra||0, conta:d.conta||"", via:d.via||"pix", parte:d.parte||"", casa:d.casa||""}; if(d.janela) o.janela = d.janela; return o; }); return ok(); }   // janela = data de pagamento do fornecedor escolhida em "Adiantar próximo mês" (30/11/2026)   // parte (forma#n) liga a divisão à linha do pedido do atendimento interno
-    case "confirma": { var p2 = pix(a.id); if(!p2) return recusa("Pix não encontrado."); var soma = r2((p2.divisoes||[]).reduce(function(t, d){ return t+d.valor; }, 0));
+    case "confirma": { var p2 = pix(a.id); if(!p2) return recusa("Pix não encontrado."); autoIsenta(p2, por); var soma = r2((p2.divisoes||[]).reduce(function(t, d){ return t+d.valor; }, 0));
       // 01/12/2026 (Lucas): diferença do brinde em DESCONTO não leva conta; o resto do pedido fecha com os destinos
       var desc2 = r2((p2.partes||[]).reduce(function(t, z){ return t+(z.forma==="desconto" ? z.valor : 0); }, 0)), alvo2 = r2(p2.valor-desc2);
-      if(!(p2.divisoes||[]).length && alvo2>0.009) return recusa("Escolha pelo menos um destino."); if(Math.abs(soma-alvo2)>0.009) return recusa("A soma dos destinos precisa fechar com "+brl(alvo2)+"."); p2.status = "direcionado"; p2.confirmadoPor = por; p2.confirmadoEm = Date.now(); return ok("Pix direcionado"); }
+      if(vivos(p2.recebimentos).length && !p2.fechadoPorSaldo) return recusa("Este pedido já tem pagamento recebido. Use Pagamento já realizado para o que falta.");
+      if(!(p2.divisoes||[]).length && alvo2>0.009) return recusa("Escolha pelo menos um destino."); if(Math.abs(soma-alvo2)>0.009) return recusa("A soma dos destinos precisa fechar com "+brl(alvo2)+"."); p2.status = "direcionado"; p2.confirmadoPor = por; if(!a.manter) p2.confirmadoEm = Date.now(); return ok("Pix direcionado"); }
     // pedido de conta feito no app da representante (acerto): entra na fila do Direcionar; quando o financeiro confirma, a conta volta para o app (reducer DP)
     case "rep_pedir": { if(!a.pid || !(a.valor>0)) return recusa("Pedido sem valor."); if(dp.pix.some(function(x){ return x.pid===a.pid; })) return ok();
-      dp.pix.push({id:"r"+a.pid, origem:"rep", atendente:"", quem:"Representante "+(a.rep||""), repOrigem:a.rep||"", revendedora:a.rev||"", kitId:a.kitId, pid:a.pid, vendas:0, aPagar:a.valor, pagos:[], valor:a.valor, divida:r2(a.divida||0), maq:"", obs:a.obs||"", recebidoEm:Date.now(), status:"fila", divisoes:[], forma:a.forma==="link" ? "link" : (a.forma==="credito" || a.forma==="debito") ? "maquininha" : "pix", comprovante:a.comprovante||null}); return ok(); }
+      dp.pix.push({id:"r"+a.pid, origem:"rep", atendente:"", quem:"Representante "+nomeRepPadrao(a.rep||""), repOrigem:nomeRepPadrao(a.rep||""), revendedora:a.rev||"", kitId:a.kitId, pid:a.pid, vendas:0, aPagar:a.valor, pagos:[], valor:a.valor, divida:r2(a.divida||0), maq:"", obs:a.obs||"", recebidoEm:Date.now(), status:"fila", divisoes:[], forma:a.forma==="link" ? "link" : (a.forma==="credito" || a.forma==="debito") ? "maquininha" : "pix", comprovante:a.comprovante||null}); return ok(); }
     // vendas, valor a pagar e demais pagamentos do acerto (dinheiro, link, cartão, Pix já direcionado) para o financeiro ver tudo, como no Interno
     case "rep_ctx": { dp.pix.forEach(function(x){ if(x.kitId!==a.kitId || x.origem!=="rep") return; var ctx = a.ctx || {};
         x.vendas = ctx.vendas>0 ? ctx.vendas : 0; x.aPagar = ctx.aPagar>0 ? ctx.aPagar : x.valor;
         x.pagos = (ctx.pagos||[]).filter(function(p){ return p.pid!==x.pid && !dp.pix.some(function(y){ return y.pid && y.pid===p.pid && y.status==="fila"; }); }).map(function(p){ return {forma:p.forma, valor:p.valor, cnpj:p.cnpj||"", parc:p.parc||0, obs:p.obs||"", pid:p.pid||"", pagId:p.pid ? "PG"+p.pid : ""}; }); }); return ok(); }   // 01/12/2026: pid/pagId = vínculo do Pix pago com o pedido que o direcionou
-    case "rep_comp": { dp.pix.forEach(function(x){ if(x.pid===a.pid) x.comprovante = {nome:a.nome}; }); return ok(); }   // a representante pagou na conta e anexou o comprovante
-    case "rep_remover": { dp.pix = dp.pix.filter(function(x){ return !(x.pid===a.pid && !x.comprovante); }); return ok(); }   // um pedido por pagamento (Lucas, 26/11/2026): trocou, o antigo some, mesmo já direcionado, se ainda não tem comprovante
+    case "rep_comp": { dp.pix.forEach(function(x){ if(x.pid===a.pid) x.comprovante = a.nome ? {nome:a.nome} : null; }); return ok(); }   // 04/12/2026 (Anne/Viviane): comprovante removido ficava {nome:""} e o pedido parecia ter comprovante: não saía mais do acerto   // a representante pagou na conta e anexou o comprovante
+    case "rep_remover": { dp.pix = dp.pix.filter(function(x){ return !(x.pid===a.pid && !(x.comprovante && x.comprovante.nome)); }); return ok(); }   // um pedido por pagamento (Lucas, 26/11/2026): trocou, o antigo some, mesmo já direcionado, se ainda não tem comprovante
     // forma da DIFERENÇA DO BRINDE (Lucas, 19/11/2026): entra como Pix, mas a revendedora pode pagar no cartão ou no link. Troca só enquanto está na fila.
     // a.n = posição da parte no pedido, a.forma = "pix" | "maquininha" | "link". As contas já escolhidas para a forma antiga saem.
     // 02/12/2026 (Lucas: "libere para quem responde sempre a opção de todas as formas de pagamento"): QUALQUER parte do pedido troca entre Pix, cartão e link; Desconto continua só na diferença do brinde.
@@ -173,6 +235,7 @@ function dpReduz(s, a){
       if(!(pFm.partes||[]).length) pFm.partes = [{forma:pFm.forma||"pix", valor:pFm.valor}];
       var nFm = parseInt(a.n, 10), ptFm = pFm.partes[nFm]; if(!ptFm) return recusa("Pagamento não encontrado no pedido."); if(a.brinde) ptFm.brinde = true;   // a.brinde: pedido antigo, a diferença se reconhece pela linha do lançamento
       if(FORMAS_DP.indexOf(a.forma)<0) return recusa("Forma de pagamento inválida.");
+      if(a.forma!==(ptFm.formaPedida || ptFm.forma || "pix")) return recusa("O Financeiro não troca a forma de pagamento da revendedora. Só pode isentar.");   // 05/12/2026 (Marcus): forma travada; só a original ou a isenção
       if(a.forma==="desconto" && !ptFm.brinde) return recusa("Desconto só na diferença do brinde.");   // desconto (Lucas, 01/12/2026): a diferença não é cobrada; vira linha isenta no atendimento
       var velhaFm = (ptFm.forma||"pix")+"#"+nFm; if((ptFm.forma||"pix")===a.forma) return ok();
       if(!ptFm.formaPedida) ptFm.formaPedida = ptFm.forma||"pix";
@@ -193,6 +256,49 @@ function dpReduz(s, a){
     case "junta": { var pJt = pix(a.id); if(!pJt) return recusa("Pix não encontrado."); if(pJt.status!=="fila") return recusa("Só pedido na fila junta ou separa os Pix. Reabra o pedido primeiro.");
       pJt.junto = !!a.junto; pJt.divisoes = []; return ok(a.junto ? "Pix juntos em um pagamento" : "Pix separados de novo"); }
     // CANCELAR COM HISTÓRICO (Marcus, 01/12/2026): o pedido não some. Vira status "cancelado" com quem cancelou, quando e por quê; sai da fila e NÃO registra recebimento. Se é repetição de outro pedido (ref), o comprovante do cancelado passa para o mantido.
+    // UNIFICAR PAGAMENTOS (Marcus, 05/12/2026): pedidos Pix direcionados do MESMO acerto pagos em UMA transferência viram uma linha com composição. Só marca (uni = {gid, ts, por}); não muda valor, divisão, comprovante,
+    // recebimento nem confirmação, e não confirma nada. Recusa: menos de 2, outro acerto, forma que não é Pix, contas diferentes, comprovantes diferentes, já unificado. Desagrupar só tira a marca.
+    case "unifica": { var idsU = (a.ids||[]).filter(function(i, k, l){ return l.indexOf(i)===k; }); if(idsU.length<2) return recusa("Escolha dois ou mais pagamentos.");
+      var psU = idsU.map(pix); if(psU.some(function(z){ return !z; })) return recusa("Pagamento não encontrado.");
+      if(psU.some(function(z){ return z.status!=="direcionado" || z.auto; })) return recusa("Só pagamento já direcionado pode ser unificado.");
+      if(psU.some(function(z){ return z.uni && z.uni.gid; })) return recusa("Um dos pagamentos já está unificado. Desagrupe antes.");
+      var chU = function(z){ return String(z.kitId || z.internoId || ""); }; if(!chU(psU[0]) || psU.some(function(z){ return chU(z)!==chU(psU[0]); })) return recusa("Só pagamentos do mesmo acerto podem ser unificados.");
+      if(psU.some(function(z){ return partesDoPedido(z).some(function(q){ return (q.forma||"pix")!=="pix"; }) || (z.divisoes||[]).some(function(d){ return (d.via||"pix")!=="pix"; }); })) return recusa("Só Pix com Pix. A forma de pagamento não muda.");
+      var ctU = {}; psU.forEach(function(z){ (z.divisoes||[]).forEach(function(d){ ctU[(d.destinoId||"")+"|"+(d.conta||"")] = 1; }); }); if(Object.keys(ctU).length!==1) return recusa("As contas dos pagamentos são diferentes: não é a mesma transferência.");
+      var cpU = {}; psU.forEach(function(z){ if(z.comprovante && z.comprovante.nome) cpU[z.comprovante.nome] = 1; }); if(Object.keys(cpU).length>1) return recusa("Os comprovantes são diferentes: não é a mesma transferência.");
+      var gU = uid("ug"), tsU = Date.now(), totU = r2(psU.reduce(function(t, z){ return t+(z.divisoes||[]).reduce(function(u, d){ return u+d.valor; }, 0); }, 0));
+      psU.forEach(function(z){ z.uni = {gid:gU, ts:tsU, por:por}; z.historico = (z.historico||[]).concat([{ts:tsU, por:por, acao:"unificou "+psU.length+" pagamentos em uma transferência de R$ "+totU.toFixed(2).replace(".", ",")}]); });
+      return ok("Pagamentos unificados"); }
+    case "desagrupa": { var psD = dp.pix.filter(function(z){ return z.uni && z.uni.gid===a.gid; }); if(!psD.length) return recusa("Grupo não encontrado.");
+      psD.forEach(function(z){ delete z.uni; z.historico = (z.historico||[]).concat([{ts:Date.now(), por:por, acao:"desagrupou a transferência unificada (registros originais mantidos)"}]); });
+      return ok("Pagamentos desagrupados"); }
+
+    // JUNTAR PEDIDOS do mesmo acerto (Marcus, 05/12/2026: dois Pix da representante viram UM Pix): só pedidos Pix de representante, mesmo acerto, na fila, sem recebimento nem isenção.
+    // O pedido principal soma os valores; os outros saem da fila com histórico (nunca apaga). Contas já escolhidas saem (o valor mudou). Valor total do acerto não muda.
+    case "juntar_pedidos": { var pJ = pix(a.id), idsJ = (a.ids||[]).filter(function(i){ return i!==a.id; }); if(!pJ) return recusa("Pedido não encontrado."); if(!idsJ.length) return recusa("Escolha o pedido a juntar.");
+      var outJ = idsJ.map(pix); if(outJ.some(function(z){ return !z; })) return recusa("Pedido a juntar não encontrado.");
+      var todosJ = [pJ].concat(outJ);
+      if(todosJ.some(function(z){ return z.status!=="fila" && z.status!=="direcionado"; })) return recusa("Só pedido na fila ou com a conta já enviada pode ser juntado.");   // 05/12/2026: depois de receber a conta também junta, sem cancelar nem recomeçar
+      if(todosJ.some(function(z){ return z.origem!=="rep" || !z.kitId || z.kitId!==pJ.kitId; })) return recusa("Só pedidos do mesmo acerto da representante podem ser juntados.");
+      if(todosJ.some(function(z){ return partesDoPedido(z).some(function(q){ return (q.forma||"pix")!=="pix"; }); })) return recusa("Só Pix com Pix. A forma de pagamento não muda.");
+      if(todosJ.some(function(z){ return vivos(z.recebimentos).length || vivos(z.isencoes).length; })) return recusa("Pedido com recebimento ou isenção registrado não pode ser juntado. Estorne antes.");
+      var tsJ = Date.now(), somaJ = 0, principalDir = pJ.status==="direcionado", divAntes = (pJ.divisoes||[]).map(function(z){ return Object.assign({}, z); }), divExtra = [];
+      if(!(pJ.partes||[]).length) pJ.partes = partesDoPedido(pJ).map(function(z){ return {forma:z.forma||"pix", valor:r2(z.valor)}; });
+      pJ.juntados = pJ.juntados || [];
+      outJ.forEach(function(o){ somaJ = r2(somaJ+o.valor); pJ.juntados.push({id:o.id, pid:o.pid||"", valor:o.valor, ts:tsJ, por:por});
+        if(o.status==="direcionado") divExtra = divExtra.concat((o.divisoes||[]).map(function(z){ return Object.assign({}, z); }));   // a conta que ele já tinha segue para o Pix único
+        o.status = "cancelado"; o.canceladoEm = tsJ; o.canceladoPor = por; o.motivoCancelamento = "Juntado ao pedido "+pJ.id; o.juntadoA = pJ.id; o.divisoes = [];
+        if(o.comprovante && !pJ.comprovante){ pJ.comprovante = o.comprovante; o.comprovanteMovidoPara = pJ.id; }
+        o.historico = (o.historico||[]).concat([{ts:tsJ, por:por, acao:"juntado ao pedido "+pJ.id+" ("+reaisDp(o.valor)+")", motivo:"Dois Pix viraram um"}]); });
+      var iPix = pJ.partes.findIndex(function(z){ return (z.forma||"pix")==="pix" && !z.brinde; }); if(iPix<0) iPix = 0;
+      pJ.partes[iPix].valor = r2(pJ.partes[iPix].valor+somaJ); pJ.valor = r2(pJ.valor+somaJ); pJ.divisoes = [];
+      if(principalDir && divAntes.length){   // conta já enviada: o valor novo entra na MESMA conta (ou nas contas do outro Pix) e a reserva é refeita com o valor somado
+        divExtra.forEach(function(z){ var igual = divAntes.filter(function(x){ return x.destinoId===z.destinoId && (x.conta||"")===(z.conta||"") && (x.via||"pix")===(z.via||"pix"); })[0]; if(igual) igual.valor = r2(igual.valor+z.valor); else divAntes.push(z); });
+        var totDiv = r2(divAntes.reduce(function(t, z){ return t+z.valor; }, 0)), difDiv = r2(pJ.valor-totDiv); if(Math.abs(difDiv)>0.009) divAntes[0].valor = r2(divAntes[0].valor+difDiv);
+        pJ.divisoes = divAntes; pJ.historico = (pJ.historico||[]).concat([{ts:tsJ, por:por, acao:"conta revalidada e reserva atualizada para "+reaisDp(pJ.valor), motivo:"Valor mudou depois de receber a conta"}]); }
+      else if(principalDir) pJ.status = "fila";   // sem divisão guardada, volta para escolher a conta
+      pJ.historico = (pJ.historico||[]).concat([{ts:tsJ, por:por, acao:"juntou "+outJ.length+" pedido"+(outJ.length>1 ? "s" : "")+" (+"+reaisDp(somaJ)+"): Pix de "+reaisDp(pJ.valor), motivo:"Dois Pix viraram um"}]);
+      return ok("Pix juntados: "+brl(pJ.valor)); }
     case "cancelar": { var pC = pix(a.id); if(!pC) return recusa("Pix não encontrado."); if(pC.status!=="fila") return recusa("Só pedido que ainda espera na fila pode ser cancelado.");
       var motC = String(a.motivo||"").trim(); if(!motC) return recusa("Diga o motivo do cancelamento.");
       var refC = a.ref ? pix(a.ref) : null; if(a.ref && !refC) return recusa("Pedido mantido não encontrado."); if(refC && refC.id===pC.id) return recusa("O pedido mantido não pode ser o mesmo que se cancela.");
@@ -208,7 +314,44 @@ function dpReduz(s, a){
         pD.status = "cancelado"; pD.canceladoEm = tsD; pD.canceladoPor = "Sistema"; pD.motivoCancelamento = "Pedido repetido"; pD.divisoes = []; pD.duplicadoDe = refD.id;
         if(pD.comprovante && !refD.comprovante){ refD.comprovante = pD.comprovante; refD.historico = (refD.historico||[]).concat([{ts:tsD, por:"Sistema", acao:"recebeu o comprovante do pedido cancelado "+pD.id, motivo:"Pedido repetido"}]); pD.comprovanteMovidoPara = refD.id; } });
       return ok(); }
-    case "reabre": { var p3 = pix(a.id); if(!p3) return recusa("Pix não encontrado."); p3.status = "fila"; delete p3.confirmadoPor; delete p3.confirmadoEm; return ok("Pix voltou para a fila"); }
+    // PAGAMENTO JÁ REALIZADO (Marcus, 05/12/2026): a revendedora já pagou; o financeiro registra o valor, a data real, a conta que recebeu e o comprovante. Pode ser parcial; no saldo zero o pedido sai da fila.
+    // Nunca pede pagamento de novo: o valor não passa do saldo e um recebimento igual (valor, data e conta) não entra duas vezes.
+    // a.ids = pedidos do MESMO acerto (representante, mesmo kitId) que dividem um pagamento só (ex.: R$ 986,70 + R$ 22,00 da diferença do brinde pagos em um Pix de R$ 1.008,70): o valor enche o primeiro pedido, o resto vai para o seguinte
+    case "realizado": { var idsRz = (a.ids && a.ids.length) ? a.ids : [a.id], pcsRz = idsRz.map(pix); if(pcsRz.some(function(z){ return !z; })) return recusa("Pedido não encontrado.");
+      if(pcsRz.some(function(z){ return z.status!=="fila"; })) return recusa("Só pedido na fila recebe pagamento já realizado. Reabra o pedido primeiro.");
+      if(pcsRz.length>1 && !pcsRz.every(function(z){ return z.origem==="rep" && z.kitId && z.kitId===pcsRz[0].kitId; })) return recusa("Só pedidos do mesmo acerto dividem um pagamento.");
+      var vRz = r2(a.valor); if(!(vRz>0)) return recusa("Informe o valor recebido.");
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(String(a.data||""))) return recusa("Informe a data do pagamento."); if(a.data>hojeLocalDp()) return recusa("A data do pagamento não pode ser no futuro.");
+      if(!a.destinoId) return recusa("Escolha a conta que recebeu o pagamento.");
+      var totRz = r2(pcsRz.reduce(function(t, z){ return t+saldoPedido(z).saldo; }, 0)); if(vRz>totRz+0.009) return recusa("O valor passa do saldo ("+brl(totRz)+"). Nada foi registrado.");
+      var cRz = a.conta||"", vzRz = ["pix", "maquininha", "link"].indexOf(a.via)>=0 ? a.via : "pix", restoRz = vRz, planoRz = [];
+      pcsRz.forEach(function(z){ var v = r2(Math.min(restoRz, saldoPedido(z).saldo)); if(v>0.004){ planoRz.push({p:z, v:v}); restoRz = r2(restoRz-v); } });
+      if(planoRz.some(function(q){ return vivos(q.p.recebimentos).some(function(z){ return Math.abs(z.valor-q.v)<0.005 && z.data===a.data && z.destinoId===a.destinoId && (z.conta||"")===cRz; }); })) return recusa("Esse recebimento já está registrado neste pedido (mesmo valor, data e conta).");
+      var tsRz = Date.now(), fechRz = 0, gRz = uid("pg");
+      planoRz.forEach(function(q){ q.p.recebimentos = (q.p.recebimentos||[]).concat([{id:uid("rc"), grupo:gRz, valor:q.v, data:a.data, destinoId:a.destinoId, conta:cRz, via:vzRz, comprovante:a.comprovante||null, por:por, ts:tsRz}]);
+        q.p.historico = (q.p.historico||[]).concat([{ts:tsRz, por:por, acao:"registrou pagamento já realizado de "+reaisDp(q.v)+" em "+dmDp(a.data)+(planoRz.length>1 ? " (pagamento único de "+reaisDp(vRz)+" dividido entre os pedidos do acerto)" : "")}]);
+        autoIsenta(q.p, por); if(fechaPeloSaldo(q.p, por)) fechRz++; });
+      return ok(fechRz ? "Pagamento registrado. "+(fechRz>1 ? fechRz+" pedidos saíram" : "O pedido saiu")+" da fila" : "Pagamento registrado. Ainda falta "+brl(saldoPedido(planoRz[0].p).saldo)); }
+    // pedido com saldo zero que voltou para a fila (Reabrir): fecha de novo sem registrar nada novo
+    case "concluir_saldo": { var pCs = pix(a.id); if(!pCs || pCs.status!=="fila") return recusa("Pedido não está na fila."); autoIsenta(pCs, por);
+      if(!fechaPeloSaldo(pCs, por)) return recusa("Ainda falta "+brl(saldoPedido(pCs).saldo)+"."); return ok("O pedido saiu da fila"); }
+    // ISENTAR (Marcus, 05/12/2026): total ou parcial, em qualquer valor, só com motivo e por escolha de quem isenta. a.n = posição do pagamento no pedido. Isenção NÃO é dinheiro recebido.
+    case "isentar": { var pIs = pix(a.id); if(!pIs) return recusa("Pedido não encontrado."); if(pIs.status!=="fila") return recusa("Só pedido na fila recebe isenção. Reabra o pedido primeiro.");
+      var vIs = r2(a.valor), mtIs = String(a.motivo||"").trim(); if(!(vIs>0)) return recusa("Informe o valor a isentar."); if(mtIs.length<3) return recusa("Escreva o motivo da isenção.");
+      var erIs = isentaPedido(pIs, parseInt(a.n||0, 10), vIs, mtIs, por, false); if(erIs) return recusa(erIs);
+      var fzIs = fechaPeloSaldo(pIs, por); return ok(fzIs ? "Isenção registrada. O pedido saiu da fila" : "Isenção registrada. Saldo "+brl(saldoPedido(pIs).saldo)); }
+    case "isenta_desfaz": { var pId = pix(a.id); if(!pId) return recusa("Pedido não encontrado."); if(pId.status!=="fila") return recusa("Reabra o pedido antes de desfazer a isenção.");
+      var iId = vivos(pId.isencoes).filter(function(z){ return z.id===a.iid; })[0]; if(!iId) return recusa("Isenção não encontrada ou já desfeita.");
+      var ptId = (pId.partes||[])[iId.n]; if(!ptId) return recusa("Pagamento da isenção não encontrado.");
+      if(iId.total){ ptId.forma = ptId.formaAntes || "pix"; delete ptId.formaAntes; delete ptId.isenta; } else { ptId.valor = r2(ptId.valor+iId.valor); pId.valor = r2(pId.valor+iId.valor); }
+      iId.desfeitaEm = Date.now(); iId.desfeitaPor = por; if(!vivos(pId.isencoes).some(function(z){ return !z.total; })) delete pId.valorOriginal;      pId.historico = (pId.historico||[]).concat([{ts:iId.desfeitaEm, por:por, acao:"desfez a isenção de "+reaisDp(iId.valor), motivo:String(a.motivo||"").trim()}]); return ok("Isenção desfeita. O valor voltou a ser cobrado"); }
+    case "estorna_recebimento": { var pEs = pix(a.id); if(!pEs) return recusa("Pedido não encontrado."); if(pEs.status!=="fila") return recusa("Reabra o pedido antes de estornar o recebimento.");
+      var rEs = vivos(pEs.recebimentos).filter(function(z){ return z.id===a.rid; })[0]; if(!rEs) return recusa("Recebimento não encontrado ou já estornado.");
+      rEs.estornadoEm = Date.now(); rEs.estornadoPor = por; rEs.estornoMotivo = String(a.motivo||"").trim();
+      pEs.historico = (pEs.historico||[]).concat([{ts:rEs.estornadoEm, por:por, acao:"estornou o recebimento de "+reaisDp(rEs.valor)+" de "+dmDp(rEs.data), motivo:rEs.estornoMotivo}]); return ok("Recebimento estornado. O valor voltou ao saldo"); }
+    case "reabre": { var p3 = pix(a.id); if(!p3) return recusa("Pix não encontrado."); p3.status = "fila"; delete p3.confirmadoPor; delete p3.confirmadoEm;
+      if(p3.fechadoPorSaldo){ delete p3.fechadoPorSaldo; delete p3.confirmadoRegistroEm; p3.divisoes = []; }   // fechado pelo saldo: as divisões são refeitas dos recebimentos ao concluir de novo
+      return ok("Pix voltou para a fila"); }
     case "regra": { var r = dp.regras.find(function(x){ return x.id===a.id; }); if(!r) return recusa("Regra não encontrada."); Object.assign(r, a.patch); return ok(); }
     case "fixa": { dp.contasRep = dp.contasRep || {}; dp.contasRepExtra = dp.contasRepExtra || {}; if(a.destinoId){ dp.contasRep[a.rep] = a.destinoId; dp.contasRepExtra[a.rep] = Object.assign({}, dp.contasRepExtra[a.rep] || {}, {conta:a.conta || ""}); } else { delete dp.contasRep[a.rep]; delete dp.contasRepExtra[a.rep]; } return ok(a.destinoId ? "Conta fixa de "+a.rep+" salva" : "Conta fixa de "+a.rep+" solta"); }
     case "aplicar_maq": { var rm = dpAplicarMaquininhas(s); dp.contasRep = rm.dp.contasRep; dp.contasRepExtra = rm.dp.contasRepExtra; dp.maqV = 1; return ok(rm.n ? rm.n+" representante(s) com a conta fixa da maquininha ou do link" : "Nenhuma representante nova para aplicar"); }
@@ -230,6 +373,7 @@ function dpReduz(s, a){
         var valN = r2(novas.reduce(function(t, l){ return t+l.valor; }, 0));
         var novoN = {id:idN, origem:"interno", internoId:a.internoId, atendente:a.atendente||"", quem:a.nome||"", vendas:a.vendas||0, aPagar:a.aPagar||valN, pagos:a.pagos||[], valor:valN, partes:novas.map(function(l){ return l.brinde ? {forma:l.forma||"pix", valor:l.valor, brinde:true} : {forma:l.forma, valor:l.valor}; }), linhas:novas.map(function(l){ return l.linha; }), obs:"", recebidoEm:pN ? pN.recebidoEm : Date.now(), status:"fila", divisoes:[], forma:novas[0].forma};
         dp.pix = pN ? dp.pix.map(function(x){ return x.id===idN ? novoN : x; }) : dp.pix.concat([novoN]); return ok(); }
+      if(pI && pI.status==="fila" && (vivos(pI.recebimentos).length || vivos(pI.isencoes).length)) return ok();   // 05/12/2026: pedido em regularização (recebimento ou isenção) não é refeito pelo reenvio do atendimento: não duplica nem desfaz
       if(!(a.abertas||[]).length){ if(pI && pI.status==="fila") dp.pix = dp.pix.filter(function(x){ return x.id!==idI; }); return ok(); }
       var valI = r2(a.abertas.reduce(function(t, l){ return t+l.valor; }, 0));
       // 02/12/2026 (Lucas): na fila, a funcionária pode trocar a forma e reenviar. Forma diferente da que ela tinha pedido = troca dela (avisa o Financeiro de novo);
@@ -276,4 +420,4 @@ function duplicadosNaFila(dp){
 }
 // Pix a partir deste valor é "fora do normal": não usa a conta fixa e sobe para a fila do Direcionar (Marcus, 12/11/2026: R$ 3.000,00; antes R$ 7.000,00).
 var LIMITE_ALTO_PADRAO = 3000;
-export {LIMITE_ALTO_PADRAO, duplicadosNaFila,  REGRAS0, dpDemo, dpReduz, sugerir, dpAplicarMaquininhas };
+export {LIMITE_ALTO_PADRAO, LIMITE_ISENCAO_AUTO, autoIsenta, dpPreviaAuto, saldoPedido, vivos, duplicadosNaFila,  REGRAS0, dpDemo, dpReduz, sugerir, dpAplicarMaquininhas };

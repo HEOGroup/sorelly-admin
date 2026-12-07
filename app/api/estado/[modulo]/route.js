@@ -10,10 +10,13 @@ import { consulta } from "@/server/db";
 import { podeModulo } from "@/server/permissoes";
 import { donoDaChave, ehModuloItens, gravarItens, versaoItens, respostaItens } from "@/server/estado-itens";
 import { diferencaModulo, gravarModulo } from "@/server/estado-modulo";
+import { sobrepor, ativo as ativo3110, overlayDe, registrar as registrarDecisao } from "@/server/decisoes-3110";
 import { protegerSaldos } from "@/server/trava-saldos";
 import { protegerProducao } from "@/server/trava-producao";
 import { protegerStatusComprador } from "@/server/trava-status-comprador";
 import { protegerMontagem } from "@/server/trava-montagem";
+import { protegerAcertosRepetidos } from "@/server/trava-acertos";
+import { protegerCreditoAci } from "@/server/trava-creditos";
 import { respostaComisRep, respostaItensRep } from "@/server/rep-filtro";
 import { gravarItensRep } from "@/server/rep-gravar";
 import { gravarPagRep, respostaPagRep } from "@/server/rep-pag";
@@ -27,12 +30,15 @@ const nega = () => erro("Você não tem acesso a este módulo.", 403);
 // GET ?desde=<versão> devolve só as chaves que mudaram depois (o navegador junta). PUT grava SÓ as chaves do admin (lx_, kx_, ax_);
 // as do app (gravadas pelas rotas de serviço) são ignoradas aqui: um navegador com cópia velha nunca apaga o que o app mandou.
 async function getItens(modulo, desde) {
-  return json(await respostaItens(modulo, desde));
+  const resp = await respostaItens(modulo, desde);
+  if (ativo3110(modulo)) { const ov = overlayDe(modulo); if (Object.keys(ov).length) return json(resp.igual ? { modulo, versao: resp.versao, conteudo: ov, parcial: true } : { ...resp, conteudo: { ...(resp.conteudo || {}), ...ov } }); }   // 3110 (05/12/2026): decisões do admin (ax_) por cima; o banco da simulação desfaz a gravação
+  return json(resp);
 }
 async function putItens(modulo, chaves, eu) {
   const doAdmin = {}, ignoradas = [];
   Object.entries(chaves).forEach(([k, v]) => { if (donoDaChave(k) === "admin") doAdmin[k] = v; else ignoradas.push(k); });
   const versao = Object.keys(doAdmin).length ? await gravarItens(modulo, doAdmin, "admin", eu.id) : await versaoItens(modulo);
+  if (ativo3110(modulo) && Object.keys(doAdmin).length) registrarDecisao(modulo, doAdmin, {}, String(eu.id));   // 3110: guarda a decisão (só ax_)
   return json({ ok: true, versao, ignoradas });
 }
 
@@ -50,10 +56,10 @@ export const GET = rota(async (req, { eu, params, url }) => {
   const versao = v.rows[0] ? v.rows[0].versao : 0;
   if (desde !== undefined && versao > 0 && versao === desde) return json({ modulo, versao, igual: true });
   const dif = desde > 0 ? await diferencaModulo(modulo, desde, versao) : null;   // 30/11/2026: só as chaves que mudaram depois de `desde`
-  if (dif) return json({ modulo, ...dif });
+  if (dif) return json({ modulo, ...dif, conteudo: sobrepor(modulo, dif.conteudo) });   // 3110: decisões locais por cima
   const r = await consulta("select conteudo, versao, atualizado_em from sorelly.estado_modulo where modulo = $1", [modulo]);
   const l = r.rows[0];
-  return json({ modulo, versao: l ? l.versao : 0, conteudo: l ? l.conteudo : {}, atualizadoEm: l ? l.atualizado_em : null });
+  return json({ modulo, versao: l ? l.versao : 0, conteudo: sobrepor(modulo, l ? l.conteudo : {}), atualizadoEm: l ? l.atualizado_em : null });
 });
 
 export const PUT = rota(async (req, { eu, params }) => {
@@ -66,7 +72,9 @@ export const PUT = rota(async (req, { eu, params }) => {
   // CONTA DE REPRESENTANTE (23/11/2026): grava só as chaves do app que são DELA, em rpo e rpf (src/server/rep-gravar.js). Nenhum outro módulo.
   // kn (kits novos, 03/12/2026): a conta dela só LÊ. Agendar e Recusar vão por POST /api/representante/kits-novos; o que a tela mandar aqui é ignorado, sem erro
   // (o espelho s.novas → s.kn da tela pode tentar subir uma cópia; responder 403 faria a tela repetir o envio).
-  if (eu.repCod && modulo === "kn") { const v = await consulta("select versao from sorelly.estado_modulo where modulo = 'kn'"); return json({ ok: true, versao: v.rows[0] ? v.rows[0].versao : 0, ignoradas: Object.keys(b.chaves || b.patches || {}) }); }
+  // comis (04/12/2026): mesma coisa. O km do período e o "Entendi" da gasolina da representante já sobem pelo rpf (km_, gv_; src/server/rep-gravar.js) e o admin junta em comis.
+  // A tela dela também tentava subir a cópia de comis; o 403 deixava a gravação pendente para sempre e a listagem enviada ficava em "aguardando confirmação do sistema".
+  if (eu.repCod && (modulo === "kn" || modulo === "comis")) { const v = await consulta("select versao from sorelly.estado_modulo where modulo = $1", [modulo]); return json({ ok: true, versao: v.rows[0] ? v.rows[0].versao : 0, ignoradas: Object.keys(b.chaves || b.patches || {}) }); }
   if (eu.repCod) { if (modulo === "pag" && b.chaves) return json({ ok: true, ...(await gravarPagRep(b.chaves, eu)) }); if (!ehModuloItens(modulo) || !b.chaves) return nega(); return json({ ok: true, ...(await gravarItensRep(modulo, b.chaves, eu)) }); }
   if (ehModuloItens(modulo)) { if (!b.chaves) throw invalido("chaves"); return putItens(modulo, b.chaves, eu); }
   if (eu.perfil !== "ADMIN" && modulo !== "mel" && modulo !== "kn" && modulo !== "pag" && modulo !== "int" && modulo !== "aci" && modulo !== "agrev" && modulo !== "rhsol" && modulo !== "finativ") {   // mel e kn: qualquer funcionário pode criar o módulo ao enviar o 1º pedido / 1º kit novo
@@ -117,15 +125,26 @@ export const PUT = rota(async (req, { eu, params }) => {
   // Status comprador (30/11/2026): página desatualizada não apaga status que algum material ainda usa (vale para todos, inclusive a Diretoria)
   const ajustarCe = modulo === "ce" ? (guardado, novo) => { const n = protegerStatusComprador(guardado, novo); if (n) console.warn("[trava ce] gravação de " + eu.id + " tirava " + n + " status comprador em uso; devolvido(s)"); return novo; } : undefined;
   // Trava da montagem (04/12/2026, src/server/trava-montagem.js): duas montadoras no mesmo kit, início repetido, conclusão sem início ou duplicada. Vale para todos; só a conclusão sem início é liberada à Diretoria.
-  const saida = {};   // 30/11/2026: chaves em que o servidor trocou arquivo (data URL) por link /api/arquivo/... voltam para a tela em `devolver`
-  // 07/12/2026: quando a trava corrige algo (kit devolvido ou valor autorizado mantido), os kits como ficaram guardados voltam para a tela na mesma resposta (`devolver`): ela não fica com o valor velho.
-  const ajustarLst = modulo === "lst" ? (guardado, novo) => { const t = protegerMontagem(guardado, novo, { diretoria: eu.perfil === "ADMIN" }); if (t.devolvidos || t.valorMantido) { console.warn("[trava lst] gravação de " + eu.id + " corrigida em " + (t.devolvidos + t.valorMantido) + " kit(s): " + t.motivos.join("; ")); (saida.devolver = saida.devolver || {}).kits = novo.kits; } return novo; } : undefined;
+  const ajustarLst = modulo === "lst" ? (guardado, novo) => { const t = protegerMontagem(guardado, novo, { diretoria: eu.perfil === "ADMIN" }); if (t.devolvidos || t.valorMantido) { console.warn("[trava lst] gravação de " + eu.id + " corrigida em " + ((t.devolvidos || 0) + (t.valorMantido || 0)) + " kit(s): " + t.motivos.join("; ")); (saida.devolver = saida.devolver || {}).kits = novo.kits; } return novo; } : undefined;   // 07/12/2026: os kits corrigidos (montagem devolvida ou valor autorizado mantido) voltam para a tela na mesma resposta (`saida` é declarada abaixo e só é usada dentro de gravarModulo)
   const ajustar2 = ajustar || ajustarCe || ajustarLst;
-  const versao = b.patches ? await gravarModulo(modulo, b.patches, "patch", eu.id, ajustar2, saida) : await gravarModulo(modulo, b.chaves, "chaves", eu.id, ajustar2, saida);
+  // Trava dos acertos repetidos (05/12/2026, src/server/trava-acertos.js): o mesmo atendimento interno não ganha um segundo registro de acerto. Não apaga nem muda o que já está guardado.
+  // ATÔMICA (05/12/2026): a conferência roda DENTRO da transação da gravação, com o módulo travado (`antes` de gravarModulo). Duas gravações no mesmo instante passam uma de cada vez.
+  let acertosRepetidos = [];
+  const chegouAci = b.patches || b.chaves, modoAci = b.patches ? "patch" : "chaves";
+  const antesAci = modulo === "aci" ? async (consultaTravada) => {
+    acertosRepetidos = await protegerAcertosRepetidos(chegouAci, modoAci, consultaTravada);
+    // crédito de pagamento a mais (src/server/trava-creditos.js): o mesmo crédito não é usado por dois acertos, nem com duas telas ao mesmo tempo
+    const cred = await protegerCreditoAci(chegouAci, modoAci, consultaTravada);
+    if (cred.length) console.warn("[trava crédito] gravação de " + eu.id + ": " + cred.map((x) => x.chave + " (" + x.motivo + (x.recusado ? ", R$ " + x.recusado.toFixed(2) : "") + ")").join("; "));
+  } : undefined;
+  const saida = {};   // 30/11/2026: chaves em que o servidor trocou arquivo (data URL) por link /api/arquivo/... voltam para a tela em `devolver`
+  const versao = b.patches ? await gravarModulo(modulo, b.patches, "patch", eu.id, ajustar2, saida, antesAci) : await gravarModulo(modulo, b.chaves, "chaves", eu.id, ajustar2, saida, antesAci);
+  if (acertosRepetidos.length) console.warn("[trava aci] gravação de " + eu.id + " repetia o acerto de " + acertosRepetidos.length + " atendimento(s): " + acertosRepetidos.map((x) => (x.internoId || x.chave) + ": " + x.ja).join("; "));
   // AVISOS DAS COMPRAS NO SORELLYCHAT (18/11/2026, src/server/compras-chat.js): DEPOIS de gravar, entrega os avisos novos dos pedidos. Nunca duplica (id fixo) e
   // nunca desfaz a gravação: se o chat falhar, o pedido continua salvo e o aviso fica pendente (o pedido mostra "Tentar de novo").
   if (modulo === "ce" && ((b.patches && b.patches.pedidos) || (b.chaves && b.chaves.pedidos))) {
     try { await entregarAvisos(null); } catch (e) { console.warn("[compras-chat] " + (e && e.message)); }
   }
+  if (acertosRepetidos.length) return json({ ok: true, versao, ...(saida.devolver ? { devolver: saida.devolver } : {}), ignoradas: acertosRepetidos.map((x) => x.chave) });
   return json(saida.devolver ? { ok: true, versao, devolver: saida.devolver } : { ok: true, versao });
 });

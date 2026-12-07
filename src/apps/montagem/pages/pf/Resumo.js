@@ -11,6 +11,9 @@ import { FORMAS, janelaPorChave, pagoJanela } from "@/apps/montagem/domain/pf";
 import { nomeJanela } from "@/apps/montagem/domain/pf-mes";
 import { baixaDividas, prazoDaDivida } from "@/apps/montagem/domain/financeiro-familiar";
 import { obterArquivo } from "@/apps/montagem/lib/arquivos";
+import { lerAnexo as lerAnexoUrl } from "@/apps/montagem/lib/anexo";
+import { createPortal } from "react-dom";
+import { ehArquivo } from "@/apps/montagem/lib/arquivo";
 import { buscarAnexo, enviarAnexo, lerArquivo as lerAnexo } from "@/apps/montagem/lib/anexo";
 import { cicloDe, contaForn, ehPrestador, ehRepresentante, hojeIso, janelasDoForn, lancDaJanela, mesAtual, mesLabel, mqAplicado, mqBruto, mqDescontoNoMes, mqOrigensDoMes, mqPassadasDoMes, mqParcela, pagoPix, statusConta } from "@/apps/montagem/domain/pf";
 import { limiteDe, usoMes } from "@/apps/montagem/domain/pf-limite";
@@ -22,7 +25,7 @@ import { PageHead } from "@/apps/montagem/ui/page";
 import { JanelaPedido, pedidoNovo } from "@/apps/montagem/pages/pf/Negociacoes";
 import { ModalForn } from "@/apps/montagem/pages/pf/Fornecedores";
 import { LimiteAno } from "@/apps/montagem/pages/pf/Limite";
-import { e, useEffect, useRef, useState } from "@/shared/react";
+import { e, Fragment, useEffect, useRef, useState } from "@/shared/react";
 import { AcoesLanc, BotaoMini, COMPACTA } from "./Lancamentos";
 import { JanelaLancarPag } from "./JanelaLancarPag";
 import { BlocoPixConferencia } from "./PixConferenciaBloco";
@@ -49,6 +52,30 @@ function janelasMes(pf, f, mes, hoje){
   });
 }
 var abertoPadrao = function(x, mes){ return mes===mesAtual() && (x.sit==="agora" || x.sit==="atrasado"); };
+
+// COMPROVANTE ao lado da conta (Marcus, 06/12/2026): Ver abre o MESMO arquivo do Direcionar (sem copiar); Extrato = validado pelo extrato do banco; traço = sem evidência
+function compTxt(l){ return l.arqKey || l.arqId || ehArquivo(l.arqData) ? "Ver" : l.validadoExtrato ? "Extrato" : "—"; }
+function BotaoVer(p){
+  // MODAL DO COMPROVANTE (Marcus, 06/12/2026): abre por cima, sem sair da Negociação (nem fechar a dezena aberta); mesmo arquivo do Direcionar, PDF ou imagem
+  var l = p.l, st = useState(null), v = st[0], setV = st[1], B = "inline-flex h-[14px] items-center border-b border-[#38BDF8]/70 px-1 text-[10px] font-medium leading-none text-[#7DD3FC] hover:text-white";   // padrao-ok: link compacto igual ao dos lançamentos
+  var abre = function(ev){ ev.preventDefault(); ev.stopPropagation();
+    var nome = l.arqNome || "Comprovante", fim = function(url){ setV({url:url, nome:nome, pdf:/pdf/i.test(nome) || String(url).toLowerCase().indexOf(".pdf")>=0 || String(url).indexOf("data:application/pdf")===0}); };
+    if(l.arqKey) lerAnexoUrl(l.arqKey).then(function(r){ fim(r.url); }).catch(function(){ setV({erro:true}); }); else fim(l.arqData); };
+  var fecha = function(ev){ if(ev) { ev.preventDefault(); ev.stopPropagation(); } setV(null); };
+  return e(Fragment,null, e("button",{type:"button", title:l.arqNome||"Comprovante", className:B, onClick:abre}, "Ver"),
+    v && createPortal(e("div",{className:"fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4", role:"dialog", "aria-modal":"true", onClick:fecha},
+      e("div",{className:"flex max-h-full w-full max-w-3xl flex-col gap-2 overflow-auto rounded-lg border border-border bg-card p-3", onClick:function(ev){ ev.stopPropagation(); }},
+        e("div",{className:"flex items-center justify-between gap-2 text-[13px] font-semibold"}, e("span",null, "Comprovante de "+(l.revendedora||"")), e("button",{type:"button", onClick:fecha, className:"h-6 rounded-md border border-border bg-white/10 px-2 text-[11px]"}, "Fechar")),
+        v.erro ? e("p",{className:"text-center text-[11px]"}, "Não consegui abrir o comprovante.")
+          : v.pdf ? e("iframe",{src:v.url, title:"Comprovante", className:"h-[75vh] w-full rounded-md border border-border bg-white"})
+          : e("img",{loading:"lazy", decoding:"async", src:v.url, alt:"Comprovante", className:"max-h-[75vh] w-full rounded-md object-contain"}))), document.body));
+}
+function compEl(l){
+  var t = compTxt(l);
+  if(t==="Extrato") return e("span",{title:l.validadoExtrato}, "Extrato");
+  if(t==="—") return "—";
+  return e(BotaoVer,{l:l});
+}
 
 // pagamentos de uma dezena (tabela)
 function Pagamentos(p){
@@ -165,8 +192,8 @@ function TabelaAnalise(p){
   var comBorda = function(el){ return el ? e("div",{className:"m-1 border-2 border-white/60"}, el) : null; };
   var pagamentos = function(d){
     var lanc = lancDaJanela(pf, d.j.chave); if(!lanc.length) return null;
-    return e(TabelaPlanilha, Object.assign({}, TJA, {chave:"id", linhas:lanc.map(function(l){ return {id:l.id, data:l.data, rev:l.revendedora, valor:l.valor, conta:l.conta}; }),
-      cols:[{k:"data", t:"Data", fmt:dbr}, {k:"rev", t:"Revendedora ou origem"}, {k:"valor", t:"Valor", fmt:brl}, {k:"conta", t:"Conta"}]}));
+    return e(TabelaPlanilha, Object.assign({}, TJA, {chave:"id", linhas:lanc.map(function(l){ return {id:l.id, data:l.data, rev:l.revendedora, valor:l.valor, conta:l.conta, comp:compTxt(l), l:l}; }),
+      cols:[{k:"data", t:"Data", fmt:dbr}, {k:"rev", t:"Revendedora ou origem"}, {k:"valor", t:"Valor", fmt:brl}, {k:"conta", t:"Conta"}, {k:"comp", t:"Comprovante", render:function(v, r){ return compEl(r.l); }}]}));
   };
   var dezenas = function(l){
     var ls = l.x.js.map(function(d){ return {id:d.j.chave, rot:d.rot+" · até "+dbr(d.j.limite).slice(0, 5), sit:SIT[d.sit].txt+(d.est>0 ? " (est.)" : ""), pago:d.pago, falta:d.falta, total:d.j.total, pct:pct(d.pago, d.j.total), d:d}; });

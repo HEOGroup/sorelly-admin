@@ -6,8 +6,11 @@
 import { emTransacao, gravarItens, lerPrefixosCli, versaoItens } from "./estado-itens.js";
 import { nomeDaRep } from "./rep-filtro.js";
 import { conferirSemDerrubar } from "./acerto-conferir.js";
+import { ehAjusteDeMulta, mesclarAjusteDeMulta } from "../apps/montagem/domain/multas-livres.js";
 import { pool } from "./db.js";
-import { LAPIDE, STATUS_TIRAR, idDaChave, prefixo, vivo } from "../apps/montagem/domain/app-rep.js";
+import { LAPIDE, STATUS_TIRAR, idDaChave, prefixo, vivo, montarAcertos } from "../apps/montagem/domain/app-rep.js";
+import { acertoDoMesmoKit } from "./trava-acertos.js";
+import { limitarCreditoDoAcerto } from "./trava-creditos.js";
 
 const PREFIXOS = { rpo: ["l", "k", "ke", "en", "pr", "pd"], rpf: ["a", "ar", "km", "gv"] };
 const LER = { rpo: ["l_", "lx_", "k_", "kx_", "ke_", "en_", "pr_", "pd_"], rpf: ["a_", "ax_", "ar_", "km_", "gv_"] };
@@ -117,12 +120,27 @@ export async function gravarItensRep(modulo, chaves, eu) {
       } else if (p === "a") {
         if (existe !== undefined && !minha(existe)) { nega(k); continue; }
         const ax = at["ax_" + id];
-        if (existe && ax && ax.recebimento && ax.recebimento.ok) { nega(k, "Esse atendimento já foi conferido pelo agendamento e não muda mais."); continue; }
-        if (v._apagado) { nega(k); continue; }
-        if (!String(v.rev || "").trim() || !/^\d{4}-\d{2}-\d{2}$/.test(String(v.data || ""))) { nega(k); continue; }
+        let vv = v;
+        if (existe && ax && ax.recebimento && ax.recebimento.ok) {
+          // 04/12/2026 (Marcus, multas livres): o acerto já conferido pela empresa só muda por AJUSTE DE MULTA da própria representante (sem pedir autorização). Pagamentos, conferência, dono e assinatura ficam como o servidor já tinha.
+          if (!ehAjusteDeMulta(existe, v)) { nega(k, "Esse atendimento já foi conferido pelo agendamento e só muda por ajuste de multa."); continue; }
+          vv = mesclarAjusteDeMulta(existe, v);
+        }
+        if (vv._apagado) { nega(k); continue; }
+        if (!String(vv.rev || "").trim() || !/^\d{4}-\d{2}-\d{2}$/.test(String(vv.data || ""))) { nega(k); continue; }
+        if (!existe) {
+          // 05/12/2026 (diretoria, auditoria dos acertos): o mesmo kit não ganha um segundo acerto (dois aparelhos, dois cliques, reenvio com outro código). Roda com o módulo travado.
+          if (acertoDoMesmoKit(at, gravar, k, vv)) { nega(k, "Esse atendimento já foi finalizado. Atualize a tela."); continue; }
+          // crédito de pagamento a mais: só entra o que ainda tem saldo confirmado agora; o que passar fica marcado no registro e aparece como falta
+          const lim = limitarCreditoDoAcerto(Object.assign({}, vv, { id }), montarAcertos(Object.assign({}, at, gravar)));
+          if (lim.recusado > 0) { vv = Object.assign({}, vv, { creditoPagamento: lim.reg.creditoPagamento }); avisos.push("Parte do crédito já tinha sido usada (R$ " + lim.recusado.toFixed(2).replace(".", ",") + "). O valor ficou em aberto no acerto."); }
+        } else if (JSON.stringify(vv.creditoPagamento || null) !== JSON.stringify(existe.creditoPagamento || null)) {
+          vv = Object.assign({}, vv, { creditoPagamento: existe.creditoPagamento });   // crédito de acerto gravado não muda pela tela
+          if (vv.creditoPagamento === undefined) delete vv.creditoPagamento;
+        }
         // 28/11/2026 (Marcus): antes de gravar, o servidor refaz a conta do acerto com as regras oficiais e carimba o resultado (conferenciaServidor). Divergência não recusa o acerto: fica marcada para a auditoria (GET /api/consignado/ingest/conferencia).
-        const confSrv = conferirSemDerrubar(v);
-        gravar[k] = Object.assign({}, v, { repCod: dono(existe), rep: nome, origem: "app", recebimento: existe ? existe.recebimento || null : null, fin: existe ? existe.fin : undefined, recebidoEm: (existe && existe.recebidoEm) || new Date().toISOString() }, confSrv ? { conferenciaServidor: confSrv } : {});
+        const confSrv = conferirSemDerrubar(vv);
+        gravar[k] = Object.assign({}, vv, { repCod: dono(existe), rep: nome, origem: "app", recebimento: existe ? existe.recebimento || null : null, fin: existe ? existe.fin : undefined, recebidoEm: (existe && existe.recebidoEm) || new Date().toISOString() }, confSrv ? { conferenciaServidor: confSrv } : {});
         if (!existe && Array.isArray(v.creditosGarantiaUsados) && v.creditosGarantiaUsados.length) creditos.push({ ids: v.creditosGarantiaUsados.map(String), acertoId: id, kitId: v.kitId || null, valorUsado: v.garantiaUsada });
       } else if (p === "ar") {
         if (!minha(vale("a_" + id))) { nega(k); continue; }

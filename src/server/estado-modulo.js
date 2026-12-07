@@ -8,7 +8,9 @@
 //   3. sorelly.estado_modulo_log: TODA gravação fica registrada (quem, quando, o que mudou), por 45 dias. Dá para refazer qualquer módulo.
 //   4. sorelly.estado_modulo_copia: cópia de todos os módulos uma vez por dia (chamada pela rotina diária), por 30 dias.
 import { consulta, pool } from "./db.js";
+import { ativo as decisoesAtivo, overlayDe, registrar as registrarDecisao } from "./decisoes-3110.js";
 import { aplicar, juntarSemApagar, seqNuncaVolta } from "../apps/montagem/lib/estado-patch.js";
+import { protegerCorrecoes } from "@/apps/montagem/domain/correcao-valor";   // 05/12/2026: valor corrigido e histórico só mudam pela rota do servidor
 import { MODULOS_ARQUIVO_FORA, extrairArquivos, gravarArquivos } from "./arquivos-modulo.js";
 
 let pronta = null;
@@ -66,18 +68,37 @@ function semArquivos(v) {
 //   - chave que chegou igual ao que está guardado não conta: nada mudou = nada gravado, versão igual e nenhuma linha no histórico.
 //   - módulos de ARQUIVO_FORA (src/server/arquivos-modulo.js): data URL de imagem/PDF vira link /api/arquivo/... e o arquivo vai para anexo_modulo.
 //     As chaves trocadas voltam em `saida.devolver` (a rota manda para a tela, que passa a usar o link).
-export async function gravarModulo(modulo, chegou, modo, por, ajustar, saida) {
+// `antes` (05/12/2026, trava atômica dos acertos repetidos): função chamada DENTRO da transação, com a linha do módulo já travada, antes de ler e juntar.
+//   Recebe a consulta da própria transação e pode tirar chaves de `chegou`. Duas gravações juntas passam uma de cada vez: a segunda só confere depois que a primeira gravou.
+export async function gravarModulo(modulo, chegou, modo, por, ajustar, saida, antes) {
   await garantirTabelas();
-  const chaves = Object.keys(chegou);
   const c = await pool().connect();
+  try {
+    const versao = await gravarComCliente(c, modulo, chegou, modo, por, ajustar, saida, antes);
+    // limpeza de vez em quando, por módulo (usa o índice (modulo, em); a limpeza da tabela inteira por data varria 36 GB)
+    if (Math.random() < 0.005) consulta("delete from sorelly.estado_modulo_log where modulo = $1 and em < now() - interval '45 days'", [modulo]).catch(() => {});
+    return versao;
+  } finally {
+    c.release();
+  }
+}
+// a gravação em si, numa conexão já aberta (separada para o teste de concorrência: scripts/testar-trava-acertos-atomica.mjs entrega uma conexão simulada)
+export async function gravarComCliente(c, modulo, chegou, modo, por, ajustar, saida, antes) {
   try {
     await c.query("begin");
     await c.query("insert into sorelly.estado_modulo (modulo, conteudo, versao, atualizado_por) values ($1, '{}'::jsonb, 0, $2) on conflict (modulo) do nothing", [modulo, por]);
+    if (antes) {
+      await c.query("select versao from sorelly.estado_modulo where modulo = $1 for update", [modulo]);   // trava a linha do módulo ANTES de conferir
+      await antes((sql, params) => c.query(sql, params));
+    }
+    const chaves = Object.keys(chegou);
     const at = ajustar
       ? await c.query("select conteudo as parte, versao from sorelly.estado_modulo where modulo = $1 for update", [modulo])
       : await c.query("select (select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) from jsonb_each(conteudo) e where e.key = any($2::text[])) as parte, versao from sorelly.estado_modulo where modulo = $1 for update", [modulo, chaves]);
     const guardado = (at.rows[0] && at.rows[0].parte) || {};
+    if (decisoesAtivo(modulo)) { const ov = overlayDe(modulo); Object.keys(ov).forEach((k) => { if (ajustar || chaves.includes(k)) guardado[k] = ov[k]; }); }   // 3110: a base é o que o Marcus já decidiu
     let novo = juntar(guardado, chegou, modo);
+    if (modulo === "pag") { const n = protegerCorrecoes(guardado, novo, !!(saida && saida.correcaoServidor)); if (n) console.warn("[trava correção] gravação de " + por + " mexia em valor corrigido ou enviado em " + n + " item(ns); devolvido(s)"); }   // 05/12/2026: vale para tela, app da representante e qualquer chamada direta
     if (ajustar) novo = ajustar(guardado, novo);
     const achados = new Map();
     if (MODULOS_ARQUIVO_FORA.includes(modulo)) chaves.forEach((k) => {
@@ -88,19 +109,16 @@ export async function gravarModulo(modulo, chegou, modo, por, ajustar, saida) {
     const mudou = {};
     Object.keys(novo).forEach((k) => { if (novo[k] !== undefined && (!(k in guardado) || !mesmoValor(guardado[k], novo[k]))) mudou[k] = novo[k]; });
     if (!Object.keys(mudou).length) { await c.query("commit"); return at.rows[0] ? at.rows[0].versao : 0; }
+    if (decisoesAtivo(modulo)) registrarDecisao(modulo, mudou, guardado, por);   // 3110: guarda a decisão no registro local (o banco volta atrás)
     const r = await c.query("update sorelly.estado_modulo set conteudo = conteudo || $2::jsonb, versao = versao + 1, atualizado_por = $3, atualizado_em = now() where modulo = $1 returning versao", [modulo, JSON.stringify(mudou), por]);
     const versao = r.rows[0].versao;
     const registro = {}; Object.keys(mudou).forEach((k) => { registro[k] = semArquivos(k in chegou ? chegou[k] : mudou[k]); });
     await c.query("insert into sorelly.estado_modulo_log (modulo, versao, tipo, dados, por) values ($1, $2, $3, $4::jsonb, $5)", [modulo, versao, modo, JSON.stringify(registro), por]);
     await c.query("commit");
-    // limpeza de vez em quando, por módulo (usa o índice (modulo, em); a limpeza da tabela inteira por data varria 36 GB)
-    if (Math.random() < 0.005) consulta("delete from sorelly.estado_modulo_log where modulo = $1 and em < now() - interval '45 days'", [modulo]).catch(() => {});
     return versao;
   } catch (e) {
     await c.query("rollback").catch(() => {});
     throw e;
-  } finally {
-    c.release();
   }
 }
 

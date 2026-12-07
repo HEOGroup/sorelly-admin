@@ -3,7 +3,7 @@
 // ligada ao estado da conferência do kit que já existe (CONF_LIBERAR, CONF_INICIAR, CONF_BIPAR, CONF_QTD, CONF_FINALIZAR, CONF_NOTA, CONF_REINICIAR): nada de fluxo novo, só o desenho.
 // Todas as fases ficam aqui: liberar, escolher (câmera ou contagem), bipar, contar e resultado. Esta tela NÃO grava acerto, pagamento, assinatura nem entrega: só a conferência das peças.
 // Bipando: contadores Todas / Pendentes / Conferidas, câmera de 190 px que abre sozinha, uma coluna por padrão, bip só quando a peça é registrada, rodapé fixo.
-import { bipar, condicionaisConf, descBonita, itensDe, totaisDe, totaisKit, unidadesDe, unir } from "@/apps/montagem/domain/conferencia-pecas";
+import { bipar, condicionaisConf, descBonita, itensDe, rotuloUnidade, totaisDe, totaisKit, unidadesDe, unidadesLinhas, unir } from "@/apps/montagem/domain/conferencia-pecas";
 import { nomeDe } from "@/apps/montagem/domain/equipe";
 import { AvisoBip, avisoUnidades, CameraBipagem, conhecido, indexar, useNomes } from "@/apps/montagem/mobile/bip-comum";
 import { marcarDigitado } from "@/apps/montagem/lib/metricas-bip";
@@ -71,7 +71,7 @@ function ConfEntregaKit(p){
     return pagina(topo(),
       e("div",{key:"res", className:"flex shrink-0 flex-col gap-0.5 border px-3 py-1.5 text-[13px] leading-snug "+(bom ? "border-[#16A34A]/50 bg-[#F0FDF4] text-[#15803D]" : "border-[#DC2626] bg-[#FEF2F2] text-[#991B1B]")},
         e("b",{className:"font-semibold"}, "Conferidas "+(r.lidas||0)+" de "+(r.esperadas||0)+" peças"),
-        r.nFaltas>0 && e("span",null, r.porQuantidade ? "Faltaram "+r.nFaltas+" peça(s) no total." : "Faltaram "+r.nFaltas+" peça(s): "+(r.faltas||[]).map(function(f){ return f.codigo+(f.qtd>1 ? " (×"+f.qtd+")" : ""); }).join(", ")),
+        r.nFaltas>0 && e("span",null, r.porQuantidade ? "Faltaram "+r.nFaltas+" peça(s) no total." : "Faltaram "+r.nFaltas+" peça(s): "+(r.faltas||[]).map(function(f){ return Array(Math.max(1, f.qtd||1)).fill(f.codigo).join(", "); }).join(", ")),
         r.nSobras>0 && e("span",null, r.porQuantidade ? "Sobraram "+r.nSobras+" peça(s) no total." : "Peça(s) de outro kit, só registradas: "+(r.sobras||[]).map(function(x){ return nome(x.codigo).codigo; }).join(", ")),
         !bom && bipadora && e("span",null, "Registrado como erro de "+bipadora+", que bipou o kit.")),
       r.porQuantidade && r.erros>0 && e("div",{key:"nota", className:CAIXA+" shrink-0 gap-1.5 px-3 py-2"},
@@ -80,6 +80,7 @@ function ConfEntregaKit(p){
               e("input",{value:notaTxt, maxLength:200, placeholder:"Peças que faltaram (opcional)", "aria-label":"Peças que faltaram", onChange:function(ev){ setNotaTxt(ev.target.value); }, className:"h-8 w-full rounded-lg border border-[#C9A13B]/70 bg-white px-3 text-[13px] text-[#111827] outline-none"}),
               e("button",{type:"button", disabled:!notaTxt.trim(), onClick:function(){ d({type:"CONF_NOTA", kitId:k.id, nota:notaTxt.trim()}); setNotaTxt(""); }, className:B2+" disabled:opacity-40"}, "Salvar anotação"))),
       p.onContinuar && e("button",{key:"segue", type:"button", onClick:p.onContinuar, className:B1}, "Continuar"),
+      !r.porQuantidade && !k.kitNovoEntregue && e("button",{key:"corrige", type:"button", onClick:function(){ d({type:"CONF_REABRIR", kitId:k.id}); }, className:B2}, "Corrigir conferência"),   // 06/12/2026: reabre e mantém as peças já conferidas
       e("button",{key:"denovo", type:"button", onClick:function(){ setSoContagem(false); setContadas(""); d({type:"CONF_REINICIAR", kitId:k.id}); }, className:B2}, "Conferir de novo"));
   }
   // 3) bipando
@@ -92,7 +93,9 @@ function ConfEntregaKit(p){
   var pares = function(a, n){ var m = n===1 ? 1 : 2, o = []; for(var q = 0; q<a.length; q += m) o.push(a.slice(q, q+m)); return o; };
   var cats = [], ixc = {};
   conds.forEach(function(c){ c.grupos.forEach(function(g){ if(!(g.cod in ixc)){ ixc[g.cod] = cats.length; cats.push({cod:g.cod, nome:g.nome, its:[]}); } g.itens.forEach(function(i){ cats[ixc[g.cod]].its.push({c:c, i:i}); }); }); });
-  var vis = cats.map(function(g){ return {cod:g.cod, nome:g.nome, all:g.its, its:g.its.filter(function(x){ var l = lido(x.c, x.i); return fil==="conferidas" ? l>0 : fil==="pendentes" ? l<x.i.qtd : true; })}; }).filter(function(g){ return g.its.length; });
+  // uma linha por unidade: cada unidade do mesmo código é uma linha própria (03/12/2026)
+  var vis = cats.map(function(g){ var linhas = []; g.its.forEach(function(x){ unidadesLinhas(x.i, lido(x.c, x.i)).forEach(function(u){ linhas.push({c:x.c, i:x.i, u:u.u, n:u.n, ok:u.ok}); }); });
+    return {cod:g.cod, nome:g.nome, all:g.its, its:linhas.filter(function(x){ return fil==="conferidas" ? x.ok : fil==="pendentes" ? !x.ok : true; })}; }).filter(function(g){ return g.its.length; });
   var ult = conf.ultimo;
   return e("div",{className:"flex h-full min-h-0 flex-col gap-1"},
     e("div",{className:"flex shrink-0 flex-col gap-1"},
@@ -114,20 +117,20 @@ function ConfEntregaKit(p){
       vis.map(function(g){ var gf = g.all.reduce(function(t, x){ return t+lido(x.c, x.i); }, 0), gt = g.all.reduce(function(t, x){ return t+x.i.qtd; }, 0), fech = !!fechados[g.cod];
         return e("div",{key:g.cod, className:"flex shrink-0 flex-col border border-[#C9A13B]/50 bg-white"},
           e("button",{type:"button", "aria-expanded":!fech, onClick:function(){ setFechados(function(o){ var n = Object.assign({}, o); if(n[g.cod]) delete n[g.cod]; else n[g.cod] = true; return n; }); }, className:"flex h-8 w-full items-center justify-between bg-[#F3EAD3] px-3 text-[13px] font-semibold text-[#8A6A12]"}, e("span",null,g.nome), e("span",{className:gf===gt ? "text-[#15803D]" : ""}, gf+"/"+gt)),
-          !fech && pares(g.its, colunas).map(function(par, pi){ var aberto = par.filter(function(x){ return descAberta===x.c.numero+"|"+x.i.codigo; })[0];
+          !fech && pares(g.its, colunas).map(function(par, pi){ var aberto = par.filter(function(x){ return descAberta===x.c.numero+"|"+x.i.codigo+"|"+x.u; })[0];
             return e("div",{key:"p"+pi, className:"flex flex-col border-t border-[#E8DCC0]"},
-              e("div",{className:"grid divide-[#E8DCC0] "+(colunas===2 ? "grid-cols-1 min-[360px]:grid-cols-2 min-[360px]:divide-x" : "grid-cols-1")}, par.map(function(x){ var c = x.c, i = x.i, l = lido(c, i), ok = l>=i.qtd, ch = c.numero+"|"+i.codigo, sel = descAberta===ch;
-                return e("div",{key:ch, role:"button", tabIndex:0, "aria-expanded":sel, onClick:function(){ setDescAberta(function(a){ return a===ch ? "" : ch; }); }, className:"flex h-10 min-w-0 cursor-pointer touch-manipulation select-none items-center gap-2 px-3 text-left outline-none "+(sel ? "relative z-10 ring-2 ring-inset ring-[#C9A13B] bg-[#F8F4EA]" : ok ? "bg-[#F0FDF4]" : l>0 ? "bg-[#FEF9C3]" : "bg-white")},
+              e("div",{className:"grid divide-[#E8DCC0] "+(colunas===2 ? "grid-cols-1 min-[360px]:grid-cols-2 min-[360px]:divide-x" : "grid-cols-1")}, par.map(function(x){ var c = x.c, i = x.i, ok = x.ok, chu = c.numero+"|"+i.codigo+"|"+x.u, sel = descAberta===chu;
+                return e("div",{key:chu, role:"button", tabIndex:0, "aria-expanded":sel, onClick:function(){ setDescAberta(function(a){ return a===chu ? "" : chu; }); }, className:"flex h-10 min-w-0 cursor-pointer touch-manipulation select-none items-center gap-2 px-3 text-left outline-none "+(sel ? "relative z-10 ring-2 ring-inset ring-[#C9A13B] bg-[#F8F4EA]" : ok ? "bg-[#F0FDF4]" : "bg-white")},
                   e("span",{className:"grid size-4 shrink-0 place-items-center rounded-full text-[11px] font-bold "+(ok ? "bg-[#16A34A] text-white" : "bg-white ring-1 ring-[#9CA3AF]")}, ok ? "✓" : ""),
-                  e("span",{className:"flex min-w-0 items-center gap-1.5 text-[13px] text-[#111827]"}, i.codigo+(i.qtd>1 ? "  "+l+"/"+i.qtd : "")),
+                  e("span",{className:"flex min-w-0 items-center gap-1.5 text-[13px] text-[#111827]"}, i.codigo+(i.qtd>1 ? "  "+rotuloUnidade(x) : "")),
                   e("span",{className:"ml-auto whitespace-nowrap text-[13px] text-[#111827]"}, BR(i.valor))); })),
               aberto && (function(x){ var i = x.i;
                 return e("div",{className:"flex flex-col gap-1 border-t border-[#C9A13B]/60 bg-[#F8F4EA] px-3 py-2"},
                   e("div",{className:"flex items-center justify-between gap-2 text-[13px] font-semibold text-[#8A6A12]"}, e("span",null, i.codigo), e("span",null, BR(i.valor))),
                   e("span",{className:"text-[13px] leading-snug text-[#374151]"}, descBonita(i.desc) || "Sem descrição"),
-                  lido(x.c, i)>0 && e("button",{type:"button", onClick:function(){ d({type:"CONF_DESFAZER", kitId:k.id, cond:x.c.numero, codigo:i.codigo}); }, className:"mt-1 h-9 w-full rounded-lg border border-[#DCC99A] bg-white text-[12px] font-medium text-[#806421]"}, "Corrigir: tirar uma unidade conferida")); })(aberto)); })); }),
+                  x.ok && e("button",{type:"button", onClick:function(){ d({type:"CONF_DESFAZER", kitId:k.id, cond:x.c.numero, codigo:i.codigo}); }, className:"mt-1 h-9 w-full rounded-lg border border-[#DCC99A] bg-white text-[12px] font-medium text-[#806421]"}, "Corrigir: tirar esta unidade conferida")); })(aberto)); })); }),
       (conf.erros||[]).length>0 && e("div",{className:"flex shrink-0 flex-col gap-1 border border-[#DC2626]/50 bg-[#FEF2F2] px-3 py-1.5"},
-        e("b",{className:"text-[13px] font-semibold text-[#991B1B]"},"Peças de outro kit, só registradas ("+conf.erros.length+")"), e("span",{className:"text-[13px] text-[#991B1B]"}, conf.erros.map(function(x){ return nome(x.codigo).codigo; }).join(", ")))),
+        e("b",{className:"text-[13px] font-semibold text-[#991B1B]"},"Peças de outro kit, só registradas ("+conf.erros.length+")"), e("div",{className:"flex flex-wrap gap-1"}, conf.erros.map(function(x, ix){ return e("button",{key:"fx"+ix, type:"button", "aria-label":"Tirar "+nome(x.codigo).codigo+" desta lista", onClick:function(){ d({type:"CONF_DESFAZER", kitId:k.id, fora:ix}); }, className:"h-8 rounded-lg border border-[#DC2626]/50 bg-white px-2 text-[13px] text-[#991B1B]"}, nome(x.codigo).codigo+" ✕"); })))),   // 06/12/2026: peça bipada por engano pode ser tirada
     e("div",{className:"flex shrink-0 flex-col gap-1 border-t border-[#C9A13B]/60 bg-[#F0F1F3] pt-1"},
       confirma && e("div",{className:"flex flex-col gap-1.5 border border-[#C9A13B] bg-[#FBF7EC] px-3 py-2 text-[13px] text-[#3B2F0B]", role:"alertdialog"},
         e("b",{className:"font-semibold"}, pendentes>0 ? "Ainda faltam "+pendentes+" peça(s). Ao concluir, elas viram erro de quem bipou o kit." : "Tudo conferido. Concluir a conferência?"),

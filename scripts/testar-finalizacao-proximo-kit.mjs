@@ -120,7 +120,11 @@ let sb = reducer(reducer(reducer(sm1, {type:"CONF_LIBERAR", kitId:"KT-A"}), {typ
 t("peça de condicional NÃO selecionada não conta (vira fora do kit)", !("100002|AC1" in sb.confBip["KT-A"].lidos) && (sb.confBip["KT-A"].erros||[]).length===1, JSON.stringify(sb.confBip["KT-A"]));
 sb = reducer(sb, {type:"CONF_BIPAR", kitId:"KT-A", codigo:"AB1"});
 t("peça da condicional selecionada conta", sb.confBip["KT-A"].lidos["100001|AB1"]===1);
-t("depois de começar, a escolha das condicionais trava", JSON.stringify(reducer(sb, {type:"CONF_SELECIONAR", kitId:"KT-A", sel:["100001", "100002"]}).confBip["KT-A"].sel)===JSON.stringify(["100001"]));
+// 06/12/2026 (diretoria, reversibilidade): a escolha NÃO trava mais depois de começar; incluir outra condicional mantém o que já foi bipado.
+const sbMais = reducer(sb, {type:"CONF_SELECIONAR", kitId:"KT-A", sel:["100001", "100002"]}).confBip["KT-A"];
+t("depois de começar, dá para incluir outra condicional e a bipagem feita fica", JSON.stringify(sbMais.sel)===JSON.stringify(["100001", "100002"]) && sbMais.lidos["100001|AB1"]===1, JSON.stringify(sbMais));
+const sbMenos = reducer(reducer(sb, {type:"CONF_SELECIONAR", kitId:"KT-A", sel:["100001", "100002"]}), {type:"CONF_SELECIONAR", kitId:"KT-A", sel:["100002"]}).confBip["KT-A"];
+t("retirar uma condicional apaga só as peças bipadas dela", JSON.stringify(sbMenos.sel)===JSON.stringify(["100002"]) && !("100001|AB1" in (sbMenos.lidos||{})), JSON.stringify(sbMenos));
 sb = reducer(sb, {type:"CONF_FINALIZAR", kitId:"KT-A"});
 t("bipagem confere só as peças das condicionais escolhidas (5, não 9)", sb.confBip["KT-A"].resultado.esperadas===5 && JSON.stringify(sb.confBip["KT-A"].resultado.conds)===JSON.stringify(["100001"]), JSON.stringify(sb.confBip["KT-A"].resultado));
 // contagem manual
@@ -132,7 +136,12 @@ t("método gravado como contagem manual", rc.metodo==="contagem_manual" && sc1.c
 t("NÃO cria bipagem individual (lidos vazio)", Object.keys(sc1.confBip["KT-A"].lidos||{}).length===0 && (sc1.confBip["KT-A"].erros||[]).length===0);
 t("diferença por condicional gravada", JSON.stringify(rc.porCondicional)===JSON.stringify([{cond:"100001", esperado:5, contado:5}, {cond:"100002", esperado:4, contado:3}]), JSON.stringify(rc.porCondicional));
 t("a falta vira erro de bipagem (regra de sempre)", (sc1.errosBipagem||[]).length===1 && sc1.errosBipagem[0].faltas[0].cond==="100002");
-t("contar de novo depois de concluída não muda nada", JSON.stringify(reducer(sc1, {type:"CONF_CONTAGEM", kitId:"KT-A", contagem:{"100001":0, "100002":0}}).confBip["KT-A"].resultado)===JSON.stringify(rc));
+// 06/12/2026 (diretoria, reversibilidade): a contagem registrada pode ser corrigida até a entrega ser assinada. A MESMA contagem de novo (toque duplo) não muda nada.
+t("a mesma contagem de novo não muda nada (toque duplo)", reducer(sc1, {type:"CONF_CONTAGEM", kitId:"KT-A", contagem:{"100001":5, "100002":3}})===sc1);
+const rcCorr = reducer(sc1, {type:"CONF_CONTAGEM", kitId:"KT-A", contagem:{"100001":5, "100002":4}}).confBip["KT-A"].resultado;
+t("contagem corrigida depois de concluída vale (9 de 9, sem falta)", rcCorr.esperadas===9 && rcCorr.lidas===9 && rcCorr.nFaltas===0, JSON.stringify(rcCorr));
+const scEnt = Object.assign({}, sc1, {kits:sc1.kits.map(k => k.id==="KT-A" ? Object.assign({}, k, {kitNovoEntregue:{em:"2026-12-06"}}) : k)});
+t("com a entrega assinada, a contagem não muda mais", reducer(scEnt, {type:"CONF_CONTAGEM", kitId:"KT-A", contagem:{"100001":0, "100002":0}})===scEnt);
 let sc2 = reducer(sc, {type:"CONF_CONTAGEM", kitId:"KT-A", contagem:{"100001":6, "100002":4}});
 t("sobra fica só registrada (sem erro de bipagem)", sc2.confBip["KT-A"].resultado.nSobras===1 && sc2.confBip["KT-A"].resultado.erros===0 && (sc2.errosBipagem||[]).length===0, JSON.stringify(sc2.confBip["KT-A"].resultado));
 t("sem escolher condicional, vale o kit inteiro (conferência antiga)", reducer(comConds(), {type:"CONF_CONTAGEM", kitId:"KT-A", contagem:{"100001":5, "100002":4}}).confBip["KT-A"].resultado.esperadas===9);

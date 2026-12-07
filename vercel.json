@@ -48,6 +48,14 @@
     {
       "path": "/api/kits-novos-devmaster",
       "schedule": "*/10 * * * *"
+    },
+    {
+      "path": "/api/automatico/condicionais",
+      "schedule": "*/2 10-22 * * 1-6"
+    },
+    {
+      "path": "/api/automatico/condicionais?completa=1",
+      "schedule": "0 7 * * *"
     }
   ]
 }

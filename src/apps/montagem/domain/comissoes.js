@@ -133,10 +133,21 @@ function valorLinha(r, i){
   return p.valor||0; }
 function ehLoja(r, p){ return !ehInterno(r) && p.forma==="acerto_loja"; }
 // abatidoDivida: parte do que foi pago neste acerto que quitou dívida de acertos anteriores da mesma revendedora (o pagamento quita primeiro a dívida mais antiga)
-function pagoDe(r){ return Math.max(0, r2((r.pagamentos||[]).reduce(function(t,p,i){ return ehLoja(r, p) ? t : t+valorLinha(r, i); }, 0) - (r.abatidoDivida||0))); }
+// DECISÕES DA DIRETORIA DE 05/12/2026:
+// creditoUsadoDe: crédito de pagamento a mais (de acerto anterior) usado neste acerto. Já é dinheiro dela: conta como pago aqui, mas não é pagamento novo (não está em r.pagamentos).
+// isencaoBrindeDe: diferença de brinde isentada (até R$ 10,00, pelo Financeiro). Vira brinde concedido: não é pagamento, venda nem recebimento, e não pode gerar dívida. Nunca passa da diferença do acerto.
+function creditoUsadoDe(r){ var c = r && r.creditoPagamento; return c && c.usado>0 ? r2(c.usado) : 0; }
+function isencaoBrindeDe(r){ var i = r && r.isencaoBrinde; return i && i.valor>0 && !i.cancelada ? r2(Math.min(i.valor, r.excedenteBrinde||0)) : 0; }
+// Brinde do acerto para o Consolidado e para a auditoria: direito pela tabela, isenção (separada) e direito efetivo = direito + isenção. Diferença a pagar = diferença do acerto − isenção.
+function brindeConcedidoDe(r){
+  var m = (r && r.memoria) || {}, dirN = m.brindeNormal!=null ? m.brindeNormal : (r.brindeNormal||0), dirB = m.brindeSelect!=null ? m.brindeSelect : (r.brindeSelect||0), direito = r2(dirN+dirB);
+  var usado = r2((r.brindesLancados||[]).reduce(function(t, b){ return t+(Number(b.valor)||0); }, 0)), ise = isencaoBrindeDe(r);
+  return {direito:direito, utilizado:usado, isencao:ise, direitoEfetivo:r2(direito+ise), diferenca:r2(r.excedenteBrinde||0), diferencaAPagar:r2(Math.max(0, (r.excedenteBrinde||0)-ise))};
+}
+function pagoDe(r){ return Math.max(0, r2((r.pagamentos||[]).reduce(function(t,p,i){ return ehLoja(r, p) ? t : t+valorLinha(r, i); }, 0) - (r.abatidoDivida||0) + creditoUsadoDe(r))); }
 // 28/11/2026 (Marcus): TUDO que foi cobrado no acerto e não foi pago é dívida: joias, taxa, multas, brinde a mais, tags e materiais (apoio, uso geral, maleta, expositor).
 // As cobranças à parte (tags + materiais) ficam em r.cobrancasAParte, gravadas pela conta única. Acerto antigo não tem esse campo e fica como sempre foi: registro finalizado não é recalculado.
-function devidoDe(r){ return r2((r.valorDevido!=null ? r.valorDevido : r.valorAcerto||0) + (r.excedenteBrinde||0) + (r.multas||0) + (r.contaUnica ? (r.cobrancasAParte||0) : 0)); }   // multas: regras de 27/10/2026 (10% do valor pendente), somam no que ela deve
+function devidoDe(r){ return r2((r.valorDevido!=null ? r.valorDevido : r.valorAcerto||0) + (r.excedenteBrinde||0) - isencaoBrindeDe(r) + (r.multas||0) + (r.contaUnica ? (r.cobrancasAParte||0) : 0)); }   // multas: regras de 27/10/2026 (10% do valor pendente), somam no que ela deve
 // Prazo de 15 dias para quitar o pendente (regras de 27/10/2026): dias desde o acerto, dias de atraso e % de multa de atraso (1% ao dia, teto 10%). Acerto de regras antigas: null.
 function prazoPendente(r, hoje){
   var N = r.regrasNovas; if(!N || !r.data) return null;
@@ -274,4 +285,4 @@ function dataHora(x){ var t = typeof x==="number" ? x : tsIso(x); return t ? new
 function fmtDataBR(iso){ return iso ? iso.split("-").reverse().join("/") : ""; }
 
 export { unico, nfDe, nfPrimeiros, taxaDe, relatorioTaxas, remessaPorData, janelaDe, valorLinha, ehLoja, chaveKmDia, resumoKmDia, quemNome, dataHora, fmtDataBR, COMIS0, STATUS_LISTA, statusDe, comisEfetiva, repsEfetivas, pctDaRep, grupoDaRep, corteDe, remessaDe, datasDoGrupo, datasDoMes, proximasDatas,
-  pagoDe, devidoDe, faltaDe, prazoPendente, dividasAnteriores, totalDividaAnterior, analisar, itensComissao, chaveFech, resumoSituacao, ehInterno, tsDe, r2 };
+  pagoDe, devidoDe, faltaDe, creditoUsadoDe, isencaoBrindeDe, brindeConcedidoDe, prazoPendente, dividasAnteriores, totalDividaAnterior, analisar, itensComissao, chaveFech, resumoSituacao, ehInterno, tsDe, r2 };

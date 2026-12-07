@@ -307,3 +307,10 @@ Termos curtos, nada abreviado, R$ em todo valor, tudo centralizado, sem letra ma
 - [DECIDIDO] (25/11/2026, 2ª rodada) Venda com 70% ou mais em dinheiro: MANTER como está no código. `ex_pouco_pix` (Pix até R$ 300 vai para o Itaú PJ) e `ex_dinheiro_grande` (dinheiro 70% ou mais e total de R$ 3.000 ou mais: pergunta). Vale até março de 2027; depois o Marcus revê.
 - [DECIDIDO] (25/11/2026, 3ª rodada) Saldo das contas: quem lança é o financeiro (Nayale ou Anamaria), em qualquer horário.
 - [FEITO] Alta da média: dezembro 10% (código mudado em `domain/financeiro.js:210`, era 12%). [A CONSTRUIR] Janeiro 15% (era 17%): achar onde janeiro entra na tela Resultado do mês.
+
+## Direcionar: forma de pagamento travada e isenção automática até R$ 10,00 (Marcus, 05/12/2026)
+- [DECIDIDO] A forma de pagamento (Pix, cartão, link) é a que a revendedora ou o Atendimento Interno informou. O Financeiro direciona; não troca a forma. O seletor da coluna Pagamento mostra só a forma original e **Isentar - Vender como Brinde**. Servidor: `parte_forma` recusa qualquer forma diferente da original.
+- [DECIDIDO] Isenção é forma de liquidação sem recebimento: não é Pix, dinheiro nem crédito. Fica na própria linha da tabela (status Isentado, botão Desfazer), com responsável, data, valor e motivo no histórico do pedido.
+- [DECIDIDO] **Isenção automática até R$ 10,00.** Efetiva ao concluir (`confirma`, `realizado`, `concluir_saldo`), sem confirmação individual, no servidor (`autoIsenta` em `domain/direcionar-pix.js`) e já mostrada na tela (`dpPreviaAuto`). Elegível: diferença de brinde, parte de até R$ 10,00 ao lado de outro pagamento do mesmo pedido e saldo residual de pedido com pagamento já recebido. R$ 10,00 isenta; R$ 10,01 segue cobrança normal (isenção manual continua possível).
+- [DECIDIDO] Travas: teto de R$ 10,00 por pedido somando todas as isenções vivas (sem fracionar); pagamento único sem brinde nem residual nunca é isento; não duplica; não toca em valor já recebido. Isenção automática não tem Desfazer.
+- Teste: `node scripts/testar-direcionar-isencao-auto.mjs` (16 conferências, limites R$ 10,00 e R$ 10,01, forma travada, residual).

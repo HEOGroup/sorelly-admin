@@ -69,6 +69,19 @@ export function podeModulo(usuario, modulo) {
   return (usuario?.setores || []).some((s) => lista.includes(s));
 }
 
+// Faturamento e Estoque › Vendas e Notas fiscais (proposta de 06/12/2026, aguardando a aprovação do Marcus): dado comercial e fiscal, por ABA e independente das Condicionais e do Estoque (que seguem abertos a todo funcionário).
+// Abre: Diretoria (perfil ADMIN), setor Financeiro, ou conta com a aba liberada em RH › Acessos (aba "vendcentral" ou "nfcentral", ou o setor inteiro "set_condest"). Conta de representante nunca.
+// A mesma regra vale na tela (App.js, ABAS_FATURAMENTO) e AQUI, nas APIs: esconder a aba não basta.
+export const ABAS_FATURAMENTO = { vendas: "vendcentral", notas: "nfcentral" };
+export const SETORES_FATURAMENTO = ["financeiro"];
+export function podeFaturamento(usuario, tela) {
+  const aba = ABAS_FATURAMENTO[tela];
+  if (!aba || !usuario || usuario.repCod) return false;
+  if (usuario.perfil === "ADMIN") return true;
+  if ((usuario.setores || []).some((x) => SETORES_FATURAMENTO.includes(x))) return true;
+  return Array.isArray(usuario.abas) && (usuario.abas.includes(aba) || usuario.abas.includes("set_condest"));
+}
+
 export const SETORES_VALIDOS = ["rh", "cobranca", "socios", "financeiro", "linkpag", "agendamento", "cadastro", "kitsnovos", "montagem", "producao", "encomendas", "pecas", "marketing", "garantia"];
 
 // Contas SÓ PARA VISUALIZAR (Marcus, 29/10/2026): veem os módulos que o setor deixa, mas não gravam nada, exceto onde a lista diz.

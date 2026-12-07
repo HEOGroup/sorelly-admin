@@ -81,7 +81,7 @@ var MENU_AGENDAMENTO = [   // 01/11/2026 (Marcus): Painel (versão D, calendári
 
 // Menu de Representantes & Kits (23/10/2026): mesmo estilo do Financeiro e do Cadastro, na ORDEM DO FLUXO: Kits (montar, bipar, acompanhar) → Representantes (acerto na rua) → Financeiro (comissões, Pix, inadimplência) → Regras. Nenhuma tela saiu: só mudou de lugar.
 var PERM_PROD = "producao_externa,producao_ver";
-var MENU_PRODUCAO = [M("Produção","producao"), M("Estoque","prodestoque",{perm:PERM_PROD+",producao_envio"}), M("Fechamento","prodfechamento",{perm:PERM_PROD+",producao_confere,producao_libera"})];   // 01/12/2026 (Marcus): TRÊS telas no lugar de seis; o Cadastro virou botão da Diretoria dentro de Produção. Estoque = Produção externa + Envio e devolução + Estoque de todos; Fechamento = Pagamento por produção + Fechamento por pessoa. // as funcionárias da produção só veem a aba Produção (sem a produção externa, sem pagamento e sem cadastro): Marcus, 23/11/2026   // setor próprio desde 16/11/2026: Produção (grade do mês, com o bônus), Produção externa (Dávila) e Cadastro
+var MENU_PRODUCAO = [M("Produção","producao"), M("Estoque","prodestoque",{perm:PERM_PROD+",producao_envio"}), M("Fechamento","prodfechamento",{perm:PERM_PROD+",producao_confere,producao_libera"}), M("Regras","prodregras",{perm:PERM_PROD})];   // 01/12/2026 (Marcus): TRÊS telas no lugar de seis; o Cadastro virou botão da Diretoria dentro de Produção. Estoque = Produção externa + Envio e devolução + Estoque de todos; Fechamento = Pagamento por produção + Fechamento por pessoa. // as funcionárias da produção só veem a aba Produção (sem a produção externa, sem pagamento e sem cadastro): Marcus, 23/11/2026   // setor próprio desde 16/11/2026: Produção (grade do mês, com o bônus), Produção externa (Dávila) e Cadastro
 var MENU_REPRESENTANTES = [
   // 27/11/2026 (Marcus): nenhuma aba dentro de outra; ordem do fluxo: Consolidado, Listagens, Equipe e, por último, Preferências do kit. 01/12/2026: Condicionais saiu do menu e entrou em Listagens (a chave "condicionais" continua só como PERMISSÃO no RH → Acessos)
   M("Consolidado","consrep"),
@@ -113,6 +113,8 @@ var MENU_RH = [
 var MENU_REVENDEDORAS = [M("Cadastro","revbase"), M("Kits e vendas","revkits"), M("Condicional","revcond")];
 var MENU_METAS = [M("Revendedoras","metrev"), M("Acompanhamento","metacomp"), M("Histórico","methist"), M("Notificações","metnotif"), M("Regras","metregras")];   // Metas das revendedoras (retomadas em 02/11/2026); as outras telas (Campanha, Simulador, Acompanhamento, Brindes, Histórico, Regras) vêm depois
 var MENU_PONTUAL = [M("Clientes","pontclientes"), M("Tabelas de preço","pontprecos"), M("Inadimplência","pontinad"), M("Pós-venda","pontposvenda"), M("Regras","pontregras")];   // Pontual, empresa de banho do Valdir (06/11/2026): demonstração com 250 clientes inventados
+// Condicionais e estoque (04/12/2026, Marcus: "setor novo onde tem o controle geral das condicionais, tanto dos atendimentos internos quanto das representantes"; estoque de todos os almoxarifados "em paralelo"). Lê a base própria, não a DevMaster.
+var MENU_CONDEST = [M("Condicionais","condcentral"), M("Estoque","estqcentral"), M("Vendas","vendcentral"), M("Notas fiscais","nfcentral")];
 var MENU_ATENDIMENTO = [M("Revendedoras","intrevs"), M("Listagens","intlist"), M("Bipagem de envio","intbipenv"), M("Atendimento Sorelly","intcalc"), M("Consolidado Sorelly","intcons")];
 // Materiais e estoque (17/11/2026, Marcus: "igual ao Financeiro"): as abas de dentro da tela viraram itens do menu, na ordem do fluxo: painel → visão geral → estoque (saldo, entradas e saídas, retiradas) → tabela de preços → cadastros → configurações.
 // Quadro de compras e Planilha de compras saíram do menu (o Painel faz os dois) e continuam só como endereço.
@@ -227,13 +229,15 @@ var SETORES = [
   ]},
   // Produção de peças: setor próprio (16/11/2026, pedido do Marcus). Saiu de Representantes & Kits › Montagem; a tela e os dados são os mesmos (`pages/Producao.js`, `domain/producao.js`).
   {id:"producao", nome:"Produção", ic:"montadora", cor:"#EC4899", menu:MENU_PRODUCAO, semAbas:true, areas:[
-    {nome:"Produção", telas:[T("producao","Produção"), T("prodestoque","Estoque"), T("prodfechamento","Fechamento")]}]},
+    {nome:"Produção", telas:[T("producao","Produção"), T("prodestoque","Estoque"), T("prodfechamento","Fechamento"), T("prodregras","Regras")]}]},
   // Link de pagamento: setor próprio (quem opera é a Helen); o Financeiro só tem o relatório (decisão de 16/10/2026)
   // 12/11/2026 (Marcus): o relatório de links de pagamento mora AQUI, no setor Link de pagamento (saiu do Financeiro).
   {id:"linkpag", nome:"Link de pagamento", ic:"banco", cor:"#0EA5E9", menu:MENU_LINKPAG, areas:[
     {nome:"Link de pagamento", telas:[T("linkpag","Solicitações"), T("linkdesc","Descontados no acerto"), T("linkrel","Relatório de links de pagamento"), T("linkanal","Análises"), T("linktaxas","Taxas e recebimentos"), T("linkmeios","Meios e acessos"), T("linkreps","Representantes")]}]},
   {id:"atendimento", nome:"Atendimento interno", ic:"calendario", cor:"#E8B84B", menu:MENU_ATENDIMENTO, semAbas:true, areas:[
     {nome:"Revendedoras na empresa", telas:[T("intrevs","Revendedoras"), T("intlist","Listagens"), T("intbipenv","Bipagem de envio"), T("intcalc","Atendimento Sorelly"), T("intcons","Consolidado Sorelly")]}]},
+  {id:"condest", nome:"Faturamento e Estoque", ic:"lista", cor:"#14B8A6", menu:MENU_CONDEST, semAbas:true, areas:[
+    {nome:"Faturamento e Estoque", telas:[T("condcentral","Condicionais"), T("estqcentral","Estoque"), T("vendcentral","Vendas"), T("nfcentral","Notas fiscais")]}]},   // de todos os setores (Marcus, 04/12/2026); conta de representante não abre
   {id:"estoque", nome:"Materiais & Estoque", ic:"cubos", cor:"#6366F1", menu:MENU_ESTOQUE, areas:[
     {nome:"Compras", telas:[T("compras","Painel"), T("cevisao","Visão geral"), T("cequadro","Quadro de compras"), T("ceplanilha","Planilha de compras")]},   // Quadro e Planilha ficam só no endereço (fora do menu): os links antigos continuam abrindo o Funil
     {nome:"Estoque", telas:[T("ceestoque","Estoque de material"), T("cemov","Movimentos"), T("cesol","Pedidos de material"), T("ceprecos","Tabela de preços")]},

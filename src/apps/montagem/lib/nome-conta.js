@@ -28,6 +28,8 @@ function bancoDeConta(texto){
 /** Palavra TODA EM MAIÚSCULA vira Nome Próprio; siglas e números ficam; de/da/do/e ficam minúsculas. */
 var MIN = {de:1, da:1, do:1, dos:1, das:1, e:1};
 var SIGLAS = /^(CNPJ|CPF|PF|PJ|ITM|ME|MEI|LTDA|EPP|HO|H&O|PIX|DM|SC|TI|RH|SA|NF|II|III|IV)$/;
+/** Nome da representante em TODA a tela e na gravação (Marcus, 05/12/2026): Nome Próprio (JESSICA TOBIAS → Jessica Tobias); "Interno" (com ou sem nome de funcionária) → Sorelly. A funcionária continua em `atendente`/`por`. */
+function nomeRepPadrao(txt){ var t = String(txt==null ? "" : txt).trim(); if(/^interno/i.test(t)) return "Sorelly"; return nomePropio(t); }
 function nomePropio(txt){ return String(txt==null ? "" : txt).split(" ").map(function(w){ if(!w || /\d|[$]/.test(w) || !/^[A-Za-zÀ-ÿ]/.test(w) || SIGLAS.test(w) || w!==w.toUpperCase() || w===w.toLowerCase()) return w; var l = w.toLowerCase(); return MIN[l] ? l : l.charAt(0).toUpperCase()+l.slice(1); }).join(" "); }
 
 /** Número do CNPJ a partir do cnpjId ("34", "46", "HO", "ITM") ou do nome do destino ("CNPJ 34 · Sorelly Atacadista"). */
@@ -97,4 +99,25 @@ function rotuloContaCnpj(nome, cnpjId){
   return resto ? resto+(num ? " · "+num : "") : t;
 }
 
-export { contaRecebePix, rotuloContaCnpj, NOME_CURTO_CNPJ, bancoDeConta, nomeCurto, nomePropio, nomePessoa, rotuloMeio, numeroCnpj, rotuloCnpj, rotuloDestino, rotuloPrestadorFamilia, junta };
+/** FORMA DE PAGAMENTO (Marcus, 05/12/2026): a coluna Pagamento mostra SÓ a forma: Pix, Link, Crédito, Débito ou Dinheiro. Banco e conta ficam na coluna Conta. Link gerado pelo setor e link gerado pela representante são ambos "Link" (a origem fica guardada à parte). */
+var FORMA_PAGAMENTO = {pix:"Pix", pix_representante:"Pix", link:"Link", link_pagamento:"Link", credito:"Crédito", debito:"Débito", dinheiro:"Dinheiro", maquininha:"Cartão"};
+function formaPagamento(f){ var k = String(f==null ? "" : f).toLowerCase(); return FORMA_PAGAMENTO[k] || (f ? String(f) : "Pix"); }
+
+/** CONTA PADRÃO: "CNPJ 59 · Serenity · Sicredi" (CNPJ · Empresa · Banco ou adquirente), sem repetir nada e sem a forma ("Link", "Link 59", "Link de pagamento").
+ *  Escritas antigas também entram: "LINK - SICREDI - SERENITY - 59", "CNPJ 59 · Serenity · Link · Link 59", "CNPJ 34 · Sorelly Atacadista · Sicredi Sorelly 34". O banco vem do texto; se não houver, de `banco` (instituição cadastrada do meio). Nunca presume o banco.
+ *  Conta que não é de CNPJ (família, funcionária, representante) só perde as palavras de forma. */
+function rotuloContaPadrao(txt, banco){
+  var segs = String(txt==null ? "" : txt).split(/\s+[·–—-]\s+/).map(function(x){ return x.trim(); }).filter(Boolean), cn = "", resto = [];
+  segs.forEach(function(sg){
+    if(/^(pix|link|link de pagamento|cr[eé]dito|d[eé]bito|maquininha|cart[aã]o)$/i.test(sg) || /^link\s+\d{2,3}$/i.test(sg)) return;
+    var m = /^link\s+(.+)$/i.exec(sg); if(m) sg = m[1];
+    var c = /^CNPJ\s+([0-9]{2,3}|H&O|HO|ITM)$/i.exec(sg); if(c){ cn = c[1]; return; }
+    if(/^[0-9]{2,3}$/.test(sg)){ cn = cn || sg; return; }
+    resto.push(sg); });
+  var bancos = resto.filter(function(sg){ return bancoDeConta(sg); }), outros = resto.filter(function(sg){ return !bancoDeConta(sg); });
+  if(!cn) return junta(outros.concat(bancos)) || "";
+  var bk = bancos.length ? bancoDeConta(bancos[0]) : (banco ? (bancoDeConta(banco) || nomePropio(banco)) : "");
+  return junta([rotuloCnpj(cn.toUpperCase().replace(/^HO$/, "H&O"), outros[0] || ""), bk]);
+}
+
+export { formaPagamento, rotuloContaPadrao, contaRecebePix, rotuloContaCnpj, NOME_CURTO_CNPJ, bancoDeConta, nomeCurto, nomePropio, nomeRepPadrao, nomePessoa, rotuloMeio, numeroCnpj, rotuloCnpj, rotuloDestino, rotuloPrestadorFamilia, junta };

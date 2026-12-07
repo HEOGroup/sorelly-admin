@@ -1,6 +1,6 @@
 // Sorelly Admin · montagem — components/seletor-conta-abas.js
-// Seletor da conta do Pix no Direcionar (Marcus, 01/12/2026): abre para baixo com três abas: Sugestões | Pagamentos | Contas.
-// Sugestões = destinos indicados pela Central. Pagamentos = mesma lista do painel "Pagamentos para fornecedores" (Fornecedor, Falta, Limite).
+// Seletor da conta do Pix no Direcionar (Marcus, 01/12/2026): abre para baixo com duas abas: Pagamentos | Contas. A aba Sugestões saiu em 05/12/2026 (Marcus).
+// Pagamentos = mesma lista do painel "Pagamentos para fornecedores" (Fornecedor, Falta, Limite).
 // Contas = uma linha recolhida por CNPJ; clicar no CNPJ só expande, clicar na conta escolhe. Família: Família > titular > destino.
 // onEscolher(destinoId, conta, no): `no` leva janela, motivo e obrigacaoId (id do fechamento, para separar dois fechamentos do mesmo fornecedor).
 import { createPortal } from "react-dom";
@@ -8,7 +8,7 @@ import { CAMPO } from "@/apps/montagem/components/padrao-fin";
 import { nomePropio as bonito } from "@/apps/montagem/lib/nome-conta";
 import { e, Fragment, useEffect, useState } from "@/shared/react";
 
-var ABAS = ["Sugestões", "Pagamentos", "Contas"];
+var ABAS = ["Contas bancárias", "Pagamentos"];   // 05/12/2026 (Marcus): Contas bancárias à esquerda (abre aqui, tudo recolhido) e Pagamentos à direita
 var norm = function(t){ return String(t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); };
 var LIN = "flex min-h-[22px] w-full items-center gap-2 border-b border-white/15 px-2 text-[11px] leading-tight hover:bg-[#B8862B]/30";
 
@@ -24,22 +24,6 @@ function SeletorContaAbas(p){
   var q = aberto ? norm(aberto.q) : "";
   var largura = aberto ? Math.min(window.innerWidth-8, Math.max(aberto.r.w, 600)) : 0;
 
-  var corpoSug = function(){
-    var l = (p.sugestoes || []).filter(function(x){ return !q || norm(x.nome+" "+x.motivo).indexOf(q)>=0; });
-    // Contas negativas (Marcus, 02/12/2026): sempre abaixo das sugestões, da mais negativa para a menos negativa; a conta que já é sugestão não repete
-    var jaSug = {}; (p.sugestoes || []).forEach(function(x){ jaSug[x.destinoId+"|"+(x.conta || "")] = 1; });
-    var neg = (p.negativas || []).filter(function(x){ return !jaSug[x.destinoId+"|"+(x.conta || "")] && (!q || norm(x.nome).indexOf(q)>=0); });
-    if(!l.length && !neg.length) return e("p",{className:"px-2 py-2 text-center text-[11px]"}, "Sem sugestão para este Pix. Veja Pagamentos ou Contas.");
-    var VERM = {color:"var(--negativo)"};
-    // Sugestão compacta (Marcus, 01/12/2026): UMA linha por sugestão: conta completa à esquerda, motivo curto em fonte menor e à direita o saldo devedor da conta (sem saldo negativo, o valor do Pix)
-    return l.map(function(x, i){ return e("button",{key:"s"+i, type:"button", title:(x.nome+(x.motivo ? " · "+x.motivo : "")), onClick:function(){ escolhe(x.destinoId, x.conta, x); }, className:LIN+" min-h-[24px]"},
-      e("span",{className:"shrink-0 whitespace-nowrap text-left text-[11px] font-semibold"}, x.nome),
-      e("span",{className:"min-w-0 flex-1 break-words text-left text-[11px] text-white/80"}, x.motivoCurto || x.motivo ? "·  "+(x.motivoCurto || x.motivo) : ""),
-      x.saldo!=null && x.saldo<0 ? e("span",{className:"shrink-0 whitespace-nowrap text-right text-[11px] tabular-nums", style:VERM}, p.fmtNeg(x.saldo)) : e("span",{className:"shrink-0 whitespace-nowrap text-right text-[11px] tabular-nums"}, x.valor!=null ? p.fmt(x.valor) : "")); })
-      .concat(neg.map(function(x, i){ return e("button",{key:"n"+i, type:"button", title:x.nome+" · conta negativa", onClick:function(){ escolhe(x.destinoId, x.conta, {motivo:"Conta negativa · saldo "+p.fmtNeg(x.saldo)}); }, className:LIN+" min-h-[22px]"},
-        e("span",{className:"min-w-0 flex-1 break-words text-left text-[11px]"}, x.nome),
-        e("span",{className:"shrink-0 whitespace-nowrap text-right text-[11px] tabular-nums", style:VERM}, p.fmtNeg(x.saldo))); }));
-  };
   var corpoPag = function(){
     // Marcus, 02/12/2026: só o valor restante e só quem tem valor pendente (quitado não aparece); bloco compacto
     var l = (p.pagamentos || []).filter(function(x){ return x.falta>0.005 && (!q || norm(x.nome).indexOf(q)>=0); });
@@ -58,6 +42,7 @@ function SeletorContaAbas(p){
   var rotFolha = function(no, trilha){
     var fam = /fam[ií]lia/i.test(trilha[0] || ""), nome = bonito(no.cols ? no.cols[0] : no.nome), titular = fam ? trilha[1] : "";
     if(titular && norm(nome).slice(-norm(titular).length-1)===" "+norm(titular)) nome = nome.slice(0, nome.length-String(titular).length-1);   // "Greicy Anamaria" sob o titular Anamaria vira "Greicy"
+    if(!fam && trilha[0]) return bonito(trilha[0]).split(/ [·-] /)[0]+" - "+nome;   // 05/12/2026 (Marcus): conta com o CNPJ na frente, ex.: CNPJ 34 - Itaú
     return titular ? nome+" · "+bonito(titular) : nome; };
   var filtra = function(no, trilha){
     if(!q) return no;
@@ -79,9 +64,9 @@ function SeletorContaAbas(p){
     if(!n.length) return e("p",{className:"px-2 py-2 text-center text-[11px]"}, p.carregando ? "Carregando contas…" : "Nenhuma conta encontrada.");
     return n.map(function(no){ return arvore(no, 0, "c", []); });
   };
-  var corpo = !aberto ? null : aberto.aba===0 ? corpoSug() : aberto.aba===1 ? corpoPag() : corpoContas();
+  var corpo = !aberto ? null : aberto.aba===0 ? corpoContas() : corpoPag();
   var painel = aberto && e("div",{className:"fixed z-[95] overflow-hidden rounded-md border border-[#6f8fbf] bg-[#15213a] text-white shadow-lg", style:{left:Math.max(4, Math.min(aberto.r.l, window.innerWidth-largura-4)), top:aberto.r.b+1, width:largura}, onClick:function(ev){ ev.stopPropagation(); }},
-    e("div",{className:"grid grid-cols-3 border-b border-white/15 bg-[#1F3358] text-[11px] font-semibold"}, ABAS.map(function(t, i){ return e("button",{key:t, type:"button", onClick:function(){ setAberto(Object.assign({}, aberto, {aba:i, q:""})); }, className:"h-5 border-r border-white/15 last:border-r-0 "+(aberto.aba===i ? "bg-[#2d4a7c] shadow-[inset_0_-2px_0_#B8862B]" : "hover:bg-white/10")}, t); })),
+    e("div",{className:"grid grid-cols-2 border-b border-white/15 bg-[#1F3358] text-[11px] font-semibold"}, ABAS.map(function(t, i){ return e("button",{key:t, type:"button", onClick:function(){ setAberto(Object.assign({}, aberto, {aba:i, q:""})); }, className:"h-5 border-r border-white/15 last:border-r-0 "+(aberto.aba===i ? "bg-[#2d4a7c] shadow-[inset_0_-2px_0_#B8862B]" : "hover:bg-white/10")}, t); })),
     e("div",{className:"relative border-b border-white/15 px-0.5 py-px"}, e("input",{type:"text", autoFocus:true, value:aberto.q, placeholder:"Buscar em "+ABAS[aberto.aba], "aria-label":"Buscar em "+ABAS[aberto.aba], onChange:function(ev){ setAberto(Object.assign({}, aberto, {q:ev.target.value})); }, className:"h-5 w-full rounded border border-[#5b7db5] bg-[#2a4272] px-6 text-center text-[11px] text-white outline-none placeholder:text-[#9fc3ee]"}), aberto.q ? e("button",{type:"button", "aria-label":"Limpar a busca", onClick:function(){ setAberto(Object.assign({}, aberto, {q:""})); }, className:"absolute right-1.5 top-1/2 grid h-4 w-4 -translate-y-1/2 place-items-center text-[13px] leading-none hover:bg-white/10"}, "×") : null),
     e("div",{className:"max-h-72 overflow-y-auto overflow-x-hidden"}, corpo));
   return e(Fragment,null,

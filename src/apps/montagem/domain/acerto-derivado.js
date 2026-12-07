@@ -7,7 +7,19 @@ import { calcularAcerto, conferirBrindes, pecasProximoMes, totalPago, versaoEfet
 import { BK } from "@/apps/montagem/lib/format";
 
 var FORM_ACERTO_VAZIO = {vendaBruta:null, devolvida:0, garantia:0, pecasVendidas:null, pecasBrinde:null, pecasTrocas:null, trocas:[], tagsDanificadas:0,
-  motivoProxRemarcacao:"", condicionaisSelecionadas:[], pagamentos:[], acordoParcelas:[], acordoSalvo:false, recusouNegociar:false, brindes:[], atrasoDias:0, diasQuitacao:0, kitApoio:{qtd:0}, vendasAnteriores:[], motivoVendaBaixa:"", motivoVendaBaixaTexto:"", novaChance:false, pecasProxCodigos:[], kitNovoOk:false, expositoresMarcados:[], fechado:false};
+  motivoProxRemarcacao:"", condicionaisSelecionadas:[], pagamentos:[], acordoParcelas:[], acordoSalvo:false, recusouNegociar:false, brindes:[], atrasoDias:0, diasQuitacao:0, kitApoio:{qtd:0}, vendasAnteriores:[], motivoVendaBaixa:"", motivoVendaBaixaTexto:"", novaChance:false, pecasProxCodigos:[], kitNovoOk:false, expositoresMarcados:[], fechado:false,
+  multaEdit:null,   // 04/12/2026: multaEdit = {valor, anterior, por, em, justificativa} troca a multa sobre o valor pendente (null = cálculo automático); vem do kit (kit.multaEdit) e o histórico fica em kit.preAcerto.edicoes
+  // DECISÕES DA DIRETORIA DE 05/12/2026:
+  // garantiaNaoUsar = a representante NÃO confirmou o uso do crédito de garantia neste acerto: o crédito fica guardado (não desconta da venda e não é consumido).
+  // creditoPagamento = {itens:[{origemId, valor}]}: crédito de pagamento a mais de acertos anteriores (domain/credito-acerto.js) que ela confirmou usar. Reduz só o valor a pagar.
+  garantiaNaoUsar:false, creditoPagamento:null};
+
+// UM SIGNIFICADO SÓ para os dois campos do crédito de garantia (unificação pedida pela diretoria):
+// garantiaNaoUsar===true (motor, 05/12/2026) OU garantiaConf===false (tela da representante, 06/12/2026) = ela NÃO confirmou o uso: não desconta e não é consumido.
+// Registro antigo não tem nenhum dos dois campos: vale a garantia que está gravada nele, como sempre.
+function garantiaNaoUsada(form){ return !!form && (form.garantiaNaoUsar===true || form.garantiaConf===false); }
+// Crédito que estava disponível no atendimento. A tela zera form.garantia enquanto não há confirmação e guarda o valor oferecido em garantiaOferecida.
+function garantiaOferta(form){ return Math.max(0, (form && form.garantia)||0, (form && form.garantiaOferecida)||0); }
 
 // versaoBase: versão de regras carimbada no kit/atendimento · modalidade: "padrao" | "prata" · vez: remarcações com multa
 // form: no formato de FORM_ACERTO_VAZIO · condicionais: [{numero, pecas}] em aberto da revendedora
@@ -40,6 +52,10 @@ function derivarAcerto(p){
   var dividaManual = form.dividaManual && form.dividaManual.valor>0 ? Math.round(form.dividaManual.valor*100)/100 : 0, dividaManualAtiva = dividaAnt<0.009 && dividaManual>0;
   if(dividaManualAtiva) dividaAnt = dividaManual;
   var abateDivida = destinoExplicito ? Math.min(dividaAnt, Math.round(pagsEf.reduce(function(t, x){ return t+Math.min(Number(x.divida)||0, Number(x.valor)||0); }, 0)*100)/100) : Math.min(totalPagoAtual, dividaAnt), pagoAcerto = Math.round((totalPagoAtual-abateDivida)*100)/100;
+  // CRÉDITO DE PAGAMENTO A MAIS (diretoria, 05/12/2026): dinheiro que ela já pagou a mais num acerto anterior e confirmou usar agora. É crédito FINANCEIRO: não mexe na venda, na faixa, na comissão nem na tabela do brinde.
+  // Conta como valor já pago deste acerto (quem tem crédito não fica "pendente" nem leva multa por causa dele), mas NÃO é pagamento novo: não entra em form.pagamentos, em recebimento nem em comissão por valor recebido.
+  var credItens = ((form.creditoPagamento||{}).itens||[]).filter(function(x){ return x && x.origemId && Number(x.valor)>0.004; }).map(function(x){ return {origemId:String(x.origemId), valor:Math.round(Number(x.valor)*100)/100}; });
+  var creditoInformado = Math.round(credItens.reduce(function(t, x){ return t+x.valor; }, 0)*100)/100, pagoComCredito = Math.round((pagoAcerto+creditoInformado)*100)/100;
   var acordoSoma = form.acordoParcelas.filter(function(x){return x.data && x.valor>0;}).reduce(function(t,x){return t+x.valor;},0);
   // Trocas (app da representante): peça deste kit = a nova entra na venda pelo valor cheio; peça de outro mês (já paga) = só a diferença (nova − antiga, pode ser negativa)
   var trocas = form.trocas || [], r2c = function(n){ return Math.round(n*100)/100; };
@@ -53,11 +69,12 @@ function derivarAcerto(p){
   // Cobranças sem comissão (materiais, tags e kit de apoio): nunca entram na venda, na faixa, no brinde nem na média. Nas condições de 28/11/2026 entram na BASE da pendência (calcularAcerto, baseCompleta).
   var cobrancas = r2c(tagsValor+(kitApoio.valor||0)+(form.materiaisValor||0));
   // Crédito de garantia: reduz a venda antes da faixa. O que passar da venda NÃO é consumido neste acerto: fica como sobra, para uso futuro (garantiaSobra vai para o registro).
-  var garantiaTotal = Math.max(0, form.garantia||0), garantiaUsada = vendaEfetiva==null ? 0 : r2c(Math.min(garantiaTotal, vendaEfetiva)), garantiaSobra = r2c(garantiaTotal-garantiaUsada);
+  // 05/12/2026 (diretoria): o crédito vem sozinho do setor Garantia e a representante confirma ou não o uso. Sem confirmação (form.garantiaNaoUsar) ele não desconta e não é consumido: fica disponível para o próximo acerto.
+  var garantiaFora = garantiaNaoUsada(form), garantiaTotal = garantiaFora ? 0 : Math.max(0, form.garantia||0), garantiaUsada = vendaEfetiva==null ? 0 : r2c(Math.min(garantiaTotal, vendaEfetiva)), garantiaSobra = r2c(garantiaTotal-garantiaUsada);
   var entrada = function(pago){ return {vendaBruta:vendaEfetiva, devolvida:0, garantia:garantiaUsada, vez:p.vez||0, valorPago:pago, atrasoDias:(ehPrata || novas) ? (form.atrasoDias||0) : 0, diasQuitacao:form.diasQuitacao||0, semTaxa:!!p.semTaxa, cobrancas:cobrancas}; };
-  var previaBase = versao && form.vendaBruta!=null ? calcularAcerto(entrada(pagoAcerto), versao) : null;
+  var previaBase = versao && form.vendaBruta!=null ? calcularAcerto(entrada(pagoComCredito), versao) : null;
   var baseAcerto = previaBase ? previaBase.baseAcerto : 0;   // regras de 27/10: joias e taxa · condições de 28/11: joias, taxa, materiais e tags
-  var faltaAtual = previaBase ? Math.max(0, r2c(baseAcerto-pagoAcerto)) : 0;
+  var faltaAtual = previaBase ? Math.max(0, r2c(baseAcerto-pagoComCredito)) : 0;
   var quitado = !!previaBase && faltaAtual<=0.009;
   var acordoExistente = form.acordoSalvo && form.acordoParcelas.some(function(x){return x.data && x.valor>0;});
   // Kit 100% Prata: brinde só com pagamento integral confirmado, então acordo/parcelas não liberam brinde.
@@ -66,7 +83,9 @@ function derivarAcerto(p){
   var acordoValido = acordoFechado && !(versao && versao.gerais.acordoLiberaBrinde===false);
   // regra de 11/11/2026 (Marcus: "só a tabela vale"): o acordo NÃO libera o brinde nem tira a multa. O brinde segue a tabela do valor em aberto (até 5% = 80%, até 10% = 50%, acima = sem brinde) e a multa de 10% do pendente vale. Antes, o acordo contava como acerto pago.
   var previaPaga = previaBase && acordoValido && !regraNova ? calcularAcerto(entrada(baseAcerto), versao) : previaBase;
-  var previaAcerto = previaPaga && form.recusouNegociar ? Object.assign({}, previaPaga, {brindeNormal:0, brindeSelect:0, fatorPagamento:0}) : previaPaga;
+  // 06/12/2026 (incidente Vanuza): a recusa de negociar só vale ENQUANTO existe valor em aberto. Pagou tudo depois de marcar a recusa = a marca perde o efeito (antes zerava o brinde de quem quitou e os brindes lançados sumiam do registro).
+  var recusaVale = !!(form.recusouNegociar && previaPaga && previaPaga.pendente>0.009);
+  var previaAcerto = previaPaga && recusaVale ? Object.assign({}, previaPaga, {brindeNormal:0, brindeSelect:0, fatorPagamento:0}) : previaPaga;
 
   var conds = p.condicionais || [];
   var pecasCondSelecionadas = conds.filter(function(c){ return form.condicionaisSelecionadas.indexOf(c.numero)>=0; }).reduce(function(t,c){ return t+c.pecas; }, 0);
@@ -79,7 +98,7 @@ function derivarAcerto(p){
 
   // Kit novo: % do acerto realmente pago (acordo não conta) e, no Prata, vendas mínimas para renovar.
   var kitNovoMin = gerais.kitNovoMinPct || 80;
-  var pctPagoAcerto = previaBase && baseAcerto>0 ? Math.min(100, pagoAcerto/baseAcerto*100) : 0;
+  var pctPagoAcerto = previaBase && baseAcerto>0 ? Math.min(100, pagoComCredito/baseAcerto*100) : 0;
   var kitNovoLiberado = pctPagoAcerto>=kitNovoMin && (!previaBase || previaBase.podeRenovar);
   // Média das últimas vendas (2 anteriores + a do dia) contra R$ 500 (representante) ou R$ 700 (interno). Só nas regras novas.
   var minimo = avaliarMinimo(form.vendasAnteriores||[], vendaEfetiva, versao, !!p.semTaxa);
@@ -99,8 +118,8 @@ function derivarAcerto(p){
   var faixaMinBrinde = versao ? Math.min.apply(null, versao.faixas.filter(function(f){return f.bn+f.bb>0;}).map(function(f){return f.min;}).concat([Infinity])) : 500;
   var brindeBloqueio = !previaAcerto ? null
     : previaAcerto.vendaLiquida < faixaMinBrinde ? {curto:"Venda abaixo de "+BK(faixaMinBrinde), frase:"Venda líquida abaixo de "+BK(faixaMinBrinde)+" não tem brinde."}
-    : form.recusouNegociar ? {curto:"Bloqueado — sem negociação", frase:"Revendedora não quis negociar o valor em aberto. Sem brinde. Sem kit novo. O caso vai para o setor de Inadimplência; sem negociação em 48 horas depois do aviso final, a nota promissória vai para execução no valor pendente."}
-    : !form.pagamentos.length && !acordoValido ? {porPagamento:true, aguardando:true, curto:"Aguardando pagamento", frase:"O brinde só é liberado depois do pagamento do acerto. Lance os pagamentos ou feche a negociação."}
+    : recusaVale ? {curto:"Bloqueado — sem negociação", frase:"Revendedora não quis negociar o valor em aberto. Sem brinde. Sem kit novo. O caso vai para o setor de Inadimplência; sem negociação em 48 horas depois do aviso final, a nota promissória vai para execução no valor pendente."}
+    : !form.pagamentos.length && !(creditoInformado>0.004) && !acordoValido ? {porPagamento:true, aguardando:true, curto:"Aguardando pagamento", frase:"O brinde só é liberado depois do pagamento do acerto. Lance os pagamentos ou feche a negociação."}
     : previaAcerto.fatorPagamento===0 ? {porPagamento:true, curto: ehPrata ? "Bloqueado — só com pagamento integral" : "Bloqueado — falta mais de "+tetoFalta+"%", frase: ehPrata
         ? "No Kit 100% Prata o brinde só sai depois do pagamento integral. Falta pagar para liberar."
         : regraNova ? "Falta mais de "+tetoFalta+"% do acerto: sem brinde. A negociação libera o kit novo, não o brinde." : "Falta mais de "+tetoFalta+"% do acerto. Pague o que falta ou negocie com parcelas que fechem o valor exato."}
@@ -113,7 +132,7 @@ function derivarAcerto(p){
   // (até 5% = 80%, até 10% = 50%, acima = sem brinde) e muda sozinho a cada pagamento. Antes, quem devia mais de 10% via o brinde cheio e quem devia menos via o brinde reduzido.
   // O pagamento quita primeiro a dívida antiga, depois o acerto (joias e taxa) e só então a diferença do brinde, as tags e os materiais: a falta que define o brinde é a do acerto.
   var escolhaProvisoria = !!(previaAcerto && brindeBloqueio && brindeBloqueio.aguardando) && !p.finalizado;
-  var previaCheia = previaAcerto && !form.recusouNegociar ? calcularAcerto(entrada(baseAcerto), versao) : null;
+  var previaCheia = previaAcerto && !recusaVale ? calcularAcerto(entrada(baseAcerto), versao) : null;
   var previaBrinde = escolhaProvisoria ? previaCheia : previaAcerto;
   var libN = previaBrinde ? Math.round(previaBrinde.brindeNormal*fatorBrinde) : 0, libS = previaBrinde ? Math.round(previaBrinde.brindeSelect*fatorBrinde) : 0;
   // EDIÇÃO DO DIREITO DE BRINDE (30/11/2026, pedido das representantes): o automático continua; ela corrige o Liberado de cada categoria. Guarda o automático para mostrar a diferença.
@@ -144,12 +163,19 @@ function derivarAcerto(p){
   // regras de 27/10/2026: a multa do valor pendente soma no total a pagar (decisão do Marcus, 26/10/2026)
   // 06/11/2026 (Marcus): o acerto em si NÃO gera multa. A multa de 10% sobre o pendente só nasce se ela NÃO pagar no momento do acerto: com o acerto finalizado (p.finalizado), com acordo ou com recusa de negociar.
   // Enquanto o atendimento está em andamento (nada lançado ou pagamento parcial a caminho) o valor a pagar é só o do acerto (ex.: venda R$ 788,00 − 30% = R$ 551,60).
-  var multaAplica = !!(novas && previaAcerto && (p.finalizado || acordoExistente || form.recusouNegociar));
-  var multasSoma = multaAplica ? (previaAcerto.multas||0) : 0;
+  var multaAplica = !!(novas && previaAcerto && (p.finalizado || acordoExistente || recusaVale));
+  var multaAuto = multaAplica ? (previaAcerto.multas||0) : 0;
+  // MULTA LIVRE (04/12/2026, Marcus; substitui a trava de 02/11 e 26/11/2026): a representante pode adicionar, editar ou retirar a multa sobre o valor pendente a qualquer momento (form.multaEdit = valor final em R$, 0 = retirada). O cálculo automático continua: multaAuto mostra o que o sistema calculou e "restaurar" volta a ele (multaEdit = null).
+  var multaEditada = !!(previaAcerto && form.multaEdit && form.multaEdit.valor!=null && form.multaEdit.valor>=0);
+  var multasSoma = multaEditada ? Math.round(form.multaEdit.valor*100)/100 : multaAuto;
   var totalAPagar = previaAcerto ? Math.round((previaAcerto.valorDevido+excedenteBrinde+tagsValor+multasSoma+kitApoio.valor+(form.materiaisValor||0))*100)/100 : 0;
-  var restanteTotal = previaAcerto ? Math.max(0, Math.round((totalAPagar+dividaAnt-totalPagoAtual)*100)/100) : 0;
-  var restanteAcertoBruto = previaAcerto ? Math.round((totalAPagar-pagoAcerto)*100)/100 : 0, restanteAcerto = Math.max(0, restanteAcertoBruto);   // só o ACERTO ATUAL (negativo = pagou a mais); a dívida anterior tem a conta dela (abateDivida)
-  var restanteBruto = previaAcerto ? Math.round((totalAPagar+dividaAnt-totalPagoAtual)*100)/100 : 0;   // sem trava em zero: negativo = pagou a mais (só para a tela mostrar)
+  // crédito de pagamento a mais: só o que cabe no total deste acerto é usado (do item mais antigo para o mais novo, na ordem recebida); o resto continua como saldo do acerto de origem
+  var creditoAplicado = previaAcerto ? Math.min(creditoInformado, totalAPagar) : 0, credResto = creditoAplicado;
+  var creditoItens = credItens.map(function(x){ var v = Math.min(x.valor, credResto); credResto = Math.round((credResto-v)*100)/100; return {origemId:x.origemId, valor:Math.round(v*100)/100}; }).filter(function(x){ return x.valor>0.004; });
+  creditoAplicado = Math.round(creditoAplicado*100)/100;
+  var restanteTotal = previaAcerto ? Math.max(0, Math.round((totalAPagar+dividaAnt-totalPagoAtual-creditoAplicado)*100)/100) : 0;
+  var restanteAcertoBruto = previaAcerto ? Math.round((totalAPagar-pagoAcerto-creditoAplicado)*100)/100 : 0, restanteAcerto = Math.max(0, restanteAcertoBruto);   // só o ACERTO ATUAL (negativo = pagou a mais); a dívida anterior tem a conta dela (abateDivida)
+  var restanteBruto = previaAcerto ? Math.round((totalAPagar+dividaAnt-totalPagoAtual-creditoAplicado)*100)/100 : 0;   // sem trava em zero: negativo = pagou a mais (só para a tela mostrar)
   // Não pode ficar devendo duas vezes seguidas: com dívida anterior, só sai kit novo se quitar tudo (dívida antiga e este acerto)
   var blocoDivida = dividaAnt>0.009 && !!previaAcerto && restanteTotal>0.009 ? "Dívida anterior de "+BK(dividaAnt)+": ela não pode ficar devendo duas vezes seguidas. Kit novo só com tudo quitado." : "";
   // regra de 11/11/2026: faltou pagar e não negociou na hora = kit novo não sai
@@ -161,8 +187,9 @@ function derivarAcerto(p){
   return {kitApoio:kitApoio, tagsValor:tagsValor, valorTag:valorTag, trocasAjuste:trocasAjuste, vendaEfetiva:vendaEfetiva, nTrocasMes:nTrocasMes, nTrocasAnt:nTrocasAnt, pecasProx:pecasProx, versao:versao, gerais:gerais, ehPrata:ehPrata, totalPagoAtual:totalPagoAtual, acordoSoma:acordoSoma, previaBase:previaBase, faltaAtual:faltaAtual, quitado:quitado,
     acordoExistente:acordoExistente, acordoValido:acordoValido, acordoFora:acordoFora, acordoFechado:acordoFechado, previaAcerto:previaAcerto, pecasCondSelecionadas:pecasCondSelecionadas, pecasADevolver:pecasADevolver,
     kitNovoMin:kitNovoMin, pctPagoAcerto:pctPagoAcerto, kitNovoLiberado:kitNovoLiberado, pagamentoParcial:pagamentoParcial, tetoFalta:tetoFalta, faixaMinBrinde:faixaMinBrinde,
-    brindeBloqueio:brindeBloqueio, brindeLiberado:brindeLiberado, escolhaProvisoria:escolhaProvisoria, brindeAviso:brindeAviso, brindeSemDireito:brindeSemDireito, brindeCheioN:cheioN, brindeCheioS:cheioS, libN:libN, libS:libS, confBrinde:confBrinde, excedenteBrinde:excedenteBrinde, excedenteNormal:excedenteNormal, excedenteSelect:excedenteSelect, materiaisValor:materiaisValor, multasSoma:multasSoma, brindeSeparado:!brindeCompensa, restanteBruto:restanteBruto, restanteAcerto:restanteAcerto, restanteAcertoBruto:restanteAcertoBruto,
+    brindeBloqueio:brindeBloqueio, brindeLiberado:brindeLiberado, escolhaProvisoria:escolhaProvisoria, brindeAviso:brindeAviso, brindeSemDireito:brindeSemDireito, brindeCheioN:cheioN, brindeCheioS:cheioS, libN:libN, libS:libS, confBrinde:confBrinde, excedenteBrinde:excedenteBrinde, excedenteNormal:excedenteNormal, excedenteSelect:excedenteSelect, materiaisValor:materiaisValor, multasSoma:multasSoma, multaAuto:multaAuto, multaEditada:multaEditada, brindeSeparado:!brindeCompensa, restanteBruto:restanteBruto, restanteAcerto:restanteAcerto, restanteAcertoBruto:restanteAcertoBruto,
     totalAPagar:totalAPagar, multaAplica:multaAplica, restanteTotal:restanteTotal, libNAuto:libNAuto, libSAuto:libSAuto, dividaAnterior:dividaAnt, dividaManualAtiva:dividaManualAtiva, abateDivida:abateDivida, blocoDivida:blocoDivida, novas:novas, minimo:minimo, kitNovoRegra:kitNovoRegra,
+    creditoPagamento:{informado:creditoInformado, aplicado:creditoAplicado, itens:creditoItens}, garantiaRecusada:garantiaFora && garantiaOferta(form)>0, garantiaDisponivel:garantiaOferta(form),
     baseAcerto:baseAcerto, cobrancas:cobrancas, garantiaUsada:garantiaUsada, garantiaSobra:garantiaSobra, novaChanceDisponivel:novaChanceDisponivel, novaChanceAplicada:novaChanceAplicada, excedenteProibido:excProibido,
     dataAcerto:dataAcerto, condicoes:c2 ? 2 : 1, regras:versao ? {id:versao.id, condicoes:c2 ? 2 : 1, vigenciaDesde:versao.vigenciaDesde||null, modalidade:versao.modalidade||"padrao"} : null};
 }
@@ -177,16 +204,21 @@ function contaDoRegistro(p){
   if(!dv.previaAcerto) return null;
   var r2 = function(n){ return Math.round(n*100)/100; };
   // MEMÓRIA DE CÁLCULO (28/11/2026): o que entrou na conta e o que saiu dela, para auditar o acerto depois sem depender da tela. conferirRegistro refaz a conta com ela.
-  var pa = dv.previaAcerto, memoria = {regras:dv.regras, dataAcerto:dv.dataAcerto, modalidade:p.modalidade||"padrao", vez:p.vez||0, semTaxa:!!p.semTaxa, regraAntiga:!!p.regraAntiga, brindeFator:p.brindeFator>=0 && p.brindeFator<=1 ? p.brindeFator : 1,
+  var pa = dv.multaEditada ? Object.assign({}, dv.previaAcerto, {multas:dv.multasSoma, multaPendente:dv.multasSoma, multaAtrasoQuitacao:0, comissaoFinal:Math.max(0, r2(dv.previaAcerto.comissao-dv.multasSoma)), valorFinal:r2(dv.previaAcerto.valorDevido+dv.multasSoma)}) : dv.previaAcerto,   // multa editada pela representante (04/12/2026): o registro grava o valor dela; multaAuto na memória guarda o do sistema
+    memoria = {multaAuto:dv.multaAuto, multaEditada:dv.multaEditada ? form.multaEdit : null, regras:dv.regras, dataAcerto:dv.dataAcerto, modalidade:p.modalidade||"padrao", vez:p.vez||0, semTaxa:!!p.semTaxa, regraAntiga:!!p.regraAntiga, brindeFator:p.brindeFator>=0 && p.brindeFator<=1 ? p.brindeFator : 1,
     comissaoEspecial:p.especial||null, autoPecas:!!p.autoPecas, novaChanceUsada:!!p.novaChanceUsada, dividaAnterior:dv.dividaAnterior, abateDivida:dv.abateDivida,
     vendaDigitada:form.vendaBruta, trocasAjuste:dv.trocasAjuste, vendaEfetiva:dv.vendaEfetiva, garantiaInformada:Math.max(0, form.garantia||0), garantiaUsada:dv.garantiaUsada, garantiaSobra:dv.garantiaSobra,
     vendaLiquida:pa.vendaLiquida, faixaMin:pa.faixa ? pa.faixa.min : null, comissaoPctFaixa:pa.faixa ? pa.faixa.pct : 0, perdaRemarcacaoPct:pa.descontoRemarcacao.comissaoPct||0, perdaAtrasoPct:pa.atrasoPct||0, comissaoPct:pa.comissaoPct, comissao:pa.comissao,
     valorAcerto:pa.valorAcerto, taxaDeslocamento:pa.taxaDeslocamento, tags:dv.tagsValor, kitApoio:dv.kitApoio.valor||0, materiais:form.materiaisValor||0, cobrancas:r2(dv.tagsValor+(dv.kitApoio.valor||0)+(form.materiaisValor||0)),
     baseDaPendencia:dv.baseAcerto, pagoTotal:dv.totalPagoAtual, pagoNoAcerto:r2(dv.totalPagoAtual-dv.abateDivida), pendente:pa.pendente, pctPendente:pa.pctFaltante, fatorBrindePagamento:pa.fatorPagamento,
-    brindeNormal:dv.libN, brindeSelect:dv.libS, brindeAuto:{normal:dv.libNAuto, bb:dv.libSAuto}, brindeEditado:form.brindeLibEdit && (form.brindeLibEdit.normal!=null || form.brindeLibEdit.bb!=null) ? form.brindeLibEdit : null, excedenteBrinde:dv.excedenteBrinde, excedenteNormal:dv.excedenteNormal, excedenteSelect:dv.excedenteSelect, brindeSeparado:dv.brindeSeparado, multaPendente:dv.multaAplica ? pa.multaPendente : 0, multaAtrasoQuitacao:dv.multaAplica ? pa.multaAtrasoQuitacao : 0,
+    brindeNormal:dv.libN, brindeSelect:dv.libS, brindeAuto:{normal:dv.libNAuto, bb:dv.libSAuto}, brindeEditado:form.brindeLibEdit && (form.brindeLibEdit.normal!=null || form.brindeLibEdit.bb!=null) ? form.brindeLibEdit : null, excedenteBrinde:dv.excedenteBrinde, excedenteNormal:dv.excedenteNormal, excedenteSelect:dv.excedenteSelect, brindeSeparado:dv.brindeSeparado, multaPendente:dv.multaEditada ? dv.multasSoma : dv.multaAplica ? pa.multaPendente : 0, multaAtrasoQuitacao:dv.multaEditada ? 0 : dv.multaAplica ? pa.multaAtrasoQuitacao : 0,
+    creditoPagamento:dv.creditoPagamento.aplicado, creditoPagamentoItens:dv.creditoPagamento.itens, garantiaRecusada:dv.garantiaRecusada, garantiaDisponivel:dv.garantiaDisponivel,   // 05/12/2026: crédito de pagamento a mais usado neste acerto e crédito de garantia que ela preferiu não usar
     totalAPagar:dv.totalAPagar, restante:dv.restanteTotal, mediaVendas:dv.minimo ? {media:dv.minimo.media, qtd:dv.minimo.qtd, ref:dv.minimo.ref, abaixo:dv.minimo.abaixo} : null, novaChance:dv.novaChanceAplicada,
     pecasProximoMes:dv.pecasProx ? dv.pecasProx.liberadas : 0};
-  return {res:dv.previaAcerto, totalAPagar:dv.totalAPagar, excedenteBrinde:dv.excedenteBrinde, tagsValor:dv.tagsValor,
+  // O crédito usado vai DENTRO do resultado (res), porque o reducer grava o registro com tudo que vem em res: o registro guarda de qual acerto veio cada parte (origem, valor) e quem lê a dívida (pagoDe) soma esse valor.
+  // Só existe a chave quando há crédito usado: acerto sem crédito fica com o formato de sempre.
+  if(dv.creditoPagamento.aplicado>0.004) pa = Object.assign({}, pa, {creditoPagamento:{usado:dv.creditoPagamento.aplicado, itens:dv.creditoPagamento.itens}});
+  return {res:pa, totalAPagar:dv.totalAPagar, excedenteBrinde:dv.excedenteBrinde, tagsValor:dv.tagsValor, creditoPagamento:dv.creditoPagamento, garantiaRecusada:dv.garantiaRecusada,
     cobrancasAParte:r2(dv.tagsValor+(dv.kitApoio.valor||0)+(form.materiaisValor||0)), abateDivida:dv.abateDivida,
     memoria:memoria, regras:dv.regras, versao:dv.versao, garantiaUsada:dv.garantiaUsada, garantiaSobra:dv.garantiaSobra, novaChance:dv.novaChanceAplicada,
     brindeBloqueado:!!dv.brindeBloqueio, bloqueio:dv.brindeSemDireito ? (dv.brindeAviso ? dv.brindeAviso.texto : "Brinde escolhido sem direito: retire os brindes antes de finalizar.") : ""};
@@ -213,4 +245,4 @@ function conferirRegistro(reg, versaoBase, extras){
 // NOVA CHANCE da venda mínima: uma única vez por revendedora. Fica gravada no próprio acerto (registro.novaChance), que vai para o servidor: vale igual em todos os computadores.
 function novaChanceUsada(acertos, rev){ return (acertos||[]).some(function(r){ return r && r.rev===rev && r.tipo==="acerto" && r.novaChance && !r.cancelado; }); }
 
-export { FORM_ACERTO_VAZIO, contaDoRegistro, conferirRegistro, derivarAcerto, novaChanceUsada, regraDoAcordo };
+export { FORM_ACERTO_VAZIO, garantiaNaoUsada, contaDoRegistro, conferirRegistro, derivarAcerto, novaChanceUsada, regraDoAcordo };

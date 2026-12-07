@@ -62,6 +62,9 @@ import { abasDoPapel, comAbasProducao, PAPEL_LB } from "@/apps/montagem/navigati
 import { APPS_TOPO, SETORES, SETORES_BAIXO, ondeEsta, primeiraTelaDoSetor } from "@/apps/montagem/navigation/setores";
 import { DIRETORIA, abasVetadas, telasDaPessoa, BIPA_RETORNO_PADRAO, definirBlocos, definirContaEquipe, grupoDe, nomeDe, papelDe, pessoaConhecida, podeGerirAgend } from "@/apps/montagem/domain/equipe";
 import { definirCidConta } from "@/apps/montagem/domain/chat-contatos";
+var TELAS_CONDEST = ["condcentral", "estqcentral"];   // Condicionais e Estoque: abertas a todas as contas de funcionário (Marcus, 04/12/2026: "todos os setores")
+// Vendas e Notas fiscais (proposta de 06/12/2026, aguardando o Marcus): dado comercial e fiscal, NÃO abre para todo funcionário. Abre: Diretoria, grupo Financeiro e quem a Diretoria liberar em RH › Acessos (aba ou setor inteiro). O servidor confere a mesma regra (permissoes.js, podeFaturamento).
+var ABAS_FATURAMENTO = ["vendcentral", "nfcentral"], PAPEIS_FATURAMENTO = ["supervisao", "familia", "financeiro"];
 import { quemBipa } from "@/apps/montagem/domain/retornos";
 import { CHAVE, inicial, paraSalvar } from "@/apps/montagem/state/store";
 import { Ctx } from "@/apps/montagem/state/context";
@@ -290,6 +293,7 @@ function App(){
   if(permitidas && permitidas.indexOf("melhorias")<0) permitidas = permitidas.concat(["melhorias"]);
   if(permitidas && permitidas.indexOf("regrasguias")<0) permitidas = permitidas.concat(["regrasguias"]);
   if(permitidas && permitidas.indexOf("consrep")<0) permitidas = permitidas.concat(["consrep"]);   // Consolidado dos representantes: de todo funcionário (Marcus, 30/11/2026); os totais seguem só para quem tem "valores"
+  if(permitidas) permitidas = permitidas.concat(TELAS_CONDEST.filter(function(t){ return permitidas.indexOf(t)<0; }));   // setor Condicionais e estoque: de todos os setores (Marcus, 04/12/2026)
   if(permitidas && permitidas.indexOf("segdocs")<0) permitidas = permitidas.concat(["segdocs"]);   // PGR e PCMSO: de todo colaborador, cada um vê só o do próprio CNPJ (17/11/2026)   // Regras (guias em PDF): de todo mundo (Marcus, 05/11/2026)
   if(permitidas && permitidas.indexOf("informativos")<0) permitidas = permitidas.concat(["informativos"]);   // Folders e informativos (Representantes) também são de todo mundo (Marcus, 04/11/2026)   // Folders (Cadastro de revendedoras) são de todo mundo (Marcus, 04/11/2026): PDFs e mensagens para qualquer pessoa mandar à candidata
   if(permitidas && permitidas.indexOf("aulas")<0) permitidas = permitidas.concat(["aulas"]);   // as aulas do setor são de todo mundo (cada um vê só as do seu setor)   // pedir melhorias é de todo mundo (28/10/2026)
@@ -313,9 +317,10 @@ function App(){
   var abasDoSetor = function(id){ var st = SETORES.find(function(x){ return x.id===id; }); if(!st) return []; if(st.direto) return [st.direto.aba]; var r = [];
     (st.areas||[]).forEach(function(ar){ (ar.telas||[]).forEach(function(tl){ if(tl.aba) r.push(tl.aba); }); (ar.grupos||[]).forEach(function(g){ (g.telas||[]).forEach(function(tl){ if(tl.aba) r.push(tl.aba); }); }); }); return r; };
   if(abasConta) abasConta = comAbasProducao([].concat.apply([], abasConta.map(function(k){ return k.indexOf("set_")===0 ? abasDoSetor(k.slice(4)) : [k]; })));   // 01/12/2026: telas antigas da Produção na conta abrem Estoque e Fechamento
-  if(abasConta && permitidas) permitidas = permitidas.filter(function(k){ return srv.repCodDaConta() ? k==="inicio" : abasConta.indexOf(k)>=0 || ["inicio","whats","melhorias","aulas","regrasguias","segdocs"].indexOf(k)>=0; });   // conta de representante: só Início e as telas dela (sem Chat, Chamados, Aulas e Regras gerais)
+  if(abasConta && permitidas) permitidas = permitidas.filter(function(k){ return srv.repCodDaConta() ? k==="inicio" : abasConta.indexOf(k)>=0 || ["inicio","whats","melhorias","aulas","regrasguias","segdocs","consrep"].concat(TELAS_CONDEST, PAPEIS_FATURAMENTO.indexOf(papel)>=0 ? ABAS_FATURAMENTO : []).indexOf(k)>=0; });   // 04/12/2026 (Marcus): o Consolidado dos representantes é de todo funcionário e a lista de telas da conta não o corta mais (as meninas do Agendamento ficavam sem a aba); conta de representante: só Início e as telas dela (sem Chat, Chamados, Aulas e Regras gerais)
   if(papel==="basico" && abasConta && permitidas) permitidas = permitidas.concat(abasConta.filter(function(k){ return permitidas.indexOf(k)<0 && ["apps","celfunc","celrep","celrev"].indexOf(k)<0; }));   // Acesso básico + telas que a Diretoria liberou na conta (ex.: Encomendas para Elen, Agatha e Eduarda; 29/10/2026)
   if(papel==="basico" && permitidas) permitidas = permitidas.concat(telasDaPessoa(s.usuario).filter(function(k){ return permitidas.indexOf(k)<0; }));   // telas da pessoa (Diego: Tráfego pago), valem mesmo sem a lista de telas na conta
+  if(permitidas && !soMarcus && PAPEIS_FATURAMENTO.indexOf(papel)<0) permitidas = permitidas.filter(function(k){ return ABAS_FATURAMENTO.indexOf(k)<0 || (!!abasConta && abasConta.indexOf(k)>=0); });   // Vendas e Notas fiscais: só quem tem a aba na conta (06/12/2026)
   // Acesso total SEM o RH (Marcus, 24/11/2026): Priscila (37) e Amanda de Miranda (32) não abrem nenhuma tela do setor RH (nem digitando o endereço)
   if(srv.apiAtiva() && [37, 32, 63].indexOf(Number(srv.pessoaDaConta()))>=0){ var abasRh = abasDoSetor("rh"); permitidas = (permitidas || ABAS.map(function(a){ return a[0]; })).filter(function(k){ return abasRh.indexOf(k)<0; }); }
   var abas = ABAS.filter(function(a){ return a[0]==="entradasetor" || !permitidas || permitidas.indexOf(a[0])>=0; });   // a entrada do setor (22/11/2026) é de todos; a lista de telas dentro dela já vem filtrada pelo acesso

@@ -224,7 +224,8 @@ titulo("13. Correções de 28/11/2026: caso real dos R$ 24,00, brindes sem compe
   confere("peça BB só com crédito Normal: restam R$ 60,00 no Normal", C.conferirBrindes([{cat:"bb", valor:40}], 100, 0).restanteNormal, 60);
   confere("crédito BB não paga peça Normal", C.conferirBrindes([{cat:"normal", valor:40}], 0, 100).excedente, 40);
   confere("código BB: BB0001, BBCL0001 e BBP0001 valem como Select", [C.codigoBrindeValido("bb","BB0001"), C.codigoBrindeValido("bb","BBCL0001"), C.codigoBrindeValido("bb","BBP0001")].every(Boolean), true);
-  confere("código BB: AB0001 e BBABC0001 não valem como Select", [C.codigoBrindeValido("bb","AB0001"), C.codigoBrindeValido("bb","BBABC0001")].some(Boolean), false);
+  confere("código BB: AB0001 e BB sem número não valem como Select", [C.codigoBrindeValido("bb","AB0001"), C.codigoBrindeValido("bb","BB"), C.codigoBrindeValido("bb","BBABC")].some(Boolean), false);
+  confere("código BB com letra a mais vale como Select (06/12/2026: BB1234L, BBABC0001)", [C.codigoBrindeValido("bb","BB1234L"), C.codigoBrindeValido("bb","BBABC0001"), C.codigoBrindeValido("bb","BB0001")].every(Boolean), true);
   // calculadora = Consolidado: o Consolidado chama a mesma função com os direitos gravados; com remarcação (multa no brinde) os dois dão o mesmo resultado
   for (const vez of [0, 1]) {
     const fv = {vendaBruta:1554, brindes:[{cat:"normal", valor:50, codigo:"N1"}, {cat:"bb", valor:150, codigo:"BB0001"}], pagamentos:[pg(1010.10)]};

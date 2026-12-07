@@ -173,6 +173,7 @@ export const SLUG_DA_ABA = {
   equipes: "equipes",
   estoquesorelly: "estoque-sorelly",
   producao: "producao-resumo",   // setor Produção (16/11/2026): /producao/resumo, /producao/premiacao, /producao/casa, /producao/funcionarias; o link antigo /producao continua abrindo (ABA_DO_SLUG abaixo)
+  prodregras: "producao-regras",   // 03/12/2026: Regras (só consulta) por modalidade
   prodfechamento: "producao-fechamento",   // 01/12/2026: Fechamento junta Pagamento por produção e Fechamento por pessoa
   prodestoque: "producao-estoque",   // 01/12/2026: Estoque junta Produção externa, Envio e devolução e o Estoque de todos
   cpcompras: "cadastro-de-pecas-compras",
@@ -212,6 +213,9 @@ export const SLUG_DA_ABA = {
   revbase: "revendedoras-ativas",
   revkits: "revendedoras-kits-e-vendas",
   revcond: "revendedoras-condicional",
+  condcentral: "condicionais-e-estoque-condicionais",   // setor Condicionais e estoque (04/12/2026): /condicionais-e-estoque/condicionais
+  vendcentral: "condicionais-e-estoque-vendas", nfcentral: "condicionais-e-estoque-notas-fiscais",
+  estqcentral: "condicionais-e-estoque-estoque",        // /condicionais-e-estoque/estoque
   metrev: "metas-revendedoras",
   metacomp: "metas-acompanhamento",
   methist: "metas-historico",
