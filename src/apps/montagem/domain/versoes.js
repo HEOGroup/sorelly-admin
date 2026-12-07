@@ -3,6 +3,10 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.452", data:"2026-12-07", titulo:"Direcionar: isenção na fila com os textos da linha confirmada e etapa única no topo", itens:[
+   "Pedido ainda na fila com a parte já isenta (caso Milena, acerto 000462) mostrava Isentar - Vender como Brinde · Diferença do brinde · Não se aplica. Agora mostra Isenção · Brinde · — · data da isenção · comprovante — · Isentado, igual à linha confirmada. Só texto: nada muda no pedido.",
+   "Status da linha no topo (caso Nikolle, acerto 000472): sem parte própria, usava outra regra e podia dizer Conferência com o acerto em Direcionados embaixo. Agora usa a mesma etapa das tabelas de baixo. Nada muda no pedido, no valor nem na confirmação."
+ ], area:"Financeiro › Pagamentos › Direcionar", tipo:"correção"},
  {v:"0.21.451", data:"2026-12-07", titulo:"Direcionar: tabela de pagamentos com isenção, comprovante por pagamento, datas e colunas sem sobreposição", itens:[
    "Isenção do brinde aparece como Isenção · Brinde · conta — · comprovante — (sem Ver e sem menu de arquivo) · Isentado. A dica mostra o motivo e se foi automática.",
    "Linha de brinde ou isenção na fila não mostra mais os comprovantes do acerto (Ver (3)): cada comprovante fica só no pagamento dele.",

@@ -54,11 +54,13 @@ function chegada(s0, ids) {
   }
   return Object.assign(out, { s, dif: diferencas(s0, s) });
 }
-const naFila = (p) => { const q = clone(p); q.status = "fila"; q.divisoes = []; delete q.confirmadoEm; delete q.confirmadoPor; delete q.autoRegra; delete q.semDirecionamento; q.historico = []; return q; };
+const naFila = (p) => { const q = clone(p); q.status = "fila"; q.divisoes = []; delete q.confirmadoEm; delete q.confirmadoPor; delete q.autoRegra; delete q.semDirecionamento; q.historico = []; if ((q.isencoes || []).length) delete q.valorOriginal; q.isencoes = []; q.partes = (q.partes || []).map((z) => z.isenta ? { forma: z.formaAntes || "pix", valor: z.valor, brinde: z.brinde } : z); return q; };
+// 07/12/2026: a Milena real já foi isentada no banco; o teste volta o lançamento ao estado da chegada (brinde de R$ 2,00 em aberto)
+const lfChegada = (l) => { const c = clone(l); c.linhas = (c.linhas || []).map((q) => q.isencaoPedido ? Object.assign({}, q, { isento: false, partes: [{ ok: false, valor: q.valor, comprovante: null }], auto: undefined, desconto: undefined, isencaoPedido: undefined, enviada: undefined }) : q); return c; };
 
 // ---------- 1) Milena 000462: Pix R$ 92,80 (link R$ 738 no CNPJ 59) + brinde R$ 2,00
 {
-  const p1 = naFila(real["dp_" + ID1]), p2 = clone(real["dp_" + ID2]), lf = clone(real["lf_" + LF]);
+  const p1 = naFila(real["dp_" + ID1]), p2 = naFila(real["dp_" + ID2]), lf = lfChegada(real["lf_" + LF]);
   const r = chegada(estado([p1, p2], [lf]), [ID1, ID2]);
   const d1 = r.s.dp.pix.find((x) => x.id === ID1), d2 = r.s.dp.pix.find((x) => x.id === ID2);
   console.log("Milena: Pix →", r.direcionados.map((x) => x.conta + " (" + x.regra + ")").join(", ") || ("fila: " + JSON.stringify(r.fila)));
@@ -79,38 +81,38 @@ const naFila = (p) => { const q = clone(p); q.status = "fila"; q.divisoes = []; 
 {
   const p1 = clone(real["dp_" + ID1]), novo = Object.assign(naFila(real["dp_" + ID1]), { id: ID1 + "~3", valor: 50, partes: [{ forma: "pix", valor: 50 }], linhas: [4] });
   const contaAntes = p1.divisoes[0].conta;
-  const r = chegada(estado([p1, novo], [clone(real["lf_" + LF])]), [ID1 + "~3"]);
+  const r = chegada(estado([p1, novo], [lfChegada(real["lf_" + LF])]), [ID1 + "~3"]);
   const d = r.s.dp.pix.find((x) => x.id === ID1 + "~3");
   console.log("Complemento →", JSON.stringify(r.direcionados), JSON.stringify(r.fila));
   conf("complemento direcionado", d.status === "direcionado", r.fila);
   conf("complemento herda a conta do Pix anterior", d.divisoes[0].conta === contaAntes && r.direcionados[0].herdada === true, d.divisoes);
   // anterior em DUAS contas = não herda (vale a mais negativa)
   const p1b = clone(p1); p1b.divisoes = [Object.assign({}, p1.divisoes[0], { valor: 46.4 }), Object.assign({}, p1.divisoes[0], { valor: 46.4, conta: "Outra conta 59" })];
-  const rb = chegada(estado([p1b, clone(novo)], [clone(real["lf_" + LF])]), [ID1 + "~3"]);
+  const rb = chegada(estado([p1b, clone(novo)], [lfChegada(real["lf_" + LF])]), [ID1 + "~3"]);
   conf("complemento com destino ambíguo não herda", !(rb.direcionados[0] || {}).herdada, rb.direcionados);
 }
 
 // ---------- 3) Sem conta elegível (sem saldo): fica na fila para uma pessoa
 {
-  const r = chegada(estado([naFila(real["dp_" + ID1])], [clone(real["lf_" + LF])], { saldosContas: null }), [ID1]);
+  const r = chegada(estado([naFila(real["dp_" + ID1])], [lfChegada(real["lf_" + LF])], { saldosContas: null }), [ID1]);
   conf("sem conta elegível: fica na fila com motivo", r.s.dp.pix[0].status === "fila" && r.fila.length === 1 && /conta/i.test(r.fila[0].motivo), r.fila);
 }
 
 // ---------- 4) Limite e exceções do atendimento interno
 {
   const alto = Object.assign(naFila(real["dp_" + ID1]), { valor: 1600, partes: [{ forma: "pix", valor: 1600 }] });
-  const r = chegada(estado([alto], [clone(real["lf_" + LF])]), [ID1]);
+  const r = chegada(estado([alto], [lfChegada(real["lf_" + LF])]), [ID1]);
   conf("Pix de R$ 1.600,00: autorização humana", r.s.dp.pix[0].status === "fila" && /autoriza/i.test((r.fila[0] || {}).motivo), r.fila);
-  const lfG = clone(real["lf_" + LF]); lfG.linhas[0] = Object.assign({}, lfG.linhas[0], { forma: "credito", partes: [{ valor: 738, descricao: "CRÉDITO - GETNET", ok: true }] });
+  const lfG = lfChegada(real["lf_" + LF]); lfG.linhas[0] = Object.assign({}, lfG.linhas[0], { forma: "credito", partes: [{ valor: 738, descricao: "CRÉDITO - GETNET", ok: true }] });
   const rg = chegada(estado([naFila(real["dp_" + ID1])], [lfG]), [ID1]);
   conf("cartão na Getnet: fica na fila", rg.s.dp.pix[0].status === "fila" && /getnet/i.test((rg.fila[0] || {}).motivo), rg.fila);
-  const lfD = clone(real["lf_" + LF]); lfD.linhas.push({ forma: "link", valor: 100, isento: false, partes: [{ valor: 100, descricao: "LINK - ITAU - AXIS - 67", ok: true }] });
+  const lfD = lfChegada(real["lf_" + LF]); lfD.linhas.push({ forma: "link", valor: 100, isento: false, partes: [{ valor: 100, descricao: "LINK - ITAU - AXIS - 67", ok: true }] });
   const rd = chegada(estado([naFila(real["dp_" + ID1])], [lfD]), [ID1]);
   conf("links de dois CNPJs: fica na fila", rd.s.dp.pix[0].status === "fila" && /CNPJs diferentes/.test((rd.fila[0] || {}).motivo), rd.fila);
-  const lfM = clone(real["lf_" + LF]); lfM.linhas[0] = Object.assign({}, lfM.linhas[0], { forma: "debito", partes: [{ valor: 738, descricao: "DÉBITO - SICREDI - SERENITY - 59", ok: true }] });
+  const lfM = lfChegada(real["lf_" + LF]); lfM.linhas[0] = Object.assign({}, lfM.linhas[0], { forma: "debito", partes: [{ valor: 738, descricao: "DÉBITO - SICREDI - SERENITY - 59", ok: true }] });
   const rm = chegada(estado([naFila(real["dp_" + ID1])], [lfM]), [ID1]);
   conf("maquininha do CNPJ 59 (sem link): Pix no CNPJ 59", rm.s.dp.pix[0].status === "direcionado" && /^maquininha-cnpj-59$/.test((rm.direcionados[0] || {}).regra), rm.direcionados.concat(rm.fila));
-  const lfS = clone(real["lf_" + LF]); lfS.linhas[0] = Object.assign({}, lfS.linhas[0], { forma: "dinheiro", partes: [{ valor: 738, descricao: "DINHEIRO", ok: true }] });
+  const lfS = lfChegada(real["lf_" + LF]); lfS.linhas[0] = Object.assign({}, lfS.linhas[0], { forma: "dinheiro", partes: [{ valor: 738, descricao: "DINHEIRO", ok: true }] });
   const rs = chegada(estado([naFila(real["dp_" + ID1])], [lfS]), [ID1]);
   conf("acerto sem link nem maquininha: fica na fila (fora da 1ª etapa)", rs.s.dp.pix[0].status === "fila" && /fora da 1/.test((rs.fila[0] || {}).motivo), rs.fila);
 }
@@ -118,13 +120,13 @@ const naFila = (p) => { const q = clone(p); q.status = "fila"; q.divisoes = []; 
 // ---------- 5) Isenção só de BRINDE: pagamento comum ou dívida de R$ 5,00 não é isentado
 {
   const comum = Object.assign(naFila(real["dp_" + ID2]), { partes: [{ forma: "pix", valor: 5 }], valor: 5 });
-  const s = estado([comum], [clone(real["lf_" + LF])]), s2 = red(s, { type: "DP", op: "isenta_brinde_auto", id: ID2, por: "Automático" });
+  const s = estado([comum], [lfChegada(real["lf_" + LF])]), s2 = red(s, { type: "DP", op: "isenta_brinde_auto", id: ID2, por: "Automático" });
   conf("pagamento comum de R$ 5,00 não é isentado", !(s2.dp.pix[0].isencoes || []).length && s2.dp.pix[0].status === "fila");
   const div = Object.assign(naFila(real["dp_" + ID2]), { origem: "divida", partes: [{ forma: "pix", valor: 5, brinde: true }], valor: 5 });
   const s3 = red(estado([div], []), { type: "DP", op: "isenta_brinde_auto", id: ID2, por: "Automático" });
   conf("dívida não é isentada", !(s3.dp.pix[0].isencoes || []).length);
   const grande = Object.assign(naFila(real["dp_" + ID2]), { partes: [{ forma: "pix", valor: 12, brinde: true }], valor: 12 });
-  const s4 = red(estado([grande], [clone(real["lf_" + LF])]), { type: "DP", op: "isenta_brinde_auto", id: ID2, por: "Automático" });
+  const s4 = red(estado([grande], [lfChegada(real["lf_" + LF])]), { type: "DP", op: "isenta_brinde_auto", id: ID2, por: "Automático" });
   conf("brinde de R$ 12,00 (acima de R$ 10,00) não é isentado", !(s4.dp.pix[0].isencoes || []).length && s4.dp.pix[0].status === "fila");
 }
 
