@@ -3,7 +3,7 @@
 // os setores que a pessoa pode abrir e, embaixo, o dia dela: rotina de hoje, comunicados da Diretoria, equipe agora (foto e situação) e telas visitadas.
 // A Diretoria ainda vê "Para você decidir hoje". Mensagens em domain/mensagens-fe.js; foto e situação em lib/perfil.js; setores e visitas em lib/inicio-setores.js.
 import { rotDoDia, daPessoa, rotResumo } from "@/apps/montagem/domain/rotina";
-import { nomeDe, papelDe, grupoDe, montadorValido, REPRESENTANTES_VER } from "@/apps/montagem/domain/equipe";
+import { nomeDe, papelDe, grupoDe, montadorValido, soCelular, REPRESENTANTES_VER } from "@/apps/montagem/domain/equipe";
 import { mensagemDaVez, msAteTrocar } from "@/apps/montagem/domain/mensagens-fe";
 import { apiAtiva, chamar, ehAdmin, repCodDaConta, guardaNomeRep } from "@/apps/montagem/lib/api";
 // App da representante (mobile/, ~1 MB de código): carregado SÓ para conta de representante (30/11/2026, docs/PERFORMANCE.md). Antes vinha no Início de todo mundo.
@@ -180,7 +180,7 @@ function InicioRepresentante(){
   // Diretoria vendo pelo seletor "Atuar como": a pessoa escolhida (REPRESENTANTES_VER)
   var nome = nomeDe(s.usuario), ver = REPRESENTANTES_VER.find(function(x){ return x.id===s.usuario; }), pn = String(nome||"").trim().split(/ +/)[0].toLowerCase();
   if(cod && (!quem || avisosPend===null)) return e("p",{className:"py-10 text-center text-[13px]"}, "Carregando…");
-  var dela = cod ? todas : todas.filter(function(x){ return String(x.rep||"").trim().split(/ +/)[0].toLowerCase()===pn; });
+  var dela = cod ? todas : todas.filter(function(x){ var rn = String(x.rep||"").trim().toLowerCase(); return ver ? rn===String(ver.rep||"").trim().toLowerCase() : rn.split(/ +/)[0]===pn; });   // "Atuar como" uma representante: nome inteiro (duas Jessicas: Castro e Tobias), 05/12/2026
   var repNome = cod ? (quem.nome || (dela[0] && dela[0].rep) || "Representante") : (ver ? ver.rep : String(nome||"").trim().split(/ +/).slice(0, 2).join(" "));
   var l = dela.find(function(x){ return !x.fechada; }) || dela[0] || {id:"rep-"+(cod || s.usuario), rep:repNome, data:"", horario:"", retiradas:[]};
   return e(React.Suspense,{fallback:carregandoRep()}, e("div",{className:cod ? "flex min-h-0 w-full flex-1 flex-col" : "mx-auto flex w-full max-w-[430px] flex-col items-center py-2"}, e(ProtecaoRep,{key:"prot-"+(cod || l.id)}, e(AppRepresentante,{key:cod ? "rep-"+cod : l.id, l:l, foto:cod ? (quem ? quem.foto : "") : (ver ? fotoDoServidor(ver.id) || "" : ""), semMoldura:cod ? "cheia" : true})),
@@ -192,6 +192,6 @@ var celularAgora = function(){ return typeof window!=="undefined" && !!window.ma
 var ehMontadora = function(id){ return montadorValido(id) && papelDe(id)!=="supervisao"; };
 function AbaInicioGeral(){ var cx = use(), u = cx.state.usuario; if(typeof window!=="undefined" && new URLSearchParams(window.location.search).get("exemplo")==="1") return e(React.Suspense,{fallback:carregandoRep()}, e(ExemploRep));
   if(repCodDaConta() || grupoDe(u)==="representante") return e(InicioRepresentante);
-  if(ehMontadora(u) || (grupoDe(u)==="supervisora" && celularAgora())) return e(React.Suspense,{fallback:carregandoRep()}, e(InicioMontagem));
+  if((ehMontadora(u) && (soCelular(u) || celularAgora())) || (grupoDe(u)==="supervisora" && celularAgora())) return e(React.Suspense,{fallback:carregandoRep()}, e(InicioMontagem));
   return e(AbaInicio); }
 export { AbaInicioGeral as AbaInicio };

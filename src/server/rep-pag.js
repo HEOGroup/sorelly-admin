@@ -2,12 +2,15 @@
 // o pedido entra na fila do Direcionar Pix (Financeiro) e a resposta volta para o app dela. O pedido mora no módulo "pag", uma chave por pedido:
 //   lf_LFR_P<kitId> = lançamento do Controle de pagamentos (s.lancFin, origem "rep")      dp_<id> = item da fila do Direcionar (s.dp.pix, origem "rep")
 // A conta de representante LÊ só os pedidos dos kits dela e GRAVA só neles. O que o Financeiro já definiu (conta, OK, divisão) nunca é trocado pela tela dela.
+import { overlayDe } from "./decisoes-3110.js";
 import { consulta } from "./db.js";
 import { lerPrefixos } from "./estado-itens.js";
 import { gravarModulo } from "./estado-modulo.js";
+import { garantirNumeros } from "./numero-acerto.js";
 import { nomeDaRep } from "./rep-filtro.js";
 import { vivo } from "../apps/montagem/domain/app-rep.js";
 import { diff } from "../apps/montagem/lib/estado-patch.js";
+import { nomeRepPadrao, nomePropio } from "../apps/montagem/lib/nome-conta.js";
 
 const obj = (v) => v && typeof v === "object" && !Array.isArray(v);
 const KIT = /^[A-Za-z0-9_-]{1,64}$/;
@@ -34,10 +37,18 @@ export async function revendedorasDaRep(codigos) {
 }
 // pids dos pagamentos do acerto já finalizado do kit (null = acerto ainda aberto)
 async function pidsDoAcerto(kitId) {
-  const r = await consulta("select valor from sorelly.estado_item where modulo = 'rpf' and valor->>'kitId' = $1 and valor->>'tipo' = 'acerto'", [kitId]);
+  // 07/12/2026 (caso Thalita/Larissa): acerto REABERTO (cancelado) ou apagado não é acerto finalizado. Antes ele continuava "fechando" o kit e o pagamento novo lançado na correção era recusado.
+  const r = await consulta("select valor from sorelly.estado_item where modulo = 'rpf' and valor->>'kitId' = $1 and valor->>'tipo' = 'acerto' and coalesce(valor->>'_apagado', '') <> 'true' and (valor->'cancelado' is null or jsonb_typeof(valor->'cancelado') = 'null')", [kitId]);
   if (!r.rows.length) return null;
   const pids = {}; r.rows.forEach((x) => ((x.valor && x.valor.pagamentos) || []).forEach((p) => { if (p && p.pid) pids[p.pid] = 1; }));
   return pids;
+}
+const AVISO_SEM_ACERTO = "Grave as vendas do acerto antes de pedir o pagamento. Nada foi enviado ao financeiro.";
+const AVISO_SEM_NUMERO = "O número do acerto não saiu e o pagamento não foi enviado. Confira a internet e envie de novo.";
+// 07/12/2026 (Marcus): acerto válido e gravado = rascunho da representante com as vendas (dados comerciais) ou acerto já finalizado (rpf). Sem isso, nenhum pedido de pagamento nasce.
+export async function acertoGravado(kitId) {
+  const r = await consulta("select 1 from sorelly.rascunho_rep where kit_id = $1 and (dados->'acertoForm'->>'vendaBruta') ~ '^[0-9]+([.][0-9]+)?$' and (dados->'acertoForm'->>'vendaBruta')::numeric > 0 limit 1", [kitId]);
+  return r.rows.length > 0 || (await pidsDoAcerto(kitId)) !== null;
 }
 const kitDaChave = (k, v) => (k.startsWith("lf_LFR_P") ? k.slice(8) : k.startsWith("dp_") && obj(v) ? String(v.kitId || "") : "");
 const ehDela = (k, v, kits) => obj(v) && v.origem === "rep" && !!kits[kitDaChave(k, v)];
@@ -85,7 +96,8 @@ export async function respostaPagRep(desde, repCod) {
 const definida = (linha) => (linha.partes || []).some((q) => q && (q.descricao || q.ok));   // o Financeiro já mexeu nesta linha
 const comComp = (linha) => (linha.partes || []).some((q) => q && q.comprovante);   // já tem comprovante: houve dinheiro, nunca some sozinho
 // gravação: {versao, aceitas, devolver, avisos}
-export async function gravarPagRep(chaves, eu) {
+// opc.dpc e opc.sc (só teste e homologação): configuração das regras e saldos no lugar dos gravados nos módulos dpc e sc. A rota nunca passa.
+export async function gravarPagRep(chaves, eu, opc) {
   const cod = String(eu.repCod || "").trim();   // principal (carimbo e nome)
   const nome = (await nomeDaRep(cod)) || String(eu.nome || "").trim().split(/ +/)[0] || cod;
   const kits = await kitsDaRep(eu.repCods && eu.repCods.length ? eu.repCods : cod);
@@ -94,7 +106,9 @@ export async function gravarPagRep(chaves, eu) {
   const pidsRec = []; Object.entries(chaves).forEach(([k, v]) => { if (k.startsWith("lf_LFR_P") && obj(v) && Array.isArray(v.linhas)) v.linhas.forEach((l) => { if (obj(l) && l.pid) pidsRec.push("dp_r" + String(l.pid)); }); });
   const r = await consulta("select (select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) from jsonb_each(conteudo) e where e.key = any($1::text[])) as conteudo, versao from sorelly.estado_modulo where modulo = 'pag'", [Object.keys(chaves).concat(pidsRec)]);
   const at = (r.rows[0] && r.rows[0].conteudo) || {};
+  { const ov3110 = overlayDe("pag"); Object.keys(ov3110).forEach((k) => { if (k in chaves || pidsRec.includes(k)) at[k] = ov3110[k]; }); }   // 3110 (simulação): a base é a decisão local, como em gravarModulo; fora da simulação o overlay é vazio
   const gravar = {}, devolver = {}, avisos = [], desfazer = [], acertoDe = {};
+  const gravadoMemo = {}, gravadoDe = async (kid) => { if (!(kid in gravadoMemo)) gravadoMemo[kid] = await acertoGravado(kid); return gravadoMemo[kid]; };
   const pidsFechados = async (kid) => { if (!(kid in acertoDe)) acertoDe[kid] = await pidsDoAcerto(kid); return acertoDe[kid]; };
   const nega = (k) => { devolver[k] = at[k] !== undefined && ehDela(k, at[k], kits) ? at[k] : null; };
   for (const [k, v] of Object.entries(chaves)) {
@@ -111,15 +125,26 @@ export async function gravarPagRep(chaves, eu) {
     const kitId = kitDaChave(k, v);
     if (!KIT.test(kitId) || !kits[kitId] || v.origem !== "rep") { nega(k); continue; }
     if (existe !== undefined && existe !== null && !ehDela(k, existe, kits)) { nega(k); continue; }
+    if ((existe === undefined || existe === null) && !(await gravadoDe(kitId))) { nega(k); if (!avisos.includes(AVISO_SEM_ACERTO)) avisos.push(AVISO_SEM_ACERTO); continue; }   // 07/12/2026: trava do acerto gravado
     if (k.startsWith("dp_")) {
       if (existe && String(existe.kitId || "") !== kitId) { nega(k); avisos.push("Esse pagamento ficou com o código de outro acerto e não foi enviado. Exclua e lance de novo."); continue; }   // 02/12/2026: nunca troca o pedido de outro acerto
       if (existe && existe.status !== "fila") {   // o Financeiro já direcionou: vale o dele; da tela dela só entra o comprovante
-        const novo = existe.comprovante || !v.comprovante ? existe : Object.assign({}, existe, { comprovante: v.comprovante });
+        // 07/12/2026 (Marcus): comprovante que chega depois do direcionamento leva o pagamento para Conferência; comprovanteEm = hora da entrada lá (ordem da tabela). Conta, valor e número ficam.
+        const novo = existe.comprovante || !v.comprovante ? existe : Object.assign({}, existe, { comprovante: v.comprovante, comprovanteEm: Date.now() });
         if (novo !== existe) gravar[k] = novo; else devolver[k] = existe; continue;
       }
       if (!(Number(v.valor) > 0) || !v.pid) { nega(k); continue; }
       const fech = await pidsFechados(kitId); if (fech && !fech[v.pid]) { nega(k); continue; }   // acerto finalizado sem esse pagamento: pedido trocado não volta (Lucas, 26/11/2026)
-      gravar[k] = Object.assign({}, v, { origem: "rep", repOrigem: nome, quem: "Representante " + nome, status: "fila", divisoes: [], kitId });
+      // 07/12/2026 (Marcus): cartão na maquininha já foi pago na máquina: não pede direcionamento nem instrução de Pix. Entra direto em Conferência; a conta (máquina e CNPJ) o Financeiro confere ali.
+      const maq = v.forma === "maquininha" && !(Array.isArray(v.partes) && v.partes.some((z) => z && z.forma && z.forma !== "maquininha"));
+      // 07/12/2026 (Marcus, Fabiana): Pix que chega JÁ PAGO (com o comprovante) não volta para a fila nem gera instrução: entra direto em Conferência; a conta o Financeiro escolhe ali.
+      // Direcionamento, pagamento e comprovante são três situações separadas: arquivo errado ou trocado depois não devolve o pagamento à fila.
+      const incNome = existe && existe.comprovanteIncorreto ? existe.comprovanteIncorreto.nome : "";
+      const pixPago = !maq && v.forma === "pix" && !!(v.comprovante && v.comprovante.nome && v.comprovante.nome !== incNome) && !(Array.isArray(v.partes) && v.partes.some((z) => z && z.forma && z.forma !== "pix"));
+      gravar[k] = Object.assign({}, v, { origem: "rep", repOrigem: nomeRepPadrao(nome), quem: "Representante " + nomeRepPadrao(nome), status: maq || pixPago ? "direcionado" : "fila", divisoes: [], kitId },
+        pixPago ? { semDirecionamento: true, confirmadoPor: "Automático · Pix já pago (comprovante enviado)", confirmadoEm: Date.now() } : {},
+        maq ? { semDirecionamento: true, confirmadoPor: "Automático · maquininha já paga", confirmadoEm: Date.now() } : {},
+        existe && existe.comprovanteIncorreto ? { comprovanteIncorreto: existe.comprovanteIncorreto, comprovante: v.comprovante && v.comprovante.nome === existe.comprovanteIncorreto.nome ? null : v.comprovante || null } : {});   // 07/12/2026: arquivo marcado como de outra revendedora não volta pelo reenvio
     } else {
       const antigas = (existe && existe.linhas) || [], porPid = {}; antigas.forEach((l) => { if (l && l.pid) porPid[l.pid] = l; });
       const fechL = await pidsFechados(kitId);
@@ -129,7 +154,9 @@ export async function gravarPagRep(chaves, eu) {
         const a = porPid[l.pid];
         if (a && definida(a)) {   // conta já definida pelo Financeiro: vale a do servidor; da tela dela só entra o comprovante que faltava
           const c = ((l.partes || [])[0] || {}).comprovante;
-          return c && a.partes && a.partes[0] && !a.partes[0].comprovante ? Object.assign({}, a, { partes: a.partes.map((q, i) => (i ? q : Object.assign({}, q, { comprovante: c }))) }) : a;
+          // 07/12/2026 (Marcus): a representante manda UM comprovante por pagamento. Pagamento dividido pelo Financeiro em mais de uma conta: o comprovante vale para as partes DESTE pagamento
+          // que ainda não têm arquivo (as outras linhas do acerto não mudam). Nada é confirmado: a parte segue ok:false até o Financeiro conferir.
+          return c && Array.isArray(a.partes) && a.partes.some((q) => q && !q.ok && !q.comprovante) ? Object.assign({}, a, { partes: a.partes.map((q) => (q && !q.ok && !q.comprovante ? Object.assign({}, q, { comprovante: c }) : q)) }) : a;
         }
         const c0 = ((l.partes || [])[0] || {}).comprovante || null;
         return { tipo: "pagamento", forma: String(l.forma || "pix"), valor: Number(l.valor), isento: false, pid: String(l.pid), parcelas: Math.max(1, Math.floor(Number(l.parcelas) || 1)), data: String(l.data || ""), pedidoTs: l.pedidoTs || Date.now(), enviada: false,
@@ -137,13 +164,53 @@ export async function gravarPagRep(chaves, eu) {
       });
       antigas.forEach((a) => { if (a && a.pid && ((definida(a) && (a.partes || []).some((q) => q && q.ok)) || comComp(a)) && !linhas.some((l) => l.pid === a.pid)) linhas.push(a); });   // pagamento confirmado pelo Financeiro ou com comprovante não some
       if (!linhas.length) { if (existe) gravar[k] = null; else devolver[k] = null; continue; }
-      gravar[k] = { id: "LFR_P" + kitId, origem: "rep", pedidoRep: kitId, repAcertoId: (existe && existe.repAcertoId) || v.repAcertoId || null, nome: String(v.nome || (existe && existe.nome) || "").slice(0, 200), por: nome,
+      gravar[k] = { id: "LFR_P" + kitId, origem: "rep", pedidoRep: kitId, repAcertoId: (existe && existe.repAcertoId) || v.repAcertoId || null, nome: nomePropio(String(v.nome || (existe && existe.nome) || "")).slice(0, 200), por: nome,
         enviadoTs: (existe && existe.enviadoTs) || v.enviadoTs || Date.now(), etapaComprovantes: true, finalizado: true, conferido: !!(existe && existe.conferido) && linhas.every((l) => (l.partes || []).every((q) => q.ok)), linhas };
     }
   }
+  // 07/12/2026 (Marcus, caso Viviane): pagamento excluído pela representante cancela o pedido do Direcionar que ficou sem linha no acerto (antes ficava ativo, até direcionado).
+  // O pedido fica no histórico (status "cancelado", como o Cancelar do Direcionar). Com comprovante ou já confirmado, nunca é cancelado aqui.
+  const kitsLf = Object.keys(chaves).filter((k) => k.startsWith("lf_LFR_P")).map((k) => k.slice(8)).filter((id) => KIT.test(id) && kits[id]);
+  if (kitsLf.length) {
+    const q = await consulta("select (select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) from jsonb_each(conteudo) e where left(e.key, 3) = 'dp_' and jsonb_typeof(e.value) = 'object' and e.value->>'kitId' = any($1::text[])) as c from sorelly.estado_modulo where modulo = 'pag'", [kitsLf]);
+    const dps = (q.rows[0] && q.rows[0].c) || {};
+    { const ov = overlayDe("pag"); Object.keys(ov).forEach((k) => { if (!k.startsWith("dp_")) return; if (obj(ov[k]) && kitsLf.includes(String(ov[k].kitId || ""))) dps[k] = ov[k]; else if (k in dps) delete dps[k]; }); }   // 3110: vale a decisão local
+    for (const [k, d] of Object.entries(dps)) {
+      if (k in chaves || k in gravar || !obj(d) || d.origem !== "rep" || !d.pid || d.id !== "r" + d.pid || (d.status !== "fila" && d.status !== "direcionado")) continue;   // só pedido feito pela tela dela (id "r"+pid); os antigos (Silmara, Leticia Cruz) esperam a decisão da direção
+      if (d.comprovante && d.comprovante.nome) continue;
+      const kL = "lf_LFR_P" + d.kitId, lf = kL in gravar ? gravar[kL] : at[kL];   // linhas finais do acerto: as gravadas agora ou as que já estavam
+      if (lf && (lf.linhas || []).some((l) => l && l.pid === d.pid)) continue;
+      const ts = Date.now(), mot = "Pagamento excluído do acerto pela representante " + nome;
+      gravar[k] = Object.assign({}, d, { status: "cancelado", canceladoEm: ts, canceladoPor: "Automático · pagamento excluído", motivoCancelamento: mot, divisoes: [],
+        historico: (d.historico || []).concat([{ ts, por: "Automático", acao: "cancelou", motivo: mot, contaAntes: (d.divisoes || []).map((x) => x.conta).join(", ") }]) });
+      if (d.status !== "fila") desfazer.push(d.id);
+    }
+  }
+  // 07/12/2026 (Marcus): NÚMERO DO ACERTO. Todo pedido e lançamento que nasce ou muda leva o número do acerto do kit (o mesmo do começo ao fim; nunca troca).
+  const kitsNum = [...new Set(Object.keys(gravar).filter((k) => obj(gravar[k]) && gravar[k].status !== "cancelado").map((k) => kitDaChave(k, gravar[k])).filter(Boolean))];
+  if (kitsNum.length) {
+    try {
+      const nums = await garantirNumeros(kitsNum.map((id) => ({ chave: id, tipo: "rep" })), "rep:" + cod);
+      Object.keys(gravar).forEach((k) => { const v = gravar[k]; if (!obj(v)) return; const n = nums[kitDaChave(k, v)]; if (n && v.numeroAcerto !== n) gravar[k] = Object.assign({}, v, { numeroAcerto: n }); });
+    } catch (e) { console.warn("[número do acerto] não saiu para " + kitsNum.join(", ") + ": " + ((e && e.message) || e)); }
+  }
+  // 07/12/2026 (Marcus, P0 integridade dos acertos): pedido NOVO sem número de acerto não entra no Direcionar. O que já existia segue como está (comprovante, exclusão, conta já definida).
+  Object.keys(gravar).forEach((k) => { const v = gravar[k]; if (obj(v) && v.status !== "cancelado" && !(Number(v.numeroAcerto) > 0) && (at[k] === undefined || at[k] === null)) { delete gravar[k]; devolver[k] = null; if (!avisos.includes(AVISO_SEM_NUMERO)) avisos.push(AVISO_SEM_NUMERO); } });
   let versao = r.rows[0] ? Number(r.rows[0].versao) : 0;
   if (Object.keys(gravar).length) versao = await gravarModulo("pag", gravar, "chaves", "rep:" + cod);
   Object.keys(gravar).forEach((k) => { if (JSON.stringify(gravar[k]) !== JSON.stringify(chaves[k])) devolver[k] = gravar[k]; });
   if (desfazer.length) await desfazerLancamentos(desfazer, cod);
+  // 06/12/2026 (direção): direcionamento automático NA HORA, no servidor (regras de Financeiro › Pagamentos › Regras automáticas). Roda só para os acertos deste envio; o que a regra decidir volta
+  // na mesma resposta (a tela dela passa a mostrar a conta e a chave Pix). Qualquer falha aqui NUNCA derruba o envio dela: o pedido só continua na fila do Direcionar.
+  const kitsFila = [...new Set(Object.keys(gravar).filter((k) => gravar[k]).map((k) => (k.startsWith("dp_") ? (gravar[k].status === "fila" ? String(gravar[k].kitId || "") : "") : String(gravar[k].pedidoRep || ""))).filter(Boolean))];
+  if (kitsFila.length) {
+    try {
+      const { direcionarAoPedir } = await import("./robo-noturno.js");
+      const rd = await direcionarAoPedir(kitsFila, opc && opc.dpc ? { dpc: opc.dpc, sc: opc.sc } : undefined);
+      Object.entries((rd && rd.chaves) || {}).forEach(([k, v]) => { if (ehDela(k, v, kits)) devolver[k] = v; });
+      if (rd && rd.versao) versao = rd.versao;
+      if (opc && opc.dpc) opc.rodada = rd;   // homologação: devolve o resumo da rodada (motivos de quem ficou na fila)
+    } catch (e) { console.warn("[direcionamento automático] não rodou para " + kitsFila.join(", ") + ": " + ((e && e.message) || e)); }
+  }
   return { versao, aceitas: Object.keys(gravar), devolver, avisos };
 }

@@ -6,7 +6,7 @@
 import { PAGINA_CHEIA } from "@/apps/montagem/components/planilha-cheia";
 import { Janela } from "@/apps/montagem/components/padrao";
 import { Aviso, Bloco, Botao, CampoSel, Rotulo, Segmentado, brl } from "@/apps/montagem/components/padrao-fin";
-import { composicaoKit, ordemSeparacao, prefsPorTipo, tipoDeExibicao, tipoDoTitulo } from "@/apps/montagem/domain/composicao-kit";
+import { composicaoKit, ordemSeparacao, inicioDaOrdem, referenciaKitNovo, prefsPorTipo, tipoDeExibicao, tipoDoTitulo } from "@/apps/montagem/domain/composicao-kit";
 import { modalidadeDe } from "@/apps/montagem/domain/consignado";
 import { nomeDe, papelDe } from "@/apps/montagem/domain/equipe";
 import { pkBlocos, pkExibirResposta } from "@/apps/montagem/domain/preferencias-kit";
@@ -15,6 +15,7 @@ import { STATUS_LB, TIPO_KIT } from "@/apps/montagem/domain/status";
 import { calculoMediaKitComInformada, sugerido } from "@/apps/montagem/domain/vendas";
 import { useVendasMensais } from "@/apps/montagem/lib/vendas-mensais";
 import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
+import { recarregarModulos } from "@/apps/montagem/lib/sync-modulos";
 import { use } from "@/apps/montagem/state/context";
 import { PageHead } from "@/apps/montagem/ui/page";
 import { Bolinha } from "@/apps/montagem/pages/preferencias-kit/visual";
@@ -174,19 +175,32 @@ function ConcluirMontagem(p){
     rodape:[e(Botao,{key:"c", onClick:p.fechar}, "Cancelar"), e(Botao,{key:"o", principal:true, desabilitado:sv[0], onClick:confirmar}, sv[0] ? "Registrando…" : "Registrar montagem")]});
 }
 
+// VALOR VIGENTE (07/12/2026, Marcus: "o valor autorizado em Listagens é a fonte oficial da montagem"). A ordem de separação NÃO fica guardada: é recalculada a cada desenho da tela pelo valor do kit no estado.
+// O que podia ficar velho era a cópia do kit nesta tela (o estado só é lido ao abrir o sistema e ao voltar para a aba). Por isso: ao abrir o kit a tela lê as Listagens de novo (recarregarModulos),
+// e ao tocar em Iniciar confere o kit no servidor; valor diferente = entra o valor vigente (KIT_VALOR_SRV), a tela redesenha as faixas e a montadora toca em Iniciar de novo. O servidor repete a conferência na gravação (trava-montagem.js, regra 6).
+function lerKitNoServidor(kitId){ return chamar("GET", "/estado?m=lst.0").then(function(r){ var ks = ((((r || {}).modulos || {}).lst || {}).conteudo || {}).kits; return Array.isArray(ks) ? ks.find(function(x){ return x.id===kitId; }) || null : null; }); }
+function valorDiferente(local, srv){ return !!(local && srv && srv.valor>0 && Number(srv.valor)!==Number(local.valor)); }
+function acaoValorSrv(k){ return {type:"KIT_VALOR_SRV", id:k.id, valor:k.valor, manual:k.manual, defPor:k.defPor, defEm:k.defEm, defAuto:k.defAuto}; }
+var TXT_VALOR_MUDOU = "O valor deste kit mudou nas Listagens. As quantidades foram atualizadas. Confira e toque em Iniciar montagem de novo.";
+// aviso para a montagem JÁ iniciada: o valor mudou depois do início (valorM = valor do início)
+function avisoValorNovo(k){ return k && k.status==="montando" && k.valorM>0 && k.valor>0 && Number(k.valorM)!==Number(k.valor) ? "Valor do kit atualizado nas Listagens: de "+brl(k.valorM)+" para "+brl(k.valor)+". As faixas já são as do valor novo." : ""; }
+function useListagensEmDia(kitId){ useEffect(function(){ if(kitId && apiAtiva()) recarregarModulos(["lst"]); }, [kitId]); }
+
 function MontarKit(p){
   var cx = use(), s = cx.state, estreitoJanela = useEstreito(), estreito = !!p.celular || estreitoJanela, dinheiro = !p.celular && veDinheiro(s);   // p.celular: supervisão vendo como a montadora (celular, sem valores)
   var det = useServidor("/montagem/revendedoras/"+p.id), equipe = useServidor("/montagem/equipe"), d = det.dados;
   // 02/12/2026: kit com código DevMaster usa a MESMA base e a MESMA conta da Ficha da revendedora e do valor automático (rota /api/media-kit, calculoMediaKit)
   var kitM = p.kitId ? (s.kits||[]).find(function(x){ return x.id===p.kitId; }) : null, lgM = kitM ? (s.listagens||[]).find(function(x){ return x.id===kitM.lid; }) : null;
   // RETOMAR (04/12/2026): o início fica neste navegador e também no kit (INICIAR_M grava iniM no servidor). Kit já em montagem aberto em outro aparelho continua de onde estava.
-  var si = useState(function(){ return lerInicio(p.id); }), inicio = si[0] || (kitM && kitM.status==="montando" && kitM.iniM ? new Date(kitM.iniM).toISOString() : null);
+  // 07/12/2026: com kit da Listagens (p.kitId) o início vem SÓ do kit (montando + iniM). A cópia do aparelho (lerInicio) mostrava "em andamento" um kit devolvido ou recusado no início, e nada salvava.
+  var si = useState(function(){ return lerInicio(p.id); }), inicioKit = kitM && kitM.status==="montando" && kitM.iniM ? new Date(kitM.iniM).toISOString() : null, inicio = p.kitId ? inicioKit : (si[0] || inicioKit);
   var sa = useState(Date.now()), sj = useState(false), so = useState(function(){ return (kitM && kitM.sep) || {}; }), feitos = so[0], sci = useState(null), conf = sci[0];
+  useListagensEmDia(p.kitId);
   useEffect(function(){ if(!inicio || p.celular) return undefined; var t = setInterval(function(){ sa[1](Date.now()); }, 1000); return function(){ clearInterval(t); }; }, [inicio]);   // eslint-disable-line react-hooks/exhaustive-deps -- sa é estado fixo · performance-ok: cronômetro na tela, só redesenha; não busca dado nem grava
   // INICIAR CONFERE NO SERVIDOR (04/12/2026): abrir a tela não inicia nem reserva nada. Ao tocar em Iniciar, a tela lê o kit de novo no servidor (a cópia local pode ter até 20 s):
   // se outra pessoa já iniciou, não inicia e avisa; se a leitura falhar, não inicia e deixa tentar de novo. Kit que já é desta pessoa só retoma o cronômetro.
   var comeca = function(desde){ var iso = desde || new Date().toISOString(); gravarInicio(p.id, iso); si[1](iso); sci[1](null);
-    if(p.kitId && !desde) cx.dispatch({type:"INICIAR_M", id:p.kitId, montId:s.usuario}); };   // vindo da Listagens: o kit mostra quem iniciou e o cronômetro (como na listagem antiga)
+    if(p.kitId && !desde) cx.dispatch({type:"INICIAR_M", id:p.kitId, montId:s.usuario, confPend:inicioDaOrdem(ordem).confPend}); };   // vindo da Listagens: o kit mostra quem iniciou e o cronômetro (como na listagem antiga)
   var iniciar = function(){
     if(conf && conf.conferindo) return;
     if(!p.kitId || !apiAtiva()){ comeca(); return; }
@@ -198,6 +212,7 @@ function MontarKit(p){
       if(k.status==="montando" && k.montId===s.usuario){ comeca(new Date(k.iniM || Date.now()).toISOString()); return; }
       if(["pendente","ajuste"].indexOf(k.status)<0){ sci[1]({erro:k.status==="montando" ? "Este kit já foi iniciado por "+(k.montId ? nomeDe(k.montId) : "outra pessoa")+". Volte e abra o próximo." : "Este kit não está mais na fila (situação: "+(STATUS_LB[k.status] || k.status)+")."}); return; }
       if(k.designada && k.designada!==s.usuario && !dinheiro){ sci[1]({erro:"Este kit foi pedido para "+nomeDe(k.designada)+"."}); return; }
+      if(valorDiferente(kitM, k)){ cx.dispatch(acaoValorSrv(k)); sci[1]({erro:TXT_VALOR_MUDOU}); return; }   // 07/12/2026: valor mudou nas Listagens depois que esta tela leu o kit
       comeca();
     }).catch(function(){ sci[1]({erro:"Não deu para conferir o kit no servidor. Toque em Iniciar montagem de novo."}); });
   };
@@ -280,16 +295,22 @@ function MontarKit(p){
     var resumoM = [];
     if(!temPrefs) resumoM.push(["Preferências no app", "não respondeu"]);
     var fotoPeca = function(cod){ return chamar("GET", "/montagem/foto?cod="+encodeURIComponent(cod)).then(function(j){ return j && j.url ? j.url : null; }); };
-    var falta = function(id, n){ if(n>0){ var o2 = Object.assign({}, feitos); delete o2["t:"+id]; so[1](o2); } cx.dispatch({type:"EXCECAO_M", id:p.kitId, tipo:id, falta:n}); };
-    return e(React.Suspense,{fallback:e("p",{className:"py-10 text-center text-[13px]"}, "Carregando…")}, e(OrdemCelular,{
+    var falta = function(id, n, q){ if(n>0){ var o2 = Object.assign({}, feitos); delete o2["t:"+id]; so[1](o2); } cx.dispatch({type:"EXCECAO_M", id:p.kitId, tipo:id, falta:n, qtd:q}); };
+    // devolver para a fila (07/12/2026): a própria montadora (ou a supervisão) devolve o kit em montagem; o reducer guarda a tentativa e limpa o kit
+    var devolverK = montandoK && (kit.montId===s.usuario || papelDe(s.usuario)==="supervisao") ? function(){ gravarInicio(p.id, null); si[1](null); so[1]({}); cx.dispatch({type:"DEVOLVER", id:p.kitId}); p.voltar(); } : null;
+    // SOMENTE LEITURA (07/12/2026, Marcus): kit em montagem com OUTRA montadora, aberto em "Ver". Mostra tudo; nada grava (e o servidor recusa, trava-montagem regra 8).
+    var leituraTxt = p.somenteLeitura && kit && kit.status==="montando" && kit.montId!==s.usuario ? "Montagem de "+(kit.montId!=null ? nomeDe(kit.montId) : "outra montadora")+" · Somente leitura" : "";
+    var nada = function(){};
+    return e(React.Suspense,{fallback:e("p",{className:"py-10 text-center text-[13px]"}, "Carregando…")}, e(OrdemCelular,{leitura:leituraTxt,
       voltar:p.voltar, cheia:!!p.celular, nome:kit && kit.rev ? kit.rev : d.nome, linha:[tipoTxt, prata ? "Kit 100% Prata" : "Kit padrão", etapa].filter(Boolean).join(" · "),
       valorKit:kitDef ? kit.valor : null, lendoPreco:!cd && !compS.erro && !!codComp, recarregar:compS.recarregar, abrirFoto:function(u){ szm[1](u); }, fotoPeca:fotoPeca,
       ordem:ordem, semOrdem:kitDef ? "Não há linha na tabela de peças para o valor deste kit. Avise a supervisão." : "Este kit ainda não tem valor aprovado. A supervisão define o valor nas Listagens.",
-      vendasEstado:cd ? "" : compS.erro ? "Sem leitura agora" : codComp ? "Lendo…" : "Sem código da revendedora", resumo:resumoM, avisos:[aviso].filter(Boolean),
-      feitos:p.kitId && kit ? (kit.sep || {}) : feitos, exc:(kit && kit.exc) || {}, separa:separa, podeFalta:!!p.kitId && montandoK, registrarFalta:falta, podeAutorizar:veDinheiro(s), autorizar:function(id){ cx.dispatch({type:"EXCECAO_M_OK", id:p.kitId, tipo:id}); },
-      prefsDe:prefsDe, outras:soltos.length ? soltos.map(blocoPref) : null, obs:String(pf.observations || "").trim() ? obs : "",
-      iniciado:!!inicio, inicioMs:inicio ? Date.parse(inicio) : null, iniciar:function(){ if(!p.kitId || (ordem && ordem.liberada)) iniciar(); }, conferindo:!!(conf && conf.conferindo), erro:conf && conf.erro ? conf.erro : "",
-      concluir:function(){ sj[1](true); }, livre:!p.kitId}, janelas));
+      vendasEstado:cd ? "" : compS.erro ? "Sem leitura agora" : codComp ? "Lendo…" : "Sem código da revendedora", resumo:resumoM, avisos:[aviso, avisoValorNovo(kit)].filter(Boolean),
+      feitos:p.kitId && kit ? (kit.sep || {}) : feitos, exc:(kit && kit.exc) || {}, separa:leituraTxt ? nada : separa, podeFalta:!leituraTxt && !!p.kitId && montandoK, registrarFalta:leituraTxt ? nada : falta, devolver:leituraTxt ? null : devolverK,
+      referencia:kit && /^kit_novo/.test(String(kit.tipoKit || "")) ? referenciaKitNovo(prata) : null,   // 07/12/2026 (direção): composição orientativa do kit novo
+      prefsDe:prefsDe, outras:soltos.length ? soltos.map(blocoPref) : null, obs:String(pf.observations || "").trim() ? obs : "", obsRep:String((kit && kit.obsMontagem) || "").trim(),
+      iniciado:!!inicio || !!leituraTxt, inicioMs:inicio ? Date.parse(inicio) : null, iniciar:function(){ if(leituraTxt) return; if(!p.kitId || inicioDaOrdem(ordem).pode) iniciar(); }, conferindo:!!(conf && conf.conferindo), erro:conf && conf.erro ? conf.erro : "",
+      concluir:function(){ if(!leituraTxt) sj[1](true); }, livre:!p.kitId}, janelas));
   }
 
   var painelRev = e(Painel,{t:"Revendedora", s:"Listagens"},
@@ -364,7 +385,8 @@ function MontarKit(p){
 // Revendedora que ainda não está no app: sem preferências para mostrar, mas a montagem pode começar (Marcus, 24/11/2026: clicar na revendedora sempre vai para a tela nova).
 // Veio de pages/Painel.js em 04/12/2026, sem mudar nada, para a entrada das montadoras no celular (mobile/montagem-app.js) usar a mesma peça.
 function MontarSemApp(p){
-  var cx = use(), s = cx.state, k = (s.kits||[]).find(function(x){ return x.id===p.kitId; });
+  var cx = use(), s = cx.state, k = (s.kits||[]).find(function(x){ return x.id===p.kitId; }), scf = useState(null), cfS = scf[0];
+  useListagensEmDia(p.kitId);
   var pode = k && (k.status==="pendente" || k.status==="ajuste") && (papelDe(s.usuario)==="montadora" || papelDe(s.usuario)==="supervisao");
   // 04/12/2026 (Marcus): sem preferências NÃO some a orientação. O resumo das vendas dela por tipo de peça (DevMaster) e a tabela do valor do kit continuam aqui; nada de preferência é inventado.
   var dinheiro = veDinheiro(s), cod = String((k && k.codRev) || "").replace(/\D/g, ""), cs = useServidor(cod ? "/montagem/composicao?cod="+cod : ""), cdx = cs.dados, an = useServidor(k && k.rev && cod ? "/montagem/revendedoras/"+cod+"/aneis?nome="+encodeURIComponent(k.rev) : "").dados;
@@ -376,13 +398,26 @@ function MontarSemApp(p){
     var prataS = !!k && modalidadeDe(s, k.rev)==="prata", ordemS = tab ? ordemSeparacao({tabela:tab, vendas:cdx ? cdx.vendas : null, prefs:null, modalidade:prataS ? "prata" : "padrao", teto:k && k.valor>0 ? k.valor : null, precos:cdx ? cdx.precoLista : null, tamanhos:an && an.tamanhos ? an.tamanhos : null}) : null;
     if(ordemS && !ordemS.ok) ordemS = null;
     var supS = papelDe(s.usuario)==="supervisao", meuS = !!k && k.status==="montando" && (k.montId===s.usuario || supS), feitosS = (k && k.sep) || {};
-    return e(React.Suspense,{fallback:e("p",{className:"py-10 text-center text-[13px]"}, "Carregando…")}, e(OrdemCelular,{
+    // SOMENTE LEITURA (07/12/2026): kit em montagem com outra montadora, aberto em "Ver". Nada grava (o servidor também recusa).
+    var leituraS = p.somenteLeitura && !meuS && k && k.status==="montando" ? "Montagem de "+(k.montId!=null ? nomeDe(k.montId) : "outra montadora")+" · Somente leitura" : "";
+    return e(React.Suspense,{fallback:e("p",{className:"py-10 text-center text-[13px]"}, "Carregando…")}, e(OrdemCelular,{leitura:leituraS,
       voltar:p.voltar, cheia:true, nome:k ? k.rev : "Kit", linha:[k ? (TIPO_KIT[k.tipoKit] || TIPO_KIT.acerto_kit)[1] : "", prataS ? "Kit 100% Prata" : "Kit padrão", k ? (k.pausadoEm ? "Pausado" : STATUS_LB[k.status] || "") : ""].filter(Boolean).join(" · "),
       valorKit:k && k.valor>0 ? k.valor : null, lendoPreco:!cdx && !cs.erro && !!cod, recarregar:cs.recarregar, fotoPeca:function(c){ return chamar("GET", "/montagem/foto?cod="+encodeURIComponent(c)).then(function(j){ return j && j.url ? j.url : null; }); }, ordem:ordemS, semOrdem:k && k.valor>0 ? "Não há linha na tabela de peças para o valor deste kit. Avise a supervisão." : "Este kit ainda não tem valor aprovado. A supervisão define o valor nas Listagens.",
-      vendasEstado:cdx ? "" : cs.erro ? "Sem leitura agora" : cod ? "Lendo…" : "Sem código da revendedora", resumo:[["Preferências no app", "sem cadastro"]],
+      vendasEstado:cdx ? "" : cs.erro ? "Sem leitura agora" : cod ? "Lendo…" : "Sem código da revendedora", resumo:[["Preferências no app", "sem cadastro"]], avisos:[avisoValorNovo(k)].filter(Boolean), obsRep:String((k && k.obsMontagem) || "").trim(),
       feitos:feitosS, exc:(k && k.exc) || {}, separa:function(ch, q, fx){ var o2 = Object.assign({}, feitosS), f2 = {}; if(q){ o2[ch] = q; f2[ch] = fx; } else delete o2[ch]; cx.dispatch({type:"SEPARAR_M", id:k.id, sep:o2, fx:f2}); },
-      podeFalta:meuS, registrarFalta:function(id, n){ cx.dispatch({type:"EXCECAO_M", id:k.id, tipo:id, falta:n}); }, podeAutorizar:veDinheiro(s), autorizar:function(id){ cx.dispatch({type:"EXCECAO_M_OK", id:k.id, tipo:id}); },
-      iniciado:meuS, inicioMs:meuS && k.iniM ? Number(k.iniM) : null, pausaMs:k && k.pausaMs || 0, pausadoEm:k && k.pausadoEm ? Number(k.pausadoEm) : null, iniciar:function(){ if(pode && ordemS && ordemS.liberada) cx.dispatch({type:"INICIAR_M", id:k.id, montId:s.usuario}); }, erro:k && !pode && !meuS ? "Este kit não está liberado para você montar agora." : "",
+      podeFalta:meuS, registrarFalta:function(id, n, q){ cx.dispatch({type:"EXCECAO_M", id:k.id, tipo:id, falta:n, qtd:q}); }, devolver:meuS ? function(){ cx.dispatch({type:"DEVOLVER", id:k.id}); p.voltar(); } : null,
+      iniciado:meuS || !!leituraS, inicioMs:meuS && k.iniM ? Number(k.iniM) : null, pausaMs:k && k.pausaMs || 0, pausadoEm:k && k.pausadoEm ? Number(k.pausadoEm) : null, conferindo:!!(cfS && cfS.conferindo),
+      // 07/12/2026: antes de iniciar, confere o valor autorizado no servidor (a cópia desta tela pode estar atrasada). Valor diferente: entra o vigente e a montadora toca de novo.
+      iniciar:function(){ var iniS = inicioDaOrdem(ordemS); if(!(pode && iniS.pode) || (cfS && cfS.conferindo)) return;
+        var pendS = iniS.confPend;   // 07/12/2026: regra única inicioDaOrdem (domain/composicao-kit.js); sem conferência de preço inicia igual e a pendência fica no kit
+        if(!apiAtiva()){ cx.dispatch({type:"INICIAR_M", id:k.id, montId:s.usuario, confPend:pendS}); return; }
+        scf[1]({conferindo:true});
+        lerKitNoServidor(k.id).then(function(ks){
+          if(!ks){ scf[1]({erro:"Este kit não está mais na listagem. Volte e abra de novo."}); return; }
+          if(valorDiferente(k, ks)){ cx.dispatch(acaoValorSrv(ks)); scf[1]({erro:TXT_VALOR_MUDOU}); return; }
+          scf[1](null); cx.dispatch({type:"INICIAR_M", id:k.id, montId:s.usuario, confPend:pendS});
+        }).catch(function(){ scf[1]({erro:"Não deu para conferir o kit no servidor. Toque em Iniciar montagem de novo."}); }); },
+      erro:cfS && cfS.erro ? cfS.erro : k && !pode && !meuS && !leituraS ?"Este kit não está liberado para você montar agora." : "",
       concluir:function(){ cx.dispatch({type:"CONCLUIR_M", id:k.id}); p.voltar(true); }}));
   }
   return e("div",{className:"flex flex-col gap-2.5"},

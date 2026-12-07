@@ -10,10 +10,15 @@ import { consulta } from "@/server/db";
 import { podeModulo } from "@/server/permissoes";
 import { donoDaChave, ehModuloItens, gravarItens, versaoItens, respostaItens } from "@/server/estado-itens";
 import { diferencaModulo, gravarModulo } from "@/server/estado-modulo";
+import { sobrepor, ativo as ativo3110, overlayDe, registrar as registrarDecisao } from "@/server/decisoes-3110";
 import { protegerSaldos } from "@/server/trava-saldos";
 import { protegerProducao } from "@/server/trava-producao";
 import { protegerStatusComprador } from "@/server/trava-status-comprador";
 import { protegerMontagem } from "@/server/trava-montagem";
+import { veValoresMontagem } from "@/server/valores-montagem";
+import { protegerAcertosRepetidos } from "@/server/trava-acertos";
+import { protegerCreditoAci } from "@/server/trava-creditos";
+import { dadosCa2, protegerCa2 } from "@/server/trava-ca2";
 import { respostaComisRep, respostaItensRep } from "@/server/rep-filtro";
 import { gravarItensRep } from "@/server/rep-gravar";
 import { gravarPagRep, respostaPagRep } from "@/server/rep-pag";
@@ -27,12 +32,15 @@ const nega = () => erro("Você não tem acesso a este módulo.", 403);
 // GET ?desde=<versão> devolve só as chaves que mudaram depois (o navegador junta). PUT grava SÓ as chaves do admin (lx_, kx_, ax_);
 // as do app (gravadas pelas rotas de serviço) são ignoradas aqui: um navegador com cópia velha nunca apaga o que o app mandou.
 async function getItens(modulo, desde) {
-  return json(await respostaItens(modulo, desde));
+  const resp = await respostaItens(modulo, desde);
+  if (ativo3110(modulo)) { const ov = overlayDe(modulo); if (Object.keys(ov).length) return json(resp.igual ? { modulo, versao: resp.versao, conteudo: ov, parcial: true } : { ...resp, conteudo: { ...(resp.conteudo || {}), ...ov } }); }   // 3110 (05/12/2026): decisões do admin (ax_) por cima; o banco da simulação desfaz a gravação
+  return json(resp);
 }
 async function putItens(modulo, chaves, eu) {
   const doAdmin = {}, ignoradas = [];
   Object.entries(chaves).forEach(([k, v]) => { if (donoDaChave(k) === "admin") doAdmin[k] = v; else ignoradas.push(k); });
   const versao = Object.keys(doAdmin).length ? await gravarItens(modulo, doAdmin, "admin", eu.id) : await versaoItens(modulo);
+  if (ativo3110(modulo) && Object.keys(doAdmin).length) registrarDecisao(modulo, doAdmin, {}, String(eu.id));   // 3110: guarda a decisão (só ax_)
   return json({ ok: true, versao, ignoradas });
 }
 
@@ -50,10 +58,10 @@ export const GET = rota(async (req, { eu, params, url }) => {
   const versao = v.rows[0] ? v.rows[0].versao : 0;
   if (desde !== undefined && versao > 0 && versao === desde) return json({ modulo, versao, igual: true });
   const dif = desde > 0 ? await diferencaModulo(modulo, desde, versao) : null;   // 30/11/2026: só as chaves que mudaram depois de `desde`
-  if (dif) return json({ modulo, ...dif });
+  if (dif) return json({ modulo, ...dif, conteudo: sobrepor(modulo, dif.conteudo) });   // 3110: decisões locais por cima
   const r = await consulta("select conteudo, versao, atualizado_em from sorelly.estado_modulo where modulo = $1", [modulo]);
   const l = r.rows[0];
-  return json({ modulo, versao: l ? l.versao : 0, conteudo: l ? l.conteudo : {}, atualizadoEm: l ? l.atualizado_em : null });
+  return json({ modulo, versao: l ? l.versao : 0, conteudo: sobrepor(modulo, l ? l.conteudo : {}), atualizadoEm: l ? l.atualizado_em : null });
 });
 
 export const PUT = rota(async (req, { eu, params }) => {
@@ -119,14 +127,47 @@ export const PUT = rota(async (req, { eu, params }) => {
   // Status comprador (30/11/2026): página desatualizada não apaga status que algum material ainda usa (vale para todos, inclusive a Diretoria)
   const ajustarCe = modulo === "ce" ? (guardado, novo) => { const n = protegerStatusComprador(guardado, novo); if (n) console.warn("[trava ce] gravação de " + eu.id + " tirava " + n + " status comprador em uso; devolvido(s)"); return novo; } : undefined;
   // Trava da montagem (04/12/2026, src/server/trava-montagem.js): duas montadoras no mesmo kit, início repetido, conclusão sem início ou duplicada. Vale para todos; só a conclusão sem início é liberada à Diretoria.
-  const ajustarLst = modulo === "lst" ? (guardado, novo) => { const t = protegerMontagem(guardado, novo, { diretoria: eu.perfil === "ADMIN" }); if (t.devolvidos) console.warn("[trava lst] gravação de " + eu.id + " devolvida em " + t.devolvidos + " kit(s): " + t.motivos.join("; ")); return novo; } : undefined;
-  const ajustar2 = ajustar || ajustarCe || ajustarLst;
+  const ajustarLst = modulo === "lst" ? (guardado, novo) => { const t = protegerMontagem(guardado, novo, { diretoria: eu.perfil === "ADMIN", supervisao: veValoresMontagem(eu), editor: eu.pessoaId != null ? eu.pessoaId : null }); if (t.devolvidos || t.valorMantido) { console.warn("[trava lst] gravação de " + eu.id + " corrigida em " + ((t.devolvidos || 0) + (t.valorMantido || 0)) + " kit(s): " + t.motivos.join("; ")); (saida.devolver = saida.devolver || {}).kits = novo.kits; } return novo; } : undefined;   // 07/12/2026: os kits corrigidos (montagem devolvida ou valor autorizado mantido) voltam para a tela na mesma resposta
+  // Contas Automáticas 2.0 (07/12/2026, src/server/trava-ca2.js): faixa que mudou de conta ou foi ativada só grava se a conta for elegível pela mesma função do motor (ca2DestinoValido). Vale para tela, tela antiga e chamada direta.
+  const pedidoDpc = modulo === "dpc" ? (b.patches || b.chaves) : null, baseCa2 = pedidoDpc && "ca2" in pedidoDpc ? await dadosCa2() : null;
+  const ajustarDpc = baseCa2 ? (guardado, novo) => { const rc = protegerCa2(guardado, novo, baseCa2, Date.now()); if (rc.length) { console.warn("[trava ca2] gravação de " + eu.id + " recusada em: " + rc.join("; ")); (saida.devolver = saida.devolver || {}).ca2 = novo.ca2; } return novo; } : undefined;
+  const ajustar2 = ajustar || ajustarCe || ajustarLst || ajustarDpc;
+  // Trava dos acertos repetidos (05/12/2026, src/server/trava-acertos.js): o mesmo atendimento interno não ganha um segundo registro de acerto. Não apaga nem muda o que já está guardado.
+  // ATÔMICA (05/12/2026): a conferência roda DENTRO da transação da gravação, com o módulo travado (`antes` de gravarModulo). Duas gravações no mesmo instante passam uma de cada vez.
+  let acertosRepetidos = [];
+  const chegouAci = b.patches || b.chaves, modoAci = b.patches ? "patch" : "chaves";
+  const antesAci = modulo === "aci" ? async (consultaTravada) => {
+    acertosRepetidos = await protegerAcertosRepetidos(chegouAci, modoAci, consultaTravada);
+    // crédito de pagamento a mais (src/server/trava-creditos.js): o mesmo crédito não é usado por dois acertos, nem com duas telas ao mesmo tempo
+    const cred = await protegerCreditoAci(chegouAci, modoAci, consultaTravada);
+    if (cred.length) console.warn("[trava crédito] gravação de " + eu.id + ": " + cred.map((x) => x.chave + " (" + x.motivo + (x.recusado ? ", R$ " + x.recusado.toFixed(2) : "") + ")").join("; "));
+  } : undefined;
+  // regras na chegada (abaixo): só pedido do atendimento interno que NÃO existia antes desta gravação (reabrir ou editar na tela nunca dispara a regra)
+  let novosPI = [];
+  if (modulo === "pag") {
+    const chegouPag = b.patches || b.chaves || {}, ks = Object.keys(chegouPag).filter((k) => k.startsWith("dp_PI") && chegouPag[k]);
+    if (ks.length) { const ja = await consulta("select e.key from sorelly.estado_modulo m, jsonb_each(m.conteudo) e where m.modulo = 'pag' and e.key = any($1::text[])", [ks]); const tem = new Set(ja.rows.map((x) => x.key)), ov = overlayDe("pag"); novosPI = ks.filter((k) => !tem.has(k) && !(k in ov)); }
+  }
   const saida = {};   // 30/11/2026: chaves em que o servidor trocou arquivo (data URL) por link /api/arquivo/... voltam para a tela em `devolver`
-  const versao = b.patches ? await gravarModulo(modulo, b.patches, "patch", eu.id, ajustar2, saida) : await gravarModulo(modulo, b.chaves, "chaves", eu.id, ajustar2, saida);
+  let versao = b.patches ? await gravarModulo(modulo, b.patches, "patch", eu.id, ajustar2, saida, antesAci) : await gravarModulo(modulo, b.chaves, "chaves", eu.id, ajustar2, saida, antesAci);
+  if (acertosRepetidos.length) console.warn("[trava aci] gravação de " + eu.id + " repetia o acerto de " + acertosRepetidos.length + " atendimento(s): " + acertosRepetidos.map((x) => (x.internoId || x.chave) + ": " + x.ja).join("; "));
   // AVISOS DAS COMPRAS NO SORELLYCHAT (18/11/2026, src/server/compras-chat.js): DEPOIS de gravar, entrega os avisos novos dos pedidos. Nunca duplica (id fixo) e
   // nunca desfaz a gravação: se o chat falhar, o pedido continua salvo e o aviso fica pendente (o pedido mostra "Tentar de novo").
   if (modulo === "ce" && ((b.patches && b.patches.pedidos) || (b.chaves && b.chaves.pedidos))) {
     try { await entregarAvisos(null); } catch (e) { console.warn("[compras-chat] " + (e && e.message)); }
   }
+  // REGRAS NA CHEGADA, 1ª ETAPA (07/12/2026, src/server/robo-noturno.js): pedido NOVO do atendimento interno (chave dp_PI<atendimento>) gravado aqui recebe na hora a conta do CNPJ do link ou da maquininha
+  // e a isenção do brinde até R$ 10,00, se ainda estiver na fila. O que a regra decidir volta em `devolver`. Qualquer falha aqui NUNCA desfaz a gravação: o pedido só continua na fila.
+  if (modulo === "pag" && novosPI.length) {
+    const internosFila = [...new Set(novosPI.map((k) => k.slice(5).replace(/~\d+$/, "")).filter(Boolean))];
+    if (internosFila.length) {
+      try {
+        const { regrasNaChegada } = await import("@/server/robo-noturno");
+        const rc = await regrasNaChegada({ internos: internosFila, ids: novosPI.map((k) => k.slice(3)) });
+        if (rc && rc.versao) { versao = rc.versao; saida.devolver = Object.assign({}, saida.devolver, rc.chaves); }
+      } catch (e) { console.warn("[regras na chegada] não rodou para " + internosFila.join(", ") + ": " + ((e && e.message) || e)); }
+    }
+  }
+  if (acertosRepetidos.length) return json({ ok: true, versao, ...(saida.devolver ? { devolver: saida.devolver } : {}), ignoradas: acertosRepetidos.map((x) => x.chave) });
   return json(saida.devolver ? { ok: true, versao, devolver: saida.devolver } : { ok: true, versao });
 });

@@ -307,3 +307,54 @@ Termos curtos, nada abreviado, R$ em todo valor, tudo centralizado, sem letra ma
 - [DECIDIDO] (25/11/2026, 2ª rodada) Venda com 70% ou mais em dinheiro: MANTER como está no código. `ex_pouco_pix` (Pix até R$ 300 vai para o Itaú PJ) e `ex_dinheiro_grande` (dinheiro 70% ou mais e total de R$ 3.000 ou mais: pergunta). Vale até março de 2027; depois o Marcus revê.
 - [DECIDIDO] (25/11/2026, 3ª rodada) Saldo das contas: quem lança é o financeiro (Nayale ou Anamaria), em qualquer horário.
 - [FEITO] Alta da média: dezembro 10% (código mudado em `domain/financeiro.js:210`, era 12%). [A CONSTRUIR] Janeiro 15% (era 17%): achar onde janeiro entra na tela Resultado do mês.
+
+## Direcionar: forma de pagamento travada e isenção automática até R$ 10,00 (Marcus, 05/12/2026)
+- [DECIDIDO] A forma de pagamento (Pix, cartão, link) é a que a revendedora ou o Atendimento Interno informou. O Financeiro direciona; não troca a forma. O seletor da coluna Pagamento mostra só a forma original e **Isentar - Vender como Brinde**. Servidor: `parte_forma` recusa qualquer forma diferente da original.
+- [DECIDIDO] Isenção é forma de liquidação sem recebimento: não é Pix, dinheiro nem crédito. Fica na própria linha da tabela (status Isentado, botão Desfazer), com responsável, data, valor e motivo no histórico do pedido.
+- [DECIDIDO] **Isenção automática até R$ 10,00.** Efetiva ao concluir (`confirma`, `realizado`, `concluir_saldo`), sem confirmação individual, no servidor (`autoIsenta` em `domain/direcionar-pix.js`) e já mostrada na tela (`dpPreviaAuto`). Elegível: diferença de brinde, parte de até R$ 10,00 ao lado de outro pagamento do mesmo pedido e saldo residual de pedido com pagamento já recebido. R$ 10,00 isenta; R$ 10,01 segue cobrança normal (isenção manual continua possível).
+- [DECIDIDO] Travas: teto de R$ 10,00 por pedido somando todas as isenções vivas (sem fracionar); pagamento único sem brinde nem residual nunca é isento; não duplica; não toca em valor já recebido. Isenção automática não tem Desfazer.
+- Teste: `node scripts/testar-direcionar-isencao-auto.mjs` (16 conferências, limites R$ 10,00 e R$ 10,01, forma travada, residual).
+
+## Pagamentos Automáticos (Marcus, 05/12/2026)
+
+- Tela: Financeiro › Pagamentos › Pagamentos Automáticos. Regras em `dp.auto` (módulo `dpc`).
+- Maquininha única: cartão de representante com uma maquininha ativa vai sozinho para o CNPJ dela. Autoriza o destino, não confirma o recebimento.
+- Exceções ficam na fila do Direcionar: sem maquininha, inativa, mais de uma, sem CNPJ, pedido com Pix ou link.
+- Não implementado (falta regra): rotatividade de contas, reserva de valores, confirmação automática do link fora do e-SiTef.
+
+### Direcionamento automático no servidor (Marcus, 06/12/2026, v0.21.439) [FEITO na 3110, não publicado]
+
+```
+Admin das representantes        Servidor                               Direcionar
+  pede a conta  ───────────►  grava o pedido (fila)
+                              dp.auto.servidor ligado?  ── não ──────►  fila (manual)
+                                     │ sim
+                              regras (dpPlanoMaqUnica, dpPlanoPixRep)
+                                     │ regra válida          └─ sem regra ─►  fila (manual)
+  conta + chave Pix  ◄──────  direciona, grava a regra
+  paga e anexa comprovante ─────────────────────────────────────────►  Financeiro confirma o recebimento
+```
+
+| Ordem | Situação do Pix da representante | O que o servidor faz |
+|---|---|---|
+| 1 | Representante desligada (coluna Estado) | Fila |
+| 2 | Pix acima de R$ 1.500,00, ou Pix do acerto somam mais | Fila, sempre (vale sobre tudo) |
+| 3 | Cartão na Getnet da Sorelly e conta fixa da Getnet ligada | Conta fixa da Getnet (Itaú Marco PJ ou a escolhida) |
+| 4 | Maquininha ou link de um CNPJ no acerto | Conta fixa da representante nesse CNPJ ou a mais negativa do CNPJ (saldo do dia) |
+| 5 | Acerto só com Pix | Conta do Pix exclusivo da representante, dentro da vigência |
+| 6 | Qualquer dúvida (dois CNPJs, saldo velho, conta bloqueada, terceiro) | Fila |
+
+- Cartão: continua a regra da maquininha única (sem limite de R$ 1.500,00; o limite é só do Pix).
+- Onde configura: Financeiro › Pagamentos › Regras automáticas. Onde fica gravado: `dp.auto` e `dp.contasRepExtra` (módulo `dpc`). Motor: `domain/direcionamento-cnpj.js` (`dpPlanoPixRep`) e `src/server/robo-noturno.js` (`direcionarAoPedir`).
+- Saldo: a conta mais negativa soma o Pix já direcionado e ainda sem recebimento. Reserva de valores e rotatividade de contas continuam sem regra aprovada.
+- Terceiros (fornecedor, prestador, representante): nenhuma regra automática. As regras existentes só sugerem no Direcionar; ligar exige alinhamento da diretoria.
+
+## Contas Automáticas 2.0 (direção, 06/12/2026, v0.21.441) [FEITO na 3110, motor desligado, não homologado, não publicado]
+
+Regra oficial completa: **`docs/regras/CONTAS-AUTOMATICAS-2.0.md`** (objetivo, precedência, faixas, horários, contingência, contas, prestadores, reservas, vencimentos, divisão, comprovantes, invariantes, testes e pendências).
+
+- Motor único do Pix da representante. Liga em Regras automáticas ("Motor 2.0"). Desligado, vale o motor de v0.21.439 descrito acima.
+- Ligado, só o servidor decide: na hora do pedido e na rodada de minuto em minuto. A tela só configura e mostra.
+- Contingência: pedido sem conta há 10 minutos recebe a conta de menor saldo dos CNPJs 34, 46, 59 e 67, a qualquer hora.
+- Prestador: reserva na hora, nunca quita título, saldo até R$ 1.000,00 bloqueia. Direcionar não é confirmar.
+- Na 3110 o motor só simula (a 3110 lê o banco real).

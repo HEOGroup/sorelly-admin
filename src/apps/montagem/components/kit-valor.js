@@ -12,7 +12,7 @@ function KitValor(p){
   var semValor = k.status==="semvalor", padrao = p.sugestao>0 ? p.sugestao : s.cfg.kitInicial;   // sugestao (opcional, 02/12/2026): valor da tabela de kit pela média dos acertos, mostrado e usado como ponto de partida; só grava ao salvar
   var ed = useState(false), editando = ed[0], setEd = ed[1];
   var vl = useState(k.valor||padrao), val = vl[0], setVal = vl[1];
-  var editavel = !p.ro && (semValor || k.status==="pendente");
+  var editavel = !p.ro && (semValor || k.status==="pendente" || k.status==="montando");   // 07/12/2026: o valor também muda com a montagem em andamento (a tela da montadora recalcula pelo valor novo)
   var salvar = function(){ if(val>0){ d({type:"DEFINIR_VALOR", id:k.id, valor:val, sug:p.sugestao>0 ? p.sugestao : undefined}); } setEd(false); };
   if(editando) return e("div",{className:"flex items-center justify-center gap-1"},
     e("input",{inputMode:"numeric", autoFocus:true, value:brl(val), "aria-label":"Valor do kit",

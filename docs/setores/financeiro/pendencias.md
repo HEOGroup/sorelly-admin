@@ -2,6 +2,17 @@
 
 Revisado em 02/11/2026 (conferido no código e no diário). Item resolvido sai daqui e vai para `decisoes.md`. Texto completo de cada item: diário geral (`docs/DECISOES.md`), na linha indicada.
 
+## 0. Pagamentos 2.0 · backlog de 07/12/2026 (Marcus; não iniciar sem alinhar)
+
+| # | Pendência | Onde | Observação |
+|---|---|---|---|
+| B1 | Texto sobreposto na linha de isenção do Direcionar | Financeiro › Pagamentos › Direcionar, linha "Isentar - Vender como Brinde" | Visto no caso Milena da Rosa Ferreira (000462). Corrigir só o desenho; regra da isenção não muda |
+| B2 | Comprovantes agrupados indevidamente na linha de isenção | mesma tela | A linha da isenção (sem conta, sem pagamento) mostra arquivos de outros pagamentos do acerto. Comprovante tem que ficar só no pagamento de origem (identidade pagId/linha) |
+| B3 | Dica "Pix já pago, com comprovante" aparece em pedido sem comprovante | DirecionarPix.js (semDirecionamento) | Caso Leyanny 000464 (pagamento informado pela direção) |
+| B4 | Recolocar 3 comprovantes apagados por gravação antiga | banco oficial, módulo pag | pmxahm0ush76 (Camila, R$ 93,00), pmx0lo4pymu (R$ 51,00), pmx0p93a3ls (R$ 7,00). Arquivo no histórico de gravações. Decisão do Marcus |
+| B5 | Regras automáticas: alinhar antes de mudar | Pagamentos › Regras e contas / Pagamentos Automáticos | Levantamento de 07/12/2026 (caso Milena): CNPJ 59 sem conta Pix padrão; isenção automática só ao confirmar; motores da representante não valem para o interno; direcionamento no servidor e robô desligados |
+| B6 | Numerário "Pix Prestadores de Serviços" ≠ "PIX PRESTADOR DE SERVIÇO" e 11 prestadores sem chave Pix | Pagamentos › Numerários / Chaves Pix | Madalosso já cadastrada (cp v84) |
+
 ## 1. Precisa de resposta do Marcus (14)
 
 | # | Pendência | Quem decide | Observação |

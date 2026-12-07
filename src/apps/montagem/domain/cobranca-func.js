@@ -22,6 +22,8 @@ function cfDemo(){
 }
 // estado salvo antes da carga: traz o que veio do arquivo local, sem apagar nada que já foi lançado no sistema novo
 // Todo pagamento de funcionária vai para o FINANCEIRO (Controle de pagamentos): vira um pedido igual ao do acerto interno, com a conta (a informada ou a que o financeiro definir).
+// 07/12/2026 (Marcus): integração SUSPENSA. Pagamento de funcionário fica só na Cobrança de funcionários (módulo cf); não vira lançamento do Financeiro nem aparece no Direcionar. O servidor também recusa (travarCobrancaFunc).
+var CF_NO_FINANCEIRO = false;
 function lancFinDoPagamento(pag, func, por){
   return {id:"LFF_"+pag.id, origem:"func", cfPagId:pag.id, nome:func ? func.nome : "Funcionária", por:por||"", enviadoTs:Date.now(), etapaComprovantes:true, finalizado:true, conferido:false,
     linhas:[{tipo:"pagamento", forma:"pix", valor:pag.valor, isento:false, enviada:!!pag.conta, auto:pag.conta ? "Conta informada no lançamento" : undefined, partes:[{descricao:pag.conta||"", valor:pag.valor, comprovante:null, ok:false}]}]};
@@ -122,4 +124,4 @@ function cfReduz(s, a){
   return recusa("Ação desconhecida.");
 }
 
-export { lancFinDoPagamento, contaDoPagamento, cfMigrar, LIMITE_SALDO, ACESSO_COBRANCA_BASE, CONFIG_PADRAO, hojeIso, cfDemo, calcularDescontoPct, calcularPagamentoMinimo, situacaoDe, todasSituacoes, resumoGeral, relatorioMensal, cfReduz };
+export { CF_NO_FINANCEIRO, lancFinDoPagamento, contaDoPagamento, cfMigrar, LIMITE_SALDO, ACESSO_COBRANCA_BASE, CONFIG_PADRAO, hojeIso, cfDemo, calcularDescontoPct, calcularPagamentoMinimo, situacaoDe, todasSituacoes, resumoGeral, relatorioMensal, cfReduz };

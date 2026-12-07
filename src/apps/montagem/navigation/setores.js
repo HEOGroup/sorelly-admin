@@ -13,7 +13,7 @@ function I(aba, nome, origem){ return Object.assign(T(aba, nome), {integrado:tru
 // Menu do Financeiro (estilo DevMaster, opção 3 aprovada em 22/10/2026): palavras no topo, listas em cascata alinhadas (components/barra-menu.js), abas das telas abertas e busca de tela. aba = tela; modo = Contas a pagar (Sorelly, Família ou junto); perm = autorização exigida.
 var M = function(nome, aba, extra){ return Object.assign({nome:nome, aba:aba}, extra||{}); };
 var MENU_FINANCEIRO = [
-  {nome:"Pagamentos", itens:[M("Resumo geral","pfresumo"), M("Direcionar","direcionar"), M("Contas das representantes","dirregras"), M("Destinos","findestinos"), M("Chaves Pix","chavespixbanco")]},   // Chaves Pix = TERCEIRA tela de Pagamentos (Marcus, 12/11/2026); antes ficava em Contas   // principal e PRIMEIRO de todos (Marcus, 12/11/2026): duas telas, Direcionar e Contas das representantes (esta com Valor fora do normal e as Regras do Pix); a tela Regras e contas deixou de existir
+  {nome:"Pagamentos", itens:[M("Resumo geral","pfresumo"), M("Direcionar","direcionar"), M("Regras automáticas","pagauto")]},   // Chaves Pix = TERCEIRA tela de Pagamentos (Marcus, 12/11/2026); antes ficava em Contas   // principal e PRIMEIRO de todos (Marcus, 12/11/2026): duas telas, Direcionar e Contas das representantes (esta com Valor fora do normal e as Regras do Pix); a tela Regras e contas deixou de existir
   {nome:"Contas bancárias", itens:[M("Saldos","caixa"), M("Bancos","fincontas")]},   // Saldos = planilha por dia; Bancos = cadastro das contas com numerário (Marcus, 26/11/2026)
   M("Faturas","fffaturas"),   // só de faturas do cartão (Marcus, 19/11/2026); só os sócios abrem   // sem o nível "Saldos e análises": Análise de custos e Estoque Sorelly foram para Relatórios (Marcus, 12/11/2026)
   {nome:"Contas", itens:[   // tudo que SAI de dinheiro (estrutura de 22/10/2026, alinhada com o Marcus)
@@ -28,12 +28,12 @@ var MENU_FINANCEIRO = [
   {nome:"Família", perm:"financeiro_familia", itens:[M("Home da família","ffhome"), {nome:"Contas", itens:[M("A pagar","ffcontas"), M("Pagas","ffpagas")]}, M("Gasto por casa","ffcasas"), M("PIX revendedoras","ffpix"), M("Sócios","ffsocios"), M("Cadastro de prestadores","ffprest"), M("Pró-labores","ffprolab"), M("Relatório","ffrelatorio"), M("Histórico","ffhist"), M("Configurações","ffconfig")]},
   Object.assign(M("PIX dos sócios","ffpix"), {perm:"ff_pix,ff_pix_ver"}),   // só quem tem a autorização ff_pix (Ana Beatriz) vê este atalho para a tela PIX, sem o resto da Família
   {nome:"Relatórios", itens:[M("Resultado do mês","resultado"), M("Dinheiro","dinheiro"), Object.assign(M("Resumo do grupo","ffgrupo"), {perm:"financeiro_familia"}), M("Previsão de caixa","previsaocaixa"), M("Estoque Sorelly","estoquesorelly"), M("Análise de custos","ctapagar"), M("Taxas e adquirentes","adquirentes")]},
-  {nome:"Cadastro", itens:[M("Bancos da DevMaster","finbancos"), M("Formas de pagamento","finformas"), M("Numerários","finnumerarios")]},   // copia da DevMaster (Marcus, 20/11/2026): bancos e tipos de numerário, com dono e uso em 90 dias
+  {nome:"Cadastro", itens:[M("Bancos da DevMaster","finbancos"), M("Formas de pagamento","finformas"), M("Numerários","finnumerarios"), M("Chaves Pix","chavespixbanco")]},   // 05/12/2026 (Marcus): Chaves Pix saiu de Pagamentos e veio para Cadastro; a rota /chaves-pix-dos-bancos não muda   // copia da DevMaster (Marcus, 20/11/2026): bancos e tipos de numerário, com dono e uso em 90 dias
   {nome:"Controle", itens:[M("Arrumar na DevMaster","findm"), M("Atividades","finativ")]}   // só o Marcus (18/11/2026): o menu esconde para as demais pessoas e o servidor confere   // Análise de custos: uma tela só (Sorelly, Família, Sorelly + Família e Funcionários são escolhidos DENTRO da tela)   // no FINAL (Marcus, 12/11/2026): Resumo do grupo e Previsão de caixa
 ];
 // Fiscal (Marcus, 12/11/2026): saiu do Financeiro e virou setor próprio, logo abaixo dele.
 // Link de pagamento (Marcus, 16/11/2026: "reorganiza igual ao Financeiro"): cada antiga aba virou tela do menu, na ordem do fluxo: pedido → comprovante → acerto → histórico; depois relatórios e cadastro.
-var MENU_LINKPAG = [M("Solicitações","linkpag"), M("Descontados no acerto","linkdesc"),
+var MENU_LINKPAG = [M("Solicitações","linkpag"), M("Solicitações de acertos","linkacertos"), M("Descontados no acerto","linkdesc"),
   {nome:"Relatórios", itens:[M("Relatório de links","linkrel"), M("Análises","linkanal"), M("Taxas e recebimentos","linktaxas")]},
   {nome:"Cadastro", itens:[M("Meios e acessos","linkmeios"), M("Representantes","linkreps")]}];
 var MENU_FISCAL = [M("Painel e notas","fiscal"), M("Limite de faturamento","limitefat"), M("CNPJs","cnpjs")];
@@ -114,7 +114,7 @@ var MENU_REVENDEDORAS = [M("Cadastro","revbase"), M("Kits e vendas","revkits"), 
 var MENU_METAS = [M("Revendedoras","metrev"), M("Acompanhamento","metacomp"), M("Histórico","methist"), M("Notificações","metnotif"), M("Regras","metregras")];   // Metas das revendedoras (retomadas em 02/11/2026); as outras telas (Campanha, Simulador, Acompanhamento, Brindes, Histórico, Regras) vêm depois
 var MENU_PONTUAL = [M("Clientes","pontclientes"), M("Tabelas de preço","pontprecos"), M("Inadimplência","pontinad"), M("Pós-venda","pontposvenda"), M("Regras","pontregras")];   // Pontual, empresa de banho do Valdir (06/11/2026): demonstração com 250 clientes inventados
 // Condicionais e estoque (04/12/2026, Marcus: "setor novo onde tem o controle geral das condicionais, tanto dos atendimentos internos quanto das representantes"; estoque de todos os almoxarifados "em paralelo"). Lê a base própria, não a DevMaster.
-var MENU_CONDEST = [M("Condicionais","condcentral"), M("Estoque","estqcentral")];
+var MENU_CONDEST = [M("Condicionais","condcentral"), M("Estoque","estqcentral"), M("Vendas","vendcentral"), M("Notas fiscais","nfcentral")];   // 05/12/2026 (Marcus): setor virou Faturamento e Estoque, com Vendas e Notas fiscais
 var MENU_ATENDIMENTO = [M("Revendedoras","intrevs"), M("Listagens","intlist"), M("Bipagem de envio","intbipenv"), M("Atendimento Sorelly","intcalc"), M("Consolidado Sorelly","intcons")];
 // Materiais e estoque (17/11/2026, Marcus: "igual ao Financeiro"): as abas de dentro da tela viraram itens do menu, na ordem do fluxo: painel → visão geral → estoque (saldo, entradas e saídas, retiradas) → tabela de preços → cadastros → configurações.
 // Quadro de compras e Planilha de compras saíram do menu (o Painel faz os dois) e continuam só como endereço.
@@ -162,7 +162,7 @@ var SETORES = [
     {nome:"Cadastro", telas:[T("finbancos","Bancos da DevMaster"), T("finformas","Formas de pagamento"), T("finnumerarios","Numerários")]},
     {nome:"Bancos", telas:[T("fincontas","Bancos")]},
     {nome:"Faturas", telas:[T("fffaturas","Faturas do cartão")]},
-    {nome:"Pagamentos", telas:[T("direcionar","Direcionar"), T("dirregras","Contas das representantes"), T("findestinos","Destinos")]},
+    {nome:"Pagamentos", telas:[T("direcionar","Direcionar"), T("pagauto","Regras automáticas")]},
     G("Saldo das\ncontas", [
       ["Contas bancárias", [I("caixa","Contas bancárias",["Contas Bancárias → Visão geral, Lançamento diário, Histórico e Configurador","Faturamento vs Contas a Pagar → Saldos bancários (agora calculado sozinho)"])]],
       ["Chaves Pix", [T("chavespixbanco","Chaves Pix"), T("chavespix","Contas Pix")]],
@@ -233,11 +233,11 @@ var SETORES = [
   // Link de pagamento: setor próprio (quem opera é a Helen); o Financeiro só tem o relatório (decisão de 16/10/2026)
   // 12/11/2026 (Marcus): o relatório de links de pagamento mora AQUI, no setor Link de pagamento (saiu do Financeiro).
   {id:"linkpag", nome:"Link de pagamento", ic:"banco", cor:"#0EA5E9", menu:MENU_LINKPAG, areas:[
-    {nome:"Link de pagamento", telas:[T("linkpag","Solicitações"), T("linkdesc","Descontados no acerto"), T("linkrel","Relatório de links de pagamento"), T("linkanal","Análises"), T("linktaxas","Taxas e recebimentos"), T("linkmeios","Meios e acessos"), T("linkreps","Representantes")]}]},
+    {nome:"Link de pagamento", telas:[T("linkpag","Solicitações"), T("linkacertos","Solicitações de acertos"), T("linkdesc","Descontados no acerto"), T("linkrel","Relatório de links de pagamento"), T("linkanal","Análises"), T("linktaxas","Taxas e recebimentos"), T("linkmeios","Meios e acessos"), T("linkreps","Representantes")]}]},
   {id:"atendimento", nome:"Atendimento interno", ic:"calendario", cor:"#E8B84B", menu:MENU_ATENDIMENTO, semAbas:true, areas:[
     {nome:"Revendedoras na empresa", telas:[T("intrevs","Revendedoras"), T("intlist","Listagens"), T("intbipenv","Bipagem de envio"), T("intcalc","Atendimento Sorelly"), T("intcons","Consolidado Sorelly")]}]},
-  {id:"condest", nome:"Condicionais e estoque", ic:"lista", cor:"#14B8A6", menu:MENU_CONDEST, semAbas:true, areas:[
-    {nome:"Condicionais e estoque", telas:[T("condcentral","Condicionais"), T("estqcentral","Estoque")]}]},   // de todos os setores (Marcus, 04/12/2026); conta de representante não abre
+  {id:"condest", nome:"Faturamento e Estoque", ic:"lista", cor:"#14B8A6", menu:MENU_CONDEST, semAbas:true, areas:[
+    {nome:"Faturamento e Estoque", telas:[T("condcentral","Condicionais"), T("estqcentral","Estoque"), T("vendcentral","Vendas"), T("nfcentral","Notas fiscais")]}]},   // de todos os setores (Marcus, 04/12/2026); conta de representante não abre
   {id:"estoque", nome:"Materiais & Estoque", ic:"cubos", cor:"#6366F1", menu:MENU_ESTOQUE, areas:[
     {nome:"Compras", telas:[T("compras","Painel"), T("cevisao","Visão geral"), T("cequadro","Quadro de compras"), T("ceplanilha","Planilha de compras")]},   // Quadro e Planilha ficam só no endereço (fora do menu): os links antigos continuam abrindo o Funil
     {nome:"Estoque", telas:[T("ceestoque","Estoque de material"), T("cemov","Movimentos"), T("cesol","Pedidos de material"), T("ceprecos","Tabela de preços")]},

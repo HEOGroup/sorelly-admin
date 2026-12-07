@@ -105,3 +105,5 @@ Chave Pix:
 <chave, sozinha na última linha>
 ```
 Usada em: Contas a receber (janela do Lucas, `ContasReceberLista.js`) e app da representante (`mobile/cartao-pix-conta.js`). [A CONSTRUIR] Atendimento interno (chat "Definir a conta") e Direcionar (copiar). Linha "Pago por" (Marcus ou Sorelly): decisão pendente.
+
+**R10 (05/12/2026) · Vínculos dos numerários.** O numerário é a origem do pagamento, não da pessoa: compartilhar é normal (PS, RP, PPP, PXM). Vínculo de beneficiário = `cp.destinos[].numerario`; vínculo de conta = Contas bancárias; a tela Numerários só espelha, não grava (a regularização pontual fica num lote isolado, 06/12/2026: `scripts/lote-vinculos-numerarios.mjs`) (`domain/numerarios-vinculos.js`, teste `scripts/testar-numerarios-vinculos.mjs`). Identidade se prova por ficha de representante (2+ palavras do nome) ou por banco ligado no catálogo; nome de uma palavra não prova. Numerário sem vínculo não é erro. A conciliação (`conciliar-devmaster.js`) ainda tem tabela própria conta→numerário: adaptação futura, não mexer antes de validar os vínculos.

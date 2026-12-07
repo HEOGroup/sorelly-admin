@@ -19,12 +19,15 @@ import { buscarAnexo } from "@/apps/montagem/lib/anexo";
 import { pedeConta, pedidoDe } from "@/apps/montagem/domain/pagamento-rep";
 import { acertoPorPeca, condsParaBuscar, pecasRetornadasDoAcerto, pecasVendidasDoAcerto } from "@/apps/montagem/domain/pecas-vendidas";
 import { dadosDaConta } from "@/apps/montagem/lib/chave-da-parte";
-import { nomePropio } from "@/apps/montagem/lib/nome-conta";
+import { nomePropio, rotuloContaPadrao } from "@/apps/montagem/lib/nome-conta";
 import { use } from "@/apps/montagem/state/context";
 import { Icon } from "@/apps/montagem/ui/icon";
 import { MoneyInput } from "@/apps/montagem/ui/input";
 import { e, useEffect, useRef, useState } from "@/shared/react";
 import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
+import { BlocoEmAndamento } from "@/apps/montagem/components/consolidado-andamento";
+import { ValorCorrigido } from "@/apps/montagem/components/valor-corrigido";
+import { toleranciaDe, fmtDifTol } from "@/apps/montagem/domain/tolerancia-acerto";
 
 var semAcento = function(t){ return String(t||"").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); };
 var r2 = function(n){ return Math.round(n*100)/100; };
@@ -40,7 +43,8 @@ function linha(r, c){
   // 28/11/2026: acerto da conta única (contaUnica) usa a MESMA conta da Inadimplência (devidoDe): joias, taxa, brinde a mais, multas, tags e materiais não devolvidos.
   // Antes, o material cobrado ficava fora do "Total a pagar" e o acerto parecia pago a mais. Acerto antigo segue como sempre foi.
   var devido = r.contaUnica ? devidoDe(r) : r2((r.valorDevido!=null ? r.valorDevido : r.valorAcerto||0) + (r.excedenteBrinde||0) + (r.tagsValor||0) + (r.multas||0));   // multas: regras de 27/10/2026, somam no total a pagar
-  var falta = ac ? Math.max(0, r2(devido - pago)) : 0;
+  var tol = ac ? toleranciaDe(r) : null;   // 05/12/2026 (Marcus): diferença de até R$ 10,00 no acerto completo fecha sem dívida (vigência até 31/12/2026)
+  var falta = ac && !(tol && tol.aplica) ? Math.max(0, r2(devido - pago)) : 0;
   var rec = r.recebimento || {};
   var an = analisar(c, r);
   var kitNovo = r.tipo==="kit_novo_entrega", repos = r.tipo.indexOf("reposicao")===0;
@@ -48,7 +52,7 @@ function linha(r, c){
   var dinTot = r2((r.pagamentos||[]).filter(function(p){ return p.forma==="dinheiro"; }).reduce(function(t,p){ return t+(p.valor||0); }, 0)), din = rec.din || {};
   var repDinOk = !!(rec.rep && rec.rep.din && rec.rep.din.ok);
   var contaB = conferirBrindes(r.brindesLancados || (r.formSnapshot||{}).brindes, r.brindeNormal||0, r.brindeSelect||0, !(r.memoria && r.memoria.brindeSeparado)), tx = taxaDe(r);   // mesma função e mesma regra da calculadora (03/12/2026); só acerto gravado pela 0.21.284 segue a conta separada
-  return {r:r, ac:ac, repos:repos, condNec:condNec, condOk:condOk, dinTot:dinTot, din:din, repDinOk:repDinOk, brindes:contaB, tx:tx, status:statusDe(r), pago:pago, devido:devido, falta:falta, rec:rec, an:an};
+  return {r:r, ac:ac, repos:repos, condNec:condNec, condOk:condOk, dinTot:dinTot, din:din, repDinOk:repDinOk, brindes:contaB, tx:tx, status:statusDe(r), pago:pago, devido:devido, falta:falta, tol:tol, rec:rec, an:an};
 }
 
 // Nome da coluna de cada conta de pagamento: forma + banco ("Pix · Safra"); o CNPJ já está na faixa de cima da coluna
@@ -184,7 +188,7 @@ var MSG = "flex items-center justify-center px-[6px] py-px bg-[#172643] "+LINHA;
 var SUB = "flex items-center justify-center bg-[#19263d] font-bold "+LINHA;                                  // sub-barra dentro de um bloco
 // Coluna 1: as três últimas colunas do pagamento (DevMaster, Valor, Comprovante) e a coluna do valor das linhas Par têm a MESMA largura (22 rem; o nome da DevMaster mais comprido, "Pix - Santander - Anamaria", pede 9,5 rem): a linha vertical do meio é uma só, do topo ao fim.
 var VCOL = "[--c-dm:9.5rem] [--c-vl:6rem] [--c-cp:7.5rem] [--vcol:23rem]";
-var COLS_PAG = "minmax(min-content,24fr) minmax(min-content,23fr) minmax(min-content,24fr) minmax(min-content,29fr)";
+var COLS_PAG = "minmax(min-content,22fr) minmax(min-content,20fr) minmax(min-content,20fr) minmax(min-content,14fr) minmax(min-content,24fr)";   // Conta | DevMaster | Valor | Data | Comprovante (data do pagamento, 06/12/2026)
 var COLS_CT = "minmax(min-content,20fr) minmax(min-content,24fr) minmax(min-content,18fr) minmax(min-content,20fr) minmax(min-content,18fr)";   // Etapa | Status | Responsável | Data/hora (Controle do atendimento)   // 30/11/2026: coluna de 25%; Conta | DevMaster | Valor | Comprovante
 var COLS_BRINDE = "4rem minmax(4.4rem,1fr) 3.4rem 5.4rem";   // Conferência | Código da peça | Origem | Valor. CAUSA das linhas quebradas: cabeçalho, corpo, área vazia e rodapé são grades separadas e "minmax(min-content,1fr)" dava larguras diferentes em cada uma; agora só medidas que não dependem do conteúdo, então as 4 grades têm as mesmas colunas (e o rodapé "Sem diferença" cabe)
 var COLS_COND = "minmax(min-content,16fr) minmax(min-content,16fr) minmax(min-content,10fr) minmax(min-content,20fr) minmax(min-content,16fr) minmax(min-content,22fr)";                                                       // Número | Qtd. de peças | Conferência (condicionais)
@@ -343,21 +347,24 @@ function FichaConferencia(p){
     if(!din.ok) return agenda ? e(Botao,{principal:true, onClick:function(){ p.onDin(null); }}, "Recebi") : "Falta receber";
     var txt = diverge ? "Divergente" : "✓ Recebido", cor = diverge ? "text-destructive" : "text-success", tit = (diverge ? "Contado "+BK(din.contado)+" · " : "")+(l.repDinOk ? "Representante confirmou" : "Aguarda a representante");
     return agenda && !ok ? e("button",{type:"button", onClick:p.onDinDesfaz, title:tit+" · clique para desfazer", className:"whitespace-nowrap font-bold underline "+cor}, txt) : e("span",{title:tit, className:"font-bold "+cor}, txt); };
-  var tabPag = pags.length>0 && e(GradeFicha,{key:"tp", cols:COLS_PAG, cab:["Conta", "DevMaster", "Valor", "Comprovante"], linhas:pags.map(function(pg){
-    var f = FORMA_PALAVRA[pg.forma] || pg.forma, c = pg.descricao ? rotuloConta(pg.descricao, false) : "", conta = c && c.toLowerCase()!==String(f).toLowerCase() ? f+" · "+c : f,
+  var tabPag = pags.length>0 && e(GradeFicha,{key:"tp", cols:COLS_PAG, cab:["Conta", "DevMaster", "Valor", "Data", "Comprovante"], linhas:pags.map(function(pg){
+    var f = FORMA_PALAVRA[pg.forma] || pg.forma, c = pg.descricao ? (pg.forma==="link" ? rotuloContaPadrao(pg.descricao, "") : rotuloConta(pg.descricao, false)) : "", conta = c && c.toLowerCase()!==String(f).toLowerCase() ? f+" · "+c : f, conta = pg.componente ? f+" - "+pg.componente+(c ? " · "+c : "") : conta,   // junção (05/12/2026): cada componente do Pix juntado continua escrito na ficha
+
       dc = pg.descricao ? dadosDaConta(p.estado, pg.descricao) : null, sis = dc && dc.numerario ? dc.numerario : "—";   // DevMaster = o numerário: o que se escreve na DevMaster (Marcus, 26/11/2026: Pix Greice entra no sistema como Pix Marcus Hess)
     var an = pg.anexo, pedL = pedidoDe(p.estado && p.estado.lancFin, r.kitId), lnh = pedL && (pedL.linhas||[]).filter(function(x){ return x.pid===pg.pid; })[0],
       // 01/12/2026: a conta oficial é a do Direcionar (pedido do kit › linha deste pagamento (pid) › partes), "Destino · conta"; o texto do próprio pagamento ("PIX - Itaú Marco PJ") não casa com o cadastro de destinos. Primeiro o Direcionar, depois o texto do pagamento. Sem conta definida = "—".
       numsDir = lnh ? (lnh.partes||[]).map(function(q){ var x = q.descricao ? dadosDaConta(p.estado, q.descricao) : null; return x && x.numerario ? x.numerario : ""; }).filter(Boolean) : [], sis = numsDir.length ? numsDir.join(" + ") : sis,
+      dtIso = (lnh ? (lnh.partes||[]).map(function(q){ return q.dataPagamento; }).filter(Boolean)[0] : "") || pg.dataPagamento || "", dtPag = /^[0-9]{4}-[0-9]{2}-[0-9]{2}/.test(dtIso) ? dtIso.slice(8,10)+"/"+dtIso.slice(5,7)+"/"+dtIso.slice(0,4) : "—",   // data em que o dinheiro saiu (comprovante ou extrato); desconhecida = traço, nunca a de hoje
       cmp = lnh ? (lnh.partes||[]).map(function(q){ return q.comprovante; }).filter(Boolean)[0] : null, u = (an && an.dados) || (cmp && cmp.url) || null,   // comprovante anexado pela representante no admin dela (Marcus, 26/11/2026)
-      cel = pg.forma==="dinheiro" ? celDin(pg) : !pedeConta(pg.forma) ? "—" : u ? e("button",{type:"button", onClick:function(){ abreComp(u); }, className:"font-bold text-success underline"}, "Ver comprovante") : (an || cmp) ? "Anexado" : e("span",{className:"text-destructive"}, "Sem comprovante");
-    return [conta, e("b",null, sis), e("b",{className:"tabular-nums text-success"}, BK(pg.valor||0)), cel]; })});
+      cel = pg.forma==="dinheiro" ? celDin(pg) : pg.mesmoComp ? e("span",{className:"font-bold text-success", title:"Uma transferência só de "+BK(pg.transferido||0)+", ligada às duas partes"}, "Mesmo comprovante") : !pedeConta(pg.forma) ? "—" : u ? e("button",{type:"button", onClick:function(){ abreComp(u); }, className:"font-bold text-success underline"}, "Ver comprovante") : (an || cmp) ? "Anexado" : e("span",{className:"text-destructive"}, "Sem comprovante");
+    return [conta, e("b",null, sis), pg.corr ? e("b",null, e(ValorCorrigido,{texto:BK(pg.valor||0), corr:pg.corr, informadoPor:(pedL && pedL.por) || "", className:"tabular-nums"})) : e("b",{className:"tabular-nums text-success"}, BK(pg.valor||0)), dtPag, cel]; })});   // corrigido (IA ou Marcus): vermelho com tooltip
   // PAGAMENTOS (V12): tabela Conta | DevMaster | Valor | Comprovante e, embaixo, total informado, total confirmado, percentual e saldo (só a linha do saldo tem fundo de destaque)
   var blocoSit = vc && l.ac && e(Bloco,{key:"sit", t:"Pagamentos", cresce:true},
     pags.length===0 && e("div",{className:MSG}, "Nenhum pagamento registrado."),
     tabPag && e("div",{key:"rol", className:"max-h-[15rem] overflow-y-auto [scrollbar-width:none]"}, tabPag),
     e(ParFin,{t:"Total informado", v:BK(l.pago)}),
-    e(ParFin,{t:saldoC>0.009 ? "Saldo pendente" : saldoC<-0.009 ? "Excedente" : "Saldo", v:BK(Math.abs(saldoC)), fundo:"bg-[#2D5190] text-[#F0DFB7]", cor:saldoC>0.009 ? "text-destructive font-semibold" : "font-semibold"}));
+    l.tol && l.tol.aplica ? e(ParFin,{t:"Diferença tolerada", v:fmtDifTol(l.tol.dif), title:l.tol.regra+". Devido "+BK(l.tol.devido)+", pago "+BK(l.tol.pago)+". Nada foi criado para cobrir a diferença.", fundo:"bg-[#2D5190] text-[#F0DFB7]", cor:"font-semibold"})
+      : e(ParFin,{t:saldoC>0.009 ? "Saldo pendente" : saldoC<-0.009 ? "Excedente" : "Saldo", v:BK(Math.abs(saldoC)), fundo:"bg-[#2D5190] text-[#F0DFB7]", cor:saldoC>0.009 ? "text-destructive font-semibold" : "font-semibold"}));
   // prazo e regras da cobrança vão para a coluna do lado (Marcus, 26/11/2026: o bloco 2 termina nas formas de pagamento)
   var blocoRegras = vc && l.ac && l.falta>0.009 && e(Bloco,{key:"reg", t:"Prazo e cobrança", cresce:true},
     pzS && e(Par,{t:"Prazo", v:pzS.atraso>0 ? pzS.atraso+" dias de atraso · +"+pzS.pct+"%" : "dia "+pzS.dias+" de "+pzS.prazo, cor:pzS.atraso>0 ? "text-destructive" : ""}),
@@ -669,6 +676,7 @@ function AbaConsolidadoRep(){
   var doMes = todos.filter(function(r){ return (r.data||"").slice(0,7)===mes; });
   var pendAll = todos.filter(function(r){ return !(r.recebimento && (r.recebimento.ok || r.recebimento.encDm)); });   // encDm: já encerrado no DevMaster (sincronização de 01/12/2026)
   var exigeRep = !!repIni, q = semAcento(busca).trim(), semRep = exigeRep && !repIni && !q;
+  var kitsComAcerto = {}; todos.forEach(function(r){ if(r.kitId!=null && r.kitId!=="") kitsComAcerto[String(r.kitId)] = 1; var kr = "rev:"+String(r.rev||"").trim().toLowerCase(); if((r.data||"")>(kitsComAcerto[kr]||"")) kitsComAcerto[kr] = r.data||""; });   // kit com acerto registrado não é mais "em andamento"
   var TODAS = "__todas__", umaRep = !!repIni && repIni!==TODAS;   // "Todas as representantes" (Marcus, 26/11/2026)
   var daRep = function(x){ return !umaRep || nome(x.rep)===repIni; };
   var cru = (exigeRep && mostra==="pend" ? pendAll : doMes).filter(function(r){ return (!exigeRep || !umaRep || nome(r.rep)===repIni) && (!exigeRep || !q || semAcento(nome(r.rev)).indexOf(q)>=0); });
@@ -892,6 +900,7 @@ function AbaConsolidadoRep(){
       repTop!=="__geral__" && e("div",{className:CLS_FINA_ESPACO+TAB_PAL+" [&_.overflow-x-auto]:!max-h-[30vh]", style:{"--lh":"22px"}}, tabelaRep))),
     e(BlocoPainel,{titulo:"Atendimentos · "+(umaRep ? repIni : "geral"), compacto:true},
       e("div",{ref:refAj(), className:CLS_FINA_ESPACO+TAB_PAL, style:{"--lh":"22px"}}, tabelaLista))),
+    e(BlocoEmAndamento,{rep:umaRep ? repIni : "", finalizados:kitsComAcerto}),   // 05/12/2026: o que a representante já lançou e ainda não finalizou (provisório, fora dos totais)
     (vista==="rep" || !!repIni) && kn.length>0 && e(BlocoPainel,{titulo:"Kits novos · termo assinado · "+kn.length, compacto:true, aoTitulo:function(){ setKnAberto(!knAberto); }, fechado:!knAberto, dir:semTermo>0 ? e("span",{className:"text-[11px] text-white"}, semTermo+" sem termo") : null},
       e("div",{className:CLS_FINA_ESPACO+TAB_PAL}, e(TabelaPlanilha,{fina:true, cols:colsKn, linhas:linhasKn, chave:"id", grade:true, semContagem:true, semLimpar:true, semMao:true, semCaixaAlta:true, tracoVazio:"---", vazio:"Nenhum kit novo neste mês."}))),
     (vista==="rep" || !!repIni) && erros.length>0 && e(BlocoPainel,{titulo:"Erros de bipagem · conferência da representante", compacto:true, dir:e("span",{className:"text-[11px]"}, totalErros+(totalErros===1 ? " peça com erro" : " peças com erro"))},

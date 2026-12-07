@@ -7,6 +7,7 @@ import { Botao, BlocoFiltros, CampoBusca, CampoSel, CAMPO } from "@/apps/montage
 import { Pagina } from "@/apps/montagem/components/padrao";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { EQUIPE } from "@/apps/montagem/domain/equipe";
+import { novaSenha } from "@/apps/montagem/lib/senha-inicial";   // 07/12/2026: senha inicial sorteada (antes "sorelly" + 4 dígitos)
 import { PAPEL_LB } from "@/apps/montagem/navigation/perfis";
 import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
 import { e, useEffect, useState } from "@/shared/react";
@@ -22,7 +23,6 @@ function dataCurta(t){ try { return new Date(t).toLocaleDateString("pt-BR"); } c
 
 var ENDERECO = "https://sorelly-admin.vercel.app/";
 function mensagemAcesso(c){ var nome = (c.nome || "").split(" ")[0]; return "Oi, " + nome + "! Este é o seu acesso ao sistema da Sorelly.\n\nEndereço: " + ENDERECO + "\nUsuário: " + c.login + "\nSenha: " + c.senhaProvisoria + "\n\nSe esquecer a senha, é só falar comigo."; }
-function novaSenha(){ return "sorelly" + (1000 + Math.floor(Math.random() * 9000)); }
 var parar = function(ev){ ev.stopPropagation(); };   // mexer num campo da linha não abre nem fecha o detalhe
 
 function AbaContas(){

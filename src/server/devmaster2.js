@@ -40,6 +40,7 @@ export function liberadoNoToken() {
 }
 
 function pedir(caminho, corpo) {
+  globalThis.__sorellyContaDm = (globalThis.__sorellyContaDm || 0) + 1;   // contador de consultas à DevMaster (medição, 05/12/2026)
   const { base, chave } = config();
   const url = new URL(base + caminho);
   const dados = corpo && Object.keys(corpo).length ? JSON.stringify(corpo) : null;

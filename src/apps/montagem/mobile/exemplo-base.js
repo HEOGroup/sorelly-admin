@@ -28,13 +28,15 @@ function kitNovoBase(){ var d1 = RAW[0][1].split(" ").filter(function(t){ return
 function kitNovoCondicionais(){ var d1 = RAW[0][1].split(" ").filter(function(t){ return !/^(MP|MU)/.test(t); }), d3 = RAW[2][1].split(" ").filter(function(t){ return !/^(MP|MU)/.test(t); }), tags = d1.slice(0, 40).concat(d3.slice(0, 20));
   return [["990004", tags.slice(0, 25)], ["990005", tags.slice(25, 45)], ["990006", tags.slice(45, 60)]].map(function(x){ return montar(x[0], x[1], iso(-1), iso(30), "Ana Maria"); }); }
 // conferência da bipagem já feita: tudo voltou, exceto as peças de NAO_DEV. Mesma conta da tela de bipagem (mobile/conf-devolucao.js): o valor vendido NASCE das peças.
-function devolucaoBase(numeros){
-  var conds = condicionaisBase().filter(function(c){ return !numeros || numeros.indexOf(c.numero)>=0; }).map(unir), lidos = {}, hist = [];
-  conds.forEach(function(c){ itensDe(c).forEach(function(i){ var ch = c.numero+"|"+i.codigo, falta = NAO_DEV[ch]||0, ok = i.qtd-falta; if(ok>0){ lidos[ch] = ok; for(var q = 0; q<ok; q++) hist.push(ch); } }); });
-  var tot = totaisKit(conds), voltaram = 0, vendidas = 0, vv = 0, vm = 0, matItens = [], vendaItens = [];
+// extra (07/12/2026, cenário M): mais peças que não voltaram, {"condicional|código": qtd}, somadas às de NAO_DEV (venda acima de R$ 5.000,00)
+function devolucaoBase(numeros, extra){
+  var conds = condicionaisBase().filter(function(c){ return !numeros || numeros.indexOf(c.numero)>=0; }).map(unir), lidos = {}, hist = [], naoDev = Object.assign({}, NAO_DEV, extra||{});
+  conds.forEach(function(c){ itensDe(c).forEach(function(i){ var ch = c.numero+"|"+i.codigo, falta = Math.min(i.qtd, naoDev[ch]||0), ok = i.qtd-falta; if(ok>0){ lidos[ch] = ok; for(var q = 0; q<ok; q++) hist.push(ch); } }); });
+  var tot = totaisKit(conds), voltaram = 0, vendidas = 0, vv = 0, vm = 0, matItens = [], vendaItens = [], vendidasItens = [];
   conds.forEach(function(c){ itensDe(c).forEach(function(i){ var l = Math.min(i.qtd, lidos[c.numero+"|"+i.codigo]||0), q = i.qtd-l; voltaram += l; vendidas += q; vv += q*i.valor;
+    if(q>0 && !ehMaterialCobrado(i.codigo)) vendidasItens.push({codigo:i.codigo, qtd:q, valor:i.valor, cond:c.numero});
     if(q>0 && ehMaterialCobrado(i.codigo)){ vm += q*i.valor; matItens.push({codigo:i.codigo, desc:descBonita(i.desc)||"", qtd:q, valor:i.valor, cond:c.numero}); }
     if(q>0 && ehMaterialVendido(i.codigo)) vendaItens.push({codigo:i.codigo, desc:descBonita(i.desc)||"", qtd:q, valor:i.valor, cond:c.numero}); }); });
-  return {lidos:lidos, erros:[], hist:hist, maleta:false, confirmou:true, ultimo:null, resumo:{voltaram:voltaram, saiu:tot.pecas, vendidas:vendidas, valorVendido:Math.round((vv-vm)*100)/100, materiais:Math.round(vm*100)/100, materiaisItens:matItens, vendaItens:vendaItens, conds:conds.map(function(c){ return c.numero; }), em:Date.now()}};
+  return {lidos:lidos, erros:[], hist:hist, maleta:false, confirmou:true, ultimo:null, resumo:{voltaram:voltaram, saiu:tot.pecas, vendidas:vendidas, valorVendido:Math.round((vv-vm)*100)/100, materiais:Math.round(vm*100)/100, materiaisItens:matItens, vendaItens:vendaItens, vendidasItens:vendidasItens, conds:conds.map(function(c){ return c.numero; }), em:Date.now()}};
 }
 export { condicionaisBase, kitNovoBase, kitNovoCondicionais, devolucaoBase, iso };

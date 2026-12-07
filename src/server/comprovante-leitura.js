@@ -1,0 +1,181 @@
+// Leitura de comprovantes por IA, com cache (Marcus, 05/12/2026). A IA só LÊ o comprovante e devolve JSON; quem compara é domain/comprovante-conferir.js.
+// - Cache por arquivo: o id /api/arquivo/ar_<hash> é o hash do conteúdo, então comprovante trocado = id novo = leitura nova; o antigo fica sem uso.
+//   Memória do servidor + tabela sorelly.comprovante_leitura (em simulação a gravação volta atrás, e a memória segura a leitura até religar).
+// - A IA só roda com COMPROVANTES_IA=1 no .env.local E com "confirmo" no pedido: nada de custo novo sem o Marcus mandar.
+// - Nunca grava pagamento, conta nem valor. Usa o mesmo cliente Anthropic de separar-pecas.js.
+import https from "node:https";
+import tls from "node:tls";
+import Anthropic from "@anthropic-ai/sdk";
+import { consulta } from "./db.js";
+import { bytesDoArquivo, idDoLink } from "./arquivos-modulo.js";
+
+export const VERSAO_LEITURA = 1;   // subir quando o texto do pedido ou o formato mudar: as leituras antigas deixam de valer
+const MODELO = "claude-sonnet-5-5";
+const MEMORIA = new Map();   // id -> leitura
+let pronta = null;
+function garantirTabela() {
+  if (!pronta) pronta = consulta(`create table if not exists sorelly.comprovante_leitura (
+    arquivo text primary key, versao int not null, leitura jsonb not null, modelo text, entrada int, saida int, criado_em timestamptz not null default now())`).catch((e) => { pronta = null; throw e; });
+  return pronta;
+}
+
+const PEDIDO = [
+  "Você lê comprovantes de pagamento brasileiros (Pix, TED, cartão de maquininha, link de pagamento) para o Financeiro de uma empresa.",
+  "Leia SOMENTE o que está escrito no documento. Não deduza, não corrija e não complete. Campo que não aparece = null.",
+  "Responda SÓ com um JSON, sem texto fora dele, neste formato:",
+  '{"legivel":true,"valor":1234.56,"data":"2026-12-04","modalidade":"pix|credito|debito|boleto|ted|link","parcelas":1,"banco_origem":"banco ou app de quem pagou","beneficiario":{"nome":"quem recebeu","doc":"CNPJ ou CPF só com os dígitos que aparecem","banco":"banco ou instituição de quem recebeu"},"adquirente":"maquininha ou gateway (Safrapay, Cielo, Laranjinha, e-SiTef, InfinitePay...) ou null","txid":"identificador da transação, ID Pix, NSU ou autorização","situacao":"aprovado|pendente|recusado"}',
+  "valor = o valor pago, em reais, número. Se houver mais de um valor, use o total pago. parcelas = 1 se for à vista ou Pix.",
+  "situacao: aprovado se o comprovante mostra o pagamento efetivado; pendente se for agendado ou em processamento; recusado se negado, cancelado ou estornado.",
+  "Se a imagem não for um comprovante ou estiver ilegível, responda {\"legivel\":false}.",
+].join("\n");
+
+function clienteIa() {
+  const chave = (process.env.ANTHROPIC_API_KEY || "").trim();
+  if (!chave) throw Object.assign(new Error("A IA não está ligada no servidor (falta a chave no .env.local)."), { statusCode: 503 });
+  let ca; try { ca = [...tls.getCACertificates("default"), ...tls.getCACertificates("system")]; } catch (x) { ca = undefined; }
+  return new Anthropic({ apiKey: chave, ...(ca ? { fetchOptions: { agent: new https.Agent({ ca, keepAlive: true }) } } : {}), maxRetries: 2, timeout: 110000 });
+}
+
+export const iaLigada = () => String(process.env.COMPROVANTES_IA || "").trim() === "1";
+const idValido = (a) => { const i = idDoLink("/api/arquivo/" + a); return i ? i : null; };
+
+// CACHE LOCAL (só na 3110, com SIMULACAO_ACERTOS=1): as leituras já feitas pelo script de lote ficam em C:Sorellylote-comprovantesleituras.json (fora do Git).
+// Entram na memória do servidor sem custo e sem gravar no banco. O arquivo é relido quando muda.
+const PASTA_LOTE = "C:/Sorelly/lote-comprovantes";
+let localEm = 0;
+async function carregarLocal() {
+  if (String(process.env.SIMULACAO_ACERTOS || "").trim() !== "1") return;
+  try {
+    const fs = await import("node:fs"); const f = PASTA_LOTE + "/leituras.json"; const m = fs.statSync(f).mtimeMs; if (m === localEm) return; localEm = m;
+    const o = JSON.parse(fs.readFileSync(f, "utf8"));
+    Object.keys(o).forEach((a) => { { const m0 = MEMORIA.get(a); if (!m0 || m0.modelo === "cache local do lote") MEMORIA.set(a, { versao: VERSAO_LEITURA, leitura: o[a], modelo: "cache local do lote", em: new Date(m).toISOString() }); } });   // a 2ª leitura grava por cima da local (a 1ª fica em leituras-1a.json)
+  } catch (e) { /* sem arquivo local: segue só com o banco */ }
+}
+// todas as leituras guardadas (memória + banco) e a lista de homologação (só 3110): uma chamada só, para a tela
+export async function todasLeituras() {
+  await carregarLocal();
+  try { await garantirTabela(); const r = await consulta("select arquivo, versao, leitura, modelo, criado_em from sorelly.comprovante_leitura where versao = $1 limit 3000", [VERSAO_LEITURA]); r.rows.forEach((x) => { if (!MEMORIA.has(x.arquivo)) MEMORIA.set(x.arquivo, { versao: x.versao, leitura: x.leitura, modelo: x.modelo, em: x.criado_em }); }); } catch (e) { /* tabela indisponível */ }
+  const out = {}; MEMORIA.forEach((v, a) => { if (v.versao === VERSAO_LEITURA) out[a] = v; });
+  let homologacao = []; try { const fs = await import("node:fs"); homologacao = JSON.parse(fs.readFileSync(PASTA_LOTE + "/homologacao.json", "utf8")); } catch (e) { /* sem lista */ }
+  return { leituras: out, homologacao: Array.isArray(homologacao) ? homologacao : [] };
+}
+
+// só o que já foi lido (sem custo)
+export async function leiturasGuardadas(arquivos) {
+  await carregarLocal();
+  const ids = [...new Set((arquivos || []).map(String))].filter((a) => idValido(a)).slice(0, 400);
+  const out = {}, faltam = [];
+  ids.forEach((a) => { const m = MEMORIA.get(a); if (m && m.versao === VERSAO_LEITURA) out[a] = m; else faltam.push(a); });
+  if (faltam.length) {
+    try {
+      await garantirTabela();
+      const r = await consulta("select arquivo, versao, leitura, modelo, criado_em from sorelly.comprovante_leitura where arquivo = any($1) and versao = $2", [faltam, VERSAO_LEITURA]);
+      r.rows.forEach((x) => { const v = { versao: x.versao, leitura: x.leitura, modelo: x.modelo, em: x.criado_em }; MEMORIA.set(x.arquivo, v); out[x.arquivo] = v; });
+    } catch (e) { console.error("[comprovante-leitura] cache:", e && e.message); }
+  }
+  return out;
+}
+
+// Chamada mínima (8 tokens) para checar chave, modelo, conexão e crédito; devolve o erro REAL da API (status e mensagem), sem expor a chave.
+export async function testarIa() {
+  try { const r = await clienteIa().messages.create({ model: MODELO, max_tokens: 8, messages: [{ role: "user", content: "Responda ok" }] }); return { ok: true, modelo: MODELO, uso: r.usage || null }; }
+  catch (e) { const d = e && e.error && e.error.error; return { ok: false, modelo: MODELO, status: e && e.status || null, tipo: d && d.type || (e && e.name) || null, mensagem: String((d && d.message) || (e && e.message) || e).slice(0, 300), causa: e && e.cause && (e.cause.code || e.cause.message) || null }; }
+}
+
+// Chamada compacta à IA: recebe os bytes e devolve o JSON lido. Sem banco: o script de lote usa só esta função (isolado, só com a chave da IA).
+export async function lerBytesComIa(bytes, mime, pedido) {
+  const b64 = Buffer.from(bytes).toString("base64");
+  const bloco = mime === "application/pdf" ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: b64 } } : { type: "image", source: { type: "base64", media_type: mime, data: b64 } };
+  const r = await clienteIa().messages.create({ model: MODELO, max_tokens: 1500, messages: [{ role: "user", content: [bloco, { type: "text", text: pedido || PEDIDO }] }] });
+  const texto = (r.content || []).filter((x) => x.type === "text").map((x) => x.text).join("");
+  let obj = null; try { obj = JSON.parse(texto.slice(texto.indexOf("{"), texto.lastIndexOf("}") + 1)); } catch (x) { /* fora do formato */ }
+  if (!obj || typeof obj !== "object") throw Object.assign(new Error("A IA respondeu fora do formato."), { statusCode: 503 });
+  return { obj, uso: r.usage ? { entrada: r.usage.input_tokens, saida: r.usage.output_tokens } : null };
+}
+
+// SEGUNDA LEITURA (05/12/2026, Marcus): só para os comprovantes que continuam "conta divergente" depois do motor corrigido. Instruções mais precisas sobre quem RECEBEU (não quem pagou), documento exatamente como impresso (inclusive máscara), banco ou adquirente do recebedor, agência e conta. Mesmo formato do JSON, com campos extras para auditoria.
+export const PEDIDO_BENEFICIARIO = [
+  "Você lê comprovantes de pagamento brasileiros para o Financeiro de uma empresa. Esta é uma SEGUNDA leitura, focada em IDENTIFICAR QUEM RECEBEU o dinheiro.",
+  "Leia SOMENTE o que está escrito. Não deduza, não corrija, não complete. Campo que não aparece = null. Responda SÓ com um JSON, sem texto fora dele.",
+  "Regras de identificação:",
+  "1) beneficiario = quem RECEBEU (campos: Favorecido, Destinatário, Recebedor, Para, Nome do estabelecimento). Nunca use quem PAGOU (Pagador, De, Origem, Conta debitada) como beneficiário.",
+  "2) beneficiario.doc = CPF ou CNPJ do recebedor EXATAMENTE como impresso, inclusive asteriscos e pontos (ex.: ***.792.189-**). Em doc_digitos coloque só os dígitos visíveis. Não complete dígitos escondidos.",
+  "3) beneficiario.banco = o banco ou instituição do RECEBEDOR por extenso, como impresso (ex.: ITAU UNIBANCO S.A., COOPERATIVA DE CREDITO..., Sicredi). banco_origem = o banco de quem PAGOU. Nunca troque um pelo outro.",
+  "4) beneficiario.agencia e beneficiario.conta = agência e conta do recebedor, se aparecerem (com dígito, como impresso). Chave Pix do recebedor, se aparecer, em beneficiario.chave.",
+  "5) Maquininha, link ou cartão: adquirente = nome da maquininha ou gateway (Safrapay, Cielo, Laranjinha, e-SiTef, InfinitePay, Getnet, Sicredi...). estabelecimento = nome e CNPJ do estabelecimento como impresso. bandeira e parcelas, se aparecerem. Se for cartão, o beneficiário é o estabelecimento.",
+  "6) Se houver dois nomes que poderiam ser o recebedor, escreva os dois em observacao e use em beneficiario só o que está sob o rótulo de quem recebe.",
+  'Formato: {"legivel":true,"valor":1234.56,"data":"2026-12-04","modalidade":"pix|credito|debito|boleto|ted|link","parcelas":1,"banco_origem":"...","beneficiario":{"nome":"...","doc":"como impresso","doc_digitos":"só dígitos","banco":"...","agencia":null,"conta":null,"chave":null},"adquirente":null,"estabelecimento":null,"bandeira":null,"txid":"...","situacao":"aprovado|pendente|recusado","observacao":null}',
+  "valor = valor pago em reais (número). situacao: aprovado se efetivado; pendente se agendado; recusado se negado, cancelado ou estornado. Se não for comprovante ou estiver ilegível: {\"legivel\":false}.",
+].join("\n");
+
+// lê UM comprovante com a IA (e guarda). Só com a IA ligada E autorizada no pedido.
+export async function lerComprovante(arquivo, { confirmo, por } = {}) {
+  const i = idValido(arquivo); if (!i) throw Object.assign(new Error("Arquivo inválido."), { statusCode: 400 });
+  const g = await leiturasGuardadas([arquivo]); if (g[arquivo]) return { ...g[arquivo], deCache: true };
+  if (!iaLigada()) throw Object.assign(new Error("A leitura por IA está desligada (precisa da autorização do Marcus e de COMPROVANTES_IA=1)."), { statusCode: 503 });
+  if (!confirmo) throw Object.assign(new Error("Falta a confirmação de custo no pedido."), { statusCode: 400 });
+  const a = await bytesDoArquivo("/api/arquivo/" + arquivo); if (!a) throw Object.assign(new Error("Arquivo não encontrado."), { statusCode: 400 });
+  const { obj, uso } = await lerBytesComIa(a.bytes, i.mime);
+  const r = { usage: uso ? { input_tokens: uso.entrada, output_tokens: uso.saida } : null };
+  const v = { versao: VERSAO_LEITURA, leitura: obj, modelo: MODELO, em: new Date().toISOString() };
+  MEMORIA.set(arquivo, v);
+  try {
+    await garantirTabela();
+    await consulta(`insert into sorelly.comprovante_leitura (arquivo, versao, leitura, modelo, entrada, saida) values ($1, $2, $3, $4, $5, $6)
+      on conflict (arquivo) do update set versao = excluded.versao, leitura = excluded.leitura, modelo = excluded.modelo, entrada = excluded.entrada, saida = excluded.saida, criado_em = now()`,
+    [arquivo, VERSAO_LEITURA, JSON.stringify(obj), MODELO, r.usage ? r.usage.input_tokens : null, r.usage ? r.usage.output_tokens : null]);
+  } catch (e) { console.error("[comprovante-leitura] gravar:", e && e.message); }
+  return { ...v, deCache: false, uso: r.usage ? { entrada: r.usage.input_tokens, saida: r.usage.output_tokens } : null };
+}
+
+// LOTE (05/12/2026): lista os comprovantes dos acertos ainda NÃO conferidos que ainda não foram lidos. Só leitura do banco e do cache: não chama a IA.
+// Estimativa de uso por comprovante (referência do piloto): imagem ~1.600 tokens de entrada, PDF ~3.000, resposta ~250. É estimativa, não preço.
+export async function planejarLote() {
+  const r = await consulta("select conteudo from sorelly.estado_modulo where modulo = 'pag'");
+  const c = (r.rows[0] && r.rows[0].conteudo) || {};
+  const arqs = new Map();   // arquivo -> {pdf, acertos:Set}
+  Object.keys(c).forEach((k) => {
+    if (!/^lf_/.test(k)) return; const l = c[k]; if (!l || l.conferido || !Array.isArray(l.linhas)) return;
+    l.linhas.forEach((q) => (q.partes || []).forEach((p) => {
+      const u = p && p.comprovante && p.comprovante.url; const i = idDoLink(u); if (!i) return;
+      const nome = String(u).split("/").pop(); const x = arqs.get(nome) || { pdf: i.ext === "pdf", acertos: new Set() }; x.acertos.add(l.id); arqs.set(nome, x);
+    }));
+  });
+  const todos = [...arqs.keys()], lidos = await leiturasGuardadas(todos);
+  const faltam = todos.filter((a) => !lidos[a]);
+  const pdfs = faltam.filter((a) => arqs.get(a).pdf).length, imgs = faltam.length - pdfs;
+  return { comprovantes: todos.length, jaLidos: todos.length - faltam.length, faltam: faltam.length, imagens: imgs, pdfs, acertos: new Set(todos.flatMap((a) => [...arqs.get(a).acertos])).size,
+    estimativaTokens: { entrada: imgs * 1600 + pdfs * 3000, saida: faltam.length * 250 }, arquivos: faltam, iaLigada: iaLigada() };
+}
+
+// roda o lote (só com a IA ligada e "confirmo"): `limite` comprovantes por chamada, 3 por vez
+export async function lerLote({ limite, confirmo, por }) {
+  if (!iaLigada()) throw Object.assign(new Error("A leitura por IA está desligada (precisa da autorização do Marcus e de COMPROVANTES_IA=1)."), { statusCode: 503 });
+  if (!confirmo) throw Object.assign(new Error("Falta a confirmação de custo no pedido."), { statusCode: 400 });
+  const plano = await planejarLote(), fila = plano.arquivos.slice(0, Math.max(1, Math.min(Number(limite) || 25, 100)));
+  const out = { lidos: 0, erros: [] };
+  for (let i = 0; i < fila.length; i += 3) {
+    await Promise.all(fila.slice(i, i + 3).map((a) => lerComprovante(a, { confirmo: true, por }).then(() => { out.lidos++; }).catch((e) => { out.erros.push({ arquivo: a, erro: String((e && e.message) || e).slice(0, 120) }); })));
+  }
+  return { ...out, faltavam: plano.faltam, restam: Math.max(0, plano.faltam - out.lidos) };
+}
+
+// EXPORTAR (05/12/2026): grava em disco o plano (partes dos acertos não conferidos + grupos de arquivo) e os arquivos ainda não lidos, para o script de lote
+// ler com a chave da IA num processo isolado, sem banco e sem .env. Só LÊ o banco; escreve apenas na pasta de saída local.
+export async function exportarLote(pasta) {
+  const fs = await import("node:fs"), path = await import("node:path");
+  const r = await consulta("select conteudo from sorelly.estado_modulo where modulo = 'pag'");
+  const c = (r.rows[0] && r.rows[0].conteudo) || {};
+  const lfs = Object.keys(c).filter((k) => /^lf_/.test(k)).map((k) => c[k]).filter((l) => l && Array.isArray(l.linhas));
+  const grupos = {}, partes = [], arqs = new Set();
+  lfs.forEach((l) => l.linhas.forEach((q, i) => (q.partes || []).forEach((p, j) => {
+    const u = p && p.comprovante && p.comprovante.url; const id = idDoLink(u); if (!id) return; const nome = String(u).split("/").pop();
+    (grupos[nome] = grupos[nome] || []).push({ id: l.id + "|" + i + "." + j, valorCent: Math.round((Number(p.valor) || 0) * 100) });
+    if (!l.conferido && q.tipo === "pagamento" && !q.isento) { partes.push({ lf: l.id, rev: l.revendedora || l.nome || "", parte: i + "." + j, valor: Number(p.valor) || 0, forma: q.forma, desc: p.descricao || "", parcelas: Number(q.parcelas) || 0, arq: nome }); arqs.add(nome); }
+  })));
+  fs.mkdirSync(path.join(pasta, "entrada"), { recursive: true });
+  let gravados = 0;
+  for (const a of arqs) { const dest = path.join(pasta, "entrada", a); if (fs.existsSync(dest)) continue; const f = await bytesDoArquivo("/api/arquivo/" + a); if (!f) continue; fs.writeFileSync(dest, Buffer.from(f.bytes)); gravados++; }
+  fs.writeFileSync(path.join(pasta, "plano.json"), JSON.stringify({ partes, grupos }));
+  return { partes: partes.length, comprovantes: arqs.size, gravados };
+}

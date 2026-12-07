@@ -8,6 +8,7 @@ import { Botao, CAMPO } from "@/apps/montagem/components/padrao-fin";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { EQUIPE, grupoDe } from "@/apps/montagem/domain/equipe";
 import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
+import { novaSenha } from "@/apps/montagem/lib/senha-inicial";   // 07/12/2026: senha inicial sorteada (antes "sorelly" + 4 dígitos)
 import { VISUAL } from "@/apps/montagem/navigation/perfis";
 import { use } from "@/apps/montagem/state/context";
 import { e, useEffect, useState } from "@/shared/react";
@@ -30,7 +31,6 @@ var GRUPOS_SETOR = GRUPOS.filter(function(g){ return g!=="supervisao" && g!=="fa
 var ENDERECO = "https://sorelly-admin.vercel.app/";
 var NL = String.fromCharCode(10);
 var mensagemAcesso = function(c){ var nome = (c.nome || "").split(" ")[0]; return ["Oi, " + nome + "! Este é o seu acesso ao sistema da Sorelly.", "", "Endereço: " + ENDERECO, "Usuário: " + c.login, "Senha: " + c.senhaProvisoria, "", "Se a página já estiver aberta, feche e abra de novo para aparecerem as telas liberadas."].join(NL); };
-var novaSenha = function(){ return "sorelly" + (1000 + Math.floor(Math.random() * 9000)); };
 var pessoasDoSistema = EQUIPE.map(function(p){ return {id:p.id, nome:p.nome}; });
 
 function AbaAcessosPessoas(){

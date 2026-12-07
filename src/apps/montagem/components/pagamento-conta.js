@@ -96,4 +96,4 @@ function PagamentoConta(p){
           e("div",{className:"flex gap-2"}, e(Botao,{onClick:p.fechar}, pago || !p.podePagar ? "Fechar" : "Cancelar"), !pago && p.podePagar && e(Botao,{principal:true, onClick:salvar}, "Registrar pagamento"))))));
 }
 
-export { PagamentoConta };
+export { PagamentoConta, lerComp };

@@ -7,6 +7,7 @@
 import { pxAplicar } from "@/apps/montagem/domain/pix-regras";
 import { contasDefinidas, contasEnviadas } from "@/apps/montagem/domain/atendimento-interno";
 import { bancoDaConta } from "@/apps/montagem/lib/mensagem-pix";
+import { mesmaConta } from "@/apps/montagem/lib/nome-conta";
 
 var FORMAS_PEDEM_CONTA = ["pix", "link", "credito", "debito"];
 var pedeConta = function(forma){ return FORMAS_PEDEM_CONTA.indexOf(forma)>=0; };
@@ -47,7 +48,7 @@ function estadoPagRep(lancFin, kitId, pid){
   var lf = pedidoDe(lancFin, kitId), l = lf && lf.linhas.find(function(x){ return x.pid===pid; });
   if(!l) return null;
   var def = contasDefinidas(l) && contasEnviadas(l), ps = l.partes || [];
-  return {aguardando:!def, conta:def ? ps.map(function(q){ return q.descricao; }).join(" + ") : "", partes:def ? ps.map(function(q){ return q.descricao; }) : [], auto:l.auto || "", ts:l.pedidoTs || (lf && lf.enviadoTs) || 0, pago:def && ps.every(function(q){ return q.ok; }), comp:ps.some(function(q){ return !!q.comprovante; })};
+  return {aguardando:!def, conta:def ? ps.map(function(q){ return q.descricao; }).join(" + ") : "", partes:def ? ps.map(function(q){ return q.descricao; }) : [], valores:def ? ps.map(function(q){ return Number(q.valor)||0; }) : [], auto:l.auto || "", ts:l.pedidoTs || (lf && lf.enviadoTs) || 0, pago:def && ps.every(function(q){ return q.ok; }), comp:ps.some(function(q){ return !!q.comprovante; })};
 }
 // pagamentos do pedido no formato do formulário do acerto (se a representante sair da tela e voltar antes de registrar)
 function pagamentosDoPedido(lancFin, kitId, st){
@@ -102,9 +103,12 @@ function sincContasRep(st){
     var lf = pedidoDe(lfs, r.kitId); if(!lf) return r;
     var ps = r.pagamentos.map(function(p){ if(!p.pid) return p;
       var l = lf.linhas.find(function(x){ return x.pid===p.pid; });
-      if(!l || !(contasDefinidas(l) && contasEnviadas(l))) return p;
+      if(!l) return p;
+      // VALOR CORRIGIDO (IA ou Marcus, 05/12/2026): o valor operacional do pagamento do acerto segue o do lançamento (fonte única); o informado original fica em corr.orig. Os totais e o Consolidado leem este valor.
+      if(l.corr && l.corr.hist && l.corr.hist.length && (Math.round((Number(p.valor)||0)*100)!==l.corr.atual || !p.corr || p.corr.hist.length!==l.corr.hist.length)) p = Object.assign({}, p, {valor:l.corr.atual/100, corr:l.corr});
+      if(!(contasDefinidas(l) && contasEnviadas(l))) return p;
       var d = l.partes.map(function(q){ return q.descricao; }).join(" + "); if(l.forma==="pix") d = rotuloPixDaConta(st, d);
-      if(p.descricao===d) return p;
+      if(p.descricao===d || mesmaConta(p.descricao, d)) return p;   // mesma conta escrita de outro jeito ("ITAU MARCO PJ", "PIX - Itaú Marco PJ"): mantém o rótulo gravado, nunca cria conta nova (06/12/2026)
       if(l.forma==="pix" && rotuloReconhecido(st, p.descricao) && !rotuloReconhecido(st, d)) return p;   // não piora o que já está certo (ver LOOP ENTRE NAVEGADORES)
       return Object.assign({}, p, {descricao:d}); });
     if(ps.every(function(p, i){ return p===r.pagamentos[i]; })) return r;
@@ -119,4 +123,14 @@ function pidEmOutroKit(s, pid, kitId){ if(!pid) return false; var k = String(kit
   if(((s && s.dp && s.dp.pix) || []).some(function(x){ return x && x.pid===pid && String(x.kitId||"")!==k; })) return true;
   return ((s && s.lancFin) || []).some(function(x){ return x && x.origem==="rep" && x.id!==idPedidoRep(k) && (x.linhas||[]).some(function(l){ return l && l.pid===pid; }); }); }
 var novoPidPag = function(){ return "p"+Date.now().toString(36)+Math.floor(Math.random()*46656).toString(36); };
-export { pidEmOutroKit, novoPidPag, rotuloPixDaConta, pedeConta, idPedidoRep, pedidoDe, repPedirConta, repRemoverPedido, repCancelarPedido, estadoPagRep, pagamentosDoPedido, pagamentosDoProprioAtendimento, condicionaisDoProprioAtendimento, conflitosDeAtendimento, sincContasRep };
+// 07/12/2026 (Marcus, caso Lysie/Tayna, acerto 475): Pix que o Financeiro dividiu em mais de uma conta = uma parte por conta, cada uma com o seu valor.
+// Antes ia tudo numa parte só, com os nomes das contas juntos e sem valor, e a representante via duas contas sem saber quanto mandar em cada uma.
+function partesDasDivisoes(divisoes, valor, comp, nomeDestino){
+  var ps = [], r2 = function(x){ return Math.round(x*100)/100; };
+  (divisoes||[]).forEach(function(d){ var desc = (nomeDestino(d.destinoId)||"")+(d.conta ? " · "+d.conta : ""), j = ps.findIndex(function(q){ return q.descricao===desc; });
+    if(j>=0) ps[j].valor = r2(ps[j].valor+(Number(d.valor)||0)); else ps.push({descricao:desc, valor:r2(Number(d.valor)||0), comprovante:comp||null, ok:false}); });
+  var soma = r2(ps.reduce(function(t, q){ return t+q.valor; }, 0));
+  if(ps.length>1 && ps.every(function(q){ return q.descricao && q.valor>0; }) && Math.abs(soma-valor)<0.01) return ps;
+  return [{descricao:ps.map(function(q){ return q.descricao; }).filter(Boolean).join(" + ") || "Conta definida", valor:valor, comprovante:comp||null, ok:false}];   // uma conta só (ou soma diferente do valor, ex.: isenção parcial): como antes
+}
+export { partesDasDivisoes, pidEmOutroKit, novoPidPag, rotuloPixDaConta, pedeConta, idPedidoRep, pedidoDe, repPedirConta, repRemoverPedido, repCancelarPedido, estadoPagRep, pagamentosDoPedido, pagamentosDoProprioAtendimento, condicionaisDoProprioAtendimento, conflitosDeAtendimento, sincContasRep };

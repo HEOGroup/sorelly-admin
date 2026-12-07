@@ -121,7 +121,7 @@ async function vendasDe(clientes) {
 // CÓPIA NO BANCO (Marcus, 24/11/2026: "por que demora tanto para carregar as revendedoras?"): montar a lista lê 2.000+ clientes na DevMaster (~21 s). A memória some a cada partida a frio do
 // servidor da Vercel, então a representante esperava esses 21 s. Agora a lista pronta também fica no banco; quem chega a frio lê a cópia (menos de 1 hora) em milissegundos, e o agendador
 // (/api/automatico/aquecer-revendedoras, a cada 10 minutos) refaz a lista e a cópia quando ela passa de 30 minutos (aquecerRevendedoras, 30/11/2026).
-const CHAVE_CACHE = "revs_base_v11", IDADE_MAX_CACHE = 60 * 60 * 1000;
+const CHAVE_CACHE = "revs_base_v12", IDADE_MAX_CACHE = 60 * 60 * 1000;
 async function lerCopia() {
   try {
     const r = await consulta("select valor, extract(epoch from now() - em) * 1000 as idade from sorelly.cache_servidor where chave = $1", [CHAVE_CACHE]);
@@ -130,6 +130,14 @@ async function lerCopia() {
   } catch { return null; }
 }
 // 30/11/2026: o "create table" que rodava a cada gravação saiu (a tabela já existe; banco novo: banco/migracoes/2026-11-30-performance.sql)
+// a cópia com a idade, sem limite (só a conferência da carteira aceita cópia antiga)
+async function lerCopiaComIdade() {
+  try {
+    const r = await consulta("select valor, extract(epoch from now() - em) * 1000 as idade from sorelly.cache_servidor where chave = $1", [CHAVE_CACHE]);
+    const l = r.rows[0];
+    return l ? { valor: l.valor, idade: Number(l.idade) } : null;
+  } catch { return null; }
+}
 async function gravarCopia(dados) {
   try {
     await consulta("insert into sorelly.cache_servidor (chave, valor, em) values ($1, $2::jsonb, now()) on conflict (chave) do update set valor = excluded.valor, em = now()", [CHAVE_CACHE, JSON.stringify(dados)]);
@@ -143,14 +151,14 @@ function umaVez(nome, fn) {
   return p;
 }
 async function listaBase({ forcar = false } = {}) {
-  if (!forcar && G.__sorellyRevs && G.__sorellyRevs.v === 11 && Date.now() - G.__sorellyRevs.em < TTL) return G.__sorellyRevs.dados;
-  if (!forcar) { const c = await umaVez("__sorellyRevsCopiaPend", lerCopia); if (c && c.itens) { G.__sorellyRevs = { dados: c, em: Date.now(), v: 11 }; return c; } }
+  if (!forcar && G.__sorellyRevs && G.__sorellyRevs.v === 12 && Date.now() - G.__sorellyRevs.em < TTL) return G.__sorellyRevs.dados;
+  if (!forcar) { const c = await umaVez("__sorellyRevsCopiaPend", lerCopia); if (c && c.itens) { G.__sorellyRevs = { dados: c, em: Date.now(), v: 12 }; return c; } }
   return umaVez("__sorellyRevsPend", montarBase);   // forçada ou sem cópia: uma montagem por vez (a DevMaster leva ~21 s)
 }
 async function montarBase() {
   const campos = ["afi_codigo", "afi_cliente", "afi_vendedor", "afi_data", "afi_xreposicao", "afi_prevdevol", "afi_qtditens", "afi_valormerc", "afi_obs"];
   const [c26, cExp, vend] = await Promise.all([
-    todasAsPaginas("dmafi", { filtro: { afi_status: "A", afi_prevdevol: { between: ["2026-01-01T00:00:00", "2026-12-31T23:59:59"] } }, campos }),
+    todasAsPaginas("dmafi", { filtro: { afi_status: "A", afi_prevdevol: { between: ["2026-01-01T00:00:00", "2099-12-31T23:59:59"] } }, campos }),   // 07/12/2026 (Marcus, Bruna DH x Manuelly): o kit de dezembro tem devolução em 2027 e sumia da carteira; agora vale qualquer previsão até 2099 (2100 em diante = expositor, logo abaixo)
     todasAsPaginas("dmafi", { filtro: { afi_status: "A", afi_prevdevol: { gte: "2100-01-01T00:00:00" } }, campos }),
     vendedores(),
   ]);
@@ -183,9 +191,26 @@ async function montarBase() {
     return item;
   }).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
   const dados = { geradoEm: new Date().toISOString(), total: itens.length, itens };
-  G.__sorellyRevs = { dados, em: Date.now(), v: 11 };
+  G.__sorellyRevs = { dados, em: Date.now(), v: 12 };
   await gravarCopia(dados);
   return dados;
+}
+
+// SÓ A LISTA BASE (07/12/2026, cache de vendas da ficha): para conferir a carteira da conta de representante (/api/representante/media-kit).
+// Sem a junção com as vendas (duas leituras da venda_composicao inteira) e sem disparar a carga das vendas na DevMaster.
+// Ordem: memória (10 min) → cópia do banco, mesmo antiga (a carteira quase não muda e o agendador refaz a cópia a cada 30 min) → montagem na DevMaster só sem cópia nenhuma.
+export async function listaRevendedorasBase() {
+  const m = G.__sorellyRevs;
+  if (m && m.v === 12 && Date.now() - m.em < TTL) return m.dados;
+  const v = G.__sorellyRevsVelha;
+  if (v && Date.now() - v.em < TTL) return v.dados;
+  const c = await umaVez("__sorellyRevsCopiaQualquer", lerCopiaComIdade);
+  if (c && c.valor && c.valor.itens) {
+    if (c.idade < IDADE_MAX_CACHE) G.__sorellyRevs = { dados: c.valor, em: Date.now(), v: 12 };   // cópia nova: vale para a lista completa também (como em listaBase)
+    else G.__sorellyRevsVelha = { dados: c.valor, em: Date.now() };   // cópia antiga: só para a carteira
+    return c.valor;
+  }
+  return listaBase();
 }
 
 // Lista final: base da DevMaster + vendas SEM brinde de 2026 (banco). Enquanto a carga dos brindes não termina, vão as vendas brutas e o aviso "brinde.pronto = false".

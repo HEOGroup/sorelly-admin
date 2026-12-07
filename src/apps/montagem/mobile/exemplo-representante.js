@@ -32,7 +32,7 @@ function ExemploRep(){
       e("span",{className:"shrink-0"},"Exemplo fictício"),
       e("select",{value:cen, "aria-label":"Cenário do exemplo", onChange:function(ev){ troca(ev.target.value); }, className:"h-6 min-w-0 flex-1 rounded-md bg-white px-1 text-[13px] font-semibold text-[#3B2F0B]"},
         Object.keys(CENARIOS).map(function(k){ return e("option",{key:k, value:k}, CENARIOS[k].nome); })),
-      e("button",{type:"button", onClick:function(){ guardarCenario(cen); setV(v+1); }, className:"h-8 shrink-0 cursor-pointer px-1 text-[13px] font-semibold text-white underline"}, "Restaurar"),
+      e("button",{type:"button", onClick:function(){ window.__exemploNovo = Date.now(); guardarCenario(cen); setV(v+1); }, className:"h-8 shrink-0 cursor-pointer px-1 text-[13px] font-semibold text-white underline"}, "Restaurar"),
       e("button",{type:"button", onClick:function(){ window.location.href = window.location.pathname; }, className:"h-8 shrink-0 cursor-pointer px-1 text-[13px] font-semibold text-white underline"}, "Sair")),
     e("div",{className:"flex h-8 flex-none items-center gap-2 bg-[#92400E] px-3 text-[13px] font-semibold text-white"},
       e("span",{className:"shrink-0"},"Etapa"),

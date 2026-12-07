@@ -100,8 +100,35 @@ function distribuicaoAneis(t, g, tamanhos, ouroApp, prata){
     var ro = topo.map(function(x){ return "Tamanho "+x.tam; }), pe = topo.map(function(x){ return x.qtd/S; });
     if(resto>0){ ro.push("Outros tamanhos"); pe.push(resto/S); }
     out.tamanhos = monta(ro, pe).filter(function(x){ return x.max>0; });
+  } else if(S>0){
+    // poucas vendas com tamanho (menos de MIN_TAM): não há quantidade por tamanho. Vão só os tamanhos que ela vendeu, como fato, do mais vendido para o menos (07/12/2026).
+    vend.sort(function(a, b){ return b.qtd-a.qtd || Number(a.tam)-Number(b.tam); });
+    out.tamanhosVendidos = vend.map(function(x){ return x.tam; });
   }
   return out;
+}
+// METAL POR CATEGORIA (07/12/2026, Marcus: "a montadora precisa saber qual metal priorizar em cada categoria"). NÃO muda quantidade nem cria proporção nova: só diz DE ONDE vem o que a tela mostra.
+// origem: "modalidade" (Kit 100% Prata) · "tabela" (o tipo tem linha de ouro e de prata na tabela Peças por kit: a divisão é a da tabela, igual para todas) ·
+// "vendas" (tipo sem divisão na tabela, com MIN_METAL peças ou mais vendidas com metal na descrição) · "app" (só a resposta dela no app) · null (sem informação: nada é mostrado).
+// vendas = {ouro, prata} = peças VENDIDAS por metal nos acertos lidos (participação na venda, não giro: o motor não lê o que foi enviado por metal).
+function metalDoTipo(t, g, pf, prata){
+  if(t.fixo) return null;
+  var ou = g ? Number(g.ouro) || 0 : 0, pr = g ? Number(g.prata) || 0 : 0, vend = ou+pr>=MIN_METAL ? {ouro:ou, prata:pr} : null, app = pf && pf.ouroPct!=null && isFinite(Number(pf.ouroPct)) ? Number(pf.ouroPct) : null;
+  return {origem:prata ? "modalidade" : t.par ? "tabela" : vend ? "vendas" : app!==null ? "app" : null, vendas:prata ? null : vend, app:app};
+}
+// SITUAÇÃO DE UMA CATEGORIA DIANTE DA FAIXA ATUAL (07/12/2026: o valor autorizado nas Listagens pode mudar com a montagem iniciada, e a faixa muda junto).
+// t = tipo da ordem ({q, min, max}) · salvo = kit.sep["t:tipo"] (número, true de registro antigo, ou vazio) · x = kit.exc[tipo] ({falta, qtd}) ou vazio.
+// Devolve {st, qtd, falta}: "ok" (quantidade dentro da faixa atual) · "falta" (abaixo do mínimo atual, registrada) · "rever" (a quantidade gravada ficou FORA da faixa atual: nada é apagado,
+// a montadora confere e confirma de novo) · "pendente". A falta é sempre recontada pelo mínimo atual.
+function situacaoCategoria(t, salvo, x){
+  if(x){
+    if(x.qtd==null) return {st:"falta", qtd:Math.max(0, t.min-(Number(x.falta) || 0)), falta:Number(x.falta) || 0};   // registro antigo, sem a quantidade colocada
+    var qx = Number(x.qtd) || 0;
+    return qx>=t.min ? {st:"rever", qtd:qx, falta:0} : {st:"falta", qtd:qx, falta:t.min-qx};
+  }
+  if(salvo===true) return {st:"ok", qtd:t.q, falta:0};
+  if(typeof salvo==="number") return salvo>=t.min && salvo<=t.max ? {st:"ok", qtd:salvo, falta:0} : {st:"rever", qtd:salvo, falta:0};
+  return {st:"pendente", qtd:0, falta:0};
 }
 
 // CLASSIFICADOR de um item de venda da DevMaster (código do produto + descrição). Devolve {tipo, metal}; tipo null = a peça não tem linha na tabela (ex.: pingente avulso).
@@ -280,12 +307,12 @@ function ordemSeparacao(en){
     if(prata && t.par) ls = [{nome:ls[1].nome, rotulo:"Prata", q:q, max:max}];
     var v = vend[t.id] || {}, pf = prefs[t.id] || {};
     if(!t.fixo) total += q;
-    tipos.push({id:t.id, nome:t.nome, fixo:!!t.fixo, q:q, max:max, linhas:ls.filter(function(l){ return l.q>0; }),
+    tipos.push({id:t.id, nome:t.nome, fixo:!!t.fixo, par:!!t.par, q:q, max:max, linhas:ls.filter(function(l){ return l.q>0; }),
       vendido:Number(v.q) || 0, ultimo:Number(v.ultimo) || 0, ouroV:Number(v.ouro) || 0, prataV:Number(v.prata) || 0, itens:v.itens || [], naoVende:pf.vende===false});
   });
   // TETO DO KIT (03/12/2026, Marcus: o valor aprovado na Listagens é teto absoluto). en.teto = valor aprovado; en.precos = {tipo: preço de lista médio (número ou {v})}, lido da DevMaster.
   // valor = soma de quantidade × preço de lista do tipo. Se a tabela passa do teto, TODOS os tipos encolhem na mesma proporção (ninguém zera: mínimo 1 por tipo) até caber; nunca passa da tabela.
-  // Sem preço de algum tipo não há valor (valor = null) e a ordem NÃO é liberada: nada de número inventado. "liberada" = existe valor e ele cabe no teto.
+  // Sem preço de algum tipo não há valor (valor = null): nada de número inventado, a quantidade fica a da tabela. "liberada" = valor autorizado e (sem valor lido, ou valor dentro do teto).
   var teto = Number(en.teto)>0 ? Number(en.teto) : null, pr = en.precos || null, joias = tipos.filter(function(t){ return !t.fixo; }), semPreco = [], valor = null, valorTabela = null, cortou = false, totalTabela = total;
   var somaV = function(){ return joias.reduce(function(s, t){ return s+t.q*t.preco; }, 0); };
   if(pr){
@@ -314,10 +341,16 @@ function ordemSeparacao(en){
     t.min = t.linhas.reduce(function(s, l){ return s+l.min; }, 0); t.max = t.linhas.reduce(function(s, l){ return s+l.max; }, 0);
     t.prioridades = prioridadesDe(vend[t.id], prata, t.id);   // orientação só de venda comprovada; [] = amostra pequena
     if(t.id==="aneis") t.dist = distribuicaoAneis(t, vend[t.id], en.tamanhos, (prefs[t.id] || {}).ouroPct, prata);
+    t.metal = metalDoTipo(t, vend[t.id], prefs[t.id], prata);   // de onde vem a orientação de metal (não muda quantidade)
   });
   return {ok:true, fonte:"tabela", kit:tab.kit || null, total:total, totalTabela:totalTabela, tipos:tipos, acertos:(en.vendas && en.vendas.acertos) || [], pecasVendidas:en.vendas ? Number(en.vendas.total) || 0 : null,
-    teto:teto, valor:valor, valorTabela:valorTabela, cortou:cortou, semPreco:semPreco, liberada:teto!==null && valor!==null && valor<=teto};
+    // 07/12/2026 (direção, "a conferência anterior NÃO pode impedir o início da separação"): sem preço lido (valor = null) a ordem vale pela tabela do valor autorizado
+    // e fica LIBERADA, com confPendente = true (a conferência de preço continua pendente e é registrada no kit ao iniciar). Valor lido acima do teto continua não liberado.
+    teto:teto, valor:valor, valorTabela:valorTabela, cortou:cortou, semPreco:semPreco, liberada:teto!==null && (valor===null || valor<=teto), confPendente:teto!==null && valor===null};
 }
+// INÍCIO DA MONTAGEM (07/12/2026): regra ÚNICA usada pela tela de celular e pela de computador (pages/fila-montagem/Montar.js).
+// pode = a ordem existe e está liberada (valor autorizado; preço lido acima do teto continua bloqueando). confPend = iniciou sem a conferência de preço (vai no INICIAR_M e fica no kit).
+function inicioDaOrdem(o){ var pode = !!(o && o.ok!==false && o.liberada); return {pode:pode, confPend:pode && !!o.confPendente}; }
 // Em qual tipo da ORDEM uma pergunta do app aparece (só exibição). Choker entra junto de colares e bracelete junto de pulseiras, como nas vendas (classificarItem);
 // isso não muda quantidade nenhuma: quem decide quantidade é a tabela.
 function tipoDeExibicao(titulo){
@@ -356,4 +389,17 @@ function prefsPorTipo(linhas, ouroGeral){
   return {tipos:tipos, ouroGeral:ouroGeral!=null ? Number(ouroGeral) : null};
 }
 
-export { caracteristicas, prioridadesDe, distribuicaoAneis, PARAMETROS, TIPOS, FATOR_MIN, FATOR_MAX, MINIMO, MIN_HISTORICO, MIN_METAL, DIF_METAL, MIN_PRECO, tipoPorId, classificarItem, resumoVendas, inteirosQueSomam, composicaoKit, ordemSeparacao, tipoDeExibicao, tipoDoTitulo, prefsPorTipo };
+// REFERÊNCIA DO KIT NOVO DE R$ 7.000 (07/12/2026, direção): composição ORIENTATIVA e materiais. Só orienta: a montadora registra o que separou de verdade
+// nos controles que já existem (Separei, Falta); nada aqui marca peça como separada nem muda a ordem, o valor, o estoque ou a bipagem.
+// Kit 100% Prata: tudo em prata, pode ter mais peças pelo preço médio menor; não exige ouro.
+function referenciaKitNovo(prata){
+  var par = function(n){ return prata ? n*2+" em prata (pode ter mais)" : n+" prata e "+n+" ouro"; };
+  return {titulo:"Referência do kit novo · R$ 7.000,00", itens:[
+    ["Colares e chokers", par(7)], ["Pulseiras", par(7)], ["Brincos BB", "15 a 24"], ["Brincos B", "18 a 20"], ["Brincos grandes e trios", "4 a 5"],
+    ["Conjuntos", "2, conforme as peças"], ["Tornozeleira", "1, se houver"], ["Masculino", "1 a 2, se houver"], ["Infantil", "1 a 2, se houver"],
+    ["Anéis", "12, até o tamanho 22 (maior só se pedido)"]],
+    variedade:"Variar os modelos: ponto de luz, filhos, letras, árvore da vida, religioso e Nossa Senhora.",
+    materiais:[["Maleta nova e limpa", "obrigatório"], ["Kit apoio", "obrigatório"], ["Panfletos", "obrigatório"], ["Rifas", "se houver"], ["Flanelas", "se houver"]]};
+}
+
+export { referenciaKitNovo, caracteristicas, prioridadesDe, distribuicaoAneis, PARAMETROS, TIPOS, FATOR_MIN, FATOR_MAX, MINIMO, MIN_HISTORICO, MIN_METAL, DIF_METAL, MIN_PRECO, tipoPorId, classificarItem, resumoVendas, inteirosQueSomam, composicaoKit, ordemSeparacao, inicioDaOrdem, metalDoTipo, situacaoCategoria, tipoDeExibicao, tipoDoTitulo, prefsPorTipo };

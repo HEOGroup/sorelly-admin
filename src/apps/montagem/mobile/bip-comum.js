@@ -11,9 +11,11 @@ import { e, useState } from "@/shared/react";
 
 var BR = function(n){ return "R$ "+Number(n||0).toLocaleString("pt-BR",{minimumFractionDigits:2, maximumFractionDigits:2}); };
 
+// 07/12/2026 (Marcus): nas telas da representante, depois de uma leitura aceita a câmera espera 3 s; a mesma etiqueta só conta de novo depois de sair da mira por 1,5 s (nova apresentação).
+var INTERVALO_BIP = 3000, AUSENCIA_BIP = 1500;
 function CameraBipagem(p){
   var cm = useState(true), on = cm[0], setOn = cm[1], alt = p.altura || ALTURA_CAMERA;
-  return on ? e(LeitorCamera,{aoLer:p.aoLer, altura:alt, semBip:true, onde:p.onde||"", aoDesligar:function(){ setOn(false); }})
+  return on ? e(LeitorCamera,{aoLer:p.aoLer, altura:alt, semBip:true, onde:p.onde||"", intervalo:INTERVALO_BIP, ausencia:AUSENCIA_BIP, aoDesligar:function(){ setOn(false); }})
     : e("button",{type:"button", onClick:function(){ setOn(true); }, "aria-label":"Abrir câmera", className:"flex w-full shrink-0 items-center justify-center border border-[#C9A13B]/60 bg-[#F8F3E8] text-[13px] font-semibold text-[#8A6A12]", style:{height:alt+"px"}}, "Toque para abrir a câmera");
 }
 

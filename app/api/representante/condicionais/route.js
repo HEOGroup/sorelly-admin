@@ -38,6 +38,14 @@ export const GET = rota(async (req, { eu, url }) => {
   let cods, daBase = null;
   try { cods = await todasAsPaginas("dmafi", { filtro: { afi_cliente: cod, afi_status: "A" }, campos: CAMPOS_CAB }); }
   catch (e) { const b = await baseDoCliente(cod).catch(() => null); if (!b || !b.em) throw e; cods = b.cabs; daBase = b.em; }
+  // CONDICIONAL FECHADA NO MEIO DO ACERTO (07/12/2026, Anne: Tatiane 095845 e Luana 096243 fechadas na DevMaster antes de ela finalizar; a condicional sumia e o acerto travava):
+  // a condicional escolhida num atendimento ainda ABERTO desta revendedora continua na lista, mesmo fechada (status F) na DevMaster. Só leitura.
+  const doAtend = (await consulta(`select distinct jsonb_array_elements_text(coalesce(r.dados->'acertoForm'->'condicionaisSelecionadas', '[]'::jsonb)) as n from sorelly.rascunho_rep r
+    join sorelly.estado_item k on k.modulo = 'rpo' and k.chave = 'k_' || r.kit_id where r.finalizado_em is null and k.valor->>'codRev' = $1`, [cod]).catch(() => ({ rows: [] }))).rows.map((x) => String(x.n)).filter((n) => /^\d{1,10}$/.test(n) && !cods.some((c) => String(c.afi_codigo).trim() === n));
+  if (doAtend.length) {
+    const fech = daBase ? [] : await todasAsPaginas("dmafi", { filtro: { afi_codigo: { in: doAtend } }, campos: CAMPOS_CAB }).catch(() => []);
+    fech.filter((c) => String(c.afi_cliente || "").trim() === cod && c.afi_status === "F").forEach((c) => cods.push(c));
+  }
   const kits = cods.filter((x) => x.afi_vendedor !== "04" && x.afi_vendedor !== "91" && Number(String(x.afi_prevdevol || "0").slice(0, 4)) < 2100);
   const mapa = await vendedores().catch((e) => { if (daBase) return new Map(); throw e; });
   // A representante só vê revendedora com condicional no vendedor dela; a Diretoria vê todas.

@@ -5,16 +5,21 @@ import { temAutorizacao } from "@/apps/montagem/domain/autorizacoes";
 
 var MONTADORAS = [
   // Montagem de kits (todas também fazem produção e troca de plástico); funcao = tarefa extra de cada uma
-  {id:1, nome:"Pamela",  mes:{n:140, e:22, soma:98*4.7, aval:98, div:3, tempoMedioMin:24}},
-  {id:2, nome:"Ivanete", mes:{n:130, e:18, soma:90*4.3, aval:90, div:7, tempoMedioMin:27}},
-  {id:3, nome:"Paula Melissa", mes:{n:136, e:19, soma:94*4.6, aval:94, div:2, tempoMedioMin:23}},
-  {id:4, nome:"Let\u00edcia", mes:{n:124, e:15, soma:85*3.8, aval:85, div:11, tempoMedioMin:31}},
-  {id:5, nome:"Jenifer", mes:{n:118, e:13, soma:80*4.1, aval:80, div:4, tempoMedioMin:26}},
-  {id:6, nome:"Eduarda Helena", mes:{n:112, e:15, soma:77*4.4, aval:77, div:5, tempoMedioMin:25}},
-  {id:7, nome:"Maria Vitória", funcao:"Verificação das maletas", mes:{n:86,  e:10, soma:60*3.4, aval:60, div:9, tempoMedioMin:34}},
-  {id:19, nome:"Larissa", mes:{n:108, e:14, soma:74*4.2, aval:74, div:6, tempoMedioMin:28}},
-  {id:20, nome:"Rakieli", mes:{n:101, e:12, soma:70*4.0, aval:70, div:8, tempoMedioMin:29}},
-  {id:21, nome:"Taynara", funcao:"Conferência de estoque", mes:{n:92, e:11, soma:64*4.3, aval:64, div:5, tempoMedioMin:32}},
+  // celular:true = a montadora abre SÓ o layout de celular, em qualquer tela (lista do Marcus, 04/12/2026). Sem a marca (Elen, Agatha, Eduarda Gabriela): layout de celular no celular e Admin normal no computador.
+  {id:1, nome:"Pamela", completo:"Pamela Leticia Alves Mateus Gomes", celular:true, mes:{n:140, e:22, soma:98*4.7, aval:98, div:3, tempoMedioMin:24}},
+  {id:2, nome:"Ivanete", completo:"Ivanete Silva dos Reis", celular:true, mes:{n:130, e:18, soma:90*4.3, aval:90, div:7, tempoMedioMin:27}},
+  {id:3, nome:"Paula Melissa", completo:"Paula Melissa Lopes Clazer", celular:true, mes:{n:136, e:19, soma:94*4.6, aval:94, div:2, tempoMedioMin:23}},
+  {id:4, nome:"Let\u00edcia", completo:"Leticia Laastsch Carvalho", celular:true, mes:{n:124, e:15, soma:85*3.8, aval:85, div:11, tempoMedioMin:31}},
+  {id:5, nome:"Jenifer", completo:"Jenifer Mariah Linhares Martins", celular:true, mes:{n:118, e:13, soma:80*4.1, aval:80, div:4, tempoMedioMin:26}},
+  {id:6, nome:"Eduarda Helena", completo:"Eduarda Helena França de Lima", celular:true, mes:{n:112, e:15, soma:77*4.4, aval:77, div:5, tempoMedioMin:25}},
+  {id:7, nome:"Maria Vitória", completo:"Maria Vitória da Silva Moreira", celular:true, funcao:"Verificação das maletas", mes:{n:86,  e:10, soma:60*3.4, aval:60, div:9, tempoMedioMin:34}},
+  {id:19, nome:"Larissa", completo:"Larissa Vitoria Cordeiro Skirzinski", celular:true, mes:{n:108, e:14, soma:74*4.2, aval:74, div:6, tempoMedioMin:28}},
+  {id:20, nome:"Rakieli", inativa:true, mes:{n:101, e:12, soma:70*4.0, aval:70, div:8, tempoMedioMin:29}},
+  {id:21, nome:"Taynara", completo:"Tainara de França dos Santos", celular:true, funcao:"Conferência de estoque", mes:{n:92, e:11, soma:64*4.3, aval:64, div:5, tempoMedioMin:32}},
+  // novas (04/12/2026, lista do Marcus): sem histórico no mês. A conta de acesso precisa ser criada e ligada a este número em RH → Acessos (confirmar que o número está livre no banco)
+  // 07/12/2026: eram 48 e 49, mas esses números já eram das contas da Thalyanny (48) e da Ana Paula (49): elas abriam a tela de montadora com o nome errado. Agora 64 e 65 (livres nas contas e na equipe).
+  {id:64, nome:"Camyle", completo:"Camyle Vitoria Oliveira de Souza", celular:true, mes:{n:0, e:0, soma:0, aval:0, div:0, tempoMedioMin:0}},
+  {id:65, nome:"Milenna", completo:"Milenna Rafaela de França Chaves", celular:true, mes:{n:0, e:0, soma:0, aval:0, div:0, tempoMedioMin:0}},
   // Setor Encomendas (19/10/2026): só elas montam kit acima do limite de Encomendas (Configurador, `limiteEncomendas`). Começam sem histórico no mês.
   {id:39, nome:"Elen", completo:"Elen Vitoria Lourenço de Bonfim", encomendas:true, mes:{n:0, e:0, soma:0, aval:0, div:0, tempoMedioMin:0}},
   {id:40, nome:"Agatha", completo:"Agatha Kristye Lencioni Mota", encomendas:true, mes:{n:0, e:0, soma:0, aval:0, div:0, tempoMedioMin:0}},
@@ -57,7 +62,9 @@ function podeGerirAgend(id, ag){ return DIRETORIA.some(function(x){ return x.id=
 var ACAO_AGENDAMENTO = [24,25,26], ACAO_FINANCEIRO = [27,36];
 var EQUIPE = MONTADORAS.concat(BIPADORAS,[ATENDENTE_PECAS],ACESSO_TOTAL,[AMANDA_M],FAMILIA,[SUPERVISORA],DIRETORIA,[LEONARDO],[TRAFEGO],[KITNOVO],CADASTRO_REV,CADASTRO_PECAS,[LISTAGENS_RESP],AGENDAMENTO,FINANCEIRO);
 // Quem pode ser montador de um kit: pessoa que existe na equipe e é da montagem ou da supervisão/diretoria (bipadora, financeiro etc. não montam)
-function montadorValido(id){ return id!=null && nomeDe(id)!=="—" && (MONTADORAS.some(function(m){ return m.id===id; }) || papelDe(id)==="supervisao"); }
+function montadorValido(id){ return id!=null && nomeDe(id)!=="—" && (MONTADORAS.some(function(m){ return m.id===id && !m.inativa; }) || papelDe(id)==="supervisao"); }   // inativa (Rakieli): não monta mais
+// Layout de celular SEMPRE (lista do Marcus, 04/12/2026). Elen, Agatha e Eduarda Gabriela não têm a marca: celular no celular e Admin normal no computador (decide a largura da tela, em lib/atuando.js).
+function soCelular(id){ return MONTADORAS.some(function(m){ return m.id===id && m.celular && !m.inativa; }); }
 // Quem libera a exceção do kit acima do limite de Encomendas: Marcus e Deysiane
 var PODE_EXCECAO = [16, 11, 39, 44];   // Marcus, Deysiane e a Elen (Encomendas): Marcus pediu em 19/10/2026 (ele às vezes manda ela fazer um kit específico)
 function podeLiberarExcecao(id){ return PODE_EXCECAO.indexOf(id)>=0; }
@@ -65,7 +72,7 @@ function podeLiberarExcecao(id){ return PODE_EXCECAO.indexOf(id)>=0; }
 var GRUPO_CONTA = {}, NOME_CONTA = {};
 function definirContaEquipe(id, grupo, nome){ if(id==null || isNaN(id)) return; if(grupo) GRUPO_CONTA[id] = grupo; else delete GRUPO_CONTA[id]; if(nome) NOME_CONTA[id] = nome; else delete NOME_CONTA[id]; }
 // Representantes que a Diretoria pode ver pelo seletor "Atuar como" (18/11/2026, Marcus: ver como a Vanessa sem sair da conta dele). Id virtual (a conta delas não tem pessoa); grupo representante = só as telas delas.
-var REPRESENTANTES_VER = [{id:9002, nome:"Marcus (Sorelly 02)", rep:"Marcus", cod:"02"}, {id:9001, nome:"Vanessa Alves Lapa", rep:"Vanessa Alves", cod:"9S"}];   // cod = código do vendedor na DevMaster (Sorelly 02 = Marcus, 18/11/2026)
+var REPRESENTANTES_VER = [{id:9002, nome:"Marcus (Sorelly 02)", rep:"Marcus", cod:"02"}, {id:9001, nome:"Vanessa Alves Lapa", rep:"Vanessa Alves", cod:"9S"}, {id:9003, nome:"Jessica Castro", rep:"Jessica Castro"}];   // cod = código do vendedor na DevMaster (Sorelly 02 = Marcus, 18/11/2026)
 REPRESENTANTES_VER.forEach(function(p){ definirContaEquipe(p.id, "representante", p.nome); });
 function nomeDe(id){ var p = EQUIPE.find(function(x){return x.id===id;}); return p ? p.nome : (NOME_CONTA[id] || "\u2014"); }
 function papelDe(id){
@@ -94,7 +101,7 @@ function podeBipRetorno(id){ return podeAgendar(id) || BIPADORAS.some(function(b
 // Castilho (47, 11/11/2026, Marcus): Marketing, Fotos de catálogo e Criativos (sem Tráfego pago, que tem os valores dos anúncios); a conta dele tem só o setor, sem lista de telas. Em 12/11/2026 o Marcus liberou também Modelos, as telas de Metas e a tela Apps.
 var TELAS_DA_PESSOA = {46:["trafego","criativos"], 47:["marketing","fotoscat","criativos","modelos","metrev","metacomp","methist","metnotif","metregras","apps"]};
 function telasDaPessoa(id){ return TELAS_DA_PESSOA[id] || []; }
-var SO_CHAT = [46, 1, 2, 3, 4, 5, 6, 7, 19, 20, 21, 39, 40, 41];
+var SO_CHAT = [46, 1, 2, 3, 4, 5, 6, 7, 19, 20, 21, 64, 65, 39, 40, 41];
 function grupoDe(id){
   if(SO_CHAT.indexOf(id)>=0) return "basico";
   if(GRUPO_CONTA[id]) return GRUPO_CONTA[id];
@@ -129,4 +136,4 @@ var BIPA_RETORNO_PADRAO = function(){ return BIPADORAS.map(function(b){ return b
 function podeDecidirCadastro(id){ return temAutorizacao("cadastro_decide", id); }
 // quem está na lista de pessoas do sistema (pessoa desconhecida não pode ganhar acesso total por padrão)
 var pessoaConhecida = function(id){ return !!GRUPO_CONTA[id] || EQUIPE.some(function(p){ return p.id===id; }); };
-export { REPRESENTANTES_VER, veSalarios, abasVetadas, telasDaPessoa, definirContaEquipe, pessoaConhecida, CADASTRO_PECAS, ENCOMENDAS_IDS, montadorValido, podeLiberarExcecao, podeDecidirCadastro, podeGerirAgend, BLOCOS, definirBlocos,BIPA_RETORNO_PADRAO,  veBloco, grupoDe, AMANDA_M, DIRECAO_FAMILIA, ACESSO_TOTAL, FAMILIA, ATENDENTE_PECAS, podeConfigComissao, podeConferirPag, AGENDAMENTO, FINANCEIRO, veTotais, podeAgendar, podeBipRetorno, podeFinanceiro, MONTADORAS, BIPADORAS, LISTAGENS_RESP, SUPERVISORA, DIRETORIA, LEONARDO, KITNOVO, EQUIPE, nomeDe, papelDe };
+export { REPRESENTANTES_VER, veSalarios, abasVetadas, telasDaPessoa, definirContaEquipe, pessoaConhecida, CADASTRO_PECAS, ENCOMENDAS_IDS, montadorValido, soCelular, podeLiberarExcecao, podeDecidirCadastro, podeGerirAgend, BLOCOS, definirBlocos,BIPA_RETORNO_PADRAO,  veBloco, grupoDe, AMANDA_M, DIRECAO_FAMILIA, ACESSO_TOTAL, FAMILIA, ATENDENTE_PECAS, podeConfigComissao, podeConferirPag, AGENDAMENTO, FINANCEIRO, veTotais, podeAgendar, podeBipRetorno, podeFinanceiro, MONTADORAS, BIPADORAS, LISTAGENS_RESP, SUPERVISORA, DIRETORIA, LEONARDO, KITNOVO, EQUIPE, nomeDe, papelDe };

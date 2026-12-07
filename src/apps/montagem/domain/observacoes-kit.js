@@ -11,7 +11,7 @@ var MAX_TEXTO = 2000, MAX_ITENS = 30, MAX_ITEM = 240;
 var NOME_CATEGORIA = {brincos:"Brincos", select:"Brincos Select", aneis:"Anéis", colares:"Colares", pulseiras:"Pulseiras", conjuntos:"Conjuntos", trios:"Trios", infantil:"Infantil", masculino:"Masculino", tornozeleiras:"Tornozeleiras", flanela:"Flanela"};
 // a primeira que casar vale; masculino, infantil e trio vêm antes de colar e brinco ("trio de brincos" é Trios; "pingente masculino" é Masculino)
 var CATEGORIAS = [["masculino", /masculin|homem/], ["infantil", /infantil|crianca|bebe/], ["trios", /\btrios?\b/], ["conjuntos", /conjunto/], ["select", /\bselect\b|\bbb\b/], ["tornozeleiras", /tornozeleira/],
-  ["aneis", /\baneis\b|\banel\b|solitario/], ["pulseiras", /pulseira|bracelete/], ["colares", /colar|colares|choker|gargantilha|pingente|corrente/], ["brincos", /brinco|argola|ear ?cuff|piercing/], ["flanela", /flanela/]];
+  ["aneis", /\baneis\b|\banel\b|solitario/], ["pulseiras", /pulseira|bracelete/], ["colares", /colar|colares|choc?ker|gargantilha|pingente|corrente/], ["brincos", /brinco|argola|ear ?cuff|piercing/], ["flanela", /flanela/]];
 var PRODUTOS = [[/\bpingente/, "Pingente"], [/\bchoker/, "Choker"], [/\bcolar|\bcolares/, "Colar"], [/\bargola/, "Argola"], [/\bbrinco/, "Brinco"], [/\banel\b|\baneis\b/, "Anel"], [/\bpulseira/, "Pulseira"], [/\btrio/, "Trio"], [/\bconjunto/, "Conjunto"], [/\btornozeleira/, "Tornozeleira"]];
 var CARACTERISTICAS = [[/\bduo\b/, "duo"], [/\blis[oa]s?\b/, "liso"], [/cravej|zirconia/, "cravejado"], [/pontos? de luz/, "ponto de luz"], [/crucifixo/, "crucifixo"], [/\bargola/, "argola"], [/solitario/, "solitário"],
   [/crista/, "cristal"], [/perola/, "pérola"], [/coracao|coracoes/, "coração"], [/menino|menina|filho|filha/, "filhos"], [/\bletras?\b/, "letras"]];
@@ -120,4 +120,37 @@ function organizarObservacoes(texto, contexto){
   return {original:original, itens:itens, porCategoria:porCategoria};
 }
 
-export { organizarObservacoes, NOME_CATEGORIA };
+// OBSERVAÇÕES LITERAIS (07/12/2026, Marcus: "mostrar exatamente como a revendedora escreveu"). A tela da montadora NÃO usa o texto reescrito (textoOrganizado): cada trecho sai IGUAL ao que ela
+// digitou (palavras, pontuação, maiúsculas, erros, quantidades). Aqui só se decide EM QUAL categoria o trecho aparece e se ganha destaque; nenhum caractere do trecho é trocado, nada é acrescentado.
+// Corte: linha a linha; dentro da linha, em ";" e em ponto final seguido de maiúscula (a pontuação fica com o trecho da esquerda). Trecho com duas categorias só é separado quando TODOS os pedaços
+// têm categoria própria (mesma regra de `dividir`); senão fica inteiro. Sem categoria = Observações gerais. Nada é duplicado, cortado nem tratado como encomenda.
+// organizarObservacoes (acima) continua igual para quem usa a versão organizada. Saída: {trechos:[{id, categoriaId | null, texto, destaque}]}
+// trecho que cita DUAS peças principais e não pôde ser separado (ex.: "Chocker mais grossas combinando com pulseiras") não é de uma categoria só: fica nas Observações gerais
+var PRINCIPAIS = ["aneis", "pulseiras", "colares", "brincos", "tornozeleiras", "conjuntos"];
+function categoriaClara(sa){
+  var c = categoriaDe(sa); if(!c || PRINCIPAIS.indexOf(c)<0) return c;
+  return CATEGORIAS.filter(function(x){ return PRINCIPAIS.indexOf(x[0])>=0 && x[1].test(sa); }).length>1 ? null : c;
+}
+function observacoesLiterais(texto){
+  var trechos = [];
+  String(texto || "").replace(/\r/g, "").split("\n").forEach(function(linha){
+    var l = linha.trim(), partes = [], ini = 0;
+    if(!l) return;
+    for(var i = 0; i<l.length; i++){ var c = l.charAt(i); if(c===";" || (c==="." && /^\s+[A-ZÁÉÍÓÚÂÊÔÃÕÇ]/.test(l.slice(i+1)))){ partes.push(l.slice(ini, i+1)); ini = i+1; } }
+    if(ini<l.length) partes.push(l.slice(ini));
+    partes.forEach(function(parte){
+      var p0 = parte.trim(); if(!/[0-9A-Za-zÀ-ÿ]/.test(p0)) return;
+      var ped = p0.split(/\s*(?:,|\+|\be\b|\bmais\b|\btambem\b|\btambém\b)\s*/).filter(Boolean), cats = ped.map(function(x){ return categoriaDe(semAcento(x).toLowerCase()); });
+      // só separa quando cada pedaço depois do primeiro COMEÇA pelo nome de uma peça ("... e colar com pingente"); "Chocker mais grossas combinando com pulseiras" não se separa ("mais" ali é comparação)
+      var comecaPeca = function(x){ return !!categoriaDe(semAcento(x).toLowerCase().split(/\s+/).slice(0, 2).join(" ")); };
+      var separa = ped.length>1 && !cats.some(function(c){ return !c; }) && cats.filter(function(c, i){ return cats.indexOf(c)===i; }).length>1 && ped.slice(1).every(comecaPeca);
+      (separa ? ped : [p0]).forEach(function(tx){
+        var sa = semAcento(tx).toLowerCase();
+        trechos.push({id:"l"+trechos.length, categoriaId:categoriaClara(sa), texto:tx, destaque:NEGACAO.test(sa) || RESTRITIVA.test(" "+sa) || /\b(atencao|importante)\b/.test(sa)});
+      });
+    });
+  });
+  return {trechos:trechos};
+}
+
+export { organizarObservacoes, observacoesLiterais, NOME_CATEGORIA };

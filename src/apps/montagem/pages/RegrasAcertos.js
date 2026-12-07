@@ -1,7 +1,7 @@
 // Sorelly Admin — pages/RegrasAcertos.js
 // Representantes → Regras dos acertos: regras do acerto da REVENDEDORA (régua, taxa, remarcação, pagamento, brindes). A comissão da representante fica em RegrasRepresentantes.js. Tudo que a representante precisa saber, descrito e alinhado, sempre com os números em vigor
 // (régua, taxa, remarcação, pagamento, formas de pagamento). Só leitura: quem edita é Representantes → Configurações.
-import { AVISO_BB, PECAS_PROX_PADRAO, formasPagamentoPadrao, reais, textoRegrasPrata, versaoVigente } from "@/apps/montagem/domain/consignado";
+import { AVISO_BB, PECAS_PROX_PADRAO, pecasProxDaData, formasPagamentoPadrao, reais, textoRegrasPrata, versaoVigente } from "@/apps/montagem/domain/consignado";
 import { use } from "@/apps/montagem/state/context";
 import { Btn } from "@/apps/montagem/ui/button";
 import { Icon } from "@/apps/montagem/ui/icon";
@@ -96,8 +96,8 @@ function AbaRegrasAcertos(){
             return {c:[prox ? reais(f.min)+" a "+reais(prox.min-0.01) : reais(f.min)+" ou mais", f.pct+"%", reais(f.bn), reais(f.bb)]}; })),
         e("div",{key:"rp", className:"mt-3"}, passos(textoRegrasPrata(vr).map(function(r){ return e(React.Fragment,null, v(r.t+": "), r.x); })))]),
       bloco("Peças para o próximo mês","caixa","Quantas peças ela pode separar para o próximo mês: pelo valor da venda, reduzido pelo que ficou em aberto. Conta só a quantidade — o valor da peça não entra.",[
-        tabela(["Valor da venda","Peças (base)"], pp.faixas.slice().sort(function(a,b){return a.min-b.min;}).map(function(f,i,asc){ var prox = asc[i+1];
-          return {c:[prox ? reais(f.min)+" a "+reais(prox.min-0.01) : reais(f.min)+" ou mais", f.qtd+" peças"]}; })),
+        tabela(["Valor da venda","Peças (base)"], pecasProxDaData(pp).faixas.slice().sort(function(a,b){return (a.min-b.min) || ((a.acima?1:0)-(b.acima?1:0));}).map(function(f,i,asc){ var prox = asc[i+1];   // 07/12/2026: acima de R$ 5.000,00 = até 100 peças
+          return {c:[f.acima ? "Acima de "+reais(f.min) : prox && prox.acima && prox.min===f.min ? reais(f.min) : prox ? reais(f.min)+" a "+reais(prox.min-0.01) : reais(f.min)+" ou mais", f.acima ? "Até "+f.qtd+" peças" : f.qtd+" peças"]}; })),
         e("div",{key:"pr", className:"mt-3"}, tabela(["Em aberto do acerto","Libera da base"],
           [{c:["Quitado (até R$ 0,01)","100%"], cor:"text-success"}].concat(pp.reducao.slice().sort(function(a,b){return a.ate-b.ate;}).map(function(r,i,arr){
             return {c:[(i===0 ? "Mais de R$ 0,01 e até " : "Acima de "+arr[i-1].ate+"% e até ")+r.ate+"%", Math.round(r.fator*100)+"%"], cor:"text-warning"}; }))

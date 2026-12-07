@@ -214,14 +214,30 @@ var PECAS_PROX_PADRAO = {
   faixas:[{min:1000, qtd:10}, {min:2000, qtd:15}, {min:3000, qtd:20}, {min:5000, qtd:35}],
   reducao:[{ate:5, fator:0.75}, {ate:10, fator:0.5}]   // quitado (≤ R$ 0,01 em aberto) = 100%; acima da última linha = 0 peças
 };
-function pecasProximoMes(venda, valorAcerto, emAberto, cfg){
+// 100 PEÇAS ACIMA DE R$ 5.000,00 (07/12/2026, Marcus): "Vendas acima de R$ 5.000,00 liberam até 100 peças para o próximo mês". Mesma base de venda das outras faixas; as faixas de baixo continuam.
+// R$ 5.000,00 exatos seguem a faixa antiga; R$ 5.000,01 em diante = 100 (a faixa de R$ 7.000,00 das condições novas também passa a 100). Não é retroativa: vale para acerto com data a partir de VIGENCIA_PECAS_100.
+// Teto: nenhum acerto libera mais de PECAS_PROX_MAX peças (tela, reducer e servidor).
+var PECAS_PROX_MAX = 100, VIGENCIA_PECAS_100 = "2026-12-07", FAIXA_PECAS_100 = {min:5000, qtd:100, acima:true};
+function pecasProxDaData(cfg, dataIso){
   cfg = cfg || PECAS_PROX_PADRAO;
-  var faixa = cfg.faixas.slice().sort(function(a,b){return b.min-a.min;}).find(function(f){return venda>=f.min;});
-  var base = faixa ? faixa.qtd : 0;
+  if((dataIso || hojeIso()) < VIGENCIA_PECAS_100 || cfg.faixas.some(function(f){ return f.acima; })) return cfg;
+  return Object.assign({}, cfg, {faixas:cfg.faixas.filter(function(f){ return f.min<=FAIXA_PECAS_100.min; }).concat([Object.assign({}, FAIXA_PECAS_100)])});
+}
+function pecasProximoMes(venda, valorAcerto, emAberto, cfg, dataIso){
+  cfg = pecasProxDaData(cfg, dataIso);
+  var faixa = cfg.faixas.slice().sort(function(a,b){return (b.min-a.min) || ((b.acima?1:0)-(a.acima?1:0));}).find(function(f){return f.acima ? venda>f.min+0.004 : venda>=f.min;});
+  var base = faixa ? Math.min(PECAS_PROX_MAX, faixa.qtd) : 0;
   var pct = valorAcerto>0 ? Math.max(0, emAberto)/valorAcerto*100 : 0;
   var fator = emAberto<=0.01 ? 1 : 0;
   if(emAberto>0.01){ var r = cfg.reducao.slice().sort(function(a,b){return a.ate-b.ate;}).find(function(x){return pct<=x.ate;}); fator = r ? r.fator : 0; }
-  return {base:base, pctAberto:pct, fator:fator, liberadas:Math.floor(base*fator+1e-9)};
+  return {base:base, pctAberto:pct, fator:fator, liberadas:Math.min(PECAS_PROX_MAX, Math.floor(base*fator+1e-9))};
+}
+// Trava do registro (reducer e servidor): liberadas nunca passa do teto e os códigos escolhidos nunca passam das liberadas.
+function limitarPecasProx(reg){
+  if(!reg || typeof reg!=="object") return reg;
+  var lib = Math.max(0, Math.min(PECAS_PROX_MAX, Math.floor(Number(reg.pecasProxLiberadas)||0))), cods = Array.isArray(reg.pecasProxCodigos) ? reg.pecasProxCodigos : [];
+  if(lib===reg.pecasProxLiberadas && cods.length<=lib) return reg;
+  return Object.assign({}, reg, {pecasProxLiberadas:lib, pecasProxCodigos:cods.slice(0, lib)});
 }
 var SCHEMA_REGRAS = 10;   // 10 = prazo de quitar 30 dias e negociação em até 2 parcelas (16/11/2026)   // 9 = atraso do acerto em dias úteis (11/11/2026)   // 8 = regras de 27/10/2026 (campo novas); 7 = taxa só abaixo de R$ 300 (R$ 35); antes 6 = faixa de R$ 20 de 300 a 499,99
 
@@ -428,7 +444,7 @@ function limitarCodigo(c){ return normalizarCodigo(c).slice(0, 12); }
 function codigoPecaValido(c){ return /^(?=.*[A-Z])(?=.*[0-9])[A-Z0-9]{3,12}$/.test(normalizarCodigo(c)); }
 function codigoBrindeValido(cat, codigo){
   var c = normalizarCodigo(codigo);
-  if(cat==="bb") return /^BB[A-Z]{0,2}\d{1,7}$/.test(c);
+  if(cat==="bb") return /^BB(?=[A-Z0-9]*\d)[A-Z0-9]{1,10}$/.test(c);   // 06/12/2026 (Marcus): BB também pode terminar com letra (BB1234L) e ter tamanhos diferentes; antes exigia terminar em número e a peça não lançava
   return codigoPecaValido(c);
 }
 // Confere os brindes lançados contra o que foi liberado. O que passa do liberado é excedente e entra no total a pagar.
@@ -481,6 +497,12 @@ function textoRegras(v, modalidade){
   ];
 }
 
+// Frase das peças do próximo mês, gerada das faixas da versão (com a faixa de 100 peças da data de hoje).
+function textoPecasProx(cfg){
+  var fx = pecasProxDaData(cfg).faixas.slice().sort(function(a,b){ return (a.min-b.min) || ((a.acima?1:0)-(b.acima?1:0)); });
+  var lin = fx.map(function(f, i){ var p = fx[i+1];
+    return (f.acima ? "acima de "+reais(f.min)+": até "+f.qtd : (p && p.acima && p.min===f.min ? reais(f.min) : p ? reais(f.min)+" a "+reais(p.min-0.01) : reais(f.min)+" ou mais")+": "+f.qtd)+" peças"; }).join(" · ");
+  return "Quantidade de peças que ela separa para o próximo mês, pela venda: "+lin+". Com valor em aberto a quantidade diminui."; }
 // Regras de 27/10/2026 (versão com 'novas'): mesmas frases para Kit Normal e Kit 100% Prata, só a tabela de comissão muda. Tudo vem da versão, nada digitado.
 function textoRegrasNovas(v, modalidade){
   var N = v.novas, ef = versaoEfetiva(v, modalidade), g = ef.gerais, asc = ef.faixas.slice().sort(function(a,b){return a.min-b.min;});
@@ -500,7 +522,8 @@ function textoRegrasNovas(v, modalidade){
     {t:"Pagamento", x:"O acerto precisa ser pago por inteiro. Qualquer valor pendente tem multa de "+N.multaPendentePct+"% sobre o valor pendente. "+textoNegociacao(N)+" Parcela atrasada soma "+N.atrasoQuitacaoPctDia+"% ao dia sobre ela, até "+N.atrasoQuitacaoTetoPct+"%. Quem está devendo um acerto anterior só recebe novo kit depois de quitar tudo, e o que pagar no acerto seguinte quita primeiro a dívida mais antiga."},
     {t:"Brinde", x:"Existem o brinde Normal e o Select (BB). BB não é só brinco: toda peça cujo código começa com BB (brinco, anel, colar, pulseira…) é Select. O brinde só é entregue depois do pagamento e precisa ser retirado NA HORA DO ACERTO: peça que não estiver nesse momento é considerada vendida. Com valor pendente o brinde diminui — "+(pag||"sem desconto")+" · faltou mais de "+teto+"%: sem brinde. O que passar do valor liberado soma no total a pagar."},
     {t:"Kit novo", x:"Com "+g.kitNovoMinPct+"% ou mais do acerto pago e média de vendas acima do mínimo, o kit novo é liberado. Abaixo disso precisa de autorização do financeiro."},
-    {t:"Peças", x:(g.pecaSemEtiquetaVendida ? "Peça sem etiqueta é considerada vendida. " : "")+"Cada tag riscada ou extraviada custa "+reais(g.taxaTagExtraviada)+". O que não foi vendido volta para a empresa."}
+    {t:"Peças", x:(g.pecaSemEtiquetaVendida ? "Peça sem etiqueta é considerada vendida. " : "")+"Cada tag riscada ou extraviada custa "+reais(g.taxaTagExtraviada)+". O que não foi vendido volta para a empresa."},
+    {t:"Peças do próximo mês", x:textoPecasProx(v.pecasProx)}   // 07/12/2026: acima de R$ 5.000,00 = até 100 peças
   ];
   return nova;
 }
@@ -541,4 +564,4 @@ function diffVersoes(atual, anterior){
 export { VIGENCIA_CONDICOES_2, ID_CONDICOES_2, FAIXAS_2, PRATA_FAIXAS_2, NOVAS_2, PECAS_PROX_2, versaoCondicoes2, condicoes2Ativas, versaoDoAcerto,
   MEDIA_N, MOTIVOS_ISENCAO, NOVAS_PADRAO, hojeIso, atrasoAcerto, linhasAtraso, textoNegociacao, versaoComissaoAntiga, BRINDE_FAIXA_500_ANTIGA, mediaVendas, avaliarMinimo, kitNovoLiberado, versaoLegada, versaoDaRevendedora, versaoDaEntrega, AVISO_BB, FAIXAS_OFICIAIS, PRATA_FAIXAS, REMARCACAO, FATOR_BRINDE_PAGAMENTO, TAXA_BAIXA_VENDA, REGRAS_GERAIS_OFICIAIS, CONTAS_PAGAMENTO, FORMA_LABEL, PARCELAS_CARTAO, novaVersaoRegras, normalizarVersao, versaoVigente, versaoDoKit,
   faixaPor, descontoRemarcacao, vezCobravel, fatorBrindePagamento, taxaBaixaVenda, calcularAcerto, normalizarCodigo, limitarCodigo, codigoPecaValido, codigoBrindeValido, conferirBrindes, diffVersoes, contasLista, totalPago,
-  formasPagamentoPadrao, reais, textoRegras, textoRegrasPrata, pecasProximoMes, PECAS_PROX_PADRAO, versaoEfetiva, aplicarComissaoEspecial, comissaoEspecialDe, modalidadeDe, MODALIDADE_LB, PRATA_PADRAO };
+  formasPagamentoPadrao, reais, textoRegras, textoRegrasPrata, pecasProximoMes, pecasProxDaData, limitarPecasProx, PECAS_PROX_MAX, VIGENCIA_PECAS_100, PECAS_PROX_PADRAO, versaoEfetiva, aplicarComissaoEspecial, comissaoEspecialDe, modalidadeDe, MODALIDADE_LB, PRATA_PADRAO };

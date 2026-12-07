@@ -80,6 +80,8 @@ function chavesDoDestinoBase(s, d){
     var kf = chaveDoPrestFam(s, pf); return kf ? [kf] : out;   // prestador da família: a chave é a do cadastro dele
   }
   if(d.tipo==="FORNECEDOR" && regraDoFornecedor(s, d.nome)!=="fixa"){ var pp = chavePedidoAberto(s, d.nome); if(pp) return [pp]; }   // fornecedor "até o final de cada pedido" (ou sem regra e com chave no pedido): vale a chave do pedido em aberto
+  // 05/12/2026: referência estável. Destino com chaveRef (chave da ficha em Chaves Pix) lê a ficha direto, sem procurar pelo nome. Sem chaveRef (todos hoje), nada muda.
+  if(d.chaveRef){ var rf = (cp.chaves || {})[d.chaveRef]; if(rf && chaveValida(rf.chave)) return [{folha:rf.folha || "", banco:rf.banco || "", fav:rf.favorecido || "", chave:String(rf.chave).trim(), tipo:rf.chaveTipo || tipoDe(rf.chave), regra:rf.regra || ""}]; }
   var mine = palavras(d.nome); if(!mine.length) return out;
   var casa = function(nome){ var o = palavras(nome); return o.length && mine.every(function(w){ return o.indexOf(w)>=0; }); };
   var cch = Object.assign({}, cp.chaves || {});

@@ -529,7 +529,6 @@ function AtendimentoInterno(){
   var numTile = function(v){ return e("b",{className:MONO+" text-[20px] font-medium leading-tight"}, v); };
   // brinde que ela poderá liberar (já aparece antes do pagamento): faixa da venda líquida, com os descontos de atraso e remarcação
   var faixaBr = pa ? (versao.faixas||[]).slice().sort(function(a,b){ return b.min-a.min; }).find(function(x){ return pa.vendaLiquida>=x.min; }) : null;
-  var fatorBr = fatorBrindeAtraso*(1-((pa && pa.descontoRemarcacao && pa.descontoRemarcacao.brindePct)||0)/100);
   // bloco da direita, de cima para baixo: Desconto crédito · Vendas | Líquida · Comissão · Brinde · Valor a pagar (e as formas de pagamento logo abaixo)
   var heroVendas = e("div",{className:"flex flex-col gap-2"},
     e("div",{className:"flex flex-col gap-2"},
@@ -537,7 +536,7 @@ function AtendimentoInterno(){
       tile("Vendas", e(CampoDinheiro,{value:form.vendaBruta, label:"Valor total vendido", onChange:function(v){ up({vendaBruta:v, semVenda:false}); }, className:CPD+" h-8! w-52! text-right! text-[17px]! text-white!"}), "#E8B84B"),
       tile("Líquida", numTile(pa ? din(pa.vendaLiquida) : "—"), "#E8B84B"),
       tile("Comissão", numTile(pa ? pa.comissaoPct+"%" : "—"), "#E8B84B"),
-      tile("Brinde que libera", pa ? e("span",{className:"flex items-center gap-3 text-[14px] font-bold"}, "Normal "+din(faixaBr ? Math.round(faixaBr.bn*fatorBr) : 0), e("span",{className:"text-muted-foreground"},"·"), "Select "+din(faixaBr ? Math.round(faixaBr.bb*fatorBr) : 0)) : numTile("—"), "#E8B84B"),
+      tile("Brinde que libera", pa ? e("span",{className:"flex items-center gap-3 text-[14px] font-bold"}, "Normal "+din(dv.libN), e("span",{className:"text-white"},"·"), "Select "+din(dv.libS)) : numTile("—"), "#E8B84B"),
       tile("Valor do acerto", pa ? e("span",{className:"flex flex-wrap items-center gap-x-4 gap-y-0.5"}, e("b",{className:MONO+" text-[20px] font-medium leading-tight"}, din(dv.totalAPagar)),
           dv.restanteTotal>0.009 ? e("span",{className:MONO+" text-[19px] font-medium text-destructive"},"pendente "+din(dv.restanteTotal)) : e("span",{className:"text-[15px] font-bold text-success"},"✓ quitado")) : numTile("—"), "#E8B84B")),
     (ehPrata || dv.novas) && e("label",{className:"flex items-center justify-end gap-2 text-[13px] font-semibold text-muted-foreground"}, dv.novas ? "Dias úteis de atraso do acerto" : "Dias de atraso (Kit 100% Prata)",
@@ -1000,8 +999,8 @@ function AtendimentoInterno(){
     e("div",{className:CABT+" grid-cols-[minmax(0,1fr)_7.5rem]"}, e("span",null,"Item"), e("span",null,"Valor")),
     linhaKV("Venda líquida", n15(pa ? din(pa.vendaLiquida) : "—"), {z:true}),
     pctDesc>0 && linhaKV("Remarcação / atraso", pilula("−"+pctDesc+"% comissão"+(pa.descontoRemarcacao.brindePct>0 ? " · brinde −"+pa.descontoRemarcacao.brindePct+"%" : ""), "border-primary text-primary"), {z:true}),
-    linhaKV("Brinde normal libera", n15(pa ? din(faixaBr ? Math.round(faixaBr.bn*fatorBr) : 0) : "—")),
-    linhaKV("Brinde select libera", n15(pa ? din(faixaBr ? Math.round(faixaBr.bb*fatorBr) : 0) : "—"), {z:true}),
+    linhaKV("Brinde normal libera", n15(pa ? din(dv.libN) : "—")),
+    linhaKV("Brinde select libera", n15(pa ? din(dv.libS) : "—"), {z:true}),
     e("div",{className:"flex-1"}),
     linhaKV("Comissão", n15(pa ? din(pa.comissao) : "—"), {pill:pa ? pa.comissaoPct+"%" : ""}),
     e("div",{className:LIN+" grid-cols-[minmax(0,1fr)_7.5rem] min-h-9 border-y border-primary bg-primary/15! font-semibold"}, e("span",null,"Valor do acerto"), e("b",{className:"text-[15px] font-semibold tabular-nums text-primary"}, pa ? din(dv.totalAPagar) : "—")),

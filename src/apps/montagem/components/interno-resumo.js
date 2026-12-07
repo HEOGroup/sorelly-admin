@@ -2,6 +2,7 @@
 // Visão geral → Atendimento interno: consolidado do mês (vendido, faturado, kits novos, reposições, média paga por acerto) e a listagem de HOJE resumida
 // (horário, revendedora, tipo e valor). Só lê o que já existe: acertos registrados no atendimento interno (origem "interno") e a agenda (s.internos).
 import { BlocoBarra } from "@/apps/montagem/components/equipe-blocos";
+import { semAcertosRepetidos } from "@/apps/montagem/domain/acertos-internos-unicos";
 import { BK, isoDia } from "@/apps/montagem/lib/format";
 import { use } from "@/apps/montagem/state/context";
 import { MONO } from "@/apps/montagem/ui/input";
@@ -12,7 +13,8 @@ var SIT = {acertado:["✓ feito","text-success"], atendendo:["atendendo","text-p
 
 function resumoInterno(s){
   var hoje = isoDia(new Date()), mes = hoje.slice(0,7);
-  var acs = (s.acertosConsignado||[]).filter(function(r){ return r.origem==="interno" && r.tipo==="acerto" && (r.data||"").slice(0,7)===mes; });
+  // 06/12/2026: acerto idêntico gravado mais de uma vez no mesmo atendimento conta UMA vez (novembro somava 13 a mais). Registro com valor diferente não é descartado.
+  var acs = semAcertosRepetidos(s.acertosConsignado||[]).filter(function(r){ return r.origem==="interno" && r.tipo==="acerto" && (r.data||"").slice(0,7)===mes; });
   var soma = function(f){ return acs.reduce(function(t,r){ return t+(f(r)||0); },0); };
   var vendido = soma(function(r){ return r.vendaLiquida!=null ? r.vendaLiquida : r.vendaBruta; }), faturado = soma(function(r){ return r.valorDevido!=null ? r.valorDevido : r.valorAcerto; });
   var pago = soma(function(r){ return (r.pagamentos||[]).filter(function(p){ return p.forma!=="acerto_loja"; }).reduce(function(t,p){ return t+(p.valor||0); },0); });
@@ -24,7 +26,7 @@ function resumoInterno(s){
 
 // faturado (valor devido) dos acertos do atendimento interno num dia
 function faturadoDoDia(s, iso){
-  return (s.acertosConsignado||[]).filter(function(r){ return r.origem==="interno" && r.tipo==="acerto" && (r.data||"").slice(0,10)===iso; })
+  return semAcertosRepetidos(s.acertosConsignado||[]).filter(function(r){ return r.origem==="interno" && r.tipo==="acerto" && (r.data||"").slice(0,10)===iso; })
     .reduce(function(t,r){ return t+((r.valorDevido!=null ? r.valorDevido : r.valorAcerto)||0); },0);
 }
 

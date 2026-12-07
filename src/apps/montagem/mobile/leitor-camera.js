@@ -21,6 +21,17 @@ var FORMATOS = ["code_128", "code_39", "code_93", "ean_13", "ean_8", "upc_a", "u
 var FORMATOS_ZX = ["Code128", "Code39", "Code93", "Codabar", "ITF", "EAN13", "EAN8", "UPCA", "UPCE"];
 var OPC_ZX = {formats:FORMATOS_ZX, tryHarder:true, tryRotate:true, tryDownscale:false, tryInvert:false, maxNumberOfSymbols:1};   // sem inverter e sem reduzir: etiqueta é preta no branco e pequena; cada opção a menos é tempo a menos por quadro
 var ENTRE_LEITURAS = 800;   // ms: o mesmo número na mira não conta de novo antes disso (a peça só conta outra vez se sair da mira e voltar). 28/11/2026: era 1000; duas peças de código igual trocadas depressa na mira não contavam a segunda
+// PORTÃO DA LEITURA (07/12/2026, Marcus: "uma leitura registra UMA unidade"). Toda leitura da câmera passa aqui ANTES de chegar à tela; a função é síncrona, então duas chamadas juntas nunca passam as duas.
+// (1) A mesma etiqueta que continua na mira não conta de novo, nem depois de 3 s: precisa sumir da mira por `ausencia` ms (nova apresentação física). (2) Depois de uma leitura aceita, nada é aceito por `intervalo` ms.
+// g = {cod, aceito, visto} guardado por tela (PORTOES[onde]), para valer também se a câmera for fechada e aberta de novo. Teste: scripts/testar-bipagem-unica.mjs.
+var PORTOES = {};
+function portaoDe(onde){ var k = onde || "_"; return PORTOES[k] || (PORTOES[k] = {cod:"", aceito:-1e15, visto:-1e15}); }
+function portaoLeitura(g, cod, agora, opc){
+  var intervalo = (opc && opc.intervalo) || 0, ausencia = (opc && opc.ausencia) || ENTRE_LEITURAS;
+  if(cod===g.cod && agora-g.visto < ausencia){ g.visto = agora; return false; }   // a mesma etiqueta continua na mira
+  if(agora-g.aceito < intervalo){ if(cod===g.cod) g.visto = agora; return false; }   // dentro do intervalo depois da última leitura aceita
+  g.cod = cod; g.aceito = agora; g.visto = agora; return true;
+}
 var MAX_PONTOS = 2600000;    // teto de pontos lidos por quadro, para não sobrecarregar o celular
 var PEDIDO = {width:{ideal:3840}, height:{ideal:2160}, frameRate:{ideal:30}};
 
@@ -116,7 +127,7 @@ function LeitorCamera(p){
   var ctl = useRef({}), dgS = useState(""), diag = dgS[0], setDiag = dgS[1], verDiag = useRef(false), toque = useRef(null);
   var lerRef = useRef(p.aoLer); lerRef.current = p.aoLer;
   useEffect(function(){
-    var vivo = true, stream = null, timer = null, quadro = 0, v = null, ultimo = {cod:"", ts:0}, previo = "", dg = {n:0, ms:0, bruto:"", fmt:"", motor:"", t:0, n0:0, fixo:"", area:""};
+    var vivo = true, stream = null, timer = null, quadro = 0, v = null, previo = "", dg = {n:0, ms:0, bruto:"", fmt:"", motor:"", t:0, n0:0, fixo:"", area:""};
     var med = {t0:Date.now(), pronto:0, tUlt:0, nUlt:0, soma:0, somaUlt:0, escMin:1, fechou:false}, onde = p.onde || "";   // medição (lib/metricas-bip.js)
     function parar(){
       if(med.pronto && !med.fechou){ med.fechou = true; marcarBip({tipo:"fechou", onde:onde, ms:Date.now()-med.pronto, quadros:dg.n, msQuadro:Math.round(med.soma/Math.max(1, dg.n)), escala:med.escMin, motor:dg.motor}); enviarBip("fechou"); }
@@ -240,15 +251,15 @@ function LeitorCamera(p){
               // Code 128 e EAN têm dígito de controle: uma leitura basta. Formato sem controle (ITF, Code 39, Codabar) só vale se vier igual em 2 quadros seguidos.
               var fraco = /itf|39|codabar/i.test(dg.fmt), firme = !fraco || previo === cod; previo = cod;
               if(firme){
-                if(cod !== ultimo.cod || agora - ultimo.ts > ENTRE_LEITURAS){
-                  ultimo = {cod:cod, ts:agora}; if(!p.semBip) bipeOk();
+                if(portaoLeitura(portaoDe(onde), cod, agora, {intervalo:p.intervalo, ausencia:p.ausencia})){
+                  if(!p.semBip) bipeOk();
                   setEstado(function(x){ return Object.assign({}, x, {flash:agora}); });
                   setTimeout(function(){ if(vivo) setEstado(function(x){ return Object.assign({}, x, {flash:0}); }); }, 600);
                   var qM = dg.n - med.nUlt;   // medição: tempo desde a leitura anterior (ou desde a câmera pronta) e quadros tentados até ler esta peça
                   marcarBip({tipo:"leitura", onde:onde, origem:"camera", ms:agora - med.tUlt, quadros:qM, msQuadro:Math.round((med.soma - med.somaUlt)/Math.max(1, qM)), fmt:dg.fmt, escala:escala});
                   med.tUlt = agora; med.nUlt = dg.n; med.somaUlt = med.soma;
                   lerRef.current(cod);
-                } else ultimo.ts = agora;   // a mesma etiqueta parada na mira: não conta nem toca de novo
+                }   // recusada pelo portão: não conta, não toca e não pisca
               }
             } else if(!cod) previo = "";
           } catch(x){}
@@ -297,4 +308,4 @@ function LeitorCamera(p){
     e("input",{ref:fotoRef, type:"file", accept:"image/*", capture:"environment", className:"hidden", onChange:lerFoto}));
 }
 
-export { LeitorCamera, ALTURA_CAMERA, bipeOk, bipeErro };
+export { LeitorCamera, ALTURA_CAMERA, bipeOk, bipeErro, portaoLeitura, portaoDe };

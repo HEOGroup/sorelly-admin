@@ -7,10 +7,13 @@
 // As contas ficam em domain/pf.js (contaForn, janelasDoForn, pagoPix, mqAplicado, mq*); aqui só o desenho. Sócios ficam no Financeiro familiar.
 import { BlocoBarra } from "@/apps/montagem/components/equipe-blocos";
 import { BlocoPainel } from "@/apps/montagem/components/bloco-painel";
-import { FORMAS, janelaPorChave, pagoJanela } from "@/apps/montagem/domain/pf";
+import { FORMAS, janelaPorChave, pagoJanela, revDe, extratoMq } from "@/apps/montagem/domain/pf";
 import { nomeJanela } from "@/apps/montagem/domain/pf-mes";
 import { baixaDividas, prazoDaDivida } from "@/apps/montagem/domain/financeiro-familiar";
 import { obterArquivo } from "@/apps/montagem/lib/arquivos";
+import { lerAnexo as lerAnexoUrl } from "@/apps/montagem/lib/anexo";
+import { createPortal } from "react-dom";
+import { ehArquivo } from "@/apps/montagem/lib/arquivo";
 import { buscarAnexo, enviarAnexo, lerArquivo as lerAnexo } from "@/apps/montagem/lib/anexo";
 import { cicloDe, contaForn, ehPrestador, ehRepresentante, hojeIso, janelasDoForn, lancDaJanela, mesAtual, mesLabel, mqAplicado, mqBruto, mqDescontoNoMes, mqOrigensDoMes, mqPassadasDoMes, mqParcela, pagoPix, statusConta } from "@/apps/montagem/domain/pf";
 import { limiteDe, usoMes } from "@/apps/montagem/domain/pf-limite";
@@ -22,7 +25,7 @@ import { PageHead } from "@/apps/montagem/ui/page";
 import { JanelaPedido, pedidoNovo } from "@/apps/montagem/pages/pf/Negociacoes";
 import { ModalForn } from "@/apps/montagem/pages/pf/Fornecedores";
 import { LimiteAno } from "@/apps/montagem/pages/pf/Limite";
-import { e, useEffect, useRef, useState } from "@/shared/react";
+import { e, Fragment, useEffect, useRef, useState } from "@/shared/react";
 import { AcoesLanc, BotaoMini, COMPACTA } from "./Lancamentos";
 import { JanelaLancarPag } from "./JanelaLancarPag";
 import { BlocoPixConferencia } from "./PixConferenciaBloco";
@@ -50,14 +53,37 @@ function janelasMes(pf, f, mes, hoje){
 }
 var abertoPadrao = function(x, mes){ return mes===mesAtual() && (x.sit==="agora" || x.sit==="atrasado"); };
 
+// COMPROVANTE ao lado da conta (Marcus, 06/12/2026): Ver abre o MESMO arquivo do Direcionar (sem copiar); Extrato = validado pelo extrato do banco; traço = sem evidência
+function compTxt(l){ return l.arqKey || l.arqId || ehArquivo(l.arqData) ? "Ver" : l.validadoExtrato ? "Extrato" : "—"; }
+function BotaoVer(p){
+  // MODAL DO COMPROVANTE (Marcus, 06/12/2026): abre por cima, sem sair da Negociação (nem fechar a dezena aberta); mesmo arquivo do Direcionar, PDF ou imagem
+  var l = p.l, st = useState(null), v = st[0], setV = st[1], B = "inline-flex h-[14px] items-center border-b border-[#38BDF8]/70 px-1 text-[10px] font-medium leading-none text-[#7DD3FC] hover:text-white";   // padrao-ok: link compacto igual ao dos lançamentos
+  var abre = function(ev){ ev.preventDefault(); ev.stopPropagation();
+    var nome = l.arqNome || "Comprovante", fim = function(url){ setV({url:url, nome:nome, pdf:/pdf/i.test(nome) || String(url).toLowerCase().indexOf(".pdf")>=0 || String(url).indexOf("data:application/pdf")===0}); };
+    if(l.arqKey) lerAnexoUrl(l.arqKey).then(function(r){ fim(r.url); }).catch(function(){ setV({erro:true}); }); else fim(l.arqData); };
+  var fecha = function(ev){ if(ev) { ev.preventDefault(); ev.stopPropagation(); } setV(null); };
+  return e(Fragment,null, e("button",{type:"button", title:l.arqNome||"Comprovante", className:B, onClick:abre}, "Ver"),
+    v && createPortal(e("div",{className:"fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4", role:"dialog", "aria-modal":"true", onClick:fecha},
+      e("div",{className:"flex max-h-full w-full max-w-3xl flex-col gap-2 overflow-auto rounded-lg border border-border bg-card p-3", onClick:function(ev){ ev.stopPropagation(); }},
+        e("div",{className:"flex items-center justify-between gap-2 text-[13px] font-semibold"}, e("span",null, "Comprovante de "+(l.revendedora||"")), e("button",{type:"button", onClick:fecha, className:"h-6 rounded-md border border-border bg-white/10 px-2 text-[11px]"}, "Fechar")),
+        v.erro ? e("p",{className:"text-center text-[11px]"}, "Não consegui abrir o comprovante.")
+          : v.pdf ? e("iframe",{src:v.url, title:"Comprovante", className:"h-[75vh] w-full rounded-md border border-border bg-white"})
+          : e("img",{loading:"lazy", decoding:"async", src:v.url, alt:"Comprovante", className:"max-h-[75vh] w-full rounded-md object-contain"}))), document.body));
+}
+function compEl(l){
+  var t = compTxt(l);
+  if(t==="Extrato") return e("span",{title:l.validadoExtrato}, "Extrato");
+  if(t==="—") return "—";
+  return e(BotaoVer,{l:l});
+}
+
 // pagamentos de uma dezena (tabela)
 function Pagamentos(p){
   var x = p.x, lanc = lancDaJanela(p.pf, x.j.chave);
   if(!lanc.length) return null;
-  return e("div",{className:"overflow-hidden rounded-xl bg-black/25"},
-    lanc.length ? e("div",{className:"overflow-x-auto"}, e("table",{className:"w-full border-collapse"}, e("thead",null, e("tr",null, th("Data"), th("Revendedora / origem"), th("Valor","text-right"), th("Conta"))),
-      e("tbody",null, lanc.map(function(l){ return e("tr",{key:l.id, className:"border-t border-border/40"}, e("td",{className:TD}, dbr(l.data)), e("td",{className:TD}, l.revendedora), e("td",{className:tdn}, brl(l.valor)), e("td",{className:TD}, l.conta)); }))))
-      : null);
+  var corRv = function(r){ var rv = revDe(r.l); return rv && rv.vermelho ? "text-destructive font-semibold" : ""; };   // 06/12/2026: mesma peça das outras tabelas; registro em revisão do Lucas fica em vermelho
+  return e(TabelaPlanilha,{escura:true, grade:true, semMao:true, centro:true, semContagem:true, semLimpar:true, semFiltro:true, chave:"id", linhas:lanc.map(function(l){ var rv = revDe(l); return {id:l.id, data:l.data, rev:l.revendedora, valor:l.valor, conta:l.conta, sit:rv ? rv.txt : "—", l:l}; }),
+    cols:[{k:"data", t:"Data", fmt:dbr}, {k:"rev", t:"Revendedora ou origem", cor:corRv}, {k:"valor", t:"Valor", fmt:brl, cor:function(r){ return r.l.retirado ? "text-destructive line-through" : ""; }}, {k:"conta", t:"Conta"}, {k:"comp", t:"Comprovante", render:function(v, r){ return compEl(r.l); }}, {k:"sit", t:"Revisão", cor:corRv}]});
 }
 
 // BLOCOS: as dezenas de UM mês como cartões grandes (só a que está em andamento ou atrasada abre sozinha); clicar abre o mês e a dezena
@@ -116,10 +142,10 @@ function TabelaDescontos(p){
   cols = cols.filter(function(m){ return tot(m)>0.005; });
   var corte = mesMais(atual, -5), fechadas = cols.filter(function(m){ return m<corte; }).length, colsVis = todos ? cols : cols.filter(function(m){ return m>=corte; });
   var comprasDe = function(o){
-    var ls = mqPassadasDoMes(pf, o.m).map(function(x){ return {id:x.id, data:x.data, rev:x.rev, valor:x.valor, band:x.band, parc:x.parc, maq:x.maq}; });
+    var ls = mqPassadasDoMes(pf, o.m).map(function(x){ return {id:x.id, data:x.data, rev:x.rev, valor:x.valor, band:x.band, parc:x.parc, maq:x.maq, ext:extratoMq(x), verm:!!(revDe(x) && revDe(x).vermelho)}; });
     return e(TabelaPlanilha,{escura:true, grade:true, semMao:true, centro:true, semContagem:true, semLimpar:true, semFiltro:true, chave:"id", linhas:ls, vazio:"Nenhuma compra lançada neste mês.",
-      cols:[{k:"data", t:"Data", fmt:dbr}, {k:"rev", t:"Revendedora"}, {k:"valor", t:"Valor", fmt:brl}, {k:"band", t:"Bandeira"}, {k:"parc", t:"Parcelas"}, {k:"maq", t:"Maquininha"}],
-      totalRodape:function(){ return ["Total · "+ls.length+" compras", "", brl(ls.reduce(function(t, x){ return t+x.valor; }, 0)), "", "", ""]; }});
+      cols:[{k:"data", t:"Data", fmt:dbr}, {k:"rev", t:"Revendedora"}, {k:"valor", t:"Valor", fmt:brl}, {k:"band", t:"Bandeira"}, {k:"parc", t:"Parcelas"}, {k:"maq", t:"Maquininha"}, {k:"ext", t:"Extrato", cor:function(r){ return r.ext==="Extrato localizado" ? "text-success" : r.ext==="Divergência" ? "text-destructive" : "text-warning"; }}],
+      totalRodape:function(){ return ["Total · "+ls.length+" compras", "", brl(ls.reduce(function(t, x){ return t+x.valor; }, 0)), "", "", "", ""]; }});
   };
   var linha = function(o){ var r = {id:o.m, ano:o.m.slice(0, 4), mes:mesLabel(o.m+"-01").split("/")[0], est:o.est, bruto:o.bruto, liq:o.liq};
     colsVis.forEach(function(m){ r["c_"+m] = o.meses.indexOf(m)>=0 ? o.parc : null; }); return r; };
@@ -165,8 +191,8 @@ function TabelaAnalise(p){
   var comBorda = function(el){ return el ? e("div",{className:"m-1 border-2 border-white/60"}, el) : null; };
   var pagamentos = function(d){
     var lanc = lancDaJanela(pf, d.j.chave); if(!lanc.length) return null;
-    return e(TabelaPlanilha, Object.assign({}, TJA, {chave:"id", linhas:lanc.map(function(l){ return {id:l.id, data:l.data, rev:l.revendedora, valor:l.valor, conta:l.conta}; }),
-      cols:[{k:"data", t:"Data", fmt:dbr}, {k:"rev", t:"Revendedora ou origem"}, {k:"valor", t:"Valor", fmt:brl}, {k:"conta", t:"Conta"}]}));
+    return e(TabelaPlanilha, Object.assign({}, TJA, {chave:"id", linhas:lanc.map(function(l){ var rv = revDe(l); return {id:l.id, data:l.data, rev:l.revendedora, valor:l.valor, conta:l.conta, comp:compTxt(l), sit:rv ? rv.txt : "—", verm:!!(rv && rv.vermelho), l:l}; }),
+      cols:[{k:"data", t:"Data", fmt:dbr}, {k:"rev", t:"Revendedora ou origem", cor:function(r){ return r.verm ? "text-destructive font-semibold" : ""; }}, {k:"valor", t:"Valor", fmt:brl, cor:function(r){ return r.l.retirado ? "text-destructive line-through" : ""; }}, {k:"conta", t:"Conta"}, {k:"comp", t:"Comprovante", render:function(v, r){ return compEl(r.l); }}, {k:"sit", t:"Revisão", cor:function(r){ return r.verm ? "text-destructive font-semibold" : ""; }}]}));
   };
   var dezenas = function(l){
     var ls = l.x.js.map(function(d){ return {id:d.j.chave, rot:d.rot+" · até "+dbr(d.j.limite).slice(0, 5), sit:SIT[d.sit].txt+(d.est>0 ? " (est.)" : ""), pago:d.pago, falta:d.falta, total:d.j.total, pct:pct(d.pago, d.j.total), d:d}; });

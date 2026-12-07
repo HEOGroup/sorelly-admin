@@ -28,6 +28,8 @@ function bancoDeConta(texto){
 /** Palavra TODA EM MAIÚSCULA vira Nome Próprio; siglas e números ficam; de/da/do/e ficam minúsculas. */
 var MIN = {de:1, da:1, do:1, dos:1, das:1, e:1};
 var SIGLAS = /^(CNPJ|CPF|PF|PJ|ITM|ME|MEI|LTDA|EPP|HO|H&O|PIX|DM|SC|TI|RH|SA|NF|II|III|IV)$/;
+/** Nome da representante em TODA a tela e na gravação (Marcus, 05/12/2026): Nome Próprio (JESSICA TOBIAS → Jessica Tobias); "Interno" (com ou sem nome de funcionária) → Sorelly. A funcionária continua em `atendente`/`por`. */
+function nomeRepPadrao(txt){ var t = String(txt==null ? "" : txt).trim(); if(/^interno/i.test(t)) return "Sorelly"; return nomePropio(t); }
 function nomePropio(txt){ return String(txt==null ? "" : txt).split(" ").map(function(w){ if(!w || /\d|[$]/.test(w) || !/^[A-Za-zÀ-ÿ]/.test(w) || SIGLAS.test(w) || w!==w.toUpperCase() || w===w.toLowerCase()) return w; var l = w.toLowerCase(); return MIN[l] ? l : l.charAt(0).toUpperCase()+l.slice(1); }).join(" "); }
 
 /** Número do CNPJ a partir do cnpjId ("34", "46", "HO", "ITM") ou do nome do destino ("CNPJ 34 · Sorelly Atacadista"). */
@@ -58,6 +60,8 @@ function junta(partes){
 /** Linha de um destino de pagamento (cp.destinos[]): destino = {nome, tipo, cnpjId, banco}; conta = texto da conta escolhida (opcional). */
 function rotuloDestino(d, conta, opcoes){
   if(!d) return "";
+  // 06/12/2026 (Marcus): conta com identidade única (Itaú Marco PJ, Itaú Marco PF, Itaú CNPJ 59, Nubank Marcus PF) aparece SEMPRE pelo nome oficial, nunca por variação montada ("Marco PJ · Itaú")
+  var unD = d.tipo==="CNPJ" && !/link|maquin|cr[eé]dito|d[eé]bito/i.test(String(conta||"")) ? contaUnica(d.nome) : null; if(unD) return unD.nome;
   var banco = bancoDeConta(conta) || bancoDeConta(d.banco) || nomePropio(d.banco || "");
   if(d.tipo==="CNPJ"){
     var num = numeroCnpj(d);
@@ -97,4 +101,55 @@ function rotuloContaCnpj(nome, cnpjId){
   return resto ? resto+(num ? " · "+num : "") : t;
 }
 
-export { contaRecebePix, rotuloContaCnpj, NOME_CURTO_CNPJ, bancoDeConta, nomeCurto, nomePropio, nomePessoa, rotuloMeio, numeroCnpj, rotuloCnpj, rotuloDestino, rotuloPrestadorFamilia, junta };
+/** CONTA DA EMPRESA = BANCO + FINAL DO CNPJ (Marcus, 07/12/2026, Direcionar: "Sicredi 59", nunca "Sicredi Serenity"). Só para MOSTRAR: o nome gravado (pedido, lançamento, saldo) não muda.
+ *  Vale para o nome de uma conta do cadastro de saldos (`contas` = saldosContas.contas, bloco 34/46/59/67) e para o rótulo "CNPJ 59 · Serenity · Sicredi".
+ *  Rotativo e Conta Garantida ficam no nome ("Sicredi Rotativo 34"). Se duas contas do mesmo CNPJ dariam o mesmo nome, as duas ficam como estão (conta diferente nunca se junta). */
+var IDX_CONTA_EMP = new WeakMap();
+function nomeContaEmpresa(txt, contas){
+  var t = String(txt==null ? "" : txt).trim(); if(!t) return t;
+  var curto = function(nome, bloco){ var bk = bancoDeConta(nome), w = sem(nome); if(!bk || !/^(34|46|59|67)$/.test(String(bloco))) return ""; return bk+(/rotativ/.test(w) ? " Rotativo" : /conta garantida/.test(w) ? " Conta Garantida" : "")+" "+bloco; };
+  if(Array.isArray(contas) && contas.length){
+    var m = IDX_CONTA_EMP.get(contas);
+    if(!m){ m = {}; var vistos = {}; contas.forEach(function(c){ if(c && c.tipo!=="CAIXA" && !c.bloqueada){ var n = curto(c.nome, c.bloco); if(n){ m[sem(c.nome)] = n; vistos[n] = (vistos[n]||0)+1; } } });
+      Object.keys(m).forEach(function(k){ if(vistos[m[k]]>1) delete m[k]; }); IDX_CONTA_EMP.set(contas, m); }
+    if(m[sem(t)]) return m[sem(t)]; }
+  var r = /^CNPJ\s+(34|46|59|67)\s+·\s+[^·]+·\s+([^·]+)$/.exec(t);   // rótulo de destino CNPJ: "CNPJ 59 · Serenity · Sicredi"
+  return r && bancoDeConta(r[2]) && !/rotativ|garantida|link|maquin/i.test(r[2]) ? bancoDeConta(r[2])+" "+r[1] : t;
+}
+
+/** FORMA DE PAGAMENTO (Marcus, 05/12/2026): a coluna Pagamento mostra SÓ a forma: Pix, Link, Crédito, Débito ou Dinheiro. Banco e conta ficam na coluna Conta. Link gerado pelo setor e link gerado pela representante são ambos "Link" (a origem fica guardada à parte). */
+var FORMA_PAGAMENTO = {pix:"Pix", pix_representante:"Pix", link:"Link", link_pagamento:"Link", credito:"Crédito", debito:"Débito", dinheiro:"Dinheiro", maquininha:"Cartão"};
+function formaPagamento(f){ var k = String(f==null ? "" : f).toLowerCase(); return FORMA_PAGAMENTO[k] || (f ? String(f) : "Pix"); }
+
+/** CONTA PADRÃO: "CNPJ 59 · Serenity · Sicredi" (CNPJ · Empresa · Banco ou adquirente), sem repetir nada e sem a forma ("Link", "Link 59", "Link de pagamento").
+ *  Escritas antigas também entram: "LINK - SICREDI - SERENITY - 59", "CNPJ 59 · Serenity · Link · Link 59", "CNPJ 34 · Sorelly Atacadista · Sicredi Sorelly 34". O banco vem do texto; se não houver, de `banco` (instituição cadastrada do meio). Nunca presume o banco.
+ *  Conta que não é de CNPJ (família, funcionária, representante) só perde as palavras de forma. */
+function rotuloContaPadrao(txt, banco){
+  var unT = !/link|maquin|cr[eé]dito|d[eé]bito|getnet|cielo|rede\b/i.test(String(txt||"")) ? contaUnica(txt) : null; if(unT) return unT.nome;   // 06/12/2026 (Marcus): identidade única da conta vale em toda tela
+  var segs = String(txt==null ? "" : txt).split(/\s+[·–—-]\s+/).map(function(x){ return x.trim(); }).filter(Boolean), cn = "", resto = [];
+  segs.forEach(function(sg){
+    if(/^(pix|link|link de pagamento|cr[eé]dito|d[eé]bito|maquininha|cart[aã]o)$/i.test(sg) || /^link\s+\d{2,3}$/i.test(sg)) return;
+    var m = /^link\s+(.+)$/i.exec(sg); if(m) sg = m[1];
+    var c = /^CNPJ\s+([0-9]{2,3}|H&O|HO|ITM)$/i.exec(sg); if(c){ cn = c[1]; return; }
+    if(/^[0-9]{2,3}$/.test(sg)){ cn = cn || sg; return; }
+    resto.push(sg); });
+  var bancos = resto.filter(function(sg){ return bancoDeConta(sg); }), outros = resto.filter(function(sg){ return !bancoDeConta(sg); });
+  if(!cn) return junta(outros.concat(bancos)) || "";
+  var bk = bancos.length ? bancoDeConta(bancos[0]) : (banco ? (bancoDeConta(banco) || nomePropio(banco)) : "");
+  return junta([rotuloCnpj(cn.toUpperCase().replace(/^HO$/, "H&O"), outros[0] || ""), bk]);
+}
+
+/** IDENTIDADE ÚNICA DA CONTA (Marcus, 06/12/2026): "MARCO PJ - ITAU", "ITAU MARCO PJ", "PIX - Itaú Marco PJ" e "Itaú Marco PJ · Itaú Marco PJ" são a MESMA conta. Devolve {id, nome} da conta conhecida ou null. Contas diferentes do mesmo titular NÃO se confundem (Itaú Marco PJ x Itaú Marco PF x Itaú CNPJ 59 x Nubank Marcus PF). */
+var CONTAS_UNICAS = [
+  {id:"ITM", nome:"Itaú Marco PJ", tem:[["itau", "marco", "pj"]], nao:["pf", "59"]},
+  {id:"ITMPF", nome:"Itaú Marco PF", tem:[["itau", "marco", "pf"]], nao:["pj"]},
+  {id:"IT59", nome:"Itaú CNPJ 59", tem:[["itau", "59"]], nao:["marco"]},
+  {id:"NUBMPF", nome:"Nubank Marcus PF", tem:[["nubank", "marcus"], ["nubank", "pf"]], nao:[]}];
+function contaUnica(txt){
+  var t = String(txt==null ? "" : txt).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""), w = t.split(/[^a-z0-9]+/).filter(Boolean);
+  for(var i=0; i<CONTAS_UNICAS.length; i++){ var c = CONTAS_UNICAS[i];
+    if(c.tem.some(function(g){ return g.every(function(x){ return w.indexOf(x)>=0; }); }) && !c.nao.some(function(x){ return w.indexOf(x)>=0; })) return {id:c.id, nome:c.nome}; }
+  return null;
+}
+function mesmaConta(a, b){ var x = contaUnica(a), y = contaUnica(b); return !!x && !!y && x.id===y.id; }
+export { nomeContaEmpresa, contaUnica, mesmaConta, formaPagamento, rotuloContaPadrao, contaRecebePix, rotuloContaCnpj, NOME_CURTO_CNPJ, bancoDeConta, nomeCurto, nomePropio, nomeRepPadrao, nomePessoa, rotuloMeio, numeroCnpj, rotuloCnpj, rotuloDestino, rotuloPrestadorFamilia, junta };

@@ -11,6 +11,7 @@ import { respostaComisRep, respostaItensRep } from "@/server/rep-filtro";
 import { respostaPagRep } from "@/server/rep-pag";
 import { respostaKnRep } from "@/server/app-rep/kits-novos-rep";
 import { diferencaModulo } from "@/server/estado-modulo";
+import { sobrepor } from "@/server/decisoes-3110";
 
 const MODULO = /^[a-z][a-zA-Z0-9_]{0,29}$/;
 
@@ -27,8 +28,8 @@ export const GET = rota(async (req, { eu, url }) => {
   });
   const modulos = {};
   if (normais.length) {
-    const vs = await consulta("select modulo, versao from sorelly.estado_modulo where modulo = any($1::text[])", [normais]);
-    const versao = {}; vs.rows.forEach((l) => { versao[l.modulo] = l.versao; });
+    const vs = await consulta("select modulo, versao, atualizado_em from sorelly.estado_modulo where modulo = any($1::text[])", [normais]);
+    const versao = {}, emMod = {}; vs.rows.forEach((l) => { versao[l.modulo] = l.versao; emMod[l.modulo] = l.atualizado_em; });   // 07/12/2026 (Marcus): hora da última gravação de cada módulo (o Direcionar mostra a dos saldos)
     const buscar = [];
     normais.forEach((m) => {
       const v = versao[m] || 0;
@@ -48,7 +49,11 @@ export const GET = rota(async (req, { eu, url }) => {
       const r = await consulta("select modulo, conteudo, versao from sorelly.estado_modulo where modulo = any($1::text[])", [ler]);
       r.rows.forEach((l) => { modulos[l.modulo] = { versao: l.versao, conteudo: l.conteudo || {} }; });
     }
+    Object.keys(modulos).forEach((m) => { if (emMod[m]) modulos[m].em = emMod[m]; });
   }
+  if (!eu.repCod && modulos.pag && modulos.pag.conteudo) modulos.pag.conteudo = sobrepor("pag", modulos.pag.conteudo);
+  if (!eu.repCod && modulos.dpc && modulos.dpc.conteudo) modulos.dpc.conteudo = sobrepor("dpc", modulos.dpc.conteudo);   // 3110: configuração das Contas Automáticas 2.0 (chave ca2) fica fora do banco
+  if (!eu.repCod && modulos.pf && modulos.pf.conteudo) modulos.pf.conteudo = sobrepor("pf", modulos.pf.conteudo);   // 3110: lote de Negociações por cima da leitura (só com SIMULACAO_ACERTOS=1)   // 3110: decisões locais por cima (só com SIMULACAO_ACERTOS=1)
   if (eu.repCod && normais.includes("pag")) modulos.pag = await respostaPagRep(desde.pag > 0 ? desde.pag : undefined, eu.repCods);   // conta de representante: só os pedidos de conta dos kits dela
   if (eu.repCod && normais.includes("comis")) modulos.comis = await respostaComisRep(desde.comis > 0 ? desde.comis : undefined, eu.repCods);   // conta de representante: só a comissão dela
   if (eu.repCod && normais.includes("kn")) modulos.kn = await respostaKnRep(desde.kn > 0 ? desde.kn : undefined, eu.repCods);   // conta de representante: só os kits novos dela (03/12/2026)

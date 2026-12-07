@@ -7,6 +7,7 @@ import { emTransacao, gravarItens, lerChaves, lerPrefixos, lerPrefixosCli } from
 import { recusa, ehData, ehId, numero, texto, horaSP } from "../servico.js";
 import { gravarModulo, lerModulo, representante, revCodDe, sem } from "./base.js";
 import { montarAcertos, vivo } from "../../apps/montagem/domain/app-rep.js";
+import { pctRepNoAcerto } from "../../apps/montagem/domain/comissoes.js";
 import { FAIXAS_OFICIAIS, PRATA_FAIXAS, MOTIVOS_ISENCAO, NOVAS_PADRAO, CONTAS_PAGAMENTO, FORMA_LABEL } from "../../apps/montagem/domain/consignado.js";
 
 const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -62,7 +63,7 @@ export function registroAcerto(b, rep) {
     condicionaisSelecionadas: lista(d.condicionaisSelecionadas).length ? lista(d.condicionaisSelecionadas).map(String) : lista(b.condsV).map((c) => String(c.num || c.codigo || "")).filter(Boolean),
     condicionaisPecas: lista(b.condsV).map((c) => ({ numero: String(c.num || c.codigo || ""), pecas: Math.floor(numero(c.qtd) ?? 0) })),
     brindesLancados: brindes, excedenteBrinde: r2(b.excTotal),
-    pecasProxCodigos: lista(d.pecasProximoMes && d.pecasProximoMes.codigos), pecasProxLiberadas: Math.floor(numero(d.pecasProximoMes && d.pecasProximoMes.liberadas) ?? 0),
+    pecasProxCodigos: lista(d.pecasProximoMes && d.pecasProximoMes.codigos).slice(0, Math.max(0, Math.min(100, Math.floor(numero(d.pecasProximoMes && d.pecasProximoMes.liberadas) ?? 0)))), pecasProxLiberadas: Math.max(0, Math.min(100, Math.floor(numero(d.pecasProximoMes && d.pecasProximoMes.liberadas) ?? 0))),   // 07/12/2026: teto de 100 peças
     pagamentos, acordo: b.acordo && lista(b.acordo.parcelas).length ? lista(b.acordo.parcelas).map((p) => ({ data: p.data, valor: r2(p.valor) })) : null,
     recusouNegociar: !!d.recusouNegociar, abatidoDivida: r2(d.abatidoDivida),
     reagendamentos: lista(d.remarcacoes).length, remarcacoes: lista(d.remarcacoes).map((x) => ({ em: x.em || null, isenta: !!x.isenta, motivo: texto(x.motivo, 160) })),
@@ -100,10 +101,16 @@ export async function registrarAcerto(b) {
   validarBase(b);
   const rep = await representante(b.repCod || b.rep, b.rep);
   const reg = registroAcerto(b, rep);
+  // 07/12/2026 (auditoria A): grava o % da representante vigente na finalização (Configurador de comissões + cadastros do mesmo grupo).
+  // Reenvio do mesmo acerto mantém o % gravado na 1ª vez; falha ao ler o Configurador = sem o campo (o motor usa o % de hoje, como antes).
+  const pctAgora = await Promise.all([lerModulo("comis").catch(() => null), lerModulo("agend").catch(() => null)])
+    .then(([comis, agend]) => (comis ? pctRepNoAcerto({ comis, agend: agend || {}, acertosConsignado: [], listagens: [] }, reg.rep, reg.repCod) : null)).catch(() => null);
   const r = await emTransacao("rpf", async (cli) => {
     const atual = await lerPrefixosCli(cli, "rpf", ["a_", "ax_"]);
     const existe = vivo(atual["a_" + reg.id]);
     const ax = atual["ax_" + reg.id];
+    const pctAntes = existe && typeof atual["a_" + reg.id].comissaoRepPct === "number" ? atual["a_" + reg.id].comissaoRepPct : null;
+    if (pctAntes != null) reg.comissaoRepPct = pctAntes; else if (typeof pctAgora === "number") reg.comissaoRepPct = pctAgora;
     if (existe && ax && ax.recebimento && ax.recebimento.ok) return { ok: true, acao: "atualizar", acertoId: reg.id, casoAberto: reg.pendente > 0.01, travado: true };   // o agendamento já conferiu: não mexe
     await gravarItens("rpf", { ["a_" + reg.id]: reg }, "app", "app:" + rep.cod, cli);
     return { ok: true, acao: existe ? "atualizar" : "criar", acertoId: reg.id, casoAberto: reg.pendente > 0.01 };

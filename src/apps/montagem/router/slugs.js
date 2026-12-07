@@ -62,6 +62,7 @@ export const SLUG_DA_ABA = {
   pfcadastro: "pf-cadastro",
   direcionar: "direcionar-pix",
   dirregras: "pagamentos-contas-das-representantes",
+  pagauto: "pagamentos-automaticos",
   ffhome: "ff-home",
   ffcontas: "ff-contas-a-pagar",
   ffpagas: "ff-contas-pagas",
@@ -137,6 +138,7 @@ export const SLUG_DA_ABA = {
   linkpag: "link-de-pagamento",
   linkrel: "relatorio-de-links",
   linkcomp: "link-comprovantes",
+  linkacertos: "link-solicitacoes-de-acertos",
   linkdesc: "link-descontados-no-acerto",
   linkhist: "link-historico",
   linkanal: "link-analises",
@@ -202,7 +204,7 @@ export const SLUG_DA_ABA = {
   fffaturas: "ff-faturas-do-cartao",   // Financeiro › Faturas (19/11/2026)
   fincontas: "bancos-cadastro",   // Financeiro › Contas bancárias › Bancos (26/11/2026)
   finbancos: "bancos",   // Financeiro › Cadastro › Bancos (20/11/2026)
-  findestinos: "destinos-de-pagamento",   // Financeiro › Pagamentos › Destinos (26/11/2026)
+  findestinos: "destinos-de-pagamento",   // Destinos saiu do menu em 06/12/2026: o endereço antigo redireciona para Numerários (rotas.js)
   finnumerarios: "numerarios",   // Financeiro › Cadastro › Numerários (25/11/2026)
   finformas: "formas-de-pagamento",   // Financeiro › Cadastro › Formas de pagamento (20/11/2026)
   findm: "arrumar-na-devmaster",   // Financeiro › Arrumar na DevMaster (19/11/2026)
@@ -214,6 +216,7 @@ export const SLUG_DA_ABA = {
   revkits: "revendedoras-kits-e-vendas",
   revcond: "revendedoras-condicional",
   condcentral: "condicionais-e-estoque-condicionais",   // setor Condicionais e estoque (04/12/2026): /condicionais-e-estoque/condicionais
+  vendcentral: "condicionais-e-estoque-vendas", nfcentral: "condicionais-e-estoque-notas-fiscais",
   estqcentral: "condicionais-e-estoque-estoque",        // /condicionais-e-estoque/estoque
   metrev: "metas-revendedoras",
   metacomp: "metas-acompanhamento",
@@ -279,7 +282,7 @@ export const SLUG_DA_ABA = {
 export const ABA_DO_SLUG = Object.keys(SLUG_DA_ABA).reduce(function (acc, aba) {
   acc[SLUG_DA_ABA[aba]] = aba;
   return acc;
-}, { producao: "producao", "producao-casa": "prodestoque", "producao-pagamentos": "prodestoque", "producao-envio-e-devolucao": "prodestoque", "producao-pagamento-por-producao": "prodfechamento", "producao-funcionarias": "producao", "producao-codigos": "producao", "producao-painel": "producao", "producao-lancamento": "producao", "producao-configuracoes": "producao", "producao-faixas": "producao", "producao-premiacao": "producao", melhorias: "melhorias", "pagamentos-regras-do-pix": "dirregras", "pix-representantes": "direcionar" });   // link antigo das Regras do Pix abre Contas das representantes (12/11/2026)   // endereço antigo dos Chamados (até 02/11/2026)
+}, { producao: "producao", "producao-casa": "prodestoque", "producao-pagamentos": "prodestoque", "producao-envio-e-devolucao": "prodestoque", "producao-pagamento-por-producao": "prodfechamento", "producao-funcionarias": "producao", "producao-codigos": "producao", "producao-painel": "producao", "producao-lancamento": "producao", "producao-configuracoes": "producao", "producao-faixas": "producao", "producao-premiacao": "producao", melhorias: "melhorias", "pagamentos-regras-do-pix": "pagauto", "pix-representantes": "direcionar" });   // link antigo das Regras do Pix abre Contas das representantes (12/11/2026)   // endereço antigo dos Chamados (até 02/11/2026)
 
 export const ABA_INICIAL = "painel";
 
@@ -319,6 +322,11 @@ SETORES.forEach(function (st) {
   var chave = slugTexto(st.nome), tela = primeiraTelaDoSetor(st);
   if (chave && !RESERVADOS[chave] && !ABA_DO_ENDERECO[chave] && tela && tela.aba) ABA_DO_ENDERECO[chave] = tela.aba;
 });
+
+// 06/12/2026: Destinos saiu do menu e o endereço antigo só redireciona para Numerários (rotas.js). A aba antiga NUNCA pode sair da URL: com ela fora das telas permitidas, o App trocava a aba pela primeira e a rota redirecionava de volta (loop "Maximum update depth").
+["destinos-de-pagamento", "financeiro/destinos-de-pagamento", "financeiro/vinculo-dos-destinos"].forEach(function (k) { ABA_DO_ENDERECO[k] = "finnumerarios"; ABA_DO_SLUG[k] = "finnumerarios"; });
+// 06/12/2026: Contas das representantes virou a linha das representantes de Regras automáticas (tela única). O endereço antigo redireciona (rotas.js) e a aba antiga também não pode sair da URL (mesmo motivo acima).
+["pagamentos-contas-das-representantes", "financeiro/pagamentos-contas-das-representantes"].forEach(function (k) { ABA_DO_ENDERECO[k] = "pagauto"; ABA_DO_SLUG[k] = "pagauto"; });
 
 /** Caminho completo de uma aba. `breve` é o nome da tela ainda não construída. */
 export function caminhoDaAba(aba, breve) {

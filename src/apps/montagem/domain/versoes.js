@@ -3,6 +3,224 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.454", data:"2026-12-07", titulo:"Direcionar: tabela de pagamentos com isenção, comprovante por pagamento, datas e colunas sem sobreposição", itens:[
+   "Isenção do brinde aparece como Isenção · Brinde · conta — · comprovante — (sem Ver e sem menu de arquivo) · Isentado. A dica mostra o motivo e se foi automática.",
+   "Linha de brinde ou isenção na fila não mostra mais os comprovantes do acerto (Ver (3)): cada comprovante fica só no pagamento dele.",
+   "Data preenchida quando houver: data do pagamento; sem ela, a data da isenção, do envio do acerto ou da chegada do pedido.",
+   "Colunas Modo e Status mais largas, Parcelas e Ações menores; texto maior que a coluna desce de linha em vez de passar por cima da vizinha."
+ ], area:"Financeiro › Pagamentos › Direcionar", tipo:"correção"},
+ {v:"0.21.453", data:"2026-12-07", titulo:"Direcionar: regras automáticas na chegada (Pix do link ou da maquininha e brinde até R$ 10,00)", itens:[
+   "Pix de acerto com link ou maquininha de UM CNPJ vai sozinho para a conta desse CNPJ com o saldo mais negativo, assim que o pedido chega. Vale para representantes e para o Atendimento Interno. Quem decide é o servidor; não depende de conta padrão, sugestão da tela nem clique.",
+   "Pix complementar do mesmo acerto herda a conta do Pix anterior quando ela é uma só, do mesmo CNPJ e ainda elegível.",
+   "Diferença de brinde até R$ 10,00 é isentada quando chega, sem clique em Confirmar: fica Isento, com histórico, e volta ao acerto. Não vale para dívida nem pagamento comum.",
+   "Sem conta elegível, com dois CNPJs, Getnet, limite de R$ 1.500,00 ou exceção do Atendimento Interno: o pedido fica na fila com o motivo. Robô noturno e Contas Automáticas 2.0 continuam desligados."
+ ], area:"Financeiro › Pagamentos › Direcionar", tipo:"novo"},
+ {v:"0.21.452", data:"2026-12-07", titulo:"Direcionar: sem linha repetida no acerto, sem anexar comprovante e comprovante da representante que não some", itens:[
+   "Pedido complementar (por exemplo o da diferença do brinde) guardava um resumo das linhas já direcionadas. Esse resumo aparecia como mais uma linha paga e entrava no Já pago (caso Isabele Dias Teixeira, acerto 000455: R$ 1.345,20 a mais). Agora a linha some quando o mesmo pagamento já aparece pelo outro pedido do acerto. A comparação é pela identidade do pagamento (linha do lançamento), nunca pelo valor.",
+   "O Direcionar não recebe mais comprovante: saíram Anexar, Anexo, Substituir e Adicionar. Comprovante novo só pelo admin das representantes e pelo Atendimento Interno; o Financeiro vê (Ver, Histórico) e confere.",
+   "Servidor: comprovante que a representante já mandou não é apagado por uma tela com a cópia antiga do pedido (caso Camila Braga Valentini, 05/12: o comprovante chegou 6 segundos antes do direcionamento e sumiu). Tirar o comprovante continua possível pela própria representante e pela rota da direção, com histórico.",
+   "Teste novo: scripts/testar-comprovante-recebido.mjs."]},
+ {v:"0.21.451", data:"2026-12-07", titulo:"Direcionar: Direcionador (um funcionário por vez em cada acerto) e tabela de pagamentos mais limpa", itens:[
+   "Resumo financeiro ganhou a linha Direcionador, acima de Revendedora: mostra quem está direcionando o acerto aberto, ou Disponível. A vez fica no servidor (todos os computadores veem a mesma); quem chega depois só vê o acerto, sem alterar nem enviar.",
+   "A vez é renovada a cada 15 segundos com o acerto aberto e a aba visível; trocar de acerto, sair da tela ou fechar a aba solta. Navegador fechado ou conexão caída: a vez vence sozinha em 45 segundos.",
+   "Pagamentos do acerto: conta da empresa como no cadastro de contas (Sicredi 34, Safra 34, Sicredi 59), Dinheiro em vez de DINHEIRO, Valor mais estreito e Parcelas mais larga (Mastercard · 6x numa linha só).",
+   "Anexar só aparece no Pix (dinheiro, link e maquininha não pedem comprovante). Pix sem comprovante mostra só o botão Anexar; comprovante já anexado continua com Ver."],
+  },
+ {v:"0.21.450", data:"2026-12-07", titulo:"Direcionar: atualização a cada 5 segundos, entrada mais recente no topo e comprovante da representante leva o pagamento para Conferência", itens:[
+   "As quatro tabelas mostram no topo o acerto que entrou por último naquela etapa (fila: pedido recebido; Direcionados: direcionado; Conferência: comprovante chegou). A coluna Data continua com o dia do atendimento.",
+   "Com a tela aberta e visível, ela lê a cada 5 segundos só o que mudou nos pagamentos; espera enquanto um campo está em edição ou uma janela está aberta. O título mostra a hora da última atualização.",
+   "Comprovante que a representante anexa depois do direcionamento: o servidor grava a hora (comprovanteEm) e o arquivo em todas as partes daquele pagamento que ainda não têm arquivo. Conta, valor e número do acerto ficam; nada é confirmado."],
+  area:"Financeiro › Pagamentos › Direcionar", tipo:"melhoria"},
+ {v:"0.21.449", data:"2026-12-07", titulo:"Acertos: o servidor não aceita pagamento nem condicional de outra revendedora", itens:[
+   "Uma operação comercial, um acerto: o servidor recusa acerto novo com condicional ou pagamento que já está em outro acerto, e segundo acerto da mesma revendedora no mesmo dia sem condicionais distintas.",
+   "O rascunho do atendimento não leva nem devolve pagamento de outra revendedora (confere pelo pedido e pelo lançamento do Direcionar).",
+   "Pedido novo sem número de acerto não entra no Direcionar.",
+   "Direcionar: o Resumo mostra o número do acerto também quando o pagamento vem só do lançamento (caso Manuelly, 000398).",
+   "Só na 3110: registro da Sara sem a condicional 095774 (é da Manuelly) e número 000398 no lançamento da Manuelly."], area:"Financeiro e admin das representantes", tipo:"correção"},
+ {v:"0.21.448", data:"2026-12-07", titulo:"Direcionar: Pix já pago vai para Conferência, anexo direto na coluna, valor corrigido na linha e cobrança de funcionários fora", itens:[
+   "Direcionamento, pagamento e comprovante são três situações separadas: Pix que a representante envia já pago (com comprovante) entra direto em Conferência como \"Pix já pago\", sem instrução nem nova cobrança; a conta o Financeiro escolhe ali (servidor: rep-pag.js)",
+   "Coluna Comprovante: sem arquivo aparece o botão Anexar; com arquivo, Ver e o ⋯ só de arquivo (Substituir, Remover anexo, Histórico). Vale também no pedido aberto",
+   "Corrigir pagamento (só Marcus) edita o valor na própria linha, com motivo, Salvar e Cancelar; a janela Editar pagamento saiu. Histórico, responsável e valor em vermelho continuam",
+   "Cobrança de funcionários: integração com o Financeiro suspensa (CF_NO_FINANCEIRO em cobranca-func.js); o servidor recusa lançamento novo de origem func (travarCobrancaFunc) e o Direcionar não lista os 8 que já existiam (ficam guardados)",
+   "Acerto 000404 (Fabiana, 3110): R$ 1.506,00, comprovante de 04/12 anexado, conta Sicredi Sorelly 34, Confirmado"]},
+ {v:"0.21.447", data:"2026-12-07", titulo:"Direcionar: oito ajustes de tela e comprovante original da Fabiana", itens:["Conciliar pendências saiu do cabeçalho; número do acerto numa linha do Resumo, acima de Vendas", "Cancelar pedido à esquerda e Enviar (azul) à direita na mesma linha; botão Pago saiu", "Coluna Ações não passa mais por cima de Status; Resultado da IA virou IA", "Fabiana Cristina Bauer (acerto 000404): o arquivo original estava só no rascunho da representante e nunca foi guardado como comprovante; agora abre em Comprovante incorreto · ver"]},
+ {v:"0.21.446", data:"2026-12-07", titulo:"Direcionar: ações do comprovante separadas das ações financeiras; comprovantes pela direção (só a conta do Marcus)", itens:[
+   "Coluna Comprovante: Ver e um ⋯ só de arquivo (Anexar, Substituir, Analisar com IA, Remover anexo, Histórico do comprovante)",
+   "Depois (Marcus, mesmo dia): o ⋯ virou o botão \"✎ Editar\" na coluna Comprovante, com o arquivo em cima e Corrigir pagamento, Isentar, Rejeitar e Reabrir conferência embaixo; a coluna Ações ficou só com Confirmar. Vale também no pedido aberto da fila (antes ali não havia como anexar)",
+   "Coluna Ações: Confirmar quando o pagamento está apto e um ⋯ só financeiro (Corrigir pagamento, Unificar ou Desagrupar, Isentar, Reabrir conferência, Rejeitar pagamento)",
+   "Saíram Marcar como pago, Reabrir direcionamento, Juntar ou Separar Pix, Pedir novo link, o menu Ações com nome e o botão Ler (a análise foi para o ⋯ do comprovante)",
+   "Coluna Ações: o botão ⋯ virou o menu suspenso Ações, ao lado do botão principal (Confirmar)",
+   "Para o Marcus: Editar pagamento, Ver, Adicionar, Substituir e Retirar comprovante; só as opções que valem para aquele pagamento",
+   "Adicionar e Substituir abrem direto a escolha do arquivo; Retirar pede o motivo na própria linha",
+   "O servidor confere o ID do Marcus, guarda o comprovante original e o histórico, e não muda valor, conta, confirmação nem baixa",
+   "Pagamento já confirmado com comprovante mudado mostra Revisar na coluna Comprovante",
+   "A janela Editar pagamento voltou a tratar só do valor (sem a seção Comprovantes)"]},
+ {v:"0.21.445", data:"2026-12-07", titulo:"Regras automáticas: obrigações de Negociações (Point e Pontual), entrada de R$ 5.000 e trava no servidor", itens:[
+   "Pix acima de R$ 1.000: o menu mostra Empresa e Obrigações, uma opção por vencimento (Prestador, Vencimento, Dívida real, Disponível)",
+   "Fornecedor de Negociações que aceita Pix revendedora entra como obrigação (Point, Pontual e outros)",
+   "Motor escolhendo sozinho: dívida acima de R$ 5.000 (era R$ 10.000); escolha do Financeiro: saldo acima de R$ 1.000",
+   "Saiu a opção Automática geral das duas faixas; configuração antiga fica marcada Corrigir",
+   "O servidor recusa gravar conta fora da regra (mesma função do motor)"]},
+ {v:"0.21.444", data:"2026-12-07", titulo:"Direcionar: dívida anterior com linha própria e sempre por último; nome da revendedora sem texto extra", itens:[
+  "Resumo: a linha Revendedora mostra só o nome cadastrado e quebra a linha em vez de invadir a coluna ao lado. A dívida anterior paga no acerto ganhou linha própria (Dívida anterior)",
+  "Pagamentos do acerto: os pagamentos com dívida anterior ficam sempre nas últimas linhas, com Modo Dívida anterior (ou Dívida anterior e o valor, quando só uma parte do pagamento vai para a dívida). Pagamento sem lançamento e com uma conta só aparece como Inteiro, não Dividido",
+  "Viviane Alves de Andrade Liceski (Anne Asley, 04/12/2026): o acerto nunca foi finalizado. No admin das representantes os pagamentos foram excluídos e a lista ficou vazia; a DevMaster não tem venda nem título depois de 20/11. Só existe o Pix de R$ 88,00 (R$ 8,00 de dívida anterior). Nada foi inventado"],
+  area:"Financeiro › Pagamentos › Direcionar", tipo:"correção"},
+ {v:"0.21.443", data:"2026-12-07", titulo:"Direcionar: nove células em toda linha, maquininha direto para Conferência e pedido de link para o setor Link de pagamento", itens:[
+  "Tabela de pagamentos: toda linha tem as nove células (Pagamento, Modo, Conta, Valor, Parcelas, Data, Comprovante, Status, Ações). A linha da fila não tinha a Data e deslocava o resto. Parcelas mostra 6x, 1x ou Débito",
+  "Cartão na maquininha da representante: já foi pago na máquina, então não entra na fila, não pede direcionamento nem instrução de Pix e vai direto para Conferência (servidor e tela). Modo: Sem direcionamento",
+  "Na Conferência, cartão ou link sem conta mostra o seletor: a máquina da representante vem primeiro; as outras também aparecem. O Confirmar só aparece depois de escolher a conta",
+  "Michelli da Cruz Nascimento (R$ 706,60, 6x, 04/12/2026) saiu da fila e está em Conferência. A conta fica para o Financeiro: o comprovante diz Cielo, o cadastro liga a Lysie à Bradesco · Lysie (CNPJ 59) e a Cielo está como da Pontual",
+  "Pedir link: o Direcionar pede o link ao setor Link de pagamento com acerto, pagamento, revendedora, representante, valor, parcelas e conta. Um pedido por pagamento: pedido vivo não se repete; link expirado ou cancelado permite pedir outro para o mesmo pagamento",
+  "Link de pagamento › Solicitações de acertos: tabela compacta (Horário, Rep., Revendedora, Valor, Parcelas, Conta, Status, Ação). Gerar o link e registrar o pagamento seguem o procedimento de sempre. O estado do link volta para a linha do pagamento no Direcionar (Link solicitado, Link gerado, pago = Conferência)"],
+  area:"Financeiro › Pagamentos › Direcionar", tipo:"melhoria"},
+ {v:"0.21.442", data:"2026-12-06", titulo:"Direcionar: coluna Data nas quatro tabelas e travas do servidor contra confirmação desfeita, pagamento sem vínculo e acerto repetido", itens:[
+  "Na fila, Direcionados, Conferência e Confirmados: Data (dia/mês do atendimento, nunca o dia da confirmação), Rep., Revendedora e Valor. A Data ordena da mais antiga para a mais nova e pesquisa por dia/mês. Sem data gravada, a célula fica vazia",
+  "Tela desatualizada não desfaz mais confirmação: o servidor mantém a parte confirmada, o lançamento conferido e o pedido direcionado, e devolve o registro certo para a tela. Desfazer e Reabrir de verdade continuam funcionando",
+  "Toda confirmação sai carimbada com responsável, hora e origem. A confirmação manual da direção, sem comprovante, continua permitida",
+  "O servidor recusa pedido novo de representante sem kit, lançamento novo de representante sem acerto nem pedido, segundo lançamento vivo do mesmo kit e abatimento de maquininha repetido em Negociações",
+  "Comissão: registro sem venda vinculada fica com comissão R$ 0,00 e vai para uma lista à parte. Quem tem venda não muda de valor",
+  "Visão geral, bloco Atendimento interno: acerto idêntico gravado mais de uma vez no mesmo atendimento conta uma vez (novembro somava 13 acertos a mais). Registro com valor diferente não é descartado",
+  "Lote dos 13 acertos do atendimento interno de 01 e 02/12 sem registro no Consolidado: pronto e ensaiado (13 aplicar, 0 conflito). Só entra no banco oficial com autorização",
+  "Layout (07/12/2026): Resumo financeiro 25% mais baixo; a linha Conciliar pendências saiu (o botão fica no título do bloco Direcionar pagamento); em tela de computador a página não rola: as quatro tabelas e os blocos Contas negativas e Fornecedores e prestadores dividem a altura da janela, rolam por dentro e mantêm cabeçalho e total fixos; o filtro Resultado da IA não cobre mais o título Conferência"],
+  area:"Financeiro › Pagamentos › Direcionar", tipo:"melhoria"},
+ {v:"0.21.441", data:"2026-12-06", titulo:"Contas Automáticas 2.0: motor único do direcionamento do Pix da representante (desligado até a homologação)", itens:[
+  "Regras automáticas: cada representante tem duas faixas de Pix (até R$ 1.000,00 e acima) com Conta, Horário e Ativação independentes. A Conta pode ser da empresa (automática, por CNPJ ou específica), de prestador (automática ou específico) ou fornecedor (fica manual)",
+  "Controle geral de horário com atalhos Noturno, Final de semana, Feriado, Personalizado e Desativar. A vigência é gravada e avaliada no servidor, no fuso de São Paulo",
+  "Contingência de 10 minutos: pedido de Pix sem conta recebe a conta de menor saldo informado dos CNPJs 34, 46, 59 e 67, a qualquer hora. Nunca prestador",
+  "Prestadores: títulos vêm de Negociações. O Pix direcionado reserva o valor na hora; o automático nunca quita o título e para quando o saldo disponível chega a R$ 1.000,00. No máximo dois Pix por solicitação",
+  "Relatório novo (botão no título): total, manual, automático, 10 minutos, confirmado, aguardando, tempo médio e histórico, com agrupamento por dia, representante, CNPJ, banco, conta, prestador e tipo",
+  "Direcionar mostra a origem do direcionamento na dica da coluna Modo. O motor nunca confirma pagamento",
+  "O motor nasce desligado e liga pelo controle Motor 2.0. Na 3110 ele só simula (botão Simular fila): nada é direcionado nem reservado. Regra oficial em docs/regras/CONTAS-AUTOMATICAS-2.0.md"],
+  area:"Financeiro › Pagamentos › Regras automáticas", tipo:"novo"},
+ {v:"0.21.440", data:"2026-12-06", titulo:"Pagamentos 2.0: encerramento do legado pela baixa da DevMaster, duas travas novas no servidor e conta com identificação oficial", itens:[
+  "Encerramento do legado (só na 3110, nada no banco oficial): os pendentes do Direcionar caíram de 37 para 16. Vale a baixa já lançada na DevMaster, com cliente, título, movimento, numerário, valor e data; cada movimento é usado uma vez só. Sem comprovante fictício: a parte fica marcada como baixa validada na DevMaster",
+  "Baixa parcial confirma só o valor da baixa: Emanuely Silva de Jesus (faltam R$ 20,00) e Elivelton Pereira de Mello (faltam R$ 10,00). Pedido sem lançamento e com baixa exata ganha o lançamento do próprio pedido (três casos)",
+  "Servidor: parte de pagamento repetida na mesma linha não entra, e o mesmo Pix do Direcionar não gera dois abatimentos em Negociações. A tela recebe de volta o que ficou valendo",
+  "Teste de regressão novo dos pagamentos (79 verificações): Pix inteiro, Pix dividido, cartão com Pix, brinde, reenvio, duplo envio, nova tentativa, troca de conta, baixa da DevMaster, abatimento único e identidade do acerto. Oito lacunas ficaram registradas no próprio teste",
+  "Conta oficial: as 113 grafias de conta viram 45 contas com identificação única (12 grafias sem conta identificável). Função e teste prontos; ainda não ligados às telas nem aos dados gravados",
+  "Negociações (lote): passada da Michele Madeira da Silva (débito de R$ 50,00) e Pix de R$ 611,60 da Maria Eduarda Martins Pawelski para a Mayara, os dois em vermelho para revisão"],
+  area:"Financeiro › Pagamentos › Direcionar", tipo:"melhoria"},
+ {v:"0.21.439", data:"2026-12-06", titulo:"Regras automáticas: o servidor direciona na hora do pedido da representante (Pix associado, Pix exclusivo, Getnet e limite de R$ 1.500,00)", itens:[
+  "Direcionamento automático no servidor: quando a representante pede a conta no admin das representantes, o servidor aplica as regras ligadas na hora e devolve a conta e a chave Pix na mesma resposta. Não depende de ninguém abrir o Direcionar. Nasce desligado; liga em Financeiro › Pagamentos › Regras automáticas. Sem regra válida, o pedido fica na fila do Direcionar. Direcionar não é confirmar recebimento",
+  "Pix associado à maquininha ou link: o Pix complementar vai para o CNPJ da maquininha ou do link do mesmo acerto (conta fixa da representante nesse CNPJ ou a conta mais negativa, já contando o Pix direcionado e ainda não recebido). Nunca outro CNPJ. CNPJs diferentes, saldo que não é de hoje ou conta bloqueada: fila",
+  "Pix exclusivo: acerto só com Pix vai para a conta escolhida por representante, até desligar ou até o fim da vigência. Conta de prestador, fornecedor ou representante nunca é automática",
+  "Conta fixa da Getnet (linha Sorelly, nasce desligada): Pix complementar de acerto com cartão na Getnet da Sorelly vai para o Itaú Marco PJ ou para a conta escolhida. Não vale para o Pix exclusivo",
+  "Limite geral: Pix acima de R$ 1.500,00, ou Pix do mesmo acerto que somam mais que isso, nunca é automático, nem com conta fixa (R$ 1.500,00 passa; R$ 1.500,01 fica na fila)",
+  "Tela: colunas Representante, Origem, CNPJ, Conta fixa (só CNPJ, empresa e banco), Pix associado à maquininha ou link, Pix exclusivo, Vigência e Estado (Ligado ou Desligado por representante). A coluna Automação saiu. Cada pedido guarda a regra que decidiu (autoRegra e autoDirecionamento)"],
+  area:"Financeiro › Pagamentos › Regras automáticas", tipo:"novo"},
+ {v:"0.21.438", data:"2026-12-06", titulo:"Pagamentos 2.0: Pix abaixo de R$ 200,00 no Itaú Marco PJ, um acerto com uma identidade, revisão do Lucas em vermelho e venda recuperada", itens:[
+  "Regra permanente da direção: o limite do Pix pequeno subiu de R$ 50,00 para R$ 200,00. Em acerto com prestador, fornecedor, representante ou Getnet de terceiros, o Pix abaixo de R$ 200,00 vai para o Itaú Marco PJ (R$ 199,99 muda; R$ 200,00 segue as regras normais). A isenção de brinde vale antes. Pagamento já feito ou com instrução já enviada não muda. Pix nunca vai para maquininha. Sem o Itaú Marco PJ, fica pendente. A regra aparece em Regras automáticas",
+  "Direcionar › Resumo: o valor Confirmado e o Aguarda confirmação somam linha por linha (o acerto com R$ 6,00 pendente não mostra mais o total inteiro aguardando). O botão Confirmar brinde não se repete nas linhas já confirmadas",
+  "Direcionar › Tabela de pagamentos: as 9 colunas cabem em tela de 1134 px sem rolagem; os botões quebram linha dentro da própria coluna e não invadem Status nem Comprovante. Comprovante em PDF abre também quando vem como imagem que falhou",
+  "Acerto sem valor de venda: o item automático nascia com venda zero. Agora a venda vem do acerto do admin das representantes, do atendimento interno ou do pedido do mesmo kit. Sem fonte, fica vazio (nunca inventa)",
+  "Um acerto, uma identidade: o servidor recusa lançamento novo de acerto de demonstração ou apagado e de kit que já tem lançamento. O navegador não cria mais lançamento de acerto de demonstração, de teste ou apagado",
+  "Nomes: revendedora e responsável saem no padrão (primeira letra maiúscula) já na origem, no Resumo, na fila e no lançamento criado pelo admin das representantes",
+  "Negociações › Revisão do Lucas: o que a auditoria mexeu aparece em vermelho com o motivo (duplicidade, novo abatimento, correção de valor, correção de conta, pagamento recuperado, vinculado a lançamento manual). O botão Revisado marca a revisão sem criar abatimento. Duplicidade comprovada fica na lista, riscada e fora do total",
+  "Maquininha Banho: colunas Comprovante, Extrato (Extrato localizado, Sem extrato, Aguardando conciliação, Divergência) e Revisão. Comprovante da revendedora não vale como extrato",
+  "Negociações › Resumo: a lista de pagamentos usa a tabela padrão (filtro e ordem em cada coluna)",
+  "Direcionar › Na fila: 13 pedidos pendentes estavam escondidos no status agendamento (de um lote de 30/11, que nenhuma tela lê). Voltaram para a fila na 3110; os já confirmados não mudam",
+  "Lote de Negociações (só na 3110 até a direção autorizar): 3 duplicidades fora do total, 2 correções de valor, 2 vínculos, 1 Pix novo de R$ 6,00 para a Point, 1 lançamento que era cartão passou para a maquininha e 2 passadas novas. Aplicação oficial pronta em scripts/aplicar-lote-pf.mjs, com cópia antes e sem repetir"
+ ]},
+ {v:"0.21.437", data:"2026-12-07", titulo:"Regras automáticas: conta fixa manual, conta temporária à parte e validade só quando há temporária", itens:[
+  "Financeiro › Pagamentos › Regras automáticas: toda representante pode ter conta fixa, com ou sem maquininha ou link (ex.: Jessica Tobias). A escolha manual fica marcada como Manual, não liga nenhuma regra que dependa de equipamento e não é sobrescrita ao recarregar. Gravada em dp.contasRep e dp.contasRepExtra (origem manual); nenhuma fonte nova de contas",
+  "Conta temporária é uma coluna à parte (extra.temp): substitui a fixa por um prazo e, ao vencer, a fixa volta sozinha. Nunca altera pagamento já direcionado. Escolher Fixo na validade mantém a temporária sem prazo e não troca a conta fixa",
+  "Vale até mostra só um traço quando não há temporária ativa; com temporária mostra texto curto (Amanhã · 8h, Segunda · 8h, Fixo) e a data completa dentro do menu. Opções: Próximo dia · 8h, Próximo dia útil · 8h, Fixo",
+  "Seletores no mesmo componente do Direcionar, em azul com borda fina, busca compacta e a lista sempre dentro da tela (sobe quando falta espaço embaixo). Seis colunas sem quebra: Representante, Origem, Conta fixa, Conta temporária, Vale até, Automação. Uma só lógica de validade (resolverContaRep) para o motor, o robô e as telas. Testes: validade 34, tela única 26, pagamentos automáticos 20, robô noturno 35, isenção automática 35"
+ ]},
+ {v:"0.21.436", data:"2026-12-06", titulo:"Direcionar: representante certa, nome sem data, conta com um nome só, fila destravada e correspondência pendente", itens:[
+  "Direcionar › Representante: acerto sem pedido (lançado pela representante) mostrava o nome da revendedora como representante. Agora usa quem lançou; sem dado, mostra A definir. Nunca mais usa o nome da revendedora",
+  "Direcionar › Revendedora: o nome não leva mais data nem valor grudados (a data do acerto repetido fica na dica) e nome em caixa alta aparece no padrão",
+  "Conta com um nome só: Marco PJ · Itaú, PIX - ITAÚ PJ - MARCO e Itaú Marco PJ · Itaú Marco PJ aparecem como Itaú Marco PJ; PIX - ITAÚ PF - MARCO ANTÔNIO aparece como Itaú Marco PF (lib/nome-conta.js)",
+  "Etapas: pedido na fila com todas as partes confirmadas vai para Confirmados; com comprovante e conta em todas as partes vai para Conferência. Antes ficava preso em Na fila",
+  "Pagamentos do acerto: a diferença de brinde paga à parte mostra conta, comprovante e confirmação; quando o extrato tem um Pix parecido, a coluna Comprovante mostra Correspondência pendente"
+ ]},
+ {v:"0.21.435", data:"2026-12-06", titulo:"Pix abaixo de R$ 50,00 não vai para prestador; conta com identidade única; Não encontrado no extrato", itens:[
+  "Regra permanente da direção (Direcionar): parte Pix abaixo de R$ 50,00 destinada a prestador de serviço vai para o Itaú Marco PJ, só em pagamento ainda na fila (nunca em Pix já pago). R$ 49,99 redireciona; R$ 50,00 segue as regras normais. A soma do acerto não muda, nada abate do prestador e o histórico do pedido registra a regra. Sem Itaú Marco PJ ativo, a parte fica pendente para decisão. Teste: sugerir e dpReduz",
+  "Identidade única das contas (lib/nome-conta.js › contaUnica e mesmaConta): ITAU MARCO PJ, MARCO PJ - ITAU, PIX - Itaú Marco PJ e Itaú Marco PJ · Itaú Marco PJ são a mesma conta; Itaú Marco PF, Itaú CNPJ 59 e Nubank Marcus PF continuam distintas. O sincronizador dos pagamentos das representantes não troca mais um rótulo pelo outro",
+  "Direcionar › Comprovante: quando a busca no extrato Itaú Marco PJ não acha o Pix, a coluna mostra Não encontrado no extrato (a busca foi feita; não significa que o pagamento não aconteceu e não desfaz confirmação manual)"
+ ]},
+ {v:"0.21.434", data:"2026-12-06", titulo:"Regras automáticas redesenhada: sem azul, uma linha por representante, regras e histórico embaixo", itens:[
+  "Financeiro › Pagamentos › Regras automáticas refeita no padrão de Vendas, Notas Fiscais e Consolidado, sem azul (neutro com dourado; verde só para certo ou ligado, vermelho para erro ou saída, âmbar para atenção). Ordem: tabela principal, Regras gerais de automação, Robô noturno, Regras do Pix e Histórico automático",
+  "Tabela principal com 9 colunas (Representante, Situação, Maquininha ou link, Conta da maquininha ou link, Conta fixa, Nova conta, Vale até, Automação, Último direcionamento): Sorelly uma vez no topo e exatamente uma linha por representante. Primeira coluna fixa, filtro e ordem no cabeçalho, nada quebra de linha. A linha aberta explica o equipamento, a conta, a origem da conta e por que a automação funciona ou não. Conta nova de CNPJ diferente do equipamento aparece como Conferir, sem alterar nada",
+  "Regras gerais, Robô noturno (uma faixa só, com Rodar agora) e Histórico automático em tabelas finas. A lista de contas abre por cima da tabela. Motor, regras de CNPJ, limites e histórico não mudaram. Teste: scripts/testar-tela-unica-regras.mjs"
+ ]},
+ {v:"0.21.433", data:"2026-12-06", titulo:"Regras automáticas vira tela única: Contas das representantes entra nela", itens:[
+  "Financeiro › Pagamentos › Regras automáticas passa a ser UMA tabela. Primeira linha = Sorelly (robô com Ligar e Desligar, maquininha única, link por CNPJ, limite fora do normal, botão Regras do Pix, janela e última rodada com Rodar agora). Abre e mostra robô, regras, fila para o Financeiro, histórico completo e contas que recebem Pix",
+  "As demais linhas são as representantes, com as mesmas colunas de antes (maquininha ou link, conta da maquininha ou link, conta fixa, nova conta, vale até) mais Situação (Automático, Conferir ou Fixa) e Automação",
+  "Contas das representantes saiu do menu; o endereço antigo abre Regras automáticas e quem tinha a tela passa a ter a nova. Pagamentos tem 3 telas. Exceções para o Financeiro e Maquininhas por representante deixaram de ser tabelas separadas: os pedidos continuam no Direcionar. A tabela das representantes é a mesma do Direcionar (gancho useContasRep). Nenhum cadastro novo de destino ou numerário"
+ ]},
+ {v:"0.21.432", data:"2026-12-06", titulo:"Endereços antigos de Destinos e Vínculo dos destinos voltam a abrir Numerários", itens:[
+  "Os três endereços antigos (financeiro/destinos-de-pagamento, destinos-de-pagamento e financeiro/vinculo-dos-destinos) caíam em /inicio ao abrir direto. O mapa de endereços trocava o caminho deles; agora ficam fora do mapa e abrem Numerários (Destinos já nas pendências). Conferido na 3110"
+ ]},
+ {v:"0.21.431", data:"2026-12-06", titulo:"Numerários: 12 colunas e edição dos vínculos na linha aberta; Destinos e Vínculo dos destinos saem do menu", itens:[
+  "Financeiro › Cadastro › Numerários tem 12 colunas. Beneficiários, contas, naturezas e conferência foram para a linha aberta, onde também se edita numerário e situação do destino (mesma operação destino_set) e se vê a chave Pix e o fornecedor das Negociações",
+  "Primeira linha da tabela = destinos sem numerário (empresa não é erro: o numerário é da conta bancária). Destinos inativos sem numerário ficam ali para reativar",
+  "Vínculo dos destinos e Destinos saíram do menu; os endereços antigos abrem Numerários (Destinos já nas pendências). Nada foi apagado de cp.destinos. Direcionar e Produção continuam criando destino"
+ ]},
+ {v:"0.21.430", data:"2026-12-06", titulo:"Vínculo dos destinos: caminho novo de edição em Financeiro › Cadastro", itens:[
+  "Financeiro › Cadastro › Vínculo dos destinos edita numerário e situação de destino que já existe, com o mesmo componente da tela Destinos. Mostra também a referência da chave Pix (ficha ligada ou pelo nome) e o fornecedor das Negociações",
+  "Direcionar e Produção continuam criando destinos na hora. Nenhum destino é apagado e nenhum id muda",
+  "A tela Destinos continua abrindo. O redirecionamento do endereço antigo está preparado e desligado, até a direção aprovar a retirada (docs/regras/RETIRADA-TELA-DESTINOS.md)",
+  "Lote dos vínculos aplicado na produção em 06/12/2026 por ordem do Marcus. Resumo e como desfazer em docs/regras/LOTE-VINCULOS-RESUMO.md"]},
+ {v:"0.21.429", data:"2026-12-05", titulo:"Numerários: vínculos com o Admin (só leitura), referência estável e Chaves Pix em Cadastro", itens:[
+  "Financeiro › Cadastro › Numerários ganhou as colunas Vínculo no Admin, Tipo de beneficiário, Beneficiários e Contas, e o filtro Vínculo (Ligado, Compartilhado, Sem vínculo em uso, Sem vínculo parado, Interno, Inválido). A tela só LÊ: não grava nada",
+  "Os vínculos são LIDOS de onde já moram (destinos, contas da empresa e contas do Admin Familiar). Nada é copiado. Numerário sem vínculo não é erro: só pede ação quando teve pagamento em 90 dias",
+  "Os 10 vínculos aprovados NÃO são gravados pela tela (não existe botão): ficam num lote isolado fora do banco e fora do Git, para aplicar só com ordem do Marcus. Mayara e Marciane ficam pendentes. Nagela fica retida enquanto a chave de teste não for regularizada",
+  "Destinos ganharam dois campos opcionais de referência estável: chaveRef (ficha da chave Pix) e fornId (fornecedor das Negociações). Sem a referência, tudo funciona pelo nome como antes",
+  "Chaves Pix saiu de Pagamentos e veio para Cadastro, ao lado de Bancos da DevMaster, Formas de pagamento e Numerários. O endereço da tela não mudou",
+  "Lote aplicado na produção em 06/12/2026 (ordem do Marcus): 6 destinos com numerário, 3 contas da empresa, PXH na Conta Marcus — Caixa, Madeira Cor criada com PMC e 22 referências estáveis. Cópia antes guardada fora do Git. Nagela, Mayara e Marciane ficaram de fora",
+  "Aviso de destinos repetidos pelo nome. Nenhum registro é apagado e nenhum id muda"]},
+ {v:"0.21.428", data:"2026-12-05", titulo:"Robô noturno do Direcionar e tela Regras automáticas", itens:[
+  "Financeiro › Pagamentos › Regras automáticas (antes Pagamentos Automáticos): bloco Robô noturno com Ligar e Desligar, hora em que começa e termina, Rodar agora e a última rodada",
+  "O robô lê só os pedidos de representante ainda na fila e aplica as MESMAS regras do botão Aplicar regras: maquininha única e Pix com link no CNPJ 59. Nunca mexe em pedido direcionado, pago, cancelado, de simulação, mexido há menos de 10 minutos ou acima de R$ 3.000",
+  "Saldo das contas que não é do dia: o Pix que precisa de saldo fica na fila. Cada rodada grava quantos foram direcionados, quantos ficaram na fila e o motivo",
+  "Histórico dos direcionamentos automáticos ganhou as colunas Rodou (Robô noturno ou Na hora), CNPJ, Conta e Saldo considerado",
+  "Link no CNPJ 59 ganhou linha própria com Ligar e Desligar na lista de regras",
+  "O robô vem DESLIGADO de fábrica: só trabalha depois que o Financeiro apertar Ligar. Rota /api/automatico/direcionar (agendador de hora em hora, só age dentro da janela)"]},
+ {v:"0.21.427", data:"2026-12-05", titulo:"Direcionar: Conciliar pendências com a DevMaster", itens:[
+  "Financeiro › Pagamentos › Direcionar: botão Conciliar pendências cruza todos os pagamentos pendentes com as baixas da DevMaster",
+  "Confirma sozinho só conta da empresa com vínculo seguro: mesmo cliente, mesma conta, mesmo valor em centavos e um único candidato",
+  "A confirmação guarda a origem (Confirmado por conciliação DevMaster), o título, o código da baixa e a data; repetir não duplica",
+  "Fornecedor, prestador, sócio, família e Pontual seguem pendentes até o comprovante e a conferência do Financeiro; Acerto com loja segue como dívida",
+  "Rejeitar agora exige o motivo escrito; o motivo fica no histórico do lançamento",
+  "Nos quatro blocos cada acerto aparece em uma linha só, agrupado pelo identificador real (kit da representante ou código do atendimento interno), nunca pelo nome; o topo abre todos os pagamentos do acerto. Mesma revendedora com acertos diferentes leva a data na linha"]},
+ {v:"0.21.426", data:"2026-12-05", titulo:"Direcionar: acerto aberto por inteiro em qualquer etapa", itens:[
+  "Financeiro › Pagamentos › Direcionar: clicar em qualquer acerto dos quatro blocos abre todos os pagamentos dele em cima, sem modo só leitura",
+  "Tabela do topo com sete colunas: Pagamento, Modo, Conta, Valor, Comprovante, Status e Ações; o Status mostra a situação real (A direcionar, Direcionado, Conferência ou Confirmado)",
+  "Ações por pagamento: Direcionar, Editar, Juntar, Pago, Isentar, Confirmar (com ou sem comprovante), Rejeitar e Reabrir confirmação; pagamento confirmado fica protegido",
+  "Blocos sem a coluna Pendente da etapa; o período Hoje vale só para Confirmados e toda pendência fica visível, de qualquer data",
+  "A tabela Solicitações de pagamento saiu: ver comprovante, confirmar, desfazer, reabrir e juntar ou separar passaram para o topo; pagamentos automáticos entram nos blocos como acerto já direcionado"
+ ]},
+ {v:"0.21.425", data:"2026-12-05", titulo:"Pagamentos Automáticos, atendimento em andamento no Consolidado e brinde por um motor só", itens:[
+  "Financeiro › Pagamentos › Pagamentos Automáticos: página nova com as regras, as maquininhas por representante, as contas, o histórico e as exceções",
+  "Cartão de representante com uma maquininha ativa vai sozinho para o CNPJ dela; o recebimento continua pelo comprovante",
+  "A regra liga e desliga na página e fica gravada; representante sem maquininha, com maquininha inativa ou com mais de uma fica na fila do Financeiro",
+  "Consolidado dos representantes: bloco Atendimentos em andamento mostra o que a representante já lançou antes de finalizar, fora dos totais",
+  "Atendimento interno: o cartão Brinde que libera usa o mesmo cálculo do acerto (antes refazia a conta sem a pendência)",
+  "Admin das representantes: o texto do pagamento não diz mais que o acordo de parcelas libera o brinde"]},
+ {v:"0.21.427", data:"2026-12-05", titulo:"Direcionar: uma linha por acerto, pagamentos individuais, confirmação com responsável e conciliação DevMaster", itens:[
+  "Financeiro › Pagamentos › Direcionar: nos quatro blocos cada acerto aparece em uma linha só, agrupado pelo identificador real (kit da representante ou código do atendimento interno), nunca pelo nome; mesma revendedora com acertos diferentes leva a data na linha",
+  "O topo do acerto abre uma linha por pagamento (forma, conta, valor, comprovante, status e ações próprias); Pix dividido aparece em linhas separadas e só Juntar Pix une pagamentos",
+  "Confirmar, Desfazer, Rejeitar (com motivo escrito) e anexar comprovante valem por pagamento; cada confirmação guarda o usuário e a data e hora (confPor, confEm) e preserva o comprovante",
+  "O acerto avança sozinho para Conferência quando todo pagamento pendente já tem comprovante; vai para Confirmados só quando todos estão confirmados pelo Financeiro",
+  "Regra fixa: Confirmados é a aprovação do Financeiro no Admin e NÃO depende de venda, título ou baixa na DevMaster; a conciliação com a DevMaster é outro processo, posterior, e nunca desfaz uma confirmação manual",
+  "Botão Conciliar pendências: cruza os pagamentos pendentes com as baixas da DevMaster (só leitura) e confirma sozinho só conta da empresa com vínculo seguro (mesmo cliente, conta compatível, centavos exatos, um único candidato); fornecedor, prestador, sócio, família e Pontual seguem com comprovante e conferência do Financeiro"]},
+ {v:"0.21.426", data:"2026-12-05", titulo:"App da representante: comprovante anexa sem esperar a conta", itens:[
+  {tipo:"corrigido", area:"Representantes e Kits › Consolidado (app da representante › Acerto)", txt:"O comprovante agora pode ser anexado já ao lançar o pagamento (Pix, crédito, débito, link e dinheiro), sem esperar a conta do financeiro: às vezes ela recebe a conta pessoalmente. E o cartão do pagamento que ainda não tem conta mostra o botão Anexar comprovante em vez de ficar vazio. Continua obrigatório anexar antes de finalizar o acerto."}]},
+ {v:"0.21.425", data:"2026-12-05", titulo:"App da representante: reabrir acerto gravado sem pagamento", itens:[
+  {tipo:"novo", area:"Representantes e Kits › Consolidado (app da representante › Acerto)", txt:"Botão Reabrir acerto, com confirmação, na tela do acerto gravado e no Resumo do acerto. O servidor cancela o registro (ele sai do Consolidado e da comissão), o kit volta a não atendido e a tela abre o acerto com tudo que já estava preenchido (peças bipadas, brindes, venda, multas), sem o Não quis negociar. Caso Bianca Canute (Edlaine, 05/12): acerto gravado com Não quis negociar e sem nenhum pagamento, sem como corrigir."},
+  {tipo:"novo", area:"Representantes e Kits › Consolidado (app da representante › Acerto)", txt:"Só reabre enquanto o agendamento e o financeiro não conferiram, sem pagamento lançado, sem dívida anterior abatida, sem crédito de garantia usado e com o kit novo ou a reposição ainda não entregues. Fora disso o app diz o motivo e manda falar com a empresa, para nunca duplicar dinheiro. Regra: src/server/rep-reabrir.js; teste: scripts/testar-reabrir-acerto.mjs."}]},
+ {v:"0.21.424", data:"2026-12-05", titulo:"Direcionar: Juntar escolhe o pagamento e os botões ficam alinhados na tabela", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"Juntar agora abre a lista dos outros Pix do mesmo acerto (valor, tipo e conta) e só junta o que a pessoa escolher, depois de confirmar. Antes o botão juntava sozinho o Pix da linha ao Pix aberto. A composição original (Acerto e Diferença do brinde), o mesmo comprovante e o total do acerto continuam guardados."},
+  {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"Tabela Pagamentos do acerto: todas as linhas com a mesma altura e os botões Juntar, Confirmar ou Direcionar e Pago na mesma posição, em todas as linhas de Pix. Pago também aparece nas linhas dos outros Pix do acerto. Tudo na tabela: nada novo no Resumo financeiro."},
+  {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Entra junto o trabalho já testado desta frente: isenção automática até R$ 10,00, forma de pagamento travada (só a original ou isentar), juntar dois Pix do acerto também na tela da representante, e Pago direto na linha da tabela no lugar do bloco que ficava no Resumo."}]},
+ {v:"0.21.423", data:"2026-12-05", titulo:"Direcionar: Pagamento já realizado e Isentar", itens:[
+  {tipo:"novo", area:"Financeiro › Pagamentos › Direcionar", txt:"Botão Pagamento já realizado no pedido aberto: registra o valor recebido, a data real, a conta que recebeu e o comprovante. Pode ser parcial ou dividido em mais de uma conta. Com o saldo em zero o pedido sai da fila e guarda todo o histórico. Não pede pagamento de novo: o valor não passa do saldo e um recebimento igual não entra duas vezes."},
+  {tipo:"novo", area:"Financeiro › Pagamentos › Direcionar", txt:"Um Pix só paga todos os pedidos do mesmo acerto na fila (caso Kethlin: R$ 986,70 + R$ 22,00 = R$ 1.008,70). O valor enche o primeiro pedido e o resto vai para o próximo, sem duplicar dinheiro."},
+  {tipo:"novo", area:"Financeiro › Pagamentos › Direcionar", txt:"Botão Isentar: isenta o valor total ou só uma parte de um pagamento (diferença de brinde, R$ 2, R$ 5, R$ 10...), sempre com motivo. Guarda quem isentou, valor, data e motivo. Dá para desfazer a isenção e estornar um recebimento. Isenção nunca conta como dinheiro recebido. O pedido mostra Devido, Recebido, Isentado e Saldo."},
+  {tipo:"melhoria", area:"Atendimento interno e Admin das representantes", txt:"A conta, o comprovante e o valor isento voltam para a linha do acerto (atendimento interno e representante). Isenção parcial deixa a linha valendo só o que será recebido e guarda o valor original; desfazer a isenção devolve o valor."},
+  {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"O botão Registrar recebimento ficava desligado e mudo quando faltava a conta que recebeu, e parecia que nada atualizava. Agora ele sempre responde e mostra em vermelho o que falta, sem registrar nada."}]},
  {v:"0.21.422", data:"2026-12-05", titulo:"Direcionar: seletor abre em Contas, com o CNPJ 34 aberto", itens:[
   {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"A pedido do Marcus: o seletor de conta do Pix abre direto na aba Contas, com o CNPJ 34 - Sorelly já aberto, e a conta Sicredi do CNPJ 34 (a oficial, nunca o Rotativo) fica à vista para escolher. Sem conta nova e sem mudar regra financeira."}]},
  {v:"0.21.421", data:"2026-12-05", titulo:"Direcionar: seletor só com Pagamentos e Contas e CNPJ 34 Sicredi pré-selecionado", itens:[

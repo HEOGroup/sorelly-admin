@@ -16,4 +16,12 @@ function minutos(hhmm){ var p=hhmm.split(":"); return (+p[0])*60+(+p[1]); }
 function isoDia(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
 function B(nome){ return {breve:true, nome:nome}; }
 
-export { B, BK, BKC, N1, hora, hoje, dur, durCurta, minutos, isoDia };
+// DESCRIÇÃO DE PEÇA em letra normal (06/12/2026, Marcus): "ANEL FOLHEADO PRATA TRÊS FLORES" vira "Anel folheado prata três flores". Só apresentação: o dado guardado não muda.
+// Só mexe em texto TODO em caixa alta; quem já veio misto fica como está. Palavra com número (10MM, 925, G2) e sigla curta de medida/liga mantêm a caixa alta.
+var SIGLAS_PECA = { pvd: "PVD", cz: "CZ", led: "LED" };
+function descBonita(t){
+  var s = t==null ? "" : String(t); if(!s || s!==s.toUpperCase() || !/[A-ZÀ-Ý]/.test(s)) return s;
+  var pal = s.split(/(\s+)/);
+  return pal.map(function(w){ var l = w.toLowerCase(); if(/\d/.test(w)) return w; return SIGLAS_PECA[l] || l; }).join("").replace(/^\s*[a-zà-ÿ]/, function(m){ return m.toUpperCase(); });
+}
+export { B, BK, BKC, N1, hora, hoje, dur, durCurta, minutos, isoDia, descBonita };

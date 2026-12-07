@@ -60,9 +60,10 @@ var STATUS_KIT = {kit_novo:"Kit novo", kit_novo_exp:"Kit novo + expositor", acer
 function statusDe(r){
   if(r.tipo==="kit_novo_entrega") return STATUS_KIT[r.tipoKit==="kit_novo_exp" ? "kit_novo_exp" : "kit_novo"];
   if(r.tipo==="reposicao" || r.tipo==="reposicao_especial") return STATUS_KIT.reposicao;
+  if(r.tipo==="acerto" && r.semNovoKit && !r.entregaKit && !r.kitNovoOk) return "Acerto sem novo kit";   // 07/12/2026: a montagem e o agendamento veem que o kit montado não foi entregue
   return STATUS_KIT[r.tipoKit] || STATUS_KIT.acerto_kit;
 }
-var STATUS_LISTA = ["Kit novo","Kit novo + expositor","Acerto + kit","Acerto + saiu","Reposição"];
+var STATUS_LISTA = ["Kit novo","Kit novo + expositor","Acerto + kit","Acerto sem novo kit","Acerto + saiu","Reposição"];
 
 // Todas as representantes conhecidas: as da configuração + as que já aparecem em listagens e atendimentos (com % padrão e grupo A até alguém editar)
 function repsEfetivas(s){
@@ -75,7 +76,15 @@ function repsEfetivas(s){
   return nomes.sort().map(function(n){ var x = c.reps.find(function(y){ return y.nome===n; });
     return {nome:n, pct:x && x.pct!=null ? x.pct : c.pctPadrao, grupo:x && x.grupo ? x.grupo : "A", salva:!!x}; });
 }
-function pctDaRep(c, nome){ var x = (c.reps||[]).find(function(y){ return y.nome===nome; }); return x && x.pct!=null ? x.pct : c.pctPadrao; }
+// 07/12/2026 (auditoria): o nome igual vale primeiro; depois a mesma grafia sem maiúscula e sem acento ("VANESSA" = "Vanessa"). Nunca só o primeiro nome.
+function pctDaRep(c, nome){ var reps = c.reps||[], x = reps.find(function(y){ return y.nome===nome; }) || reps.find(function(y){ return nmNf(y.nome)===nmNf(nome) && nmNf(nome)!==""; }); return x && x.pct!=null ? x.pct : c.pctPadrao; }
+// % da representante para gravar no acerto ao finalizar (cadastros do mesmo grupo = uma pessoa). Mudança futura no Configurador não mexe no acerto que já tem o %.
+// Identificação oficial: o CÓDIGO da representante no Agendamento (config.representantes[].codigo, ex.: "88", "EE") dá o nome cadastrado; sem código, vale o nome.
+function nomeRepDoCodigo(s, cod){ var reps = (s && s.agend && s.agend.config && s.agend.config.representantes) || [], k = String(cod||"").trim().toUpperCase();
+  var x = k ? reps.find(function(r){ return r && String(r.codigo||"").trim().toUpperCase()===k; }) : null; return x ? x.nome : null; }
+function pctRepNoAcerto(s, rep, cod){ var c = comisEfetiva(s); return pctDaRep(c, unico(c, nomeRepDoCodigo(s, cod) || rep)); }
+// % que vale para um acerto: o gravado nele; acerto antigo sem o campo usa o Configurador de hoje (a auditoria de 07/12/2026 não preencheu os antigos).
+function pctDoAcerto(c, r){ return r && typeof r.comissaoRepPct==="number" ? r.comissaoRepPct : pctDaRep(c, unico(c, r && r.rep)); }
 function grupoDaRep(c, nome){ var x = (c.reps||[]).find(function(y){ return y.nome===nome; }); return x && x.grupo ? x.grupo : "A"; }
 
 // ── Datas de pagamento ──
@@ -133,10 +142,21 @@ function valorLinha(r, i){
   return p.valor||0; }
 function ehLoja(r, p){ return !ehInterno(r) && p.forma==="acerto_loja"; }
 // abatidoDivida: parte do que foi pago neste acerto que quitou dívida de acertos anteriores da mesma revendedora (o pagamento quita primeiro a dívida mais antiga)
-function pagoDe(r){ return Math.max(0, r2((r.pagamentos||[]).reduce(function(t,p,i){ return ehLoja(r, p) ? t : t+valorLinha(r, i); }, 0) - (r.abatidoDivida||0))); }
+// DECISÕES DA DIRETORIA DE 05/12/2026:
+// creditoUsadoDe: crédito de pagamento a mais (de acerto anterior) usado neste acerto. Já é dinheiro dela: conta como pago aqui, mas não é pagamento novo (não está em r.pagamentos).
+// isencaoBrindeDe: diferença de brinde isentada (até R$ 10,00, pelo Financeiro). Vira brinde concedido: não é pagamento, venda nem recebimento, e não pode gerar dívida. Nunca passa da diferença do acerto.
+function creditoUsadoDe(r){ var c = r && r.creditoPagamento; return c && c.usado>0 ? r2(c.usado) : 0; }
+function isencaoBrindeDe(r){ var i = r && r.isencaoBrinde; return i && i.valor>0 && !i.cancelada ? r2(Math.min(i.valor, r.excedenteBrinde||0)) : 0; }
+// Brinde do acerto para o Consolidado e para a auditoria: direito pela tabela, isenção (separada) e direito efetivo = direito + isenção. Diferença a pagar = diferença do acerto − isenção.
+function brindeConcedidoDe(r){
+  var m = (r && r.memoria) || {}, dirN = m.brindeNormal!=null ? m.brindeNormal : (r.brindeNormal||0), dirB = m.brindeSelect!=null ? m.brindeSelect : (r.brindeSelect||0), direito = r2(dirN+dirB);
+  var usado = r2((r.brindesLancados||[]).reduce(function(t, b){ return t+(Number(b.valor)||0); }, 0)), ise = isencaoBrindeDe(r);
+  return {direito:direito, utilizado:usado, isencao:ise, direitoEfetivo:r2(direito+ise), diferenca:r2(r.excedenteBrinde||0), diferencaAPagar:r2(Math.max(0, (r.excedenteBrinde||0)-ise))};
+}
+function pagoDe(r){ return Math.max(0, r2((r.pagamentos||[]).reduce(function(t,p,i){ return ehLoja(r, p) ? t : t+valorLinha(r, i); }, 0) - (r.abatidoDivida||0) + creditoUsadoDe(r))); }
 // 28/11/2026 (Marcus): TUDO que foi cobrado no acerto e não foi pago é dívida: joias, taxa, multas, brinde a mais, tags e materiais (apoio, uso geral, maleta, expositor).
 // As cobranças à parte (tags + materiais) ficam em r.cobrancasAParte, gravadas pela conta única. Acerto antigo não tem esse campo e fica como sempre foi: registro finalizado não é recalculado.
-function devidoDe(r){ return r2((r.valorDevido!=null ? r.valorDevido : r.valorAcerto||0) + (r.excedenteBrinde||0) + (r.multas||0) + (r.contaUnica ? (r.cobrancasAParte||0) : 0)); }   // multas: regras de 27/10/2026 (10% do valor pendente), somam no que ela deve
+function devidoDe(r){ return r2((r.valorDevido!=null ? r.valorDevido : r.valorAcerto||0) + (r.excedenteBrinde||0) - isencaoBrindeDe(r) + (r.multas||0) + (r.contaUnica ? (r.cobrancasAParte||0) : 0)); }   // multas: regras de 27/10/2026 (10% do valor pendente), somam no que ela deve
 // Prazo de 15 dias para quitar o pendente (regras de 27/10/2026): dias desde o acerto, dias de atraso e % de multa de atraso (1% ao dia, teto 10%). Acerto de regras antigas: null.
 function prazoPendente(r, hoje){
   var N = r.regrasNovas; if(!N || !r.data) return null;
@@ -159,21 +179,54 @@ function totalDividaAnterior(lista, rev, exceto){ return r2(dividasAnteriores(li
 
 function analisar(c, r){
   var nfp = c._nfPrim && c._nfPrim[r.id];   // 1º acerto do novo fluxo: a Rep. Acerto leva só a parte dela (6%); a Rep. Kit Novo leva 2% num item à parte
-  var rec = r.recebimento || {}, pct = ehInterno(r) ? 0 : (nfp ? c.nf.pctAcerto1 : pctDaRep(c, unico(c, r.rep)))/100, ehAcerto = r.tipo==="acerto";
+  var rec = r.recebimento || {}, pct = ehInterno(r) ? 0 : (nfp ? c.nf.pctAcerto1 : pctDoAcerto(c, r))/100, ehAcerto = r.tipo==="acerto";
   var semCond = !!rec.semCond, promPrec = ehAcerto && !!c.exigirProm && !semCond && r.tipoKit!=="saiu", prom = rec.prom || {};
   var promOk = !promPrec || !!prom.ok, conferido = !!rec.ok;
   var restante = r.valorAcerto||0, linhas = [];
+  // DÍVIDA ANTERIOR (07/12/2026, auditoria B): a parte do pagamento que quitou dívida de acerto antigo (abatidoDivida) vira comissão SÓ no acerto antigo
+  // (linha extra criada por aplicarAbatimento). Aqui ela sai da base: com destino informado (p.divida) vale o destino; sem destino, quita primeiro, como abaterDividas.
+  var divResta = r2(r.abatidoDivida||0), divExpl = (r.pagamentos||[]).some(function(p){ return p.divida!=null; });
   (r.pagamentos||[]).forEach(function(p, idx){
     var fin = r.fin && r.fin[idx] ? r.fin[idx] : null, loja = ehLoja(r, p), vl = valorLinha(r, idx);
-    var base = loja ? 0 : Math.max(0, Math.min(vl, restante)); restante = r2(restante - base);
+    var paraDivida = loja || p.solicitacao || divResta<=0 ? 0 : r2(Math.min(divResta, vl, divExpl ? Math.max(0, Number(p.divida)||0) : vl)); divResta = r2(divResta - paraDivida);
+    var base = loja ? 0 : Math.max(0, Math.min(r2(vl - paraDivida), restante)); restante = r2(restante - base);
     var libera = null;
     if(fin && conferido && promOk) libera = Math.max(tsIso(fin.ts), tsIso(rec.em), promPrec ? tsIso(prom.em) : 0, p.ts||0);
-    linhas.push({idx:idx, p:p, valor:vl, valorOrig:p.valor||0, loja:loja, div:(r.divs && r.divs[idx]) || null, base:base, comissao:r2(base*pct), extra:!!p.extra, fin:fin, conta:(fin && fin.conta) || p.descricao || "", libera:libera});
+    linhas.push({idx:idx, p:p, valor:vl, valorOrig:p.valor||0, loja:loja, div:(r.divs && r.divs[idx]) || null, base:base, comissao:r2(base*pct), extra:!!p.extra, fin:fin, conta:(fin && fin.conta) || p.descricao || "", libera:libera, paraDivida:paraDivida});
   });
+  // CRÉDITO DE PAGAMENTO A MAIS (07/12/2026, auditoria C): o crédito usado já é dinheiro confirmado de acerto antigo (lá ele ficou FORA da base, acima do valor do acerto).
+  // Aqui ele vale como pagamento deste acerto: entra na base uma vez só (o uso fica gravado em creditoPagamento.itens e validarUsoCredito impede usar o mesmo saldo duas vezes).
+  var cred = creditoUsadoDe(r);
+  if(cred>0 && ehAcerto){ var baseC = Math.max(0, Math.min(cred, restante)); restante = r2(restante - baseC);
+    var finC = {conta:"Crédito de pagamento a mais", ts:rec.em || null, auto:true};
+    linhas.push({idx:"cred", p:{forma:"credito_acerto", valor:cred}, valor:cred, valorOrig:cred, loja:false, div:null, base:baseC, comissao:r2(baseC*pct), extra:false, fin:finC, conta:finC.conta,
+      libera:conferido && promOk ? Math.max(tsIso(rec.em), promPrec ? tsIso(prom.em) : 0) : null, credito:true}); }
   var total = r2((r.valorAcerto||0)*pct);
   var liberada = r2(linhas.filter(function(l){ return l.libera!=null; }).reduce(function(t,l){ return t+l.comissao; }, 0));
   return {pct:pct*100, total:total, liberada:liberada, retida:r2(total-liberada), linhas:linhas, conferido:conferido, promPrec:promPrec, promOk:promOk,
     pago:pagoDe(r), falta:faltaDe(r), finPend:linhas.filter(function(l){ return !l.fin; }).length};
+}
+
+// REGISTRO SEM VENDA VINCULADA (06/12/2026 · Pagamentos 2.0, lacuna L7). A comissão é sobre venda: registro sem venda ligada a ele não gera comissão.
+//   "apagado"   = registro apagado (_apagado);
+//   "cancelado" = acerto cancelado ou reaberto: a venda passa a ser do acerto refeito, e contar os dois dobraria a comissão;
+//   "sem_venda" = acerto vivo sem venda nenhuma (sem venda bruta e sem valor de acerto).
+// Devolve "" quando o registro tem venda: a conta dele não muda. Kit novo e reposição têm comissão fixa da entrega (não é venda): só saem apagados ou cancelados.
+// Acerto sem kit NÃO sai da comissão: existem acertos reais de representante com venda e sem kitId (conferido no banco em 06/12/2026).
+// Esses aparecem em registrosSemVenda como "sem_kit", com ignorado:false, só para a tela poder pedir a conferência do vínculo.
+function semVendaVinculada(r){
+  if(!r || r._apagado) return "apagado";
+  if(r.cancelado) return "cancelado";
+  if(r.tipo==="acerto" && !(Number(r.vendaBruta)>0) && !(Number(r.valorAcerto)>0)) return "sem_venda";
+  return "";
+}
+// Lista à parte, para a tela mostrar: [{r, id, tipo, rev, rep, data, motivo, ignorado}]. Função pura; nenhuma tela usa ainda. Acerto de demonstração não entra em "sem_kit".
+function registrosSemVenda(s){
+  var out = [];
+  ((s && s.acertosConsignado) || []).forEach(function(r){ if(!r || ehInterno(r)) return;
+    var m = semVendaVinculada(r), semKit = !m && r.tipo==="acerto" && !r.kitId && !r.demo;
+    if(m || semKit) out.push({r:r, id:r.id, tipo:r.tipo, rev:r.rev||"", rep:r.rep||"", data:r.data||"", motivo:m || "sem_kit", ignorado:!!m}); });
+  return out;
 }
 
 // ── Itens de comissão: cada valor que a representante tem a receber (linha de pagamento, kit novo ou reposição) ──
@@ -188,9 +241,11 @@ function itensComissao(c, s, agora){
     if(it.dest){ var g = grupoDaRep(c, it.dest); it.grupo = g; it.dataRem = remessaPorData(c, g, it.data); }   // cada atendimento cai no pagamento cuja janela o contém
     itens.push(it); };
   (s.acertosConsignado||[]).filter(function(r){ return !ehInterno(r); }).forEach(function(r){
+    var semV = semVendaVinculada(r); if(semV==="apagado" || semV==="cancelado") return;   // 06/12/2026: registro apagado ou acerto reaberto não gera comissão nem pagamento (lista à parte: registrosSemVenda)
     var rec = r.recebimento || {}, conferido = !!rec.ok, st = statusDe(r);
     if(r.tipo==="acerto"){
       var a = analisar(c, r);
+      if(semV==="sem_venda") a.linhas.forEach(function(l){ l.base = 0; l.comissao = 0; });   // acerto sem venda: comissão zero; o pagamento continua na lista (Pix direto para a representante segue contando como pago)
       a.linhas.forEach(function(l){ if(!(l.base>0 || l.valor>0)) return;
         var pixRep = l.p.forma==="pix_representante", nfp = c._nfPrim && c._nfPrim[r.id];
         if(nfp && !pixRep && l.base>0) poe({id:r.id+"#"+l.idx+"n", chave:l.idx, tipo:"pag", r:r, rev:r.rev, data:r.data, ts:tsDe(r), status:"1º acerto · Rep. Kit Novo", forma:l.p.forma, conta:l.conta, valorPago:0, valorOrig:l.valorOrig, loja:l.loja, div:l.div,
@@ -273,5 +328,5 @@ function quemNome(v){ return typeof v==="number" ? nomeDe(v) : (v || "—"); }
 function dataHora(x){ var t = typeof x==="number" ? x : tsIso(x); return t ? new Date(t).toLocaleString("pt-BR",{day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"}) : "—"; }
 function fmtDataBR(iso){ return iso ? iso.split("-").reverse().join("/") : ""; }
 
-export { unico, nfDe, nfPrimeiros, taxaDe, relatorioTaxas, remessaPorData, janelaDe, valorLinha, ehLoja, chaveKmDia, resumoKmDia, quemNome, dataHora, fmtDataBR, COMIS0, STATUS_LISTA, statusDe, comisEfetiva, repsEfetivas, pctDaRep, grupoDaRep, corteDe, remessaDe, datasDoGrupo, datasDoMes, proximasDatas,
-  pagoDe, devidoDe, faltaDe, prazoPendente, dividasAnteriores, totalDividaAnterior, analisar, itensComissao, chaveFech, resumoSituacao, ehInterno, tsDe, r2 };
+export { unico, nfDe, nfPrimeiros, taxaDe, relatorioTaxas, remessaPorData, janelaDe, valorLinha, ehLoja, chaveKmDia, resumoKmDia, quemNome, dataHora, fmtDataBR, COMIS0, STATUS_LISTA, statusDe, comisEfetiva, repsEfetivas, pctDaRep, pctRepNoAcerto, pctDoAcerto, nomeRepDoCodigo, grupoDaRep, corteDe, remessaDe, datasDoGrupo, datasDoMes, proximasDatas,
+  pagoDe, devidoDe, faltaDe, creditoUsadoDe, isencaoBrindeDe, brindeConcedidoDe, prazoPendente, dividasAnteriores, totalDividaAnterior, analisar, itensComissao, semVendaVinculada, registrosSemVenda, chaveFech, resumoSituacao, ehInterno, tsDe, r2 };

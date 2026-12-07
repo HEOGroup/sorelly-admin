@@ -8,17 +8,18 @@
 // (máximo trava o "+"; o mínimo só vale ao concluir: abaixo dele abre a exceção com mínimo, colocadas e diferença); fotos reais em duas colunas dentro da categoria; prioridades só em frases úteis de venda comprovada.
 // Peça só de DESENHO: faixas, distribuição de anéis e prioridades vêm de domain/composicao-kit.js (ordemSeparacao); quem grava é pages/fila-montagem/Montar.js. Sem R$ por categoria, sem relatório de vendas, sem disponibilidade de estoque.
 // Propriedades: voltar, cheia, nome, linha, valorKit (número | null), ordem | null, semOrdem (texto), lendoPreco, recarregar, avisos,
-//   feitos {"t:tipo": número (quantidade separada) | true (registro antigo)} = o que está GRAVADO no kit, exc {tipo:{falta, okPor}} (falta = quantas faltaram para o MÍNIMO), separa(chave, quantidade | null, {min, max}),
-//   podeFalta, registrarFalta(tipo, n), podeAutorizar, autorizar(tipo), prefsDe(tipo) → [{k, titulo, x, ehAneis, aneis, pedidos}], outras (mesmo formato), obs,
+//   feitos {"t:tipo": número (quantidade separada) | true (registro antigo)} = o que está GRAVADO no kit, exc {tipo:{falta, qtd}} (falta = quantas faltaram para o MÍNIMO, qtd = quantas foram colocadas; categoria concluída com falta, sem autorização: 07/12/2026), separa(chave, quantidade | null, {min, max}),
+//   podeFalta, registrarFalta(tipo, n, qtd), devolver (função | null: devolve o kit para a fila), prefsDe(tipo) → [{k, titulo, x, ehAneis, aneis, pedidos}], outras (mesmo formato), obs,
 //   iniciado, tempo, iniciar, conferindo, erro, concluir, livre (sem kit da listagem: não trava), children (janelas).
 import { BT_PRINCIPAL, CARTAO, FUNDO, MARROM, OURO, SUAVE, TEXTO, ondasDoCabecalho } from "@/apps/montagem/mobile/estilo-montagem";
-import { NOME_CATEGORIA, organizarObservacoes } from "@/apps/montagem/domain/observacoes-kit";
+import { situacaoCategoria } from "@/apps/montagem/domain/composicao-kit";
+import { observacoesLiterais } from "@/apps/montagem/domain/observacoes-kit";
 import { e, useState, useEffect, useMemo } from "@/shared/react";
 
 var VERDE = "#15803D", VERM = "#B91C1C", PRATA = "#B8C0CC";
 var ETIQ = "inline-flex min-h-8 items-center gap-1 rounded-md bg-[#FBF7EC] px-2 py-0.5 text-[15px] font-medium leading-tight text-[#111827] ring-1 ring-[#DCC99A]";
-var BT = "flex h-11 min-w-0 items-center justify-center rounded-lg px-3 text-[15px] font-semibold outline-none ";
-var BT_PASSO = "size-11 rounded-lg bg-white text-[20px] font-semibold text-[#5B4410] outline-none ring-1 ring-[#BFA064] disabled:opacity-40";
+var BT = "flex h-10 min-w-0 items-center justify-center rounded-lg px-3 text-[15px] font-semibold outline-none ";
+var BT_PASSO = "size-10 rounded-lg bg-white transition-transform duration-75 active:scale-90 active:bg-[#F0E7D0] text-[20px] font-semibold text-[#5B4410] outline-none ring-1 ring-[#BFA064] disabled:opacity-40";
 var LINK = "h-11 px-1 text-[15px] font-semibold underline outline-none";
 var ORDEM = ["brincos", "select", "aneis", "colares", "pulseiras", "conjuntos", "trios", "infantil", "masculino", "tornozeleiras", "flanela"];   // ordem operacional da separação (Marcus, 04/12/2026); o que não estiver aqui vai para o fim
 var brl = function(n){ return "R$ "+Number(n || 0).toLocaleString("pt-BR", {minimumFractionDigits:2, maximumFractionDigits:2}); };
@@ -70,30 +71,21 @@ function Pref(p){
 function prefVazia(b, semBarra){ var x = b.x, pedidos = (b.pedidos || []).length>0 && b.ehAneis;
   return !(x.ouroPct!=null && !semBarra) && !pedidos && !(x.linhas || []).some(function(l){ return l.valores.length || l.tag || l.vende!=null || l.metal || l.rotulo; }) && !(x.imagens || []).some(function(u){ return typeof u==="string" && u; }); }
 
-// OBSERVAÇÕES logo depois do topo: o que a revendedora escreveu, organizado por categoria (domain/observacoes-kit.js, regras sem IA). O texto original fica a um toque. Sem observação, o bloco nem existe.
+// OBSERVAÇÕES (07/12/2026, Marcus): o texto EXATO que a revendedora escreveu (observacoesLiterais), sem reescrita e sem complemento do sistema. O trecho de uma categoria aparece dentro dela (ObsCategoria);
+// aqui ficam só os gerais. A barra lateral é só desenho: escura quando o trecho tem restrição ("não", "somente", "atenção"). Sem observação geral, o bloco nem existe.
+function TrechoObs(p){ return e("p",{className:"whitespace-pre-wrap break-words border-l-[3px] pl-2 text-[15px] leading-snug "+(p.it.destaque ? "border-[#B45309] font-semibold" : "border-[#C9A13B]"), style:{color:TEXTO}}, p.it.texto); }
 function Observacoes(p){
-  var s = useState(false), aberto = s[0], g = p.org.porCategoria.filter(function(gr){ return !gr.categoriaId || !p.nomes[gr.categoriaId]; });   // as observações de uma categoria aparecem DENTRO dela (ObsCategoria); aqui só as gerais
   return e("section",{className:CARTAO},
     e("h2",{className:"flex items-center gap-2 bg-[#F0E7D0] px-3 py-1.5 text-[17px] font-semibold leading-tight", style:{color:MARROM}},
-      e("svg",{viewBox:"0 0 20 20", width:18, height:18, "aria-hidden":true, fill:"none", stroke:"currentColor", strokeWidth:1.6}, e("path",{d:"M3 4h14v9H8l-4 3.5V13H3z"}), e("path",{d:"M6.5 7.5h7M6.5 10h4.5"})), "Observações"),
-    e("div",{className:"flex flex-col gap-1.5 px-3 py-2"},
-      g.map(function(gr){
-        return e("ul",{key:gr.categoriaId || "-", className:"flex flex-col gap-0.5"}, gr.itens.map(function(it){
-          return e("li",{key:it.id, className:"text-[15px] leading-snug break-words", style:{color:TEXTO}}, "• "+it.textoOrganizado, it.confianca==="baixa" && e("span",{style:{color:SUAVE}}, " (como ela escreveu)"));
-        }));
-      }),
-      e("button",{type:"button", "aria-expanded":aberto, onClick:function(){ s[1](!aberto); }, className:LINK+" self-start", style:{color:MARROM}}, aberto ? "Esconder o texto original" : "Ver o texto original"),
-      aberto && e("p",{className:"whitespace-pre-wrap rounded-lg bg-[#FBF7EC] px-2.5 py-2 text-[15px] leading-snug ring-1 ring-[#DCC99A]", style:{color:TEXTO}}, p.org.original)));
+      e("svg",{viewBox:"0 0 20 20", width:18, height:18, "aria-hidden":true, fill:"none", stroke:"currentColor", strokeWidth:1.6}, e("path",{d:"M3 4h14v9H8l-4 3.5V13H3z"}), e("path",{d:"M6.5 7.5h7M6.5 10h4.5"})), p.titulo || "Observações gerais"),
+    e("div",{className:"flex flex-col gap-1.5 px-3 py-2"}, p.itens.map(function(it){ return e(TrechoObs,{key:it.id, it:it}); })));
 }
 
-// observação da revendedora DENTRO da categoria dela: pedido organizado, restrição ("somente", "não quero", "igual à foto") em destaque; observação não é pedido confirmado
+// observação da revendedora DENTRO da categoria dela: o trecho exato que ela escreveu; observação não é pedido confirmado
 function ObsCategoria(p){
   if(!p.itens || !p.itens.length) return null;
-  return e("div",null, e("p",{className:"text-[15px] font-semibold", style:{color:MARROM}}, "Observações dela"),
-    e("ul",{className:"mt-0.5 flex flex-col gap-0.5"}, p.itens.map(function(it){
-      var forte = (it.restricoes && it.restricoes.length>0) || !!it.destaque;
-      return e("li",{key:it.id, className:"text-[15px] leading-snug break-words "+(forte ? "rounded-md bg-[#FBEFC9] px-1.5 py-0.5 font-semibold ring-1 ring-[#DCC99A]" : ""), style:{color:TEXTO}}, forte ? it.textoOrganizado : "• "+it.textoOrganizado, it.confianca==="baixa" && e("span",{style:{color:SUAVE}}, " (como ela escreveu)"));
-    })));
+  return e("div",null, e("p",{className:"text-[14px] font-semibold", style:{color:MARROM}}, "Observações"),
+    e("div",{className:"mt-0.5 flex flex-col gap-1"}, p.itens.map(function(it){ return e(TrechoObs,{key:it.id, it:it}); })));
 }
 
 // foto ampliada: a imagem só é pedida aqui; Esc e o botão fecham; anterior e próxima quando há mais de uma
@@ -111,7 +103,7 @@ function FotosModal(p){
 }
 
 function OrdemSeparacao(p){
-  var sf = useState(null), falta = sf[0], sx = useState({}), abertos = sx[0], sq = useState({}), qtds = sq[0], ssv = useState({}), sv = ssv[0], srb = useState(null), reabre = srb[0], sfz = useState(null), foto = sfz[0];   // falta = {id, n} · abertos = só o que a pessoa tocou · qtds = quantidade ainda não confirmada · sv = {tipo: "salvando"|"erro"} · reabre = tipo esperando confirmação · foto = {urls, i}
+  var sf = useState(null), falta = sf[0], sx = useState({}), abertos = sx[0], sq = useState({}), qtds = sq[0], ssv = useState({}), sv = ssv[0], srb = useState(null), reabre = srb[0], smn = useState(null), menuId = smn[0], sdv = useState(null), devolve = sdv[0], sfz = useState(null), foto = sfz[0];   // falta = {id, n} · abertos = só o que a pessoa tocou · qtds = quantidade ainda não confirmada · sv = {tipo: "salvando"|"erro"} · reabre = tipo esperando confirmação · foto = {urls, i}
   var ref = useState(function(){ return {}; })[0];   // guarda o dado gravado mais recente e o botão que abriu a foto (para devolver o foco)
   // CRONÔMETRO (04/12/2026, Marcus): duração = agora − início GRAVADO no kit (p.inicioMs) − pausas. O estado só serve para redesenhar a cada segundo; a verdade é o início gravado, então recarregar ou voltar à tela continua do tempo certo.
   // Um intervalo só, limpo ao sair; sem gravação no servidor. Pausado: o tempo congela em pausadoEm.
@@ -121,34 +113,41 @@ function OrdemSeparacao(p){
   var o = p.ordem || null, feitos = p.feitos || {}, exc = p.exc || {}, est = {};
   ref.feitos = feitos;
   var tipos = o ? o.tipos.slice().sort(function(a, b){ var i = ORDEM.indexOf(a.id), j = ORDEM.indexOf(b.id); return (i<0 ? 99 : i)-(j<0 ? 99 : j); }) : [];
-  tipos.forEach(function(t){ var x = exc[t.id]; est[t.id] = x && x.okPor ? "autorizado" : x ? "falta" : feitos["t:"+t.id] ? "ok" : "pendente"; });
-  var feita = function(t){ var s = est[t.id], v = feitos["t:"+t.id]; return s==="ok" ? (typeof v==="number" ? v : t.q) : s==="autorizado" ? Math.max(0, t.min-exc[t.id].falta) : 0; };
+  // situação de cada categoria diante da faixa ATUAL (domain/composicao-kit.js, situacaoCategoria): "falta" = concluída com falta (não espera autorização) · "rever" = a faixa mudou (valor do kit alterado nas Listagens)
+  // e a quantidade já gravada ficou fora dela: nada é apagado, o contador abre na quantidade gravada e a montadora conclui de novo.
+  var sit = {}; tipos.forEach(function(t){ sit[t.id] = situacaoCategoria(t, feitos["t:"+t.id], exc[t.id]); est[t.id] = sit[t.id].st; });
+  ref.est = est;
+  var feita = function(t){ return sit[t.id].qtd; };
   var joias = tipos.filter(function(t){ return !t.fixo; }), separadas = joias.reduce(function(n, t){ return n+feita(t); }, 0);
   var prevMin = joias.reduce(function(n, t){ return n+t.min; }, 0), prevMax = joias.reduce(function(n, t){ return n+t.max; }, 0);
-  var prontas = tipos.filter(function(t){ return est[t.id]==="ok" || est[t.id]==="autorizado"; }).length, completo = tipos.length>0 && prontas===tipos.length;
+  var prontas = tipos.filter(function(t){ return est[t.id]==="ok" || est[t.id]==="falta"; }).length, completo = tipos.length>0 && prontas===tipos.length, comFaltas = tipos.some(function(t){ return est[t.id]==="falta"; });
   var livre = !!p.livre, liberada = livre || !!(o && o.liberada), temValor = !!o && o.valor!==null && o.valor!==undefined;   // temValor só decide o aviso
-  var estaAberto = function(t){ return abertos[t.id]!==undefined ? abertos[t.id] : !(est[t.id]==="ok" || est[t.id]==="autorizado"); };   // pendente = aberta; concluída = fechada, até a pessoa mexer
+  var estaAberto = function(t){ return abertos[t.id]!==undefined ? abertos[t.id] : !(est[t.id]==="ok" || est[t.id]==="falta"); };   // pendente = aberta; concluída = fechada, até a pessoa mexer
   var abrir = function(id, v){ sx[1](function(a0){ var q = Object.assign({}, a0); q[id] = v; return q; }); };
 
   // fotos por categoria (só as do kit aberto) e observações organizadas: o organizador roda UMA vez por texto (useMemo), nunca a cada toque, abertura ou quantidade.
   var fotosPorCat = {};
   tipos.forEach(function(t){ var us = []; ((p.prefsDe ? p.prefsDe(t.id) : null) || []).forEach(function(b){ (b.x.imagens || []).forEach(function(u){ if(typeof u==="string" && u && us.indexOf(u)<0) us.push(u); }); }); if(us.length) fotosPorCat[t.id] = us; });
-  var fotoChave = Object.keys(fotosPorCat).map(function(k){ return k+":"+fotosPorCat[k].length; }).join(",");
-  var org = useMemo(function(){ var r = p.obs ? organizarObservacoes(p.obs, {fotos:fotosPorCat}) : null; return r && r.itens.length ? r : null; }, [p.obs, fotoChave]);   // eslint-disable-line react-hooks/exhaustive-deps -- fotosPorCat só muda quando fotoChave muda
-  var obsPorCat = {}; if(org) org.itens.forEach(function(it){ if(it.categoriaId) (obsPorCat[it.categoriaId] = obsPorCat[it.categoriaId] || []).push(it); });   // cada observação aparece UMA vez: na categoria dela
+  // p.obs = texto da revendedora (preferências); p.obsRep = observação que a representante escreveu na listagem para a Montagem (07/12/2026: antes só aparecia na janela do computador). Trecho igual nas duas aparece uma vez.
+  var trechos = useMemo(function(){
+    var a = p.obs ? observacoesLiterais(p.obs).trechos : [], vistos = {}; a.forEach(function(x){ vistos[x.texto] = 1; });
+    var b = p.obsRep ? observacoesLiterais(p.obsRep).trechos.filter(function(x){ return !vistos[x.texto]; }).map(function(x){ return Object.assign({}, x, {id:"r"+x.id, rep:true}); }) : [];
+    return a.concat(b); }, [p.obs, p.obsRep]);
   var nomeCat = {}; tipos.forEach(function(t){ nomeCat[t.id] = t.nome; });
+  var obsPorCat = {}, obsGerais = [], obsGeraisRep = [];   // cada trecho aparece UMA vez: na categoria dela, ou nas gerais quando não há categoria (ou a categoria não está neste kit)
+  trechos.forEach(function(it){ if(it.categoriaId && nomeCat[it.categoriaId]) (obsPorCat[it.categoriaId] = obsPorCat[it.categoriaId] || []).push(it); else (it.rep ? obsGeraisRep : obsGerais).push(it); });
 
   // salvamento: a categoria só conclui quando o dado GRAVADO no kit mostra a quantidade. Sem isso em 1,5 s, o cartão avisa o erro e nada fica marcado.
   var salvandoIds = Object.keys(sv).filter(function(k){ return sv[k]==="salvando"; });
   useEffect(function(){
-    var ok = salvandoIds.filter(function(id){ return !!feitos["t:"+id]; });
+    var ok = salvandoIds.filter(function(id){ return est[id]==="ok"; });
     if(!ok.length) return;
     ssv[1](function(a0){ var q = Object.assign({}, a0); ok.forEach(function(id){ delete q[id]; }); return q; });
     sx[1](function(a0){ var q = Object.assign({}, a0); ok.forEach(function(id){ q[id] = false; }); return q; });   // fecha SÓ a categoria concluída; as outras ficam como estavam
   }, [feitos, sv]);   // eslint-disable-line react-hooks/exhaustive-deps -- ssv e sx são estados fixos; salvandoIds deriva de sv
   useEffect(function(){
     if(!salvandoIds.length) return undefined;
-    var t = setTimeout(function(){ ssv[1](function(a0){ var q = Object.assign({}, a0); Object.keys(q).forEach(function(id){ if(q[id]==="salvando" && !ref.feitos["t:"+id]) q[id] = "erro"; }); return q; }); }, 1500);
+    var t = setTimeout(function(){ ssv[1](function(a0){ var q = Object.assign({}, a0); Object.keys(q).forEach(function(id){ if(q[id]==="salvando" && ref.est[id]!=="ok") q[id] = "erro"; }); return q; }); }, 1500);
     return function(){ clearTimeout(t); };
   }, [sv]);   // eslint-disable-line react-hooks/exhaustive-deps -- depende só de sv: o relógio de 1 s da tela pai não pode reiniciar o prazo
 
@@ -157,16 +156,24 @@ function OrdemSeparacao(p){
 
   // ---------- 1. topo preto com ondas douradas (o mesmo da tela inicial) ----------
   // topo: fundo escuro uniforme (as ondas douradas só enfeitam a faixa de cima, longe dos números); 1) Voltar pequeno + nome 19 px 2) linha dourada 3) valor do kit 23 px 4) três indicadores numa faixa 5) montagem iniciada
+  var podeDevolver = !!p.iniciado && typeof p.devolver==="function";   // 07/12/2026: a própria montadora devolve o kit que está montando (ação discreta, com confirmação)
   var ind = function(rot, val){ return e("div",{className:"min-w-0 flex-1 px-1 text-center"}, e("p",{className:"text-[13px] leading-tight text-white/80"}, rot), e("b",{className:"block whitespace-nowrap text-[17px] leading-tight tabular-nums text-white"}, val)); };
   var topo = e("header",{className:"relative "+(p.cheia ? "-mx-2.5 pt-2.5" : "-mx-4 -mt-2 pt-1.5")+" rounded-b-[26px] bg-[#0B0B0D] px-4 pb-2"}, e("div",{className:"pointer-events-none absolute inset-x-0 top-0 h-10 overflow-hidden rounded-t-none opacity-50", "aria-hidden":true}, ondasDoCabecalho()),
     e("div",{className:"relative z-10 flex items-center justify-between gap-2"},
-      e("button",{type:"button", onClick:p.voltar, "aria-label":"Voltar para as listagens", className:"flex h-8 shrink-0 items-center rounded-md bg-white/10 px-2 text-[14px] font-semibold text-white outline-none ring-1 ring-white/20"}, "‹ Voltar"),
+      e("button",{type:"button", onClick:p.voltar, "aria-label":"Voltar para as listagens", className:"flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-white/[0.06] px-3.5 text-[14px] font-semibold leading-none text-white outline-none ring-1 ring-white/25 active:bg-white/15"}, e("span",{"aria-hidden":true,className:"text-[17px] leading-none"}, "‹"), "Voltar"),
+      podeDevolver && e("button",{type:"button", "aria-label":"Opções do kit", "aria-expanded":!!devolve, onClick:function(){ sdv[1](devolve ? null : "menu"); }, className:"mr-auto grid size-10 shrink-0 place-items-center rounded-lg bg-white/[0.06] text-[18px] font-bold leading-none text-white outline-none ring-1 ring-white/25 active:bg-white/15"}, "⋯"),
       e("img",{src:"/logo-sorelly.png", alt:"Sorelly", draggable:false, loading:"lazy", decoding:"async", className:"h-8 w-auto shrink-0 select-none"})),   // símbolo oficial (o mesmo arquivo da tela inicial), canto superior direito; o nome ganha a linha inteira (sem quebra)
-    e("h1",{className:"relative z-10 -mt-0.5 break-words text-[19px] font-semibold leading-tight text-white"}, p.nome),
+    podeDevolver && devolve==="menu" && e("div",{className:"relative z-10 mt-1.5"}, e("button",{type:"button", onClick:function(){ sdv[1]("confirma"); }, className:"flex h-10 items-center rounded-lg bg-white/[0.06] px-3.5 text-[14px] font-semibold text-white outline-none ring-1 ring-white/25 active:bg-white/15"}, "Devolver para a fila")),
+    podeDevolver && devolve==="confirma" && e("div",{role:"alertdialog", "aria-label":"Devolver este kit para a fila?", className:"relative z-10 mt-1.5 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/[0.07] px-3 py-2 ring-1 ring-white/20"},
+      e("p",{className:"text-[14px] font-semibold text-white"}, "Devolver este kit para a fila?"),
+      e("div",{className:"flex items-center gap-1.5"},
+        e("button",{type:"button", onClick:function(){ sdv[1](null); }, className:"flex h-10 items-center rounded-lg bg-white/[0.06] px-3 text-[14px] font-semibold text-white outline-none ring-1 ring-white/25"}, "Cancelar"),
+        e("button",{type:"button", onClick:function(){ sdv[1](null); p.devolver(); }, className:"flex h-10 items-center rounded-lg bg-[#E8B84B] px-3 text-[14px] font-bold text-[#111] outline-none"}, "Devolver"))),
+    e("h1",{className:"relative z-10 mt-1.5 break-words text-[19px] font-semibold leading-tight text-white"}, p.nome),
     e("p",{className:"relative z-10 mt-0.5 text-[14px] leading-snug text-[#E8CF7A]"}, p.linha),
     p.valorKit>0 && e("div",{className:"relative z-10 mt-0.5 flex items-baseline justify-between gap-3"}, e("span",{className:"text-[14px] font-semibold text-white/85"}, "Valor do kit"), e("b",{className:"whitespace-nowrap text-[23px] leading-tight tabular-nums", style:{color:OURO}}, brl(p.valorKit))),   // padrao-ok: valor do kit em 23 px, pedido do Marcus no refinamento do topo (04/12/2026)
-    o && e("div",{className:"relative z-10 mt-1.5 flex items-stretch divide-x divide-white/20 rounded-lg bg-white/[0.07] py-1"}, ind("Previstas", faixaTxt(prevMin, prevMax)), ind("Separadas", separadas), ind("Categorias", prontas+"/"+tipos.length)),
-    o && e("div",{className:"relative z-10 mt-1.5"}, p.iniciado ? e("p",{className:"flex items-center justify-center gap-1.5 whitespace-nowrap text-[13px] font-semibold tabular-nums text-[#4ADE80] min-[360px]:text-[14px]"}, e("i",{className:"block size-2 rounded-full", style:{background:"#4ADE80"}}), (p.pausadoEm ? "Montagem pausada" : "Montagem em andamento")+(duracaoTxt || p.tempo ? " · "+(duracaoTxt || p.tempo) : ""))
+    o && e("div",{className:"relative z-10 mt-1.5 flex items-stretch divide-x divide-white/20 rounded-lg bg-white/[0.07] py-1"}, ind("Previstas", faixaTxt(prevMin, prevMax)), ind("Separadas", separadas)),
+    o && e("div",{className:"relative z-10 mt-1.5"}, p.leitura ? e("p",{className:"text-center text-[14px] font-semibold leading-snug text-amber-200"}, p.leitura) : p.iniciado ? e("p",{className:"flex items-center justify-center gap-1.5 whitespace-nowrap text-[13px] font-semibold tabular-nums text-[#4ADE80] min-[360px]:text-[14px]"}, e("i",{className:"block size-2 rounded-full", style:{background:"#4ADE80"}}), (p.pausadoEm ? "Montagem pausada" : "Montagem em andamento")+(duracaoTxt || p.tempo ? " · "+(duracaoTxt || p.tempo) : ""))
       : e("button",{type:"button", onClick:p.iniciar, disabled:!!p.conferindo || !liberada, className:BT_PRINCIPAL.replace("h-12", "h-11")}, p.conferindo ? "Conferindo…" : "Iniciar montagem")),
     p.erro && e("p",{role:"alert", className:"relative z-10 mt-2 text-[15px] font-semibold leading-snug text-[#FCA5A5]"}, p.erro));
 
@@ -174,37 +181,52 @@ function OrdemSeparacao(p){
   var rotulo = function(t){ return e("p",{className:"text-[14px] font-semibold", style:{color:MARROM}}, t); };   // subtítulo 14 px / 600 (refinamento de 04/12/2026)
   var cartao = function(t, n){
     var st = est[t.id], x = exc[t.id], aberto = estaAberto(t), aFalta = !!falta && falta.id===t.id, chave = "t:"+t.id, feitaV = feitos[chave], faixa = {min:t.min, max:t.max}, saving = sv[t.id]==="salvando", erroSv = sv[t.id]==="erro";
-    var qtd = qtds[t.id]!=null ? Math.max(0, Math.min(t.max, qtds[t.id])) : 0, comFalta = x ? Math.max(0, t.min-x.falta) : 0;   // a contagem SEMPRE começa em 0; o máximo trava o "+", o mínimo só vale ao concluir
-    var pronta = st==="ok" || st==="autorizado";
-    var direita = st==="ok" ? [feita(t)+" separadas", VERDE] : st==="autorizado" ? ["Autorizada "+comFalta, VERDE] : null;
+    var rever = st==="rever", base0 = rever ? Math.max(0, Math.min(t.max, sit[t.id].qtd)) : 0;   // rever: o contador abre na quantidade já gravada (limitada ao máximo novo)
+    var qtd = qtds[t.id]!=null ? Math.max(0, Math.min(t.max, qtds[t.id])) : base0;   // a contagem começa em 0 (ou na quantidade gravada, ao rever); o máximo trava o "+", o mínimo só vale ao concluir
+    var pronta = st==="ok";
+    var direita = st==="ok" ? [feita(t)+" separadas", VERDE] : st==="falta" ? [feita(t)+" separadas", MARROM] : null;
     var muda = function(v){ sq[1](function(a0){ var q = Object.assign({}, a0); q[t.id] = Math.max(0, Math.min(t.max, v)); return q; }); };
-    var mudaPor = function(d){ sq[1](function(a0){ var q = Object.assign({}, a0), at = a0[t.id]!=null ? a0[t.id] : 0; q[t.id] = Math.max(0, Math.min(t.max, at+d)); return q; }); };   // relativo ao valor mais recente: toque rápido não perde contagem
-    // concluir: dentro da faixa grava; abaixo do mínimo abre a exceção (mínimo, colocadas, diferença) e NADA é marcado como concluído
+    var mudaPor = function(d){
+      var agoraMs = Date.now(); if(ref.ultToque && agoraMs-ref.ultToque<60) return; ref.ultToque = agoraMs;   // toque e clique juntos contam uma vez só
+      try { if(typeof navigator!=="undefined" && typeof navigator.vibrate==="function") navigator.vibrate(10); } catch(er) { /* sem vibração: segue normal */ }   // resposta tátil curta, só no toque
+      sq[1](function(a0){ var q = Object.assign({}, a0), at = a0[t.id]!=null ? a0[t.id] : base0; q[t.id] = Math.max(0, Math.min(t.max, at+d)); return q; }); };   // relativo ao valor mais recente: toque rápido não perde contagem
+    // concluir: dentro da faixa grava. Abaixo do mínimo (07/12/2026, Marcus): registra sozinho a quantidade colocada e a falta, sem pedir autorização, e a montadora segue.
+    // Só com ZERO peças a tela pergunta antes (toque sem contar): "Voltar e contar" ou "Concluir com falta".
     var confirma = function(){ if(saving || !p.iniciado) return;
-      if(qtd<t.min){ sf[1]({id:t.id, n:t.min-qtd, qtd:qtd}); return; }
+      if(qtd<t.min){ if(qtd>0 && p.podeFalta){ p.registrarFalta(t.id, t.min-qtd, qtd); return; } sf[1]({id:t.id, n:t.min-qtd, qtd:qtd}); return; }
+      if(x && p.podeFalta) p.registrarFalta(t.id, 0);   // a falta antiga deixou de existir com a faixa nova: sai o registro e entra a quantidade
       ssv[1](function(a0){ var q = Object.assign({}, a0); q[t.id] = "salvando"; return q; }); p.separa(chave, qtd, faixa); };
-    var prefs0 = (p.prefsDe ? p.prefsDe(t.id) : null) || [], prio = t.prioridades || [], acao = null, extra = null, bloqueado = !p.iniciado || saving;
+    var prefs0 = (p.prefsDe ? p.prefsDe(t.id) : null) || [], prio = t.prioridades || [], acao = null, extra = null, bloqueado = !p.iniciado || saving || !!p.leitura;   // somente leitura (07/12/2026): nenhum controle grava
     var ehAneis = t.id==="aneis", dist = t.dist || null, prefs = prefs0.filter(function(b){ return !prefVazia(b, ehAneis && !!dist && !!dist.metais); });
     var linhasOk = t.linhas.reduce(function(a, l){ return a+l.min; }, 0)===t.min && t.linhas.reduce(function(a, l){ return a+l.max; }, 0)===t.max;   // distribuição só aparece quando as partes fecham com o total
     var mostraLinhas = !ehAneis && linhasOk && (t.linhas.length>1 || (t.linhas[0] && t.linhas[0].rotulo!==t.nome));
     var metais = mostraLinhas ? t.linhas.filter(function(l){ return l.rotulo==="Ouro" || l.rotulo==="Prata"; }) : [], demais = mostraLinhas ? t.linhas.filter(function(l){ return l.rotulo!=="Ouro" && l.rotulo!=="Prata"; }) : [];
     var cxMetais = function(lista){ return e("div",{className:"mt-1 grid grid-cols-2 gap-2"}, lista.map(function(l){ return e("div",{key:l.nome || l.rotulo, className:"rounded-lg px-2.5 py-1.5 text-center ring-1 ring-[#DCC99A]", style:{background:l.rotulo==="Ouro" ? "#FBEFC9" : "#E7EBF0"}}, e("p",{className:"text-[14px] font-semibold", style:{color:l.rotulo==="Ouro" ? "#7A5C0C" : "#3E4958"}}, l.rotulo), e("p",{className:"text-[16px] font-bold tabular-nums", style:{color:l.rotulo==="Ouro" ? "#8A6A12" : TEXTO}}, faixaTxt(l.min, l.max))); })); };
     var linhaVal = function(r, mn, mx, k){ return e("div",{key:k || r, className:"flex items-baseline justify-between gap-3 border-b border-[#EADFC0] py-1 text-[15px] font-medium leading-snug last:border-b-0"}, e("span",{className:"min-w-0 break-words", style:{color:TEXTO}}, r), e("b",{className:"shrink-0 text-[16px] font-bold tabular-nums", style:{color:"#8A6A12"}}, faixaTxt(mn, mx))); };   // número da distribuição: dourado escuro, 16 px / 700
+    // VENDEU POR METAL (07/12/2026): peças que ELA vendeu em ouro e em prata nos acertos lidos (fato da DevMaster, t.metal.vendas). É participação na venda, não giro, e não muda a quantidade da tabela.
+    // Anéis com a caixa "Metais" já mostram a mesma leitura em quantidade; ali não repete. Sem 4 peças com metal, nada aparece.
+    var vendaMetal = t.metal && t.metal.vendas && !(ehAneis && dist && dist.metais && dist.metais.length>0) ? t.metal.vendas : null;
+    var cxVenda = function(v){ var tot = v.ouro+v.prata, po = Math.round(v.ouro/tot*100); return e("div",{className:"mt-1 grid grid-cols-2 gap-2"}, [["Ouro", v.ouro, po, "#FBEFC9", "#7A5C0C", "#8A6A12"], ["Prata", v.prata, 100-po, "#E7EBF0", "#3E4958", TEXTO]].map(function(c){
+      return e("div",{key:c[0], className:"rounded-lg px-2.5 py-1.5 text-center ring-1 ring-[#DCC99A]", style:{background:c[3]}}, e("p",{className:"text-[14px] font-semibold", style:{color:c[4]}}, c[0]), e("p",{className:"text-[16px] font-bold tabular-nums", style:{color:c[5]}}, c[1]+" · "+c[2]+"%")); })); };
     var caixaLinhas = function(filhos){ return e("div",{className:"mt-0.5 rounded-lg bg-[#FBF6E6] px-2.5"}, filhos); };   // fundo bege muito claro, sem borda: uma caixa só por bloco
-    if(st==="autorizado"){ acao = e("p",{className:"text-[15px] font-semibold", style:{color:VERDE}}, "✓ Autorizada pela supervisão com "+comFalta+" peças");
-      if(p.podeAutorizar) extra = e("button",{type:"button", onClick:function(){ p.registrarFalta(t.id, 0); }, className:LINK, style:{color:MARROM}}, "Retirar autorização"); }
-    else if(st==="falta"){ acao = p.podeAutorizar ? e("button",{type:"button", onClick:function(){ p.autorizar(t.id); }, className:BT_PRINCIPAL}, "Autorizar com "+comFalta) : e("p",{className:"text-[15px] font-semibold", style:{color:VERM}}, "Aguardando a supervisão");
-      extra = e("button",{type:"button", onClick:function(){ p.registrarFalta(t.id, 0); }, className:LINK, style:{color:MARROM}}, (x.falta===1 ? "Faltou 1" : "Faltaram "+x.falta)+" · retirar aviso"); }
+    if(st==="falta"){
+      // um indicador só no rodapé; corrigir (registro por engano) fica num menu "⋯" discreto. Ninguém autoriza: a falta é ocorrência e segue com o kit.
+      var qF = feita(t);
+      acao = e("div",{className:"flex items-center justify-between gap-2"},
+        e("p",{className:"min-w-0 text-[14px] font-semibold leading-snug", style:{color:"#9B3B3B"}}, "Concluída com "+qF+(qF===1 ? " peça" : " peças")+" · falta de "+sit[t.id].falta),
+        p.podeFalta && e("button",{type:"button", "aria-label":"Opções da falta", "aria-expanded":menuId===t.id, onClick:function(){ smn[1](menuId===t.id ? null : t.id); }, className:"grid size-9 shrink-0 place-items-center rounded-lg bg-white text-[18px] font-bold leading-none text-[#5B4410] outline-none ring-1 ring-[#DCC99A] active:bg-[#F0E7D0]"}, "⋯"));
+      extra = p.podeFalta && menuId===t.id ? e("button",{type:"button", onClick:function(){ smn[1](null); muda(qF); p.registrarFalta(t.id, 0); abrir(t.id, true); }, className:BT+"w-full bg-white text-[#5B4410] ring-1 ring-[#BFA064]"}, "Reabrir para corrigir") : null; }
     else if(st==="ok"){
       acao = e("p",{className:"text-[15px] font-semibold", style:{color:VERDE}}, typeof feitaV==="number" ? "✓ Separação confirmada: "+feitaV+" peças" : "✓ Separação confirmada");
       extra = reabre===t.id ? e("div",{className:"flex w-full flex-col gap-1.5 rounded-lg bg-[#FBF7EC] px-2.5 py-2 ring-1 ring-[#DCC99A]"}, e("p",{className:"text-[15px] leading-snug", style:{color:TEXTO}}, "Reabrir apaga a quantidade confirmada desta categoria."),
           e("div",{className:"flex items-center justify-end gap-1.5"}, e("button",{type:"button", onClick:function(){ srb[1](null); }, className:BT+"bg-white text-[#5B4410] ring-1 ring-[#BFA064]"}, "Cancelar"),
             e("button",{type:"button", onClick:function(){ srb[1](null); if(typeof feitaV==="number") muda(feitaV); p.separa(chave, null, faixa); abrir(t.id, true); }, className:BT+"bg-[#0B0B0D] text-white"}, "Reabrir")))   // reabrir devolve a contagem que já estava gravada (não volta a zero)
-        : e("button",{type:"button", onClick:function(){ srb[1](t.id); }, className:LINK, style:{color:MARROM}}, "Reabrir para corrigir"); }
+        : p.leitura ? null : e("button",{type:"button", onClick:function(){ srb[1](t.id); }, className:LINK, style:{color:MARROM}}, "Reabrir para corrigir"); }
     else { acao = e("div",{className:"flex flex-col gap-1.5"},
+        rever && e("p",{role:"alert", className:"text-[14px] font-semibold leading-snug", style:{color:"#92400E"}}, "Faixa atualizada: "+faixaTxt(t.min, t.max)+". Você tinha "+sit[t.id].qtd+". Confira e conclua de novo."),
         // duas colunas na mesma linha (04/12/2026, Marcus): à esquerda o botão dourado Concluir separação; à direita "Peças colocadas" em cima e [ − ] 0 [ + ] embaixo
         e("div",{className:"grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3"},
-          e("button",{type:"button", disabled:bloqueado, onClick:confirma, className:"flex h-12 w-full min-w-0 items-center justify-center rounded-xl bg-[#E8B84B] px-2 text-center text-[15px] font-bold leading-tight text-[#111] outline-none disabled:opacity-60"}, saving ? "Salvando…" : "Concluir separação"),
+          e("button",{type:"button", disabled:bloqueado, onClick:confirma, className:"flex h-11 w-full min-w-0 items-center justify-center rounded-xl bg-[#E8B84B] px-2 text-center text-[15px] font-bold leading-tight text-[#111] outline-none active:brightness-95 disabled:opacity-60"}, saving ? "Salvando…" : "Concluir separação"),
           e("div",{className:"flex flex-col items-center gap-0.5"}, rotulo("Peças colocadas"),
             e("div",{className:"flex items-center gap-1.5"},
               e("button",{type:"button", "aria-label":"Menos uma peça", disabled:bloqueado || qtd<=0, onClick:function(){ mudaPor(-1); }, className:BT_PASSO}, "−"),
@@ -212,17 +234,19 @@ function OrdemSeparacao(p){
               e("button",{type:"button", "aria-label":"Mais uma peça", disabled:bloqueado || qtd>=t.max, onClick:function(){ mudaPor(1); }, className:BT_PASSO}, "+")))),
         erroSv && e("p",{role:"alert", className:"text-[15px] font-semibold leading-snug", style:{color:VERM}}, "Não foi possível salvar. Nada foi marcado. Toque em Concluir separação de novo.")); }
     return e("section",{key:t.id, className:CARTAO},
-      e("button",{type:"button", "aria-expanded":aberto, onClick:function(){ abrir(t.id, !aberto); }, className:"flex min-h-12 w-full items-center gap-2.5 px-3 py-1.5 text-left outline-none "+(st==="falta" ? "bg-[#FBE3E3]" : "bg-[#F0E7D0]")},
+      e("button",{type:"button", "aria-expanded":aberto, onClick:function(){ abrir(t.id, !aberto); }, className:"flex min-h-12 w-full items-center gap-2.5 px-3 py-1.5 text-left outline-none "+(st==="falta" ? "bg-[#FBE3E3]" : rever ? "bg-[#FEF3C7]" : "bg-[#F0E7D0]")},
         e("span",{className:"grid size-7 shrink-0 place-items-center rounded-full text-[15px] font-bold tabular-nums "+(pronta ? "bg-[#15803D] text-white" : "bg-[#0B0B0D] text-[#E8B84B]")}, pronta ? "✓" : n+1),
         e("span",{className:"min-w-0 flex-1 break-words text-[17px] font-bold leading-tight", style:{color:MARROM}}, t.nome),
         direita ? e("span",{className:"shrink-0 text-[15px] font-bold tabular-nums", style:{color:direita[1]}}, direita[0]) : e("span",{className:"shrink-0 text-[17px] font-bold tabular-nums", style:{color:MARROM}}, faixaTxt(t.min, t.max)),
         st==="falta" && e("span",{className:"shrink-0 text-[15px] font-semibold", style:{color:VERM}}, "Falta"),
+        rever && e("span",{className:"shrink-0 text-[15px] font-semibold", style:{color:"#92400E"}}, "Conferir"),
         e("span",{"aria-hidden":true, className:"shrink-0 text-[15px]", style:{color:MARROM}}, aberto ? "▴" : "▾")),
       aberto && e("div",{className:"flex flex-col gap-1.5 px-3 pb-2.5 pt-1.5"},
-        e("p",{className:"flex items-baseline justify-between gap-2 leading-tight", style:{color:TEXTO}}, rotulo("Separar"), e("span",null, e("b",{className:"text-[23px] font-bold tabular-nums", style:{color:"#0F1B33"}}, faixaTxt(t.min, t.max)), e("span",{className:"text-[15px] font-medium"}, t.max===1 ? " peça" : " peças"))),   // padrao-ok: quantidade principal 23 px, azul quase preto (refinamento de 04/12/2026)
         ehAneis && dist && dist.metais && dist.metais.length>0 && e("div",null, rotulo("Metais"), cxMetais(dist.metais)),
         ehAneis && dist && dist.tamanhos && dist.tamanhos.length>0 && e("div",null, rotulo("Tamanhos vendidos"), caixaLinhas(dist.tamanhos.map(function(l){ return linhaVal(l.rotulo, l.min, l.max); }))),
+        ehAneis && dist && !dist.tamanhos && dist.tamanhosVendidos && dist.tamanhosVendidos.length>0 && e("div",null, rotulo("Tamanhos vendidos"), e("p",{className:"mt-0.5 text-[16px] font-bold tabular-nums", style:{color:"#8A6A12"}}, dist.tamanhosVendidos.join(" · "))),
         mostraLinhas && e("div",null, rotulo("Distribuição"), metais.length>0 && cxMetais(metais), demais.length>0 && caixaLinhas(demais.map(function(l){ return linhaVal(l.rotulo, l.min, l.max, l.nome); }))),
+        vendaMetal && e("div",null, rotulo("Vendeu por metal"), cxVenda(vendaMetal)),
         prio.length>0 && e("div",null, rotulo(ehAneis ? "Modelos que mais saíram" : "Priorizar · pelas vendas"), e("ul",{className:"mt-0.5 flex flex-col gap-1"}, prio.map(function(tx, i){ return e("li",{key:i, className:"border-l-[3px] border-[#C9A13B] pl-2 text-[15px] font-medium leading-snug", style:{color:TEXTO}}, tx); }))),   // marcador lateral dourado no lugar da bolinha
         e(ObsCategoria,{itens:obsPorCat[t.id]}),
         prefs.length>0 && e("div",null, e("div",{className:"mb-1"}, rotulo("Preferências dela (app)")), e("div",{className:"flex flex-col gap-2"}, prefs.map(function(b){ return e(Pref,{key:b.k, b:b, abrirFotos:abrirFotos, titulo:prefs.length>1, semBarra:ehAneis && !!dist && !!dist.metais}); }))),
@@ -230,17 +254,17 @@ function OrdemSeparacao(p){
           e("p",{role:"alert", className:"text-[17px] font-semibold leading-tight", style:{color:VERM}}, "Abaixo do mínimo"),
           e("div",{className:"grid grid-cols-3 divide-x divide-[#DCC99A] text-center"}, [["Mínimo", t.min, TEXTO], ["Colocadas", falta.qtd, TEXTO], ["Faltam", falta.n, VERM]].map(function(c){
             return e("div",{key:c[0], className:"px-1"}, e("p",{className:"text-[15px]", style:{color:SUAVE}}, c[0]), e("b",{className:"text-[20px] tabular-nums", style:{color:c[2]}}, c[1])); })),
-          !p.podeFalta && e("p",{className:"text-[15px] leading-snug", style:{color:TEXTO}}, "Complete o mínimo ou chame a supervisão para registrar a falta."),
+          !p.podeFalta && e("p",{className:"text-[15px] leading-snug", style:{color:TEXTO}}, "Complete o mínimo para concluir esta categoria."),
           e("div",{className:"flex items-center justify-end gap-1.5"},
             e("button",{type:"button", onClick:function(){ sf[1](null); }, className:BT+"bg-white text-[#5B4410] ring-1 ring-[#BFA064]"}, "Voltar e contar"),
-            p.podeFalta && e("button",{type:"button", onClick:function(){ p.registrarFalta(t.id, falta.n); sf[1](null); }, className:BT+"bg-[#0B0B0D] text-white"}, "Avisar a supervisão")))
-          : e("div",{className:"flex flex-col gap-1 border-t border-[#EFE6CC] pt-2"}, acao, extra && e("div",{className:"flex justify-end"}, extra))));
+            p.podeFalta && e("button",{type:"button", onClick:function(){ p.registrarFalta(t.id, falta.n, falta.qtd); sf[1](null); }, className:BT+"bg-[#0B0B0D] text-white"}, "Concluir com falta")))
+          : e("div",{className:"flex flex-col gap-1 border-t border-[#EFE6CC] pt-2"}, acao, extra && e("div",{className:"flex w-full justify-end"}, extra))));
   };
   var bloco = function(titulo, corpo){ return e("section",{className:CARTAO}, e("h2",{className:"bg-[#F0E7D0] px-3 py-2 text-[17px] font-semibold leading-tight", style:{color:MARROM}}, titulo), e("div",{className:"flex flex-col gap-2 px-3 py-2.5"}, corpo)); };
 
   // ---------- 3. rodapé só depois de iniciar: progresso e conclusão geral ----------
   // sem rodapé fixo e sem progresso repetido: o progresso mora só no topo; a conclusão da montagem fica no fim da lista, no fluxo da página (nunca cobre botão)
-  var fim = p.iniciado && o && e("button",{type:"button", onClick:p.concluir, disabled:!livre && !completo, className:BT_PRINCIPAL}, "Concluir montagem");
+  var fim = !p.leitura && p.iniciado && o && e("button",{type:"button", onClick:p.concluir, disabled:!livre && !completo, className:BT_PRINCIPAL}, comFaltas ? "Concluir separação com falta" : "Concluir montagem");
 
   var avisos = (p.avisos || []).filter(function(a, i, l){ return a && l.indexOf(a)===i; });
   return e("div",{className:(p.cheia ? "-mb-2 -mt-2 px-2.5 " : "px-4 ")+"flex min-h-[calc(100dvh-5rem)] shrink-0 flex-col gap-2.5 overflow-x-hidden pb-8 pt-2 font-['Plus_Jakarta_Sans',Inter,sans-serif] [&>*]:shrink-0 [&_*]:!normal-case", style:{background:FUNDO}},   // shrink-0: dentro de um painel de altura fixa os cartões não podem encolher
@@ -251,7 +275,13 @@ function OrdemSeparacao(p){
       e("div",{className:"min-w-0"}, e("p",{className:"text-[17px] font-semibold", style:{color:VERM}}, p.lendoPreco ? "Conferindo a ordem…" : "Ordem não liberada"),
         !p.lendoPreco && e("p",{className:"text-[15px] leading-snug", style:{color:TEXTO}}, !temValor ? "A conferência do kit não foi lida. Sem ela, a montagem não inicia. Avise a supervisão." : "A ordem não cabe no valor autorizado. Avise a supervisão.")),
       !p.lendoPreco && !temValor && p.recarregar && e("button",{type:"button", onClick:p.recarregar, className:BT+"bg-white text-[#5B4410] ring-1 ring-[#BFA064]"}, "Ler de novo")),
-    org && e(Observacoes,{org:org, nomes:nomeCat, fotos:fotosPorCat, abrirFotos:abrirFotos}),
+    // 07/12/2026 (direção): referência do kit novo de R$ 7.000 e materiais; só orienta (a separação real continua nos botões de cada tipo)
+    p.referencia && bloco(p.referencia.titulo, [
+      e("dl",{key:"i", className:"grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[15px] leading-snug", style:{color:TEXTO}}, p.referencia.itens.map(function(x){ return [e("dt",{key:x[0]+"t", className:"font-semibold"}, x[0]), e("dd",{key:x[0]+"d"}, x[1])]; })),
+      e("p",{key:"v", className:"text-[15px] leading-snug", style:{color:TEXTO}}, p.referencia.variedade),
+      e("p",{key:"m", className:"text-[15px] leading-snug", style:{color:TEXTO}}, e("span",{className:"font-semibold"}, "Materiais: "), p.referencia.materiais.map(function(x){ return x[0]+" ("+x[1]+")"; }).join(" · "))]),
+    obsGerais.length>0 && e(Observacoes,{itens:obsGerais}),
+    obsGeraisRep.length>0 && e(Observacoes,{itens:obsGeraisRep, titulo:"Observações da representante"}),
     tipos.map(cartao),
     p.outras && p.outras.length>0 && bloco("Outras preferências", p.outras.map(function(b){ return e(Pref,{key:b.k, b:b, abrirFotos:abrirFotos, titulo:true}); })),
     fim,

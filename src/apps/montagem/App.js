@@ -52,7 +52,7 @@ import { NovaVendaAlerta } from "@/apps/montagem/components/nova-venda";
 import { AvisoMelhorias } from "@/apps/montagem/components/aviso-melhorias";
 import { BotaoNotificacoes } from "@/apps/montagem/components/botao-notificacoes";
 import { ContaMenu } from "@/apps/montagem/components/seletor-acesso";
-import { atuandoNaUrl, ehMontadora } from "@/apps/montagem/lib/atuando";
+import { atuandoNaUrl, usaCelular, useTelaEstreita } from "@/apps/montagem/lib/atuando";
 import { IrPara } from "@/apps/montagem/components/ir-para";
 import { TelaLogin } from "@/apps/montagem/components/tela-login";
 import { ABAS, COR_ABA, GRUPOS_MENU } from "@/apps/montagem/navigation/abas";
@@ -62,7 +62,9 @@ import { abasDoPapel, comAbasProducao, PAPEL_LB } from "@/apps/montagem/navigati
 import { APPS_TOPO, SETORES, SETORES_BAIXO, ondeEsta, primeiraTelaDoSetor } from "@/apps/montagem/navigation/setores";
 import { DIRETORIA, abasVetadas, telasDaPessoa, BIPA_RETORNO_PADRAO, definirBlocos, definirContaEquipe, grupoDe, nomeDe, papelDe, pessoaConhecida, podeGerirAgend } from "@/apps/montagem/domain/equipe";
 import { definirCidConta } from "@/apps/montagem/domain/chat-contatos";
-var TELAS_CONDEST = ["condcentral", "estqcentral"];   // setor Condicionais e estoque: aberto a todas as contas de funcionário (Marcus, 04/12/2026: "todos os setores")
+var TELAS_CONDEST = ["condcentral", "estqcentral"];   // Condicionais e Estoque: abertas a todas as contas de funcionário (Marcus, 04/12/2026: "todos os setores")
+// Vendas e Notas fiscais (proposta de 06/12/2026, aguardando o Marcus): dado comercial e fiscal, NÃO abre para todo funcionário. Abre: Diretoria, grupo Financeiro e quem a Diretoria liberar em RH › Acessos (aba ou setor inteiro). O servidor confere a mesma regra (permissoes.js, podeFaturamento).
+var ABAS_FATURAMENTO = ["vendcentral", "nfcentral"], PAPEIS_FATURAMENTO = ["supervisao", "familia", "financeiro"];
 import { quemBipa } from "@/apps/montagem/domain/retornos";
 import { CHAVE, inicial, paraSalvar } from "@/apps/montagem/state/store";
 import { Ctx } from "@/apps/montagem/state/context";
@@ -161,6 +163,7 @@ function App(){
   // a conta que entrou pode trazer o grupo de acesso, o nome e o contato do chat (funcionário fora da lista de 43 nomes)
   if(srv.apiAtiva() && srv.pessoaDaConta()){ definirContaEquipe(Number(srv.pessoaDaConta()), srv.grupoDaConta(), srv.nomeDaConta()); definirCidConta(Number(srv.pessoaDaConta()), srv.cidDaConta()); }
   var r = useReducer(reducer, null, inicial), s = r[0], dBase = r[1];
+  var estreito = useTelaEstreita();
   // Indicações ao vivo (19/11/2026): com servidor e login, as ações {type:"IND"} vão para o servidor (app + banco) e voltam com o estado novo; o resto segue no reducer.
   // 25/11/2026: a junção de 22/11 tirou este desvio e "Já entrei em contato" (e agendar/retirar/cancelar) só mudava a tela, sem gravar. Não tirar.
   var d = React.useMemo(function(){ return function(a){ if(a && a.type==="IND" && indAoVivo()) return enviarAcaoInd(a, dBase); return dBase(a); }; }, [dBase]);
@@ -314,9 +317,10 @@ function App(){
   var abasDoSetor = function(id){ var st = SETORES.find(function(x){ return x.id===id; }); if(!st) return []; if(st.direto) return [st.direto.aba]; var r = [];
     (st.areas||[]).forEach(function(ar){ (ar.telas||[]).forEach(function(tl){ if(tl.aba) r.push(tl.aba); }); (ar.grupos||[]).forEach(function(g){ (g.telas||[]).forEach(function(tl){ if(tl.aba) r.push(tl.aba); }); }); }); return r; };
   if(abasConta) abasConta = comAbasProducao([].concat.apply([], abasConta.map(function(k){ return k.indexOf("set_")===0 ? abasDoSetor(k.slice(4)) : [k]; })));   // 01/12/2026: telas antigas da Produção na conta abrem Estoque e Fechamento
-  if(abasConta && permitidas) permitidas = permitidas.filter(function(k){ return srv.repCodDaConta() ? k==="inicio" : abasConta.indexOf(k)>=0 || ["inicio","whats","melhorias","aulas","regrasguias","segdocs","consrep"].concat(TELAS_CONDEST).indexOf(k)>=0; });   // 04/12/2026 (Marcus): o Consolidado dos representantes é de todo funcionário e a lista de telas da conta não o corta mais (as meninas do Agendamento ficavam sem a aba); conta de representante: só Início e as telas dela (sem Chat, Chamados, Aulas e Regras gerais)
+  if(abasConta && permitidas) permitidas = permitidas.filter(function(k){ return srv.repCodDaConta() ? k==="inicio" : abasConta.indexOf(k)>=0 || ["inicio","whats","melhorias","aulas","regrasguias","segdocs","consrep"].concat(TELAS_CONDEST, PAPEIS_FATURAMENTO.indexOf(papel)>=0 ? ABAS_FATURAMENTO : []).indexOf(k)>=0; });   // 04/12/2026 (Marcus): o Consolidado dos representantes é de todo funcionário e a lista de telas da conta não o corta mais (as meninas do Agendamento ficavam sem a aba); conta de representante: só Início e as telas dela (sem Chat, Chamados, Aulas e Regras gerais)
   if(papel==="basico" && abasConta && permitidas) permitidas = permitidas.concat(abasConta.filter(function(k){ return permitidas.indexOf(k)<0 && ["apps","celfunc","celrep","celrev"].indexOf(k)<0; }));   // Acesso básico + telas que a Diretoria liberou na conta (ex.: Encomendas para Elen, Agatha e Eduarda; 29/10/2026)
   if(papel==="basico" && permitidas) permitidas = permitidas.concat(telasDaPessoa(s.usuario).filter(function(k){ return permitidas.indexOf(k)<0; }));   // telas da pessoa (Diego: Tráfego pago), valem mesmo sem a lista de telas na conta
+  if(permitidas && !soMarcus && PAPEIS_FATURAMENTO.indexOf(papel)<0) permitidas = permitidas.filter(function(k){ return ABAS_FATURAMENTO.indexOf(k)<0 || (!!abasConta && abasConta.indexOf(k)>=0); });   // Vendas e Notas fiscais: só quem tem a aba na conta (06/12/2026)
   // Acesso total SEM o RH (Marcus, 24/11/2026): Priscila (37) e Amanda de Miranda (32) não abrem nenhuma tela do setor RH (nem digitando o endereço)
   if(srv.apiAtiva() && [37, 32, 63].indexOf(Number(srv.pessoaDaConta()))>=0){ var abasRh = abasDoSetor("rh"); permitidas = (permitidas || ABAS.map(function(a){ return a[0]; })).filter(function(k){ return abasRh.indexOf(k)<0; }); }
   var abas = ABAS.filter(function(a){ return a[0]==="entradasetor" || !permitidas || permitidas.indexOf(a[0])>=0; });   // a entrada do setor (22/11/2026) é de todos; a lista de telas dentro dela já vem filtrada pelo acesso
@@ -402,7 +406,7 @@ function App(){
     e(CascaRepresentante),
     e(Aviso));
   // MONTADORA (conta real ou "Atuar como" da Diretoria): só o celular, sem a estrutura do Admin (04/12/2026)
-  if(s.logado && ehMontadora(s.usuario)) return e(Ctx.Provider,{value:ctxValor}, e(CascaMontadora), e(Aviso));
+  if(s.logado && usaCelular(s.usuario, estreito)) return e(Ctx.Provider,{value:ctxValor}, e(CascaMontadora), e(Aviso,{semSucesso:true}));
   // sem entrar, só a tela de usuário e senha (a senha é ignorada no protótipo)
   // (a tela de usuário e senha saiu a pedido do Marcus, 16/10/2026: o sistema já abre aberto; a troca de pessoa é no seletor de acesso do topo)
   return e(Ctx.Provider,{value:ctxValor},

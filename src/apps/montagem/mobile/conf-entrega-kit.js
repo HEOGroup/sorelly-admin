@@ -80,6 +80,7 @@ function ConfEntregaKit(p){
               e("input",{value:notaTxt, maxLength:200, placeholder:"Peças que faltaram (opcional)", "aria-label":"Peças que faltaram", onChange:function(ev){ setNotaTxt(ev.target.value); }, className:"h-8 w-full rounded-lg border border-[#C9A13B]/70 bg-white px-3 text-[13px] text-[#111827] outline-none"}),
               e("button",{type:"button", disabled:!notaTxt.trim(), onClick:function(){ d({type:"CONF_NOTA", kitId:k.id, nota:notaTxt.trim()}); setNotaTxt(""); }, className:B2+" disabled:opacity-40"}, "Salvar anotação"))),
       p.onContinuar && e("button",{key:"segue", type:"button", onClick:p.onContinuar, className:B1}, "Continuar"),
+      !r.porQuantidade && !k.kitNovoEntregue && e("button",{key:"corrige", type:"button", onClick:function(){ d({type:"CONF_REABRIR", kitId:k.id}); }, className:B2}, "Corrigir conferência"),   // 06/12/2026: reabre e mantém as peças já conferidas
       e("button",{key:"denovo", type:"button", onClick:function(){ setSoContagem(false); setContadas(""); d({type:"CONF_REINICIAR", kitId:k.id}); }, className:B2}, "Conferir de novo"));
   }
   // 3) bipando
@@ -129,7 +130,7 @@ function ConfEntregaKit(p){
                   e("span",{className:"text-[13px] leading-snug text-[#374151]"}, descBonita(i.desc) || "Sem descrição"),
                   x.ok && e("button",{type:"button", onClick:function(){ d({type:"CONF_DESFAZER", kitId:k.id, cond:x.c.numero, codigo:i.codigo}); }, className:"mt-1 h-9 w-full rounded-lg border border-[#DCC99A] bg-white text-[12px] font-medium text-[#806421]"}, "Corrigir: tirar esta unidade conferida")); })(aberto)); })); }),
       (conf.erros||[]).length>0 && e("div",{className:"flex shrink-0 flex-col gap-1 border border-[#DC2626]/50 bg-[#FEF2F2] px-3 py-1.5"},
-        e("b",{className:"text-[13px] font-semibold text-[#991B1B]"},"Peças de outro kit, só registradas ("+conf.erros.length+")"), e("span",{className:"text-[13px] text-[#991B1B]"}, conf.erros.map(function(x){ return nome(x.codigo).codigo; }).join(", ")))),
+        e("b",{className:"text-[13px] font-semibold text-[#991B1B]"},"Peças de outro kit, só registradas ("+conf.erros.length+")"), e("div",{className:"flex flex-wrap gap-1"}, conf.erros.map(function(x, ix){ return e("button",{key:"fx"+ix, type:"button", "aria-label":"Tirar "+nome(x.codigo).codigo+" desta lista", onClick:function(){ d({type:"CONF_DESFAZER", kitId:k.id, fora:ix}); }, className:"h-8 rounded-lg border border-[#DC2626]/50 bg-white px-2 text-[13px] text-[#991B1B]"}, nome(x.codigo).codigo+" ✕"); })))),   // 06/12/2026: peça bipada por engano pode ser tirada
     e("div",{className:"flex shrink-0 flex-col gap-1 border-t border-[#C9A13B]/60 bg-[#F0F1F3] pt-1"},
       confirma && e("div",{className:"flex flex-col gap-1.5 border border-[#C9A13B] bg-[#FBF7EC] px-3 py-2 text-[13px] text-[#3B2F0B]", role:"alertdialog"},
         e("b",{className:"font-semibold"}, pendentes>0 ? "Ainda faltam "+pendentes+" peça(s). Ao concluir, elas viram erro de quem bipou o kit." : "Tudo conferido. Concluir a conferência?"),

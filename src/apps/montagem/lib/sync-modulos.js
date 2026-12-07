@@ -23,7 +23,7 @@ function fatiaPag(s){ var o = {}; (s.lancFin||[]).forEach(function(x){ if(x && x
 var idHist = function(x){ return "h"+(x.ts||0)+"-"+String(x.acao||"").length+"-"+String(x.chave||"").slice(-12); };
 function fatiaCpe(s){ if(!s.cpe) return undefined; var h = s.cpe.hist; if(!Array.isArray(h) || h.every(function(x){ return x && x.id; })) return s.cpe; return Object.assign({}, s.cpe, {hist:h.map(function(x){ return x && !x.id ? Object.assign({id:idHist(x)}, x) : x; })}); }
 // dpc: só a CONFIGURAÇÃO do Direcionar (a fila de pedidos segue no módulo pag)
-var CHAVES_DPC = ["contasRep", "contasRepExtra", "regras", "limiteAlto", "limite3000", "maqV"];
+var CHAVES_DPC = ["contasRep", "contasRepExtra", "regras", "limiteAlto", "limite3000", "maqV", "auto", "autoHist", "ca2"];   // ca2 = Contas Automáticas 2.0 (07/12/2026)
 function fatiaDpc(s){ if(!s.dp) return undefined; var o = {}; CHAVES_DPC.forEach(function(k){ if(s.dp[k]!==undefined) o[k] = s.dp[k]; }); return o; }
 // 25/11/2026 (Nickolas, "Sem espaço para salvar neste navegador"): sobem TODOS os acertos de verdade (antes só os do atendimento interno de 09/11 em diante).
 // Os antigos e os de representante estavam só nos navegadores; agora ficam no banco, juntos no Consolidado. Demonstração nunca sobe.
@@ -183,12 +183,12 @@ function haPendencias(){
 function estadoModulo(c){
   if(!apiAtiva() || !token()) return {pronto:true, falhou:false};
   var m = VIVO && VIVO.mods ? VIVO.mods[c] : null; if(!m) return {pronto:false, falhou:false};
-  return {pronto:!!m.pronto || !!m.semAcesso, falhou:!!m.falhou && !m.pronto};
+  return {pronto:!!m.pronto || !!m.semAcesso, falhou:!!m.falhou && !m.pronto, em:m.em || null};   // em = hora da última gravação no servidor (07/12/2026)
 }
 var OUVINTES = [];   // telas que querem saber quando um módulo termina de carregar (sem relógio: só quando o servidor responde)
 function ouvirModulos(fn){ OUVINTES.push(fn); return function(){ OUVINTES = OUVINTES.filter(function(x){ return x!==fn; }); }; }
 function avisaOuvintes(){ OUVINTES.slice().forEach(function(f){ try { f(); } catch(x){} }); }
-function recarregarModulos(cs){ if(!VIVO || !VIVO.puxar) return; cs.forEach(function(c){ if(VIVO.mods[c]) VIVO.mods[c].falhou = false; }); VIVO.puxar(cs); }
+function recarregarModulos(cs){ if(!VIVO || !VIVO.puxar) return; cs.forEach(function(c){ if(VIVO.mods[c]) VIVO.mods[c].falhou = false; }); return VIVO.puxar(cs); }
 // s = estado; d = dispatch (a ação SYNC_MODULO troca as chaves vindas do servidor)
 function useSyncModulos(s, d){
   var tk = token();   // muda no login e na saída
@@ -201,7 +201,7 @@ function useSyncModulos(s, d){
   var mod = function(c){ if(!ref.current.mods[c]){ ref.current.mods[c] = {versao:0, snaps:{}, pronto:false}; SNAPS[c] = ref.current.mods[c].snaps; } return ref.current.mods[c]; };   // SNAPS: o que o banco confirmou (navegador leve)
   // trata a resposta de UM módulo (vinda da leitura em lote)
   var receber = function(chave, r){
-    var m = mod(chave);
+    var m = mod(chave); if(r.em) m.em = r.em;
     if(r.igual){ m.pronto = true; return; }   // nada novo no servidor
     var trouxe = false;
     // r.parcial = módulo por item (rpo/rpf): veio só o que mudou, inclusive gravação atrasada com versão menor; sempre processa (compara pelo conteúdo)
@@ -236,8 +236,8 @@ function useSyncModulos(s, d){
     return chamar("GET", "/estado?m="+q).then(function(r){
       (r.semAcesso||[]).forEach(function(c){ mod(c).semAcesso = true; });
       pedir.forEach(function(c){ mod(c).lendo = false; mod(c).falhou = false; var x = (r.modulos||{})[c]; if(x) receber(c, x); });
-      avisaOuvintes();
-    }).catch(function(){ pedir.forEach(function(c){ mod(c).lendo = false; if(!mod(c).pronto) mod(c).falhou = true; }); avisaOuvintes(); });   // 01/12/2026: a tela do Direcionar mostra "Tentar novamente" quando a leitura falha
+      avisaOuvintes(); return true;
+    }).catch(function(){ pedir.forEach(function(c){ mod(c).lendo = false; if(!mod(c).pronto) mod(c).falhou = true; }); avisaOuvintes(); return false; });   // true/false: a leitura deu certo (o Direcionar mostra a hora da última)   // 01/12/2026: a tela do Direcionar mostra "Tentar novamente" quando a leitura falha
   };
   ref.current.puxar = puxar;
   var empurrar = function(chave){
