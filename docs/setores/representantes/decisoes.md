@@ -292,3 +292,12 @@ Ver pendencias.md (tabela de 30/11/2026).
 - Pedido do Marcus: "a representante não está conseguindo anexar o comprovante, ela precisa anexar sem ter a conta selecionada, porque às vezes ela recebe a conta pessoalmente".
 - Feito: o campo Comprovante aparece ao lançar o pagamento em qualquer forma (menos Inadimplência). Em Pix, crédito, débito e link ele é opcional (o pedido de conta segue ao financeiro já com o comprovante); onde não há pedido de conta continua como antes. O cartão do pagamento sem conta (pedido que ainda não chegou ao financeiro) ganhou o botão Anexar comprovante.
 - Não mudou: o comprovante continua obrigatório antes de Finalizar o acerto em todo pagamento com pedido de conta.
+
+
+## 07/12/2026 · P0 integridade dos acertos: isolamento do atendimento no servidor (v0.21.438)
+
+- **Causa:** até 04/12/2026 10:50 a calculadora das representantes levava o formulário de uma revendedora para a seguinte (pagamentos, condicionais e peças bipadas). A tela foi corrigida nesse horário (v0.21.405). A conferência ficava só na tela e só olhava acerto registrado.
+- **Alcance medido (só leitura):** 221 acertos vivos; 2 gravados com dado de outra revendedora (Isabelly → Alessandra, 30/11/2026; Manuelly → Sara, 04/12/2026); 79 rascunhos com pagamento de outra, todos de antes da correção, nenhum depois.
+- **Regra (servidor, `src/server/isolamento-atendimento.js`):** (1) acerto NOVO não entra com condicional ou pagamento que já está em outro acerto, nem repete a mesma revendedora no mesmo dia, salvo operação distinta provada (condicionais diferentes nos dois); o ajuste da equipe (`ax_`) vale por cima. (2) A EDIÇÃO de um acerto só confere o que é novo nela. (3) Acerto e rascunho não levam pagamento cujo pedido ou lançamento do Direcionar é de outro kit E de outra revendedora; no rascunho, só pedidos criados depois da correção da tela saem sozinhos (antes dela o dono do pedido pode estar trocado: ficam e são contados como suspeitos). (4) Falha de consulta desfaz a gravação do acerto. Nada é apagado do que já está guardado.
+- **Onde:** `rep-gravar.js` (prefixo `a`), rota `app/api/representante/rascunho` (GET e PUT; devolve `isolados` e `suspeitos`). Teste: `node scripts/testar-isolamento-atendimento.mjs` (31 casos).
+- **Fica para depois (não publicado):** regularização dos registros da Manuelly (acerto 000398), Sara e Alessandra no banco oficial; trava do número do acerto e proteções do Direcionar (pacote Pagamentos 2.0).

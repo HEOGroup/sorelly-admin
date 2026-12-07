@@ -3,6 +3,11 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.438", data:"2026-12-07", titulo:"Acertos: o servidor não aceita pagamento nem condicional de outra revendedora", itens:[
+   "Uma operação comercial, um acerto: o servidor recusa acerto novo com condicional ou pagamento que já está em outro acerto, e segundo acerto da mesma revendedora no mesmo dia sem condicionais distintas.",
+   "A edição de um acerto que já existe também não ganha condicional nem pagamento de outro atendimento.",
+   "O rascunho do atendimento não leva nem devolve pagamento de outra revendedora (pedidos criados depois de 04/12/2026 10:50; os antigos ficam preservados e contados como suspeitos).",
+   "Falha de consulta nunca autoriza a gravação do acerto: a gravação inteira é desfeita."], area:"Admin das representantes", tipo:"correção"},
  {v:"0.21.437", data:"2026-12-07", titulo:"Admin das representantes: ficha da revendedora com histórico e agendamento, comissão gravada no acerto, retirada de expositores, multas, dívida anterior e brindes", itens:[
   {tipo:"correção", area:"Comissões das representantes", txt:"O % da representante fica gravado no acerto ao finalizar (mudar o Configurador depois não mexe nele; acertos antigos continuam com o % de hoje). A parte do pagamento que quitou dívida antiga sai da base deste acerto (a comissão dela é do acerto antigo) e o crédito de pagamento a mais entra uma vez só, em linha própria. A prévia da ficha mostra centavos e acha a representante pelo código do Agendamento."},
   {tipo:"novo", area:"Admin das representantes → Próximo kit", txt:"Retirada de expositores: depois de \"Não entregar novo kit\", a tabela Material · Qtd · Situação traz os expositores cedidos da DevMaster; a representante marca o que recolheu (integral, parcial ou pendente). O acerto não muda, o estoque não mexe e o que não veio fica pendente. Sem expositor, a etapa não aparece. O histórico do atendimento e o Consolidado (\"Acerto sem novo kit\") mostram o resultado."},

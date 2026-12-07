@@ -8,6 +8,22 @@ export const runtime = "nodejs";
 // Conta de representante grava sempre no código dela; a Diretoria (atuando como representante) usa o nome que a tela mandar.
 import { consulta } from "@/server/db";
 import { erro, invalido, json, corpo, rota } from "@/server/http";
+import { CORTE_TELA, donosDosPagamentos, limparRascunho, pidsDeOutroAtendimento } from "@/server/isolamento-atendimento";
+
+// 07/12/2026 (Marcus, P0 integridade dos acertos): o rascunho de um atendimento nunca leva nem devolve pagamento de OUTRA revendedora (caso Manuelly x Sara, 03 e 04/12/2026).
+// Confere pelo pedido do Direcionar de cada pagamento. Falha na consulta nunca derruba o rascunho: ele segue como chegou.
+const pidsDoForm = (d) => (d && d.acertoForm && Array.isArray(d.acertoForm.pagamentos) ? d.acertoForm.pagamentos : []).map((p) => (p && p.pid ? String(p.pid) : "")).filter(Boolean);
+async function isolar(kitId, rev, lista, completo) {
+  try {
+    const pids = [].concat(...lista.map(pidsDoForm));
+    if (!pids.length) return { lista, tirados: [] };
+    // só sai sozinho o pagamento com pedido criado DEPOIS da correção da tela; os de antes ficam no rascunho (o original é preservado) e só são contados como suspeitos
+    const donos = await donosDosPagamentos(pids, !!completo), tirados = [], suspeitos = pidsDeOutroAtendimento(pids, kitId, rev, donos).length;
+    const limpa = lista.map((d) => { const r = limparRascunho(d, kitId, rev, donos, CORTE_TELA); r.tirados.forEach((p) => { if (!tirados.includes(p)) tirados.push(p); }); return r.dados; });
+    if (tirados.length) console.warn("[isolamento do atendimento] rascunho do kit " + kitId + ": " + tirados.length + " pagamento(s) de outra revendedora ficaram de fora");
+    return { lista: limpa, tirados, suspeitos: suspeitos - tirados.length };
+  } catch (e) { console.warn("[isolamento do atendimento] não conferiu o rascunho do kit " + kitId + ": " + ((e && e.message) || e)); return { lista, tirados: [] }; }
+}
 
 let pronta = null;
 function garantir() {
@@ -45,12 +61,16 @@ export const GET = rota(async (req, { eu, url }) => {
   if (!rep) return erro("Diga a representante (?rep=).", 400);
   await garantir();
   if (kitQ) {   // um kit: vale mesmo depois de ela sair da tela (até finalizar o acerto, 7 dias); devolve o último e o mais completo
-    const k = (await consulta("select dados, melhor, atualizado_em, melhor_em from sorelly.rascunho_rep where rep = $1 and kit_id = $2 and finalizado_em is null and atualizado_em > now() - interval '7 days'", [rep, kitQ])).rows[0];
-    return json({ rascunho: k ? { kitId: kitQ, dados: k.dados, em: new Date(k.atualizado_em).getTime(), melhor: k.melhor || null, melhorEm: k.melhor_em ? new Date(k.melhor_em).getTime() : null } : null });
+    const k = (await consulta("select rev, dados, melhor, atualizado_em, melhor_em from sorelly.rascunho_rep where rep = $1 and kit_id = $2 and finalizado_em is null and atualizado_em > now() - interval '7 days'", [rep, kitQ])).rows[0];
+    if (!k) return json({ rascunho: null });
+    const iso = await isolar(kitQ, k.rev, [k.dados, k.melhor || null], true);
+    return json({ rascunho: { kitId: kitQ, dados: iso.lista[0], em: new Date(k.atualizado_em).getTime(), melhor: iso.lista[1] || null, melhorEm: k.melhor_em ? new Date(k.melhor_em).getTime() : null, isolados: iso.tirados.length, suspeitos: iso.suspeitos || 0 } });
   }
   const r = await consulta("select kit_id, rev, dados, atualizado_em from sorelly.rascunho_rep where rep = $1 and encerrado_em is null and atualizado_em > now() - interval '48 hours' order by atualizado_em desc limit 1", [rep]);
   const x = r.rows[0];
-  return json({ rascunho: x ? { kitId: x.kit_id, rev: x.rev, dados: x.dados, em: new Date(x.atualizado_em).getTime() } : null });
+  if (!x) return json({ rascunho: null });
+  const isoX = await isolar(x.kit_id, x.rev, [x.dados], true);
+  return json({ rascunho: { kitId: x.kit_id, rev: x.rev, dados: isoX.lista[0], em: new Date(x.atualizado_em).getTime(), isolados: isoX.tirados.length, suspeitos: isoX.suspeitos || 0 } });
 });
 
 export const PUT = rota(async (req, { eu }) => {
@@ -61,6 +81,7 @@ export const PUT = rota(async (req, { eu }) => {
   await garantir();
   // o rascunho mais novo vence: uma gravação atrasada (celular que voltou do offline) não apaga a de outro aparelho
   const em = Number(b.em) || Date.now();
+  b.dados = (await isolar(kitId, String(b.rev || ""), [b.dados])).lista[0];   // 07/12/2026: pagamento de outra revendedora não entra no rascunho
   const pts = pontos(b.dados);
   await consulta("insert into sorelly.rascunho_rep_hist (rep, kit_id, dados, pontos) values ($1, $2, $3::jsonb, $4)", [rep, kitId, JSON.stringify(b.dados), pts]).catch(() => {});
   if (Math.random() < 0.02) consulta("delete from sorelly.rascunho_rep_hist where em < now() - interval '7 days'").catch(() => {});

@@ -12,6 +12,8 @@ import { LAPIDE, STATUS_TIRAR, idDaChave, prefixo, vivo, montarAcertos } from ".
 import { acertoDoMesmoKit } from "./trava-acertos.js";
 import { limitarPecasProx } from "../apps/montagem/domain/consignado.js";
 import { limitarCreditoDoAcerto } from "./trava-creditos.js";
+import { overlayDe } from "./decisoes-3110.js";
+import { conflitoDoAcerto, donosDosPagamentos, fraseDoConflito, pidsDeOutroAtendimento } from "./isolamento-atendimento.js";
 
 const PREFIXOS = { rpo: ["l", "k", "ke", "en", "pr", "pd"], rpf: ["a", "ar", "km", "gv"] };
 const LER = { rpo: ["l_", "lx_", "k_", "kx_", "ke_", "en_", "pr_", "pd_"], rpf: ["a_", "ax_", "ar_", "km_", "gv_"] };
@@ -70,6 +72,7 @@ export async function gravarItensRep(modulo, chaves, eu) {
   const creditos = [];
   const r = await emTransacao(modulo, async (cli) => {
     const at = await lerPrefixosCli(cli, modulo, LER[modulo]);
+    { const ov3110 = overlayDe(modulo); Object.keys(ov3110).forEach((kk) => { at[kk] = ov3110[kk]; }); }   // 3110 (simulação): a base é a decisão local, como em rep-pag.js; fora da simulação o overlay é vazio
     const gravar = {}, devolver = {}, avisos = [];
     const vale = (k) => (k in gravar ? gravar[k] : at[k]);
     const minha = (v) => vivo(v) && cods.includes(String(v.repCod || ""));
@@ -132,12 +135,29 @@ export async function gravarItensRep(modulo, chaves, eu) {
         if (!existe) {
           // 05/12/2026 (diretoria, auditoria dos acertos): o mesmo kit não ganha um segundo acerto (dois aparelhos, dois cliques, reenvio com outro código). Roda com o módulo travado.
           if (acertoDoMesmoKit(at, gravar, k, vv)) { nega(k, "Esse atendimento já foi finalizado. Atualize a tela."); continue; }
+          // 07/12/2026 (Marcus, P0 integridade dos acertos; Manuelly x Sara): uma operação = um acerto, e nada de outra revendedora entra. A tela já conferia; agora o servidor também (src/server/isolamento-atendimento.js).
+          const cfA = conflitoDoAcerto(at, gravar, k, vv);
+          if (cfA) { nega(k, fraseDoConflito(cfA)); continue; }
+          const pidsA = (Array.isArray(vv.pagamentos) ? vv.pagamentos : []).map((q) => (obj(q) && q.pid ? String(q.pid) : "")).filter(Boolean);
+          if (pidsA.length && pidsDeOutroAtendimento(pidsA, vv.kitId, vv.rev, await donosDosPagamentos(pidsA, true)).length) { nega(k, "Um pagamento deste acerto é de outra revendedora. Exclua esse pagamento e lance de novo."); continue; }
           // crédito de pagamento a mais: só entra o que ainda tem saldo confirmado agora; o que passar fica marcado no registro e aparece como falta
           const lim = limitarCreditoDoAcerto(Object.assign({}, vv, { id }), montarAcertos(Object.assign({}, at, gravar)));
           if (lim.recusado > 0) { vv = Object.assign({}, vv, { creditoPagamento: lim.reg.creditoPagamento }); avisos.push("Parte do crédito já tinha sido usada (R$ " + lim.recusado.toFixed(2).replace(".", ",") + "). O valor ficou em aberto no acerto."); }
         } else if (JSON.stringify(vv.creditoPagamento || null) !== JSON.stringify(existe.creditoPagamento || null)) {
           vv = Object.assign({}, vv, { creditoPagamento: existe.creditoPagamento });   // crédito de acerto gravado não muda pela tela
           if (vv.creditoPagamento === undefined) delete vv.creditoPagamento;
+        }
+        if (existe && vv.tipo === "acerto") {
+          // 07/12/2026 (Marcus, P0): a EDIÇÃO de um acerto que já existe também não ganha condicional nem pagamento de outro atendimento. Só o que é NOVO na edição é conferido (o que já estava guardado não trava a edição).
+          // Se a consulta falhar, a gravação inteira falha (a transação desfaz tudo): falha de leitura nunca autoriza gravação.
+          const tinhaC = (Array.isArray(existe.condicionaisSelecionadas) ? existe.condicionaisSelecionadas : []).map(String), tinhaP = (Array.isArray(existe.pagamentos) ? existe.pagamentos : []).map((q) => (obj(q) && q.pid ? String(q.pid) : "")).filter(Boolean);
+          const novasC = (Array.isArray(vv.condicionaisSelecionadas) ? vv.condicionaisSelecionadas : []).map(String).filter((n) => !tinhaC.includes(n)), novosP = (Array.isArray(vv.pagamentos) ? vv.pagamentos : []).filter((q) => obj(q) && q.pid && !tinhaP.includes(String(q.pid)));
+          if (novasC.length || novosP.length) {
+            const cfE = conflitoDoAcerto(at, gravar, k, { tipo: "acerto", kitId: vv.kitId, rev: vv.rev, data: "", condicionaisSelecionadas: novasC, pagamentos: novosP });
+            if (cfE) { nega(k, fraseDoConflito(cfE)); continue; }
+            const pidsE = novosP.map((q) => String(q.pid));
+            if (pidsE.length && pidsDeOutroAtendimento(pidsE, vv.kitId, vv.rev, await donosDosPagamentos(pidsE, true)).length) { nega(k, "Um pagamento deste acerto é de outra revendedora. Exclua esse pagamento e lance de novo."); continue; }
+          }
         }
         if (vv.tipo === "acerto") vv = limitarPecasProx(vv);   // 07/12/2026: peças do próximo mês nunca passam de 100 nem da quantidade liberada
         // 28/11/2026 (Marcus): antes de gravar, o servidor refaz a conta do acerto com as regras oficiais e carimba o resultado (conferenciaServidor). Divergência não recusa o acerto: fica marcada para a auditoria (GET /api/consignado/ingest/conferencia).
