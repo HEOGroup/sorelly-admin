@@ -88,3 +88,7 @@ Lista separada por palavras-chave em 01/11/2026: pode ter decisão de outro seto
 ## 30/11/2026 — Painel de compras: coluna "Solicitada estoque" (Nickolas, v0.21.305)
 - Coluna sem número antes da "1 · Solicitada" (`pages/compras/Compras.js`, chave `solestoque`): pedido com `origem.tipo === "estoque"` (Pedir compra do Estoque de material) nos status da etapa 1 (solicitada, em espera, aguardando autorização). Pedidos de setor continuam na 1. Pedidos antigos do estoque mudam de coluna sozinhos (nada é regravado).
 - Mesmas ações e regras da etapa 1; arrastar entre as duas colunas mostra aviso (a coluna vem da origem). Indicador "Solicitadas" conta as duas.
+
+## 07/12/2026 — Compras: SEM NF e Baixar NF (Nickolas, v0.21.444)
+- `pagamentoFinalizado(p)` = todas as partes do plano pagas (sem plano: compra marcada paga). `semArquivoNF(p)` = compra efetuada, não é sem nota (CNPJ Sem Nota / fornecedor sem NF) e sem ARQUIVO da NF (só o número não basta).
+- Tela: selo vermelho "SEM NF" no cartão e no detalhe (aviso, não trava nenhuma etapa; substitui o amarelo "Aguardando documento — NF"); "Compra sem nota" sem vermelho; com arquivo, "Baixar NF" só com o pagamento finalizado (antes: "NF anexada · o download libera quando o pagamento for finalizado").

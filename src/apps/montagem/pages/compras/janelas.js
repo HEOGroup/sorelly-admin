@@ -7,7 +7,7 @@ import { MenuMulti } from "@/apps/montagem/components/padrao-fin";
 import { abrirAnexo, enviarAnexo, lerArquivo } from "@/apps/montagem/lib/anexo";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { ETAPA_ANALISE, ETIQUETAS, ETIQUETA_ELEGIVEL, FORMAS_DISP, FORMAS_PLANO, FORMAS_SEM_NF, REF_PRAZO, ROTULO_FORMA_DISP, MOTIVOS_ORCAMENTO, PAGAVEL_STATUS, ROTULO_ETIQUETA, ROTULO_FORMA_PLANO, ROTULO_MOTIVO_ORC, ROTULO_UNIDADE, ROTULO_URGENCIA, TRANSICOES, UNIDADES, URGENCIAS,
-  compraParaOrientacoes, limiteDe, rowsDe, linhasDoPlano, planoDoEnvio, ajustarPlanoAoValor, nfPendente, semNotaFiscal, MODOS_TRANSPORTE, ROTULO_TRANSPORTE, quemRetira, textoTransporte, diasEntre, estoqueDaSolicitacao, compraParaPedidoPagamentos, entraNoEstoque, formatarDataHora, formatarDia, formatarReais, hojeSP, opcoesCnpj, orcamentosExigidos, pedidoDe, pendenciasAnalise, planoSituacao, podeAcaoPedido, podeEditarPlano, avisosDoPedido, textoFormaDisp, textoOrcamentos } from "@/apps/montagem/domain/compras-estoque";
+  compraParaOrientacoes, limiteDe, pagamentoFinalizado, semArquivoNF, rowsDe, linhasDoPlano, planoDoEnvio, ajustarPlanoAoValor, nfPendente, semNotaFiscal, MODOS_TRANSPORTE, ROTULO_TRANSPORTE, quemRetira, textoTransporte, diasEntre, estoqueDaSolicitacao, compraParaPedidoPagamentos, entraNoEstoque, formatarDataHora, formatarDia, formatarReais, hojeSP, opcoesCnpj, orcamentosExigidos, pedidoDe, pendenciasAnalise, planoSituacao, podeAcaoPedido, podeEditarPlano, avisosDoPedido, textoFormaDisp, textoOrcamentos } from "@/apps/montagem/domain/compras-estoque";
 import { Bt, Campo, Dado, DECIDE_MSG, EFETUA_MSG, Dialogo, EstoqueMomento, Janela, Painel, Selo, diasNaEtapa, norm, textoDias } from "@/apps/montagem/pages/compras/pecas";
 import { INPUT, MONO } from "@/apps/montagem/ui/input";
 import { e, useEffect, useState } from "@/shared/react";
@@ -664,15 +664,24 @@ function DlgVincular(p){
     e("p",{className:"text-[13px]"}, "Solicitante gravado no pedido: "+(ped.solicitante || "Não informado")+". Escolha a pessoa certa: os avisos vão para a conta dela no SorellyChat."),
     e(Campo,{rot:"Pessoa"}, e("select",{value:st[0], onChange:function(ev){ st[1](ev.target.value); }, className:CAMPO}, e("option",{value:""}, "Selecione"), pessoas.map(function(y){ return opt(y.id, y.nome); }))));
 }
+// situação da NF (07/12/2026): "SEM NF" em vermelho sem arquivo (não trava nada); "Compra sem nota" sem vermelho; com arquivo, "Baixar NF" só com o pagamento finalizado no admin
+function SituacaoNF(p){
+  var ped = p.ped, tem = !!(ped.nfArquivo && ped.nfArquivo.key);
+  if(PAGAVEL_STATUS.indexOf(ped.status)<0) return null;
+  if(semNotaFiscal(ped) && !tem) return e("span",{className:"flex justify-center"}, e(Selo,{cor:"neutro", ic:"file-x"}, "Compra sem nota"));
+  if(semArquivoNF(ped)) return e("span",{className:"flex justify-center"}, e(Selo,{cor:"ruim", ic:"file-x"}, "SEM NF"));
+  return pagamentoFinalizado(ped)
+    ? e(Bt,{ic:"download-simple", onClick:function(){ abrirAnexo(ped.nfArquivo.key); }}, "Baixar NF: "+ped.nfArquivo.nome)
+    : e("span",{className:"text-center text-[11px]"}, "NF anexada · o download libera quando o pagamento for finalizado");
+}
 function NotaFiscal(p){
   var c = p.c, ped = p.ped, st = useState(ped.notaFiscal || ""), t = st[0], sv = useState(false), subindo = sv[0];
   var anexar = function(ev){ var arq = ev.target.files && ev.target.files[0]; ev.target.value = ""; if(!arq) return; sv[1](true);
     lerArquivo(arq).then(function(x){ return enviarAnexo("ce", x); }).then(function(an){ c.exec({op:"pedido_nf", id:ped.id, arquivo:{key:an.key, nome:an.nome, mime:an.mime}}); }, function(er){ c.aviso(er && er.message || "Não consegui anexar o arquivo."); }).then(function(){ sv[1](false); }); };
   return e("div",{className:"flex flex-col gap-1.5"},
-    nfPendente(ped) && e("span",{className:"flex justify-center"}, e(Selo,{cor:"alerta", ic:"warning"}, "Aguardando documento — NF")),
+    e(SituacaoNF,{ped:ped}),
     e("div",{className:"flex gap-1.5"}, e("input",{value:t, placeholder:"Número da nota fiscal", "aria-label":"Nota fiscal", onChange:function(ev){ st[1](ev.target.value); }, className:CAMPO}),
       e(Bt,{ic:"check-circle", disabled:t.trim()===(ped.notaFiscal || ""), onClick:function(){ c.exec({op:"pedido_nf", id:ped.id, notaFiscal:t}); }}, "Salvar")),
-    ped.nfArquivo ? e(Bt,{ic:"file-pdf", onClick:function(){ abrirAnexo(ped.nfArquivo.key); }}, "Ver nota fiscal: "+ped.nfArquivo.nome) : null,
     e("label",{className:"inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-white/20 px-3 text-[13px] font-semibold hover:bg-white/10"}, e(Ph,{n:"paperclip", s:14}), subindo ? "Enviando" : ped.nfArquivo ? "Trocar o arquivo da NF" : "Anexar o arquivo da NF",
       e("input",{type:"file", accept:"application/pdf,image/*", className:"hidden", disabled:subindo, onChange:anexar})));
 }
@@ -739,6 +748,7 @@ function Detalhe(p){
       ped.entregueEm && e("div",{className:"grid grid-cols-2 gap-1.5"}, e(Dado,{t:"Entregue em", v:formatarDia(ped.entregueEm)}), e(Dado,{t:"Recebido por", v:ped.entregueParaNome}), e(Dado,{t:"Assinatura", v:ped.assinaturaConfirmada ? "Confirmada" : "Não confirmada"})),
       !final && ped.status!=="NAO_VERIFICADA" && e(NotaFiscal,{key:ped.id+"-"+ped.notaFiscal, c:c, ped:ped}),
       final && ped.notaFiscal && e(Dado,{t:"Nota fiscal", v:ped.notaFiscal}),
+      final && e(SituacaoNF,{ped:ped}),
       // campo Etiqueta de logística tirado a pedido da Helen (Chamados, 03/11/2026); os dados antigos ficam guardados
       null),
     e(Painel,{t:"Pagamentos", ic:"currency-circle-dollar"},
