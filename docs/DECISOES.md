@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 07/12/2026 · Acessos: Mariana (Agendamento) abre Representantes & Kits › Listagens (Marcus, v0.21.461)
+- A Mariana (pessoa 25, grupo Agendamento) passou a abrir a tela Listagens das representantes (`painel`). O grupo Agendamento não traz essa tela.
+- As telas liberadas por pessoa (`TELAS_DA_PESSOA`, `domain/equipe.js`) agora valem em qualquer grupo. Antes valiam só no Acesso básico (`App.js`).
+- A conta dela foi conferida no banco: ativa, setores agendamento e montagem, sem lista de telas. O Consolidado dos representantes já estava liberado para ela.
+
 ## 07/12/2026 (diretoria) — Reabertura do acerto por 60 minutos e status Realizado (0.21.458)
 - **Decisão (Marcus, "as representantes precisam ter autonomia para corrigir os próprios acertos"):** a representante reabre o PRÓPRIO acerto até 60 minutos depois da PRIMEIRA finalização. A janela não reinicia ao finalizar de novo. Vale também com pagamento lançado, dívida anterior abatida e crédito de garantia usado. A Diretoria (conta ADMIN sem código de representante) reabre sem limite de tempo.
 - **Não reabre:** prazo encerrado; agendamento ou financeiro já conferiu o acerto (Consolidado); kit novo ou reposição já entregue (o estoque já andou: a empresa desfaz). Este último bloqueio é proposital e só sai com decisão da diretoria.

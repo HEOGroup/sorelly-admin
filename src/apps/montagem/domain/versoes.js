@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.461", data:"2026-12-07", titulo:"Acessos: Mariana (Agendamento) abre Representantes & Kits › Listagens", itens:[
+  {tipo:"ajuste", area:"Acessos", txt:"A Mariana, do Agendamento, passou a abrir a tela Listagens das representantes. As telas liberadas por pessoa agora valem em qualquer grupo, não só no Acesso básico."}]},
  {v:"0.21.460", data:"2026-12-07", titulo:"Direcionar: Pix da representante com link de CNPJ informado no pedido vai sozinho para a conta mais negativa do CNPJ", itens:[
   {area:"Financeiro · Direcionar", tipo:"correção", txt:"A regra do link por CNPJ só lia o link no lançamento e no Link de pagamento. O link que a representante manda junto com o Pix (ex.: \"LINK - SICREDI - SERENITY - 59\") era ignorado e o Pix ficava na fila (caso Joyce, acerto 000495). Agora ele conta. Link sem CNPJ identificado continua na fila. Direcionar não confirma recebimento."}]},
  {v:"0.21.459", data:"2026-12-07", titulo:"Montagem: a ordem de separação abre mesmo sem a conferência de preço da DevMaster", itens:[
