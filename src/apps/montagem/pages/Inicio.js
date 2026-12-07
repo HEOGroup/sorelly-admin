@@ -3,7 +3,7 @@
 // os setores que a pessoa pode abrir e, embaixo, o dia dela: rotina de hoje, comunicados da Diretoria, equipe agora (foto e situação) e telas visitadas.
 // A Diretoria ainda vê "Para você decidir hoje". Mensagens em domain/mensagens-fe.js; foto e situação em lib/perfil.js; setores e visitas em lib/inicio-setores.js.
 import { rotDoDia, daPessoa, rotResumo } from "@/apps/montagem/domain/rotina";
-import { nomeDe, papelDe, grupoDe, montadorValido, REPRESENTANTES_VER } from "@/apps/montagem/domain/equipe";
+import { nomeDe, papelDe, grupoDe, montadorValido, soCelular, REPRESENTANTES_VER } from "@/apps/montagem/domain/equipe";
 import { mensagemDaVez, msAteTrocar } from "@/apps/montagem/domain/mensagens-fe";
 import { apiAtiva, chamar, ehAdmin, repCodDaConta, guardaNomeRep } from "@/apps/montagem/lib/api";
 // App da representante (mobile/, ~1 MB de código): carregado SÓ para conta de representante (30/11/2026, docs/PERFORMANCE.md). Antes vinha no Início de todo mundo.
@@ -192,6 +192,6 @@ var celularAgora = function(){ return typeof window!=="undefined" && !!window.ma
 var ehMontadora = function(id){ return montadorValido(id) && papelDe(id)!=="supervisao"; };
 function AbaInicioGeral(){ var cx = use(), u = cx.state.usuario; if(typeof window!=="undefined" && new URLSearchParams(window.location.search).get("exemplo")==="1") return e(React.Suspense,{fallback:carregandoRep()}, e(ExemploRep));
   if(repCodDaConta() || grupoDe(u)==="representante") return e(InicioRepresentante);
-  if(ehMontadora(u) || (grupoDe(u)==="supervisora" && celularAgora())) return e(React.Suspense,{fallback:carregandoRep()}, e(InicioMontagem));
+  if((ehMontadora(u) && (soCelular(u) || celularAgora())) || (grupoDe(u)==="supervisora" && celularAgora())) return e(React.Suspense,{fallback:carregandoRep()}, e(InicioMontagem));
   return e(AbaInicio); }
 export { AbaInicioGeral as AbaInicio };

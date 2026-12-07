@@ -9,6 +9,9 @@
 //   3. CONCLUSÃO: só vale de um kit guardado como "montando" e com início (iniM). Concluir de novo (fim diferente do guardado) devolve a conclusão guardada.
 //      Exceção: a Diretoria (perfil ADMIN) pode corrigir kit sem passar pelo início. A aprovação da supervisão (supervisao -> montado) mantém o fim e passa.
 //   4. Kit que já passou da montagem não volta para "montando" por gravação de tela antiga.
+//   5. DEVOLUÇÃO (07/12/2026): kit guardado como "montando" só volta para a fila com a tentativa desta montagem no histórico (tentativas). Sem isso, fica com quem está montando.
+//   6. VALOR AUTORIZADO (07/12/2026, Marcus: "o valor autorizado em Listagens é a fonte oficial da montagem"): gravação que traz valor diferente do guardado com definição
+//      (defEm) igual ou mais antiga é de tela atrasada: o valor guardado fica (res.valorMantido). No início, valorM passa a ser o valor guardado.
 // O que for recusado volta como estava guardado (o kit inteiro) e o chamador recebe quantos foram devolvidos. Nunca lança erro: o resto da gravação segue.
 const lista = (v) => (Array.isArray(v) ? v : []);
 const INICIAVEL = ["pendente", "ajuste"];
@@ -16,16 +19,27 @@ const CONCLUIDO = ["montado", "supervisao", "bipando", "bipado", "retirado", "ac
 
 /** Ajusta `novo.kits` em relação a `guardado.kits`. Devolve {devolvidos, motivos}. */
 export function protegerMontagem(guardado, novo, { diretoria = false } = {}) {
-  const res = { devolvidos: 0, motivos: [] };
+  const res = { devolvidos: 0, valorMantido: 0, motivos: [] };
   if (!novo || !Array.isArray(novo.kits)) return res;
   const antes = new Map(lista(guardado && guardado.kits).map((k) => [String(k && k.id), k]));
   const montando = new Map();   // montadora -> id do kit que ela já tem "montando" no que está guardado
   antes.forEach((k, id) => { if (k && k.status === "montando" && k.montId != null) montando.set(String(k.montId), id); });
   const emNovo = new Map(novo.kits.map((k) => [String(k && k.id), k]));   // concluir um kit e começar outro na mesma gravação é permitido
   const volta = (k0, motivo) => { res.devolvidos++; res.motivos.push(motivo + " (" + k0.id + ")"); return k0; };
-  novo.kits = novo.kits.map((k1) => {
-    const k0 = k1 && antes.get(String(k1.id));
-    if (!k0 || k0 === k1) return k1;
+  // 6: VALOR AUTORIZADO. A tela grava o kit inteiro; uma tela atrasada mandava o valor velho junto com o início ou a separação e apagava o valor novo das Listagens.
+  // Só vale valor diferente do guardado quando a definição dele (defEm) é MAIS NOVA que a guardada. Senão ficam o valor e a definição guardados, e o resto da gravação segue.
+  const valorOficial = (k0, k1) => {
+    if (!(Number(k0.valor) > 0) || !(Number(k1.valor) > 0) || Number(k1.valor) === Number(k0.valor)) return k1;
+    if (Number(k1.defEm || 0) > Number(k0.defEm || 0)) return k1;
+    res.valorMantido++; res.motivos.push("valor atrasado: fica o valor autorizado guardado (" + k0.id + ")");
+    return { ...k1, valor: k0.valor, manual: k0.manual, defPor: k0.defPor, defEm: k0.defEm, defAuto: k0.defAuto };
+  };
+  novo.kits = novo.kits.map((kNovo) => {
+    const k0 = kNovo && antes.get(String(kNovo.id));
+    if (!k0 || k0 === kNovo) return kNovo;
+    let k1 = valorOficial(k0, kNovo);
+    // início: a ordem de separação passa a valer para o valor autorizado guardado (valorM), mesmo que a tela tenha calculado com outro
+    if (k1.status === "montando" && k0.status !== "montando" && Number(k1.valor) > 0 && Number(k1.valorM) !== Number(k1.valor)) k1 = { ...k1, valorM: k1.valor };
     // 1 e 4: início
     if (k1.status === "montando" && k0.status !== "montando") {
       if (!INICIAVEL.includes(k0.status)) return volta(k0, "kit já passou da montagem, não volta a montando");
@@ -36,6 +50,12 @@ export function protegerMontagem(guardado, novo, { diretoria = false } = {}) {
     if (k1.status === "montando" && k0.status === "montando") {
       if (String(k1.montId) !== String(k0.montId)) return volta(k0, "kit já iniciado por outra montadora");
       if (k0.iniM && k1.iniM !== k0.iniM) return { ...k1, iniM: k0.iniM };   // repetição do início: vale o primeiro horário
+    }
+    // 5: devolução para a fila (07/12/2026). Kit guardado como "montando" só volta para a fila se a gravação traz a tentativa DESTA montagem (mesma montadora e mesmo início) no histórico.
+    // Tela antiga que ainda vê o kit na fila, ou devolução repetida depois que outra pessoa assumiu, não tira o kit de quem está montando. A Diretoria pode corrigir.
+    if (INICIAVEL.includes(k1.status) && k0.status === "montando" && !diretoria) {
+      const t = lista(k1.tentativas), u = t[t.length - 1];
+      if (!u || String(u.montId) !== String(k0.montId) || u.iniM !== k0.iniM) return volta(k0, "devolução sem a tentativa atual: o kit está em montagem");
     }
     // 3: conclusão
     if (k1.status === "montado" || k1.status === "supervisao") {

@@ -117,9 +117,10 @@ export const PUT = rota(async (req, { eu, params }) => {
   // Status comprador (30/11/2026): página desatualizada não apaga status que algum material ainda usa (vale para todos, inclusive a Diretoria)
   const ajustarCe = modulo === "ce" ? (guardado, novo) => { const n = protegerStatusComprador(guardado, novo); if (n) console.warn("[trava ce] gravação de " + eu.id + " tirava " + n + " status comprador em uso; devolvido(s)"); return novo; } : undefined;
   // Trava da montagem (04/12/2026, src/server/trava-montagem.js): duas montadoras no mesmo kit, início repetido, conclusão sem início ou duplicada. Vale para todos; só a conclusão sem início é liberada à Diretoria.
-  const ajustarLst = modulo === "lst" ? (guardado, novo) => { const t = protegerMontagem(guardado, novo, { diretoria: eu.perfil === "ADMIN" }); if (t.devolvidos) console.warn("[trava lst] gravação de " + eu.id + " devolvida em " + t.devolvidos + " kit(s): " + t.motivos.join("; ")); return novo; } : undefined;
-  const ajustar2 = ajustar || ajustarCe || ajustarLst;
   const saida = {};   // 30/11/2026: chaves em que o servidor trocou arquivo (data URL) por link /api/arquivo/... voltam para a tela em `devolver`
+  // 07/12/2026: quando a trava corrige algo (kit devolvido ou valor autorizado mantido), os kits como ficaram guardados voltam para a tela na mesma resposta (`devolver`): ela não fica com o valor velho.
+  const ajustarLst = modulo === "lst" ? (guardado, novo) => { const t = protegerMontagem(guardado, novo, { diretoria: eu.perfil === "ADMIN" }); if (t.devolvidos || t.valorMantido) { console.warn("[trava lst] gravação de " + eu.id + " corrigida em " + (t.devolvidos + t.valorMantido) + " kit(s): " + t.motivos.join("; ")); (saida.devolver = saida.devolver || {}).kits = novo.kits; } return novo; } : undefined;
+  const ajustar2 = ajustar || ajustarCe || ajustarLst;
   const versao = b.patches ? await gravarModulo(modulo, b.patches, "patch", eu.id, ajustar2, saida) : await gravarModulo(modulo, b.chaves, "chaves", eu.id, ajustar2, saida);
   // AVISOS DAS COMPRAS NO SORELLYCHAT (18/11/2026, src/server/compras-chat.js): DEPOIS de gravar, entrega os avisos novos dos pedidos. Nunca duplica (id fixo) e
   // nunca desfaz a gravação: se o chat falhar, o pedido continua salvo e o aviso fica pendente (o pedido mostra "Tentar de novo").

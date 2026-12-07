@@ -52,7 +52,7 @@ import { NovaVendaAlerta } from "@/apps/montagem/components/nova-venda";
 import { AvisoMelhorias } from "@/apps/montagem/components/aviso-melhorias";
 import { BotaoNotificacoes } from "@/apps/montagem/components/botao-notificacoes";
 import { ContaMenu } from "@/apps/montagem/components/seletor-acesso";
-import { atuandoNaUrl, ehMontadora } from "@/apps/montagem/lib/atuando";
+import { atuandoNaUrl, usaCelular, useTelaEstreita } from "@/apps/montagem/lib/atuando";
 import { IrPara } from "@/apps/montagem/components/ir-para";
 import { TelaLogin } from "@/apps/montagem/components/tela-login";
 import { ABAS, COR_ABA, GRUPOS_MENU } from "@/apps/montagem/navigation/abas";
@@ -160,6 +160,7 @@ function App(){
   // a conta que entrou pode trazer o grupo de acesso, o nome e o contato do chat (funcionário fora da lista de 43 nomes)
   if(srv.apiAtiva() && srv.pessoaDaConta()){ definirContaEquipe(Number(srv.pessoaDaConta()), srv.grupoDaConta(), srv.nomeDaConta()); definirCidConta(Number(srv.pessoaDaConta()), srv.cidDaConta()); }
   var r = useReducer(reducer, null, inicial), s = r[0], dBase = r[1];
+  var estreito = useTelaEstreita();
   // Indicações ao vivo (19/11/2026): com servidor e login, as ações {type:"IND"} vão para o servidor (app + banco) e voltam com o estado novo; o resto segue no reducer.
   // 25/11/2026: a junção de 22/11 tirou este desvio e "Já entrei em contato" (e agendar/retirar/cancelar) só mudava a tela, sem gravar. Não tirar.
   var d = React.useMemo(function(){ return function(a){ if(a && a.type==="IND" && indAoVivo()) return enviarAcaoInd(a, dBase); return dBase(a); }; }, [dBase]);
@@ -400,7 +401,7 @@ function App(){
     e(CascaRepresentante),
     e(Aviso));
   // MONTADORA (conta real ou "Atuar como" da Diretoria): só o celular, sem a estrutura do Admin (04/12/2026)
-  if(s.logado && ehMontadora(s.usuario)) return e(Ctx.Provider,{value:ctxValor}, e(CascaMontadora), e(Aviso));
+  if(s.logado && usaCelular(s.usuario, estreito)) return e(Ctx.Provider,{value:ctxValor}, e(CascaMontadora), e(Aviso,{semSucesso:true}));
   // sem entrar, só a tela de usuário e senha (a senha é ignorada no protótipo)
   // (a tela de usuário e senha saiu a pedido do Marcus, 16/10/2026: o sistema já abre aberto; a troca de pessoa é no seletor de acesso do topo)
   return e(Ctx.Provider,{value:ctxValor},

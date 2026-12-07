@@ -58,26 +58,17 @@ s = reducer(s, { type: "SEPARAR_M", id: kitTeste.id, sep: {}, fx: FX });
 confere("desfazer a categoria tira a quantidade e a faixa", !kit().sep["t:colares"] && !(kit().fx && kit().fx["t:colares"]));
 s = reducer(s, { type: "SEPARAR_M", id: kitTeste.id, sep: { "t:colares": true, "t:brincos": true } });
 
-// concluir fica bloqueado com falta aberta
-s = reducer(s, { type: "CONCLUIR_M", id: kitTeste.id, condPegas: true });
-confere("não conclui com falta sem autorização", kit().status === "montando");
-
-// a montadora não autoriza a própria falta
-s = reducer(s, { type: "EXCECAO_M_OK", id: kitTeste.id, tipo: "brincos" });
-confere("montadora não autoriza", !kit().exc.brincos.okPor);
-
-// retirar o registro (falta 0) e registrar de novo
+// 07/12/2026 (decisão da direção): a falta é ocorrência, não pedido de autorização. O fluxo completo está em scripts/testar-falta-e-devolucao.mjs.
+// retirar o registro (falta 0) e registrar de novo, agora com a quantidade colocada
 s = reducer(s, { type: "EXCECAO_M", id: kitTeste.id, tipo: "brincos", falta: 0 });
 confere("falta 0 retira o registro", !kit().exc.brincos);
-s = reducer(s, { type: "EXCECAO_M", id: kitTeste.id, tipo: "brincos", falta: 1 });
+s = reducer(s, { type: "EXCECAO_M", id: kitTeste.id, tipo: "brincos", falta: 1, qtd: 23 });
+confere("falta guarda a quantidade colocada", kit().exc.brincos.falta === 1 && kit().exc.brincos.qtd === 23);
 
-// a supervisão autoriza e o kit conclui
-s = Object.assign({}, s, { usuario: supId });
-s = reducer(s, { type: "EXCECAO_M_OK", id: kitTeste.id, tipo: "brincos" });
-confere("supervisão autoriza, com quem e quando", kit().exc.brincos.okPor === supId && !!kit().exc.brincos.okEm && kit().exc.brincos.falta === 1);
+// o kit conclui com a falta registrada, sem autorização de ninguém
 s = reducer(s, { type: "CONCLUIR_M", id: kitTeste.id, condPegas: true });
-confere("com a falta autorizada o kit conclui", kit().status === "montado" || kit().status === "supervisao", kit().status);
-confere("o registro da falta fica no kit depois de concluir", kit().exc.brincos.falta === 1);
+confere("com falta registrada o kit conclui sem autorização", kit().status === "montado" || kit().status === "supervisao", kit().status);
+confere("o registro da falta fica no kit depois de concluir", kit().exc.brincos.falta === 1 && !kit().exc.brincos.okPor);
 
 console.log(falhas ? falhas + " de " + (ok + falhas) + " conferências FALHARAM" : "OK: " + ok + " conferências passaram");
 process.exit(falhas ? 1 : 0);

@@ -99,11 +99,13 @@ function InicioMontagem(){
   var tipoTxt = function(k){ return (TIPO_KIT[k.tipoKit] || TIPO_KIT.acerto_kit)[1]; };
   var modalidade = function(k){ return [tipoTxt(k), modalidadeDe(s, k.rev)==="prata" ? "Kit 100% Prata" : "", k.prio ? "Prioritário" : ""].filter(Boolean).join(" · "); };
   // situação em texto (a cor só reforça): o que falta para liberar a montagem, ou em que ponto o kit está
-  var situacao = function(k){
+  var situacao = function(k, cartaoTopo){
     if(k.status==="precond" || k.status==="condicional") return {t:"Aguardando condicionais", c:"espera"};
     if(k.status==="semvalor") return {t:"Aguardando valor do kit", c:"espera"};
-    if(k.status==="montando" && k.exc && Object.keys(k.exc).some(function(t){ return !k.exc[t].okPor; })) return {t:"Falta de peça · aguardando a supervisão"+(k.montId && k.montId!==eu ? " · "+nomeDe(k.montId) : ""), c:"espera"};   // 03/12/2026: exceção registrada na ordem de separação
-    if(k.status==="montando") return k.montId===eu ? {t:k.pausadoEm ? "Montagem pausada" : "Montando agora", c:"ok"} : {t:"Montando · "+(k.montId ? nomeDe(k.montId) : "sem montadora"), c:"neutro"};
+    var temFalta = !!k.exc && Object.keys(k.exc).length>0;   // 07/12/2026: a falta é ocorrência que segue com o kit; ninguém espera autorização
+    if(k.status==="montando" && temFalta) return {t:k.montId===eu ? (k.pausadoEm ? "Montagem pausada · com falta" : "Montando agora · com falta") : "Montando · com falta", c:k.montId===eu ? "ok" : "neutro"};
+    if(temFalta && (k.status==="montado" || k.status==="supervisao" || k.status==="bipando")) return {t:"Separação concluída com falta", c:"neutro"};
+    if(k.status==="montando") return k.montId===eu ? {t:k.pausadoEm ? "Montagem pausada" : "Montando agora", c:"ok"} : {t:"Montando", c:"neutro"};
     if(k.status==="ajuste") return {t:"Voltou para ajuste", c:"ok"};
     if(k.status==="pendente") return podePegar(k) ? {t:"Liberado para montar", c:"ok"} : {t:k.designada && k.designada!==eu ? "Pedido para "+nomeDe(k.designada) : soEncomendas(k, s.cfg) ? "Só o setor Encomendas monta" : "Para outra montadora", c:"neutro"};
     return {t:STATUS_LB[k.status] || "", c:"neutro"};
@@ -118,7 +120,7 @@ function InicioMontagem(){
       e("p",{className:"text-[15px] font-semibold text-amber-200"}, meu ? (meu.pausadoEm ? "Meu kit · pausado" : "Meu kit em andamento") : proxKit.status==="ajuste" ? "Voltou para ajuste" : prox.tipo==="pedido" ? "Pedido para você" : "Próximo kit"),
       e("p",{className:"mt-0.5 break-words text-[20px] font-semibold leading-snug text-white"}, destaque.rev),
       e("p",{className:"mt-1 text-[15px] leading-snug text-white/90"}, [modalidade(destaque), quando(destaque, lDest)].filter(Boolean).join(" · ")),
-      e("p",{className:"text-[15px] font-semibold leading-snug text-amber-200"}, situacao(destaque).t+(meu && meu.iniM ? " · desde "+hora(meu.iniM) : "")),
+      e("p",{className:"text-[15px] font-semibold leading-snug text-amber-200"}, situacao(destaque, true).t),
       e("button",{type:"button", onClick:function(){ abrir(destaque); }, disabled:!!abrindo || !prefsOk, className:BT_PRINCIPAL+" mt-3"}, rotBotao(destaque, meu ? "Continuar meu kit" : "Montar kit")))
     : e("section",{className:"relative mt-4 rounded-2xl bg-white/10 px-4 py-3.5 ring-1 ring-white/20"},
       e("p",{className:"text-[17px] font-semibold text-white"}, "Nenhum kit na fila agora"),
@@ -145,7 +147,7 @@ function InicioMontagem(){
       k.horaAtend && e("span",{className:"w-[3.1rem] shrink-0 text-[15px] font-semibold tabular-nums text-[#5B4410]"}, k.horaAtend),   // sem horário (kit novo, 04/12/2026): nada de traço; o nome ocupa a linha toda
       e("div",{className:"min-w-0 flex-1"},
         e("p",{className:"break-words text-[16px] font-semibold leading-snug text-[#111827]"}, k.rev),
-        e("p",{className:"text-[14px] leading-snug text-[#4B5563]"}, tipoTxt(k)+" · ", e("span",{className:"font-semibold", style:{color:COR_SIT[sit.c]}}, sit.t))),
+        e("p",{className:"text-[14px] leading-snug text-[#4B5563]"}, tipoTxt(k)+(eDest ? "" : " · "), eDest ? null : e("span",{className:"font-semibold", style:{color:COR_SIT[sit.c]}}, sit.t))),   // o kit em destaque já mostra a situação no cartão de cima
       acao);
   };
   var grupos = lsts.map(function(l){

@@ -567,7 +567,11 @@ function reducer(s, a){
 
     case "DEFINIR_VALOR": {
       k = kitDe(s, a.id); if(!k || !(a.valor>0)) return s;
-      if(["semvalor","pendente"].indexOf(k.status)<0) return com(s, {}, "O valor s\u00f3 pode ser alterado antes da montagem", "alerta");
+      // 07/12/2026 (Marcus: "o valor autorizado em Listagens \u00e9 a fonte oficial da montagem"): o valor tamb\u00e9m muda com a montagem EM ANDAMENTO. O kit continua "montando" com a mesma montadora,
+      // nada do que j\u00e1 foi separado \u00e9 apagado, e a tela dela recalcula as faixas pelo valor novo (categoria com quantidade fora da faixa nova volta para confer\u00eancia). Depois de conclu\u00edda a montagem, n\u00e3o muda.
+      if(["semvalor","pendente","montando"].indexOf(k.status)<0) return com(s, {}, "O valor s\u00f3 pode ser alterado at\u00e9 o fim da montagem", "alerta");
+      if(k.status==="montando") return a.valor===k.valor ? s : com(s, {kits: mapKit(s, a.id, function(){ return {valor:a.valor, manual:true, defPor:s.usuario, defEm:agora, defAuto:false}; })},
+        "Valor do kit de "+k.rev+" alterado para "+BK(a.valor)+" \u00b7 a montagem em andamento usa o valor novo", "atencao");
       var sug = a.sug>0 ? a.sug : sugerido(k.vendas, s.cfg);   // a.sug (02/12/2026): o valor da tabela pela m\u00e9dia da ficha; igual a ele = n\u00e3o \u00e9 manual
       // m\u00e9dia de vendas acima do limite: obrigat\u00f3rio mandar a an\u00e1lise de vendas (prints) pro relat\u00f3rio
       var obrigaAnalise = a.media>s.cfg.limiteAnaliseVendas;
@@ -575,6 +579,12 @@ function reducer(s, a){
         defPor:SUPERVISORA.id, defEm:agora, status:"pendente",
         analiseVendas: obrigaAnalise ? Object.assign({obrigatoria:true, enviada:false, media:a.media}, x.analiseVendas) : x.analiseVendas}; })},
         "Valor do kit de "+k.rev+" definido em "+BK(a.valor)+(obrigaAnalise?" \u00b7 an\u00e1lise de vendas obrigat\u00f3ria":""));
+    }
+    // VALOR LIDO NO SERVIDOR (07/12/2026): ao abrir ou iniciar a montagem a tela confere o kit no servidor; se o valor autorizado mudou nas Listagens e a c\u00f3pia desta tela est\u00e1 atrasada,
+    // entra aqui o valor vigente (com a data da defini\u00e7\u00e3o). S\u00f3 aceita defini\u00e7\u00e3o mais nova que a da tela. N\u00e3o \u00e9 uma defini\u00e7\u00e3o de valor: ningu\u00e9m muda valor por aqui.
+    case "KIT_VALOR_SRV": {
+      k = kitDe(s, a.id); if(!k || !(a.valor>0) || a.valor===k.valor || Number(a.defEm || 0)<Number(k.defEm || 0)) return s;
+      return com(s, {kits: mapKit(s, a.id, function(x){ return {valor:a.valor, manual:!!a.manual, defPor:a.defPor!=null ? a.defPor : x.defPor, defEm:a.defEm || x.defEm, defAuto:!!a.defAuto, status:x.status==="semvalor" ? "pendente" : x.status}; })});
     }
     // Deysiane marca que j\u00e1 mandou a an\u00e1lise (prints) pro relat\u00f3rio de vendas daquela revendedora
     case "ANALISE_VENDAS_ENVIADA": {
@@ -613,7 +623,8 @@ function reducer(s, a){
       var mnM = (aj && k.montId===a.montId) ? "" : motivoNaoMonta(s, k, a.montId, a.excecao);
       if(mnM) return com(s, {}, mnM, "alerta");
       var usouExc = soEncomendas(k, s.cfg) && !!a.excecao && !(aj && k.montId===a.montId) && (s.montadoras.find(function(m){ return m.id===a.montId; })||{}).encomendas!==true;
-      return com(s, {kits: mapKit(s, a.id, function(x){ return {status:"montando", montId:a.montId, iniM:agora,
+      // valorM (07/12/2026) = valor autorizado para o qual a ordem de separação foi calculada no início. Se o valor mudar depois, valorM diferente de valor mostra que a composição foi recalculada.
+      return com(s, {kits: mapKit(s, a.id, function(x){ return {status:"montando", montId:a.montId, iniM:agora, valorM:x.valor>0 ? x.valor : null,
         fimM:null, tempoM:null, pausaMs:0, pausadoEm:null, designada:null, ajustes: x.ajustes + (aj?1:0), excecaoEnc: usouExc ? s.usuario : (x.excecaoEnc||null)}; })},
         aj ? "Ajuste iniciado" : nomeDe(a.montId)+" iniciou a montagem de "+k.rev);
     }
@@ -628,11 +639,13 @@ function reducer(s, a){
       if(fxN && Object.keys(fxN).some(function(c){ var q = sepN[c], f = fxN[c]; return typeof q==="number" && f && (q<f.min || q>f.max || q!==Math.round(q)); })) return com(s, {}, "Quantidade fora da faixa indicada", "alerta");
       return com(s, {kits: mapKit(s, a.id, function(x){ var o = {sep: sepN}; if(fxN){ var f2 = Object.assign({}, x.fx || {}); Object.keys(fxN).forEach(function(c){ if(typeof sepN[c]==="number") f2[c] = {min:fxN[c].min, max:fxN[c].max}; }); Object.keys(f2).forEach(function(c){ if(!sepN[c]) delete f2[c]; }); o.fx = f2; } return o; })}); }
     // 03/12/2026 (Marcus: "o sistema decide, a montadora executa"): EXCEÇÃO OPERACIONAL. A montadora não muda quantidade: quando falta peça para fechar um tipo, ela só REGISTRA quantas faltaram (falta 0 = retira o registro).
-    // O kit não conclui com falta aberta; só a supervisão ou a Diretoria autoriza (EXCECAO_M_OK). Fica no kit (exc), por tipo de peça.
+    // 07/12/2026 (Marcus, decisão da direção): a falta é OCORRÊNCIA, não pedido de autorização. Fica no kit (exc), por tipo de peça, com a quantidade colocada (qtd), quem registrou e quando;
+    // a categoria fica "concluída com falta", a montadora segue nas outras e conclui o kit sem esperar a supervisão. A falta acompanha o kit até a bipagem (não é apagada na conclusão).
     case "EXCECAO_M": {
       k = kitDe(s, a.id); if(!k || k.status!=="montando" || !a.tipo) return s;
+      if(papelDe(s.usuario)==="montadora" && k.montId!==s.usuario) return com(s, {}, "Só quem está montando registra falta neste kit", "alerta");
       var exM = Object.assign({}, k.exc || {}), nF = Math.max(0, Math.round(Number(a.falta) || 0)), sepM = Object.assign({}, k.sep || {});
-      if(nF>0){ exM[a.tipo] = {falta:nF, por:s.usuario, em:agora}; delete sepM["t:"+a.tipo]; } else delete exM[a.tipo];
+      if(nF>0){ exM[a.tipo] = {falta:nF, por:s.usuario, em:agora}; if(a.qtd!=null) exM[a.tipo].qtd = Math.max(0, Math.round(Number(a.qtd) || 0)); delete sepM["t:"+a.tipo]; } else delete exM[a.tipo];
       return com(s, {kits: mapKit(s, a.id, function(){ var o = {exc: exM, sep: sepM}; if(k.fx && nF>0){ o.fx = Object.assign({}, k.fx); delete o.fx["t:"+a.tipo]; } return o; })}, nF>0 ? "Falta de peça registrada em "+k.rev : "Registro de falta retirado", nF>0 ? "atencao" : undefined);
     }
     case "EXCECAO_M_OK": {
@@ -643,22 +656,26 @@ function reducer(s, a){
     }
     case "CONCLUIR_M": {
       k = kitDe(s, a.id); if(!k || k.status!=="montando") return s;
-      if(k.exc && Object.keys(k.exc).some(function(t){ return !k.exc[t].okPor; })) return com(s, {}, "Há falta de peça sem autorização da supervisão", "alerta");
       if(!montadorValido(k.montId)) return com(s, {}, "Informe quem montou este kit", "alerta");
       if(!a.condPegas && !condOk(k, "m")) return com(s, {}, "Marque as condicionais que pegou antes de concluir", "alerta");
-      var sup = ehAtencao(k.valor, s.cfg);
+      var sup = ehAtencao(k.valor, s.cfg), temFalta = !!k.exc && Object.keys(k.exc).length>0;   // falta registrada não trava a conclusão (07/12/2026): o kit segue marcado "com falta" para o ajuste na bipagem
       var pms = k.pausaMs + (k.pausadoEm ? agora - k.pausadoEm : 0);
       return com(s, {kits: mapKit(s, a.id, function(){ return {status: sup?"supervisao":"montado", fimM:agora,
         pausaMs:pms, pausadoEm:null, tempoM: Math.max(0, agora - k.iniM - pms), motivo:null,
         cond: k.cond && condNums(k).length ? Object.assign({}, k.cond, {pegas:true, pegasPor:k.montId, pegasEm:agora}) : k.cond}; })},
-        sup ? "Kit enviado para confer\u00eancia da Deysiane" : "Montagem conclu\u00edda", sup?"atencao":"ok");
+        sup ? "Kit enviado para confer\u00eancia da Deysiane" : temFalta ? "Separa\u00e7\u00e3o conclu\u00edda com falta" : "Montagem conclu\u00edda", sup || temFalta ? "atencao" : "ok");
     }
+    // DEVOLVER PARA A FILA (07/12/2026, Marcus): a pr\u00f3pria montadora devolve o kit que est\u00e1 montando (a supervis\u00e3o devolve qualquer um). S\u00f3 vale para kit "montando": toque repetido ou tela antiga n\u00e3o faz nada.
+    // A tentativa fica no hist\u00f3rico do kit (tentativas: quem montava, in\u00edcio, quem devolveu e quando, quantidades e faltas daquele momento) e o kit volta LIMPO para a fila:
+    // a pr\u00f3xima montadora come\u00e7a do zero. A trava do servidor (src/server/trava-montagem.js, regra 5) confere a mesma coisa na grava\u00e7\u00e3o.
     case "DEVOLVER": {
-      k = kitDe(s, a.id); if(!k) return s;
+      k = kitDe(s, a.id); if(!k || k.status!=="montando") return s;
+      if(papelDe(s.usuario)==="montadora" && k.montId!==s.usuario) return com(s, {}, "S\u00f3 quem est\u00e1 montando devolve este kit", "alerta");
       var eraAjuste = k.ajustes > 0 && k.motivo;
+      var tentD = (k.tentativas || []).concat([{montId:k.montId, iniM:k.iniM, devEm:agora, devPor:s.usuario, sep:k.sep || null, fx:k.fx || null, exc:k.exc || null, valor:k.valor || null}]);
       return com(s, {kits: mapKit(s, a.id, function(){ return eraAjuste
-        ? {status:"ajuste", iniM:null, pausaMs:0, pausadoEm:null}
-        : {status:"pendente", montId:null, iniM:null, pausaMs:0, pausadoEm:null, excecaoEnc:null}; })}, k.rev+" voltou para a fila", "atencao");
+        ? {status:"ajuste", iniM:null, pausaMs:0, pausadoEm:null, tentativas:tentD}
+        : {status:"pendente", montId:null, iniM:null, valorM:null, pausaMs:0, pausadoEm:null, excecaoEnc:null, sep:null, fx:null, exc:null, tentativas:tentD}; })}, k.rev+" voltou para a fila", "atencao");
     }
     case "APROVAR": {
       k = kitDe(s, a.id); if(!k || k.status!=="supervisao") return s;

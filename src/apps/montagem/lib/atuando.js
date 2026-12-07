@@ -1,7 +1,8 @@
 // Sorelly Admin — lib/atuando.js
 // "ATUAR COMO" MONTADORA que sobrevive a atualizar a página (04/12/2026, Marcus). A escolha fica na URL (?atuando=ID), sem gravar nada no navegador nem no banco, e vale só para o Marcus (id 16)
 // vendo uma montadora. Outras pessoas escolhidas em "Atuar como" seguem como antes (atualizar a página volta para o Marcus).
-import { montadorValido, papelDe } from "@/apps/montagem/domain/equipe";
+import { useEffect, useState } from "@/shared/react";
+import { montadorValido, papelDe, soCelular } from "@/apps/montagem/domain/equipe";
 
 var ehMontadora = function(id){ return id!=null && montadorValido(id) && papelDe(id)!=="supervisao"; };
 
@@ -14,4 +15,18 @@ function atuandoNaUrl(pessoaReal){
   return Number.isFinite(id) && ehMontadora(id) ? id : null;
 }
 
-export { ehMontadora, sufixoAtuando, atuandoNaUrl };
+// Quem usa o layout de celular (04/12/2026, Marcus): as 11 montadoras "só celular" sempre; as outras que montam (Elen, Agatha, Eduarda Gabriela) só em tela estreita; no PC abrem o Admin normal.
+function usaCelular(id, estreito){ return ehMontadora(id) && (soCelular(id) || !!estreito); }
+function useTelaEstreita(){
+  var q = "(max-width: 767px)";
+  var st = useState(function(){ return typeof window!=="undefined" && !!window.matchMedia && window.matchMedia(q).matches; });
+  useEffect(function(){
+    if(typeof window==="undefined" || !window.matchMedia) return;
+    var m = window.matchMedia(q), f = function(){ st[1](m.matches); };
+    f(); m.addEventListener("change", f);
+    return function(){ m.removeEventListener("change", f); };
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  return st[0];
+}
+
+export { ehMontadora, sufixoAtuando, atuandoNaUrl, usaCelular, useTelaEstreita };

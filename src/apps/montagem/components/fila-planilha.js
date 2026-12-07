@@ -98,11 +98,13 @@ function etapasDoKit(k){
 // Esquerda: dados em tabelas (representante, atendimento, últimas vendas, média, venda do app). Direita: linha do tempo do kit. Abaixo: andamento, condicionais, finalizar bipagem (supervisão) e Ações.
 // A venda informada pela representante NÃO se lança aqui: o lançamento e a edição são no Admin da Representante (mobile/listagens-rep.js); esta ficha só exibe (03/12/2026, Marcus).
 // 03/12/2026: kit em montagem com falta de peça registrada pela montadora e ainda sem autorização da supervisão (ordem de separação, EXCECAO_M)
-var faltaPeca = function(k){ return k.status==="montando" && !!k.exc && Object.keys(k.exc).some(function(t){ return !k.exc[t].okPor; }); };
+// 07/12/2026: falta de peça é ocorrência que acompanha o kit (não trava nem espera autorização). O texto da situação mostra a falta enquanto o kit está entre a montagem e a bipagem.
+var FALTA_LB = {montando:"Montando · com falta", supervisao:"Para conferir · com falta", montado:"Separação concluída com falta", bipando:"Bipando · com falta"};
+var faltaPeca = function(k){ return !!FALTA_LB[k.status] && !!k.exc && Object.keys(k.exc).length>0; };
 function FichaKit(p){
   var s = p.s, d = p.d, k = p.k, l = p.l, sup = p.sup, lista = p.lista;
   var idx = lista.findIndex(function(x){ return x.k.id===k.id; }), ant = idx>0 ? lista[idx-1] : null, prox = idx>=0 && idx<lista.length-1 ? lista[idx+1] : null;
-  var tipo = TIPO_KIT[k.tipoKit] || TIPO_KIT.acerto_kit, semKit = !!SEM_KIT[k.tipoKit], sit = faltaPeca(k) ? "Falta de peça" : k.pausadoEm ? "Pausado" : STATUS_LB[k.status];
+  var tipo = TIPO_KIT[k.tipoKit] || TIPO_KIT.acerto_kit, semKit = !!SEM_KIT[k.tipoKit], sit = faltaPeca(k) ? FALTA_LB[k.status] : k.pausadoEm ? "Pausado" : STATUS_LB[k.status];
   var corSitK = k.pausadoEm ? "text-white" : (COR_SIT[k.status] || "");
   var et = p.etapa({k:k, l:l}), precond = k.status==="precond";
   var dia = tituloAba(String(l.data||"sem-data").slice(0, 10));
@@ -326,7 +328,7 @@ function FilaPlanilha(p){
       var pos = fila.indexOf(k), tipo = TIPO_KIT[k.tipoKit] || TIPO_KIT.acerto_kit, semKit = !!SEM_KIT[k.tipoKit], ac = andamentoCond(k), rp = condResumoPre(k);
       var media = semKit ? "—" : k.tipoKit.indexOf("kit_novo")===0 ? "Nova" : k.tipoKit==="reposicao" ? "Reposição" : k.status==="semvalor" ? "—" : k.vendas.length ? BK(media3(k.vendas)) : "Sem vendas";
       // 03/12/2026 (Marcus): sem bloco "Aguardando impressão" na aba; condicional em Falta aparece só como "Pendente" na coluna Situação
-      var sit = faltaPeca(k) ? "Falta de peça" : k.pausadoEm ? "Pausado" : (k.status==="precond" && rp.faltas) ? "Pendente" : STATUS_LB[k.status];
+      var sit = faltaPeca(k) ? FALTA_LB[k.status] : k.pausadoEm ? "Pausado" : (k.status==="precond" && rp.faltas) ? "Pendente" : STATUS_LB[k.status];
       linhas.push({id:k.id, k:k, l:l, grupo:g,
         ordem:k.designada ? "Pedido" : pos>=0 ? (pos+1)+"º" : "—", hora:meiaHora(k.horaAtend), nome:(k.prio ? "★ " : "")+k.rev, tipo:tipo[1], pref:textoPref(k)==="Sem preferências" ? "Não" : "Sim",
         media:media, valor:semKit ? "—" : k.status==="semvalor" ? "Sem valor" : (k.valor!=null ? BK(k.valor) : "—"),
