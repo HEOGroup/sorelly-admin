@@ -651,6 +651,13 @@ function usarLinksNoAcerto(lp0, pagamentos, acertoId, agora, por){
   return mudou ? lp : null;
 }
 
+// PEDIDO DE LINK DO DIRECIONAR (07/12/2026, Marcus): um pedido por pagamento do acerto (dpId + pid). Pedido vivo (solicitado, gerado ou pago) nunca se repete;
+// só depois de expirado, cancelado ou recusado o Financeiro pode pedir de novo, e o novo pedido fica ligado ao MESMO pagamento (não cria acerto nem dívida nova).
+var MORTOS_LINK = {expirado:1, cancelado:1, recusado:1, negada:1, bloqueada:1, antifraude:1, abandonada:1, desistiu:1, desfeito:1};
+function solDoPagamento(lp, dpId, pid){ var l = ((lp && lp.solicitacoes) || []).filter(function(y){ return y.origemAcerto && ((dpId && y.dpId===dpId) || (pid && y.pid===pid)); });
+  return l.filter(function(y){ return !MORTOS_LINK[y.status]; }).slice(-1)[0] || l.slice(-1)[0] || null; }
+function linkVivo(y){ return !!y && !MORTOS_LINK[y.status]; }
+
 // ---------- reducer ----------
 function lpReduz(s, a){
   var lp = clone(s.lp), cfg = lp.config, por = a.por || "—", agora = a.agora || agoraSP(), hoje = diaDe(agora);
@@ -738,6 +745,18 @@ function lpReduz(s, a){
         observacao:trim(a.observacao) || "Pedido do Atendimento Sorelly: a revendedora está na empresa, o acerto é hoje.", motivo:"", linkUrl:"", acertoId:"", usadoEm:"", usadoValor:0, excedente:0,
         criadoEm:agora, criadoPor:por, paraAtendimento:true, historico:[{em:agora, por:por, de:"", para:"solicitado", nota:"Pedido do atendimento"}]});
       return ok("Link pedido à Hellen: "+formatarReais(num(a.valor))+" em "+Math.round(num(a.parcelas))+"x");
+    }
+    case "sol_pedir_acerto": {   // 07/12/2026: pedido vindo do Direcionar (Financeiro). A Ana gera o link pelo procedimento de sempre; nada é digitado de novo
+      if(!a.dpId || !a.pid) return recusa("Pedido sem o pagamento do acerto.");
+      var jaA = solDoPagamento(lp, a.dpId, a.pid); if(linkVivo(jaA)) return recusa("Este pagamento já tem link pedido ("+(ROTULO_STATUS[jaA.status] || jaA.status)+").");
+      var dA = {revendedora:a.revendedora, canal:"whatsapp", valor:a.valor, parcelas:a.parcelas, meioId:a.meioId || "", representante:a.representante || "", dataAcerto:"", emissor:"atendimento", semMeio:true, bandeira:a.bandeira};
+      var eA = validarSolicitacao(sx, dA, agora); if(eA) return recusa(eA);
+      var mA = a.meioId ? meioDe(sx, a.meioId) : null, idA = a.id && !lp.solicitacoes.some(function(y){ return y.id===a.id; }) ? a.id : "S"+(++lp.seq);
+      lp.solicitacoes.push({id:idA, canal:"whatsapp", revendedora:trim(a.revendedora), representante:trim(a.representante) || repDaRevendedora(lp, a.revendedora) || "", valor:r2(num(a.valor)), parcelas:Math.round(num(a.parcelas)), meioId:mA ? mA.id : "", bandeira:a.bandeira || "", status:"solicitado", emissor:"atendimento",
+        geradoPor:"", geradoEm:"", expiraEm:"", pagoEm:"", comprovanteEm:"", comprovantePor:"", dataAcerto:"", tentativa:nTentativasDia(lp, a.revendedora, hoje, a.valor, agora)+1,
+        observacao:trim(a.observacao) || "Pedido do Direcionar (acerto)", motivo:"", linkUrl:"", acertoId:"", usadoEm:"", usadoValor:0, excedente:0,
+        criadoEm:agora, criadoPor:por, paraAtendimento:true, origemAcerto:true, dpId:a.dpId, pid:a.pid, kitId:a.kitId || "", lfId:a.lfId || "", contaInterna:trim(a.conta), historico:[{em:agora, por:por, de:"", para:"solicitado", nota:"Pedido do Direcionar"}]});
+      return ok("Link pedido: "+formatarReais(num(a.valor))+" em "+Math.round(num(a.parcelas))+"x");
     }
     case "sol_por_fora": {
       var nomeF = trim(a.revendedora), valF = r2(num(a.valor)), parF = Math.round(num(a.parcelas)) || 1, pagoF = a.pagoEm || agora;
@@ -881,7 +900,7 @@ function lpReduz(s, a){
   }
 }
 
-export { indicePorNome, nomeProprio, agruparTentativas, numerosTentativa, retentativa, esitefPlanejar, ROT_ESITEF, vendidoNoApp, vendasDaRevendedora, cobrancasDaRevendedora, resumoLinks, resumoVendasApp, lpDemo, lpMigrar, lpReduz, hojeSP, agoraSP, somaDias, diasEntre, formatarReais, formatarDia, formatarDataHora,
+export { solDoPagamento, linkVivo, MORTOS_LINK, indicePorNome, nomeProprio, agruparTentativas, numerosTentativa, retentativa, esitefPlanejar, ROT_ESITEF, vendidoNoApp, vendasDaRevendedora, cobrancasDaRevendedora, resumoLinks, resumoVendasApp, lpDemo, lpMigrar, lpReduz, hojeSP, agoraSP, somaDias, diasEntre, formatarReais, formatarDia, formatarDataHora,
   TIPOS_MEIO, ADQUIRENTES, BANDEIRAS, CANAIS, EMISSORES, INFORMACOES, ROTULO_INFO, STATUS, STATUS_SEM_SUCESSO, EM_ANDAMENTO, MOTIVOS_NAO_CONCLUSAO, ROTULO_STATUS, COR_STATUS, FLUXO, TRANSICOES, EXIGE_MOTIVO, MAX_PARCELAS, CONFIG_PADRAO, PRAZO_PADRAO, ROTULO_STATUS_FN,
   opcoesCnpj, rotuloCnpj, resumoAluguel, isencaoDoMes, meioDe, nomeMeio, adquirenteVira, normalizarTaxas, taxaDe, validarMeio, calcularTaxa, passadaParaFornecedor, avisoFornecedor,
   vinculoDeRep, repDaRevendedora, resolverMeio, meioSugerido, validarSolicitacao, parcelasMaximas, parcelasPermitidas, textoFaixas, nTentativasDia, minutosRestantes, textoRestante, expirados, proximosStatus, proximaEtapa,

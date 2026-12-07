@@ -18,6 +18,7 @@ import { protegerMontagem } from "@/server/trava-montagem";
 import { veValoresMontagem } from "@/server/valores-montagem";
 import { protegerAcertosRepetidos } from "@/server/trava-acertos";
 import { protegerCreditoAci } from "@/server/trava-creditos";
+import { dadosCa2, protegerCa2 } from "@/server/trava-ca2";
 import { respostaComisRep, respostaItensRep } from "@/server/rep-filtro";
 import { gravarItensRep } from "@/server/rep-gravar";
 import { gravarPagRep, respostaPagRep } from "@/server/rep-pag";
@@ -126,8 +127,11 @@ export const PUT = rota(async (req, { eu, params }) => {
   // Status comprador (30/11/2026): página desatualizada não apaga status que algum material ainda usa (vale para todos, inclusive a Diretoria)
   const ajustarCe = modulo === "ce" ? (guardado, novo) => { const n = protegerStatusComprador(guardado, novo); if (n) console.warn("[trava ce] gravação de " + eu.id + " tirava " + n + " status comprador em uso; devolvido(s)"); return novo; } : undefined;
   // Trava da montagem (04/12/2026, src/server/trava-montagem.js): duas montadoras no mesmo kit, início repetido, conclusão sem início ou duplicada. Vale para todos; só a conclusão sem início é liberada à Diretoria.
-  const ajustarLst = modulo === "lst" ? (guardado, novo) => { const t = protegerMontagem(guardado, novo, { diretoria: eu.perfil === "ADMIN", supervisao: veValoresMontagem(eu), editor: eu.pessoaId != null ? eu.pessoaId : null }); if (t.devolvidos || t.valorMantido) { console.warn("[trava lst] gravação de " + eu.id + " corrigida em " + ((t.devolvidos || 0) + (t.valorMantido || 0)) + " kit(s): " + t.motivos.join("; ")); (saida.devolver = saida.devolver || {}).kits = novo.kits; } return novo; } : undefined;   // 07/12/2026: os kits corrigidos (montagem devolvida ou valor autorizado mantido) voltam para a tela na mesma resposta (`saida` é declarada abaixo e só é usada dentro de gravarModulo)
-  const ajustar2 = ajustar || ajustarCe || ajustarLst;
+  const ajustarLst = modulo === "lst" ? (guardado, novo) => { const t = protegerMontagem(guardado, novo, { diretoria: eu.perfil === "ADMIN", supervisao: veValoresMontagem(eu), editor: eu.pessoaId != null ? eu.pessoaId : null }); if (t.devolvidos || t.valorMantido) { console.warn("[trava lst] gravação de " + eu.id + " corrigida em " + ((t.devolvidos || 0) + (t.valorMantido || 0)) + " kit(s): " + t.motivos.join("; ")); (saida.devolver = saida.devolver || {}).kits = novo.kits; } return novo; } : undefined;   // 07/12/2026: os kits corrigidos (montagem devolvida ou valor autorizado mantido) voltam para a tela na mesma resposta
+  // Contas Automáticas 2.0 (07/12/2026, src/server/trava-ca2.js): faixa que mudou de conta ou foi ativada só grava se a conta for elegível pela mesma função do motor (ca2DestinoValido). Vale para tela, tela antiga e chamada direta.
+  const pedidoDpc = modulo === "dpc" ? (b.patches || b.chaves) : null, baseCa2 = pedidoDpc && "ca2" in pedidoDpc ? await dadosCa2() : null;
+  const ajustarDpc = baseCa2 ? (guardado, novo) => { const rc = protegerCa2(guardado, novo, baseCa2, Date.now()); if (rc.length) { console.warn("[trava ca2] gravação de " + eu.id + " recusada em: " + rc.join("; ")); (saida.devolver = saida.devolver || {}).ca2 = novo.ca2; } return novo; } : undefined;
+  const ajustar2 = ajustar || ajustarCe || ajustarLst || ajustarDpc;
   // Trava dos acertos repetidos (05/12/2026, src/server/trava-acertos.js): o mesmo atendimento interno não ganha um segundo registro de acerto. Não apaga nem muda o que já está guardado.
   // ATÔMICA (05/12/2026): a conferência roda DENTRO da transação da gravação, com o módulo travado (`antes` de gravarModulo). Duas gravações no mesmo instante passam uma de cada vez.
   let acertosRepetidos = [];

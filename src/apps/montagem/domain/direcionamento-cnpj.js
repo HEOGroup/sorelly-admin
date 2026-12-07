@@ -4,6 +4,7 @@
 // 59 ligado em 05/12/2026; 34, 46 e 67 ligados no mesmo dia por ordem do Marcus (mesma regra: conta do mesmo CNPJ com o saldo mais negativo).
 // Dois CNPJs diferentes entre os links do mesmo acerto = manual. Sem conta negativa ou sem saldo confiável = manual (não existe prioridade aprovada). Nunca mexe em Pix já direcionado ou pago.
 import { dataReferencia, posicaoEm } from "@/apps/montagem/domain/saldos-contas";
+import { contaTempVenceu } from "@/apps/montagem/domain/validade-conta";
 
 var REGRAS_CNPJ = {"59":{ativa:true, nome:"Link CNPJ 59", aprovada:"2026-12-05"}, "34":{ativa:true, nome:"Link CNPJ 34", aprovada:"2026-12-05"}, "46":{ativa:true, nome:"Link CNPJ 46", aprovada:"2026-12-05"}, "67":{ativa:true, nome:"Link CNPJ 67", aprovada:"2026-12-05"}};
 var norm = function(t){ return String(t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim(); };
@@ -27,7 +28,7 @@ function linksDoAcerto(s, p){
 // contas elegíveis do CNPJ com o saldo de hoje (mesma lista do seletor de contas do Direcionar: sem bloqueada, caixa nem rotativa)
 function contasDoCnpj(s, cnpj, hojeIso){
   var sc = s.saldosContas; if(!sc) return []; var ref = dataReferencia(sc, hojeIso); if(!ref) return [];
-  var out = []; posicaoEm(sc, ref).blocos.forEach(function(b){ if(String(b.id)!==String(cnpj)) return; b.contas.forEach(function(x){ if(x.conta.bloqueada || x.conta.tipo==="CAIXA" || rotativo(x.conta.nome)) return; out.push({nome:x.conta.nome, saldo:typeof x.saldo==="number" ? r2(x.saldo) : null}); }); });
+  var out = []; posicaoEm(sc, ref).blocos.forEach(function(b){ if(String(b.id)!==String(cnpj)) return; b.contas.forEach(function(x){ if(x.conta.bloqueada || x.conta.tipo==="CAIXA" || rotativo(x.conta.nome)) return; out.push({nome:x.conta.nome, saldo:typeof x.saldo==="number" ? r2(x.saldo) : null, lancado:x.lancado!==false}); }); });   // lancado (07/12/2026): false = a conta nunca teve saldo informado (o 0 é só ausência)
   return out;
 }
 function dpPlanoLinkCnpj(s, id, hojeIso){
@@ -54,4 +55,115 @@ function dpPlanoLinkCnpj(s, id, hojeIso){
     divisoes:partes.map(function(z, i){ return {destinoId:d.id, valor:r2(Number(z.valor)), regra:13, conta:esc.nome, via:"pix", parte:(z.id || "pix#"+i)}; }),
     texto:"Link CNPJ "+cnpj+" → "+esc.nome+" (saldo "+esc.saldo.toFixed(2).replace(".", ",")+")"};
 }
-export { REGRAS_CNPJ, linksDoAcerto, contasDoCnpj, dpPlanoLinkCnpj };
+
+// ── PIX DA REPRESENTANTE: UMA PORTA SÓ PARA AS REGRAS AUTOMÁTICAS (direção, 06/12/2026). Mesmo formato de dpPlanoLinkCnpj: {ok, divisoes, regra, texto} ou {ok:false, motivo}. Nada grava.
+// Ordem: (1) representante desligada = fila; (2) LIMITE GERAL: Pix acima de R$ 1.500,00, ou Pix do mesmo acerto que somam mais que isso, = autorização humana (vale sobre tudo, também sobre conta fixa);
+// (3) acerto com cartão na Getnet da Sorelly + conta fixa da Getnet ligada = conta fixa da Getnet; (4) acerto com maquininha ou link de UM CNPJ = conta do mesmo CNPJ (a fixa da representante, se ela for desse CNPJ e a regra dela for "Conta fixa"; senão a mais negativa);
+// (5) acerto só com Pix = conta do Pix exclusivo da representante (dp.contasRepExtra[rep].temp, com a validade de domain/validade-conta.js). Conta de terceiro (prestador, fornecedor, representante) nunca é automática.
+// Sem regra válida, com conflito ou com dado faltando: o pedido fica na fila do Direcionar. Nunca mexe em Pix já direcionado ou pago. Direcionar NÃO é confirmar recebimento.
+var LIMITE_PIX_AUTO = 1500;
+var nomeRep = function(t){ return norm(String(t||"").replace(/^Representante\s+/i, "")); };
+var mesmaRep = function(a, b){ a = nomeRep(a); b = nomeRep(b); return !!a && !!b && (a===b || a.indexOf(b+" ")===0 || b.indexOf(a+" ")===0); };
+var brl = function(v){ return "R$ "+Number(v).toLocaleString("pt-BR", {minimumFractionDigits:2, maximumFractionDigits:2}); };
+// configuração da representante: {chave, fixaId, extra}
+function cfgDaRep(dp, rep){
+  var cr = (dp && dp.contasRep) || {}, cx = (dp && dp.contasRepExtra) || {};
+  var k = Object.keys(cr).concat(Object.keys(cx)).filter(function(q){ return mesmaRep(q, rep); })[0] || "";
+  return {chave:k, fixaId:k ? cr[k] || "" : "", extra:(k && cx[k]) || {}};
+}
+var repLigada = function(dp, rep){ return cfgDaRep(dp, rep).extra.desligada!==true; };
+var partesPix = function(p){ return ((p.partes||[]).length ? p.partes : [{forma:p.forma||"pix", valor:p.valor}]).filter(function(z){ return z.forma!=="desconto" && (Number(z.valor)||0)>0.004; }); };
+var temCartao = function(p){ return partesPix(p).some(function(z){ return z.forma==="maquininha"; }); };
+// maquininhas ativas da representante com CNPJ (Link de pagamento › vínculos): mesma leitura de dpMaqsDaRep, sem importar o motor (evita import em círculo)
+function maqsAtivasDaRep(lp, rep){
+  if(!lp) return []; var ids = [];
+  (lp.vinculos||[]).forEach(function(v){ if(v.maquininhaId && mesmaRep(v.representante, rep) && ids.indexOf(v.maquininhaId)<0) ids.push(v.maquininhaId); });
+  return ids.map(function(id){ var m = (lp.meios||[]).find(function(x){ return x.id===id; }); if(!m || m.ativo===false) return null; var q = String(m.cnpjId||"").match(/(34|46|59|67)/); return {id:id, nome:m.nome||"Maquininha", cnpj:q ? q[1] : ""}; }).filter(Boolean);
+}
+// maquininha, link e Getnet do MESMO acerto: {cnpjs:[..], origem:"link"|"maquininha"|"", getnet, erro, links}
+function equipamentosDoAcerto(s, p){
+  var dp = s.dp || {}, dests = (s.cp && s.cp.destinos) || [], links = linksDoAcerto(s, p), cnpjs = [], getnet = false, erro = "", origem = "", temMaq = false;
+  var poe = function(c, o){ if(cnpjs.indexOf(c)<0) cnpjs.push(c); if(!origem) origem = o; if(o==="maquininha") temMaq = true; };
+  links.forEach(function(l){ if(!l.cnpj) erro = erro || "Link sem CNPJ identificado"; else poe(l.cnpj, "link"); });
+  // cartão do acerto: outro pedido de cartão do mesmo acerto, ou cartão já lançado no acerto (contexto que a representante mandou)
+  var cartoes = (dp.pix||[]).filter(function(x){ return x.id!==p.id && x.origem==="rep" && p.kitId && x.kitId===p.kitId && x.status!=="cancelado" && temCartao(x); });
+  var soCtx = !cartoes.length && (p.pagos||[]).some(function(g){ return g.forma==="credito" || g.forma==="getnet" || g.forma==="debito" || g.forma==="maquininha"; });
+  var semDestino = soCtx;
+  cartoes.forEach(function(x){
+    var ds = x.status==="fila" ? [] : (x.divisoes||[]).map(function(d){ return dests.find(function(z){ return z.id===d.destinoId; }); }).filter(Boolean);
+    if(!ds.length){ semDestino = true; return; }
+    ds.forEach(function(d){ if(d.tipo==="CNPJ" && d.cnpjId) poe(String(d.cnpjId), "maquininha"); else if(/getnet|pontual/i.test(d.nome||"")) getnet = true; else erro = erro || "Cartão do acerto em conta sem CNPJ: direcionamento manual"; }); });
+  if(semDestino){   // cartão ainda sem destino: vale a maquininha da representante, se for uma só; sem maquininha própria, o cartão passa na Getnet da Sorelly
+    var ms = maqsAtivasDaRep(s.lp, p.repOrigem);
+    if(!ms.length) getnet = true; else if(ms.length>1) erro = erro || "Representante com "+ms.length+" maquininhas ativas: direcionamento manual"; else if(!ms[0].cnpj) erro = erro || "Maquininha sem CNPJ cadastrado"; else poe(ms[0].cnpj, "maquininha"); }
+  return {cnpjs:cnpjs, origem:origem, getnet:getnet, erro:erro, links:links, temMaq:temMaq};
+}
+// Pix já direcionados a cada conta do CNPJ e ainda sem recebimento (entram na conta do saldo: o que já vai chegar não conta como buraco)
+function pendentesDoCnpj(s, destinoId){
+  var out = {}; (((s.dp || {}).pix) || []).forEach(function(x){ if(x.status!=="direcionado" || ((x.recebimentos||[]).filter(function(r){ return r && !r.estornado && !r.estornadoEm; })).length) return;
+    (x.divisoes||[]).forEach(function(d){ if(d.destinoId===destinoId && d.conta && (d.via||"pix")==="pix") out[d.conta] = r2((out[d.conta]||0)+(Number(d.valor)||0)); }); });
+  return out;
+}
+// conta fixa da Getnet: a escolhida na tela (dp.auto.getnetDestino) ou, sem escolha, o Itaú Marco PJ do cadastro de destinos
+function destinoGetnet(s){
+  var g = ((s.dp || {}).auto || {}).getnetDestino || {}, dests = (s.cp && s.cp.destinos) || [];
+  var d = g.destinoId ? dests.find(function(x){ return x.id===g.destinoId && x.ativo!==false; }) : dests.find(function(x){ var n = norm(x.nome); return x.ativo!==false && n.indexOf("itau")>=0 && n.indexOf("marco")>=0 && n.indexOf("pj")>=0; });
+  return d ? {destino:d, conta:g.destinoId ? g.conta || "" : ""} : null;
+}
+var ehTerceiro = function(d){ return !!d && (d.tipo==="PRESTADOR" || d.tipo==="FORNECEDOR" || d.tipo==="REPRESENTANTE"); };
+function dpPlanoPixRep(s, id, hojeIso, agoraMs){
+  var dp = s.dp, p = dp ? (dp.pix||[]).find(function(x){ return x.id===id; }) : null;
+  if(!p || p.origem!=="rep" || p.status!=="fila") return {ok:false, motivo:""};
+  var partes = partesPix(p);
+  if(!partes.length || !partes.every(function(z){ return (z.forma||"pix")==="pix"; })) return {ok:false, motivo:""};   // só Pix: cartão e link seguem as outras regras
+  if(((p.recebimentos||[]).filter(function(r){ return r && !r.estornado; })).length) return {ok:false, motivo:"Já tem pagamento recebido"};
+  var cfg = dp.auto || {}, cr = cfgDaRep(dp, p.repOrigem), rep = p.repOrigem || "representante";
+  if(cr.extra.desligada===true) return {ok:false, motivo:"Regras automáticas desligadas para "+rep};
+  // (2) limite geral: prevalece sobre todas as automações
+  var total = r2(partes.reduce(function(t, z){ return t+Number(z.valor); }, 0));
+  if(total>LIMITE_PIX_AUTO+0.004) return {ok:false, limite:true, motivo:"Pix acima de "+brl(LIMITE_PIX_AUTO)+": autorização humana obrigatória"};
+  var somaAc = r2((dp.pix||[]).filter(function(x){ return x.origem==="rep" && p.kitId && x.kitId===p.kitId && x.status!=="cancelado"; }).reduce(function(t, x){ return t+partesPix(x).filter(function(z){ return (z.forma||"pix")==="pix"; }).reduce(function(q, z){ return q+Number(z.valor); }, 0); }, 0));
+  if(somaAc>LIMITE_PIX_AUTO+0.004) return {ok:false, limite:true, motivo:"Os Pix deste acerto somam "+brl(somaAc)+", acima de "+brl(LIMITE_PIX_AUTO)+": autorização humana obrigatória"};
+  var dests = (s.cp && s.cp.destinos) || [];
+  var monta = function(d, conta, regra, texto, mais){ return Object.assign({ok:true, regra:regra, conta:conta || "", texto:texto, origemRegra:mais.origemRegra,
+    divisoes:partes.map(function(z, i){ return {destinoId:d.id, valor:r2(Number(z.valor)), regra:mais.n, conta:conta || "", via:"pix", parte:(z.id || "pix#"+i)}; })}, mais.extra || {}); };
+  var eq = equipamentosDoAcerto(s, p);
+  if(eq.erro) return {ok:false, motivo:eq.erro};
+  // (3) Getnet da Sorelly
+  if(eq.getnet){
+    if(cfg.getnetFixa===true){ var g = destinoGetnet(s); if(!g) return {ok:false, motivo:"Conta fixa da Getnet sem destino ativo no cadastro"};
+      return monta(g.destino, g.conta, "getnet-fixa", "Conta fixa Getnet → "+g.destino.nome+(g.conta ? " · "+g.conta : ""), {n:11, origemRegra:"getnet"}); }
+    if(!eq.cnpjs.length) return {ok:false, motivo:"Acerto com cartão na Getnet e conta fixa da Getnet desligada: direcionamento manual"};
+  }
+  // (4) Pix associado à maquininha ou ao link do mesmo acerto
+  if(eq.cnpjs.length){
+    if(cfg.linkCnpj===false) return {ok:false, motivo:"Regra do Pix associado à maquininha ou link desligada"};
+    if(eq.cnpjs.length>1) return {ok:false, motivo:"Maquininha e link de CNPJs diferentes ("+eq.cnpjs.join(" e ")+"): direcionamento manual"};
+    var cnpj = eq.cnpjs[0], rg = REGRAS_CNPJ[cnpj]; if(!rg || !rg.ativa) return {ok:false, motivo:"Regra do CNPJ "+cnpj+" ainda não aprovada"};
+    var d = dests.find(function(x){ return x.ativo!==false && x.tipo==="CNPJ" && String(x.cnpjId)===cnpj; });
+    if(!d) return {ok:false, motivo:"Sem destino ativo para o CNPJ "+cnpj};
+    var deOnde = eq.origem==="maquininha" ? "Maquininha" : "Link", contas = contasDoCnpj(s, cnpj, hojeIso);
+    if(cr.extra.pixAssoc==="fixa" && cr.fixaId===d.id && cr.extra.conta){   // conta fixa da representante, do MESMO CNPJ
+      if(contas.length && !contas.some(function(c){ return c.nome===cr.extra.conta; })) return {ok:false, motivo:"Conta fixa de "+rep+" bloqueada ou inelegível: direcionamento manual"};
+      return monta(d, cr.extra.conta, "conta-fixa-cnpj-"+cnpj, deOnde+" CNPJ "+cnpj+" → conta fixa "+cr.extra.conta, {n:11, origemRegra:eq.origem, extra:{cnpj:cnpj, link:eq.links[0] || null}}); }
+    if(!contas.length) return {ok:false, motivo:"Sem conta elegível do CNPJ "+cnpj+" (saldo de hoje não lançado)"};
+    var comSaldo = contas.filter(function(c){ return c.saldo!==null; }); if(comSaldo.length<contas.length) return {ok:false, motivo:"Saldo de conta do CNPJ "+cnpj+" indisponível"};
+    var pend = pendentesDoCnpj(s, d.id), ef = comSaldo.map(function(c){ return {nome:c.nome, saldo:c.saldo, efetivo:r2(c.saldo+(pend[c.nome]||0))}; });
+    var neg = ef.filter(function(c){ return c.efetivo<0; }).sort(function(a, b){ return a.efetivo-b.efetivo; });
+    if(!neg.length) return {ok:false, motivo:"Nenhuma conta do CNPJ "+cnpj+" está negativa: sem prioridade aprovada, direcionamento manual"};
+    if(neg.length>1 && neg[0].efetivo===neg[1].efetivo) return {ok:false, motivo:"Empate de saldo entre contas do CNPJ "+cnpj};
+    return monta(d, neg[0].nome, (eq.origem==="maquininha" ? "maquininha-cnpj-" : "link-cnpj-")+cnpj, deOnde+" CNPJ "+cnpj+" → "+neg[0].nome+" (saldo "+neg[0].saldo.toFixed(2).replace(".", ",")+")",
+      {n:13, origemRegra:eq.origem, extra:{cnpj:cnpj, saldo:neg[0].saldo, pendente:pend[neg[0].nome]||0, contasConsideradas:ef, link:eq.links[0] || null, links:eq.links}});
+  }
+  // (5) Pix exclusivo: acerto sem maquininha e sem link
+  if(cfg.pixExclusivo===false) return {ok:false, motivo:"Regra do Pix exclusivo desligada"};
+  var t = cr.extra.temp;
+  if(!t || !t.destinoId) return {ok:false, motivo:"Sem conta de Pix exclusivo para "+rep};
+  if(contaTempVenceu(t, agoraMs)) return {ok:false, motivo:"Conta de Pix exclusivo de "+rep+" venceu"};
+  var dx = dests.find(function(x){ return x.id===t.destinoId && x.ativo!==false; });
+  if(!dx) return {ok:false, motivo:"Conta de Pix exclusivo de "+rep+" inativa no cadastro"};
+  if(ehTerceiro(dx)) return {ok:false, motivo:"Conta de Pix exclusivo de "+rep+" é de terceiro: direcionamento manual"};
+  if(dx.tipo==="CNPJ" && t.conta){ var cs = contasDoCnpj(s, String(dx.cnpjId), hojeIso); if(cs.length && !cs.some(function(c){ return c.nome===t.conta; })) return {ok:false, motivo:"Conta de Pix exclusivo de "+rep+" bloqueada ou inelegível: direcionamento manual"}; }
+  return monta(dx, t.conta || "", "pix-exclusivo", "Pix exclusivo de "+rep+" → "+dx.nome+(t.conta ? " · "+t.conta : ""), {n:11, origemRegra:"exclusivo", extra:{cnpj:dx.tipo==="CNPJ" ? String(dx.cnpjId) : ""}});
+}
+export { REGRAS_CNPJ, LIMITE_PIX_AUTO, linksDoAcerto, contasDoCnpj, dpPlanoLinkCnpj, dpPlanoPixRep, equipamentosDoAcerto, cfgDaRep, repLigada, destinoGetnet, mesmaRep, partesPix };

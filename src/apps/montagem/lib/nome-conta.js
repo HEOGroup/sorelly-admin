@@ -60,6 +60,8 @@ function junta(partes){
 /** Linha de um destino de pagamento (cp.destinos[]): destino = {nome, tipo, cnpjId, banco}; conta = texto da conta escolhida (opcional). */
 function rotuloDestino(d, conta, opcoes){
   if(!d) return "";
+  // 06/12/2026 (Marcus): conta com identidade única (Itaú Marco PJ, Itaú Marco PF, Itaú CNPJ 59, Nubank Marcus PF) aparece SEMPRE pelo nome oficial, nunca por variação montada ("Marco PJ · Itaú")
+  var unD = d.tipo==="CNPJ" && !/link|maquin|cr[eé]dito|d[eé]bito/i.test(String(conta||"")) ? contaUnica(d.nome) : null; if(unD) return unD.nome;
   var banco = bancoDeConta(conta) || bancoDeConta(d.banco) || nomePropio(d.banco || "");
   if(d.tipo==="CNPJ"){
     var num = numeroCnpj(d);
@@ -107,6 +109,7 @@ function formaPagamento(f){ var k = String(f==null ? "" : f).toLowerCase(); retu
  *  Escritas antigas também entram: "LINK - SICREDI - SERENITY - 59", "CNPJ 59 · Serenity · Link · Link 59", "CNPJ 34 · Sorelly Atacadista · Sicredi Sorelly 34". O banco vem do texto; se não houver, de `banco` (instituição cadastrada do meio). Nunca presume o banco.
  *  Conta que não é de CNPJ (família, funcionária, representante) só perde as palavras de forma. */
 function rotuloContaPadrao(txt, banco){
+  var unT = !/link|maquin|cr[eé]dito|d[eé]bito|getnet|cielo|rede\b/i.test(String(txt||"")) ? contaUnica(txt) : null; if(unT) return unT.nome;   // 06/12/2026 (Marcus): identidade única da conta vale em toda tela
   var segs = String(txt==null ? "" : txt).split(/\s+[·–—-]\s+/).map(function(x){ return x.trim(); }).filter(Boolean), cn = "", resto = [];
   segs.forEach(function(sg){
     if(/^(pix|link|link de pagamento|cr[eé]dito|d[eé]bito|maquininha|cart[aã]o)$/i.test(sg) || /^link\s+\d{2,3}$/i.test(sg)) return;
@@ -120,4 +123,17 @@ function rotuloContaPadrao(txt, banco){
   return junta([rotuloCnpj(cn.toUpperCase().replace(/^HO$/, "H&O"), outros[0] || ""), bk]);
 }
 
-export { formaPagamento, rotuloContaPadrao, contaRecebePix, rotuloContaCnpj, NOME_CURTO_CNPJ, bancoDeConta, nomeCurto, nomePropio, nomeRepPadrao, nomePessoa, rotuloMeio, numeroCnpj, rotuloCnpj, rotuloDestino, rotuloPrestadorFamilia, junta };
+/** IDENTIDADE ÚNICA DA CONTA (Marcus, 06/12/2026): "MARCO PJ - ITAU", "ITAU MARCO PJ", "PIX - Itaú Marco PJ" e "Itaú Marco PJ · Itaú Marco PJ" são a MESMA conta. Devolve {id, nome} da conta conhecida ou null. Contas diferentes do mesmo titular NÃO se confundem (Itaú Marco PJ x Itaú Marco PF x Itaú CNPJ 59 x Nubank Marcus PF). */
+var CONTAS_UNICAS = [
+  {id:"ITM", nome:"Itaú Marco PJ", tem:[["itau", "marco", "pj"]], nao:["pf", "59"]},
+  {id:"ITMPF", nome:"Itaú Marco PF", tem:[["itau", "marco", "pf"]], nao:["pj"]},
+  {id:"IT59", nome:"Itaú CNPJ 59", tem:[["itau", "59"]], nao:["marco"]},
+  {id:"NUBMPF", nome:"Nubank Marcus PF", tem:[["nubank", "marcus"], ["nubank", "pf"]], nao:[]}];
+function contaUnica(txt){
+  var t = String(txt==null ? "" : txt).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""), w = t.split(/[^a-z0-9]+/).filter(Boolean);
+  for(var i=0; i<CONTAS_UNICAS.length; i++){ var c = CONTAS_UNICAS[i];
+    if(c.tem.some(function(g){ return g.every(function(x){ return w.indexOf(x)>=0; }); }) && !c.nao.some(function(x){ return w.indexOf(x)>=0; })) return {id:c.id, nome:c.nome}; }
+  return null;
+}
+function mesmaConta(a, b){ var x = contaUnica(a), y = contaUnica(b); return !!x && !!y && x.id===y.id; }
+export { contaUnica, mesmaConta, formaPagamento, rotuloContaPadrao, contaRecebePix, rotuloContaCnpj, NOME_CURTO_CNPJ, bancoDeConta, nomeCurto, nomePropio, nomeRepPadrao, nomePessoa, rotuloMeio, numeroCnpj, rotuloCnpj, rotuloDestino, rotuloPrestadorFamilia, junta };

@@ -26,6 +26,6 @@ function useNumeroAcerto(chaves, fixo){
 }
 
 // peça pronta: texto discreto "Acerto nº 000125" (nada aparece enquanto o acerto não tem número)
-function NumeroAcerto(p){ var n = useNumeroAcerto(p.chaves, p.fixo); return n ? e("span",{className:"whitespace-nowrap tabular-nums text-[11px] font-semibold text-white"+(p.className ? " "+p.className : ""), title:"Número do acerto (gerado pelo servidor; o mesmo do começo ao fim)"}, formatarNumeroAcerto(n)) : null; }
+function NumeroAcerto(p){ var n = useNumeroAcerto(p.chaves, p.fixo); return n ? e("span",{className:"whitespace-nowrap tabular-nums text-[11px] font-semibold text-white"+(p.className ? " "+p.className : ""), title:"Número do acerto (gerado pelo servidor; o mesmo do começo ao fim)"}, p.soNumero ? String(Math.floor(Number(n))).padStart(6, "0") : formatarNumeroAcerto(n)) : (p.soNumero ? "—" : null); }
 
 export { formatarNumeroAcerto, NumeroAcerto, useNumeroAcerto };

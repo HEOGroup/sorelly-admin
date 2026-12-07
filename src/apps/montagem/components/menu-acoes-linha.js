@@ -21,7 +21,7 @@ function MenuAcoesLinha(p){
   var escolhe = function(f){ return function(ev){ ev.stopPropagation(); setAberto(null); f(); }; };
   var item = function(x, k, cls){ return e("button",{key:k, type:"button", onClick:escolhe(x.onClick), className:ITEM+(cls || "")}, x.rot); };
   return e(Fragment,null,
-    e("button",{type:"button", "aria-label":"Mais ações", "aria-haspopup":"menu", "aria-expanded":!!aberto, title:"Mais ações", onClick:abre, className:"grid h-6 w-6 shrink-0 place-items-center rounded-md border border-border bg-card text-[13px] leading-none hover:bg-white/10"}, "⋯"),
+    e("button",{type:"button", "aria-label":p.rot || "Mais ações", "aria-haspopup":"menu", "aria-expanded":!!aberto, title:p.rot || "Mais ações", onClick:abre, className:(p.rot ? "grid h-6 min-w-6 px-1.5 whitespace-nowrap" : "grid h-6 w-6")+" shrink-0 place-items-center rounded-md border border-border bg-card text-[13px] leading-none hover:bg-white/10"}, p.rot ? p.rot+" ▾" : "⋯"),
     aberto && createPortal(e(Fragment,null,
       e("div",{className:"fixed inset-0 z-[90]", onClick:function(ev){ ev.stopPropagation(); setAberto(null); }}),
       e("div",{role:"menu", className:"fixed z-[95] w-48 overflow-hidden rounded-md border border-[#6f8fbf] bg-[#15213a] text-white shadow-lg", style:{right:aberto.dir, top:aberto.top}, onClick:function(ev){ ev.stopPropagation(); }},

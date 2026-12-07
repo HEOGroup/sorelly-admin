@@ -10,6 +10,10 @@ import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { AvisoMini, BarraMini, BuscaMini, CampoMini, CLS_FINA, PAGINA_CHEIA, refCheia } from "@/apps/montagem/components/planilha-cheia";
 import { chamar } from "@/apps/montagem/lib/api";
 import { BKC } from "@/apps/montagem/lib/format";
+import { duplicados, semNumerario, vinculos } from "@/apps/montagem/domain/numerarios-vinculos";
+import { DetalheNumerario } from "@/apps/montagem/pages/cp/NumerarioDetalhe"; // performance-ok: detalhe aberto dentro da própria lista de Numerários; mesmo setor
+import { useLocation } from "react-router-dom";
+import { use } from "@/apps/montagem/state/context";
 import { e, useCallback, useEffect, useState } from "@/shared/react";
 
 var dm = function(iso){ return iso ? iso.slice(8, 10)+"/"+iso.slice(5, 7)+"/"+iso.slice(2, 4) : "Mais de 180 dias"; };   // a leitura cobre só 180 dias
@@ -36,10 +40,10 @@ function useCadastro(rota){
   return {dados:dados, erroTxt:erroTxt, lendo:lendo, carregar:carregar};
 }
 function Casca(p){
-  return e(Pagina,{className:PAGINA_CHEIA},
+  return e(Pagina,{className:PAGINA_CHEIA+(p.normal ? " [&_*]:!normal-case" : "")},
     e(BlocoPainel,{titulo:p.titulo, compacto:true},
       e(BarraMini,null, p.barra,
-        p.c.dados && e(AvisoMini,null, "lido às "+hora(p.c.dados.geradoEm)),
+        p.c.dados && !p.semAviso && e(AvisoMini,null, "lido às "+hora(p.c.dados.geradoEm)),
         e("button",{type:"button", disabled:p.c.lendo, onClick:function(){ p.c.carregar(true); }, className:"rounded border text-white disabled:opacity-50"}, p.c.lendo ? "Lendo a DevMaster" : "Atualizar"),
         p.c.erroTxt && e(AvisoMini,{erro:true}, p.c.erroTxt)),
       !p.c.dados ? e("p",{className:"py-4 text-center text-[13px]"}, p.c.lendo ? "Lendo a DevMaster." : "Sem dados.") : p.children));
@@ -97,33 +101,50 @@ function AbaFinBancos(){
 }
 
 // ── Numerários (25/11/2026): cópia diária dos tipos de numerário da DevMaster (/api/numerarios), com o banco ligado e o uso em PAGAMENTOS de 90 dias
+// 06/12/2026 (Marcus): 12 colunas. Beneficiários, contas, naturezas, conferência e a EDIÇÃO dos vínculos moram na linha aberta (pages/cp/NumerarioDetalhe.js).
+// A tela Destinos e a tela Vínculo dos destinos saíram do menu: tudo se faz aqui. A primeira linha reúne os destinos ativos sem numerário.
+// cor só para o que pede ação: sem vínculo mas em uso, inválido, vínculo só inativo ou pendente (compartilhado e interno são normais)
+var corVinculo = function(l){ return /^Inválido|Sem vínculo, em uso|Só vínculo inativo|Pendente/.test(l.vinculo || "") ? "text-warning" : ""; };
 var COLS_NUMERARIOS = [
-  {k:"cod", t:"Código"}, {k:"nome", t:"Numerário"}, {k:"tipo", t:"Tipo"}, {k:"banco", t:"Banco ligado"}, {k:"dono", t:"Dono"},
-  {k:"natPagar", t:"Natureza de pagamento"}, {k:"natReceber", t:"Natureza de recebimento"}, {k:"situacao", t:"Situação"}, {k:"pdv", t:"No PDV"},
-  {k:"n90", t:"Pagamentos 90 d", cor:corUso}, {k:"v90", t:"Valor pago 90 d", fmt:BKC}, {k:"ult", t:"Último pagamento", fmt:dm, cor:corUso},
-  {k:"arrumar", t:"Conferir", render:verArrumar, cor:corArrumar}];
-var totalNumerarios = function(ls){ return ["Total", ls.length+" numerários", "", "", "", "", "", "", "", String(ls.reduce(function(t, l){ return t+l.n90; }, 0)), BKC(ls.reduce(function(t, l){ return t+l.v90; }, 0)), "", ls.filter(function(l){ return l.arrumar; }).length+" a conferir"]; };
+  {k:"cod", fixa:true, t:"Código"}, {k:"nome", t:"Numerário", cor:corArrumar}, {k:"tipo", t:"Tipo"}, {k:"banco", t:"Banco ligado"}, {k:"dono", t:"Dono"},
+  {k:"resumo", t:"Vínculo no Admin"}, {k:"vinculo", t:"Situação do vínculo", cor:corVinculo}, {k:"situacao", t:"Situação"}, {k:"pdv", t:"No PDV"},
+  {k:"n90", t:"Pagamentos 90 dias", cor:corUso}, {k:"v90", t:"Valor pago 90 dias", fmt:BKC}, {k:"ult", t:"Último pagamento", fmt:dm, cor:corUso}];
+var totalNumerarios = function(ls){ var r = ls.filter(function(l){ return !l.sintetica; }); return ["Total", r.length+" numerários", "", "", "", "", "", "", "", String(r.reduce(function(t, l){ return t+l.n90; }, 0)), BKC(r.reduce(function(t, l){ return t+l.v90; }, 0)), r.filter(function(l){ return l.arrumar; }).length+" a conferir"]; };
 var OPS_USO = [["", "Todos"], ["com", "Com pagamento em 90 dias"], ["sem", "Sem pagamento em 90 dias"]];
+var OPS_VINCULO = [["", "Todos"], ["Ligado", "Ligado"], ["Compartilhado", "Compartilhado"], ["Pendente", "Destinos sem numerário"], ["Sem vínculo, em uso", "Sem vínculo, em uso"], ["Sem vínculo, parado", "Sem vínculo, parado"], ["Interno", "Interno"], ["Inválido", "Inválido ou inativo"]];
+var plural = function(n, um, varios){ return n+" "+(n===1 ? um : varios); };
+var juntar = function(a){ return a.length>1 ? a.slice(0, -1).join(", ")+" e "+a[a.length-1] : a[0] || ""; };
 
 function AbaFinNumerarios(){
-  var c = useCadastro("/numerarios"), sb = useState(""), busca = sb[0], ss = useState("Ativo"), sit = ss[0], su = useState(""), uso = su[0], so = useState(""), op = so[0];
+  var s = use().state, loc = useLocation(), pedido = (loc.state && loc.state.vinculo) || "";   // o endereço antigo de Destinos abre aqui já na linha das pendências
+  var c = useCadastro("/numerarios"), sb = useState(""), busca = sb[0], ss = useState("Ativo"), sit = ss[0], su = useState(""), uso = su[0], so = useState(""), op = so[0], sv = useState(pedido), vin = sv[0];
   var q = semAc(busca.trim()), d = c.dados;
   var ops = d ? d.linhas.map(function(n){ return n.tipo; }).filter(function(t, i, a){ return t && a.indexOf(t)===i; }).sort() : [];
-  var linhas = d ? d.linhas.filter(function(n){
-    return (sit==="todos" || n.situacao===sit) && (!op || n.tipo===op) && (!uso || (uso==="com" ? n.n90>0 : !n.n90))
-      && (!q || semAc([n.cod, n.nome, n.nomeDm, n.tipo, n.banco, n.dono, n.tambem, n.natPagar, n.natReceber, n.arrumar].join(" ")).indexOf(q)>=0);
-  }) : [];
+  // vínculos LIDOS das fontes oficiais (destinos e contas bancárias); nada é copiado para esta tela
+  var vv = d ? vinculos(s, d.linhas) : {linhas:{}, invalidos:[]};
+  var pend = d ? semNumerario(s) : {empresas:[], pendentes:[], inativos:[]};
+  var dupl = duplicados(s.cp);   // a regularização pontual dos vínculos NÃO mora nesta tela: ela é um lote à parte (scripts/lote-vinculos-numerarios.mjs)
+  var sint = d ? {id:"sem-numerario", cod:"—", nome:"Destinos sem numerário", tipo:"Pendências do Admin", banco:"—", dono:"—", situacao:"Ativo", pdv:"—", sintetica:true,
+    resumo:juntar([pend.pendentes.length ? plural(pend.pendentes.length, "destino", "destinos") : "", pend.empresas.length ? plural(pend.empresas.length, "empresa", "empresas") : "", pend.inativos.length ? plural(pend.inativos.length, "inativo", "inativos") : ""].filter(Boolean)) || "—",
+    vinculo:pend.pendentes.length ? "Pendente" : "Em dia", arrumar:pend.pendentes.length ? pend.pendentes.length+" a regularizar" : ""} : null;
+  var base = d ? [sint].concat(d.linhas.map(function(n){ return Object.assign({}, n, vv.linhas[n.cod] || {}); })) : [];
+  var linhas = base.filter(function(n){
+    return (sit==="todos" || n.situacao===sit) && (!op || n.tipo===op) && (!uso || (uso==="com" ? n.n90>0 : !n.n90)) && (!vin || (n.vinculo || "").indexOf(vin)===0)
+      && (!q || semAc([n.cod, n.nome, n.nomeDm, n.tipo, n.banco, n.dono, n.tambem, n.natPagar, n.natReceber, n.arrumar, n.benef, n.contas, n.tipos, n.vinculo, n.resumo].join(" ")).indexOf(q)>=0);
+  });
   var sn = d && d.baixasSemNumerario, st = d && d.titulosSemNumerario;
-  return e(Casca,{titulo:"Numerários", c:c, barra:[
+  // diagnósticos saem da barra e vão para a linha aberta de "Destinos sem numerário" (06/12/2026)
+  var avisos = d ? [vv.invalidos.length ? vv.invalidos.length+" vínculos apontam para numerário que não existe: "+vv.invalidos.map(function(x){ return x.nome+" ("+x.cod+")"; }).join(", ") : "",
+    d.aviso || "", sn && sn.n ? sn.n+" pagamentos em 90 dias sem numerário ("+BKC(sn.v)+")" : "", st && st.n ? st.n+" parcelas emitidas em 90 dias sem tipo de documento no título ("+BKC(st.v)+"). É a parcela, não o título; o numerário vale na baixa. Em 06/12/2026: 1.978 já baixadas, 46 em aberto (R$ 3.436,06) e 7 resíduos (R$ 0,07)" : "", dupl.nomes.filter(function(x){ return x.mesmoId || x.mesmoTipo; }).length ? "Duplicidade para conferência (nada foi unido): "+dupl.nomes.filter(function(x){ return x.mesmoId || x.mesmoTipo; }).map(function(x){ return x.nome+(x.mesmoId ? " (mesmo id)" : x.comprovada ? " (mesma ficha de Chaves Pix)" : " (mesmo nome e tipo; identidade não comprovada)"); }).join("; ") : "", dupl.idsRepetidos.length ? "Ids repetidos: "+dupl.idsRepetidos.map(function(x){ return x.id; }).join(", ") : "", "Lido às "+hora(d.geradoEm)].filter(Boolean) : [];
+  return e(Casca,{titulo:"Numerários", c:c, normal:true, semAviso:true, barra:[
       e(BuscaMini,{key:"b", valor:busca, aoMudar:sb[1], ph:"Buscar: numerário, banco, dono...", rotulo:"Buscar nos numerários"}),
       e(CampoMini,{key:"s", valor:sit, aoMudar:ss[1], rotulo:"Situação", ops:[["Ativo", "Ativos"], ["Inativo", "Inativos"], ["todos", "Todos"]]}),
       e(CampoMini,{key:"o", valor:op, aoMudar:so[1], rotulo:"Tipo", ops:[["", "Todos os tipos"]].concat(ops.map(function(t){ return [t, t]; }))}),
       e(CampoMini,{key:"u", valor:uso, aoMudar:su[1], rotulo:"Uso em pagamentos", ops:OPS_USO}),
-      d && d.aviso && e(AvisoMini,{key:"av", erro:true}, d.aviso),
-      d && sn && sn.n ? e(AvisoMini,{key:"sn", erro:true}, sn.n+" pagamentos em 90 dias sem numerário ("+BKC(sn.v)+")") : null,
-      d && st && st.n ? e(AvisoMini,{key:"st", erro:true}, st.n+" contas a pagar de 90 dias sem numerário ("+BKC(st.v)+")") : null]},
-    e("div",{ref:refCheia({"Código":"Código do numerário na DevMaster", "Banco ligado":"Banco ou caixa onde a DevMaster dá a baixa deste numerário", "Dono":"De quem é o banco ligado", "Natureza de pagamento":"Natureza usada quando uma conta a pagar usa este numerário", "Natureza de recebimento":"Natureza usada quando uma conta a receber usa este numerário", "No PDV":"Aparece na venda do PDV", "Pagamentos 90 d":"Baixas de contas a pagar com este numerário nos últimos 90 dias", "Valor pago 90 d":"Valor das baixas de pagamento em 90 dias", "Último pagamento":"Última baixa de pagamento com este numerário"}), className:CLS_FINA},
-      e(TabelaPlanilha,{key:sit+op+uso, fina:true, cols:COLS_NUMERARIOS, linhas:linhas, chave:"id", grade:true, centro:true, semContagem:true, semLimpar:true, semMao:true, limite:500, totalRodape:totalNumerarios, detalhe:detalheArrumar, vazio:"Nenhum numerário neste filtro."})));
+      e(CampoMini,{key:"vn", valor:vin, aoMudar:sv[1], rotulo:"Situação do vínculo", ops:OPS_VINCULO})]},
+    e("div",{ref:refCheia({"Código":"Código do numerário na DevMaster", "Banco ligado":"Banco ou caixa onde a DevMaster dá a baixa deste numerário", "Dono":"De quem é o banco ligado", "Vínculo no Admin":"Quem usa este numerário no Admin: destinos e contas bancárias. Clique na linha para ver, editar e conferir", "Situação do vínculo":"Ligado, compartilhado, sem vínculo, interno ou pendente. Compartilhar é normal", "No PDV":"Aparece na venda do PDV", "Pagamentos 90 dias":"Baixas de contas a pagar com este numerário nos últimos 90 dias", "Valor pago 90 dias":"Valor das baixas de pagamento em 90 dias", "Último pagamento":"Última baixa de pagamento com este numerário"}), className:CLS_FINA},
+      e(TabelaPlanilha,{key:sit+op+uso+vin, fina:true, cols:COLS_NUMERARIOS, linhas:linhas, chave:"id", grade:true, centro:true, semCaixaAlta:true, semContagem:true, semLimpar:true, semMao:true, limite:500, totalRodape:totalNumerarios,
+        detalhe:function(l){ return e(DetalheNumerario,{l:l, pend:pend, avisos:avisos, catalogo:d.linhas, sintetica:!!l.sintetica}); }, detAberto:function(l){ return !!pedido && !!l.sintetica; }, vazio:"Nenhum numerário neste filtro."})));
 }
 
 export { AbaFinFormas, AbaFinBancos, AbaFinNumerarios };

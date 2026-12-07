@@ -7,6 +7,7 @@
 import { pxAplicar } from "@/apps/montagem/domain/pix-regras";
 import { contasDefinidas, contasEnviadas } from "@/apps/montagem/domain/atendimento-interno";
 import { bancoDaConta } from "@/apps/montagem/lib/mensagem-pix";
+import { mesmaConta } from "@/apps/montagem/lib/nome-conta";
 
 var FORMAS_PEDEM_CONTA = ["pix", "link", "credito", "debito"];
 var pedeConta = function(forma){ return FORMAS_PEDEM_CONTA.indexOf(forma)>=0; };
@@ -107,7 +108,7 @@ function sincContasRep(st){
       if(l.corr && l.corr.hist && l.corr.hist.length && (Math.round((Number(p.valor)||0)*100)!==l.corr.atual || !p.corr || p.corr.hist.length!==l.corr.hist.length)) p = Object.assign({}, p, {valor:l.corr.atual/100, corr:l.corr});
       if(!(contasDefinidas(l) && contasEnviadas(l))) return p;
       var d = l.partes.map(function(q){ return q.descricao; }).join(" + "); if(l.forma==="pix") d = rotuloPixDaConta(st, d);
-      if(p.descricao===d) return p;
+      if(p.descricao===d || mesmaConta(p.descricao, d)) return p;   // mesma conta escrita de outro jeito ("ITAU MARCO PJ", "PIX - Itaú Marco PJ"): mantém o rótulo gravado, nunca cria conta nova (06/12/2026)
       if(l.forma==="pix" && rotuloReconhecido(st, p.descricao) && !rotuloReconhecido(st, d)) return p;   // não piora o que já está certo (ver LOOP ENTRE NAVEGADORES)
       return Object.assign({}, p, {descricao:d}); });
     if(ps.every(function(p, i){ return p===r.pagamentos[i]; })) return r;

@@ -5,7 +5,8 @@
 // Regras do setor: docs/negocio/INADIMPLENCIA-REGRAS-DO-SETOR.md. O que é automático: saldo após pagamento confirmado, Verificar com parcela vencida, Quitada com saldo zero.
 // O que NUNCA é automático: multa, juros, Serasa, Jurídico, cancelar acordo.
 
-import { devidoDe, faltaDe } from "@/apps/montagem/domain/comissoes";
+import { devidoDe } from "@/apps/montagem/domain/comissoes";
+import { faltaOperacional } from "@/apps/montagem/domain/tolerancia-acerto";   // 05/12/2026: diferença de até R$ 10,00 não vira dívida (vigência até 31/12/2026)
 
 var r2 = function(v){ return Math.round((Number(v)||0)*100)/100; };
 var trim = function(v){ return String(v==null ? "" : v).trim(); };
@@ -137,7 +138,7 @@ function pendenciasDoAcerto(inad, acertos){
   (acertos||[]).forEach(function(r){
     if(!r || r.tipo!=="acerto" || r.demo || !r.rev || !r.data || r.data<NASCE_DESDE) return;
     var interno = r.origem==="interno" && !!r.internoId; if(!interno && r.origem!=="app") return;
-    var falta = faltaDe(r), d = porAcerto[r.id];
+    var falta = faltaOperacional(r), d = porAcerto[r.id];
     if(d){ if(Math.abs((d.acertoFalta||0)-falta)>0.009) out.atualizar.push({id:d.id, falta:falta}); return; }
     var nome = String(r.rev).trim().toUpperCase(); if(falta<=0.009 || porNome[nome+"|"+r.data]) return;
     out.criar.push({id:"ac_"+r.id, acertoId:r.id, novo:true, data:r.data, mes:r.data.slice(0, 7), ano:+r.data.slice(0, 4), nome:nome, rep:interno ? "Sorelly" : trim(r.rep), cobra:interno ? "Setor" : "Representante",

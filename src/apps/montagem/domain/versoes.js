@@ -3,6 +3,17 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.439", data:"2026-12-07", titulo:"Pagamentos 2.0: pacote completo do Direcionar, número do acerto, comprovantes e regras automáticas", itens:[
+   "Direcionar: uma linha por acerto com nove células, coluna Data nas quatro tabelas, dívida anterior em linha própria, anexo direto na coluna, valor corrigido na linha e edição do pagamento na própria tela.",
+   "Pix já pago vai direto para Conferência; maquininha vai direto para Conferência; pedido de link vai para o setor Link de pagamento (aba Solicitações de acertos).",
+   "Número do acerto gerado pelo servidor, o mesmo do começo ao fim; pedido novo sem número não é gravado.",
+   "Cobrança de funcionários fica só no módulo dela: não vira lançamento do Financeiro nem aparece no Direcionar.",
+   "Travas do servidor: confirmação não volta atrás, pagamento sem vínculo e acerto repetido são recusados; falha na conferência do atendimento interno não pula mais a proteção.",
+   "Regras automáticas em tela única (Contas das representantes entrou nela); Numerários com vínculos; Destinos e Vínculo dos destinos saíram do menu e os endereços antigos abrem Numerários.",
+   "Robô do Direcionar e Contas Automáticas 2.0 publicados desligados: só ligam em Regras automáticas.",
+   "Acerto de regularização autorizada pode ser finalizado sem comprovante, com quem autorizou e o motivo gravados.",
+   "Consolidado interno: acerto idêntico gravado mais de uma vez conta uma vez. Diferença de até R$ 10,00 não vira dívida (até 31/12/2026)."],
+  area:"Financeiro › Pagamentos › Direcionar", tipo:"melhoria"},
  {v:"0.21.438", data:"2026-12-07", titulo:"Acertos: o servidor não aceita pagamento nem condicional de outra revendedora", itens:[
    "Uma operação comercial, um acerto: o servidor recusa acerto novo com condicional ou pagamento que já está em outro acerto, e segundo acerto da mesma revendedora no mesmo dia sem condicionais distintas.",
    "A edição de um acerto que já existe também não ganha condicional nem pagamento de outro atendimento.",

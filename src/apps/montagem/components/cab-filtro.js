@@ -18,17 +18,17 @@ function CabFiltro(p){
   }, [r]);
   var muda = function(c){ p.onChange(Object.assign({}, f, c)); };
   var abre = function(ev){ ev.stopPropagation(); if(r){ setR(null); return; } var b = ev.currentTarget.getBoundingClientRect(); setR({l:b.left, t:b.bottom, w:b.width}); };
-  var valor = p.tipo==="valor";
+  var valor = p.tipo==="valor", data = p.tipo==="data";   // tipo "data" (06/12/2026): ordena da mais antiga para a mais nova e pesquisa por dia/mês
   var largura = 190, esq = r ? Math.max(4, Math.min(r.l + r.w/2 - largura/2, window.innerWidth - largura - 4)) : 0;
   var painel = r && e("div",{className:"fixed z-[95] flex flex-col gap-1 rounded-md border border-[#6f8fbf] bg-[#15213a] p-1.5 text-white shadow-lg normal-case", style:{left:esq, top:r.t+2, width:largura}, onClick:function(ev){ ev.stopPropagation(); }},
     e("div",{className:"grid grid-cols-2 gap-1"},
-      e("button",{type:"button", onClick:function(){ muda({dir:f.dir==="asc" ? "" : "asc"}); }, className:BT+(f.dir==="asc" ? " !bg-[#B8862B]/60" : "")}, valor ? "Menor → maior" : "A → Z"),
-      e("button",{type:"button", onClick:function(){ muda({dir:f.dir==="desc" ? "" : "desc"}); }, className:BT+(f.dir==="desc" ? " !bg-[#B8862B]/60" : "")}, valor ? "Maior → menor" : "Z → A")),
+      e("button",{type:"button", onClick:function(){ muda({dir:f.dir==="asc" ? "" : "asc"}); }, className:BT+(f.dir==="asc" ? " !bg-[#B8862B]/60" : "")}, valor ? "Menor → maior" : data ? "Antiga → nova" : "A → Z"),
+      e("button",{type:"button", onClick:function(){ muda({dir:f.dir==="desc" ? "" : "desc"}); }, className:BT+(f.dir==="desc" ? " !bg-[#B8862B]/60" : "")}, valor ? "Maior → menor" : data ? "Nova → antiga" : "Z → A")),
     valor
       ? e("div",{className:"grid grid-cols-2 gap-1"},
           e("input",{type:"text", inputMode:"decimal", autoFocus:true, value:f.min||"", placeholder:"Exato ou de", "aria-label":"Valor exato ou mínimo", onChange:function(ev){ muda({min:ev.target.value}); }, className:IN}),
           e("input",{type:"text", inputMode:"decimal", value:f.max||"", placeholder:"Até", "aria-label":"Valor máximo", onChange:function(ev){ muda({max:ev.target.value}); }, className:IN}))
-      : e("input",{type:"text", autoFocus:true, value:f.q||"", placeholder:"Pesquisar (parte do nome)", "aria-label":"Pesquisar em "+p.rotulo, onChange:function(ev){ muda({q:ev.target.value}); }, className:IN}),
+      : e("input",{type:"text", autoFocus:true, value:f.q||"", placeholder:data ? "Dia/mês (ex.: 06/12)" : "Pesquisar (parte do nome)", "aria-label":"Pesquisar em "+p.rotulo, onChange:function(ev){ muda({q:ev.target.value}); }, className:IN}),
     e("div",{className:"grid grid-cols-2 gap-1"},
       e("button",{type:"button", onClick:function(){ p.onLimpar(); }, className:BT}, "Limpar"),
       e("button",{type:"button", onClick:function(){ setR(null); }, className:BT}, "Fechar")));

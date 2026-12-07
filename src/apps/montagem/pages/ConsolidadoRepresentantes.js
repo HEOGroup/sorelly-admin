@@ -25,6 +25,7 @@ import { Icon } from "@/apps/montagem/ui/icon";
 import { MoneyInput } from "@/apps/montagem/ui/input";
 import { e, useEffect, useRef, useState } from "@/shared/react";
 import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
+import { BlocoEmAndamento } from "@/apps/montagem/components/consolidado-andamento";
 import { ValorCorrigido } from "@/apps/montagem/components/valor-corrigido";
 import { toleranciaDe, fmtDifTol } from "@/apps/montagem/domain/tolerancia-acerto";
 
@@ -675,6 +676,7 @@ function AbaConsolidadoRep(){
   var doMes = todos.filter(function(r){ return (r.data||"").slice(0,7)===mes; });
   var pendAll = todos.filter(function(r){ return !(r.recebimento && (r.recebimento.ok || r.recebimento.encDm)); });   // encDm: já encerrado no DevMaster (sincronização de 01/12/2026)
   var exigeRep = !!repIni, q = semAcento(busca).trim(), semRep = exigeRep && !repIni && !q;
+  var kitsComAcerto = {}; todos.forEach(function(r){ if(r.kitId!=null && r.kitId!=="") kitsComAcerto[String(r.kitId)] = 1; var kr = "rev:"+String(r.rev||"").trim().toLowerCase(); if((r.data||"")>(kitsComAcerto[kr]||"")) kitsComAcerto[kr] = r.data||""; });   // kit com acerto registrado não é mais "em andamento"
   var TODAS = "__todas__", umaRep = !!repIni && repIni!==TODAS;   // "Todas as representantes" (Marcus, 26/11/2026)
   var daRep = function(x){ return !umaRep || nome(x.rep)===repIni; };
   var cru = (exigeRep && mostra==="pend" ? pendAll : doMes).filter(function(r){ return (!exigeRep || !umaRep || nome(r.rep)===repIni) && (!exigeRep || !q || semAcento(nome(r.rev)).indexOf(q)>=0); });
@@ -898,6 +900,7 @@ function AbaConsolidadoRep(){
       repTop!=="__geral__" && e("div",{className:CLS_FINA_ESPACO+TAB_PAL+" [&_.overflow-x-auto]:!max-h-[30vh]", style:{"--lh":"22px"}}, tabelaRep))),
     e(BlocoPainel,{titulo:"Atendimentos · "+(umaRep ? repIni : "geral"), compacto:true},
       e("div",{ref:refAj(), className:CLS_FINA_ESPACO+TAB_PAL, style:{"--lh":"22px"}}, tabelaLista))),
+    e(BlocoEmAndamento,{rep:umaRep ? repIni : "", finalizados:kitsComAcerto}),   // 05/12/2026: o que a representante já lançou e ainda não finalizou (provisório, fora dos totais)
     (vista==="rep" || !!repIni) && kn.length>0 && e(BlocoPainel,{titulo:"Kits novos · termo assinado · "+kn.length, compacto:true, aoTitulo:function(){ setKnAberto(!knAberto); }, fechado:!knAberto, dir:semTermo>0 ? e("span",{className:"text-[11px] text-white"}, semTermo+" sem termo") : null},
       e("div",{className:CLS_FINA_ESPACO+TAB_PAL}, e(TabelaPlanilha,{fina:true, cols:colsKn, linhas:linhasKn, chave:"id", grade:true, semContagem:true, semLimpar:true, semMao:true, semCaixaAlta:true, tracoVazio:"---", vazio:"Nenhum kit novo neste mês."}))),
     (vista==="rep" || !!repIni) && erros.length>0 && e(BlocoPainel,{titulo:"Erros de bipagem · conferência da representante", compacto:true, dir:e("span",{className:"text-[11px]"}, totalErros+(totalErros===1 ? " peça com erro" : " peças com erro"))},

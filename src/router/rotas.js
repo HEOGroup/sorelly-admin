@@ -89,7 +89,7 @@ const montagem = {
     pagina("pf-prestadores", () => import("@/apps/montagem/pages/pf/Fornecedores"), "AbaPfPrest"),
     pagina("pf-cadastro", () => import("@/apps/montagem/pages/pf/Fornecedores"), "AbaPfCadastro"),
     pagina("direcionar-pix", () => import("@/apps/montagem/pages/DirecionarPix"), "AbaDirecionar"),
-    pagina("pagamentos-contas-das-representantes", () => import("@/apps/montagem/pages/ContasRepresentantes"), "AbaContasRepresentantes"),
+    pagina("pagamentos-automaticos", () => import("@/apps/montagem/pages/PagamentosAutomaticos"), "AbaPagamentosAutomaticos"),
     pagina("cobranca-visao-geral", () => import("@/apps/montagem/pages/CobrancaFunc"), "AbaCfVisao"),
     pagina("cobranca-devendo", () => import("@/apps/montagem/pages/CobrancaFunc"), "AbaCfDevendo"),
     pagina("cobranca-quitadas", () => import("@/apps/montagem/pages/CobrancaFunc"), "AbaCfQuitados"),
@@ -198,6 +198,7 @@ const montagem = {
     pagina("relatorio-de-links", () => import("@/apps/montagem/pages/LinkRelatorio"), "AbaLinkRelatorio"),
     pagina("link-de-pagamento", () => import("@/apps/montagem/pages/LinkPagamento"), "AbaLinkPagamento"),
     pagina("link-comprovantes", () => import("@/apps/montagem/pages/LinkPagamento"), "AbaLinkComprovantes"),
+    pagina("link-solicitacoes-de-acertos", () => import("@/apps/montagem/pages/LinkPagamento"), "AbaLinkSolAcertos"),
     pagina("link-descontados-no-acerto", () => import("@/apps/montagem/pages/LinkPagamento"), "AbaLinkDescontados"),
     pagina("link-historico", () => import("@/apps/montagem/pages/LinkPagamento"), "AbaLinkHistorico"),
     pagina("link-analises", () => import("@/apps/montagem/pages/LinkPagamento"), "AbaLinkAnalises"),
@@ -248,7 +249,7 @@ const montagem = {
     pagina("bancos", () => import("@/apps/montagem/pages/CadastroFin"), "AbaFinBancos"),   // Financeiro › Cadastro (20/11/2026)
     pagina("formas-de-pagamento", () => import("@/apps/montagem/pages/CadastroFin"), "AbaFinFormas"),
     pagina("numerarios", () => import("@/apps/montagem/pages/CadastroFin"), "AbaFinNumerarios"),
-    pagina("destinos-de-pagamento", () => import("@/apps/montagem/pages/cp/Destinos"), "AbaDestinos"),   // Financeiro › Pagamentos › Destinos (26/11/2026)   // Financeiro › Cadastro › Numerários (25/11/2026)
+    // 06/12/2026 (Marcus): as telas Destinos e Vínculo dos destinos saíram do menu; tudo se administra em Financeiro › Cadastro › Numerários (linha aberta). Os endereços antigos redirecionam.
     pagina("arrumar-na-devmaster", () => import("@/apps/montagem/pages/ArrumarDevmaster"), "AbaArrumarDevmaster"),
     pagina("atividades-do-financeiro", () => import("@/apps/montagem/pages/AtividadesFinanceiro"), "AbaAtividadesFinanceiro"),
     pagina("comissoes-de-todos", () => import("@/apps/montagem/pages/ComissoesTodos"), "AbaComissoesTodos"),
@@ -340,11 +341,21 @@ function Antigo() {   // link antigo (/montagem/nome-antigo ou só /nome-antigo)
   return e(Navigate, { to: (caminhoNovoDoAntigo(l.pathname) || "/inicio") + l.search + l.hash, replace: true });
 }
 
+// 06/12/2026: endereços antigos de Destinos e Vínculo dos destinos. Ficam FORA do mapa abaixo: o mapa troca o caminho das rotas listadas em ABA_DO_SLUG pelo endereço novo, e o redirecionamento deixava de existir (caía em /inicio).
+const REDIRECIONA_DESTINOS = [
+    // 06/12/2026 (Marcus): Contas das representantes e Regras automáticas viraram uma tela só (Regras automáticas)
+    { path: "financeiro/pagamentos-contas-das-representantes", element: e(Navigate, { to: "/financeiro/pagamentos-automaticos", replace: true }) },
+    { path: "pagamentos-contas-das-representantes", element: e(Navigate, { to: "/financeiro/pagamentos-automaticos", replace: true }) },
+    { path: "financeiro/destinos-de-pagamento", element: e(Navigate, { to: "/financeiro/numerarios", replace: true, state: { vinculo: "Pendente" } }) },   // abre Numerários já na linha dos destinos sem numerário
+    { path: "destinos-de-pagamento", element: e(Navigate, { to: "/financeiro/numerarios", replace: true, state: { vinculo: "Pendente" } }) },   // link mais antigo (sem o setor): a aba saiu do menu, então este endereço continua solto
+    { path: "financeiro/vinculo-dos-destinos", element: e(Navigate, { to: "/financeiro/numerarios", replace: true }) },
+];
+
 const montagemNovo = {
   errorElement: e(ErroRecarregar),
   lazy: montagem.lazy,   // sem path: a casca do app envolve as telas, que agora moram direto na raiz
   children: montagem.children.filter((c) => c.path !== "*").map((c) => (c.path && ABA_DO_SLUG[c.path] ? { ...c, path: ENDERECO_DA_ABA[ABA_DO_SLUG[c.path]] } : c))
-    .concat({ path: "*", element: e(Antigo) }),
+    .concat(REDIRECIONA_DESTINOS, { path: "*", element: e(Antigo) }),
 };
 
 export const rotas = [

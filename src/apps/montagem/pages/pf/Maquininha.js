@@ -4,7 +4,7 @@
 // Contas e regras ficam em domain/pf.js; aqui só desenho e chamo as ações.
 import { BlocoBarra } from "@/apps/montagem/components/equipe-blocos";
 import { Ph } from "@/apps/montagem/components/chat/chat-ui";
-import { FORN_CATS, MQ_MAQUINAS, diaISO, hojeIso, mesAtual, mesCurto, mesLabel, mesMais, mqBaixado, mqBaixasDoMes, mqBruto, mqCandidatas, mqColunas, mqDescontoNoMes, mqDisponivel, mqDistribuicao, mqDistribuido, mqEhAuto, mqLinhas, mqManualNaJanela, mqMesesDesconto, mqMesesSel, mqOrdinal, mqOrigensDoMes, mqParcela, mqPassadasDoMes, mqPreviewDist, mqPreviewFech, mqSobra, mqSomaPassadas, pagoPix, excedenteJanela, janelaPorChave, pfReduz, ultDia } from "@/apps/montagem/domain/pf";
+import { revDe, extratoMq, FORN_CATS, MQ_MAQUINAS, diaISO, hojeIso, mesAtual, mesCurto, mesLabel, mesMais, mqBaixado, mqBaixasDoMes, mqBruto, mqCandidatas, mqColunas, mqDescontoNoMes, mqDisponivel, mqDistribuicao, mqDistribuido, mqEhAuto, mqLinhas, mqManualNaJanela, mqMesesDesconto, mqMesesSel, mqOrdinal, mqOrigensDoMes, mqParcela, mqPassadasDoMes, mqPreviewDist, mqPreviewFech, mqSobra, mqSomaPassadas, pagoPix, excedenteJanela, janelaPorChave, pfReduz, ultDia } from "@/apps/montagem/domain/pf";
 import { Campo, Chip, COR, Modal, Sel, Txt, aviso, brl, dbr, fmtN, op, th, TD, usePf } from "@/apps/montagem/pages/pf/ui";
 import { baixarHtml, chaveMq, copiar, htmlListagemMq, mqeGrupos, mqeMensagem, mqeNomeArq } from "@/apps/montagem/pages/pf/mq-extrato";
 import { useLinkConferencia } from "@/apps/montagem/pages/pf/extrato";
@@ -203,7 +203,7 @@ function AbaPfMaq(){
   // Lucas, 23/11/2026: cada passada diz se foi Automático (veio do Direcionar) ou Manual
   // 02/12/2026 (Lucas: "filtragem nessa tela também"): a tabela das passadas virou tabela de planilha (filtro e ordem no nome de cada coluna); Ver = do mês ou todas, para achar um valor sem trocar de mês
   var listaPass = verPass==="todas" ? pf.mqPassadas.slice().sort(function(a, b){ return b.data.localeCompare(a.data); }) : mqPassadasDoMes(pf, mes);
-  var ps = listaPass.map(function(x){ return Object.assign({}, x, {rev:x.rev||"—", dataTxt:dbr(x.data), mesTxt:mesLabel(x.data.slice(0,7)+"-01"), origem:x.origemPix ? "Automático" : "Manual", band:x.band||"—", parc:x.parc||"—", maq:x.maq||"—"}); }), todosMeses = mqMesesSel(pf, mes);
+  var ps = listaPass.map(function(x){ return Object.assign({}, x, {rev:x.rev||"—", dataTxt:dbr(x.data), mesTxt:mesLabel(x.data.slice(0,7)+"-01"), origem:x.origemPix ? "Automático" : "Manual", band:x.band||"—", parc:x.parc||"—", maq:x.maq||"—", compTxt:x.comp && x.comp.url ? "Ver" : "—", ext:extratoMq(x), revTxt:revDe(x) ? revDe(x).txt : "—"}); }), todosMeses = mqMesesSel(pf, mes);
   var fechar = function(){ setMd(null); };
 
   var trocaForn = function(v){
@@ -277,8 +277,11 @@ function AbaPfMaq(){
           return e("td",{key:cl, className:TD+" text-right "+MONO+alto(cl), style:{color:ok ? VERDE : VERM}}, fmtN(ok ? b : v-b)); }),
         e("td",{className:TD+" text-right "+MONO, style:{color:VERDE}}, fmtN(cols.reduce(function(s, cl){ return s+mqBaixado(pf, cl)+mqDistribuido(pf, cl); }, 0)))))));
 
-  var colsPass = [{k:"dataTxt", t:"Data"}].concat(verPass==="todas" ? [{k:"mesTxt", t:"Mês"}] : [], [{k:"rev", t:"Revendedora"}, {k:"origem", t:"Origem"}, {k:"valor", t:"Valor", fmt:brl}, {k:"band", t:"Bandeira"}, {k:"parc", t:"Parcela"}, {k:"maq", t:"Maquininha"}]);
-  var rodapePass = function(ls){ var r = ["Total", String(ls.length)+" passadas"]; if(verPass==="todas") r.push(""); return r.concat(["", brl(ls.reduce(function(s, x){ return s+(Number(x.valor)||0); }, 0)), "", "", ""]); };
+  var colsPass = [{k:"dataTxt", t:"Data"}].concat(verPass==="todas" ? [{k:"mesTxt", t:"Mês"}] : [], [{k:"rev", t:"Revendedora", cor:function(x){ var rv = revDe(x); return rv && rv.vermelho ? "text-destructive font-semibold" : ""; }}, {k:"origem", t:"Origem"}, {k:"valor", t:"Valor", fmt:brl}, {k:"band", t:"Bandeira"}, {k:"parc", t:"Parcela"}, {k:"maq", t:"Maquininha"},
+    {k:"compTxt", t:"Comprovante", render:function(v, x){ return x.comp && x.comp.url ? e("a",{href:x.comp.url, target:"_blank", rel:"noreferrer", title:x.comp.nome||"Comprovante", onClick:function(ev){ ev.stopPropagation(); }, className:"underline"}, "Ver") : "—"; }},
+    {k:"ext", t:"Extrato", cor:function(x){ return x.ext==="Extrato localizado" ? "text-success" : x.ext==="Divergência" ? "text-destructive" : "text-warning"; }},   // 06/12/2026 (Marcus): extrato da adquirente é diferente do comprovante da revendedora
+    {k:"revTxt", t:"Revisão", cor:function(x){ var rv = revDe(x); return rv && rv.vermelho ? "text-destructive font-semibold" : ""; }, render:function(v, x){ var rv = revDe(x); return !rv ? "—" : e("span",{className:"inline-flex items-center gap-1"}, rv.txt, ed ? e("button",{type:"button", onClick:function(ev){ ev.stopPropagation(); tenta(c, "lanc_rev", {id:x.id, mq:true}); }, className:"h-6 rounded-md border border-border bg-card px-1.5 text-[11px] text-white hover:bg-white/10"}, x.revisao && x.revisao.ok ? "Reabrir" : "Revisado") : null); }}]);
+  var rodapePass = function(ls){ var r = ["Total", String(ls.length)+" passadas"]; if(verPass==="todas") r.push(""); return r.concat(["", brl(ls.reduce(function(s, x){ return s+(Number(x.valor)||0); }, 0)), "", "", "", "", "", ""]); };
   var tabPass = e(TabelaPlanilha,{cols:colsPass, linhas:ps, chave:"id", grade:true, semMao:true, centro:true, semContagem:true, semLimpar:true, totalRodape:rodapePass,
     vazio:verPass==="todas" ? "Nenhuma passada lançada." : "Nenhuma passada lançada em "+mesLabel(mes+"-01")+". Use “+ Lançar passada”.", aoClicar:ed ? function(x){ setMd({t:"passada", id:x.id}); } : undefined});
 

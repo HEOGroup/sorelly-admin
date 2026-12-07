@@ -10,6 +10,7 @@ Pendências e fichas terminam em `.local.md` (dados reais, fora do Git). Regras 
 | Listagens, montagem, bipagem, condicionais | `regras/LISTAGENS-E-MONTAGEM.md` | `pendencias/representantes.local.md` | |
 | Fornecedores, bruto, banho, negociações, limite mensal | `regras/FORNECEDORES-E-COMPRAS.md` | `pendencias/fornecedores.local.md` | `fornecedores/<nome>.local.md` |
 | Contas a pagar e a receber, Direcionar, caixa, DevMaster, maquininha, link | `regras/FINANCEIRO-CONTAS-E-DIRECIONAR.md` | `pendencias/financeiro.local.md` | |
+| Direcionamento automático do Pix da representante (Contas Automáticas 2.0: faixas, horário, 10 minutos, prestadores, reservas) | `regras/CONTAS-AUTOMATICAS-2.0.md` | `pendencias/financeiro.local.md` | |
 | Conta, chave Pix, destino, "Escrever na folha", numerário da DevMaster, Pix prestador ou representante (LER SEMPRE ao mexer em conta ou pagamento) | `regras/NUMERARIOS-ADMIN-X-DEVMASTER.md` | `pendencias/financeiro.local.md` | |
 | Fiscal, ILF, CNPJs do grupo | `regras/FISCAL-E-CNPJS.md` | `pendencias/financeiro.local.md` | |
 | Faturamento diário e previsão | `regras/FATURAMENTO-E-PREVISAO.md` | `pendencias/financeiro.local.md` | |

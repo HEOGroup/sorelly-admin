@@ -19,7 +19,7 @@ import { Segmentado } from "@/apps/montagem/components/padrao-fin";
 import { BarraTabela, CampoMini, CelulaBarra } from "@/apps/montagem/components/planilha-cheia";
 import { JanelaEditarPag } from "@/apps/montagem/pages/pf/JanelaEditarPag";
 import { e, useEffect, useState } from "@/shared/react";
-import { lerAlocs, porPedidoAtivo } from "@/apps/montagem/domain/pf";
+import { lerAlocs, porPedidoAtivo, revDe } from "@/apps/montagem/domain/pf";
 import { nomeJanela } from "@/apps/montagem/domain/pf-mes";
 import { BlocoPedidos, EscopoRelatorio, IdentPedidos, MarcaPedidos, ModalIdent, paraAcao } from "@/apps/montagem/pages/pf/PorPedido";   // controle por pedido (19/11/2026), só fornecedor com a opção ligada
 
@@ -101,6 +101,8 @@ function AcoesLanc(p){
     !l.auto && e(BtL,{ic:l.conferido ? "arrow-counter-clockwise" : "check", tipo:l.conferido ? "normal" : "conf", disabled:!c.edita, titulo:!c.edita ? "Só financeiro e diretoria" : l.conferido ? "Desfazer a conferência deste pagamento" : "Marcar este pagamento como conferido",
       onClick:function(){ if(l.conferido && !window.confirm("Desfazer a conferência deste pagamento de "+brl(l.valor)+"?")) return; op(c, "lanc_conferido", {id:l.id}); }}, l.conferido ? "Desfazer conferência" : "Conferir"),
     // Revisão do Financeiro (30/11/2026): Pix confirmado que ficou sem comprovante pode ter a confirmação retirada; só devolve o valor dele ao saldo
+    // Revisão do Lucas (Marcus, 06/12/2026): registro sinalizado em vermelho pela auditoria; marcar não cria abatimento nem muda valor
+    l.rev && typeof l.rev==="object" && e(BtL,{ic:l.rev.ok ? "arrow-counter-clockwise" : "check", tipo:l.rev.ok ? "normal" : "conf", disabled:!c.edita, titulo:!c.edita ? "Só financeiro e diretoria" : l.rev.ok ? "Reabrir a revisão deste registro" : "Marcar como revisado. Não cria abatimento nem muda o valor", onClick:function(){ op(c, "lanc_rev", {id:l.id}); }}, l.rev.ok ? "Reabrir revisão" : "Revisado"),
     l.aguardaComp && !l.retirado && !l.auto && e(BtL,{ic:"arrow-counter-clockwise", tipo:"perigo", disabled:!c.edita, titulo:c.edita ? "Retirar a confirmação: o valor volta ao saldo em aberto" : "Só financeiro e diretoria", onClick:function(){
       if(!window.confirm("Retirar a confirmação do Pix de "+brl(l.valor)+" sem comprovante? O valor volta ao saldo em aberto.")) return;
       op(c, "lanc_retirar", {id:l.id}); }}, "Retirar confirmação"),
@@ -137,7 +139,7 @@ function repartirPix(pf, chave){
 }
 // ORIGEM (Lucas, 23/11/2026): só Automático (veio do Direcionar ou do próprio sistema) ou Manual
 function origemDe(l){ return (l.origemPix || l.auto) ? "Automático" : "Manual"; }
-function sitDe(l){ return l.retirado ? "Confirmação retirada" : conferidoDe(l) ? "Conferido"+(l.conferidoEm ? " "+dbr(l.conferidoEm) : "") : temComprovante(l) ? "Pago · aguardando conferência" : l.aguardaComp ? "Confirmado · sem comprovante" : "Falta o comprovante"; }
+function sitDe(l){ var rv = revDe(l); if(rv) return rv.txt; return l.retirado ? "Confirmação retirada" : conferidoDe(l) ? "Conferido"+(l.conferidoEm ? " "+dbr(l.conferidoEm) : "") : temComprovante(l) ? "Pago · aguardando conferência" : l.aguardaComp ? "Confirmado · sem comprovante" : "Falta o comprovante"; }
 function ListaPagamentos(p){
   var cd = p.cd, c = p.c, res = filtrarLancamentos(cd.lancs, {}), pf = c.pf, minha = repartirPix(pf, cd.chave), cacheOrig = {};
   var base = function(l){ return {l:l, data:dbr(l.data), rev:l.revendedora||"—", conta:l.conta||"—", chave:l.chavePix||"—", por:l.pagoPor||"---", origem:origemDe(l),
@@ -171,12 +173,12 @@ function ListaPagamentos(p){
   if(cd.ajuste>0.005) info("aj", "Diferença enviada a mais · somada à dívida"+(cd.descSaiu.length ? " · descontada em "+cd.descSaiu.map(function(x){ return dm(x.chave); }).join(", ") : ""), cd.ajuste, e(BtL,{ic:"plus-circle", titulo:"Ver o ajuste nas Negociações", onClick:function(){ c.d({type:"ABA", aba:"pfneg"}); }}, "Ver ajuste"));
   cd.descVeio.forEach(function(x){ info("dv"+x.chave, "Desconto · enviado a mais em "+dm(x.chave), -x.valor); });
   if(cd.excPix>0.005) info("exc", "Pago a mais", cd.excPix);
-  var cols = [{k:"data", t:"Data"}, {k:"rev", t:"Revendedora"}, {k:"conta", t:"Conta"}, {k:"chave", t:"Chave Pix"}, {k:"por", t:"Pago por"}, {k:"origem", t:"Origem"},
+  var cols = [{k:"data", t:"Data"}, {k:"rev", t:"Revendedora", cor:function(l){ var rv = l.l && revDe(l.l); return rv && rv.vermelho ? "text-destructive font-semibold" : ""; }}, {k:"conta", t:"Conta"}, {k:"chave", t:"Chave Pix"}, {k:"por", t:"Pago por"}, {k:"origem", t:"Origem"},
     {k:"comp", t:"Comprovante", render:function(v, l){ return l.l ? comprovanteEl(c, l.l) : "—"; }},
-    {k:"sit", t:"Situação", cor:function(l){ return !l.l ? "" : (conferidoDe(l.l) ? "text-success" : "text-warning"); }},
-    {k:"valor", t:"Valor", fmt:brl, cor:function(l){ return Number(l.valor)<0 ? "text-destructive" : "text-success"; }},
+    {k:"sit", t:"Situação", cor:function(l){ var rv = l.l && revDe(l.l); return !l.l ? "" : rv && rv.vermelho ? "text-destructive font-semibold" : (conferidoDe(l.l) ? "text-success" : "text-warning"); }},
+    {k:"valor", t:"Valor", fmt:brl, cor:function(l){ return Number(l.valor)<0 || (l.l && l.l.retirado) ? "text-destructive"+(l.l && l.l.retirado ? " line-through" : "") : "text-success"; }},
     {k:"acoes", t:"", render:function(v, l){ return l.parte ? null : l.l ? e(AcoesLanc,{c:c, l:l.l}) : (l.acao || null); }}];   // a parte "2/2" não tem Editar: edita-se o Pix na linha "1/2"
-  var rodape = function(ls){ return ["Total", String(new Set(ls.filter(function(x){ return x.l && !x.l.auto; }).map(function(x){ return x.l.id; })).size)+" Pix", "", "", "", "", "", cd.aguardando>0 ? cd.aguardando+" a conferir" : "", brl(ls.filter(function(x){ return !x.info; }).reduce(function(t, x){ return t+Number(x.valor||0); }, 0)), ""]; };
+  var rodape = function(ls){ return ["Total", String(new Set(ls.filter(function(x){ return x.l && !x.l.auto; }).map(function(x){ return x.l.id; })).size)+" Pix", "", "", "", "", "", cd.aguardando>0 ? cd.aguardando+" a conferir" : "", brl(ls.filter(function(x){ return !x.info && !(x.l && x.l.retirado); }).reduce(function(t, x){ return t+Number(x.valor||0); }, 0)), ""]; };   // retirado (duplicidade ou confirmação retirada) aparece na lista, mas fica fora do total
   return e(TabelaPlanilha,{cols:cols, linhas:linhas, chave:"id", grade:true, semMao:true, centro:true, semContagem:true, semLimpar:true, totalRodape:rodape, vazio:"Nenhum pagamento lançado nesta data."});
 }
 
@@ -198,12 +200,12 @@ function ListaTodosPix(p){
   else p.linhasData.forEach(function(x){ filtrarLancamentos(x.cd.lancs, {}).lista.forEach(function(l){ if(l.auto) return;   // só Pix lançado (as linhas automáticas de crédito/saldo ficam na data)
     junta(x, l); }); });
   linhas.sort(function(a, b){ return String(b.l.data||"").localeCompare(String(a.l.data||"")) || b.l.id-a.l.id; });   // mais novos em cima
-  var cols = (p.todos ? [{k:"mes", t:"Mês"}] : []).concat([{k:"data", t:"Data"}, {k:"tipo", t:"Tipo"}, {k:"forn", t:"Fornecedor"}, {k:"pag", t:"Pagamento"}, {k:"rev", t:"Revendedora"}, {k:"conta", t:"Conta"}, {k:"chave", t:"Chave Pix"}, {k:"por", t:"Pago por"}, {k:"origem", t:"Origem"},
+  var cols = (p.todos ? [{k:"mes", t:"Mês"}] : []).concat([{k:"data", t:"Data"}, {k:"tipo", t:"Tipo"}, {k:"forn", t:"Fornecedor"}, {k:"pag", t:"Pagamento"}, {k:"rev", t:"Revendedora", cor:function(l){ var rv = revDe(l.l); return rv && rv.vermelho ? "text-destructive font-semibold" : ""; }}, {k:"conta", t:"Conta"}, {k:"chave", t:"Chave Pix"}, {k:"por", t:"Pago por"}, {k:"origem", t:"Origem"},
     {k:"comp", t:"Comprovante", render:function(v, l){ return comprovanteEl(c, l.l); }},
-    {k:"sit", t:"Situação", cor:function(l){ return conferidoDe(l.l) ? "text-success" : "text-warning"; }},
-    {k:"valor", t:"Valor", fmt:brl, cor:function(l){ return l.valor<0 ? "text-destructive" : "text-success"; }},
+    {k:"sit", t:"Situação", cor:function(l){ var rv = revDe(l.l); return rv && rv.vermelho ? "text-destructive font-semibold" : (conferidoDe(l.l) ? "text-success" : "text-warning"); }},
+    {k:"valor", t:"Valor", fmt:brl, cor:function(l){ return l.valor<0 || l.l.retirado ? "text-destructive"+(l.l.retirado ? " line-through" : "") : "text-success"; }},
     {k:"acoes", t:"", render:function(v, l){ return e(AcoesLanc,{c:c, l:l.l}); }}]);
-  var rodape = function(ls){ return (p.todos ? [""] : []).concat(["Total", "", "", "", String(ls.length)+" Pix", "", "", "", "", "", "", brl(ls.reduce(function(t, x){ return t+x.valor; }, 0)), ""]); };
+  var rodape = function(ls){ return (p.todos ? [""] : []).concat(["Total", "", "", "", String(ls.length)+" Pix", "", "", "", "", "", "", brl(ls.reduce(function(t, x){ return t+(x.l.retirado ? 0 : x.valor); }, 0)), ""]); };
   return e(TabelaPlanilha,{cols:cols, linhas:linhas, chave:"id", grade:true, semMao:true, centro:true, semContagem:true, semLimpar:true, totalRodape:rodape, vazio:p.todos ? "Nenhum Pix lançado." : "Nenhum Pix lançado neste mês.", aoClicar:p.aoClicar, linhaCls:p.linhaCls});
 }
 

@@ -50,7 +50,9 @@ export const GET = rota(async (req, { eu, url }) => {
       r.rows.forEach((l) => { modulos[l.modulo] = { versao: l.versao, conteudo: l.conteudo || {} }; });
     }
   }
-  if (!eu.repCod && modulos.pag && modulos.pag.conteudo) modulos.pag.conteudo = sobrepor("pag", modulos.pag.conteudo);   // 3110: decisões locais por cima (só com SIMULACAO_ACERTOS=1)
+  if (!eu.repCod && modulos.pag && modulos.pag.conteudo) modulos.pag.conteudo = sobrepor("pag", modulos.pag.conteudo);
+  if (!eu.repCod && modulos.dpc && modulos.dpc.conteudo) modulos.dpc.conteudo = sobrepor("dpc", modulos.dpc.conteudo);   // 3110: configuração das Contas Automáticas 2.0 (chave ca2) fica fora do banco
+  if (!eu.repCod && modulos.pf && modulos.pf.conteudo) modulos.pf.conteudo = sobrepor("pf", modulos.pf.conteudo);   // 3110: lote de Negociações por cima da leitura (só com SIMULACAO_ACERTOS=1)   // 3110: decisões locais por cima (só com SIMULACAO_ACERTOS=1)
   if (eu.repCod && normais.includes("pag")) modulos.pag = await respostaPagRep(desde.pag > 0 ? desde.pag : undefined, eu.repCods);   // conta de representante: só os pedidos de conta dos kits dela
   if (eu.repCod && normais.includes("comis")) modulos.comis = await respostaComisRep(desde.comis > 0 ? desde.comis : undefined, eu.repCods);   // conta de representante: só a comissão dela
   if (eu.repCod && normais.includes("kn")) modulos.kn = await respostaKnRep(desde.kn > 0 ? desde.kn : undefined, eu.repCods);   // conta de representante: só os kits novos dela (03/12/2026)

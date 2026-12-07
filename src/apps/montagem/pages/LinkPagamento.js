@@ -9,6 +9,7 @@ import { AbaLpComprovantes } from "@/apps/montagem/pages/link-pagamento/Comprova
 import { AbaLpMeios } from "@/apps/montagem/pages/link-pagamento/Meios";
 import { AbaLpRepresentantes } from "@/apps/montagem/pages/link-pagamento/Representantes";
 import { AbaLpSolicitacoes } from "@/apps/montagem/pages/link-pagamento/Solicitacoes";
+import { AbaLpSolicitacoesAcertos } from "@/apps/montagem/pages/link-pagamento/SolicitacoesAcertos"; // performance-ok: aba do mesmo setor, montada por este arquivo como as outras
 import { AbaLpTaxas } from "@/apps/montagem/pages/link-pagamento/Taxas";
 import { BlocoPainel, PADRAO_BLOCOS } from "@/apps/montagem/components/bloco-painel";
 import { Pagina } from "@/apps/montagem/components/padrao";
@@ -35,6 +36,7 @@ function AbaLinkPagamento(){
   return e(AbaLpSolicitacoes,{onIr:function(k){ navigate(caminhoDaAba(DESTINOS[k] || "linkpag")); }});
 }
 function AbaLinkComprovantes(){ return e(Raiz,null, e(AbaLpComprovantes,null)); }
+function AbaLinkSolAcertos(){ return e(AbaLpSolicitacoesAcertos,null); }   // 07/12/2026: links pedidos pelo Direcionar
 function AbaLinkDescontados(){ return e(Raiz,null, e(AbaLpDescontados,null)); }
 // O endereço antigo do Histórico abre a planilha das Solicitações (Marcus, 16/11/2026: não existe aba de Histórico; a planilha é infinita).
 function AbaLinkHistorico(){ return e(AbaLinkPagamento,null); }
@@ -45,4 +47,4 @@ function AbaLinkTaxas(){
 }
 function AbaLinkMeios(){ return e(Raiz,null, e(AbaLpMeios,null)); }
 function AbaLinkRepresentantes(){ return e(Raiz,null, e(AbaLpRepresentantes,null)); }
-export { AbaLinkPagamento, AbaLinkComprovantes, AbaLinkDescontados, AbaLinkHistorico, AbaLinkAnalises, AbaLinkTaxas, AbaLinkMeios, AbaLinkRepresentantes };
+export { AbaLinkSolAcertos, AbaLinkPagamento, AbaLinkComprovantes, AbaLinkDescontados, AbaLinkHistorico, AbaLinkAnalises, AbaLinkTaxas, AbaLinkMeios, AbaLinkRepresentantes };

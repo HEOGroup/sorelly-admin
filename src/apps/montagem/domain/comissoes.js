@@ -207,6 +207,28 @@ function analisar(c, r){
     pago:pagoDe(r), falta:faltaDe(r), finPend:linhas.filter(function(l){ return !l.fin; }).length};
 }
 
+// REGISTRO SEM VENDA VINCULADA (06/12/2026 · Pagamentos 2.0, lacuna L7). A comissão é sobre venda: registro sem venda ligada a ele não gera comissão.
+//   "apagado"   = registro apagado (_apagado);
+//   "cancelado" = acerto cancelado ou reaberto: a venda passa a ser do acerto refeito, e contar os dois dobraria a comissão;
+//   "sem_venda" = acerto vivo sem venda nenhuma (sem venda bruta e sem valor de acerto).
+// Devolve "" quando o registro tem venda: a conta dele não muda. Kit novo e reposição têm comissão fixa da entrega (não é venda): só saem apagados ou cancelados.
+// Acerto sem kit NÃO sai da comissão: existem acertos reais de representante com venda e sem kitId (conferido no banco em 06/12/2026).
+// Esses aparecem em registrosSemVenda como "sem_kit", com ignorado:false, só para a tela poder pedir a conferência do vínculo.
+function semVendaVinculada(r){
+  if(!r || r._apagado) return "apagado";
+  if(r.cancelado) return "cancelado";
+  if(r.tipo==="acerto" && !(Number(r.vendaBruta)>0) && !(Number(r.valorAcerto)>0)) return "sem_venda";
+  return "";
+}
+// Lista à parte, para a tela mostrar: [{r, id, tipo, rev, rep, data, motivo, ignorado}]. Função pura; nenhuma tela usa ainda. Acerto de demonstração não entra em "sem_kit".
+function registrosSemVenda(s){
+  var out = [];
+  ((s && s.acertosConsignado) || []).forEach(function(r){ if(!r || ehInterno(r)) return;
+    var m = semVendaVinculada(r), semKit = !m && r.tipo==="acerto" && !r.kitId && !r.demo;
+    if(m || semKit) out.push({r:r, id:r.id, tipo:r.tipo, rev:r.rev||"", rep:r.rep||"", data:r.data||"", motivo:m || "sem_kit", ignorado:!!m}); });
+  return out;
+}
+
 // ── Itens de comissão: cada valor que a representante tem a receber (linha de pagamento, kit novo ou reposição) ──
 // Confirmado = financeiro deu o check (e o agendamento já tinha conferido). Pendente = ainda falta alguma etapa.
 function itensComissao(c, s, agora){
@@ -219,9 +241,11 @@ function itensComissao(c, s, agora){
     if(it.dest){ var g = grupoDaRep(c, it.dest); it.grupo = g; it.dataRem = remessaPorData(c, g, it.data); }   // cada atendimento cai no pagamento cuja janela o contém
     itens.push(it); };
   (s.acertosConsignado||[]).filter(function(r){ return !ehInterno(r); }).forEach(function(r){
+    var semV = semVendaVinculada(r); if(semV==="apagado" || semV==="cancelado") return;   // 06/12/2026: registro apagado ou acerto reaberto não gera comissão nem pagamento (lista à parte: registrosSemVenda)
     var rec = r.recebimento || {}, conferido = !!rec.ok, st = statusDe(r);
     if(r.tipo==="acerto"){
       var a = analisar(c, r);
+      if(semV==="sem_venda") a.linhas.forEach(function(l){ l.base = 0; l.comissao = 0; });   // acerto sem venda: comissão zero; o pagamento continua na lista (Pix direto para a representante segue contando como pago)
       a.linhas.forEach(function(l){ if(!(l.base>0 || l.valor>0)) return;
         var pixRep = l.p.forma==="pix_representante", nfp = c._nfPrim && c._nfPrim[r.id];
         if(nfp && !pixRep && l.base>0) poe({id:r.id+"#"+l.idx+"n", chave:l.idx, tipo:"pag", r:r, rev:r.rev, data:r.data, ts:tsDe(r), status:"1º acerto · Rep. Kit Novo", forma:l.p.forma, conta:l.conta, valorPago:0, valorOrig:l.valorOrig, loja:l.loja, div:l.div,
@@ -305,4 +329,4 @@ function dataHora(x){ var t = typeof x==="number" ? x : tsIso(x); return t ? new
 function fmtDataBR(iso){ return iso ? iso.split("-").reverse().join("/") : ""; }
 
 export { unico, nfDe, nfPrimeiros, taxaDe, relatorioTaxas, remessaPorData, janelaDe, valorLinha, ehLoja, chaveKmDia, resumoKmDia, quemNome, dataHora, fmtDataBR, COMIS0, STATUS_LISTA, statusDe, comisEfetiva, repsEfetivas, pctDaRep, pctRepNoAcerto, pctDoAcerto, nomeRepDoCodigo, grupoDaRep, corteDe, remessaDe, datasDoGrupo, datasDoMes, proximasDatas,
-  pagoDe, devidoDe, faltaDe, creditoUsadoDe, isencaoBrindeDe, brindeConcedidoDe, prazoPendente, dividasAnteriores, totalDividaAnterior, analisar, itensComissao, chaveFech, resumoSituacao, ehInterno, tsDe, r2 };
+  pagoDe, devidoDe, faltaDe, creditoUsadoDe, isencaoBrindeDe, brindeConcedidoDe, prazoPendente, dividasAnteriores, totalDividaAnterior, analisar, itensComissao, semVendaVinculada, registrosSemVenda, chaveFech, resumoSituacao, ehInterno, tsDe, r2 };

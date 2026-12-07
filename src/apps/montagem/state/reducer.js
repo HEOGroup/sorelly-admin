@@ -31,13 +31,17 @@ import { p45Reduz } from "@/apps/montagem/domain/plano45-60";
 import { rhReduz } from "@/apps/montagem/domain/rh";
 import { metasReduz } from "@/apps/montagem/domain/metas-setor";
 import { cpReduz } from "@/apps/montagem/domain/controle-pagamentos";
-import { dpReduz, dpDemo } from "@/apps/montagem/domain/direcionar-pix";
+import { dpReduz, dpDemo, dpPlanoMaqUnica } from "@/apps/montagem/domain/direcionar-pix";
+import { repLigada } from "@/apps/montagem/domain/direcionamento-cnpj";
+import { ca2Ativa, ca2DestinoValido, cfgFaixa, diaSP, planoPixRep } from "@/apps/montagem/domain/contas-automaticas";
+import { hojeIsoCp } from "@/apps/montagem/domain/controle-pagamentos";
 import { pxAplicar, pxReduz } from "@/apps/montagem/domain/pix-regras";
+import { nomePropio } from "@/apps/montagem/lib/nome-conta";   // 06/12/2026: o nome do lançamento nasce no padrão (o cadastro da DevMaster vem em caixa alta)
 import { idPedidoRep, pedeConta, pidEmOutroKit, repPedirConta, repRemoverPedido, repCancelarPedido, sincContasRep, conflitosDeAtendimento } from "@/apps/montagem/domain/pagamento-rep";
 import { garantirCharmeLinda } from "@/apps/montagem/domain/charme-linda";
 import { pfReduz, fornDoDestino, contaDoDestino, ehRepresentante } from "@/apps/montagem/domain/pf";
 import { rotReduz } from "@/apps/montagem/domain/rotina";
-import { cfReduz , lancFinDoPagamento } from "@/apps/montagem/domain/cobranca-func";
+import { CF_NO_FINANCEIRO, cfReduz , lancFinDoPagamento } from "@/apps/montagem/domain/cobranca-func";
 import { clReduz } from "@/apps/montagem/domain/cadastro-leads";
 import { indReduz, CONFIG_PADRAO as CONFIG_IND } from "@/apps/montagem/domain/indicacoes";
 import { ceReduz } from "@/apps/montagem/domain/compras-estoque";
@@ -184,6 +188,24 @@ function desfazIsencaoNasLinhas(s, it){
   var n2 = Object.assign({}, s, {lancFin:lf});
   return it.pid && it.kitId ? sincContasRep(n2) : n2;
 }
+// 05/12/2026 (Marcus): representante com UMA maquininha ativa = o cartão vai sozinho para ela (mesmo caminho do botão Confirmar do Direcionar). Sem plano válido o pedido fica na fila para o Financeiro.
+// 05/12/2026 (Marcus): acerto com Link no CNPJ 59 e Pix na fila = o Pix vai sozinho para a conta do CNPJ 59 com o saldo mais negativo (domain/direcionamento-cnpj.js). Fica no histórico do pedido (autoDirecionamento). Sem plano válido o pedido fica na fila para o Financeiro.
+function autoLinkCnpjRep(s, id){
+  var pl = planoPixRep(s, id, s.ca2Hoje || hojeIsoCp(), s.ca2Agora || Date.now()); if(!pl.ok) return s;   // 07/12/2026: porta única (motor 2.0 ligado = só o servidor decide; desligado = motor anterior)   // 06/12/2026: uma porta só (limite de R$ 1.500,00, Getnet, maquininha ou link do acerto, Pix exclusivo)
+  var s1 = reducer(s, {type:"DP", op:"divisao", id:id, divisoes:pl.divisoes}), s2 = reducer(s1, {type:"DP", op:"confirma", id:id, por:"Automático", auto:pl.texto});
+  var p = ((s2.dp && s2.dp.pix) || []).find(function(x){ return x.id===id; });
+  if(!p || p.status!=="direcionado") return s;
+  var reg = {acertoId:p.kitId || "", pixId:p.id, pid:p.pid || "", link:pl.link ? pl.link.ref : "", linkOrigem:pl.link ? pl.link.origem : "", origem:pl.origemRegra || "", cnpj:pl.cnpj || "", conta:pl.conta, saldo:pl.saldo, regra:pl.regra, em:s.ca2Agora || Date.now()};
+  if(pl.v){ reg.v = pl.v; reg.tipo = pl.tipo; reg.motivo = pl.texto; if(pl.contasConsideradas) reg.contasConsideradas = pl.contasConsideradas; if((pl.reservas||[]).length) reg.reservas = pl.reservas; if(pl.contingencia) reg.esperouMin = pl.esperouMin; }   // Contas Automáticas 2.0: origem, motivo, saldo usado e versão da regra ficam no pedido
+  var pix2 = s2.dp.pix.map(function(x){ return x.id===id ? Object.assign({}, x, {autoDirecionamento:reg}) : x; });
+  return Object.assign({}, s2, {dp:Object.assign({}, s2.dp, {pix:pix2}), aviso:s.aviso}); }
+function autoMaqRep(s, id){
+  var pMq = ((s.dp && s.dp.pix) || []).find(function(x){ return x.id===id; }); var ligMq = !pMq || repLigada(s.dp, pMq.repOrigem); if(!ligMq && !(s.ca2Servidor && ca2Ativa(s.dp))) return s;   // 06/12/2026: representante desligada em Regras automáticas = nada automático
+  var pl = ligMq ? dpPlanoMaqUnica(s, id) : {ok:false}; if(!pl.ok) return autoLinkCnpjRep(s, id);   // 07/12/2026 (2.0): representante desligada segue sem automação imediata, mas a contingência de 10 minutos do Pix continua valendo no servidor
+  var s1 = reducer(s, {type:"DP", op:"divisao", id:id, divisoes:pl.divisoes}), s2 = reducer(s1, {type:"DP", op:"confirma", id:id, por:"Automático", auto:"maquininha única: "+pl.maq.nome+(pl.maq.cnpj ? " (CNPJ "+pl.maq.cnpj+")" : "")});
+  var p = ((s2.dp && s2.dp.pix) || []).find(function(x){ return x.id===id; });
+  if(!p || p.status!=="direcionado") return s;
+  return Object.assign({}, s2, {aviso:s.aviso}); }
 function reducer(s, a){
   var k, agora = Date.now();
   switch(a.type){
@@ -383,6 +405,7 @@ function reducer(s, a){
       // Configuração do Direcionar vinda do servidor (18/11/2026): contas fixas das representantes, regras e valor fora do normal. Na primeira chegada, a conta fixa marcada À MÃO neste navegador não se perde para uma automática.
       if(a.chave==="dpc"){ var dA = s.dp || Object.assign(dpDemo(), {pix:[]}), dS = a.conteudo || {}, dN = Object.assign({}, dA);
         ["regras", "limiteAlto", "limite3000", "maqV"].forEach(function(k){ if(dS[k]!==undefined) dN[k] = dS[k]; });
+        if(dS.auto && typeof dS.auto==="object") dN.auto = Object.assign({}, dA.auto, dS.auto);   // 05/12/2026: regras automáticas e robô noturno (dp.auto) também vêm do servidor (antes só subiam)
         if(dS.contasRep || dS.contasRepExtra){ var crS = Object.assign({}, dS.contasRep || dA.contasRep), cxS = Object.assign({}, dS.contasRepExtra || dA.contasRepExtra);
           if(!s.dpcSrv) Object.keys(dA.contasRep||{}).forEach(function(rp){ var exL = (dA.contasRepExtra||{})[rp] || {}, exS = cxS[rp] || {};
             if(!crS[rp] || (exS.auto && !exL.auto)){ crS[rp] = dA.contasRep[rp]; if((dA.contasRepExtra||{})[rp]) cxS[rp] = dA.contasRepExtra[rp]; else delete cxS[rp]; } });
@@ -453,7 +476,7 @@ function reducer(s, a){
     }
     case "ROT": { var rRot = rotReduz(s, a); return com(s, rRot.patch, rRot.msg); }   // Rotina do dia
     case "CF": { var rCf = cfReduz(s, a), pCf = rCf.patch;
-      if(a.op==="pag_add" && pCf && pCf.cf){ var pgNovo = pCf.cf.pagamentos[pCf.cf.pagamentos.length-1], fnNovo = pCf.cf.funcionarias.find(function(x){ return x.id===pgNovo.funcId; });
+      if(CF_NO_FINANCEIRO && a.op==="pag_add" && pCf && pCf.cf){ var pgNovo = pCf.cf.pagamentos[pCf.cf.pagamentos.length-1], fnNovo = pCf.cf.funcionarias.find(function(x){ return x.id===pgNovo.funcId; });
         pCf = Object.assign({}, pCf, {lancFin:[pxAplicar(s.px, lancFinDoPagamento(pgNovo, fnNovo, a.por), s.lancFin)].concat(s.lancFin||[])}); }   // todo pagamento vai para o Controle de pagamentos
       return com(s, pCf, rCf.msg); }
     case "CL": { var rCl = clReduz(s, a);
@@ -495,12 +518,16 @@ function reducer(s, a){
     case "PX": { var rPx = pxReduz(s, a); return com(s, rPx.patch, rPx.msg); }
     case "CP": { var rCp = cpReduz(s, a); return com(s, rCp.patch, rCp.msg); }
     case "ITAU_UNIR": return com(uneItau(s), {}, "Itaú: uma conta só (Itaú Marco PJ)");
-    case "DP": { var rDp = dpReduz(s, a), sDp = com(s, rDp.patch, rDp.msg);
+    case "DP": {
+      // 07/12/2026: Contas Automáticas 2.0 só grava ou ativa destino elegível AGORA (mesmas funções do motor); lista velha na tela não passa
+      if(a.op==="ca2_faixa" && a.patch && (a.patch.destino || a.patch.ativa===true)){ var dtC = a.patch.destino || ((cfgFaixa(s.dp, a.rep, a.faixa) || {}).destino), mC = ca2DestinoValido(s, dtC, diaSP(Date.now()), a.faixa); if(mC) return com(s, {}, mC, "atencao"); }
+      var rDp = dpReduz(s, a), sDp = com(s, rDp.patch, rDp.msg);
       // 05/12/2026 (Marcus, P0): pagamento já realizado e isenção. Fechou pelo saldo = segue o MESMO caminho do "confirma" (a conta volta ao acerto e ao atendimento; Financeiro, Família e fornecedor lançam sozinhos). A data do pagamento é a real (manter).
       if((a.op==="realizado" || a.op==="isentar" || a.op==="concluir_saldo") && rDp.patch.dp){ var sRz = sDp;   // a.ids: vários pedidos do mesmo acerto dividem um pagamento só
         ((a.ids && a.ids.length) ? a.ids : [a.id]).forEach(function(idz){ var pRz = rDp.patch.dp.pix.find(function(x){ return x.id===idz; });
           if(pRz && pRz.status==="direcionado" && pRz.fechadoPorSaldo) sRz = reducer(sRz, {type:"DP", op:"confirma", id:idz, por:a.por, manter:true}); });
         return sRz; }
+      if(a.op==="auto_pendentes"){ var sAp = s; ((s.dp && s.dp.pix) || []).filter(function(x){ return x.status==="fila" && x.origem==="rep" && (!a.ids || a.ids.indexOf(x.id)>=0); }).forEach(function(x){ sAp = autoMaqRep(sAp, x.id); }); return sAp===s ? com(s, {}, "Nenhum pedido se encaixa nas regras automáticas.", "atencao") : com(sAp, {}, "Pedidos direcionados pelas regras"); }   // aplica as regras ao que já estava na fila
       if(a.op==="isenta_desfaz" && rDp.patch.dp) return desfazIsencaoNasLinhas(sDp, rDp.patch.dp.pix.find(function(x){ return x.id===a.id; }));   // devolve o valor e a cobrança na linha do acerto
       if(a.op==="estorna_recebimento") return sDp;
       if(a.op==="limpar_fila"){ var lfL = sDp.lancFin||[]; ((s.dp && s.dp.pix)||[]).filter(function(x){ return x.status==="fila" && x.pid && x.kitId; }).forEach(function(x){ lfL = repRemoverPedido(lfL, x.kitId, x.pid); }); return Object.assign({}, sDp, {lancFin:lfL}); }
@@ -546,7 +573,7 @@ function reducer(s, a){
       // 17/11/2026 (Marcus): Pix confirmado com destino FORNECEDOR vira pagamento do fornecedor sozinho (parcela mais antiga em aberto; só conta como pago com o comprovante). Reabrir retira o que ainda não tem comprovante.
       if(a.op==="confirma" && rDp.patch.dp){ var pFo = rDp.patch.dp.pix.find(function(x){ return x.id===a.id; });
         if(pFo && pFo.status==="direcionado" && sDp.pf){
-          var itFo = [], itMq = []; (pFo.divisoes||[]).forEach(function(d, n){ var dest = ((s.cp && s.cp.destinos) || []).find(function(z){ return z.id===d.destinoId; }); if(!dest || (dest.tipo!=="FORNECEDOR" && !(dest.tipo==="PRESTADOR" && !dest.prestFamId))) return;   // fornecedor ou prestador da empresa (Lucas, 26/11/2026)
+          var itFo = [], itMq = []; (pFo.divisoes||[]).forEach(function(d, n){ var dest = ((s.cp && s.cp.destinos) || []).find(function(z){ return z.id===d.destinoId; }); if(!dest || (dest.tipo!=="FORNECEDOR" && dest.tipo!=="REPRESENTANTE" && !(dest.tipo==="PRESTADOR" && !dest.prestFamId))) return;   // fornecedor ou prestador da empresa (Lucas, 26/11/2026)
             var fo = dest.tipo==="FORNECEDOR" ? fornDoDestino(sDp.pf, dest.nome) : contaDoDestino(sDp.pf, dest.nome); if(!fo || (dest.tipo==="REPRESENTANTE" && !ehRepresentante(fo))) return;   // 05/12/2026: Pix direto para representante MEI abate a dívida dela em Negociações (mesma ponte do prestador); destino REPRESENTANTE só liga a cadastro de representante
             var lfFo = null; if(pFo.pid && pFo.kitId) lfFo = {repId:idPedidoRep(pFo.kitId), pid:pFo.pid};   // representante: o comprovante vem da calculadora de acerto (lancFin do acerto, linha do pagamento)
             if(pFo.internoId && d.parte){ var nP = parseInt(String(d.parte).split("#")[1]), liP = (pFo.linhas||[])[nP], kP = (pFo.divisoes||[]).filter(function(z){ return z.parte===d.parte; }).indexOf(d); if(liP!=null && kP>=0) lfFo = {internoId:pFo.internoId, li:liP, k:kP}; }   // onde o comprovante do atendimento interno vai aparecer
@@ -1208,7 +1235,9 @@ function reducer(s, a){
       if(k.status==="acertado" && (s.acertosConsignado||[]).some(function(r0){ return r0.kitId===k.id && r0.tipo==="acerto"; })) return s;   // dois toques em "Finalizar acerto" não geram dois registros nem comissão em dobro
       var cfA = conflitosDeAtendimento(s.acertosConsignado, k.id, a.pagamentos, a.condicionaisSelecionadas);   // 01/12/2026: pagamento ou condicional que já está no acerto de OUTRA revendedora (rascunho misturado): não registra
       if(cfA.ha) return com(s, {}, "Este acerto traz "+(cfA.pids.length ? "um pagamento" : "uma condicional")+" que já está no acerto de outra revendedora. Saia do atendimento, abra de novo e confira os pagamentos e as condicionais antes de finalizar.", "alerta");
-      if((a.pagamentos||[]).some(function(p){ return p.pid && !p.anexo; })) return com(s, {}, "Anexe o comprovante de cada pagamento antes de finalizar o acerto", "alerta");   // comprovante obrigatório (Lucas, 25/11/2026)
+      // 07/12/2026 (Marcus, regularização da Manuelly): só a regularização da direção (a.regularizacao com autorizadoPor e motivo; a tela nunca manda) registra sem o comprovante. O pagamento fica "informado": nada é confirmado.
+      var regSemComp = !!(a.regularizacao && a.regularizacao.semComprovante && a.regularizacao.autorizadoPor && a.regularizacao.motivo);
+      if(!regSemComp && (a.pagamentos||[]).some(function(p){ return p.pid && !p.anexo; })) return com(s, {}, "Anexe o comprovante de cada pagamento antes de finalizar o acerto", "alerta");   // comprovante obrigatório (Lucas, 25/11/2026)
       var versaoK0 = versaoDoKit(s, k); if(!versaoK0) return s;
       var modK = a.modalidade || modalidadeDe(s, k.rev), versaoK = versaoEfetiva(versaoK0, modK, comissaoEspecialDe(s, k.rev));   // comissão especial da revendedora (09/11/2026)
       var abK = abaterDividas(s, k.rev, a.pagamentos, null);
@@ -1251,11 +1280,11 @@ function reducer(s, a){
     case "FIN_REP_SYNC": {
       var lfsR = s.lancFin || [], idsR = {}; lfsR.forEach(function(x){ idsR[x.id] = 1; }); var novosR = [], vincR = {};
       (s.acertosConsignado || []).forEach(function(r){
-        if(r.origem==="interno" || r.tipo!=="acerto" || idsR["LFR_"+r.id]) return;
+        if(r.origem==="interno" || r.tipo!=="acerto" || idsR["LFR_"+r.id] || r.demo || r._apagado || r.teste19 || /^ACD[0-9]+$/.test(String(r.id))) return;   // 06/12/2026: demonstração, teste e acerto apagado nunca viram lançamento financeiro
         if(idsR[idPedidoRep(r.kitId)]){ vincR[idPedidoRep(r.kitId)] = r.id; return; }   // a representante já pediu as contas pelo app: é o MESMO lançamento, só liga ao acerto
         var ps = (r.pagamentos || []).map(function(p, i){ return {p:p, i:i}; }).filter(function(x){ return ["pix","link","credito","debito"].indexOf(x.p.forma)>=0 && x.p.valor>0; }); if(!ps.length) return;
         var ok = function(i){ return !!(r.fin && r.fin[i]); };
-        novosR.push({id:"LFR_"+r.id, origem:"rep", repAcertoId:r.id, nome:r.rev, por:r.rep, enviadoTs:Date.parse(r.data+"T"+(r.hora||"12:00")+":00") || agora, conferido:ps.every(function(x){ return ok(x.i); }), etapaComprovantes:true, finalizado:true,
+        novosR.push({id:"LFR_"+r.id, origem:"rep", repAcertoId:r.id, nomeOrigem:r.rev, vendaAcerto:{vendas:Number(r.vendaBruta)||0, aPagar:Math.round((r.pagamentos||[]).reduce(function(t, p){ return t+(Number(p.valor)||0); }, 0)*100)/100, fonte:"acerto", acertoId:r.id}, nome:nomePropio(r.rev), por:r.rep, enviadoTs:Date.parse(r.data+"T"+(r.hora||"12:00")+":00") || agora, conferido:ps.every(function(x){ return ok(x.i); }), etapaComprovantes:true, finalizado:true,
           linhas:ps.map(function(x){ return {tipo:"pagamento", forma:x.p.forma, valor:x.p.valor, isento:false, enviada:true, partes:[{descricao:x.p.descricao||"", valor:x.p.valor, comprovante:null, ok:ok(x.i)}]}; })});
       });
       var comVinc = lfsR.map(function(x){ return vincR[x.id] && x.repAcertoId!==vincR[x.id] ? Object.assign({}, x, {repAcertoId:vincR[x.id]}) : x; }), mudVinc = comVinc.some(function(x, i){ return x!==lfsR[i]; });
@@ -1645,7 +1674,7 @@ function reducer(s, a){
         var sPed = com(s, {lancFin:repPedirConta(s.lancFin, s.px, a, agora)});   // sem aviso de sucesso: o botão só vira "Aguardando" (Marcus, 27/11/2026)
         var fmL = {pix:"Pix", link:"Link de pagamento", credito:"Cartão de crédito", debito:"Cartão de débito"}[a.forma] || a.forma;
         var sPed2 = Object.assign({}, sPed, dpReduz(sPed, {op:"rep_pedir", kitId:a.kitId, pid:a.pid, rev:a.rev, rep:a.rep, forma:a.forma, valor:a.valor, divida:a.divida||0, obs:"Pagamento"+(a.parcelas>1 ? " em "+a.parcelas+"x" : "")+" · pedido pelo admin das representantes", comprovante:a.anexo && a.anexo.nome ? {nome:a.anexo.nome} : null}).patch);
-        return sincContasRep(Object.assign({}, sPed2, dpReduz(sPed2, {op:"rep_ctx", kitId:a.kitId, ctx:a.ctx}).patch)); }
+        return autoMaqRep(sincContasRep(Object.assign({}, sPed2, dpReduz(sPed2, {op:"rep_ctx", kitId:a.kitId, ctx:a.ctx}).patch)), "r"+a.pid); }
       if(a.op==="ctx") return Object.assign({}, s, dpReduz(s, {op:"rep_ctx", kitId:a.kitId, ctx:a.ctx}).patch);
       // 02/12/2026 (Lucas): a representante troca a forma enquanto o pedido espera a conta. A linha do acerto muda junto e o Direcionar é avisado de novo.
       if(a.op==="forma"){ var dFm = ((s.dp && s.dp.pix) || []).find(function(x){ return x.pid===a.pid && x.kitId===a.kitId; });
@@ -1655,7 +1684,7 @@ function reducer(s, a){
         var lfFm = (s.lancFin||[]).map(function(x){ if(x.id!==idPedidoRep(a.kitId)) return x; return Object.assign({}, x, {linhas:x.linhas.map(function(l){ return l.pid===a.pid ? Object.assign({}, l, {forma:a.forma, parcelas:a.forma==="credito" ? (a.parcelas||l.parcelas||1) : 1}) : l; })}); });
         var obsFm = "Pagamento"+(a.forma==="credito" && a.parcelas>1 ? " em "+a.parcelas+"x" : "")+" · pedido pelo admin das representantes";
         var dpFm = Object.assign({}, rFm.patch.dp, {pix:rFm.patch.dp.pix.map(function(x){ return x.id===dFm.id ? Object.assign({}, x, {obs:obsFm}) : x; })});
-        return com(s, {lancFin:lfFm, dp:dpFm}, rFm.msg); }
+        return autoMaqRep(com(s, {lancFin:lfFm, dp:dpFm}, rFm.msg), dFm.id); }
       if(a.op==="comprovante"){ var sCp = Object.assign({}, s, {lancFin:(s.lancFin||[]).map(function(x){ if(x.id!==idPedidoRep(a.kitId)) return x;
           return Object.assign({}, x, {linhas:x.linhas.map(function(l){ if(l.pid!==a.pid) return l; var q0 = (l.partes||[])[0] || {}; return Object.assign({}, l, {partes:[Object.assign({}, q0, {comprovante:a.anexo ? {nome:a.anexo.nome, url:a.anexo.dados||null} : null})]}); })}); })});
         return sincCompFornecedor(com(Object.assign({}, sCp, dpReduz(sCp, {op:"rep_comp", pid:a.pid, nome:a.anexo ? a.anexo.nome : ""}).patch), {}, a.anexo ? "Comprovante enviado ao financeiro" : "Comprovante removido")); }

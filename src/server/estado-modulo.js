@@ -10,8 +10,12 @@
 import { consulta, pool } from "./db.js";
 import { ativo as decisoesAtivo, overlayDe, registrar as registrarDecisao } from "./decisoes-3110.js";
 import { aplicar, juntarSemApagar, seqNuncaVolta } from "../apps/montagem/lib/estado-patch.js";
-import { protegerCorrecoes } from "@/apps/montagem/domain/correcao-valor";   // 05/12/2026: valor corrigido e histórico só mudam pela rota do servidor
+import { protegerCorrecoes } from "@/apps/montagem/domain/correcao-valor";
+import { protegerComprovantes } from "@/apps/montagem/domain/comprovantes-direcao";   // 07/12/2026: comprovante tratado pela direção só muda pela rota do Marcus   // 05/12/2026: valor corrigido e histórico só mudam pela rota do servidor
 import { MODULOS_ARQUIVO_FORA, extrairArquivos, gravarArquivos } from "./arquivos-modulo.js";
+import { protegerDirecionamentoAuto } from "./trava-direcionamento.js";
+import { travarCobrancaFunc, travarPedidoInterno } from "./numero-acerto.js";
+import { protegerIdentidadeAcerto, tirarPartesRepetidas, protegerAbatimentoUnico, protegerConfirmados, tirarSemVinculo } from "./identidade-acerto.js";   // 06/12/2026: um acerto, uma identidade (o kit); parte e abatimento nunca em dobro; confirmado não volta sozinho; pagamento sem vínculo não entra
 
 let pronta = null;
 export function garantirTabelas() {
@@ -99,6 +103,39 @@ export async function gravarComCliente(c, modulo, chegou, modo, por, ajustar, sa
     if (decisoesAtivo(modulo)) { const ov = overlayDe(modulo); Object.keys(ov).forEach((k) => { if (ajustar || chaves.includes(k)) guardado[k] = ov[k]; }); }   // 3110: a base é o que o Marcus já decidiu
     let novo = juntar(guardado, chegou, modo);
     if (modulo === "pag") { const n = protegerCorrecoes(guardado, novo, !!(saida && saida.correcaoServidor)); if (n) console.warn("[trava correção] gravação de " + por + " mexia em valor corrigido ou enviado em " + n + " item(ns); devolvido(s)"); }   // 05/12/2026: vale para tela, app da representante e qualquer chamada direta
+    if (modulo === "pag") { const n = protegerComprovantes(guardado, novo, !!(saida && saida.comprovanteServidor)); if (n) console.warn("[trava comprovante] gravação de " + por + " mexia em comprovante tratado pela direção em " + n + " parte(s); devolvido(s)"); }
+    if (modulo === "pag") { const rec = await protegerIdentidadeAcerto(c, guardado, novo, chaves, { correcaoServidor: !!(saida && saida.correcaoServidor) }); if (rec.length) console.warn("[identidade do acerto] gravação de " + por + " criava acerto repetido ou de demonstração: " + rec.join("; ")); }
+    if (modulo === "pag" && !(saida && saida.motorCa2)) { const dv = protegerDirecionamentoAuto(guardado, novo, chegou, modo); if (dv.length) { console.warn("[um destino só] gravação de " + por + " chegou depois do direcionamento automático em " + dv.join(", ") + ": vale o que já estava gravado"); if (saida) dv.forEach((k) => { (saida.devolver = saida.devolver || {})[k] = novo[k]; }); } }   // 07/12/2026 (Contas Automáticas 2.0)
+    // 06/12/2026 (Pagamentos 2.0): parte repetida na mesma linha (pag) e abatimento repetido do Direcionar em Negociações (pf) não entram.
+    // A tela recebe de volta o que ficou valendo (saida.devolver). Falha nesta conferência nunca derruba a gravação.
+    if (modulo === "pag" || modulo === "pf") {
+      try {
+        // 06/12/2026 (lacunas L1, L2 e L3): pagamento novo sem vínculo não entra; cópia velha de uma tela não desfaz pedido direcionado nem parte confirmada;
+        // toda confirmação nova leva o carimbo de quem gravou. Lote de correção do servidor (correcaoServidor) não passa por estas duas conferências.
+        if (modulo === "pag" && !(saida && saida.correcaoServidor)) {
+          const semV = tirarSemVinculo(guardado, novo, chaves);
+          if (semV.length) console.warn("[pagamento sem vínculo] gravação de " + por + " criava pagamento sem acerto ou sem kit: " + semV.map((x) => x.chave + " (" + x.motivo + ")").join("; "));
+          const cfFora = travarCobrancaFunc(guardado, novo, chaves); if (cfFora.length) console.warn("[pag] cobrança de funcionários fora do Direcionar:", cfFora.length);   // 07/12/2026 (Marcus)
+          // 07/12/2026 (Marcus, P0): falha nesta conferência (consulta ou número do acerto) NUNCA autoriza a gravação nem pula as proteções seguintes. Antes, o erro caía no catch geral e a proteção
+          // "confirmado não volta" não rodava: uma cópia velha de tela desfazia direcionamento e confirmação. Agora: o pedido NOVO do atendimento interno fica de fora e o resto segue protegido.
+          let semAc = [];
+          try { semAc = await travarPedidoInterno((sql, params) => c.query(sql, params), guardado, novo, chaves, { numeros: saida && saida.numeros }); }
+          catch (eInt) {
+            (chaves || []).forEach((k) => { if (/^dp_/.test(k) && (guardado[k] === undefined || guardado[k] === null) && novo[k] && typeof novo[k] === "object" && novo[k].internoId) { delete novo[k]; semAc.push(k + " (conferência falhou)"); } });
+            console.warn("[acerto não gravado] a conferência do atendimento interno falhou em " + por + ": " + ((eInt && eInt.message) || eInt));
+          }   // 07/12/2026: pedido do atendimento interno só com acerto gravado; carimba o número do acerto
+          if (semAc.length) { console.warn("[acerto não gravado] gravação de " + por + " pedia pagamento sem atendimento gravado ou sem vendas: " + semAc.join("; ")); if (saida) semAc.forEach((x) => { (saida.devolver = saida.devolver || {})[x.split(" ")[0]] = null; }); }
+          const conf = protegerConfirmados(guardado, novo, chaves, { por }), velhas = conf.filter((x) => x.velha);
+          if (velhas.length) console.warn("[confirmado não volta] gravação de " + por + " vinha de cópia velha: " + velhas.map((x) => x.chave + " (" + x.motivo + ")").join("; "));
+          if (saida) conf.forEach((x) => { (saida.devolver = saida.devolver || {})[x.chave] = novo[x.chave]; });
+        }
+        const rep = modulo === "pag" ? tirarPartesRepetidas(guardado, novo, chaves) : protegerAbatimentoUnico(guardado, novo);
+        if (rep.length) {
+          console.warn("[pagamento único] gravação de " + por + " repetia " + (modulo === "pag" ? "parte de pagamento" : "abatimento do Direcionar") + ": " + rep.map((x) => x.chave + (x.origem ? " " + x.origem : "")).join("; "));
+          if (saida) rep.forEach((x) => { (saida.devolver = saida.devolver || {})[x.chave] = novo[x.chave]; });
+        }
+      } catch (e) { console.warn("[pagamento único] conferência não rodou: " + ((e && e.message) || e)); }
+    }
     if (ajustar) novo = ajustar(guardado, novo);
     const achados = new Map();
     if (MODULOS_ARQUIVO_FORA.includes(modulo)) chaves.forEach((k) => {
