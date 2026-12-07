@@ -101,6 +101,22 @@ function rotuloContaCnpj(nome, cnpjId){
   return resto ? resto+(num ? " · "+num : "") : t;
 }
 
+/** CONTA DA EMPRESA = BANCO + FINAL DO CNPJ (Marcus, 07/12/2026, Direcionar: "Sicredi 59", nunca "Sicredi Serenity"). Só para MOSTRAR: o nome gravado (pedido, lançamento, saldo) não muda.
+ *  Vale para o nome de uma conta do cadastro de saldos (`contas` = saldosContas.contas, bloco 34/46/59/67) e para o rótulo "CNPJ 59 · Serenity · Sicredi".
+ *  Rotativo e Conta Garantida ficam no nome ("Sicredi Rotativo 34"). Se duas contas do mesmo CNPJ dariam o mesmo nome, as duas ficam como estão (conta diferente nunca se junta). */
+var IDX_CONTA_EMP = new WeakMap();
+function nomeContaEmpresa(txt, contas){
+  var t = String(txt==null ? "" : txt).trim(); if(!t) return t;
+  var curto = function(nome, bloco){ var bk = bancoDeConta(nome), w = sem(nome); if(!bk || !/^(34|46|59|67)$/.test(String(bloco))) return ""; return bk+(/rotativ/.test(w) ? " Rotativo" : /conta garantida/.test(w) ? " Conta Garantida" : "")+" "+bloco; };
+  if(Array.isArray(contas) && contas.length){
+    var m = IDX_CONTA_EMP.get(contas);
+    if(!m){ m = {}; var vistos = {}; contas.forEach(function(c){ if(c && c.tipo!=="CAIXA" && !c.bloqueada){ var n = curto(c.nome, c.bloco); if(n){ m[sem(c.nome)] = n; vistos[n] = (vistos[n]||0)+1; } } });
+      Object.keys(m).forEach(function(k){ if(vistos[m[k]]>1) delete m[k]; }); IDX_CONTA_EMP.set(contas, m); }
+    if(m[sem(t)]) return m[sem(t)]; }
+  var r = /^CNPJ\s+(34|46|59|67)\s+·\s+[^·]+·\s+([^·]+)$/.exec(t);   // rótulo de destino CNPJ: "CNPJ 59 · Serenity · Sicredi"
+  return r && bancoDeConta(r[2]) && !/rotativ|garantida|link|maquin/i.test(r[2]) ? bancoDeConta(r[2])+" "+r[1] : t;
+}
+
 /** FORMA DE PAGAMENTO (Marcus, 05/12/2026): a coluna Pagamento mostra SÓ a forma: Pix, Link, Crédito, Débito ou Dinheiro. Banco e conta ficam na coluna Conta. Link gerado pelo setor e link gerado pela representante são ambos "Link" (a origem fica guardada à parte). */
 var FORMA_PAGAMENTO = {pix:"Pix", pix_representante:"Pix", link:"Link", link_pagamento:"Link", credito:"Crédito", debito:"Débito", dinheiro:"Dinheiro", maquininha:"Cartão"};
 function formaPagamento(f){ var k = String(f==null ? "" : f).toLowerCase(); return FORMA_PAGAMENTO[k] || (f ? String(f) : "Pix"); }
@@ -136,4 +152,4 @@ function contaUnica(txt){
   return null;
 }
 function mesmaConta(a, b){ var x = contaUnica(a), y = contaUnica(b); return !!x && !!y && x.id===y.id; }
-export { contaUnica, mesmaConta, formaPagamento, rotuloContaPadrao, contaRecebePix, rotuloContaCnpj, NOME_CURTO_CNPJ, bancoDeConta, nomeCurto, nomePropio, nomeRepPadrao, nomePessoa, rotuloMeio, numeroCnpj, rotuloCnpj, rotuloDestino, rotuloPrestadorFamilia, junta };
+export { nomeContaEmpresa, contaUnica, mesmaConta, formaPagamento, rotuloContaPadrao, contaRecebePix, rotuloContaCnpj, NOME_CURTO_CNPJ, bancoDeConta, nomeCurto, nomePropio, nomeRepPadrao, nomePessoa, rotuloMeio, numeroCnpj, rotuloCnpj, rotuloDestino, rotuloPrestadorFamilia, junta };

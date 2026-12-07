@@ -183,7 +183,7 @@ function haPendencias(){
 function estadoModulo(c){
   if(!apiAtiva() || !token()) return {pronto:true, falhou:false};
   var m = VIVO && VIVO.mods ? VIVO.mods[c] : null; if(!m) return {pronto:false, falhou:false};
-  return {pronto:!!m.pronto || !!m.semAcesso, falhou:!!m.falhou && !m.pronto};
+  return {pronto:!!m.pronto || !!m.semAcesso, falhou:!!m.falhou && !m.pronto, em:m.em || null};   // em = hora da última gravação no servidor (07/12/2026)
 }
 var OUVINTES = [];   // telas que querem saber quando um módulo termina de carregar (sem relógio: só quando o servidor responde)
 function ouvirModulos(fn){ OUVINTES.push(fn); return function(){ OUVINTES = OUVINTES.filter(function(x){ return x!==fn; }); }; }
@@ -201,7 +201,7 @@ function useSyncModulos(s, d){
   var mod = function(c){ if(!ref.current.mods[c]){ ref.current.mods[c] = {versao:0, snaps:{}, pronto:false}; SNAPS[c] = ref.current.mods[c].snaps; } return ref.current.mods[c]; };   // SNAPS: o que o banco confirmou (navegador leve)
   // trata a resposta de UM módulo (vinda da leitura em lote)
   var receber = function(chave, r){
-    var m = mod(chave);
+    var m = mod(chave); if(r.em) m.em = r.em;
     if(r.igual){ m.pronto = true; return; }   // nada novo no servidor
     var trouxe = false;
     // r.parcial = módulo por item (rpo/rpf): veio só o que mudou, inclusive gravação atrasada com versão menor; sempre processa (compara pelo conteúdo)

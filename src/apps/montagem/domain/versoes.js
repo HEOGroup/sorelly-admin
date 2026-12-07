@@ -6,6 +6,11 @@ var VERSOES = [
  {v:"0.21.454", data:"2026-12-07", titulo:"Compra do estoque: quadro do estoque enxuto e link para a Tabela de preços", itens:[
   {tipo:"melhoria", area:"Materiais e estoque → Compras", txt:"No quadro Estoque no momento da solicitação: Quantidade atual estoque (na cor da situação: vermelho abaixo do mínimo, amarelo perto do mínimo, verde acima), Mínimo no momento, Quantidade solicitada e Saldo no momento. Saíram Origem, Solicitado em, Responsável e Mínimo atual. Link Verificar tabela de preços abre Material gráfico › Tabela de preços já filtrada no item."}
  ]},
+ {v:"0.21.455", data:"2026-12-07", titulo:"Direcionar: saldos ao vivo e contas no padrão Banco + CNPJ", itens:[
+   "Contas negativas lê os saldos do Financeiro a cada 5 s, junto com os pagamentos (antes só ao abrir a tela). O título mostra a hora da última gravação dos saldos (ex.: atualizado 07/12 08:02).",
+   "Conta da empresa aparece como Banco + final do CNPJ: Sicredi 59 (antes Sicredi Serenity), Itaú 59, Sicredi 67, Unicred 34. Só na tela: o nome gravado, o numerário, a chave Pix e o vínculo não mudam. Contas diferentes nunca ficam com o mesmo nome.",
+   "Os saldos do Direcionar são os mesmos de Contas bancárias e do motor automático (mesma posição do dia). Conta negativa continua recebendo."
+ ], area:"Financeiro › Pagamentos › Direcionar", tipo:"correção"},
  {v:"0.21.453", data:"2026-12-07", titulo:"Pix dividido em duas contas com o valor de cada uma e conta que chega em até 5 s no admin das representantes", itens:[
    "Pix que o Financeiro divide em mais de uma conta gera uma parte por conta, cada uma com o seu valor (antes: uma parte só, com os nomes juntos e sem valor; caso Lysie/Tayna, acerto 475)",
    "Admin das representantes: cada cartão de conta mostra o valor que vai para aquela conta",

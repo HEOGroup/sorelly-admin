@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 07/12/2026 — Direcionar: saldos e nome das contas (0.21.455)
+- **Nome da conta da empresa = Banco + final do CNPJ** (Sicredi 34, Sicredi Rotativo 34, Sicredi 46, Sicredi 59, Sicredi 67, Unicred 34, Unicred 46, Safra 34, Safra 46, Itaú 59). Nunca "Sicredi Serenity". Só na tela (`nomeContaEmpresa` em `lib/nome-conta.js`): id, CNPJ, numerário, chave Pix e vínculos ficam como estão. Duas contas que dariam o mesmo nome ficam com o nome do cadastro.
+- **Saldos ao vivo:** o Direcionar lê o módulo `sc` a cada 5 s com o `pag`; a leitura em lote (`/api/estado`) devolve a hora da última gravação (`em`), mostrada no título de Contas negativas.
+- **Mesma fonte:** Direcionar, Contas bancárias e o motor da chegada usam `dataReferencia`/`posicaoEm` do mesmo `sc`. Conferido com o banco oficial (sc v503): Sicredi 34 R$ 2.211,28; Sicredi Rotativo 34 −R$ 64.928,50; Unicred 34 −R$ 22.127,18; Unicred 46 −R$ 15.000,00; Sicredi 59 −R$ 36.290,78. Nenhum saldo alterado. Conta negativa continua elegível para receber. Teste: `scripts/testar-nome-conta-empresa.mjs` (24/24).
+
 ## 07/12/2026 (P0) — Pix dividido em duas contas e demora da conta no admin das representantes (0.21.453)
 - **Caso:** Lysie Karine, Tayna de Brito Jonas, acerto 475, Pix R$ 1.149,60. O Lucas dividiu no Direcionar (à mão, sobre a sugestão automática): Madalosso R$ 1.108,60 + Itaú Marco PJ R$ 41,00. O lançamento da representante ficou com UMA parte, os dois nomes juntos e sem valor; ela via duas contas sem saber quanto mandar em cada uma.
 - **Regra:** Pix dividido = uma parte por conta, cada uma com o seu valor (`partesDasDivisoes` em `domain/pagamento-rep.js`, usada ao direcionar e ao juntar pedidos). Uma conta só, ou soma diferente do valor (isenção parcial): uma parte, como antes. A representante continua mandando um comprovante por pagamento, que vale para as partes dele; um comprovante por conta fica para depois.
