@@ -4,10 +4,11 @@
 import { Ph } from "@/apps/montagem/components/chat/chat-ui";
 import { Dinheiro, ESTADO } from "@/apps/montagem/components/padrao";
 import { MenuMulti } from "@/apps/montagem/components/padrao-fin";
+import { abrirPrecoCom } from "@/apps/montagem/lib/busca-precos";
 import { abrirAnexo, enviarAnexo, lerArquivo } from "@/apps/montagem/lib/anexo";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { ETAPA_ANALISE, ETIQUETAS, ETIQUETA_ELEGIVEL, FORMAS_DISP, FORMAS_PLANO, FORMAS_SEM_NF, REF_PRAZO, ROTULO_FORMA_DISP, MOTIVOS_ORCAMENTO, PAGAVEL_STATUS, ROTULO_ETIQUETA, ROTULO_FORMA_PLANO, ROTULO_MOTIVO_ORC, ROTULO_UNIDADE, ROTULO_URGENCIA, TRANSICOES, UNIDADES, URGENCIAS,
-  compraParaOrientacoes, limiteDe, pagamentoFinalizado, semArquivoNF, rowsDe, linhasDoPlano, planoDoEnvio, ajustarPlanoAoValor, nfPendente, semNotaFiscal, MODOS_TRANSPORTE, ROTULO_TRANSPORTE, quemRetira, textoTransporte, diasEntre, estoqueDaSolicitacao, compraParaPedidoPagamentos, entraNoEstoque, formatarDataHora, formatarDia, formatarReais, hojeSP, opcoesCnpj, orcamentosExigidos, pedidoDe, pendenciasAnalise, planoSituacao, podeAcaoPedido, podeEditarPlano, avisosDoPedido, textoFormaDisp, textoOrcamentos } from "@/apps/montagem/domain/compras-estoque";
+  compraParaOrientacoes, statusMaterial, limiteDe, pagamentoFinalizado, semArquivoNF, rowsDe, linhasDoPlano, planoDoEnvio, ajustarPlanoAoValor, nfPendente, semNotaFiscal, MODOS_TRANSPORTE, ROTULO_TRANSPORTE, quemRetira, textoTransporte, diasEntre, estoqueDaSolicitacao, compraParaPedidoPagamentos, entraNoEstoque, formatarDataHora, formatarDia, formatarReais, hojeSP, opcoesCnpj, orcamentosExigidos, pedidoDe, pendenciasAnalise, planoSituacao, podeAcaoPedido, podeEditarPlano, avisosDoPedido, textoFormaDisp, textoOrcamentos } from "@/apps/montagem/domain/compras-estoque";
 import { Bt, Campo, Dado, DECIDE_MSG, EFETUA_MSG, Dialogo, EstoqueMomento, Janela, Painel, Selo, diasNaEtapa, norm, textoDias } from "@/apps/montagem/pages/compras/pecas";
 import { INPUT, MONO } from "@/apps/montagem/ui/input";
 import { e, useEffect, useState } from "@/shared/react";
@@ -760,17 +761,22 @@ function Detalhe(p){
 
 // ───────────── retrato do estoque no pedido feito pelo carrinho do Estoque de material (16/11/2026) ─────────────
 // Os números de cima foram guardados quando a compra foi pedida e NÃO mudam. O saldo e o mínimo de hoje vêm à parte, com o nome "atual".
+// 07/12/2026 (Nickolas): 1ª linha = QUANTIDADE ATUAL ESTOQUE (hoje, na cor da situação do estoque: vermelho abaixo do mínimo, amarelo até atencaoPct% do mínimo, verde acima) e MÍNIMO NO MOMENTO;
+// 2ª linha = QUANTIDADE SOLICITADA e SALDO NO MOMENTO (o do dia do pedido, para comparar). Saíram Origem, Solicitado em, Responsável e Mínimo atual. Link para a Tabela de preços já filtrada
+var COR_SITUACAO = {CRITICO:"text-destructive", ATENCAO:"text-warning", OK:"text-success"};
 function RetratoEstoque(p){
   var o = p.o, mAt = (p.c.ce.materiais || []).find(function(x){ return String(x.id)===String(o.materialId); }) || null, un = o.unidade ? " "+o.unidade : "";
+  var sit = mAt ? statusMaterial(mAt, p.c.ce.config) : null;
+  var verPrecos = function(){ abrirPrecoCom(o.material); p.c.d({type:"ABA", aba:"gfprecos", breve:"Tabela de preços"}); };
   return e(Painel,{t:"Estoque no momento da solicitação", ic:"warehouse"},
     e(FotoMaterial,{foto:(mAt && mAt.foto) || o.foto, rot:o.material, tam:"g"}),
     e("b",{className:"text-[13px]"}, o.material),
     e("div",{className:"grid grid-cols-2 gap-1.5"},
-      e(Dado,{t:"Saldo no momento", v:o.saldo+un, mono:true}), e(Dado,{t:"Mínimo no momento", v:o.minimo+un, mono:true}),
-      e(Dado,{t:"Quantidade solicitada", v:o.quantidade+un, mono:true}), e(Dado,{t:"Origem", v:"Estoque de material"}),
-      e(Dado,{t:"Solicitado em", v:formatarDataHora(o.em)}), e(Dado,{t:"Responsável", v:o.por})),
-    mAt ? e("div",{className:"grid grid-cols-2 gap-1.5 border-t border-white/10 pt-1.5"}, e(Dado,{t:"Saldo atual (hoje)", v:mAt.estoqueAtual+un, mono:true}), e(Dado,{t:"Mínimo atual (hoje)", v:mAt.estoqueMinimo+un, mono:true}))
-      : e("span",{className:"text-[11px] text-white"}, "O material não está mais cadastrado no estoque."));
+      mAt ? e(Dado,{t:"Quantidade atual estoque", v:mAt.estoqueAtual+un, mono:true, cor:COR_SITUACAO[sit] || ""}) : e(Dado,{t:"Quantidade atual estoque", v:"Material não cadastrado"}),
+      e(Dado,{t:"Mínimo no momento", v:o.minimo+un, mono:true}),
+      e(Dado,{t:"Quantidade solicitada", v:o.quantidade+un, mono:true}), e(Dado,{t:"Saldo no momento", v:o.saldo+un, mono:true})),
+    e("button",{type:"button", onClick:verPrecos, className:"inline-flex items-center justify-center gap-1 self-center text-[11px] font-bold text-[#93C5FD] underline hover:text-white"}, e(Ph,{n:"link", s:12}), "Verificar tabela de preços"),
+    mAt ? null : e("span",{className:"text-[11px] text-white"}, "O material não está mais cadastrado no estoque."));
 }
 
 // ───────────── tudo junto: abrir, nova, iniciar, janelas ─────────────

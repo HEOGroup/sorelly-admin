@@ -5371,3 +5371,7 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 
 ## 07/12/2026 — Funil de compras: filtros Mês e Fornecedor (Nickolas, v0.21.446)
 - `pages/compras/PainelComprasEstoque.js`: Mês = compra SOLICITADA ou COMPRADA no mês (meses que existem nas compras, mais novo primeiro); Fornecedor = cadastro ativo (pelo id ou pelo mesmo nome digitado, sem acento e maiúsculas). Junto com os filtros existentes; "Limpar" limpa os dois.
+
+## 07/12/2026 — Compra do estoque: quadro enxuto e link para a Tabela de preços (Nickolas, v0.21.454)
+- `RetratoEstoque` (`pages/compras/janelas.js`): Quantidade atual estoque (hoje, cor por `statusMaterial` com `config.atencaoPct`, padrão 130% do mínimo), Mínimo no momento, Quantidade solicitada e Saldo no momento (decisão do Nickolas: o 4º quadrado é o saldo do dia do pedido, para comparar). Saíram Origem, Solicitado em, Responsável e Mínimo atual.
+- "Verificar tabela de preços": abre `gfprecos` com a coluna Produto filtrada pelo nome do item (`lib/busca-precos.js`, só na memória; nome igual primeiro, senão parecidos; nenhum = sem filtro). A Tabela de preços não tem ligação com os materiais do estoque.
