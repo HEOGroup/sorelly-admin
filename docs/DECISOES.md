@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 07/12/2026 · Acessos: Mariana (Agendamento) abre Representantes & Kits › Listagens (Marcus, v0.21.461)
+- A Mariana (pessoa 25, grupo Agendamento) passou a abrir a tela Listagens das representantes (`painel`). O grupo Agendamento não traz essa tela.
+- As telas liberadas por pessoa (`TELAS_DA_PESSOA`, `domain/equipe.js`) agora valem em qualquer grupo. Antes valiam só no Acesso básico (`App.js`).
+- A conta dela foi conferida no banco: ativa, setores agendamento e montagem, sem lista de telas. O Consolidado dos representantes já estava liberado para ela.
+
 ## 07/12/2026 (diretoria) — Reabertura do acerto por 60 minutos e status Realizado (0.21.458)
 - **Decisão (Marcus, "as representantes precisam ter autonomia para corrigir os próprios acertos"):** a representante reabre o PRÓPRIO acerto até 60 minutos depois da PRIMEIRA finalização. A janela não reinicia ao finalizar de novo. Vale também com pagamento lançado, dívida anterior abatida e crédito de garantia usado. A Diretoria (conta ADMIN sem código de representante) reabre sem limite de tempo.
 - **Não reabre:** prazo encerrado; agendamento ou financeiro já conferiu o acerto (Consolidado); kit novo ou reposição já entregue (o estoque já andou: a empresa desfaz). Este último bloqueio é proposital e só sai com decisão da diretoria.
@@ -11,7 +16,7 @@ Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela t
 - **Erro corrigido (caso Thalita/Larissa Gabrieli Coutinho, acerto de 13:14):** (1) o botão "Reabrir acerto" ficou sem caminho quando o bloco verde "Acerto registrado" saiu da ficha; agora está também em "Atendimentos registrados" (lista e resumo completo), com "Edição disponível por mais N minutos"; (2) depois de reabrir, `rep-pag.js` (`pidsDoAcerto`) ainda tratava o acerto cancelado como finalizado e recusava pagamento novo. O acerto da Larissa foi reaberto pela IA às 13:44, pelo fluxo oficial, com autorização do Marcus.
 - **Status:** atendimento de hoje finalizado (kit "acertado") sai de "Agendado · Hoje" e mostra "Realizado", em azul, no cartão da lista de revendedoras e na ficha.
 - **Fica para depois:** marca "Acerto em edição" no Direcionar (o dado já existe: `ke_.acertoReaberto`); editar o valor de um pagamento sem excluir e lançar de novo; reabrir com kit novo já entregue.
-## 07/12/2026 (direção) — Direcionar: regra geral do CNPJ validada em 25 cenários; conta fixa não passa à frente (0.21.461)
+## 07/12/2026 (direção) — Direcionar: regra geral do CNPJ validada em 25 cenários; conta fixa não passa à frente (0.21.462)
 - **Regra:** acerto com link ou maquininha pagos em UM CNPJ ⇒ o Pix restante vai, na chegada e no servidor, para a conta elegível mais negativa desse CNPJ (saldo oficial de hoje + Pix já direcionados sem recebimento). Grava a conta, tira da fila e a origem recebe os dados pelo pedido direcionado. Não confirma recebimento.
 - **Mudança:** a conta fixa da representante no mesmo CNPJ deixou de passar à frente da mais negativa (`dpPlanoChegada`). Exceções que continuam: CNPJs diferentes, link sem CNPJ, Getnet junto com CNPJ, nenhuma conta negativa ou empate, saldo faltando, Pix acima de R$ 1.500,00 e (interno) muito dinheiro com valor alto. Complemento herda a conta do Pix anterior do mesmo acerto.
 - **Teste:** matriz 6b em `scripts/testar-regras-chegada.mjs` (58/58). Falhas antigas fora desta regra: `testar-contas-automaticas` H09 (Contas Automáticas 2.0, desligado) e `testar-robo-noturno` (regra "maquininha única" do robô noturno).
