@@ -17,8 +17,9 @@ var MONTADORAS = [
   {id:20, nome:"Rakieli", inativa:true, mes:{n:101, e:12, soma:70*4.0, aval:70, div:8, tempoMedioMin:29}},
   {id:21, nome:"Taynara", completo:"Tainara de França dos Santos", celular:true, funcao:"Conferência de estoque", mes:{n:92, e:11, soma:64*4.3, aval:64, div:5, tempoMedioMin:32}},
   // novas (04/12/2026, lista do Marcus): sem histórico no mês. A conta de acesso precisa ser criada e ligada a este número em RH → Acessos (confirmar que o número está livre no banco)
-  {id:48, nome:"Camyle", completo:"Camyle Vitoria Oliveira de Souza", celular:true, mes:{n:0, e:0, soma:0, aval:0, div:0, tempoMedioMin:0}},
-  {id:49, nome:"Milenna", completo:"Milenna Rafaela de França Chaves", celular:true, mes:{n:0, e:0, soma:0, aval:0, div:0, tempoMedioMin:0}},
+  // 07/12/2026: eram 48 e 49, mas esses números já eram das contas da Thalyanny (48) e da Ana Paula (49): elas abriam a tela de montadora com o nome errado. Agora 64 e 65 (livres nas contas e na equipe).
+  {id:64, nome:"Camyle", completo:"Camyle Vitoria Oliveira de Souza", celular:true, mes:{n:0, e:0, soma:0, aval:0, div:0, tempoMedioMin:0}},
+  {id:65, nome:"Milenna", completo:"Milenna Rafaela de França Chaves", celular:true, mes:{n:0, e:0, soma:0, aval:0, div:0, tempoMedioMin:0}},
   // Setor Encomendas (19/10/2026): só elas montam kit acima do limite de Encomendas (Configurador, `limiteEncomendas`). Começam sem histórico no mês.
   {id:39, nome:"Elen", completo:"Elen Vitoria Lourenço de Bonfim", encomendas:true, mes:{n:0, e:0, soma:0, aval:0, div:0, tempoMedioMin:0}},
   {id:40, nome:"Agatha", completo:"Agatha Kristye Lencioni Mota", encomendas:true, mes:{n:0, e:0, soma:0, aval:0, div:0, tempoMedioMin:0}},
@@ -100,7 +101,7 @@ function podeBipRetorno(id){ return podeAgendar(id) || BIPADORAS.some(function(b
 // Castilho (47, 11/11/2026, Marcus): Marketing, Fotos de catálogo e Criativos (sem Tráfego pago, que tem os valores dos anúncios); a conta dele tem só o setor, sem lista de telas. Em 12/11/2026 o Marcus liberou também Modelos, as telas de Metas e a tela Apps.
 var TELAS_DA_PESSOA = {46:["trafego","criativos"], 47:["marketing","fotoscat","criativos","modelos","metrev","metacomp","methist","metnotif","metregras","apps"]};
 function telasDaPessoa(id){ return TELAS_DA_PESSOA[id] || []; }
-var SO_CHAT = [46, 1, 2, 3, 4, 5, 6, 7, 19, 20, 21, 48, 49, 39, 40, 41];
+var SO_CHAT = [46, 1, 2, 3, 4, 5, 6, 7, 19, 20, 21, 64, 65, 39, 40, 41];
 function grupoDe(id){
   if(SO_CHAT.indexOf(id)>=0) return "basico";
   if(GRUPO_CONTA[id]) return GRUPO_CONTA[id];

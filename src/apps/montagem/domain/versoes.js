@@ -3,6 +3,11 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.439", data:"2026-12-07", titulo:"Acesso das montadoras: números próprios da Camyle e da Milenna e senhas da direção", itens:[
+  "Camyle e Milenna ganharam números próprios (64 e 65): os antigos 48 e 49 eram das contas da Thalyanny e da Ana Paula, que abriam a tela de montadora com o nome errado",
+  "Script scripts/senhas-montadoras.mjs: o Marcus digita a senha de cada uma das 9 montadoras (mínimo de 6 caracteres só nessas contas), troca o usuário da Eduarda para eduarda, cria a conta da Milenna (pessoa 65) e testa cada login",
+  "Nenhuma senha fica no código, no Git ou na saída; o resto do sistema continua com mínimo de 8 caracteres; a troca de senha no primeiro acesso não é exigida",
+ ]},
  {v:"0.21.438", data:"2026-12-07", titulo:"Acertos: o servidor não aceita pagamento nem condicional de outra revendedora", itens:[
    "Uma operação comercial, um acerto: o servidor recusa acerto novo com condicional ou pagamento que já está em outro acerto, e segundo acerto da mesma revendedora no mesmo dia sem condicionais distintas.",
    "A edição de um acerto que já existe também não ganha condicional nem pagamento de outro atendimento.",
