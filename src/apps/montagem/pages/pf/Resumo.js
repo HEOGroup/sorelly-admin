@@ -7,7 +7,7 @@
 // As contas ficam em domain/pf.js (contaForn, janelasDoForn, pagoPix, mqAplicado, mq*); aqui só o desenho. Sócios ficam no Financeiro familiar.
 import { BlocoBarra } from "@/apps/montagem/components/equipe-blocos";
 import { BlocoPainel } from "@/apps/montagem/components/bloco-painel";
-import { FORMAS, janelaPorChave, pagoJanela, revDe, extratoMq } from "@/apps/montagem/domain/pf";
+import { FORMAS, janelaPorChave, pagoJanela, revDe, extratoMq, origemSaldoTxt } from "@/apps/montagem/domain/pf";
 import { nomeJanela } from "@/apps/montagem/domain/pf-mes";
 import { baixaDividas, prazoDaDivida } from "@/apps/montagem/domain/financeiro-familiar";
 import { obterArquivo } from "@/apps/montagem/lib/arquivos";
@@ -615,7 +615,7 @@ function ResumoGeral(){
     }
     lista.sort(function(a, b){ return String(b.data).localeCompare(String(a.data)); });
     var parcelas = [];
-    chvs.forEach(function(chv0, k){ var jn = janelaPorChave(pf, chv0); ((jn && jn.itens) || []).forEach(function(it, i){ var pd = it.pd || {}; parcelas.push({id:"pc"+k+"_"+i, ped:fmtPed(pd.numero), parc:(it.idx+1)+" de "+((pd.parcelas || []).length || 1), venc:it.p.venc, forma:(FORMAS[it.p.forma] || {}).label || it.p.forma || "—", valor:it.p.valor, sit:it.p.status || "—"}); }); });
+    chvs.forEach(function(chv0, k){ var jn = janelaPorChave(pf, chv0); ((jn && jn.itens) || []).forEach(function(it, i){ var pd = it.pd || {}, og = origemSaldoTxt(it.p); parcelas.push({id:"pc"+k+"_"+i, ped:fmtPed(pd.numero)+(og ? " · "+og : ""), parc:(it.idx+1)+" de "+((pd.parcelas || []).length || 1), venc:it.p.venc, forma:(FORMAS[it.p.forma] || {}).label || it.p.forma || "—", valor:it.p.valor, sit:it.p.status || "—"}); }); });
     if(l.prestId){ var bxD = baixaDividas({dividas:ffP.dividas || [], repasses:ffRep}, l.prestId); (bxD.lista || []).forEach(function(d, i){ var b = bxD.porId[d.id] || {falta:d.valor}, fl = Math.max(0, Math.round((b.falta || 0)*100)/100); parcelas.push({id:"dv"+i, ped:d.titulo || d.descricao || d.codigo || "Dívida", parc:fl>0.005 ? "Falta "+brl(fl) : "Quitada", venc:prazoDaDivida(d, hoje), forma:"—", valor:d.valor, sit:fl>0.005 ? "Aberta" : "Quitada"}); }); }
     parcelas.sort(function(a, b){ return String(a.venc).localeCompare(String(b.venc)) || String(a.ped).localeCompare(String(b.ped)); });
     var totP = parcelas.reduce(function(t, x){ return t+x.valor; }, 0);

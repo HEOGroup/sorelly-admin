@@ -3,6 +3,9 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 07/12/2026 · Resumo geral: saldo transferido no Número do pedido (Lucas, v0.21.465)
+- Pedido (print da Pontual 10/12, R$ 49,17 "sem nada escrito"): na tabela Parcelas dos pedidos (`pages/pf/Resumo.js`), o Número do pedido ganha " · " + `origemSaldoTxt` quando a parcela veio de saldo de outra data.
+
 ## 07/12/2026 · Saldo transferido: parcelas antigas informadas (Lucas, v0.21.464)
 - Pedido: "ajuste as antigas, preciso que seja informado". As 9 parcelas com `adiadaDe` e sem `saldoTransf` mostram também o dia em que o saldo foi passado.
 - A data é a 1ª vez que a parcela aparece em `sorelly.estado_modulo_log` (módulo pf), na tabela `SALDO_ANTIGO_EM` (`domain/pf.js`), por data de origem. Só exibição: as parcelas não foram regravadas. Pontual 30/11 → 07/12.

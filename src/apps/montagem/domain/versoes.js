@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.465", data:"2026-12-07", titulo:"Resumo geral: parcela de saldo transferido identificada", itens:[
+    {tipo:"melhoria", area:"Financeiro › Pagamentos › Resumo geral", txt:"Na tabela Parcelas dos pedidos de cada data, a coluna Número do pedido diz quando a parcela é saldo passado de outra data (ex.: \"Sem número · Saldo de 30/11/2026 transferido em 07/12\")."},
+ ]},
  {v:"0.21.464", data:"2026-12-07", titulo:"Saldo transferido: parcelas antigas com a data em que foram passadas", itens:[
     {tipo:"melhoria", area:"Financeiro › Pagamentos a fornecedores", txt:"As 9 parcelas passadas de data antes da 0.21.463 (Pontual, Office Graf, Higor, Lucas Castilho, Som Confraternização, Ellos Galvânica e Thalita) agora mostram também quando o saldo foi passado (ex.: \"Saldo de 30/11/2026 transferido em 07/12\"). A data vem do histórico do sistema."},
  ]},
