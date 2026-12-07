@@ -105,9 +105,8 @@ function InicioMontagem(){
   // kit que ESTA pessoa pode pegar agora (as mesmas regras do botão Montar das Listagens): na fila ou de volta para ajuste, não pedido para outra, dentro do limite dela
   var podePegar = function(k){
     if(SEM_KIT[k.tipoKit] || conferir(k)) return false;
-    if(k.status==="ajuste") return k.montId===eu || sup;
+    if(k.status==="ajuste") return true;   // MONTAGEM LIVRE (07/12/2026, Marcus: "libera pra qualquer uma montar qualquer coisa")
     if(k.status!=="pendente") return false;
-    if(k.designada && k.designada!==eu && !sup) return false;
     if(motivoNaoMonta(s, k, eu)) return false;
     if(!sup && !soEncomendas(k, s.cfg) && soMelhores(k.valor, s.cfg) && !podeAtencao(eu, s)) return false;
     return true;

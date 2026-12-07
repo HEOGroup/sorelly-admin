@@ -60,7 +60,6 @@ function JanelaMontar(p){
   var montando = k.status==="montando", podeIniciar = k.status==="pendente" || k.status==="ajuste";
   var minha = montando && (k.montId===s.usuario || sup);
   var motivo = podeIniciar ? motivoNaoMonta(s, k, quem, excecao) : "";
-  if(podeIniciar && !motivo && k.status==="pendente" && k.designada && k.designada!==quem && !sup) motivo = "Este kit foi pedido para "+nomeDe(k.designada);
   if(podeIniciar && !motivo && ocupada(quem)) motivo = nomeDe(quem)+" já está montando outro kit";
   var iniciar = function(){ d({type:"INICIAR_M", id:k.id, montId:quem, forcar:sup, excecao:excecao}); };
   var sit = k.pausadoEm ? "Pausado" : STATUS_LB[k.status];

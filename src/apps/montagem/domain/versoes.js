@@ -3,6 +3,10 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.459", data:"2026-12-07", titulo:"Montagem: a ordem de separação abre mesmo sem a conferência de preço da DevMaster", itens:[
+   {tipo:"correção", area:"Montagem › Montar", txt:"Montadoras recebiam \"Ordem não liberada · A conferência do kit não foi lida\" quando faltava o preço de algum tipo de peça na DevMaster, e o Iniciar montagem ficava travado (Eduarda Helena e Jenifer, 07/12). Agora a ordem vale pela tabela do valor autorizado e libera o início; a falta da conferência de preço fica registrada no kit (confPend). A ordem com valor lido acima do valor autorizado continua não liberada."},
+   {tipo:"correção", area:"Montagem › Montar e Listagens", txt:"Montagem livre (Marcus): qualquer montadora monta qualquer kit. Saíram as travas \"só o setor Encomendas monta\", \"acima do limite só as melhores montadoras\", \"pedido para outra montadora\" e \"o ajuste volta só para quem montou\". Continuam as travas contra kit em dobro: kit já iniciado por outra pessoa e kit já emitido na DevMaster."},
+ ]},
  {v:"0.21.458", data:"2026-12-07", titulo:"Admin das representantes: reabrir o acerto por 60 minutos, também com pagamento, e status Realizado em azul", itens:[
    "Reabrir acerto: a representante reabre o próprio acerto até 60 minutos depois da primeira finalização (o prazo não reinicia), também com pagamento lançado, dívida anterior abatida ou crédito de garantia",
    "O acerto reaberto é o mesmo: mesmo código e mesmo número; ao finalizar de novo ele volta a valer com os dados corrigidos e o histórico guarda os valores de antes e de depois",
