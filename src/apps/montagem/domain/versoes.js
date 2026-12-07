@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.441", data:"2026-12-07", titulo:"Direcionar: botão Conciliar pendências sai da tela", itens:[
+   "O botão Conciliar pendências não aparece mais no Direcionar (como já estava na 3110)."], area:"Financeiro › Pagamentos › Direcionar", tipo:"correção"},
  {v:"0.21.440", data:"2026-12-07", titulo:"Pagamentos 2.0: pacote completo do Direcionar, número do acerto, comprovantes e regras automáticas", itens:[
    "Direcionar: uma linha por acerto com nove células, coluna Data nas quatro tabelas, dívida anterior em linha própria, anexo direto na coluna, valor corrigido na linha e edição do pagamento na própria tela.",
    "Pix já pago vai direto para Conferência; maquininha vai direto para Conferência; pedido de link vai para o setor Link de pagamento (aba Solicitações de acertos).",
