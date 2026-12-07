@@ -142,6 +142,14 @@ const lfChegada = (l) => { const c = clone(l); c.linhas = (c.linhas || []).map((
   const exclusivo = Object.assign(clone(pr), { id: "rpp2" }), lfX = { id: "LFR_P" + kit, linhas: [lfR.linhas[1]] };
   const rx = chegada(estado([exclusivo], [lfX], { dp: Object.assign({ pix: [exclusivo], regras: [], contasRep: {}, contasRepExtra: { "Representante Teste": { temp: { destinoId: (dest59 || {}).id, conta: "x" } } } }, {}) }), ["rpp2"]);
   conf("representante sem link: Pix exclusivo NÃO roda nesta etapa", rx.s.dp.pix[0].status === "fila", rx.direcionados);
+  // caso Joyce/Jessica (acerto 000495, 07/12/2026): o link só vem no contexto do pedido (pagos), não no lançamento
+  const joyce = Object.assign(clone(pr), { id: "rpp3", pagos: [{ forma: "link", valor: 176, cnpj: "", obs: "LINK - SICREDI - SERENITY - 59" }] });
+  const rj = chegada(estado([joyce], [lfX]), ["rpp3"]), dj = rj.s.dp.pix[0];
+  conf("representante: link só no pedido (pagos) direciona ao CNPJ 59", dj.status === "direcionado" && dj.divisoes[0].destinoId === (dest59 || {}).id, rj.fila);
+  conf("representante: direcionar não confirma recebimento", !(dj.recebimentos || []).length, dj.recebimentos);
+  const semCnpj = Object.assign(clone(pr), { id: "rpp4", pagos: [{ forma: "link", valor: 176, cnpj: "", obs: "LINK" }] });
+  const rs = chegada(estado([semCnpj], [lfX]), ["rpp4"]);
+  conf("representante: link sem CNPJ no pedido fica na fila", rs.s.dp.pix[0].status === "fila", rs.direcionados);
 }
 
 // ---------- 7) Servidor, em modo seco, com o banco real: o brinde da Milena (ainda na fila) seria isentado; nada é gravado

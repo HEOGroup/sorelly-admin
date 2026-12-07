@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.459", data:"2026-12-07", titulo:"Direcionar: Pix da representante com link de CNPJ informado no pedido vai sozinho para a conta mais negativa do CNPJ", itens:[
+  {area:"Financeiro · Direcionar", tipo:"correção", txt:"A regra do link por CNPJ só lia o link no lançamento e no Link de pagamento. O link que a representante manda junto com o Pix (ex.: \"LINK - SICREDI - SERENITY - 59\") era ignorado e o Pix ficava na fila (caso Joyce, acerto 000495). Agora ele conta. Link sem CNPJ identificado continua na fila. Direcionar não confirma recebimento."}]},
  {v:"0.21.458", data:"2026-12-07", titulo:"Admin das representantes: reabrir o acerto por 60 minutos, também com pagamento, e status Realizado em azul", itens:[
    "Reabrir acerto: a representante reabre o próprio acerto até 60 minutos depois da primeira finalização (o prazo não reinicia), também com pagamento lançado, dívida anterior abatida ou crédito de garantia",
    "O acerto reaberto é o mesmo: mesmo código e mesmo número; ao finalizar de novo ele volta a valer com os dados corrigidos e o histórico guarda os valores de antes e de depois",

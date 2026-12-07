@@ -24,6 +24,9 @@ function linksDoAcerto(s, p){
   (lp.solicitacoes||[]).forEach(function(x){ if(x.status!=="pago" || norm(x.revendedora)!==nome) return;
     var ligado = (x.acertoId && x.acertoId===p.kitId) || (!x.acertoId && x.dataAcerto && dia && x.dataAcerto===dia);
     if(!ligado) return; var m = meios[x.meioId]; out.push({origem:"link-pagamento", ref:x.id, valor:Number(x.valor)||0, cnpj:m && m.cnpjId ? String(m.cnpjId) : cnpjDoTexto(x.meioId)}); });
+  // (c) link que a representante mandou junto com o Pix (p.pagos, conta "LINK - SICREDI - SERENITY - 59"): 07/12/2026, caso Joyce/Jessica acerto 000495. Antes só (a) e (b) eram lidos e o Pix ficava na fila.
+  // só pedido da representante: no atendimento interno o link já vem do lançamento (a), que é a fonte certa
+  if(p.origem==="rep") (p.pagos||[]).forEach(function(g, i){ if(!g || g.forma!=="link" || !((Number(g.valor)||0)>0.004)) return; var c = String(g.cnpj||"").match(/(34|46|59|67)/); out.push({origem:"pedido", ref:(p.id||"")+"|pagos#"+i, valor:Number(g.valor)||0, cnpj:c ? c[1] : cnpjDaLabel(g.obs)}); });
   // o mesmo link pode aparecer nos dois lugares: conta uma vez só (pelo valor e CNPJ)
   var vistos = {}; return out.filter(function(x){ var k = x.cnpj+"|"+r2(x.valor); if(vistos[k]) return false; vistos[k] = 1; return true; });
 }
