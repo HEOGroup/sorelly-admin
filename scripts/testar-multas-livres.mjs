@@ -108,7 +108,8 @@ let s6 = reducer(s5, {type:"ACERTO_MULTA_VALOR", id:"K1", valor:0, justificativa
 confere("reducer: retirar a multa do pendente zera a multa do registro", s6.acertosConsignado[0].multas, 0);
 let s7 = reducer(s6, {type:"ACERTO_MULTA_VALOR", id:"K1", valor:null, justificativa:"voltar", por:"Rep Teste"});
 confere("reducer: restaurar a multa do pendente volta ao valor do sistema", s7.acertosConsignado[0].multas, R0.multas);
-confere("reducer: sem justificativa a multa não muda", reducer(s7, {type:"ACERTO_MULTA_VALOR", id:"K1", valor:10, justificativa:"", por:"Rep Teste"}).acertosConsignado[0].multas, R0.multas);
+{ const s8 = reducer(s7, {type:"ACERTO_MULTA_VALOR", id:"K1", valor:10, justificativa:"", por:"Rep Teste"}); const aj = s8.acertosConsignado[0].ajustesMulta || [], aj7 = s7.acertosConsignado[0].ajustesMulta || [];   // 07/12/2026 (Marcus): sem justificativa também grava
+  confere("reducer: sem justificativa a multa do acerto finalizado muda (07/12/2026)", aj.length, aj7.length+1); confere("reducer: o ajuste sem justificativa guarda quem", aj[aj.length-1].por, "Rep Teste"); }
 // durante o acerto (kit ainda não finalizado): a mudança fica só no kit, sem registro para ajustar
 const sd = Object.assign({}, s0, {kits:[Object.assign({}, s0.kits[0], {status:"retirado", acerto:null})], acertosConsignado:[]});
 const sd1 = reducer(sd, {type:"KIT_REMARCAR", id:"K1", responsavel:"revendedora", motivo:"", justificativa:"durante o acerto", por:"Rep Teste"});
@@ -120,7 +121,7 @@ const hm = sm1.kits[0].preAcerto.edicoes.slice(-1)[0]; confere("histórico: camp
 confere("a calculadora lê o valor do kit e recalcula o total", derivarAcerto(Object.assign(base(V2, Object.assign({}, f1, {multaEdit:sm1.kits[0].multaEdit})), {finalizado:true})).totalAPagar, auto.totalAPagar-auto.multasSoma+90);
 const sm2 = reducer(sm1, {type:"KIT_MULTA_VALOR", id:"K1", valor:null, anterior:90, auto:auto.multasSoma, justificativa:"voltar ao automático", por:"Rep Teste"});
 confere("restaurar antes de finalizar: tira a edição do kit", sm2.kits[0].multaEdit, null); confere("restaurar: dois itens no histórico, nenhum apagado", sm2.kits[0].preAcerto.edicoes.length, 2);
-confere("sem justificativa a multa do kit não muda", reducer(sd, {type:"KIT_MULTA_VALOR", id:"K1", valor:50, anterior:0, justificativa:"", por:"Rep Teste"}).kits[0].multaEdit, undefined);
+{ const sj = reducer(sd, {type:"KIT_MULTA_VALOR", id:"K1", valor:50, anterior:0, justificativa:"", por:"Rep Teste"}); confere("sem justificativa a multa do kit muda (07/12/2026)", sj.kits[0].multaEdit.valor, 50); confere("sem justificativa: quem fica no histórico", sj.kits[0].preAcerto.edicoes.slice(-1)[0].por, "Rep Teste"); }
 
 titulo("4. Servidor: o ajuste passa mesmo com o acerto já conferido pela empresa, sem tocar em pagamento nem conferência");
 const existe = Object.assign({}, R0, {recebimento:{ok:true, quem:"Agendamento"}, fin:{k:true}, repCod:"1", pagamentos:[Object.assign({}, pg(1000), {ok:true, comprovante:"x"})]});

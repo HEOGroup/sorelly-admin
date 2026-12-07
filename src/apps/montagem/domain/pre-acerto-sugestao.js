@@ -13,6 +13,8 @@ var dataBr = function(iso){ var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso||""); re
 
 function prazoDe(N){ return N && N.prazoAcertoDiasUteis!=null ? N.prazoAcertoDiasUteis : PRAZO_PADRAO; }
 function escadaDe(versao, k){ var esc = (versao && versao.remarcacao) || []; return k>0 && esc.length ? esc[Math.min(k, esc.length)-1] : {comissaoPct:0, brindePct:0}; }
+// Efeito de um valor EDITADO (07/12/2026): a tabela do pré-acerto mostra a redução do que foi aplicado, não a da sugestão. Mesmo motor (atrasoAcerto e a escada da versão).
+function efeitoDe(versao, tipo, n){ if(tipo==="atraso"){ var N = versao && versao.novas; return N && n>0 ? atrasoAcerto(n, N) : {comissaoPct:0, brindePct:0, tudo:false}; } return escadaDe(versao, n); }
 
 // VENCIMENTO da condicional DESTA revendedora (registro da revendedora do atendimento interno, módulo ri). Ordem: data corrigida à mão pela equipe, previsão de devolução da DevMaster (proximoDm),
 // devolução (d) do Kit principal aberto. Nunca usa data genérica, ciclo de 30 dias, data de hoje nem vencimento de outra revendedora: sem data = sem sugestão.
@@ -60,7 +62,7 @@ function sugerirRemarcacao(lista, versao){
 // Junta tudo: o que o sistema SUGERE agora. itens = [{id, tipo, ...sugestão}]. "semPenalidades" = a tela inicial simples.
 function sugerirPenalidades(d){
   var at = sugerirAtraso(d.vencimento, d.hoje, d.versao, d.extras), rem = sugerirRemarcacao(d.remarcacoes, d.versao), itens = [];
-  if(at.sugerida) itens.push({id:"atraso:"+at.referencia, tipo:"atraso", referencia:at.referencia, motivo:at.motivo, dias:at.dias, comissaoPct:at.comissaoPct, brindePct:at.brindePct, tudo:at.tudo});
+  if(at.sugerida) itens.push({id:"atraso:"+at.referencia, tipo:"atraso", referencia:at.referencia, motivo:at.motivo, dias:at.dias, prazo:at.prazo, comissaoPct:at.comissaoPct, brindePct:at.brindePct, tudo:at.tudo});
   if(rem.sugerida) itens.push({id:"remarcacao:"+rem.vez, tipo:"remarcacao", referencia:rem.referencia, motivo:rem.motivo, vez:rem.vez, comissaoPct:rem.comissaoPct, brindePct:rem.brindePct, tudo:false});
   return {itens:itens, semPenalidades:!itens.length, atraso:at, remarcacao:rem, semVencimento:!d.vencimento};
 }
@@ -104,7 +106,7 @@ function decidir(estado, id, decisao, o){
   if(["confirmada", "editada", "naoAplicada", "pendente"].indexOf(decisao)<0) return {estado:est, erro:"Decisão inválida."};
   var just = String(o.justificativa||"").trim();
   // 06/12/2026 (diretoria): "Não aplicar" é um clique só, sem justificativa. O responsável, a data e a hora continuam gravados (por, em e histórico).
-  if(decisao==="editada" && !just) return {estado:est, erro:"Escreva a justificativa."};
+  // 06/12/2026 (diretoria, 2ª rodada): editar também não pede justificativa. Nenhuma ação da penalidade exige texto.
   if(decisao==="editada"){
     var ap = o.aplicado || {}, v = x.tipo==="atraso" ? ap.dias : ap.vez;
     if(!(v>=0) || v!==Math.floor(v)) return {estado:est, erro:"Informe um número inteiro."};
@@ -140,4 +142,4 @@ function resumoParaConsolidado(estado){
   return c;
 }
 
-export { PRAZO_PADRAO, vencimentoDe, montarPenalidades, sugerirAtraso, classificarRemarcacoes, sugerirRemarcacao, sugerirPenalidades, reconciliar, decidir, aplicadasParaConta, resumoParaConsolidado, VAZIO };
+export { PRAZO_PADRAO, prazoDe, efeitoDe, vencimentoDe, montarPenalidades, sugerirAtraso, classificarRemarcacoes, sugerirRemarcacao, sugerirPenalidades, reconciliar, decidir, aplicadasParaConta, resumoParaConsolidado, VAZIO };

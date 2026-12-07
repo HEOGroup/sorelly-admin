@@ -132,9 +132,11 @@ d = med([650], 700); confere("representante: referência R$ 500,00", d.minimo.re
 d = derivarAcerto(base(V2, {vendaBruta:2000, vendasAnteriores:[2000, 2000, 2000], pagamentos:[pg(950)]})); confere("menos de 80% pago: kit novo só com o financeiro", d.kitNovoRegra.motivo, "pagamento");
 
 titulo("10. Peças para o próximo mês");
-const pc = (v, venda, acerto, aberto) => C.pecasProximoMes(venda, acerto, aberto, v.pecasProx).liberadas;
+const pc = (v, venda, acerto, aberto, dia) => C.pecasProximoMes(venda, acerto, aberto, v.pecasProx, dia || "2026-12-06").liberadas;   // regra antiga (antes de 07/12/2026); a de 100 peças fica em testar-pecas-prox-100.mjs
 [[999.99,0],[1000,10],[2000,15],[3000,20],[5000,35],[6999.99,35],[7000,50],[20000,50]].forEach(x => confere("novas: venda "+BR(x[0])+" = "+x[1]+" peças", pc(V2, x[0], 1000, 0), x[1]));
 confere("em vigor: venda R$ 7.000,00 = 35 peças", pc(V1, 7000, 1000, 0), 35);
+confere("desde 07/12/2026: venda R$ 5.000,01 = 100 peças", pc(V2, 5000.01, 1000, 0, "2026-12-07"), 100);
+confere("desde 07/12/2026: venda R$ 5.000,00 = regra antiga", pc(V2, 5000, 1000, 0, "2026-12-07"), 35);
 confere("quitado = 100%", pc(V2, 3500, 1000, 0), 20); confere("até 5% = 75%", pc(V2, 3500, 1000, 50), 15); confere("até 10% = 50%", pc(V2, 3500, 1000, 100), 10); confere("acima de 10% = 0", pc(V2, 3500, 1000, 100.01), 0);
 confere("35 x 75% = 26,25: arredonda para baixo", pc(V2, 5000, 1000, 50), 26); confere("15 x 50% = 7,5: arredonda para baixo", pc(V2, 2000, 1000, 100), 7);
 

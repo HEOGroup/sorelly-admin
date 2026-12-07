@@ -19,7 +19,7 @@ Fonte de verdade das regras. Números ficam no Configurador, não dentro de tela
 Ordem das etapas: Condicionais → Remarcação → Crédito de garantia → Vendas + Pagamentos → Brindes → Kit novo → Peças próximo mês → Trocas → Devolução → Observações.
 - Devolução = total das condicionais − (vendidas + brindes + trocas).
 - Remarcação (comissão / brinde): 1ª −5% / −15% · 2ª −8% / **−50%** · 3ª ou mais −15% / −100%. A representante marca cada uma como "isenta de multa" (motivo justificado) ou "com multa"; só as com multa contam.
-- **MULTAS LIVRES (04/12/2026, substitui as regras de 02/11/2026 "multa somente leitura" e de 26/11/2026 "o sistema calcula, ela só confirma"):** a representante adiciona, edita, retira e restaura (valor automático) multa de remarcação, atraso do acerto e multa sobre o pendente, a qualquer momento (antes, durante e depois do acerto), com justificativa, sem autorização individual da empresa. Depois de finalizado, a mudança é ajuste rastreável em `registro.ajustesMulta` (`domain/multas-livres.js`), sem mexer em pagamento, recebimento nem histórico; pago a mais vira `credito` no ajuste. Detalhes: `docs/DECISOES.md` de 04/12/2026.
+- **MULTAS LIVRES (04/12/2026, substitui as regras de 02/11/2026 "multa somente leitura" e de 26/11/2026 "o sistema calcula, ela só confirma"):** a representante adiciona, edita, retira e restaura (valor automático) multa de remarcação, atraso do acerto e multa sobre o pendente, a qualquer momento (antes, durante e depois do acerto), sem justificativa (desde 07/12/2026; quem e quando ficam no histórico) e sem autorização individual da empresa. Depois de finalizado, a mudança é ajuste rastreável em `registro.ajustesMulta` (`domain/multas-livres.js`), sem mexer em pagamento, recebimento nem histórico; pago a mais vira `credito` no ajuste. Detalhes: `docs/DECISOES.md` de 04/12/2026.
 - **Brinde por falta de pagamento (regra que vale):** faltou até 5% → recebe 80% do brinde · de 5% a 10% → 50% · mais de 10% → perde o brinde todo.
 - Taxa de deslocamento (soma ao valor a pagar): venda abaixo de R$ 300 → **R$ 35** · de R$ 300 em diante → não paga (07/10/2026: a faixa de R$ 20 saiu, a pedido do Marcus). Devolver o kit no meio do mês com venda menor que R$ 300 também paga a taxa (regra combinada, ainda não lançada no sistema).
 - Kit novo liberado se pago ≥ 80% do acerto; abaixo disso, só com autorização do financeiro.
@@ -72,7 +72,7 @@ Ordem das etapas: Condicionais → Remarcação → Crédito de garantia → Ven
 
 ## Peças liberadas para o próximo mês
 Controla só a QUANTIDADE. O valor individual das peças escolhidas não interfere.
-1. Base pelo valor da venda: R$ 1.000 a 1.999,99 → 10 peças · 2.000 a 2.999,99 → 15 · 3.000 a 4.999,99 → 20 · 5.000 a 10.000 → 35.
+1. Base pelo valor da venda: R$ 1.000 a 1.999,99 → 10 peças · 2.000 a 2.999,99 → 15 · 3.000 a 4.999,99 → 20 · 5.000 a 10.000 → 35. **Desde 07/12/2026 (acertos novos, não retroativo): acima de R$ 5.000,00 → até 100 peças (R$ 5.000,00 exatos = 35). Máximo de 100 também no servidor. Código: `pecasProxDaData`/`limitarPecasProx` em `consignado.js`.**
 2. percentual_em_aberto = valor_em_aberto / valor_total_do_acerto × 100.
 3. Quitado (diferença de até R$ 0,01) → 100% da base · em aberto até 5% → 75% · acima de 5% e até 10% → 50% · acima de 10% → 0 peças.
 4. Na tela do acerto mostrar "Peças liberadas para o próximo mês: XX" e o detalhe: valor da venda, quantidade base, valor e % em aberto, % de liberação aplicado, quantidade final.

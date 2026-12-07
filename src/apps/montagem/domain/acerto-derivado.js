@@ -47,7 +47,9 @@ function derivarAcerto(p){
   var pagsEf = form.pagamentos.filter(function(x){ return !x.solicitacao; }), totalPagoAtual = totalPago(pagsEf);
   // Dívida de acertos anteriores (p.dividaAnterior): é OUTRA operação. Sem destino informado, o que ela paga quita primeiro a dívida mais antiga e o resto vai para este acerto (regra de sempre).
   // Com destino (pagamento com o campo "divida" = parte desse pagamento que vai para a dívida anterior, mesmo comprovante), só essa parte abate a dívida e o resto fica no acerto atual.
-  var dividaAnt = Math.max(0, p.dividaAnterior||0), destinoExplicito = pagsEf.some(function(x){ return x.divida!=null; });
+  // 07/12/2026 (diretoria, caso R$ 1.360,00 x R$ 1.359,80): no admin das representantes (p.dividaSoExplicita, só acerto em aberto) a dívida anterior só baixa com pagamento lançado PARA ela.
+  // Antes, sem nenhum pagamento marcado, a dívida saía de cima dos pagamentos do acerto: a lista somava R$ 1.360,00 e o Total pago mostrava R$ 1.359,80. Acerto finalizado e a calculadora interna seguem a regra antiga.
+  var dividaAnt = Math.max(0, p.dividaAnterior||0), destinoExplicito = !!p.dividaSoExplicita || pagsEf.some(function(x){ return x.divida!=null; });
   // DÍVIDA MANUAL (Marcus, 30/11/2026): a representante lança o valor de outro mês. Só vale quando NÃO existe dívida registrada no sistema (nunca soma nem duplica). É outra operação: nada disso entra em vendas, comissão, brindes, média ou total pago do acerto.
   var dividaManual = form.dividaManual && form.dividaManual.valor>0 ? Math.round(form.dividaManual.valor*100)/100 : 0, dividaManualAtiva = dividaAnt<0.009 && dividaManual>0;
   if(dividaManualAtiva) dividaAnt = dividaManual;
@@ -183,7 +185,7 @@ function derivarAcerto(p){
   if(blocoDivida){ kitNovoLiberado = false; kitNovoRegra = {liberado:false, motivo:"divida", texto:blocoDivida.replace(/\.$/, "")}; }
 
   // Peças liberadas para o próximo mês (quantidade pelo valor da venda, reduzida pelo % em aberto)
-  var pecasProx = previaBase ? pecasProximoMes(previaBase.vendaLiquida, baseAcerto, faltaAtual, versao.pecasProx) : null;
+  var pecasProx = previaBase ? pecasProximoMes(previaBase.vendaLiquida, baseAcerto, faltaAtual, versao.pecasProx, dataAcerto) : null;   // data do acerto: a faixa de 100 peças (07/12/2026) não volta para acertos antigos
   return {kitApoio:kitApoio, tagsValor:tagsValor, valorTag:valorTag, trocasAjuste:trocasAjuste, vendaEfetiva:vendaEfetiva, nTrocasMes:nTrocasMes, nTrocasAnt:nTrocasAnt, pecasProx:pecasProx, versao:versao, gerais:gerais, ehPrata:ehPrata, totalPagoAtual:totalPagoAtual, acordoSoma:acordoSoma, previaBase:previaBase, faltaAtual:faltaAtual, quitado:quitado,
     acordoExistente:acordoExistente, acordoValido:acordoValido, acordoFora:acordoFora, acordoFechado:acordoFechado, previaAcerto:previaAcerto, pecasCondSelecionadas:pecasCondSelecionadas, pecasADevolver:pecasADevolver,
     kitNovoMin:kitNovoMin, pctPagoAcerto:pctPagoAcerto, kitNovoLiberado:kitNovoLiberado, pagamentoParcial:pagamentoParcial, tetoFalta:tetoFalta, faixaMinBrinde:faixaMinBrinde,

@@ -58,13 +58,13 @@ titulo("5. Confirmar, editar e não aplicar (com histórico)");
 let d = S.decidir(est, "atraso:"+VENC, "confirmada", {por:"Rep Teste", em:10}); est = d.estado;
 confere("confirmar sem justificativa funciona", d.erro, ""); confere("atraso entra na conta", S.aplicadasParaConta(est).atrasoDias, 6);
 const comAtraso = conta({atrasoDias:6}, {vez:0}); confere("comissão cai 1 ponto (40%→ −1)", comAtraso.res.comissaoPct, base.res.comissaoPct-1);
-d = S.decidir(est, "remarcacao:1", "editada", {aplicado:{vez:0}, por:"Rep Teste", em:11}); confere("editar pede justificativa", d.erro, "Escreva a justificativa.");
+d = S.decidir(est, "remarcacao:1", "editada", {aplicado:{vez:0}, por:"Rep Teste", em:11}); confere("editar NÃO pede justificativa (06/12/2026)", d.erro||"", ""); confere("editar sem justificativa tira da conta", S.aplicadasParaConta(d.estado).vez, 0);
 // 06/12/2026 (diretoria): "Não aplicar" é um clique só, sem justificativa; o responsável e a hora ficam gravados.
 d = S.decidir(est, "remarcacao:1", "naoAplicada", {por:"Rep Teste", em:11}); confere("não aplicar NÃO pede justificativa", d.erro||"", "");
 { const xi = d.estado.itens.find(i => i.id==="remarcacao:1"), hi = d.estado.historico[d.estado.historico.length-1];
   confere("não aplicar num clique: decisão gravada", xi.decisao, "naoAplicada"); confere("não aplicar num clique: responsável gravado", xi.por, "Rep Teste"); confere("não aplicar num clique: hora gravada", xi.em, 11);
   confere("não aplicar num clique: entra no histórico", hi.id+"|"+hi.por+"|"+hi.em, "remarcacao:1|Rep Teste|11"); }
-d = S.decidir(est, "remarcacao:1", "editada", {por:"Rep Teste", em:11, aplicado:{vez:1}}); confere("editar continua pedindo justificativa", d.erro, "Escreva a justificativa.");
+d = S.decidir(est, "remarcacao:1", "editada", {por:"Rep Teste", em:11, aplicado:{vez:1}}); confere("editar sem justificativa funciona e grava quem e quando", d.erro||"", ""); confere("histórico da edição guarda quem", d.estado.historico[d.estado.historico.length-1].por, "Rep Teste");
 d = S.decidir(est, "remarcacao:1", "naoAplicada", {por:"Rep Teste", em:12, justificativa:"Motivo de saúde com comprovante"}); est = d.estado;
 confere("não aplicada vale zero", S.aplicadasParaConta(est).vez, 0); confere("histórico guarda a retirada", est.historico.length, 2);
 confere("histórico: quem", est.historico[1].por, "Rep Teste"); confere("histórico: justificativa", est.historico[1].justificativa, "Motivo de saúde com comprovante");
@@ -113,5 +113,30 @@ const mp = S.montarPenalidades({auto, versao:V1, hoje:"2026-12-15", estadoSalvo:
 confere("tela: atraso e remarcação sugeridos", mp.estado.itens.length, 2); confere("tela: vencimento mostrado", mp.vencimento, VENC);
 confere("tela: remarcação isenta não pesa", mp.sugestoes.itens.find(i => i.tipo==="remarcacao").vez, 1);
 confere("sem resposta do servidor: sem sugestão", S.montarPenalidades({auto:{achou:false}, versao:V1, hoje:"2026-12-15"}).sugestoes.semPenalidades, true);
+
+titulo("10. Redesenho de 06/12/2026: Não aplicar em lote, Editar geral e Iniciar só com o confirmado (mesma sequência que a tela faz)");
+{ let est = mp.estado, itensP = est.itens.filter(x => x.decisao==="pendente"); confere("duas pendentes antes", itensP.length, 2);
+  confere("pendente não entra na conta", S.aplicadasParaConta(est).atrasoDias+S.aplicadasParaConta(est).vez, 0);
+  // Editar: confirma o atraso, edita a remarcação para 0 (sem justificativa)
+  let a = S.decidir(est, itensP[0].id, "confirmada", {por:"Rep Teste", em:21}); confere("confirmar sem justificativa", a.erro||"", "");
+  confere("só o confirmado entra na conta (Iniciar acerto)", S.aplicadasParaConta(a.estado).atrasoDias>0 || S.aplicadasParaConta(a.estado).vez>0, true);
+  // Não aplicar em lote: percorre as pendentes, uma gravação só, tudo sem justificativa
+  let lote = a.estado; lote.itens.filter(x => x.decisao==="pendente").forEach(x => { const r = S.decidir(lote, x.id, "naoAplicada", {aplicado:x.tipo==="atraso" ? {dias:0} : {vez:0}, justificativa:"", por:"Rep Teste", em:22}); confere("lote: sem erro", r.erro||"", ""); lote = r.estado; });
+  confere("lote: nenhuma pendente sobra", lote.itens.filter(x => x.decisao==="pendente").length, 0);
+  confere("lote: o já confirmado continua confirmado", lote.itens.filter(x => x.decisao==="confirmada").length, 1);
+  confere("lote: quem e quando ficam no histórico", lote.historico.filter(h => h.por==="Rep Teste" && h.em===22).length, 1);
+  // tudo em lote, partindo das duas pendentes: conta zerada
+  let t = mp.estado; t.itens.filter(x => x.decisao==="pendente").forEach(x => { t = S.decidir(t, x.id, "naoAplicada", {aplicado:x.tipo==="atraso" ? {dias:0} : {vez:0}, por:"Rep Teste", em:23}).estado; });
+  const ap = S.aplicadasParaConta(t); confere("tudo descartado: atraso 0 e vez 0", ap.atrasoDias+ap.vez, 0); confere("tudo descartado: sem pendentes", ap.pendentes, 0);
+  // desfazer e alterar de novo depois (Editar durante o acerto)
+  const b = S.decidir(t, itensP[0].id, "editada", {aplicado:{dias:3, vez:1}, por:"Rep Teste", em:24}); confere("editar de novo depois de descartar", b.erro||"", ""); }
+
+// 11. PADRONIZAÇÃO 07/12/2026: a tabela mostra o efeito do valor EDITADO (mesmo motor) e a edição do atraso mostra a carência
+{ const dia7 = S.sugerirPenalidades({vencimento:VENC, hoje:"2026-12-16", remarcacoes:[], versao:V1}).itens.filter(x => x.tipo==="atraso")[0];
+  confere("item de atraso traz a carência", dia7 && dia7.prazo, S.prazoDe(V1.novas));
+  const efS = S.efeitoDe(V1, "atraso", dia7.dias); confere("efeito do valor sugerido = sugestão", efS.comissaoPct+"/"+efS.brindePct, dia7.comissaoPct+"/"+dia7.brindePct);
+  confere("atraso dentro da carência: sem redução", S.efeitoDe(V1, "atraso", S.prazoDe(V1.novas)).comissaoPct, 0);
+  confere("remarcação editada para 0: sem redução", S.efeitoDe(V1, "remarcacao", 0).comissaoPct, 0);
+  confere("remarcação 2ª vez: escada da versão", S.efeitoDe(V1, "remarcacao", 2).comissaoPct, V1.remarcacao[1].comissaoPct); }
 
 console.log("\nRESUMO: "+ok+" certos, "+erro+" errados"); if(falhas.length){ console.log(falhas.map(x => "  ERRO "+x).join("\n")); process.exit(1); }

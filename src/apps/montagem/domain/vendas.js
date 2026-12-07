@@ -58,7 +58,9 @@ function calculoMediaKitComInformada(acertos, vendaApp, informada, cfg, info){
   var base = calculoMediaKit(acertos, vendaApp, cfg, info);
   var ultimo = base.acertos.length ? String(base.acertos[0].d || "").slice(0, 10) : "";
   var vi = informada && typeof informada.valor==="number" && isFinite(informada.valor) && informada.valor>0 ? informada.valor : null;
-  var viMotivo = vi===null ? null : (ultimo && informada.em && String(informada.em).slice(0, 10) < ultimo) ? "ja-fechado" : null;
+  // 07/12/2026: o reducer grava vendaRep.em como NÚMERO (Date.now()); comparado como texto ("1765…" < "2026-…") toda informada saía "já fechada" e nunca entrava na média. Agora vira dia "AAAA-MM-DD".
+  var diaEm = function(v){ if(typeof v==="number" && isFinite(v)){ var d0 = new Date(v); return d0.getFullYear()+"-"+String(d0.getMonth()+1).padStart(2, "0")+"-"+String(d0.getDate()).padStart(2, "0"); } return String(v || "").slice(0, 10); };
+  var viMotivo = vi===null ? null : (ultimo && informada.em && diaEm(informada.em) < ultimo) ? "ja-fechado" : null;
   var viOk = vi!==null && !viMotivo;
   var appOk = base.app.valor!==null && base.app.valor>0 && base.app.motivo!=="ja-fechado";   // venda zero não "vence": sem fonte positiva, ninguém é considerada
   var origem = null, valor = null;
@@ -71,4 +73,18 @@ function calculoMediaKitComInformada(acertos, vendaApp, informada, cfg, info){
   return calc;
 }
 
-export { comissaoRev, media3, sugerido, FAIXA_VENDA, vendasPara, calculoMediaKit, calculoMediaKitComInformada };
+// ELEGIBILIDADE PRELIMINAR PARA RENOVAR O KIT (07/12/2026, diretoria). Entrada = o resultado de calculoMediaKitComInformada (a MESMA conta da Listagem e do valor automático).
+// Mínimo de referência = cfg.minVendaApp (R$ 500,00, o mesmo da venda considerada). Renova quando a VENDA CONSIDERADA (maior entre app e informada, nunca a soma)
+// OU a MÉDIA chega ao mínimo: venda atual boa vale com média fraca, e média boa vale com venda atual fraca. Valor do kit = calc.sugerido (tabela de kit de sempre).
+// Exemplos aprovados: 400/300/200 + atual 700 = renova · 3.000/2.000/1.500/1.000 + atual 100 = renova · 300/400/500/200 + atual 200 = não renova.
+// É só a PRELIMINAR (libera pedir a montagem). A autorização DEFINITIVA da entrega sai do acerto (pagamento e vendas mínimas: kitNovoLiberado em acerto-derivado.js).
+function elegibilidadeKit(calc, cfg){
+  var minimo = (cfg && cfg.minVendaApp) || 500;
+  if(!calc) return {estado:"sem-dados", pode:null, porVenda:false, porMedia:false, minimo:minimo, valorKit:null};
+  if(calc.novo) return {estado:"novo", pode:true, porVenda:false, porMedia:false, minimo:minimo, valorKit:calc.sugerido};
+  var cons = calc.considerada ? calc.considerada.valor : null;
+  var porVenda = typeof cons==="number" && cons>=minimo, porMedia = typeof calc.media==="number" && calc.media>=minimo, pode = porVenda || porMedia;
+  return {estado:pode ? "pode" : "nao", pode:pode, porVenda:porVenda, porMedia:porMedia, minimo:minimo, incompleto:!!calc.histIncompleto, valorKit:pode ? calc.sugerido : null};
+}
+
+export { comissaoRev, media3, sugerido, FAIXA_VENDA, vendasPara, calculoMediaKit, calculoMediaKitComInformada, elegibilidadeKit };

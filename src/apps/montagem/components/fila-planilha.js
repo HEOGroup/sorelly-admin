@@ -28,7 +28,7 @@ import { useSituacaoDm } from "@/apps/montagem/lib/situacao-dm";
 import { ehEncomendas, filaMontagem, nomesEncomendas, semMontador, soEncomendas } from "@/apps/montagem/domain/regras";
 import { pkResumoRevendedora, pkSituacao } from "@/apps/montagem/domain/preferencias-kit";
 import { SEM_KIT, STATUS_LB, TIPO_KIT } from "@/apps/montagem/domain/status";
-import { calculoMediaKitComInformada, media3 } from "@/apps/montagem/domain/vendas";
+import { calculoMediaKitComInformada, elegibilidadeKit, media3 } from "@/apps/montagem/domain/vendas";
 import { BK, minutos } from "@/apps/montagem/lib/format";
 import { prefDoApp, usePrefsApp } from "@/apps/montagem/lib/prefs-app";
 import { tudoNoBanco } from "@/apps/montagem/lib/sync-modulos";
@@ -159,6 +159,8 @@ function FichaKit(p){
     calc && linhaV("manual", "Representante", calc.considerada.informada>0 ? BK(calc.considerada.informada) : "—", calc.considerada.informada>0 ? (dataHora(k.vendaRep.em) || "—")+(k.vendaRep.por ? " · "+nomeDe(k.vendaRep.por) : "") : "—", calc.considerada.origem==="app" ? "text-white/60" : ""),
     calc && linhaV("consid", "Venda considerada", calc.considerada.valor>=minApp ? BK(calc.considerada.valor) : "—", "—", "", true),
     calc && linhaV("media", "Média", calc.media!==null ? BK(calc.media) : "—", "—", calc.media===null ? "text-warning" : "", true),
+    // 07/12/2026 (diretoria): a mesma renovação preliminar da ficha da revendedora (elegibilidadeKit: venda considerada OU média no mínimo); a definitiva sai do acerto
+    calc && (function(el){ return linhaV("renov", "Renovação", el.estado==="novo" ? "Kit novo" : el.pode ? "Pode renovar" : "Não renova", el.estado==="novo" ? "Sem acertos" : el.porVenda ? "Pela venda atual" : el.porMedia ? "Pela média" : "Abaixo de "+BK(el.minimo), el.pode ? "text-success" : "text-destructive", true); })(elegibilidadeKit(calc, s.cfg)),
     vm.estado==="sem-dados" && e("div",{className:F_LIN+" text-warning"}, "Acertos indisponíveis: sem informação."),
     vm.estado==="sem-dados" && (k.vendas || []).length>0 && linhaV("vk", "Últimas vendas do kit", (k.vendas || []).map(function(v){ return BK(v); }).join(" · "), "Do cadastro do kit"),
     linhaV("valor", "Valor do kit", e(KitValor,{k:k, ro:false, sugestao:calc && calc.sugerido>0 ? calc.sugerido : null, key:k.id+":"+k.valor+":"+k.status}), "—", "text-warning", true));   // um valor só: o definido; sem definição, o da tabela de kit pela média dos acertos (nada é gravado sozinho)

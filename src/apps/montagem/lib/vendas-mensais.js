@@ -3,7 +3,7 @@
 // 02/12/2026: lê a rota /api/media-kit (só leitura), a MESMA do valor automático do kit (lib/condicionais-kits.js). Antes a ficha lia a lista do admin das
 // representantes (/api/representante/revendedoras), que recusa conta de funcionária (só Diretoria e a própria representante): a ficha ficava sem acertos para a supervisão.
 // A revendedora é achada pelo CÓDIGO (nunca pelo nome, para não ligar o kit à pessoa errada).
-import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
+import { apiAtiva, chamar, repCodDaConta } from "@/apps/montagem/lib/api";
 import { useEffect, useState } from "@/shared/react";
 
 var GUARDA = {}, VALE = 60000;   // "cods|rep" -> {em, p}: a rota já guarda a venda do app 60 s no servidor
@@ -12,7 +12,9 @@ function buscarMediaKit(cods, rep){
   var lista = (cods || []).map(function(c){ return String(c || "").replace(/\D/g, ""); }).filter(Boolean);
   var k = lista.join(",")+"|"+(rep || ""), g = GUARDA[k];
   if(g && Date.now()-g.em < VALE) return g.p;
-  var p = chamar("GET", "/media-kit?cods="+lista.join(",")+(rep ? "&reps="+encodeURIComponent(rep) : "")).catch(function(){ delete GUARDA[k]; return null; });
+  // 07/12/2026: a conta de representante lê a MESMA base por /api/representante/media-kit (uma revendedora, só da carteira dela); a equipe segue em /api/media-kit
+  var url = repCodDaConta() && lista.length===1 ? "/representante/media-kit?cod="+lista[0] : "/media-kit?cods="+lista.join(",")+(rep ? "&reps="+encodeURIComponent(rep) : "");
+  var p = chamar("GET", url).catch(function(){ delete GUARDA[k]; return null; });
   GUARDA[k] = {em:Date.now(), p:p};
   return p;
 }

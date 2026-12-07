@@ -60,9 +60,10 @@ var STATUS_KIT = {kit_novo:"Kit novo", kit_novo_exp:"Kit novo + expositor", acer
 function statusDe(r){
   if(r.tipo==="kit_novo_entrega") return STATUS_KIT[r.tipoKit==="kit_novo_exp" ? "kit_novo_exp" : "kit_novo"];
   if(r.tipo==="reposicao" || r.tipo==="reposicao_especial") return STATUS_KIT.reposicao;
+  if(r.tipo==="acerto" && r.semNovoKit && !r.entregaKit && !r.kitNovoOk) return "Acerto sem novo kit";   // 07/12/2026: a montagem e o agendamento veem que o kit montado não foi entregue
   return STATUS_KIT[r.tipoKit] || STATUS_KIT.acerto_kit;
 }
-var STATUS_LISTA = ["Kit novo","Kit novo + expositor","Acerto + kit","Acerto + saiu","Reposição"];
+var STATUS_LISTA = ["Kit novo","Kit novo + expositor","Acerto + kit","Acerto sem novo kit","Acerto + saiu","Reposição"];
 
 // Todas as representantes conhecidas: as da configuração + as que já aparecem em listagens e atendimentos (com % padrão e grupo A até alguém editar)
 function repsEfetivas(s){
@@ -75,7 +76,15 @@ function repsEfetivas(s){
   return nomes.sort().map(function(n){ var x = c.reps.find(function(y){ return y.nome===n; });
     return {nome:n, pct:x && x.pct!=null ? x.pct : c.pctPadrao, grupo:x && x.grupo ? x.grupo : "A", salva:!!x}; });
 }
-function pctDaRep(c, nome){ var x = (c.reps||[]).find(function(y){ return y.nome===nome; }); return x && x.pct!=null ? x.pct : c.pctPadrao; }
+// 07/12/2026 (auditoria): o nome igual vale primeiro; depois a mesma grafia sem maiúscula e sem acento ("VANESSA" = "Vanessa"). Nunca só o primeiro nome.
+function pctDaRep(c, nome){ var reps = c.reps||[], x = reps.find(function(y){ return y.nome===nome; }) || reps.find(function(y){ return nmNf(y.nome)===nmNf(nome) && nmNf(nome)!==""; }); return x && x.pct!=null ? x.pct : c.pctPadrao; }
+// % da representante para gravar no acerto ao finalizar (cadastros do mesmo grupo = uma pessoa). Mudança futura no Configurador não mexe no acerto que já tem o %.
+// Identificação oficial: o CÓDIGO da representante no Agendamento (config.representantes[].codigo, ex.: "88", "EE") dá o nome cadastrado; sem código, vale o nome.
+function nomeRepDoCodigo(s, cod){ var reps = (s && s.agend && s.agend.config && s.agend.config.representantes) || [], k = String(cod||"").trim().toUpperCase();
+  var x = k ? reps.find(function(r){ return r && String(r.codigo||"").trim().toUpperCase()===k; }) : null; return x ? x.nome : null; }
+function pctRepNoAcerto(s, rep, cod){ var c = comisEfetiva(s); return pctDaRep(c, unico(c, nomeRepDoCodigo(s, cod) || rep)); }
+// % que vale para um acerto: o gravado nele; acerto antigo sem o campo usa o Configurador de hoje (a auditoria de 07/12/2026 não preencheu os antigos).
+function pctDoAcerto(c, r){ return r && typeof r.comissaoRepPct==="number" ? r.comissaoRepPct : pctDaRep(c, unico(c, r && r.rep)); }
 function grupoDaRep(c, nome){ var x = (c.reps||[]).find(function(y){ return y.nome===nome; }); return x && x.grupo ? x.grupo : "A"; }
 
 // ── Datas de pagamento ──
@@ -170,17 +179,28 @@ function totalDividaAnterior(lista, rev, exceto){ return r2(dividasAnteriores(li
 
 function analisar(c, r){
   var nfp = c._nfPrim && c._nfPrim[r.id];   // 1º acerto do novo fluxo: a Rep. Acerto leva só a parte dela (6%); a Rep. Kit Novo leva 2% num item à parte
-  var rec = r.recebimento || {}, pct = ehInterno(r) ? 0 : (nfp ? c.nf.pctAcerto1 : pctDaRep(c, unico(c, r.rep)))/100, ehAcerto = r.tipo==="acerto";
+  var rec = r.recebimento || {}, pct = ehInterno(r) ? 0 : (nfp ? c.nf.pctAcerto1 : pctDoAcerto(c, r))/100, ehAcerto = r.tipo==="acerto";
   var semCond = !!rec.semCond, promPrec = ehAcerto && !!c.exigirProm && !semCond && r.tipoKit!=="saiu", prom = rec.prom || {};
   var promOk = !promPrec || !!prom.ok, conferido = !!rec.ok;
   var restante = r.valorAcerto||0, linhas = [];
+  // DÍVIDA ANTERIOR (07/12/2026, auditoria B): a parte do pagamento que quitou dívida de acerto antigo (abatidoDivida) vira comissão SÓ no acerto antigo
+  // (linha extra criada por aplicarAbatimento). Aqui ela sai da base: com destino informado (p.divida) vale o destino; sem destino, quita primeiro, como abaterDividas.
+  var divResta = r2(r.abatidoDivida||0), divExpl = (r.pagamentos||[]).some(function(p){ return p.divida!=null; });
   (r.pagamentos||[]).forEach(function(p, idx){
     var fin = r.fin && r.fin[idx] ? r.fin[idx] : null, loja = ehLoja(r, p), vl = valorLinha(r, idx);
-    var base = loja ? 0 : Math.max(0, Math.min(vl, restante)); restante = r2(restante - base);
+    var paraDivida = loja || p.solicitacao || divResta<=0 ? 0 : r2(Math.min(divResta, vl, divExpl ? Math.max(0, Number(p.divida)||0) : vl)); divResta = r2(divResta - paraDivida);
+    var base = loja ? 0 : Math.max(0, Math.min(r2(vl - paraDivida), restante)); restante = r2(restante - base);
     var libera = null;
     if(fin && conferido && promOk) libera = Math.max(tsIso(fin.ts), tsIso(rec.em), promPrec ? tsIso(prom.em) : 0, p.ts||0);
-    linhas.push({idx:idx, p:p, valor:vl, valorOrig:p.valor||0, loja:loja, div:(r.divs && r.divs[idx]) || null, base:base, comissao:r2(base*pct), extra:!!p.extra, fin:fin, conta:(fin && fin.conta) || p.descricao || "", libera:libera});
+    linhas.push({idx:idx, p:p, valor:vl, valorOrig:p.valor||0, loja:loja, div:(r.divs && r.divs[idx]) || null, base:base, comissao:r2(base*pct), extra:!!p.extra, fin:fin, conta:(fin && fin.conta) || p.descricao || "", libera:libera, paraDivida:paraDivida});
   });
+  // CRÉDITO DE PAGAMENTO A MAIS (07/12/2026, auditoria C): o crédito usado já é dinheiro confirmado de acerto antigo (lá ele ficou FORA da base, acima do valor do acerto).
+  // Aqui ele vale como pagamento deste acerto: entra na base uma vez só (o uso fica gravado em creditoPagamento.itens e validarUsoCredito impede usar o mesmo saldo duas vezes).
+  var cred = creditoUsadoDe(r);
+  if(cred>0 && ehAcerto){ var baseC = Math.max(0, Math.min(cred, restante)); restante = r2(restante - baseC);
+    var finC = {conta:"Crédito de pagamento a mais", ts:rec.em || null, auto:true};
+    linhas.push({idx:"cred", p:{forma:"credito_acerto", valor:cred}, valor:cred, valorOrig:cred, loja:false, div:null, base:baseC, comissao:r2(baseC*pct), extra:false, fin:finC, conta:finC.conta,
+      libera:conferido && promOk ? Math.max(tsIso(rec.em), promPrec ? tsIso(prom.em) : 0) : null, credito:true}); }
   var total = r2((r.valorAcerto||0)*pct);
   var liberada = r2(linhas.filter(function(l){ return l.libera!=null; }).reduce(function(t,l){ return t+l.comissao; }, 0));
   return {pct:pct*100, total:total, liberada:liberada, retida:r2(total-liberada), linhas:linhas, conferido:conferido, promPrec:promPrec, promOk:promOk,
@@ -284,5 +304,5 @@ function quemNome(v){ return typeof v==="number" ? nomeDe(v) : (v || "—"); }
 function dataHora(x){ var t = typeof x==="number" ? x : tsIso(x); return t ? new Date(t).toLocaleString("pt-BR",{day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"}) : "—"; }
 function fmtDataBR(iso){ return iso ? iso.split("-").reverse().join("/") : ""; }
 
-export { unico, nfDe, nfPrimeiros, taxaDe, relatorioTaxas, remessaPorData, janelaDe, valorLinha, ehLoja, chaveKmDia, resumoKmDia, quemNome, dataHora, fmtDataBR, COMIS0, STATUS_LISTA, statusDe, comisEfetiva, repsEfetivas, pctDaRep, grupoDaRep, corteDe, remessaDe, datasDoGrupo, datasDoMes, proximasDatas,
+export { unico, nfDe, nfPrimeiros, taxaDe, relatorioTaxas, remessaPorData, janelaDe, valorLinha, ehLoja, chaveKmDia, resumoKmDia, quemNome, dataHora, fmtDataBR, COMIS0, STATUS_LISTA, statusDe, comisEfetiva, repsEfetivas, pctDaRep, pctRepNoAcerto, pctDoAcerto, nomeRepDoCodigo, grupoDaRep, corteDe, remessaDe, datasDoGrupo, datasDoMes, proximasDatas,
   pagoDe, devidoDe, faltaDe, creditoUsadoDe, isencaoBrindeDe, brindeConcedidoDe, prazoPendente, dividasAnteriores, totalDividaAnterior, analisar, itensComissao, chaveFech, resumoSituacao, ehInterno, tsDe, r2 };

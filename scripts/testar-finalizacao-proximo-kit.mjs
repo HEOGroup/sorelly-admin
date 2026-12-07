@@ -154,7 +154,7 @@ t("entrega grava método e valor; só depois da assinatura", kE.metodoConferenci
 t("entrega não gera comissão nova (um só acerto)", se.acertosConsignado.filter(x => x.tipo==="acerto").length===1 && !se.acertosConsignado.some(x => x.tipo==="kit_novo_entrega"));
 
 console.log("9) Resumo e mensagens saem só do acerto GRAVADO");
-const { resumoDoRegistro, tabelasDoResumo, textoCliente, textoEmpresa } = await jiti.import("@/apps/montagem/domain/resumo-acerto");
+const { resumoDoRegistro, tabelasDoResumo, textoResumo } = await jiti.import("@/apps/montagem/domain/resumo-acerto");
 let sr = registrar(novoEstado(), "KT-A", {vendaBruta:2000, pagamentos:[pg(1500)]});
 const reg = acertoDe(sr, "KT-A"), rs = resumoDoRegistro(reg, {entrega:{estado:"pendente"}});
 t("resumo traz a venda e o total gravados", rs.venda===reg.memoria.vendaDigitada && rs.total===reg.totalAPagar, rs.venda+" / "+rs.total);
@@ -165,13 +165,13 @@ t("não lê o formulário da tela: mexer nele não muda o resumo", rs2.venda===r
 const tabs = tabelasDoResumo(rs), titulos = tabs.map(x => x.titulo);
 t("tabelas: condicionais, financeiro, brindes, situação do pagamento", ["Condicionais e peças", "Resumo financeiro", "Brindes e próximo mês", "Situação do pagamento"].every(x => titulos.includes(x)), JSON.stringify(titulos));
 t("sem dívida anterior, não há tabela de dívida", !titulos.includes("Dívida anterior"));
-const cli = textoCliente(rs), emp = textoEmpresa(rs);
-t("mensagem do cliente: nome, data, vendas, comissão, valor do acerto, pagamentos e saldo", /Vendas/.test(cli) && /Comissão/.test(cli) && /Valor do acerto/.test(cli) && /Pagamentos/.test(cli) && /(Valor restante|quitado)/.test(cli) && cli.includes(REV.split(" ")[0]));
-t("mensagem do cliente sem dado interno (id do acerto, representante, comprovante, status interno)", !/Acerto: AC|Representante:|comprovante|CONFIRMADO|PENDÊNCIA/i.test(cli), cli.slice(0, 200));
-t("mensagem da empresa: identificação, pagamentos com status e entrega pendente", /Acerto: AC/.test(emp) && /Representante:/.test(emp) && /Entrega do próximo kit: PENDENTE/.test(emp) && /CONFIRMADO|AGUARDANDO|PENDENTE/.test(emp));
-const rsE = resumoDoRegistro(reg, {entrega:{estado:"entregue"}}), rsN = resumoDoRegistro(reg, {entrega:{estado:"nao", motivo:"Kit indisponível"}});
-t("empresa: entregue e não entregue aparecem com o motivo", /Entregue e assinada/.test(textoEmpresa(rsE)) && /Não entregue: Kit indisponível/.test(textoEmpresa(rsN)));
+const msg = textoResumo(rs);   // 07/12/2026: UMA mensagem para representante, revendedora e empresa
+t("resumo único: nome, data, venda, comissão, valor do acerto, pagamentos e situação", /Venda bruta/.test(msg) && /Comissão/.test(msg) && /Valor do acerto/.test(msg) && /PAGAMENTOS DO ACERTO/.test(msg) && /(VALOR EM ABERTO|ACERTO QUITADO)/.test(msg) && msg.includes(REV));
+t("resumo único sem dado interno (id do acerto, comprovante)", !/Acerto: AC|comprovante/i.test(msg) && !msg.includes(reg.id), msg.slice(0, 200));
+t("resumo único: entrega pendente", msg.includes("NOVO KIT:* entrega pendente"));
+const rsE = resumoDoRegistro(reg, {entrega:{estado:"entregue", conds:["990004", "990005"]}}), rsN = resumoDoRegistro(reg, {entrega:{estado:"nao", motivo:"Kit indisponível"}});
+t("entregue (com as novas condicionais) e não entregue aparecem com o motivo", /entregue e assinado/.test(textoResumo(rsE)) && /990004 e 990005/.test(textoResumo(rsE)) && textoResumo(rsN).includes("não entregue (Kit indisponível"));
 const rsP = resumoDoRegistro(reg, {entrega:{estado:"pendente"}, estPag:() => ({pago:false, aguardando:true})});
-t("pagamento aguardando conta como Aguardando, não como Confirmado", rsP.aguardando>0 && rsP.confirmado===0 && /AGUARDANDO CONFIRMAÇÃO/.test(textoEmpresa(rsP)));
+t("pagamento aguardando conta como Aguardando, não como Confirmado", rsP.aguardando>0 && rsP.confirmado===0 && /aguardando confirmação/.test(textoResumo(rsP)));
 
 console.log("\n"+ok+" certos, "+bad+" falhas"); process.exit(bad ? 1 : 0);

@@ -10,6 +10,7 @@ import { ehAjusteDeMulta, mesclarAjusteDeMulta } from "../apps/montagem/domain/m
 import { pool } from "./db.js";
 import { LAPIDE, STATUS_TIRAR, idDaChave, prefixo, vivo, montarAcertos } from "../apps/montagem/domain/app-rep.js";
 import { acertoDoMesmoKit } from "./trava-acertos.js";
+import { limitarPecasProx } from "../apps/montagem/domain/consignado.js";
 import { limitarCreditoDoAcerto } from "./trava-creditos.js";
 
 const PREFIXOS = { rpo: ["l", "k", "ke", "en", "pr", "pd"], rpf: ["a", "ar", "km", "gv"] };
@@ -138,6 +139,7 @@ export async function gravarItensRep(modulo, chaves, eu) {
           vv = Object.assign({}, vv, { creditoPagamento: existe.creditoPagamento });   // crédito de acerto gravado não muda pela tela
           if (vv.creditoPagamento === undefined) delete vv.creditoPagamento;
         }
+        if (vv.tipo === "acerto") vv = limitarPecasProx(vv);   // 07/12/2026: peças do próximo mês nunca passam de 100 nem da quantidade liberada
         // 28/11/2026 (Marcus): antes de gravar, o servidor refaz a conta do acerto com as regras oficiais e carimba o resultado (conferenciaServidor). Divergência não recusa o acerto: fica marcada para a auditoria (GET /api/consignado/ingest/conferencia).
         const confSrv = conferirSemDerrubar(vv);
         gravar[k] = Object.assign({}, vv, { repCod: dono(existe), rep: nome, origem: "app", recebimento: existe ? existe.recebimento || null : null, fin: existe ? existe.fin : undefined, recebidoEm: (existe && existe.recebidoEm) || new Date().toISOString() }, confSrv ? { conferenciaServidor: confSrv } : {});

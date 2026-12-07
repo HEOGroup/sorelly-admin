@@ -6,10 +6,10 @@ import { ehArquivo } from "@/apps/montagem/lib/arquivo";
 import { aplicaAgendPatches } from "@/apps/montagem/state/agend-patches";
 import { acumularFaturamento } from "@/apps/montagem/domain/saldos-contas";
 import { condNums, condOk, condVisiveisPre } from "@/apps/montagem/domain/condicionais";
-import { dividasAnteriores } from "@/apps/montagem/domain/comissoes";
+import { dividasAnteriores, pctRepNoAcerto } from "@/apps/montagem/domain/comissoes";
 import { contaDoRegistro, novaChanceUsada } from "@/apps/montagem/domain/acerto-derivado";
 import { aplicadasParaConta } from "@/apps/montagem/domain/pre-acerto-sugestao";
-import { calcularAcerto, vezCobravel, versaoDoKit, versaoCondicoes2, versaoVigente, versaoEfetiva, versaoComissaoAntiga, comissaoEspecialDe, modalidadeDe, versaoDaRevendedora, versaoDaEntrega, hojeIso } from "@/apps/montagem/domain/consignado";
+import { calcularAcerto, vezCobravel, versaoDoKit, versaoCondicoes2, versaoVigente, versaoEfetiva, versaoComissaoAntiga, comissaoEspecialDe, modalidadeDe, versaoDaRevendedora, versaoDaEntrega, hojeIso, limitarPecasProx } from "@/apps/montagem/domain/consignado";
 import { lancamentoConferido, contasDefinidas, vaiAoDirecionar } from "@/apps/montagem/domain/atendimento-interno";
 import { BIPADORAS, DIRETORIA, KITNOVO, SUPERVISORA, montadorValido, nomeDe, papelDe } from "@/apps/montagem/domain/equipe";
 import { dataPagamento, ehAtencao, motivoNaoMonta, nomeMes, resumoBipadora, resumoMontadora, soEncomendas } from "@/apps/montagem/domain/regras";
@@ -824,6 +824,8 @@ function reducer(s, a){
       nk.cond = {nums:a.conds||[], pegas:false, chkM:{}, chkB:{}, faltas:{}, impressas:{}, novas:[]};
       nk.horaAtend = a.hora || null;
       nk.obsMontagem = String(a.obs||"").slice(0,400);   // observações e preferências de peças desta revendedora, para a Montagem (Marcus, 27/11/2026)
+      // 07/12/2026 (diretoria): o agendamento pela ficha já leva a venda informada pela revendedora; grava no MESMO campo da KIT_VENDA_INFORMADA (k.vendaRep), que a Listagem lê
+      if(typeof a.vendaInformada==="number" && isFinite(a.vendaInformada) && a.vendaInformada>0){ var viA = Math.round(a.vendaInformada*100)/100, porA = a.porRepNome || s.usuario || null; nk.vendaRep = {valor:viA, por:porA, em:agora, codRev:nk.codRev || null, lid:nk.lid || null, hist:[{valor:viA, por:porA, em:agora}]}; }
       // Carimba a vers\u00e3o de regras de comiss\u00e3o/brinde vigente agora: o acerto deste kit sempre vai usar esta vers\u00e3o,
       // mesmo que as regras mudem antes do acerto acontecer (a mudan\u00e7a s\u00f3 vale a partir do pr\u00f3ximo kit).
       var vv = versaoDaRevendedora(s, nk.rev); nk.regrasVersaoId = vv ? vv.id : null; nk.remarcacoes = 0; nk.remarcacoesLista = [];
@@ -1172,10 +1174,10 @@ function reducer(s, a){
     // MULTA SOBRE O VALOR PENDENTE ANTES DE FINALIZAR (04/12/2026, multas livres): fica no KIT (sincroniza como as remarcações e o atraso) e a calculadora lê dali (form.multaEdit). valor null = volta ao cálculo automático.
     case "KIT_MULTA_VALOR": {
       k = kitDe(s, a.id); if(!k) return s;
-      if(!String(a.justificativa||"").trim()) return com(s, {}, "Escreva a justificativa da multa", "alerta");
-      var edKM = a.valor==null ? null : {valor:Math.max(0, Math.round((Number(a.valor)||0)*100)/100), anterior:Math.round((Number(a.anterior)||0)*100)/100, por:a.por||"", em:new Date(agora).toISOString(), justificativa:String(a.justificativa).trim()};
+      // 07/12/2026 (Marcus: "Sim, tirar"): multa sem justificativa; quem e quando continuam na edição
+      var edKM = a.valor==null ? null : {valor:Math.max(0, Math.round((Number(a.valor)||0)*100)/100), anterior:Math.round((Number(a.anterior)||0)*100)/100, por:a.por||"", em:new Date(agora).toISOString(), justificativa:String(a.justificativa||"").trim()};
       return com(s, {kits: mapKit(s, a.id, function(x){ var paM = x.preAcerto||{};
-          return {multaEdit:edKM, preAcerto:Object.assign({}, paM, {edicoes:(paM.edicoes||[]).concat([{em:agora, por:a.por||"", campo:"multa_pendente", de:BK(a.anterior||0), para:BK(edKM ? edKM.valor : (a.auto||0)), justificativa:String(a.justificativa).trim(), origem:"manual"}])})}; })},
+          return {multaEdit:edKM, preAcerto:Object.assign({}, paM, {edicoes:(paM.edicoes||[]).concat([{em:agora, por:a.por||"", campo:"multa_pendente", de:BK(a.anterior||0), para:BK(edKM ? edKM.valor : (a.auto||0)), justificativa:String(a.justificativa||"").trim(), origem:"manual"}])})}; })},
         edKM ? "Multa de "+k.rev+" ajustada para "+BK(edKM.valor) : "Multa de "+k.rev+" voltou ao cálculo automático");
     }
     // MULTAS AUTOMÁTICAS (26/11/2026, Marcus): o sistema calcula o atraso e as remarcações (rota /api/representante/multas) e grava aqui; a representante só confirma.
@@ -1196,9 +1198,8 @@ function reducer(s, a){
     // MULTA SOBRE O VALOR PENDENTE DE UM ACERTO JÁ FINALIZADO (04/12/2026, multas livres): valor = novo valor em R$ (0 retira), null = volta ao cálculo automático. Vira ajuste financeiro no registro (domain/multas-livres.js).
     // Antes de finalizar, a mesma mudança fica em form.multaEdit da calculadora (tela), sem passar por aqui.
     case "ACERTO_MULTA_VALOR": {
-      k = kitDe(s, a.id); if(!k) return s;
-      if(!String(a.justificativa||"").trim()) return com(s, {}, "Escreva a justificativa da multa", "alerta");
-      var edM = a.valor==null ? null : {valor:Math.max(0, Math.round((Number(a.valor)||0)*100)/100), por:a.por||"", em:new Date(agora).toISOString(), justificativa:String(a.justificativa).trim()};
+      k = kitDe(s, a.id); if(!k) return s;   // 07/12/2026 (Marcus): multa sem justificativa; quem e quando ficam no ajuste
+      var edM = a.valor==null ? null : {valor:Math.max(0, Math.round((Number(a.valor)||0)*100)/100), por:a.por||"", em:new Date(agora).toISOString(), justificativa:String(a.justificativa||"").trim()};
       return ajustaAcertoDaMulta(s, a, edM, a.valor==null ? "restaurar" : edM.valor>0 ? "multa_valor" : "multa_retirada") || com(s, {}, "Não achei o acerto finalizado deste kit para ajustar a multa", "alerta");
     }
     // Fecha o acerto de um kit de revenda normal: calcula comissão/brinde pela regra carimbada no kit e grava no consolidado.
@@ -1216,7 +1217,7 @@ function reducer(s, a){
       var manAbat = 0;
       // CÁLCULO ÚNICO (Marcus, 28/11/2026): o registro sai da mesma conta da tela (contaDoRegistro = derivarAcerto finalizado, com o formulário do acerto). Sem formulário (chamada antiga), vale a conta de antes.
       var ctK = a.formSnapshot ? contaDoRegistro({versaoBase:versaoK0, modalidade:modK, especial:comissaoEspecialDe(s, k.rev), vez:vezCobravel(k.remarcacoesLista), form:Object.assign({}, a.formSnapshot, {kitApoio:null}), condicionais:[], autoPecas:true, novaChanceUsada:novaChanceUsada(s.acertosConsignado, k.rev),
-        dividaAnterior:dividasAnteriores(s.acertosConsignado, k.rev).reduce(function(t, x){ return t+x.falta; }, 0)}) : null;
+        dividaSoExplicita:true, dividaAnterior:a.dividaExemplo!=null ? a.dividaExemplo : dividasAnteriores(s.acertosConsignado, k.rev).reduce(function(t, x){ return t+x.falta; }, 0)}) : null;   // 07/12/2026: a dívida anterior só recebe o pagamento lançado para ela (bloco Dívida anterior); dividaExemplo = só o exemplo fictício
       if(ctK && ctK.bloqueio) return com(s, {}, ctK.bloqueio, "alerta");   // 28/11/2026: brinde escolhido sem direito não fecha o acerto (a tela já trava; aqui é a última conferência antes de gravar)
       if(manK && semDivReg && ctK && ctK.memoria) manAbat = Math.min(Math.round(manK.valor*100)/100, Math.max(0, Number(ctK.memoria.abateDivida)||0));
       var vUsoK = ctK && ctK.versao ? ctK.versao : versaoK;   // versão realmente aplicada (a da DATA do acerto: condições de 28/11/2026 valem para os próximos acertos, não só para kits novos)
@@ -1234,9 +1235,11 @@ function reducer(s, a){
         pagamentos:a.pagamentos||[], acordo:a.acordo||null, recusouNegociar:recusaK,
         brindesLancados:ctK && ctK.brindeBloqueado ? [] : (a.brindesLancados||[]), brindesSemDireito:ctK && ctK.brindeBloqueado ? (a.brindesLancados||[]).slice(0, 60) : [], excedenteBrinde:ctK ? ctK.excedenteBrinde : (a.excedenteBrinde||0), contaUnica:!!ctK, totalAPagar:ctK ? ctK.totalAPagar : null, cobrancasAParte:ctK ? ctK.cobrancasAParte : null,
         memoria:ctK ? ctK.memoria : null, garantiaUsada:ctK ? ctK.garantiaUsada : null, creditoGarantiaSobra:ctK ? ctK.garantiaSobra : 0, creditosGarantiaUsados:Array.isArray(a.creditosGarantiaUsados) ? a.creditosGarantiaUsados.slice(0, 50) : [],novaChance:!!(ctK && ctK.novaChance), kitApoio:a.kitApoio||null, semAssinatura:a.semAssinatura||null,
-        pecasProxCodigos:a.pecasProxCodigos||[], pecasProxLiberadas:a.pecasProxLiberadas||0, kitNovoOk:!!a.kitNovoOk, expositoresMarcados:a.expositoresMarcados||[],
+        pecasProxCodigos:a.pecasProxCodigos||[], pecasProxValores:Array.isArray(a.pecasProxValores) ? a.pecasProxValores.slice(0, 100) : [], pecasProxLiberadas:ctK && ctK.memoria && ctK.memoria.pecasProximoMes!=null ? ctK.memoria.pecasProximoMes : (a.pecasProxLiberadas||0), kitNovoOk:!!a.kitNovoOk, expositoresMarcados:a.expositoresMarcados||[],   // 07/12/2026: a quantidade liberada vem da conta oficial (teto de 100)
         assinatura:a.assinatura||null, regrasLidas:!!a.regrasLidas}, res);
-      var lpU1 = usarLinksNoAcerto(s.lp, a.pagamentos, registro.id, agoraSPLp(), k.rev);   // links de pagamento usados como pagamento ficam marcados (não descontam duas vezes)
+      registro = limitarPecasProx(registro);
+      registro = Object.assign({}, registro, {comissaoRepPct:pctRepNoAcerto(s, registro.rep, registro.repCod)});   // 07/12/2026: % da representante vigente no acerto (Configurador); mudança futura não mexe neste acerto
+      var lpU1 =usarLinksNoAcerto(s.lp, a.pagamentos, registro.id, agoraSPLp(), k.rev);   // links de pagamento usados como pagamento ficam marcados (não descontam duas vezes)
       // Venda do app só entra na média quando é de R$ 500 ou mais (Marcus, 04/11/2026): abaixo disso a revendedora pode ter marcado só uma venda ou outra.
       var vendaAppOk = (a.vendaBruta||0) >= (s.cfg.minVendaApp||0) && (a.vendaBruta||0) > 0;
       return com(s, {kits: mapKit(s, a.id, function(k1){ var o = {acerto:res, status:"acertado", acertoAssinado:!!a.assinatura}; if(vendaAppOk) o.vendas = [a.vendaBruta].concat((k1.vendas||[]).slice(1)); return o; }),
@@ -1775,6 +1778,23 @@ function reducer(s, a){
       if(!a.motivo || (a.motivo==="Outro" && !String(a.texto||"").trim())) return com(s, {}, "Informe o motivo de não entregar o novo kit", "alerta");
       if(acNK.semNovoKit && acNK.semNovoKit.motivo===a.motivo && (acNK.semNovoKit.texto||"")===(a.texto||"") && !acNK.semNovoKit.retomadoEm) return s;   // toque duplo
       return com(s, {acertosConsignado:(s.acertosConsignado||[]).map(function(r0){ return r0===acNK ? Object.assign({}, r0, {semNovoKit:{motivo:a.motivo, texto:a.texto||"", em:agora, por:a.por||""}}) : r0; })}, "Atendimento de "+k.rev+" concluído sem novo kit");
+    }
+    // RETIRADA DE EXPOSITORES (07/12/2026, diretoria): sem novo kit, a representante confere o que recolheu dos expositores cedidos (condicionais de expositor da DevMaster).
+    // Grava SÓ no acerto do atendimento (retiradaExpositores). Não mexe no estoque nem dá baixa na condicional: a devolução de verdade continua no setor Expositores, quando chega na empresa.
+    // O que não foi recolhido fica "Pendente". Pode registrar de novo (ex.: voltou e recolheu o resto); o acerto nunca é desfeito.
+    case "EXPOSITORES_RETIRADA": {
+      k = kitDe(s, a.id); if(!k) return s;
+      var acEx = (s.acertosConsignado||[]).find(function(r0){ return r0.kitId===k.id && r0.tipo==="acerto" && !r0.cancelado; });
+      if(!acEx) return com(s, {}, "Finalize o acerto antes de registrar a retirada", "alerta");
+      if(k.kitNovoEntregue || acEx.entregaKit) return com(s, {}, "O novo kit foi entregue: os expositores ficam com a revendedora", "alerta");
+      if(!acEx.semNovoKit) return com(s, {}, "Registre antes que o novo kit não foi entregue", "alerta");
+      var itsEx = (a.itens||[]).filter(function(x){ return x && x.material && Number(x.qtd)>0; }).map(function(x){ var q = Math.floor(Number(x.qtd)), rt = Math.max(0, Math.min(q, Math.floor(Number(x.retirado)||0)));
+        return {condicional:String(x.condicional||""), material:String(x.material).slice(0, 120), qtd:q, retirado:rt, situacao:rt>=q ? "Retirado" : rt>0 ? "Parcial" : "Pendente"}; });
+      if(!itsEx.length) return com(s, {}, "Nenhum expositor para registrar", "alerta");
+      var totQ = itsEx.reduce(function(t, x){ return t+x.qtd; }, 0), totR = itsEx.reduce(function(t, x){ return t+x.retirado; }, 0);
+      var retEx = {em:agora, data:isoDia(new Date(agora)), por:a.por||"", rep:acEx.rep||"", itens:itsEx, qtd:totQ, retirados:totR, situacao:totR>=totQ ? "Completa" : totR>0 ? "Parcial" : "Pendente"};
+      return com(s, {acertosConsignado:(s.acertosConsignado||[]).map(function(r0){ return r0===acEx ? Object.assign({}, r0, {retiradaExpositores:retEx}) : r0; })},
+        "Retirada de expositores de "+k.rev+": "+totR+" de "+totQ+" recolhidos");
     }
     // Entrega do kit novo feita junto (app da representante + app da revendedora): a representante inicia; cada etapa só libera a próxima com o check das DUAS.
     case "KN_ENT_INICIAR": {
