@@ -8,7 +8,7 @@ export const maxDuration = 60;
 import { erro, json, rota } from "@/server/http";
 import { podeMontagem } from "@/server/montagem-kit";
 import { veValoresMontagem } from "@/server/composicao-kit";
-import { conferirKitsEmitidos } from "@/server/kits-emitidos";
+import { auditarKitsEmitidos, conferirKitsEmitidos } from "@/server/kits-emitidos";
 
 export const POST = rota(async (req, { eu }) => {
   if (!podeMontagem(eu)) return erro("Só o setor Montagem e a Diretoria conferem os kits emitidos.", 403);
@@ -17,4 +17,13 @@ export const POST = rota(async (req, { eu }) => {
   const achados = {};
   Object.keys(r.achados).forEach((id) => { const { valor, ...resto } = r.achados[id]; achados[id] = resto; });
   return json({ ...r, achados });
+});
+
+// AUDITORIA só leitura (07/12/2026): GET /api/montagem/kits-emitidos?de=2026-12-01&ate=2026-12-10 → {ok, linhas:[{nome, codigo, data, admin, situacao, anterior, nova, ...}]}.
+// Nada é gravado. Só quem vê valor da montagem (supervisão e Diretoria), porque a linha traz o valor da condicional.
+export const GET = rota(async (req, { eu }) => {
+  if (!veValoresMontagem(eu)) return erro("Só a supervisão da montagem e a Diretoria veem a auditoria dos kits emitidos.", 403);
+  const u = new URL(req.url), de = u.searchParams.get("de") || "", ate = u.searchParams.get("ate") || "";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(de) || !/^\d{4}-\d{2}-\d{2}$/.test(ate) || de > ate) return erro("Informe de e ate no formato AAAA-MM-DD.", 400);
+  return json(await auditarKitsEmitidos({ de, ate }));
 });

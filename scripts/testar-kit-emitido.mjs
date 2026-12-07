@@ -118,5 +118,27 @@ const semDm = ke.acharEmitidos(lista, []);
 confere("11 sem dados da DevMaster nenhum kit vira feito", Object.keys(semDm).length === 0);
 confere("11b a fila sem conferência mostra os kits da janela como estavam", ke.filaDaMontadora(s0, HOJE, {}).kits.some((k) => k.id === "hoj"));
 
+// CONCILIAÇÃO POR REVENDEDORA, NÃO POR DATA (07/12/2026, 2ª rodada)
+const ex = kit("ex", "l07", "004444", "pendente", { cond: { nums: ["096000"] } });
+const cEx = [cond("096000", "004444", "2026-11-06", 9000), cond("098900", "004444", "2026-12-04", 12000)];
+const aEx = ke.analisarKit(ex, HOJE, cEx);
+confere("11 exemplo do Marcus: anterior 096000, nova 098900 de 04/12 para o acerto de 07/12 = FEITO", aEx.situacao === "FEITO" && aEx.nova.numero === "098900" && aEx.anterior.numero === "096000", JSON.stringify(aEx));
+confere("11b emissão antecipada de 15 dias (22/11 para 07/12) = FEITO",
+  ke.analisarKit(ex, HOJE, [cEx[0], cond("098100", "004444", "2026-11-22", 8000)]).situacao === "FEITO");
+confere("11c duas condicionais novas acima de R$ 5.000 = DIVERGÊNCIA, nada marcado",
+  ke.analisarKit(ex, HOJE, cEx.concat([cond("098950", "004444", "2026-12-05", 7000)])).situacao === "DIVERGENCIA" && ke.condicionalNova(ex, HOJE, cEx.concat([cond("098950", "004444", "2026-12-05", 7000)])) === null);
+confere("11d kit antigo ainda aberto (anterior à que volta) não conta como novo",
+  ke.analisarKit(kit("ab", "l07", "005555", "pendente", { cond: { nums: ["096500"] } }), HOJE, [cond("096100", "005555", "2026-11-20", 9000), cond("096500", "005555", "2026-11-08", 8000)]).situacao === "PENDENTE");
+const car3 = ke.analisarKit(kit("c3", "l07", "011115", "precond", { cond: { nums: ["095900", "098574"] } }), "2026-12-03",
+  [cond("095900", "011115", "2026-11-03", 7000), cond("098574", "011115", "2026-12-02", 8000)]);
+confere("11g a condicional nova que já entrou na lista de abertas (098574) é o kit FEITO, não a que volta", car3.situacao === "FEITO" && car3.nova.numero === "098574" && car3.anterior.numero === "095900", JSON.stringify(car3));
+const semLista =ke.analisarKit(kit("sl", "l07", "006666", "pendente"), HOJE, [cond("096200", "006666", "2026-11-06", 8000), cond("098800", "006666", "2026-12-03", 9000)]);
+confere("11e sem lista de devolução: a anterior vem da sequência (096200) e a nova é a 098800", semLista.situacao === "FEITO" && semLista.anterior.numero === "096200" && semLista.nova.numero === "098800", JSON.stringify(semLista));
+confere("11f em montagem sem emissão = EM_MONTAGEM (Vanessa)", ke.analisarKit(vanessa, "2026-12-01", conds).situacao === "EM_MONTAGEM");
+const aud = ke.auditarKits({ listagens, kits: [kaylane, vanessa, carla, dup1, dup2] }, "2026-12-01", "2026-12-10", conds.concat([cond("888", "000333", "2026-12-05", 9000)]));
+const sit = Object.fromEntries(aud.map((x) => [x.kitId, x.situacao]));
+confere("12 auditoria: Kaylane e Carla FEITO, Vanessa EM_MONTAGEM, a mesma condicional em dois kits DIVERGÊNCIA",
+  sit.kay === "FEITO" && sit.car === "FEITO" && sit.van === "EM_MONTAGEM" && sit.du1 === "DIVERGENCIA" && sit.du2 === "DIVERGENCIA", JSON.stringify(sit));
+
 console.log(falhas ? falhas + " de " + total + " conferências FALHARAM" : "OK: " + total + " conferências passaram");
 process.exitCode = falhas ? 1 : 0;

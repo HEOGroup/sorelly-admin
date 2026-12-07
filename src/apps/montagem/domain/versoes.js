@@ -3,6 +3,12 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.435", data:"2026-12-07", titulo:"Montagem: kit emitido na DevMaster conferido por revendedora, não pela data da listagem", itens:[
+  "Correção: a condicional nova que já entrou na lista de condicionais abertas da revendedora agora conta como kit feito (antes era tratada como a que volta)",
+  "A condicional nova é a que vem depois da anterior na sequência da DevMaster; emissão antecipada de dias conta como feito",
+  "Duas condicionais novas, ou a mesma condicional em dois kits, viram divergência e nada é marcado",
+  "Auditoria só leitura dos kits emitidos por período, para a supervisão e a Diretoria"
+ ], area:"Montagem", tipo:"correção"},
  {v:"0.21.434", data:"2026-12-07", titulo:"Montagem: kit emitido na DevMaster é kit feito e a fila da montadora mostra só de hoje até 3 dias", itens:[
   "Correção: a tela da montadora não mostra mais listagens antigas (01/12, 02/12). Listagens abertas vão só de hoje até hoje + 3 dias",
   "Kit com condicional nova na DevMaster acima de R$ 5.000,00, pelo código da revendedora, conta como feito, sai da fila e não prende a montadora",
