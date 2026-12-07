@@ -2185,7 +2185,7 @@ function AppRepresentante(p){
     if(filtroRev.bairro && bairroDe(r)!==filtroRev.bairro) return false;
     if(!busca) return true;
     var q = nrmBusca(busca), dq = busca.replace(/\D/g, ""), pf = s.perfisRev[r.rev] || {};
-    return nrmBusca(r.rev).indexOf(q)>=0 || nrmBusca(r.bairro).indexOf(q)>=0 || nrmBusca(r.cidade).indexOf(q)>=0 || nrmBusca(r.bairroR).indexOf(q)>=0 || nrmBusca(pf.enderecoCasa).indexOf(q)>=0 || nrmBusca(pf.enderecoTrabalho).indexOf(q)>=0 || (dq.length>=3 && String(r.fone||"").replace(/\D/g, "").indexOf(dq)>=0);
+    return nrmBusca(r.rev).indexOf(q)>=0 || nrmBusca(r.bairro).indexOf(q)>=0 || nrmBusca(r.cidade).indexOf(q)>=0 || nrmBusca(r.bairroR).indexOf(q)>=0 || nrmBusca(pf.enderecoCasa).indexOf(q)>=0 || nrmBusca(pf.enderecoTrabalho).indexOf(q)>=0 || (dq.length>=3 && (String(r.fone||"").replace(/\D/g, "").indexOf(dq)>=0 || String(r.cod||"").replace(/\D/g, "").indexOf(dq)>=0));   // 07/12/2026: também pelo código da DevMaster (ex.: 010634)
   }).sort(function(a,b){
     if(sortBy==="vendasMais") return vendMes(b)-vendMes(a);
     if(sortBy==="vendasMenos") return vendMes(a)-vendMes(b);
