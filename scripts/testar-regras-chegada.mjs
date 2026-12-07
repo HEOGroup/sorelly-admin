@@ -152,6 +152,51 @@ const lfChegada = (l) => { const c = clone(l); c.linhas = (c.linhas || []).map((
   conf("representante: link sem CNPJ no pedido fica na fila", rs.s.dp.pix[0].status === "fila", rs.direcionados);
 }
 
+// ---------- 6b) MATRIZ (direção, 07/12/2026): Pix restante vai para a conta MAIS NEGATIVA do CNPJ do link/maquininha. Saldos e Link de pagamento fictícios, só em memória.
+{
+  const CN = ["34", "46", "59", "67"], dest = {}; CN.forEach((c) => { dest[c] = (cp.destinos || []).find((d) => d.ativo !== false && d.tipo === "CNPJ" && String(d.cnpjId) === c); conf("destino ativo do CNPJ " + c, !!dest[c]); });
+  const scF = { blocos: CN.map((c) => ({ id: c, nome: "CNPJ " + c })), contas: [], saldos: { [hoje]: {} } };
+  CN.forEach((c) => { [["A", -800], ["B", -200], ["C", 500]].forEach(([n, v]) => { const id = "t" + c + n; scF.contas.push({ id, bloco: c, nome: "Conta " + n + " " + c }); scF.saldos[hoje][id] = v; }); });
+  const REP = "Representante Matriz", REV = "Revendedora Matriz";
+  const lpF = (o) => Object.assign({ meios: CN.map((c) => ({ id: "m" + c, nome: "Meio " + c, cnpjId: c, ativo: true })), vinculos: [], solicitacoes: [] }, o || {});
+  const S = (pix, lfs, o) => Object.assign(estado(pix, lfs), { saldosContas: scF, lp: lpF((o || {}).lp) }, o && o.dp ? { dp: Object.assign({ pix, regras: [], contasRep: {}, contasRepExtra: {} }, dpc, o.dp, { pix }) } : {});
+  let n = 0;
+  const rep = (kit, valor, pagos, x) => Object.assign({ id: "rm" + (++n), pid: "pm" + n, origem: "rep", status: "fila", kitId: kit, repOrigem: REP, revendedora: REV, quem: REP, valor, partes: [{ forma: "pix", valor }], divisoes: [], recebidoEm: agora, pagos: pagos || [] }, x || {});
+  const int = (iid, valor) => ({ id: "im" + (++n), pid: "pim" + n, origem: "interno", status: "fila", internoId: iid, revendedora: REV, quem: "Atendente", valor, partes: [{ forma: "pix", valor }], divisoes: [], recebidoEm: agora });
+  const linha = (forma, valor, desc) => ({ pid: "l" + (++n), forma, valor, isento: false, partes: [{ valor, descricao: desc, ok: true }] });
+  const res = [];
+  const caso = (nome, s, id, esperado) => { const r = chegada(s, [id]), d = r.s.dp.pix.find((x) => x.id === id), dv = (d.divisoes || [])[0] || {};
+    const okc = esperado.fila ? d.status === "fila" : d.status === "direcionado" && dv.destinoId === (dest[esperado.cnpj] || {}).id && dv.conta === esperado.conta && !(d.recebimentos || []).length;
+    conf("matriz: " + nome, okc, { status: d.status, conta: dv.conta, fila: r.fila });
+    res.push((okc ? "OK   " : "FALHA") + " · " + nome + " → " + (d.status === "direcionado" ? dv.conta : "fila (" + ((r.fila[0] || {}).motivo || "") + ")")); return r; };
+  const mais = (c) => ({ cnpj: c, conta: "Conta A " + c });
+  // representante
+  CN.forEach((c) => caso("rep · link (pagos) + Pix · CNPJ " + c, S([rep("KM1" + c, 300, [{ forma: "link", valor: 100, cnpj: c, obs: "" }])], []), "rm" + n, mais(c)));
+  { const p = rep("KM2", 300, [{ forma: "link", valor: 100, obs: "LINK - SICREDI - SERENITY - 59" }, { forma: "dinheiro", valor: 50 }]); caso("rep · link (pagos, texto) + dinheiro + Pix · 59", S([p], []), p.id, mais("59")); }
+  { const k = "KM3", p = rep(k, 300); caso("rep · link no lançamento + Pix · 34", S([p], [{ id: "LFR_P" + k, linhas: [linha("link", 100, "CNPJ 34 · Sorelly · Sicredi Sorelly 34"), linha("pix", 300, "")] }]), p.id, mais("34")); }
+  { const k = "KM4", p = rep(k, 300); caso("rep · link no setor de links + Pix · 67", S([p], [], { lp: { solicitacoes: [{ id: "s1", status: "pago", revendedora: REV, acertoId: k, meioId: "m67", valor: 100 }] } }), p.id, mais("67")); }
+  { const p = rep("KM5", 300, [{ forma: "credito", valor: 200, obs: "CRÉDITO - CIELO - P" }, { forma: "dinheiro", valor: 30 }]); caso("rep · maquininha + dinheiro + Pix · 46", S([p], [], { lp: { vinculos: [{ representante: REP, maquininhaId: "m46" }] } }), p.id, mais("46")); }
+  { const p = rep("KM6", 300, [{ forma: "credito", valor: 200 }, { forma: "link", valor: 100, cnpj: "59" }]); caso("rep · link + maquininha + Pix, mesmo CNPJ 59", S([p], [], { lp: { vinculos: [{ representante: REP, maquininhaId: "m59" }] } }), p.id, mais("59")); }
+  { const p = rep("KM7", 300, [{ forma: "link", valor: 100, cnpj: "59" }, { forma: "link", valor: 80, cnpj: "59" }]); caso("rep · dois links do mesmo CNPJ 59", S([p], []), p.id, mais("59")); }
+  { const p = rep("KM8", 300, [{ forma: "link", valor: 100, cnpj: "59" }]); caso("rep · conta fixa da representante NÃO passa à frente da mais negativa", S([p], [], { dp: { contasRep: { [REP]: dest["59"].id }, contasRepExtra: { [REP]: { pixAssoc: "fixa", conta: "Conta B 59" } } } }), p.id, mais("59")); }
+  { const k = "KM9", p1 = Object.assign(rep(k, 200, [{ forma: "link", valor: 100, cnpj: "59" }]), { status: "direcionado", divisoes: [{ destinoId: dest["59"].id, conta: "Conta B 59", valor: 200, via: "pix" }] }), p2 = rep(k, 90, [{ forma: "link", valor: 100, cnpj: "59" }]);
+    caso("rep · Pix complementar herda a conta do Pix anterior", S([p1, p2], []), p2.id, { cnpj: "59", conta: "Conta B 59" }); }
+  { const p = rep("KM10", 300, [{ forma: "link", valor: 100, cnpj: "59" }, { forma: "link", valor: 100, cnpj: "34" }]); caso("rep · CNPJs diferentes = fila", S([p], []), p.id, { fila: true }); }
+  { const p = rep("KM11", 300, [{ forma: "link", valor: 100, obs: "LINK" }]); caso("rep · link sem CNPJ = fila", S([p], []), p.id, { fila: true }); }
+  { const p = rep("KM12", 300, [{ forma: "link", valor: 100, cnpj: "59" }]), sc2 = clone(scF); sc2.saldos[hoje].t59A = 10; sc2.saldos[hoje].t59B = 20;
+    const s = S([p], []); s.saldosContas = sc2; caso("rep · nenhuma conta negativa = fila", s, p.id, { fila: true }); }
+  { const p = rep("KM13", 1600, [{ forma: "link", valor: 100, cnpj: "59" }]); caso("rep · Pix acima de R$ 1.500,00 = fila (limite aprovado)", S([p], []), p.id, { fila: true }); }
+  // atendimento interno
+  CN.forEach((c) => { const i = "IM1" + c, p = int(i, 300); caso("interno · link + Pix · CNPJ " + c, S([p], [{ id: "LF" + i, internoId: i, linhas: [linha("link", 100, "LINK - X - CNPJ - " + c), linha("pix", 300, "")] }]), p.id, mais(c)); });
+  { const i = "IM2", p = int(i, 300); caso("interno · maquininha + dinheiro + Pix · 46", S([p], [{ id: "LF" + i, internoId: i, linhas: [linha("maquininha", 200, "MAQUININHA - 46"), linha("dinheiro", 50, ""), linha("pix", 300, "")] }]), p.id, mais("46")); }
+  { const i = "IM3", p = int(i, 300); caso("interno · link + maquininha + Pix, mesmo CNPJ 59", S([p], [{ id: "LF" + i, internoId: i, linhas: [linha("link", 100, "LINK - SICREDI - SERENITY - 59"), linha("maquininha", 80, "SERENITY 59"), linha("pix", 300, "")] }]), p.id, mais("59")); }
+  { const i = "IM4", p = int(i, 300); caso("interno · link no setor de links + Pix · 67", S([p], [], { lp: { solicitacoes: [{ id: "s2", status: "pago", revendedora: REV, dataAcerto: hoje, meioId: "m67", valor: 100 }] } }), p.id, mais("67")); }
+  { const i = "IM5", p1 = Object.assign(int(i, 200), { status: "direcionado", divisoes: [{ destinoId: dest["59"].id, conta: "Conta B 59", valor: 200, via: "pix" }] }), p2 = int(i, 90);
+    caso("interno · Pix complementar herda a conta", S([p1, p2], [{ id: "LF" + i, internoId: i, linhas: [linha("link", 100, "LINK - 59"), linha("pix", 290, "")] }]), p2.id, { cnpj: "59", conta: "Conta B 59" }); }
+  { const i = "IM6", p = int(i, 300); caso("interno · CNPJs diferentes = fila", S([p], [{ id: "LF" + i, internoId: i, linhas: [linha("link", 100, "LINK - 59"), linha("maquininha", 80, "MAQUININHA - 34"), linha("pix", 300, "")] }]), p.id, { fila: true }); }
+  console.log("MATRIZ\n" + res.join("\n"));
+}
+
 // ---------- 7) Servidor, em modo seco, com o banco real: o brinde da Milena (ainda na fila) seria isentado; nada é gravado
 {
   process.env.SIMULACAO_ACERTOS = "0";

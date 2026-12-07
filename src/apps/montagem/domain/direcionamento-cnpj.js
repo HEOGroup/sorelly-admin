@@ -210,8 +210,13 @@ function dpPlanoChegada(s, id, hojeIso, agoraMs){
   if(p.origem==="rep"){
     pl = dpPlanoPixRep(s, id, hojeIso, agoraMs); if(!pl.ok) return pl;
     if(pl.origemRegra!=="link" && pl.origemRegra!=="maquininha") return {ok:false, motivo:"Regra fora da 1ª etapa ("+pl.regra+"): direcionamento manual"};
-    if(!/^(link|maquininha)-cnpj-/.test(pl.regra)) return pl;   // conta fixa da representante no mesmo CNPJ: exceção aprovada, fica como está
     cnpj = pl.cnpj; d = dests.find(function(x){ return x.id===(pl.divisoes[0] || {}).destinoId; }); contas = contasDoCnpj(s, cnpj, hojeIso);
+    // conta fixa da representante NÃO passa à frente da mais negativa do CNPJ (direção, 07/12/2026: "nenhuma regra antiga ou conta fixa deve sobrepor essa prioridade")
+    if(!/^(link|maquininha)-cnpj-/.test(pl.regra)){ if(!d) return {ok:false, motivo:"Sem destino ativo para o CNPJ "+cnpj};
+      var ef = maisNegativaDoCnpj(s, cnpj, d.id, contas); if(!ef.ok) return ef;
+      pl = Object.assign({}, pl, {regra:(pl.origemRegra==="maquininha" ? "maquininha-cnpj-" : "link-cnpj-")+cnpj, conta:ef.conta.nome, saldo:ef.conta.saldo, contasConsideradas:ef.ef,
+        texto:(pl.origemRegra==="maquininha" ? "Maquininha" : "Link")+" CNPJ "+cnpj+" → "+ef.conta.nome+" (saldo "+ef.conta.saldo.toFixed(2).replace(".", ",")+")",
+        divisoes:partes.map(function(z, i){ return {destinoId:d.id, valor:r2(Number(z.valor)), regra:13, conta:ef.conta.nome, via:"pix", parte:(z.id || "pix#"+i)}; })}); }
   } else {
     if(((dp.auto || {}).linkCnpj)===false) return {ok:false, motivo:"Regra do Pix associado à maquininha ou link desligada"};
     var somaAc = r2((dp.pix||[]).filter(function(x){ return x.origem==="interno" && x.internoId===p.internoId && x.status!=="cancelado"; }).reduce(function(t, x){ return t+partesPix(x).filter(function(z){ return (z.forma||"pix")==="pix"; }).reduce(function(q, z){ return q+Number(z.valor); }, 0); }, 0));

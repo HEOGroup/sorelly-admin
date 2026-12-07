@@ -3,6 +3,8 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 07/12/2026 (direção) — Direcionar: regra geral do CNPJ em 25 cenários; conta fixa não passa à frente (v0.21.461)
+- Pix restante de acerto com link ou maquininha de um CNPJ vai sozinho, na chegada, para a conta elegível mais negativa desse CNPJ, também com conta fixa da representante. Exceções aprovadas continuam (CNPJs diferentes, sem CNPJ, sem conta negativa, limite R$ 1.500,00). Detalhe no diário geral.
 ## 07/12/2026 (direção) — Direcionar: link de CNPJ informado no pedido da representante (v0.21.460)
 - O link que a representante manda junto com o Pix (`pagos`, ex.: "LINK - SICREDI - SERENITY - 59") agora leva o Pix sozinho para a conta mais negativa do mesmo CNPJ, na chegada. Antes ficava na fila (caso Joyce, acerto 000495). Link sem CNPJ fica na fila. Não confirma recebimento. Detalhe no diário geral.
 ## 07/12/2026 (direção, ultra auditoria financeira) — Brinde à parte, recusa com aviso e Pix único na Família (v0.21.457)
