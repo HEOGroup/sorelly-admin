@@ -9,6 +9,8 @@ O texto é o original. Para a decisão completa, abra o diário na linha indicad
 - Pedido de pagamento recusado pelo servidor mostra aviso na tela e pode ser reenviado. A regra "só com atendimento gravado" continua.
 - `ff.pix` e `ff.repasses`: a mesma origem do Direcionar não entra duas vezes.
 - Regularizações de 07/12 (comprovantes de R$ 93,00 e R$ 7,00, lote `ua-2026-12-07` de Negociações, Pix repetido de R$ 677,80) e casos em aberto: `docs/DECISOES.md` (07/12/2026, "ultra auditoria financeira") e `pendencias.md`, seção 5.
+- **Regularização aplicada no banco oficial (07/12, depois da publicação conferida):** `scripts/conferir-brinde-a-parte.mjs --aplicar` marcou 40 acertos internos (`aci` versões 17527 a 17529, autor `servidor:brinde-a-parte`). Dívida falsa que saiu: R$ 465,00. Só o campo `brindeAParte` mudou (conferido registro a registro contra a cópia de antes, `C:\Sorelly\lote-comprovantes\copia-aci-antes-brinde-a-parte-2026-12-07.json`). Segunda passada: "CONFERIDO", nenhuma diferença. Continuam em aberto de verdade 6 acertos (R$ 179,00), casos U4 a U6 das pendências.
+- Auditoria das filas e os dois comprovantes de outra revendedora (U11 e U12): `docs/DECISOES.md` (07/12/2026, ultra auditoria) e `pendencias.md`, seção 5.
 
 ## 07/12/2026 (direção) — Regras automáticas na chegada, 1ª etapa
 - Pix de acerto com link ou maquininha de UM CNPJ vai sozinho, no servidor, para a conta mais negativa desse CNPJ (representantes e Atendimento Interno). Complemento herda a conta anterior quando é uma só e elegível.
