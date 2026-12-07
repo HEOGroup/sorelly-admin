@@ -169,7 +169,7 @@ function ListaPagamentos(p){
   if(cd.saldoDst) info("falta", "Falta pagar nesta data", cd.aberto, c.edita ? e(BtL,{ic:"arrow-bend-down-right", titulo:"Passar o que falta para a parcela de "+dbr(cd.saldoDst.limite), onClick:function(){
     if(window.confirm("Passar "+brl(cd.aberto)+" que falta em "+dbr(cd.limite)+" para somar na parcela de "+dbr(cd.saldoDst.limite)+"?")) op(c, "saldo_passar", {chave:cd.chave}); }}, "Passar para "+dbr(cd.saldoDst.limite)) : null);
   cd.saldoSaiu.forEach(function(x){ info("ss"+x.chave, "Saldo passou para "+dm(x.chave), -x.valor); });
-  cd.saldoVeio.forEach(function(x){ info("sv"+x.chave, "Saldo veio de "+dm(x.chave), x.valor); });
+  cd.saldoVeio.forEach(function(x){ info("sv"+x.chave, "Saldo transferido de "+dm(x.chave), x.valor); });
   if(cd.ajuste>0.005) info("aj", "Diferença enviada a mais · somada à dívida"+(cd.descSaiu.length ? " · descontada em "+cd.descSaiu.map(function(x){ return dm(x.chave); }).join(", ") : ""), cd.ajuste, e(BtL,{ic:"plus-circle", titulo:"Ver o ajuste nas Negociações", onClick:function(){ c.d({type:"ABA", aba:"pfneg"}); }}, "Ver ajuste"));
   cd.descVeio.forEach(function(x){ info("dv"+x.chave, "Desconto · enviado a mais em "+dm(x.chave), -x.valor); });
   if(cd.excPix>0.005) info("exc", "Pago a mais", cd.excPix);
@@ -216,7 +216,7 @@ function avisosDe(cd){
   if(cd.saldoDst) a.push("Falta "+brl(cd.aberto));
   cd.passou.forEach(function(x){ a.push(brl(x.valor)+" passou para "+dm(x.chave)); });
   cd.saldoSaiu.forEach(function(x){ a.push("Saldo de "+brl(x.valor)+" passou para "+dm(x.chave)); });
-  cd.saldoVeio.forEach(function(x){ a.push("Saldo de "+brl(x.valor)+" veio de "+dm(x.chave)); });
+  cd.saldoVeio.forEach(function(x){ a.push("Saldo de "+brl(x.valor)+" transferido de "+dm(x.chave)); });
   cd.veio.forEach(function(x){ a.push(brl(x.valor)+" veio de "+dm(x.chave)); });
   if(cd.ajuste>0.005) a.push("Diferença enviada a mais: "+brl(cd.ajuste)+" · somada à dívida"+(cd.descSaiu.length ? " · descontada em "+cd.descSaiu.map(function(x){ return dm(x.chave); }).join(", ") : ""));
   cd.descVeio.forEach(function(x){ a.push("Desc. de "+brl(x.valor)+" · enviado a mais em "+dm(x.chave)); });

@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.463", data:"2026-12-07", titulo:"Saldo passado para outra data fica identificado", itens:[
+    {tipo:"melhoria", area:"Financeiro › Pagamentos a fornecedores", txt:"Ao passar o saldo que falta para a próxima data, cada parcela movida ou criada grava de qual data veio e quando. Nas Negociações, a lista de parcelas ganhou a coluna Origem (ex.: \"Saldo de 30/11/2026 transferido em 07/12\"); em Lançamentos o texto virou \"Saldo transferido de 30/11\"."},
+ ]},
  {v:"0.21.462", data:"2026-12-07", titulo:"Direcionar: conta fixa da representante não passa à frente da conta mais negativa do CNPJ", itens:[
   {area:"Financeiro · Direcionar", tipo:"correção", txt:"Na chegada, o Pix restante de acerto com link ou maquininha de um CNPJ vai sempre para a conta elegível mais negativa desse CNPJ, também quando a representante tem conta fixa no mesmo CNPJ. Teste com 25 cenários (representante e atendimento interno, CNPJs 34, 46, 59 e 67). Não confirma recebimento."}]},
  {v:"0.21.461", data:"2026-12-07", titulo:"Acessos: Mariana (Agendamento) abre Representantes & Kits › Listagens", itens:[

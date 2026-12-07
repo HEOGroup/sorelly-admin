@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 07/12/2026 · Pagamentos a fornecedores: saldo transferido identificado (Lucas, v0.21.463)
+- Pedido: "qualquer valor que for passado ao próximo mês tem que ter discriminado que era referente a um saldo do mês que foi transferido". Caso real: 3 parcelas da Pontual em 10/12 (R$ 909,73, R$ 49,17 e R$ 597,60) sem dizer de onde vinham.
+- `adiarSaldo` (`domain/pf.js`) grava em cada parcela movida ou criada `saldoTransf {de, valor, em}` (sem o nome de quem passou, a pedido do Lucas) (de = data de pagamento de origem). Vale para "Passar para dd/mm" e para "passar a diferença" ao lançar o Pix.
+- Negociações › parcelas do pedido: coluna Origem com `origemSaldoTxt`. Parcela antiga sem o campo mostra só a data (`adiadaDe`). Lançamentos: "Saldo transferido de dd/mm".
+
 ## 07/12/2026 · Acessos: Mariana (Agendamento) abre Representantes & Kits › Listagens (Marcus, v0.21.461)
 - A Mariana (pessoa 25, grupo Agendamento) passou a abrir a tela Listagens das representantes (`painel`). O grupo Agendamento não traz essa tela.
 - As telas liberadas por pessoa (`TELAS_DA_PESSOA`, `domain/equipe.js`) agora valem em qualquer grupo. Antes valiam só no Acesso básico (`App.js`).
