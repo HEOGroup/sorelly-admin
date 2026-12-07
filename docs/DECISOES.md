@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 07/12/2026 · Direcionar: atualização a cada 5 s, ordem por entrada na etapa e comprovante da representante (Marcus)
+- Ordem: nas quatro tabelas, a entrada mais recente na etapa fica no topo; a coluna Data segue com o dia do atendimento.
+- Atualização: leitura do módulo pag a cada 5 s só com o Direcionar aberto e visível (diferença desde a última versão); pausa com campo em edição ou janela aberta. Exceção de performance aprovada pelo Marcus.
+- Comprovante da representante depois do direcionamento: servidor (rep-pag.js) grava comprovanteEm e o arquivo nas partes abertas daquele pagamento; nunca confirma. Teste: scripts/testar-comprovante-rep-conferencia.mjs (sem efeito no banco).
+
 ## 07/12/2026 (diretoria) — Cache do histórico de vendas e correção do pré-acerto (v0.21.443)
 - **Histórico sem DevMaster a cada ficha:** a rota da representante (`/api/representante/media-kit`) confere a carteira por `listaRevendedorasBase()` (memória → cópia do banco, mesmo antiga → DevMaster só sem cópia). Antes usava `listaRevendedoras()`, que montava a junção das vendas e podia disparar a leitura das vendas na DevMaster em cada servidor novo.
 - **Uma leitura por vez:** `iniciarCargaBrindes` só lê a DevMaster no servidor que pega a vez (`pegarVez("vendas_brinde_carga")`, 20 min). Fechado não é relido; os últimos 60 dias são relidos para pegar acerto novo e cancelamento. Falha mantém as vendas gravadas (nunca zera).

@@ -13,6 +13,7 @@ import { Botao, CAMPO, FaixaTotais, Rotulo, TabelaP, Td, Tr } from "@/apps/monta
 import { BarraTabela, CelulaBarra, CampoMini } from "@/apps/montagem/components/planilha-cheia";
 import { setBaixas, setClasse, setLancamentos, setPf, filtrar } from "@/apps/montagem/domain/contas-empresa";
 import { estadoModulo, ouvirModulos, recarregarModulos } from "@/apps/montagem/lib/sync-modulos";
+import { abaVisivel } from "@/apps/montagem/lib/aba-visivel";
 import { TIPOS_DESTINO, direcionado, faltaDe, hojeIsoCp, numerarioDoDestino } from "@/apps/montagem/domain/controle-pagamentos";
 import { ROTULO_ORIGEM, tipoDoPedido } from "@/apps/montagem/domain/contas-automaticas";
 import { REGRAS0, sugerir, dpReduz, duplicadosNaFila, LIMITE_ALTO_PADRAO, saldoPedido, vivos, dpPreviaAuto } from "@/apps/montagem/domain/direcionar-pix";
@@ -183,7 +184,13 @@ function AbaDirecionarReal(){
   // CARGA DOS DADOS (Marcus, 01/12/2026): fornecedores (pf), saldos das contas (sc) e fila (pag) chegam do servidor em tempos diferentes. Antes de chegarem, a tela mostrava "Nenhuma conta negativa agora" e um total parcial
   // vindo do resumo antigo da planilha (Linda, Charme e Ello Print = R$ 10.738,40). Agora a estrutura fica e cada bloco mostra "Carregando pagamentos…"; falha mostra "Tentar novamente". A tela atualiza sozinha.
   var stk = useState(0), setTk = stk[1], mCar = ["pf", "sc", "pag"].map(estadoModulo), carregandoDados = mCar.some(function(m){ return !m.pronto; }), falhouDados = mCar.some(function(m){ return !m.pronto && m.falhou; });
-  useEffect(function(){ return ouvirModulos(function(){ setTk(function(n){ return n+1; }); }); }, []);   // o bloco reage quando o servidor responde (sem relógio no navegador)
+  useEffect(function(){ return ouvirModulos(function(){ setTk(function(n){ return n+1; }); }); }, []);
+  // ATUALIZAÇÃO A CADA 5 s (Marcus, 07/12/2026): só com esta tela aberta e a aba visível. Lê só o que mudou no módulo pag (desde a última versão), pelo mesmo caminho da sincronização.
+  // Campo em edição ou janela aberta: espera (nada é trocado no meio da digitação). A seleção é pelo id e continua a mesma.
+  var sUlt = useState(0), ultSync = sUlt[0], setUltSync = sUlt[1];
+  useEffect(function(){ var vivo = true, ler = function(){ var a = document.activeElement, editando = !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || !!document.querySelector("[role=dialog]");
+      if(!abaVisivel() || editando) return; var p = recarregarModulos(["pag"]); if(p && p.then) p.then(function(ok){ if(vivo && ok) setUltSync(Date.now()); }); };
+    ler(); var t = setInterval(ler, 5000); return function(){ vivo = false; clearInterval(t); }; }, []);   // performance-ok: pedido do Marcus (07/12/2026); lê só a diferença do módulo pag e só com a tela do Direcionar aberta e visível   // o bloco reage quando o servidor responde (sem relógio no navegador)   // o bloco reage quando o servidor responde (sem relógio no navegador)
   var msgCarga = e("div",{className:"flex flex-1 flex-col items-center justify-center gap-1 px-3 py-4 text-center text-[13px] text-foreground"}, e("p",null, falhouDados ? "Não consegui carregar os pagamentos." : "Carregando pagamentos…"), falhouDados ? e("button",{type:"button", onClick:function(){ recarregarModulos(["pf", "sc", "pag"]); }, className:"h-6 whitespace-nowrap rounded-md border border-border bg-card px-3 text-[13px] leading-none hover:bg-white/10"}, "Tentar novamente") : null);
   var sia = useState(null), isenAb = sia[0], setIsenAb = sia[1];   // isenção aberta numa linha: {pk, valor} (Marcus, 05/12/2026: isentar é uma forma de pagamento da tabela)
   var srz = useState(null), rzAb = srz[0], setRzAb = srz[1];   // pagamento já realizado aberto NA LINHA da tabela: {pk, valor, data, comp} (Marcus, 05/12/2026: nada de formulário no resumo da esquerda)
@@ -590,6 +597,9 @@ function AbaDirecionarReal(){
           ok:px.every(function(z){ return z.ok; }), inf:px.every(function(z){ return z.inf; }), ps:px.reduce(function(a, z){ return a.concat(z.ps); }, [])};
         out = [m].concat(out.filter(function(z){ return z.fq!=="pix"; })); } }
     return out.length ? out : null; };
+  // ENTRADA NA ETAPA (Marcus, 07/12/2026): o acerto que acabou de entrar numa tabela aparece no topo dela. Fila = pedido recebido; Direcionados = direcionado;
+  // Conferência = comprovante chegou (comprovanteEm, gravado pelo servidor) ou já entrou pago; sem essa hora vale a do direcionamento.
+  var entradaEt = function(x, et){ var rec = x.recebidoEm || 0, dir = x.confirmadoEm || rec; return et===0 ? rec : et===1 ? dir : Math.max(dir, x.comprovanteEm || 0); };
   var porAcerto = {}, acertosEt = [];
   dp.pix.concat(autoPed).forEach(function(x){ if((x.status!=="fila" && x.status!=="direcionado") || ehDemoPix(x) || repetidoAuto(x) || (orig!=="todos" && x.origem!==orig)) return;
     var ch = chaveDe(x), g = porAcerto[ch]; if(!g){ g = {chave:ch, itens:[], total:0, ts:0}; porAcerto[ch] = g; acertosEt.push(g); }
@@ -597,12 +607,12 @@ function AbaDirecionarReal(){
   acertosEt.forEach(function(g){ g.itens.sort(function(a, b){ return a.recebidoEm-b.recebidoEm; }); g.et = Math.min.apply(null, g.itens.map(etapaDe));
     if(g.et===3) g.ts = Math.max(g.ts, Math.max.apply(null, g.itens.map(function(x){ var l0 = lfEt(x); return (l0 && l0.finalizadoTs) || 0; })));   // Confirmados: vale o dia em que o Financeiro confirmou (finalizadoTs é regravado ao confirmar), para o acerto recém-confirmado não sumir da lista Hoje
     var aqui = g.itens.filter(function(x){ return etapaDe(x)===g.et; }); g.pri = aqui[0];
+    g.tsEt = g.et===3 ? g.ts : Math.max.apply(null, [0].concat(aqui.map(function(x){ return entradaEt(x, g.et); })));   // hora real de entrada nesta etapa (a coluna Data continua com o dia do atendimento)
     g.pend = g.et===3 ? 0 : r2(aqui.reduce(function(t0, x){ return t0+(g.et===0 ? saldoPedido(x).saldo : x.valor); }, 0)); });
   // Marcus, 05/12/2026: o período (abre em Hoje) vale SÓ para Confirmados; Na fila, Direcionados e Conferência mostram toda pendência, de qualquer data
   var agEt = new Date(), d0Et = new Date(agEt.getFullYear(), agEt.getMonth(), agEt.getDate()).getTime();
   var pDeEt = perSol==="hoje" ? d0Et : perSol==="ontem" ? d0Et-864e5 : perSol==="7" ? d0Et-6*864e5 : perSol==="mes" ? new Date(agEt.getFullYear(), agEt.getMonth(), 1).getTime() : 0, pAteEt = perSol==="ontem" ? d0Et : Infinity;
   var PER_ET = [["hoje", "Hoje"], ["ontem", "Ontem"], ["7", "Últimos 7 dias"], ["mes", "Este mês"], ["tudo", "Tudo"]];
-  var ordemFila = {}; grupos.forEach(function(g, i){ ordemFila[g.chave] = i; });
   var repDoGrupo = function(x){ return x.origem==="rep" ? nomeRepPadrao(x.repOrigem || (x.auto ? "" : String(x.quem||"").replace(/^Representante\s+/, "")) || "A definir") : "Sorelly"; };   // 06/12/2026: item automático sem representante nunca usa o nome da revendedora como fallback
   var revDoGrupo = function(x){ var nv = x.origem==="rep" ? (x.revendedora || "—") : (x.quem || "—"); return nv && nv===nv.toUpperCase() && nv!=="—" ? nomePropio(nv) : nv; };   // 06/12/2026: nome que veio em caixa alta do admin das representantes aparece em escrita normal
   var TD_ET = "h-6 whitespace-nowrap border-b border-border px-1 py-0 text-center leading-tight ";   // 07/12/2026: px-1 para caber em 1366 px sem cortar nome nem valor
@@ -616,7 +626,7 @@ function AbaDirecionarReal(){
   var IA_OPS = [["todos", "IA: todos"], ["compativel", "Compatíveis"], ["conta_sugerida", "Conta identificada"], ["conta_divergente", "Conta divergente"], ["valor_divergente", "Valor divergente"], ["parcelas_divergente", "Parcelamento divergente"], ["duplicidade", "Possíveis duplicidades"], ["revisao", "Revisão manual"], ["nao", "Não analisados"]].concat(hom.length ? [["hom", "10 casos de homologação"]] : []);
   var mudaIa = function(v){ var o = Object.assign({}, fes), x = Object.assign({}, o[2] || {}); x.ia = v; o[2] = x; setFes(o); };
   var blocoEtapa = function(titulo, n, cor){ var nomeEt = titulo && titulo.t ? titulo.t : titulo;
-    var lista = acertosEt.filter(function(g){ return g.et===n && (n!==3 || (g.ts>=pDeEt && g.ts<pAteEt)); }).sort(function(a, b){ return n===0 ? (ordemFila[a.chave]!=null ? ordemFila[a.chave] : 1e9)-(ordemFila[b.chave]!=null ? ordemFila[b.chave] : 1e9) : b.ts-a.ts; });
+    var lista = acertosEt.filter(function(g){ return g.et===n && (n!==3 || (g.ts>=pDeEt && g.ts<pAteEt)); }).sort(function(a, b){ return (b.tsEt||0)-(a.tsEt||0); });   // 07/12/2026: a última entrada fica no topo, nas quatro tabelas
     // FILTROS E ORDEM (Marcus, 05/12/2026): Representante, Revendedora e Valor total, no cabeçalho, combináveis; "Limpar filtros" no rodapé. IA e homologação só alteram a lista, nunca os dados.
     var f = fes[n] || {}, fd = f.dat || {}, fr = f.rep || {}, fv = f.rev || {}, fl = f.val || {}, homLig = (fes[2] || {}).ia==="hom", iaSel = (fes[2] || {}).ia;
     var iaOk = function(g){ if(homLig) return g.itens.some(function(x){ var l0 = lfEt(x); return !!l0 && hom.indexOf(l0.id)>=0; }); if(n!==2 || !iaSel || iaSel==="todos") return true; return estadoIaDe(g)===iaSel; };
@@ -1042,7 +1052,8 @@ function AbaDirecionarReal(){
   // DATAS DO PAGAMENTO no resumo (Marcus, 06/12/2026): todas as datas distintas do acerto, compactas ("27/11 e 02/12/2026"); desconhecida = traço, nunca a de hoje
   var datasSel = (function(){ if(!sel) return []; var m = {}, l0 = lfDe(sel); (l0 ? l0.linhas||[] : []).forEach(function(q){ if(q.pid && sel.pid && q.pid!==sel.pid && !sel.internoId) return; (q.partes||[]).forEach(function(p){ if(/^[0-9]{4}-[0-9]{2}-[0-9]{2}/.test(p.dataPagamento||"")) m[p.dataPagamento.slice(0, 10)] = 1; }); }); (sel.pagos||[]).forEach(function(q){ if(/^[0-9]{4}-[0-9]{2}-[0-9]{2}/.test(q.data||"")) m[q.data.slice(0, 10)] = 1; }); if(/^[0-9]{4}-[0-9]{2}-[0-9]{2}/.test(sel.dataPagamento||"")) m[sel.dataPagamento.slice(0, 10)] = 1; return Object.keys(m).sort(); })();
   var datasTxt = function(ds){ if(!ds.length) return "—"; if(ds.length===1) return dtBr(ds[0]); var ult = dtBr(ds[ds.length-1]), anoU = ult.slice(6); var corpo = ds.slice(0, -1).map(function(d){ return d.slice(0, 4)===anoU ? dtBr(d).slice(0, 5) : dtBr(d); }); return corpo.join(", ")+" e "+ult; };
-  var pedido = Painel({t:"Direcionar pagamento", acao:botaoAtend}, "", "", "", e("div",{className:"@container"}, e("div",{className:"flex flex-col gap-px bg-border @[78rem]:grid @[78rem]:[grid-template-columns:var(--gtopo)]", style:{"--gtopo":"minmax(7.5rem,.6fr) minmax(14rem,1.4fr) "+GR}},   // tela larga: cabeçalho, Resumo e Pagamento usam as MESMAS colunas, então toda linha vertical continua na de baixo (Marcus, 26/11/2026)
+  var horaSync = ultSync ? e("span",{className:"whitespace-nowrap text-[10px] font-normal tabular-nums", title:"Última atualização bem-sucedida (a tela lê a cada 5 segundos)"}, "Atualizado às "+new Date(ultSync).toLocaleTimeString("pt-BR")) : null;
+  var pedido = Painel({t:"Direcionar pagamento", acao:horaSync || botaoAtend}, "", "", "", e("div",{className:"@container"}, e("div",{className:"flex flex-col gap-px bg-border @[78rem]:grid @[78rem]:[grid-template-columns:var(--gtopo)]", style:{"--gtopo":"minmax(7.5rem,.6fr) minmax(14rem,1.4fr) "+GR}},   // tela larga: cabeçalho, Resumo e Pagamento usam as MESMAS colunas, então toda linha vertical continua na de baixo (Marcus, 26/11/2026)
     e("div",{className:"grid grid-cols-2 gap-px bg-border @[78rem]:col-span-11 @[78rem]:grid-cols-subgrid"}, e("div",{className:CABC+" @[78rem]:col-span-2"}, "Resumo financeiro"), e("div",{className:CABC+" @[78rem]:col-span-9"}, "Pagamentos do acerto")),
     e("div",{className:"grid grid-cols-1 gap-px bg-border @[78rem]:col-span-11 @[78rem]:grid-cols-subgrid"},
       e("div",{className:"grid min-w-0 grid-cols-[7.5rem_minmax(0,1fr)] content-start bg-card @[78rem]:col-span-2 @[78rem]:grid-cols-subgrid @[78rem]:gap-x-0"},

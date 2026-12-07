@@ -128,7 +128,8 @@ export async function gravarPagRep(chaves, eu, opc) {
     if (k.startsWith("dp_")) {
       if (existe && String(existe.kitId || "") !== kitId) { nega(k); avisos.push("Esse pagamento ficou com o código de outro acerto e não foi enviado. Exclua e lance de novo."); continue; }   // 02/12/2026: nunca troca o pedido de outro acerto
       if (existe && existe.status !== "fila") {   // o Financeiro já direcionou: vale o dele; da tela dela só entra o comprovante
-        const novo = existe.comprovante || !v.comprovante ? existe : Object.assign({}, existe, { comprovante: v.comprovante });
+        // 07/12/2026 (Marcus): comprovante que chega depois do direcionamento leva o pagamento para Conferência; comprovanteEm = hora da entrada lá (ordem da tabela). Conta, valor e número ficam.
+        const novo = existe.comprovante || !v.comprovante ? existe : Object.assign({}, existe, { comprovante: v.comprovante, comprovanteEm: Date.now() });
         if (novo !== existe) gravar[k] = novo; else devolver[k] = existe; continue;
       }
       if (!(Number(v.valor) > 0) || !v.pid) { nega(k); continue; }
@@ -152,7 +153,9 @@ export async function gravarPagRep(chaves, eu, opc) {
         const a = porPid[l.pid];
         if (a && definida(a)) {   // conta já definida pelo Financeiro: vale a do servidor; da tela dela só entra o comprovante que faltava
           const c = ((l.partes || [])[0] || {}).comprovante;
-          return c && a.partes && a.partes[0] && !a.partes[0].comprovante ? Object.assign({}, a, { partes: a.partes.map((q, i) => (i ? q : Object.assign({}, q, { comprovante: c }))) }) : a;
+          // 07/12/2026 (Marcus): a representante manda UM comprovante por pagamento. Pagamento dividido pelo Financeiro em mais de uma conta: o comprovante vale para as partes DESTE pagamento
+          // que ainda não têm arquivo (as outras linhas do acerto não mudam). Nada é confirmado: a parte segue ok:false até o Financeiro conferir.
+          return c && Array.isArray(a.partes) && a.partes.some((q) => q && !q.ok && !q.comprovante) ? Object.assign({}, a, { partes: a.partes.map((q) => (q && !q.ok && !q.comprovante ? Object.assign({}, q, { comprovante: c }) : q)) }) : a;
         }
         const c0 = ((l.partes || [])[0] || {}).comprovante || null;
         return { tipo: "pagamento", forma: String(l.forma || "pix"), valor: Number(l.valor), isento: false, pid: String(l.pid), parcelas: Math.max(1, Math.floor(Number(l.parcelas) || 1)), data: String(l.data || ""), pedidoTs: l.pedidoTs || Date.now(), enviada: false,

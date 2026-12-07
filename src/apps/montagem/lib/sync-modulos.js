@@ -188,7 +188,7 @@ function estadoModulo(c){
 var OUVINTES = [];   // telas que querem saber quando um módulo termina de carregar (sem relógio: só quando o servidor responde)
 function ouvirModulos(fn){ OUVINTES.push(fn); return function(){ OUVINTES = OUVINTES.filter(function(x){ return x!==fn; }); }; }
 function avisaOuvintes(){ OUVINTES.slice().forEach(function(f){ try { f(); } catch(x){} }); }
-function recarregarModulos(cs){ if(!VIVO || !VIVO.puxar) return; cs.forEach(function(c){ if(VIVO.mods[c]) VIVO.mods[c].falhou = false; }); VIVO.puxar(cs); }
+function recarregarModulos(cs){ if(!VIVO || !VIVO.puxar) return; cs.forEach(function(c){ if(VIVO.mods[c]) VIVO.mods[c].falhou = false; }); return VIVO.puxar(cs); }
 // s = estado; d = dispatch (a ação SYNC_MODULO troca as chaves vindas do servidor)
 function useSyncModulos(s, d){
   var tk = token();   // muda no login e na saída
@@ -236,8 +236,8 @@ function useSyncModulos(s, d){
     return chamar("GET", "/estado?m="+q).then(function(r){
       (r.semAcesso||[]).forEach(function(c){ mod(c).semAcesso = true; });
       pedir.forEach(function(c){ mod(c).lendo = false; mod(c).falhou = false; var x = (r.modulos||{})[c]; if(x) receber(c, x); });
-      avisaOuvintes();
-    }).catch(function(){ pedir.forEach(function(c){ mod(c).lendo = false; if(!mod(c).pronto) mod(c).falhou = true; }); avisaOuvintes(); });   // 01/12/2026: a tela do Direcionar mostra "Tentar novamente" quando a leitura falha
+      avisaOuvintes(); return true;
+    }).catch(function(){ pedir.forEach(function(c){ mod(c).lendo = false; if(!mod(c).pronto) mod(c).falhou = true; }); avisaOuvintes(); return false; });   // true/false: a leitura deu certo (o Direcionar mostra a hora da última)   // 01/12/2026: a tela do Direcionar mostra "Tentar novamente" quando a leitura falha
   };
   ref.current.puxar = puxar;
   var empurrar = function(chave){

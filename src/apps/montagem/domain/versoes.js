@@ -3,6 +3,11 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.445", data:"2026-12-07", titulo:"Direcionar: atualização a cada 5 segundos, entrada mais recente no topo e comprovante da representante leva o pagamento para Conferência", itens:[
+   "As quatro tabelas mostram no topo o acerto que entrou por último naquela etapa (fila: pedido recebido; Direcionados: direcionado; Conferência: comprovante chegou). A coluna Data continua com o dia do atendimento.",
+   "Com a tela aberta e visível, ela lê a cada 5 segundos só o que mudou nos pagamentos; espera enquanto um campo está em edição ou uma janela está aberta. O título mostra a hora da última atualização.",
+   "Comprovante que a representante anexa depois do direcionamento: o servidor grava a hora (comprovanteEm) e o arquivo em todas as partes daquele pagamento que ainda não têm arquivo. Conta, valor e número do acerto ficam; nada é confirmado."],
+  area:"Financeiro › Pagamentos › Direcionar", tipo:"melhoria"},
  {v:"0.21.444", data:"2026-12-07", titulo:"Compras: SEM NF em vermelho e Baixar NF só com o pagamento finalizado", itens:[
   {tipo:"melhoria", area:"Materiais e estoque → Compras", txt:"Compra efetuada sem o arquivo da NF mostra SEM NF em vermelho (no cartão e no detalhe; não trava nada). Compra sem nota (CNPJ Sem Nota) mostra Compra sem nota, sem vermelho. O botão Baixar NF só aparece quando o pagamento está finalizado no admin (todas as partes pagas)."}
  ]},
