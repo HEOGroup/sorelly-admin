@@ -12,6 +12,8 @@
 //   5. DEVOLUÇÃO (07/12/2026): kit guardado como "montando" só volta para a fila com a tentativa desta montagem no histórico (tentativas). Sem isso, fica com quem está montando.
 //   6. VALOR AUTORIZADO (07/12/2026, Marcus: "o valor autorizado em Listagens é a fonte oficial da montagem"): gravação que traz valor diferente do guardado com definição
 //      (defEm) igual ou mais antiga é de tela atrasada: o valor guardado fica (res.valorMantido). No início, valorM passa a ser o valor guardado.
+//   7. KIT EMITIDO NA DEVMASTER (07/12/2026, regra da direção): kit com a marca `emitidoDm` (src/server/kits-emitidos.js) está feito. Não prende a montadora (regra 2),
+//      não volta a "montando" e a marca não some por gravação de tela que ainda não a tinha.
 // O que for recusado volta como estava guardado (o kit inteiro) e o chamador recebe quantos foram devolvidos. Nunca lança erro: o resto da gravação segue.
 const lista = (v) => (Array.isArray(v) ? v : []);
 const INICIAVEL = ["pendente", "ajuste"];
@@ -23,7 +25,7 @@ export function protegerMontagem(guardado, novo, { diretoria = false } = {}) {
   if (!novo || !Array.isArray(novo.kits)) return res;
   const antes = new Map(lista(guardado && guardado.kits).map((k) => [String(k && k.id), k]));
   const montando = new Map();   // montadora -> id do kit que ela já tem "montando" no que está guardado
-  antes.forEach((k, id) => { if (k && k.status === "montando" && k.montId != null) montando.set(String(k.montId), id); });
+  antes.forEach((k, id) => { if (k && k.status === "montando" && k.montId != null && !k.emitidoDm) montando.set(String(k.montId), id); });   // 7: kit emitido na DevMaster não prende a montadora
   const emNovo = new Map(novo.kits.map((k) => [String(k && k.id), k]));   // concluir um kit e começar outro na mesma gravação é permitido
   const volta = (k0, motivo) => { res.devolvidos++; res.motivos.push(motivo + " (" + k0.id + ")"); return k0; };
   // 6: VALOR AUTORIZADO. A tela grava o kit inteiro; uma tela atrasada mandava o valor velho junto com o início ou a separação e apagava o valor novo das Listagens.
@@ -40,8 +42,11 @@ export function protegerMontagem(guardado, novo, { diretoria = false } = {}) {
     let k1 = valorOficial(k0, kNovo);
     // início: a ordem de separação passa a valer para o valor autorizado guardado (valorM), mesmo que a tela tenha calculado com outro
     if (k1.status === "montando" && k0.status !== "montando" && Number(k1.valor) > 0 && Number(k1.valorM) !== Number(k1.valor)) k1 = { ...k1, valorM: k1.valor };
+    // 7: a marca de emitido na DevMaster nunca é tirada por gravação de tela (a tela que ainda não tinha a marca manda o kit sem ela)
+    if (k0.emitidoDm && !k1.emitidoDm) k1 = { ...k1, emitidoDm: k0.emitidoDm };
     // 1 e 4: início
     if (k1.status === "montando" && k0.status !== "montando") {
+      if (k0.emitidoDm) return volta(k0, "kit já emitido na DevMaster (condicional " + k0.emitidoDm.numero + "), não se monta de novo");
       if (!INICIAVEL.includes(k0.status)) return volta(k0, "kit já passou da montagem, não volta a montando");
       const dona = k1.montId != null ? montando.get(String(k1.montId)) : undefined;
       const kDona = dona !== undefined ? emNovo.get(dona) : null;

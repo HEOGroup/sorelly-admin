@@ -3,6 +3,12 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.434", data:"2026-12-07", titulo:"Montagem: kit emitido na DevMaster é kit feito e a fila da montadora mostra só de hoje até 3 dias", itens:[
+  "Correção: a tela da montadora não mostra mais listagens antigas (01/12, 02/12). Listagens abertas vão só de hoje até hoje + 3 dias",
+  "Kit com condicional nova na DevMaster acima de R$ 5.000,00, pelo código da revendedora, conta como feito, sai da fila e não prende a montadora",
+  "O servidor consulta a DevMaster só para ler, ao abrir a tela e ao voltar para a aba; DevMaster fora do ar não muda nada",
+  "Kit antigo realmente em andamento fica só em Meu kit em andamento de quem está montando"
+ ], area:"Montagem", tipo:"correção"},
  {v:"0.21.433", data:"2026-12-07", titulo:"Montagem: o valor das Listagens manda, observações como foram escritas e metal vendido por categoria", itens:[
   "Correção: o aparelho da montadora não grava mais o valor antigo por cima do valor novo das Listagens. A tela lê o kit de novo ao abrir, confere no servidor ao iniciar e o servidor mantém o valor autorizado",
   "O valor do kit pode mudar nas Listagens com a montagem em andamento: nada confirmado é apagado e a categoria fora da faixa nova fica em Conferir",

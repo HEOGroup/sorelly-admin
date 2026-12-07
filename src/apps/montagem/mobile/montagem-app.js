@@ -7,7 +7,9 @@
 import { tituloAba } from "@/apps/montagem/components/menu-dias";
 import { modalidadeDe } from "@/apps/montagem/domain/consignado";
 import { nomeDe, papelDe } from "@/apps/montagem/domain/equipe";
-import { hojeBrasil, naJanelaMontadora, naOperacao } from "@/apps/montagem/domain/listagem-regras";
+import { filaDaMontadora } from "@/apps/montagem/domain/kit-emitido";
+import { hojeBrasil, naOperacao } from "@/apps/montagem/domain/listagem-regras";
+import { recarregarModulos } from "@/apps/montagem/lib/sync-modulos";
 import { motivoNaoMonta, podeAtencao, proximoPara, soEncomendas, soMelhores } from "@/apps/montagem/domain/regras";
 import { SEM_KIT, STATUS_LB, TIPO_KIT } from "@/apps/montagem/domain/status";
 import { useAoAbrirEVoltar } from "@/apps/montagem/lib/aba-visivel";
@@ -31,6 +33,18 @@ var semana = function(iso){ var t = String(iso || "").slice(0, 10); return /^\d{
 var retirada = function(l){ return l && l.horario ? l.horario+(l.horario2 ? " e "+l.horario2 : "") : ""; };
 var minutosDe = function(h){ var m = /^(\d{1,2}):(\d{2})$/.exec(String(h || "")); return m ? Number(m[1])*60+Number(m[2]) : 99999; };
 var FORA = {retirado:true, acertado:true, bipado:true};   // já passou da montagem: não entra na lista da montadora
+
+// KIT EMITIDO NA DEVMASTER = KIT FEITO (07/12/2026). O servidor confere a DevMaster (só leitura) e grava a marca emitidoDm no kit; aqui só se pede a conferência
+// ao abrir a tela, ao voltar para a aba e ao voltar de um kit. O último resultado fica guardado (a tela não pisca). DevMaster fora do ar: nada muda.
+var ultimoEmitidos = {};
+function conferirEmitidos(aoMudar){
+  if(!srv.apiAtiva()) return;
+  srv.chamar("POST", "/montagem/kits-emitidos").then(function(r){
+    if(!r || !r.ok) return;
+    ultimoEmitidos = r.achados || {}; aoMudar(ultimoEmitidos);
+    if(r.marcados) recarregarModulos(["lst"]);   // a marca foi gravada agora: a tela lê as Listagens de novo
+  }).catch(function(){});
+}
 
 // elemento que rola de verdade (o Admin pode rolar a janela ou um painel interno): a rolagem é guardada ao abrir um kit e devolvida ao voltar
 function elementoRolagem(){
@@ -56,6 +70,8 @@ function InicioMontagem(){
   var sh = useState(hojeBrasil()), hoje = sh[0];   // vira o dia sozinho: a janela de 3 dias é refeita ao passar da meia-noite (sem buscar dado, só confere a data)
   useEffect(function(){ vivo.current = true; return function(){ vivo.current = false; }; }, []);
   useAoAbrirEVoltar(function(){ sh[1](hojeBrasil()); });   // a data é conferida ao abrir e ao voltar para a aba (celular que fica aberto de um dia para o outro)
+  var sem = useState(ultimoEmitidos), emitidos = sem[0];
+  useAoAbrirEVoltar(function(){ if(!montar) conferirEmitidos(function(m){ if(vivo.current) sem[1](m); }); }, [montar], 30000);   // ao abrir, ao voltar de um kit e ao voltar para a aba (no máximo 1 vez a cada 30 s)
   // volta do kit: devolve a rolagem de antes (o kit só abre e fecha; nada foi iniciado)
   useEffect(function(){
     if(montar || rolagem.current===null) return;
@@ -78,14 +94,15 @@ function InicioMontagem(){
   if(montar) return e(React.Suspense,{fallback:e("p",{className:"py-10 text-center text-[15px]"}, "Carregando…")},
     montar.id==null ? e(MontarSemApp,{kitId:montar.kit, voltar:voltar, celular:true}) : e(MontarKit,{key:montar.id, id:montar.id, kitId:montar.kit, voltar:voltar, celular:true}));   // celular:true = uma coluna e sem dinheiro, em qualquer largura de janela
 
-  var kits = s.kits || [];
-  // janela de 04/12/2026: hoje + 3 dias (data do Brasil). Listagem fora da janela só continua à vista se tiver kit em montagem ou voltado para ajuste (o trabalho em andamento nunca some).
-  var emAndamento = {}; kits.forEach(function(k){ if(k.status==="montando" || k.status==="ajuste") emAndamento[k.lid] = true; });
-  var lsts = (s.listagens || []).filter(function(l){ return !l.fechada && naOperacao(l) && (naJanelaMontadora(l, hoje) || emAndamento[l.id]); })
+  // FILA (07/12/2026, Marcus): Listagens abertas = SÓ hoje até hoje + 3 (data do Brasil); a exceção que mantinha à vista a listagem antiga inteira por causa de um kit
+  // em montagem saiu. Kit emitido na DevMaster (marca gravada ou achado agora) está feito: sai da fila e não prende a montadora. Kit antigo de verdade em andamento
+  // continua em "Meu kit em andamento" para a dona dele. O próximo kit também só sai da janela (filaDaMontadora em domain/kit-emitido.js).
+  var fila = filaDaMontadora(s, hoje, emitidos), kits = fila.kits;
+  var lsts = fila.listagens
     .sort(function(a, b){ var x = String(a.data || "")+" "+String(minutosDe(a.horario)+100000), y = String(b.data || "")+" "+String(minutosDe(b.horario)+100000); return x<y ? -1 : x>y ? 1 : 0; });
   var lstDe = function(k){ return (s.listagens || []).find(function(l){ return l.id===k.lid; }) || null; };
   var meu = kits.find(function(k){ return k.montId===eu && k.status==="montando"; }) || null;
-  var prox = meu ? null : proximoPara(eu, s);
+  var prox = meu ? null : proximoPara(eu, Object.assign({}, s, {kits:kits.filter(function(k){ return fila.naJanela[k.lid] || k.status==="ajuste"; })}));
   // kit que ESTA pessoa pode pegar agora (as mesmas regras do botão Montar das Listagens): na fila ou de volta para ajuste, não pedido para outra, dentro do limite dela
   var podePegar = function(k){
     if(SEM_KIT[k.tipoKit]) return false;

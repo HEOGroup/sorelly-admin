@@ -656,9 +656,11 @@ function reducer(s, a){
       if(!montadorValido(a.montId)) return com(s, {}, "Informe quem vai montar este kit", "alerta");
       if(papelDe(s.usuario)==="montadora" && a.montId!==s.usuario) return com(s, {}, "Você só pode montar como você mesma", "alerta");
       var forcar = !!a.forcar && papelDe(s.usuario)==="supervisao";
-      if(s.kits.some(function(x){return x.montId===a.montId && x.status==="montando";}))
+      // kit já emitido na DevMaster (emitidoDm, 07/12/2026) está feito: não prende a montadora nem pode ser iniciado de novo
+      if(s.kits.some(function(x){return x.montId===a.montId && x.status==="montando" && !x.emitidoDm;}))
         return com(s, {}, "Conclua ou devolva o kit atual antes de iniciar outro", "alerta");
       k = kitDe(s, a.id); if(!k) return s;
+      if(k.emitidoDm) return com(s, {}, "O kit de "+k.rev+" já foi emitido na DevMaster (condicional "+k.emitidoDm.numero+"). Não precisa montar.", "atencao");
       // Duas montadoras não pegam o mesmo kit: quem apertou primeiro fica com ele
       if(["pendente","ajuste"].indexOf(k.status)<0)
         return com(s, {}, k.rev+" já foi pego por "+nomeDe(k.montId)+". Seu próximo kit já foi atualizado.", "atencao");
