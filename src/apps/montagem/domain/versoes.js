@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.502", data:"2026-12-08", titulo:"Conferência de pagamentos: Pix unificado em uma linha", itens:[
+   "Pix unificado no Direcionar aparece em UMA linha na negociação do fornecedor, com a soma e um comprovante; os lançamentos e os vínculos com cada pedido continuam separados por dentro (Nisis Joias · Bruna Cristina Soinski, R$ 655,95)",
+   "Base oficial: pagamento da Gisele Antunes de Andrade (Mega Sul) corrigido de R$ 913,90 para R$ 914,00 pela correção de valor, com histórico"]},
  {v:"0.21.501", data:"2026-12-08", titulo:"Conferência de pagamentos em Financeiro › Pagamentos, filtro de situação e correções de saldo", itens:[
   {tipo:"melhoria", area:"Pagamentos", txt:"A Conferência de pagamentos saiu de Fornecedores e entrou em Financeiro › Pagamentos, antes do Direcionar."},
   {tipo:"novo", area:"Pagamentos", txt:"Filtro Situação ao lado do Período: Todos, Quitados (inclui pago a mais) e Não quitados. Os totais do rodapé seguem o filtro."},

@@ -3,6 +3,10 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 08/12/2026 · Pix unificado em uma linha e correção da Gisele (Marcus, v0.21.502)
+- Negociação do fornecedor (Conferência de pagamentos): Pix marcado como unificado no Direcionar (`uni.gid`) aparece em UMA linha, com a soma e um comprovante. Por dentro continuam os lançamentos e os vínculos com cada pedido. Caso: Nisis Joias, Bruna Cristina Soinski, R$ 651,95 + R$ 4,00 = R$ 655,95 (um Pix, um comprovante).
+- Base oficial: Gisele Antunes de Andrade (Mega Sul, 07/12/2026) de R$ 913,90 para R$ 914,00 pela rota de correção de valor (acerto, Direcionar e auditoria `ac_`) e no pagamento do fornecedor, com histórico. A dívida do acerto (R$ 913,90) não muda.
+
 ## 08/12/2026 · Conferência de pagamentos publicada (Marcus, v0.21.501)
 - Menu: Financeiro › Pagamentos = Resumo geral, Conferência de pagamentos, Direcionar, Regras automáticas. Saiu de Fornecedores (sem duplicar).
 - Filtro Situação (Todos, Quitados, Não quitados) ao lado do Período; Quitados inclui pago a mais; rodapé segue o filtro.

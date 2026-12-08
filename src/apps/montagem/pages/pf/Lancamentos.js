@@ -213,6 +213,12 @@ function ListaPagamentos(p){
     if(mp.length && ficou<=0.004) return;   // o Pix inteiro foi para outra data: aparece lá
     linhas.push(Object.assign({id:String(l.id)}, base(l), {rev:nomeParte(l, 1, mp.length+1), valor:ficou}));
   });
+  // 08/12/2026 (Marcus, Nisis/Bruna R$ 655,95): Pix unificado no Direcionar (uni.gid) = UMA linha com a soma e um comprovante; os lançamentos e os vínculos com cada pedido continuam separados por dentro
+  var pixDp = ((c.s && c.s.dp) || {}).pix || [], uniVisto = {};
+  var gidDe = function(l){ var id = l && !l.auto && l.origemPix ? String(l.origemPix).split("#")[0] : "", z = id ? pixDp.find(function(y){ return y.id===id; }) : null; return z && z.uni && z.uni.gid ? z.uni.gid : ""; };
+  for(var u = ini; u<linhas.length; u++){ var gU = linhas[u].parte ? "" : gidDe(linhas[u].l); if(!gU) continue;
+    if(uniVisto[gU]==null){ uniVisto[gU] = u; linhas[u].uniLancs = [linhas[u].l]; continue; }
+    var pU = linhas[uniVisto[gU]]; pU.valor = Math.round((pU.valor+linhas[u].valor)*100)/100; pU.uniLancs.push(linhas[u].l); linhas.splice(u, 1); u--; }
   // desconto da Maquininha Banho: abatido direto na conta, entra como uma linha da lista
   if(cd.mq>0.005) linhas.push({id:"mq", l:null, data:"Desc.", rev:"Maquininha Banho · "+cd.mqRef, conta:"Abatido direto na conta", chave:"—", por:"---", origem:"Automático", valor:cd.mq, sit:"—", comp:"—",
     acao:e(BtL,{ic:"sliders", titulo:"Ajustar na aba Maquininha Banho", onClick:function(){ c.d({type:"ABA", aba:"pfmaq"}); }}, "Ajustar")});
