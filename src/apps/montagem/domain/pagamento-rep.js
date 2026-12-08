@@ -17,7 +17,7 @@ var pedidoDe = function(lancFin, kitId){ return (lancFin||[]).find(function(x){ 
 // cria/atualiza o pedido do kit com mais um pagamento e já aplica o que as regras decidem sozinhas
 function repPedirConta(lancFin, px, a, agora){
   var lf0 = lancFin || [], id = idPedidoRep(a.kitId), ant = lf0.find(function(x){ return x.id===id; });
-  var linha = {tipo:"pagamento", forma:a.forma, valor:a.valor, isento:false, pid:a.pid, parcelas:a.parcelas||1, data:a.data||"", pedidoTs:agora, enviada:false, divida:Math.round((Number(a.divida)||0)*100)/100,
+  var linha = {tipo:"pagamento", forma:a.forma, valor:a.valor, isento:false, pid:a.pid, parcelas:a.parcelas||1, data:a.data||"", pedidoTs:agora, enviada:false, maqRep:(a.forma==="credito" || a.forma==="debito") ? String(a.descricao||"").slice(0, 120) : "", divida:Math.round((Number(a.divida)||0)*100)/100,
     partes:[{descricao:"", valor:a.valor, comprovante:a.anexo && a.anexo.dados ? {nome:a.anexo.nome, url:a.anexo.dados} : null, ok:false}]};
   var base = ant ? Object.assign({}, ant, {linhas:ant.linhas.filter(function(l){ return l.pid!==a.pid; }).concat([linha]), conferido:false})
     : {id:id, origem:"rep", pedidoRep:a.kitId, repAcertoId:null, nome:a.rev, por:a.rep, enviadoTs:agora, etapaComprovantes:true, finalizado:true, conferido:false, linhas:[linha]};
@@ -48,7 +48,7 @@ function estadoPagRep(lancFin, kitId, pid){
   var lf = pedidoDe(lancFin, kitId), l = lf && lf.linhas.find(function(x){ return x.pid===pid; });
   if(!l) return null;
   var def = contasDefinidas(l) && contasEnviadas(l), ps = l.partes || [];
-  return {aguardando:!def, conta:def ? ps.map(function(q){ return q.descricao; }).join(" + ") : "", partes:def ? ps.map(function(q){ return q.descricao; }) : [], valores:def ? ps.map(function(q){ return Number(q.valor)||0; }) : [], auto:l.auto || "", ts:l.pedidoTs || (lf && lf.enviadoTs) || 0, pago:def && ps.every(function(q){ return q.ok; }), comp:ps.some(function(q){ return !!q.comprovante; })};
+  return {aguardando:!def, conta:def ? ps.map(function(q){ return q.descricao; }).join(" + ") : "", partes:def ? ps.map(function(q){ return q.descricao; }) : [], valores:def ? ps.map(function(q){ return Number(q.valor)||0; }) : [], auto:l.auto || "", ts:l.pedidoTs || (lf && lf.enviadoTs) || 0, pago:def && ps.every(function(q){ return q.ok; }), comp:ps.some(function(q){ return !!q.comprovante; }), forma:l.edPag ? l.forma : "", parcelas:l.edPag ? l.parcelas : 0};   // 08/12/2026: tipo e parcelas corrigidos pelo Marcus voltam para o acerto dela
 }
 // pagamentos do pedido no formato do formulário do acerto (se a representante sair da tela e voltar antes de registrar)
 function pagamentosDoPedido(lancFin, kitId, st){

@@ -3,6 +3,13 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 08/12/2026 · Direcionar: maquininha padronizada, comprovante e correção de tipo e parcelas (Marcus, v0.21.473)
+- Classificação única de cartão: Pagamento = Maquininha; Modo = Crédito ou Débito; Conta = destino financeiro; Parcelas = as informadas. Débito = 1x. Crédito sem número informado mostra —, nunca presume. Link de pagamento não é maquininha.
+- Causa da diferença no acerto 000485 (Karolayne): o pagamento já pago no acerto (pagos) mostrava Crédito; o pedido de maquininha (dp) mostrava Maquininha e perdia crédito/débito e parcelas. O pedido agora guarda modo e parcelas; as duas linhas usam a mesma regra.
+- Comprovante: Direcionado sem arquivo = Aguardando comprovante. Só a conta do Marcus anexa, substitui ou retira no Direcionar (rota /api/pagamentos/comprovantes, original e histórico guardados). A equipe segue sem arquivo novo aqui.
+- Edição financeira do Marcus pelo menu Ações: Corrigir valor (correção de valor já existente, sincroniza o acerto), Corrigir conta e Corrigir tipo e parcelas (edPag = {orig, hist:[{ts, por, de, para}]} no pedido e na linha do lançamento). Não muda valor da venda, conta, etapa, confirmação nem baixa. Trava no servidor: outra conta não grava edPag (src/server/trava-etapa-isencao.js). O reenvio da representante não desfaz a correção (src/server/rep-pag.js).
+- Admin das representantes: formas Maquininha · crédito e Maquininha · débito; campo Maquininha utilizada (obrigatório quando há lista), parcelas no crédito, valor e comprovante. A máquina escolhida vai no lançamento (maqRep) e o destino automático usa ela.
+
 ## 08/12/2026 · Direcionar: ações pela etapa e Corrigir conta (Marcus, v0.21.472)
 - A ação principal da linha usa a mesma etapa do Status (`etL` em `linhaAcerto`): Na fila = Direcionar; Direcionados = ações no ⋯ (Confirmar sem comprovante saiu do botão principal e foi para o ⋯); Conferência = Confirmar; Confirmados = ⋯ com Reabrir conferência. `jaDir(y)`: pedido na fila com comprovante e conta (etapa Conferência) é tratado como direcionado (linhas por parte, Confirmar, menu), para todas as representantes, Atendimento Interno e formas de pagamento.
 - Menu ⋯ só do Marcus: "Corrigir conta" abre o seletor de conta na linha e troca só a descrição da parte (mudaPartes), sem voltar à fila, sem nova linha, sem confirmar. "Mover para …" continua no mesmo menu.

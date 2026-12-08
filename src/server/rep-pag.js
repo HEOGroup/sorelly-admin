@@ -110,7 +110,7 @@ async function ctxMaq() {
 async function maqDestino(v, chaves, at, nome) {
   try {
     let rot = "";
-    Object.keys(chaves).concat(Object.keys(at)).some((k) => { const l = k.startsWith("lf_LFR_P") ? (chaves[k] || at[k]) : null; const q = l && Array.isArray(l.linhas) ? l.linhas.find((y) => y && y.pid === v.pid) : null; if (q) rot = String(((q.partes || [])[0] || {}).descricao || ""); return !!q; });
+    Object.keys(chaves).concat(Object.keys(at)).some((k) => { const l = k.startsWith("lf_LFR_P") ? (chaves[k] || at[k]) : null; const q = l && Array.isArray(l.linhas) ? l.linhas.find((y) => y && y.pid === v.pid) : null; if (q) rot = String(q.maqRep || ((q.partes || [])[0] || {}).descricao || ""); return !!q; });
     const d = destinoMaqRep(await ctxMaq(), nome, rot);
     if (!d.ok) return { maqExcecao: d.motivo };
     return { maq: d.maq || rot, maqDescricao: d.descricao || "", divisoes: [{ destinoId: d.destinoId, valor: Number(v.valor) || 0, regra: 12, conta: d.conta || "", via: "maquininha" }] };
@@ -166,6 +166,7 @@ export async function gravarPagRep(chaves, eu, opc) {
         maq ? { semDirecionamento: true, confirmadoPor: "Automático · maquininha já paga", confirmadoEm: Date.now() } : {},
         // 08/12/2026 (Marcus): a máquina escolhida por ela e o destino cadastrado entram sozinhos (domain/maquininha-rep.js). Sem vínculo válido: maqExcecao com o motivo, sem inventar destino.
         maq ? await maqDestino(v, chaves, at, nome) : {},
+        existe && existe.edPag ? { forma: existe.forma, modo: existe.modo, parcelas: existe.parcelas, edPag: existe.edPag } : {},   // 08/12/2026: correção de tipo e parcelas da direção fica
         existe && existe.comprovanteIncorreto ? { comprovanteIncorreto: existe.comprovanteIncorreto, comprovante: v.comprovante && v.comprovante.nome === existe.comprovanteIncorreto.nome ? null : v.comprovante || null } : {});   // 07/12/2026: arquivo marcado como de outra revendedora não volta pelo reenvio
     } else {
       const antigas = (existe && existe.linhas) || [], porPid = {}; antigas.forEach((l) => { if (l && l.pid) porPid[l.pid] = l; });
@@ -181,7 +182,9 @@ export async function gravarPagRep(chaves, eu, opc) {
           return c && Array.isArray(a.partes) && a.partes.some((q) => q && !q.ok && !q.comprovante) ? Object.assign({}, a, { partes: a.partes.map((q) => (q && !q.ok && !q.comprovante ? Object.assign({}, q, { comprovante: c }) : q)) }) : a;
         }
         const c0 = ((l.partes || [])[0] || {}).comprovante || null;
-        return { tipo: "pagamento", forma: String(l.forma || "pix"), valor: Number(l.valor), isento: false, pid: String(l.pid), parcelas: Math.max(1, Math.floor(Number(l.parcelas) || 1)), data: String(l.data || ""), pedidoTs: l.pedidoTs || Date.now(), enviada: false,
+        // 08/12/2026 (Marcus): tipo e parcelas corrigidos pela direção (edPag) não voltam ao que ela lançou; a máquina escolhida por ela (maqRep) segue junto
+        return { tipo: "pagamento", forma: a && a.edPag ? a.forma : String(l.forma || "pix"), valor: Number(l.valor), isento: false, pid: String(l.pid), parcelas: a && a.edPag ? a.parcelas : Math.max(1, Math.floor(Number(l.parcelas) || 1)), data: String(l.data || ""), pedidoTs: l.pedidoTs || Date.now(), enviada: false,
+          maqRep: String(l.maqRep || (a && a.maqRep) || "").slice(0, 120), ...(a && a.edPag ? { edPag: a.edPag } : {}),
           partes: [{ descricao: "", valor: Number(l.valor), comprovante: c0, ok: false }] };
       });
       antigas.forEach((a) => { if (a && a.pid && ((definida(a) && (a.partes || []).some((q) => q && q.ok)) || comComp(a)) && !linhas.some((l) => l.pid === a.pid)) linhas.push(a); });   // pagamento confirmado pelo Financeiro ou com comprovante não some

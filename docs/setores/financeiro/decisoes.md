@@ -3,6 +3,13 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 08/12/2026 · Direcionar: maquininha padronizada, comprovante e correção de tipo e parcelas (Marcus, v0.21.473)
+- Classificação única de cartão: Pagamento = Maquininha; Modo = Crédito ou Débito; Conta = destino financeiro; Parcelas = as informadas. Débito = 1x. Crédito sem número informado mostra —, nunca presume. Link de pagamento não é maquininha.
+- Causa da diferença no acerto 000485 (Karolayne): o pagamento já pago no acerto (pagos) mostrava Crédito; o pedido de maquininha (dp) mostrava Maquininha e perdia crédito/débito e parcelas. O pedido agora guarda modo e parcelas; as duas linhas usam a mesma regra.
+- Comprovante: Direcionado sem arquivo = Aguardando comprovante. Só a conta do Marcus anexa, substitui ou retira no Direcionar (rota /api/pagamentos/comprovantes, original e histórico guardados). A equipe segue sem arquivo novo aqui.
+- Edição financeira do Marcus pelo menu Ações: Corrigir valor (correção de valor já existente, sincroniza o acerto), Corrigir conta e Corrigir tipo e parcelas (edPag = {orig, hist:[{ts, por, de, para}]} no pedido e na linha do lançamento). Não muda valor da venda, conta, etapa, confirmação nem baixa. Trava no servidor: outra conta não grava edPag (src/server/trava-etapa-isencao.js). O reenvio da representante não desfaz a correção (src/server/rep-pag.js).
+- Admin das representantes: formas Maquininha · crédito e Maquininha · débito; campo Maquininha utilizada (obrigatório quando há lista), parcelas no crédito, valor e comprovante. A máquina escolhida vai no lançamento (maqRep) e o destino automático usa ela.
+
 ## 08/12/2026 (direção) — Direcionar: etapas unificadas, mover etapa só pelo Marcus, Ver comprovante, Isentar só no brinde (v0.21.470)
 - Linha de baixo usa a mesma etapa do detalhe (pedido na fila com comprovante = Conferência). Só o Marcus move etapa pelo menu Ações (gravado, com histórico; servidor devolve de outra conta; Confirmados só pelo Confirmar/Reabrir oficiais). Arquivo = botão Ver. Ações em uma linha. Isentar só na diferença do brinde (tela, isenção automática e servidor). Detalhes em docs/DECISOES.md de 08/12/2026. Acerto 000485 (Karolayne) conferido sem mudar dado.
 

@@ -51,4 +51,34 @@ console.log("4. Servidor");
   t("isenção nova na diferença do brinde: aceita", !travarEtapaEIsencao({ dp_b9:Object.assign(clone(br), { isencoes:[] }) }, { dp_b9:br }, ["dp_b9"], { naoMarcus:true }).length);
   const velho = Object.assign(maq("v1", 9), { isencoes:[{ id:"isV", n:0, valor:9, total:true }] });
   t("isenção antiga já gravada: não mexe", !travarEtapaEIsencao({ dp_v1:clone(velho) }, { dp_v1:clone(velho) }, ["dp_v1"], {}).length); }
+console.log("3. Corrigir tipo e parcelas (edita_pag): histórico e trava do Marcus");
+{ const p = Object.assign(maq("e1", 93.2), { status:"direcionado", modo:"", parcelas:null });
+  const r = roda(p, { op:"edita_pag", forma:"maquininha", modo:"credito", parcelas:3 });
+  t("maquininha crédito 3x gravada", r.p && r.p.forma==="maquininha" && r.p.modo==="credito" && r.p.parcelas===3, JSON.stringify(r.p && [r.p.forma, r.p.modo, r.p.parcelas]));
+  t("histórico com de, para, quem e quando", r.p && r.p.edPag.hist.length===1 && r.p.edPag.hist[0].por==="Teste" && r.p.edPag.hist[0].ts>0 && r.p.edPag.orig.modo==="" && r.p.edPag.hist[0].para.parcelas===3);
+  t("valor, etapa e status não mudam", r.p && r.p.valor===93.2 && r.p.status==="direcionado" && !r.p.confirmadoEm);
+  const d = roda(p, { op:"edita_pag", forma:"maquininha", modo:"debito", parcelas:5 });
+  t("débito = 1x", d.p && d.p.parcelas===1, d.p && d.p.parcelas);
+  t("maquininha sem crédito ou débito: recusa", !roda(p, { op:"edita_pag", forma:"maquininha", modo:"" }).p);
+  const gu = { dp_e1:clone(p) }, nv = { dp_e1:clone(r.p) };
+  t("outra conta: correção volta ao guardado", travarEtapaEIsencao(gu, nv, ["dp_e1"], { naoMarcus:true }).length===1 && !nv.dp_e1.edPag && nv.dp_e1.modo==="" && nv.dp_e1.parcelas===null);
+  const nm = { dp_e1:clone(r.p) };
+  t("conta do Marcus: correção fica", !travarEtapaEIsencao({ dp_e1:clone(p) }, nm, ["dp_e1"], {}).length && nm.dp_e1.parcelas===3);
+  const lg = { id:"LFR_Pk", linhas:[{ pid:"x1", forma:"credito", parcelas:1, valor:93.2, partes:[] }] }, ln = clone(lg); ln.linhas[0] = Object.assign(ln.linhas[0], { forma:"debito", parcelas:1, edPag:{ orig:{ forma:"credito", parcelas:1 }, hist:[{ ts:1, por:"X" }] } });
+  const nl = { lf_LFR_Pk:ln };
+  t("linha do lançamento: outra conta volta", travarEtapaEIsencao({ lf_LFR_Pk:lg }, nl, ["lf_LFR_Pk"], { naoMarcus:true }).length===1 && nl.lf_LFR_Pk.linhas[0].forma==="credito" && !nl.lf_LFR_Pk.linhas[0].edPag);
+  const nl2 = { lf_LFR_Pk:clone(ln) };
+  t("linha do lançamento: Marcus fica", !travarEtapaEIsencao({ lf_LFR_Pk:lg }, nl2, ["lf_LFR_Pk"], {}).length && nl2.lf_LFR_Pk.linhas[0].forma==="debito");
+  const nl3 = { lf_LFR_Pk:clone(lg) }; nl3.lf_LFR_Pk.linhas[0].valor = 90;
+  t("outra conta sem mexer no tipo: passa", !travarEtapaEIsencao({ lf_LFR_Pk:lg }, nl3, ["lf_LFR_Pk"], { naoMarcus:true }).length); }
+console.log("4. Pedido de maquininha da representante leva crédito ou débito e parcelas");
+{ const s0 = { dp:{ pix:[], regras:[] } };
+  const pc = dpReduz(s0, { type:"DP", op:"rep_pedir", pid:"q1", kitId:"K1", rep:"Ana", rev:"Rev", forma:"credito", parcelas:4, valor:100, por:"Teste" }).patch.dp.pix[0];
+  t("crédito 4x", pc.forma==="maquininha" && pc.modo==="credito" && pc.parcelas===4);
+  const pd = dpReduz(s0, { type:"DP", op:"rep_pedir", pid:"q2", kitId:"K1", rep:"Ana", rev:"Rev", forma:"debito", parcelas:6, valor:50, por:"Teste" }).patch.dp.pix[0];
+  t("débito = 1x", pd.modo==="debito" && pd.parcelas===1);
+  const pn = dpReduz(s0, { type:"DP", op:"rep_pedir", pid:"q3", kitId:"K1", rep:"Ana", rev:"Rev", forma:"credito", valor:50, por:"Teste" }).patch.dp.pix[0];
+  t("crédito sem parcelas informadas: não presume", pn.parcelas===null);
+  const px = dpReduz(s0, { type:"DP", op:"rep_pedir", pid:"q4", kitId:"K1", rep:"Ana", rev:"Rev", forma:"link", valor:50, por:"Teste" }).patch.dp.pix[0];
+  t("link não vira maquininha", px.forma==="link" && px.modo===""); }
 console.log("\n"+ok+" certos, "+falha+" falhas"); process.exit(falha ? 1 : 0);

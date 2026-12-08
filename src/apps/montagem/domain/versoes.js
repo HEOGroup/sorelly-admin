@@ -3,6 +3,13 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.473", data:"2026-12-08", titulo:"Direcionar: maquininha padronizada, comprovante e correção de tipo e parcelas pelo Marcus", itens:[
+   "Todo cartão passado na máquina aparece como Maquininha na coluna Pagamento; Crédito ou Débito no Modo; parcelas informadas em Parcelas (débito = 1x; crédito sem número = —, nunca presumido). Link continua Link.",
+   "Causa do caso Karolayne: pagamento já pago no acerto vinha como Crédito e o pedido de maquininha como Maquininha. Agora as duas origens usam a mesma regra.",
+   "Direcionado sem arquivo: Aguardando comprovante. Menu do comprovante do Marcus: Anexar, Substituir e Retirar, em qualquer etapa, com histórico.",
+   "Menu Ações do Marcus: Corrigir valor (já existia), Corrigir conta e o novo Corrigir tipo e parcelas, com original, correção, quem e quando. O servidor devolve se vier de outra conta.",
+   "Admin das representantes: Maquininha · crédito e Maquininha · débito, com a maquininha utilizada, parcelas, valor e comprovante. Crédito ou débito e parcelas chegam ao Direcionar.",
+ ]},
  {v:"0.21.472", data:"2026-12-08", titulo:"Direcionar: ações pela etapa (Conferência = Confirmar) e Corrigir conta no ⋯", itens:[
     {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"Coluna Ações segue a mesma regra da etapa e do Status em toda linha (representantes, Atendimento Interno, Pix, cartão, link): Na fila = Direcionar; Direcionados = menu (Confirmar sem comprovante fica no ⋯); Conferência = Confirmar; Confirmados = menu com Reabrir conferência. Pedido na fila que já tem comprovante e conta abre como Conferência, com Confirmar"},
     {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Menu ⋯ (só Marcus): Corrigir conta antes de confirmar, quando a conta informada diverge. Troca só a conta da parte, sem voltar à fila, sem nova linha e sem confirmar"},

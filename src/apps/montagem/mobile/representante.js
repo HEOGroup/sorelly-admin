@@ -531,7 +531,7 @@ function AppRepresentante(p){
   // Contexto do acerto para o Direcionar (Financeiro): vendas, valor a pagar e todos os pagamentos lançados (igual ao Interno); lista = pagamentos do acerto, com ou sem o que acabou de lançar
   var ctxPed = function(lista, dd, vb){ dd = dd || dv; var FM = {pix:"pix", pix_representante:"pix", link:"link", credito:"credito", debito:"getnet", dinheiro:"dinheiro"};
     return {vendas:dd.vendaEfetiva!=null ? dd.vendaEfetiva : (vb!=null ? vb : acertoForm.vendaBruta), aPagar:dd.totalAPagar, dividaAnt:Math.max(0, Number(dd.dividaAnterior)||0), pagos:lista.filter(function(p){ return FM[p.forma]; }).map(function(p){ var m = /d+s*$/.exec(p.descricao||"");
-      return {pid:p.pid||"", forma:FM[p.forma], valor:p.valor, cnpj:p.forma==="link" && m ? m[0].trim() : "", parc:p.parcelas>1 ? p.parcelas : 0, obs:p.forma==="pix_representante" ? "Pix representante" : (p.descricao||"")}; })}; };
+      return {pid:p.pid||"", forma:FM[p.forma], modo:p.forma==="credito" || p.forma==="debito" ? p.forma : "", parcInf:p.forma==="debito" ? 1 : Number(p.parcelas)||0, valor:p.valor, cnpj:p.forma==="link" && m ? m[0].trim() : "", parc:p.parcelas>1 ? p.parcelas : 0, obs:p.forma==="pix_representante" ? "Pix representante" : (p.descricao||"")}; })}; };
   // Pagamento: a representante só informa FORMA + VALOR e o pedido de conta segue em segundo plano (Controle de pagamentos); o app nunca espera.
   var exTk = useState(0), setExTick = exTk[1];   // exemplo: redesenha quando a conta simulada "chega" (6 s depois do pedido)
   var estPag = function(pg){
@@ -541,7 +541,7 @@ function AppRepresentante(p){
       if(qd==="t"){ var prT = Date.now()-(Number(String(pg.pid).split("_").pop())||0) >= 6000; return prT ? {aguardando:false, conta:"PIX - SAFRA - 34", partes:["PIX - SAFRA - 34"], auto:"", ts:0, pago:false, comp:!!pg.anexo} : {aguardando:true, conta:"", partes:[], auto:"", ts:0, pago:false, comp:!!pg.anexo}; }
       return qd==="a" ? {aguardando:true, conta:"", partes:[], auto:"", ts:0, pago:false, comp:!!pg.anexo} : {aguardando:false, conta:cDx, partes:[cDx], auto:"", ts:0, pago:qd==="c", comp:true}; }
     return pg.pid && kitSel ? estadoPagRep(s.lancFin, kitSel.id, pg.juntadoA || pg.pid) : null; };   // Pix juntado: a conta e o estado são os do Pix único (05/12/2026)
-  var rotPag = function(pg){ if(pg.forma==="acerto_loja") return "Inadimplência"; var es = estPag(pg); return es && es.aguardando ? formaDe(pg.forma).label+(pg.forma==="credito" && pg.parcelas>1 ? " "+pg.parcelas+"x" : "") : rotuloPagamento(es ? Object.assign({}, pg, {descricao:es.conta}) : pg); };
+  var rotPag = function(pg){ if(pg.forma==="acerto_loja") return "Inadimplência"; var es = estPag(pg); if(es && es.forma) pg = Object.assign({}, pg, {forma:es.forma, parcelas:es.parcelas||pg.parcelas});  return es && es.aguardando ? formaDe(pg.forma).label+(pg.forma==="credito" && pg.parcelas>1 ? " "+pg.parcelas+"x" : "") : rotuloPagamento(es ? Object.assign({}, pg, {descricao:es.conta}) : pg); };   // 08/12/2026: tipo e parcelas corrigidos pelo Marcus no Direcionar
   // CARTÃO DO PAGAMENTO (layout aprovado em 27/11/2026, recuperado em 28/11/2026): abre ao tocar no status da linha. Traz a conta de recebimento e o comprovante DAQUELE pagamento.
   var contaCurta = function(c){ var pc = String(c||"").split(" - "); return pc.length>2 ? pc[1].charAt(0).toUpperCase()+pc[1].slice(1).toLowerCase()+" "+pc[pc.length-1] : String(c||""); };   // "Sicredi 59"
   // JUNTAR PIX (05/12/2026, Marcus): dois Pix do mesmo acerto viram um só; o Direcionar, o Consolidado e esta tela mostram o mesmo. A composição (Acerto e Diferença do brinde) fica escrita e o comprovante é um só.
@@ -1098,12 +1098,13 @@ function AppRepresentante(p){
             var fm = lancForm.forma, pedeCta = !!fm && pedeConta(fm);
             var campoSel = "h-8 w-full rounded-lg bg-white px-2 text-[13px] text-[#3B2F0B] outline-none ring-1 ring-[#C9A13B]/60", campoValor = "h-8 w-[7.5rem] rounded-lg bg-white px-2 text-right text-[13px] font-semibold text-[#3B2F0B] outline-none ring-1 ring-[#C9A13B]/60 "+MONO;   // 26/11/2026 (Marcus): seletor de forma no padrão claro de Vendas e pagamentos
             var pedeComp = !!fm && fm!=="dinheiro" && fm!=="acerto_loja" && !pedeCta;   // dinheiro e inadimplência não têm comprovante; Pix, link e cartão: o comprovante vem DEPOIS, quando o financeiro responder a conta (Marcus, 04/11/2026)
-            var pronto = !!(fm && lancForm.data && lancForm.valor>0 && (!pedeComp || lancForm.anexo));
+            var maqOps = fm==="credito" || fm==="debito" ? (formaDe(fm).descricoes||[]) : [];   // 08/12/2026 (Marcus): maquininha = qual máquina, crédito ou débito, parcelas, valor e comprovante
+            var pronto = !!(fm && lancForm.data && lancForm.valor>0 && (!pedeComp || lancForm.anexo) && (!maqOps.length || lancForm.descricao));
             var faltaDiv = Math.max(0, Math.round((dv.dividaAnterior-dv.abateDivida)*100)/100), ehDiv = lancDest==="divida";
             if(ehDiv && (Number(lancForm.valor)||0) > faltaDiv+0.009) pronto = false;   // 07/12/2026: pagamento da dívida não passa do que falta dela (nada sobra para o acerto atual)
             var abre = function(){ setPagAberto(""); if(lancAberto){ setLancAberto(false); setLancForm(LANC_VAZIO); } else { pidLanc.current = null; setLancDest("acerto"); setLancForm(Object.assign({}, LANC_VAZIO, {valor: restanteTotal>0.009 ? Math.round(restanteTotal*100)/100 : null})); setLancAberto(true); } };
             // ordem e nomes das formas do layout aprovado; qualquer outra forma cadastrada continua disponível, no fim da lista
-            var ORD = [["pix","Pix"],["credito","Crédito"],["debito","Débito"],["dinheiro","Dinheiro"],["link","Link Representante"]];
+            var ORD = [["pix","Pix"],["credito","Maquininha · crédito"],["debito","Maquininha · débito"],["dinheiro","Dinheiro"],["link","Link Representante"]];
             var opF = ORD.filter(function(o){ return formas.some(function(x){ return x.k===o[0]; }); }).map(function(o){ return {k:o[0], label:o[1]}; }).concat(formas.filter(function(x){ return !ORD.some(function(o){ return o[0]===x.k; }); }).map(function(x){ return {k:x.k, label:formaDe(x.k).label}; }));
             if(modo==="divida" ? !(lancAberto && ehDiv) : (lancAberto && ehDiv)) return null;   // o formulário aparece no bloco da operação escolhida (dívida anterior ou acerto atual)
             return e("div",{key:"lanc1", className:"rounded-xl", style:{background:"#F6EFDF", color:"#3B2F0B"}},
@@ -1151,6 +1152,7 @@ function AppRepresentante(p){
                       if(fl.type.indexOf("image/")===0){ fotoPequena(fl, function(c){ if(c) poeAnexo({nome:fl.name, tipo:"image/jpeg", dados:c.url, tamanho:c.url.length}); else window.alert("Não consegui abrir essa foto. Tente de novo."); }); return; }
                       if(fl.size>400000){ window.alert("Arquivo grande demais. Envie uma foto ou um print do comprovante."); return; }
                       var rd = new FileReader(); rd.onload = function(){ poeAnexo({nome:fl.name, tipo:fl.type, dados:rd.result, tamanho:fl.size}); }; rd.readAsDataURL(fl); }})),   // performance-ok: só para ENVIAR o comprovante (REP_PAG); o servidor troca o data URL por link /api/arquivo
+                  maqOps.length ? e(MenuForma,{key:"maq", value:lancForm.descricao||"", label:"Maquininha utilizada", opcoes:[{k:"", label:"Maquininha utilizada"}].concat(maqOps.map(function(x){ return {k:x, label:x}; })), onChange:function(k){ setLancForm(Object.assign({}, lancForm, {descricao:k})); }}) : null,
                   e("div",{className:"flex items-center gap-2"},
                     formaDe(fm).parcelas && e(MenuForma,{compacto:true, value:lancForm.parcelas||1, label:"Parcelas", opcoes:PARCELAS_CARTAO.filter(function(n){ var pm = versaoSel && versaoSel.gerais.parcelaMinimaCredito; return !pm || n===1 || !(lancForm.valor>0) || lancForm.valor/n>=pm-0.001; }).map(function(n){ return {k:n, label:n+"x"}; }), onChange:function(n){ setLancForm(Object.assign({}, lancForm, {parcelas:Number(n)})); }}),
                     e(CampoDinheiro,{value:lancForm.valor, label:"Valor do pagamento", onChange:function(v){ setLancForm(Object.assign({}, lancForm, {valor:v})); }, className:campoValor+" w-auto! min-w-0 flex-1"}),
@@ -1175,7 +1177,7 @@ function AppRepresentante(p){
                           var jaL = ((s.dp && s.dp.pix) || []).filter(function(x){ return x.origem==="rep" && x.kitId===kitSel.id && x.status!=="cancelado"; }).reduce(function(t, x){ return t+(Number(x.valor)||0); }, 0);
                           if(apL>0 && jaL+(Number(lancForm.valor)||0) > apL+0.009){ var maxL = Math.max(0, Math.round((apL-jaL)*100)/100);
                             window.alert(maxL>0.009 ? "O "+formaDe(fm).label+" não pode passar do total a pagar deste acerto. Lance no máximo "+BK(maxL)+"." : "Este acerto já tem pedido ao financeiro no valor total a pagar. Nada foi lançado."); return; } }
-                        if(pedeCta && kitSel) d({type:"REP_PAG", op:"pedir", kitId:kitSel.id, rev:sel.rev, rep:l.rep, pid:pid, divida:novoPag.divida, forma:lancForm.forma, valor:lancForm.valor, parcelas:lancForm.parcelas||1, data:lancForm.data, anexo:lancForm.anexo, ctx:ctxPed(acertoForm.pagamentos.concat([novoPag]))});
+                        if(pedeCta && kitSel) d({type:"REP_PAG", op:"pedir", kitId:kitSel.id, rev:sel.rev, rep:l.rep, pid:pid, divida:novoPag.divida, forma:lancForm.forma, valor:lancForm.valor, parcelas:lancForm.forma==="debito" ? 1 : lancForm.parcelas||1, descricao:lancForm.descricao||"", data:lancForm.data, anexo:lancForm.anexo, ctx:ctxPed(acertoForm.pagamentos.concat([novoPag]))});
                         else if(kitSel) d({type:"REP_PAG", op:"ctx", kitId:kitSel.id, ctx:ctxPed(acertoForm.pagamentos.concat([novoPag]))});
                         setAcertoForm(Object.assign({}, acertoForm, {pagamentos:acertoForm.pagamentos.concat([novoPag])}));
                         if(totalPagoAtual-dv.abateDivida+lancForm.valor-parteDiv >= previaBase.valorDevido-0.009) setBlocoAberto(6);   // acerto quitado: abre os brindes
