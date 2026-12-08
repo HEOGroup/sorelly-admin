@@ -3,6 +3,10 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.499", data:"2026-12-08", titulo:"Kits novos: busca limpa ao abrir, Planilha como padrão e faixa de cada mês", itens:[
+  {tipo:"correção", area:"Kits novos", txt:"Ao recarregar a página, a barra de busca às vezes voltava preenchida com a última busca e escondia parte dos kits. Agora a busca (e a lista aberta por um card do resumo) sempre começa vazia."},
+  {tipo:"melhoria", area:"Kits novos", txt:"A tela abre sempre na visão Planilha. O Quadro continua no seletor Visão."},
+  {tipo:"melhoria", area:"Kits novos", txt:"Na Planilha, uma faixa separa cada mês de cadastro (ex.: Dezembro de 2026 · 12 kits), do mais novo para o mais antigo, igual à planilha da Michele. O nome do mês fica parado à esquerda quando a tabela rola para o lado."}]},
  {v:"0.21.498", data:"2026-12-08", titulo:"Consolidado: condicional nova também marca Assinada ou Não assinada", itens:[
   {tipo:"melhoria", area:"Representantes › Consolidado › ficha", txt:"No bloco Condicionais, a condicional aberta (a nova, que não foi usada no acerto) passa a ter o mesmo menu da coluna Conferência: A conferir, Assinada ou Não assinada. Ela não tem o × (vem da DevMaster). A marcação fica no registro do atendimento e não muda o resumo da tabela, que continua contando só as condicionais usadas no acerto."}]},
  {v:"0.21.497", data:"2026-12-08", titulo:"Montadora: quatro etapas, um indicador por kit e filtro Faltam montar", itens:[

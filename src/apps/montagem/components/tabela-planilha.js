@@ -238,7 +238,7 @@ function TabelaPlanilha(p){
   var mesc = p.mesclar ? (function(){ var ini = [], i0 = 0; vis.forEach(function(l, i){ if(i>0 && p.mesclar.por(l)===p.mesclar.por(vis[i-1])){ ini[i0]++; ini[i] = 0; } else { i0 = i; ini[i] = 1; } }); return ini; })() : null;
   vis.forEach(function(l, i){
     if(p.agrupar && l[p.agrupar]!==ultimo){ ultimo = l[p.agrupar]; var q = 0; for(var j=i;j<vis.length && vis[j][p.agrupar]===ultimo;j++) q++;
-      var gl = p.linhaGrupo ? p.linhaGrupo(ultimo, vis.slice(i, i+q)) : null, gv = ultimo;
+      var gl = p.linhaGrupo ? p.linhaGrupo(ultimo, vis.slice(i, i+q), linhas) : null, gv = ultimo;   // 3º argumento (08/12/2026, Kits novos): a lista inteira já filtrada, para contar o grupo mesmo com limite de linhas
       var secG = p.secaoGrupo ? p.secaoGrupo(ultimo, vis, i) : null;   // secaoGrupo(valor, linhas, i) (03/12/2026, Listagens): linha de resumo ANTES do grupo (ex.: a de cada dia); devolve o conteúdo ou null
       if(p.espacoGrupo && i>0) corpo.push(e("tr",{key:"sp"+i, "aria-hidden":true, className:"snap-start"}, e("td",{colSpan:ncols, "data-espaco":"", className:p.espacoGrupo})));   // espacoGrupo (03/12/2026, Listagens): linha de espaço entre um grupo e o outro, em linha própria (os lados do bloco não atravessam o espaço)
       if(secG) corpo.push(e("tr",{key:"sec"+i}, e("td",{colSpan:ncols, "data-secao":"", className:"text-center"}, secG)));

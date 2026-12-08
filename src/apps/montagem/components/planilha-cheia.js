@@ -39,7 +39,7 @@ function useTextoAdiado(p){
 /** Busca da barra (224 px de largura, igual à Contas a receber). adiar: ms de espera antes de mandar o texto à tela (useTextoAdiado). */
 function BuscaMini(p){
   var t = useTextoAdiado(p);
-  return e("input",{type:"search", value:t[0], onChange:function(ev){ t[1](ev.target.value); }, placeholder:p.ph || "Buscar", "aria-label":p.rotulo || "Buscar", style:{height:"18px", padding:"0 4px"}, className:(p.larg || "w-56")+" "+CLS_CAMPO});
+  return e("input",{type:"search", autoComplete:"off", value:t[0], onChange:function(ev){ t[1](ev.target.value); }, placeholder:p.ph || "Buscar", "aria-label":p.rotulo || "Buscar", style:{height:"18px", padding:"0 4px"}, className:(p.larg || "w-56")+" "+CLS_CAMPO});
 }
 /** Texto de situação da barra (lido às, lendo, erro). */
 function AvisoMini(p){ return e("span",{role:p.erro ? "alert" : "status", className:"whitespace-nowrap text-[10px] font-semibold "+(p.erro ? "text-warning" : "text-white")}, p.children); }   // padrao-ok: aviso de 10 px na barra compacta (20/11/2026)

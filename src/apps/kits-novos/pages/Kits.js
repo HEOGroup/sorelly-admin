@@ -79,11 +79,20 @@ function colunas(){
     {k:"dmEnd", t:"Endereço", render:tx}, {k:"dmBai", t:"Bairro", render:tx}, {k:"dmCep", t:"CEP", render:tx}, {k:"dmTel", t:"Telefone", render:tx},
     {k:"tipo", t:"Tipo", render:tx}, {k:"op", t:"Operador", render:tx}, {k:"ent", t:"Entrada", render:tx}, {k:"anuncio", t:"Código do anúncio", render:tx}, {k:"indicada", t:"Indicada por", render:tx}, {k:"protocolo", t:"Protocolo", render:tx}, {k:"obs2", t:"Observação da entrada", render:tx}];
 }
+var CONTA_COLS = colunas().length;   // a faixa do mês ocupa a linha inteira
+
+// Faixa do mês (08/12/2026, pedido do Leonardo: "barras para demarcar o mês igual tem na planilha"): as linhas se agrupam pelo mês do cadastro, do mais novo para o mais antigo.
+// grp = 999999 - AAAAMM (o mês mais novo vem primeiro na ordem crescente); sem data de cadastro vai para o fim.
+var MESES = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+function grupoMes(cad){ var m = /^(\d{4})-(\d{2})/.exec(String(cad || "")); return m ? String(999999-(Number(m[1])*100+Number(m[2]))) : "999999"; }
+function linhaMes(g, ls, todas){ var t = todas ? todas.filter(function(l){ return l.grp===g; }).length : ls.length, n = 999999-Number(g), qtd = t+(t===1 ? " kit" : " kits");   // conta o mês inteiro, mesmo com parte das linhas atrás do "Mostrar mais"
+  var nome = g==="999999" ? "Sem data de cadastro" : MESES[(n%100)-1]+" de "+Math.floor(n/100);
+  return {span:CONTA_COLS, rotulo:e("span",{className:"sticky left-2 float-left"}, nome+" · "+qtd)}; }
 
 function linhasDe(dados, cfg){
   return dados.slice().sort(function(a, b){ return (tsDe(b.cad)||0)-(tsDe(a.cad)||0); }).map(function(c){
     var et = ETAPAS.find(function(x){ return x.k===c.st; }), ob = obsDe(c.obs), en = entradaDe(c.ent), og = origemDe(c.obs2, en.ent), tr = trabalhoDe(c);
-    return {id:String(c.id), reg:c.reg || REGIOES[0], cad:c.cad || "", lib:c.lib || "", sol:c.sol || "", bip:c.bip || "", ret:c.ret || "", dev:c.dev || "",
+    return {id:String(c.id), grp:grupoMes(c.cad), reg:c.reg || REGIOES[0], cad:c.cad || "", lib:c.lib || "", sol:c.sol || "", bip:c.bip || "", ret:c.ret || "", dev:c.dev || "",
       etapa:c.st==="cancelado" ? "Cancelado" : seguro(c) ? "Aguardando peça" : et ? et.nome : String(c.st || ""), dias:aberto(c) ? diasNaEtapa(c)+(diasNaEtapa(c)===1 ? " dia" : " dias") : "", prazo:aberto(c) ? (seguro(c) ? "Aguardando peça" : atrasado(c, cfg) ? "Atrasado" : "No prazo") : "",
       nome:titulo(c.nome), cid:titulo(c.cid), bai:titulo(c.bai), rep:c.rep ? titulo(c.rep) : "", mod:normal(c.mod), val:c.val || 0, retirada:normal(c.retirada), sit:c.sit || "", prof:tr.prof, trab:tr.local, trabEnd:tr.end,
       disp:dispDe(c.disp), expo:ob.expo, pend:ob.pend, obs:[ob.resto, c.trabAviso].filter(Boolean).join(" · "), c1n:titulo(c.c1n), c1t:telx(foneContato(c.c1t)), c2n:titulo(c.c2n), c2t:telx(foneContato(c.c2t)), c3n:titulo(c.c3n), c3t:telx(foneContato(c.c3t)), dmCod:dmx(c,"cod"), dmEnd:enderecoDe(dmx(c,"end")), dmBai:titulo(dmx(c,"bai")), dmCep:cepx(dmx(c,"cep")), dmTel:telx(foneContato(dmx(c,"tel"))), tipo:normal(c.tipo), op:np(normal(c.op)), ent:en.ent, anuncio:en.anuncio, indicada:og.indicada, protocolo:og.protocolo, obs2:og.resto}; });
@@ -92,7 +101,7 @@ function linhasDe(dados, cfg){
 // Tela Kits novos
 function AbaKits(p){
   var rs = useState(true), resumos = rs[0], setResumos = rs[1];
-  var cx = use(), s = cx.state, d = cx.dispatch, modo =MODOS.indexOf(s.modo)>=0 ? s.modo : "quadro"; // modos antigos (fluxo, representantes, entregues) valem como quadro
+  var cx = use(), s = cx.state, d = cx.dispatch, modo =MODOS.indexOf(s.modo)>=0 ? s.modo : "planilha"; // modos antigos (fluxo, representantes, entregues) abrem na planilha (08/12/2026: a tela começa na Planilha)
   var anoAtual = String(new Date().getFullYear()), anoSel = s.filtro.ano===undefined ? anoAtual : s.filtro.ano;
   // 01/12/2026 (Marcus: o quadro vazio no computador dele): Etapa guardada que não existe mais (ex.: "aguardando", a coluna Aguardando peça saiu em 26/11) é ignorada.
   // Antes as colunas voltavam (0.21.325), mas o filtro ainda escondia todos os cartões.
@@ -127,7 +136,7 @@ function AbaKits(p){
     e("div",{id:"kn-lista"}),
     e(BlocoPainel,{titulo:"Revendedoras novas", compacto:true},
       barra,
-      plan ? e("div",{ref:refCheia(), className:CLS_FINA_ESPACO+" [&_table_thead_tr:first-child]:[scroll-snap-align:start]"}, e(TabelaPlanilha,{cols:cols, cabAcima:GRUPOS, alturaMax:"calc(100vh - 12rem)", linhas:linhasDe(dados, s.cfg), chave:"id", fina:true, grade:true, semContagem:true, semLimpar:true, semCaixaAlta:true, semMao:true, limite:300, totalRodape:rodape,
+      plan ? e("div",{ref:refCheia(), className:CLS_FINA_ESPACO+" [&_table_thead_tr:first-child]:[scroll-snap-align:start]"}, e(TabelaPlanilha,{cols:cols, cabAcima:GRUPOS, alturaMax:"calc(100vh - 12rem)", linhas:linhasDe(dados, s.cfg), chave:"id", agrupar:"grp", linhaGrupo:linhaMes, grupoEsquerda:true, fina:true, grade:true, semContagem:true, semLimpar:true, semCaixaAlta:true, semMao:true, limite:300, totalRodape:rodape,
           aoClicar:function(l){ d({type:"DIALOGO", d:{tipo:"detalhe", id:l.id}}); }, linhaCls:function(){ return "!cursor-pointer"; }, vazio:"Nenhum kit novo neste filtro."}))
         : e(Quadro,{dados:dados})));
 }
