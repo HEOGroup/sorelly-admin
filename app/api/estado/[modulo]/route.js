@@ -18,6 +18,7 @@ import { protegerMontagem } from "@/server/trava-montagem";
 import { veValoresMontagem } from "@/server/valores-montagem";
 import { protegerAcertosRepetidos } from "@/server/trava-acertos";
 import { protegerCreditoAci } from "@/server/trava-creditos";
+import { ehMarcus } from "@/apps/montagem/domain/correcao-valor";
 import { dadosCa2, protegerCa2 } from "@/server/trava-ca2";
 import { respostaComisRep, respostaItensRep } from "@/server/rep-filtro";
 import { gravarItensRep } from "@/server/rep-gravar";
@@ -148,7 +149,8 @@ export const PUT = rota(async (req, { eu, params }) => {
     const chegouPag = b.patches || b.chaves || {}, ks = Object.keys(chegouPag).filter((k) => k.startsWith("dp_PI") && chegouPag[k]);
     if (ks.length) { const ja = await consulta("select e.key from sorelly.estado_modulo m, jsonb_each(m.conteudo) e where m.modulo = 'pag' and e.key = any($1::text[])", [ks]); const tem = new Set(ja.rows.map((x) => x.key)), ov = overlayDe("pag"); novosPI = ks.filter((k) => !tem.has(k) && !(k in ov)); }
   }
-  const saida = {};   // 30/11/2026: chaves em que o servidor trocou arquivo (data URL) por link /api/arquivo/... voltam para a tela em `devolver`
+  const saida = modulo === "pag" && !ehMarcus(eu) ? { naoMarcus: true } : {};   // 08/12/2026: etapa manual do Direcionar só na conta do Marcus (src/server/trava-etapa-isencao.js)
+ //   // 30/11/2026: chaves em que o servidor trocou arquivo (data URL) por link /api/arquivo/... voltam para a tela em `devolver`
   let versao = b.patches ? await gravarModulo(modulo, b.patches, "patch", eu.id, ajustar2, saida, antesAci) : await gravarModulo(modulo, b.chaves, "chaves", eu.id, ajustar2, saida, antesAci);
   if (acertosRepetidos.length) console.warn("[trava aci] gravação de " + eu.id + " repetia o acerto de " + acertosRepetidos.length + " atendimento(s): " + acertosRepetidos.map((x) => (x.internoId || x.chave) + ": " + x.ja).join("; "));
   // AVISOS DAS COMPRAS NO SORELLYCHAT (18/11/2026, src/server/compras-chat.js): DEPOIS de gravar, entrega os avisos novos dos pedidos. Nunca duplica (id fixo) e

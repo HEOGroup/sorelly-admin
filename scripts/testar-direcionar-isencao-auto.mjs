@@ -28,7 +28,7 @@ function r2(v){ return Math.round(v*100)/100; }
 limite(2, true); limite(5, true); limite(10, true); limite(10.01, false);
 // duplicidade: confirmar de novo não isenta duas vezes
 { const p = pedido([{ forma:"pix", valor:100 }, { forma:"pix", valor:3 }]); p.divisoes = [{ destinoId:"d1", valor:100, parte:"pix#0" }];
-  const a = roda(p, { op:"confirma" }); t("confirma isenta R$ 3,00 ao lado de outro pagamento", a.p && vivos(a.p.isencoes).length===1 && a.p.isencoes[0].auto===true, a.msg);
+  const a = roda(p, { op:"confirma" }); t("08/12: R$ 3,00 comum ao lado de outro pagamento NÃO é isentado (não é brinde)", !(a.p && vivos(a.p.isencoes).length) && /103,00/.test(a.msg||""), a.msg);
   const b = roda(Object.assign({}, a.p, { status:"fila" }), { op:"concluir_saldo" }); t("não duplica a isenção", b.p ? vivos(b.p.isencoes).length===1 : true, b.msg); }
 // pagamento único de R$ 5,00 sem brinde não é isento
 { const p = pedido([{ forma:"pix", valor:5 }]); p.divisoes = [{ destinoId:"d1", valor:5, parte:"pix#0" }]; const a = roda(p, { op:"confirma" }); t("pagamento único de R$ 5,00 continua cobrado", a.p && vivos(a.p.isencoes).length===0, a.msg); }
@@ -37,7 +37,8 @@ limite(2, true); limite(5, true); limite(10, true); limite(10.01, false);
 // forma travada
 { const p = pedido([{ forma:"pix", valor:100 }]); for(const f of ["maquininha", "link", "desconto"]){ const r = roda(p, { op:"parte_forma", n:0, forma:f }); t("Pix não vira "+f, !r.p && /não troca a forma/.test(r.msg), r.msg); } }
 // saldo residual de pagamento já recebido
-{ const p = pedido([{ forma:"pix", valor:1000 }]); const a = roda(p, { op:"realizado", valor:995, data:"2026-12-01", destinoId:"d1" }); t("residual R$ 5,00 isenta e fecha o pedido", a.p && a.p.status==="direcionado" && Math.abs(saldoPedido(a.p).recebido-995)<0.005, a.msg); }
+{ const p = pedido([{ forma:"pix", valor:1000 }]); const a = roda(p, { op:"realizado", valor:995, data:"2026-12-01", destinoId:"d1" }); t("08/12: residual R$ 5,00 de pagamento comum NÃO é isentado (continua na fila)", a.p && a.p.status==="fila" && !vivos(a.p.isencoes).length, a.msg); }
+{ const p = pedido([{ forma:"pix", valor:1000, brinde:true }]); const a = roda(p, { op:"realizado", valor:995, data:"2026-12-01", destinoId:"d1" }); t("residual R$ 5,00 da diferença do brinde isenta e fecha o pedido", a.p && a.p.status==="direcionado" && Math.abs(saldoPedido(a.p).recebido-995)<0.005, a.msg); }
 { const p = pedido([{ forma:"pix", valor:1000 }]); const a = roda(p, { op:"realizado", valor:989.99, data:"2026-12-01", destinoId:"d1" }); t("residual R$ 10,01 continua na fila", a.p && a.p.status==="fila", a.msg); }
 // representante: isenção na SEGUNDA parte chega à linha do acerto (reducer completo)
 { const { reducer } = await jiti.import("@/apps/montagem/state/reducer");

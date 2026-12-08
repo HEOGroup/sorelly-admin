@@ -240,10 +240,10 @@ function autoIsenta(p, por){
   var room = r2(LIMITE_ISENCAO_AUTO-vivos(p.isencoes).reduce(function(t, z){ return t+z.valor; }, 0)), n = 0; if(room<0.005) return 0;
   var partes = (p.partes||[]).length ? p.partes : partesDoPedido(p), sd = saldoPedido(p);
   if(vivos(p.recebimentos).length){   // saldo residual de pagamento já recebido
-    if(sd.saldo>0.009 && sd.saldo<=room+0.004){ var i = partes.findIndex(function(z){ return z.forma!=="desconto" && z.valor>=sd.saldo-0.009; }); if(i>=0 && !isentaPedido(p, i, sd.saldo, MOTIVO_ISENCAO_AUTO, por, true)) n++; }
+    if(sd.saldo>0.009 && sd.saldo<=room+0.004){ var i = partes.findIndex(function(z){ return z.brinde && z.forma!=="desconto" && z.valor>=sd.saldo-0.009; }); if(i>=0 && !isentaPedido(p, i, sd.saldo, MOTIVO_ISENCAO_AUTO, por, true)) n++; }   // 08/12/2026 (Marcus): só diferença do brinde; pagamento comum nunca é isentado pelo valor
     return n; }
   var abertas = partes.filter(function(z){ return z.forma!=="desconto"; }).length;
-  partes.forEach(function(z, i){ if(z.forma==="desconto" || !(z.valor>0.004) || z.valor>room+0.004 || !(z.brinde || abertas>1)) return;
+  partes.forEach(function(z, i){ if(z.forma==="desconto" || !(z.valor>0.004) || z.valor>room+0.004 || !z.brinde) return;   // 08/12/2026 (Marcus, acerto 000485): parte pequena ao lado de outra NÃO é brinde (R$ 9,00 de maquininha é pagamento)
     var v = z.valor; if(!isentaPedido(p, i, v, MOTIVO_ISENCAO_AUTO, por, true)){ room = r2(room-v); abertas--; n++; } });
   return n;
 }
@@ -427,9 +427,16 @@ function dpReduz(s, a){
       var roomBa = r2(LIMITE_ISENCAO_AUTO-vivos(pBa.isencoes).reduce(function(t, z){ return t+z.valor; }, 0)), nBa = 0, ptsBa = partesDoPedido(pBa);
       ptsBa.forEach(function(z, i){ if(!z.brinde || z.forma==="desconto" || !(z.valor>0.004) || z.valor>roomBa+0.004) return; var vBa = r2(z.valor); if(!isentaPedido(pBa, i, vBa, MOTIVO_ISENCAO_AUTO, por, true)){ roomBa = r2(roomBa-vBa); nBa++; } });
       if(!nBa) return recusa(""); fechaPeloSaldo(pBa, por); return ok(); }
+    // MOVER ETAPA À MÃO (Marcus, 08/12/2026): só a conta do Marcus (a tela só mostra para ele; o servidor devolve de outra conta). Guarda a etapa escolhida (0 Na fila, 1 Direcionados, 2 Conferência) e o histórico.
+    // Não confirma, não dá baixa e não abate: Confirmados entra e sai só pelas operações oficiais (Confirmar e Reabrir conferência). et null = volta à etapa automática.
+    case "etapa_manual": { var pEm = pix(a.id); if(!pEm) return recusa("Pedido não encontrado."); var etEm = a.et===null || a.et===undefined ? null : parseInt(a.et, 10); if(etEm!==null && !(etEm>=0 && etEm<=2)) return recusa("Etapa inválida.");
+      var tsEm = Date.now(); if(etEm===null) delete pEm.etapaManual; else pEm.etapaManual = {et:etEm, por:por, ts:tsEm};
+      pEm.historico = (pEm.historico||[]).concat([{ts:tsEm, por:por, acao:etEm===null ? "etapa voltou ao automático" : "moveu à mão para "+["Na fila", "Direcionados", "Conferência"][etEm]+(a.de!=null ? " (estava em "+["Na fila", "Direcionados", "Conferência", "Confirmados"][a.de]+")" : "")}]);
+      return ok(); }
     case "isentar": { var pIs = pix(a.id); if(!pIs) return recusa("Pedido não encontrado."); if(pIs.status!=="fila") return recusa("Só pedido na fila recebe isenção. Reabra o pedido primeiro.");
       var vIs = r2(a.valor), mtIs = String(a.motivo||"").trim(); if(!(vIs>0)) return recusa("Informe o valor a isentar."); if(mtIs.length<3) return recusa("Escreva o motivo da isenção.");
-      var erIs = isentaPedido(pIs, parseInt(a.n||0, 10), vIs, mtIs, por, false); if(erIs) return recusa(erIs);
+      var nIs0 = parseInt(a.n||0, 10), ptB = partesDoPedido(pIs)[nIs0]; if(!(ptB && (ptB.brinde || a.brinde))) return recusa("Isentar vale só para a diferença do brinde. Pix, crédito ou maquininha comum não é isentado, de qualquer valor.");   // 08/12/2026 (Marcus); o servidor confere de novo (src/server/trava-etapa-isencao.js)
+      var erIs = isentaPedido(pIs, nIs0, vIs, mtIs, por, false); if(erIs) return recusa(erIs); if(a.brinde && pIs.partes[nIs0]) pIs.partes[nIs0].brinde = true;
       var fzIs = fechaPeloSaldo(pIs, por); return ok(fzIs ? "Isenção registrada. O pedido saiu da fila" : "Isenção registrada. Saldo "+brl(saldoPedido(pIs).saldo)); }
     case "isenta_desfaz": { var pId = pix(a.id); if(!pId) return recusa("Pedido não encontrado."); if(pId.status!=="fila") return recusa("Reabra o pedido antes de desfazer a isenção.");
       var iId = vivos(pId.isencoes).filter(function(z){ return z.id===a.iid; })[0]; if(!iId) return recusa("Isenção não encontrada ou já desfeita.");

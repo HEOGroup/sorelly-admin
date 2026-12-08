@@ -51,10 +51,11 @@ t("data no futuro = recusado", rz(100, "2999-01-01").patch.dp === undefined);
 t("valor zero = recusado", rz(0).patch.dp === undefined);
 t("nada foi gravado nas recusas", (it().recebimentos || []).length === 0);
 
-console.log("4. isenção parcial (R$ 5) e depois o recebimento");
+console.log("4. isenção parcial (R$ 5) na diferença do brinde e depois o recebimento");
 s = { dp: { pix: [pedido()], regras: [] } };
-r = run({ op: "isentar", id: "PI1", n: 0, valor: 5, motivo: "Diferença pequena" });
-t("sem motivo = recusado", run({ op: "isentar", id: "PI1", n: 0, valor: 5, motivo: "" }).patch.dp === undefined);
+r = run({ op: "isentar", id: "PI1", n: 1, valor: 5, motivo: "Diferença pequena" });
+t("sem motivo = recusado", run({ op: "isentar", id: "PI1", n: 1, valor: 5, motivo: "" }).patch.dp === undefined);
+t("08/12: isentar o Pix comum (parte 0) = recusado (só a diferença do brinde)", run({ op: "isentar", id: "PI1", n: 0, valor: 5, motivo: "Diferença pequena" }).patch.dp === undefined);
 t("devido R$ 1.008,70, isentado R$ 5,00, recebido R$ 0,00, saldo R$ 1.003,70", JSON.stringify(saldoPedido(it())) === JSON.stringify({ devido: 1008.70, recebido: 0, isentado: 5, saldo: 1003.70 }), JSON.stringify(saldoPedido(it())));
 t("isenção não vira dinheiro recebido", saldoPedido(it()).recebido === 0 && (it().recebimentos || []).length === 0);
 t("pedido continua na fila", it().status === "fila");
@@ -72,12 +73,12 @@ t("recebe R$ 986,70 e o pedido sai da fila", it().status === "direcionado" && it
 t("valor acima do pagamento = recusado", (() => { s = { dp: { pix: [pedido()], regras: [] } }; return run({ op: "isentar", id: "PI1", n: 1, valor: 30, motivo: "teste" }).patch.dp === undefined; })());
 
 console.log("6. isenção de tudo (sem receber nada)");
-s = { dp: { pix: [pedido({ partes: undefined, linhas: undefined, valor: 8 })], regras: [] } };
+s = { dp: { pix: [pedido({ partes: [{ forma: "pix", valor: 8, brinde: true }], linhas: undefined, valor: 8 })], regras: [] } };
 r = run({ op: "isentar", id: "PI1", n: 0, valor: 8, motivo: "Resíduo" });
 t("saiu da fila com recebido R$ 0,00 e isentado R$ 8,00", it().status === "direcionado" && saldoPedido(it()).recebido === 0 && saldoPedido(it()).isentado === 8 && it().divisoes.length === 0, JSON.stringify(saldoPedido(it())));
 
 console.log("7. desfazer isenção e estornar recebimento");
-s = { dp: { pix: [pedido()], regras: [] } };
+s = { dp: { pix: [pedido({ partes: [{ forma: "pix", valor: 986.70, brinde: true }, { forma: "pix", valor: 22, brinde: true }] })], regras: [] } };   // 08/12/2026: isenção só em parte de brinde
 run({ op: "isentar", id: "PI1", n: 0, valor: 5, motivo: "Resíduo" }); run({ op: "isentar", id: "PI1", n: 1, valor: 22, motivo: "Brinde" });
 const [i5, i22] = it().isencoes.map(x => x.id);
 r = run({ op: "isenta_desfaz", id: "PI1", iid: i5 });
@@ -122,14 +123,15 @@ t("Direcionar não duplica: um só pedido", st.dp.pix.length === 1);
 st = A(st, { op: "reabre" });
 t("reabrir devolve as linhas ao atendimento (sem conta) e o recebimento fica", L(st).every(l => !contasDefinidas(l)) && P(st).status === "fila" && P(st).recebimentos.length === 1);
 
-st = A(base(), { op: "isentar", n: 0, valor: 5, motivo: "Resíduo" });
-t("isenção parcial na fila ainda não mexe no acerto", L(st)[0].valor === 986.70 && !L(st)[0].isencaoPedido);
+st = A(base(), { op: "isentar", n: 1, valor: 5, motivo: "Resíduo" });   // 08/12/2026: só a diferença do brinde recebe isenção
+t("isenção parcial na fila ainda não mexe no acerto", L(st)[1].valor === 22 && !L(st)[1].isencaoPedido);
+t("08/12: isentar o Pix comum de R$ 986,70 = recusado", A(base(), { op: "isentar", n: 0, valor: 5, motivo: "Resíduo" }).dp === base().dp || !vivos(P(A(base(), { op: "isentar", n: 0, valor: 5, motivo: "Resíduo" })).isencoes).length);
 st = A(st, { op: "realizado", valor: 1003.70, data: "2026-12-04", destinoId: "D34", conta: "Sicredi" });
-t("fechado: a linha do acerto passa a valer R$ 981,70 e guarda o original R$ 986,70", L(st)[0].valor === 981.70 && L(st)[0].valorOriginal === 986.70 && contasDefinidas(L(st)[0]), JSON.stringify(L(st)[0]));
-t("a diferença do brinde continua R$ 22,00", L(st)[1].valor === 22 && contasDefinidas(L(st)[1]));
+t("fechado: a linha do brinde passa a valer R$ 17,00 e guarda o original R$ 22,00", L(st)[1].valor === 17 && L(st)[1].valorOriginal === 22 && contasDefinidas(L(st)[1]), JSON.stringify(L(st)[1]));
+t("o pagamento de R$ 986,70 continua inteiro", L(st)[0].valor === 986.70 && contasDefinidas(L(st)[0]));
 st = A(st, { op: "reabre" });
 st = A(st, { op: "isenta_desfaz", iid: P(st).isencoes[0].id });
-t("isenção desfeita: a linha volta a R$ 986,70 sem marca de isenção", L(st)[0].valor === 986.70 && L(st)[0].valorOriginal === undefined && P(st).valor === 1008.70 && P(st).valorOriginal === undefined, JSON.stringify(L(st)[0]));
+t("isenção desfeita: a linha volta a R$ 22,00 sem marca de isenção", L(st)[1].valor === 22 && L(st)[1].valorOriginal === undefined && P(st).valor === 1008.70 && P(st).valorOriginal === undefined, JSON.stringify(L(st)[1]));
 t("o recebimento continua registrado e o saldo é só a isenção devolvida (R$ 5,00)", saldoPedido(P(st)).recebido === 1003.70 && saldoPedido(P(st)).saldo === 5, JSON.stringify(saldoPedido(P(st))));
 
 st = A(base(), { op: "isentar", n: 1, valor: 22, motivo: "Brinde" });
@@ -158,7 +160,7 @@ t("as linhas do acerto da representante receberam a conta", sr.lancFin[0].linhas
 t("repetir o mesmo pagamento = recusado (pedidos já fora da fila)", B(sr, { op: "realizado", id: "ra", ids: ["ra", "rb"], valor: 1008.70, data: "2026-12-04", destinoId: "D34", conta: "Sicredi" }).dp === sr.dp);
 let sr2 = B(baseRep(), { op: "realizado", id: "ra", ids: ["ra", "rb"], valor: 1000, data: "2026-12-04", destinoId: "D34", conta: "Sicredi" });
 // 05/12/2026 (Marcus): saldo residual até R$ 10,00 de pedido com pagamento recebido vira isenção automática; o R$ 8,70 que sobra fecha o pedido como isentado
-t("R$ 1.000,00: o primeiro fecha (R$ 986,70), o segundo recebe R$ 13,30 e o saldo de R$ 8,70 vira isenção automática", PR(sr2, "ra").status === "direcionado" && PR(sr2, "rb").status === "direcionado" && saldoPedido(PR(sr2, "rb")).recebido === 13.30 && saldoPedido(PR(sr2, "rb")).isentado === 8.70 && saldoPedido(PR(sr2, "rb")).saldo === 0, JSON.stringify(saldoPedido(PR(sr2, "rb"))));
+t("08/12: R$ 1.000,00: o primeiro fecha (R$ 986,70); o segundo (pagamento comum, sem marca de brinde) recebe R$ 13,30 e o saldo de R$ 8,70 continua na fila, sem isenção", PR(sr2, "ra").status === "direcionado" && PR(sr2, "rb").status === "fila" && saldoPedido(PR(sr2, "rb")).recebido === 13.30 && saldoPedido(PR(sr2, "rb")).isentado === 0 && saldoPedido(PR(sr2, "rb")).saldo === 8.70, JSON.stringify(saldoPedido(PR(sr2, "rb"))));
 let sr3 = B(baseRep(), { op: "realizado", id: "ra", ids: ["ra", "rb"], valor: 990, data: "2026-12-04", destinoId: "D34", conta: "Sicredi" });
 t("R$ 990,00: sobra R$ 18,70 (acima de R$ 10,00), não isenta sozinho e o segundo continua na fila", PR(sr3, "rb").status === "fila" && saldoPedido(PR(sr3, "rb")).saldo === 18.70 && saldoPedido(PR(sr3, "rb")).isentado === 0, JSON.stringify(saldoPedido(PR(sr3, "rb"))));
 t("acima do total do acerto = recusado e nada gravado", B(baseRep(), { op: "realizado", id: "ra", ids: ["ra", "rb"], valor: 1008.71, data: "2026-12-04", destinoId: "D34" }).dp.pix.every(x => !x.recebimentos));

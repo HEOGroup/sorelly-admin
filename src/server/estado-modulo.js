@@ -17,6 +17,7 @@ import { protegerDirecionamentoAuto } from "./trava-direcionamento.js";
 import { travarCobrancaFunc, travarPedidoInterno } from "./numero-acerto.js";
 import { carimbarBrindeAParte, manterMarcaGuardada, internosComBrindeMudado, marcarBrindeNoAcerto } from "./brinde-a-parte.js";   // 07/12/2026: diferença do brinde do atendimento interno paga ou isenta à parte não vira dívida falsa
 import { protegerIdentidadeAcerto, tirarPartesRepetidas, protegerAbatimentoUnico, protegerConfirmados, tirarSemVinculo, ORIGEM_FF } from "./identidade-acerto.js";   // 06/12/2026: um acerto, uma identidade (o kit); parte e abatimento nunca em dobro; confirmado não volta sozinho; pagamento sem vínculo não entra
+import { travarEtapaEIsencao } from "./trava-etapa-isencao.js";   // 08/12/2026: etapa manual só do Marcus; isenção só na diferença do brinde
 
 let pronta = null;
 export function garantirTabelas() {
@@ -115,6 +116,7 @@ export async function gravarComCliente(c, modulo, chegou, modo, por, ajustar, sa
     if (modulo === "pag") { const n = protegerComprovanteRecebido(guardado, novo, !!(saida && saida.comprovanteServidor) || String(por || "").startsWith("rep:")); if (n) console.warn("[comprovante recebido] gravação de " + por + " apagava comprovante já enviado (representante ou atendimento interno) em " + n + " item(ns); mantido(s)"); }   // 07/12/2026 (Marcus, P0): tela com cópia antiga não apaga comprovante que acabou de chegar
     if (modulo === "pag") { const rec = await protegerIdentidadeAcerto(c, guardado, novo, chaves, { correcaoServidor: !!(saida && saida.correcaoServidor) }); if (rec.length) console.warn("[identidade do acerto] gravação de " + por + " criava acerto repetido ou de demonstração: " + rec.join("; ")); }
     if (modulo === "pag" && !(saida && saida.motorCa2)) { const dv = protegerDirecionamentoAuto(guardado, novo, chegou, modo); if (dv.length) { console.warn("[um destino só] gravação de " + por + " chegou depois do direcionamento automático em " + dv.join(", ") + ": vale o que já estava gravado"); if (saida) dv.forEach((k) => { (saida.devolver = saida.devolver || {})[k] = novo[k]; }); } }   // 07/12/2026 (Contas Automáticas 2.0)
+    if (modulo === "pag") { const te = travarEtapaEIsencao(guardado, novo, chaves, { naoMarcus: !!(saida && saida.naoMarcus) }); if (te.length) { console.warn("[trava etapa/isenção] gravação de " + por + " devolvida em: " + te.join("; ")); if (saida) te.forEach((x) => { const k = x.split(" ")[0]; (saida.devolver = saida.devolver || {})[k] = novo[k] === undefined ? null : novo[k]; }); } }   // 08/12/2026 (Marcus): etapa manual só do Marcus; isenção só na diferença do brinde
     // 06/12/2026 (Pagamentos 2.0): parte repetida na mesma linha (pag) e abatimento repetido do Direcionar em Negociações (pf) não entram.
     // A tela recebe de volta o que ficou valendo (saida.devolver). Falha nesta conferência nunca derruba a gravação.
     if (modulo === "pag" || modulo === "pf" || modulo === "ff") {   // 07/12/2026: o Pix do Direcionar na Família (ff.pix e ff.repasses) também não entra duas vezes

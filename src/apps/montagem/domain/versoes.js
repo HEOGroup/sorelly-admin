@@ -3,6 +3,13 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.470", data:"2026-12-08", titulo:"Direcionar: etapa igual em cima e embaixo, mover etapa só pelo Marcus, Ver comprovante e Isentar só no brinde", itens:[
+    {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"Linha da tabela de baixo usa a mesma etapa do detalhe: pedido na fila com comprovante aparece em Conferência, nunca \"A direcionar\". O resumo de cima tira esses valores de A direcionar e mostra em Aguarda confirmação (acerto 000485)"},
+    {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Só o Marcus move um pagamento entre Na fila, Direcionados e Conferência pelo menu Ações (inclusive voltar). Fica gravado no pedido, com histórico; o comprovante que chega depois não desfaz. O servidor devolve a mudança de outra conta. Confirmados só pelo Confirmar e Reabrir conferência oficiais (nada confirma, baixa ou abate de novo)"},
+    {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Comprovante com arquivo mostra o botão Ver (antes \"Anexado\"), também em pedido na fila, maquininha e pagamento dividido"},
+    {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Coluna Ações em uma linha só, com largura que acompanha os botões"},
+    {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"Isentar só aparece na diferença do brinde. Pix, crédito ou maquininha comum nunca é isentado, de qualquer valor (R$ 9,00 não é brinde por ser menor que R$ 10,00); a isenção automática também. O servidor recusa isenção nova fora do brinde"},
+  ]},
  {v:"0.21.469", data:"2026-12-08", titulo:"Maquininha da representante: só máquina do cadastro dela", itens:[
   {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"O destino automático da maquininha só vale para máquina vinculada à representante em Link de pagamento (inclusive Getnet/Pontual). Máquina fora do cadastro dela vira exceção com o motivo, sem destino."}]},
  {v:"0.21.468", data:"2026-12-08", titulo:"Maquininha da representante: destino automático, sem fila", itens:[

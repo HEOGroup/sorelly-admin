@@ -3,6 +3,9 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 08/12/2026 (direção) — Direcionar: etapas unificadas, mover etapa só pelo Marcus, Ver comprovante, Isentar só no brinde (v0.21.470)
+- Linha de baixo usa a mesma etapa do detalhe (pedido na fila com comprovante = Conferência). Só o Marcus move etapa pelo menu Ações (gravado, com histórico; servidor devolve de outra conta; Confirmados só pelo Confirmar/Reabrir oficiais). Arquivo = botão Ver. Ações em uma linha. Isentar só na diferença do brinde (tela, isenção automática e servidor). Detalhes em docs/DECISOES.md de 08/12/2026. Acerto 000485 (Karolayne) conferido sem mudar dado.
+
 ## 07/12/2026 (direção) — Direcionar: regra geral do CNPJ em 25 cenários; conta fixa não passa à frente (v0.21.462)
 - Pix restante de acerto com link ou maquininha de um CNPJ vai sozinho, na chegada, para a conta elegível mais negativa desse CNPJ, também com conta fixa da representante. Exceções aprovadas continuam (CNPJs diferentes, sem CNPJ, sem conta negativa, limite R$ 1.500,00). Detalhe no diário geral.
 ## 07/12/2026 (direção) — Direcionar: link de CNPJ informado no pedido da representante (v0.21.460)
