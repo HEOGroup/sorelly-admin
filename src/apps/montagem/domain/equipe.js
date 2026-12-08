@@ -142,7 +142,7 @@ function veTotais(id){ return veBloco(id,"valores"); }
 function podeFinanceiro(id){ return veBloco(id,"conciliar"); }
 
 // quem bipa os retornos por padrão (editável em Configurador geral → Quem bipa): bipadoras, atendente de peças, Michele (kits novos) e Deysiane
-var BIPA_RETORNO_PADRAO = function(){ return BIPADORAS.map(function(b){ return b.id; }).concat([ATENDENTE_PECAS.id, KITNOVO.id, SUPERVISORA.id, LISTAGENS_RESP.id, 24, 25], BIPAM_TAMBEM.filter(function(id){ return id!==KITNOVO.id; })); };   // + quem também bipa (Marcus, 08/12/2026)   // Majorry (23) também bipa retorno (Marcus, 30/10/2026); Ana Maria (24) e Mariana (25) do Agendamento também bipam no Consolidado (pedido da Ana Maria, 08/12/2026)
+var BIPA_RETORNO_PADRAO = function(){ return BIPADORAS.map(function(b){ return b.id; }).concat([ATENDENTE_PECAS.id, KITNOVO.id, SUPERVISORA.id, LISTAGENS_RESP.id].concat(ACAO_AGENDAMENTO), BIPAM_TAMBEM.filter(function(id){ return id!==KITNOVO.id; })); };   // + quem também bipa (Marcus, 08/12/2026)   // Majorry (23) também bipa retorno (Marcus, 30/10/2026); Ana Maria (24) e Mariana (25) do Agendamento também bipam no Consolidado (pedido da Ana Maria, 08/12/2026); o setor Agendamento inteiro (ACAO_AGENDAMENTO, com Tamara 26) bipa (Marcus, 08/12/2026)
 function podeDecidirCadastro(id){ return temAutorizacao("cadastro_decide", id); }
 // quem está na lista de pessoas do sistema (pessoa desconhecida não pode ganhar acesso total por padrão)
 var pessoaConhecida = function(id){ return !!GRUPO_CONTA[id] || EQUIPE.some(function(p){ return p.id===id; }); };

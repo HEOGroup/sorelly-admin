@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 08/12/2026 · Consolidado: o setor Agendamento bipa (Marcus, v0.21.480)
+- **Pedido (Marcus, 08/12/2026, 13h02):** "O setor de agendamento faz o primeiro atendimento, que é o recebimento dos kits. Mas elas precisam também ficar liberadas para bipar, pois elas bipam também."
+- **Causa:** a regra de 26/11/2026 ("o agendamento NÃO bipa nem registra diferença") continuava no Consolidado. A v0.21.471 liberou só Ana Maria (24) e Mariana (25) por nome; Tamara (26) seguia com "Iniciar bipagem" bloqueado.
+- **Decisão (vale no lugar da regra de 26/11/2026):** a permissão é pelo SETOR. Conta do grupo Agendamento (ou pessoa da lista `ACAO_AGENDAMENTO`) inicia e desfaz a bipagem e registra diferença no Consolidado. `BIPA_RETORNO_PADRAO` passa a incluir `ACAO_AGENDAMENTO` inteiro. Código: `pages/ConsolidadoRepresentantes.js` (`podeBip`) e `domain/equipe.js`.
+
 ## 08/12/2026 · Chave Pix do pedido de Negociações lida do texto da conta (suporte, caso Ana Decorações, v0.21.479)
 - A tela de Negociações grava os dados do Pix da parcela só no texto da conta ("Nome: ... Chave Pix (CPF): ... Banco: ..."). A regra de 26/11 ("chave até o final de cada pedido") lia só o campo chavePix, que só Charme e Linda têm. Resultado: destino com numerário certo e "chave ainda não cadastrada" no admin das representantes.
 - lib/chave-do-destino.js: chavePedidoAberto usa o campo chavePix e, sem ele, a chave do texto da conta (pixDoTexto). Prestador sem chave em Chaves Pix também usa a chave do pedido em aberto (antes só fornecedor). Teste com o banco real: dos 80 destinos, só os 2 da Ana Decorações mudaram.

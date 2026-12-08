@@ -692,7 +692,7 @@ function AbaConsolidadoRep(){
 
   var pessoasRecebem = BIPADORAS.concat([SUPERVISORA], AGENDAMENTO, FINANCEIRO);
   var usuarioNome = (pessoasRecebem.find(function(x){ return x.id===s.usuario; })||{}).nome || (nomeDe(s.usuario)!=="\u2014" ? nomeDe(s.usuario) : "");   // 08/12/2026: Majorry (Agendamento) fora das listas também aparece como quem conferiu   // quem confere é quem está logada (cada uma tem seu login)
-  var podeBip = podeBiparRetorno(s, s.usuario, BIPA_RETORNO_PADRAO(), papelDe(s.usuario)==="supervisao");   // quem bipa (Configurador geral) e a diretoria; o agendamento NÃO bipa nem registra diferença (Marcus, 26/11/2026)
+  var podeBip = podeBiparRetorno(s, s.usuario, BIPA_RETORNO_PADRAO(), papelDe(s.usuario)==="supervisao" || papelDe(s.usuario)==="agendamento");   // quem bipa (Configurador geral), a diretoria e o setor Agendamento (Marcus, 08/12/2026: o agendamento recebe os kits e também bipa; substitui a regra de 26/11/2026)
   var podeFat = podeFinanceiro(s.usuario);   // registra o faturamento no Controle do atendimento: quem concilia (financeiro) e a supervisão (01/12/2026)
   var vc = true;   // 30/11/2026 (Marcus): toda quem abre o Consolidado vê o acerto inteiro (valores da linha) para conferir; os totais seguem só para quem tem "valores"
   // permissões separadas (Marcus, 26/11/2026): peças e brindes só quem bipa; recebimento (condicionais e dinheiro) só o agendamento e a supervisão; a gravação também confere

@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.480", data:"2026-12-08", titulo:"Setor Agendamento liberado para bipar no Consolidado", itens:[
+    {tipo:"melhoria", area:"Representantes & Kits › Consolidado", txt:"Todo o setor Agendamento (quem recebe os kits) pode Iniciar bipagem e registrar diferença na ficha de conferência, pelo setor da conta e não por nome. Antes só Ana Maria, Mariana e Majorry bipavam; Tamara ficava com o botão bloqueado. Substitui a regra de 26/11/2026 (agendamento só recebia)"}]},
  {v:"0.21.479", data:"2026-12-08", titulo:"Chave Pix do pedido de Negociações chega ao admin das representantes", itens:[
     {tipo:"correção", area:"Financeiro › Negociações › Pedidos", txt:"A chave Pix escrita no texto da conta da parcela (Nome, Chave Pix e Banco) passa a valer como a chave do fornecedor ou prestador enquanto a parcela estiver em aberto. Caso Ana Decorações (08/12): o numerário estava certo, mas a chave só estava no texto, e a calculadora da representante mostrava \"chave ainda não cadastrada\"."},
     {tipo:"correção", area:"Financeiro › Cadastro › Numerários", txt:"Prestador com pedido em Negociações e sem chave em Chaves Pix usa a chave do pedido em aberto, como já acontecia com o fornecedor."}]},
