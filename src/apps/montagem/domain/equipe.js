@@ -108,7 +108,8 @@ var TELAS_DA_PESSOA = {23:["painel"], 25:["painel"], 46:["trafego","criativos"],
 // TAMBÉM BIPAM, sem sair do próprio setor (Marcus, 08/12/2026): Elen, Agatha e Eduarda Gabriela (Encomendas), Camilly, Michele, Helen e Thalyanny (Cadastro), Rayssa (Cadastro de peças),
 // Ana Paula (RH), e as bipadoras novas Paula Souza Dias (66) e Maria Vitoria Krefta da Silva (67, contas no grupo Atendimento e bipagem). Abrem as telas da bipagem em qualquer grupo
 // e entram em "Bipar os retornos dos kits" (BIPA_RETORNO_PADRAO). No servidor, a conta delas tem os setores montagem e agendamento, iguais aos da Geisimara.
-var BIPAM_TAMBEM = [39, 40, 41, 45, 18, 55, 48, 42, 49, 66, 67];
+// Geisimara Melo Batista (56, bipadora) entrou na lista para ter também Bipagem de envio e Bipar retornos (Marcus, 08/12/2026, 15:08).
+var BIPAM_TAMBEM = [39, 40, 41, 45, 18, 55, 48, 42, 49, 66, 67, 56];
 var TELAS_BIPAGEM = ["intrevs","intlist","intbipenv","intcalc","intcons"];
 function telasDaPessoa(id){ var t = TELAS_DA_PESSOA[id] || []; return BIPAM_TAMBEM.indexOf(id)<0 ? t : t.concat(TELAS_BIPAGEM.filter(function(k){ return t.indexOf(k)<0; })); }
 var SO_CHAT = [46, 1, 2, 3, 4, 5, 6, 7, 19, 20, 21, 64, 65, 39, 40, 41];
