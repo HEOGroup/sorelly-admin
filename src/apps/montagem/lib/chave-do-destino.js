@@ -53,15 +53,24 @@ export function regraDoFornecedor(s, nome){
   var cch = (s.cp && s.cp.chaves) || {}, k = Object.keys(cch).filter(function(id){ return id.indexOf("forn|")===0 && cch[id] && compacto(cch[id].nome || id.slice(5))===compacto(nome); })[0];
   return k ? (cch[k].regra || "") : "";
 }
+// 08/12/2026 (suporte, Ana Decorações): a tela Negociações grava os dados do Pix só no texto da conta da parcela ("👤 Nome: Fulana 🪪 Chave Pix (CPF): 000.000.000-00 🏦 Banco: Banco do Brasil").
+// Sem o campo chavePix, a chave do pedido nunca chegava ao Direcionar nem ao admin das representantes ("chave ainda não cadastrada"). Aqui a chave sai desse texto; o campo chavePix, quando existe, vale primeiro.
+export function pixDoTexto(t){
+  var o = {};
+  String(t || "").split(/[|·;\n]|\p{Extended_Pictographic}|(?=(?:nome|favorecido|chave|banco)[^:]{0,20}:)/iu).forEach(function(x){
+    var m = x.match(/^\s*(nome|favorecido|chave|banco)[^:]{0,20}:\s*(.+?)\s*$/i); if(m && !o[m[1].toLowerCase()]) o[m[1].toLowerCase()] = m[2]; });
+  return chaveValida(o.chave) ? {chave:String(o.chave).trim(), fav:o.favorecido || o.nome || "", banco:o.banco || ""} : null;
+}
+var pixDaParcela = function(pc){ return chaveValida(pc.chavePix) ? {chave:String(pc.chavePix).trim(), fav:pc.favorecido || "", banco:pc.banco || ""} : pixDoTexto(pc.conta); };
 // chave da parcela Pix revendedora em aberto mais antiga do fornecedor; null se o pedido não trouxe chave
 export function chavePedidoAberto(s, nome){
   var pf = s.pf; if(!pf || !Array.isArray(pf.fornecedores) || !Array.isArray(pf.pedidos)) return null;
   var fo = pf.fornecedores.filter(function(f){ return compacto(f.nome)===compacto(nome); })[0]; if(!fo) return null;
   var melhor = null;
-  pf.pedidos.forEach(function(p){ if(p.fornId!==fo.id) return; (p.parcelas || []).forEach(function(pc){ if(pc.forma==="pix_revendedora" && pc.status!=="Pago" && chaveValida(pc.chavePix) && (!melhor || String(pc.venc) < String(melhor.pc.venc))) melhor = {p:p, pc:pc}; }); });
+  pf.pedidos.forEach(function(p){ if(p.fornId!==fo.id) return; (p.parcelas || []).forEach(function(pc){ if(pc.forma!=="pix_revendedora" || pc.status==="Pago" || (melhor && String(pc.venc) >= String(melhor.pc.venc))) return; var px = pixDaParcela(pc); if(px) melhor = {p:p, pc:pc, px:px}; }); });
   if(!melhor) return null;
-  var pc = melhor.pc;
-  return {folha:pc.folha || "", banco:pc.banco || "", fav:pc.favorecido || "", chave:String(pc.chavePix).trim(), tipo:tipoDe(pc.chavePix), regra:"pedido", venc:pc.venc, valor:pc.valor, pedido:melhor.p.numero || ""};
+  var pc = melhor.pc, px = melhor.px;
+  return {folha:pc.folha || "", banco:pc.banco || px.banco, fav:pc.favorecido || px.fav, chave:px.chave, tipo:tipoDe(px.chave), regra:"pedido", venc:pc.venc, valor:pc.valor, pedido:melhor.p.numero || ""};
 }
 
 // devolve [{folha, banco, fav, chave, tipo}]; vazio = o destino ainda não tem chave cadastrada
@@ -92,6 +101,7 @@ function chavesDoDestinoBase(s, d){
     Object.keys(cch).forEach(function(id){ var x = cch[id]; if(x && chaveValida(x.chave) && casaFrouxa(d.nome, x.nome)) out.push({folha:"", banco:x.banco || "", fav:x.favorecido || "", chave:String(x.chave).trim(), tipo:x.chaveTipo || tipoDe(x.chave)}); });
     Object.keys(cp.func||{}).forEach(function(n){ var x = cp.func[n]; if(x && chaveValida(x.chave) && casaFrouxa(d.nome, n)) out.push({folha:"", banco:x.banco || "", fav:"", chave:String(x.chave).trim(), tipo:x.chaveTipo || tipoDe(x.chave)}); });
   }
+  if(!out.length && d.tipo==="PRESTADOR"){ var pq = chavePedidoAberto(s, d.nome); if(pq) return [pq]; }   // 08/12/2026: prestador com pedido em Negociações (Ana Decorações) e sem chave em Chaves Pix: vale a chave do pedido em aberto
   if(!out.length){ var cf = acharChaveCentral(s, d.nome, {grupos:["func", "prest", "ffp", "forn", "rep", "pes"]}); if(cf) out.push(paraSaida(cf)); }   // 24/11/2026: nome diferente do cadastro (Higor x Higor Fernando Goulart) ou chave só numa cópia antiga
   return out;
 }

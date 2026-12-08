@@ -3,6 +3,10 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 08/12/2026 · Chave Pix do pedido de Negociações lida do texto da conta (suporte, caso Ana Decorações, v0.21.479)
+- A tela de Negociações grava os dados do Pix da parcela só no texto da conta ("Nome: ... Chave Pix (CPF): ... Banco: ..."). A regra de 26/11 ("chave até o final de cada pedido") lia só o campo chavePix, que só Charme e Linda têm. Resultado: destino com numerário certo e "chave ainda não cadastrada" no admin das representantes.
+- lib/chave-do-destino.js: chavePedidoAberto usa o campo chavePix e, sem ele, a chave do texto da conta (pixDoTexto). Prestador sem chave em Chaves Pix também usa a chave do pedido em aberto (antes só fornecedor). Teste com o banco real: dos 80 destinos, só os 2 da Ana Decorações mudaram.
+
 ## 08/12/2026 · Direcionar: pagamento da representante em até 10 s (Leonardo, v0.21.478)
 - Pedido de pagamento do admin das representantes chega ao servidor em ~5 s, mas o admin só lia o módulo pag ao abrir, ao voltar para a aba ou, no Direcionar, a cada 5 s com o cursor fora dos campos. Medição de 08/12: 2 a 6 min até direcionar; 2 pedidos de 08:55 esperaram 45 min.
 - Exceção aprovada pelo Leonardo à regra "sem relógio" (docs/PERFORMANCE.md, P1): vigiarPagamentos (lib/sync-modulos.js) lê só o módulo pag a cada 10 s, só com a aba visível, para quem confere pagamentos (alerta Nova venda, em qualquer tela) e no Direcionar. Um relógio só por aba. Sem mudança, o servidor responde só {igual:true}. Mudança local ainda não enviada é preservada pela sincronização.

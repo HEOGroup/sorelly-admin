@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.479", data:"2026-12-08", titulo:"Chave Pix do pedido de Negociações chega ao admin das representantes", itens:[
+    {tipo:"correção", area:"Financeiro › Negociações › Pedidos", txt:"A chave Pix escrita no texto da conta da parcela (Nome, Chave Pix e Banco) passa a valer como a chave do fornecedor ou prestador enquanto a parcela estiver em aberto. Caso Ana Decorações (08/12): o numerário estava certo, mas a chave só estava no texto, e a calculadora da representante mostrava \"chave ainda não cadastrada\"."},
+    {tipo:"correção", area:"Financeiro › Cadastro › Numerários", txt:"Prestador com pedido em Negociações e sem chave em Chaves Pix usa a chave do pedido em aberto, como já acontecia com o fornecedor."}]},
  {v:"0.21.478", data:"2026-12-08", titulo:"Pagamento da representante chega ao Direcionar em até 10 segundos", itens:[
     {tipo:"melhoria", area:"Financeiro › Direcionar", txt:"Quem confere pagamentos recebe o pedido novo do admin das representantes em até 10 segundos, com o alerta Nova venda, em qualquer tela do admin e sem recarregar. Antes, fora do Direcionar, o pedido só aparecia ao recarregar ou ao voltar para a aba"},
     {tipo:"melhoria", area:"Financeiro › Direcionar", txt:"Com o cursor parado num campo da tela, a leitura de 5 segundos do Direcionar ficava parada. Agora a conferência de 10 segundos continua e traz o pedido novo sem apagar o que está sendo digitado. O pedido novo entra no topo da tabela Na fila"},
