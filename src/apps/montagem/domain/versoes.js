@@ -3,6 +3,10 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.472", data:"2026-12-08", titulo:"Direcionar: ações pela etapa (Conferência = Confirmar) e Corrigir conta no ⋯", itens:[
+    {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"Coluna Ações segue a mesma regra da etapa e do Status em toda linha (representantes, Atendimento Interno, Pix, cartão, link): Na fila = Direcionar; Direcionados = menu (Confirmar sem comprovante fica no ⋯); Conferência = Confirmar; Confirmados = menu com Reabrir conferência. Pedido na fila que já tem comprovante e conta abre como Conferência, com Confirmar"},
+    {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Menu ⋯ (só Marcus): Corrigir conta antes de confirmar, quando a conta informada diverge. Troca só a conta da parte, sem voltar à fila, sem nova linha e sem confirmar"},
+  ]},
  {v:"0.21.471", data:"2026-12-08", titulo:"Agendamento: Ana Maria e Mariana bipam o retorno; Majorry passa para o Agendamento", itens:[
     {tipo:"melhoria", area:"Representantes & Kits › Consolidado", txt:"Ana Maria e Mariana (Agendamento) entram em Quem bipa os retornos: na ficha de conferência elas bipam peças e brindes, além de receber o kit"},
     {tipo:"melhoria", area:"RH › Acessos e autorizações", txt:"Majorry passa para o grupo Agendamento (mesmos setores da Ana Maria) e continua com Listagens; Mariana Cardoso ganha os setores Agendamento e Montagem; as duas também gerenciam o Agendamento"},
