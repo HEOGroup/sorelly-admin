@@ -105,7 +105,12 @@ function podeBipRetorno(id){ return podeAgendar(id) || BIPADORAS.some(function(b
 // Mariana (25, Agendamento, 07/12/2026, Marcus): também abre Representantes & Kits › Listagens (o grupo Agendamento não traz essa tela).
 // Majorry (23, 08/12/2026): a conta passou para o grupo Agendamento e continua com Listagens (ela é a responsável pelas listagens).
 var TELAS_DA_PESSOA = {23:["painel"], 25:["painel"], 46:["trafego","criativos"],47:["marketing","fotoscat","criativos","modelos","metrev","metacomp","methist","metnotif","metregras","apps"]};
-function telasDaPessoa(id){ return TELAS_DA_PESSOA[id] || []; }
+// TAMBÉM BIPAM, sem sair do próprio setor (Marcus, 08/12/2026): Elen, Agatha e Eduarda Gabriela (Encomendas), Camilly, Michele, Helen e Thalyanny (Cadastro), Rayssa (Cadastro de peças),
+// Ana Paula (RH), e as bipadoras novas Paula Souza Dias (66) e Maria Vitoria Krefta da Silva (67, contas no grupo Atendimento e bipagem). Abrem as telas da bipagem em qualquer grupo
+// e entram em "Bipar os retornos dos kits" (BIPA_RETORNO_PADRAO). No servidor, a conta delas tem os setores montagem e agendamento, iguais aos da Geisimara.
+var BIPAM_TAMBEM = [39, 40, 41, 45, 18, 55, 48, 42, 49, 66, 67];
+var TELAS_BIPAGEM = ["intrevs","intlist","intbipenv","intcalc","intcons"];
+function telasDaPessoa(id){ var t = TELAS_DA_PESSOA[id] || []; return BIPAM_TAMBEM.indexOf(id)<0 ? t : t.concat(TELAS_BIPAGEM.filter(function(k){ return t.indexOf(k)<0; })); }
 var SO_CHAT = [46, 1, 2, 3, 4, 5, 6, 7, 19, 20, 21, 64, 65, 39, 40, 41];
 function grupoDe(id){
   if(SO_CHAT.indexOf(id)>=0) return "basico";
@@ -137,7 +142,7 @@ function veTotais(id){ return veBloco(id,"valores"); }
 function podeFinanceiro(id){ return veBloco(id,"conciliar"); }
 
 // quem bipa os retornos por padrão (editável em Configurador geral → Quem bipa): bipadoras, atendente de peças, Michele (kits novos) e Deysiane
-var BIPA_RETORNO_PADRAO = function(){ return BIPADORAS.map(function(b){ return b.id; }).concat([ATENDENTE_PECAS.id, KITNOVO.id, SUPERVISORA.id, LISTAGENS_RESP.id, 24, 25]); };   // Majorry (23) também bipa retorno (Marcus, 30/10/2026); Ana Maria (24) e Mariana (25) do Agendamento também bipam no Consolidado (pedido da Ana Maria, 08/12/2026)
+var BIPA_RETORNO_PADRAO = function(){ return BIPADORAS.map(function(b){ return b.id; }).concat([ATENDENTE_PECAS.id, KITNOVO.id, SUPERVISORA.id, LISTAGENS_RESP.id, 24, 25], BIPAM_TAMBEM.filter(function(id){ return id!==KITNOVO.id; })); };   // + quem também bipa (Marcus, 08/12/2026)   // Majorry (23) também bipa retorno (Marcus, 30/10/2026); Ana Maria (24) e Mariana (25) do Agendamento também bipam no Consolidado (pedido da Ana Maria, 08/12/2026)
 function podeDecidirCadastro(id){ return temAutorizacao("cadastro_decide", id); }
 // quem está na lista de pessoas do sistema (pessoa desconhecida não pode ganhar acesso total por padrão)
 var pessoaConhecida = function(id){ return !!GRUPO_CONTA[id] || EQUIPE.some(function(p){ return p.id===id; }); };

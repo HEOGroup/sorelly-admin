@@ -3,6 +3,10 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.477", data:"2026-12-08", titulo:"Bipagem liberada para mais 11 pessoas", itens:[
+    {tipo:"melhoria", area:"RH › Acessos e autorizações", txt:"Também bipam, sem perder o próprio setor: Elen, Agatha e Eduarda Gabriela (Encomendas), Camilly, Michele, Helen e Thalyanny (Cadastro), Rayssa (Cadastro de peças) e Ana Paula (RH). Abrem Revendedoras, Listagens, Bipagem de envio, Atendimento Sorelly e Consolidado Sorelly, e entram em Bipar os retornos dos kits"},
+    {tipo:"novo", area:"RH › Acessos e autorizações", txt:"Contas novas de bipadora para Paula Souza Dias e Maria Vitoria Krefta da Silva (grupo Atendimento e bipagem). Thalyanny ganha também as telas do Cadastro"},
+  ]},
  {v:"0.21.476", data:"2026-12-08", titulo:"Fornecedor sem número repetido e pagamento sem duplicar", itens:[
     {tipo:"correção", area:"Financeiro › Pagamentos a fornecedores › Fornecedores", txt:"O novo fornecedor ou prestador recebe sempre o próximo número livre (maior número + 1). O mesmo vale para lançamentos e pagamentos. Caso de 07/12: o João Guilherme nasceu com o número 49 da Nicole e o pedido dele aparecia no nome dela em Negociações."},
     {tipo:"correção", area:"Financeiro › Pagamentos a fornecedores › Pagamentos", txt:"Lançar pagamento não grava duas vezes com clique duplo. Caso Jucileia (08/12) e mais 20 desde 17/11: dois cliques rápidos gravavam o mesmo Pix duas vezes, com o comprovante repetido."}]},
