@@ -5553,3 +5553,9 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 - Prazos: "30" = a cada 30 dias; "30/45/60" = cada parcela no seu prazo; faltando prazo, segue o último intervalo. Múltiplo de 30 soma meses (mesmo dia, ou o último dia do mês); o resto soma dias.
 - Os dias contam da data da compra (hoje, editável). Cada parte gerada é 1 boleto. Cada parte continua editável.
 - Código: `gerarParcelasPlano` em `domain/compras-estoque.js`; botão no `PlanoEditor` de `pages/compras/janelas.js`.
+
+## 08/12/2026 — Pagamentos a fornecedores sem aprovação do teto (Lucas, v0.21.486)
+- Caso: a parcela de R$ 1.200,00 (31/12) do pedido 023625 da Art Ello aparecia em Negociações, mas não em Pagamentos (R$ 9.770,68 em vez de R$ 10.970,68). O pedido estava com a marca antiga "aguardando aprovação do teto" desde antes de 09/11; a liberação automática (`pfMigrar`) só roda em casos especiais e nunca o alcançou.
+- Mesma marca: Ellos Galvânica 1338 (R$ 2.000,00 em 31/12 e parcelas até mai/27) e Ello Print (out/26, já pago).
+- Decisão do Lucas ("Libera tudo e tira essa aprovação"): os 3 pedidos foram liberados no banco (backup em `logs/backup-pf-libera-teto-*.json`); o motivo virou aviso (`avisoLimite`). O Pix de R$ 2.520,00 do Ello Print, já pago, ganhou a baixa automática (lançamento 1946) para não virar dívida falsa.
+- Código: `pendenteReal` sempre falso e o uso do mês, os vencimentos por dia e o calendário não tratam mais pedido como pendente (`domain/pf-limite.js`). O semáforo de 90% a 100% passa a se chamar "Quase no teto".

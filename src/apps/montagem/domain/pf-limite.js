@@ -2,7 +2,7 @@
 // LIMITE MENSAL de fornecedores (regra do Marcus, 21/10/2026; texto completo em docs/negocio/FLUXO-DE-PAGAMENTOS.md).
 // Teto de R$ 300.000 por mês para TODOS os fornecedores somados (Pix + boleto + cheque/cartão), dividido por tipo: Banho 150 mil, Bruto 100 mil, Serviços e produtos 50 mil.
 // Cada parcela conta no mês do seu vencimento (para o Pix, o vencimento é o mês de referência da negociação). Sócios, Casa e Mídia ficam FORA do teto.
-// Pedido que estoura o teto do mês ou da categoria fica PENDENTE (`aprov:"pendente"`) até quem tem a autorização aprovar; pendente não entra no que está lançado.
+// Pedido que estoura o teto do mês ou da categoria entra lançado e guarda só o aviso (`avisoLimite`). Desde 08/12/2026 não existe mais aprovação: a marca antiga `aprov:"pendente"` é ignorada.
 // Este arquivo não importa nada de pf.js (pf.js é quem usa estas contas na hora de lançar o pedido).
 
 var CATS = [["banho", "Banho"], ["bruto", "Bruto"], ["serv", "Serviços e produtos"]];
@@ -37,7 +37,6 @@ function usoMes(pf, mes, ignorarId){
     var f = (pf.fornecedores||[]).find(function(x){ return x.id===pd.fornId; }), cl = classeForn(pf, f), x = porMesDoPedido(pd)[mes];
     if(!x || !(x.total>0)) return;
     if(cl==="fora"){ u.fora = r2(u.fora+x.total); return; }
-    if(pd.aprov==="pendente"){ u.pend.total = r2(u.pend.total+x.total); u.pend.cat[cl] = r2(u.pend.cat[cl]+x.total); u.pendentes.push({pd:pd, f:f, cl:cl, valor:x.total}); return; }
     var fo = u.forn[pd.fornId] = u.forn[pd.fornId] || {nome:f ? f.nome : "—", cl:cl, total:0}; fo.total = r2(fo.total+x.total);
     u.total = r2(u.total+x.total); u.pix = r2(u.pix+x.pix); u.outros = r2(u.outros+x.outros); u.cat[cl] = r2(u.cat[cl]+x.total);
   });
@@ -48,7 +47,6 @@ function usoMes(pf, mes, ignorarId){
 function vencimentosPorDia(pf, mes){
   var o = {};
   (pf.pedidos||[]).forEach(function(pd){
-    if(pd.aprov==="pendente") return;
     var f = (pf.fornecedores||[]).find(function(x){ return x.id===pd.fornId; }); if(classeForn(pf, f)==="fora") return;
     (pd.parcelas||[]).forEach(function(p){ if(PIX[p.forma] || String(p.venc||"").slice(0, 7)!==mes) return; var d = parseInt(p.venc.slice(8, 10), 10); o[d] = r2((o[d]||0)+p.valor); });
   });
@@ -62,14 +60,14 @@ function vencimentosDoMes(pf, mes){
   (pf.pedidos||[]).forEach(function(pd){
     var f = (pf.fornecedores||[]).find(function(x){ return x.id===pd.fornId; }), cl = classeForn(pf, f);
     (pd.parcelas||[]).forEach(function(p){ if(String(p.venc||"").slice(0, 7)!==mes) return;
-      out.push({iso:p.venc, dia:parseInt(p.venc.slice(8, 10), 10), valor:p.valor, forma:p.forma, formaTxt:FORMA_TXT[p.forma]||p.forma, pix:!!PIX[p.forma], nome:f ? f.nome : "—", cl:cl, numero:pd.numero||"", pago:p.status==="Pago", pend:pd.aprov==="pendente", fora:cl==="fora"}); });
+      out.push({iso:p.venc, dia:parseInt(p.venc.slice(8, 10), 10), valor:p.valor, forma:p.forma, formaTxt:FORMA_TXT[p.forma]||p.forma, pix:!!PIX[p.forma], nome:f ? f.nome : "—", cl:cl, numero:pd.numero||"", pago:p.status==="Pago", pend:false, fora:cl==="fora"}); });
   });
   return out.sort(function(a, b){ return a.iso.localeCompare(b.iso) || b.valor-a.valor; });
 }
 
 function semaforo(pct){
   if(pct>100) return {cor:"#EF4444", rot:"Não fecha nada novo", n:4};
-  if(pct>90) return {cor:"#F97316", rot:"Só com aprovação", n:3};
+  if(pct>90) return {cor:"#F97316", rot:"Quase no teto", n:3};
   if(pct>80) return {cor:"#EAB308", rot:"Atenção", n:2};
   return {cor:"#22C55E", rot:"Tranquilo", n:1};
 }
@@ -85,7 +83,8 @@ function impactoPedido(pf, pd){
   return out;
 }
 // Pedido PENDENTE de verdade: tem a marca "pendente" E o fornecedor conta no teto. Prestador de serviço, sócio, Casa e Mídia ficam FORA do teto (Marcus, 09/11/2026): a marca antiga deles é ignorada, nunca prende o pedido.
-function pendenteReal(pf, pd){ if(!pd || pd.aprov!=="pendente") return false; var f = (pf.fornecedores||[]).find(function(x){ return x.id===pd.fornId; }); return classeForn(pf, f)!=="fora"; }
+// SEM APROVAÇÃO (08/12/2026, Lucas: "tira essa aprovação"): o teto não retém nenhum pedido (regra de 09/11/2026). A marca antiga "pendente" é ignorada em todo lugar; o estouro do teto fica só como aviso (avisoLimite).
+function pendenteReal(){ return false; }
 var brl = function(v){ return (v||0).toLocaleString("pt-BR", {style:"currency", currency:"BRL"}); };
 var MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 var mesTxt = function(m){ var a = m.split("-"); return MESES[parseInt(a[1], 10)-1]+"/"+a[0]; };

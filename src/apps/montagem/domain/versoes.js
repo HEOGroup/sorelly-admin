@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.486", data:"2026-12-08", titulo:"Pagamentos a fornecedores: fim da aprovação do teto mensal", itens:[
+    {tipo:"correção", area:"Financeiro › Pagamentos a fornecedores › Pagamentos", txt:"Pedido que passa do teto do mês entra lançado e fica só com o aviso; não existe mais pedido aguardando aprovação. Caso Art Ello 023625: a parcela de R$ 1.200,00 de 31/12 não entrava em Pagamentos (ficava R$ 9.770,68 em vez de R$ 10.970,68). Liberados no banco: Art Ello 023625, Ellos Galvânica 1338 e Ello Print (este já pago, com baixa automática)."}]},
  {v:"0.21.485", data:"2026-12-08", titulo:"Montadora: preferências por metal, fotos no fim da categoria e sem dinheiro na tela", itens:[
    {area:"Montagem › App montadora", tipo:"melhoria", desc:"Respostas por metal em grupos Ouro, Prata e Ouro + Prata (subtítulo na própria linha); letras em quadrados iguais; cada pergunta em um quadro próprio."},
    {area:"Montagem › App montadora", tipo:"melhoria", desc:"Todas as fotos da revendedora na categoria ficam juntas no fim das preferências, duas por linha, antes de Concluir separação. Foto que falha mostra Foto indisponível."},
