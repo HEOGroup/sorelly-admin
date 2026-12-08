@@ -3,6 +3,14 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 08/12/2026 · Brincos e Brincos Select, fotos em todos os blocos do formulário (Marcus, direção, v0.21.492)
+- Decisão: **toda categoria ativa do questionário Preferências do Kit aceita foto** (até 3 por bloco; upload e servidor de imagens do app de sempre). Fotos antigas e o formato das respostas não mudam.
+- Caminho comprovado: o celular lê `api.sorellyjoias.com.br/admin/kit/preferences` (admin antigo), que repassa `/api/kit/preferences` deste sistema (ponte de 18/11/2026) → módulo `pk`. Mudar o `pk` basta; o app não precisa de versão nova.
+- **Brincos** volta ao formulário com a mesma chave (`brincos`: as fotos de jun-jul/2026 reaparecem) e ganha **Brincos Select** (`brincos-select`) como bloco próprio, com fotos separadas. Observação por categoria continua no bloco Observações, separada por palavra na montagem.
+- Montadora: **Brincos = categoria principal com o total previsto**; embaixo, Brincos comuns e Brincos Select (BB), cada um com faixa, preferências, observações, fotos e contagem próprias. O total é só a soma.
+- Trios de argolas continuam categoria própria (linha separada, preço de lista bem maior). Não somar aos brincos.
+- Tabela de peças (brincos 33 → 80, linhas próprias de R$ 15.000 e R$ 17.000, mínimo de 80% oficial, mínimo por linha no 100% Prata): **proposta, ainda não aprovada**; o motor não mudou.
+
 ## 08/12/2026 · Direcionar: botão Direcionar e cor de quem está com o acerto (Marcus, via suporte, v0.21.490)
 - Pedido do Marcus: **"quando um abrir ter um botão, direcionar esse pagamento, dai ele fica com outra cor ali, quem clicar antes clicou."** Abrir o acerto só mostra; a vez é pega no botão **Direcionar** do Resumo financeiro (trava do servidor de 07/12/2026, a mesma). Sem a vez, o acerto fica só para ver. **Soltar** libera; trocar de acerto, sair da tela ou fechar a aba também (vence sozinha em 45 s).
 - Na fila, Direcionados e Conferência: acerto de outra pessoa em **âmbar** (nome na dica); o seu com borda dourada. Leitura de quem está com cada acerto a cada 5 s.

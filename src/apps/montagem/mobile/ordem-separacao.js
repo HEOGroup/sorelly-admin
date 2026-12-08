@@ -24,6 +24,26 @@ var LINK = "h-11 px-1 text-[15px] font-semibold underline outline-none";
 var ORDEM = ["brincos", "select", "aneis", "colares", "pulseiras", "conjuntos", "trios", "infantil", "masculino", "tornozeleiras", "flanela"];   // ordem operacional da separação (Marcus, 04/12/2026); o que não estiver aqui vai para o fim
 var brl = function(n){ return "R$ "+Number(n || 0).toLocaleString("pt-BR", {minimumFractionDigits:2, maximumFractionDigits:2}); };
 var faixaTxt = function(min, max){ return min===max ? String(min) : min+"–"+max; };
+// 08/12/2026 (direção): Brincos = uma categoria principal com o total previsto e, logo abaixo, as duas partes: Brincos comuns e Brincos Select (BB).
+// Cada parte continua um cartão próprio (faixa, preferências, observações, fotos e contagem oficial); o total é só a soma das faixas e não conta peça duas vezes.
+function cartoesComBrincos(tipos, cartao){
+  var iB = -1, iS = -1;
+  tipos.forEach(function(t, n){ if(t.id==="brincos") iB = n; if(t.id==="select") iS = n; });
+  if(iB<0 || iS<0) return tipos.map(cartao);
+  var b = tipos[iB], s = tipos[iS], fora = [];
+  tipos.forEach(function(t, n){
+    if(n===iS) return;
+    if(n!==iB){ fora.push(cartao(t, n)); return; }
+    fora.push(e("div",{key:"g-brincos", className:"flex flex-col gap-1.5"},
+      e("h2",{className:"flex items-center justify-between gap-3 rounded-xl bg-[#0B0B0D] px-3 py-2"},
+        e("span",{className:"text-[17px] font-bold leading-tight text-[#E8B84B]"}, "Brincos"),
+        e("span",{className:"text-[15px] font-semibold tabular-nums text-white"}, "Total previsto ", e("b",{className:"text-[17px] text-[#E8B84B]"}, faixaTxt(b.min+s.min, b.max+s.max)))),
+      e("div",{className:"flex flex-col gap-1.5 border-l-[3px] border-[#C9A13B] pl-2"},
+        cartao(Object.assign({}, b, {nome:"Brincos comuns"}), iB),
+        cartao(s, iS))));
+  });
+  return fora;
+}
 var corMetal = function(m){ var s = String(m || "").toLowerCase(); return s.indexOf("ouro")>=0 && s.indexOf("prata")>=0 ? "#F0E7D0" : s.indexOf("ouro")>=0 ? "#FBEFC9" : s.indexOf("prata")>=0 ? "#E7EBF0" : "#FBF7EC"; };
 
 function Metal(p){ var o = Math.max(0, Math.min(100, Math.round(Number(p.ouro) || 0)));
@@ -285,7 +305,7 @@ function OrdemSeparacao(p){
       e("p",{key:"m", className:"text-[15px] leading-snug", style:{color:TEXTO}}, e("span",{className:"font-semibold"}, "Materiais: "), p.referencia.materiais.map(function(x){ return x[0]+" ("+x[1]+")"; }).join(" · "))]),
     obsGerais.length>0 && e(Observacoes,{itens:obsGerais}),
     obsGeraisRep.length>0 && e(Observacoes,{itens:obsGeraisRep, titulo:"Observações da representante"}),
-    tipos.map(cartao),
+    cartoesComBrincos(tipos, cartao),
     p.outras && p.outras.length>0 && bloco("Outras preferências", p.outras.map(function(b){ return e(Pref,{key:b.k, b:b, abrirFotos:abrirFotos, titulo:true}); })),
     fim,
     foto && e(FotosModal,{urls:foto.urls, i:foto.i, ir:function(i){ sfz[1]({urls:foto.urls, i:i}); }, fechar:fecharFotos}),

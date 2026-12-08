@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.492", data:"2026-12-08", titulo:"Montadora: Brincos com total previsto e as partes comuns e Select", itens:[
+  {tipo:"melhoria", area:"Montagem › App montadora", txt:"Brincos vira uma categoria principal com o total previsto. Logo abaixo ficam Brincos comuns e Brincos Select (BB), cada um com a sua faixa, preferências, observações, fotos e contagem. O total é só a soma: nenhuma peça conta duas vezes."},
+  {tipo:"melhoria", area:"Preferências do kit › Formulário do app", txt:"Todos os blocos de peças aceitam fotos (até 3 por bloco). Brincos volta ao formulário e ganha Brincos Select como bloco próprio, com fotos separadas."}]},
  {v:"0.21.491", data:"2026-12-08", titulo:"Bipagem da representante: peça seguinte sem esperar 3 segundos", itens:[
   {tipo:"melhoria", area:"App da representante › Bipagem", txt:"Depois de bipar uma peça, a câmera aceita a próxima peça em 0,6 s (antes esperava 3 s). A mesma etiqueta continua contando só uma vez: para contar de novo, ela precisa sair da câmera e voltar."}]},
  {v:"0.21.490", data:"2026-12-08", titulo:"Direcionar: botão Direcionar, cor de quem está com o acerto e atualização sem parar", itens:[
