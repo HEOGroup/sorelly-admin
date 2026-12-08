@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.469", data:"2026-12-08", titulo:"Maquininha da representante: só máquina do cadastro dela", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"O destino automático da maquininha só vale para máquina vinculada à representante em Link de pagamento (inclusive Getnet/Pontual). Máquina fora do cadastro dela vira exceção com o motivo, sem destino."}]},
  {v:"0.21.468", data:"2026-12-08", titulo:"Maquininha da representante: destino automático, sem fila", itens:[
   {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Pagamento na maquininha da representante chega já com o destino: a máquina que ela escolheu (ou a única dela), o CNPJ cadastrado e a conta da Getnet/Pontual. Sem comprovante fica em Direcionados; com comprovante, agora ou depois, vai para Conferência. Nunca entra em Na fila e nada é confirmado sozinho. Sem vínculo válido, o motivo aparece e o Financeiro escolhe a máquina."}]},
  {v:"0.21.467", data:"2026-12-08", titulo:"Montagem: qualquer pessoa da montagem inicia qualquer kit aberto", itens:[

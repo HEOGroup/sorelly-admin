@@ -18,16 +18,21 @@ function destinoMaqRep(s, rep, rotulo){
   var lp = s.lp || {}, dests = ((s.cp && s.cp.destinos) || []).filter(function(d){ return d && d.ativo!==false; }), rot = String(rotulo||"").trim(), n = norm(rot);
   var porCnpj = function(cnpj, maq, desc){ var d = dests.find(function(x){ return x.tipo==="CNPJ" && String(x.cnpjId)===cnpj; });
     return d ? {ok:true, destinoId:d.id, conta:"", cnpj:cnpj, maq:maq, descricao:desc} : {ok:false, motivo:"Sem destino ativo para o CNPJ "+cnpj}; };
-  // 1. Getnet / Pontual: destino cadastrado da Getnet (Automação › Conta fixa da Getnet; sem cadastro, Itaú Marco PJ)
-  if(/getnet|pontual/.test(n)){ var g = destinoGetnet(s); return g ? {ok:true, destinoId:g.destino.id, conta:g.conta||"", cnpj:"", maq:"Getnet", descricao:rot} : {ok:false, motivo:"Sem destino cadastrado para a Getnet"}; }
+  // 08/12/2026 (Marcus, validação final): a máquina usada precisa estar no cadastro AUTORIZADO dela (Link de pagamento › vínculos). Fora do cadastro = exceção, nunca destino.
   var ms = maqsDaRep(lp, rep), ativas = ms.filter(function(m){ return m.ativo; });
+  // 1. Getnet / Pontual: só se a Getnet estiver vinculada a ela; destino cadastrado da Getnet (Conta fixa da Getnet; sem cadastro, Itaú Marco PJ)
+  if(/getnet|pontual/.test(n)){
+    if(!ativas.some(function(m){ return /getnet|pontual/.test(norm(m.id+" "+m.nome)); })) return {ok:false, motivo:"Getnet não está no cadastro de maquininhas de "+(rep||"representante")};
+    var g = destinoGetnet(s); return g ? {ok:true, destinoId:g.destino.id, conta:g.conta||"", cnpj:"", maq:"Getnet", descricao:rot} : {ok:false, motivo:"Sem destino cadastrado para a Getnet"}; }
   if(rot){
-    // 2. a maquininha dela que ela escolheu (nome do meio dentro do rótulo)
-    var esc = ativas.find(function(m){ return n.indexOf(norm(m.nome))>=0; }) || (lp.meios||[]).find(function(m){ return m && m.ativo!==false && /maquininha/i.test(m.tipo||"") && norm(m.nome).length>3 && n.indexOf(norm(m.nome))>=0; });
-    if(esc){ var c1 = cnpjDe(esc.cnpj || esc.cnpjId); if(!c1) return {ok:false, motivo:"Maquininha "+esc.nome+" sem CNPJ cadastrado"}; return porCnpj(c1, esc.nome, rot); }
-    // 3. o CNPJ escrito na conta escolhida
-    var c2 = cnpjDe(rot); if(c2) return porCnpj(c2, "", rot);
-    return {ok:false, motivo:"Conta "+rot+" sem CNPJ: confira a maquininha"};
+    // 2. a maquininha DELA que ela escolheu (nome do meio dentro do rótulo)
+    var esc = ativas.find(function(m){ return n.indexOf(norm(m.nome))>=0; });
+    if(esc){ if(!esc.cnpj) return {ok:false, motivo:"Maquininha "+esc.nome+" sem CNPJ cadastrado"}; return porCnpj(esc.cnpj, esc.nome, rot); }
+    // 3. o CNPJ escrito na conta escolhida, desde que UMA máquina dela seja desse CNPJ
+    var c2 = cnpjDe(rot), doCnpj = c2 ? ativas.filter(function(m){ return m.cnpj===c2; }) : [];
+    if(doCnpj.length===1) return porCnpj(c2, doCnpj[0].nome, rot);
+    if(doCnpj.length>1) return {ok:false, motivo:"Representante com "+doCnpj.length+" maquininhas do CNPJ "+c2+": a escolhida não veio no lançamento"};
+    return {ok:false, motivo:"Conta "+rot+" não é de uma maquininha do cadastro de "+(rep||"representante")};
   }
   // 4. ela não escolheu: só serve a ÚNICA maquininha ativa dela
   if(!ms.length) return {ok:false, motivo:"Representante sem maquininha cadastrada"};

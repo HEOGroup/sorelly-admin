@@ -3,6 +3,10 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 08/12/2026 · Maquininha: só máquina do cadastro autorizado da representante (Marcus, validação final, v0.21.469)
+- `destinoMaqRep` só aceita máquina ATIVA vinculada a ela (Link de pagamento › vínculos). Getnet/Pontual só se a Getnet estiver vinculada a ela. CNPJ escrito na conta só vale se UMA máquina dela é desse CNPJ. Fora disso: exceção com o motivo, sem destino. Teste 20/20.
+- Fila conferida: 3 pagamentos da Ana Claudia (R$ 9,00, R$ 93,20, R$ 798,00) estão em Na fila porque o Lucas rejeitou ("forma incorreta"). Ela marcou Getnet, mas a única máquina dela é Safra (CNPJ 59): destino não é inequívoco. Não foram mexidos.
+
 ## 08/12/2026 · Maquininha da representante: destino automático, sem fila (Marcus, v0.21.468)
 - Na chegada (servidor, `src/server/rep-pag.js` + `domain/maquininha-rep.js`), o pagamento só de maquininha leva o destino: (1) Getnet/Pontual = destino da Getnet (`destinoGetnet`, hoje Itaú Marco PJ); (2) a máquina dela escolhida na conta do lançamento = CNPJ da máquina; (3) CNPJ escrito na conta; (4) conta vazia = a ÚNICA máquina ativa dela (a conta da máquina vai para a parte sem conta). Sem vínculo válido (várias máquinas sem escolha, máquina sem CNPJ ou inativa, sem destino): `maqExcecao` com o motivo, sem destino inventado; o Financeiro escolhe a máquina na Conferência.
 - Etapa: sem comprovante = Direcionados; com comprovante (no pedido ou em todas as partes) = Conferência; o comprovante que chega depois muda a etapa sozinho. Nunca entra em Na fila (só por Rejeitar, que é manual). Nada é confirmado sozinho.
