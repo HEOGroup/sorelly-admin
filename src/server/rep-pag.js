@@ -9,6 +9,7 @@ import { gravarModulo } from "./estado-modulo.js";
 import { garantirNumeros } from "./numero-acerto.js";
 import { nomeDaRep } from "./rep-filtro.js";
 import { vivo } from "../apps/montagem/domain/app-rep.js";
+import { destinoMaqRep } from "../apps/montagem/domain/maquininha-rep.js";
 import { diff } from "../apps/montagem/lib/estado-patch.js";
 import { nomeRepPadrao, nomePropio } from "../apps/montagem/lib/nome-conta.js";
 
@@ -97,6 +98,25 @@ const definida = (linha) => (linha.partes || []).some((q) => q && (q.descricao |
 const comComp = (linha) => (linha.partes || []).some((q) => q && q.comprovante);   // já tem comprovante: houve dinheiro, nunca some sozinho
 // gravação: {versao, aceitas, devolver, avisos}
 // opc.dpc e opc.sc (só teste e homologação): configuração das regras e saldos no lugar dos gravados nos módulos dpc e sc. A rota nunca passa.
+// MAQUININHA DA REPRESENTANTE (Marcus, 08/12/2026): destino automático na chegada. Rótulo = a conta que ela escolheu na linha do lançamento (mesmo pid).
+// Devolve {maq, divisoes:[{destinoId, valor, regra:12, conta, via:"maquininha"}]} ou {maqExcecao:motivo}. Nunca confirma.
+let ctxMaqMemo = null;
+async function ctxMaq() {
+  if (ctxMaqMemo && Date.now() - ctxMaqMemo.em < 60000) return ctxMaqMemo.s;
+  const r = await consulta("select (select conteudo->'meios' from sorelly.estado_modulo where modulo = 'lp') meios, (select conteudo->'vinculos' from sorelly.estado_modulo where modulo = 'lp') vinculos, (select conteudo->'destinos' from sorelly.estado_modulo where modulo = 'cp') destinos, (select conteudo->'auto' from sorelly.estado_modulo where modulo = 'dpc') auto");
+  const x = r.rows[0] || {}, s = { lp: { meios: x.meios || [], vinculos: x.vinculos || [] }, cp: { destinos: x.destinos || [] }, dp: { auto: x.auto || {} } };
+  ctxMaqMemo = { em: Date.now(), s }; return s;
+}
+async function maqDestino(v, chaves, at, nome) {
+  try {
+    let rot = "";
+    Object.keys(chaves).concat(Object.keys(at)).some((k) => { const l = k.startsWith("lf_LFR_P") ? (chaves[k] || at[k]) : null; const q = l && Array.isArray(l.linhas) ? l.linhas.find((y) => y && y.pid === v.pid) : null; if (q) rot = String(((q.partes || [])[0] || {}).descricao || ""); return !!q; });
+    const d = destinoMaqRep(await ctxMaq(), nome, rot);
+    if (!d.ok) return { maqExcecao: d.motivo };
+    return { maq: d.maq || rot, maqDescricao: d.descricao || "", divisoes: [{ destinoId: d.destinoId, valor: Number(v.valor) || 0, regra: 12, conta: d.conta || "", via: "maquininha" }] };
+  } catch (e) { return { maqExcecao: "Não consegui ler o cadastro das maquininhas" }; }
+}
+
 export async function gravarPagRep(chaves, eu, opc) {
   const cod = String(eu.repCod || "").trim();   // principal (carimbo e nome)
   const nome = (await nomeDaRep(cod)) || String(eu.nome || "").trim().split(/ +/)[0] || cod;
@@ -144,6 +164,8 @@ export async function gravarPagRep(chaves, eu, opc) {
       gravar[k] = Object.assign({}, v, { origem: "rep", repOrigem: nomeRepPadrao(nome), quem: "Representante " + nomeRepPadrao(nome), status: maq || pixPago ? "direcionado" : "fila", divisoes: [], kitId },
         pixPago ? { semDirecionamento: true, confirmadoPor: "Automático · Pix já pago (comprovante enviado)", confirmadoEm: Date.now() } : {},
         maq ? { semDirecionamento: true, confirmadoPor: "Automático · maquininha já paga", confirmadoEm: Date.now() } : {},
+        // 08/12/2026 (Marcus): a máquina escolhida por ela e o destino cadastrado entram sozinhos (domain/maquininha-rep.js). Sem vínculo válido: maqExcecao com o motivo, sem inventar destino.
+        maq ? await maqDestino(v, chaves, at, nome) : {},
         existe && existe.comprovanteIncorreto ? { comprovanteIncorreto: existe.comprovanteIncorreto, comprovante: v.comprovante && v.comprovante.nome === existe.comprovanteIncorreto.nome ? null : v.comprovante || null } : {});   // 07/12/2026: arquivo marcado como de outra revendedora não volta pelo reenvio
     } else {
       const antigas = (existe && existe.linhas) || [], porPid = {}; antigas.forEach((l) => { if (l && l.pid) porPid[l.pid] = l; });
@@ -186,6 +208,10 @@ export async function gravarPagRep(chaves, eu, opc) {
       if (d.status !== "fila") desfazer.push(d.id);
     }
   }
+  // 08/12/2026 (Marcus): maquininha sem conta escolhida e com UMA máquina dela cadastrada: a conta da máquina vai para a linha do lançamento (só parte sem conta e sem confirmar)
+  const maqDesc = {}; Object.keys(gravar).forEach((k) => { const d = gravar[k]; if (k.startsWith("dp_") && obj(d) && d.maqDescricao && d.pid) maqDesc[d.pid] = d.maqDescricao; });
+  if (Object.keys(maqDesc).length) Object.keys(gravar).forEach((k) => { const l = gravar[k]; if (!k.startsWith("lf_LFR_P") || !obj(l) || !Array.isArray(l.linhas)) return;
+    gravar[k] = Object.assign({}, l, { linhas: l.linhas.map((q) => (q && maqDesc[q.pid] && Array.isArray(q.partes) && q.partes.some((p) => p && !p.ok && !p.descricao) ? Object.assign({}, q, { partes: q.partes.map((p) => (p && !p.ok && !p.descricao ? Object.assign({}, p, { descricao: maqDesc[q.pid] }) : p)) }) : q)) }); });
   // 07/12/2026 (Marcus): NÚMERO DO ACERTO. Todo pedido e lançamento que nasce ou muda leva o número do acerto do kit (o mesmo do começo ao fim; nunca troca).
   const kitsNum = [...new Set(Object.keys(gravar).filter((k) => obj(gravar[k]) && gravar[k].status !== "cancelado").map((k) => kitDaChave(k, gravar[k])).filter(Boolean))];
   if (kitsNum.length) {

@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.468", data:"2026-12-08", titulo:"Maquininha da representante: destino automático, sem fila", itens:[
+  {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Pagamento na maquininha da representante chega já com o destino: a máquina que ela escolheu (ou a única dela), o CNPJ cadastrado e a conta da Getnet/Pontual. Sem comprovante fica em Direcionados; com comprovante, agora ou depois, vai para Conferência. Nunca entra em Na fila e nada é confirmado sozinho. Sem vínculo válido, o motivo aparece e o Financeiro escolhe a máquina."}]},
  {v:"0.21.466", data:"2026-12-07", titulo:"Trabalho pendente da edição: Direcionar com links do acerto, montadora em dois fluxos, resumo no topo do atendimento e condicional fechada", itens:[
     {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"O lançamento do acerto (LFR_AC) não some mais quando o kit tem o pedido da representante (LFR_P): só saem os pagamentos que já estão no pedido; links pagos no acerto aparecem no mesmo atendimento (caso Diovana, acerto 474)."},
     {tipo:"melhoria", area:"Geral › Apps › Representante › Revendedora › Realizar atendimento", txt:"Topo da tela de vendas com a conta em linhas: vendas, comissão, joias a pagar, cada material não devolvido, taxas e multas e o total a pagar."},

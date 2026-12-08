@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 08/12/2026 · Maquininha da representante: destino automático, sem fila (Marcus, v0.21.468)
+- Na chegada (servidor, `src/server/rep-pag.js` + `domain/maquininha-rep.js`), o pagamento só de maquininha leva o destino: (1) Getnet/Pontual = destino da Getnet (`destinoGetnet`, hoje Itaú Marco PJ); (2) a máquina dela escolhida na conta do lançamento = CNPJ da máquina; (3) CNPJ escrito na conta; (4) conta vazia = a ÚNICA máquina ativa dela (a conta da máquina vai para a parte sem conta). Sem vínculo válido (várias máquinas sem escolha, máquina sem CNPJ ou inativa, sem destino): `maqExcecao` com o motivo, sem destino inventado; o Financeiro escolhe a máquina na Conferência.
+- Etapa: sem comprovante = Direcionados; com comprovante (no pedido ou em todas as partes) = Conferência; o comprovante que chega depois muda a etapa sozinho. Nunca entra em Na fila (só por Rejeitar, que é manual). Nada é confirmado sozinho.
+- Teste: `node scripts/testar-maquininha-rep.mjs` (17/17); `testar-regras-chegada` 58/58.
+
 ## 07/12/2026 · Publicação do trabalho pendente da edição (Marcus: "Publica tudo de todas as conversas", v0.21.466)
 - Tudo o que estava só na pasta de edição (3110) foi levado para a master por junção de 3 vias (base da 3110 × master). Onde as duas mexeram, a master venceu, porque já tinha a versão publicada e mais nova. Da 3110 entrou só o que a master não tinha.
 - Direcionar (caso Diovana, acerto 474): o lançamento do acerto (LFR_AC) não é mais escondido inteiro quando o kit tem o pedido (LFR_P). Saem só os pagamentos que já estão no pedido (mesmo pid, ou mesma forma e mesmo valor). Os links pagos no acerto aparecem no mesmo atendimento. Os acertos marcados `espelhoDe` continuam escondidos (3 casos: o mesmo Pix com centavos de diferença).
