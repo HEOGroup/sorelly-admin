@@ -23,7 +23,7 @@ import { JanelaEditarPag } from "@/apps/montagem/pages/pf/JanelaEditarPag";
 import { e, useEffect, useRef, useState } from "@/shared/react";
 import { lerAlocs, porPedidoAtivo, revDe } from "@/apps/montagem/domain/pf";
 import { nomeJanela } from "@/apps/montagem/domain/pf-mes";
-import { fpLinha, fxLiberado, linhasPixCiclo, respAtual, sitExterna, SIT_EXTERNA } from "@/apps/montagem/domain/pf-negociacao";
+import { confDe, fpLinha, fxLiberado, linhasPixCiclo, respAtual, TIPOS_DIV } from "@/apps/montagem/domain/pf-negociacao";
 import { useAoAbrirEVoltar } from "@/apps/montagem/lib/aba-visivel";
 import { BlocoPedidos, EscopoRelatorio, IdentPedidos, MarcaPedidos, ModalIdent, paraAcao } from "@/apps/montagem/pages/pf/PorPedido";   // controle por pedido (19/11/2026), só fornecedor com a opção ligada
 
@@ -182,8 +182,11 @@ var FX = {links:[], resp:{}}, fxOuv = [];
 function fxCarregar(){ return chamar("GET", "/negociacao-externa").then(function(r){ FX = {links:r.links||[], resp:r.resp||{}}; fxOuv.slice().forEach(function(f){ f(); }); }, function(){}); }
 function useFx(){ var forca = useState(0)[1]; useEffect(function(){ var f = function(){ forca(function(n){ return n+1; }); }; fxOuv.push(f); return function(){ fxOuv = fxOuv.filter(function(x){ return x!==f; }); }; }, [forca]); useAoAbrirEVoltar(fxCarregar, [], 60000); return FX; }   // ao abrir e ao voltar para a aba, no máximo 1 vez por minuto
 function fxLinkDe(chave){ return FX.links.filter(function(x){ return x.chave===chave && !x.revogado; })[0] || null; }
-function SitFx(p){ var r = respAtual(FX.resp[p.chave], p.id); if(!r) return null; var s = sitExterna(r, p.fp);
-  return e("span",{className:"ml-1 "+(s==="ok" ? "text-success" : "text-warning"), title:SIT_EXTERNA[s]+" em "+dbr(String(r.ts).slice(0, 10))+(r.obs ? " · "+r.obs : "")}, s==="ok" ? "· Fornecedor confirmou" : s==="div" ? "· Fornecedor: divergência" : "· Fornecedor: confirmar de novo"); }
+function SitFx(p){ var r = respAtual(FX.resp[p.chave], p.id); if(!r) return null; var cf = confDe(r, p.fp), tp = (r.tipos||[]).map(function(t){ return TIPOS_DIV[t] || t; });
+  var quando = " em "+dbr(String(r.ts).slice(0, 10)), out = [];
+  if(cf) out.push(e("span",{key:"c", className:"ml-1 "+(cf==="ok" ? "text-success" : "text-warning"), title:(cf==="ok" ? "Fornecedor confirmou o recebimento" : "Valor ou comprovante mudou depois da confirmação do fornecedor")+quando}, cf==="ok" ? "· Fornecedor confirmou" : "· Fornecedor: confirmar de novo"));
+  if(tp.length) out.push(e("span",{key:"d", className:"ml-1 text-warning", title:"Divergência marcada pelo fornecedor"+quando}, "· Fornecedor: "+tp.join(" e ").toLowerCase()));
+  return out.length ? e("span",{className:"inline-flex items-center"}, out) : null; }
 function BotaoFx(p){ var tem = !!fxLinkDe(p.chave);
   return e("button",{type:"button", title:tem ? "Link do fornecedor ativo" : "Compartilhar com o fornecedor", "aria-label":"Compartilhar com o fornecedor", onClick:function(ev){ ev.stopPropagation(); p.abrir(); }, className:"ml-1 inline-flex items-center align-middle "+(tem ? "text-success" : "text-white hover:text-primary")}, e(Ph,{n:"share-fat", s:11})); }
 function ModalFx(p){

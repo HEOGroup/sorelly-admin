@@ -1,6 +1,6 @@
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-// Link externo da negociação do fornecedor (08/12/2026): página PÚBLICA. Ver src/server/negociacao-externa.js.
+// Conferência de pagamentos do fornecedor (08/12/2026): sem sessão do fornecedor mostra o login. Ver src/server/negociacao-externa.js.
 import { PAGINA_ERRO } from "@/server/acerto-link";
 import { paginaFx } from "@/server/negociacao-externa";
 
@@ -8,7 +8,7 @@ const html = (corpo, status) => new Response(corpo, { status: status || 200, hea
 
 export async function GET(req, { params }) {
   try {
-    const p = await params, h = await paginaFx(String(p.codigo || ""));
+    const p = await params, h = await paginaFx(String(p.codigo || ""), req.headers.get("cookie"));
     if (!h) return html(PAGINA_ERRO("Link não encontrado", "Este link não existe ou foi desativado. Peça um link novo ao Financeiro do Grupo Sorelly."), 404);
     return html(h);
   } catch (x) {

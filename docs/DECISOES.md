@@ -3,6 +3,12 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 08/12/2026 · Conferência de pagamentos do fornecedor: login e tela simples (Marcus, v0.21.504)
+- O link `/n/<código>` pede login do fornecedor (tela com a logo da Sorelly). Conta em `pfx.us_<usuário>`: só o hash scrypt da senha e o fornecedor; criada por `scripts/fx-conta.mjs` (senha só pela variável `FX_SENHA`). Sessão em cookie HttpOnly assinado com o hash; trocar a senha derruba as sessões.
+- A conta só abre negociação do próprio fornecedor (página, comprovante e respostas conferem no servidor). Não é conta do Admin: rotas internas recusam.
+- Tela: sem cabeçalho repetido, colunas alinhadas nas duas tabelas, só "Confirmar" por linha ("Confirmado" em verde), sem "Aguardando confirmação".
+- Divergência: um botão "Divergências" abaixo da tabela liga, por linha, "Valor errado" e "Conta errada"; salva na hora, pinta a célula e desmarca. Aparece na Conferência interna; nada muda sozinho em valores ou contas.
+
 ## 08/12/2026 · Link do fornecedor na Conferência de pagamentos (Marcus, v0.21.503)
 - Ícone ao lado do nome do fornecedor (piloto: só a Pontual, para o Valdir) gera um link externo por negociação: `/n/<código>`, sem login.
 - A página mostra fornecedor, período, A pagar, Pago, Falta pagar e a tabela Data, Conta, Valor, Comprovante, Situação, com Confirmar recebimento e Informar divergência (observação para o Financeiro).

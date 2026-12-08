@@ -65,11 +65,14 @@ function cicloDaChave(pf, chave){
 // impressão do pagamento: valor + comprovante(s). Mudou depois da resposta = pede nova confirmação
 function compDe(l){ return l ? String(l.arqKey || l.arqId || (String(l.arqData||"").indexOf("data:")===0 ? "dataurl:"+String(l.arqData).length : l.arqData) || l.arqNome || "") : ""; }
 function fpLinha(x){ return Math.round((Number(x.valor)||0)*100)+"|"+(x.uniLancs || [x.l]).map(compDe).join(","); }
-// resposta atual de uma linha: {acao:"ok"|"div", obs, ts, fp, valor}. Situação: ok, div, alterado ou aguardando
-function respAtual(resp, id){ var h = resp && resp.pags && resp.pags[id]; return h && h.length ? h[h.length-1] : null; }
-function sitExterna(r, fp){ return !r ? "aguardando" : r.fp!==fp ? "alterado" : r.acao==="ok" ? "ok" : "div"; }
-var SIT_EXTERNA = {aguardando:"Aguardando confirmação", ok:"Recebimento confirmado", div:"Divergência informada", alterado:"Pagamento alterado · confirme de novo"};
+// estado atual da resposta de um pagamento (cada item do histórico é o estado inteiro): {conf, fpConf, tipos:["valor"|"conta"], ts}
+// 08/12/2026 (Marcus): só "Confirmar" por linha; divergência = marcar Valor errado e/ou Conta errada (desmarcável). Formato antigo (acao ok/div) ainda é lido.
+function respAtual(resp, id){ var h = resp && resp.pags && resp.pags[id], u = h && h.length ? h[h.length-1] : null; if(!u) return null;
+  return u.conf!==undefined || u.tipos ? u : {conf:u.acao==="ok", fpConf:u.fp, tipos:[], ts:u.ts}; }
+// confirmação: "ok" (vale), "alterado" (valor ou comprovante mudou depois de confirmar) ou ""
+function confDe(r, fp){ return !r || !r.conf ? "" : r.fpConf===fp ? "ok" : "alterado"; }
+var TIPOS_DIV = {valor:"Valor errado", conta:"Conta errada"};
 // piloto (Marcus, 08/12/2026): só a Pontual tem o link externo por enquanto
 function fxLiberado(f){ return !!f && /pontual/i.test(String(f.nome||"")); }
 
-export { repartirPix, linhasPixCiclo, cicloDaChave, fpLinha, respAtual, sitExterna, SIT_EXTERNA, fxLiberado };
+export { repartirPix, linhasPixCiclo, cicloDaChave, fpLinha, respAtual, confDe, TIPOS_DIV, fxLiberado };

@@ -3,6 +3,10 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.504", data:"2026-12-08", titulo:"Conferência de pagamentos do fornecedor: login e tela simples", itens:[
+   "Login do fornecedor com a logo da Sorelly (piloto: Valdir, Pontual); senha guardada só em hash; a conta só abre negociação do próprio fornecedor e não entra no Admin",
+   "Tela simples: sem repetir o cabeçalho, colunas alinhadas, só o botão Confirmar por linha (Confirmado em verde)",
+   "Um botão Divergências abaixo da tabela: marca Valor errado e/ou Conta errada em cada linha, salva na hora e pode desmarcar; aparece na Conferência interna sem mudar valores nem contas"]},
  {v:"0.21.503", data:"2026-12-08", titulo:"Conferência de pagamentos: link do fornecedor (piloto Pontual)", itens:[
    "Ícone ao lado do nome do fornecedor gera um link externo da negociação (/n/<código>): fornecedor, período, A pagar, Pago, Falta e os pagamentos com Data, Conta, Valor, Comprovante e Situação",
    "O fornecedor confirma o recebimento ou informa divergência (com observação) em cada pagamento; a resposta aparece na Situação do pagamento no Admin, sem mudar valores nem conferências internas",
