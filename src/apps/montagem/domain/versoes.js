@@ -3,6 +3,11 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.503", data:"2026-12-08", titulo:"Conferência de pagamentos: link do fornecedor (piloto Pontual)", itens:[
+   "Ícone ao lado do nome do fornecedor gera um link externo da negociação (/n/<código>): fornecedor, período, A pagar, Pago, Falta e os pagamentos com Data, Conta, Valor, Comprovante e Situação",
+   "O fornecedor confirma o recebimento ou informa divergência (com observação) em cada pagamento; a resposta aparece na Situação do pagamento no Admin, sem mudar valores nem conferências internas",
+   "Valor ou comprovante mudou depois da confirmação: pede nova confirmação. Link por negociação, código aleatório, desativável; só abre a negociação e os comprovantes dela",
+   "Piloto: só a Pontual. As linhas da negociação ficam numa conta só (domain/pf-negociacao.js), usada pelo Admin e pelo link"]},
  {v:"0.21.502", data:"2026-12-08", titulo:"Conferência de pagamentos: Pix unificado em uma linha", itens:[
    "Pix unificado no Direcionar aparece em UMA linha na negociação do fornecedor, com a soma e um comprovante; os lançamentos e os vínculos com cada pedido continuam separados por dentro (Nisis Joias · Bruna Cristina Soinski, R$ 655,95)",
    "Base oficial: pagamento da Gisele Antunes de Andrade (Mega Sul) corrigido de R$ 913,90 para R$ 914,00 pela correção de valor, com histórico"]},

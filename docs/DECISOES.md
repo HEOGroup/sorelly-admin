@@ -3,6 +3,13 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 08/12/2026 · Link do fornecedor na Conferência de pagamentos (Marcus, v0.21.503)
+- Ícone ao lado do nome do fornecedor (piloto: só a Pontual, para o Valdir) gera um link externo por negociação: `/n/<código>`, sem login.
+- A página mostra fornecedor, período, A pagar, Pago, Falta pagar e a tabela Data, Conta, Valor, Comprovante, Situação, com Confirmar recebimento e Informar divergência (observação para o Financeiro).
+- A resposta aparece no Admin, na Situação do pagamento. Não muda valores, conferências internas nem regras financeiras.
+- Página montada a cada abertura (pagamentos novos entram sozinhos). Mudou valor ou comprovante depois da confirmação = pede nova confirmação. Respostas guardadas por negociação: link novo não perde as anteriores.
+- Segurança: código aleatório de 32 caracteres, desativável; só a negociação do código e os comprovantes dela; sem nome de revendedora; limite de envios por endereço. Dados no módulo `pfx` (`lk_<código>` e `rs_<negociação>`). Código: `src/server/negociacao-externa.js`, `domain/pf-negociacao.js`.
+
 ## 08/12/2026 · Pix unificado em uma linha e correção da Gisele (Marcus, v0.21.502)
 - Negociação do fornecedor (Conferência de pagamentos): Pix marcado como unificado no Direcionar (`uni.gid`) aparece em UMA linha, com a soma e um comprovante. Por dentro continuam os lançamentos e os vínculos com cada pedido. Caso: Nisis Joias, Bruna Cristina Soinski, R$ 651,95 + R$ 4,00 = R$ 655,95 (um Pix, um comprovante).
 - Base oficial: Gisele Antunes de Andrade (Mega Sul, 07/12/2026) de R$ 913,90 para R$ 914,00 pela rota de correção de valor (acerto, Direcionar e auditoria `ac_`) e no pagamento do fornecedor, com histórico. A dívida do acerto (R$ 913,90) não muda.

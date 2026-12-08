@@ -67,6 +67,10 @@ export async function comprovanteAcerto(codigo, id) {
   if (!chave || chave.indexOf("mq|") === 0) return null;
   const l = lancDaJanela(pf, chave).find((x) => String(x.id) === String(id));
   if (!l) return null;
+  return arquivoDoPix(l);
+}
+// arquivo do comprovante de um Pix (também usado pelo link externo da negociação, src/server/negociacao-externa.js, 08/12/2026)
+export async function arquivoDoPix(l) {
   // 30/11/2026: o arquivo do Pix pode estar no próprio lançamento (data URL antigo) ou fora do JSON (link /api/arquivo, src/server/arquivos-modulo.js)
   if (ehLinkArquivo(l.arqData)) { const b = await bytesDoArquivo(l.arqData); return b ? { mime: b.mime, nome: l.arqNome || "comprovante", dados: b.bytes } : null; }
   let url = String(l.arqData || "").indexOf("data:") === 0 ? l.arqData : "", nome = l.arqNome || "comprovante";

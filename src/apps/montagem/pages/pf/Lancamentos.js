@@ -23,6 +23,8 @@ import { JanelaEditarPag } from "@/apps/montagem/pages/pf/JanelaEditarPag";
 import { e, useEffect, useRef, useState } from "@/shared/react";
 import { lerAlocs, porPedidoAtivo, revDe } from "@/apps/montagem/domain/pf";
 import { nomeJanela } from "@/apps/montagem/domain/pf-mes";
+import { fpLinha, fxLiberado, linhasPixCiclo, respAtual, sitExterna, SIT_EXTERNA } from "@/apps/montagem/domain/pf-negociacao";
+import { useAoAbrirEVoltar } from "@/apps/montagem/lib/aba-visivel";
 import { BlocoPedidos, EscopoRelatorio, IdentPedidos, MarcaPedidos, ModalIdent, paraAcao } from "@/apps/montagem/pages/pf/PorPedido";   // controle por pedido (19/11/2026), só fornecedor com a opção ligada
 
 // botão da janela (tipos: normal, forte, ok, conf, perigo): 32 px e letra de 13 px, como os botões do padrão
@@ -122,23 +124,7 @@ function AcoesLanc(p){
 // ───────────── os Pix lançados de uma data (tabela de planilha: filtro e ordem no nome de cada coluna) ─────────────
 // Pix que passou do total de uma data e foi cobrir a seguinte (as linhas "Crédito" automáticas): a divisão sai em cima do ÚLTIMO Pix da data de origem (o que atravessou o total).
 // Só de exibição: nada muda no banco. Origem e destino calculam igual, então os dois lados mostram o mesmo Pix cortado em partes (Marcus, 21/11/2026)
-function repartirPix(pf, chave){
-  var r2 = function(x){ return Math.round(x*100)/100; };
-  var todos = pf.lancamentos.filter(function(l){ return l.chave===chave; });
-  var reais = todos.filter(function(l){ return !l.auto && l.valor>0; }).sort(function(a, b){ return String(a.data).localeCompare(String(b.data)) || a.id-b.id; });
-  var resta = {}; reais.forEach(function(l){ resta[l.id] = l.valor; });
-  var saidas = todos.filter(function(l){ return l.auto && l.paraChave && l.valor<0; }).sort(function(a, b){ return String(a.paraChave).localeCompare(String(b.paraChave)); });
-  var partes = [], sobra = {};
-  saidas.forEach(function(s){
-    var rest = r2(-s.valor);
-    for(var i = reais.length-1; i>=0 && rest>0.004; i--){
-      var l = reais[i], t = Math.min(rest, resta[l.id]); if(t<=0.004) continue;
-      resta[l.id] = r2(resta[l.id]-t); rest = r2(rest-t); partes.push({l:l, par:s.par, para:s.paraChave, valor:t});
-    }
-    if(rest>0.004) sobra[s.par] = rest;   // sem Pix para cortar (ex.: veio de desconto): continua como linha de crédito
-  });
-  return {partes:partes, sobra:sobra, resta:resta};
-}
+// repartirPix e as linhas da negociação foram para domain/pf-negociacao.js (08/12/2026): a página externa do fornecedor usa a mesma conta
 // ORIGEM (Lucas, 23/11/2026): só Automático (veio do Direcionar ou do próprio sistema) ou Manual
 function origemDe(l){ return (l.origemPix || l.auto) ? "Automático" : "Manual"; }
 function sitDe(l){ var rv = revDe(l); if(rv) return rv.txt; return l.retirado ? "Confirmação retirada" : conferidoDe(l) ? "Conferido"+(l.conferidoEm ? " "+dbr(l.conferidoEm) : "") : temComprovante(l) ? "Pago · aguardando conferência" : l.aguardaComp ? "Confirmado · sem comprovante" : "Falta o comprovante"; }
@@ -190,35 +176,40 @@ function auditaConta(l){
   if(bate) return {tx:conta, cls:"", tip:cad+" · Comprovante: "+achou};
   return {tx:nomeLido(nome), cls:"text-destructive", tip:cad+" · Comprovante: "+achou+(conta ? " (conta divergente)" : " (sugestão de preenchimento)")};
 }
+// ───────────── link externo da negociação (Marcus, 08/12/2026; piloto Pontual): o fornecedor confirma ou informa divergência em /n/<código> ─────────────
+// A resposta aparece na Situação do pagamento; nada muda sozinho (valor, confirmação interna). Servidor: src/server/negociacao-externa.js
+var FX = {links:[], resp:{}}, fxOuv = [];
+function fxCarregar(){ return chamar("GET", "/negociacao-externa").then(function(r){ FX = {links:r.links||[], resp:r.resp||{}}; fxOuv.slice().forEach(function(f){ f(); }); }, function(){}); }
+function useFx(){ var forca = useState(0)[1]; useEffect(function(){ var f = function(){ forca(function(n){ return n+1; }); }; fxOuv.push(f); return function(){ fxOuv = fxOuv.filter(function(x){ return x!==f; }); }; }, [forca]); useAoAbrirEVoltar(fxCarregar, [], 60000); return FX; }   // ao abrir e ao voltar para a aba, no máximo 1 vez por minuto
+function fxLinkDe(chave){ return FX.links.filter(function(x){ return x.chave===chave && !x.revogado; })[0] || null; }
+function SitFx(p){ var r = respAtual(FX.resp[p.chave], p.id); if(!r) return null; var s = sitExterna(r, p.fp);
+  return e("span",{className:"ml-1 "+(s==="ok" ? "text-success" : "text-warning"), title:SIT_EXTERNA[s]+" em "+dbr(String(r.ts).slice(0, 10))+(r.obs ? " · "+r.obs : "")}, s==="ok" ? "· Fornecedor confirmou" : s==="div" ? "· Fornecedor: divergência" : "· Fornecedor: confirmar de novo"); }
+function BotaoFx(p){ var tem = !!fxLinkDe(p.chave);
+  return e("button",{type:"button", title:tem ? "Link do fornecedor ativo" : "Compartilhar com o fornecedor", "aria-label":"Compartilhar com o fornecedor", onClick:function(ev){ ev.stopPropagation(); p.abrir(); }, className:"ml-1 inline-flex items-center align-middle "+(tem ? "text-success" : "text-white hover:text-primary")}, e(Ph,{n:"share-fat", s:11})); }
+function ModalFx(p){
+  var c = p.c, sOc = useState(false), ocupado = sOc[0], setOc = sOc[1]; useFx();
+  var lk = fxLinkDe(p.chave), url = lk ? window.location.origin+"/n/"+lk.codigo : "", resp = FX.resp[p.chave], nResp = resp ? Object.keys(resp.pags||{}).length : 0;
+  var faz = function(corpo, msg){ setOc(true); chamar("POST", "/negociacao-externa", corpo).then(fxCarregar).then(function(){ setOc(false); aviso(c, msg); }, function(x){ setOc(false); aviso(c, (x && x.message) || "Não consegui.", "alerta"); }); };
+  return e(Modal,{t:"Link do fornecedor", fechar:p.fechar, sub:p.nome},
+    lk && e("div",{className:"flex gap-2"}, e("input",{readOnly:true, value:url, "aria-label":"Link do fornecedor", className:INPUT+" h-8! min-w-0 flex-1 text-[13px]!", onFocus:function(ev){ ev.target.select(); }}),
+      e(Bt,{ic:"copy", onClick:function(){ copiar(url).then(function(){ aviso(c, "Link copiado."); }); }}, "Copiar"),
+      e(Bt,{ic:"arrow-square-out", onClick:function(){ window.open(url, "_blank", "noopener"); }}, "Abrir")),
+    e("div",{className:"text-[13px]"}, nResp ? nResp+(nResp>1 ? " pagamentos com resposta do fornecedor" : " pagamento com resposta do fornecedor") : "Sem resposta do fornecedor"),
+    e("div",{className:"flex justify-end gap-2"},
+      lk ? e(Bt,{tipo:"perigo", ic:"link-break", disabled:ocupado, onClick:function(){ if(window.confirm("Desativar este link? Ele para de abrir na hora. As respostas recebidas continuam guardadas.")) faz({acao:"revogar", codigo:lk.codigo}, "Link desativado."); }}, "Desativar link")
+        : e(Bt,{tipo:"forte", ic:"link", disabled:ocupado, onClick:function(){ faz({acao:"criar", chave:p.chave}, "Link criado."); }}, "Gerar link"),
+      e(Bt,{onClick:p.fechar}, "Fechar")));
+}
 function ListaPagamentos(p){
   // 08/12/2026 (Marcus): p.cds = vários ciclos do mesmo fornecedor numa tabela só, com a coluna Ciclo (p.rotulo(cd)); p.cd = um ciclo, como antes
   var c = p.c, pf = c.pf, cds = p.cds || [p.cd], multi = !!p.cds, linhas = [];
   useLeituras(p.enxuto ? cds.reduce(function(t, cd){ return t.concat(cd.lancs||[]); }, []) : []);   // auditoria de contas (só no detalhe da Conferência)
-  cds.forEach(function(cd){ var res = filtrarLancamentos(cd.lancs, {}), minha = repartirPix(pf, cd.chave), cacheOrig = {}, ini = linhas.length;
+  cds.forEach(function(cd){ var ini = linhas.length;
   var base = function(l){ return {l:l, data:dbr(l.data), rev:l.revendedora||"—", conta:l.conta||"—", chave:l.chavePix||"—", por:p.enxuto ? (l.pagoPor || l.revendedora || "---") : (l.pagoPor||"---"), origem:origemDe(l),   // enxuto (08/12/2026): Pago por = a revendedora do acerto
     sit:sitDe(l), comp:l.arqKey || l.arqId || l.arqNome || l.aguardaComp ? "com" : "sem"}; };
   // "nome · R$ 1.000,00 · 1/2": o Pix inteiro junto do nome e a parte no fim; a coluna Valor traz só o que fecha esta data
   var nomeParte = function(l, k, n){ return (l.revendedora||"—")+(n>=2 ? " · "+brl(l.valor)+" · "+k+"/"+n : ""); };
-  res.lista.forEach(function(l){
-    if(l.auto && l.paraChave && l.valor<0){   // saiu daqui para outra data: o Pix cortado já aparece abaixo; só sobra a linha se não havia Pix para cortar
-      var sb = minha.sobra[l.par]; if(sb) linhas.push(Object.assign({id:String(l.id)}, base(l), {valor:-sb})); return; }
-    if(l.auto && l.deChave && l.valor>0){   // veio de outra data: mostra as partes do Pix de lá
-      var orig = cacheOrig[l.deChave] || (cacheOrig[l.deChave] = repartirPix(pf, l.deChave));
-      orig.partes.filter(function(x){ return x.par===l.par; }).forEach(function(x){
-        var n = orig.partes.filter(function(z){ return z.l===x.l; }).length+(orig.resta[x.l.id]>0.004 ? 1 : 0), k = (orig.resta[x.l.id]>0.004 ? 2 : 1)+orig.partes.filter(function(z){ return z.l===x.l; }).indexOf(x);
-        linhas.push(Object.assign({id:"p"+x.l.id+"-"+l.par}, base(x.l), {rev:nomeParte(x.l, k, n), valor:x.valor, parte:true})); });
-      var sv = orig.sobra[l.par]; if(sv) linhas.push(Object.assign({id:String(l.id)}, base(l), {valor:sv}));
-      return; }
-    var mp = minha.partes.filter(function(x){ return x.l===l; }), ficou = minha.resta[l.id]!=null ? minha.resta[l.id] : l.valor;
-    if(mp.length && ficou<=0.004) return;   // o Pix inteiro foi para outra data: aparece lá
-    linhas.push(Object.assign({id:String(l.id)}, base(l), {rev:nomeParte(l, 1, mp.length+1), valor:ficou}));
-  });
-  // 08/12/2026 (Marcus, Nisis/Bruna R$ 655,95): Pix unificado no Direcionar (uni.gid) = UMA linha com a soma e um comprovante; os lançamentos e os vínculos com cada pedido continuam separados por dentro
-  var pixDp = ((c.s && c.s.dp) || {}).pix || [], uniVisto = {};
-  var gidDe = function(l){ var id = l && !l.auto && l.origemPix ? String(l.origemPix).split("#")[0] : "", z = id ? pixDp.find(function(y){ return y.id===id; }) : null; return z && z.uni && z.uni.gid ? z.uni.gid : ""; };
-  for(var u = ini; u<linhas.length; u++){ var gU = linhas[u].parte ? "" : gidDe(linhas[u].l); if(!gU) continue;
-    if(uniVisto[gU]==null){ uniVisto[gU] = u; linhas[u].uniLancs = [linhas[u].l]; continue; }
-    var pU = linhas[uniVisto[gU]]; pU.valor = Math.round((pU.valor+linhas[u].valor)*100)/100; pU.uniLancs.push(linhas[u].l); linhas.splice(u, 1); u--; }
+  linhasPixCiclo(pf, cd, ((c.s && c.s.dp) || {}).pix).forEach(function(x){ linhas.push(Object.assign({id:x.id}, base(x.l), {valor:x.valor}, x.n ? {rev:nomeParte(x.l, x.k, x.n)} : {}, x.parte ? {parte:true} : {}, x.uniLancs ? {uniLancs:x.uniLancs} : {}, {fxChave:cd.chave, fxId:x.id, fxFp:fpLinha(x)})); });   // mesma conta da página externa (domain/pf-negociacao.js)
   // desconto da Maquininha Banho: abatido direto na conta, entra como uma linha da lista
   if(cd.mq>0.005) linhas.push({id:"mq", l:null, data:"Desc.", rev:"Maquininha Banho · "+cd.mqRef, conta:"Abatido direto na conta", chave:"—", por:"---", origem:"Automático", valor:cd.mq, sit:"—", comp:"—",
     acao:e(BtL,{ic:"sliders", titulo:"Ajustar na aba Maquininha Banho", onClick:function(){ c.d({type:"ABA", aba:"pfmaq"}); }}, "Ajustar")});
@@ -235,7 +226,7 @@ function ListaPagamentos(p){
   var aguard = cds.reduce(function(t, cd){ return t+(cd.aguardando>0 ? cd.aguardando : 0); }, 0);
   var cols = (multi ? [{k:"ciclo", t:"Ciclo"}] : []).concat([{k:"data", t:"Data"}, {k:"rev", t:"Revendedora", cor:function(l){ var rv = l.l && revDe(l.l); return rv && rv.vermelho ? "text-destructive font-semibold" : ""; }}, {k:"conta", t:"Conta", render:p.enxuto ? function(v, l){ if(!l.l || l.l.auto) return v; var a = auditaConta(l.l); return e("span",{className:a.cls, title:a.tip}, a.tx); } : undefined}, {k:"chave", t:"Chave Pix"}, {k:"por", t:"Pago por"}, {k:"origem", t:"Origem"},
     {k:"comp", t:"Comprovante", render:function(v, l){ return l.l ? comprovanteEl(c, l.l) : "—"; }},
-    {k:"sit", t:"Situação", render:p.enxuto ? function(v, l){ return l.l ? e(SitConf,{c:c, l:l.l}) : "—"; } : undefined, cor:function(l){ var rv = l.l && revDe(l.l); return !l.l ? "" : rv && rv.vermelho ? "text-destructive font-semibold" : (conferidoDe(l.l) ? "text-success" : "text-warning"); }},
+    {k:"sit", t:"Situação", render:p.enxuto ? function(v, l){ return l.l ? e("span",{className:"inline-flex items-center"}, e(SitConf,{c:c, l:l.l}), l.fxChave && e(SitFx,{chave:l.fxChave, id:l.fxId, fp:l.fxFp})) : "—"; } : undefined, cor:function(l){ var rv = l.l && revDe(l.l); return !l.l ? "" : rv && rv.vermelho ? "text-destructive font-semibold" : (conferidoDe(l.l) ? "text-success" : "text-warning"); }},
     {k:"valor", t:"Valor", fmt:brl, cor:function(l){ return Number(l.valor)<0 || (l.l && l.l.retirado) ? "text-destructive"+(l.l && l.l.retirado ? " line-through" : "") : "text-success"; }},
     {k:"acoes", t:"", render:function(v, l){ return l.parte ? null : l.l ? e(AcoesLanc,{c:c, l:l.l}) : (l.acao || null); }}]);   // a parte "2/2" não tem Editar: edita-se o Pix na linha "1/2"
   var rodape0 = function(ls){ return (multi ? ["Total", ""] : ["Total"]).concat([String(new Set(ls.filter(function(x){ return x.l && !x.l.auto; }).map(function(x){ return x.l.id; })).size)+" Pix", "", "", "", "", "", aguard>0 ? aguard+" a conferir" : "", brl(ls.filter(function(x){ return !x.info && !(x.l && x.l.retirado); }).reduce(function(t, x){ return t+Number(x.valor||0); }, 0)), ""]); };   // retirado (duplicidade ou confirmação retirada) aparece na lista, mas fica fora do total
@@ -421,6 +412,7 @@ function AbaPfLanc(){
   var sl = useState(null), modalLanc = sl[0], setModalLanc = sl[1], ss = useState(null), modalAcerto = ss[0], setModalAcerto = ss[1];
   var cart = cartoesLancamento(pf, mes), meses = mesesComLanc(pf, mes);
   var sEsc = useState(false), esc = sEsc[0];
+  var sFx = useState(null), modalFx = sFx[0], setModalFx = sFx[1]; useFx();   // link do fornecedor (08/12/2026)
   var lancar = function(k){ sEsc[1](false); setModalLanc(k); };
   var lancarFaixa = function(k){ sEsc[1](true); setModalLanc(k || "novo"); };   // janela completa: escolhe fornecedor e data
   var fecharLanc = function(k){ setModalLanc(null); if(k){ setSel(k); var jj = janelaPorChave(pf, k); if(jj && jj.mes!==mes) setMes(jj.mes); } };   // depois de lançar, a data abre embaixo com os Pix
@@ -479,7 +471,7 @@ function AbaPfLanc(){
   var linhasVis = []; linhas.forEach(function(l){ var ab = vis==="aberto" && l.cs.length>1; if(!ab) linhasVis.push(l); if(l.cs.length>1 && (ab || fAberto===l.id)) l.cs.forEach(function(x, xi){ linhasVis.push({id:l.id+"#"+x.cd.chave, filho:true, solto:vis==="aberto", ultimo:xi===l.cs.length-1, g:l.g, tipo:l.tipo, grp:l.grp, bloco:l.bloco, forn:(vis==="aberto" ? "" : "↳ ")+x.forn, fecha:x.fecha, sit:x.sit, conf:x.conf, cd:x.cd, total:x.total, pago:x.pago, falta:x.falta, cs:[x]}); }); });
   var abertas = ciclos.filter(function(x){ return x.cd.aberto>0.005; }).length;
   var corSit = function(l){ return l.sit==="Vencido" ? "text-destructive" : ""; };   // Aberto e Quitado na mesma cor; só Vencido em vermelho
-  var cols = [{k:"tipo", t:"Tipo", w:"10%"}, {k:"forn", t:"Fornecedor", w:"24%"}, {k:"fecha", t:"Vencimento", w:"11%"}, {k:"sit", t:"Situação", w:"11%", cor:corSit},   // larguras fixas: o detalhe usa as mesmas divisões (08/12/2026)
+  var cols = [{k:"tipo", t:"Tipo", w:"10%"}, {k:"forn", t:"Fornecedor", w:"24%", render:function(v, l){ var ch = l.cs.length===1 && fxLiberado(l.g.f) ? l.cs[0].cd.chave : ""; return ch ? e("span",{className:"inline-flex items-center"}, v, e(BotaoFx,{chave:ch, abrir:function(){ setModalFx({chave:ch, nome:l.cs[0].forn+" · vencimento "+dbr(l.cs[0].cd.limite)}); }})) : v; }}, {k:"fecha", t:"Vencimento", w:"11%"}, {k:"sit", t:"Situação", w:"11%", cor:corSit},   // larguras fixas: o detalhe usa as mesmas divisões (08/12/2026)
     {k:"conf", t:"Conferência", w:"12%", cor:function(l){ return l.cd.aguardando>0 ? "text-warning" : ""; }},
     {k:"total", t:"A pagar", w:"12%", fmt:brl}, {k:"pago", t:"Pago", w:"10%", fmt:brl, cor:function(l){ return l.pago>0 ? "text-success" : ""; }},
     {k:"falta", t:"Falta", w:"10%", fmt:function(v){ return brl(Math.abs(v)<0.005 ? 0 : Math.abs(v)); }, cor:function(l){ return l.falta>0.005 ? "text-destructive" : l.falta<-0.005 ? "text-success" : ""; }}];   // Avisos saiu da lista: fica no detalhe de cada ciclo (08/12/2026)
@@ -545,7 +537,8 @@ function AbaPfLanc(){
         e("p",{className:"rounded-lg border border-border bg-[#0f1729] px-3 py-1.5 text-center text-[11px]"}, "Escolha uma linha na tabela para ver os Pix lançados dela aqui.")),
       e(Consolidado,{key:"consolidado", cart:cart, mes:mes})],
     modalLanc && e(ModalLancar,{key:modalLanc+(esc ? "|e" : ""), c:c, chave:modalLanc==="novo" ? "" : modalLanc, escolher:esc, fechar:fecharLanc}),
-    modalAcerto && e(ModalAcerto,{c:c, chave:modalAcerto, fechar:function(){ setModalAcerto(null); }}));
+    modalAcerto && e(ModalAcerto,{c:c, chave:modalAcerto, fechar:function(){ setModalAcerto(null); }}),
+    modalFx && e(ModalFx,{c:c, chave:modalFx.chave, nome:modalFx.nome, fechar:function(){ setModalFx(null); }}));
 }
 
 export { AbaPfLanc, AcoesLanc, BotaoMini, COMPACTA };
