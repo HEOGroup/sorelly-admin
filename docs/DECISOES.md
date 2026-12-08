@@ -5559,3 +5559,7 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 - Mesma marca: Ellos Galvânica 1338 (R$ 2.000,00 em 31/12 e parcelas até mai/27) e Ello Print (out/26, já pago).
 - Decisão do Lucas ("Libera tudo e tira essa aprovação"): os 3 pedidos foram liberados no banco (backup em `logs/backup-pf-libera-teto-*.json`); o motivo virou aviso (`avisoLimite`). O Pix de R$ 2.520,00 do Ello Print, já pago, ganhou a baixa automática (lançamento 1946) para não virar dívida falsa.
 - Código: `pendenteReal` sempre falso e o uso do mês, os vencimentos por dia e o calendário não tratam mais pedido como pendente (`domain/pf-limite.js`). O semáforo de 90% a 100% passa a se chamar "Quase no teto".
+## 08/12/2026 — Compras: compra antiga presa em Definição do CNPJ (Nickolas, v0.21.487)
+- Caso: compra #927 (Contabilista, R$ 458,40) com o status antigo `AGUARDANDO_CNPJ` (de antes de 18/11/2026). O CNPJ 46 foi definido, mas o status não mudava; o quadro decide a coluna pelo status e a deixava na etapa 2, sem o botão Liberar.
+- Correção: no `pedido_decisao`, compra em `AGUARDANDO_CNPJ` com CNPJ definido passa a `APROVADA` (etapa 3, pagamento), com registro na linha do tempo.
+- A #927 foi destravada no banco em 08/12/2026 (ce versão 2250), pela mesma regra. Era a única compra com o status antigo.

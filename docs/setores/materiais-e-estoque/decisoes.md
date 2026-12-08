@@ -106,3 +106,8 @@ Lista separada por palavras-chave em 01/11/2026: pode ter decisão de outro seto
 - Prazos: "30" = a cada 30 dias; "30/45/60" = cada parcela no seu prazo; faltando prazo, segue o último intervalo. Múltiplo de 30 soma meses (mesmo dia, ou o último dia do mês); o resto soma dias.
 - Os dias contam da data da compra (hoje, editável). Cada parte gerada é 1 boleto. Cada parte continua editável.
 - Código: `gerarParcelasPlano` em `domain/compras-estoque.js`; botão no `PlanoEditor` de `pages/compras/janelas.js`.
+
+## 08/12/2026 — Compras: compra antiga presa em Definição do CNPJ (Nickolas, v0.21.487)
+- Caso: compra #927 (Contabilista, R$ 458,40) com o status antigo `AGUARDANDO_CNPJ` (de antes de 18/11/2026). O CNPJ 46 foi definido, mas o status não mudava; o quadro decide a coluna pelo status e a deixava na etapa 2, sem o botão Liberar.
+- Correção: no `pedido_decisao`, compra em `AGUARDANDO_CNPJ` com CNPJ definido passa a `APROVADA` (etapa 3, pagamento), com registro na linha do tempo.
+- A #927 foi destravada no banco em 08/12/2026 (ce versão 2250), pela mesma regra. Era a única compra com o status antigo.

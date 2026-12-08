@@ -1066,7 +1066,10 @@ function ceReduz(s, a){
           var l1 = liberaPedido(p); if(l1.erro) return recusa(l1.erro); return ok("Pedido #"+p.id+": liberado para compra ("+p.cnpj+" · "+resumoPlano(p.plano)+").");
         }
         case "decisao": {   // salvar a análise financeira sem liberar (pode ficar incompleta: o quadro mostra o que falta)
-          var dz = aplicaDecisao(p, false); if(dz.erro) return recusa(dz.erro); if(!dz.mudou.length) return ok("Nada mudou.");
+          var dz = aplicaDecisao(p, false); if(dz.erro) return recusa(dz.erro);
+          // 08/12/2026: pedido antigo no status AGUARDANDO_CNPJ ficava preso na etapa 2 mesmo com o CNPJ definido; com CNPJ, passa ao status novo (etapa 3, pagamento)
+          if(p.status==="AGUARDANDO_CNPJ" && p.cnpjId){ p.status = "APROVADA"; dz.mudou.push("CNPJ definido: segue para a definição de pagamento"); }
+          if(!dz.mudou.length) return ok("Nada mudou.");
           evento(p, por, "Análise financeira salva por "+por+": "+dz.mudou.join(" · "), agora); var pend = pendenciasAnalise(p, cfg);
           return ok("Análise financeira salva. "+pend.join(" · ")+".");
         }

@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.487", data:"2026-12-08", titulo:"Compras: compra antiga não fica mais presa em Definição do CNPJ", itens:[
+  {tipo:"correção", area:"Materiais e estoque → Compras", txt:"Compra antiga (de antes de 18/11/2026) com o CNPJ já definido ficava parada na etapa 2 · Definição do CNPJ, sem o botão Liberar. Agora, ao definir o CNPJ, ela segue para a etapa 3 (pagamento). A compra #927 (Contabilista) foi destravada."}
  {v:"0.21.486", data:"2026-12-08", titulo:"Pagamentos a fornecedores: fim da aprovação do teto mensal", itens:[
     {tipo:"correção", area:"Financeiro › Pagamentos a fornecedores › Pagamentos", txt:"Pedido que passa do teto do mês entra lançado e fica só com o aviso; não existe mais pedido aguardando aprovação. Caso Art Ello 023625: a parcela de R$ 1.200,00 de 31/12 não entrava em Pagamentos (ficava R$ 9.770,68 em vez de R$ 10.970,68). Liberados no banco: Art Ello 023625, Ellos Galvânica 1338 e Ello Print (este já pago, com baixa automática)."}]},
  {v:"0.21.485", data:"2026-12-08", titulo:"Montadora: preferências por metal, fotos no fim da categoria e sem dinheiro na tela", itens:[
