@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.472", data:"2026-12-08", titulo:"Nova atualização: salva no servidor antes de recarregar", itens:[
+    {tipo:"correção", area:"Sistema", txt:"O botão Nova atualização envia ao servidor o que ainda está só no aparelho e espera a confirmação antes de recarregar. Sem confirmação (internet fraca), pergunta antes de atualizar. Caso da Thalita: o kit da Eidrye, criado com sinal fraco, nunca chegou ao servidor e sumiu ao atualizar"}
+  ]},
  {v:"0.21.471", data:"2026-12-08", titulo:"Agendamento: Ana Maria e Mariana bipam o retorno; Majorry passa para o Agendamento", itens:[
     {tipo:"melhoria", area:"Representantes & Kits › Consolidado", txt:"Ana Maria e Mariana (Agendamento) entram em Quem bipa os retornos: na ficha de conferência elas bipam peças e brindes, além de receber o kit"},
     {tipo:"melhoria", area:"RH › Acessos e autorizações", txt:"Majorry passa para o grupo Agendamento (mesmos setores da Ana Maria) e continua com Listagens; Mariana Cardoso ganha os setores Agendamento e Montagem; as duas também gerenciam o Agendamento"},
