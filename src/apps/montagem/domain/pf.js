@@ -1173,6 +1173,8 @@ function estornarBaixaAuto(pf, pd, p){
 function logPagamento(pf, pd, p, F, conta){ pf.pagamentos.push({id:pf.seq.Pg++, fornId:pd.fornId, data:p.venc, desc:"Pedido "+pd.numero+" · "+F.label+" ("+NF_LABEL[F.nf]+")", conta:conta, valor:p.valor}); }
 var DATA_OK = /^\d{4}-\d{2}-\d{2}$/;
 
+// próximo número livre de uma lista (maior id + 1)
+function proxNumero(lista){ return (lista || []).reduce(function(m, x){ return Math.max(m, Number(x && x.id)||0); }, 0)+1; }
 function pfReduz(s, a){
   var pf = JSON.parse(JSON.stringify(s.pf||pfVazio())), msgAviso = "";
   var recusa = function(t, confirmar){ return {patch:{}, msg:t, confirmar:!!confirmar}; };   // confirmar:true = repita com forcar:true se o usuário concordar
@@ -1181,6 +1183,8 @@ function pfReduz(s, a){
   var ped = function(id){ return pf.pedidos.find(function(p){ return p.id===id; }); };
   // número do próximo pedido sempre acima do maior já usado (12/11/2026): o "Novo mês" da Point usava ++seq e deixava o próximo pedido nascer com o mesmo número de um mês
   if(pf.seq && Array.isArray(pf.pedidos)){ var maxP = pf.pedidos.reduce(function(m, p){ return Math.max(m, Number(p.id)||0); }, 0); if(!(pf.seq.P > maxP)) pf.seq.P = maxP+1; }
+  // o mesmo para fornecedor, lançamento e pagamento (08/12/2026, Lucas): o seq.F ficou para trás e o João Guilherme nasceu com o mesmo número 49 da Nicole
+  if(pf.seq){ [["F", "fornecedores"], ["L", "lancamentos"], ["Pg", "pagamentos"]].forEach(function(x){ if(!Array.isArray(pf[x[1]])) return; var mx = proxNumero(pf[x[1]]); if(!(pf.seq[x[0]] >= mx)) pf.seq[x[0]] = mx; }); }
   invalidar(pf);
   switch(a.op){
     case "mut": { var r = a.fn(pf); invalidar(pf); return ok(typeof r==="string" ? r : "Salvo"); }
@@ -1728,7 +1732,7 @@ export {
   pfVazio, pfInicial, pfDeDados, forn, eSem, cicloDe, cicloLabel, cicloCor, blocosDoMes, temOverride, distribuir, chipClasse,
   calcJanelasDoForn, janelasDoForn, lancDaJanela, pagoPix, pagoJanela, janelaPorChave, sincronizarJanela, sincronizarForn, sincronizarTudo, semearLancamentos, statusJanela,
   contaForn, chipDesc, statusConta, mesesComLanc, resumoMes, mqRefTxt, cartoesLancamento, normBusca, buscaValor, buscaTxt, filtrarLancamentos, lancDistribuir, ajustaExcesso, AJUSTE_NOME, adiarDestino, destinoSaldo, origemSaldoTxt, lancExcedente, tokenAcerto,
-  coletar, agregar, alertasDe, resumoAlertas, painelTotais, viewTempo, tabelaJanelas, viewMatriz, resumoNegociacao, parcelaSituacao, pedidosSemParcela, relacaoPorMes, pedidoDetalhe,
+  proxNumero, coletar, agregar, alertasDe, resumoAlertas, painelTotais, viewTempo, tabelaJanelas, viewMatriz, resumoNegociacao, parcelaSituacao, pedidosSemParcela, relacaoPorMes, pedidoDetalhe,
   dividirNF, gerarParcelas, expandirParcelas, saldoParcela, formasDoPedido, acertoPreset, acertoPresetAtivo, acertoResumo, cortesDoPreset, previewCiclo, limpaCortes,
   mqPassadasDoMes, mqSomaPassadas, mqBruto, mqParcela, mqMesesDesconto, mqDescontoNoMes, mqOrigensDoMes, mqBaixasDoMes, mqBaixado, mqLinhas, mqColunas, mqMesesSel, semearBaixasMq,
   mqEhAuto, mqDisponivel, mqJanelasDoMes, mqOrdinal, mqManualNaJanela, mqDistribuicao, excedenteJanela, mqDistribuido, mqSobra, mqMesesComSaldo, mqMapaAplicado, mqAplicado, mqCandidatas,

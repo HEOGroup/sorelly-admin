@@ -4,7 +4,7 @@
 // Contas e regras ficam em domain/pf.js; aqui só desenho e chamo as ações.
 import { BlocoBarra } from "@/apps/montagem/components/equipe-blocos";
 import { Ph } from "@/apps/montagem/components/chat/chat-ui";
-import { revDe, extratoMq, FORN_CATS, MQ_MAQUINAS, diaISO, hojeIso, mesAtual, mesCurto, mesLabel, mesMais, mqBaixado, mqBaixasDoMes, mqBruto, mqCandidatas, mqColunas, mqDescontoNoMes, mqDisponivel, mqDistribuicao, mqDistribuido, mqEhAuto, mqLinhas, mqManualNaJanela, mqMesesDesconto, mqMesesSel, mqOrdinal, mqOrigensDoMes, mqParcela, mqPassadasDoMes, mqPreviewDist, mqPreviewFech, mqSobra, mqSomaPassadas, pagoPix, excedenteJanela, janelaPorChave, pfReduz, ultDia } from "@/apps/montagem/domain/pf";
+import { proxNumero, revDe, extratoMq, FORN_CATS, MQ_MAQUINAS, diaISO, hojeIso, mesAtual, mesCurto, mesLabel, mesMais, mqBaixado, mqBaixasDoMes, mqBruto, mqCandidatas, mqColunas, mqDescontoNoMes, mqDisponivel, mqDistribuicao, mqDistribuido, mqEhAuto, mqLinhas, mqManualNaJanela, mqMesesDesconto, mqMesesSel, mqOrdinal, mqOrigensDoMes, mqParcela, mqPassadasDoMes, mqPreviewDist, mqPreviewFech, mqSobra, mqSomaPassadas, pagoPix, excedenteJanela, janelaPorChave, pfReduz, ultDia } from "@/apps/montagem/domain/pf";
 import { Campo, Chip, COR, Modal, Sel, Txt, aviso, brl, dbr, fmtN, op, th, TD, usePf } from "@/apps/montagem/pages/pf/ui";
 import { baixarHtml, chaveMq, copiar, htmlListagemMq, mqeGrupos, mqeMensagem, mqeNomeArq } from "@/apps/montagem/pages/pf/mq-extrato";
 import { useLinkConferencia } from "@/apps/montagem/pages/pf/extrato";
@@ -212,7 +212,7 @@ function AbaPfMaq(){
   };
   var addForn = function(){
     if(Object.keys(pf.mqDist).length && !window.confirm("Trocar a conta apaga as distribuições personalizadas, que apontam para as dezenas da conta atual. Continuar?")) return;
-    var novoId = pf.seq.F;
+    var novoId = Math.max(Number(pf.seq.F)||0, proxNumero(pf.fornecedores));   // o mesmo número que o forn_add vai dar (08/12/2026)
     tenta(c, "forn_add", {nome:nv.nome, cat:nv.cat, rapido:true, ciclo:{periodicidade:"mensal", cortes:[31], prazoDias:0}}, function(){ setNv(null); c.d({type:"PF", op:"mq_forn_set", por:c.por, id:novoId, forcar:true}); });
   };
   var origemTxt = origens.length ? origens.map(function(o){ return mesCurto(o.comp)+" ("+o.i+"/"+o.n+") "+brl(o.valor); }).join(" · ") : "Nenhuma competência parcelada cai neste mês.";

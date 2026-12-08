@@ -5496,3 +5496,13 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 - O que aconteceu: às 09:20 a Thalita começou o acerto da Eidrye. O app criou a listagem e o kit no celular, mas eles nunca chegaram ao servidor (sinal fraco). Às 09:34 a tela ficou em branco e apareceu o aviso de versão nova. Ela tocou em "Nova atualização", a página recarregou, o kit sumiu e o app criou um kit novo e vazio. A bipagem (132 peças) ficou salva no rascunho do servidor, preso ao kit antigo.
 - Recuperação: a bipagem foi copiada para o kit atual da Eidrye (U1796734203650) no rascunho do servidor. A cópia do que existia antes ficou em `sorelly.rascunho_rep_hist`.
 - Correção: o aviso "Nova atualização" agora lê de novo os módulos sem leitura, envia o pendente e espera o servidor confirmar (rpo e rpf, até 8 s) antes de recarregar. Sem confirmação, pergunta. O texto "Nada será perdido" saiu (não era verdade com internet fraca).
+
+## 08/12/2026 — Fornecedor sem número repetido (Lucas, v0.21.476)
+- Caso: em 05/12 Nicole, Ana Paula e Sandra entraram no cadastro (49, 50 e 51) sem subir o contador (seq.F ficou em 49). Em 07/12 o João Guilherme recebeu o mesmo 49, e Negociações mostrou o pedido dele (R$ 843,22) no nome da Nicole. Dados corrigidos em 08/12 (João = 52, seq.F = 53; Lucas confirmou que o pedido é do João).
+- Regra: antes de toda operação do pf, os contadores F, L e Pg ficam no mínimo em maior id + 1 (`proxNumero` em `domain/pf.js`, igual ao que já valia para pedidos desde 12/11/2026). A Maquininha usa o mesmo número ao cadastrar conta nova.
+- Negociações lista só quem tem pedido: a Nicole aparece quando tiver um pedido lançado.
+
+## 08/12/2026 — Lançar pagamento sem duplicar com clique duplo (Lucas, v0.21.476)
+- Caso: Jucileia Rocha de Araujo, R$ 1.890,40, Mega Sul, 08/12 às 11:53. Os dois lançamentos (1934 e 1935) entraram no MESMO salvamento, com o mesmo arquivo enviado duas vezes. Desde 17/11 houve mais 20 casos iguais (todos já apagados pela equipe).
+- Causa: o botão "Lançar" só ficava desligado depois de a janela redesenhar. Dois cliques rápidos passavam antes disso; a trava de repetido também não pegava, porque o primeiro ainda não estava gravado (o comprovante sobe antes).
+- Correção: trava imediata no clique (`useRef`) em `pages/pf/JanelaLancarPag.js` e `pages/pf/Lancamentos.js` (janela "Lançar pagamento").

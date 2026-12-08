@@ -18,7 +18,7 @@ import { INPUT } from "@/apps/montagem/ui/input";
 import { Segmentado } from "@/apps/montagem/components/padrao-fin";
 import { BarraTabela, CampoMini, CelulaBarra } from "@/apps/montagem/components/planilha-cheia";
 import { JanelaEditarPag } from "@/apps/montagem/pages/pf/JanelaEditarPag";
-import { e, useEffect, useState } from "@/shared/react";
+import { e, useEffect, useRef, useState } from "@/shared/react";
 import { lerAlocs, porPedidoAtivo, revDe } from "@/apps/montagem/domain/pf";
 import { nomeJanela } from "@/apps/montagem/domain/pf-mes";
 import { BlocoPedidos, EscopoRelatorio, IdentPedidos, MarcaPedidos, ModalIdent, paraAcao } from "@/apps/montagem/pages/pf/PorPedido";   // controle por pedido (19/11/2026), só fornecedor com a opção ligada
@@ -235,6 +235,7 @@ function ModalLancar(p){
   var escolheData = function(k){ var jj = k ? janelaPorChave(c.pf, k) : null, ab = jj ? Math.max(0, jj.total-pagoJanela(c.pf, k)) : 0; sCh[1](k); setV(Object.assign({}, v, {valor:ab>0.005 ? ab.toFixed(2) : "", adiar:"manter"})); };
   var escolheForn = function(fid){ var ds = datasDe(fid), alvo = ds.find(function(x){ return pagoJanela(c.pf, x.chave)<x.total-0.005; }) || ds[ds.length-1]; escolheData(alvo ? alvo.chave : ""); };
   var porPed = !!f && porPedidoAtivo(c.pf, f.id), sAl = useState([]), alocs = sAl[0];   // "Este pagamento se refere a:" (só fornecedor com a opção ligada)
+  var travaEnvio = useRef(false);
   var set = function(k, x){ var n = Object.assign({}, v); n[k] = x; setV(n); };
   // pago a mais: de novembro/2026 em diante a dívida da data sobe sozinha ("Diferença enviada a mais"); antes disso fica só o aviso
   var vNum = parseFloat(v.valor), excV = vNum>aberto+0.005 ? Math.round((vNum-aberto)*100)/100 : 0, ajusta = excV && ajustaExcesso(c.pf, chave);
@@ -249,6 +250,8 @@ function ModalLancar(p){
         e("div",null, "Falta ", e("b",{style:{color:COR.red}}, brl(difMenos)), " nesta data"),
         e(Segmentado,{opcoes:[["manter","Manter em aberto"], ["adiar","Passar para "+dbr(dst.limite)]], atual:v.adiar, onMudar:function(x){ set("adiar", x); }}));
   var salvar = function(){
+    // trava do clique duplo (08/12/2026, Lucas): dois cliques rápidos lançavam o mesmo Pix 2 vezes
+    if(travaEnvio.current) return; travaEnvio.current = true; setTimeout(function(){ travaEnvio.current = false; }, 1500);
     var valor = parseFloat(v.valor);
     if(!valor || valor<=0) return aviso(c, "Informe o valor pago.", "alerta");
     if(!v.data) return aviso(c, "Informe a data do pagamento.", "alerta");

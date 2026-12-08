@@ -14,7 +14,7 @@ import { enviarAnexo, lerArquivo as lerAnexo } from "@/apps/montagem/lib/anexo";
 import { IdentPedidos, paraAcao } from "@/apps/montagem/pages/pf/PorPedido";
 import { aviso, brl, dbr, op } from "@/apps/montagem/pages/pf/ui";
 import { createPortal } from "react-dom";
-import { e, useState } from "@/shared/react";
+import { e, useRef, useState } from "@/shared/react";
 
 var AZ = "var(--bloco-titulo)", FUNDO = "#1b3463";   // azul do sistema e azul escuro do fundo: os mesmos da janela Lançar recebimento
 var CAMPO = "w-full rounded border border-white/30 bg-[var(--bloco-titulo)] px-1.5 text-center text-[11px] text-white outline-none placeholder:text-white/70 focus-visible:ring-1 focus-visible:ring-white [color-scheme:dark]";   // padrao-ok: janela compacta, letra de 11 px, igual à Lançar recebimento
@@ -36,7 +36,7 @@ function JanelaLancarPag(p){
   var j = chave ? janelaPorChave(c.pf, chave) : null, f = chave ? c.pf.fornecedores.find(function(x){ return x.id===parseInt(chave.split("|")[0]); }) : null;
   var aberto = j ? Math.max(0, j.total-pagoJanela(c.pf, chave)) : 0;
   var st = useState({data:hojeIso(), rev:"", valor:aberto>0.005 ? aberto.toFixed(2) : "", conta:"", chavePix:"", pagoPor:"", arq:null, adiar:"manter"}), v = st[0], setV = st[1];
-  var sm = useState(""), msg = sm[0], setMsg = sm[1], ss = useState(false), salvando = ss[0], setSalvando = ss[1];
+  var sm = useState(""), msg = sm[0], setMsg = sm[1], ss = useState(false), salvando = ss[0], setSalvando = ss[1], travaEnvio = useRef(false);
   var sfa = useState({contaId:"", rev:"", data:hojeIso(), valor:"", arq:null}), fa = sfa[0], setFa0 = sfa[1];
   var datasDe = function(fid){ return janelasDoForn(c.pf, fid).slice().sort(function(x, y){ return x.limite.localeCompare(y.limite); }); };
   var escolheData = function(k){ var jj = k ? janelaPorChave(c.pf, k) : null, ab = jj ? Math.max(0, jj.total-pagoJanela(c.pf, k)) : 0; sCh[1](k); setV(Object.assign({}, v, {valor:ab>0.005 ? ab.toFixed(2) : "", adiar:"manter"})); setMsg(""); };
@@ -133,7 +133,8 @@ function JanelaLancarPag(p){
         excV>0 && e("p",{className:"pt-2 text-center text-[11px] font-semibold "+(ajusta ? "" : "text-warning")}, ajusta ? "Diferença enviada a mais: "+brl(excV)+". A dívida desta data sobe de "+brl(j ? j.total : 0)+" para "+brl((j ? j.total : 0)+excV)+"." : "Passou do total em "+brl(excV)+". Fica só o aviso na linha."),   // padrao-ok: aviso de 11 px
         dst && e("div",{className:"pt-2 text-center text-[11px] font-semibold"}, "Falta "+brl(difMenos)+" nesta data"),   // padrao-ok: título de 11 px
         dst && e("div",{className:"grid grid-cols-2 gap-1 pt-1"}, [["manter", "Manter em aberto"], ["adiar", "Passar para "+dbr(dst.limite)]].map(function(o){ return e("button",{key:o[0], type:"button", disabled:salvando, onClick:function(){ set("adiar", o[0]); }, style:ALTO, className:v.adiar===o[0] ? BTN_AZ : BTN}, o[1]); })));
-  var enviar = function(){ if(salvando) return; if(ehFam) enviarF(); else enviarS(); }, comArq = ehFam ? fa.arq : v.arq;
+  // trava do clique duplo (08/12/2026, Lucas): o "salvando" só vale depois de a janela redesenhar; dois cliques rápidos lançavam o mesmo Pix 2 vezes (Jucileia e mais 20 casos desde 17/11)
+  var enviar = function(){ if(salvando || travaEnvio.current) return; travaEnvio.current = true; setTimeout(function(){ travaEnvio.current = false; }, 1500); if(ehFam) enviarF(); else enviarS(); }, comArq = ehFam ? fa.arq : v.arq;
   return createPortal(e("div",{role:"dialog", "aria-modal":"true", "aria-label":"Lançar pagamento", onMouseDown:function(ev){ if(ev.target===ev.currentTarget && !salvando) p.fechar(null); }, className:"fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"},
     e("div",{className:"flex max-h-[92vh] w-full max-w-4xl flex-col rounded-lg border-2 pb-1.5 text-center text-white shadow-xl", style:{background:FUNDO, borderColor:AZ}},
       e("div",{className:"relative flex items-center justify-center rounded-t-md px-2 py-1 text-white", style:{background:AZ}}, e("b",{className:"text-[11px]"}, "Lançar pagamento"), e("button",{type:"button", "aria-label":"Fechar", disabled:salvando, onClick:function(){ p.fechar(null); }, className:"absolute right-1 rounded px-1 text-[11px] font-semibold underline hover:bg-white/20 active:bg-white/30"}, "Fechar")),   // padrao-ok: título de 11 px e botão de 11 px

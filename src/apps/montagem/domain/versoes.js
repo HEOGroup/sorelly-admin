@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.476", data:"2026-12-08", titulo:"Fornecedor sem número repetido e pagamento sem duplicar", itens:[
+    {tipo:"correção", area:"Financeiro › Pagamentos a fornecedores › Fornecedores", txt:"O novo fornecedor ou prestador recebe sempre o próximo número livre (maior número + 1). O mesmo vale para lançamentos e pagamentos. Caso de 07/12: o João Guilherme nasceu com o número 49 da Nicole e o pedido dele aparecia no nome dela em Negociações."},
+    {tipo:"correção", area:"Financeiro › Pagamentos a fornecedores › Pagamentos", txt:"Lançar pagamento não grava duas vezes com clique duplo. Caso Jucileia (08/12) e mais 20 desde 17/11: dois cliques rápidos gravavam o mesmo Pix duas vezes, com o comprovante repetido."}]},
  {v:"0.21.475", data:"2026-12-08", titulo:"Maquininhas e links: cadastro oficial de 08/12 e admin das representantes só com as máquinas dela", itens:[
     {tipo:"correção", area:"Financeiro › Link de pagamento", txt:"Vínculos atualizados pela lista oficial: Sicredi 67 da Jessica fica só com a Jessica Castro, Mariana e Leticia Moroz com o Link 59, Sorelly com a Getnet, repetidos retirados (guardados no histórico) e código oficial em cada vínculo"},
     {tipo:"melhoria", area:"Admin das representantes", txt:"Maquininha utilizada mostra só as máquinas do cadastro dela. Quem não tem maquininha não vê crédito nem débito na máquina; o link do cadastro continua"},
