@@ -5,9 +5,14 @@
 // no fim, o lote vira um relatório e só vai para a 3000 pelo fluxo oficial, com ordem do Marcus.
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
+// 08/12/2026: impressão do estado OFICIAL na hora da decisão (mesma conta do scripts/lote-direcao.mjs). O lote sabe que a decisão foi tomada sobre o oficial de agora: sem conflito falso.
+const canonE = (v) => (v === null || typeof v !== "object" ? JSON.stringify(v === undefined ? null : v) : Array.isArray(v) ? "[" + v.map(canonE).join(",") + "]" : "{" + Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => JSON.stringify(k) + ":" + canonE(v[k])).join(",") + "}");
+export const hashEstado = (v) => crypto.createHash("sha1").update(canonE(v === undefined ? null : v)).digest("hex");
 import { aplicarLotePf } from "./lote-pf.js";
+import { pfReduz } from "../apps/montagem/domain/pf.js";
 
-const MODULOS = ["pag", "rpf", "dpc", "nac"];   // nac (07/12/2026): número do acerto (src/server/numero-acerto.js); na 3110 o contador fica só aqui   // dpc (07/12/2026): só a chave ca2 (configuração das Contas Automáticas 2.0 em homologação), num arquivo À PARTE (ARQ_CA2): não entra no overlay nem no registro do lote   // rpf (05/12/2026): só as chaves ax_ (acerto da representante ajustado pelo admin, ex.: exceção histórica autorizada); ver PREFIXO_RPF   // chaves por item (lf_, dp_...): pequenas e sem conflito com o que a produção grava em outras chaves
+const MODULOS = ["pag", "rpf", "dpc", "nac", "pf"];   // pf (08/12/2026): Negociações não tem overlay por chave; a decisão vira lote local (ARQ_PF_DEC), ver registrarPf   // nac (07/12/2026): número do acerto (src/server/numero-acerto.js); na 3110 o contador fica só aqui   // dpc (07/12/2026): só a chave ca2 (configuração das Contas Automáticas 2.0 em homologação), num arquivo À PARTE (ARQ_CA2): não entra no overlay nem no registro do lote   // rpf (05/12/2026): só as chaves ax_ (acerto da representante ajustado pelo admin, ex.: exceção histórica autorizada); ver PREFIXO_RPF   // chaves por item (lf_, dp_...): pequenas e sem conflito com o que a produção grava em outras chaves
 const ARQUIVO = () => process.env.DECISOES_3110_ARQUIVO || "C:/Sorelly/lote-comprovantes/decisoes-3110.json";
 export const ativo = (modulo) => String(process.env.SIMULACAO_ACERTOS || "").trim() === "1" && (!modulo || MODULOS.includes(modulo));
 
@@ -24,14 +29,77 @@ const PREFIXO_RPF = "ax_";
 // CONFIGURAÇÃO DAS CONTAS AUTOMÁTICAS 2.0 NA 3110 (07/12/2026): fica só neste arquivo local, fora do banco, fora do Git e fora do lote que vai para a 3000.
 const ARQ_CA2 = () => process.env.CA2_3110_ARQUIVO || "C:/Sorelly/lote-comprovantes/ca2-3110.json";
 function lerCa2() { try { const d = JSON.parse(fs.readFileSync(ARQ_CA2(), "utf8")); return d && d.ca2 ? { ca2: d.ca2 } : {}; } catch { return {}; } }
-export const overlayDe = (modulo) => (!ativo(modulo) ? {} : modulo === "dpc" ? lerCa2() : ler().overlay[modulo] || {});
+export const overlayDe = (modulo) => (!ativo(modulo) || modulo === "pf" ? {} : modulo === "dpc" ? lerCa2() : ler().overlay[modulo] || {});
 // junta as decisões por cima do que veio do banco (a decisão da 3110 vale)
 // LOTE DE NEGOCIAÇÕES NA 3110 (06/12/2026): o módulo pf não tem overlay por chave (lancamentos é uma lista só). As regularizações autorizadas ficam num arquivo de lote
 // fora do Git e entram por cima da LEITURA, registro a registro (aplicarLotePf é idempotente). Nada é gravado; a produção só recebe pelo script, com ordem do Marcus.
 const ARQ_LOTE_PF = () => process.env.LOTE_PF_3110_ARQUIVO || "C:/Sorelly/lote-comprovantes/pf-lote-3110.json";
+// DECISÕES DA DIREÇÃO EM NEGOCIAÇÕES NA 3110 (08/12/2026, Marcus: "preservar todas as minhas alterações legítimas na simulação"). Antes, o que a tela gravava no pf
+// (confirmação, junção, troca de conta que muda o abatimento) voltava atrás com o banco. Agora cada gravação do pf na 3110 vira item deste lote local
+// (mesmo formato do lote de Negociações: patch com "confere" = valor que estava no banco oficial, e novos com origemLote). Fora do Git e fora do banco;
+// a produção só recebe pelo scripts/aplicar-lote-pf.mjs, com ordem do Marcus e conferência do estado oficial do momento.
+const ARQ_PF_DEC = () => process.env.PF_DECISOES_3110_ARQUIVO || "C:/Sorelly/lote-comprovantes/pf-decisoes-3110.json";
+function lerPfDec() {
+  try { const d = JSON.parse(fs.readFileSync(ARQ_PF_DEC(), "utf8")); d.lanc = d.lanc || {}; d.lanc.patch = d.lanc.patch || []; d.lanc.novos = d.lanc.novos || []; d.registro = d.registro || []; return d; }
+  catch { return { id: "direcao-3110", lanc: { patch: [], novos: [] }, registro: [] }; }
+}
+// depois de aplicar decisões, refaz o que toda ação de Negociações refaz (ajustes de pago a mais e parcelas pagas): a tela vê o mesmo que veria se tivesse gravado
+const ressinc = (pf) => { try { const r = pfReduz({ pf }, { op: "mut", fn: () => "3110" }); return (r.patch && r.patch.pf) || pf; } catch { return pf; } };
 function comLotePf(conteudo) {
   if (String(process.env.SIMULACAO_ACERTOS || "").trim() !== "1" || !conteudo || !Array.isArray(conteudo.lancamentos)) return conteudo;
-  try { const lote = JSON.parse(fs.readFileSync(ARQ_LOTE_PF(), "utf8")); return aplicarLotePf(conteudo, lote).pf; } catch { return conteudo; }
+  let pf = conteudo;
+  try { const lote = JSON.parse(fs.readFileSync(ARQ_LOTE_PF(), "utf8")); pf = aplicarLotePf(pf, lote).pf; } catch { /* sem lote antigo */ }
+  const dec = lerPfDec();
+  let mexeu = false;
+  if (dec.lanc.patch.length || dec.lanc.novos.length) { const r = aplicarLotePf(pf, dec); pf = r.pf; mexeu = r.rel.aplicados.length > 0; }
+  const ped = dec.ped || {};
+  if (Object.keys(ped).length && Array.isArray(pf.pedidos)) { pf = { ...pf, pedidos: pf.pedidos.map((p) => (p && ped[p.id] ? { ...p, ...ped[p.id] } : p)) }; mexeu = true; }
+  if (mexeu) pf = ressinc(pf);
+  return pf;
+}
+const parAuto = (l) => !!(l && l.auto && (l.paraChave || l.deChave));   // par automático de "pago a mais": a conta refaz sozinha, não é decisão
+const CONFERE_PF = ["valor", "fornId", "chave", "retirado"];
+// TRANSFERÊNCIA DE SALDO DESFEITA (08/12/2026, direção: Pontual 30/11 → 10/12): as parcelas do pedido mudam (saldo_desfazer). Só o pedido com saldoDesfeito
+// novo entra no lote (parcelas + histórico); o resto dos pedidos segue o banco oficial
+function registrarPedPf(mudou, guardado, por) {
+  if (!Array.isArray(mudou.pedidos)) return;
+  const base = new Map(((comLotePf({ ...guardado }) || {}).pedidos || []).map((p) => [p.id, p])), d = lerPfDec(); d.ped = d.ped || {}; let n = 0;
+  mudou.pedidos.forEach((p) => {
+    if (!p || p.ajusteChave || !Array.isArray(p.saldoDesfeito)) return;
+    const b = base.get(p.id); if (b && JSON.stringify(b.saldoDesfeito || []) === JSON.stringify(p.saldoDesfeito)) return;
+    d.ped[p.id] = { parcelas: p.parcelas, saldoDesfeito: p.saldoDesfeito };
+    d.registro.push({ ts: new Date().toISOString(), por: por || "", acao: "desfazer-saldo", pedido: p.id, item: p.saldoDesfeito[p.saldoDesfeito.length - 1], gravadaNa3000: false }); n++;
+  });
+  if (!n) return;
+  const f = ARQ_PF_DEC(); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + ".tmp", JSON.stringify(d)); fs.renameSync(f + ".tmp", f);
+}
+function registrarPf(mudou, guardado, por, chegou) {
+  registrarPedPf(mudou, guardado, por);
+  if (!Array.isArray(mudou.lancamentos)) return;
+  // 08/12/2026 (Dávila: cada "Conferir" desfazia o anterior): a tela manda só os Pix que ELA mudou ({$a:{u,r,p}}). O resto da lista vem do banco oficial,
+  // que não tem as decisões da 3110; comparar a lista inteira com o lote lia isso como "desfazer". Agora só entram os ids que chegaram.
+  const op = chegou && chegou.lancamentos, a = op && op.$a, tocados = a ? new Set([].concat(a.u || [], a.p || []).map((x) => x && x.id).concat(a.r || [])) : null;
+  if (tocados) mudou = { ...mudou, lancamentos: mudou.lancamentos.filter((l) => l && tocados.has(l.id)) };
+  const base = comLotePf({ ...guardado }), vis = new Map((base.lancamentos || []).map((l) => [l.id, l])), ofi = new Map(((guardado && guardado.lancamentos) || []).map((l) => [l.id, l]));
+  const d = lerPfDec(), ts = new Date().toISOString(), j = (v) => JSON.stringify(v === undefined ? null : v); let n = 0;
+  mudou.lancamentos.forEach((l) => {
+    if (!l || parAuto(l)) return;
+    const b = vis.get(l.id), o = ofi.get(l.id);
+    if (!o) {   // não existe no banco oficial: lançamento novo (ou novo já guardado e mexido de novo)
+      if (b && j(b) === j(l)) return;
+      const og = l.origemLote || "3110|" + (l.origemPix || "L" + l.id), i = d.lanc.novos.findIndex((x) => x.origemLote === og || x.id === l.id), item = { ...l, origemLote: og };
+      if (i >= 0) d.lanc.novos[i] = item; else d.lanc.novos.push(item);
+      d.registro.push({ ts, por: por || "", acao: b ? "alterar-novo" : "novo", id: l.id, origemLote: og, valor: l.valor, fornId: l.fornId }); n++; return;
+    }
+    const campos = [...new Set(Object.keys(b || {}).concat(Object.keys(l)))].filter((k) => j((b || {})[k]) !== j(l[k]));
+    if (!campos.length) return;
+    let p = d.lanc.patch.find((x) => x.id === l.id); if (!p) { p = { id: l.id, confere: {}, set: {} }; d.lanc.patch.push(p); }
+    CONFERE_PF.forEach((k) => { if (!(k in p.confere)) p.confere[k] = o[k] === undefined || o[k] === null ? "" : o[k]; });
+    campos.forEach((k) => { p.set[k] = l[k] === undefined ? null : l[k]; });
+    d.registro.push({ ts, por: por || "", acao: "alterar", id: l.id, campos, antes: Object.fromEntries(campos.map((k) => [k, (b || {})[k] === undefined ? null : b[k]])), depois: Object.fromEntries(campos.map((k) => [k, l[k] === undefined ? null : l[k]])), gravadaNa3000: false }); n++;
+  });
+  if (!n) return;
+  const f = ARQ_PF_DEC(); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + ".tmp", JSON.stringify(d)); fs.renameSync(f + ".tmp", f);
 }
 export function sobrepor(modulo, conteudo) {
   if (modulo === "pf") return comLotePf(conteudo);
@@ -56,8 +124,9 @@ function acaoDe(chave, antes, depois) {
 }
 
 // `mudou` = chaves que a gravação mudaria; `guardado` = valores que estavam no banco para essas chaves. Chamado dentro de gravarModulo, antes do COMMIT que vira ROLLBACK.
-export function registrar(modulo, mudou, guardado, por) {
+export function registrar(modulo, mudou, guardado, por, chegou) {
   if (!ativo(modulo)) return;
+  if (modulo === "pf") { registrarPf(mudou, guardado, por, chegou); return; }
   if (modulo === "dpc") { if ("ca2" in mudou) { const f = ARQ_CA2(); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + ".tmp", JSON.stringify({ ca2: mudou.ca2, em: new Date().toISOString(), por: por || "" })); fs.renameSync(f + ".tmp", f); } return; }
   const d = ler(), ov = (d.overlay[modulo] = d.overlay[modulo] || {}), ts = new Date().toISOString();
   Object.keys(mudou).forEach((k) => {
@@ -65,7 +134,7 @@ export function registrar(modulo, mudou, guardado, por) {
     const antes = k in ov ? ov[k] : guardado[k];
     if (antes !== undefined && ok(antes) === ok(mudou[k])) return;
     ov[k] = mudou[k];
-    d.registro.push({ ts, modulo, chave: k, acao: acaoDe(k, antes, mudou[k]), por: nomeDe(mudou[k]) || por || "", antes: antes === undefined ? null : antes, depois: mudou[k], base: guardado[k] === undefined ? null : ok(guardado[k]).length, gravadaNa3000: false });
+    d.registro.push({ ts, modulo, chave: k, acao: acaoDe(k, antes, mudou[k]), por: nomeDe(mudou[k]) || por || "", antes: antes === undefined ? null : antes, depois: mudou[k], base: guardado[k] === undefined ? null : ok(guardado[k]).length, oficial: hashEstado(guardado[k]), gravadaNa3000: false });
   });
   gravar(d);
 }

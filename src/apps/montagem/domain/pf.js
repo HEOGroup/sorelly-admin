@@ -536,7 +536,7 @@ function cartoesLancamento(pf, mes){   // renderCards: grupos por fornecedor, co
       var lancs = lancDaJanela(pf, j.chave), mq = mqAplicado(pf, j.chave);
       return {j:j, chave:j.chave, limite:j.limite, fim:j.fim, mes:j.mes, total:j.total, pagoBruto:pagoBruto, pago:pago, aberto:aberto, excesso:pagoBruto-pago, dias:n,
         pct: j.total>0 ? pago/j.total*100 : 0, situacao: aberto<=0.005 ? "" : (n<0 ? "late" : (n<=7 ? "soon" : "")), status:statusJanela(j, pago), prazo: aberto<=0.005 ? "" : prazoTxt(j.limite),
-        lancs:lancs, aguardando:lancs.filter(function(l){ return !conferidoDe(l); }).length, mq:mq, mqRef: mq>0.005 ? mqRefTxt(pf, j.chave) : "",
+        lancs:lancs, aguardando:lancs.filter(function(l){ return !l.retirado && !conferidoDe(l); }).length, mq:mq, mqRef: mq>0.005 ? mqRefTxt(pf, j.chave) : "",
         passou:transfSaiu(pf, j.chave), veio:transfVeio(pf, j.chave), excPix: mq>0.005 ? 0 : r2(pagoBruto-pago), excAntigo: j.limite<PASSA_DESDE,
         saldoSaiu:saldoSaiu(pf, j), saldoVeio:saldoVeio(pf, j), ajuste:ajusteValor(ajusteDaChave(pf, j.chave)), descSaiu:descontoSaiu(pf, j), descVeio:descontoVeio(pf, j),
         saldoDst: pago>0.005 && aberto>0.005 && n<0 ? destinoSaldo(pf, j.chave) : null};   // só depois de vencida (Lucas, 18/11/2026)   // pagou parte: a tela oferece passar o que falta (só com aceite)
@@ -652,11 +652,18 @@ function ajustarExcessos(pf){
       if(exc<=0.005) return;
       // 3) o mês inteiro pago e ainda sobra: a dívida da data sobe (ajuste "Diferença enviada a mais") e o mesmo valor sai das próximas datas em aberto
       var parcelas = [{forma:"pix_revendedora", venc:vencDe(j), valor:exc, conta:"—", status:"Pendente"}], resto = exc, para = [];
+      var tira = function(k, v){ parcelas.push({forma:"pix_revendedora", venc:vencDe(k), valor:-v, conta:"—", status:"Pendente"});
+        desc[k.chave] = r2((desc[k.chave]||0)+v); resto = r2(resto-v); para.push(brl(v)+" descontado em "+dbr(k.limite)); };
+      // 3a) primeiro desconta na data que RECEBEU o saldo desta (parcela "passou de"), mesmo com Maquininha nela (08/12/2026, Pontual 30/11 → 10/12)
+      var veio = {}; saldoSaiu(pf, j).forEach(function(s){ veio[s.chave] = s.valor; });
+      js.forEach(function(k){
+        if(resto<=0.005 || k.limite<=j.limite || !veio[k.chave]) return;
+        var v = r2(Math.min(resto, veio[k.chave], abertoDe(k))); if(v>0.005) tira(k, v);
+      });
+      // 3b) o que sobrar: próximas datas em aberto sem Maquininha (regra de antes)
       js.forEach(function(k){
         if(resto<=0.005 || k.limite<=j.limite || !semMq(k)) return;
-        var v = r2(Math.min(resto, abertoDe(k))); if(v<=0.005) return;
-        parcelas.push({forma:"pix_revendedora", venc:vencDe(k), valor:-v, conta:"—", status:"Pendente"});
-        desc[k.chave] = r2((desc[k.chave]||0)+v); resto = r2(resto-v); para.push(brl(v)+" descontado em "+dbr(k.limite));
+        var v = r2(Math.min(resto, abertoDe(k))); if(v>0.005) tira(k, v);
       });
       var pd = velhos[j.chave] || {id:pf.seq.P++};
       Object.assign(pd, {fornId:f.id, numero:AJUSTE_NOME, data:parcelas[0].venc, total:resto, nfTipo:"sem", comNF:0, semNF:resto, cnpj:"Sem NF", nfNum:"",
@@ -912,7 +919,7 @@ function resumoNegociacao(pf, filtroId){
     var linhas = comPedido.map(function(f){
       var meus = pf.pedidos.filter(function(p){ return p.fornId===f.id; });
       var totalPed = soma(meus, function(p){ return p.total; }), pagoT = pagoDe(meus);
-      return {fornId:f.id, nome:f.nome, nPedidos:meus.length, total:totalPed, comNF:soma(meus, function(p){ return p.comNF; }), semNF:soma(meus, function(p){ return p.semNF; }), pago:pagoT, divida:totalPed-pagoT, semParcela:totalPed-alocDe(meus)};
+      return {fornId:f.id, nome:f.nome, nPedidos:meus.length, total:totalPed, comNF:soma(meus, function(p){ return p.comNF; }), semNF:soma(meus, function(p){ return p.semNF; }), pago:pagoT, divida:totalPed-pagoT, semParcela:totalPed-alocDe(meus), excedente:creditoExterna(pf, f)};
     });
     var tot = function(k){ return soma(pf.pedidos, function(p){ return p[k]; }); };
     return {modo:"todos", linhas:linhas, totais:{nPedidos:pf.pedidos.length, total:tot("total"), comNF:tot("comNF"), semNF:tot("semNF"), pago:pagoDe(pf.pedidos), divida:tot("total")-pagoDe(pf.pedidos), semParcela:tot("total")-alocDe(pf.pedidos)}};
@@ -1093,6 +1100,11 @@ function mqDistribuicao(pf, m){   // personalizada ou cascata automática (1ª d
   return out;
 }
 function excedenteJanela(pf, chave, total){ return Math.max(0, pagoJanela(pf, chave)-total); }
+// SALDO CREDOR DA PRODUÇÃO EXTERNA (08/12/2026, Marcus: "não limitar a dívida a zero nem perder o valor excedente"). Produção externa fica fora do ajuste "Diferença enviada a mais"
+// (ajustaExcesso); o Pix pago acima da data ficava só como excedente da janela e a coluna Falta mostrava zero. Aqui ele volta como crédito: Falta = dívida − crédito (negativa = saldo a favor).
+function creditoExterna(pf, f){ if(!f || f.cat!=="Produção externa") return 0; var c = 0;
+  janelasDoForn(pf, f.id).forEach(function(j){ if(j.limite<PASSA_DESDE) return; var tot = soma(j.itens, function(x){ return x.p.valor||0; }); c += excedenteJanela(pf, j.chave, tot); });
+  return r2(c); }
 function mqDistribuido(pf, m){ return soma(mqDistribuicao(pf, m), function(d){ return d.valor; }); }
 function mqSobra(pf, m){ return mqDisponivel(pf, m)-mqDistribuido(pf, m); }
 function mqMesesComSaldo(pf){
@@ -1244,6 +1256,26 @@ function pfReduz(s, a){
       if(!lR.aguardaComp || lR.retirado) return recusa("");   // só Pix confirmado ainda sem comprovante, e só uma vez
       lR.retirado = true; lR.retiradoEm = hojeIso(); lR.retiradoPor = a.por||""; (lR.hist = lR.hist||[]).push({em:hojeIso(), por:a.por||"", antes:"Confirmação retirada: sem comprovante · "+brl(lR.valor)});
       return ok("Confirmação retirada — "+brl(lR.valor)+" voltou ao saldo em aberto"); }
+    // DESTINO CORRIGIDO (direção, 08/12/2026): o Pix não foi para este fornecedor. O registro fica (com comprovante e histórico), sai do total e guarda o destino certo
+    case "lanc_destino": { var lD = pf.lancamentos.find(function(x){ return x.id===a.id; }), dsD = String(a.destino||"").trim(); if(!lD || lD.auto) return recusa("Pagamento não encontrado.");
+      if(!dsD) return recusa("Informe o destino certo."); if(lD.retirado && lD.destino===dsD) return recusa("");
+      (lD.hist = lD.hist||[]).push({em:hojeIso(), por:a.por||"", antes:"Destino corrigido: "+brl(lD.valor)+" · conta "+(lD.conta||"—")+" → "+dsD});
+      lD.retirado = true; lD.retiradoMotivo = "destino"; lD.retiradoEm = hojeIso(); lD.retiradoPor = a.por||""; lD.destino = dsD; lD.conta = dsD;
+      lD.rev = {motivo:"destino", txt:dsD, em:hojeIso(), por:a.por||"", ok:true, okPor:a.por||"", okEm:hojeIso()};
+      return ok(brl(lD.valor)+" saiu desta negociação — destino: "+dsD); }
+    // DESFAZER SALDO TRANSFERIDO (direção, 08/12/2026): as parcelas que passaram da data "de" para a data "chave" voltam à data de origem.
+    // Parcela dividida volta a somar na parcela original (nunca em dobro); o pedido guarda o histórico em saldoDesfeito
+    case "saldo_desfazer": { var jX = janelaPorChave(pf, a.chave); if(!jX) return recusa("Data não encontrada.");
+      var nX = 0, vX = 0;
+      jX.itens.filter(function(l){ return l.p.adiadaDe && (!a.de || limiteDoVenc(pf, jX.fornId, l.p.adiadaDe)===a.de); }).forEach(function(l){
+        var p = l.p, orig = p.adiadaDe, irma = l.pd.parcelas.find(function(q){ return q!==p && q.venc===orig && q.forma===p.forma && !q.adiadaDe; });
+        (l.pd.saldoDesfeito = l.pd.saldoDesfeito||[]).push({de:orig, para:p.venc, valor:p.valor, transf:p.saldoTransf||null, em:hojeIso(), por:a.por||""});
+        if(irma){ irma.valor = r2(irma.valor+p.valor); l.pd.parcelas = l.pd.parcelas.filter(function(q){ return q!==p; }); }
+        else { p.venc = orig; delete p.adiadaDe; delete p.saldoTransf; }
+        nX++; vX = r2(vX+p.valor);
+      });
+      if(!nX) return recusa("Esta data não tem saldo transferido para desfazer.");
+      return ok("Transferência desfeita — "+brl(vX)+" voltou para "+String(a.de||"").slice(8,10)+"/"+String(a.de||"").slice(5,7)); }
     // comprovante que estava SÓ no navegador de quem lançou (arqId) sobe para o servidor (18/11/2026): assim o link do fornecedor mostra.
     // Só acrescenta a cópia do servidor (arqKey); não muda valor nem conferência. a.itens = [{id, arqKey}]
     case "lanc_comp_srv": { var nS = 0;
@@ -1276,6 +1308,7 @@ function pfReduz(s, a){
       if(pE.data!==undefined) lE.data = pE.data;
       if(pE.revendedora!==undefined) lE.revendedora = String(pE.revendedora).trim();
       if(pE.conta!==undefined) lE.conta = String(pE.conta).trim()||"—";
+      if(pE.contaConfirmada) lE.contaOk = {por:a.por||"", em:hojeIso()};   // conta indicada pela direção (08/12/2026): a auditoria por IA mostra como certa quando não há leitura
       if(pE.chavePix!==undefined) lE.chavePix = String(pE.chavePix).trim();
       lE.valor = r2(vE);
       if(jE){ lE.chave = jE.chave; lE.mes = jE.mes; lE.limite = jE.limite; delete lE.deChave; }
@@ -1289,7 +1322,9 @@ function pfReduz(s, a){
       return ok(lV[cR].ok ? "Marcado como revisado" : "Revisão reaberta"); }
     case "lanc_conferido": { var l2 = pf.lancamentos.find(function(x){ return x.id===a.id; }); if(!l2) return recusa("Pagamento não encontrado.");
       var novo = (a.conferido===undefined) ? !l2.conferido : !!a.conferido;
+      if(novo===!!l2.conferido) return recusa("");   // 08/12/2026: nunca confere duas vezes o mesmo pagamento
       l2.conferido = novo; l2.conferidoEm = novo ? (a.em||hojeIso()) : "";
+      (l2.hist = l2.hist||[]).push({em:hojeIso(), por:a.por||"", antes:novo ? "Conferido · "+brl(l2.valor) : "Conferência desfeita · "+brl(l2.valor)});   // histórico da conferência (08/12/2026)
       return ok(novo ? "Pagamento conferido — "+brl(l2.valor)+" · "+(l2.revendedora||"") : "Conferência desfeita — voltou para Aguardando"); }
     case "token_acerto": { tokenAcerto(pf, a.chave); return ok("Link gerado"); }
 
@@ -1718,13 +1753,14 @@ function tokenPedidos(pf, fid, ids, por, boleto, sugerido){
 
 // REVISÃO DO LUCAS (Marcus, 06/12/2026): lançamento corrigido, incorporado ou identificado como duplicado pela auditoria fica em vermelho, com o motivo, até o Financeiro marcar Revisado.
 // l.rev = {motivo, txt, ref (nº do registro válido), em, por, ok}. Duplicidade comprovada usa também l.retirado (já não abate: pagoPix) e continua na lista, com o comprovante.
-var REV_MOTIVOS = {duplicidade:"Duplicidade", novo:"Novo abatimento identificado pela IA", valor:"Correção de valor", conta:"Correção de conta", recuperado:"Pagamento recuperado", vinculo:"Vinculado a lançamento manual existente", revisar:"Pendente de revisão"};
+var REV_MOTIVOS = {duplicidade:"Duplicidade", novo:"Novo abatimento identificado pela IA", valor:"Correção de valor", conta:"Correção de conta", recuperado:"Pagamento recuperado", vinculo:"Vinculado a lançamento manual existente", revisar:"Pendente de revisão", destino:"Destino corrigido pela direção"};
 // Na passada da maquininha "rev" é o nome da revendedora: lá a revisão fica em "revisao".
 function revDe(l){ var r = l && (l.revisao || (l.rev && typeof l.rev==="object" ? l.rev : null)); if(!r) return null; return {txt:(REV_MOTIVOS[r.motivo] || "Revisão")+(r.ref ? " do nº "+r.ref : "")+(r.txt ? " · "+r.txt : "")+(l.retirado ? " · fora do total" : "")+(r.ok ? " · revisado"+(r.okPor ? " por "+r.okPor : "") : ""), pendente:!r.ok, dup:r.motivo==="duplicidade", vermelho:!r.ok || r.motivo==="duplicidade"}; }
 // EXTRATO DA MAQUININHA (Marcus, 06/12/2026): comprovante da revendedora não é extrato da adquirente. Sem extrato, o pagamento pode estar confirmado, mas a conciliação fica pendente
 var EXTRATO_MQ = {localizado:"Extrato localizado", sem:"Sem extrato", aguardando:"Aguardando conciliação", divergencia:"Divergência"};
 function extratoMq(x){ return EXTRATO_MQ[x && x.extrato && x.extrato.st] || EXTRATO_MQ.sem; }
 export { REV_MOTIVOS, revDe, extratoMq };
+export { creditoExterna };
 export {
   conferidoDe, temComprovante, TEM_ATU_PF, fornDoDestino, contaDoDestino, janelaMaisAntigaAberta,
   FORMAS, NF_LABEL, MESES, PERIODICIDADES, F_TIPO, F_PER, F_SIT, FILTRO_PADRAO, LIMIAR_MES, LIMIAR_JANELA, DIAS_ALERTA_PROXIMO, MQ_MAQUINAS, PT_FORN, FORN_CATS, PREST_CATS, VINCULOS, ehPrestador, ehRepresentante, REP_CAT, pfMigrar, semearCharmeLinda, pendentesPrestadores, CAMPOS_BUSCA,

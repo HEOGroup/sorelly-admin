@@ -8,6 +8,7 @@ import tls from "node:tls";
 import Anthropic from "@anthropic-ai/sdk";
 import { consulta } from "./db.js";
 import { bytesDoArquivo, idDoLink } from "./arquivos-modulo.js";
+import { chaveAnexoValida } from "./anexos.js";
 
 export const VERSAO_LEITURA = 1;   // subir quando o texto do pedido ou o formato mudar: as leituras antigas deixam de valer
 const MODELO = "claude-sonnet-5-5";
@@ -37,19 +38,30 @@ function clienteIa() {
 }
 
 export const iaLigada = () => String(process.env.COMPROVANTES_IA || "").trim() === "1";
-const idValido = (a) => { const i = idDoLink("/api/arquivo/" + a); return i ? i : null; };
+// anexo do pf (an_..., 08/12/2026, Marcus): o comprovante guardado como anexo também pode ser lido (antes só /api/arquivo/ar_...)
+const idValido = (a) => { if (chaveAnexoValida(a)) return { id: a, anexo: true, mime: null }; const i = idDoLink("/api/arquivo/" + a); return i ? i : null; };
+async function bytesDoAnexo(key) {
+  const r = await consulta("select mime, url from sorelly.anexo_modulo where id = $1 and modulo = 'pf'", [key]);
+  const a = r.rows[0]; const d = a && /^data:([^;,]+);base64,(.*)$/.exec(a.url || ""); if (!d) return null;
+  return { mime: a.mime || d[1], bytes: Buffer.from(d[2], "base64") };
+}
 
 // CACHE LOCAL (só na 3110, com SIMULACAO_ACERTOS=1): as leituras já feitas pelo script de lote ficam em C:Sorellylote-comprovantesleituras.json (fora do Git).
 // Entram na memória do servidor sem custo e sem gravar no banco. O arquivo é relido quando muda.
 const PASTA_LOTE = "C:/Sorelly/lote-comprovantes";
-let localEm = 0;
+let localEm = {};
+// 08/12/2026: além do lote principal, lê as subpastas da auditoria de contas (pontual, auditoria); entrada com erro não vale como leitura
+const ARQS_LOCAIS = ["/leituras.json", "/pontual/leituras.json", "/auditoria/leituras.json"];
 async function carregarLocal() {
   if (String(process.env.SIMULACAO_ACERTOS || "").trim() !== "1") return;
-  try {
-    const fs = await import("node:fs"); const f = PASTA_LOTE + "/leituras.json"; const m = fs.statSync(f).mtimeMs; if (m === localEm) return; localEm = m;
-    const o = JSON.parse(fs.readFileSync(f, "utf8"));
-    Object.keys(o).forEach((a) => { { const m0 = MEMORIA.get(a); if (!m0 || m0.modelo === "cache local do lote") MEMORIA.set(a, { versao: VERSAO_LEITURA, leitura: o[a], modelo: "cache local do lote", em: new Date(m).toISOString() }); } });   // a 2ª leitura grava por cima da local (a 1ª fica em leituras-1a.json)
-  } catch (e) { /* sem arquivo local: segue só com o banco */ }
+  const fs = await import("node:fs");
+  for (const nome of ARQS_LOCAIS) {
+    try {
+      const f = PASTA_LOTE + nome; const m = fs.statSync(f).mtimeMs; if (m === localEm[nome]) continue; localEm[nome] = m;
+      const o = JSON.parse(fs.readFileSync(f, "utf8"));
+      Object.keys(o).forEach((a) => { if (!o[a] || o[a].erro) return; const m0 = MEMORIA.get(a); if (!m0 || m0.modelo === "cache local do lote") MEMORIA.set(a, { versao: VERSAO_LEITURA, leitura: o[a], modelo: "cache local do lote", em: new Date(m).toISOString() }); });   // a 2ª leitura grava por cima da local (a 1ª fica em leituras-1a.json)
+    } catch (e) { /* sem arquivo local: segue */ }
+  }
 }
 // todas as leituras guardadas (memória + banco) e a lista de homologação (só 3110): uma chamada só, para a tela
 export async function todasLeituras() {
@@ -114,8 +126,8 @@ export async function lerComprovante(arquivo, { confirmo, por } = {}) {
   const g = await leiturasGuardadas([arquivo]); if (g[arquivo]) return { ...g[arquivo], deCache: true };
   if (!iaLigada()) throw Object.assign(new Error("A leitura por IA está desligada (precisa da autorização do Marcus e de COMPROVANTES_IA=1)."), { statusCode: 503 });
   if (!confirmo) throw Object.assign(new Error("Falta a confirmação de custo no pedido."), { statusCode: 400 });
-  const a = await bytesDoArquivo("/api/arquivo/" + arquivo); if (!a) throw Object.assign(new Error("Arquivo não encontrado."), { statusCode: 400 });
-  const { obj, uso } = await lerBytesComIa(a.bytes, i.mime);
+  const a = i.anexo ? await bytesDoAnexo(arquivo) : await bytesDoArquivo("/api/arquivo/" + arquivo); if (!a) throw Object.assign(new Error("Arquivo não encontrado."), { statusCode: 400 });
+  const { obj, uso } = await lerBytesComIa(a.bytes, i.mime || a.mime);
   const r = { usage: uso ? { input_tokens: uso.entrada, output_tokens: uso.saida } : null };
   const v = { versao: VERSAO_LEITURA, leitura: obj, modelo: MODELO, em: new Date().toISOString() };
   MEMORIA.set(arquivo, v);
@@ -178,4 +190,24 @@ export async function exportarLote(pasta) {
   for (const a of arqs) { const dest = path.join(pasta, "entrada", a); if (fs.existsSync(dest)) continue; const f = await bytesDoArquivo("/api/arquivo/" + a); if (!f) continue; fs.writeFileSync(dest, Buffer.from(f.bytes)); gravados++; }
   fs.writeFileSync(path.join(pasta, "plano.json"), JSON.stringify({ partes, grupos }));
   return { partes: partes.length, comprovantes: arqs.size, gravados };
+}
+
+// EXPORTAR UMA LISTA (08/12/2026, Marcus: Pontual 12/11 a 30/11): grava os arquivos pedidos (ar_... ou an_...) numa subpasta própria, sem mexer no plano.json do lote.
+// Só LÊ o banco; escreve só na pasta local. Pula os que já têm leitura guardada. O script scripts/ler-lista-comprovantes.mjs lê essa pasta com a chave no próprio processo.
+export async function exportarLista(pasta, lista) {
+  const fs = await import("node:fs"), path = await import("node:path");
+  const ids = [...new Set((lista || []).map(String))].filter((a) => idValido(a)).slice(0, 400);
+  const ja = await leiturasGuardadas(ids), EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "application/pdf": "pdf" };
+  fs.mkdirSync(path.join(pasta, "entrada"), { recursive: true });
+  const itens = []; let gravados = 0;
+  for (const a of ids) {
+    if (ja[a]) continue;
+    const i = idValido(a), b = i.anexo ? await bytesDoAnexo(a) : await bytesDoArquivo("/api/arquivo/" + a);
+    if (!b) { itens.push({ arquivo: a, erro: "não encontrado" }); continue; }
+    const nome = i.anexo ? a + "." + (EXT[b.mime] || "jpg") : a, dest = path.join(pasta, "entrada", nome);
+    if (!fs.existsSync(dest)) { fs.writeFileSync(dest, Buffer.from(b.bytes)); gravados++; }
+    itens.push({ arquivo: a, nome });
+  }
+  fs.writeFileSync(path.join(pasta, "lista.json"), JSON.stringify({ em: new Date().toISOString(), itens }));
+  return { pedidos: ids.length, jaLidos: Object.keys(ja).length, exportados: itens.filter((x) => x.nome).length, gravados };
 }

@@ -3,6 +3,12 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.501", data:"2026-12-08", titulo:"Conferência de pagamentos em Financeiro › Pagamentos, filtro de situação e correções de saldo", itens:[
+  {tipo:"melhoria", area:"Pagamentos", txt:"A Conferência de pagamentos saiu de Fornecedores e entrou em Financeiro › Pagamentos, antes do Direcionar."},
+  {tipo:"novo", area:"Pagamentos", txt:"Filtro Situação ao lado do Período: Todos, Quitados (inclui pago a mais) e Não quitados. Os totais do rodapé seguem o filtro."},
+  {tipo:"melhoria", area:"Pagamentos", txt:"Falta em vermelho quando falta dinheiro, R$ 0,00 quando fecha e crédito em verde quando pagou a mais, sem linha extra."},
+  {tipo:"correção", area:"Pagamentos", txt:"Pagamento a mais desconta primeiro na data que recebeu o saldo. Novas ações da direção: corrigir destino de um Pix (o registro fica, sai do total) e desfazer saldo transferido entre datas. Conta indicada pela direção aparece em letra normal; nenhum pagamento é conferido duas vezes e toda conferência entra no histórico."},
+  {tipo:"melhoria", area:"Visual", txt:"Linha branca do topo com 1 px; tabela dentro de tabela mantém as linhas."}]},
  {v:"0.21.500", data:"2026-12-08", titulo:"Direcionar: Lucas Castilho com a chave Pix dele", itens:[
   {tipo:"correção", area:"Direcionar", txt:"O destino Lucas Castilho mostrava a chave Pix do Lucas (Lucas Oliveira), porque a procura pelo nome achava primeiro a ficha \"Lucas\". Agora vale primeiro a ficha ligada ao destino e, na procura pelo nome, o nome igual vem antes do parecido. Os outros destinos ficaram com a mesma chave."}]},
  {v:"0.21.499", data:"2026-12-08", titulo:"Kits novos: busca limpa ao abrir, Planilha como padrão e faixa de cada mês", itens:[

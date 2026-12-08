@@ -1,0 +1,37 @@
+// VISOR DE COMPROVANTE (Marcus, 08/12/2026): clicar em "Comprovante" abre o arquivo num bloco por cima da tela, com X para fechar.
+// Nada de baixar nem de trocar de aba. Foto aparece inteira; PDF aparece no leitor do navegador. Fecha no X, no Esc ou clicando fora.
+// Uso: abrirVisor({url, nome}) com link /api/arquivo/..., data URL ou blob; abrirVisorAnexo(key) para anexo do servidor (lib/anexo).
+import { createRoot } from "react-dom/client";
+import { e, useEffect } from "@/shared/react";
+import { lerAnexo } from "@/apps/montagem/lib/anexo";   // busca o anexo pela chave no servidor (antes importava lerArquivo, que lê arquivo do computador: nada abria)
+
+function ehPdf(url, nome){ return /^data:application\/pdf/i.test(url) || /\.pdf(\?|$)/i.test(url) || /\.pdf$/i.test(nome || ""); }
+
+function Visor(p){
+  useEffect(function(){ var f = function(ev){ if(ev.key==="Escape") p.fechar(); }; window.addEventListener("keydown", f); return function(){ window.removeEventListener("keydown", f); }; }, []);
+  var pdf = p.url && (p.pdf || ehPdf(p.url, p.nome));
+  return e("div",{className:"fixed inset-0 z-[95] grid place-items-center bg-black/70 p-4", role:"dialog", "aria-modal":"true", "aria-label":"Comprovante", onClick:p.fechar},
+    e("div",{className:"flex max-h-[92vh] w-[min(56rem,96vw)] flex-col overflow-hidden rounded-lg border border-white/20 bg-[#0F1A2E]", onClick:function(ev){ ev.stopPropagation(); }},
+      e("div",{className:"flex h-6 items-center justify-between gap-2 bg-[#1F3358] pl-2"},
+        e("span",{className:"text-[11px] font-bold text-white"}, "Comprovante"),
+        e("button",{type:"button", "aria-label":"Fechar", title:"Fechar (Esc)", onClick:p.fechar, className:"grid h-6 w-6 place-items-center text-[13px] font-bold text-white hover:bg-white/15"}, "✕")),
+      e("div",{className:"grid min-h-0 flex-1 place-items-center overflow-auto bg-black/40 p-2"},
+        !p.url ? e("span",{className:"text-[11px] text-white"}, p.erro || "Abrindo o comprovante")
+        : pdf ? e("iframe",{src:p.url, title:"Comprovante", className:"h-[82vh] w-full rounded bg-white"})
+        : e("img",{src:p.url, alt:"Comprovante", decoding:"async", className:"max-h-[84vh] max-w-full object-contain"}))));   // performance-ok: um comprovante só, aberto ao clicar (não é lista)
+}
+
+var raiz = null, el = null;
+function mostrar(props){
+  if(!el){ el = document.createElement("div"); document.body.appendChild(el); raiz = createRoot(el); }
+  raiz.render(e(Visor, Object.assign({fechar:fecharVisor}, props)));
+}
+export function fecharVisor(){ if(raiz) raiz.render(null); }
+// data URL vira blob: o leitor de PDF do navegador não abre data: dentro de iframe
+function paraBlob(url){ return /^data:/i.test(url || "") ? fetch(url).then(function(b){ return b.blob(); }).then(function(b){ return URL.createObjectURL(b); }) : Promise.resolve(url); }
+function exibir(url, nome, mime){ var pdf = mime==="application/pdf" || ehPdf(url || "", nome); return paraBlob(url).then(function(u){ mostrar({url:u, nome:nome, pdf:pdf}); }); }
+export function abrirVisor(arq){ if(!arq || !arq.url) return mostrar({erro:"Não consegui abrir o comprovante."}); mostrar({}); exibir(arq.url, arq.nome).catch(function(){ mostrar({erro:"Não consegui abrir o comprovante."}); }); }
+export function abrirVisorAnexo(key){
+  mostrar({});
+  return lerAnexo(key).then(function(r){ return exibir(r.url, r.nome, r.mime); }).then(null, function(){ mostrar({erro:"Não consegui abrir o comprovante."}); });
+}

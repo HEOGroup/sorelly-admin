@@ -13,13 +13,13 @@ function I(aba, nome, origem){ return Object.assign(T(aba, nome), {integrado:tru
 // Menu do Financeiro (estilo DevMaster, opção 3 aprovada em 22/10/2026): palavras no topo, listas em cascata alinhadas (components/barra-menu.js), abas das telas abertas e busca de tela. aba = tela; modo = Contas a pagar (Sorelly, Família ou junto); perm = autorização exigida.
 var M = function(nome, aba, extra){ return Object.assign({nome:nome, aba:aba}, extra||{}); };
 var MENU_FINANCEIRO = [
-  {nome:"Pagamentos", itens:[M("Resumo geral","pfresumo"), M("Direcionar","direcionar"), M("Regras automáticas","pagauto")]},   // Chaves Pix = TERCEIRA tela de Pagamentos (Marcus, 12/11/2026); antes ficava em Contas   // principal e PRIMEIRO de todos (Marcus, 12/11/2026): duas telas, Direcionar e Contas das representantes (esta com Valor fora do normal e as Regras do Pix); a tela Regras e contas deixou de existir
+  {nome:"Pagamentos", itens:[M("Resumo geral","pfresumo"), M("Conferência de pagamentos","pflanc"), M("Direcionar","direcionar"), M("Regras automáticas","pagauto")]},   // Chaves Pix = TERCEIRA tela de Pagamentos (Marcus, 12/11/2026); antes ficava em Contas   // principal e PRIMEIRO de todos (Marcus, 12/11/2026): duas telas, Direcionar e Contas das representantes (esta com Valor fora do normal e as Regras do Pix); a tela Regras e contas deixou de existir
   {nome:"Contas bancárias", itens:[M("Saldos","caixa"), M("Bancos","fincontas")]},   // Saldos = planilha por dia; Bancos = cadastro das contas com numerário (Marcus, 26/11/2026)
   M("Faturas","fffaturas"),   // só de faturas do cartão (Marcus, 19/11/2026); só os sócios abrem   // sem o nível "Saldos e análises": Análise de custos e Estoque Sorelly foram para Relatórios (Marcus, 12/11/2026)
   {nome:"Contas", itens:[   // tudo que SAI de dinheiro (estrutura de 22/10/2026, alinhada com o Marcus)
     M("A pagar / Pagas","ctalista"),   // UMA tela só (A pagar | Pagas | Todas; Separado | Por dia | Por mês) e mais as duas listas de baixo (Marcus, 12/11/2026); Contas pagas abre a mesma tela
     {nome:"Comissões", itens:[M("Representantes","comissoes"), M("Comissão interna","comisstodos"), M("Agendamento","agbonus"), M("Montagem de kits","comismont"), M("Atendimento interno","comisint"), M("Link de pagamento","comlink"), M("Datas de pagamento","comdatas")]},
-    {nome:"Fornecedores", itens:[M("Conferência de pagamentos","pflanc"), M("Negociações","pfneg"), M("Maquininha Banho","pfmaq"), M("Cadastro","pfcadastro")]}]},   // Cadastro = fornecedores e prestadores juntos, com filtro de tipo
+    {nome:"Fornecedores", itens:[M("Negociações","pfneg"), M("Maquininha Banho","pfmaq"), M("Cadastro","pfcadastro")]}]},   // Cadastro = fornecedores e prestadores juntos, com filtro de tipo
   {nome:"Receber", itens:[   // tudo que ENTRA de dinheiro
     M("Contas a receber","revreceber"),
     {nome:"Faturamento", itens:[M("Faturamento","previsaofat"), M("Consolidado interno","intcons")]},
@@ -114,7 +114,7 @@ var MENU_REVENDEDORAS = [M("Cadastro","revbase"), M("Kits e vendas","revkits"), 
 var MENU_METAS = [M("Revendedoras","metrev"), M("Acompanhamento","metacomp"), M("Histórico","methist"), M("Notificações","metnotif"), M("Regras","metregras")];   // Metas das revendedoras (retomadas em 02/11/2026); as outras telas (Campanha, Simulador, Acompanhamento, Brindes, Histórico, Regras) vêm depois
 var MENU_PONTUAL = [M("Clientes","pontclientes"), M("Tabelas de preço","pontprecos"), M("Inadimplência","pontinad"), M("Pós-venda","pontposvenda"), M("Regras","pontregras")];   // Pontual, empresa de banho do Valdir (06/11/2026): demonstração com 250 clientes inventados
 // Condicionais e estoque (04/12/2026, Marcus: "setor novo onde tem o controle geral das condicionais, tanto dos atendimentos internos quanto das representantes"; estoque de todos os almoxarifados "em paralelo"). Lê a base própria, não a DevMaster.
-var MENU_CONDEST = [M("Condicionais","condcentral"), M("Estoque","estqcentral"), M("Vendas","vendcentral"), M("Notas fiscais","nfcentral")];
+var MENU_CONDEST = [M("Condicionais","condcentral"), M("Estoque","estqcentral"), M("Vendas","vendcentral"), M("Notas fiscais","nfcentral")];   // 05/12/2026 (Marcus): setor virou Faturamento e Estoque, com Vendas e Notas fiscais
 var MENU_ATENDIMENTO = [M("Revendedoras","intrevs"), M("Listagens","intlist"), M("Bipagem de envio","intbipenv"), M("Atendimento Sorelly","intcalc"), M("Consolidado Sorelly","intcons")];
 // Materiais e estoque (17/11/2026, Marcus: "igual ao Financeiro"): as abas de dentro da tela viraram itens do menu, na ordem do fluxo: painel → visão geral → estoque (saldo, entradas e saídas, retiradas) → tabela de preços → cadastros → configurações.
 // Quadro de compras e Planilha de compras saíram do menu (o Painel faz os dois) e continuam só como endereço.
@@ -162,7 +162,7 @@ var SETORES = [
     {nome:"Cadastro", telas:[T("finbancos","Bancos da DevMaster"), T("finformas","Formas de pagamento"), T("finnumerarios","Numerários")]},
     {nome:"Bancos", telas:[T("fincontas","Bancos")]},
     {nome:"Faturas", telas:[T("fffaturas","Faturas do cartão")]},
-    {nome:"Pagamentos", telas:[T("direcionar","Direcionar"), T("pagauto","Regras automáticas")]},
+    {nome:"Pagamentos", telas:[T("pflanc","Conferência de pagamentos"), T("direcionar","Direcionar"), T("pagauto","Regras automáticas")]},
     G("Saldo das\ncontas", [
       ["Contas bancárias", [I("caixa","Contas bancárias",["Contas Bancárias → Visão geral, Lançamento diário, Histórico e Configurador","Faturamento vs Contas a Pagar → Saldos bancários (agora calculado sozinho)"])]],
       ["Chaves Pix", [T("chavespixbanco","Chaves Pix"), T("chavespix","Contas Pix")]],
@@ -174,7 +174,7 @@ var SETORES = [
       ["Financeiro familiar", [T("ffhome","Home da família"), T("ffcontas","Contas a pagar da família"), T("ffpagas","Contas pagas da família"), T("ctafam","Contas a pagar da família"), T("ctafamp","Contas pagas da família"), T("ffpix","PIX revendedoras"), T("ffgrupo","Resumo do grupo")]],
       ["Família: gestão e análise", [T("ffsocios","Sócios"), T("ffprest","Cadastro de prestadores"), T("ffprolab","Pró-labores")]]]),
     G("Pagamentos a\nfornecedores", [
-      ["Principal", [T("pfresumo","Geral"), T("pflanc","Conferência de pagamentos"), T("pfneg","Negociações"), T("pfmaq","Maquininha Banho")]],
+      ["Principal", [T("pfresumo","Geral"), T("pfneg","Negociações"), T("pfmaq","Maquininha Banho")]],
       ["Cadastros", [T("pfcadastro","Cadastro"), T("pfforn","Fornecedores"), T("pfprest","Prestadores de serviço")]]]),
     G("Faturamento &\ncontas a pagar", [
       ["Faturamento", [I("previsaofat","Consolidado do faturamento",["Faturamento vs Contas a Pagar → Painel (refeita: lançamento diário só do dia anterior, ligada à Contas a pagar)"])]],

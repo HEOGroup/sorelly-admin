@@ -3,6 +3,15 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 08/12/2026 · Conferência de pagamentos publicada (Marcus, v0.21.501)
+- Menu: Financeiro › Pagamentos = Resumo geral, Conferência de pagamentos, Direcionar, Regras automáticas. Saiu de Fornecedores (sem duplicar).
+- Filtro Situação (Todos, Quitados, Não quitados) ao lado do Período; Quitados inclui pago a mais; rodapé segue o filtro.
+- Falta: vermelho = falta, R$ 0,00 = fechou, verde = crédito (sem linha extra de excesso).
+- Excesso desconta primeiro na data que recebeu o saldo (ajustarExcessos 3a), depois nas próximas sem Maquininha.
+- Novas ações: lanc_destino (Pix de outro destino: fica com histórico, sai do total) e saldo_desfazer (saldo transferido volta à data de origem, sem duplicar).
+- Conta indicada pela direção (contaOk) em letra normal; lanc_conferido nunca confere duas vezes e grava histórico.
+- As conferências da 3110 vão para a base oficial pelo lote (scripts/aplicar-lote-pf.mjs com pf-decisoes-3110.json), com cópia antes e conferência do registro (valor, fornecedor, data, retirado).
+
 ## 08/12/2026 · Direcionar: Lucas Castilho com a chave Pix dele (Leonardo, via suporte, v0.21.500)
 - Erro: o destino Lucas Castilho mostrava o CPF do Lucas (Lucas Oliveira). O destino casava pelo nome com o prestador da família "Lucas Castilho" (inativo), e a procura na aba Chaves Pix aceitava "Lucas" como o mesmo nome; a ficha "Lucas" vinha antes na lista. A ficha ligada no destino (chaveRef) era ignorada.
 - Efeito: em 08/12/2026 uma revendedora pagou R$ 595,00 nessa chave e o dinheiro caiu na conta do Lucas Oliveira; o Direcionar recusou como "Conta errada".
