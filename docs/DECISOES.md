@@ -3,6 +3,12 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 08/12/2026 · Direcionar: Lucas Castilho com a chave Pix dele (Leonardo, via suporte, v0.21.500)
+- Erro: o destino Lucas Castilho mostrava o CPF do Lucas (Lucas Oliveira). O destino casava pelo nome com o prestador da família "Lucas Castilho" (inativo), e a procura na aba Chaves Pix aceitava "Lucas" como o mesmo nome; a ficha "Lucas" vinha antes na lista. A ficha ligada no destino (chaveRef) era ignorada.
+- Efeito: em 08/12/2026 uma revendedora pagou R$ 595,00 nessa chave e o dinheiro caiu na conta do Lucas Oliveira; o Direcionar recusou como "Conta errada".
+- Agora: a ficha ligada no destino (chaveRef) vale antes da procura pelo nome (fornecedor continua com a chave do pedido em aberto primeiro), e a procura na aba Chaves Pix tenta o nome igual antes do parecido. Conferido com os dados reais: só os 2 destinos Lucas Castilho mudaram (telefone do Nubank dele); os outros ficaram iguais.
+- Código: `lib/chave-do-destino.js` (chavesDoDestinoBase) e `lib/chave-central.js` (nomesIguais).
+
 ## 08/12/2026 · Entrada das montadoras: quatro etapas, um indicador, filtro Faltam montar (direção, v0.21.497)
 - Etapas: Condicional vai sair (vermelho) → Montagem (amarelo) → Bipagem (azul) → Pronto (verde). Um indicador por linha, sem Montar ao lado, sem Conferir e sem texto da DevMaster.
 - Condicional = semvalor, precond, condicional e kit novo agendado fora da listagem; não abre a montagem (a liberação é o status pendente gravado pelas Condicionais). Montagem = pendente, ajuste, montando, supervisao; o indicador abre a montagem só para quem pode (podePegar, montagem livre e trava de um kit por pessoa sem mudança).

@@ -15,6 +15,8 @@ function nomesCasam(a, b){
   if(!curto.every(function(w){ return longo.indexOf(w)>=0; })) return false;
   return curto.length>1 || curto[0]===longo[0];
 }
+// mesmas palavras, na mesma ordem (sem acento e sem o que vem entre parênteses)
+function nomesIguais(a, b){ var pa = palavras(a); return pa.length>0 && pa.join(" ")===palavras(b).join(" "); }
 
 // opc.grupos = em quais grupos da aba procurar (func, forn, rep, prest, ffp, pes); opc.cch = chaves já mescladas com o arquivo local (se a tela tiver); opc.copias = false para não olhar as cópias antigas.
 // Devolve {chave, tipo, banco, fav, origem, nome} ou null.
@@ -24,9 +26,13 @@ export function acharChaveCentral(s, nome, opc){
   var pega = function(origem, nomeC, k){ return {chave:String(k.chave).trim(), tipo:k.chaveTipo || k.chavePixTipo || "", banco:k.banco || "", fav:k.favorecido || "", origem:origem, nome:nomeC}; };
   var i, ks, x;
   // 1) a aba Chaves Pix
-  if(grupos.indexOf("func")>=0){ ks = Object.keys(cp.func || {}); for(i = 0; i<ks.length; i++){ x = cp.func[ks[i]]; if(x && valida(x.chave) && nomesCasam(nome, ks[i])) return pega("Chaves Pix › Funcionários", ks[i], x); } }
-  ks = Object.keys(cch);
-  for(i = 0; i<ks.length; i++){ x = cch[ks[i]]; if(x && grupos.indexOf(x.grupo)>=0 && valida(x.chave) && nomesCasam(nome, x.nome || ks[i])) return pega("Chaves Pix", x.nome || ks[i], x); }
+  // 08/12/2026 (suporte, Lucas Castilho): primeiro o nome IGUAL, depois o parecido. Antes, "Lucas Castilho" casava com "Lucas" (outra pessoa) só porque a ficha dele vinha antes na lista.
+  var casaN = [nomesIguais, nomesCasam], n;
+  for(n = 0; n<casaN.length; n++){
+    if(grupos.indexOf("func")>=0){ ks = Object.keys(cp.func || {}); for(i = 0; i<ks.length; i++){ x = cp.func[ks[i]]; if(x && valida(x.chave) && casaN[n](nome, ks[i])) return pega("Chaves Pix › Funcionários", ks[i], x); } }
+    ks = Object.keys(cch);
+    for(i = 0; i<ks.length; i++){ x = cch[ks[i]]; if(x && grupos.indexOf(x.grupo)>=0 && valida(x.chave) && casaN[n](nome, x.nome || ks[i])) return pega("Chaves Pix", x.nome || ks[i], x); }
+  }
   if(o.copias===false) return null;
   // 2) cópias antigas, só quando a aba não tem a chave
   var prest = (ff.prest || []).filter(function(p){ return valida(p.chavePix) && nomesCasam(nome, p.nome); })[0];

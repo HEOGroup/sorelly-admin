@@ -3,6 +3,12 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 08/12/2026 · Direcionar: Lucas Castilho com a chave Pix dele (Leonardo, via suporte, v0.21.500)
+- Erro: o destino Lucas Castilho mostrava o CPF do Lucas (Lucas Oliveira). O destino casava pelo nome com o prestador da família "Lucas Castilho" (inativo), e a procura na aba Chaves Pix aceitava "Lucas" como o mesmo nome; a ficha "Lucas" vinha antes na lista. A ficha ligada no destino (chaveRef) era ignorada.
+- Efeito: em 08/12/2026 uma revendedora pagou R$ 595,00 nessa chave e o dinheiro caiu na conta do Lucas Oliveira; o Direcionar recusou como "Conta errada".
+- Agora: a ficha ligada no destino (chaveRef) vale antes da procura pelo nome (fornecedor continua com a chave do pedido em aberto primeiro), e a procura na aba Chaves Pix tenta o nome igual antes do parecido. Conferido com os dados reais: só os 2 destinos Lucas Castilho mudaram (telefone do Nubank dele); os outros ficaram iguais.
+- Código: `lib/chave-do-destino.js` (chavesDoDestinoBase) e `lib/chave-central.js` (nomesIguais).
+
 ## 08/12/2026 · Direcionar: botão Direcionar e cor de quem está com o acerto (Marcus, via suporte, v0.21.490)
 - Pedido do Marcus: **"quando um abrir ter um botão, direcionar esse pagamento, dai ele fica com outra cor ali, quem clicar antes clicou."** Abrir o acerto só mostra; a vez é pega no botão **Direcionar** do Resumo financeiro (trava do servidor de 07/12/2026, a mesma). Sem a vez, o acerto fica só para ver. **Soltar** libera; trocar de acerto, sair da tela ou fechar a aba também (vence sozinha em 45 s).
 - Na fila, Direcionados e Conferência: acerto de outra pessoa em **âmbar** (nome na dica); o seu com borda dourada. Leitura de quem está com cada acerto a cada 5 s.

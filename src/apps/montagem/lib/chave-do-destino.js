@@ -83,6 +83,9 @@ function chavesDoDestinoBase(s, d){
     });
     return out;
   }
+  // 08/12/2026 (suporte, Lucas Castilho): a ficha ligada no destino (chaveRef) vale antes da procura pelo nome do prestador da família. Antes, "Lucas Castilho" achava pelo nome a chave do "Lucas" (outra pessoa).
+  var lerRef = function(){ var rf = d.chaveRef ? (cp.chaves || {})[d.chaveRef] : null; return rf && chaveValida(rf.chave) ? [{folha:rf.folha || "", banco:rf.banco || "", fav:rf.favorecido || "", chave:String(rf.chave).trim(), tipo:rf.chaveTipo || tipoDe(rf.chave), regra:rf.regra || ""}] : null; };
+  var porRef = d.tipo!=="FORNECEDOR" ? lerRef() : null; if(porRef) return porRef;
   var pf = prestFamDoDestino(s, d); if(pf){
     var cc = acharChaveCentral(s, pf.nome, {grupos:["ffp", "prest", "func", "pes"], copias:false});   // 24/11/2026: a aba Chaves Pix vale primeiro
     if(cc) return [paraSaida(cc)];
@@ -90,7 +93,7 @@ function chavesDoDestinoBase(s, d){
   }
   if(d.tipo==="FORNECEDOR" && regraDoFornecedor(s, d.nome)!=="fixa"){ var pp = chavePedidoAberto(s, d.nome); if(pp) return [pp]; }   // fornecedor "até o final de cada pedido" (ou sem regra e com chave no pedido): vale a chave do pedido em aberto
   // 05/12/2026: referência estável. Destino com chaveRef (chave da ficha em Chaves Pix) lê a ficha direto, sem procurar pelo nome. Sem chaveRef (todos hoje), nada muda.
-  if(d.chaveRef){ var rf = (cp.chaves || {})[d.chaveRef]; if(rf && chaveValida(rf.chave)) return [{folha:rf.folha || "", banco:rf.banco || "", fav:rf.favorecido || "", chave:String(rf.chave).trim(), tipo:rf.chaveTipo || tipoDe(rf.chave), regra:rf.regra || ""}]; }
+  var rf2 = lerRef(); if(rf2) return rf2;
   var mine = palavras(d.nome); if(!mine.length) return out;
   var casa = function(nome){ var o = palavras(nome); return o.length && mine.every(function(w){ return o.indexOf(w)>=0; }); };
   var cch = Object.assign({}, cp.chaves || {});

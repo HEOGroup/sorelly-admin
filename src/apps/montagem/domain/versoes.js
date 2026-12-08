@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.500", data:"2026-12-08", titulo:"Direcionar: Lucas Castilho com a chave Pix dele", itens:[
+  {tipo:"correção", area:"Direcionar", txt:"O destino Lucas Castilho mostrava a chave Pix do Lucas (Lucas Oliveira), porque a procura pelo nome achava primeiro a ficha \"Lucas\". Agora vale primeiro a ficha ligada ao destino e, na procura pelo nome, o nome igual vem antes do parecido. Os outros destinos ficaram com a mesma chave."}]},
  {v:"0.21.499", data:"2026-12-08", titulo:"Kits novos: busca limpa ao abrir, Planilha como padrão e faixa de cada mês", itens:[
   {tipo:"correção", area:"Kits novos", txt:"Ao recarregar a página, a barra de busca às vezes voltava preenchida com a última busca e escondia parte dos kits. Agora a busca (e a lista aberta por um card do resumo) sempre começa vazia."},
   {tipo:"melhoria", area:"Kits novos", txt:"A tela abre sempre na visão Planilha. O Quadro continua no seletor Visão."},
