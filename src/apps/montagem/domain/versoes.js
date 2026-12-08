@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.496", data:"2026-12-08", titulo:"Calculadora de acertos: multa sobre o pendente só no resumo final", itens:[
+  {tipo:"correção", area:"Admin das representantes › Calculadora de Acertos", txt:"Durante o acerto, a multa sobre o valor pendente não entra mais na conta da tela, nem com \"recusou negociar\" nem com acordo de parcelas. O total a pagar mostra só o acerto (ex.: Miriam, Edlaine: R$ 1.516,80 em vez de R$ 1.668,48). A multa nasce só ao finalizar, sobre o que ficou sem pagar, e aparece no resumo final. Vale também para a calculadora do atendimento interno. Teste: scripts/testar-multa-so-no-final.mjs."}]},
  {v:"0.21.495", data:"2026-12-08", titulo:"Consolidado: recebido a mais termina a conferência com o motivo", itens:[
   {tipo:"melhoria", area:"Representantes › Consolidado", txt:"Quando o valor recebido passa do acerto, Terminar conferência abre uma janela com o motivo: diferença de brinde, diferença de troca, multa aplicada pela representante ou outro (com descrição). Escolhido o motivo, a conferência termina e o motivo aparece na ficha, abaixo do Excedente. Sem motivo, continua travada como antes (pedido do Leonardo)."}]},
  {v:"0.21.494", data:"2026-12-08", titulo:"Formulário do app: editar um bloco volta a salvar", itens:[

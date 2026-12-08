@@ -3,6 +3,10 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 08/12/2026 · Multa sobre o pendente só no resumo final (Marcus, caso Miriam/Edlaine, v0.21.496)
+- Decisão: **a multa sobre o valor pendente nunca entra na conta durante o acerto** ("essa multa deve gerar somente no final… só no resumo final"). Antes, "recusou negociar" ou um acordo de parcelas já somavam a multa na calculadora (Miriam: R$ 151,68 = 10% de R$ 1.516,80), e a conta da tela não batia.
+- Como ficou: `domain/acerto-derivado.js`, `multaAplica` só com o acerto finalizado. O registro (`contaDoRegistro`, finalizado) continua gravando a multa sobre o que ficou sem pagar; pago tudo = multa R$ 0,00. Vale também para o atendimento interno. Teste: `scripts/testar-multa-so-no-final.mjs`.
+
 ## 08/12/2026 · Brincos e Brincos Select, fotos em todos os blocos do formulário (Marcus, direção, v0.21.492)
 - Decisão: **toda categoria ativa do questionário Preferências do Kit aceita foto** (até 3 por bloco; upload e servidor de imagens do app de sempre). Fotos antigas e o formato das respostas não mudam.
 - Caminho comprovado: o celular lê `api.sorellyjoias.com.br/admin/kit/preferences` (admin antigo), que repassa `/api/kit/preferences` deste sistema (ponte de 18/11/2026) → módulo `pk`. Mudar o `pk` basta; o app não precisa de versão nova.

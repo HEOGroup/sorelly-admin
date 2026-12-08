@@ -173,7 +173,9 @@ function derivarAcerto(p){
   // regras de 27/10/2026: a multa do valor pendente soma no total a pagar (decisão do Marcus, 26/10/2026)
   // 06/11/2026 (Marcus): o acerto em si NÃO gera multa. A multa de 10% sobre o pendente só nasce se ela NÃO pagar no momento do acerto: com o acerto finalizado (p.finalizado), com acordo ou com recusa de negociar.
   // Enquanto o atendimento está em andamento (nada lançado ou pagamento parcial a caminho) o valor a pagar é só o do acerto (ex.: venda R$ 788,00 − 30% = R$ 551,60).
-  var multaAplica = !!(novas && previaAcerto && (p.finalizado || acordoExistente || recusaVale));
+  // 08/12/2026 (Marcus, caso Miriam/Edlaine: "essa multa deve gerar somente no final, só no resumo final"): durante o acerto a multa sobre o pendente NUNCA entra na conta da tela,
+  // nem com acordo nem com "recusou negociar". Ela nasce só no registro (contaDoRegistro chama com finalizado:true) e aparece no resumo final, sobre o que ficou sem pagar.
+  var multaAplica = !!(novas && previaAcerto && p.finalizado);
   var multaAuto = multaAplica ? (previaAcerto.multas||0) : 0;
   // MULTA LIVRE (04/12/2026, Marcus; substitui a trava de 02/11 e 26/11/2026): a representante pode adicionar, editar ou retirar a multa sobre o valor pendente a qualquer momento (form.multaEdit = valor final em R$, 0 = retirada). O cálculo automático continua: multaAuto mostra o que o sistema calculou e "restaurar" volta a ele (multaEdit = null).
   var multaEditada = !!(previaAcerto && form.multaEdit && form.multaEdit.valor!=null && form.multaEdit.valor>=0);
