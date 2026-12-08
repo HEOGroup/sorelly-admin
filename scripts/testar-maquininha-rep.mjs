@@ -34,4 +34,13 @@ t("14 sem comprovante → Direcionados", et({ forma: "maquininha", semDirecionam
 t("15 com comprovante na linha → Conferência", et({ forma: "maquininha", semDirecionamento: true, pid: "p1" }, lf(true)) === 2);
 t("16 comprovante chega depois no pedido → Conferência", et({ forma: "maquininha", semDirecionamento: true, pid: "p1", comprovante: { nome: "c" } }, lf(false)) === 2);
 t("17 Pix já pago continua em Conferência", et({ forma: "pix", semDirecionamento: true, pid: "p1" }, lf(false)) === 2);
+// 08/12/2026: cadastro oficial por código (duas Jessicas nunca dividem a máquina; sem máquina = nada oferecido)
+{ const { cadastroDaRep, maqsDaRep } = await jiti.import("@/apps/montagem/domain/maquininha-rep.js");
+  const lpC = { meios: [{ id: "M67", tipo: "MAQUININHA", nome: "Sicredi 67 · Jessica", cnpjId: "67" }, { id: "L59", tipo: "LINK", nome: "Link 59", cnpjId: "59" }, { id: "MX", tipo: "MAQUININHA", nome: "Velha", cnpjId: "59", ativo: false }],
+    vinculos: [{ representante: "Jessica Castro", repCod: "EG", maquininhaId: "M67", linkId: "L59" }, { representante: "Jessica Tobias", repCod: "FX", maquininhaId: "", linkId: "" }, { representante: "Nagela", repCod: "63", maquininhaId: "MX", linkId: "L59" }] };
+  t("18 código oficial acha só a máquina dela", cadastroDaRep(lpC, "Jessica Castro Reis", ["EG"]).maquininhas.map((m) => m.id).join() === "M67");
+  t("19 a outra Jessica não herda a máquina", cadastroDaRep(lpC, "Jessica Tobias da Silva", ["FX"]).maquininhas.length === 0 && maqsDaRep(lpC, "Jessica Tobias").length === 0);
+  t("20 nome sozinho 'Jessica' não escolhe por código errado", cadastroDaRep(lpC, "Jessica Tobias", ["FX"]).link === null);
+  t("21 máquina inativa não é oferecida; link do cadastro aparece", cadastroDaRep(lpC, "Nagela", ["63"]).maquininhas.length === 0 && cadastroDaRep(lpC, "Nagela", []).link.id === "L59");
+  t("22 sem vínculo: achou = false", cadastroDaRep(lpC, "Fulana", []).achou === false); }
 console.log("maquininha da representante:", ok, "OK,", falha, "falha(s)"); process.exit(falha ? 1 : 0);

@@ -3,6 +3,12 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 08/12/2026 · Maquininhas e links: cadastro oficial e fonte única (Marcus, v0.21.475)
+- Fonte única continua o módulo lp (Link de pagamento › vínculos). Cada vínculo agora leva o código oficial (repCod) e o ID da pessoa, lidos da conta da representante. Busca: código, depois nome exato, depois nome parecido (domain/maquininha-rep.js: vinculosDaRep, cadastroDaRep).
+- Gravado no banco oficial com cópia (C:/Sorelly/lote-vinculos) e histórico (lp.log e lp.vinculosAntigos) pelo scripts/aplicar-vinculos-maquininhas-0812.mjs: Jessica Castro recebe a Sicredi 67 (o vínculo solto "Jessica" valia para as duas Jessicas; só a Castro passa cartão); "Leticia" repetido de Letícia Alves sai; Mariana e Leticia Moroz com Link 59; Sorelly com a Getnet; IDs repetidos corrigidos. Nenhum pagamento, saldo ou baixa foi tocado; nada retroativo.
+- Admin das representantes: rota /api/representante/maquininhas entrega só o cadastro dela. O campo Maquininha utilizada deixa de usar a lista fixa de contas (CONTAS_PAGAMENTO) e a máquina escolhida vai em maqRep (a descrição do pagamento não muda, o Consolidado segue igual). Sem maquininha: crédito e débito na máquina não são oferecidos.
+- Pendências para a direção: Jessica Tobias está fora da lista (sem máquina e sem link); Rayssa não tem conta de representante (sem código); Cielo e Getnet estão as duas com dono "Valdir" no cadastro (a lista diz Getnet = Vladir).
+
 ## 08/12/2026 · Direcionar: maquininha padronizada, comprovante e correção de tipo e parcelas (Marcus, v0.21.474)
 - Classificação única de cartão: Pagamento = Maquininha; Modo = Crédito ou Débito; Conta = destino financeiro; Parcelas = as informadas. Débito = 1x. Crédito sem número informado mostra —, nunca presume. Link de pagamento não é maquininha.
 - Causa da diferença no acerto 000485 (Karolayne): o pagamento já pago no acerto (pagos) mostrava Crédito; o pedido de maquininha (dp) mostrava Maquininha e perdia crédito/débito e parcelas. O pedido agora guarda modo e parcelas; as duas linhas usam a mesma regra.

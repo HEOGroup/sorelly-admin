@@ -10,9 +10,19 @@ var mesma = function(a, b){ a = norm(a); b = norm(b); return !!a && !!b && (a===
 var cnpjDe = function(t){ var m = String(t||"").match(/(?:^|\D)(34|46|59|67)(?:\D|$)/); return m ? m[1] : ""; };
 
 // maquininhas cadastradas para a representante (Link de pagamento › vínculos), com o CNPJ do meio
-function maqsDaRep(lp, rep){ if(!lp) return []; var ids = [];
-  (lp.vinculos||[]).forEach(function(v){ if(v && v.maquininhaId && mesma(v.representante, rep) && ids.indexOf(v.maquininhaId)<0) ids.push(v.maquininhaId); });
-  return ids.map(function(id){ var m = (lp.meios||[]).find(function(x){ return x.id===id; }); return m ? {id:id, nome:m.nome||"Maquininha", cnpj:cnpjDe(m.cnpjId), ativo:m.ativo!==false} : null; }).filter(Boolean); }
+// 08/12/2026 (Marcus, cadastro oficial): o vínculo se acha pelo CÓDIGO oficial da representante (repCod) quando ele vem; senão pelo nome exato; só então pelo nome parecido.
+// Assim "Jessica Castro" e "Jessica Tobias" nunca dividem a mesma máquina.
+function vinculosDaRep(lp, rep, cods){ var vs = ((lp && lp.vinculos) || []).filter(Boolean), cs = (cods || []).map(function(c){ return String(c||"").toUpperCase(); }).filter(Boolean);
+  if(cs.length){ var pc = vs.filter(function(v){ return v.repCod && cs.indexOf(String(v.repCod).toUpperCase())>=0; }); if(pc.length) return pc; }
+  var ex = vs.filter(function(v){ return norm(v.representante)===norm(rep); }); if(ex.length) return ex;
+  return vs.filter(function(v){ return mesma(v.representante, rep); }); }
+function maqsDaRep(lp, rep, cods){ if(!lp) return []; var ids = [];
+  vinculosDaRep(lp, rep, cods).forEach(function(v){ if(v.maquininhaId && ids.indexOf(v.maquininhaId)<0) ids.push(v.maquininhaId); });
+  return ids.map(function(id){ var m = (lp.meios||[]).find(function(x){ return x.id===id; }); return m ? {id:id, nome:m.nome||"Maquininha", cnpj:cnpjDe(m.cnpjId), adquirente:m.adquirente||"", ativo:m.ativo!==false} : null; }).filter(Boolean); }
+// o que o admin das representantes mostra: só as máquinas ativas dela e o link do cadastro. Sem máquina = lista vazia (nenhum equipamento é oferecido).
+function cadastroDaRep(lp, rep, cods){ var vs = vinculosDaRep(lp, rep, cods), lk = null;
+  vs.forEach(function(v){ if(lk || !v.linkId) return; var m = (lp.meios||[]).find(function(x){ return x.id===v.linkId && x.ativo!==false; }); if(m) lk = {id:m.id, nome:m.nome||"Link", cnpj:cnpjDe(m.cnpjId)}; });
+  return {achou:vs.length>0, maquininhas:maqsDaRep(lp, rep, cods).filter(function(m){ return m.ativo; }), link:lk}; }
 
 function destinoMaqRep(s, rep, rotulo){
   var lp = s.lp || {}, dests = ((s.cp && s.cp.destinos) || []).filter(function(d){ return d && d.ativo!==false; }), rot = String(rotulo||"").trim(), n = norm(rot);
@@ -44,4 +54,4 @@ function destinoMaqRep(s, rep, rotulo){
   return r;
 }
 
-export { destinoMaqRep, maqsDaRep };
+export { destinoMaqRep, maqsDaRep, vinculosDaRep, cadastroDaRep };

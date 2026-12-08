@@ -17,7 +17,7 @@ var pedidoDe = function(lancFin, kitId){ return (lancFin||[]).find(function(x){ 
 // cria/atualiza o pedido do kit com mais um pagamento e já aplica o que as regras decidem sozinhas
 function repPedirConta(lancFin, px, a, agora){
   var lf0 = lancFin || [], id = idPedidoRep(a.kitId), ant = lf0.find(function(x){ return x.id===id; });
-  var linha = {tipo:"pagamento", forma:a.forma, valor:a.valor, isento:false, pid:a.pid, parcelas:a.parcelas||1, data:a.data||"", pedidoTs:agora, enviada:false, maqRep:(a.forma==="credito" || a.forma==="debito") ? String(a.descricao||"").slice(0, 120) : "", divida:Math.round((Number(a.divida)||0)*100)/100,
+  var linha = {tipo:"pagamento", forma:a.forma, valor:a.valor, isento:false, pid:a.pid, parcelas:a.parcelas||1, data:a.data||"", pedidoTs:agora, enviada:false, maqRep:(a.forma==="credito" || a.forma==="debito") ? String(a.maqRep||"").slice(0, 120) : "", divida:Math.round((Number(a.divida)||0)*100)/100,
     partes:[{descricao:"", valor:a.valor, comprovante:a.anexo && a.anexo.dados ? {nome:a.anexo.nome, url:a.anexo.dados} : null, ok:false}]};
   var base = ant ? Object.assign({}, ant, {linhas:ant.linhas.filter(function(l){ return l.pid!==a.pid; }).concat([linha]), conferido:false})
     : {id:id, origem:"rep", pedidoRep:a.kitId, repAcertoId:null, nome:a.rev, por:a.rep, enviadoTs:agora, etapaComprovantes:true, finalizado:true, conferido:false, linhas:[linha]};

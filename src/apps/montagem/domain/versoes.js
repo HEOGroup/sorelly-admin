@@ -3,6 +3,11 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.475", data:"2026-12-08", titulo:"Maquininhas e links: cadastro oficial de 08/12 e admin das representantes só com as máquinas dela", itens:[
+    {tipo:"correção", area:"Financeiro › Link de pagamento", txt:"Vínculos atualizados pela lista oficial: Sicredi 67 da Jessica fica só com a Jessica Castro, Mariana e Leticia Moroz com o Link 59, Sorelly com a Getnet, repetidos retirados (guardados no histórico) e código oficial em cada vínculo"},
+    {tipo:"melhoria", area:"Admin das representantes", txt:"Maquininha utilizada mostra só as máquinas do cadastro dela. Quem não tem maquininha não vê crédito nem débito na máquina; o link do cadastro continua"},
+    {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"O destino automático da maquininha acha a representante pelo código oficial, depois pelo nome exato; nomes parecidos não dividem mais a mesma máquina"},
+  ]},
  {v:"0.21.474", data:"2026-12-08", titulo:"Direcionar: maquininha padronizada, comprovante e correção de tipo e parcelas pelo Marcus", itens:[
     {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"Todo cartão passado na máquina aparece como Maquininha em Pagamento; Crédito ou Débito no Modo; parcelas informadas em Parcelas (débito = 1x; crédito sem número = —, nunca presumido). Link continua Link. Causa do caso Karolayne: o pagamento já pago no acerto vinha como Crédito e o pedido de maquininha como Maquininha"},
     {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Direcionado sem arquivo mostra Aguardando comprovante. Menu do comprovante do Marcus: Anexar, Substituir e Retirar, em qualquer etapa, com histórico"},
