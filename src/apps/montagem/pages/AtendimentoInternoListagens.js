@@ -15,6 +15,7 @@ import { MenuDias, tituloAba } from "@/apps/montagem/components/menu-dias";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { apiAtiva } from "@/apps/montagem/lib/api";
 import { useAoAbrirEVoltar } from "@/apps/montagem/lib/aba-visivel";
+import { idAtendimentoAgendado } from "@/apps/montagem/domain/revendedoras-internas";
 import { e, useState } from "@/shared/react";
 
 var TIPOS = {acerto:"Acerto", kit_novo:"Kit novo", reposicao:"Reposição", premio:"Retirada de prêmio", indicacao:"Brinde de indicação", retornando:"Kit retornando", troca:"Troca de peça"};
@@ -33,9 +34,10 @@ function AbaIntListagens(){
   var ds = useState(null), diaSel = ds[0], setDiaSel = ds[1], fs = useState({}), fechadas = fs[0], setFechadas = fs[1];   // fechadas: dias fechados (tudo começa aberto, como na Listagens de Montagem)
 
   // agendadas pela Tamara (lista de Revendedoras) que ainda não viraram atendimento: aparecem aqui como linhas virtuais
-  var comInterno = {}; (s.internos||[]).forEach(function(x){ comInterno[x.id] = 1; });
-  var virtuais = (s.revInternas||[]).filter(function(r){ return r.agend && r.agend.data && !comInterno[r.internoId]; }).map(function(r){
-    return {id:"IRV"+r.id, nome:r.nome, data:r.agend.data, hora:r.agend.hora, status:"agendado", tipo:r.tipoAtend || (r.kitNovo ? "kit_novo" : "acerto")}; });
+  // 08/12/2026: conta só o atendimento do MESMO dia (o código antigo da revendedora aponta para o atendimento de outro mês) e o código leva o dia
+  var comInterno = {}; (s.internos||[]).forEach(function(x){ comInterno[x.id+"|"+x.data] = 1; if(x.revIntId && x.status!=="cancelado") comInterno[x.revIntId+"|"+x.data] = 1; });
+  var virtuais = (s.revInternas||[]).filter(function(r){ return r.agend && r.agend.data && !comInterno[r.internoId+"|"+r.agend.data] && !comInterno[r.id+"|"+r.agend.data]; }).map(function(r){
+    return {id:idAtendimentoAgendado(r.id, r.agend.data), nome:r.nome, data:r.agend.data, hora:r.agend.hora, status:"agendado", tipo:r.tipoAtend || (r.kitNovo ? "kit_novo" : "acerto")}; });
   // começa do zero em novembro/2026 (Marcus, 04/11/2026): nada antes de 01/11/2026, e só aparecem os meses até o mês de hoje
   var INICIO = "2026-11-01";
   var todos = (s.internos||[]).concat(virtuais).filter(function(x){ return x.data && x.data>=INICIO && x.data.slice(0,7)<=hoje.slice(0,7); })

@@ -22,7 +22,7 @@ import { Btn } from "@/apps/montagem/ui/button";
 import { agoraSP, formatarDia, ligarLinksAosPagamentos, linhaLinkSemLigacao, linksParaAcertoPorNome, meioDe } from "@/apps/montagem/domain/link-pagamento";
 import { Icon } from "@/apps/montagem/ui/icon";
 import { INPUT, MONO } from "@/apps/montagem/ui/input";
-import { atrasoUteisDe, avaliarKit, condsDaDevmaster } from "@/apps/montagem/domain/revendedoras-internas";
+import { atrasoUteisDe, avaliarKit, condsDaDevmaster, idAtendimentoAgendado } from "@/apps/montagem/domain/revendedoras-internas";
 import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
 import { aoVoltarParaAba, useAoAbrirEVoltar } from "@/apps/montagem/lib/aba-visivel";
 import { nomeParecido as nomeParecidoPx } from "@/apps/montagem/domain/pix-adiantados";
@@ -386,8 +386,9 @@ function AtendimentoInterno(){
       kitAberto && e("div",{className:"flex flex-col gap-2 p-2"}, tabelaComissao(kitVisto), blocoValorKit)));
 
   // ── Tela nova (29/10/2026): fila do dia à esquerda, comissões / valor do kit / regras embaixo dela, atendimento à direita ──
-  var virtuaisHoje = (s.revInternas||[]).filter(function(r){ return r.agend && r.agend.data===hoje && !agenda.some(function(x){ return x.id===r.internoId || x.id==="IRV"+r.id || x.revIntId===r.id; }); })
-    .map(function(r){ return {id:"IRV"+r.id, revId:r.id, virtual:true, nome:r.nome, hora:r.agend.hora, status:"agendado"}; });
+  // 08/12/2026: o código leva o dia (IRVRD5117-20261208); só "IRV" + revendedora abria o atendimento de novembro no lugar do de hoje
+  var virtuaisHoje = (s.revInternas||[]).filter(function(r){ return r.agend && r.agend.data===hoje && !agenda.some(function(x){ return x.id===r.internoId || x.id==="IRV"+r.id || x.id===idAtendimentoAgendado(r.id, hoje) || x.revIntId===r.id; }); })
+    .map(function(r){ return {id:idAtendimentoAgendado(r.id, hoje), revId:r.id, virtual:true, nome:r.nome, hora:r.agend.hora, status:"agendado"}; });
   var listaDia = agenda.concat(virtuaisHoje).sort(function(a,b){ return (a.hora||"99").localeCompare(b.hora||"99"); });
   var feitosHoje = listaDia.filter(function(x){ return x.status==="acertado"; }).length;
   // LISTA DO DIA EM TABELA (Marcus, 16/11/2026): colunas alinhadas (hora, revendedora, tipo, situação), filtro no título de cada coluna, como as outras planilhas do sistema. "Retorno" é o novo kit (kit que volta).

@@ -19,7 +19,7 @@ import { calculoMediaKitComInformada, sugerido } from "@/apps/montagem/domain/ve
 import { destinosDe } from "@/apps/montagem/domain/avisos";
 import { acaoDoKitExcluido, listagensDoDia, passouPrazo, prazoDaListagem, tituloDoDia } from "@/apps/montagem/domain/listagem-regras";
 import { validarInclusao } from "@/apps/montagem/domain/listagem-inclusao";
-import { condsDaDevmaster, internoDeAgendada, parseObs, agendadoDe, situacaoDoRegistro, remarcacoesDoCiclo, motivoNaoMarcar, isoDe as isoDeRI, primeiroMarcado, remarcacaoLivre, cicloDe } from "@/apps/montagem/domain/revendedoras-internas";
+import { idAtendimentoAgendado, atendimentoParaRemarcar, condsDaDevmaster, internoDeAgendada, parseObs, agendadoDe, situacaoDoRegistro, remarcacoesDoCiclo, motivoNaoMarcar, isoDe as isoDeRI, primeiroMarcado, remarcacaoLivre, cicloDe } from "@/apps/montagem/domain/revendedoras-internas";
 import { passoAtual, TOTAL_PASSOS } from "@/apps/montagem/domain/kit-novo-entrega";
 import { aplicarAppNoEstado } from "@/apps/montagem/domain/app-rep";
 import { repCodDaConta } from "@/apps/montagem/lib/api";
@@ -1484,14 +1484,14 @@ function reducer(s, a){
       var livreRg = tpMulta && !a.isenta && remarcacaoLivre(rg, a.tipo, hojeRg);
       if(tpMulta && (rg.registro||[]).some(function(x){ return x.data===hojeRg && x.tipo===a.tipo && (x.dia||"")===(comDia ? a.dia||"" : "") && (x.hora||"")===(comDia ? (a.hora||"08:00") : ""); })) return com(s, {}, "Esta ocorrência já está registrada hoje.", "alerta");   // trava: a mesma ocorrência não entra duas vezes no mesmo dia (caso Carolina, 12/11/2026)
       var ent = {data:hojeRg, tipo:a.tipo, motivo:a.motivo||"", quem:a.quem||a.por||"", por:a.por||"", autor:a.quem||a.por||"", autorizado:a.autorizado||"", isenta:tpMulta && (!!a.isenta || livreRg), livre:livreRg || undefined, prova:tpMulta && a.isenta ? String(a.prova||"").trim() : undefined, dia:comDia ? a.dia : "", hora:comDia ? (a.hora||"08:00") : "", ciclo:a.tipo==="ciclo" ? Number(a.ciclo)||0 : 0, texto:String(a.texto||"").trim(), origem:"sistema", ts:agoraRg};
-      var patchRg = {registro:[ent].concat(rg.registro||[])}, intsRg = s.internos||[], exRg = intsRg.find(function(x){ return x.id===rg.internoId && x.status!=="acertado"; });
+      var patchRg = {registro:[ent].concat(rg.registro||[])}, intsRg = s.internos||[], exRg = intsRg.find(function(x){ return x.id===rg.internoId && atendimentoParaRemarcar(x, hojeRg); });   // 08/12/2026: atendimento começado em outro dia não vai para a data nova
       if(comDia && !primeiroMarcado(rg)) patchRg.primeira = {dia:ent.dia, desde:cicloDe(rg)};   // primeiro dia marcado do ciclo: é dele que o prazo de 5 dias úteis conta
       if(comDia){ patchRg.agend = {data:ent.dia, hora:ent.hora}; patchRg.situacao = "agendada"; if(exRg) intsRg = intsRg.map(function(x){ return x.id!==exRg.id ? x : Object.assign({}, x, {data:ent.dia, hora:ent.hora}); }); }
       if(a.tipo==="nao_veio" || a.tipo==="desmarcado"){
         // 10/11/2026 (Marcus): quem cancelou NÃO sai da lista do Atendimento Sorelly; fica como "Cancelada" (e a lista de todos mostra, pelo servidor)
         var motCanc = a.tipo==="nao_veio" ? "Não veio" : "Desmarcou";
         if(exRg && exRg.status==="agendado" && !exRg.inicioTs){ intsRg = intsRg.map(function(x){ return x.id!==exRg.id ? x : Object.assign({}, x, {status:"cancelado", canceladoTs:agoraRg, canceladoMotivo:motCanc}); }); }
-        else if(!exRg && rg.agend && rg.agend.data){ var vigRg = versaoVigente(s); intsRg = [internoDeAgendada(rg, vigRg ? vigRg.id : null, agoraRg, {id:"IRV"+rg.id, status:"cancelado", canceladoTs:agoraRg, canceladoMotivo:motCanc, obs:"Agendada pela Tamara (DevMaster)", condicionais:[], tipo:rg.kitNovo ? "kit_novo" : "acerto"})].concat(intsRg); }
+        else if(!exRg && rg.agend && rg.agend.data && !intsRg.some(function(x){ return x.id===idAtendimentoAgendado(rg.id, rg.agend.data); })){ var vigRg = versaoVigente(s); intsRg = [internoDeAgendada(rg, vigRg ? vigRg.id : null, agoraRg, {id:idAtendimentoAgendado(rg.id, rg.agend.data), status:"cancelado", canceladoTs:agoraRg, canceladoMotivo:motCanc, obs:"Agendada pela Tamara (DevMaster)", condicionais:[], tipo:rg.kitNovo ? "kit_novo" : "acerto"})].concat(intsRg); }
         patchRg.agend = null; patchRg.situacao = "contato"; patchRg.internoId = null;
       }
       if(tpMulta && exRg && exRg.status==="agendado" && a.tipo==="remarcado") intsRg = intsRg.map(function(x){ return x.id!==exRg.id ? x : Object.assign({}, x, {remarcacoesLista:(x.remarcacoesLista||[]).concat([{isenta:ent.isenta, motivo:ent.isenta ? (ent.motivo||ent.autorizado||"autorizada") : "", em:agoraRg}])}); });
@@ -1529,7 +1529,7 @@ function reducer(s, a){
       if(!a.imediato && motivoNaoMarcar(s.revInternas, a.data, a.hora, rr.id)) return s;   // regras da agenda (imediato = chegou agora, pela Listagem): 3 por horário, 15 por dia, sábado até 11h, domingo fechado
       var vLib = a.valor>0 ? " · Valor liberado: R$ "+Number(a.valor).toLocaleString("pt-BR", {minimumFractionDigits:2, maximumFractionDigits:2}) : "";   // valor liberado da reposição ou do kit novo (Tamara, 03/11/2026)
       var rrN = Object.assign({}, rr, primeiroMarcado(rr) ? {} : {primeira:{dia:a.data, desde:cicloDe(rr)}}, {agend:{data:a.data, hora:a.hora}, situacao:"agendada", tipoAtend:a.tipo || rr.tipoAtend || "acerto", quer:a.quer!==undefined ? a.quer : (rr.quer || ""), valorLiberado:a.valor!==undefined ? a.valor : (rr.valorLiberado || null)});   // tipo do atendimento e o que a cliente quer (Tamara, 03/11/2026)
-      var exI = (s.internos||[]).find(function(x){ return x.id===rr.internoId && x.status!=="acertado"; }), vigR = versaoVigente(s), intsR;
+      var exI = (s.internos||[]).find(function(x){ return x.id===rr.internoId && atendimentoParaRemarcar(x, isoDeRI(new Date())); }), vigR = versaoVigente(s), intsR;
       if(exI){ intsR = s.internos.map(function(x){ return x.id!==exI.id ? x : Object.assign({}, x, {data:a.data, hora:a.hora}, a.tipo ? {tipo:a.tipo} : {}, (a.quer || vLib) ? {obs:(a.quer ? "Quer: "+a.quer : "Atendimento")+vLib} : {}); }); }
       else { var itR = internoDeAgendada(rrN, vigR ? vigR.id : null, agora, Object.assign({tipo:a.tipo || "acerto", obs:(a.quer ? "Quer: "+a.quer : "Agendada em Revendedoras internas")+vLib, remarcacoesLista:remarcacoesDoCiclo(rr.registro, (rr.hist && rr.hist[0] && rr.hist[0].data) || null, isoDeRI(new Date())).map(function(c){ return {isenta:!!c.isenta, motivo:c.isenta ? (c.motivo||c.autorizado||"autorizada") : "", em:Date.parse((c.data||isoDeRI(new Date()))+"T12:00:00")}; })}, Array.isArray(rr.conds) ? {condicionais:condsDaDevmaster(rr.conds)} : {})); rrN.internoId = itR.id; intsR = [itR].concat(s.internos||[]); }
       return com(s, {internos:intsR, revInternas:s.revInternas.map(function(r){ return r.id!==a.id ? r : rrN; })}, rr.nome.split(" ")[0]+" agendada para "+a.data.split("-").reverse().join("/")+" às "+a.hora);
@@ -1564,8 +1564,12 @@ function reducer(s, a){
     // Atender uma agendada que ainda só existe na lista da Tamara (veio da DevMaster): cria o atendimento com as condicionais REAIS dela e a média pelas últimas vendas
     case "REVINT_ATENDER": {
       var ra = (s.revInternas||[]).find(function(r){ return r.id===a.id; }); if(!ra || !ra.agend) return s;
-      if((s.internos||[]).some(function(x){ return x.id===ra.internoId || x.id===a.internoId || (x.revIntId===ra.id && x.data===ra.agend.data && x.status!=="cancelado"); })) return s;
-      var vigA = versaoVigente(s), itA = internoDeAgendada(ra, vigA ? vigA.id : null, Date.now(), {id:a.internoId, obs:"Agendada pela Tamara (DevMaster)",
+      // 08/12/2026: só bloqueia o atendimento do MESMO dia; o código antigo (IRV + revendedora) de outro mês não abre mais no lugar do novo
+      var diaA = ra.agend.data;
+      if((s.internos||[]).some(function(x){ return x.data===diaA && (x.id===ra.internoId || x.id===a.internoId || (x.revIntId===ra.id && x.status!=="cancelado")); })) return s;
+      var idA = a.internoId && !(s.internos||[]).some(function(x){ return x.id===a.internoId; }) ? a.internoId : idAtendimentoAgendado(ra.id, diaA);
+      if((s.internos||[]).some(function(x){ return x.id===idA; })) return s;
+      var vigA = versaoVigente(s), itA = internoDeAgendada(ra, vigA ? vigA.id : null, Date.now(), {id:idA, obs:"Agendada pela Tamara (DevMaster)",
         condicionais:condsDaDevmaster(ra.conds),
         vendasAnt:[ra.hist && ra.hist[0] && ra.hist[0].venda, ra.hist && ra.hist[1] && ra.hist[1].venda].filter(function(v){ return v>0; }), tipo:ra.tipoAtend || (ra.kitNovo ? "kit_novo" : "acerto")});
       return com(s, {internos:[itA].concat(s.internos||[]), revInternas:s.revInternas.map(function(r){ return r.id!==a.id ? r : Object.assign({}, r, {internoId:itA.id}); })});

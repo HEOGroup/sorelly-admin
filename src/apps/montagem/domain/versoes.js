@@ -3,6 +3,10 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.476", data:"2026-12-08", titulo:"Atendimento interno: o atendimento de hoje não abre mais o de outro mês", itens:[
+    {tipo:"correção", area:"Atendimento interno › Atendimento", txt:"O atendimento que nasce da agenda da Tamara ganha código com o dia (IRV + revendedora + dia). Antes o código era só o da revendedora: em dezembro a tela abria o atendimento de novembro (já feito), com valores, pagamentos e atendente de novembro, e o servidor recusava o acerto novo (Jessica Raimundo, Ana Carolina Azevedo Pena)."},
+    {tipo:"correção", area:"Atendimento interno › Agendamento", txt:"Marcar ou remarcar não leva mais para a data nova um atendimento começado em outro dia: ele fica no dia em que aconteceu e a data nova ganha atendimento próprio (Camilla Cristina: o atendimento de 11/11 foi parar em 08/12)."},
+    {tipo:"correção", area:"Atendimento interno › Listagens", txt:"A agendada do dia aparece na listagem mesmo quando a revendedora já teve atendimento em outro mês."}]},
  {v:"0.21.475", data:"2026-12-08", titulo:"Maquininhas e links: cadastro oficial de 08/12 e admin das representantes só com as máquinas dela", itens:[
     {tipo:"correção", area:"Financeiro › Link de pagamento", txt:"Vínculos atualizados pela lista oficial: Sicredi 67 da Jessica fica só com a Jessica Castro, Mariana e Leticia Moroz com o Link 59, Sorelly com a Getnet, repetidos retirados (guardados no histórico) e código oficial em cada vínculo"},
     {tipo:"melhoria", area:"Admin das representantes", txt:"Maquininha utilizada mostra só as máquinas do cadastro dela. Quem não tem maquininha não vê crédito nem débito na máquina; o link do cadastro continua"},

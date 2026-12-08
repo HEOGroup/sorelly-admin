@@ -289,6 +289,13 @@ function internoDeAgendada(r, versaoId, agora, extra){
     status:"agendado", regrasVersaoId:versaoId||null, criadoPor:"Agendamento", criadoEm:agora, vendaApp:0, vendaFonte:"app_revendedora",
     vendasAnt:[r.hist[1] && r.hist[1].venda, r.hist[2] && r.hist[2].venda].filter(function(v){ return v>0; }), revIntId:r.id}, extra||{});
 }
+// Código do atendimento que nasce da agenda da Tamara (08/12/2026, Atendimento interno itens 17, 18 e 20): "IRV" + código da revendedora + "-" + dia (ex.: IRVRD5117-20261208).
+// Antes era só "IRV" + código: o código voltava no mês seguinte e a tela abria o atendimento antigo (já acertado ou começado), com os valores, os pagamentos e a atendente de novembro;
+// a trava do servidor (um acerto por atendimento) recusava o acerto novo. Atendimentos antigos ficam com o código que já têm.
+function idAtendimentoAgendado(revId, dia){ return "IRV"+revId+"-"+String(dia||"").replace(/-/g, ""); }
+// Atendimento que pode ir para a data nova ao marcar ou remarcar: não acertado e não começado em um dia que já passou.
+// Começado em outro dia é a visita daquele dia (Camilla, 02/12/2026: o atendimento de 11/11, pago e não finalizado, foi parar em 08/12 com os valores de novembro); fica onde está e a data nova ganha atendimento próprio.
+function atendimentoParaRemarcar(x, hoje){ return !!x && x.status!=="acertado" && !(x.inicioTs && x.data && x.data<hoje); }
 // 4 atendimentos já marcados para hoje (pedido do Marcus: poder testar a Atendimento Sorelly e a calculadora)
 var HOJE_DEMO = [["KETLYN","09:30"],["BRUNA","11:00"],["KATIA","13:30"],["MARIA LUYSA","15:00"]];
 function agendaHojeDemo(lista, hojeIso, versaoId, agora){
@@ -301,4 +308,4 @@ function agendaHojeDemo(lista, hojeIso, versaoId, agora){
   return itens;
 }
 
-export { condsDaDevmaster, definirFeriadosAgenda, feriadoDe, CAP_HORA, HORAS_AGENDA, diaDaSemana, horasDoDia, capacidadeDia, marcadasDoDia, vagasDoDia, motivoNaoMarcar, TIPOS_REG, MOTIVOS_REG, AUTORIZADORES, tipoReg, classificarLinha, remarcacoesDoCiclo, multaDaVez, resumoMulta, avisoRemarcacao, mensagemRegras, parseObs, agendadoDe, situacaoDoRegistro, MEDIA_MINIMA_SORELLY, mediaTres, kitDaMedia, histDemoDe, avaliarKit, internoDeAgendada, agendaHojeDemo, CICLOS, SITUACOES, DIAS_ALERTA, parteData, isoDe, somaDias, diasEntre, fmtDataBR, proximoAcerto, emAlerta, primeiroNome, mensagens, revInternasDemo, PRAZO_UTEIS, JURIDICO_UTEIS, ANTECEDENCIA_LIVRE, ehDiaUtil, diasUteisDepois, somaDiasUteis, primeiroMarcado, referenciaPrazo, atrasoUteisDe, prazoAcerto, remarcacaoLivre, cicloDe, kitDesde };
+export { idAtendimentoAgendado, atendimentoParaRemarcar, condsDaDevmaster, definirFeriadosAgenda, feriadoDe, CAP_HORA, HORAS_AGENDA, diaDaSemana, horasDoDia, capacidadeDia, marcadasDoDia, vagasDoDia, motivoNaoMarcar, TIPOS_REG, MOTIVOS_REG, AUTORIZADORES, tipoReg, classificarLinha, remarcacoesDoCiclo, multaDaVez, resumoMulta, avisoRemarcacao, mensagemRegras, parseObs, agendadoDe, situacaoDoRegistro, MEDIA_MINIMA_SORELLY, mediaTres, kitDaMedia, histDemoDe, avaliarKit, internoDeAgendada, agendaHojeDemo, CICLOS, SITUACOES, DIAS_ALERTA, parteData, isoDe, somaDias, diasEntre, fmtDataBR, proximoAcerto, emAlerta, primeiroNome, mensagens, revInternasDemo, PRAZO_UTEIS, JURIDICO_UTEIS, ANTECEDENCIA_LIVRE, ehDiaUtil, diasUteisDepois, somaDiasUteis, primeiroMarcado, referenciaPrazo, atrasoUteisDe, prazoAcerto, remarcacaoLivre, cicloDe, kitDesde };
