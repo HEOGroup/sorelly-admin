@@ -3,6 +3,10 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.485", data:"2026-12-08", titulo:"Montadora: preferências por metal, fotos no fim da categoria e sem dinheiro na tela", itens:[
+   {area:"Montagem › App montadora", tipo:"melhoria", desc:"Respostas por metal em grupos Ouro, Prata e Ouro + Prata (subtítulo na própria linha); letras em quadrados iguais; cada pergunta em um quadro próprio."},
+   {area:"Montagem › App montadora", tipo:"melhoria", desc:"Todas as fotos da revendedora na categoria ficam juntas no fim das preferências, duas por linha, antes de Concluir separação. Foto que falha mostra Foto indisponível."},
+   {area:"Montagem › App montadora", tipo:"melhoria", desc:"Saem da tela da montadora: Vendeu por metal, valor do kit em reais, R$ do título da referência do kit novo e a linha Vendas: valor da observação da representante. Priorizar · pelas vendas virou Priorizar. Cálculo e quantidades não mudam."}]},
  {v:"0.21.484", data:"2026-12-08", titulo:"Direcionar: representante de Negociações usa o destino de representante (Pix Representantes)", itens:[
    {area:"Financeiro › Direcionar Pix", tipo:"correção", desc:"Marciane, Mayara, Thalita e Nagela (Representante em Negociações) ligavam a um destino Prestador criado sozinho pelo Direcionar, duas delas sem numerário. Agora usam o destino Representante delas, com o numerário único da DevMaster (RP · Pix Representantes); o Pix continua dando baixa na conta dela em Negociações."},
    {area:"Financeiro › Direcionar Pix", tipo:"melhoria", desc:"Representante nova em Negociações, sem destino, ganha destino do tipo Representante já com Pix Representantes, e não mais um Prestador sem numerário."}]},

@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 08/12/2026 · Montadora: preferências por metal, fotos no fim e sem dinheiro (Marcus, direção, v0.21.485)
+- Tela da montadora (Iniciar montagem): por categoria, Distribuição Ouro/Prata no topo, depois Priorizar (rótulo sem "pelas vendas"), Observações, Preferências dela e, no fim, TODAS as fotos da categoria (duas por linha, toque amplia) antes de Concluir separação.
+- Respostas por metal agrupadas em Ouro, Prata e Ouro + Prata (uma escolha só, nunca dividida); letras em quadrados iguais; cada pergunta em um quadro próprio.
+- A montadora não vê dinheiro nem venda: sem Vendeu por metal, sem valor do kit, sem R$ na referência do kit novo e sem a linha "Vendas: valor" da observação da representante. O cálculo continua usando as vendas.
+
 ## 08/12/2026 · Direcionar: Pix da representante pelo destino Representante (Marcus, via suporte, v0.21.484)
 - Regra do Marcus: **o Pix para a representante fica na conta dela em Negociações; na DevMaster o numerário é sempre o mesmo, RP · Pix Representantes, para todas (Marciane, Thalita e as outras).**
 - Antes, `domain/pf-mes.js` só procurava destino PRESTADOR para quem está em Negociações; a representante não achava o dela e o Direcionar criava um PRESTADOR novo (Marciane, Mayara, Thalita Torazzi, Nagela Hess; Mayara e Nagela Hess sem numerário).

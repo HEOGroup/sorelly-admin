@@ -302,7 +302,7 @@ function MontarKit(p){
     var nada = function(){};
     return e(React.Suspense,{fallback:e("p",{className:"py-10 text-center text-[13px]"}, "Carregando…")}, e(OrdemCelular,{leitura:leituraTxt,
       voltar:p.voltar, cheia:!!p.celular, nome:kit && kit.rev ? kit.rev : d.nome, linha:[tipoTxt, prata ? "Kit 100% Prata" : "Kit padrão", etapa].filter(Boolean).join(" · "),
-      valorKit:kitDef ? kit.valor : null, lendoPreco:!cd && !compS.erro && !!codComp, recarregar:compS.recarregar, abrirFoto:function(u){ szm[1](u); }, fotoPeca:fotoPeca,
+      valorKit:null, lendoPreco:!cd && !compS.erro && !!codComp, recarregar:compS.recarregar, abrirFoto:function(u){ szm[1](u); }, fotoPeca:fotoPeca,
       ordem:ordem, semOrdem:kitDef ? "Não há linha na tabela de peças para o valor deste kit. Avise a supervisão." : "Este kit ainda não tem valor aprovado. A supervisão define o valor nas Listagens.",
       vendasEstado:cd ? "" : compS.erro ? "Sem leitura agora" : codComp ? "Lendo…" : "Sem código da revendedora", resumo:resumoM, avisos:[aviso, avisoValorNovo(kit)].filter(Boolean),
       feitos:p.kitId && kit ? (kit.sep || {}) : feitos, exc:(kit && kit.exc) || {}, separa:leituraTxt ? nada : separa, podeFalta:!leituraTxt && !!p.kitId && montandoK, registrarFalta:leituraTxt ? nada : falta, devolver:leituraTxt ? null : devolverK,
@@ -401,7 +401,7 @@ function MontarSemApp(p){
     var leituraS = p.somenteLeitura && !meuS && k && k.status==="montando" ? "Montagem de "+(k.montId!=null ? nomeDe(k.montId) : "outra montadora")+" · Somente leitura" : "";
     return e(React.Suspense,{fallback:e("p",{className:"py-10 text-center text-[13px]"}, "Carregando…")}, e(OrdemCelular,{leitura:leituraS,
       voltar:p.voltar, cheia:true, nome:k ? k.rev : "Kit", linha:[k ? (TIPO_KIT[k.tipoKit] || TIPO_KIT.acerto_kit)[1] : "", prataS ? "Kit 100% Prata" : "Kit padrão", k ? (k.pausadoEm ? "Pausado" : STATUS_LB[k.status] || "") : ""].filter(Boolean).join(" · "),
-      valorKit:k && k.valor>0 ? k.valor : null, lendoPreco:!cdx && !cs.erro && !!cod, recarregar:cs.recarregar, fotoPeca:function(c){ return chamar("GET", "/montagem/foto?cod="+encodeURIComponent(c)).then(function(j){ return j && j.url ? j.url : null; }); }, ordem:ordemS, semOrdem:k && k.valor>0 ? "Não há linha na tabela de peças para o valor deste kit. Avise a supervisão." : "Este kit ainda não tem valor aprovado. A supervisão define o valor nas Listagens.",
+      valorKit:null, lendoPreco:!cdx && !cs.erro && !!cod, recarregar:cs.recarregar, fotoPeca:function(c){ return chamar("GET", "/montagem/foto?cod="+encodeURIComponent(c)).then(function(j){ return j && j.url ? j.url : null; }); }, ordem:ordemS, semOrdem:k && k.valor>0 ? "Não há linha na tabela de peças para o valor deste kit. Avise a supervisão." : "Este kit ainda não tem valor aprovado. A supervisão define o valor nas Listagens.",
       vendasEstado:cdx ? "" : cs.erro ? "Sem leitura agora" : cod ? "Lendo…" : "Sem código da revendedora", resumo:[["Preferências no app", "sem cadastro"]], avisos:[avisoValorNovo(k)].filter(Boolean), obsRep:String((k && k.obsMontagem) || "").trim(),
       feitos:feitosS, exc:(k && k.exc) || {}, separa:function(ch, q, fx){ var o2 = Object.assign({}, feitosS), f2 = {}; if(q){ o2[ch] = q; f2[ch] = fx; } else delete o2[ch]; cx.dispatch({type:"SEPARAR_M", id:k.id, sep:o2, fx:f2}); },
       podeFalta:meuS, registrarFalta:function(id, n, q){ cx.dispatch({type:"EXCECAO_M", id:k.id, tipo:id, falta:n, qtd:q}); }, devolver:meuS ? function(){ cx.dispatch({type:"DEVOLVER", id:k.id}); p.voltar(); } : null,
