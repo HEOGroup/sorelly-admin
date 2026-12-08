@@ -3,7 +3,7 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
-## 08/12/2026 · Direcionar: maquininha padronizada, comprovante e correção de tipo e parcelas (Marcus, v0.21.473)
+## 08/12/2026 · Direcionar: maquininha padronizada, comprovante e correção de tipo e parcelas (Marcus, v0.21.474)
 - Classificação única de cartão: Pagamento = Maquininha; Modo = Crédito ou Débito; Conta = destino financeiro; Parcelas = as informadas. Débito = 1x. Crédito sem número informado mostra —, nunca presume. Link de pagamento não é maquininha.
 - Causa da diferença no acerto 000485 (Karolayne): o pagamento já pago no acerto (pagos) mostrava Crédito; o pedido de maquininha (dp) mostrava Maquininha e perdia crédito/débito e parcelas. O pedido agora guarda modo e parcelas; as duas linhas usam a mesma regra.
 - Comprovante: Direcionado sem arquivo = Aguardando comprovante. Só a conta do Marcus anexa, substitui ou retira no Direcionar (rota /api/pagamentos/comprovantes, original e histórico guardados). A equipe segue sem arquivo novo aqui.
@@ -5485,3 +5485,8 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 - Mariana Cardoso (conta `mariana`): ganhou os setores Agendamento e Montagem (estava sem setor).
 - Gerentes do Agendamento (abrir e fechar o mês, configurar): Ana Maria, Majorry e Mariana.
 - Contas e gerentes foram gravados direto no banco (`sorelly.conta` e módulo `agend`).
+
+## 08/12/2026 — Acerto da Thalita zerado ao tocar em "Nova atualização" (v0.21.473)
+- O que aconteceu: às 09:20 a Thalita começou o acerto da Eidrye. O app criou a listagem e o kit no celular, mas eles nunca chegaram ao servidor (sinal fraco). Às 09:34 a tela ficou em branco e apareceu o aviso de versão nova. Ela tocou em "Nova atualização", a página recarregou, o kit sumiu e o app criou um kit novo e vazio. A bipagem (132 peças) ficou salva no rascunho do servidor, preso ao kit antigo.
+- Recuperação: a bipagem foi copiada para o kit atual da Eidrye (U1796734203650) no rascunho do servidor. A cópia do que existia antes ficou em `sorelly.rascunho_rep_hist`.
+- Correção: o aviso "Nova atualização" agora lê de novo os módulos sem leitura, envia o pendente e espera o servidor confirmar (rpo e rpf, até 8 s) antes de recarregar. Sem confirmação, pergunta. O texto "Nada será perdido" saiu (não era verdade com internet fraca).

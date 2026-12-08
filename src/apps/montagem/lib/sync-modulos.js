@@ -179,6 +179,21 @@ function haPendencias(){
   if(r.sujos && Object.keys(r.sujos).length) return true;
   return Object.keys(r.mods).some(function(c){ var m = r.mods[c]; return m && (m.enviando || m.deNovo); });
 }
+// ANTES DE ATUALIZAR A VERSÃO (08/12/2026, Thalita: tocou em "Nova atualização" no meio do acerto, com sinal fraco, e o kit criado no celular nunca tinha chegado ao servidor; recarregou e sumiu).
+// Lê de novo os módulos que ainda não leram o banco (sem leitura nada sobe), envia o que está pendente e espera o servidor confirmar os módulos do app da representante.
+// Devolve {ok, falta}. ok=false = ainda há dado só neste aparelho: quem chama pergunta antes de recarregar. Usada pelo aviso "Nova atualização" (lib/aviso-versao.js).
+function antesDeAtualizar(ms){
+  if(!apiAtiva() || !token() || !VIVO) return Promise.resolve({ok:true, falta:[]});
+  var r = VIVO, liga = modulosLigados();
+  var semLeitura = liga.filter(function(c){ var m = r.mods[c]; return m && !m.pronto && !m.semAcesso && !m.lendo; });
+  if(semLeitura.length && r.puxar) r.puxar(semLeitura);
+  if(r.empurrar){ Object.keys(r.sujos || {}).forEach(function(c){ r.empurrar(c); }); }
+  var leves = ["rpo", "rpf"].filter(function(c){ return liga.indexOf(c)>=0; });
+  return confirmarNoBanco(leves, ms || 8000).then(function(res){
+    var falta = (res.falta || []).slice(); if(haPendencias()) falta.push("enviando");
+    return {ok:!!res.ok && !haPendencias(), falta:falta}; });
+}
+if(typeof window!=="undefined") window.__sorellyAntesDeAtualizar = antesDeAtualizar;
 // Estado da leitura de um módulo (01/12/2026, Direcionar): "carregando" até o servidor responder; "falhou" se a leitura deu erro; sem servidor ou sem acesso conta como pronto.
 function estadoModulo(c){
   if(!apiAtiva() || !token()) return {pronto:true, falhou:false};

@@ -3,7 +3,7 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
-## 08/12/2026 · Direcionar: maquininha padronizada, comprovante e correção de tipo e parcelas (Marcus, v0.21.473)
+## 08/12/2026 · Direcionar: maquininha padronizada, comprovante e correção de tipo e parcelas (Marcus, v0.21.474)
 - Classificação única de cartão: Pagamento = Maquininha; Modo = Crédito ou Débito; Conta = destino financeiro; Parcelas = as informadas. Débito = 1x. Crédito sem número informado mostra —, nunca presume. Link de pagamento não é maquininha.
 - Causa da diferença no acerto 000485 (Karolayne): o pagamento já pago no acerto (pagos) mostrava Crédito; o pedido de maquininha (dp) mostrava Maquininha e perdia crédito/débito e parcelas. O pedido agora guarda modo e parcelas; as duas linhas usam a mesma regra.
 - Comprovante: Direcionado sem arquivo = Aguardando comprovante. Só a conta do Marcus anexa, substitui ou retira no Direcionar (rota /api/pagamentos/comprovantes, original e histórico guardados). A equipe segue sem arquivo novo aqui.
