@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.497", data:"2026-12-08", titulo:"Montadora: quatro etapas, um indicador por kit e filtro Faltam montar", itens:[
+  {tipo:"melhoria", area:"Montagem › Entrada das montadoras", txt:"Cada revendedora mostra um indicador só, com a etapa verdadeira: Condicional vai sair (vermelho, sem ação: a liberação é das Condicionais), Montagem (amarelo, o próprio indicador abre a montagem para quem pode), Bipagem (azul) e Pronto (verde, só com a bipagem concluída registrada). Saíram Conferir, os textos da DevMaster e o Montar ao lado da etapa. Kit já emitido na DevMaster fica em Bipagem: emissão não é bipagem."},
+  {tipo:"melhoria", area:"Montagem › Entrada das montadoras", txt:"Cabeçalho compacto, sem o cartão Próximo kit e sem o botão Montar kit: a funcionária escolhe o kit na listagem. Novo seletor Faltam montar (padrão: sem Pronto, sem só condicional e sem kit novo ainda fora da listagem) | Todos. Linhas sempre brancas."}]},
  {v:"0.21.496", data:"2026-12-08", titulo:"Calculadora de acertos: multa sobre o pendente só no resumo final", itens:[
   {tipo:"correção", area:"Admin das representantes › Calculadora de Acertos", txt:"Durante o acerto, a multa sobre o valor pendente não entra mais na conta da tela, nem com \"recusou negociar\" nem com acordo de parcelas. O total a pagar mostra só o acerto (ex.: Miriam, Edlaine: R$ 1.516,80 em vez de R$ 1.668,48). A multa nasce só ao finalizar, sobre o que ficou sem pagar, e aparece no resumo final. Vale também para a calculadora do atendimento interno. Teste: scripts/testar-multa-so-no-final.mjs."}]},
  {v:"0.21.495", data:"2026-12-08", titulo:"Consolidado: recebido a mais termina a conferência com o motivo", itens:[

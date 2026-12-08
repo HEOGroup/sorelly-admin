@@ -9,7 +9,7 @@ import { modalidadeDe } from "@/apps/montagem/domain/consignado";
 import { nomeDe, papelDe } from "@/apps/montagem/domain/equipe";
 import { filaDaMontadora, fluxoDoKit, motivoSemValor, situacaoDm } from "@/apps/montagem/domain/kit-emitido";
 import { hojeBrasil, naOperacao } from "@/apps/montagem/domain/listagem-regras";
-import { motivoNaoMonta, podeAtencao, proximoPara, soEncomendas, soMelhores } from "@/apps/montagem/domain/regras";
+import { motivoNaoMonta, podeAtencao, soEncomendas, soMelhores } from "@/apps/montagem/domain/regras";   // 08/12/2026: sem "próximo kit" (proximoPara saiu desta tela)
 import { SEM_KIT, STATUS_LB, TIPO_KIT } from "@/apps/montagem/domain/status";
 import { useAoAbrirEVoltar } from "@/apps/montagem/lib/aba-visivel";
 import * as srv from "@/apps/montagem/lib/api";
@@ -53,8 +53,9 @@ function elementoRolagem(){
 
 function Avatar(p){
   var foto = p.foto;
-  return foto ? e("span",{className:"block size-[5.25rem] shrink-0 rounded-full bg-cover bg-center ring-2 ring-[#E8B84B]/70", style:{backgroundImage:"url("+foto+")"}, role:"img", "aria-label":"Foto de "+p.nome})
-    : e("span",{className:"grid size-[5.25rem] shrink-0 place-items-center rounded-full bg-[#E8B84B]/20 text-[36px] font-semibold text-amber-200 ring-2 ring-[#E8B84B]/70", "aria-hidden":true /* padrao-ok: inicial 36 px, Marcus 04/12/2026 */}, (String(p.nome || "?").trim().charAt(0) || "?").toUpperCase());
+  // 08/12/2026 (direção): cabeçalho compacto, foto de 48 px (antes 84 px)
+  return foto ? e("span",{className:"block size-12 shrink-0 rounded-full bg-cover bg-center ring-2 ring-[#E8B84B]/70", style:{backgroundImage:"url("+foto+")"}, role:"img", "aria-label":"Foto de "+p.nome})
+    : e("span",{className:"grid size-12 shrink-0 place-items-center rounded-full bg-[#E8B84B]/20 text-[20px] font-semibold text-amber-200 ring-2 ring-[#E8B84B]/70", "aria-hidden":true /* padrao-ok: inicial 20 px, Marcus 04/12/2026 */}, (String(p.nome || "?").trim().charAt(0) || "?").toUpperCase());
 }
 
 function InicioMontagem(){
@@ -63,7 +64,7 @@ function InicioMontagem(){
   usePerfil();   // carrega as fotos da equipe: a foto mostrada é a da conta que entrou (ou da pessoa escolhida em "Atuar como"), nunca a de outra
   var foto = fotoDoServidor(eu);
   var prefsOk = usePrefsApp();
-  var sm = useState(null), montar = sm[0], sab = useState(null), abrindo = sab[0], ser = useState(null), erro = ser[0], sf = useState({}), fechadas = sf[0], sr = useState(false), regras = sr[0], sv = useState(null), verSit = sv[0];
+  var sm = useState(null), montar = sm[0], sab = useState(null), abrindo = sab[0], ser = useState(null), erro = ser[0], sf = useState({}), fechadas = sf[0], sr = useState(false), regras = sr[0], sfi = useState("faltam"), filtro = sfi[0];
   var vivo = useRef(true), rolagem = useRef(null);
   var sh = useState(hojeBrasil()), hoje = sh[0];   // vira o dia sozinho: a janela de 3 dias é refeita ao passar da meia-noite (sem buscar dado, só confere a data)
   useEffect(function(){ vivo.current = true; return function(){ vivo.current = false; }; }, []);
@@ -108,7 +109,6 @@ function InicioMontagem(){
   var passado = function(k){ var l = lstDe(k); return !!(l && /^\d{4}-\d{2}-\d{2}/.test(String(l.data || "")) && String(l.data).slice(0, 10) < hoje); };
   // em conferência: identificação ambígua na DevMaster, ou listagem passada sem a conferência da DevMaster. Não se monta (evita kit em dobro); a supervisão resolve nas Listagens.
   var conferir = function(k){ return k.status!=="montando" && (stDm(k)==="DIVERGENCIA" || (passado(k) && !stDm(k))); };
-  var prox = meu ? null : proximoPara(eu, Object.assign({}, s, {kits:kits.filter(function(k){ return !conferir(k); })}));
   // kit que ESTA pessoa pode pegar agora (as mesmas regras do botão Montar das Listagens): na fila ou de volta para ajuste, não pedido para outra, dentro do limite dela
   var podePegar = function(k){
     if(SEM_KIT[k.tipoKit] || conferir(k)) return false;
@@ -144,31 +144,21 @@ function InicioMontagem(){
     return {t:STATUS_LB[k.status] || "", c:"neutro"};
   };
   var rotBotao = function(k, txt){ return abrindo===k.id ? "Carregando…" : !prefsOk ? "Aguarde…" : txt; };
-  var proxKit = prox && prox.kit ? prox.kit : null, destaque = meu || proxKit, lDest = destaque ? lstDe(destaque) : null;
-
-  // ---------- 1. cabeçalho preto com dourado (mesma composição do Admin da representante) + próximo kit ----------
+  // ---------- 1. cabeçalho preto com dourado, COMPACTO (08/12/2026, direção: "a funcionária escolhe o kit na Listagem") ----------
+  // Sem cartão "Próximo kit", sem kit sugerido, sem botão "Montar kit" e sem mensagens de espera: só foto, nome, função, logo e Sair / Encerrar "Atuar como".
+  // O kit da própria pessoa em andamento continua na Listagem, no indicador Montagem (toque continua).
   var ondas = ondasDoCabecalho();   // as ondas douradas moram em mobile/estilo-montagem.js (a ordem de separação usa as mesmas)
-  var quando = function(k, l){ return [l ? semana(l.data)+" "+ddmm(l.data) : "", k.horaAtend || ""].filter(Boolean).join(" · "); };
-  var destaqueBloco = destaque ? e("section",{className:"relative mt-4 rounded-2xl bg-white/10 px-4 py-3.5 ring-1 ring-[#E8B84B]/40"},
-      e("p",{className:"text-[15px] font-semibold text-amber-200"}, meu ? (meu.pausadoEm ? "Meu kit · pausado" : "Meu kit em andamento") : proxKit.status==="ajuste" ? "Voltou para ajuste" : prox.tipo==="pedido" ? "Pedido para você" : "Próximo kit"),
-      e("p",{className:"mt-0.5 break-words text-[20px] font-semibold leading-snug text-white"}, destaque.rev),
-      e("p",{className:"mt-1 text-[15px] leading-snug text-white/90"}, [modalidade(destaque), quando(destaque, lDest)].filter(Boolean).join(" · ")),
-      e("p",{className:"text-[15px] font-semibold leading-snug text-amber-200"}, situacao(destaque, true).t),
-      e("button",{type:"button", onClick:function(){ abrir(destaque); }, disabled:!!abrindo || !prefsOk, className:BT_PRINCIPAL+" mt-3"}, rotBotao(destaque, meu ? "Continuar meu kit" : "Montar kit")))
-    : e("section",{className:"relative mt-4 rounded-2xl bg-white/10 px-4 py-3.5 ring-1 ring-white/20"},
-      e("p",{className:"text-[17px] font-semibold text-white"}, "Nenhum kit na fila agora"),
-      e("p",{className:"mt-0.5 text-[15px] leading-snug text-white/85"}, prox && prox.pulou ? "Há kit esperando, mas acima do seu limite: outra pessoa monta." : "Quando um kit entrar na fila, ele aparece aqui."));
   // Sair (conta da própria montadora) ou Encerrar "Atuar como" (Diretoria vendo a montadora: volta para a conta que entrou). Não depende de menu lateral.
   var contaReal = srv.apiAtiva() ? srv.pessoaDaConta() : "", atuando = !!contaReal && String(contaReal)!==String(eu);
   var sairOuVoltar = function(){ if(atuando){ cx.dispatch({type:"LOGIN", id:Number(contaReal), atuando:true}); navigate(caminhoDaAba("inicio")); } else if(srv.apiAtiva()) srv.sair(); else cx.dispatch({type:"SAIR"}); };
-  var cabecalho = e("header",{className:"relative -mx-2.5 -mt-2 rounded-b-[28px] bg-[#0B0B0D] px-4 pb-4 pt-2.5"}, ondas,
-    e("div",{className:"relative z-10 mb-2 flex justify-end"}, e("button",{type:"button", onClick:sairOuVoltar, className:"flex h-9 items-center rounded-lg bg-white/10 px-3 text-[14px] font-semibold text-white outline-none ring-1 ring-white/20"}, atuando ? "Encerrar “Atuar como”" : "Sair")),
-    e("div",{className:"relative z-10 flex items-center justify-between gap-3"},
-      e("div",{className:"flex min-w-0 items-center gap-3"}, e(Avatar,{foto:foto, nome:nomeCheio}),
-        e("div",{className:"min-w-0"}, e("h1",{className:"break-words text-[22px] font-semibold leading-tight text-white" /* padrao-ok: nome 22 px, Marcus 04/12/2026 */}, nomeCheio || "Bem-vinda"),
-          e("p",{className:"text-[15px] leading-snug text-amber-200"}, sup ? "Supervisão da montagem" : "Montadora"))),
-      e("img",{src:"/logo-sorelly.png", alt:"Sorelly", draggable:false, loading:"lazy", decoding:"async", className:"h-16 w-auto shrink-0 select-none"})),
-    e("div",{className:"relative z-10"}, destaqueBloco));
+  var cabecalho = e("header",{className:"relative -mx-2.5 -mt-2 overflow-hidden rounded-b-2xl bg-[#0B0B0D] px-3 py-2"}, ondas,
+    e("div",{className:"relative z-10 flex items-center gap-2.5"},
+      e(Avatar,{foto:foto, nome:nomeCheio}),
+      e("div",{className:"min-w-0 flex-1"}, e("h1",{className:"break-words text-[17px] font-semibold leading-tight text-white" /* padrao-ok: nome 17 px, Marcus 04/12/2026 */}, nomeCheio || "Bem-vinda"),
+        e("p",{className:"text-[13px] leading-snug text-amber-200"}, sup ? "Supervisão da montagem" : "Montadora")),
+      e("div",{className:"flex shrink-0 flex-col items-end gap-1"},
+        e("img",{src:"/logo-sorelly.png", alt:"Sorelly", draggable:false, loading:"lazy", decoding:"async", className:"h-7 w-auto select-none"}),
+        e("button",{type:"button", onClick:sairOuVoltar, className:"flex h-8 items-center whitespace-nowrap rounded-lg bg-white/10 px-2.5 text-[13px] font-semibold text-white outline-none ring-1 ring-white/20"}, atuando ? "Encerrar “Atuar como”" : "Sair"))));
 
   // ---------- 2. listagens abertas, uma linha por revendedora ----------
   // LINHA COMPACTA (07/12/2026, Marcus: "o próprio botão indica o status"): nome da revendedora e, embaixo, o valor do kit; a situação está no BOTÃO.
@@ -177,43 +167,55 @@ function InicioMontagem(){
   // COLUNA DA DIREITA (07/12/2026, Marcus: "altere a tela real da montadora"): um botão retangular de largura fixa, uma palavra, SEMPRE com ação.
   // Montar/Ajustar = abre a separação (mesma trava de concorrência) · Continuar = o meu · Montando = de outra pessoa, abre em leitura (a tela diz de quem é)
   // Condicionais, Bipagem, Bipando, Conferir, Sem montagem, Bipado = toque mostra a situação completa embaixo do nome; supervisão e bipadora vão às Listagens.
-  // Bipado só com registro real de bipagem concluída no Admin (bipado, retirado, acertado). Emitida na DevMaster sem esse registro = Conferir (não afirma separação física).
-  // 07/12/2026 (Marcus, 2ª rodada): botão claro, borda fina e a COR NO TEXTO de cada situação; letra normal (sem negrito) no botão, no nome e no tipo.
-  var BT_COL = "flex h-8 w-[7rem] shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-white px-1 text-[13px] font-normal outline-none ring-1 disabled:opacity-50 ";
-  var TOM_COL = {montar:"text-[#15803D] ring-[#86EFAC]", continuar:"text-[#1D4ED8] ring-[#93C5FD]", montando:"text-[#8A6A12] ring-[#E8B84B]",
-    conferir:"text-[#C2410C] ring-[#FDBA74]", cond:"text-[#374151] ring-[#D1D5DB]", bipagem:"text-[#1D4ED8] ring-[#BFDBFE]", bipando:"text-[#A16207] ring-[#FCD34D]",
-    bipado:"text-[#15803D] ring-[#86EFAC]", sem:"text-[#6B7280] ring-[#E5E7EB]", aguardando:"text-[#6B7280] ring-[#E5E7EB]"};
+  // (07/12/2026, substituído em 08/12/2026 pelas QUATRO ETAPAS abaixo: não existem mais Conferir, Bipado, Montando, Aguardando nem texto da DevMaster na linha.)
+  // QUATRO ETAPAS (08/12/2026, direção da Sorelly, 2ª rodada): UM indicador por linha = a etapa verdadeira, com a cor dela. Nada de "Montar" ao lado, "Conferir" ou DevMaster.
+  //   Condicional vai sair (vermelho) = semvalor, precond, condicional e o kit novo agendado que ainda não entrou na listagem. É da funcionária das Condicionais:
+  //     o indicador NÃO abre a montagem; a liberação é o status "pendente" que as Condicionais gravam (cond.liberadoEm/liberadoPor).
+  //   Montagem (amarelo) = pendente e ajuste (liberados), montando, supervisao. O próprio indicador abre a montagem quando a pessoa pode: podePegar (montagem livre,
+  //     um kit por pessoa, pedido para outra, limite, conferência interna da DevMaster) ou o kit dela em andamento; de outra pessoa abre só em leitura.
+  //   Bipagem (azul) = montado, bipando, OU a condicional NOVA já emitida na DevMaster (situacaoDm FEITO: a emissão traz as peças montadas). EMISSÃO NÃO É BIPAGEM.
+  //     Kit "montando" no Admin continua Montagem mesmo emitido: a responsável segue dona até concluir (nada sobrepõe).
+  //   Pronto (verde) = bipagem concluída registrada: bipado, retirado, acertado. Na DevMaster o campo da bipagem (afi_xvendedorbipagem) estava VAZIO em 500 de 500
+  //     condicionais desde 01/11/2026: por isso a DevMaster ainda não prova o Pronto. DIVERGÊNCIA na DevMaster não avança nada (fica a etapa do Admin).
+  var ETAPA_LINHA = {cond:["Condicional vai sair", "text-[#B91C1C] ring-[#FCA5A5]"], mont:["Montagem", "text-[#A16207] ring-[#FCD34D]"],
+    bip:["Bipagem", "text-[#1D4ED8] ring-[#93C5FD]"], pronto:["Pronto", "text-[#15803D] ring-[#86EFAC]"]};
+  var BIPAGEM_FEITA = {bipado:1, retirado:1, acertado:1}, ANTES_DA_BIPAGEM = {semvalor:1, precond:1, condicional:1, pendente:1, ajuste:1, supervisao:1};
+  var etapaLinha = function(k){
+    if(k.virtualKn) return "cond";
+    if(BIPAGEM_FEITA[k.status]) return "pronto";
+    if(k.status==="montado" || k.status==="bipando") return "bip";
+    if(k.status==="montando") return "mont";
+    if(ANTES_DA_BIPAGEM[k.status] && stDm(k)==="FEITO") return "bip";
+    if(k.status==="pendente" || k.status==="ajuste" || k.status==="supervisao") return "mont";
+    return "cond";
+  };
+  // FALTAM MONTAR (padrão) = kit físico que existe na listagem e não está Pronto. Fora: Pronto, só condicional/saída (sem kit a preparar) e kit novo ainda não incluído.
+  // Aparecer aqui NÃO libera a montagem: "Condicional vai sair" continua sem ação. TODOS = a listagem inteira. O filtro só muda o que se vê.
+  var faltaMontar = function(k){ return !k.virtualKn && !SEM_KIT[k.tipoKit] && etapaLinha(k)!=="pronto"; };
+  var BT_ETAPA = "flex h-8 w-[8.5rem] shrink-0 items-center justify-center whitespace-nowrap rounded-lg bg-white px-1 text-[13px] font-normal outline-none ring-1 disabled:opacity-50 ";
   var linha = function(k){
-    var fl = fluxo(k), sit = situacao(k), eDest = destaque && destaque.id===k.id, aberto = verSit===k.id;
-    var ver = function(){ sv[1](aberto ? null : k.id); };
-    var listagens = function(){ navigate(caminhoDaAba("painel")); }, bipa = sup || papelDe(eu)==="bipadora";
-    var b;   // [rótulo, tom, ação, título, desligado]
-    if(k.virtualKn) b = ["Condicionais", "cond", ver, "Kit novo agendado por "+(k.repKn || "a representante")+" para "+ddmm(k.agendadoPara)+" · ainda sem kit nas Listagens: a supervisão inclui para liberar a montagem"];
-    else if(fl.concluido) b = ["Bipado", "bipado", ver, sit.t];
-    else if(SEM_KIT[k.tipoKit]) b = fl.atual===0 ? ["Condicionais", "cond", ver, fl.condicionais+" · "+(k.tipoKit==="saiu" ? "saída da revendedora" : "só condicional, sem montagem")] : ["Sem montagem", "sem", ver, sit.t];
-    else if(k.status==="montando" && !fl.emitidoDm && (k.montId===eu || sup)) b = [rotBotao(k, "Continuar"), "continuar", function(){ abrir(k); }, "Continuar a montagem", !!abrindo || !prefsOk];
-    else if(k.status==="montando") b = [abrindo===k.id ? "Carregando…" : "Montando", "montando", function(){ abrir(k, true); }, "Montagem de "+(k.montId!=null ? nomeDe(k.montId) : "outra montadora")+" · ver em leitura", !!abrindo || !prefsOk];
-    else if(k.status==="bipando") b = ["Bipando", "bipando", bipa ? listagens : ver, sit.t];
-    else if(k.status==="montado") b = ["Aguarda bipagem", "bipagem", bipa ? listagens : ver, sit.t];
-    else if(fl.emitidoDm) b = ["Conferir", "conferir", sup ? listagens : ver, "Emitida na DevMaster · sem registro de montagem e bipagem no Admin · supervisão confere"];
-    else if(k.status==="precond" || k.status==="condicional") b = ["Condicionais", "cond", ver, sit.t];
-    else if(conferir(k) || k.status==="semvalor" || k.status==="supervisao") b = ["Conferir", "conferir", sup ? listagens : ver, sit.t];
-    else if(podePegar(k)) b = [rotBotao(k, k.status==="ajuste" ? "Ajustar" : "Montar"), "montar", function(){ abrir(k); }, meu ? "Termine o kit atual antes de pegar outro" : "Abrir a montagem deste kit", !!abrindo || !prefsOk || !!meu];
-    else b = ["Aguardando", "aguardando", ver, sit.t];   // na fila, mas pedido para outra montadora ou acima do limite desta pessoa
-    var detalhe = b[1]==="montar" || b[1]==="continuar" || b[1]==="montando" ? "" : b[3];
-    var acao = e("button",{type:"button", onClick:b[2], disabled:!!b[4], title:b[3], "aria-expanded":detalhe ? aberto : undefined, className:BT_COL+TOM_COL[b[1]]},
-      b[1]==="montando" && e("span",{"aria-hidden":true, className:"size-2 shrink-0 animate-pulse rounded-full bg-[#C9A13B]"}), b[0]);
+    var et = etapaLinha(k), bipa = sup || papelDe(eu)==="bipadora", emitido = stDm(k)==="FEITO";
+    var listagens = function(){ navigate(caminhoDaAba("painel")); };
+    var toque = null, desl = !!abrindo || !prefsOk, dica;
+    if(et==="mont"){
+      if(k.status==="montando" && !emitido && (k.montId===eu || sup)) toque = function(){ abrir(k); };
+      else if(k.status==="montando"){ toque = function(){ abrir(k, true); }; dica = "Montagem de "+(k.montId!=null ? nomeDe(k.montId) : "outra pessoa")+" · ver em leitura"; }
+      else if(podePegar(k)){ toque = function(){ abrir(k); }; if(meu){ desl = true; dica = "Termine o kit atual antes de pegar outro"; } }
+      else if(k.status==="supervisao" && sup) toque = listagens;
+    } else if(et==="bip" && bipa) toque = listagens;
+    var cls = BT_ETAPA+ETAPA_LINHA[et][1];
+    var acao = toque ? e("button",{type:"button", onClick:toque, disabled:desl, title:dica, className:cls}, abrindo===k.id ? "Carregando…" : ETAPA_LINHA[et][0])
+      : e("span",{className:cls}, ETAPA_LINHA[et][0]);
     var td = tipoDe(k), semValor = !!SEM_KIT[k.tipoKit];   // só condicional e saída NÃO têm valor de kit: só o tipo
-    return e("li",{key:k.id, className:"flex items-center gap-2 border-t border-[#E4D3A3] px-2 py-1 first:border-t-0 "+(eDest ? "border-l-4 border-l-[#C9A13B] bg-[#FBF1D4]" : "bg-white")},
+    return e("li",{key:k.id, className:"flex items-center gap-2 border-t border-[#E4D3A3] bg-white px-2 py-1 first:border-t-0"},
       k.horaAtend && e("span",{className:"w-[2.9rem] shrink-0 text-[14px] font-normal tabular-nums text-[#5B4410]"}, k.horaAtend),
       e("div",{className:"min-w-0 flex-1"},
         e("p",{className:"break-words text-[15px] font-normal leading-tight text-[#111827]"}, k.rev),
-        e("p",{className:"text-[13px] font-normal tabular-nums leading-snug text-[#111827]"}, e("span",{className:td[1]}, td[0]), semValor ? null : " · ", semValor ? null : e("span",{className:"whitespace-nowrap"}, k.valor>0 ? BK(k.valor) : "Valor pendente")),
-        aberto && detalhe && e("p",{className:"text-[13px] font-normal leading-snug text-[#5B4410]"}, detalhe)),
+        e("p",{className:"text-[13px] font-normal tabular-nums leading-snug text-[#111827]"}, e("span",{className:td[1]}, td[0]), semValor ? null : " · ", semValor ? null : e("span",{className:"whitespace-nowrap"}, k.valor>0 ? BK(k.valor) : "Valor pendente"))),
       acao);
   };
   var grupos = lsts.map(function(l){
-    var ks = todos.filter(function(k){ return k.lid===l.id; })
+    var ks = todos.filter(function(k){ return k.lid===l.id && (filtro==="todos" || faltaMontar(k)); })
       .sort(function(a, b){ return minutosDe(a.horaAtend)-minutosDe(b.horaAtend) || (a.ordem || 0)-(b.ordem || 0); });
     if(!ks.length) return null;
     var fechada = fechadas[l.id]!==undefined ? !!fechadas[l.id] : String(l.data || "").slice(0, 10) > hoje;   // futuro começa recolhido: só desenha as linhas ao abrir
@@ -226,9 +228,9 @@ function InicioMontagem(){
       !fechada && e("ul",{className:"flex flex-col"}, ks.map(linha)));
   }).filter(Boolean);
 
-  var conta = function(st){ return todos.filter(function(k){ var l = lstDe(k); return l && !l.fechada && naOperacao(l) && st.indexOf(k.status)>=0; }).length; };
+  var conta = function(et){ return todos.filter(function(k){ var l = lstDe(k); return l && !l.fechada && naOperacao(l) && etapaLinha(k)===et; }).length; };   // 08/12/2026: as mesmas quatro etapas da linha
   var resumoSup = sup && e("p",{className:"px-1 text-[14px] leading-snug text-[#4B5563]"},
-    "Na fila "+conta(["pendente", "ajuste"])+" · Montando "+conta(["montando"])+" · Para conferir "+conta(["supervisao"])+" · Aguardando condicionais "+conta(["precond", "condicional"])+" · Para bipar "+conta(["montado"])+" · ",
+    "Condicional "+conta("cond")+" · Montagem "+conta("mont")+" · Bipagem "+conta("bip")+" · Pronto "+conta("pronto")+" · ",
     e("button",{type:"button", onClick:function(){ navigate(caminhoDaAba("painel")); }, className:"font-semibold text-[#8A6A12] underline outline-none"}, "Abrir as Listagens completas"));
 
   return e("div",{"data-montagem-inicio":true, className:"-mb-2 -mt-2 flex min-h-[calc(100dvh-5rem)] flex-col gap-2.5 bg-[#FBF7EC] px-2.5 pb-8 pt-2 font-['Plus_Jakarta_Sans',Inter,sans-serif] [&_*]:!normal-case"},
@@ -237,9 +239,16 @@ function InicioMontagem(){
       e("p",{className:"text-[16px] font-semibold text-[#B91C1C]"}, "Não abriu o kit de "+erro.k.rev),
       e("p",{className:"text-[14px] leading-snug text-[#4B5563]"}, erro.msg),
       e("button",{type:"button", onClick:function(){ abrir(erro.k); }, className:BT_LINHA_VAZIO+" mt-2 w-full"}, "Tentar novamente")),
-    e("h2",{className:"px-1 pt-1 text-[17px] font-semibold text-[#5B4410]"}, "Listagens abertas"),
+    e("div",{className:"flex flex-wrap items-center justify-between gap-2 px-1 pt-1"},
+      e("h2",{className:"whitespace-nowrap text-[17px] font-semibold text-[#5B4410]"}, "Listagens abertas"),
+      // 08/12/2026 (direção): Faltam montar (padrão) | Todos. Só muda o que aparece; não muda etapa, responsável, data, kit nem permissão.
+      e("div",{role:"group", "aria-label":"Mostrar", className:"flex shrink-0 rounded-lg bg-white p-0.5 ring-1 ring-[#DCC99A]"},
+        [["faltam", "Faltam montar"], ["todos", "Todos"]].map(function(o){
+          var on = filtro===o[0];
+          return e("button",{key:o[0], type:"button", "aria-pressed":on, onClick:function(){ sfi[1](o[0]); }, className:"h-8 whitespace-nowrap rounded-md px-2.5 text-[13px] outline-none "+(on ? "bg-[#0B0B0D] font-semibold text-[#E8B84B]" : "font-normal text-[#5B4410]")}, o[1]);
+        }))),
     resumoSup,
-    grupos.length===0 ? e("p",{className:"px-1 text-[15px] text-[#4B5563]"}, "Nenhum kit para montar agora.")
+    grupos.length===0 ? e("p",{className:"px-1 text-[15px] text-[#4B5563]"}, filtro==="faltam" ? "Nenhum kit falta montar agora." : "Nenhum kit nas listagens abertas.")
       : e("div",{className:"flex flex-col gap-2"}, grupos),
     // montagem de listagem antiga ainda em andamento (não emitida na DevMaster): à parte, recolhida; nada some
     antigos.length>0 && e("section",{className:"overflow-hidden rounded-xl bg-white ring-1 ring-[#DCC99A]"},
@@ -251,11 +260,10 @@ function InicioMontagem(){
     e("div",{className:"px-1 pt-1"},
       e("button",{type:"button", "aria-expanded":regras, onClick:function(){ sr[1](!regras); }, className:"text-[14px] font-medium text-[#8A6A12] underline outline-none"}, regras ? "Esconder as regras" : "Regras da montagem"),
       regras && e("ul",{className:"mt-2 flex list-disc flex-col gap-1 pl-5 text-[14px] leading-snug text-[#374151]"},
-        e("li",null, "A ordem dos kits é por data e horário do atendimento."),
+        e("li",null, "Os kits aparecem por data e horário do atendimento. Não há ordem obrigatória."),
         e("li",null, "Abrir um kit não inicia a montagem. Ela só começa em Iniciar montagem."),
-        e("li",null, "Kit novo e kit + acerto: Condicionais, Montagem, Bipagem e Condicionais separadas."),
-        e("li",null, "Reposição: Condicionais, Montagem, Bipagem e Reposição pronta."),
-        e("li",null, "Todas as revendedoras da listagem aparecem. Só se monta depois da liberação das Condicionais."),
+        e("li",null, "Etapas: Condicional, Montagem, Bipagem e Pronto."),
+        e("li",null, "Escolha o kit na listagem. Só se monta depois da liberação das Condicionais."),
         e("li",null, "Um kit por vez: termine o atual antes de pegar outro."),
         e("li",null, "Valores de venda não aparecem para a montadora. O valor do kit aparece para separar a quantidade certa."))));
 }

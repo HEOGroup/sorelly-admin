@@ -3,6 +3,14 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 08/12/2026 · Entrada das montadoras: quatro etapas, um indicador, filtro Faltam montar (direção, v0.21.497)
+- Etapas: Condicional vai sair (vermelho) → Montagem (amarelo) → Bipagem (azul) → Pronto (verde). Um indicador por linha, sem Montar ao lado, sem Conferir e sem texto da DevMaster.
+- Condicional = semvalor, precond, condicional e kit novo agendado fora da listagem; não abre a montagem (a liberação é o status pendente gravado pelas Condicionais). Montagem = pendente, ajuste, montando, supervisao; o indicador abre a montagem só para quem pode (podePegar, montagem livre e trava de um kit por pessoa sem mudança).
+- Emissão não é bipagem: condicional nova emitida na DevMaster = Bipagem. Kit montando no Admin continua Montagem (a responsável segue dona). Pronto = bipado, retirado ou acertado no Admin.
+- Achado: o campo da bipagem na DevMaster (afi_xvendedorbipagem) estava vazio nas 500 condicionais desde 01/11/2026, e nenhum kit de dezembro tem bipagem registrada no Admin (fimB vazio). Hoje o Pronto só aparece com o acerto; falta uma fonte que prove a bipagem concluída.
+- Cabeçalho compacto, sem Próximo kit nem Montar kit: a funcionária escolhe o kit na listagem. Seletor Faltam montar (padrão) | Todos; o filtro só muda o que se vê.
+- Kits novos: Jaqueline do Nascimento de Freitas (nav KNLK25821124) está "direcionada", agendada pela representante para 08/12, e não foi incluída em listagem. Aparece só em Todos, como Condicional vai sair; nada foi criado nem mudado no fluxo de kits novos.
+
 ## 08/12/2026 · Multa sobre o pendente só no resumo final (Marcus, caso Miriam/Edlaine, v0.21.496)
 - Decisão: **a multa sobre o valor pendente nunca entra na conta durante o acerto** ("essa multa deve gerar somente no final… só no resumo final"). Antes, "recusou negociar" ou um acordo de parcelas já somavam a multa na calculadora (Miriam: R$ 151,68 = 10% de R$ 1.516,80), e a conta da tela não batia.
 - Como ficou: `domain/acerto-derivado.js`, `multaAplica` só com o acerto finalizado. O registro (`contaDoRegistro`, finalizado) continua gravando a multa sobre o que ficou sem pagar; pago tudo = multa R$ 0,00. Vale também para o atendimento interno. Teste: `scripts/testar-multa-so-no-final.mjs`.
