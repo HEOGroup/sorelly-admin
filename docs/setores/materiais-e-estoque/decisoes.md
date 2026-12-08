@@ -99,3 +99,10 @@ Lista separada por palavras-chave em 01/11/2026: pode ter decisão de outro seto
 ## 07/12/2026 — Compra do estoque: quadro enxuto e link para a Tabela de preços (Nickolas, v0.21.454)
 - `RetratoEstoque` (`pages/compras/janelas.js`): Quantidade atual estoque (hoje, cor por `statusMaterial` com `config.atencaoPct`, padrão 130% do mínimo), Mínimo no momento, Quantidade solicitada e Saldo no momento (decisão do Nickolas: o 4º quadrado é o saldo do dia do pedido, para comparar). Saíram Origem, Solicitado em, Responsável e Mínimo atual.
 - "Verificar tabela de preços": abre `gfprecos` com a coluna Produto filtrada pelo nome do item (`lib/busca-precos.js`, só na memória; nome igual primeiro, senão parecidos; nenhum = sem filtro). A Tabela de preços não tem ligação com os materiais do estoque.
+
+## 08/12/2026 — Compras: botão Parcelar no plano de pagamento (Nickolas, v0.21.482)
+- Pedido do Nickolas: informar só quantas parcelas e os prazos; o sistema calcula valor e data, como no Lançar pedido das Negociações.
+- Divide o RESTANTE (total menos as partes com valor) em partes iguais; centavos na última. As partes vazias (R$ 0,00) são trocadas.
+- Prazos: "30" = a cada 30 dias; "30/45/60" = cada parcela no seu prazo; faltando prazo, segue o último intervalo. Múltiplo de 30 soma meses (mesmo dia, ou o último dia do mês); o resto soma dias.
+- Os dias contam da data da compra (hoje, editável). Cada parte gerada é 1 boleto. Cada parte continua editável.
+- Código: `gerarParcelasPlano` em `domain/compras-estoque.js`; botão no `PlanoEditor` de `pages/compras/janelas.js`.

@@ -8,7 +8,7 @@ import { abrirPrecoCom } from "@/apps/montagem/lib/busca-precos";
 import { abrirAnexo, enviarAnexo, lerArquivo } from "@/apps/montagem/lib/anexo";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { ETAPA_ANALISE, ETIQUETAS, ETIQUETA_ELEGIVEL, FORMAS_DISP, FORMAS_PLANO, FORMAS_SEM_NF, REF_PRAZO, ROTULO_FORMA_DISP, MOTIVOS_ORCAMENTO, PAGAVEL_STATUS, ROTULO_ETIQUETA, ROTULO_FORMA_PLANO, ROTULO_MOTIVO_ORC, ROTULO_UNIDADE, ROTULO_URGENCIA, TRANSICOES, UNIDADES, URGENCIAS,
-  compraParaOrientacoes, statusMaterial, limiteDe, pagamentoFinalizado, semArquivoNF, rowsDe, linhasDoPlano, planoDoEnvio, ajustarPlanoAoValor, nfPendente, semNotaFiscal, MODOS_TRANSPORTE, ROTULO_TRANSPORTE, quemRetira, textoTransporte, diasEntre, estoqueDaSolicitacao, compraParaPedidoPagamentos, entraNoEstoque, formatarDataHora, formatarDia, formatarReais, hojeSP, opcoesCnpj, orcamentosExigidos, pedidoDe, pendenciasAnalise, planoSituacao, podeAcaoPedido, podeEditarPlano, avisosDoPedido, textoFormaDisp, textoOrcamentos } from "@/apps/montagem/domain/compras-estoque";
+  compraParaOrientacoes, statusMaterial, limiteDe, pagamentoFinalizado, semArquivoNF, rowsDe, linhasDoPlano, gerarParcelasPlano, lerPrazos, planoDoEnvio, ajustarPlanoAoValor, nfPendente, semNotaFiscal, MODOS_TRANSPORTE, ROTULO_TRANSPORTE, quemRetira, textoTransporte, diasEntre, estoqueDaSolicitacao, compraParaPedidoPagamentos, entraNoEstoque, formatarDataHora, formatarDia, formatarReais, hojeSP, opcoesCnpj, orcamentosExigidos, pedidoDe, pendenciasAnalise, planoSituacao, podeAcaoPedido, podeEditarPlano, avisosDoPedido, textoFormaDisp, textoOrcamentos } from "@/apps/montagem/domain/compras-estoque";
 import { Bt, Campo, Dado, DECIDE_MSG, EFETUA_MSG, Dialogo, EstoqueMomento, Janela, Painel, Selo, diasNaEtapa, norm, textoDias } from "@/apps/montagem/pages/compras/pecas";
 import { INPUT, MONO } from "@/apps/montagem/ui/input";
 import { e, useEffect, useState } from "@/shared/react";
@@ -343,6 +343,19 @@ function PlanoEditor(p){
   var nova = function(valor){ var ult = rows[rows.length-1]; set(rows.concat([{forma:ult ? ult.forma : (p.formas && p.formas.length ? formas[0] : "pix_empresa"), valor:valor, vencimento:ult ? ult.vencimento : hojeSP(), prazo:ult ? ult.prazo : "", parcelas:null, juros:null, taxa:"", pago:false}])); };
   var dividir = function(){ var resto = r2(sit.total-sit.soma); if(resto<=0.004) return p.aviso("Não há valor restante para dividir."); nova(resto); };
   var corDif = sit.vazio ? "neutro" : sit.fecha ? "ok" : "ruim";
+  // Parcelar (08/12/2026): nº de parcelas + prazos ("30" ou "30/45/60") + data base; divide o restante e troca as partes vazias (R$ 0,00) pelas geradas
+  var stP = useState(null), par = stP[0], setPar = stP[1];
+  var vazia = function(x){ return !x.pago && !(Number(x.valor)>0); };
+  var abrirPar = function(){ var ult = rows[rows.length-1]; setPar({forma:ult ? ult.forma : (formas.indexOf("boleto")>=0 ? "boleto" : formas[0]), n:"3", prazos:"30", base:hojeSP()}); };
+  var gerar = function(){
+    var ficam = rows.filter(function(x){ return !vazia(x); }), soma = ficam.reduce(function(a, x){ return a+(Number(x.valor) || 0); }, 0), resto = r2(sit.total-soma);
+    if(resto<=0.004) return p.aviso("Não há valor restante para parcelar.");
+    if(!lerPrazos(par.prazos).length) return p.aviso("Informe os prazos em dias. Ex.: 30 ou 30/45/60.");
+    var novas = gerarParcelasPlano({n:par.n, prazos:par.prazos, base:par.base, forma:par.forma, valor:resto});
+    if(!novas.length) return p.aviso("Informe de 1 a 60 parcelas.");
+    set(ficam.concat(novas)); setPar(null);
+  };
+  var upP = function(k){ return function(ev){ var o = Object.assign({}, par); o[k] = ev.target.value; setPar(o); }; };
   return e("div",{className:"flex flex-col gap-2"},
     e(Resumo,{itens:[["Soma", formatarReais(sit.soma)], ["Total", formatarReais(sit.total)], ["Diferença", (dif<0 ? "−" : "")+formatarReais(Math.abs(dif)), corDif==="ok" ? "text-success" : corDif==="ruim" ? "text-destructive" : ""]]}),
     rows.length===0 && e("p",{className:"px-2 py-1 text-[13px]"}, "Nenhuma parte de pagamento."),
@@ -363,9 +376,19 @@ function PlanoEditor(p){
         p.linhaExtra && p.linhaExtra(r, i));
     }),
     !sit.vazio && !sit.fecha && e("p",{className:"rounded-lg bg-[#EF4444]/15 px-2 py-1 text-[12px] text-[#F87171]"}, sit.aviso),
+    edita && par && e("div",{className:"flex flex-col gap-1.5 rounded-lg bg-black/25 p-2 ring-1 ring-white/10"},
+      e("div",{className:"grid grid-cols-2 gap-1.5 sm:grid-cols-4"},
+        e(Campo,{rot:"Forma"}, e("select",{value:par.forma, "aria-label":"Forma das parcelas", onChange:upP("forma"), className:CAMPO}, formas.map(function(f){ return opt(f, ROTULO_FORMA_PLANO[f] || f); }))),
+        e(Campo,{rot:"Parcelas"}, e("input",{type:"number", min:1, max:60, value:par.n, "aria-label":"Número de parcelas", onChange:upP("n"), className:CAMPO})),
+        e(Campo,{rot:"Prazos em dias"}, e("input",{value:par.prazos, "aria-label":"Prazos em dias", placeholder:"30 ou 30/45/60", onChange:upP("prazos"), className:CAMPO})),
+        e(Campo,{rot:"A partir de"}, e("input",{type:"date", value:par.base, "aria-label":"Data base dos prazos", onChange:upP("base"), className:CAMPO}))),
+      e("div",{className:"flex flex-wrap justify-center gap-1.5"},
+        e(Bt,{ic:"check", onClick:gerar}, "Gerar"),
+        e(Bt,{ic:"x", onClick:function(){ setPar(null); }}, "Fechar"))),
     edita && e("div",{className:"flex flex-wrap justify-center gap-1.5"},
       e(Bt,{ic:"plus", onClick:function(){ nova(null); }}, "Parte"),
       e(Bt,{ic:"arrow-right", onClick:dividir}, "Dividir o restante"),
+      !par && e(Bt,{ic:"calendar-dots", onClick:abrirPar}, "Parcelar"),
       p.botoes));
 }
 // resumo em células (rótulo em cima, valor embaixo) e tabela pequena da ficha: peça única TabelaPlanilha, sem filtro (poucas linhas), nada abreviado

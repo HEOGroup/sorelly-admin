@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.482", data:"2026-12-08", titulo:"Compras: botão Parcelar no plano de pagamento", itens:[
+  {tipo:"melhoria", area:"Materiais e estoque → Compras", txt:"No plano de pagamento entrou o botão Parcelar: escolha a forma, o número de parcelas, os prazos em dias (30 = a cada 30, ou 30/45/60) e a data de início. O sistema divide o restante em partes iguais (centavos na última), calcula cada vencimento e troca as partes vazias. Cada parcela continua editável."}
+ ]},
  {v:"0.21.481", data:"2026-12-08", titulo:"Atendimento Sorelly: atendimento de cada dia, link pago, brindes e Atacado", itens:[
     {tipo:"correção", area:"Atendimento interno › Atendimento Sorelly", txt:"Cada dia de atendimento tem o próprio registro. A revendedora que voltou em outro dia não abre mais o acerto antigo já preenchido, nem aparece com outra atendente. Casos de 07 e 08/12: Ana Carolina, Camilla Cristina e Jessica Raimundo"},
     {tipo:"correção", area:"Atendimento interno › Atendimento Sorelly › Pagamentos", txt:"Link de pagamento já pago com a frase \"conta só no próximo acerto\" agora entra no acerto da revendedora interna e desconta do valor a pagar. Caso Juliane, 08/12"},
@@ -16,7 +19,7 @@ var VERSOES = [
  {v:"0.21.479", data:"2026-12-08", titulo:"Chave Pix do pedido de Negociações chega ao admin das representantes", itens:[
     {tipo:"correção", area:"Financeiro › Negociações › Pedidos", txt:"A chave Pix escrita no texto da conta da parcela (Nome, Chave Pix e Banco) passa a valer como a chave do fornecedor ou prestador enquanto a parcela estiver em aberto. Caso Ana Decorações (08/12): o numerário estava certo, mas a chave só estava no texto, e a calculadora da representante mostrava \"chave ainda não cadastrada\"."},
     {tipo:"correção", area:"Financeiro › Cadastro › Numerários", txt:"Prestador com pedido em Negociações e sem chave em Chaves Pix usa a chave do pedido em aberto, como já acontecia com o fornecedor."}]},
- {v:"0.21.478", data:"2026-12-08", titulo:"Pagamento da representante chega ao Direcionar em até 10 segundos", itens:[
+ {v:"0.21.482", data:"2026-12-08", titulo:"Pagamento da representante chega ao Direcionar em até 10 segundos", itens:[
     {tipo:"melhoria", area:"Financeiro › Direcionar", txt:"Quem confere pagamentos recebe o pedido novo do admin das representantes em até 10 segundos, com o alerta Nova venda, em qualquer tela do admin e sem recarregar. Antes, fora do Direcionar, o pedido só aparecia ao recarregar ou ao voltar para a aba"},
     {tipo:"melhoria", area:"Financeiro › Direcionar", txt:"Com o cursor parado num campo da tela, a leitura de 5 segundos do Direcionar ficava parada. Agora a conferência de 10 segundos continua e traz o pedido novo sem apagar o que está sendo digitado. O pedido novo entra no topo da tabela Na fila"},
   ]},

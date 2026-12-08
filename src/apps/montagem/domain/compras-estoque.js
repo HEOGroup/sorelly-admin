@@ -460,6 +460,18 @@ function faltaItem(i){ return Math.max(0, i.quantidade-(i.qtdRecebida||0)-(i.qtd
 // PLANO NA JANELA "COMPRA EFETUADA" (27/11/2026, caso #2789): a tela e o teste usam ESTAS funções (antes ficavam só na tela).
 // rowsDe: plano → linhas da tela; linhasDoPlano: linhas → o que vai para a regra; planoDoEnvio: o plano vai junto da confirmação SEMPRE que a tela mudou (quem pode mudar o quê é a regra que decide).
 function rowsDe(plano){ return (plano || []).map(function(x){ return {id:x.id, forma:x.forma, valor:x.valor, vencimento:x.vencimento || "", prazo:x.prazo || "", parcelas:x.parcelas || null, juros:x.juros==null ? null : x.juros, taxa:x.taxa || "", pago:!!x.pago}; }); }
+// Parcelar (08/12/2026, Nickolas): divide o valor em N partes iguais (centavos na última) e calcula cada vencimento a partir da data base.
+// prazos = "30" (a cada 30) ou "30/45/60"; faltando prazo, segue o último intervalo. Prazo múltiplo de 30 soma meses (mesmo dia do mês), o resto soma dias.
+function lerPrazos(txt){ return String(txt || "").split(/[^0-9]+/).map(function(x){ return parseInt(x, 10); }).filter(function(n){ return n>=0 && n<=3650; }); }
+function somaMeses(dia, m){ var a = +dia.slice(0, 4), b = +dia.slice(5, 7)-1+m, d = +dia.slice(8, 10); var y = a+Math.floor(b/12), mm = ((b%12)+12)%12, ult = new Date(Date.UTC(y, mm+1, 0)).getUTCDate(); return y+"-"+String(mm+1).padStart(2, "0")+"-"+String(Math.min(d, ult)).padStart(2, "0"); }
+function gerarParcelasPlano(o){
+  var n = Math.floor(Number(o.n) || 0), total = Math.round((Number(o.valor) || 0)*100), base = /^\d{4}-\d{2}-\d{2}$/.test(o.base || "") ? o.base : hojeSP(), pz = lerPrazos(o.prazos);
+  if(n<1 || n>60 || total<=0 || !pz.length) return [];
+  var dias = []; for(var i=0; i<n; i++){ if(i<pz.length) dias.push(pz[i]); else { var passo = pz.length>1 ? pz[pz.length-1]-pz[pz.length-2] : pz[0]; dias.push(dias[i-1]+(passo>0 ? passo : 30)); } }
+  var un = Math.floor(total/n), out = [];
+  for(var k=0; k<n; k++){ var dd = dias[k]; out.push({forma:o.forma || "boleto", valor:(k===n-1 ? total-un*(n-1) : un)/100, vencimento:dd>0 && dd%30===0 ? somaMeses(base, dd/30) : somaDias(base, dd), prazo:"", parcelas:o.forma==="cartao" ? 1 : null, juros:null, taxa:"", pago:false}); }
+  return out;
+}
 function linhasDoPlano(rows){ return rows.map(function(x){ return {id:x.id, forma:x.forma, valor:x.valor, vencimento:x.vencimento, prazo:x.prazo || "", parcelas:x.forma==="cartao" ? (Number(x.parcelas) || 1) : x.forma==="boleto" && Number(x.parcelas)>0 ? Number(x.parcelas) : undefined, juros:x.forma==="cartao" ? x.juros : undefined, taxa:x.forma==="cartao" ? x.taxa : undefined}; }); }
 function planoDoEnvio(rows, base){ return JSON.stringify(rows)!==JSON.stringify(base) ? linhasDoPlano(rows) : undefined; }
 // reduz o plano ao valor final, em CENTAVOS: uma única parte não paga absorve a redução ({rows}); várias partes = quem compra escolhe ({escolher:true}); nada a reduzir = {rows} igual
@@ -1416,7 +1428,7 @@ function ceReduz(s, a){
 export { ehCategoriaGrafica, ceDemo, ceMigrar, ceReduz, hojeSP, agoraSP, somaDias, diasEntre,
   CONFIG_PADRAO, STATUS_PEDIDO, ROTULO_STATUS, TOM_STATUS, FUNIL_STATUS, HISTORICO_STATUS, PAGAVEL_STATUS, ETIQUETA_ELEGIVEL, ETIQUETAS, ROTULO_ETIQUETA, UNIDADES, ROTULO_UNIDADE, URGENCIAS, ROTULO_URGENCIA, TIPOS_ENTREGA, ROTULO_ENTREGA,
   FORMAS_PAGAMENTO, ROTULO_FORMA, FORMAS_PLANO, ROTULO_FORMA_PLANO, MOTIVOS_ORCAMENTO, ROTULO_MOTIVO_ORC, PAPEIS_COMPRAS, ROTULO_PAPEL, CAPS_COMPRAS, TRANSICOES,
-  FORMAS_DISP, ROTULO_FORMA_DISP, FORMAS_SEM_NF, REF_PRAZO, ETAPA_ANALISE, etapaFinanceira, rotuloStatusDe, faltaItem, limiteDe, aguardandoEntrega, pagamentoFinalizado, semArquivoNF, rowsDe, linhasDoPlano, planoDoEnvio, ajustarPlanoAoValor, nfPendente, semNotaFiscal, MODOS_TRANSPORTE, ROTULO_TRANSPORTE, quemRetira, textoTransporte, textoFormaDisp, pendenciasAnalise, rotuloRefPrazo, avisosDoPedido,
+  FORMAS_DISP, ROTULO_FORMA_DISP, FORMAS_SEM_NF, REF_PRAZO, ETAPA_ANALISE, etapaFinanceira, rotuloStatusDe, faltaItem, limiteDe, aguardandoEntrega, pagamentoFinalizado, semArquivoNF, rowsDe, linhasDoPlano, gerarParcelasPlano, lerPrazos, planoDoEnvio, ajustarPlanoAoValor, nfPendente, semNotaFiscal, MODOS_TRANSPORTE, ROTULO_TRANSPORTE, quemRetira, textoTransporte, textoFormaDisp, pendenciasAnalise, rotuloRefPrazo, avisosDoPedido,
   SITUACOES, ROTULO_SITUACAO, ANDAMENTOS, ROTULO_ANDAMENTO, ANDAMENTO_DO_PEDIDO, andamentoMaterial, comprasDoMaterial, STATUS_SOLICITACAO, ROTULO_SOL, STATUS_MATERIAL, ROTULO_STATUS_MAT, TIPOS_MOV, ROTULO_MOV, CAPS_ESTOQUE, ROTULO_CAP_ESTOQUE,
   formatarReais, formatarDia, formatarDataHora, formatarHoras, padronizarUnidade, padronizarFornecedor, estoqueDaSolicitacao,
   papelCompras, podeCompras, veFunilCompleto, podeAprovarCompra, podeEfetuarCompra, podeEditarPlano, capacidadesEstoque, podeEstoque,

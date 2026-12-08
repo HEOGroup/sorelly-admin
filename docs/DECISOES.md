@@ -21,7 +21,7 @@ Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela t
 - A tela de Negociações grava os dados do Pix da parcela só no texto da conta ("Nome: ... Chave Pix (CPF): ... Banco: ..."). A regra de 26/11 ("chave até o final de cada pedido") lia só o campo chavePix, que só Charme e Linda têm. Resultado: destino com numerário certo e "chave ainda não cadastrada" no admin das representantes.
 - lib/chave-do-destino.js: chavePedidoAberto usa o campo chavePix e, sem ele, a chave do texto da conta (pixDoTexto). Prestador sem chave em Chaves Pix também usa a chave do pedido em aberto (antes só fornecedor). Teste com o banco real: dos 80 destinos, só os 2 da Ana Decorações mudaram.
 
-## 08/12/2026 · Direcionar: pagamento da representante em até 10 s (Leonardo, v0.21.478)
+## 08/12/2026 · Direcionar: pagamento da representante em até 10 s (Leonardo, v0.21.482)
 - Pedido de pagamento do admin das representantes chega ao servidor em ~5 s, mas o admin só lia o módulo pag ao abrir, ao voltar para a aba ou, no Direcionar, a cada 5 s com o cursor fora dos campos. Medição de 08/12: 2 a 6 min até direcionar; 2 pedidos de 08:55 esperaram 45 min.
 - Exceção aprovada pelo Leonardo à regra "sem relógio" (docs/PERFORMANCE.md, P1): vigiarPagamentos (lib/sync-modulos.js) lê só o módulo pag a cada 10 s, só com a aba visível, para quem confere pagamentos (alerta Nova venda, em qualquer tela) e no Direcionar. Um relógio só por aba. Sem mudança, o servidor responde só {igual:true}. Mudança local ainda não enviada é preservada pela sincronização.
 - Ordem: as quatro tabelas já mostram o mais novo no topo desde 07/12 à noite (commit 5d196ca5). Tela aberta antes disso precisa de "Nova atualização". Fila com 3 pedidos antigos (26 e 27/11) para o Financeiro resolver.
@@ -5529,3 +5529,10 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 - Caso: Jucileia Rocha de Araujo, R$ 1.890,40, Mega Sul, 08/12 às 11:53. Os dois lançamentos (1934 e 1935) entraram no MESMO salvamento, com o mesmo arquivo enviado duas vezes. Desde 17/11 houve mais 20 casos iguais (todos já apagados pela equipe).
 - Causa: o botão "Lançar" só ficava desligado depois de a janela redesenhar. Dois cliques rápidos passavam antes disso; a trava de repetido também não pegava, porque o primeiro ainda não estava gravado (o comprovante sobe antes).
 - Correção: trava imediata no clique (`useRef`) em `pages/pf/JanelaLancarPag.js` e `pages/pf/Lancamentos.js` (janela "Lançar pagamento").
+
+## 08/12/2026 — Compras: botão Parcelar no plano de pagamento (Nickolas, v0.21.482)
+- Pedido do Nickolas: informar só quantas parcelas e os prazos; o sistema calcula valor e data, como no Lançar pedido das Negociações.
+- Divide o RESTANTE (total menos as partes com valor) em partes iguais; centavos na última. As partes vazias (R$ 0,00) são trocadas.
+- Prazos: "30" = a cada 30 dias; "30/45/60" = cada parcela no seu prazo; faltando prazo, segue o último intervalo. Múltiplo de 30 soma meses (mesmo dia, ou o último dia do mês); o resto soma dias.
+- Os dias contam da data da compra (hoje, editável). Cada parte gerada é 1 boleto. Cada parte continua editável.
+- Código: `gerarParcelasPlano` em `domain/compras-estoque.js`; botão no `PlanoEditor` de `pages/compras/janelas.js`.
