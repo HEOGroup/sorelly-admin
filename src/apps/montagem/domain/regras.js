@@ -4,7 +4,7 @@ import { naOperacao } from "@/apps/montagem/domain/listagem-regras";
 import { tempoMedioB } from "@/apps/montagem/components/barra-bipadora";
 import { kit } from "@/apps/montagem/domain/seed";
 import { textoPeca } from "@/apps/montagem/domain/config";
-import { montadorValido, nomeDe, podeLiberarExcecao } from "@/apps/montagem/domain/equipe";
+import { montadorValido, podeMontarKit, nomeDe, podeLiberarExcecao } from "@/apps/montagem/domain/equipe";
 import { hoje, minutos } from "@/apps/montagem/lib/format";
 import { e } from "@/shared/react";
 
@@ -22,10 +22,10 @@ function ehEncomendas(s, id){ var m = (s.montadoras||[]).find(function(x){ retur
 function nomesEncomendas(s){ return (s.montadoras||[]).filter(function(x){ return x.encomendas; }).map(function(x){ return x.nome; }).join(", "); }
 // Quem monta é obrigatório: kit sem montador válido (de etapa montando em diante) é "sem montador" e não conta para a comissão da bipadora
 var ETAPAS_COM_MONT = ["montando","supervisao","montado","bipando","bipado","retirado"];
-function semMontador(k){ return ETAPAS_COM_MONT.indexOf(k.status)>=0 && !montadorValido(k.montId); }
+function semMontador(k){ return ETAPAS_COM_MONT.indexOf(k.status)>=0 && !podeMontarKit(k.montId); }   // 08/12/2026: montagem livre (equipe.js, podeMontarKit)
 // Texto do motivo se a pessoa NÃO pode montar este kit (vazio = pode). excecao = Marcus/Deysiane liberando.
 function motivoNaoMonta(s, k, id, excecao){
-  if(!montadorValido(id)) return "Informe quem vai montar este kit";
+  if(!podeMontarKit(id)) return "Informe quem vai montar este kit";   // 08/12/2026: montagem livre (equipe.js, podeMontarKit)
   if(soEncomendas(k, s.cfg) && !ehEncomendas(s, id) && !(excecao && podeLiberarExcecao(s.usuario)))
     return "Kit acima de R$ "+s.cfg.limiteEncomendas.toLocaleString("pt-BR",{minimumFractionDigits:2})+": só o setor Encomendas monta ("+nomesEncomendas(s)+")";
   return "";

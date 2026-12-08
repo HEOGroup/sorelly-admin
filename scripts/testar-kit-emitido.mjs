@@ -205,5 +205,53 @@ confere("R4 outra montadora não devolve nem pega o kit da colega", tr4.devolvid
 const nv5 = { kits: [dona] }, tr5 = protegerMontagem({ kits: [dona] }, nv5, { editor: 11 });
 confere("R5 cópia igual (tela só lendo) não é recusada", tr5.devolvidos === 0);
 
+// MONTAGEM LIVRE (08/12/2026, direção): qualquer pessoa da montagem inicia qualquer kit aberto; travas contra kit em dobro continuam
+const eq = await imp("apps/montagem/domain/equipe.js");
+eq.definirContaEquipe(970, "encomendas", "Conta Encomendas (teste)"); eq.definirContaEquipe(971, "financeiro", "Conta Financeiro (teste)");
+const kG = Object.assign({}, hojeK, { id: "gab", rev: "Gabrielli (teste)", status: "pendente", montId: null, designada: null, valor: 10000 });
+const kI = Object.assign({}, hojeK, { id: "ivn", rev: "Outra (teste)", status: "pendente", montId: null, designada: 3, valor: 8000 });   // pedido para a Paula Melissa
+const sL = Object.assign({}, ini, { usuario: 1, listagens, kits: [kG, kI] });
+const L1 = reducer(sL, { type: "INICIAR_M", id: "gab", montId: 1 });
+confere("L1 Pamela inicia o kit da Gabrielli (sem ser o próximo da fila)", L1.kits[0].status === "montando" && L1.kits[0].montId === 1 && !!L1.kits[0].iniM);
+const L2 = reducer(Object.assign({}, L1, { usuario: 2 }), { type: "INICIAR_M", id: "ivn", montId: 2 });
+confere("L2 Ivanete inicia kit pedido para outra montadora", L2.kits[1].status === "montando" && L2.kits[1].montId === 2);
+const L3 = reducer(Object.assign({}, L1, { usuario: 2 }), { type: "INICIAR_M", id: "gab", montId: 2 });
+confere("L3 Ivanete não assume o kit que a Pamela já está montando", L3.kits[0].montId === 1);
+const L4 = reducer(L1, { type: "INICIAR_M", id: "ivn", montId: 1 });
+confere("L4 Pamela não inicia um segundo kit ao mesmo tempo", L4.kits[1].status === "pendente");
+confere("L5 bipadora (Natasha) e conta Encomendas podem montar", eq.podeMontarKit(9) && eq.podeMontarKit(970));
+confere("L6 conta de outro setor e montadora inativa não montam", !eq.podeMontarKit(971) && !eq.podeMontarKit(20) && !eq.podeMontarKit(null));
+confere("L7 montadorValido não muda: bipadora não vira montadora (layout de celular)", !eq.montadorValido(9) && eq.montadorValido(1));
+const L8 = reducer(Object.assign({}, sL, { usuario: 9 }), { type: "INICIAR_M", id: "gab", montId: 9 });
+confere("L8 bipadora inicia o kit (antes: \"Informe quem vai montar\")", L8.kits[0].status === "montando" && L8.kits[0].montId === 9);
+const L8b = reducer(L8, { type: "CONCLUIR_M", id: "gab" });
+confere("L8b a bipadora conclui o kit que iniciou (antes: \"Informe quem montou\")", ["montado", "supervisao"].includes(L8b.kits[0].status), L8b.kits[0].status);
+const L9 = reducer(Object.assign({}, sL, { kits: [Object.assign({}, kG, { status: "bipado" })] }), { type: "INICIAR_M", id: "gab", montId: 1 });
+confere("L9 kit já bipado não volta para montagem", L9.kits[0].status === "bipado");
+const tL = protegerMontagem({ kits: [L1.kits[0]] }, { kits: [Object.assign({}, L1.kits[0], { montId: 2, sep: { brincos: 4 } })] }, { editor: 2 });
+confere("L10 servidor: Ivanete não grava por cima da montagem da Pamela", tL.devolvidos === 1, tL.motivos.join(";"));
+// PERSISTÊNCIA (08/12/2026): o início passa pela mesma trava do servidor que grava o módulo lst e volta do "banco" (cópia JSON em memória). Nada toca o banco real.
+const json = (o) => JSON.parse(JSON.stringify(o));
+const gravar = (banco, tela, editor) => { const novo = json({ kits: tela.kits }); const r = protegerMontagem(json(banco), novo, { editor }); return { banco: novo, r }; };
+const p1 = gravar({ kits: sL.kits }, L1, 1);
+const abreIv = Object.assign({}, ini, { usuario: 2, listagens, kits: json(p1.banco.kits) });   // Ivanete abre a tela depois da gravação da Pamela
+confere("P1 início da Pamela gravado e reaberto: montando, dona Pamela, horário mantido", p1.r.devolvidos === 0 && abreIv.kits[0].status === "montando" && abreIv.kits[0].montId === 1 && abreIv.kits[0].iniM === L1.kits[0].iniM, p1.r.motivos.join(";"));
+const p2 = gravar(p1.banco, reducer(abreIv, { type: "INICIAR_M", id: "ivn", montId: 2 }), 2);
+confere("P2 Ivanete grava o início de kit pedido para outra; o kit da Pamela fica intacto", p2.r.devolvidos === 0 && p2.banco.kits[1].montId === 2 && p2.banco.kits[1].status === "montando" && p2.banco.kits[0].montId === 1, p2.r.motivos.join(";"));
+const telaVelha = reducer(Object.assign({}, sL, { usuario: 2 }), { type: "INICIAR_M", id: "gab", montId: 2 });   // tela da Ivanete aberta antes do início da Pamela
+const p3 = gravar(p1.banco, telaVelha, 2);
+confere("P3 tela atrasada: a Ivanete não grava por cima do kit da Pamela", p3.r.devolvidos >= 1 && p3.banco.kits[0].montId === 1, p3.r.motivos.join(";"));
+const bip = { kits: [Object.assign({}, kG, { status: "bipado", montId: 1 })] };
+const p4 = gravar(bip, { kits: [Object.assign({}, kG, { status: "montando", montId: 2, iniM: Date.now() })] }, 2);
+confere("P4 kit bipado no banco não volta para montando", p4.r.devolvidos >= 1 && p4.banco.kits[0].status === "bipado", p4.r.motivos.join(";"));
+const ativas = eq.MONTADORAS.filter((m) => !m.inativa);
+const todas = ativas.filter((m) => {
+  const kX = Object.assign({}, kG, { id: "x" + m.id, designada: m.id === 3 ? 4 : 3 });   // kit pedido para OUTRA montadora
+  const sX = Object.assign({}, ini, { usuario: m.id, listagens, kits: [kX] });
+  const g = gravar({ kits: [kX] }, reducer(sX, { type: "INICIAR_M", id: kX.id, montId: m.id }), m.id);
+  return g.r.devolvidos === 0 && g.banco.kits[0].status === "montando" && g.banco.kits[0].montId === m.id;
+});
+confere("P5 cada montadora ativa (" + ativas.length + ") inicia e grava kit pedido para outra", ativas.length > 0 && todas.length === ativas.length, ativas.filter((m) => todas.indexOf(m) < 0).map((m) => m.nome).join(","));
+
 console.log(falhas ? falhas + " de " + total + " conferências FALHARAM" : "OK: " + total + " conferências passaram");
 process.exitCode = falhas ? 1 : 0;

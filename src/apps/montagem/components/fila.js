@@ -6,7 +6,7 @@ import { KitValor, LinhaTempo } from "@/apps/montagem/components/kit-valor";
 import { MenuAcoes } from "@/apps/montagem/components/menu-acoes";
 import { condNovas } from "@/apps/montagem/domain/condicionais";
 import { modalidadeDe } from "@/apps/montagem/domain/consignado";
-import { nomeDe, papelDe } from "@/apps/montagem/domain/equipe";
+import { nomeDe, papelDe, podeMontarKit } from "@/apps/montagem/domain/equipe";
 import { ehEncomendas, filaMontagem, mesaMaior, nomesEncomendas, semMontador, soEncomendas } from "@/apps/montagem/domain/regras";
 import { SEM_KIT, SITUACOES, StatusBadge, TIPO_KIT } from "@/apps/montagem/domain/status";
 import { media3 } from "@/apps/montagem/domain/vendas";
@@ -48,7 +48,7 @@ function Fila(p){
   var mostrados = 0;
   // Perfil logado: supervisão vê as ações; bipadora vê o botão de bipar nos kits aguardando bipagem
   var sup = papelDe(s.usuario)==="supervisao", euBip = papelDe(s.usuario)==="bipadora" ? s.usuario : null;
-  var euMont = papelDe(s.usuario)==="montadora", podeMontar = sup || euMont;   // quem vê o botão Montar na linha: supervisão, diretoria e montadoras
+  var euMont = podeMontarKit(s.usuario), podeMontar = sup || euMont;   // quem vê o botão Montar na linha: supervisão, diretoria e montadoras
   var euBipando = euBip && s.kits.some(function(k){return k.bipId===euBip && k.status==="bipando";});
   var COLS = 13;
   var vazio = e("span",{className:"text-muted-foreground"},"—");

@@ -22,7 +22,7 @@ import { useVendasMensais } from "@/apps/montagem/lib/vendas-mensais";
 import { FBloco, FPar, FichaJanela, F_CEL, F_LIN, Rodape, TAB_PAL, refAjuste } from "@/apps/montagem/components/visual-consolidado";
 import { condEstado, condLiberadaHoje, condNovas, condNums, condResumoPre } from "@/apps/montagem/domain/condicionais";
 import { modalidadeDe } from "@/apps/montagem/domain/consignado";
-import { nomeDe, papelDe } from "@/apps/montagem/domain/equipe";
+import { nomeDe, papelDe, podeMontarKit } from "@/apps/montagem/domain/equipe";
 import { GRUPOS_MONTAGEM, contarMontagem, etapaMontagem, fluxoDoKit } from "@/apps/montagem/domain/kit-emitido";
 import { useSituacaoDm } from "@/apps/montagem/lib/situacao-dm";
 import { ehEncomendas, filaMontagem, nomesEncomendas, semMontador, soEncomendas } from "@/apps/montagem/domain/regras";
@@ -125,7 +125,7 @@ function FichaKit(p){
   // PRÓXIMA AÇÃO (Marcus, 02/12/2026): a 1ª etapa depois da solicitação é Condicionais confirmadas; só depois vem a montagem. Continuar montagem só abre a tela de preferências do MESMO kit (nada é marcado como montado pela navegação).
   var acao = null;
   if(precond) acao = p.pode ? {txt:"Confirmar condicionais", fn:irCond, dentro:true} : {txt:"Aguarda confirmação das condicionais", cor:"text-warning"};
-  else if((k.status==="pendente" || k.status==="ajuste" || k.status==="montando") && !(sup || papelDe(s.usuario)==="montadora")) acao = {txt:"Ok", fn:function(){}, ok:true};   // 03/12/2026 (Marcus): concluídas as condicionais, quem não monta só dá Ok; a montagem fica para quem tem acesso de montar
+  else if((k.status==="pendente" || k.status==="ajuste" || k.status==="montando") && !(sup || podeMontarKit(s.usuario))) acao = {txt:"Ok", fn:function(){}, ok:true};   // 03/12/2026 (Marcus): concluídas as condicionais, quem não monta só dá Ok; a montagem fica para quem tem acesso de montar
   else if(k.status==="pendente" || k.status==="ajuste" || k.status==="montando") acao = (et.fn && (k.status!=="montando" || k.montId===s.usuario || sup)) ? {txt:"Montar kit", fn:et.fn, montar:true} : {txt:et.txt, cor:et.cor};
   else acao = et.fn ? {txt:String(et.txt).replace(/\s*›$/, ""), fn:et.fn, dentro:et.dentro} : {txt:et.txt, cor:et.cor};
   var acionar = function(){ if(acao.montar){ acao.fn(); return; }   /* montar: fica nesta ficha até os dados chegarem; a tela só troca quando prontos */  if(acao.dentro){ if(precond) irCond(); else { var alvo = document.getElementById("fin-"+k.id); if(alvo) alvo.scrollIntoView({block:"center"}); } return; } p.fechar(); acao.fn(); };
@@ -238,7 +238,7 @@ function FilaPlanilha(p){
   // POSIÇÃO DA LISTA (01/12/2026, Marcus): ao voltar da montagem ou das condicionais, a rolagem da tabela volta onde estava (a tela da montagem troca a página inteira)
   var refLista = function(el){ refAjuste(17, true, 0.85)(el); if(el){ var med = function(){ var th = el.querySelector("tbody tr th:first-child"); if(th) el.style.setProperty("--col1", (th.getBoundingClientRect().width/0.85)+"px"); }; med(); setTimeout(med, 150); if(!el.__med){ window.addEventListener("resize", function(){ if(el.__med) el.__med(); }); } el.__med = med; }   /* a célula do nome da representante tem a largura da coluna Horário: a borda direita cai na divisão das células de baixo */  if(el && !el.__pos){ el.__pos = 1; setTimeout(function(){ var sc = el.querySelector(".overflow-x-auto"); if(sc && POS_LISTA) sc.scrollTop = POS_LISTA; }, 300); } };
   var sup = papelDe(s.usuario)==="supervisao", euBip = papelDe(s.usuario)==="bipadora" ? s.usuario : null;
-  var euMont = papelDe(s.usuario)==="montadora", podeMontar = sup || euMont;
+  var euMont = podeMontarKit(s.usuario), podeMontar = sup || euMont;   // MONTAGEM LIVRE (08/12/2026, direção: "qualquer funcionário autorizado no setor de montagem pode montar qualquer kit aberto")
   var euBipando = euBip && s.kits.some(function(k){ return k.bipId===euBip && k.status==="bipando"; });
 
   // Montar e clicar na revendedora levam SEMPRE à tela nova (ficha das preferências com Iniciar montagem) (Marcus, 24/11/2026)

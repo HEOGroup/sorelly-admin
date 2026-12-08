@@ -11,7 +11,7 @@ import { blocosDaPeca, semAcento } from "@/apps/montagem/domain/peca-blocos";
 import { tituloAba } from "@/apps/montagem/components/menu-dias";
 import { condEstado, condNovas, condNums, condOk } from "@/apps/montagem/domain/condicionais";
 import { modalidadeDe } from "@/apps/montagem/domain/consignado";
-import { nomeDe, papelDe, podeLiberarExcecao } from "@/apps/montagem/domain/equipe";
+import { podeMontarKit, nomeDe, papelDe, podeLiberarExcecao } from "@/apps/montagem/domain/equipe";
 import { AVISO_CONFIANCA, pkResumoRevendedora, pkSituacao } from "@/apps/montagem/domain/preferencias-kit";
 import { prefDoApp, usePrefsApp } from "@/apps/montagem/lib/prefs-app";
 import { pkResumoParaMontagem } from "@/apps/montagem/domain/preferencias-relatorio";
@@ -40,7 +40,7 @@ var CAMPO_SEL = "h-8 min-w-0 rounded-md border border-white/60 bg-[#14233f] px-2
 function JanelaMontar(p){
   var cx = use(), s = cx.state, d = cx.dispatch, k = s.kits.find(function(x){ return x.id===p.kitId; });
   usePrefsApp();   // lê as preferências do app (todas as revendedoras) e refaz a janela quando chegam
-  var sup = papelDe(s.usuario)==="supervisao", euMont = papelDe(s.usuario)==="montadora";
+  var sup = papelDe(s.usuario)==="supervisao", euMont = podeMontarKit(s.usuario);   // 08/12/2026: montagem livre (equipe.js, podeMontarKit)
   var podeExc = podeLiberarExcecao(s.usuario);
   var grande = k ? soEncomendas(k, s.cfg) : false;
   var ocupada = function(id){ return s.kits.some(function(x){ return x.montId===id && x.status==="montando"; }); };
