@@ -3,6 +3,11 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 08/12/2026 · Direcionar: botão Direcionar e cor de quem está com o acerto (Marcus, via suporte, v0.21.490)
+- Pedido do Marcus: **"quando um abrir ter um botão, direcionar esse pagamento, dai ele fica com outra cor ali, quem clicar antes clicou."** Abrir o acerto só mostra; a vez é pega no botão **Direcionar** do Resumo financeiro (trava do servidor de 07/12/2026, a mesma). Sem a vez, o acerto fica só para ver. **Soltar** libera; trocar de acerto, sair da tela ou fechar a aba também (vence sozinha em 45 s).
+- Na fila, Direcionados e Conferência: acerto de outra pessoa em **âmbar** (nome na dica); o seu com borda dourada. Leitura de quem está com cada acerto a cada 5 s.
+- "O sistema demora para atualizar": a leitura de 5 s parava enquanto o menu de conta continuava selecionado depois da escolha. Agora só a digitação num campo de texto (ou uma janela aberta) segura a leitura.
+
 ## 08/12/2026 · Direcionar: pagamento da representante em até 10 s (Leonardo, v0.21.478)
 - Pedido de pagamento do admin das representantes chega ao servidor em ~5 s, mas o admin só lia o módulo pag ao abrir, ao voltar para a aba ou, no Direcionar, a cada 5 s com o cursor fora dos campos. Medição de 08/12: 2 a 6 min até direcionar; 2 pedidos de 08:55 esperaram 45 min.
 - Exceção aprovada pelo Leonardo à regra "sem relógio" (docs/PERFORMANCE.md, P1): vigiarPagamentos (lib/sync-modulos.js) lê só o módulo pag a cada 10 s, só com a aba visível, para quem confere pagamentos (alerta Nova venda, em qualquer tela) e no Direcionar. Um relógio só por aba. Sem mudança, o servidor responde só {igual:true}. Mudança local ainda não enviada é preservada pela sincronização.

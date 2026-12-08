@@ -197,8 +197,8 @@ function AbaDirecionarReal(){
   // ATUALIZAÇÃO A CADA 5 s (Marcus, 07/12/2026): só com esta tela aberta e a aba visível. Lê só o que mudou no módulo pag (desde a última versão), pelo mesmo caminho da sincronização.
   // Campo em edição ou janela aberta: espera (nada é trocado no meio da digitação). A seleção é pelo id e continua a mesma.
   var sUlt = useState(0), ultSync = sUlt[0], setUltSync = sUlt[1];
-  useEffect(function(){ var vivo = true, ler = function(){ var a = document.activeElement, editando = !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest && a.closest("main")) || !!document.querySelector("[role=dialog]");   // 07/12/2026: só campo DA TELA segura a leitura (o cursor na busca do menu travava a atualização)
-      if(!abaVisivel() || editando) return; var p = recarregarModulos(["pag", "sc"]);   /* 07/12/2026 (Marcus): os saldos (sc) também, para a atualização do Financeiro aparecer sem recarregar */ if(p && p.then) p.then(function(ok){ if(vivo && ok) setUltSync(Date.now()); }); };
+  useEffect(function(){ var vivo = true, ler = function(){ var a = document.activeElement, editando = !!(a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && !/^(checkbox|radio|button)$/i.test(a.type || "") && a.closest && a.closest("main")) || !!document.querySelector("[role=dialog]");   // 07/12/2026: só campo DA TELA segura a leitura (o cursor na busca do menu travava a atualização)
+      if(!abaVisivel() || editando) return; var p = recarregarModulos(["pag", "sc"]);   /* 08/12/2026 (Marcus: "demora para atualizar"): o menu de conta (select) continuava focado depois da escolha e parava a leitura; agora só a DIGITAÇÃO num campo de texto segura */   /* 07/12/2026 (Marcus): os saldos (sc) também, para a atualização do Financeiro aparecer sem recarregar */ if(p && p.then) p.then(function(ok){ if(vivo && ok) setUltSync(Date.now()); }); };
     ler(); var t = setInterval(ler, 5000); return function(){ vivo = false; clearInterval(t); }; }, []);   // performance-ok: pedido do Marcus (07/12/2026); lê só a diferença do módulo pag e só com a tela do Direcionar aberta e visível   // o bloco reage quando o servidor responde (sem relógio no navegador)
   var msgCarga = e("div",{className:"flex flex-1 flex-col items-center justify-center gap-1 px-3 py-4 text-center text-[13px] text-foreground"}, e("p",null, falhouDados ? "Não consegui carregar os pagamentos." : "Carregando pagamentos…"), falhouDados ? e("button",{type:"button", onClick:function(){ recarregarModulos(["pf", "sc", "pag"]); }, className:"h-6 whitespace-nowrap rounded-md border border-border bg-card px-3 text-[13px] leading-none hover:bg-white/10"}, "Tentar novamente") : null);
   var sfm = useState(null), edFm = sfm[0], setEdFm = sfm[1];   // 08/12/2026 (Marcus): Corrigir tipo e parcelas na própria linha
@@ -308,19 +308,32 @@ function AbaDirecionarReal(){
   // DIRECIONADOR (Marcus, 07/12/2026): um funcionário por vez em cada acerto. A trava é do SERVIDOR (POST/GET /api/pagamentos/direcionador, src/server/direcionador.js), lida por todos os computadores.
   // Quem abre o acerto pega a vez e renova a cada 15 s; trocar de acerto, sair da tela ou fechar a aba solta. Navegador fechado ou sem conexão: a vez vence sozinha em 45 s.
   // Com a vez de outra pessoa, o acerto fica só para ver: nenhuma alteração nem envio (c.edita = false). Quem não edita o Direcionar só lê quem está com o acerto.
+  // 08/12/2026 (Marcus: "quando um abrir ter um botão, direcionar esse pagamento, dai ele fica com outra cor ali, quem clicar antes clicou"): ABRIR o acerto só mostra; a vez é pega no botão "Direcionar" do Resumo.
+  // Sem a vez, o acerto fica só para ver. As quatro tabelas pintam de âmbar o acerto que outra pessoa está direcionando (nome na dica) e marcam com borda dourada o seu.
   var trId = sel && !c.exemplo ? chaveDe(sel) : "", editaBase = !!c.edita;
   var sTr = useState(null), trava = sTr[0], setTrava = sTr[1];
-  useEffect(function(){ if(!trId){ setTrava(null); return; } var vivo = true;
-    var vez = function(){ if(!abaVisivel()) return; var p = editaBase ? chamar("POST", "/pagamentos/direcionador", {acao:"pegar", id:trId}).then(function(r){ return {ok:!!r.ok, por:r.por || ""}; })
-        : chamar("GET", "/pagamentos/direcionador?ids="+encodeURIComponent(trId)).then(function(r){ var t = r && r.travas && r.travas[trId]; return t ? {ok:!!t.minha, por:t.por, so:true} : {livre:true}; });
-      p.then(function(x){ if(vivo) setTrava(Object.assign({id:trId}, x)); }, function(){}); };
-    var solta = function(){ if(!editaBase) return; try { var h = {"content-type":"application/json"}; if(token()) h.authorization = "Bearer "+token(); fetch(apiBase()+"/pagamentos/direcionador", {method:"POST", keepalive:true, headers:h, body:JSON.stringify({acao:"soltar", id:trId})}).catch(function(){}); } catch(x){ /* fechou a aba: a vez vence sozinha */ } };
-    vez(); var t = setInterval(vez, 15000);   // performance-ok: pedido do Marcus (07/12/2026); uma chamada pequena a cada 15 s só com um acerto aberto e a aba visível; sem isso a vez de quem fechou o navegador não venceria
+  var sQr = useState(""), quero = sQr[0], setQuero = sQr[1], pegou = !!trId && editaBase && quero===trId;
+  var sTL = useState({}), travasLista = sTL[0], setTravasLista = sTL[1], idsTravas = useState({v:[]})[0];   // idsTravas.v = acertos das quatro tabelas (preenchido mais abaixo, no render)
+  useEffect(function(){ if(!pegou){ setTrava(null); return; } var vivo = true;
+    var vez = function(){ if(!abaVisivel()) return; chamar("POST", "/pagamentos/direcionador", {acao:"pegar", id:trId}).then(function(r){ if(!vivo) return; var ok = !!(r && r.ok), por = (r && r.por) || "Outro funcionário";
+        setTrava({id:trId, ok:ok, por:por}); setTravasLista(function(m){ var n = Object.assign({}, m); n[trId] = {por:por, minha:ok}; return n; }); if(!ok) setQuero(""); }, function(){}); };   // outra pessoa clicou antes: volta a só ver
+    var solta = function(){ try { var h = {"content-type":"application/json"}; if(token()) h.authorization = "Bearer "+token(); fetch(apiBase()+"/pagamentos/direcionador", {method:"POST", keepalive:true, headers:h, body:JSON.stringify({acao:"soltar", id:trId})}).catch(function(){}); } catch(x){ /* fechou a aba: a vez vence sozinha */ } };
+    vez(); var t = setInterval(vez, 15000);   // performance-ok: pedido do Marcus (07/12/2026); uma chamada pequena a cada 15 s só com a vez pega e a aba visível; sem isso a vez de quem fechou o navegador não venceria
     window.addEventListener("pagehide", solta);
-    return function(){ vivo = false; clearInterval(t); window.removeEventListener("pagehide", solta); solta(); }; }, [trId, editaBase]);
-  var travaAqui = trava && trava.id===trId ? trava : null, travaOutro = !!(travaAqui && !travaAqui.livre && !travaAqui.ok);
-  if(travaOutro && c.edita) c = Object.assign({}, c, {edita:false});
+    return function(){ vivo = false; clearInterval(t); window.removeEventListener("pagehide", solta); solta(); setTravasLista(function(m){ if(!m[trId] || !m[trId].minha) return m; var n = Object.assign({}, m); delete n[trId]; return n; }); }; }, [trId, pegou]);
+  useEffect(function(){ var vivo = true, ler = function(){ if(!abaVisivel() || !idsTravas.v.length) return;
+      chamar("GET", "/pagamentos/direcionador?ids="+encodeURIComponent(idsTravas.v.slice(0, 200).join(","))).then(function(r){ if(vivo && r && r.travas) setTravasLista(r.travas); }, function(){}); };
+    var t0 = setTimeout(ler, 300), t = setInterval(ler, 5000);   // performance-ok: pedido do Marcus (08/12/2026); uma leitura pequena a cada 5 s (só quem está com cada acerto), com o Direcionar aberto e a aba visível; não para com campo em edição
+    return function(){ vivo = false; clearTimeout(t0); clearInterval(t); }; }, []);
+  var tl = trId ? travasLista[trId] : null;
+  useEffect(function(){ if(quero && quero!==trId) setQuero(""); }, [trId]);   // trocou de acerto: a vez do anterior foi solta; voltar a ele pede o botão de novo
+  var tlMinha = !!(tl && tl.minha);
+  useEffect(function(){ if(trId && editaBase && tlMinha && quero!==trId) setQuero(trId); }, [trId, editaBase, tlMinha]);   // a vez ainda é sua (ex.: recarregou a página): continua com ela
+  var travaAqui = !trId ? null : pegou && trava && trava.id===trId ? trava : tl ? {ok:!!tl.minha && pegou, por:tl.por, minha:!!tl.minha} : {livre:true};
+  var travaOutro = !!(travaAqui && !travaAqui.livre && !travaAqui.ok && !travaAqui.minha), semVez = !!trId && editaBase && !(travaAqui && travaAqui.ok);
+  if(semVez && c.edita) c = Object.assign({}, c, {edita:false});
   var direcionadorTxt = !travaAqui || travaAqui.livre ? "Disponível" : travaAqui.por || "Outro funcionário";
+  var pegarVez = function(){ if(!trId) return; setQuero(trId); recarregarModulos(["pag"]); };
   var ehDemoPix = function(x){ return /^pexemplo/.test(x.pid || ""); };   // pedido criado pelo botão "Abrir acerto já preenchido" (demonstração), não por uma revendedora real
   var hojeDir = r2(feitos.filter(function(x){ return (x.confirmadoEm||0) > new Date().setHours(0, 0, 0, 0); }).reduce(function(t, x){ return t+x.valor; }, 0));
   var destinoDe = function(id){ return cp.destinos.filter(function(d){ return d.id===id; })[0] || {nome:"(removido)", tipo:"CNPJ"}; };
@@ -647,6 +660,7 @@ function AbaDirecionarReal(){
     var aqui = g.itens.filter(function(x){ return etapaDe(x)===g.et; }); g.pri = aqui[0];
     g.tsEt = g.et===3 ? g.ts : Math.max.apply(null, [0].concat(aqui.map(function(x){ return entradaEt(x, g.et); })));   // hora real de entrada nesta etapa (a coluna Data continua com o dia do atendimento)
     g.pend = g.et===3 ? 0 : r2(aqui.reduce(function(t0, x){ return t0+(g.et===0 ? saldoPedido(x).saldo : x.valor); }, 0)); });
+  idsTravas.v = acertosEt.filter(function(g){ return g.et<3; }).map(function(g){ return g.chave; }).concat(trId ? [trId] : []);   // quem está com cada acerto (leitura de 5 s acima); Confirmados só pelo acerto aberto
   // Marcus, 05/12/2026: o período (abre em Hoje) vale SÓ para Confirmados; Na fila, Direcionados e Conferência mostram toda pendência, de qualquer data
   var agEt = new Date(), d0Et = new Date(agEt.getFullYear(), agEt.getMonth(), agEt.getDate()).getTime();
   var pDeEt = perSol==="hoje" ? d0Et : perSol==="ontem" ? d0Et-864e5 : perSol==="7" ? d0Et-6*864e5 : perSol==="mes" ? new Date(agEt.getFullYear(), agEt.getMonth(), 1).getTime() : 0, pAteEt = perSol==="ontem" ? d0Et : Infinity;
@@ -682,8 +696,8 @@ function AbaDirecionarReal(){
     var refDe = function(g){ var k = tx(g); if(vezes[k]<2) return ""; var d = dd(g); if(vezesD[k+"|"+d]<2 || !g.pri.recebidoEm) return d; return d+" "+hm(g.pri.recebidoEm); };
     return Painel(titulo, nomeEt==="Na fila" ? "" : "", "", cor, carregandoDados ? msgCarga : lista.length ? e("div",{className:"flex min-w-0 flex-1 flex-col [&_.overflow-x-auto]:flex-1 [&_table]:h-full [&_th]:!whitespace-nowrap"},
       e(TabelaT,{rodape:linhaTotal([{t:"Total"}, {t:temFiltro ? e("button",{type:"button", onClick:limpaTudo, className:"underline"}, "Limpar filtros") : ""}, {t:lista.length+(lista.length===1 ? " acerto" : " acertos")}, {t:BKC(totVal), d:true}]), minW:0, cols:[{t:e(CabFiltro,{rotulo:"Data", tipo:"data", f:fd, onChange:setCol("dat"), onLimpar:limpaCol("dat")}), d:"Data do atendimento", w:"14%"},{t:e(CabFiltro,{rotulo:"Rep.", f:fr, onChange:setCol("rep"), onLimpar:limpaCol("rep")}), d:"Representante", w:"27%"},{t:e(CabFiltro,{rotulo:"Revendedora", f:fv, onChange:setCol("rev"), onLimpar:limpaCol("rev")}), d:"Revendedora", w:"35%"},{t:e(CabFiltro,{rotulo:"Valor", tipo:"valor", f:fl, onChange:setCol("val"), onLimpar:limpaCol("val")}), d:"Valor", w:"24%"}]},
-        lista.map(function(g){ var x = g.pri, on = !!sel && g.itens.some(function(i){ return i.id===sel.id; });
-          return e("tr",{key:g.chave, onClick:function(){ if(!on){ setSelId(x.id); setErro(""); } }, className:"cursor-pointer "+(on ? "bg-[#1f3a6e]" : "hover:bg-white/10"), title:g.itens.length+(g.itens.length===1 ? " pagamento" : " pagamentos")+" · clique para abrir o acerto em cima"},
+        lista.map(function(g){ var x = g.pri, on = !!sel && g.itens.some(function(i){ return i.id===sel.id; }), tv = travasLista[g.chave], outro = !!(tv && !tv.minha), meu = !!(tv && tv.minha);   // 08/12/2026 (Marcus): âmbar = outra pessoa direcionando; borda dourada = você
+          return e("tr",{key:g.chave, onClick:function(){ if(!on){ setSelId(x.id); setErro(""); } }, className:"cursor-pointer "+(on ? "bg-[#1f3a6e]" : outro ? "bg-[#5c4410] hover:bg-[#6e5214]" : "hover:bg-white/10"), style:meu || outro ? {boxShadow:"inset 4px 0 0 "+(meu ? "#f5c14b" : "#f59e0b")} : null, title:(outro ? (tv.por || "Outro funcionário")+" está direcionando este acerto · " : meu ? "Você está direcionando este acerto · " : "")+g.itens.length+(g.itens.length===1 ? " pagamento" : " pagamentos")+" · clique para abrir o acerto em cima"},
             e("td",{className:TD_ET+"font-semibold tabular-nums", title:diaAtend(g) ? "Atendimento em "+diaAtend(g) : "Sem data gravada"}, diaAtend(g)),
             e("td",{className:TD_ET+"font-semibold", title:repDoGrupo(x)}, doisNomes(repDoGrupo(x))), e("td",{className:TD_ET+"font-semibold", title:revDoGrupo(x)+(refDe(g) ? " · acerto de "+refDe(g) : "")}, doisNomes(revDoGrupo(x))),   // 06/12/2026 (Marcus): só o nome na célula; a data do acerto repetido fica na dica, nunca colada ao nome
             e("td",{className:TD_ET+"font-bold tabular-nums", style:{color:n===0 ? COR_ESPERA[nivelEspera(x.recebidoEm)] : "#f5c14b"}}, BKC(g.total))); })))
@@ -1148,7 +1162,10 @@ function AbaDirecionarReal(){
     e("div",{className:"grid grid-cols-1 gap-px bg-border @[78rem]:col-span-11 @[78rem]:grid-cols-subgrid"},
       e("div",{className:"grid min-w-0 grid-cols-[7.5rem_minmax(0,1fr)] content-start bg-card @[78rem]:col-span-2 @[78rem]:grid-cols-subgrid @[78rem]:gap-x-0"},
         !sel ? ROTS_VAZIO.map(function(r){ return RL(r, r==="Direcionador" ? "Disponível" : ""); }) : [
-                RL("Direcionador", travaOutro ? direcionadorTxt+" · só ver" : direcionadorTxt, travaOutro ? "#f5c14b" : null, true),   // 07/12/2026 (Marcus): quem está direcionando este acerto agora (trava do servidor)
+                RL("Direcionador", !editaBase || !trId ? direcionadorTxt : travaOutro ? direcionadorTxt+" · direcionando"
+                  : travaAqui && travaAqui.ok ? e("span",{className:"inline-flex items-center gap-2"}, e("b",{style:{color:"var(--positivo)"}}, direcionadorTxt), e("button",{type:"button", onClick:function(){ setQuero(""); }, title:"Libera o acerto para outra pessoa direcionar", className:"h-6 whitespace-nowrap rounded-md border border-border bg-card px-2 text-[11px] leading-none hover:bg-white/10"}, "Soltar"))
+                  : e("button",{type:"button", onClick:pegarVez, title:"Fica com este acerto: só você edita e envia até soltar ou trocar de acerto. Quem clicar antes fica com ele", className:"h-6 whitespace-nowrap rounded-md border border-primary bg-primary/25 px-3 text-[13px] font-semibold leading-none text-foreground hover:bg-primary/40"}, "Direcionar"),
+                  travaOutro ? "#f59e0b" : null, true),   // 07/12/2026 (Marcus): quem está direcionando este acerto agora (trava do servidor). 08/12/2026: a vez é pega no botão Direcionar; abrir só mostra
                 RL("Revendedora", nomePropio(String(sel.origem==="rep" ? (sel.revendedora || sel.quem) : sel.quem)), null, true),   // 07/12/2026 (Marcus): só o nome cadastrado; a dívida anterior tem linha própria e o nome quebra a linha em vez de invadir a coluna ao lado
                 dividaSel>0.009 ? RL("Dívida anterior", BKC(dividaSel), "#f5c14b") : null,   // 30/11/2026: pagamento de dívida anterior chega identificado (a parte da dívida pode ser só uma fatia do Pix)   // só o nome completo da revendedora (Marcus, 30/11/2026): sem linha Representante, Atendimento nem Observação
                 RL("Origem", sel.origem==="rep" ? "Representante" : "Interno"),
@@ -1205,7 +1222,7 @@ function AbaDirecionarReal(){
     )));
   return e("div",{"data-direcionar-raiz":"1", style:altDir ? {height:altDir} : undefined, className:"[--topo-tabela:var(--bloco-colunas)] [--border:rgba(255,255,255,0.3)] [--color-border:rgba(255,255,255,0.3)] [--color-success:var(--positivo)] [--color-destructive:var(--negativo)] [--color-card:#15213a] -mx-4 -mb-4 -mt-4 flex flex-col gap-0 md:-mx-6 md:-mb-6 md:-mt-6 [&_section]:!rounded-none [&_section]:!border-x-0 [&_section]:!border-t-0 [&_section]:!border-b-2 [&_section]:!border-b-white [&_*]:!text-[11px] [&_td]:!text-center [&_th]:!text-center [&_input]:!text-center [&_select]:!text-center"},
     e(PedidosKit),
-    !c.edita && e("span",{className:"px-2 text-[13px] text-foreground"}, "Só quem direciona Pix confirma. Você pode ver."),
+    !editaBase && e("span",{className:"px-2 text-[13px] text-foreground"}, "Só quem direciona Pix confirma. Você pode ver."),   // 08/12/2026: sem a vez do acerto (botão Direcionar) não aparece este aviso; o Resumo mostra o botão ou quem está direcionando
     pedido,
     (avisosCerebro(s), null),   // os Avisos do dia saíram da tela (Marcus, 25/11/2026); a chamada só carrega as contas no cálculo
     e("div",{className:"grid grid-cols-1 items-stretch gap-0 min-[1280px]:grid-cols-4 [&_th]:!px-0.5 [&_td]:!px-0.5 [&_td]:!text-[10px] [&_th]:!text-[10px] [&_th_*]:!text-[10px] [&_td_*]:!text-[10px] min-[1280px]:[&>section:not(:last-child)]:!border-r-2 min-[1280px]:[&>section:not(:last-child)]:!border-r-white [&_table]:!min-w-0 [&_table]:!w-full [&_.overflow-x-auto]:!overflow-x-hidden [&_.overflow-x-auto]:!h-[352px] [&_.overflow-x-auto]:!max-h-[352px] [&_.overflow-x-auto]:!overflow-y-auto min-[1280px]:min-h-[150px] min-[1280px]:flex-1 min-[1280px]:basis-0 min-[1280px]:[&_section]:min-h-0 min-[1280px]:[&_section_.flex-1]:min-h-0 min-[1280px]:[&_.overflow-x-auto]:!h-auto min-[1280px]:[&_.overflow-x-auto]:!max-h-none min-[1280px]:[&_.overflow-x-auto]:!min-h-0 min-[1280px]:[&_.overflow-x-auto]:!flex-1 [&_th]:sticky [&_th]:top-0 [&_th]:z-20 [&_th]:!bg-[#1F3358] [&_th]:![background-image:none] [&_tr:last-child_td]:sticky [&_tr:last-child_td]:bottom-0 [&_tr:last-child_td]:z-10 [&_tr:last-child_td]:!bg-[#1F3358] [&_td]:!whitespace-nowrap [&_td_span]:!whitespace-nowrap [&_td_span]:!text-[11px] [&_td_span]:!leading-tight [&_td]:!font-normal [&_td_*]:!font-normal [&_td]:!h-5 [&_td]:!py-0 [&_td]:!leading-tight"}, etapasQuatro[0], etapasQuatro[1], etapasQuatro[2], etapasQuatro[3]),

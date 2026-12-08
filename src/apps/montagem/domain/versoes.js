@@ -3,6 +3,10 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.490", data:"2026-12-08", titulo:"Direcionar: botão Direcionar, cor de quem está com o acerto e atualização sem parar", itens:[
+  {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Abrir um acerto só mostra. Para mexer, clique em Direcionar no Resumo financeiro: quem clicar antes fica com o acerto, e a outra pessoa só vê. Soltar libera; trocar de acerto também."},
+  {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Nas tabelas Na fila, Direcionados e Conferência, o acerto que outra pessoa está direcionando fica âmbar (o nome aparece ao parar o mouse). O seu tem uma borda dourada à esquerda. Atualiza a cada 5 segundos."},
+  {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"A tela parava de atualizar depois de escolher uma conta no menu, porque o menu continuava selecionado. Agora só a digitação num campo de texto segura a atualização."}]},
  {v:"0.21.489", data:"2026-12-08", titulo:"Consolidado: dinheiro do acerto só com o Recebido do agendamento", itens:[
   {tipo:"melhoria", area:"Representantes › Consolidado", txt:"O agendamento marca Recebi no dinheiro do acerto e termina a conferência. Não aparece mais \"Falta a representante confirmar o dinheiro no app dela\" nem \"Aguarda representante\": a confirmação da representante deixou de ser pedida no Consolidado (pedido do Marcus)."}]},
  {v:"0.21.488", data:"2026-12-08", titulo:"Geisimara com a bipagem completa", itens:[

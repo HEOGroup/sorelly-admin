@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 08/12/2026 · Direcionar: botão Direcionar e cor de quem está com o acerto (Marcus, via suporte, v0.21.490)
+- Pedido do Marcus: **"quando um abrir ter um botão, direcionar esse pagamento, dai ele fica com outra cor ali, quem clicar antes clicou."** Abrir o acerto só mostra; a vez é pega no botão **Direcionar** do Resumo financeiro (trava do servidor de 07/12/2026, a mesma). Sem a vez, o acerto fica só para ver. **Soltar** libera; trocar de acerto, sair da tela ou fechar a aba também (vence sozinha em 45 s).
+- Na fila, Direcionados e Conferência: acerto de outra pessoa em **âmbar** (nome na dica); o seu com borda dourada. Leitura de quem está com cada acerto a cada 5 s.
+- "O sistema demora para atualizar": a leitura de 5 s parava enquanto o menu de conta continuava selecionado depois da escolha. Agora só a digitação num campo de texto (ou uma janela aberta) segura a leitura.
+
 ## 08/12/2026 · Consolidado: só o agendamento marca o dinheiro como Recebido (Marcus, via suporte, v0.21.489)
 - Regra do Marcus: **"A menina do agendamento que marca recebido somente."** O Recebi do agendamento basta para o dinheiro do acerto ficar Recebido e para terminar a conferência.
 - Saíram do Consolidado o aviso "Falta a representante confirmar o dinheiro no app dela" e o status "Aguarda representante". A representante não confirma mais a entrega do dinheiro no admin dela para o Consolidado andar.
