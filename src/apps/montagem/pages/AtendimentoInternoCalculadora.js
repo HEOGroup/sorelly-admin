@@ -22,7 +22,7 @@ import { Btn } from "@/apps/montagem/ui/button";
 import { agoraSP, formatarDia, ligarLinksAosPagamentos, linhaLinkSemLigacao, linksParaAcertoPorNome, meioDe } from "@/apps/montagem/domain/link-pagamento";
 import { Icon } from "@/apps/montagem/ui/icon";
 import { INPUT, MONO } from "@/apps/montagem/ui/input";
-import { atrasoUteisDe, avaliarKit, condsDaDevmaster } from "@/apps/montagem/domain/revendedoras-internas";
+import { atrasoUteisDe, avaliarKit, condsDaDevmaster, idAtendimentoDoDia, inicioDeOutroDia } from "@/apps/montagem/domain/revendedoras-internas";
 import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
 import { aoVoltarParaAba, useAoAbrirEVoltar } from "@/apps/montagem/lib/aba-visivel";
 import { nomeParecido as nomeParecidoPx } from "@/apps/montagem/domain/pix-adiantados";
@@ -30,6 +30,7 @@ import { abrirAnexo } from "@/apps/montagem/lib/anexo";
 import { useIndAoVivo } from "@/apps/montagem/lib/indicacoes-servidor";
 import { statusLinhaFin, vaiAoDirecionar, contasDefinidas } from "@/apps/montagem/domain/atendimento-interno";
 import { estadoModulo } from "@/apps/montagem/lib/sync-modulos";
+import { LIMITE_ISENCAO_AUTO } from "@/apps/montagem/domain/direcionar-pix";
 import { DESCONTO_BRINDE_ATRASO, TOLERANCIA_CHEGADA_MIN, tempoMaxEscolhaMin, textoAntesEscolha, textoFimEscolha } from "@/apps/montagem/domain/atendimento-interno";
 import { e as eBase, useEffect, useRef, useState } from "@/shared/react";
 import React from "react";
@@ -192,6 +193,9 @@ function AtendimentoInterno(){
   var aiS = useState(false), avisoIni = aiS[0], setAvisoIni = aiS[1];   // janela "leia antes de começar a escolher" (09/11/2026)
   var agenda = dedupeRev(internos.filter(function(x){ return x.data===dia; }).sort(function(a,b){ return (a.hora||"99").localeCompare(b.hora||"99"); }));
   var sel = internos.find(function(x){ return x.id===s.intSel; }) || null;
+  // 08/12/2026 (item 18): atendimento de hoje que foi começado em outro dia (remarcado) aparecia como "At." com o formulário antigo; separa ao abrir a agenda
+  var antigosHoje = internos.filter(function(x){ return x.data===dia && inicioDeOutroDia(x); }).map(function(x){ return x.id; }).join(",");
+  useEffect(function(){ if(antigosHoje) antigosHoje.split(",").forEach(function(id){ d({type:"INT_SEPARAR_DIA", id:id}); }); }, [antigosHoje]);   // eslint-disable-line react-hooks/exhaustive-deps
   // 12/11/2026: diferença do brinde que ficou fora da fila do Direcionar volta para a fila (o reducer só age se faltar mesmo)
   useEffect(function(){ if(sel && (s.lancFin||[]).some(function(x){ return x.internoId===sel.id && !x.conferido; })) d({type:"FIN_FILA", internoId:sel.id}); }, [sel && sel.id, s.lancFin]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(function(){ if(!(sel && sel.escolhaIni && !sel.escolhaFim)) return; var i = setInterval(function(){ tick(function(n){ return n+1; }); }, 1000); return function(){ clearInterval(i); }; },
@@ -200,8 +204,10 @@ function AtendimentoInterno(){
   useEffect(function(){
     setForm(FORM_ACERTO_VAZIO); setBrindeIn(BRINDE_VAZIO); setLancForm(LANC_VAZIO); setNegociarAberto(false); setRegForm({isenta:false, motivo:""});
     setCiente(false); setRegrasOk({}); setBnIn({codigo:"", valor:null}); setBbIn({codigo:"", valor:null}); setAbaRegras("agora"); setRegraMais({}); setAssCiente(null); setCienteAberta(false); setSaiu(false);
+    // 08/12/2026 (item 18, Camilla): atendimento começado em outro dia e levado para este: o antigo volta para o dia dele e a tela abre um atendimento novo, limpo
+    var antigo = inicioDeOutroDia(sel); if(antigo) d({type:"INT_SEPARAR_DIA", id:sel.id});
     if(sel && sel.status==="acertado" && sel.formSnapshot) setForm(Object.assign({}, FORM_ACERTO_VAZIO, sel.formSnapshot));
-    else if(sel && sel.rascunho) setForm(Object.assign({}, FORM_ACERTO_VAZIO, sel.rascunho));   // volta de onde parou (ex.: esperando o financeiro confirmar)
+    else if(sel && sel.rascunho && !antigo) setForm(Object.assign({}, FORM_ACERTO_VAZIO, sel.rascunho));   // volta de onde parou (ex.: esperando o financeiro confirmar)
     else if(sel && sel.vendaApp>0) setForm(Object.assign({}, FORM_ACERTO_VAZIO, {vendaBruta:sel.vendaApp}));   // o valor vendido vem direto do app da revendedora
   }, [sel ? sel.id : null]);
   // guarda o que a funcionária já preencheu deste atendimento (se sair da tela ou atender outra pessoa, ao voltar está tudo lá)
@@ -273,7 +279,7 @@ function AtendimentoInterno(){
     return !!lfT && lfT.linhas.some(function(l){ return l.tipo==="pagamento" && l.forma===q.forma && Math.abs(l.valor-q.valor)<0.005 && (l.partes||[]).some(function(p){ return !!p.comprovante; }); }); };   // pagAberto: o Financeiro reabriu o pedido no Direcionar; só os pagamentos voltam a mudar (Lucas, 26/11/2026)
   // venda R$ 0,00 é permitida (botão "Não teve venda"): 0 sozinho não basta, precisa do aviso explícito (form.semVenda)
   // Kit retornando (Marcus, 10/11/2026): é como kit novo; não tem etapas de acerto. Fluxo curto: Escolha do kit (60 min) → Regras → finalizar (ninguém assina nada no sistema, 11/11/2026)
-  var simples = !!sel && (sel.tipo==="indicacao" || sel.tipo==="reposicao" || sel.tipo==="troca");   // Brinde de indicação, Reposição e Troca de peça (Marcus, 11/11/2026): atendimento simples, sem acerto, sem escolha de kit
+  var simples = !!sel && (sel.tipo==="indicacao" || sel.tipo==="reposicao" || sel.tipo==="troca" || sel.tipo==="atacado");   // Atacado (Edna, 02/12/2026): só registra quem atendeu, a hora e a anotação. Brinde de indicação, Reposição e Troca de peça (Marcus, 11/11/2026): atendimento simples, sem acerto, sem escolha de kit
   var retornando = !!sel && (sel.tipo==="retornando" || sel.tipo==="kit_novo");   // fluxo curto: Kit retornando e Kit novo (Marcus, 10/11/2026: kit novo precisa de outra tela; a revendedora já assina a condicional, então não assina aqui)
   var temVenda = retornando || simples || form.vendaBruta>0 || form.semVenda===true;
   var semVendaOk = !!sel && !retornando && !simples && form.semVenda===true;   // venda R$ 0,00 (Marcus, 11/11/2026): não renova kit; a revendedora não passa as regras nem assina; só finalizar
@@ -387,11 +393,11 @@ function AtendimentoInterno(){
 
   // ── Tela nova (29/10/2026): fila do dia à esquerda, comissões / valor do kit / regras embaixo dela, atendimento à direita ──
   var virtuaisHoje = (s.revInternas||[]).filter(function(r){ return r.agend && r.agend.data===hoje && !agenda.some(function(x){ return x.id===r.internoId || x.id==="IRV"+r.id || x.revIntId===r.id; }); })
-    .map(function(r){ return {id:"IRV"+r.id, revId:r.id, virtual:true, nome:r.nome, hora:r.agend.hora, status:"agendado"}; });
+    .map(function(r){ return {id:idAtendimentoDoDia(r.id, hoje), revId:r.id, virtual:true, nome:r.nome, hora:r.agend.hora, status:"agendado"}; });
   var listaDia = agenda.concat(virtuaisHoje).sort(function(a,b){ return (a.hora||"99").localeCompare(b.hora||"99"); });
   var feitosHoje = listaDia.filter(function(x){ return x.status==="acertado"; }).length;
   // LISTA DO DIA EM TABELA (Marcus, 16/11/2026): colunas alinhadas (hora, revendedora, tipo, situação), filtro no título de cada coluna, como as outras planilhas do sistema. "Retorno" é o novo kit (kit que volta).
-  var TIPO_DIA = {acerto:"Acerto", kit_novo:"Kit novo", reposicao:"Reposição", premio:"Brinde", indicacao:"Brinde", retornando:"Novo kit", troca:"Troca"};
+  var TIPO_DIA = {acerto:"Acerto", kit_novo:"Kit novo", reposicao:"Reposição", premio:"Brinde", indicacao:"Brinde", retornando:"Novo kit", troca:"Troca", atacado:"Atacado"};
   var linhaDia = function(x){
     var on = !!sel && sel.id===x.id, feito = x.status==="acertado";
     var lfDe = (s.lancFin||[]).find(function(l){ return l.internoId===x.id; });   // 10/11/2026: o pedido de pagamento que a atendente já mandou prova que o atendimento está em andamento (vale também para tela antiga, que não manda o atendimento)
@@ -584,7 +590,10 @@ function AtendimentoInterno(){
   var idsRevInd = (indDados.revendedoras||[]).filter(function(r){ return normNome(r.nome)===normNome(sel.nome); }).map(function(r){ return String(r.id); });
   var resgatesDela = ehInd ? (indDados.resgates||[]).filter(function(r){ return idsRevInd.indexOf(String(r.revendedoraId))>=0 && (r.etapa==="aprovado" || r.etapa==="solicitado"); }) : [];
   var resgateInd = resgatesDela.find(function(r){ return r.etapa==="aprovado"; }) || null;
-  var liberadoInd = resgateInd ? (Number(resgateInd.premioValor)||0) : (Number(sel.valorLiberado)||0);
+  // 08/12/2026 (caso Juliana Dias Lopes, 01/12): sem o pedido aprovado na tela (ele sai da lista do app), o valor liberado caía para R$ 0,00, a diferença "mudava" e o desconto
+  // autorizado pelo financeiro nunca liberava o Finalizar. Agora, sem pedido, vale o valor digitado no atendimento ou o valor liberado da agenda (Incluir cliente / Agendar).
+  var revAgInd = ehInd && sel.revIntId ? (s.revInternas||[]).find(function(r){ return r.id===sel.revIntId; }) : null;
+  var liberadoInd = resgateInd ? (Number(resgateInd.premioValor)||0) : (Number(sel.valorLiberado)||Number(revAgInd && revAgInd.valorLiberado)||0);
   var excInd = ehInd ? Math.max(0, Math.round((totalInd-liberadoInd)*100)/100) : 0;
   // 07/12/2026 (direção, auditoria financeira): a diferença do brinde só vira linha à parte pelo que os pagamentos do acerto AINDA NÃO cobrem. Antes ia sempre inteira:
   // quem lançava o pagamento já com a diferença tinha a diferença cobrada duas vezes no Direcionar (3 casos reais em novembro/2026).
@@ -744,7 +753,7 @@ function AtendimentoInterno(){
         (function(){ var lb = lancFin && lancFin.linhas.find(function(l){ return l.tipo==="brinde"; }), sb = lb ? (lb.desconto ? STATUS_DESC : STATUS_FIN[statusLinhaFin(lb)]) : null;
           return tile("Diferença do brinde", dv.excedenteBrinde>0
             ? e("span",{className:"flex flex-wrap items-center gap-x-4 gap-y-1"}, numTile(din(dv.excedenteBrinde)),
-                e("span",{className:"rounded-md px-2 py-0.5 text-[13px] font-bold", style:{background:(sb ? sb[1] : "#F59E0B")+"26", color:sb ? sb[1] : "#F59E0B"}}, sb ? sb[0] : "A enviar ao financeiro"))
+                e("span",{className:"rounded-md px-2 py-0.5 text-[13px] font-bold", style:{background:(sb ? sb[1] : "#F59E0B")+"26", color:sb ? sb[1] : "#F59E0B"}}, sb ? sb[0] : (dv.excedenteBrinde<=LIMITE_ISENCAO_AUTO+0.004 ? "Até R$ 10,00: não cobrar, isenta ao enviar" : "A enviar ao financeiro")))   // 08/12/2026 (Edna, 04/12): até R$ 10,00 o Direcionar isenta sozinho na chegada (v0.21.450)
             : e("span",{className:"text-[14px] font-bold"},"Sem diferença a pagar"), "#E8B84B"); })(),
         e("p",{className:"text-center text-[13px] text-muted-foreground"},"O brinde só é entregue depois do pagamento."));
 
@@ -926,7 +935,7 @@ function AtendimentoInterno(){
           var kitSel = e("span",{role:"group", "aria-label":"Kit da revendedora", className:"flex h-8 w-full overflow-hidden rounded-md border border-primary/40"}, [["padrao","Ouro"],["prata","Prata"]].map(function(o){ var on = modTab===o[0];
             return e("button",{key:o[0], type:"button", "aria-pressed":on, disabled:jaFeito, onClick:function(){ escolherMod(o[0]); }, className:"flex-1 px-3 text-[13px] font-medium disabled:opacity-60 "+(on ? (o[0]==="prata" ? "bg-slate-500 text-white" : "bg-primary text-primary-foreground") : "bg-card hover:bg-white/10")}, o[1]); }));
           // Tipo em menu suspenso (Marcus, 11/11/2026): cabe mais tipos sem alargar o cabeçalho
-          var TIPOS_AT = [["acerto","Acerto"],["retornando","Kit retornando"],["kit_novo","Kit novo"],["indicacao","Brinde de indicação"],["reposicao","Reposição"],["troca","Troca de peça"]];
+          var TIPOS_AT = [["acerto","Acerto"],["retornando","Kit retornando"],["kit_novo","Kit novo"],["indicacao","Brinde de indicação"],["reposicao","Reposição"],["troca","Troca de peça"],["atacado","Atacado"]];
           var tipoSel = e("select",{"aria-label":"Tipo de atendimento", value:sel.tipo||"acerto", disabled:jaFeito, onChange:function(ev){ d({type:"INT_ATUALIZAR", id:sel.id, patch:{tipo:ev.target.value}}); }, className:CXN+"cursor-pointer disabled:opacity-60"}, TIPOS_AT.map(function(o){ return e("option",{key:o[0], value:o[0]}, o[1]); }));
           var avisosTopo = [];
           if(sel.obs) avisosTopo.push(["Observação", sel.obs+(sel.encomenda ? " · Encomenda "+sel.encomenda : "")]);
@@ -1028,7 +1037,8 @@ function AtendimentoInterno(){
   var pedeBand = /link/i.test(fl.label||"") || fl.k==="credito" || fl.k==="debito";
   var addPagB = function(){ if(pedeBand && !lancForm.bandeira) return; addPag(); };
   // Links de pagamento JÁ PAGOS desta revendedora (setor Link de pagamento): entram como pagamento já resolvido, sem esperar o financeiro definir conta (Marcus, 11/11/2026)
-  var infoLinks = s.lp && sel ? linksParaAcertoPorNome(s, sel.nome) : null;
+  // 08/12/2026 (caso Juliane, link pago no dia do acerto ficou de fora): no Atendimento Sorelly a regra do dia não vale (Hellen, 11/11/2026), todo link pago entra.
+  var infoLinks = s.lp && sel ? linksParaAcertoPorNome(s, sel.nome, undefined, true) : null;
   var linksEmUso = {}; form.pagamentos.forEach(function(q){ if(q.linkSolId) linksEmUso[q.linkSolId] = 1; });
   var linksPagos = infoLinks ? infoLinks.pagos.filter(function(x){ return !linksEmUso[x.sol.id]; }) : [];
   var linksAguardando = infoLinks ? infoLinks.aguardando : [];
@@ -1160,7 +1170,7 @@ function AtendimentoInterno(){
           e("input",{type:"checkbox", checked:atrasoIsento, disabled:jaFeito, "aria-label":"Não descontar o brinde pelo atraso de chegada", onChange:function(ev){ d({type:"INT_ATUALIZAR", id:sel.id, patch:{atrasoIsento:ev.target.checked, atrasoIsentoPor:ev.target.checked ? nomeDe(s.usuario) : ""}}); }, className:"size-5 shrink-0 accent-[#E8B84B]"}),
           "Chegou "+atrasoChegada+" min depois do horário. Não descontar o brinde"+(atrasoIsento && sel.atrasoIsentoPor ? " (isentado por "+String(sel.atrasoIsentoPor).split(" ")[0]+")" : " (a cliente avisou)")),
         dv.brindeAviso && e("p",{role:"alert", className:"border-t border-foreground/25 px-3 py-2 text-center text-[13px] font-semibold text-destructive"}, dv.brindeAviso.texto),
-        dv.excedenteBrinde>0 && e("p",{className:"border-t border-foreground/25 px-3 py-2 text-center text-[13px] font-semibold text-destructive"}, "Diferença do brinde: "+din(dv.excedenteBrinde)+" soma no valor a pagar (financeiro define a conta)."),
+        dv.excedenteBrinde>0 && e("p",{className:"border-t border-foreground/25 px-3 py-2 text-center text-[13px] font-semibold text-destructive"}, dv.excedenteBrinde<=LIMITE_ISENCAO_AUTO+0.004 ? "Diferença do brinde: "+din(dv.excedenteBrinde)+". Até R$ 10,00 não se cobra: envie ao financeiro e ela é isentada sozinha." : "Diferença do brinde: "+din(dv.excedenteBrinde)+" soma no valor a pagar (financeiro define a conta)."),
         dv.excedenteBrinde>0 && caixaFinanceiro && e("div",{className:"p-2"}, caixaFinanceiro));
 
   // ── estação: valor do kit (venda atual, 2 anteriores, média e a faixa da tabela) ──
@@ -1310,12 +1320,14 @@ function AtendimentoInterno(){
     e("div",{className:"flex justify-center gap-2 border-t-2 border-primary/50 p-2"},
       e("button",{type:"button", disabled:estAt===0, onClick:function(){ setPassoAt(estAt-1); }, className:"h-8 w-[5.5rem] rounded-md border-2 border-primary/50 bg-card text-[13px] font-medium hover:bg-white/10 disabled:opacity-40"}, "‹ Voltar"),
       e("button",{type:"button", disabled:estAt===ESTS.length-1 || !libE[estAt+1], onClick:function(){ setPassoAt(estAt+1); }, className:"h-8 w-[5.5rem] rounded-md bg-primary text-[13px] font-semibold text-primary-foreground disabled:opacity-40 "+(feitoE[estAt] && libE[estAt+1] && estAt<ESTS.length-1 && !(dv.excedenteBrinde>0 && podeEnviar) ? BRILHO : "")}, "Próxima ›")));
-  var ROT_SIMPLES = {indicacao:"Brinde de indicação", reposicao:"Reposição", troca:"Troca de peça"}[sel.tipo] || "";
+  var ROT_SIMPLES = {indicacao:"Brinde de indicação", reposicao:"Reposição", troca:"Troca de peça", atacado:"Atacado"}[sel.tipo] || "";
   // 17/11/2026 (Marcus, sugestão da Kawany): Brinde de indicação lança as peças pelo CÓDIGO, o preço vem da DevMaster sozinho, o print das peças fica anexado e o que passar do valor liberado é pago na hora (diferença do brinde, igual ao acerto)
   var salvaInd = function(lista){ d({type:"INT_ATUALIZAR", id:sel.id, patch:{pecasInd:lista}}); };
   var addPecaInd = function(){
     var cod = normalizarCodigo(pecaIn.codigo); if(!cod || jaFeito || pecaIn.carregando) return;
-    if(pecasInd.some(function(x){ return x.codigo===cod; })){ setPecaIn({codigo:"", carregando:false, aviso:"Esse código já está na lista."}); return; }
+    // 08/12/2026 (Francieli 23/11 e relatório do atendimento): a revendedora pode levar 2 peças iguais; código repetido entra de novo, com o mesmo preço, sem buscar outra vez
+    var igual = pecasInd.find(function(x){ return x.codigo===cod; });
+    if(igual){ salvaInd(pecasInd.concat([{codigo:cod, descricao:igual.descricao||"", valor:igual.valor||0}])); setPecaIn({codigo:"", carregando:false, aviso:"Peça "+cod+" lançada mais uma vez ("+(pecasInd.filter(function(x){ return x.codigo===cod; }).length+1)+" unidades)."}); return; }
     var entra = function(desc, preco, aviso){ salvaInd(pecasInd.concat([{codigo:cod, descricao:desc||"", valor:preco||0}])); setPecaIn({codigo:"", carregando:false, aviso:aviso||""}); };
     if(!apiAtiva()){ entra("", 0, "Sem ligação com o servidor: digite o valor."); return; }
     setPecaIn(Object.assign({}, pecaIn, {carregando:true, aviso:""}));
@@ -1340,7 +1352,7 @@ function AtendimentoInterno(){
     e("div",{className:CTP},
       e("div",{className:CABT+GRID_IND}, e("span",null,"Código"), e("span",null,"Peça"), e("span",null,"Valor"), e("span")),
       pecasInd.length===0 && e("div",{className:LIN+" grid-cols-1 min-h-9"}, e("span",null,"Nenhuma peça lançada")),
-      pecasInd.map(function(x,i){ return e("div",{key:x.codigo, className:LIN+GRID_IND},
+      pecasInd.map(function(x,i){ return e("div",{key:x.codigo+"-"+i, className:LIN+GRID_IND},
         e("b",{className:MONO}, x.codigo), e("span",{className:"min-w-0 truncate text-[11px]", title:x.descricao || ""}, x.descricao || "—"),   // padrao-ok: Marcus pediu o nome da peça em uma linha só, com "..." (19/11/2026)
         
         (x.valor>0 || jaFeito) ? n15(din(x.valor)) : e(CampoReais,{value:x.valor||null, label:"Valor da peça "+x.codigo, className:INPUT+" h-8! w-full bg-primary/[0.12]! text-right "+MONO, onChange:function(v){ salvaInd(pecasInd.map(function(y,j){ return j===i ? Object.assign({}, y, {valor:v||0}) : y; })); }}),

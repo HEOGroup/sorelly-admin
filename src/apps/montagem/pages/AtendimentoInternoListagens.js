@@ -7,6 +7,7 @@
 // Na tela "Atendimento Sorelly" aparece só a agenda do dia.
 import { JanelaIncluirCliente, sincronizarDm } from "@/apps/montagem/pages/RevendedorasInternas";
 import { BK, isoDia } from "@/apps/montagem/lib/format";
+import { idAtendimentoDoDia } from "@/apps/montagem/domain/revendedoras-internas";
 import { use } from "@/apps/montagem/state/context";
 import { BlocoPainel, PADRAO_BLOCOS } from "@/apps/montagem/components/bloco-painel";
 import { Pagina } from "@/apps/montagem/components/padrao";
@@ -17,7 +18,7 @@ import { apiAtiva } from "@/apps/montagem/lib/api";
 import { useAoAbrirEVoltar } from "@/apps/montagem/lib/aba-visivel";
 import { e, useState } from "@/shared/react";
 
-var TIPOS = {acerto:"Acerto", kit_novo:"Kit novo", reposicao:"Reposição", premio:"Retirada de prêmio", indicacao:"Brinde de indicação", retornando:"Kit retornando", troca:"Troca de peça"};
+var TIPOS = {acerto:"Acerto", kit_novo:"Kit novo", reposicao:"Reposição", premio:"Retirada de prêmio", indicacao:"Brinde de indicação", retornando:"Kit retornando", troca:"Troca de peça", atacado:"Atacado"};
 var SITUACAO = {agendado:"Agendado", atendendo:"Em atendimento", acertado:"Acertado", cancelado:"Cancelado", faltou:"Faltou"};
 var BTN_BARRA = "inline-flex h-[18px] items-center justify-center whitespace-nowrap rounded border border-white/50 bg-[#14233f] px-2 text-[10px] font-semibold normal-case text-white hover:bg-white/15";   // controle de 18 px na barra azul, padrão compacto de 25/11/2026
 var primeiro = function(n){ return n ? n.split(" ")[0] : "—"; };
@@ -33,9 +34,10 @@ function AbaIntListagens(){
   var ds = useState(null), diaSel = ds[0], setDiaSel = ds[1], fs = useState({}), fechadas = fs[0], setFechadas = fs[1];   // fechadas: dias fechados (tudo começa aberto, como na Listagens de Montagem)
 
   // agendadas pela Tamara (lista de Revendedoras) que ainda não viraram atendimento: aparecem aqui como linhas virtuais
-  var comInterno = {}; (s.internos||[]).forEach(function(x){ comInterno[x.id] = 1; });
-  var virtuais = (s.revInternas||[]).filter(function(r){ return r.agend && r.agend.data && !comInterno[r.internoId]; }).map(function(r){
-    return {id:"IRV"+r.id, nome:r.nome, data:r.agend.data, hora:r.agend.hora, status:"agendado", tipo:r.tipoAtend || (r.kitNovo ? "kit_novo" : "acerto")}; });
+  // 08/12/2026 (itens 17, 18 e 20): o atendimento de outro mês (mesmo código antigo) não esconde a agendada de hoje; vale o mesmo dia
+  var comInterno = {}; (s.internos||[]).forEach(function(x){ comInterno[x.id+"|"+x.data] = 1; if(x.revIntId) comInterno["rev|"+x.revIntId+"|"+x.data] = 1; });
+  var virtuais = (s.revInternas||[]).filter(function(r){ return r.agend && r.agend.data && !comInterno[r.internoId+"|"+r.agend.data] && !comInterno["rev|"+r.id+"|"+r.agend.data]; }).map(function(r){
+    return {id:idAtendimentoDoDia(r.id, r.agend.data), nome:r.nome, data:r.agend.data, hora:r.agend.hora, status:"agendado", tipo:r.tipoAtend || (r.kitNovo ? "kit_novo" : "acerto")}; });
   // começa do zero em novembro/2026 (Marcus, 04/11/2026): nada antes de 01/11/2026, e só aparecem os meses até o mês de hoje
   var INICIO = "2026-11-01";
   var todos = (s.internos||[]).concat(virtuais).filter(function(x){ return x.data && x.data>=INICIO && x.data.slice(0,7)<=hoje.slice(0,7); })

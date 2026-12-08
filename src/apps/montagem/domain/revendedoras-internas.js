@@ -289,6 +289,34 @@ function internoDeAgendada(r, versaoId, agora, extra){
     status:"agendado", regrasVersaoId:versaoId||null, criadoPor:"Agendamento", criadoEm:agora, vendaApp:0, vendaFonte:"app_revendedora",
     vendasAnt:[r.hist[1] && r.hist[1].venda, r.hist[2] && r.hist[2].venda].filter(function(v){ return v>0; }), revIntId:r.id}, extra||{});
 }
+// UM ATENDIMENTO POR DIA (Leonardo, 08/12/2026; relatório do Atendimento de 28/11 a 08/12, itens 17, 18 e 20).
+// Antes o código do atendimento era só "IRV" + código da revendedora. No mês seguinte a agenda abria o atendimento do mês ANTERIOR (já acertado, com outros valores,
+// "atendido por outra atendente") e o servidor recusava o acerto novo (mesmo atendimento). Agora o dia entra no código: IRV + código + D + AAAAMMDD.
+function idAtendimentoDoDia(revId, dataIso){ return "IRV"+revId+"D"+String(dataIso||"").replace(/-/g, ""); }
+// o que a atendente marca ao começar (hora, quem abriu, quem bipou, formulário em andamento): não passa de um dia para outro
+var CAMPOS_INICIO = ["inicio", "inicioTs", "chegada", "chegadaTs", "iniciadoPor", "bipou", "atendeu", "escolhaIni", "escolhaFim", "escolhaAvisoIni", "escolhaAvisoFim", "rascunho", "condOk", "pagAberto", "vendidasTotal"];
+// atendimento começado num dia e depois levado para outro (remarcação): o começo antigo não vale para o dia novo
+function inicioDeOutroDia(x){ return !!x && x.status!=="acertado" && x.status!=="cancelado" && !!x.inicioTs && !!x.data && isoDe(new Date(Number(x.inicioTs)))!==x.data; }
+// devolve o atendimento SEM o começo antigo; o que havia fica guardado em `reinicios` (nada se perde). Sem começo marcado, devolve o mesmo objeto.
+function semInicioAntigo(x, novaData, agora){
+  var antes = {}; CAMPOS_INICIO.forEach(function(k){ if(x[k]!=null && x[k]!=="" && x[k]!==false) antes[k] = x[k]; });
+  if(!Object.keys(antes).length) return x;
+  var out = Object.assign({}, x, {reinicios:(x.reinicios||[]).concat([{de:x.data||"", para:novaData||x.data||"", em:agora||Date.now(), antes:antes}]).slice(-5)});
+  CAMPOS_INICIO.forEach(function(k){ out[k] = null; });
+  return out;
+}
+// Atendimento JÁ começado em outro dia e levado para a data de hoje (13 casos em 08/12/2026, ex.: Camilla, começada em 11/11): separa em dois.
+// O antigo volta para o dia em que foi começado, como está (com o pedido de pagamento dele). O novo nasce limpo, com código próprio do dia, para o atendimento de agora.
+// Devolve {antigo, novo} ou null. Mesmo resultado em qualquer computador (código do dia fixo): duas telas que separam ao mesmo tempo gravam a mesma coisa.
+var CAMPOS_DO_ACERTO = ["formSnapshot", "acerto", "acertoId", "fimTs", "fim", "reinicios", "creditoGuardado", "pecasInd", "formaDifInd", "anotacao", "atrasoIsento", "atrasoIsentoPor", "vendasDm", "vendasDmErro"];
+function separarDoDia(x, agora){
+  if(!inicioDeOutroDia(x)) return null;
+  var diaIni = isoDe(new Date(Number(x.inicioTs))), idNovo = x.revIntId ? idAtendimentoDoDia(x.revIntId, x.data) : x.id+"D"+String(x.data).replace(/-/g, "");
+  var novo = Object.assign({}, x, {id:idNovo, criadoEm:agora, separadoDe:x.id});
+  CAMPOS_INICIO.concat(CAMPOS_DO_ACERTO).forEach(function(k){ delete novo[k]; });
+  var antigo = Object.assign({}, x, {data:diaIni, separadoPara:idNovo, remarcadoPara:x.data});
+  return {antigo:antigo, novo:novo};
+}
 // 4 atendimentos já marcados para hoje (pedido do Marcus: poder testar a Atendimento Sorelly e a calculadora)
 var HOJE_DEMO = [["KETLYN","09:30"],["BRUNA","11:00"],["KATIA","13:30"],["MARIA LUYSA","15:00"]];
 function agendaHojeDemo(lista, hojeIso, versaoId, agora){
@@ -301,4 +329,4 @@ function agendaHojeDemo(lista, hojeIso, versaoId, agora){
   return itens;
 }
 
-export { condsDaDevmaster, definirFeriadosAgenda, feriadoDe, CAP_HORA, HORAS_AGENDA, diaDaSemana, horasDoDia, capacidadeDia, marcadasDoDia, vagasDoDia, motivoNaoMarcar, TIPOS_REG, MOTIVOS_REG, AUTORIZADORES, tipoReg, classificarLinha, remarcacoesDoCiclo, multaDaVez, resumoMulta, avisoRemarcacao, mensagemRegras, parseObs, agendadoDe, situacaoDoRegistro, MEDIA_MINIMA_SORELLY, mediaTres, kitDaMedia, histDemoDe, avaliarKit, internoDeAgendada, agendaHojeDemo, CICLOS, SITUACOES, DIAS_ALERTA, parteData, isoDe, somaDias, diasEntre, fmtDataBR, proximoAcerto, emAlerta, primeiroNome, mensagens, revInternasDemo, PRAZO_UTEIS, JURIDICO_UTEIS, ANTECEDENCIA_LIVRE, ehDiaUtil, diasUteisDepois, somaDiasUteis, primeiroMarcado, referenciaPrazo, atrasoUteisDe, prazoAcerto, remarcacaoLivre, cicloDe, kitDesde };
+export { condsDaDevmaster, definirFeriadosAgenda, feriadoDe, CAP_HORA, HORAS_AGENDA, diaDaSemana, horasDoDia, capacidadeDia, marcadasDoDia, vagasDoDia, motivoNaoMarcar, TIPOS_REG, MOTIVOS_REG, AUTORIZADORES, tipoReg, classificarLinha, remarcacoesDoCiclo, multaDaVez, resumoMulta, avisoRemarcacao, mensagemRegras, parseObs, agendadoDe, situacaoDoRegistro, MEDIA_MINIMA_SORELLY, mediaTres, kitDaMedia, histDemoDe, avaliarKit, internoDeAgendada, idAtendimentoDoDia, inicioDeOutroDia, semInicioAntigo, separarDoDia, agendaHojeDemo, CICLOS, SITUACOES, DIAS_ALERTA, parteData, isoDe, somaDias, diasEntre, fmtDataBR, proximoAcerto, emAlerta, primeiroNome, mensagens, revInternasDemo, PRAZO_UTEIS, JURIDICO_UTEIS, ANTECEDENCIA_LIVRE, ehDiaUtil, diasUteisDepois, somaDiasUteis, primeiroMarcado, referenciaPrazo, atrasoUteisDe, prazoAcerto, remarcacaoLivre, cicloDe, kitDesde };

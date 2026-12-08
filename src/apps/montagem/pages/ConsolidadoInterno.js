@@ -18,7 +18,7 @@ var hm = function(ts){ return new Date(ts).toLocaleTimeString("pt-BR",{hour:"2-d
 var primeiro = function(n){ return n ? String(n).split(" ")[0] : "—"; };
 var traco = function(v, fmt){ return v===null || v===undefined || v==="" ? "—" : (fmt ? fmt(v) : String(v)); };
 // 17/11/2026 (Marcus: "onde marca se é kit novo, reposição, retirada de brinde?"): coluna Tipo, com os mesmos nomes da lista do dia no Atendimento Sorelly
-var TIPO = {acerto:"Acerto", kit_novo:"Kit novo", reposicao:"Reposição", premio:"Retirada de brinde", indicacao:"Retirada de brinde", retornando:"Novo kit", troca:"Troca"};
+var TIPO = {acerto:"Acerto", kit_novo:"Kit novo", reposicao:"Reposição", premio:"Retirada de brinde", indicacao:"Retirada de brinde", retornando:"Novo kit", troca:"Troca", atacado:"Atacado"};
 // 17/11/2026 (Marcus: "no tipo uma cor diferente em cada; o financeiro a mesma coisa, sem negrito"): selo colorido, sem negrito, para o Tipo e para o Financeiro
 var COR_TIPO = {"Acerto":"#3B82F6", "Kit novo":"#22C55E", "Reposição":"#F59E0B", "Retirada de brinde":"#A855F7", "Novo kit":"#14B8A6", "Troca":"#EC4899"};
 var COR_FIN = {"Conferido":"#22C55E", "Em conferência":"#FBBF24", "Sem lançamento":"#EF4444", "Não se aplica":"#FFFFFF"};

@@ -3,6 +3,15 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 08/12/2026 · Atendimento Sorelly: relatório de problemas 28/11 a 08/12, itens do Leonardo (suporte, v0.21.481)
+- Itens 17, 18 e 20 (Ana Carolina, Camilla Cristina, Jessica Raimundo): o atendimento interno usava o mesmo id em todos os dias. A revendedora que voltava abria o acerto antigo preenchido e com a atendente antiga. Agora o id é por dia (`idAtendimentoDoDia` em `domain/revendedoras-internas.js`) e o reducer separa o atendimento de outro dia (`INT_SEPARAR_DIA`). Teste: `node scripts/testar-atendimento-do-dia.mjs`.
+- Item 19 (Juliane): link pago com "conta só no próximo acerto" não entrava no acerto interno, porque a regra de link usável é da representante. No atendimento interno todo link pago e livre da revendedora entra (`linksParaAcerto(..., interno=true)` em `domain/link-pagamento.js`). O acerto já gravado da Juliane só muda com o ok do Leonardo (backup antes).
+- Item 6 (brinde de indicação): sem `valorLiberado` no atendimento, a calculadora usa o da revendedora agendada. O desconto continua sendo registrado pelo Financeiro no Direcionar.
+- Item 16: código de brinde repetido entra como mais uma unidade, com aviso. Item 12 (2B e código terminado em letra) já estava resolvido desde a v0.21.372; virou teste em `scripts/testar-brindes-e-links-atendimento.mjs`.
+- Item 14: o caso de 04/12 foi antes da isenção automática (v0.21.450, 07/12). A calculadora agora avisa "até R$ 10,00: não cobrar, isenta ao enviar" (`LIMITE_ISENCAO_AUTO` de `domain/direcionar-pix.js`, sem número fixo na tela).
+- Item 9: novo tipo de atendimento Atacado (simples, como Indicação sem acerto: quem atendeu, hora e anotação).
+- Itens 8 e 10 (botões e ficha do Consolidado) já tinham correção na v0.21.368 (02/12); item 3 (acesso ao Consolidado e à bipagem de retornos): as 5 atendentes já estão no grupo de bipadoras, que abre o Consolidado e bipa. Falta a confirmação de cada uma.
+
 ## 08/12/2026 · Consolidado: o setor Agendamento bipa (Marcus, v0.21.480)
 - **Pedido (Marcus, 08/12/2026, 13h02):** "O setor de agendamento faz o primeiro atendimento, que é o recebimento dos kits. Mas elas precisam também ficar liberadas para bipar, pois elas bipam também."
 - **Causa:** a regra de 26/11/2026 ("o agendamento NÃO bipa nem registra diferença") continuava no Consolidado. A v0.21.471 liberou só Ana Maria (24) e Mariana (25) por nome; Tamara (26) seguia com "Iniciar bipagem" bloqueado.

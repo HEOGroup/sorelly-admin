@@ -3,6 +3,14 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.481", data:"2026-12-08", titulo:"Atendimento Sorelly: atendimento de cada dia, link pago, brindes e Atacado", itens:[
+    {tipo:"correção", area:"Atendimento interno › Atendimento Sorelly", txt:"Cada dia de atendimento tem o próprio registro. A revendedora que voltou em outro dia não abre mais o acerto antigo já preenchido, nem aparece com outra atendente. Casos de 07 e 08/12: Ana Carolina, Camilla Cristina e Jessica Raimundo"},
+    {tipo:"correção", area:"Atendimento interno › Atendimento Sorelly › Pagamentos", txt:"Link de pagamento já pago com a frase \"conta só no próximo acerto\" agora entra no acerto da revendedora interna e desconta do valor a pagar. Caso Juliane, 08/12"},
+    {tipo:"correção", area:"Atendimento interno › Atendimento Sorelly › Brindes", txt:"Brinde de indicação: quando o valor liberado não vinha no atendimento, a tela ficava vermelha e não finalizava. Agora usa o valor liberado gravado na revendedora agendada (Revendedoras). Caso Kawany, 01/12"},
+    {tipo:"correção", area:"Atendimento interno › Atendimento Sorelly › Brindes", txt:"Peça de brinde com o mesmo código entra de novo (mais uma unidade), sem o aviso \"Esse código já está na lista\". Casos Sthefany 07/12 e Francieli 23/11"},
+    {tipo:"melhoria", area:"Atendimento interno › Atendimento Sorelly › Brindes", txt:"Diferença do brinde até R$ 10,00 mostra \"não cobrar, isenta ao enviar\": o Direcionar isenta sozinho na chegada (desde a v0.21.450). Caso Edna, 04/12"},
+    {tipo:"novo", area:"Atendimento interno › Revendedoras", txt:"Novo tipo de atendimento Atacado (pedido da Edna, 02/12): registra quem atendeu, a hora e a anotação, sem acerto. Aparece nas Listagens e no Consolidado Sorelly"},
+  ]},
  {v:"0.21.480", data:"2026-12-08", titulo:"Setor Agendamento liberado para bipar no Consolidado", itens:[
     {tipo:"melhoria", area:"Representantes & Kits › Consolidado", txt:"Todo o setor Agendamento (quem recebe os kits) pode Iniciar bipagem e registrar diferença na ficha de conferência, pelo setor da conta e não por nome. Antes só Ana Maria, Mariana e Majorry bipavam; Tamara ficava com o botão bloqueado. Substitui a regra de 26/11/2026 (agendamento só recebia)"}]},
  {v:"0.21.479", data:"2026-12-08", titulo:"Chave Pix do pedido de Negociações chega ao admin das representantes", itens:[

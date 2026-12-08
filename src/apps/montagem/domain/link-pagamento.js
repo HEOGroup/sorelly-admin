@@ -557,11 +557,12 @@ function linksDaRevendedora(s, revendedora){
 //   pagos: pagos e ainda não usados em acerto (usavel = emitido e pago até o dia anterior; senão conta só no próximo acerto)
 //   avisos: cancelados, recusados, expirados ou com erro nos últimos 30 dias · aguardando: solicitados ou gerados ainda sem pagamento
 // Marcus, 16/11/2026: o status "pago" só existe depois da CONFIRMAÇÃO (planilha do e-SiTef importada, ou a Hellen confirmando à mão). Link ainda não confirmado não entra no acerto nem aparece como pago no app.
-function linksParaAcerto(s, revendedora, hoje){
+// interno = Atendimento Sorelly: a regra do dia do acerto não vale lá (Hellen, 11/11/2026); link pago, mesmo no dia, entra no acerto.
+function linksParaAcerto(s, revendedora, hoje, interno){
   hoje = hoje || hojeSP(); var desde = somaDias(hoje, -30), o = {pagos:[], avisos:[], aguardando:[]};
   linksDaRevendedora(s, revendedora).forEach(function(x){
     if(x.importado || x.descontado) return;
-    if(foiPago(x)){ if(!x.acertoId && diaDe(x.pagoEm)>=somaDias(hoje, -60)) o.pagos.push({sol:x, usavel:linkUsavel(x, hoje)}); }
+    if(foiPago(x)){ if(!x.acertoId && diaDe(x.pagoEm)>=somaDias(hoje, -60)) o.pagos.push({sol:x, usavel:!!interno || linkUsavel(x, hoje)}); }
     else if(x.status==="solicitado" || x.status==="gerado"){ var mn = minutosRestantes(x); if(mn!=null && mn<=0) { if(diaDe(x.criadoEm)>=desde) o.avisos.push(x); } else o.aguardando.push(x); }
     else if(diaDe(x.criadoEm)>=desde) o.avisos.push(x);
   });
@@ -577,9 +578,9 @@ function nomeParecido(a, b){
   var menor = wa.length<=wb.length ? wa : wb, maior = menor===wa ? wb : wa;
   return menor.length>=2 && menor.every(function(w){ return maior.indexOf(w)>=0; });
 }
-function linksParaAcertoPorNome(s, nome, hoje){
+function linksParaAcertoPorNome(s, nome, hoje, interno){
   var lista = ((s.lp && s.lp.solicitacoes) || []).filter(function(x){ return nomeParecido(x.revendedora, nome); }).map(function(x){ return Object.assign({}, x, {revendedora:nome}); });
-  return linksParaAcerto({lp:Object.assign({}, s.lp, {solicitacoes:lista})}, nome, hoje);
+  return linksParaAcerto({lp:Object.assign({}, s.lp, {solicitacoes:lista})}, nome, hoje, interno);
 }
 // Nome de pessoa com maiúscula só na inicial (o e-SiTef manda ZELINDA APARECIDA RIBAS e espaço sobrando): da, de, do, das, dos e e ficam minúsculos.
 function nomeProprio(n){ var peq = {da:1, de:1, do:1, das:1, dos:1, e:1}; return String(n || "").replace(/\s+/g, " ").trim().toLowerCase().split(" ").map(function(w, i){ return i>0 && peq[w] ? w : w.charAt(0).toUpperCase()+w.slice(1); }).join(" "); }

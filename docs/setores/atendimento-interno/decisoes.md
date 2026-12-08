@@ -4,6 +4,7 @@ Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste 
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 Lista separada por palavras-chave em 01/11/2026: pode ter decisão de outro setor misturada (revisar com o Marcus).
 
+- **08/12/2026** (diário, relatório de problemas 28/11 a 08/12, v0.21.480): atendimento com id por dia (itens 17, 18, 20), link pago "conta só no próximo acerto" entra no acerto interno (19), valor liberado da indicação vem da revendedora agendada (6), brinde com código repetido entra de novo (16), aviso de isenção até R$ 10,00 (14) e novo tipo Atacado (9). Ver `docs/DECISOES.md` de 08/12/2026.
 - **17/11/2026** (diário, Brinde de indicação e Edna): peças pelo código com preço da DevMaster, valor liberado do pedido aprovado em Indicações, diferença paga pelo financeiro e baixa da retirada; correção do OK travado com crédito já conferido. Ver `docs/DECISOES.md` de 17/11/2026.
 
 - **11/11/2026** (diário, comissão das funcionárias): duas tabelas por data do acerto (até 30/11 e a partir de 01/12), marcação automática pelo RH + CPF na DevMaster, editor no Configurador geral. Ver `docs/DECISOES.md` de 11/11/2026.

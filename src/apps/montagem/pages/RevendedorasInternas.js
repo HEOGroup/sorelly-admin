@@ -549,7 +549,7 @@ function KitsNovosParaAgendar(p){
 // INCLUIR CLIENTE (Tamara, 03 e 09/11/2026): quem vem à Sorelly sem condicional aberta na DevMaster (kit retornando, kit novo, brinde de indicação) não aparece na lista.
 // O NOME vem sempre de uma busca nas clientes cadastradas (DevMaster, rota /api/clientes-busca): aparece nome, código, cidade e situação, e a Tamara escolhe uma. Nada de nome digitado à mão (Marcus, 09/11/2026).
 // Única exceção: Brinde de indicação, que pode ser de pessoa sem cadastro; ali aparece a opção "Usar o nome digitado". Escolhida a cliente, tipo, dia e hora, ela entra já agendada na listagem do dia, sem condicional inventada.
-var TIPOS_AVULSA = [["kit_novo", "Kit novo"], ["indicacao", "Brinde de indicação"], ["retornando", "Kit retornando"], ["reposicao", "Reposição"], ["troca", "Troca de peça"], ["acerto", "Acerto"]];
+var TIPOS_AVULSA = [["kit_novo", "Kit novo"], ["indicacao", "Brinde de indicação"], ["retornando", "Kit retornando"], ["reposicao", "Reposição"], ["troca", "Troca de peça"], ["acerto", "Acerto"], ["atacado", "Atacado"]];   // Atacado: Edna, 02/12/2026 (relatório do atendimento, item 9)
 var horaDeAgora = function(){ var n = new Date(); return String(n.getHours()).padStart(2, "0")+":"+String(n.getMinutes()).padStart(2, "0"); };
 var semAcento = function(t){ return String(t||"").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim(); };
 var semZeros = function(c){ return String(c||"").replace(/\D/g, "").replace(/^0+/, ""); };
