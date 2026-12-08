@@ -5467,3 +5467,10 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 - **07/12/2026 · MONTAGEM LIVRE (07/12/2026, Marcus: "libera pra qualquer uma montar qualquer coisa").** Saem as travas por pessoa: só Encomendas (soEncomendas = false), acima do limite só as melhores (podeAtencao = true), kit pedido para outra montadora e ajuste só de quem montou. Ficam só as travas contra kit em dobro (kit já iniciado por outra pessoa, kit emitido na DevMaster ou em conferência).
 - **08/12/2026 · MONTAGEM LIVRE (08/12/2026, direção: "qualquer funcionário autorizado no setor de montagem pode montar qualquer kit aberto").** O Montar do celular só liberava o papel "montadora" ou "supervisao" (`pages/fila-montagem/Montar.js`, `montadorValido`). Agora a regra nova `podeMontarKit` (`domain/equipe.js`) aceita montadoras, Encomendas, bipadoras e supervisão/Diretoria; a tela, a fila e o início no reducer usam essa regra. `montadorValido` não mudou (ele decide o layout de celular). O "Próximo kit" é só sugestão. Ficam as travas contra kit em dobro (servidor: `src/server/trava-montagem.js`).
 - **08/12/2026 · Kit emitido na DevMaster não prende a montadora na tela de montar.** `Montar.js` barrava o Iniciar com "Conclua ou devolva o kit atual" por kit `montando` com `emitidoDm` (Pamela, Kaylane 098519); agora ignora, igual ao reducer e a `trava-montagem.js`.
+
+## 08/12/2026 — Agendamento: bipagem de retorno e acessos da Majorry e da Mariana (pedido da Ana Maria, v0.21.471)
+- Ana Maria (24) e Mariana (25) passam a bipar o retorno no Consolidado (antes só recebiam o kit). Entraram no padrão de "Quem bipa os retornos" (`BIPA_RETORNO_PADRAO`). Isso muda a regra de 26/11/2026 ("o agendamento não bipa") só para as duas.
+- Majorry (23): conta no grupo Agendamento, setores Agendamento e Montagem (igual à Ana Maria). Continua bipando e continua com Listagens (`TELAS_DA_PESSOA`).
+- Mariana Cardoso (conta `mariana`): ganhou os setores Agendamento e Montagem (estava sem setor).
+- Gerentes do Agendamento (abrir e fechar o mês, configurar): Ana Maria, Majorry e Mariana.
+- Contas e gerentes foram gravados direto no banco (`sorelly.conta` e módulo `agend`).

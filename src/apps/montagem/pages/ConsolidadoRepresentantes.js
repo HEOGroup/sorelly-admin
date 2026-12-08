@@ -691,7 +691,7 @@ function AbaConsolidadoRep(){
   var kn = itensComissao(c, s, Date.now()).filter(function(i){ return i.tipo==="kitnovo" && (i.data||"").slice(0,7)===mes && daRep(i); }).sort(function(a,b2){ return b2.ts-a.ts; });
 
   var pessoasRecebem = BIPADORAS.concat([SUPERVISORA], AGENDAMENTO, FINANCEIRO);
-  var usuarioNome = (pessoasRecebem.find(function(x){ return x.id===s.usuario; })||{}).nome || "";   // quem confere é quem está logada (cada uma tem seu login)
+  var usuarioNome = (pessoasRecebem.find(function(x){ return x.id===s.usuario; })||{}).nome || (nomeDe(s.usuario)!=="\u2014" ? nomeDe(s.usuario) : "");   // 08/12/2026: Majorry (Agendamento) fora das listas também aparece como quem conferiu   // quem confere é quem está logada (cada uma tem seu login)
   var podeBip = podeBiparRetorno(s, s.usuario, BIPA_RETORNO_PADRAO(), papelDe(s.usuario)==="supervisao");   // quem bipa (Configurador geral) e a diretoria; o agendamento NÃO bipa nem registra diferença (Marcus, 26/11/2026)
   var podeFat = podeFinanceiro(s.usuario);   // registra o faturamento no Controle do atendimento: quem concilia (financeiro) e a supervisão (01/12/2026)
   var vc = true;   // 30/11/2026 (Marcus): toda quem abre o Consolidado vê o acerto inteiro (valores da linha) para conferir; os totais seguem só para quem tem "valores"

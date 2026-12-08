@@ -3,6 +3,11 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.471", data:"2026-12-08", titulo:"Agendamento: Ana Maria e Mariana bipam o retorno; Majorry passa para o Agendamento", itens:[
+    {tipo:"melhoria", area:"Representantes & Kits › Consolidado", txt:"Ana Maria e Mariana (Agendamento) entram em Quem bipa os retornos: na ficha de conferência elas bipam peças e brindes, além de receber o kit"},
+    {tipo:"melhoria", area:"RH › Acessos e autorizações", txt:"Majorry passa para o grupo Agendamento (mesmos setores da Ana Maria) e continua com Listagens; Mariana Cardoso ganha os setores Agendamento e Montagem; as duas também gerenciam o Agendamento"},
+    {tipo:"correção", area:"Representantes & Kits › Consolidado", txt:"Quem confere fora das listas fixas (ex.: Majorry) aparece com o nome na conferência"}
+  ]},
  {v:"0.21.470", data:"2026-12-08", titulo:"Direcionar: etapa igual em cima e embaixo, mover etapa só pelo Marcus, Ver comprovante e Isentar só no brinde", itens:[
     {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"Linha da tabela de baixo usa a mesma etapa do detalhe: pedido na fila com comprovante aparece em Conferência, nunca \"A direcionar\". O resumo de cima tira esses valores de A direcionar e mostra em Aguarda confirmação (acerto 000485)"},
     {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Só o Marcus move um pagamento entre Na fila, Direcionados e Conferência pelo menu Ações (inclusive voltar). Fica gravado no pedido, com histórico; o comprovante que chega depois não desfaz. O servidor devolve a mudança de outra conta. Confirmados só pelo Confirmar e Reabrir conferência oficiais (nada confirma, baixa ou abate de novo)"},

@@ -103,7 +103,8 @@ function podeBipRetorno(id){ return podeAgendar(id) || BIPADORAS.some(function(b
 // Telas liberadas pela PESSOA, além do que a conta traz (05/11/2026, Marcus): Diego (46) abre Marketing › Tráfego pago mesmo que a conta tenha sido criada sem a lista de telas.
 // Castilho (47, 11/11/2026, Marcus): Marketing, Fotos de catálogo e Criativos (sem Tráfego pago, que tem os valores dos anúncios); a conta dele tem só o setor, sem lista de telas. Em 12/11/2026 o Marcus liberou também Modelos, as telas de Metas e a tela Apps.
 // Mariana (25, Agendamento, 07/12/2026, Marcus): também abre Representantes & Kits › Listagens (o grupo Agendamento não traz essa tela).
-var TELAS_DA_PESSOA = {25:["painel"], 46:["trafego","criativos"],47:["marketing","fotoscat","criativos","modelos","metrev","metacomp","methist","metnotif","metregras","apps"]};
+// Majorry (23, 08/12/2026): a conta passou para o grupo Agendamento e continua com Listagens (ela é a responsável pelas listagens).
+var TELAS_DA_PESSOA = {23:["painel"], 25:["painel"], 46:["trafego","criativos"],47:["marketing","fotoscat","criativos","modelos","metrev","metacomp","methist","metnotif","metregras","apps"]};
 function telasDaPessoa(id){ return TELAS_DA_PESSOA[id] || []; }
 var SO_CHAT = [46, 1, 2, 3, 4, 5, 6, 7, 19, 20, 21, 64, 65, 39, 40, 41];
 function grupoDe(id){
@@ -136,7 +137,7 @@ function veTotais(id){ return veBloco(id,"valores"); }
 function podeFinanceiro(id){ return veBloco(id,"conciliar"); }
 
 // quem bipa os retornos por padrão (editável em Configurador geral → Quem bipa): bipadoras, atendente de peças, Michele (kits novos) e Deysiane
-var BIPA_RETORNO_PADRAO = function(){ return BIPADORAS.map(function(b){ return b.id; }).concat([ATENDENTE_PECAS.id, KITNOVO.id, SUPERVISORA.id, LISTAGENS_RESP.id]); };   // Majorry (23) também bipa retorno (Marcus, 30/10/2026)
+var BIPA_RETORNO_PADRAO = function(){ return BIPADORAS.map(function(b){ return b.id; }).concat([ATENDENTE_PECAS.id, KITNOVO.id, SUPERVISORA.id, LISTAGENS_RESP.id, 24, 25]); };   // Majorry (23) também bipa retorno (Marcus, 30/10/2026); Ana Maria (24) e Mariana (25) do Agendamento também bipam no Consolidado (pedido da Ana Maria, 08/12/2026)
 function podeDecidirCadastro(id){ return temAutorizacao("cadastro_decide", id); }
 // quem está na lista de pessoas do sistema (pessoa desconhecida não pode ganhar acesso total por padrão)
 var pessoaConhecida = function(id){ return !!GRUPO_CONTA[id] || EQUIPE.some(function(p){ return p.id===id; }); };
