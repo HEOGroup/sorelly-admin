@@ -11,6 +11,13 @@
 //   3) QUADROS. Um quadro novo só chega a cada 33 ms; esperar 8 ms relia o mesmo quadro. Agora cada quadro novo é lido uma vez (requestVideoFrameCallback) e nunca há duas leituras ao mesmo tempo.
 //   4) LENTE. No iPhone com mais de uma câmera traseira, escolhe a câmera dupla grande-angular (o próprio aparelho troca para a lente que foca de perto). Nunca fica na ultra-angular nem na teleobjetiva.
 //   5) LUZ. A lanterna não liga mais sozinha (o reflexo no metal e na etiqueta brilhante apaga as listras). O botão continua e a escolha vale enquanto o admin está aberto.
+//
+// 08/12/2026 (Leonardo: "o bipe está super lento"; medição de 03 a 08/12 em lib/metricas-bip.js). Dois gargalos:
+//   6) ANDROID. O leitor nativo levava de 300 a 770 ms por quadro (1 a 3 leituras por segundo) mesmo com a imagem reduzida, e a próxima leitura esperava por ele.
+//      Agora o Android usa os DOIS motores ao mesmo tempo: o zxing-cpp lê todo quadro e o nativo lê quando está livre, numa imagem de até 1 milhão de pontos e sem girar
+//      (o zxing já tenta a etiqueta em pé). O que ler primeiro vale; o portão abaixo impede contar a mesma etiqueta duas vezes.
+//   7) IPHONE. O zxing-cpp rodava na linha da tela e travava a lista enquanto procurava o código. Agora roda num Web Worker (mobile/leitor-zxing-worker.js).
+//      Sem Worker no aparelho, ou se ele falhar, volta a ler na tela como antes.
 // Nada é presumido: o que o aparelho aplicou de verdade aparece no diagnóstico (segure o dedo 1 segundo sobre a imagem da câmera).
 // Segurança do uso: a imagem NÃO sai do aparelho e nada é gravado; só o número lido sobe. A câmera e o som desligam ao sair da tela.
 import { e, useEffect, useRef, useState } from "@/shared/react";
@@ -33,7 +40,43 @@ function portaoLeitura(g, cod, agora, opc){
   g.cod = cod; g.aceito = agora; g.visto = agora; return true;
 }
 var MAX_PONTOS = 2600000;    // teto de pontos lidos por quadro, para não sobrecarregar o celular
+var MAX_PONTOS_NATIVO = 1000000;   // leitor nativo do Android: o tempo dele quase não cai com menos pontos, e com 1 milhão ele já lia (a redução automática deixava todos em 0,85 milhão)
 var PEDIDO = {width:{ideal:3840}, height:{ideal:2160}, frameRate:{ideal:30}};
+
+// ── ZXING FORA DA TELA ── Um Worker só para o admin inteiro, criado na primeira câmera aberta e reaproveitado nas outras telas (o .wasm carrega uma vez).
+var ZW = null, SEM_WORKER = false;
+function trabalhadorZx(){
+  if(ZW) return ZW;
+  var w = new Worker(new URL("./leitor-zxing-worker.js", import.meta.url)), fila = {}, n = 0;
+  var quebrar = function(msg){
+    var f = fila; fila = {}; ZW = null; SEM_WORKER = true;
+    try { w.terminate(); } catch(x){}
+    Object.keys(f).forEach(function(id){ f[id].rej(Object.assign(new Error(msg), {morto:true})); });
+  };
+  w.onmessage = function(ev){ var d = ev.data || {}, f = fila[d.id]; if(!f) return; delete fila[d.id]; if(d.erro) f.rej(new Error(d.erro)); else f.res(d); };
+  w.onerror = function(ev){ quebrar("worker: " + ((ev && ev.message) || "erro")); };
+  ZW = {quebrar:quebrar, ler:function(img, opc){
+    return new Promise(function(res, rej){ var id = ++n; fila[id] = {res:res, rej:rej}; w.postMessage({id:id, data:img.data, width:img.width, height:img.height, opc:opc}, [img.data.buffer]); });
+  }};
+  return ZW;
+}
+function comPrazo(pr, ms){ return Promise.race([pr, new Promise(function(_, rej){ setTimeout(function(){ rej(Object.assign(new Error("sem resposta"), {morto:true})); }, ms); })]); }
+// Motor zxing: {nome, worker, ler(ImageData) -> {cod, fmt}}. Primeiro no Worker; sem ele, na tela.
+function zxNaTela(){
+  return import("zxing-wasm/reader").then(function(zx){
+    return zx.readBarcodes(new ImageData(8, 8), {formats:["Code128"]}).then(function(){
+      return {nome:"zxing-cpp (wasm)", worker:false, ler:function(img){ return zx.readBarcodes(img, OPC_ZX).then(function(r){ var b = r && r[0]; return {cod:b ? String(b.text || "") : "", fmt:b ? String(b.format || "") : ""}; }); }};
+    });
+  });
+}
+function zxNoWorker(){
+  if(SEM_WORKER || typeof Worker === "undefined") return Promise.reject(new Error("sem worker"));
+  var zw; try { zw = trabalhadorZx(); } catch(x){ SEM_WORKER = true; return Promise.reject(x); }
+  return comPrazo(zw.ler(new ImageData(8, 8), {formats:["Code128"]}), 20000).then(function(){
+    return {nome:"zxing (worker)", worker:true, ler:function(img){ return zw.ler(img, OPC_ZX); }};
+  });
+}
+function carregarZx(){ return zxNoWorker().catch(function(){ SEM_WORKER = true; if(ZW) ZW.quebrar("sem resposta"); return zxNaTela(); }); }
 
 // Escolhas do aparelho (lente, zoom, luz): ficam só na memória, enquanto o admin está aberto. Nada é gravado no navegador nem no banco: são do aparelho, não do atendimento.
 var PREF = {};
@@ -127,7 +170,7 @@ function LeitorCamera(p){
   var ctl = useRef({}), dgS = useState(""), diag = dgS[0], setDiag = dgS[1], verDiag = useRef(false), toque = useRef(null);
   var lerRef = useRef(p.aoLer); lerRef.current = p.aoLer;
   useEffect(function(){
-    var vivo = true, stream = null, timer = null, quadro = 0, v = null, previo = "", dg = {n:0, ms:0, bruto:"", fmt:"", motor:"", t:0, n0:0, fixo:"", area:""};
+    var vivo = true, stream = null, timer = null, quadro = 0, v = null, dg = {n:0, ms:0, msN:0, bruto:"", motor:"", t:0, n0:0, fixo:"", area:""};
     var med = {t0:Date.now(), pronto:0, tUlt:0, nUlt:0, soma:0, somaUlt:0, escMin:1, fechou:false}, onde = p.onde || "";   // medição (lib/metricas-bip.js)
     function parar(){
       if(med.pronto && !med.fechou){ med.fechou = true; marcarBip({tipo:"fechou", onde:onde, ms:Date.now()-med.pronto, quadros:dg.n, msQuadro:Math.round(med.soma/Math.max(1, dg.n)), escala:med.escMin, motor:dg.motor}); enviarBip("fechou"); }
@@ -181,21 +224,21 @@ function LeitorCamera(p){
       };
       v.srcObject = stream; v.setAttribute("playsinline", "true"); v.muted = true;
       try { await v.play(); } catch(x){}
-      var cv = document.createElement("canvas"), cx = cv.getContext("2d", {willReadFrequently:true}), cvG = document.createElement("canvas"), volta = 0, escala = 1, lento = 0, detectarImg, girar = true;
+      var cv = document.createElement("canvas"), cx = cv.getContext("2d", {willReadFrequently:true}), cvN = document.createElement("canvas"), cxN = cvN.getContext("2d", {willReadFrequently:true});
+      var volta = 0, escala = 1, lento = 0, det = null, zxm = null, ocupadoN = false, prev = {zxing:"", nativo:""};
+      var nomeMotor = function(){ dg.motor = [zxm && zxm.nome, det && "nativo"].filter(Boolean).join(" + "); if(fixar) fixar(); };
       try {
         if(window.BarcodeDetector){
           var sup = window.BarcodeDetector.getSupportedFormats ? await window.BarcodeDetector.getSupportedFormats() : FORMATOS;
-          var det = new window.BarcodeDetector({formats: FORMATOS.filter(function(f){ return sup.indexOf(f) >= 0; })});
-          dg.motor = "nativo";
-          detectarImg = async function(img){ var r = await det.detect(img); if(r && r[0]){ dg.fmt = r[0].format; return String(r[0].rawValue || ""); } return ""; };
+          det = new window.BarcodeDetector({formats: FORMATOS.filter(function(f){ return sup.indexOf(f) >= 0; })});
         }
-      } catch(x){ detectarImg = null; }
-      if(!detectarImg){
-        var zx; try { zx = await import("zxing-wasm/reader"); await zx.readBarcodes(new ImageData(8, 8), {formats:["Code128"]}); } catch(x){ fechar(stream); stream = null; setEstado({est:"erro", msg:"O leitor não carregou (" + String((x && x.message) || x).slice(0, 80) + "). Use Ler por foto ou digite o código."}); return; }
-        dg.motor = "zxing-cpp (wasm)";
-        detectarImg = async function(img){ var r = await zx.readBarcodes(cx.getImageData(0, 0, img.width, img.height), OPC_ZX); if(r && r[0]){ dg.fmt = r[0].format; return String(r[0].text || ""); } return ""; };
-        girar = false;   // o zxing-cpp já tenta a imagem girada (etiqueta com as listras na vertical)
-      }
+      } catch(x){ det = null; }
+      // zxing-cpp em todo aparelho. No Android o nativo já lê enquanto o zxing carrega; no iPhone (sem nativo) espera o zxing, como antes.
+      var prontoZx = carregarZx().then(function(m){ if(vivo){ zxm = m; nomeMotor(); } return m; });
+      if(det) prontoZx.catch(function(){});
+      else { try { await prontoZx; } catch(x){ fechar(stream); stream = null; setEstado({est:"erro", msg:"O leitor não carregou (" + String((x && x.message) || x).slice(0, 80) + "). Use Ler por foto ou digite o código."}); return; } }
+      if(!vivo){ parar(); return; }
+      nomeMotor();
       // Diagnóstico: o que o aparelho entregou de verdade. Aparece ao segurar o dedo 1 segundo na imagem.
       var fixar = function(){
         var s2 = cfgDe();
@@ -207,23 +250,63 @@ function LeitorCamera(p){
       };
       fixar();
       // Cada quadro novo: copia só a FAIXA QUE APARECE na tela, nos pixels originais da câmera, e lê uma vez.
-      // A cada 3 quadros lê a mesma faixa na metade do tamanho: é barato e resolve o código que ficou grande ou sem foco por estar perto demais.
-      var detectar = async function(){
-        var vw = v.videoWidth, vh = v.videoHeight; if(!vw || !vh) return "";
-        volta++;
+      // A cada 3 quadros o zxing lê a mesma faixa na metade do tamanho: é barato e resolve o código que ficou grande ou sem foco por estar perto demais.
+      var faixa = function(){
+        var vw = v.videoWidth, vh = v.videoHeight; if(!vw || !vh) return null;
         var cw = v.clientWidth || vw, ch = v.clientHeight || vh, esc = Math.max(cw / vw, ch / vh), w = Math.min(vw, Math.round(cw / esc)), h = Math.min(vh, Math.round(ch / esc));
-        var k = Math.min(1, Math.sqrt(MAX_PONTOS / (w * h))) * escala * (volta % 3 === 0 ? 0.5 : 1), lw = Math.max(8, Math.round(w * k)), lh = Math.max(8, Math.round(h * k));
-        if(cv.width !== lw) cv.width = lw; if(cv.height !== lh) cv.height = lh;
-        cx.drawImage(v, Math.round((vw - w) / 2), Math.round((vh - h) / 2), w, h, 0, 0, lw, lh);
-        dg.area = lw + "x" + lh;
-        var alvo = cv;
-        if(girar && volta % 2 === 0){
-          cvG.width = lh; cvG.height = lw;
-          var g = cvG.getContext("2d", {willReadFrequently:true}); g.translate(lh, 0); g.rotate(Math.PI / 2); g.drawImage(cv, 0, 0); alvo = cvG;
-        }
-        var r = await detectarImg(alvo);
-        return String(r || "").trim().toUpperCase().replace(/\s+/g, "");
+        return {x:Math.round((vw - w) / 2), y:Math.round((vh - h) / 2), w:w, h:h};
       };
+      var imagemZx = function(fx){
+        var k = Math.min(1, Math.sqrt(MAX_PONTOS / (fx.w * fx.h))) * escala * (volta % 3 === 0 ? 0.5 : 1), lw = Math.max(8, Math.round(fx.w * k)), lh = Math.max(8, Math.round(fx.h * k));
+        if(cv.width !== lw) cv.width = lw; if(cv.height !== lh) cv.height = lh;
+        cx.drawImage(v, fx.x, fx.y, fx.w, fx.h, 0, 0, lw, lh);
+        dg.area = lw + "x" + lh;
+        return cx.getImageData(0, 0, lw, lh);
+      };
+      // Tempo por quadro do motor principal (o zxing; só o nativo enquanto o zxing carrega). ajusta = pode reduzir a imagem do zxing.
+      var medir = function(ms, agora, ajusta){
+        dg.n++; dg.ms = ms; med.soma += ms; if(escala < med.escMin) med.escMin = escala;
+        if(ajusta){   // aparelho lento: diminui um pouco a imagem lida, até 60%
+          if(ms > 160) lento++; else if(lento) lento--;
+          if(lento > 8 && escala > 0.6){ escala = Math.round((escala - 0.1) * 10) / 10; lento = 0; }
+        }
+        if(agora - dg.t > 1000){
+          var lps = Math.round((dg.n - dg.n0) * 1000 / (agora - dg.t)); dg.t = agora; dg.n0 = dg.n;
+          if(verDiag.current) setDiag(dg.fixo + "\nárea lida " + dg.area + (escala < 1 ? " (" + Math.round(escala * 100) + "%)" : "") + (zxm ? " · zxing " + dg.ms + " ms" : "") + (det ? " · nativo " + dg.msN + " ms" : "") + " · " + lps + " leituras/s · " + (dg.bruto ? "último " + dg.bruto : "nada lido ainda"));
+        }
+      };
+      // Resultado de qualquer motor. Code 128 e EAN têm dígito de controle: uma leitura basta. Formato sem controle (ITF, Code 39, Codabar) só vale se o mesmo motor ler igual em 2 quadros seguidos.
+      var tratar = function(bruto, fmt, motor, agora){
+        var cod = String(bruto || "").trim().toUpperCase().replace(/\s+/g, "");
+        if(!cod){ prev[motor] = ""; return; }
+        dg.bruto = cod + " (" + fmt + ", " + motor + ")";
+        if(!valido(cod)) return;
+        var fraco = /itf|39|codabar/i.test(fmt), firme = !fraco || prev[motor] === cod; prev[motor] = cod;
+        if(!firme || !vivo) return;
+        if(portaoLeitura(portaoDe(onde), cod, agora, {intervalo:p.intervalo, ausencia:p.ausencia})){
+          if(!p.semBip) bipeOk();
+          setEstado(function(x){ return Object.assign({}, x, {flash:agora}); });
+          setTimeout(function(){ if(vivo) setEstado(function(x){ return Object.assign({}, x, {flash:0}); }); }, 600);
+          var qM = dg.n - med.nUlt;   // medição: tempo desde a leitura anterior (ou desde a câmera pronta) e quadros tentados até ler esta peça
+          marcarBip({tipo:"leitura", onde:onde, origem:"camera", ms:agora - med.tUlt, quadros:qM, msQuadro:Math.round((med.soma - med.somaUlt)/Math.max(1, qM)), fmt:fmt, escala:escala, motor:motor});
+          med.tUlt = agora; med.nUlt = dg.n; med.somaUlt = med.soma;
+          lerRef.current(cod);
+        }   // recusada pelo portão: não conta, não toca e não pisca
+      };
+      // Leitor nativo (Android): roda junto com o zxing, sem a tela esperar por ele. Lê um quadro por vez, quando termina o anterior.
+      var lerNativo = function(fx){
+        ocupadoN = true;
+        var k = Math.min(1, Math.sqrt(MAX_PONTOS_NATIVO / (fx.w * fx.h))), lw = Math.max(8, Math.round(fx.w * k)), lh = Math.max(8, Math.round(fx.h * k)), t0 = performance.now();
+        if(cvN.width !== lw) cvN.width = lw; if(cvN.height !== lh) cvN.height = lh;
+        cxN.drawImage(v, fx.x, fx.y, fx.w, fx.h, 0, 0, lw, lh);
+        det.detect(cvN).then(function(r){
+          var ms = Math.round(performance.now() - t0), agora = Date.now(), b = r && r[0]; ocupadoN = false; if(!vivo) return;
+          dg.msN = ms; if(!zxm) medir(ms, agora, false);
+          tratar(b ? String(b.rawValue || "") : "", b ? String(b.format || "") : "", "nativo", agora);
+        }, function(){ ocupadoN = false; }).catch(function(){});
+      };
+      // O Worker parou de responder: volta a ler o zxing na tela, sem fechar a câmera.
+      var zxNaTelaDeNovo = function(){ zxm = null; nomeMotor(); zxNaTela().then(function(m){ if(vivo){ zxm = m; nomeMotor(); } }).catch(function(){}); };
       if(!vivo){ parar(); return; }
       setLuzOn(luz); setEstado({est:"lendo", msg:"", flash:0, luz:lanterna, zoom:passos.length > 1 ? z : 0});
       med.pronto = med.tUlt = Date.now(); var cfgM = cfgDe();
@@ -236,33 +319,21 @@ function LeitorCamera(p){
       var passo = async function(){
         quadro = 0; if(!vivo) return;
         if(!document.hidden && v.readyState >= 2){
-          try {
-            var t0 = performance.now(), cod = await detectar(), agora = Date.now(); if(!vivo) return;
-            dg.n++; dg.ms = Math.round(performance.now() - t0); if(cod) dg.bruto = cod + " (" + dg.fmt + ")";
-            med.soma += dg.ms; if(escala < med.escMin) med.escMin = escala;
-            // aparelho lento: diminui um pouco a imagem lida, até 60%
-            if(dg.ms > 160) lento++; else if(lento) lento--;
-            if(lento > 8 && escala > 0.6){ escala = Math.round((escala - 0.1) * 10) / 10; lento = 0; }
-            if(agora - dg.t > 1000){
-              var lps = Math.round((dg.n - dg.n0) * 1000 / (agora - dg.t)); dg.t = agora; dg.n0 = dg.n;
-              if(verDiag.current) setDiag(dg.fixo + "\nárea lida " + dg.area + (escala < 1 ? " (" + Math.round(escala * 100) + "%)" : "") + " · " + dg.ms + " ms · " + lps + " leituras/s · " + (dg.bruto ? "último " + dg.bruto : "nada lido ainda"));
-            }
-            if(cod && valido(cod)){
-              // Code 128 e EAN têm dígito de controle: uma leitura basta. Formato sem controle (ITF, Code 39, Codabar) só vale se vier igual em 2 quadros seguidos.
-              var fraco = /itf|39|codabar/i.test(dg.fmt), firme = !fraco || previo === cod; previo = cod;
-              if(firme){
-                if(portaoLeitura(portaoDe(onde), cod, agora, {intervalo:p.intervalo, ausencia:p.ausencia})){
-                  if(!p.semBip) bipeOk();
-                  setEstado(function(x){ return Object.assign({}, x, {flash:agora}); });
-                  setTimeout(function(){ if(vivo) setEstado(function(x){ return Object.assign({}, x, {flash:0}); }); }, 600);
-                  var qM = dg.n - med.nUlt;   // medição: tempo desde a leitura anterior (ou desde a câmera pronta) e quadros tentados até ler esta peça
-                  marcarBip({tipo:"leitura", onde:onde, origem:"camera", ms:agora - med.tUlt, quadros:qM, msQuadro:Math.round((med.soma - med.somaUlt)/Math.max(1, qM)), fmt:dg.fmt, escala:escala});
-                  med.tUlt = agora; med.nUlt = dg.n; med.somaUlt = med.soma;
-                  lerRef.current(cod);
-                }   // recusada pelo portão: não conta, não toca e não pisca
+          var fx = faixa();
+          if(fx){
+            volta++;
+            if(det && !ocupadoN){ try { lerNativo(fx); } catch(x){ ocupadoN = false; } }
+            var zm = zxm;
+            if(zm){
+              try {
+                var t0 = performance.now(), img = imagemZx(fx), r = await (zm.worker ? comPrazo(zm.ler(img), 8000) : zm.ler(img)), agora = Date.now(); if(!vivo) return;
+                medir(Math.round(performance.now() - t0), agora, true);
+                tratar(r.cod, r.fmt, "zxing", agora);
+              } catch(x){
+                if(x && x.morto && zm === zxm && vivo){ if(zm.worker && ZW) ZW.quebrar("sem resposta"); zxNaTelaDeNovo(); }
               }
-            } else if(!cod) previo = "";
-          } catch(x){}
+            }
+          }
         }
         agendar();
       };

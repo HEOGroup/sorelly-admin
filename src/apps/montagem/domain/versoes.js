@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.493", data:"2026-12-08", titulo:"Bipagem da representante: leitor mais rápido no Android e tela sem travar no iPhone", itens:[
+  {tipo:"melhoria", area:"App da representante › Bipagem", txt:"Android: o leitor do aparelho levava de 0,3 a 0,8 s por imagem. Agora um segundo leitor (o mesmo do iPhone) lê junto, e vale o que ler primeiro. A mesma etiqueta continua contando uma vez só."},
+  {tipo:"melhoria", area:"App da representante › Bipagem", txt:"iPhone: a leitura do código saiu da linha da tela (roda em segundo plano). A lista e os botões não travam mais enquanto a câmera procura o código. Se o aparelho não aceitar, volta a ler como antes."}]},
  {v:"0.21.492", data:"2026-12-08", titulo:"Montadora: Brincos com total previsto e as partes comuns e Select", itens:[
   {tipo:"melhoria", area:"Montagem › App montadora", txt:"Brincos vira uma categoria principal com o total previsto. Logo abaixo ficam Brincos comuns e Brincos Select (BB), cada um com a sua faixa, preferências, observações, fotos e contagem. O total é só a soma: nenhuma peça conta duas vezes."},
   {tipo:"melhoria", area:"Preferências do kit › Formulário do app", txt:"Todos os blocos de peças aceitam fotos (até 3 por bloco). Brincos volta ao formulário e ganha Brincos Select como bloco próprio, com fotos separadas."}]},
