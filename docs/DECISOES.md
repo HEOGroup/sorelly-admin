@@ -10,6 +10,7 @@ Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela t
 - Montadora: **Brincos = categoria principal com o total previsto**; embaixo, Brincos comuns e Brincos Select (BB), cada um com faixa, preferências, observações, fotos e contagem próprias. O total é só a soma.
 - Trios de argolas continuam categoria própria (linha separada, preço de lista bem maior). Não somar aos brincos.
 - Tabela de peças (brincos 33 → 80, linhas próprias de R$ 15.000 e R$ 17.000, mínimo de 80% oficial, mínimo por linha no 100% Prata): **proposta, ainda não aprovada**; o motor não mudou.
+- Correção (v0.21.494): editar bloco no Formulário do app sempre recusava ("O tipo do bloco não pode ser mudado") porque a ação da tela chega com `type:"PK"`. Sem isso, nenhuma mudança de foto ou pergunta salvava pela tela. A 3110 não grava (`SIMULACAO_ACERTOS=1`): o formulário só muda no sistema publicado.
 
 ## 08/12/2026 · Direcionar: botão Direcionar e cor de quem está com o acerto (Marcus, via suporte, v0.21.490)
 - Pedido do Marcus: **"quando um abrir ter um botão, direcionar esse pagamento, dai ele fica com outra cor ali, quem clicar antes clicou."** Abrir o acerto só mostra; a vez é pega no botão **Direcionar** do Resumo financeiro (trava do servidor de 07/12/2026, a mesma). Sem a vez, o acerto fica só para ver. **Soltar** libera; trocar de acerto, sair da tela ou fechar a aba também (vence sozinha em 45 s).

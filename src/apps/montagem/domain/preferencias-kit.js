@@ -494,7 +494,7 @@ function pkReduz(s, a){
     case "bloco_edit": {
       if(a.key===OBS_KEY) return recusa("\"Observações\" é um bloco do sistema: só dá para ligar, desligar e mudar de lugar.");
       var ex = linha(a.key); if(!ex) return recusa("Bloco não encontrado.");
-      var tp = a.tipo || a.type; if(tp && tp!==ex.type) return recusa("O tipo do bloco não pode ser mudado depois de criado.");
+      var tp = a.tipo || (a.type!=="PK" ? a.type : ""); if(tp && tp!==ex.type) return recusa("O tipo do bloco não pode ser mudado depois de criado.");   // 08/12/2026: a ação da tela chega com type:"PK" (tipo da ação, não do bloco); antes toda edição pela tela era recusada
       var d = Object.assign(dadosDoBloco(ex), {key:ex.key}); ["title","accent","enabled","allowImages","fields","colorField","options","items","maxLetters","hasSlider","metalField"].forEach(function(c){ if(a[c]!==undefined) d[c] = a[c]; });
       var m2 = pkMontarBloco(ex.type, d); if(m2.erro) return recusa(m2.erro);
       var i = pk.blocos.indexOf(ex); pk.blocos[i] = Object.assign(m2.bloco, {key:ex.key, position:ex.position, criadoPor:ex.criadoPor, atualizadoPor:por, atualizadoEm:agora});   // key NUNCA muda

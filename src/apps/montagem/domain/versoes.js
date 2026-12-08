@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.494", data:"2026-12-08", titulo:"Formulário do app: editar um bloco volta a salvar", itens:[
+  {tipo:"correção", area:"Preferências do kit › Formulário do app", txt:"Salvar a edição de um bloco (nome, cor, fotos, perguntas) dava sempre \"O tipo do bloco não pode ser mudado depois de criado\" e nada mudava. Agora salva. O tipo do bloco continua sem poder mudar."}]},
  {v:"0.21.493", data:"2026-12-08", titulo:"Bipagem da representante: leitor mais rápido no Android e tela sem travar no iPhone", itens:[
   {tipo:"melhoria", area:"App da representante › Bipagem", txt:"Android: o leitor do aparelho levava de 0,3 a 0,8 s por imagem. Agora um segundo leitor (o mesmo do iPhone) lê junto, e vale o que ler primeiro. A mesma etiqueta continua contando uma vez só."},
   {tipo:"melhoria", area:"App da representante › Bipagem", txt:"iPhone: a leitura do código saiu da linha da tela (roda em segundo plano). A lista e os botões não travam mais enquanto a câmera procura o código. Se o aparelho não aceitar, volta a ler como antes."}]},
