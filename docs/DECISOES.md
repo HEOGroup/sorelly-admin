@@ -3,6 +3,10 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 08/12/2026 · Direcionar: prestador ligado ao destino pelo nome completo (suporte, auditoria das chaves Pix, v0.21.483)
+- Na auditoria das chaves Pix, Amanda de Miranda (R$ 354,15) e Amanda de Oliveira Silva (R$ 299,70) apareciam no Direcionar como dívida da Amanda Souza: `prestadoresAbertosPf` ligava o prestador ao primeiro destino PRESTADOR com o mesmo primeiro nome.
+- `domain/pf-mes.js`: `prestadoresAbertosPf`, `adiantaveisPf` e `prestadoresServicoPf` usam `destinoPrestadorOuPrimeiro` = `destinoDoPrestador` (sobrenomes que não se contradizem, regra de 01/12) e, sem ele, o primeiro nome só quando há UM destino com ele (Telma - Fotógrafa = Telma - Fotografia Confraternização). Teste com o banco real: só as 2 linhas das Amandas mudaram.
+
 ## 08/12/2026 · Atendimento Sorelly: relatório de problemas 28/11 a 08/12, itens do Leonardo (suporte, v0.21.481)
 - Itens 17, 18 e 20 (Ana Carolina, Camilla Cristina, Jessica Raimundo): o atendimento interno usava o mesmo id em todos os dias. A revendedora que voltava abria o acerto antigo preenchido e com a atendente antiga. Agora o id é por dia (`idAtendimentoDoDia` em `domain/revendedoras-internas.js`) e o reducer separa o atendimento de outro dia (`INT_SEPARAR_DIA`). Teste: `node scripts/testar-atendimento-do-dia.mjs`.
 - Item 19 (Juliane): link pago com "conta só no próximo acerto" não entrava no acerto interno, porque a regra de link usável é da representante. No atendimento interno todo link pago e livre da revendedora entra (`linksParaAcerto(..., interno=true)` em `domain/link-pagamento.js`). O acerto já gravado da Juliane só muda com o ok do Leonardo (backup antes).

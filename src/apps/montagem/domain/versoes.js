@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.483", data:"2026-12-08", titulo:"Direcionar: prestador com conta em aberto liga ao destino certo pelo nome", itens:[
+  {tipo:"correção", area:"Financeiro › Direcionar", txt:"O prestador de Negociações era ligado ao destino só pelo primeiro nome. Amanda de Miranda e Amanda de Oliveira Silva apareciam como dívida da Amanda Souza. Agora vale o nome completo; o primeiro nome sozinho só liga quando existe um destino só com ele (ex.: Telma). Caso de suporte de 08/12"},
+ ]},
  {v:"0.21.482", data:"2026-12-08", titulo:"Compras: botão Parcelar no plano de pagamento", itens:[
   {tipo:"melhoria", area:"Materiais e estoque → Compras", txt:"No plano de pagamento entrou o botão Parcelar: escolha a forma, o número de parcelas, os prazos em dias (30 = a cada 30, ou 30/45/60) e a data de início. O sistema divide o restante em partes iguais (centavos na última), calcula cada vencimento e troca as partes vazias. Cada parcela continua editável."}
  ]},
