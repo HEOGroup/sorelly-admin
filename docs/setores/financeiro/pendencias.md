@@ -13,6 +13,18 @@ Revisado em 02/11/2026 (conferido no código e no diário). Item resolvido sai d
 | B5 | Regras automáticas: alinhar antes de mudar | Pagamentos › Regras e contas / Pagamentos Automáticos | Levantamento de 07/12/2026 (caso Milena): CNPJ 59 sem conta Pix padrão; isenção automática só ao confirmar; motores da representante não valem para o interno; direcionamento no servidor e robô desligados |
 | B6 | Numerário "Pix Prestadores de Serviços" ≠ "PIX PRESTADOR DE SERVIÇO" e 11 prestadores sem chave Pix | Pagamentos › Numerários / Chaves Pix | Madalosso já cadastrada (cp v84) |
 
+## 0b. Conferência de pagamentos · próxima etapa (Marcus, 08/12/2026; só registrar, não iniciar sem entender a arquitetura financeira inteira)
+
+| # | Pendência | Observação |
+|---|---|---|
+| C1 | Auditar com IA os comprovantes dos fornecedores, conferindo também o valor pago | Hoje a auditoria compara só a conta |
+| C2 | Valor divergente: mostrar o valor do comprovante em azul, com dica do valor lançado | Na Conferência de pagamentos |
+| C3 | Mapear as dependências de cada Pix (origem, destino e registros ligados) | Correção em uma tela tem de valer em todos os setores |
+| C4 | Integrar a Conferência de pagamentos com o Direcionar | |
+| C5 | Estudar o fluxo novo: comprovante conferido no Direcionar antes de ir para Confirmados | |
+| C6 | Mapear a origem de todas as negociações (fornecedores, prestadores, representantes) | Produção, Produção externa, Contas a pagar, Direcionar e outras integrações |
+| C7 | Dizer que setor gera, muda ou consome cada registro e qual é a fonte oficial | Pré-requisito de C1 a C5 |
+
 ## 1. Precisa de resposta do Marcus (14)
 
 | # | Pendência | Quem decide | Observação |
