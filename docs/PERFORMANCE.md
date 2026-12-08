@@ -47,6 +47,8 @@ Não existe relógio buscando dados. Quem grava recebe a resposta do servidor. S
 
 **Exceção:** comentário `performance-ok: <motivo>` na mesma linha. Exemplo: um relógio que só mostra a hora e não busca nada. Sem motivo, a trava reprova.
 
+**Exceções aprovadas que buscam dados:** Direcionar lê o módulo pag a cada 5 s com a tela aberta (Marcus, 07/12/2026); `vigiarPagamentos` em `lib/sync-modulos.js` lê só o módulo pag a cada 10 s, com a aba visível, para quem confere pagamentos (Leonardo, 08/12/2026). Não copiar o modelo para outros módulos sem aprovação.
+
 ## 4. Regras sem trava (revisão de código)
 
 1. **Estado imutável.** O reducer devolve objeto novo em tudo que muda. Nunca faça `s.lista.push(x)` nem `s.obj.campo = y`. A sincronização (`lib/sync-modulos.js`) descobre o que mudou pela identidade dos objetos. Se você mutar no lugar, a mudança só chega ao banco quando a aba for escondida ou fechada.

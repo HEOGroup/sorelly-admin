@@ -12,7 +12,7 @@ import { orientacaoCaixa } from "@/apps/montagem/domain/orientacao-pix";
 import { Botao, CAMPO, FaixaTotais, Rotulo, TabelaP, Td, Tr } from "@/apps/montagem/components/padrao-fin";
 import { BarraTabela, CelulaBarra, CampoMini } from "@/apps/montagem/components/planilha-cheia";
 import { setBaixas, setClasse, setLancamentos, setPf, filtrar } from "@/apps/montagem/domain/contas-empresa";
-import { estadoModulo, ouvirModulos, recarregarModulos } from "@/apps/montagem/lib/sync-modulos";
+import { estadoModulo, ouvirModulos, recarregarModulos, vigiarPagamentos } from "@/apps/montagem/lib/sync-modulos";
 import { abaVisivel } from "@/apps/montagem/lib/aba-visivel";
 import { TIPOS_DESTINO, direcionado, faltaDe, hojeIsoCp, numerarioDoDestino } from "@/apps/montagem/domain/controle-pagamentos";
 import { ROTULO_ORIGEM, tipoDoPedido } from "@/apps/montagem/domain/contas-automaticas";
@@ -192,6 +192,7 @@ function AbaDirecionarReal(){
   var stk = useState(0), setTk = stk[1], mCar = ["pf", "sc", "pag"].map(estadoModulo), carregandoDados = mCar.some(function(m){ return !m.pronto; }), falhouDados = mCar.some(function(m){ return !m.pronto && m.falhou; });
   var contasSc = (s.saldosContas && s.saldosContas.contas) || [], nomeC = function(t){ return nomeContaEmpresa(t, contasSc); };   // 07/12/2026 (Marcus): conta da empresa = Banco + final do CNPJ (Sicredi 59), só na tela; o nome gravado não muda
   useEffect(function(){ return ouvirModulos(function(){ setTk(function(n){ return n+1; }); }); }, []);
+  useEffect(function(){ return vigiarPagamentos(); }, []);   // 08/12/2026 (Leonardo): reserva da leitura de 5 s abaixo, que para enquanto o cursor fica num campo da tela; o pedido novo da representante entra em até 10 s mesmo assim (a mudança ainda não enviada é preservada pela sincronização)
   // ATUALIZAÇÃO A CADA 5 s (Marcus, 07/12/2026): só com esta tela aberta e a aba visível. Lê só o que mudou no módulo pag (desde a última versão), pelo mesmo caminho da sincronização.
   // Campo em edição ou janela aberta: espera (nada é trocado no meio da digitação). A seleção é pelo id e continua a mesma.
   var sUlt = useState(0), ultSync = sUlt[0], setUltSync = sUlt[1];

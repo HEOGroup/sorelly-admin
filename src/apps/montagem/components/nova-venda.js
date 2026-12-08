@@ -9,6 +9,7 @@ import { BK } from "@/apps/montagem/lib/format";
 import * as sons from "@/apps/montagem/lib/sons";
 import { use } from "@/apps/montagem/state/context";
 import { MONO } from "@/apps/montagem/ui/input";
+import { vigiarPagamentos } from "@/apps/montagem/lib/sync-modulos";
 import { e, useEffect, useRef, useState } from "@/shared/react";
 
 var EVENTO_TESTE = "sorelly:teste-nova-venda";
@@ -53,6 +54,8 @@ function NovaVendaAlerta(p){
   var idsFila = fila.map(function(x){ return x.id; }).join("|");
   var aberturaRef = useRef(Date.now()), vistosRef = useRef({}), usuarioRef = useRef(null);
   var pend = useState([]), pendentes = pend[0], setPendentes = pend[1];   // pedidos novos ainda sem clique: {id, nome, valor, origem, teste}
+  // 08/12/2026 (Leonardo): quem confere pagamentos recebe o pedido novo em até 10 s, em qualquer tela (lib/sync-modulos.js, vigiarPagamentos)
+  useEffect(function(){ return recebe ? vigiarPagamentos() : undefined; }, [recebe]);
   // chegou pedido novo na fila
   useEffect(function(){
     if(usuarioRef.current!==s.usuario){ usuarioRef.current = s.usuario; vistosRef.current = {}; setPendentes([]); }

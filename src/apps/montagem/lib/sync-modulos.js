@@ -204,6 +204,19 @@ var OUVINTES = [];   // telas que querem saber quando um módulo termina de carr
 function ouvirModulos(fn){ OUVINTES.push(fn); return function(){ OUVINTES = OUVINTES.filter(function(x){ return x!==fn; }); }; }
 function avisaOuvintes(){ OUVINTES.slice().forEach(function(f){ try { f(); } catch(x){} }); }
 function recarregarModulos(cs){ if(!VIVO || !VIVO.puxar) return; cs.forEach(function(c){ if(VIVO.mods[c]) VIVO.mods[c].falhou = false; }); return VIVO.puxar(cs); }
+// VIGIA DOS PAGAMENTOS (08/12/2026, Leonardo: "tá demorando pra ir do admin da representante pro nosso"): o pedido chega ao servidor em segundos, mas a tela só lia ao abrir ou ao voltar para a aba.
+// Exceção aprovada à regra "sem relógio" (docs/PERFORMANCE.md), SÓ para o módulo pag: com a aba visível, quem confere pagamentos (alerta Nova venda) ou está no Direcionar pergunta a cada 10 s.
+// Sem mudança o servidor responde só a versão ({igual:true}, uma consulta pequena); com mudança, só as chaves que mudaram. Um relógio só, mesmo com várias telas pedindo.
+var VIGIAS = 0, VIGIA_T = null, VIGIA_MS = 10000;
+function vigiaTick(){
+  if(!abaVisivel() || !apiAtiva() || !token() || !VIVO || !VIVO.puxar) return;
+  var m = VIVO.mods.pag; if(!m || !m.pronto || m.lendo || m.enviando || m.semAcesso) return;
+  VIVO.puxar(["pag"]);
+}
+function vigiarPagamentos(){
+  VIGIAS++; if(!VIGIA_T) VIGIA_T = setInterval(vigiaTick, VIGIA_MS);   // performance-ok: exceção aprovada pelo Leonardo em 08/12/2026, só módulo pag, só com aba visível, resposta mínima sem mudança
+  return function(){ VIGIAS = Math.max(0, VIGIAS-1); if(!VIGIAS && VIGIA_T){ clearInterval(VIGIA_T); VIGIA_T = null; } };
+}
 // s = estado; d = dispatch (a ação SYNC_MODULO troca as chaves vindas do servidor)
 function useSyncModulos(s, d){
   var tk = token();   // muda no login e na saída
@@ -323,4 +336,4 @@ function useSyncModulos(s, d){
   }, [ativo, gatilho.current]);   // eslint-disable-line react-hooks/exhaustive-deps
   return modo;
 }
-export { estadoModulo, ouvirModulos, recarregarModulos, semDoServidor, CHAVES_SINCRONIZADAS, useSyncModulos, modulosLigados, fatia as fatiaDoModulo, CHAVES_DPC, soNaoConfirmados, FORA_DO_NAV, TELA as TELA_DO_ESTADO, soBanco, tudoNoBanco, confirmarNoBanco, pendentesNoBanco, haPendencias };
+export { estadoModulo, ouvirModulos, recarregarModulos, vigiarPagamentos, semDoServidor, CHAVES_SINCRONIZADAS, useSyncModulos, modulosLigados, fatia as fatiaDoModulo, CHAVES_DPC, soNaoConfirmados, FORA_DO_NAV, TELA as TELA_DO_ESTADO, soBanco, tudoNoBanco, confirmarNoBanco, pendentesNoBanco, haPendencias };

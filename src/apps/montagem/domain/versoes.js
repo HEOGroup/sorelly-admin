@@ -3,6 +3,10 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.478", data:"2026-12-08", titulo:"Pagamento da representante chega ao Direcionar em até 10 segundos", itens:[
+    {tipo:"melhoria", area:"Financeiro › Direcionar", txt:"Quem confere pagamentos recebe o pedido novo do admin das representantes em até 10 segundos, com o alerta Nova venda, em qualquer tela do admin e sem recarregar. Antes, fora do Direcionar, o pedido só aparecia ao recarregar ou ao voltar para a aba"},
+    {tipo:"melhoria", area:"Financeiro › Direcionar", txt:"Com o cursor parado num campo da tela, a leitura de 5 segundos do Direcionar ficava parada. Agora a conferência de 10 segundos continua e traz o pedido novo sem apagar o que está sendo digitado. O pedido novo entra no topo da tabela Na fila"},
+  ]},
  {v:"0.21.477", data:"2026-12-08", titulo:"Bipagem liberada para mais 11 pessoas", itens:[
     {tipo:"melhoria", area:"RH › Acessos e autorizações", txt:"Também bipam, sem perder o próprio setor: Elen, Agatha e Eduarda Gabriela (Encomendas), Camilly, Michele, Helen e Thalyanny (Cadastro), Rayssa (Cadastro de peças) e Ana Paula (RH). Abrem Revendedoras, Listagens, Bipagem de envio, Atendimento Sorelly e Consolidado Sorelly, e entram em Bipar os retornos dos kits"},
     {tipo:"novo", area:"RH › Acessos e autorizações", txt:"Contas novas de bipadora para Paula Souza Dias e Maria Vitoria Krefta da Silva (grupo Atendimento e bipagem). Thalyanny ganha também as telas do Cadastro"},

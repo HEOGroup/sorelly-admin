@@ -3,6 +3,11 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 08/12/2026 · Direcionar: pagamento da representante em até 10 s (Leonardo, v0.21.478)
+- Pedido de pagamento do admin das representantes chega ao servidor em ~5 s, mas o admin só lia o módulo pag ao abrir, ao voltar para a aba ou, no Direcionar, a cada 5 s com o cursor fora dos campos. Medição de 08/12: 2 a 6 min até direcionar; 2 pedidos de 08:55 esperaram 45 min.
+- Exceção aprovada pelo Leonardo à regra "sem relógio" (docs/PERFORMANCE.md, P1): vigiarPagamentos (lib/sync-modulos.js) lê só o módulo pag a cada 10 s, só com a aba visível, para quem confere pagamentos (alerta Nova venda, em qualquer tela) e no Direcionar. Um relógio só por aba. Sem mudança, o servidor responde só {igual:true}. Mudança local ainda não enviada é preservada pela sincronização.
+- Ordem: as quatro tabelas já mostram o mais novo no topo desde 07/12 à noite (commit 5d196ca5). Tela aberta antes disso precisa de "Nova atualização". Fila com 3 pedidos antigos (26 e 27/11) para o Financeiro resolver.
+
 ## 08/12/2026 · Maquininhas e links: cadastro oficial e fonte única (Marcus, v0.21.475)
 - Fonte única continua o módulo lp (Link de pagamento › vínculos). Cada vínculo agora leva o código oficial (repCod) e o ID da pessoa, lidos da conta da representante. Busca: código, depois nome exato, depois nome parecido (domain/maquininha-rep.js: vinculosDaRep, cadastroDaRep).
 - Gravado no banco oficial com cópia (C:/Sorelly/lote-vinculos) e histórico (lp.log e lp.vinculosAntigos) pelo scripts/aplicar-vinculos-maquininhas-0812.mjs: Jessica Castro recebe a Sicredi 67 (o vínculo solto "Jessica" valia para as duas Jessicas; só a Castro passa cartão); "Leticia" repetido de Letícia Alves sai; Mariana e Leticia Moroz com Link 59; Sorelly com a Getnet; IDs repetidos corrigidos. Nenhum pagamento, saldo ou baixa foi tocado; nada retroativo.
