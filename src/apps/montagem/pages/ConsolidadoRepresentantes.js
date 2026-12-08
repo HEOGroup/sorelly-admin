@@ -364,7 +364,8 @@ function FichaConferencia(p){
     tabPag && e("div",{key:"rol", className:"max-h-[15rem] overflow-y-auto [scrollbar-width:none]"}, tabPag),
     e(ParFin,{t:"Total informado", v:BK(l.pago)}),
     l.tol && l.tol.aplica ? e(ParFin,{t:"Diferença tolerada", v:fmtDifTol(l.tol.dif), title:l.tol.regra+". Devido "+BK(l.tol.devido)+", pago "+BK(l.tol.pago)+". Nada foi criado para cobrir a diferença.", fundo:"bg-[#2D5190] text-[#F0DFB7]", cor:"font-semibold"})
-      : e(ParFin,{t:saldoC>0.009 ? "Saldo pendente" : saldoC<-0.009 ? "Excedente" : "Saldo", v:BK(Math.abs(saldoC)), fundo:"bg-[#2D5190] text-[#F0DFB7]", cor:saldoC>0.009 ? "text-destructive font-semibold" : "font-semibold"}));
+      : e(ParFin,{t:saldoC>0.009 ? "Saldo pendente" : saldoC<-0.009 ? "Excedente" : "Saldo", v:BK(Math.abs(saldoC)), title:saldoC<-0.009 && rec.sobra ? "Motivo: "+rec.sobra.motivo+(rec.sobra.obs ? " · "+rec.sobra.obs : "")+(rec.sobra.quem ? " (informado por "+rec.sobra.quem+")" : "") : undefined, fundo:"bg-[#2D5190] text-[#F0DFB7]", cor:saldoC>0.009 ? "text-destructive font-semibold" : "font-semibold"}),
+    saldoC<-0.009 && rec.sobra && e(ParFin,{t:"Motivo do excedente", v:rec.sobra.motivo+(rec.sobra.obs ? " · "+rec.sobra.obs : "")}));   // 08/12/2026 (Leonardo): o agendamento informa o motivo ao terminar a conferência
   // prazo e regras da cobrança vão para a coluna do lado (Marcus, 26/11/2026: o bloco 2 termina nas formas de pagamento)
   var blocoRegras = vc && l.ac && l.falta>0.009 && e(Bloco,{key:"reg", t:"Prazo e cobrança", cresce:true},
     pzS && e(Par,{t:"Prazo", v:pzS.atraso>0 ? pzS.atraso+" dias de atraso · +"+pzS.pct+"%" : "dia "+pzS.dias+" de "+pzS.prazo, cor:pzS.atraso>0 ? "text-destructive" : ""}),
@@ -481,6 +482,24 @@ function Bloco(p){
 }
 function Botao(p){
   return e("button",{type:"button", onClick:p.onClick, disabled:p.desabilitado, className:"h-[22px] min-w-20 whitespace-nowrap rounded border px-2 text-[11px] font-semibold "+((p.cheio ? "w-full " : "")+(p.principal ? "border-primary bg-primary/20 text-primary hover:bg-primary/30" : "border-white/40 bg-white/10 text-white hover:bg-white/20"))+(p.desabilitado ? " opacity-50" : "")}, p.children);
+}
+// VALOR RECEBIDO MAIOR QUE O ACERTO (08/12/2026, Leonardo): a conferência só termina se o agendamento disser o motivo da diferença. Sem motivo, continua travada como antes.
+var MOTIVOS_SOBRA = ["Diferença de brinde", "Diferença de troca", "Multa aplicada pela representante", "Outro"];
+function MotivoExcedente(p){
+  var ms = useState(""), mot = ms[0], setMot = ms[1], os = useState(""), obs = os[0], setObs = os[1];
+  var outro = mot==="Outro", pronto = !!mot && (!outro || obs.trim().length>=3);
+  var confirma = function(){ if(pronto) p.confirmar({motivo:mot, obs:obs.trim().slice(0, 80)}); };
+  return e("div",{className:"fixed inset-0 z-[60] grid place-items-center bg-[#0b1530]/85 p-2", onClick:p.fechar},
+    e("div",{onClick:function(ev){ ev.stopPropagation(); }, style:{"--bloco-titulo":"#2D5190"}, className:"w-full max-w-sm [&_*]:!normal-case "+PADRAO_BLOCOS},
+      e(BlocoPainel,{titulo:"Valor recebido maior que o acerto", dir:e("button",{type:"button", onClick:p.fechar, "aria-label":"Fechar", title:"Fechar", className:"grid size-6 place-items-center rounded hover:bg-white/20"}, "×")},
+        e("div",{className:"border-x border-b border-white/[.38] bg-[#172643] text-[11px]"},
+          e(ParFin,{t:"Valor do acerto", v:BK(p.devido)}), e(ParFin,{t:"Recebido", v:BK(p.pago)}), e(ParFin,{t:"A mais", v:BK(p.pago-p.devido), fundo:"bg-[#2D5190] text-[#F0DFB7]", cor:"font-semibold"}),
+          e("p",{className:"px-2 pt-2 text-center"}, "Qual o motivo da diferença?"),
+          e("div",{role:"radiogroup", "aria-label":"Motivo da diferença", className:"flex flex-col gap-1 px-3 py-2"}, MOTIVOS_SOBRA.map(function(m){
+            return e("label",{key:m, className:"flex cursor-pointer items-center gap-2"}, e("input",{type:"radio", name:"motivo-sobra", checked:mot===m, onChange:function(){ setMot(m); }}), m); })),
+          e("div",{className:"px-3 pb-2"}, e("input",{value:obs, maxLength:80, placeholder:outro ? "Descreva o motivo (obrigatório)" : "Observação (opcional)", "aria-label":"Observação do motivo", onChange:function(ev){ setObs(ev.target.value); }, onKeyDown:function(ev){ if(ev.key==="Enter") confirma(); },
+            className:"h-6 w-full rounded-[3px] border border-white/[.25] bg-transparent px-1.5 text-[11px] text-white outline-none placeholder:text-white/50 focus-visible:ring-1 focus-visible:ring-white"})),
+          e("div",{className:"flex justify-center gap-2 border-t border-white/[.18] px-2 py-2"}, e(Botao,{onClick:p.fechar}, "Cancelar"), e(Botao,{principal:true, desabilitado:!pronto, onClick:confirma}, "Terminar conferência"))))));
 }
 // ficha compacta como Contas a pagar (Marcus, 23/11/2026): letra de 10 px, linhas de 20 px e controles de 18 px; fundo azul-marinho do sistema, nunca preto
 var FICHA_FINA = "[&_*]:!text-[length:var(--fs,12px)] [&_.text-success]:!text-[#61DB96] [&_.text-destructive]:!text-[#FF9292] [&_*]:!leading-4 [&_.min-h-6]:!min-h-[var(--lh,24px)] [&_.min-h-7]:!min-h-[var(--lh,24px)] [&_button]:!h-[22px] [&_select]:!h-[22px] [&_input]:!h-[22px] [&_button]:!leading-none [&_.font-bold]:!font-normal [&_b:not(.font-semibold)]:!font-normal [&_button]:!font-medium text-[#E5EAF1]";   // padrao-ok: ficha do atendimento em 12 px, linha de 25 px, dados em 400 e cabeçalhos em 500 (Marcus, 01/12/2026)
@@ -656,6 +675,7 @@ function AbaConsolidadoRep(){
   var cmS = useState("resumo"), colunasModo = cmS[0], setColunasModo = cmS[1];   // resumo = poucas colunas (o detalhe está no card) · completo = todas
   var kk = useState(false), knAberto = kk[0], setKnAberto = kk[1];
   var dt = useState(null), popId = dt[0], setPopId = dt[1];                    // atendimento com a janela de brindes e peças aberta
+  var sbS = useState(null), sobraId = sbS[0], setSobraId = sbS[1];             // atendimento esperando o motivo do valor recebido a mais (08/12/2026)
   var pc = useState(false), passosAberto = pc[0], setPassosAberto = pc[1];
   var ms = useState("todos"), mostra = ms[0], setMostra = ms[1];               // pend = acertos que a representante fez no app e ainda não foram conferidos na empresa (de qualquer mês) · todos = todos os do mês
   var padraoDia = ["bipadora", "kitnovo", "linkcadastro", "cadastropecas", "montadora"].indexOf(grupoDe(s.usuario))>=0 || ENCOMENDAS_IDS.indexOf(s.usuario)>=0;   // 01/12/2026 (Marcus): bipagem, cadastro de revendedoras, produção de peças novas e encomendas abrem em Geral + Por dia (pelo grupo da conta, sem nome fixo); agendamento mantém a divisão por representante
@@ -700,15 +720,16 @@ function AbaConsolidadoRep(){
     if(bipa ? !(podeBip || podeBipRetorno(s.usuario)) : !agenda) return d({type:"AVISO", txt:bipa ? "Só quem bipa o retorno confere as peças e os brindes" : "Só o agendamento e a supervisão conferem os atendimentos"}); d({type:"CONSREP_RECEBER", id:id, patch:patch}); };
   var agora = function(){ return new Date().toISOString(); };
   // conferência: 1º clique começa, 2º clique termina (grava a data de recebimento); clicar no conferido desfaz
-  var relogio = function(l){
+  var relogio = function(l, sobraInfo){
     var rec = l.rec;
-    if(rec.ok){ if(l.an.linhas.some(function(x){ return x.fin; }) || (l.r.fin && l.r.fin.k)) return d({type:"AVISO", txt:"Já tem conciliação do financeiro: não dá para desfazer", tom:"atencao"}); return receber(l.r.id, {ok:false, fimTs:null}); }
+    if(rec.ok){ if(l.an.linhas.some(function(x){ return x.fin; }) || (l.r.fin && l.r.fin.k)) return d({type:"AVISO", txt:"Já tem conciliação do financeiro: não dá para desfazer", tom:"atencao"}); return receber(l.r.id, {ok:false, fimTs:null, sobra:null}); }
     if(!rec.inicioTs) return receber(l.r.id, {inicioTs:agora(), por:s.usuario, quem:usuarioNome});
     if(l.dinTot>0 && !(rec.din && rec.din.ok)) return d({type:"AVISO", txt:"Confirme o dinheiro recebido antes de terminar a conferência", tom:"atencao"});
     // 08/12/2026 (Marcus): o agendamento só marca Recebido; a confirmação da representante no admin dela não trava mais a conferência
     if((l.r.pagamentos||[]).some(function(p){ return !(p.valor>0); })) return d({type:"AVISO", txt:"Há pagamento com valor zero neste acerto", tom:"atencao"});
-    if(l.pago > l.devido + 0.009) return d({type:"AVISO", txt:"O valor recebido é maior que o acerto", tom:"atencao"});
-    receber(l.r.id, {ok:true, fimTs:agora(), quem:usuarioNome, por:s.usuario, entrega:isoDia(new Date())}); setPopId(null);   // terminou: fecha a ficha já atualizada (Marcus, 27/11/2026)
+    if(l.pago > l.devido + 0.009 && !sobraInfo) return setSobraId(l.r.id);   // 08/12/2026 (Leonardo): recebido maior que o acerto pede o motivo; sem motivo não termina
+    var extra = l.pago > l.devido + 0.009 ? {sobra:{valor:r2(l.pago-l.devido), motivo:sobraInfo.motivo, obs:sobraInfo.obs||"", quem:usuarioNome, por:s.usuario, em:agora()}} : {};
+    receber(l.r.id, Object.assign({ok:true, fimTs:agora(), quem:usuarioNome, por:s.usuario, entrega:isoDia(new Date())}, extra)); setSobraId(null); setPopId(null);   // terminou: fecha a ficha já atualizada (Marcus, 27/11/2026)
   };
 
   var abre = function(l, inicia){ if(inicia && agenda && !l.rec.ok && !l.rec.inicioTs) relogio(l); setPopId(l.r.id); };   // Iniciar = começa a conferência e abre a ficha; clicar na linha só abre
@@ -844,6 +865,7 @@ function AbaConsolidadoRep(){
     [{k:"faltou", t:"Faltou"}, {k:"sobras", t:"Peça que não é do kit"}, {k:"conds", t:"Condicionais"}, {k:"conferidas", t:"Peças conferidas"}, {k:"montadora", t:"Montado por"}]);
 
   var fila = qtdFila(s), lp = popId ? linhas.find(function(x){ return x.r.id===popId; }) : null;
+  var rSobra = sobraId ? todos.find(function(x){ return x.id===sobraId; }) : null, ls = rSobra ? linha(rSobra, c) : null;   // janela do motivo do valor a mais
   var etapaOps = [["", "Todas"]].concat(linhasTab.map(function(x){ return etapaDe(x.l).txt; }).filter(function(t, k, a){ return a.indexOf(t)===k; }).sort().map(function(t){ return [t, t]; }));
   var diasOps = [["", "Todos os dias"]].concat(linhasTab.map(function(x){ return x.data; }).filter(function(d, k, a){ return d && a.indexOf(d)===k; }).sort().reverse().map(function(d){ return [d, fmtData(d).slice(0,5)]; }));
   var tabelaLista = e(TabelaPlanilha,{key:"l"+mes+repIni+etapaSel, fina:true, cols:cols, cabAcima:cabAcima, linhas:linhasTab.filter(function(x){ return (!diaSel || x.data===diaSel) && (!etapaSel || etapaDe(x.l).txt===etapaSel); }), chave:"id", agrupar:agrDia==="dia" ? "dia" : undefined, faixaFina:true, grupoEsquerda:true, grupoAberto:function(v){ return !diasFechados[v]; }, aoGrupo:function(v){ var o = Object.assign({}, diasFechados); o[v] = !o[v]; setDiasFechados(o); }, linhaGrupo:function(v, rs){ var n = rs.length, tot = linhasTab.filter(function(x){ return x.dia===v && (!diaSel || x.data===diaSel) && (!etapaSel || etapaDe(x.l).txt===etapaSel); }).length; return {span:cols.length, rotulo:(diasFechados[v] ? "▸ " : "▾ ")+fmtData(rs[0].data).slice(0,5)+" · "+tot+(tot===1 ? " atendimento" : " atendimentos")}; }, grade:true, semContagem:true, semLimpar:true, semMao:true, semCaixaAlta:true, tracoVazio:"---", limite:300, alturaMax:"100vh", aoClicar:function(row){ abre(row.l, false); }, 
@@ -911,7 +933,8 @@ function AbaConsolidadoRep(){
       onDin:function(contado){ receber(lp.r.id, {din:{ok:true, contado:contado, ts:agora(), por:s.usuario}}); }, onDinDesfaz:function(){ receber(lp.r.id, {din:{ok:false}}); },
       kits:s.kits||[], usuarioNome:usuarioNome, onDif:function(item){ d({type:"RETORNO_DIF", id:lp.r.id, item:item}); }, onDifTira:function(id){ d({type:"RETORNO_DIF", id:lp.r.id, remover:id}); },
       onBipar:function(){ if(!podeBip) return d({type:"AVISO", txt:"Só quem bipa o retorno registra a bipagem"}); if(lp.rec.bip) d({type:"RETORNO_BIPAR", id:lp.r.id, desfazer:true}); else d({type:"RETORNO_BIPAR", id:lp.r.id, por:nomeDe(s.usuario), porId:s.usuario}); },
-      podeFat:podeFat, onFatura:function(){ if(!podeFat) return d({type:"AVISO", txt:"Só o financeiro e a supervisão registram o faturamento"}); if(lp.rec.fat) d({type:"RETORNO_FATURAR", id:lp.r.id, desfazer:true}); else d({type:"RETORNO_FATURAR", id:lp.r.id, por:nomeDe(s.usuario), porId:s.usuario}); }}));
+      podeFat:podeFat, onFatura:function(){ if(!podeFat) return d({type:"AVISO", txt:"Só o financeiro e a supervisão registram o faturamento"}); if(lp.rec.fat) d({type:"RETORNO_FATURAR", id:lp.r.id, desfazer:true}); else d({type:"RETORNO_FATURAR", id:lp.r.id, por:nomeDe(s.usuario), porId:s.usuario}); }}),
+    ls && e(MotivoExcedente,{key:"sobra_"+ls.r.id, devido:ls.devido, pago:ls.pago, fechar:function(){ setSobraId(null); }, confirmar:function(info){ relogio(ls, info); }}));
 }
 
 export { AbaConsolidadoRep };

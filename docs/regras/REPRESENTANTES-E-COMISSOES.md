@@ -263,7 +263,7 @@ Comissão especial da ficha (Edna) vale mais. Não usar o grupo 0002 da DevMaste
 
 ## 8. Consolidado e controle [FEITO]
 - **Consolidado** = só CONTROLE do que entrou (acertos, kits novos, reposições). Status: Kit novo, Kit novo + expositor, Acerto + kit, Acerto + saiu, Reposição. Fica pendente até trazer na empresa e o agendamento dar o OK.
-- Quem confere: agendamento (Ana Maria, Mariana, Tamara). Check "Conferido" (dinheiro precisa de "quem recebeu"; valor zero ou maior que o acerto não passa). Check de promissória (só check, sem foto; "sem cond." dispensa).
+- Quem confere: agendamento (Ana Maria, Mariana, Tamara). Check "Conferido" (dinheiro precisa de "quem recebeu"; valor zero não passa; maior que o acerto só passa com o motivo: diferença de brinde, de troca, multa da representante ou outro, desde 08/12/2026). Check de promissória (só check, sem foto; "sem cond." dispensa).
 - O agendamento NÃO vê valores totais, contas nem a tela Comissões. Só quantidades. Quem vê tudo: financeiro, supervisão e diretoria.
 - Valores totais, vendas, pago, inadimplência e "Recebido por conta" ficam em **Comissões**.
 
