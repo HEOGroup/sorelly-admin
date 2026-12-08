@@ -11,7 +11,7 @@ import { contaDoRegistro, novaChanceUsada } from "@/apps/montagem/domain/acerto-
 import { aplicadasParaConta } from "@/apps/montagem/domain/pre-acerto-sugestao";
 import { calcularAcerto, vezCobravel, versaoDoKit, versaoCondicoes2, versaoVigente, versaoEfetiva, versaoComissaoAntiga, comissaoEspecialDe, modalidadeDe, versaoDaRevendedora, versaoDaEntrega, hojeIso, limitarPecasProx } from "@/apps/montagem/domain/consignado";
 import { lancamentoConferido, contasDefinidas, vaiAoDirecionar } from "@/apps/montagem/domain/atendimento-interno";
-import { BIPADORAS, DIRETORIA, KITNOVO, SUPERVISORA, montadorValido, nomeDe, papelDe } from "@/apps/montagem/domain/equipe";
+import { BIPADORAS, DIRETORIA, KITNOVO, SUPERVISORA, montadorValido, podeMontarKit, nomeDe, papelDe } from "@/apps/montagem/domain/equipe";
 import { dataPagamento, ehAtencao, motivoNaoMonta, nomeMes, resumoBipadora, resumoMontadora, soEncomendas } from "@/apps/montagem/domain/regras";
 import { kit } from "@/apps/montagem/domain/seed";
 import { SEM_KIT } from "@/apps/montagem/domain/status";
@@ -681,7 +681,7 @@ function reducer(s, a){
     }
     case "INICIAR_M": {
       // Quem monta é obrigatório e tem que ser uma pessoa da montagem (ou supervisão/diretoria); a montadora só monta como ela mesma
-      if(!montadorValido(a.montId)) return com(s, {}, "Informe quem vai montar este kit", "alerta");
+      if(!podeMontarKit(a.montId)) return com(s, {}, "Informe quem vai montar este kit", "alerta");   // MONTAGEM LIVRE (08/12/2026, direção: "qualquer funcionário autorizado no setor de montagem pode montar qualquer kit aberto")
       if(papelDe(s.usuario)==="montadora" && a.montId!==s.usuario) return com(s, {}, "Você só pode montar como você mesma", "alerta");
       var forcar = !!a.forcar && papelDe(s.usuario)==="supervisao";
       // kit já emitido na DevMaster (emitidoDm, 07/12/2026) está feito: não prende a montadora nem pode ser iniciado de novo
@@ -731,7 +731,7 @@ function reducer(s, a){
     }
     case "CONCLUIR_M": {
       k = kitDe(s, a.id); if(!k || k.status!=="montando") return s;
-      if(!montadorValido(k.montId)) return com(s, {}, "Informe quem montou este kit", "alerta");
+      if(!podeMontarKit(k.montId)) return com(s, {}, "Informe quem montou este kit", "alerta");
       if(!a.condPegas && !condOk(k, "m")) return com(s, {}, "Marque as condicionais que pegou antes de concluir", "alerta");
       var sup = ehAtencao(k.valor, s.cfg), temFalta = !!k.exc && Object.keys(k.exc).length>0;   // falta registrada não trava a conclusão (07/12/2026): o kit segue marcado "com falta" para o ajuste na bipagem
       var pms = k.pausaMs + (k.pausadoEm ? agora - k.pausadoEm : 0);
@@ -754,7 +754,7 @@ function reducer(s, a){
     }
     case "APROVAR": {
       k = kitDe(s, a.id); if(!k || k.status!=="supervisao") return s;
-      if(!montadorValido(k.montId)) return com(s, {}, "Informe quem montou este kit", "alerta");
+      if(!podeMontarKit(k.montId)) return com(s, {}, "Informe quem montou este kit", "alerta");
       return com(s, {kits: mapKit(s, a.id, function(){ return {status:"montado", supId:SUPERVISORA.id, supEm:agora, motivo:null}; })},
         "Kit conferido e liberado para a bipagem");
     }
@@ -762,13 +762,13 @@ function reducer(s, a){
     case "INFORMAR_MONT": {
       k = kitDe(s, a.id); if(!k) return s;
       if(papelDe(s.usuario)!=="supervisao") return com(s, {}, "Só a supervisão informa quem montou", "alerta");
-      if(!montadorValido(a.montId)) return com(s, {}, "Informe quem montou este kit", "alerta");
+      if(!podeMontarKit(a.montId)) return com(s, {}, "Informe quem montou este kit", "alerta");
       if(["montando","supervisao"].indexOf(k.status)>=0){ var mnI = motivoNaoMonta(s, k, a.montId, a.excecao); if(mnI) return com(s, {}, mnI, "alerta"); }
       return com(s, {kits: mapKit(s, a.id, function(){ return {montId:a.montId}; })}, nomeDe(a.montId)+" registrada como quem montou "+k.rev);
     }
     case "REPROVAR": {
       k = kitDe(s, a.id); if(!k) return s;
-      if(!montadorValido(k.montId)) return com(s, {}, "Informe quem montou este kit", "alerta");
+      if(!podeMontarKit(k.montId)) return com(s, {}, "Informe quem montou este kit", "alerta");
       return com(s, {kits: mapKit(s, a.id, function(){ return {status:"ajuste", motivo:a.motivo, supId:SUPERVISORA.id, supEm:agora,
         fimM:null, tempoM:null}; })}, k.rev+" voltou para ajuste com "+nomeDe(k.montId), "atencao");
     }
@@ -777,14 +777,14 @@ function reducer(s, a){
       k = kitDe(s, a.id); if(!k) return s;
       // Só se bipa kit montado e com montador informado; quem bipa precisa ser da bipagem (ou supervisão)
       if(k.status!=="montado") return com(s, {}, "Este kit ainda não está liberado para a bipagem", "alerta");
-      if(!montadorValido(k.montId)) return com(s, {}, "Informe quem montou este kit", "alerta");
+      if(!podeMontarKit(k.montId)) return com(s, {}, "Informe quem montou este kit", "alerta");
       if(nomeDe(a.bipId)==="—" || ["bipadora","supervisao"].indexOf(papelDe(a.bipId))<0) return com(s, {}, "Informe quem vai bipar este kit", "alerta");
       return com(s, {kits: mapKit(s, a.id, function(){ return {status:"bipando", bipId:a.bipId, iniB:agora}; })}, "Bipagem iniciada");
     case "CONCLUIR_B":
     case "CORRIGIR_B": {
       k = kitDe(s, a.id); if(!k || !(a.real>0)) return s;
       if(a.type==="CONCLUIR_B" && k.status!=="bipando") return s;
-      if(!montadorValido(k.montId)) return com(s, {}, "Informe quem montou este kit", "alerta");
+      if(!podeMontarKit(k.montId)) return com(s, {}, "Informe quem montou este kit", "alerta");
       if(a.type==="CONCLUIR_B" && !condOk(k, "b")) return com(s, {}, "Confira as condicionais antes de concluir o kit (se faltar, peça para a Deysiane imprimir)", "alerta");
       var pct = (a.real - k.valor)/k.valor*100, div = Math.abs(pct) > s.cfg.divPct;
       var patch = {kits: mapKit(s, a.id, function(x){ var p = {valorReal:a.real, divReg:div};
@@ -813,8 +813,8 @@ function reducer(s, a){
       var lidR = a.type==="RETIRAR_KIT" ? (kitDe(s, a.id)||{}).lid : a.lid;
       // a.ids = kits marcados na retirada; sem a.ids (lote antigo) vão todos os bipados
       var ids = s.kits.filter(function(x){return x.lid===lidR && x.status==="bipado" &&
-        montadorValido(x.montId) && (a.type==="RETIRAR_KIT" ? x.id===a.id : (!a.ids || a.ids.indexOf(x.id)>=0));}).map(function(x){return x.id;});
-      if(!ids.length){ var semMR = s.kits.some(function(x){ return x.lid===lidR && x.status==="bipado" && !montadorValido(x.montId); }); return semMR ? com(s, {}, "Informe quem montou este kit antes da retirada", "alerta") : s; }
+        podeMontarKit(x.montId) && (a.type==="RETIRAR_KIT" ? x.id===a.id : (!a.ids || a.ids.indexOf(x.id)>=0));}).map(function(x){return x.id;});
+      if(!ids.length){ var semMR = s.kits.some(function(x){ return x.lid===lidR && x.status==="bipado" && !podeMontarKit(x.montId); }); return semMR ? com(s, {}, "Informe quem montou este kit antes da retirada", "alerta") : s; }
       var lst = s.listagens.find(function(l){return l.id===lidR;});
       // 05/11/2026: o reducer confere a retirada (a tela sozinha não basta). Vale: confirmação no app, retirada sozinha na empresa, ou código certo + assinatura.
       var codOkR = !!a.cod && String(a.cod)===codigoRetirada(lst, agora);

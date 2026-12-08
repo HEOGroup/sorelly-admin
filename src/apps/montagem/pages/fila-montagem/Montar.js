@@ -8,7 +8,7 @@ import { Janela } from "@/apps/montagem/components/padrao";
 import { Aviso, Bloco, Botao, CampoSel, Rotulo, Segmentado, brl } from "@/apps/montagem/components/padrao-fin";
 import { composicaoKit, ordemSeparacao, inicioDaOrdem, referenciaKitNovo, prefsPorTipo, tipoDeExibicao, tipoDoTitulo } from "@/apps/montagem/domain/composicao-kit";
 import { modalidadeDe } from "@/apps/montagem/domain/consignado";
-import { nomeDe, papelDe } from "@/apps/montagem/domain/equipe";
+import { nomeDe, papelDe, podeMontarKit } from "@/apps/montagem/domain/equipe";
 import { pkBlocos, pkExibirResposta } from "@/apps/montagem/domain/preferencias-kit";
 import { pecasPara } from "@/apps/montagem/domain/regras";
 import { STATUS_LB, TIPO_KIT } from "@/apps/montagem/domain/status";
@@ -204,7 +204,7 @@ function MontarKit(p){
   var iniciar = function(){
     if(conf && conf.conferindo) return;
     if(!p.kitId || !apiAtiva()){ comeca(); return; }
-    if((s.kits||[]).some(function(x){ return x.id!==p.kitId && x.montId===s.usuario && x.status==="montando"; })){ sci[1]({erro:"Conclua ou devolva o kit atual antes de iniciar outro."}); return; }
+    if((s.kits||[]).some(function(x){ return x.id!==p.kitId && x.montId===s.usuario && x.status==="montando" && !x.emitidoDm; })){ sci[1]({erro:"Conclua ou devolva o kit atual antes de iniciar outro."}); return; }
     sci[1]({conferindo:true});
     chamar("GET", "/estado?m=lst.0").then(function(r){
       var ks = ((((r || {}).modulos || {}).lst || {}).conteudo || {}).kits, k = Array.isArray(ks) ? ks.find(function(x){ return x.id===p.kitId; }) : null;
@@ -386,7 +386,7 @@ function MontarKit(p){
 function MontarSemApp(p){
   var cx = use(), s = cx.state, k = (s.kits||[]).find(function(x){ return x.id===p.kitId; }), scf = useState(null), cfS = scf[0];
   useListagensEmDia(p.kitId);
-  var pode = k && (k.status==="pendente" || k.status==="ajuste") && (papelDe(s.usuario)==="montadora" || papelDe(s.usuario)==="supervisao");
+  var pode = k && (k.status==="pendente" || k.status==="ajuste") && podeMontarKit(s.usuario);   // MONTAGEM LIVRE (08/12/2026, direção: "qualquer funcionário autorizado no setor de montagem pode montar qualquer kit aberto")
   // 04/12/2026 (Marcus): sem preferências NÃO some a orientação. O resumo das vendas dela por tipo de peça (DevMaster) e a tabela do valor do kit continuam aqui; nada de preferência é inventado.
   var dinheiro = veDinheiro(s), cod = String((k && k.codRev) || "").replace(/\D/g, ""), cs = useServidor(cod ? "/montagem/composicao?cod="+cod : ""), cdx = cs.dados, an = useServidor(k && k.rev && cod ? "/montagem/revendedoras/"+cod+"/aneis?nome="+encodeURIComponent(k.rev) : "").dados;
   var tab = k && k.valor>0 ? pecasPara(k.valor, s.cfg) : null;

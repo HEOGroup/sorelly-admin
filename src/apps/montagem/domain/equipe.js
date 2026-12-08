@@ -63,6 +63,9 @@ var ACAO_AGENDAMENTO = [24,25,26], ACAO_FINANCEIRO = [27,36];
 var EQUIPE = MONTADORAS.concat(BIPADORAS,[ATENDENTE_PECAS],ACESSO_TOTAL,[AMANDA_M],FAMILIA,[SUPERVISORA],DIRETORIA,[LEONARDO],[TRAFEGO],[KITNOVO],CADASTRO_REV,CADASTRO_PECAS,[LISTAGENS_RESP],AGENDAMENTO,FINANCEIRO);
 // Quem pode ser montador de um kit: pessoa que existe na equipe e é da montagem ou da supervisão/diretoria (bipadora, financeiro etc. não montam)
 function montadorValido(id){ return id!=null && nomeDe(id)!=="—" && (MONTADORAS.some(function(m){ return m.id===id && !m.inativa; }) || papelDe(id)==="supervisao"); }   // inativa (Rakieli): não monta mais
+// podeMontarKit: quem pode INICIAR e registrar a montagem. montadorValido continua sendo "é montadora" (layout de celular, Atuar como, listas).
+var PAPEIS_MONTAM = ["montadora", "encomendas", "bipadora", "supervisao"];
+function podeMontarKit(id){ return montadorValido(id) || (id!=null && nomeDe(id)!=="—" && !MONTADORAS.some(function(m){ return m.id===id; }) && PAPEIS_MONTAM.indexOf(papelDe(id))>=0); }
 // Layout de celular SEMPRE (lista do Marcus, 04/12/2026). Elen, Agatha e Eduarda Gabriela não têm a marca: celular no celular e Admin normal no computador (decide a largura da tela, em lib/atuando.js).
 function soCelular(id){ return MONTADORAS.some(function(m){ return m.id===id && m.celular && !m.inativa; }); }
 // Quem libera a exceção do kit acima do limite de Encomendas: Marcus e Deysiane
@@ -137,4 +140,4 @@ var BIPA_RETORNO_PADRAO = function(){ return BIPADORAS.map(function(b){ return b
 function podeDecidirCadastro(id){ return temAutorizacao("cadastro_decide", id); }
 // quem está na lista de pessoas do sistema (pessoa desconhecida não pode ganhar acesso total por padrão)
 var pessoaConhecida = function(id){ return !!GRUPO_CONTA[id] || EQUIPE.some(function(p){ return p.id===id; }); };
-export { REPRESENTANTES_VER, veSalarios, abasVetadas, telasDaPessoa, definirContaEquipe, pessoaConhecida, CADASTRO_PECAS, ENCOMENDAS_IDS, montadorValido, soCelular, podeLiberarExcecao, podeDecidirCadastro, podeGerirAgend, BLOCOS, definirBlocos,BIPA_RETORNO_PADRAO,  veBloco, grupoDe, AMANDA_M, DIRECAO_FAMILIA, ACESSO_TOTAL, FAMILIA, ATENDENTE_PECAS, podeConfigComissao, podeConferirPag, AGENDAMENTO, FINANCEIRO, veTotais, podeAgendar, podeBipRetorno, podeFinanceiro, MONTADORAS, BIPADORAS, LISTAGENS_RESP, SUPERVISORA, DIRETORIA, LEONARDO, KITNOVO, EQUIPE, nomeDe, papelDe };
+export { podeMontarKit, REPRESENTANTES_VER, veSalarios, abasVetadas, telasDaPessoa, definirContaEquipe, pessoaConhecida, CADASTRO_PECAS, ENCOMENDAS_IDS, montadorValido, soCelular, podeLiberarExcecao, podeDecidirCadastro, podeGerirAgend, BLOCOS, definirBlocos,BIPA_RETORNO_PADRAO,  veBloco, grupoDe, AMANDA_M, DIRECAO_FAMILIA, ACESSO_TOTAL, FAMILIA, ATENDENTE_PECAS, podeConfigComissao, podeConferirPag, AGENDAMENTO, FINANCEIRO, veTotais, podeAgendar, podeBipRetorno, podeFinanceiro, MONTADORAS, BIPADORAS, LISTAGENS_RESP, SUPERVISORA, DIRETORIA, LEONARDO, KITNOVO, EQUIPE, nomeDe, papelDe };

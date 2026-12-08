@@ -5,6 +5,10 @@
 var VERSOES = [
  {v:"0.21.468", data:"2026-12-08", titulo:"Maquininha da representante: destino automático, sem fila", itens:[
   {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Pagamento na maquininha da representante chega já com o destino: a máquina que ela escolheu (ou a única dela), o CNPJ cadastrado e a conta da Getnet/Pontual. Sem comprovante fica em Direcionados; com comprovante, agora ou depois, vai para Conferência. Nunca entra em Na fila e nada é confirmado sozinho. Sem vínculo válido, o motivo aparece e o Financeiro escolhe a máquina."}]},
+ {v:"0.21.467", data:"2026-12-08", titulo:"Montagem: qualquer pessoa da montagem inicia qualquer kit aberto", itens:[
+   {tipo:"correção", area:"Montagem › Montar (celular)", txt:"O kit da Gabrielli Divino da Silva mostrava \"Este kit não está liberado para você montar agora\". A tela só aceitava o papel montadora ou supervisão. Agora monta quem é da montagem: montadoras, Encomendas, bipadoras e supervisão. Continuam as travas contra kit em dobro (já iniciado por outra pessoa, emitido na DevMaster, já concluído)."},
+   {tipo:"correção", area:"Montagem › Montar (celular)", txt:"A Pamela recebia \"Conclua ou devolva o kit atual antes de iniciar outro\" por causa de um kit já emitido na DevMaster (Kaylane, condicional 098519). A tela de montar agora ignora kit emitido, igual ao sistema e ao servidor."},
+ ]},
  {v:"0.21.466", data:"2026-12-07", titulo:"Trabalho pendente da edição: Direcionar com links do acerto, montadora em dois fluxos, resumo no topo do atendimento e condicional fechada", itens:[
     {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"O lançamento do acerto (LFR_AC) não some mais quando o kit tem o pedido da representante (LFR_P): só saem os pagamentos que já estão no pedido; links pagos no acerto aparecem no mesmo atendimento (caso Diovana, acerto 474)."},
     {tipo:"melhoria", area:"Geral › Apps › Representante › Revendedora › Realizar atendimento", txt:"Topo da tela de vendas com a conta em linhas: vendas, comissão, joias a pagar, cada material não devolvido, taxas e multas e o total a pagar."},
