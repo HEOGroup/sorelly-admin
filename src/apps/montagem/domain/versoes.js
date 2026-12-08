@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.489", data:"2026-12-08", titulo:"Consolidado: dinheiro do acerto só com o Recebido do agendamento", itens:[
+  {tipo:"melhoria", area:"Representantes › Consolidado", txt:"O agendamento marca Recebi no dinheiro do acerto e termina a conferência. Não aparece mais \"Falta a representante confirmar o dinheiro no app dela\" nem \"Aguarda representante\": a confirmação da representante deixou de ser pedida no Consolidado (pedido do Marcus)."}]},
  {v:"0.21.488", data:"2026-12-08", titulo:"Geisimara com a bipagem completa", itens:[
   {tipo:"melhoria", area:"RH › Acessos e autorizações", txt:"A Geisimara Melo Batista (bipadora) passa a abrir também a Bipagem de envio e entra em Bipar os retornos dos kits, igual às bipadoras liberadas hoje (pedido do Marcus)."}]},
  {v:"0.21.487", data:"2026-12-08", titulo:"Compras: compra antiga não fica mais presa em Definição do CNPJ", itens:[

@@ -345,7 +345,7 @@ function FichaConferencia(p){
   var celDin = function(pg){
     if(pg!==primDin) return "—";
     if(!din.ok) return agenda ? e(Botao,{principal:true, onClick:function(){ p.onDin(null); }}, "Recebi") : "Falta receber";
-    var txt = diverge ? "Divergente" : "✓ Recebido", cor = diverge ? "text-destructive" : "text-success", tit = (diverge ? "Contado "+BK(din.contado)+" · " : "")+(l.repDinOk ? "Representante confirmou" : "Aguarda a representante");
+    var txt = diverge ? "Divergente" : "✓ Recebido", cor = diverge ? "text-destructive" : "text-success", tit = (diverge ? "Contado "+BK(din.contado)+" · " : "")+"Recebido pelo agendamento";
     return agenda && !ok ? e("button",{type:"button", onClick:p.onDinDesfaz, title:tit+" · clique para desfazer", className:"whitespace-nowrap font-bold underline "+cor}, txt) : e("span",{title:tit, className:"font-bold "+cor}, txt); };
   var tabPag = pags.length>0 && e(GradeFicha,{key:"tp", cols:COLS_PAG, cab:["Conta", "DevMaster", "Valor", "Data", "Comprovante"], linhas:pags.map(function(pg){
     var f = FORMA_PALAVRA[pg.forma] || pg.forma, c = pg.descricao ? (pg.forma==="link" ? rotuloContaPadrao(pg.descricao, "") : rotuloConta(pg.descricao, false)) : "", conta = c && c.toLowerCase()!==String(f).toLowerCase() ? f+" · "+c : f, conta = pg.componente ? f+" - "+pg.componente+(c ? " · "+c : "") : conta,   // junção (05/12/2026): cada componente do Pix juntado continua escrito na ficha
@@ -705,7 +705,7 @@ function AbaConsolidadoRep(){
     if(rec.ok){ if(l.an.linhas.some(function(x){ return x.fin; }) || (l.r.fin && l.r.fin.k)) return d({type:"AVISO", txt:"Já tem conciliação do financeiro: não dá para desfazer", tom:"atencao"}); return receber(l.r.id, {ok:false, fimTs:null}); }
     if(!rec.inicioTs) return receber(l.r.id, {inicioTs:agora(), por:s.usuario, quem:usuarioNome});
     if(l.dinTot>0 && !(rec.din && rec.din.ok)) return d({type:"AVISO", txt:"Confirme o dinheiro recebido antes de terminar a conferência", tom:"atencao"});
-    if(l.dinTot>0 && !l.repDinOk) return d({type:"AVISO", txt:"Falta a representante confirmar o dinheiro no app dela", tom:"atencao"});
+    // 08/12/2026 (Marcus): o agendamento só marca Recebido; a confirmação da representante no admin dela não trava mais a conferência
     if((l.r.pagamentos||[]).some(function(p){ return !(p.valor>0); })) return d({type:"AVISO", txt:"Há pagamento com valor zero neste acerto", tom:"atencao"});
     if(l.pago > l.devido + 0.009) return d({type:"AVISO", txt:"O valor recebido é maior que o acerto", tom:"atencao"});
     receber(l.r.id, {ok:true, fimTs:agora(), quem:usuarioNome, por:s.usuario, entrega:isoDia(new Date())}); setPopId(null);   // terminou: fecha a ficha já atualizada (Marcus, 27/11/2026)
@@ -749,7 +749,7 @@ function AbaConsolidadoRep(){
       garantia:vc && ac && r.garantia>0 ? r.garantia : "", venda:vc && ac ? (r.vendaLiquida||0) : "", comissao:vc && ac ? r.comissaoPct : "", acerto:vc && ac ? (r.valorAcerto||0) : "",
       taxa:vc && x.taxa>0 ? BK(x.taxa)+(x.paga ? " · paga" : " · não paga") : "", excedente:vc && ac && r.excedenteBrinde>0 ? r.excedenteBrinde : "", tags:vc && ac && r.tagsValor>0 ? r.tagsValor : "", materiais:vc && ac && (r.memoria||{}).materiais>0 ? r.memoria.materiais : "",
       devido:vc && ac ? l.devido : "", pago:vc && ac ? l.pago : "", multa:multa.map(function(m){ return m.t; }).join(" · "), falta:vc && l.falta>0.009 ? l.falta : "",
-      din:l.dinTot<=0 ? "" : !l.din.ok ? "Falta receber" : (l.din.contado!=null && Math.abs(l.din.contado-l.dinTot)>0.009) ? "Divergente" : l.repDinOk ? "Recebido" : "Aguarda representante",
+      din:l.dinTot<=0 ? "" : !l.din.ok ? "Falta receber" : (l.din.contado!=null && Math.abs(l.din.contado-l.dinTot)>0.009) ? "Divergente" : "Recebido",   // 08/12/2026 (Marcus): sem "Aguarda representante"; vale o Recebido do agendamento
       pecas:r.pecasCond||"", vendidas:r.pecasVendidas||"", trocas:r.pecasTrocas||"", qNormal:contaCat(r,"normal")||"", qBB:contaCat(r,"bb")||"",
       proxQ:ac && r.pecasProxLiberadas>0 ? prox.length+"/"+r.pecasProxLiberadas : "", retornadas:r.pecasADevolver==null ? "" : r.pecasADevolver,
       bNormal:vc && ac ? (r.brindeNormal||0) : "", bSelect:vc && ac ? (r.brindeSelect||0) : "", rNormal:vc && ac && l.brindes.lancadoNormal>0 ? l.brindes.lancadoNormal : "", rSelect:vc && ac && l.brindes.lancadoSelect>0 ? l.brindes.lancadoSelect : "",

@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 08/12/2026 · Consolidado: só o agendamento marca o dinheiro como Recebido (Marcus, via suporte, v0.21.489)
+- Regra do Marcus: **"A menina do agendamento que marca recebido somente."** O Recebi do agendamento basta para o dinheiro do acerto ficar Recebido e para terminar a conferência.
+- Saíram do Consolidado o aviso "Falta a representante confirmar o dinheiro no app dela" e o status "Aguarda representante". A representante não confirma mais a entrega do dinheiro no admin dela para o Consolidado andar.
+- Continua: o agendamento precisa clicar Recebi antes de terminar a conferência; valor divergente segue como Divergente.
+
 ## 08/12/2026 · Montadora: preferências por metal, fotos no fim e sem dinheiro (Marcus, direção, v0.21.485)
 - Tela da montadora (Iniciar montagem): por categoria, Distribuição Ouro/Prata no topo, depois Priorizar (rótulo sem "pelas vendas"), Observações, Preferências dela e, no fim, TODAS as fotos da categoria (duas por linha, toque amplia) antes de Concluir separação.
 - Respostas por metal agrupadas em Ouro, Prata e Ouro + Prata (uma escolha só, nunca dividida); letras em quadrados iguais; cada pergunta em um quadro próprio.
