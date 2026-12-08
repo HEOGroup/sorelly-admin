@@ -146,7 +146,7 @@ export const PUT = rota(async (req, { eu, params }) => {
   // regras na chegada (abaixo): só pedido do atendimento interno que NÃO existia antes desta gravação (reabrir ou editar na tela nunca dispara a regra)
   let novosPI = [];
   if (modulo === "pag") {
-    const chegouPag = b.patches || b.chaves || {}, ks = Object.keys(chegouPag).filter((k) => k.startsWith("dp_PI") && chegouPag[k]);
+    const chegouPag = b.patches || b.chaves || {}, ks = Object.keys(chegouPag).filter((k) => (k.startsWith("dp_PI") || k.startsWith("dp_PB")) && chegouPag[k]);   // 08/12/2026 (item 14): o pedido à parte da diferença (PB) também passa pela regra
     if (ks.length) { const ja = await consulta("select e.key from sorelly.estado_modulo m, jsonb_each(m.conteudo) e where m.modulo = 'pag' and e.key = any($1::text[])", [ks]); const tem = new Set(ja.rows.map((x) => x.key)), ov = overlayDe("pag"); novosPI = ks.filter((k) => !tem.has(k) && !(k in ov)); }
   }
   const saida = modulo === "pag" && !ehMarcus(eu) ? { naoMarcus: true } : {};   // 08/12/2026: etapa manual do Direcionar só na conta do Marcus (src/server/trava-etapa-isencao.js)

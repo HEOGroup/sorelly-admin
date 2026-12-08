@@ -3,6 +3,11 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.477", data:"2026-12-08", titulo:"Link pago ontem conta no acerto de hoje; brindes do atendimento interno", itens:[
+    {tipo:"correção", area:"Financeiro › Link de pagamento", txt:"Confirmar pagamento pede a data e a hora do comprovante. Antes gravava a hora da confirmação: o link pago ontem e confirmado hoje ficava \"pago hoje\" e não descontava no acerto (Juliane, 07/12). A data não pode ser depois de agora nem antes do link gerado. A importação do e-SiTef corrige a data de link confirmado à mão."},
+    {tipo:"correção", area:"Atendimento interno › Brindes", txt:"Código inválido no brinde mostra o motivo (antes o + só ficava apagado). Brinde de indicação aceita 2 ou mais unidades do mesmo código, uma linha por unidade, com o preço da 1ª."},
+    {tipo:"correção", area:"Atendimento interno › Brindes", txt:"Diferença do brinde isenta no Direcionar não aparece mais como Falta pagar. Pix e diferença no mesmo pedido: a diferença isenta fica isenta na hora, sem esperar o Pix. O pedido à parte da diferença também passa pela isenção automática na chegada."},
+    {tipo:"melhoria", area:"Atendimento interno › Brinde de indicação", txt:"Diferença de até R$ 10,00 não exige a forma de pagamento (a isenção automática cobre); diferença isenta não vai para Indicações como paga."}]},
  {v:"0.21.476", data:"2026-12-08", titulo:"Atendimento interno: o atendimento de hoje não abre mais o de outro mês", itens:[
     {tipo:"correção", area:"Atendimento interno › Atendimento", txt:"O atendimento que nasce da agenda da Tamara ganha código com o dia (IRV + revendedora + dia). Antes o código era só o da revendedora: em dezembro a tela abria o atendimento de novembro (já feito), com valores, pagamentos e atendente de novembro, e o servidor recusava o acerto novo (Jessica Raimundo, Ana Carolina Azevedo Pena)."},
     {tipo:"correção", area:"Atendimento interno › Agendamento", txt:"Marcar ou remarcar não leva mais para a data nova um atendimento começado em outro dia: ele fica no dia em que aconteceu e a data nova ganha atendimento próprio (Camilla Cristina: o atendimento de 11/11 foi parar em 08/12)."},

@@ -526,7 +526,12 @@ function reducer(s, a){
       // 05/12/2026 (Marcus, P0): pagamento já realizado e isenção. Fechou pelo saldo = segue o MESMO caminho do "confirma" (a conta volta ao acerto e ao atendimento; Financeiro, Família e fornecedor lançam sozinhos). A data do pagamento é a real (manter).
       if((a.op==="realizado" || a.op==="isentar" || a.op==="isenta_brinde_auto" || a.op==="concluir_saldo") && rDp.patch.dp){ var sRz = sDp;   // a.ids: vários pedidos do mesmo acerto dividem um pagamento só
         ((a.ids && a.ids.length) ? a.ids : [a.id]).forEach(function(idz){ var pRz = rDp.patch.dp.pix.find(function(x){ return x.id===idz; });
-          if(pRz && pRz.status==="direcionado" && pRz.fechadoPorSaldo) sRz = reducer(sRz, {type:"DP", op:"confirma", id:idz, por:a.por, manter:true}); });
+          if(pRz && pRz.status==="direcionado" && pRz.fechadoPorSaldo) sRz = reducer(sRz, {type:"DP", op:"confirma", id:idz, por:a.por, manter:true});
+          // 08/12/2026 (item 14, Edna): Pix e diferença do brinde no mesmo pedido. A diferença isenta ficava "Aguardando o financeiro" até o Pix fechar; agora a linha do brinde fica isenta na hora (mesmas marcas do "confirma"; isenta_desfaz devolve)
+          if((a.op==="isenta_brinde_auto" || a.op==="isentar") && pRz && pRz.internoId && pRz.status==="fila"){ var liBi = {};
+            (pRz.partes||[]).forEach(function(pt, n){ var li = (pRz.linhas||[])[n]; if(li!=null && pt.brinde && pt.forma==="desconto") liBi[li] = 1; });
+            if(Object.keys(liBi).length) sRz = Object.assign({}, sRz, {lancFin:(sRz.lancFin||[]).map(function(x){ return x.internoId!==pRz.internoId ? x : Object.assign({}, x, {linhas:x.linhas.map(function(l, i){
+              return liBi[i] && l.tipo==="brinde" && !l.isento ? Object.assign({}, l, {isento:true, desconto:true, isencaoPedido:true, enviada:true, partes:[], auto:"Isenção · "+(a.por||"Automático")}) : l; })}); })}); } });
         return sRz; }
       if(a.op==="auto_pendentes"){ var sAp = s; ((s.dp && s.dp.pix) || []).filter(function(x){ return x.status==="fila" && x.origem==="rep" && (!a.ids || a.ids.indexOf(x.id)>=0); }).forEach(function(x){ sAp = autoMaqRep(sAp, x.id); }); return sAp===s ? com(s, {}, "Nenhum pedido se encaixa nas regras automáticas.", "atencao") : com(sAp, {}, "Pedidos direcionados pelas regras"); }   // aplica as regras ao que já estava na fila
       if(a.op==="isenta_desfaz" && rDp.patch.dp) return desfazIsencaoNasLinhas(sDp, rDp.patch.dp.pix.find(function(x){ return x.id===a.id; }));   // devolve o valor e a cobrança na linha do acerto

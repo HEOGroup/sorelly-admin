@@ -28,7 +28,8 @@ import { aoVoltarParaAba, useAoAbrirEVoltar } from "@/apps/montagem/lib/aba-visi
 import { nomeParecido as nomeParecidoPx } from "@/apps/montagem/domain/pix-adiantados";
 import { abrirAnexo } from "@/apps/montagem/lib/anexo";
 import { useIndAoVivo } from "@/apps/montagem/lib/indicacoes-servidor";
-import { statusLinhaFin, vaiAoDirecionar, contasDefinidas } from "@/apps/montagem/domain/atendimento-interno";
+import { statusLinhaFin, vaiAoDirecionar, contasDefinidas, brindeAParteDoLanc } from "@/apps/montagem/domain/atendimento-interno";
+import { LIMITE_ISENCAO_AUTO } from "@/apps/montagem/domain/direcionar-pix";
 import { estadoModulo } from "@/apps/montagem/lib/sync-modulos";
 import { DESCONTO_BRINDE_ATRASO, TOLERANCIA_CHEGADA_MIN, tempoMaxEscolhaMin, textoAntesEscolha, textoFimEscolha } from "@/apps/montagem/domain/atendimento-interno";
 import { e as eBase, useEffect, useRef, useState } from "@/shared/react";
@@ -603,11 +604,14 @@ function AtendimentoInterno(){
   var semPedido = !!lancFin && !lancFin.cancelado && !lancFin.finalizado && estadoModulo("pag").pronto && lancFin.linhas.some(function(l, i){
     return (l.tipo==="brinde" || (l.tipo==="pagamento" && vaiAoDirecionar(l))) && !l.isento && !contasDefinidas(l) && !pedidosDoInt.some(function(x){ return !Array.isArray(x.linhas) || x.linhas.indexOf(i)>=0; }); });
   var fechouPagamentos = ehInd || dv.quitado || dv.acordoValido || form.recusouNegociar;
-  var podeEnviar = linhasEnvio.length>0 && fechouPagamentos && (!lancFin || alterado || filaErrada || semPedido) && (!travaPag || semPedido) && (!ehInd || !excInd || !!sel.formaDifInd);   // brinde de indicação: a funcionária escolhe COMO a revendedora pagou a diferença (Edna, 19/11/2026: ia sempre como Pix e ela pagou no crédito)
+  var podeEnviar = linhasEnvio.length>0 && fechouPagamentos && (!lancFin || alterado || filaErrada || semPedido) && (!travaPag || semPedido) && (!ehInd || !excInd || !!sel.formaDifInd || excInd<=LIMITE_ISENCAO_AUTO);   // 08/12/2026 (item 6): até R$ 10,00 a diferença é isenta sozinha no Direcionar;   // brinde de indicação: a funcionária escolhe COMO a revendedora pagou a diferença (Edna, 19/11/2026: ia sempre como Pix e ela pagou no crédito)
   var linhasPagFin = lancFin ? lancFin.linhas.filter(function(l){ return l.tipo==="pagamento"; }) : [];
   var semPendencia = function(ls){ return ls.length>0 && ls.every(function(l){ return l.isento || (statusLinhaFin(l)!=="aguardando" && (l.partes||[]).every(function(q){ return !!q.comprovante || !!q.ok; })); }); };   // 17/11/2026 (Edna, Gislaine): conta já conferida pelo financeiro não trava o OK, mesmo sem comprovante anexado
   var comprovantesPagOk = semPendencia(linhasPagFin);                                  // todas as contas dos pagamentos com comprovante
   var tudoComComprovante = !!lancFin && !alterado && semPendencia(lancFin.linhas);     // inclui a diferença do brinde, se houver
+  // 08/12/2026 (item 14, Edna): a diferença do brinde isenta no Direcionar (até R$ 10,00, automática, ou com motivo) não é mais "Falta pagar" na tela. O registro do acerto já descontava (brindeAParte, servidor).
+  var isenBrLf = lancFin && !alterado ? Math.min(brindeAParteDoLanc(lancFin).isento, dv.excedenteBrinde||0) : 0;
+  var faltaTela = Math.max(0, Math.round(((dv.restanteTotal||0)-isenBrLf)*100)/100);
   var etapa = function(patch){ d({type:"FIN_ETAPA", id:lancFin.id, patch:patch}); };
   // 16/11/2026 (Marcus): na conta, em cima o CNPJ e a empresa (ex.: CNPJ 34 · Sorelly Atacadista) e embaixo a conta (ex.: Safra 34)
   var contaEmDuasLinhas = function(txt){ var pt = String(txt||"").split(" · "); if(pt.length<3) return e("span",{className:"break-words"}, txt || "—");
@@ -1110,7 +1114,7 @@ function AtendimentoInterno(){
     : e("div",{className:LIN},e("span",{className:CAP},"Nenhuma forma selecionada")));
   var tabTotPag = e("div",{className:CTB+" flex-none"}, e("div",{className:CABT+" grid-cols-[minmax(0,1fr)_7.5rem]"}, e("span",null,"Totais"), e("span")),
     linhaKV("Valor do acerto", n15(pa ? din(dv.totalAPagar) : "—")), linhaKV("Pagamentos", n15(din(dv.totalPagoAtual), "text-success"), {z:true}),
-    e("div",{className:LIN+" grid-cols-[minmax(0,1fr)_7.5rem] min-h-9 border-y border-primary bg-primary/15! font-semibold"}, e("span",null,"Falta pagar"), e("b",{className:"text-[15px] font-semibold tabular-nums "+(dv.restanteTotal>0.009 ? "text-destructive" : "text-success")}, din(dv.restanteTotal))));
+    e("div",{className:LIN+" grid-cols-[minmax(0,1fr)_7.5rem] min-h-9 border-y border-primary bg-primary/15! font-semibold"}, e("span",null,"Falta pagar"), e("b",{className:"text-[15px] font-semibold tabular-nums "+(faltaTela>0.009 ? "text-destructive" : "text-success")}, din(faltaTela))));
   // Marcus, 16/11/2026: a etapa Pagamentos é UMA coluna: blocos de totais no topo, a escolha da forma em uma barra e depois tudo em linhas indo para baixo (pode haver muitos pagamentos)
   var cartaoPg = function(k, el){ return e("div",{key:k, className:"flex min-w-0 overflow-hidden rounded-lg border-2 border-primary/50 [&>*]:flex-1"}, el); };
   // 16/11/2026 (Marcus: "tem que aparecer que é botão"): cada forma é um botão com borda; o escolhido fica dourado cheio
@@ -1126,7 +1130,7 @@ function AtendimentoInterno(){
   var formasBarra = e("div",{className:"grid grid-cols-3 gap-1.5 border-t border-primary/20 p-1.5 @[40rem]:grid-cols-6"}, formas.map(function(f){ var on = lancForm.forma===f.k;
     return e("button",{key:f.k, type:"button", disabled:jaFeito, onClick:function(){ setLancForm(Object.assign({}, lancForm, {forma:f.k, parcelas:1, bandeira:""})); },
       className:"flex h-8 items-center justify-center whitespace-nowrap rounded-md border px-2 text-[13px] font-medium disabled:opacity-60 "+(on ? "border-primary bg-primary font-semibold text-primary-foreground" : "border-foreground/30 bg-card hover:bg-white/10")}, rotForma(f.k, f.label)); }));
-  var totaisPg = (e("div",{className:"grid grid-cols-3 gap-px bg-foreground/25"}, [["Valor do acerto", pa ? din(dv.totalAPagar) : "—", ""], ["Pagamentos", din(dv.totalPagoAtual), "text-success"], ["Falta pagar", din(dv.restanteTotal), dv.restanteTotal>0.009 ? "text-destructive" : "text-success"]].map(function(c){
+  var totaisPg = (e("div",{className:"grid grid-cols-3 gap-px bg-foreground/25"}, [["Valor do acerto", pa ? din(dv.totalAPagar) : "—", ""], ["Pagamentos", din(dv.totalPagoAtual), "text-success"], ["Falta pagar", din(faltaTela), faltaTela>0.009 ? "text-destructive" : "text-success"]].map(function(c){
     return e("div",{key:c[0], className:"flex min-h-8 flex-wrap items-center justify-center gap-x-2 bg-card px-2"}, e("span",{className:CAP+" whitespace-nowrap"}, c[0]), e("b",{className:"whitespace-nowrap text-[13px] font-semibold tabular-nums "+c[2]}, c[1])); })));
   var est1 = e("div",{className:"flex min-w-0 flex-1 flex-col gap-2 p-2"},
     // 16/11/2026 (Marcus: "compactar, tem que ter linhas de tabela"): totais, forma, entrada, pagamentos lançados e Financeiro num bloco só, linhas de 32 px
@@ -1149,6 +1153,8 @@ function AtendimentoInterno(){
           onChange:function(ev){ var c = normalizarCodigo(ev.target.value).slice(0,12); if(cat==="bb" && c) c = "BB"+c.replace(/^B{1,2}/,""); setSt(Object.assign({}, st, {codigo:c})); }}),
         e(CampoReais,{id:"bv-"+cat, value:st.valor, label:"Valor da peça "+titulo, className:CPT, placeholder:"R$ 0,00", onChange:function(v){ setSt(Object.assign({}, st, {valor:v})); }}),
         e("button",{type:"button", disabled:!(codOk && st.valor>0), onClick:function(){ addBrinde(cat, st, setSt); }, "aria-label":"Lançar peça", className:"grid h-8 w-8 place-items-center rounded-md bg-primary text-[13px] font-bold text-primary-foreground disabled:opacity-40"}, "+")),
+      // 08/12/2026 (item 12, Kawany): com código inválido o "+" só ficava apagado, sem dizer por quê
+      !travado && st.codigo && !codOk && e("div",{className:LIN+" grid-cols-1"}, e("span",{className:"font-semibold text-destructive"}, cat==="bb" ? "Código BB: BB + letras e números" : "Código: letras e números (ex.: CL2451X, 2B0017)")),
       e("div",{className:"flex-1"}),
       faixaCel([{t:"Libera", v:din(lib)}, {t:"Lançado", v:din(lanc)}, {t:"Saldo", v:(lanc>lib ? "−"+din(lanc-lib) : din(lib-lanc)), cor:(lanc>lib ? "text-destructive" : "text-primary")}]),
       cat==="normal" && motivosBr.length>0 && e("div",{className:"border-t border-foreground/25 px-2 py-1.5 text-center text-[11px] font-medium uppercase tracking-[.05em]"}, "Redução: "+motivosBr.join(" · "))));
@@ -1316,8 +1322,10 @@ function AtendimentoInterno(){
   var salvaInd = function(lista){ d({type:"INT_ATUALIZAR", id:sel.id, patch:{pecasInd:lista}}); };
   var addPecaInd = function(){
     var cod = normalizarCodigo(pecaIn.codigo); if(!cod || jaFeito || pecaIn.carregando) return;
-    if(pecasInd.some(function(x){ return x.codigo===cod; })){ setPecaIn({codigo:"", carregando:false, aviso:"Esse código já está na lista."}); return; }
+    // 08/12/2026 (item 16, Sthefany): a revendedora pode levar 2 ou mais unidades do mesmo código; uma linha por unidade, com o preço da 1ª (antes: "Esse código já está na lista.")
+    var iguais = pecasInd.filter(function(x){ return x.codigo===cod; }), jaInd = iguais.length ? iguais[0] : null;
     var entra = function(desc, preco, aviso){ salvaInd(pecasInd.concat([{codigo:cod, descricao:desc||"", valor:preco||0}])); setPecaIn({codigo:"", carregando:false, aviso:aviso||""}); };
+    if(jaInd && jaInd.valor>0){ entra(jaInd.descricao, jaInd.valor, (iguais.length+1)+"ª unidade de "+cod+"."); return; }
     if(!apiAtiva()){ entra("", 0, "Sem ligação com o servidor: digite o valor."); return; }
     setPecaIn(Object.assign({}, pecaIn, {carregando:true, aviso:""}));
     chamar("GET", "/precos-pecas?codigos="+encodeURIComponent(cod)).then(function(r){ var p = r && r.itens && r.itens[cod];
@@ -1327,7 +1335,7 @@ function AtendimentoInterno(){
   var pagouInd = excInd<=0 || (!!lancFin && !alterado && tudoComComprovante);
   var podeFinalizarSimples = !!sel.inicioTs && (!ehInd || (pecasInd.length>0 && pagouInd));
   var finalizaSimples = function(){ if(ehInd && lancFin) etapa({etapaComprovantes:true, finalizado:true});
-    if(ehInd && resgateInd) d({type:"IND", op:"resgate_entregar", id:resgateInd.id, codigosPecas:pecasInd.map(function(x){ return x.codigo; }).join(" "), valorVenda:totalInd, valorDiferencaBrinde:excInd>0 ? excInd : null, responsavelNome:nomeDe(s.usuario), revendedoraConfirmou:true, por:nomeDe(s.usuario)});
+    if(ehInd && resgateInd) d({type:"IND", op:"resgate_entregar", id:resgateInd.id, codigosPecas:pecasInd.map(function(x){ return x.codigo; }).join(" "), valorVenda:totalInd, valorDiferencaBrinde:excInd>0 && !(isenBrLf>0.009) ? excInd : null, responsavelNome:nomeDe(s.usuario), revendedoraConfirmou:true, por:nomeDe(s.usuario)});
     d({type:"INT_SIMPLES_FIM", id:sel.id, por:nomeDe(s.usuario)}); };
   var GRID_IND = " grid-cols-[7.5rem_minmax(0,1fr)_8rem_2.5rem]";
   var G_KV = " grid-cols-[minmax(0,1fr)_9rem]";
@@ -1341,7 +1349,7 @@ function AtendimentoInterno(){
     e("div",{className:CTP},
       e("div",{className:CABT+GRID_IND}, e("span",null,"Código"), e("span",null,"Peça"), e("span",null,"Valor"), e("span")),
       pecasInd.length===0 && e("div",{className:LIN+" grid-cols-1 min-h-9"}, e("span",null,"Nenhuma peça lançada")),
-      pecasInd.map(function(x,i){ return e("div",{key:x.codigo, className:LIN+GRID_IND},
+      pecasInd.map(function(x,i){ return e("div",{key:x.codigo+"#"+i, className:LIN+GRID_IND},
         e("b",{className:MONO}, x.codigo), e("span",{className:"min-w-0 truncate text-[11px]", title:x.descricao || ""}, x.descricao || "—"),   // padrao-ok: Marcus pediu o nome da peça em uma linha só, com "..." (19/11/2026)
         
         (x.valor>0 || jaFeito) ? n15(din(x.valor)) : e(CampoReais,{value:x.valor||null, label:"Valor da peça "+x.codigo, className:INPUT+" h-8! w-full bg-primary/[0.12]! text-right "+MONO, onChange:function(v){ salvaInd(pecasInd.map(function(y,j){ return j===i ? Object.assign({}, y, {valor:v||0}) : y; })); }}),
@@ -1359,7 +1367,7 @@ function AtendimentoInterno(){
         e("option",{value:""}, "Escolha a forma"), formas.map(function(f){ return e("option",{key:f.k, value:f.k}, rotForma(f.k, f.label)); }))),
     excInd>0 && caixaFinanceiro,
     excInd>0 && !jaFeito && e("p",{className:"border-t border-foreground/25 px-3 py-2 text-center text-[13px] font-semibold text-destructive"},
-      !lancFin ? "Envie a diferença ao financeiro para ele definir a conta." : alterado ? "A diferença mudou: reenvie ao financeiro." : lancFin.linhas.some(function(l){ return l.tipo==="brinde" && l.desconto; }) ? "Financeiro deu desconto na diferença: pode finalizar." : tudoComComprovante ? "Comprovante anexado: pode finalizar." : "Anexe o comprovante da diferença."),
+      !lancFin ? "Envie a diferença ao financeiro para ele definir a conta." : alterado ? "A diferença mudou: reenvie ao financeiro." : lancFin.linhas.some(function(l){ return l.tipo==="brinde" && l.desconto && /^Isenção/.test(l.auto||""); }) ? "Diferença do brinde isenta: pode finalizar." : lancFin.linhas.some(function(l){ return l.tipo==="brinde" && l.desconto; }) ? "Financeiro deu desconto na diferença: pode finalizar." : tudoComComprovante ? "Comprovante anexado: pode finalizar." : "Anexe o comprovante da diferença."),
     e("div",{className:"flex flex-col items-center gap-2 border-t border-foreground/25 p-2"},
       !jaFeito && e("textarea",{value:sel.anotacao||"", rows:2, "aria-label":"Anotação do atendimento", placeholder:"Anotação (opcional)", onChange:function(ev){ d({type:"INT_ATUALIZAR", id:sel.id, patch:{anotacao:ev.target.value}}); }, className:INPUT+" h-auto! w-full resize-none bg-primary/[0.12]! py-2! text-[13px]!"}),
       jaFeito ? e("p",{className:"font-semibold text-success"}, "✓ Atendimento finalizado"+(sel.fim ? " às "+sel.fim : "")+" · "+pecasInd.length+" peça"+(pecasInd.length>1 ? "s" : "")+" · "+din(totalInd)+(sel.anotacao ? " · "+sel.anotacao : ""))
@@ -1406,7 +1414,7 @@ function AtendimentoInterno(){
     rodaKV("Venda líquida", n15(pa ? din(pa.vendaLiquida) : "—")), rodaKV(form.regraAntiga ? "Comissão antiga" : "Comissão", n15(pa ? din(pa.comissao) : "—"), "bg-white/[0.03]"),
     e("div",{key:"ap", className:LIN+G2+" min-h-9 border-y border-primary bg-primary/15! font-semibold"}, e("span",null,"Valor do acerto"), e("b",{className:"text-[15px] font-semibold tabular-nums text-primary"}, pa ? din(dv.totalAPagar) : "—")),
     rodaKV("Pago", n15(din(dv.totalPagoAtual), "text-success")),
-    e("div",{key:"sd", className:LIN+G2+" min-h-9 border-t border-foreground/40 font-semibold"}, e("span",null,"Falta pagar"), e("b",{className:"text-[15px] font-semibold tabular-nums "+(dv.restanteTotal>0.009 ? "text-destructive" : "text-success")}, din(dv.restanteTotal))),
+    e("div",{key:"sd", className:LIN+G2+" min-h-9 border-t border-foreground/40 font-semibold"}, e("span",null,"Falta pagar"), e("b",{className:"text-[15px] font-semibold tabular-nums "+(faltaTela>0.009 ? "text-destructive" : "text-success")}, din(faltaTela))),
     e("div",{key:"sp", className:"flex-1"}),
     e("div",{key:"bt", className:"flex flex-wrap justify-center gap-2 border-t-2 border-primary/50 p-2"},
       e("button",{type:"button", disabled:!temPa, onClick:pdfResumo, className:"h-8 rounded-md bg-primary px-3 text-[13px] font-semibold text-primary-foreground disabled:opacity-40"}, "Gerar PDF"),

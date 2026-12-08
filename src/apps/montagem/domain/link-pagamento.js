@@ -802,6 +802,9 @@ function lpReduz(s, a){
           var x = sol1(it.solId); if(!x) return; var de = x.status;
           if(it.soNome){ var nm2 = nomeProprio(l.pedido); (x.historico = x.historico || []).push({em:agora, por:por, de:x.status, para:x.status, nota:"Nome corrigido pelo relatório do e-SiTef (antes: "+x.revendedora+")"}); x.revendedora = nm2; if(!x.representante) x.representante = repDaRevendedora(lp, nm2); cA++; return; }
           x.esitefNsu = String(l.nsu); x.autorizacao = l.autorizacao || x.autorizacao || ""; if(l.bandeira) x.bandeira = l.bandeira;
+          // 08/12/2026 (item 19): link confirmado à mão com a hora da confirmação; o e-SiTef traz a hora real do pagamento e corrige
+          if(it.acao==="vincular" && STATUS_ESITEF[l.status]==="pago" && foiPago(x) && l.pagoEm && minutosDe(l.pagoEm)!=null && minutosDe(x.pagoEm)!=null && minutosDe(l.pagoEm)<minutosDe(x.pagoEm)){
+            (x.historico = x.historico || []).push({em:agora, por:por, de:x.status, para:x.status, nota:"Data do pagamento corrigida pelo e-SiTef: "+l.pagoEm+" (antes "+x.pagoEm+", hora da confirmação)"}); x.pagoEm = l.pagoEm; }
           if(x.importadoEsitef && l.pedido) x.revendedora = nomeProprio(l.pedido);   // o nome vem sempre do e-SiTef nos links importados
           if(it.acao==="atualizar"){ x.status = it.para; if(it.para==="gerado"){ if(!x.geradoEm) x.geradoEm = l.criadoEm || agora; x.expiraEm = validadeDe(l.criadoEm || agora, cfg, agora); } if(it.para==="pago"){ x.pagoEm = l.pagoEm || agora; if(!x.geradoEm) x.geradoEm = l.criadoEm || agora; if(l.parcelas) x.parcelas = Math.round(num(l.parcelas)); x.expiraEm = ""; } }
           (x.historico = x.historico || []).push({em:agora, por:por, de:de, para:x.status, nota:(it.para==="gerado" ? "Aguardando pagamento no e-SiTef" : "Confirmado pelo relatório do e-SiTef")+" (NSU "+l.nsu+")"}); cA++;
@@ -825,7 +828,10 @@ function lpReduz(s, a){
         x.geradoPor = por; x.geradoEm = agora; x.expiraEm = isoDeMinutos(minutosDe(agora)+Math.round(cfg.validadeHoras*60));
       }
       if(para==="pago"){
-        var pg = a.pagoEm || agora; if(x.expiraEm && minutosDe(pg)>minutosDe(x.expiraEm)) return recusa("Pagamento posterior à validade do link ("+cfg.validadeHoras+" h): solicite um novo link.");
+        var pg = a.pagoEm || agora;
+        // 08/12/2026 (item 19): a data informada é a do comprovante; não pode ser depois de agora nem antes do link ser gerado
+        if(a.pagoEm && (minutosDe(pg)==null || minutosDe(pg)>minutosDe(agora) || (x.geradoEm && minutosDe(pg)<minutosDe(x.geradoEm)))) return recusa("Data do pagamento inválida: use a data e a hora do comprovante.");
+        if(x.expiraEm && minutosDe(pg)>minutosDe(x.expiraEm)) return recusa("Pagamento posterior à validade do link ("+cfg.validadeHoras+" h): solicite um novo link.");
         if(a.comprovante!==undefined && !comprovanteValido(a.comprovante)) return recusa("Comprovante inválido. Anexe a foto ou o PDF de novo.");
         if(!temComprovante(x) && !a.comprovante) return recusa("Anexe o comprovante antes de confirmar o pagamento.");   // 26/11/2026: comprovante obrigatório
         if(a.comprovante) x.comprovante = {key:a.comprovante.key, nome:trim(a.comprovante.nome).slice(0, 120), mime:a.comprovante.mime, em:agora, por:por};

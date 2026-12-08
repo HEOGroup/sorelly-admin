@@ -104,7 +104,7 @@ function AbaLpSolicitacoes(p){
   var lista = useMemo(function(){ return listaSolicitacoes({lp:{solicitacoes:lp.solicitacoes.filter(function(x){ return noQuadro(x, desde); })}}, f); }, [lp.solicitacoes, f, desde]);
   var mover = function(x, de, para){
     if(PEDE_MOTIVO[para]){ md[1]({tipo:"motivo", id:x.id, para:(para==="recusado" && x.status!=="solicitado") ? "negada" : para}); return; }
-    if(para==="pago" && !temComprovante(x)){ md[1]({tipo:"comprovante", id:x.id, confirmar:true}); return; }   // sem comprovante não confirma (26/11/2026)
+    if(para==="pago"){ md[1]({tipo:"comprovante", id:x.id, confirmar:true}); return; }   // sem comprovante não confirma (26/11/2026); 08/12/2026: sempre pela janela, que pede a data do comprovante
     L.exec("sol_mover", {id:x.id, para:para});
   };
   var nTent = useMemo(function(){ return numerosTentativa(lp.solicitacoes); }, [lp.solicitacoes]);   // 02/12/2026: número da tentativa pela regra nova (não o gravado no pedido)
@@ -150,13 +150,18 @@ function FotoComprovante(p){
 function JanelaComprovante(p){
   var L = p.L, x = L.lp.solicitacoes.find(function(y){ return y.id===p.id; }), ref = useRef(null);
   var ar = useState(null), arq = ar[0], st = useState(""), estado = st[0];
+  // 08/12/2026 (item 19, Juliane): sem a data do comprovante, o link pago ontem e confirmado hoje ficava "pago hoje" e não descontava no acerto. A data vem do comprovante.
+  var pe = useState(""), pagoEm = pe[0];
   if(!x) return null;
   var n = x.parcelas || 1;
   var escolher = function(ev){ var f = ev.target.files && ev.target.files[0]; ev.target.value = ""; if(!f) return;
     st[1]("Lendo o arquivo"); lerArquivo(f).then(function(a){ ar[1](a); st[1](""); }, function(er){ st[1](""); window.alert(er.message); }); };
-  var salvar = function(){ if(!arq || estado) return; st[1]("Enviando o comprovante");
+  var jaTem = p.confirmar && temComprovante(x);   // comprovante já anexado antes: confirma só com a data
+  var salvar = function(){ if(estado || (p.confirmar && !pagoEm)) return;
+    if(!arq){ if(jaTem && L.exec("sol_mover", {id:x.id, para:"pago", pagoEm:pagoEm+":00"})) p.fechar(); return; }
+    st[1]("Enviando o comprovante");
     enviarAnexo("lp", arq).then(function(r){ var cp = {key:r.key, nome:r.nome, mime:r.mime};
-      var feito = p.confirmar ? L.exec("sol_mover", {id:x.id, para:"pago", comprovante:cp}) : L.exec("sol_comprovante", {id:x.id, comprovante:cp});
+      var feito = p.confirmar ? L.exec("sol_mover", {id:x.id, para:"pago", comprovante:cp, pagoEm:pagoEm ? pagoEm+":00" : ""}) : L.exec("sol_comprovante", {id:x.id, comprovante:cp});
       st[1](""); if(feito) p.fechar(); }, function(er){ st[1](""); window.alert((er && er.message) || "Não consegui enviar o comprovante."); }); };
   return e("div",{className:"fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3", onClick:p.fechar},
     e("div",{className:"flex max-h-[90vh] w-full max-w-[460px] flex-col overflow-hidden rounded-lg border border-white/30 bg-[#0f1a2e] text-white", onClick:function(ev){ ev.stopPropagation(); }},
@@ -164,14 +169,17 @@ function JanelaComprovante(p){
         e("b",{className:"text-[13px]"}, p.confirmar ? "Confirmar pagamento" : "Comprovante do pagamento")),
       e("div",{className:"flex flex-col items-center gap-2 overflow-auto p-3 text-center text-[13px]"},
         e("b",null, x.revendedora), e("span",{className:"tabular-nums"}, formatarReais(x.valor)+" · "+n+"x de "+formatarReais(Math.round(x.valor/n*100)/100)),
-        p.confirmar && e("span",null, "Sem comprovante o pagamento não é confirmado."),
+        p.confirmar && !jaTem && e("span",null, "Sem comprovante o pagamento não é confirmado."),
+        p.confirmar && e("label",{className:"flex items-center justify-center gap-2"}, e("span",{className:"font-semibold"}, "Pago em"),
+          e("input",{type:"datetime-local", value:pagoEm, max:agoraSP().slice(0, 16), onChange:function(ev){ pe[1](ev.target.value); }, "aria-label":"Data e hora do pagamento, como está no comprovante",
+            className:"h-8 rounded-md border border-white/40 bg-[#0f1a2e] px-2 text-center text-[13px] font-semibold text-white"})),
         e("input",{ref:ref, type:"file", accept:"image/*,application/pdf,.pdf", className:"hidden", "aria-label":"Escolher o comprovante", onChange:escolher}),
         e(Botao,{onClick:function(){ if(ref.current) ref.current.click(); }}, arq ? "Trocar arquivo" : "Escolher foto ou PDF"),
         arq && (/^image\//.test(arq.mime) ? e("img",{src:arq.url, alt:"Comprovante escolhido", className:"max-h-72 rounded-md bg-white object-contain"}) : e("span",null, "PDF: "+arq.nome)),
         estado && e("span",{className:"font-semibold"}, estado),
         e("div",{className:"flex flex-wrap justify-center gap-2 pt-1"},
           e(Botao,{onClick:p.fechar}, "Cancelar"),
-          e(Botao,{principal:true, desabilitado:!arq || !!estado, onClick:salvar}, p.confirmar ? "Anexar e confirmar" : "Anexar comprovante")))));
+          e(Botao,{principal:true, desabilitado:(!arq && !jaTem) || !!estado || (p.confirmar && !pagoEm), onClick:salvar}, p.confirmar ? (arq || !jaTem ? "Anexar e confirmar" : "Confirmar") : "Anexar comprovante")))));
 }
 
 var tomDoDia = function(iso){ var q = String(iso || "").slice(0, 10).split("-").map(Number); return q.length===3 && Math.floor(Date.UTC(q[0], q[1]-1, q[2])/86400000)%2 ? "bg-white/[0.07]" : ""; };   // cor sim, cor não: um tom leve alterna a cada DIA
