@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.491", data:"2026-12-08", titulo:"Bipagem da representante: peça seguinte sem esperar 3 segundos", itens:[
+  {tipo:"melhoria", area:"App da representante › Bipagem", txt:"Depois de bipar uma peça, a câmera aceita a próxima peça em 0,6 s (antes esperava 3 s). A mesma etiqueta continua contando só uma vez: para contar de novo, ela precisa sair da câmera e voltar."}]},
  {v:"0.21.490", data:"2026-12-08", titulo:"Direcionar: botão Direcionar, cor de quem está com o acerto e atualização sem parar", itens:[
   {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Abrir um acerto só mostra. Para mexer, clique em Direcionar no Resumo financeiro: quem clicar antes fica com o acerto, e a outra pessoa só vê. Soltar libera; trocar de acerto também."},
   {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Nas tabelas Na fila, Direcionados e Conferência, o acerto que outra pessoa está direcionando fica âmbar (o nome aparece ao parar o mouse). O seu tem uma borda dourada à esquerda. Atualiza a cada 5 segundos."},

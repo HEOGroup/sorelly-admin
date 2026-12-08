@@ -11,8 +11,9 @@ import { e, useState } from "@/shared/react";
 
 var BR = function(n){ return "R$ "+Number(n||0).toLocaleString("pt-BR",{minimumFractionDigits:2, maximumFractionDigits:2}); };
 
-// 07/12/2026 (Marcus): nas telas da representante, depois de uma leitura aceita a câmera espera 3 s; a mesma etiqueta só conta de novo depois de sair da mira por 1,5 s (nova apresentação).
-var INTERVALO_BIP = 3000, AUSENCIA_BIP = 1500;
+// 07/12/2026 (Marcus): a mesma etiqueta só conta de novo depois de sair da mira por 1,5 s (nova apresentação).
+// 08/12/2026 (Leonardo, representantes reclamando do bipe lento): a espera depois de uma leitura aceita caiu de 3 s para 0,6 s. Peça diferente entra logo; a regra da mesma etiqueta (1,5 s fora da mira) continua.
+var INTERVALO_BIP = 600, AUSENCIA_BIP = 1500;
 function CameraBipagem(p){
   var cm = useState(true), on = cm[0], setOn = cm[1], alt = p.altura || ALTURA_CAMERA;
   return on ? e(LeitorCamera,{aoLer:p.aoLer, altura:alt, semBip:true, onde:p.onde||"", intervalo:INTERVALO_BIP, ausencia:AUSENCIA_BIP, aoDesligar:function(){ setOn(false); }})

@@ -12,7 +12,7 @@ const { bipar, unidadesDe } = await jiti.import("@/apps/montagem/domain/conferen
 
 let ok = 0, erro = 0; const falhas = [];
 const confere = (nome, obtido, esperado) => { if (obtido === esperado) ok++; else { erro++; falhas.push(nome + ": obtido " + obtido + ", esperado " + esperado); } };
-const OPC = { intervalo: 3000, ausencia: 1500 };   // os mesmos números da CameraBipagem (mobile/bip-comum.js)
+const OPC = { intervalo: 600, ausencia: 1500 };   // os mesmos números da CameraBipagem (mobile/bip-comum.js)
 // condicionais: B2443 x3 na 101, CL0001 x1 na 101, P0002 x2 na 101, M0003 x1 na 101 e x1 na 102 (código repetido em condicionais diferentes)
 const conds = [
   { numero: "101", grupos: [{ cod: "01", nome: "Brincos", itens: [{ codigo: "B2443", qtd: 3, valor: 88 }, { codigo: "CL0001", qtd: 1, valor: 90 }, { codigo: "P0002", qtd: 2, valor: 70 }, { codigo: "M0003", qtd: 1, valor: 60 }] }] },
@@ -44,10 +44,12 @@ s = sessao(); for (let t = 0; t < 10000; t += 1300) s.mira("B2443", t, t + 300);
 // 5. dois callbacks ao mesmo tempo (mesmo instante): só um passa
 s = sessao(); [0, 0].forEach((t) => { if (portaoLeitura(s.g, "B2443", t, OPC)) s.tela("B2443"); });
 confere("2 callbacks juntos: registra uma", s.lidas("B2443"), 1);
-// 6. nova leitura antes de 3 s (peça tirada e mostrada de novo em 2 s): não registra
-s = sessao(); s.mira("B2443", 0, 200); s.mira("B2443", 2000, 2200); confere("antes de 3 s: não registra", s.lidas("B2443"), 1);
-s.mira("P0002", 2300, 2500); confere("antes de 3 s: outro código também espera", s.lidas("P0002"), 0);
-s.mira("P0002", 3300, 3500); confere("depois de 3 s: o outro código conta", s.lidas("P0002"), 1);
+// 6. ritmo (08/12/2026): peça diferente conta 0,6 s depois da anterior; a mesma etiqueta só conta de novo depois de 1,5 s fora da mira
+s = sessao(); s.mira("B2443", 0, 200); s.mira("P0002", 700, 900); confere("peça diferente logo depois: conta", s.lidas("P0002"), 1);
+s = sessao(); s.mira("B2443", 0, 200); s.mira("CL0001", 300, 500); confere("antes de 0,6 s: outro código espera", s.lidas("CL0001"), 0);
+s.mira("CL0001", 600, 800); confere("depois de 0,6 s: o outro código conta", s.lidas("CL0001"), 1);
+s = sessao(); s.mira("B2443", 0, 200); s.mira("B2443", 1000, 1200); confere("mesma etiqueta fora da mira menos de 1,5 s: não conta", s.lidas("B2443"), 1);
+s.mira("B2443", 3000, 3200); confere("mesma etiqueta fora da mira 1,5 s: conta de novo", s.lidas("B2443"), 2);
 // 7. quantidade esgotada: não registra
 s = sessao(); [0, 4000, 8000, 12000, 16000].forEach((t) => s.mira("B2443", t, t + 200));
 confere("esgotada: nunca passa de 3", s.lidas("B2443"), 3);
