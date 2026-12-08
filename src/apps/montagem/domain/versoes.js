@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.498", data:"2026-12-08", titulo:"Consolidado: condicional nova também marca Assinada ou Não assinada", itens:[
+  {tipo:"melhoria", area:"Representantes › Consolidado › ficha", txt:"No bloco Condicionais, a condicional aberta (a nova, que não foi usada no acerto) passa a ter o mesmo menu da coluna Conferência: A conferir, Assinada ou Não assinada. Ela não tem o × (vem da DevMaster). A marcação fica no registro do atendimento e não muda o resumo da tabela, que continua contando só as condicionais usadas no acerto."}]},
  {v:"0.21.497", data:"2026-12-08", titulo:"Montadora: quatro etapas, um indicador por kit e filtro Faltam montar", itens:[
   {tipo:"melhoria", area:"Montagem › Entrada das montadoras", txt:"Cada revendedora mostra um indicador só, com a etapa verdadeira: Condicional vai sair (vermelho, sem ação: a liberação é das Condicionais), Montagem (amarelo, o próprio indicador abre a montagem para quem pode), Bipagem (azul) e Pronto (verde, só com a bipagem concluída registrada). Saíram Conferir, os textos da DevMaster e o Montar ao lado da etapa. Kit já emitido na DevMaster fica em Bipagem: emissão não é bipagem."},
   {tipo:"melhoria", area:"Montagem › Entrada das montadoras", txt:"Cabeçalho compacto, sem o cartão Próximo kit e sem o botão Montar kit: a funcionária escolhe o kit na listagem. Novo seletor Faltam montar (padrão: sem Pronto, sem só condicional e sem kit novo ainda fora da listagem) | Todos. Linhas sempre brancas."}]},
