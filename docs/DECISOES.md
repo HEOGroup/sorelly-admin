@@ -3,6 +3,14 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 08/12/2026 · Direcionar: Pix da representante pelo destino Representante (Marcus, via suporte, v0.21.484)
+- Regra do Marcus: **o Pix para a representante fica na conta dela em Negociações; na DevMaster o numerário é sempre o mesmo, RP · Pix Representantes, para todas (Marciane, Thalita e as outras).**
+- Antes, `domain/pf-mes.js` só procurava destino PRESTADOR para quem está em Negociações; a representante não achava o dela e o Direcionar criava um PRESTADOR novo (Marciane, Mayara, Thalita Torazzi, Nagela Hess; Mayara e Nagela Hess sem numerário).
+- Agora `destinoPrestadorOuPrimeiro(cp, nome, rep)`: cadastro com categoria Representante usa o destino REPRESENTANTE com o mesmo nome (mesma regra de sobrenomes de `destinoDoPrestador`, e só quando há UM); sem ele, segue o PRESTADOR. A baixa em Negociações já saía por destino REPRESENTANTE (ponte `pix_dir` no reducer, 05/12/2026).
+- `pages/DirecionarPix.js`: representante sem destino ganha destino REPRESENTANTE com `numerario` RP (`NUMERARIO_REP` de `rep-mei.js`) e "Pix Representantes".
+- Teste com o banco real: só as linhas das 4 representantes mudaram; cada destino REPRESENTANTE liga à conta certa em Negociações (Mayara Heloise → Mayara, Thalita → Thalita Torazzi, Nagela → Nagela Hess, Marciane → Marciane). Veridiana da Rosa e Jessica Tobias seguem no destino Prestador, que já está em RP.
+- Os 4 destinos Prestador antigos ficam sem uso e podem ser inativados na tela (o histórico continua).
+
 ## 08/12/2026 · Direcionar: prestador ligado ao destino pelo nome completo (suporte, auditoria das chaves Pix, v0.21.483)
 - Na auditoria das chaves Pix, Amanda de Miranda (R$ 354,15) e Amanda de Oliveira Silva (R$ 299,70) apareciam no Direcionar como dívida da Amanda Souza: `prestadoresAbertosPf` ligava o prestador ao primeiro destino PRESTADOR com o mesmo primeiro nome.
 - `domain/pf-mes.js`: `prestadoresAbertosPf`, `adiantaveisPf` e `prestadoresServicoPf` usam `destinoPrestadorOuPrimeiro` = `destinoDoPrestador` (sobrenomes que não se contradizem, regra de 01/12) e, sem ele, o primeiro nome só quando há UM destino com ele (Telma - Fotógrafa = Telma - Fotografia Confraternização). Teste com o banco real: só as 2 linhas das Amandas mudaram.

@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.484", data:"2026-12-08", titulo:"Direcionar: representante de Negociações usa o destino de representante (Pix Representantes)", itens:[
+   {area:"Financeiro › Direcionar Pix", tipo:"correção", desc:"Marciane, Mayara, Thalita e Nagela (Representante em Negociações) ligavam a um destino Prestador criado sozinho pelo Direcionar, duas delas sem numerário. Agora usam o destino Representante delas, com o numerário único da DevMaster (RP · Pix Representantes); o Pix continua dando baixa na conta dela em Negociações."},
+   {area:"Financeiro › Direcionar Pix", tipo:"melhoria", desc:"Representante nova em Negociações, sem destino, ganha destino do tipo Representante já com Pix Representantes, e não mais um Prestador sem numerário."}]},
  {v:"0.21.483", data:"2026-12-08", titulo:"Direcionar: prestador com conta em aberto liga ao destino certo pelo nome", itens:[
   {tipo:"correção", area:"Financeiro › Direcionar", txt:"O prestador de Negociações era ligado ao destino só pelo primeiro nome. Amanda de Miranda e Amanda de Oliveira Silva apareciam como dívida da Amanda Souza. Agora vale o nome completo; o primeiro nome sozinho só liga quando existe um destino só com ele (ex.: Telma). Caso de suporte de 08/12"},
  ]},

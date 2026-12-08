@@ -26,6 +26,7 @@ import { lerArquivo } from "@/apps/montagem/lib/anexo";
 import { menuMini } from "@/apps/montagem/pages/ContasReceberLista";
 import { pagamentosDaProducao, hojeSP as hojeProd } from "@/apps/montagem/domain/producao";
 import { destinoGetnetInterno } from "@/apps/montagem/domain/getnet-pontual";
+import { NUMERARIO_REP } from "@/apps/montagem/domain/rep-mei";
 import { adiantaveisPf, DIAS_FORN, descontoCartao, fornecedoresDoMesPf, geradoEm, limiteFornecedor, prestadoresAbertosPf, prestadoresProducaoPf, prestadoresServicoPf } from "@/apps/montagem/domain/pf-mes";
 import { linkVivo, solDoPagamento, vinculoDeRep } from "@/apps/montagem/domain/link-pagamento";
 import { nomeDe, podeConferirPag, podeFinanceiro } from "@/apps/montagem/domain/equipe";
@@ -348,10 +349,11 @@ function AbaDirecionarReal(){
   })();
   fornAbertos = fornAbertos.concat(prodRows.map(function(f){ return {id:f.id, nome:f.nome, total:f.saldo, dMin:f.ate, obs:f.obs, destinoId:f.destinoId}; })).filter(function(f){ return !f.dMin || f.dMin<=limForn; });
   var semDestino = podeCriar && c.edita ? fornAbertos.filter(function(f){ return !f.destinoId && String(f.id).indexOf("pr-")!==0; }).map(function(f){ return ["FORNECEDOR", String(f.nome).replace(/ \d{2}\/\d{2} à \d{2}\/\d{2}$/, "")]; })
-    .concat(prestAbertos.filter(function(f){ return !f.destinoId; }).map(function(f){ return ["PRESTADOR", f.nome]; }))
-    .concat(adiant.filter(function(f){ return !f.destinoId; }).map(function(f){ return f.prestador ? ["PRESTADOR", f.nome] : ["FORNECEDOR", String(f.nome).replace(/ \d{2}\/\d{2} à \d{2}\/\d{2}$/, "")]; }))
+    .concat(prestAbertos.filter(function(f){ return !f.destinoId; }).map(function(f){ return [f.representante ? "REPRESENTANTE" : "PRESTADOR", f.nome]; }))
+    .concat(adiant.filter(function(f){ return !f.destinoId; }).map(function(f){ return f.prestador ? [f.representante ? "REPRESENTANTE" : "PRESTADOR", f.nome] : ["FORNECEDOR", String(f.nome).replace(/ \d{2}\/\d{2} à \d{2}\/\d{2}$/, "")]; }))
     .filter(function(x, i, a){ return x[1] && a.findIndex(function(y){ return y[1]===x[1]; })===i && !DEST_CRIADOS[x[1]]; }) : [];
-  useEffect(function(){ semDestino.forEach(function(x){ DEST_CRIADOS[x[1]] = true; c.d({type:"CP", op:"destino_add", nome:x[1], tipo:x[0]}); }); }, [semDestino.map(function(x){ return x[1]; }).join("|")]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // 08/12/2026 (Marcus): representante de Negociações sem destino ganha destino REPRESENTANTE com o numerário único da DevMaster (RP · Pix Representantes), nunca PRESTADOR sem numerário
+  useEffect(function(){ semDestino.forEach(function(x){ DEST_CRIADOS[x[1]] = true; c.d(Object.assign({type:"CP", op:"destino_add", nome:x[1], tipo:x[0]}, x[0]==="REPRESENTANTE" ? {numerario:NUMERARIO_REP.codigo, numerarioNome:"Pix Representantes"} : null)); }); }, [semDestino.map(function(x){ return x[1]; }).join("|")]);   // eslint-disable-line react-hooks/exhaustive-deps
   // 02/12/2026: pedido repetido de um já direcionado sai da fila com histórico (só depois da carga completa, para não agir sobre dados velhos)
   useEffect(function(){ if(!carregandoDados && c.edita && !c.exemplo && duplicadosNaFila(dp).length) c.d({type:"DP", op:"dup_fila", por:c.por}); }, [carregandoDados, c.edita, dp.pix]);   // eslint-disable-line react-hooks/exhaustive-deps
   var totalFalta = r2(fornAbertos.reduce(function(tt, f){ return tt+f.total; }, 0));

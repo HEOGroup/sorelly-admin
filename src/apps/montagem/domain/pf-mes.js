@@ -69,7 +69,10 @@ function fornecedoresDoMesPf(pf, cp, todos, ateDias){
 // O destino (Controle de pagamentos, tipo PRESTADOR) é achado pelo nome (destinoPrestadorOuPrimeiro): "Dávila Aline Freire de Araujo" = "Dávila Aline", "Higor Segurança" = "Higor (segurança)".
 // 08/12/2026 (suporte, auditoria das chaves Pix): o primeiro nome sozinho ligava Amanda de Miranda e Amanda de Oliveira Silva ao destino da Amanda Souza.
 // Agora as listas usam destinoDoPrestador (sobrenomes que não se contradizem); o primeiro nome sozinho só vale quando há UM destino com ele (Telma - Fotógrafa = Telma - Fotografia Confraternização).
-function destinoPrestadorOuPrimeiro(cp, nome){
+// 08/12/2026 (Marcus, alinhar Pix das representantes): representante de Negociações (categoria Representante) usa o destino REPRESENTANTE dela (numerário RP · Pix Representantes na DevMaster),
+// quando há UM só com o nome; a baixa em Negociações já sai por esse destino (ponte pix_dir, reducer). Antes o Direcionar só olhava PRESTADOR e criava um segundo destino (Marciane, Mayara, Thalita, Nagela).
+function destinoPrestadorOuPrimeiro(cp, nome, rep){
+  var rs = rep ? destinosDoNome(cp, nome, "REPRESENTANTE") : []; if(rs.length===1) return rs[0];
   var d = destinoDoPrestador(cp, nome); if(d) return d;
   var pri = normNome(nome).split(" ")[0], ds = cp && cp.destinos ? cp.destinos.filter(function(z){ return z.ativo && z.tipo==="PRESTADOR" && normNome(z.nome).split(" ")[0]===pri; }) : [];
   return ds.length===1 ? ds[0] : null;
@@ -86,8 +89,8 @@ function prestadoresAbertosPf(pf, cp){
       falta += fl; if(!ate || j.limite<ate) ate = j.limite;
     });
     if(!(falta>0.005)) return;
-    var dest = destinoPrestadorOuPrimeiro(cp, f.nome);
-    out.push({nome:f.nome, saldo:Math.round(falta*100)/100, ate:ate, destinoId:dest ? dest.id : ""});
+    var dest = destinoPrestadorOuPrimeiro(cp, f.nome, ehRepresentante(f));
+    out.push({nome:f.nome, saldo:Math.round(falta*100)/100, ate:ate, destinoId:dest ? dest.id : "", representante:ehRepresentante(f)});
   });
   return out.sort(function(a, b){ return a.ate.localeCompare(b.ate); });
 }
@@ -96,12 +99,13 @@ function prestadoresAbertosPf(pf, cp){
 // As baixas e os Pix já direcionados (pagoJanela) são distribuídos pelas parcelas da janela, da mais antiga para a mais nova (vencimento, depois número do pedido); restante = valor - baixa.
 // Não depende de pr.envios (a chave antiga 03/12 e o pedId vazio não importam) nem da liberação do RH: o pedido já está no Financeiro.
 var normNome = function(t){ return String(t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[()]/g, " ").replace(/\s+/g, " ").trim(); };
-function destinoDoPrestador(cp, nome){
+function destinosDoNome(cp, nome, tipo){
   // primeiro nome igual e sobrenomes que não se contradizem ("Davila Aline" = "Dávila (produção externa)"; "Amanda de Oliveira" ≠ "Amanda de Miranda")
   var ruido = {de:1, da:1, do:1, dos:1, das:1, producao:1, externa:1, prod:1, exter:1}, partes = function(t){ return normNome(t).split(" ").filter(function(w){ return w && !ruido[w]; }); };
   var n = partes(nome), dentro = function(x, y){ return x.every(function(t){ return y.indexOf(t)>=0; }); };
-  return cp && cp.destinos ? cp.destinos.filter(function(z){ if(!z.ativo || z.tipo!=="PRESTADOR") return false; var m = partes(z.nome); return m.length && n.length && m[0]===n[0] && (dentro(m.slice(1), n.slice(1)) || dentro(n.slice(1), m.slice(1))); })[0] : null;
+  return cp && cp.destinos ? cp.destinos.filter(function(z){ if(!z.ativo || z.tipo!==tipo) return false; var m = partes(z.nome); return m.length && n.length && m[0]===n[0] && (dentro(m.slice(1), n.slice(1)) || dentro(n.slice(1), m.slice(1))); }) : [];
 }
+function destinoDoPrestador(cp, nome){ return destinosDoNome(cp, nome, "PRESTADOR")[0] || null; }
 function prestadoresProducaoPf(pf, cp, todos){
   if(!pf || !pf.fornecedores || !pf.pedidos) return [];
   var atual = mesAtual(), out = [];
@@ -127,7 +131,7 @@ function prestadoresServicoPf(pf, cp, todos){
   var atual = mesAtual(), desde = mesMais(atual, -3), out = [];
   pf.fornecedores.forEach(function(f){
     if(!ehPrestador(f) || f.cat==="Produção externa") return;
-    var d = destinoPrestadorOuPrimeiro(cp, f.nome);
+    var d = destinoPrestadorOuPrimeiro(cp, f.nome, ehRepresentante(f));
     janelasDoForn(pf, f.id).forEach(function(j){
       if(j.mes>atual || j.mes<desde) return;
       var pago = Math.min(pagoJanela(pf, j.chave), j.total), falta = Math.round(Math.max(0, j.total-pago)*100)/100;
@@ -158,12 +162,12 @@ function adiantaveisPf(pf, cp, depoisDe){
   pf.fornecedores.forEach(function(f){
     var prest = ehPrestador(f); if(f.tipo!=="fornecedor" && !prest) return;
     var dest = null;
-    if(prest) dest = destinoPrestadorOuPrimeiro(cp, f.nome);
+    if(prest) dest = destinoPrestadorOuPrimeiro(cp, f.nome, ehRepresentante(f));
     else { var al = ALIAS.filter(function(a){ return a[0].test(f.nome); })[0], base0 = al ? al[1] : f.nome; dest = cp && cp.destinos ? cp.destinos.filter(function(z){ return z.ativo && z.nome.toLowerCase().indexOf(base0.toLowerCase())===0; })[0] : null; }
     var base = prest ? f.nome : ((ALIAS.filter(function(a){ return a[0].test(f.nome); })[0] || [0, f.nome])[1]), todas = janelasDoForn(pf, f.id);
     todas.filter(function(j){ return j.limite>depoisDe && j.mes<=ate; }).forEach(function(j){
       var falta = Math.max(0, j.total-Math.min(pagoJanela(pf, j.chave), j.total)); if(!(falta>0.005)) return;
-      out.push({nome:nomeJanela(base, todas.filter(function(x){ return x.mes===j.mes; }), j), saldo:Math.round(falta*100)/100, ate:j.limite, chave:j.chave, destinoId:dest ? dest.id : "", prestador:prest});
+      out.push({nome:nomeJanela(base, todas.filter(function(x){ return x.mes===j.mes; }), j), saldo:Math.round(falta*100)/100, ate:j.limite, chave:j.chave, destinoId:dest ? dest.id : "", prestador:prest, representante:prest && ehRepresentante(f)});
     });
   });
   return out.sort(function(a, b){ return a.ate.localeCompare(b.ate) || a.nome.localeCompare(b.nome); });
