@@ -3,6 +3,10 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.509", data:"2026-12-09", titulo:"Representante: brinde de maleta já fechada volta a ter o Lançar manual", itens:[
+   "A conta de representante agora consulta o preço oficial das peças (código, descrição e preço de venda; nunca custo). Antes o servidor recusava e o Lançar manual do brinde nunca aparecia para ela.",
+   "Caso: brinde que a revendedora pegou da maleta do mês anterior, já fechada na DevMaster, dava só Peça fora das condicionais ativas.",
+   "O preço das Peças do próximo mês que não estão nas condicionais também passa a aparecer no celular da representante."]},
  {v:"0.21.508", data:"2026-12-09", titulo:"Direcionar: Editar acerto da direção, Link com destino editável e seis tabelas em linhas inteiras", itens:[
    "Editar acerto (só Marcus): edita todos os pagamentos do acerto, confirmados também, nas quatro etapas, em uma tela só. Pix, Maquininha e Link: modo, conta, valor, parcelas, data e comprovante. Pagamento confirmado continua confirmado (carimbo e comprovante ficam), não some nem se junta com não confirmado, e o antes fica no histórico do acerto. Pagamento isento ou com recebimento registrado não se edita por aqui.",
    "Link: a conta virou menu com todos os destinos cadastrados (Link 46, Link 59 e Getnet · Pontual). Trocar o destino mantém a modalidade Link, o valor, as parcelas, a data e o comprovante; não cria cobrança nem movimentação nova. Fica no histórico do acerto.",
