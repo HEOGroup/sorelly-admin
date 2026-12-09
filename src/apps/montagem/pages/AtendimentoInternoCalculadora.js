@@ -1199,9 +1199,14 @@ function AtendimentoInterno(){
   var rotKit = !okKit ? (dv.blocoDivida ? dv.blocoDivida : dv.novas && dv.kitNovoRegra && !dv.kitNovoRegra.liberado ? dv.kitNovoRegra.texto+"." : "Falta pagar para liberar. Abaixo de "+dv.kitNovoMin+"% só com autorização do financeiro.") : "";
   var tabKit = e("div",{className:CTB},
     e("div",{className:CABT+" grid-cols-[minmax(0,1fr)_7.5rem]"}, e("span",null,"Item"), e("span",null,"Valor")),
-    linhaKV("Pago do acerto (mínimo "+dv.kitNovoMin+"%)", n15(N1(dv.pctPagoAcerto)+"%", okKit ? "text-success" : "text-destructive")),
+    linhaKV("Pago do acerto (mínimo "+dv.kitNovoMin+"%)", n15(N1(dv.pctPagoAcerto)+"%", dv.pctPagoAcerto+1e-9>=dv.kitNovoMin ? "text-success" : "text-destructive")),
     linhaKV("Kit a liberar", n15(kitLiberado ? din(kitLiberado) : avKit.motivo ? "Não libera" : "—")),
     linhaKV("Dívida anterior", n15(din(dv.dividaAnterior||0)), {z:true}),
+    // 09/12/2026 (Sthefany, Jennifer): a média das regras novas e o botão de NOVA CHANCE tinham ficado só no layout antigo; sem eles a média abaixo travava o kit novo sem saída
+    dv.novas && dv.minimo && dv.minimo.regra && linhaKV("Média de "+dv.minimo.qtd+" venda(s) (mínimo "+din(dv.minimo.ref)+")", n15(din(dv.minimo.media), dv.minimo.abaixo ? "text-destructive" : "text-success")),
+    dv.novaChanceDisponivel && !jaFeito && e("div",{key:"novaChance", className:LIN+" grid-cols-[minmax(0,1fr)_7.5rem] bg-white/[0.03]"}, e("span",null,"Nova chance (uma vez só)"),
+      e("button",{type:"button", "aria-pressed":!!form.novaChance, onClick:function(){ up({novaChance:!form.novaChance}); },
+        className:"h-8 rounded-md border border-foreground/40 px-2 text-[13px] font-semibold "+(form.novaChance ? "bg-primary text-primary-foreground" : "hover:bg-white/10")}, form.novaChance ? "Dada · desfazer" : "Dar nova chance")),
     e("div",{className:"flex-1"}),
     e("div",{className:LIN+" grid-cols-[minmax(0,1fr)_7.5rem] min-h-10 font-semibold "+(okKit ? "border-y border-success bg-success/15!" : "border-y border-destructive bg-destructive/15!")}, e("span",null,"Kit novo"), e("b",{className:"text-[15px] font-semibold tabular-nums "+(okKit ? "text-success" : "text-destructive")}, okKit ? "✓ Liberado" : "✗ Não liberado")));
   var listaEsc = e("div",{className:"flex flex-col"}, escolhas.map(function(x,i){ var on = continuaEf===x[0], bloq = x[3] || jaFeito;
