@@ -1,4 +1,4 @@
-import { tabelaFuncDoDia } from "@/apps/montagem/domain/comissao-funcionarias";
+import { tabelaFuncDoDia, tabelaFuncAnterior } from "@/apps/montagem/domain/comissao-funcionarias";
 // Sorelly Admin · montagem e bipagem — domain/consignado.js
 // Regras de comissão, brinde e remarcação do consignado (revendedoras) e cálculo do acerto.
 // Cada kit "carimba" a versão de regras vigente no momento em que é criado (ver reducer ADD_KIT);
@@ -330,13 +330,14 @@ function versaoEfetiva(v, modalidade, especial){
 }
 // comissão especial guardada na ficha da revendedora do Atendimento interno (s.revInternas[].comissaoEspecial); sem ela, null
 // Funcionária ativa no RH (s.funcionarias vem de /api/funcionarias: RH ativa x CPF na DevMaster) ganha a tabela de funcionária da DATA do acerto (hoje, se não vier data); a comissão especial da ficha (Edna) vale mais. Saiu do RH, volta sozinha para a normal.
-function comissaoEspecialDe(s, nome, hoje){
+// antiga = botão "Comissão antiga" do acerto: a funcionária fica na tabela de funcionária anterior (09/12/2026)
+function comissaoEspecialDe(s, nome, hoje, antiga){
   var nm = function(t){ return String(t||"").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim(); }, n = nm(nome);
   if(!n) return null;
   var r = (s && s.revInternas || []).find(function(x){ return nm(x.nome)===n; });
   if(r && r.comissaoEspecial) return r.comissaoEspecial;
   var fu = s && s.funcionarias, cod = String((r && r.devmaster) || "").replace(/\D/g, "").replace(/^0+/, "");
-  if(fu && ((cod && fu.codigos && fu.codigos[cod]) || (fu.nomes && fu.nomes[n]))){ var tb = tabelaFuncDoDia(s, hoje); return {tabela:tb.faixas, _origem:"funcionaria", _nome:tb.nome}; }
+  if(fu && ((cod && fu.codigos && fu.codigos[cod]) || (fu.nomes && fu.nomes[n]))){ var tb = antiga ? tabelaFuncAnterior(s, hoje) : tabelaFuncDoDia(s, hoje); return {tabela:tb.faixas, _origem:"funcionaria", _nome:tb.nome}; }
   return null;
 }
 

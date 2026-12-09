@@ -1736,10 +1736,10 @@ function reducer(s, a){
       var vBase = (s.regrasConsignado.versoes||[]).find(function(v){ return v.id===it.regrasVersaoId; }) || versaoVigente(s); if(!vBase) return s;
       if(it.status==="acertado" && (s.acertosConsignado||[]).some(function(r0){ return r0.internoId===it.id && r0.tipo==="acerto"; })) return s;   // 28/11/2026: dois cliques em Finalizar não gravam dois acertos
       var modI = a.modalidade || modalidadeDe(s, it.nome), antigaI = !!a.regraAntiga && modI!=="prata";   // comissão antiga: a revendedora questionou (Marcus, 16/11/2026); vale só neste acerto
-      var vEf = versaoEfetiva(antigaI ? versaoComissaoAntiga(vBase) : vBase, modI, comissaoEspecialDe(s, it.nome));   // comissão especial da revendedora (Edna, 09/11/2026)
+      var vEf = versaoEfetiva(antigaI ? versaoComissaoAntiga(vBase) : vBase, modI, comissaoEspecialDe(s, it.nome, null, antigaI));   // comissão especial da revendedora (Edna, 09/11/2026)
       var abI = abaterDividas(s, it.nome, a.pagamentos, null);
       // CÁLCULO ÚNICO (Marcus, 28/11/2026): mesma conta da tela do Atendimento Sorelly (sem taxa de deslocamento, com o desconto de brinde por atraso de chegada). Sem formulário, vale a conta de antes.
-      var ctI = a.formSnapshot ? contaDoRegistro({regraAntiga:antigaI, brindeFator:a.brindeFator, versaoBase:vBase, modalidade:modI, especial:comissaoEspecialDe(s, it.nome), vez:vezCobravel(it.remarcacoesLista), form:a.formSnapshot, condicionais:[], semTaxa:true, novaChanceUsada:novaChanceUsada(s.acertosConsignado, it.nome),
+      var ctI = a.formSnapshot ? contaDoRegistro({regraAntiga:antigaI, brindeFator:a.brindeFator, versaoBase:vBase, modalidade:modI, especial:comissaoEspecialDe(s, it.nome, null, antigaI), vez:vezCobravel(it.remarcacoesLista), form:a.formSnapshot, condicionais:[], semTaxa:true, novaChanceUsada:novaChanceUsada(s.acertosConsignado, it.nome),
         dividaAnterior:dividasAnteriores(s.acertosConsignado, it.nome).reduce(function(t, x){ return t+x.falta; }, 0)}) : null;
       if(ctI && ctI.bloqueio) return com(s, {}, ctI.bloqueio, "alerta");   // 28/11/2026: brinde escolhido sem direito não fecha o acerto
       var vUsoI = ctI && ctI.versao ? ctI.versao : vEf; if(vUsoI.condicoes===2) antigaI = false;   // versão aplicada na data do acerto; a comissão antiga não existe nas condições de 28/11/2026

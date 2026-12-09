@@ -19,6 +19,11 @@ function tabelaFuncDoDia(s, iso){
   ts.forEach(function(t){ if(t.desde<=dia) vale = t; });
   return {nome:vale.nome || "", desde:vale.desde, faixas:vale.faixas.map(function(f){ return {de:Number(f.de), pct:Number(f.pct)}; }).filter(function(f){ return isFinite(f.de) && f.de>0 && isFinite(f.pct) && f.pct>=0 && f.pct<=100; }).sort(function(a, b){ return a.de-b.de; })};
 }
+// a tabela ANTERIOR à que vale no dia (botão "Comissão antiga" do acerto, Marcus 09/12/2026: funcionária que questionou fica na tabela de antes); se a do dia já é a mais antiga, é ela mesma
+function tabelaFuncAnterior(s, iso){
+  var atual = tabelaFuncDoDia(s, iso), d = new Date(atual.desde+"T12:00:00Z"); d.setUTCDate(d.getUTCDate()-1);
+  return tabelaFuncDoDia(s, d.toISOString().slice(0, 10));
+}
 // valida as tabelas que a Diretoria digitou; devolve texto de erro ou ""
 function validarTabelasFunc(tabelas){
   if(!Array.isArray(tabelas) || !tabelas.length) return "Deixe pelo menos uma tabela.";
@@ -34,4 +39,4 @@ function validarTabelasFunc(tabelas){
   var datas = tabelas.map(function(t){ return t.desde; }); if(new Set(datas).size!==datas.length) return "Duas tabelas começam no mesmo dia.";
   return "";
 }
-export { TABELAS_PADRAO, tabelasFunc, tabelaFuncDoDia, validarTabelasFunc };
+export { TABELAS_PADRAO, tabelasFunc, tabelaFuncDoDia, tabelaFuncAnterior, validarTabelasFunc };

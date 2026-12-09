@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.517", data:"2026-12-09", titulo:"Acerto de funcionária: Comissão antiga volta à tabela de funcionária anterior", itens:[
+  {tipo:"correção", area:"Atendimento Sorelly › Acerto", txt:"Para funcionária, o botão Comissão antiga agora também usa a tabela de funcionária anterior (Cartaz atual, até 30/11/2026: 50% a partir de R$ 1.000,00), e não só o brinde da faixa de R$ 500,00. Antes a tela ligava o botão mas seguia cobrando a tabela nova (45%), e o acerto ficava com falta. Vale na conta da tela e no acerto gravado."}]},
  {v:"0.21.516", data:"2026-12-09", titulo:"Kits novos: Entreguei no app da representante e Entregue sozinho no quadro da Michele", itens:[
   {tipo:"novo", area:"Representantes & Kits › Celular da representante › Kits novos", txt:"Botão Entreguei o kit no cartão da revendedora nova, com o dia da entrega (de 7 dias atrás até hoje). Vira o registro de entrega do kit novo, com o número da condicional: aparece em Comissões › Entrega na empresa (para marcar que levou a condicional) e no Consolidado do agendamento, como os acertos."},
   {tipo:"novo", area:"Kits novos › Quadro da Michele", txt:"Kit novo é sempre e só a condicional: quando o agendamento confere a condicional assinada (ou termina a conferência) no Consolidado, o kit muda sozinho para Entregue, com a data que a representante informou, e o histórico registra quem conferiu. Ao tocar em Entreguei, o quadro já mostra o atendimento como entregue (a etapa só muda na conferência). Kit já Entregue, Devolvido ou Cancelado não muda."},
