@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.519", data:"2026-12-09", titulo:"Contas a pagar: fatura do cartão paga na DevMaster sai de A pagar", itens:[
+  {tipo:"correção", area:"Financeiro › Contas a pagar", txt:"Quando a DevMaster dá a baixa na fatura do cartão e o valor pago bate com o total das compras da fatura lançadas no Admin, as compras saem de A pagar. O pagamento aparece uma vez só, em Contas pagas, igual à DevMaster. Antes as compras da fatura do Itaú Black de 25/11 (R$ 28.887,26) continuavam como atrasadas mesmo já pagas, e dar baixa manual contaria a fatura duas vezes. O detalhe das compras continua em Financeiro familiar › Faturas do cartão."}]},
  {v:"0.21.518", data:"2026-12-09", titulo:"Conferência de pagamentos: Enviar acerto ao fornecedor de volta", itens:[
   {tipo:"correção", area:"Financeiro › Pagamentos a fornecedores › Conferência de pagamentos", txt:"O botão Enviar acerto ao fornecedor volta no detalhe de cada fornecedor (tinha saído em 08/12 com a faixa de botões). Abre a mesma janela de antes: mensagem, link e extrato. Fornecedor com mais de uma data tem um botão por data."}]},
  {v:"0.21.517", data:"2026-12-09", titulo:"Acerto de funcionária: Comissão antiga volta à tabela de funcionária anterior", itens:[

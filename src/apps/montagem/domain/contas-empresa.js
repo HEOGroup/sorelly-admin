@@ -335,11 +335,26 @@ function aplicarPf(l){
   });
   return out.filter(Boolean).concat(add);
 }
+// FATURA PAGA NA DEVMASTER = FATURA PAGA (Leonardo, 09/12/2026, fatura Itaú Black de 25/11): quando a DevMaster dá a baixa nos títulos CCI do cartão e a soma das baixas de UM dia
+// (de 7 dias antes a 15 depois do vencimento) bate com o total das linhas da fatura (até 5 centavos), as linhas da fatura saem da lista: o pagamento fica UMA vez, nos títulos pagos da DevMaster,
+// que trazem a natureza de cada gasto (pró-labore, viagem, família...) usada nas outras telas. Antes as linhas ficavam em A pagar para sempre e a baixa manual contaria a fatura duas vezes.
+// Soma que não bate (baixa parcial, outro cartão no mesmo dia): nada muda. O detalhe das compras continua em Financeiro familiar › Faturas do cartão.
+var diaN = function(iso){ var p = String(iso||"").slice(0,10).split("-"); return Date.UTC(+p[0], (+p[1])-1, +p[2])/86400000; };
+function faturaPagaDm(l){
+  var fats = {}; l.forEach(function(i){ if(i.manual && i.fatura){ var f = fats[i.fatura] = fats[i.fatura] || {venc:i.venc, total:0}; f.total = r2(f.total+i.valor); } });
+  var pagasCci = l.filter(function(i){ return !i.manual && i.pref==="CCI" && i.status==="pago" && i.baixa; }), paga = {}, achou = false;
+  Object.keys(fats).forEach(function(k){
+    var f = fats[k], v = diaN(f.venc), porDia = {};
+    pagasCci.forEach(function(i){ var d = diaN(i.baixa)-v; if(d<-7 || d>15) return; porDia[i.baixa] = r2((porDia[i.baixa]||0)+i.valor); });
+    if(Object.keys(porDia).some(function(d){ return Math.abs(porDia[d]-f.total)<=0.05; })){ paga[k] = true; achou = true; }
+  });
+  return achou ? l.filter(function(i){ return !(i.manual && i.fatura && paga[i.fatura]); }) : l;
+}
 function itensEmpresa(){
   var l = LANC_ITENS.length ? baseItens().concat(LANC_ITENS) : baseItens();
   // FATURA DO CARTÃO = OS GASTOS DA FATURA (Marcus, 24/11/2026): havendo linhas da fatura real lançadas no Admin (lanc com campo fatura), saem os títulos CCI em aberto da DevMaster do mesmo vencimento (a PREVISÃO e as compras estimadas). Só aqui na lista; a DevMaster não é mexida.
   var fv = {}; LANC_ITENS.forEach(function(i){ if(i.fatura) fv[i.venc] = 1; });
-  if(Object.keys(fv).length) l = l.filter(function(i){ return i.manual || !(i.pref==="CCI" && i.status!=="pago" && fv[i.venc]); });
+  if(Object.keys(fv).length) l = faturaPagaDm(l.filter(function(i){ return i.manual || !(i.pref==="CCI" && i.status!=="pago" && fv[i.venc]); }));
   return comFilial(aplicarPf(casarPagos(comBaixas(l), PF_PARC)));
 }
 // CNPJ trocado à mão (Nayale, 02/11/2026): guardado em CLASSE com a chave "fil|<conta>"; vale também para a conta já paga
