@@ -10,7 +10,7 @@ import { Ph } from "@/apps/montagem/components/chat/chat-ui";
 import { Dinheiro } from "@/apps/montagem/components/padrao";
 import { CampoSel, MenuMulti, Segmentado } from "@/apps/montagem/components/padrao-fin";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
-import { acertoPorPedido, alocado, lerAlocs, novoCodigoLink, pagosDoPedido, pedidosDoForn, pfReduz, resumoPedidoPf, semIdent, sugerirDivisao, textoAlocs } from "@/apps/montagem/domain/pf";
+import { acertoPorPedido, alocado, lerAlocs, novoCodigoLink, pagosDoPedido, pedidosDoForn, pfReduz, pixVale, resumoPedidoPf, semIdent, sugerirDivisao, textoAlocs } from "@/apps/montagem/domain/pf";
 import { buscarAnexo } from "@/apps/montagem/lib/anexo";
 import { htmlPedidos, msgPedidos } from "@/apps/montagem/lib/relatorio-pedidos-pf";
 import { INPUT } from "@/apps/montagem/ui/input";
@@ -144,7 +144,7 @@ function ModalSugestao(p){
 function EscopoRelatorio(p){
   var c = p.c, pf = c.pf, fid = p.fid, a = acertoPorPedido(pf, p.chave), todos = pedidosDoForn(pf, fid).filter(function(pd){ return pd.semNF>0.005 || pagosDoPedido(pf, pd.id).length; });
   var ids = p.ids, setIds = p.setIds, sm = useState(""), msg = sm[0], sb = useState(false), boleto = sb[0];   // boleto: desligado = só Pix (igual ao acerto normal)
-  var semIdLanc = pf.lancamentos.filter(function(l){ return l.fornId===fid && !l.aguardaComp && semIdent(l)>0.005; });
+  var semIdLanc = pf.lancamentos.filter(function(l){ return l.fornId===fid && !l.aguardaComp && pixVale(l) && semIdent(l)>0.005; });
   var link = function(){ var t = Object.keys(pf.linksPedido || {}).find(function(k){ var x = pf.linksPedido[k]; return x.fornId===fid && x.pedidos.join(",")===ids.slice().map(Number).sort(function(m, n){ return m-n; }).join(",") && !!x.boleto===boleto; }); return t ? window.location.origin+"/acerto/"+t : ""; };
   var lk = ids.length ? link() : "";
   var comprovantes = function(){

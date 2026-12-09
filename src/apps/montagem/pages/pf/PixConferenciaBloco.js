@@ -7,6 +7,7 @@ import { brl } from "@/apps/montagem/components/padrao-fin";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { BotaoMini, COMPACTA } from "@/apps/montagem/pages/pf/Lancamentos";
 import { op } from "@/apps/montagem/pages/pf/ui";
+import { pixVale } from "@/apps/montagem/domain/pf";
 import { e, useMemo, useState } from "@/shared/react";
 
 var dia = function(iso){ var p = String(iso||"").slice(0, 10).split("-"); return p.length===3 ? p[2]+"/"+p[1]+"/"+p[0] : ""; };
@@ -18,14 +19,15 @@ function montarLinhas(pf){
   var forn = {}; (pf.fornecedores||[]).forEach(function(f){ forn[f.id] = f.nome; });
   var lancs = (pf.lancamentos||[]).filter(function(l){ return l.valor>0.005; });
   var grupos = {};
-  lancs.forEach(function(l){ var k = [l.fornId, l.data, Math.round(l.valor*100)].join("|"); (grupos[k] = grupos[k] || []).push(l); });
+  // 09/12/2026: o retirado não conta como cópia de ninguém (senão apagar o "original" some com o Pix)
+  lancs.filter(pixVale).forEach(function(l){ var k = [l.fornId, l.data, Math.round(l.valor*100)].join("|"); (grupos[k] = grupos[k] || []).push(l); });
   var iguais = {}, gdo = {};
   Object.keys(grupos).forEach(function(k){ var g = grupos[k]; if(g.length<2) return;
     g.forEach(function(l){ var out = g.filter(function(o){ if(o===l) return false; if(l.par && l.par===o.par) return false;
       return nm(l.revendedora)===nm(o.revendedora) || (l.arqNome && l.arqNome===o.arqNome); });
       if(out.length){ iguais[l.id] = out; gdo[l.id] = k; } }); });
   return lancs.map(function(l){ var out = iguais[l.id] || [], apagar = out.length>0 && out.every(function(o){ return pontos(l)<pontos(o) || (pontos(l)===pontos(o) && l.id>o.id); });
-    return {id:l.id, data:l.data||"", forn:forn[l.fornId]||"", rev:l.revendedora||"", valor:l.valor, conta:l.conta||"", sit:l.conferido ? "Conferido" : l.arqNome ? "Com comprovante" : "Sem comprovante", conf:!!l.conferido, par:l.par||"",
+    return {id:l.id, data:l.data||"", forn:forn[l.fornId]||"", rev:l.revendedora||"", valor:l.valor, conta:l.conta||"", sit:!pixVale(l) ? "Retirado · fora do total" : l.conferido ? "Conferido" : l.arqNome ? "Com comprovante" : "Sem comprovante", conf:!!l.conferido, par:l.par||"",
       dup:out.length>0, gk:gdo[l.id] || "", apagar:apagar, aviso:out.length ? (apagar ? "Cópia: apagar (é igual ao nº " : "Original: manter (a cópia é o nº ")+out.map(function(o){ return o.id; }).join(", ")+")" : ""}; })
     .sort(function(a, b){ return String(b.data).localeCompare(String(a.data)) || b.id-a.id; });
 }

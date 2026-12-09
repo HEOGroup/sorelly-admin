@@ -395,7 +395,15 @@ function conferidoDe(l){ return !!l.conferido; }
 function lancDaJanela(pf, chave){ return pf.lancamentos.filter(function(l){ return l.chave===chave; }).sort(function(a,b){ return a.data.localeCompare(b.data); }); }
 // Pix do Direcionar (17/11/2026): só conta como pago com o comprovante anexado (aguardaComp). Os lançamentos antigos não têm essa marca e contam como sempre.
 // 30/11/2026 (Marcus): Pix direcionado já CONFIRMA e abate o saldo (aguardaComp = ainda sem comprovante); com o comprovante vira Pago sozinho. Só "retirado" (revisão do Financeiro) deixa de abater, sem apagar o histórico.
-function pagoPix(pf, chave){ return soma(lancDaJanela(pf, chave).filter(function(l){ return !l.retirado; }), function(l){ return l.valor; }); }   // só o dinheiro que saiu por Pix
+// REGRA ÚNICA do Pix que vale (09/12/2026, Lucas: "todas as telas sem divergência de valores"). Toda tela e toda soma usam pixVale: o retirado aparece riscado e fica fora do total em TODO lugar.
+function pixVale(l){ return !!l && !l.retirado; }
+// TRAVA (09/12/2026): apagou o Pix original? A cópia retirada por duplicidade DELE volta a valer, senão o mesmo Pix some das duas formas (caso Pontual 1784/1785 e 1819/1821).
+function voltaDuplicata(pf, idsApagados, por){ var ids = idsApagados.map(Number), volta = [];
+  pf.lancamentos.forEach(function(x){ var ref = Number(x.dupDe || (x.rev && x.rev.motivo==="duplicidade" && x.rev.ref) || 0); if(!x.retirado || !ref || ids.indexOf(ref)<0) return;
+    delete x.retirado; delete x.retiradoEm; delete x.retiradoPor; delete x.retiradoMotivo; delete x.dupDe; if(x.rev && x.rev.motivo==="duplicidade") delete x.rev;
+    (x.hist = x.hist||[]).push({em:hojeIso(), por:por||"", antes:"O nº "+ref+" (original) foi apagado: este Pix volta a valer"}); volta.push(x.id); });
+  return volta.join(", "); }
+function pagoPix(pf, chave){ return soma(lancDaJanela(pf, chave).filter(function(l){ return pixVale(l); }), function(l){ return l.valor; }); }   // só o dinheiro que saiu por Pix
 function fornDoDestino(pf, nomeDestino){   // destino do Direcionar (tipo FORNECEDOR) -> fornecedor do pf, pelo nome
   var n = normBusca(nomeDestino); if(!n) return null;
   var lista = pf.fornecedores.filter(function(f){ return f.tipo!=="prestador"; });
@@ -536,7 +544,7 @@ function cartoesLancamento(pf, mes){   // renderCards: grupos por fornecedor, co
       var lancs = lancDaJanela(pf, j.chave), mq = mqAplicado(pf, j.chave);
       return {j:j, chave:j.chave, limite:j.limite, fim:j.fim, mes:j.mes, total:j.total, pagoBruto:pagoBruto, pago:pago, aberto:aberto, excesso:pagoBruto-pago, dias:n,
         pct: j.total>0 ? pago/j.total*100 : 0, situacao: aberto<=0.005 ? "" : (n<0 ? "late" : (n<=7 ? "soon" : "")), status:statusJanela(j, pago), prazo: aberto<=0.005 ? "" : prazoTxt(j.limite),
-        lancs:lancs, aguardando:lancs.filter(function(l){ return !l.retirado && !conferidoDe(l); }).length, mq:mq, mqRef: mq>0.005 ? mqRefTxt(pf, j.chave) : "",
+        lancs:lancs, aguardando:lancs.filter(function(l){ return pixVale(l) && !conferidoDe(l); }).length, mq:mq, mqRef: mq>0.005 ? mqRefTxt(pf, j.chave) : "",
         passou:transfSaiu(pf, j.chave), veio:transfVeio(pf, j.chave), excPix: mq>0.005 ? 0 : r2(pagoBruto-pago), excAntigo: j.limite<PASSA_DESDE,
         saldoSaiu:saldoSaiu(pf, j), saldoVeio:saldoVeio(pf, j), ajuste:ajusteValor(ajusteDaChave(pf, j.chave)), descSaiu:descontoSaiu(pf, j), descVeio:descontoVeio(pf, j),
         saldoDst: pago>0.005 && aberto>0.005 && n<0 ? destinoSaldo(pf, j.chave) : null};   // só depois de vencida (Lucas, 18/11/2026)   // pagou parte: a tela oferece passar o que falta (só com aceite)
@@ -1290,7 +1298,7 @@ function pfReduz(s, a){
     }
     case "lanc_del": { var l1 = pf.lancamentos.find(function(x){ return x.id===a.id; }); if(!l1) return recusa("Pagamento não encontrado.");
       if(l1.par){ var nP = pf.lancamentos.filter(function(x){ return x.par===l1.par; }).length; pf.lancamentos = pf.lancamentos.filter(function(x){ return x.par!==l1.par; }); return ok(nP>1 ? "Estornado junto com as "+(nP-1)+" parte(s) ligada(s)" : "Pagamento estornado"); }
-      pf.lancamentos = pf.lancamentos.filter(function(x){ return x.id!==a.id; }); return ok("Pagamento estornado"); }
+      pf.lancamentos = pf.lancamentos.filter(function(x){ return x.id!==a.id; }); var nV = voltaDuplicata(pf, [a.id], a.por); return ok("Pagamento estornado"+(nV ? "; o nº "+nV+" volta a valer" : "")); }
     // editar o pagamento depois de lançado (Lucas, 18/11/2026): só enquanto NÃO estiver conferido
     case "lanc_set": { var lE = pf.lancamentos.find(function(x){ return x.id===a.id; }); if(!lE) return recusa("Pagamento não encontrado.");
       if(lE.auto) return recusa("Este lançamento é automático e não pode ser alterado.");
@@ -1674,7 +1682,7 @@ function semIdent(l){ return r2(Math.max(0, l.valor-alocado(l))); }
 // pagamentos ligados a um pedido (de qualquer acerto ou mês): [{l, valor (destinado), total (da transferência), adiant}]
 function pagosDoPedido(pf, pedidoId){
   var out = [];
-  pf.lancamentos.forEach(function(l){ (l.alocs||[]).forEach(function(x){ if(x.pedidoId===pedidoId) out.push({l:l, valor:x.valor, total:l.valor, adiant:!!x.adiant}); }); });
+  pf.lancamentos.forEach(function(l){ if(!pixVale(l)) return; (l.alocs||[]).forEach(function(x){ if(x.pedidoId===pedidoId) out.push({l:l, valor:x.valor, total:l.valor, adiant:!!x.adiant}); }); });
   return out.sort(function(a, b){ return String(a.l.data).localeCompare(String(b.l.data)) || a.l.id-b.l.id; });
 }
 function ajustesDoPedido(pf, pedidoId){
@@ -1698,7 +1706,7 @@ function resumoPedidoPf(pf, pedidoId){
 function acertoPorPedido(pf, chave){
   var j = janelaPorChave(pf, chave); if(!j) return null;
   var ids = []; j.itens.forEach(function(l){ if(!l.pd.ajusteChave && !l.pd.auto && ids.indexOf(l.pd.id)<0) ids.push(l.pd.id); });
-  var ls = lancDaJanela(pf, chave).filter(function(l){ return !l.retirado; }), pago = r2(soma(ls, function(l){ return l.valor; })), ident = r2(soma(ls, alocado));
+  var ls = lancDaJanela(pf, chave).filter(function(l){ return pixVale(l); }), pago = r2(soma(ls, function(l){ return l.valor; })), ident = r2(soma(ls, alocado));
   var ajuste = r2(soma(j.itens.filter(function(l){ return l.pd.ajusteChave; }), function(l){ return l.p.valor; })), mq = r2(mqAplicado(pf, chave)), mqDe = (pf.ajustesPed||{})["mq|"+chave] || null;
   return {j:j, pedidos:ids.map(function(id){ var r = resumoPedidoPf(pf, id); r.nesteAcerto = r2(soma(j.itens.filter(function(l){ return l.pd.id===id; }), function(l){ return l.p.valor; })); return r; }),
     pago:pago, identificado:ident, naoIdentificado:r2(pago-ident), semPedido:ls.filter(function(l){ return semIdent(l)>0.005; }).length, ajuste:ajuste, mq:mq, mqDe:mqDe};
@@ -1730,7 +1738,7 @@ function sugerirDivisao(pf, chave){
   var ids = Object.keys(venc).map(Number).sort(function(a, b){ var pa = pf.pedidos.find(function(x){ return x.id===a; }), pb = pf.pedidos.find(function(x){ return x.id===b; }); return venc[a].localeCompare(venc[b]) || String(pa.data).localeCompare(String(pb.data)) || a-b; });
   var saldo = {}; ids.forEach(function(id){ var r = resumoPedidoPf(pf, id); saldo[id] = r2(r.pix-r.ajustesTotal-r.pagoPix); });
   var out = [];
-  lancDaJanela(pf, chave).filter(function(l){ return !l.aguardaComp && !l.auto && semIdent(l)>0.005; }).forEach(function(l){
+  lancDaJanela(pf, chave).filter(function(l){ return !l.aguardaComp && !l.auto && pixVale(l) && semIdent(l)>0.005; }).forEach(function(l){
     var livre = semIdent(l), novas = [];
     ids.forEach(function(id){ if(livre<=0.005 || saldo[id]<=0.005) return; var v = r2(Math.min(livre, saldo[id])); novas.push({pedidoId:id, valor:v}); saldo[id] = r2(saldo[id]-v); livre = r2(livre-v); });
     if(!novas.length) return;
@@ -1766,7 +1774,7 @@ export {
   FORMAS, NF_LABEL, MESES, PERIODICIDADES, F_TIPO, F_PER, F_SIT, FILTRO_PADRAO, LIMIAR_MES, LIMIAR_JANELA, DIAS_ALERTA_PROXIMO, MQ_MAQUINAS, PT_FORN, FORN_CATS, PREST_CATS, VINCULOS, ehPrestador, ehRepresentante, REP_CAT, pfMigrar, semearCharmeLinda, pendentesPrestadores, CAMPOS_BUSCA,
   brl, nbr, dbr, dias, prazoTxt, ultDia, diaISO, addDias, addMeses, dataValida, mesLabel, mesCurto, mesAtual, mesMais, hojeIso, semanaAtual, invalidar,
   pfVazio, pfInicial, pfDeDados, forn, eSem, cicloDe, cicloLabel, cicloCor, blocosDoMes, temOverride, distribuir, chipClasse,
-  calcJanelasDoForn, janelasDoForn, lancDaJanela, pagoPix, pagoJanela, janelaPorChave, sincronizarJanela, sincronizarForn, sincronizarTudo, semearLancamentos, statusJanela,
+  calcJanelasDoForn, janelasDoForn, lancDaJanela, pixVale, voltaDuplicata, pagoPix, pagoJanela, janelaPorChave, sincronizarJanela, sincronizarForn, sincronizarTudo, semearLancamentos, statusJanela,
   contaForn, chipDesc, statusConta, mesesComLanc, resumoMes, mqRefTxt, cartoesLancamento, normBusca, buscaValor, buscaTxt, filtrarLancamentos, lancDistribuir, ajustaExcesso, AJUSTE_NOME, adiarDestino, destinoSaldo, origemSaldoTxt, lancExcedente, tokenAcerto,
   proxNumero, coletar, agregar, alertasDe, resumoAlertas, painelTotais, viewTempo, tabelaJanelas, viewMatriz, resumoNegociacao, parcelaSituacao, pedidosSemParcela, relacaoPorMes, pedidoDetalhe,
   dividirNF, gerarParcelas, expandirParcelas, saldoParcela, formasDoPedido, acertoPreset, acertoPresetAtivo, acertoResumo, cortesDoPreset, previewCiclo, limpaCortes,

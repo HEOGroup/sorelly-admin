@@ -7,7 +7,7 @@
 // Direcionar NÃO é confirmar: o motor nunca confirma recebimento, nunca mexe em pedido direcionado ou pago e nunca altera venda, acerto ou comissão.
 import { REGRAS_CNPJ, contasDoCnpj, equipamentosDoAcerto, cfgDaRep, destinoGetnet, dpPlanoPixRep, mesmaRep, partesPix } from "@/apps/montagem/domain/direcionamento-cnpj";
 import { dpAutoCfg, duplicadosNaFila, destinoItauMarcoPJ, vivos, LIMITE_PIX_PEQUENO } from "@/apps/montagem/domain/direcionar-pix";
-import { contaDoDestino, fornDoDestino, ehPrestador, ehRepresentante, janelasDoForn, lancDaJanela, pagoJanela } from "@/apps/montagem/domain/pf";
+import { contaDoDestino, fornDoDestino, ehPrestador, ehRepresentante, janelasDoForn, lancDaJanela, pagoJanela, pixVale } from "@/apps/montagem/domain/pf";
 import { chaveValida, chavesDoDestino } from "@/apps/montagem/lib/chave-do-destino";
 import { chaveAdminDaConta, contaDaCaixa } from "@/apps/montagem/domain/pix-regras";
 import { feriadosDe } from "@/apps/montagem/domain/feriados";
@@ -96,7 +96,7 @@ function titulosPrestadores(s, hojeIso){
     var ds = porForn[fid], d = ds[0], ambiguo = ds.length>1;   // dois destinos ativos para o mesmo prestador: vínculo não é confiável, o título fica fora
     var chaveOk = !ambiguo && chavesDoDestino(s, d).some(function(k){ return chaveValida(k.chave); });
     janelasDoForn(pf, Number(fid)).forEach(function(j){
-      var lancs = lancDaJanela(pf, j.chave).filter(function(l){ return !l.retirado; }), rep = {};
+      var lancs = lancDaJanela(pf, j.chave).filter(pixVale), rep = {};
       var pendPf = r2(lancs.reduce(function(t, l){ if(l.origemPix) rep[l.origemPix] = 1; return t+(l.aguardaComp && l.origemPix ? Number(l.valor)||0 : 0); }, 0));
       var pendLed = r2(Object.keys(led).reduce(function(t, id){ var e = led[id]; return t+(e && e.chave===j.chave && !rep[id] ? Number(e.valor)||0 : 0); }, 0));
       var divida = r2(j.total-(pagoJanela(pf, j.chave)-pendPf)), reservado = r2(pendPf+pendLed);

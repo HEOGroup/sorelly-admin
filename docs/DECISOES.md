@@ -5653,3 +5653,9 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 - Marcus autorizou publicar a frente do Direcionar. Editar acerto (só conta do Marcus) edita todo pagamento nas quatro etapas, confirmado também (decisão do Marcus de 09/12/2026): o confirmado continua confirmado com o carimbo e o comprovante, não é retirado nem juntado com não confirmado, e o antes vai para lf.edAcerto.hist; isento e pagamento com recebimento registrado seguem fora. Link tem menu de destinos (Link 46, Link 59, Getnet · Pontual). Nada de cobrança nova nem pedido novo; histórico em lf.edAcerto.hist.
 - Seis tabelas de baixo: só linhas inteiras (sem linha de enchimento antes do Total). Maquininha com nome único (lib/nome-conta). Comissão efetiva no Consolidado das representantes.
 - Fora desta publicação (ficam na 3110): lote de homologação 0812g, ajuste de comissão (domain/ajuste-comissao.js), arquivos de simulação da central/produção em decisoes-3110, scripts de lote.
+
+## 09/12/2026 · Pagamentos a fornecedores: Pix retirado igual em todas as telas (Lucas, v0.21.511)
+- Pedido do Lucas: "ajuste para todas as telas não terem divergência de valores, preciso que eles apareçam".
+- Regra única `pixVale` em `domain/pf.js`: Pix retirado aparece riscado e fica fora do total em todas as telas. O detalhe da Conferência passa a MOSTRAR o retirado (antes ele sumia só ali; decisão de 08/12 substituída). O link externo do fornecedor continua sem o retirado.
+- Trava `voltaDuplicata`: ao apagar o Pix original, a cópia retirada por duplicidade dele volta a valer.
+- Dados: 1785 (Maria Eduarda Faber, R$ 1.556,40) e 1821 (Monica Carvalho, R$ 1.506,00) da Pontual 30/11 voltaram a valer. O original (1784 e 1819) foi apagado em 07/12 e a cópia retirada em 08/12; o Pix sumia das duas formas. Backup em logs/.

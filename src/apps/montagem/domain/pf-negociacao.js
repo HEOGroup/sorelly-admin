@@ -1,7 +1,7 @@
 // Sorelly Admin · montagem — domain/pf-negociacao.js
 // Linhas de UMA negociação (data de pagamento de um fornecedor), sem tela: a Conferência de pagamentos (pages/pf/Lancamentos.js) e a página
 // externa do fornecedor (src/server/negociacao-externa.js, 08/12/2026) usam a MESMA conta. Só de exibição: nada muda no banco.
-import { cartoesLancamento, filtrarLancamentos, FORMAS, janelaPorChave, janelasDoForn, origemSaldoTxt } from "@/apps/montagem/domain/pf";
+import { cartoesLancamento, filtrarLancamentos, FORMAS, janelaPorChave, janelasDoForn, origemSaldoTxt, pixVale } from "@/apps/montagem/domain/pf";
 import { nomeJanela } from "@/apps/montagem/domain/pf-mes";
 
 var r2 = function(x){ return Math.round(x*100)/100; };
@@ -10,7 +10,7 @@ var r2 = function(x){ return Math.round(x*100)/100; };
 // Origem e destino calculam igual, então os dois lados mostram o mesmo Pix cortado em partes (Marcus, 21/11/2026)
 function repartirPix(pf, chave){
   var todos = pf.lancamentos.filter(function(l){ return l.chave===chave; });
-  var reais = todos.filter(function(l){ return !l.auto && l.valor>0; }).sort(function(a, b){ return String(a.data).localeCompare(String(b.data)) || a.id-b.id; });
+  var reais = todos.filter(function(l){ return !l.auto && l.valor>0 && pixVale(l); }).sort(function(a, b){ return String(a.data).localeCompare(String(b.data)) || a.id-b.id; });
   var resta = {}; reais.forEach(function(l){ resta[l.id] = l.valor; });
   var saidas = todos.filter(function(l){ return l.auto && l.paraChave && l.valor<0; }).sort(function(a, b){ return String(a.paraChave).localeCompare(String(b.paraChave)); });
   var partes = [], sobra = {};

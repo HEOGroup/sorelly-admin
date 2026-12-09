@@ -9,7 +9,7 @@ import { BlocoPainel, PADRAO_BLOCOS } from "@/apps/montagem/components/bloco-pai
 import { menuMini } from "@/apps/montagem/pages/ContasReceberLista";
 import { FILTRO_PADRAO, FORMAS, FORN_CATS, addDias, addMeses, F_PER, F_SIT, F_TIPO, NF_LABEL, PT_FORN, acertoPreset, acertoPresetAtivo, acertoResumo, agregar, alertasDe, blocosDoMes, cicloLabel,
   coletar, dataValida, janelasDoForn, pagoJanela, dividirNF, diaISO, ehPrestador, ehRepresentante, expandirParcelas, pendentesPrestadores, forn, formasDoPedido, gerarParcelas, hojeIso, mesLabel, painelTotais, parcelaSituacao, pedidoDetalhe, pedidosSemParcela, pfReduz,
-  origemSaldoTxt, relacaoPorMes, resumoAlertas, resumoNegociacao, saldoParcela, tabelaJanelas, temOverride, ultDia, viewMatriz, viewTempo } from "@/apps/montagem/domain/pf";
+  origemSaldoTxt, pixVale, relacaoPorMes, resumoAlertas, resumoNegociacao, saldoParcela, tabelaJanelas, temOverride, ultDia, viewMatriz, viewTempo } from "@/apps/montagem/domain/pf";
 import { INPUT, MONO } from "@/apps/montagem/ui/input";
 import { Dinheiro } from "@/apps/montagem/components/padrao";
 import { Segmentado } from "@/apps/montagem/components/padrao-fin";
@@ -288,7 +288,7 @@ function AbaPfNeg(props){
         if(pd.semNF>0.005) abSem += rest; else abCom += rest; if(tem || rest>0.005) nAb++; });
       var exd = extraDm[x.fornId]; if(exd){ abCom += exd.aberto; apC += exd.mesAP; pgC += exd.mesPg; dmAbat -= exd.aberto; }   // boletos e cheques que só a DevMaster tem
       if(ff && ff.nome==="Point" && pnf){ var bp = somaBoletosPoint(pnf, hj.slice(0,7)); abCom += bp.aberto; apC += bp.mesAP; pgC += bp.mesPg; dmAbat -= bp.aberto; }   // boletos com nota da Point (DevMaster, pela NF) entram no Com NF; dmAbat negativo soma ao Em aberto
-      var lancMes = pf.lancamentos.filter(function(l){ return l.fornId===x.fornId && l.valor>0 && String(l.data).slice(0,7)===hj.slice(0,7); }).reduce(function(t, l){ return t+l.valor; }, 0);
+      var lancMes = pf.lancamentos.filter(function(l){ return l.fornId===x.fornId && l.valor>0 && pixVale(l) && String(l.data).slice(0,7)===hj.slice(0,7); }).reduce(function(t, l){ return t+l.valor; }, 0);
       pgS = Math.min(apS, Math.max(pgS, lancMes));   // Pix já lançado no Admin conta como pago no mês, mesmo sem baixa na DevMaster (Marcus, 23/11/2026; caso Point)
       var dv = Math.max(0, x.divida-dmAbat), sit2 = dv>0.005 ? "Em aberto" : semP ? "Sem parcela" : parado>30 ? "Encerrado" : "Quitado";   // a baixa que a DevMaster já deu tira a parcela do aberto
       return Object.assign({}, x, {nome:ff && ff.cat==="Produção externa" ? ff.nome+" - Prod. Exter." : x.nome, divida:dv, dmAbat:dmAbat, apC:apC, pgC:pgC, fC:apC-pgC, apS:apS, pgS:pgS, fS:apS-pgS, apT:apC+apS, pgT:pgC+pgS, fT:apC+apS-pgC-pgS, tipo:tipo, sit:sit2, ultimo:ultPed[x.fornId] || "", abCom:abCom, abSem:abSem, nAb:nAb, em7:em7, prox:prox});

@@ -21,7 +21,7 @@ import { Segmentado } from "@/apps/montagem/components/padrao-fin";
 import { BarraTabela, CampoMini, CelulaBarra } from "@/apps/montagem/components/planilha-cheia";
 import { JanelaEditarPag } from "@/apps/montagem/pages/pf/JanelaEditarPag";
 import { e, useEffect, useRef, useState } from "@/shared/react";
-import { lerAlocs, porPedidoAtivo, revDe } from "@/apps/montagem/domain/pf";
+import { lerAlocs, pixVale, porPedidoAtivo, revDe } from "@/apps/montagem/domain/pf";
 import { nomeJanela } from "@/apps/montagem/domain/pf-mes";
 import { confDe, fpLinha, fxLiberado, linhasPixCiclo, respAtual, TIPOS_DIV } from "@/apps/montagem/domain/pf-negociacao";
 import { useAoAbrirEVoltar } from "@/apps/montagem/lib/aba-visivel";
@@ -232,14 +232,14 @@ function ListaPagamentos(p){
   var cols = (multi ? [{k:"ciclo", t:"Ciclo"}] : []).concat([{k:"data", t:"Data"}, {k:"rev", t:"Revendedora", cor:function(l){ var rv = l.l && revDe(l.l); return rv && rv.vermelho ? "text-destructive font-semibold" : ""; }}, {k:"conta", t:"Conta", render:p.enxuto ? function(v, l){ if(!l.l || l.l.auto) return v; var a = auditaConta(l.l); return e("span",{className:a.cls, title:a.tip}, a.tx); } : undefined}, {k:"chave", t:"Chave Pix"}, {k:"por", t:"Pago por"}, {k:"origem", t:"Origem"},
     {k:"comp", t:"Comprovante", render:function(v, l){ return l.l ? comprovanteEl(c, l.l) : "—"; }},
     {k:"sit", t:"Situação", render:p.enxuto ? function(v, l){ return l.l ? e("span",{className:"inline-flex items-center"}, e(SitConf,{c:c, l:l.l}), l.fxChave && e(SitFx,{chave:l.fxChave, id:l.fxId, fp:l.fxFp})) : "—"; } : undefined, cor:function(l){ var rv = l.l && revDe(l.l); return !l.l ? "" : rv && rv.vermelho ? "text-destructive font-semibold" : (conferidoDe(l.l) ? "text-success" : "text-warning"); }},
-    {k:"valor", t:"Valor", fmt:brl, cor:function(l){ return Number(l.valor)<0 || (l.l && l.l.retirado) ? "text-destructive"+(l.l && l.l.retirado ? " line-through" : "") : "text-success"; }},
+    {k:"valor", t:"Valor", fmt:brl, cor:function(l){ var fora = l.l && !pixVale(l.l); return Number(l.valor)<0 || fora ? "text-destructive"+(fora ? " line-through" : "") : "text-success"; }},
     {k:"acoes", t:"", render:function(v, l){ return l.parte ? null : l.l ? e(AcoesLanc,{c:c, l:l.l}) : (l.acao || null); }}]);   // a parte "2/2" não tem Editar: edita-se o Pix na linha "1/2"
-  var rodape0 = function(ls){ return (multi ? ["Total", ""] : ["Total"]).concat([String(new Set(ls.filter(function(x){ return x.l && !x.l.auto; }).map(function(x){ return x.l.id; })).size)+" Pix", "", "", "", "", "", aguard>0 ? aguard+" a conferir" : "", brl(ls.filter(function(x){ return !x.info && !(x.l && x.l.retirado); }).reduce(function(t, x){ return t+Number(x.valor||0); }, 0)), ""]); };   // retirado (duplicidade ou confirmação retirada) aparece na lista, mas fica fora do total
+  var rodape0 = function(ls){ return (multi ? ["Total", ""] : ["Total"]).concat([String(new Set(ls.filter(function(x){ return x.l && !x.l.auto; }).map(function(x){ return x.l.id; })).size)+" Pix", "", "", "", "", "", aguard>0 ? aguard+" a conferir" : "", brl(ls.filter(function(x){ return !x.info && !(x.l && !pixVale(x.l)); }).reduce(function(t, x){ return t+Number(x.valor||0); }, 0)), ""]); };   // retirado (duplicidade ou confirmação retirada) aparece na lista, mas fica fora do total
   // enxuto (08/12/2026, detalhe da Conferência): sem Chave Pix e sem a coluna de ações; linha separando os registros. Só visual: as ações seguem no código.
   var ORD = ["ciclo", "data", "rev", "conta", "valor", "comp", "sit"];   // 08/12/2026 (Marcus): Data, Revendedora, Conta, Valor, Comprovante, Situação; sem Origem e Pago por
   var colsV = p.enxuto ? ORD.map(function(k){ return cols.filter(function(x){ return x.k===k; })[0]; }).filter(Boolean) : cols;
   var rodape = function(ls){ var r = rodape0(ls); if(!p.enxuto) return r; var m = {}; cols.forEach(function(x, i){ m[x.k] = r[i]; }); return colsV.map(function(x){ return m[x.k]; }); };
-  if(p.enxuto) linhas = linhas.filter(function(x){ return !(x.l && x.l.retirado); });   // detalhe da Conferência: o retirado (duplicidade ou confirmação retirada) sai da lista e fica só no histórico (08/12/2026)
+  // 09/12/2026 (Lucas): o retirado APARECE também no detalhe da Conferência, riscado e fora do total, igual a todas as telas (antes saía só daqui e o nome sumia)
   var tab = e(TabelaPlanilha,{cols:colsV, linhas:linhas, chave:"id", grade:true, semMao:true, centro:true, semContagem:true, semLimpar:true, totalRodape:rodape, vazio:multi ? "Nenhum pagamento lançado." : "Nenhum pagamento lançado nesta data."});
   return p.enxuto ? e("div",{className:CLS_PAGS}, tab) : tab;
 }
@@ -265,9 +265,9 @@ function ListaTodosPix(p){
   var cols = (p.todos ? [{k:"mes", t:"Mês"}] : []).concat([{k:"data", t:"Data"}, {k:"tipo", t:"Tipo"}, {k:"forn", t:"Fornecedor"}, {k:"pag", t:"Pagamento"}, {k:"rev", t:"Revendedora", cor:function(l){ var rv = revDe(l.l); return rv && rv.vermelho ? "text-destructive font-semibold" : ""; }}, {k:"conta", t:"Conta"}, {k:"chave", t:"Chave Pix"}, {k:"por", t:"Pago por"}, {k:"origem", t:"Origem"},
     {k:"comp", t:"Comprovante", render:function(v, l){ return comprovanteEl(c, l.l); }},
     {k:"sit", t:"Situação", cor:function(l){ var rv = revDe(l.l); return rv && rv.vermelho ? "text-destructive font-semibold" : (conferidoDe(l.l) ? "text-success" : "text-warning"); }},
-    {k:"valor", t:"Valor", fmt:brl, cor:function(l){ return l.valor<0 || l.l.retirado ? "text-destructive"+(l.l.retirado ? " line-through" : "") : "text-success"; }},
+    {k:"valor", t:"Valor", fmt:brl, cor:function(l){ return l.valor<0 || !pixVale(l.l) ? "text-destructive"+(!pixVale(l.l) ? " line-through" : "") : "text-success"; }},
     {k:"acoes", t:"", render:function(v, l){ return e(AcoesLanc,{c:c, l:l.l}); }}]);
-  var rodape = function(ls){ return (p.todos ? [""] : []).concat(["Total", "", "", "", String(ls.length)+" Pix", "", "", "", "", "", "", brl(ls.reduce(function(t, x){ return t+(x.l.retirado ? 0 : x.valor); }, 0)), ""]); };
+  var rodape = function(ls){ return (p.todos ? [""] : []).concat(["Total", "", "", "", String(ls.length)+" Pix", "", "", "", "", "", "", brl(ls.reduce(function(t, x){ return t+(!pixVale(x.l) ? 0 : x.valor); }, 0)), ""]); };
   return e(TabelaPlanilha,{cols:cols, linhas:linhas, chave:"id", grade:true, semMao:true, centro:true, semContagem:true, semLimpar:true, totalRodape:rodape, vazio:p.todos ? "Nenhum Pix lançado." : "Nenhum Pix lançado neste mês.", aoClicar:p.aoClicar, linhaCls:p.linhaCls});
 }
 

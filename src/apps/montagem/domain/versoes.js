@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.511", data:"2026-12-09", titulo:"Pagamentos a fornecedores: Pix retirado igual em todas as telas", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos a fornecedores", txt:"Regra única do Pix retirado: aparece riscado e fica fora do total em todas as telas (Pagamentos, Conferência, Resumo de pagamentos, Negociações, Pix por pedido, Conferência de Pix, extrato e divisão do Pix). Antes umas telas somavam, outras escondiam e o valor divergia."},
+  {tipo:"correção", area:"Financeiro › Pagamentos a fornecedores", txt:"Trava: apagar o Pix original faz a cópia retirada por duplicidade voltar a valer. Pontual 30/11: Maria Eduarda Faber (R$ 1.556,40) e Monica Carvalho (R$ 1.506,00) voltaram a valer."}]},
  {v:"0.21.510", data:"2026-12-09", titulo:"Kits novos: Ana Maria, Mariana e Majorry também lançam revendedoras novas", itens:[
    {tipo:"melhoria", area:"Cadastro de revendedoras › Revendedoras novas", txt:"Ana Maria, Mariana e Majorry (Agendamento) passam a abrir a tela Revendedoras novas e a usar o botão Nova revendedora, além das telas que já tinham. A conta delas ganhou o setor Kits novos no servidor (lê e grava a lista de kits novos)."}]},
  {v:"0.21.509", data:"2026-12-09", titulo:"Representante: brinde de maleta já fechada volta a ter o Lançar manual", itens:[

@@ -1,7 +1,7 @@
 // Sorelly Admin · montagem — pages/pf/extrato.js
 // Apoio das telas Resumo do mês e Lançamento de pagamentos: mês escolhido (as duas telas seguem o mesmo mês) e o acerto que vai para o fornecedor
 // (página HTML do extrato, link e mensagem de WhatsApp). As contas ficam em domain/pf.js; aqui só apresentação.
-import { brl, dbr, forn, janelaPorChave, lancDaJanela, mesAtual, mqAplicado, pagoJanela } from "@/apps/montagem/domain/pf";
+import { brl, dbr, forn, janelaPorChave, lancDaJanela, mesAtual, mqAplicado, pagoJanela, pixVale } from "@/apps/montagem/domain/pf";
 import { esc, htmlExtrato } from "@/apps/montagem/lib/pf-extrato-html";
 import { obterArquivo } from "@/apps/montagem/lib/arquivos";
 import { dataUrlDoArquivo, ehLinkArquivo } from "@/apps/montagem/lib/arquivo";
@@ -46,7 +46,7 @@ function useLinkConferencia(pf, chave){
 
 // mensagem de WhatsApp pronta
 function msgWhatsApp(pf, chave, link){
-  var p = chave.split("|"), f = forn(pf, parseInt(p[0])), j = janelaPorChave(pf, chave), ls = lancDaJanela(pf, chave), total = j ? j.total : 0, pago = Math.min(pagoJanela(pf, chave), total), falta = total-pago, mq = mqAplicado(pf, chave);
+  var p = chave.split("|"), f = forn(pf, parseInt(p[0])), j = janelaPorChave(pf, chave), ls = lancDaJanela(pf, chave).filter(pixVale), total = j ? j.total : 0, pago = Math.min(pagoJanela(pf, chave), total), falta = total-pago, mq = mqAplicado(pf, chave);
   return "Olá, *"+f.nome+"*! 👋\n\nSegue o acerto com vencimento em *"+dbr(p[1])+"*:\n\n"+
     "💰 Total do período: *"+brl(total)+"*\n✅ Já enviado: *"+brl(pago)+"*\n"+
     (mq>0.005 ? "💳 Desconto em cartão: *"+brl(mq)+"*\n" : "")+(falta>0.005 ? "⏳ Em aberto: *"+brl(falta)+"*\n" : "")+

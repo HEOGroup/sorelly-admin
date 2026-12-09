@@ -1,11 +1,11 @@
 // Sorelly Admin · montagem — lib/pf-extrato-html.js
 // Página do acerto que o fornecedor recebe (só leitura): total do período, cada Pix e os comprovantes.
 // Sem nada de navegador: a MESMA função monta a página do link público (/f/<código>, servidor) e o "Baixar HTML" da tela.
-import { brl, dbr, forn, hojeIso, janelaPorChave, lancDaJanela, mesLabel, mqAplicado, pagoJanela } from "@/apps/montagem/domain/pf";
+import { brl, dbr, forn, hojeIso, janelaPorChave, lancDaJanela, mesLabel, mqAplicado, pagoJanela, pixVale } from "@/apps/montagem/domain/pf";
 
 function esc(t){ return String(t==null ? "" : t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 function htmlExtrato(pf, chave, uris){
-  var parte = chave.split("|"), limite = parte[1], f = forn(pf, parseInt(parte[0])), j = janelaPorChave(pf, chave), ls = lancDaJanela(pf, chave), descMq = mqAplicado(pf, chave);
+  var parte = chave.split("|"), limite = parte[1], f = forn(pf, parseInt(parte[0])), j = janelaPorChave(pf, chave), ls = lancDaJanela(pf, chave).filter(pixVale), descMq = mqAplicado(pf, chave);
   var total = j ? j.total : 0, pago = Math.min(pagoJanela(pf, chave), total), falta = total-pago, quitado = falta<=0.005;
   // uris = {idDoPix: endereço} ou uma função (Pix) → endereço do comprovante
   var comp = typeof uris==="function" ? uris : function(l){ return uris[l.id] || (String(l.arqData||"").indexOf("data:")===0 ? l.arqData : ""); };
