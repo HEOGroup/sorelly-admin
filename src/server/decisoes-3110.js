@@ -11,6 +11,7 @@ const canonE = (v) => (v === null || typeof v !== "object" ? JSON.stringify(v ==
 export const hashEstado = (v) => crypto.createHash("sha1").update(canonE(v === undefined ? null : v)).digest("hex");
 import { aplicarLotePf } from "./lote-pf.js";
 import { pfReduz } from "../apps/montagem/domain/pf.js";
+import { aplicarSaldosPr } from "../apps/montagem/domain/saldo-externa.js";
 
 const MODULOS = ["pag", "rpf", "dpc", "nac", "pf", "pfx"];   // pfx (08/12/2026): link externo da negociação (links e respostas do fornecedor), overlay por chave como o pag   // pf (08/12/2026): Negociações não tem overlay por chave; a decisão vira lote local (ARQ_PF_DEC), ver registrarPf   // nac (07/12/2026): número do acerto (src/server/numero-acerto.js); na 3110 o contador fica só aqui   // dpc (07/12/2026): só a chave ca2 (configuração das Contas Automáticas 2.0 em homologação), num arquivo À PARTE (ARQ_CA2): não entra no overlay nem no registro do lote   // rpf (05/12/2026): só as chaves ax_ (acerto da representante ajustado pelo admin, ex.: exceção histórica autorizada); ver PREFIXO_RPF   // chaves por item (lf_, dp_...): pequenas e sem conflito com o que a produção grava em outras chaves
 const ARQUIVO = () => process.env.DECISOES_3110_ARQUIVO || "C:/Sorelly/lote-comprovantes/decisoes-3110.json";
@@ -101,8 +102,22 @@ function registrarPf(mudou, guardado, por, chegou) {
   if (!n) return;
   const f = ARQ_PF_DEC(); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + ".tmp", JSON.stringify(d)); fs.renameSync(f + ".tmp", f);
 }
+// PRODUÇÃO (08/12/2026): saldo credor da produção externa (pr.saldoExterna) decidido na 3110. Fica em ARQ_PR_DEC e entra pela operação oficial saldo_somar, uma vez por id (domain/saldo-externa.js).
+const ARQ_PR_DEC = () => process.env.PR_DECISOES_3110_ARQUIVO || "C:/Sorelly/lote-comprovantes/pr-decisoes-3110.json";
+export function lerPrDec() { try { const d = JSON.parse(fs.readFileSync(ARQ_PR_DEC(), "utf8")); d.saldos = d.saldos || []; return d; } catch { return { saldos: [] }; } }
+export function registrarSaldoPr(itens) {
+  const d = lerPrDec(), tem = new Set(d.saldos.map((x) => x.id)), novos = (itens || []).filter((x) => x && x.id && !tem.has(x.id));
+  if (!novos.length) return 0;
+  d.saldos = d.saldos.concat(novos); const f = ARQ_PR_DEC(); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + ".tmp", JSON.stringify(d, null, 1)); fs.renameSync(f + ".tmp", f);
+  return novos.length;
+}
+function comLotePr(conteudo) {
+  if (String(process.env.SIMULACAO_ACERTOS || "").trim() !== "1" || !conteudo || typeof conteudo !== "object") return conteudo;
+  const d = lerPrDec(); return d.saldos.length ? aplicarSaldosPr(conteudo, d.saldos).pr : conteudo;
+}
 export function sobrepor(modulo, conteudo) {
   if (modulo === "pf") return comLotePf(conteudo);
+  if (modulo === "pr") return comLotePr(conteudo);
   if (!ativo(modulo)) return conteudo;
   const o = overlayDe(modulo);
   return Object.keys(o).length ? { ...(conteudo || {}), ...o } : conteudo;

@@ -101,18 +101,25 @@ function sincContasRep(st){
   var ac = (st.acertosConsignado||[]).map(function(r){
     if(r.tipo!=="acerto" || !(r.pagamentos||[]).some(function(p){ return p.pid; })) return r;
     var lf = pedidoDe(lfs, r.kitId); if(!lf) return r;
-    var ps = r.pagamentos.map(function(p){ if(!p.pid) return p;
+    // EDITAR ACERTO DA DIREÇÃO (08/12/2026, Marcus: "não quero uma correção que funcione só no Direcionar"): o lançamento é a fonte única.
+    // Pagamento retirado ou juntado pela edição sai da lista do acerto (fica em pagRetiradosDirecao, com a data); pagamento novo da edição entra.
+    var ret = (lf.edAcerto && lf.edAcerto.retirados) || {}, saiu = r.pagamentos.filter(function(p){ return p.pid && ret[p.pid] && !lf.linhas.some(function(x){ return x && x.pid===p.pid; }); });
+    var novasEd = lf.linhas.filter(function(x){ return x && x.tipo==="pagamento" && x.edAc && x.criadaPor && x.pid && !r.pagamentos.some(function(p){ return p.pid===x.pid; }); });
+    var ps = r.pagamentos.filter(function(p){ return saiu.indexOf(p)<0; }).map(function(p){ if(!p.pid) return p;
       var l = lf.linhas.find(function(x){ return x.pid===p.pid; });
       if(!l) return p;
       // VALOR CORRIGIDO (IA ou Marcus, 05/12/2026): o valor operacional do pagamento do acerto segue o do lançamento (fonte única); o informado original fica em corr.orig. Os totais e o Consolidado leem este valor.
       if(l.corr && l.corr.hist && l.corr.hist.length && (Math.round((Number(p.valor)||0)*100)!==l.corr.atual || !p.corr || p.corr.hist.length!==l.corr.hist.length)) p = Object.assign({}, p, {valor:l.corr.atual/100, corr:l.corr});
+      if(l.edPag && (p.forma!==l.forma || Number(p.parcelas||1)!==Number(l.parcelas||1))) p = Object.assign({}, p, {forma:l.forma, parcelas:l.parcelas, edPag:l.edPag});   // modo e parcelas trocados pela direção
       if(!(contasDefinidas(l) && contasEnviadas(l))) return p;
       var d = l.partes.map(function(q){ return q.descricao; }).join(" + "); if(l.forma==="pix") d = rotuloPixDaConta(st, d);
-      if(p.descricao===d || mesmaConta(p.descricao, d)) return p;   // mesma conta escrita de outro jeito ("ITAU MARCO PJ", "PIX - Itaú Marco PJ"): mantém o rótulo gravado, nunca cria conta nova (06/12/2026)
+      if(p.descricao===d || (String(p.descricao||"").split(" + ").length===String(d).split(" + ").length && mesmaConta(p.descricao, d))) return p;   // mesma conta escrita de outro jeito ("ITAU MARCO PJ", "PIX - Itaú Marco PJ"): mantém o rótulo gravado, nunca cria conta nova (06/12/2026)   // 08/12/2026: "Ligia (Didi) + Itaú Marco PJ" → "Itaú Marco PJ" (junção da direção) NÃO é a mesma conta: o acerto passa a mostrar só a conta que recebeu
       if(l.forma==="pix" && rotuloReconhecido(st, p.descricao) && !rotuloReconhecido(st, d)) return p;   // não piora o que já está certo (ver LOOP ENTRE NAVEGADORES)
       return Object.assign({}, p, {descricao:d}); });
-    if(ps.every(function(p, i){ return p===r.pagamentos[i]; })) return r;
-    mud = true; return Object.assign({}, r, {pagamentos:ps});
+    novasEd.forEach(function(x){ ps.push({pid:x.pid, data:x.data||"", forma:x.forma, valor:Number(x.valor)||0, divida:0, parcelas:x.parcelas||1, descricao:(x.partes||[]).map(function(q){ return q.descricao; }).filter(Boolean).join(" + "), edAc:x.edAc, comprovanteNoFinanceiro:true}); });
+    if(!saiu.length && !novasEd.length && ps.every(function(p, i){ return p===r.pagamentos[i]; })) return r;
+    var extra = saiu.length ? {pagRetiradosDirecao:(r.pagRetiradosDirecao||[]).concat(saiu.map(function(p){ var q = Object.assign({}, p, {retiradoEm:ret[p.pid]}); delete q.anexo; return q; }))} : {};
+    mud = true; return Object.assign({}, r, {pagamentos:ps}, extra);
   });
   return mud ? Object.assign({}, st, {acertosConsignado:ac}) : st;
 }
@@ -133,4 +140,9 @@ function partesDasDivisoes(divisoes, valor, comp, nomeDestino){
   if(ps.length>1 && ps.every(function(q){ return q.descricao && q.valor>0; }) && Math.abs(soma-valor)<0.01) return ps;
   return [{descricao:ps.map(function(q){ return q.descricao; }).filter(Boolean).join(" + ") || "Conta definida", valor:valor, comprovante:comp||null, ok:false}];   // uma conta só (ou soma diferente do valor, ex.: isenção parcial): como antes
 }
-export { partesDasDivisoes, pidEmOutroKit, novoPidPag, rotuloPixDaConta, pedeConta, idPedidoRep, pedidoDe, repPedirConta, repRemoverPedido, repCancelarPedido, estadoPagRep, pagamentosDoPedido, pagamentosDoProprioAtendimento, condicionaisDoProprioAtendimento, conflitosDeAtendimento, sincContasRep };
+// COMISSÃO EFETIVA (08/12/2026, Marcus): a comissão do contrato não muda; quando o pago difere do devido, o resultado efetivo do acerto muda.
+// saldo = devido − pago (positivo = faltou; negativo = pagou a mais). Efetiva = contratual + saldo. Sem diferença ou sem venda = null (vale a contratual).
+function comissaoEfetiva(r, saldo){ var venda = Number(r && (r.vendaLiquida!=null ? r.vendaLiquida : r.vendaBruta))||0, c = Number(r && (r.comissaoFinal!=null ? r.comissaoFinal : r.comissao))||0;
+  if(!(venda>0) || !(Math.abs(Number(saldo)||0)>=0.01)) return null; var v = Math.round((c+Number(saldo))*100)/100;
+  return {v:v, pct:Math.round(v/venda*10000)/100, c:c, contrato:Number(r.comissaoPct)||0}; }
+export { comissaoEfetiva, partesDasDivisoes, pidEmOutroKit, novoPidPag, rotuloPixDaConta, pedeConta, idPedidoRep, pedidoDe, repPedirConta, repRemoverPedido, repCancelarPedido, estadoPagRep, pagamentosDoPedido, pagamentosDoProprioAtendimento, condicionaisDoProprioAtendimento, conflitosDeAtendimento, sincContasRep };

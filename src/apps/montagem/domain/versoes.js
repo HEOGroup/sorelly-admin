@@ -3,6 +3,13 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.508", data:"2026-12-09", titulo:"Direcionar: Editar acerto da direção, Link com destino editável e seis tabelas em linhas inteiras", itens:[
+   "Editar acerto (só Marcus): edita todos os pagamentos do acerto, confirmados também, nas quatro etapas, em uma tela só. Pix, Maquininha e Link: modo, conta, valor, parcelas, data e comprovante. Pagamento confirmado continua confirmado (carimbo e comprovante ficam), não some nem se junta com não confirmado, e o antes fica no histórico do acerto. Pagamento isento ou com recebimento registrado não se edita por aqui.",
+   "Link: a conta virou menu com todos os destinos cadastrados (Link 46, Link 59 e Getnet · Pontual). Trocar o destino mantém a modalidade Link, o valor, as parcelas, a data e o comprovante; não cria cobrança nem movimentação nova. Fica no histórico do acerto.",
+   "Maquininha com nome único (Getnet · Pontual) em Direcionar, Chaves Pix e Contas a receber.",
+   "Comprovante: botão Comprovante padronizado e sem Anexado sem arquivo; Link confirmado pelo setor mostra os dados da transação original.",
+   "As seis tabelas de baixo mostram só linhas inteiras, sem folga entre a última linha e o Total; botões e menus no padrão; Comissão efetiva no Consolidado das representantes.",
+   "Rota nova POST /api/pagamentos/editar-acerto (só Marcus) e testes: edição 51, trava 10, links 27, integração 39."]},
  {v:"0.21.507", data:"2026-12-08", titulo:"Entrada das montadoras: topo fixo preto e dourado e botões por situação", itens:[
    "Topo inteiro preto e dourado, colado no alto e fixo na rolagem: Sair no centro, foto, nome maior e logo na mesma linha; filtro Faltam montar | Todos dentro do topo.",
    "Faltam montar mostra só Condicional e Montagem de kit físico; Todos mostra as quatro etapas, na mesma ordem; cada grupo conta os kits visíveis.",

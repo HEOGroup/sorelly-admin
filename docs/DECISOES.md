@@ -5644,3 +5644,8 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 - Caso: compra #927 (Contabilista, R$ 458,40) com o status antigo `AGUARDANDO_CNPJ` (de antes de 18/11/2026). O CNPJ 46 foi definido, mas o status não mudava; o quadro decide a coluna pelo status e a deixava na etapa 2, sem o botão Liberar.
 - Correção: no `pedido_decisao`, compra em `AGUARDANDO_CNPJ` com CNPJ definido passa a `APROVADA` (etapa 3, pagamento), com registro na linha do tempo.
 - A #927 foi destravada no banco em 08/12/2026 (ce versão 2250), pela mesma regra. Era a única compra com o status antigo.
+
+## 09/12/2026 · Direcionar: Editar acerto da direção, Link editável, seis tabelas (v0.21.508)
+- Marcus autorizou publicar a frente do Direcionar. Editar acerto (só conta do Marcus) edita todo pagamento nas quatro etapas, confirmado também (decisão do Marcus de 09/12/2026): o confirmado continua confirmado com o carimbo e o comprovante, não é retirado nem juntado com não confirmado, e o antes vai para lf.edAcerto.hist; isento e pagamento com recebimento registrado seguem fora. Link tem menu de destinos (Link 46, Link 59, Getnet · Pontual). Nada de cobrança nova nem pedido novo; histórico em lf.edAcerto.hist.
+- Seis tabelas de baixo: só linhas inteiras (sem linha de enchimento antes do Total). Maquininha com nome único (lib/nome-conta). Comissão efetiva no Consolidado das representantes.
+- Fora desta publicação (ficam na 3110): lote de homologação 0812g, ajuste de comissão (domain/ajuste-comissao.js), arquivos de simulação da central/produção em decisoes-3110, scripts de lote.

@@ -82,8 +82,24 @@ function rotuloPrestadorFamilia(socio, prestador, conta){ return junta([nomeProp
 /** Nome curto de pessoa: primeiro e último nome, sem de/da/do ("Ana Claudia Adriano" → "Ana Adriano"). */
 function nomeCurto(n){ var w = nomePropio(String(n||"").replace(/\s+/g, " ").trim()).split(" ").filter(function(x){ return x && !MIN[x.toLowerCase()]; }); return w.length<=2 ? w.join(" ") : w[0]+" "+w[w.length-1]; }
 
+/** NOME DA MAQUININHA (Marcus, 08/12/2026), uma regra só para toda tela: a da Pontual = "Getnet · Pontual" e "Cielo · Pontual" (some "GETNET - P", "CIELO - P", "Pontual · Getnet");
+ *  a da empresa = banco + final do CNPJ: "Safra 59", "Bradesco 59", "Itaú Empresa 59", "Sicredi 59", "Sicredi 67". Recebe o meio do cadastro (lp.meios) ou o texto gravado.
+ *  Só muda o que aparece: id, nome gravado, conta de destino e vínculos ficam como estão. Texto que não é maquininha devolve "". */
+function nomeMaquininha(x){ var ehObj = !!x && typeof x==="object", t = ehObj ? [x.nome, x.adquirente || x.adq].join(" ") : String(x==null ? "" : x), w = sem(t).replace(/[^a-z0-9&]+/g, " ").trim(); if(!w) return "";
+  if(!ehObj && /rotativ|garantid|limite|emprest|financ/.test(w)) return "";   // limite de crédito não é maquininha
+  if(/\bgetnet\b/.test(w)) return "Getnet · Pontual";
+  if(/\bcielo\b/.test(w) && !/\b(bradesco|itau|safra|sicredi)\b/.test(w)) return "Cielo · Pontual";   // "Bradesco Cielo 59" é a Bradesco 59 (Cielo é só a adquirente), nunca a da Pontual
+  var cn = ehObj && /^(34|46|59|67)$/.test(String(x.cnpjId||"")) ? String(x.cnpjId) : ((/(?:^|\s)(34|46|59|67)(?:\s|$)/.exec(w) || [])[1] || "");
+  var ehMaq = ehObj ? x.tipo!=="LINK" : /\bmaquin|\bcr[e]?dito\b|\bdebito\b/.test(w);
+  if(!cn || !ehMaq) return "";
+  var bk = /\bitau\b/.test(w) ? "Itaú Empresa" : /\bsafra\b/.test(w) ? "Safra" : /\bbradesco\b/.test(w) ? "Bradesco" : /\bsicredi\b/.test(w) ? "Sicredi" : "";
+  return bk ? bk+" "+cn : ""; }
+
+/** Mesmo nome com a forma na frente, para listas de formas da DevMaster: "CRÉDITO - GETNET - P" → "Crédito · Getnet · Pontual". Texto que não é maquininha devolve "". */
+function rotuloMaquininha(txt){ var n = nomeMaquininha(txt); if(!n) return ""; var w = sem(txt); return (/\bcredito\b/.test(w) ? "Crédito · " : /\bdebito\b/.test(w) ? "Débito · " : "")+n; }
+
 /** Maquininha ou link (lp.meios[]): "Link · Sicredi", "Maquininha · Serenity", "Maquininha · Getnet". O adquirente "Outro" não é nome: usa o nome do meio. */
-function rotuloMeio(m){ if(!m) return ""; var adq = m.adq && m.adq!=="Outro" ? m.adq : (m.tipo==="LINK" ? "" : m.nome); return junta([m.tipo==="LINK" ? "Link" : "Maquininha", nomePropio(adq)]); }
+function rotuloMeio(m){ if(!m) return ""; var nm = m.tipo!=="LINK" ? nomeMaquininha(m) : ""; if(nm) return nm; var adq = m.adq && m.adq!=="Outro" ? m.adq : (m.tipo==="LINK" ? "" : m.nome); return junta([m.tipo==="LINK" ? "Link" : "Maquininha", nomePropio(adq)]); }
 
 /** Nome de pessoa para tabela e lista: nome próprio, sem maiúsculas gritando. */
 function nomePessoa(n){ return nomePropio(n); }
@@ -106,7 +122,7 @@ function rotuloContaCnpj(nome, cnpjId){
  *  Rotativo e Conta Garantida ficam no nome ("Sicredi Rotativo 34"). Se duas contas do mesmo CNPJ dariam o mesmo nome, as duas ficam como estão (conta diferente nunca se junta). */
 var IDX_CONTA_EMP = new WeakMap();
 function nomeContaEmpresa(txt, contas){
-  var t = String(txt==null ? "" : txt).trim(); if(!t) return t;
+  var t = String(txt==null ? "" : txt).trim(); if(!t) return t; var nmq = nomeMaquininha(t); if(nmq) return nmq;   // 08/12/2026: maquininha com o nome único
   var curto = function(nome, bloco){ var bk = bancoDeConta(nome), w = sem(nome); if(!bk || !/^(34|46|59|67)$/.test(String(bloco))) return ""; return bk+(/rotativ/.test(w) ? " Rotativo" : /conta garantida/.test(w) ? " Conta Garantida" : "")+" "+bloco; };
   if(Array.isArray(contas) && contas.length){
     var m = IDX_CONTA_EMP.get(contas);
@@ -124,7 +140,7 @@ function formaPagamento(f){ var k = String(f==null ? "" : f).toLowerCase(); retu
 /** CONTA PADRÃO: "CNPJ 59 · Serenity · Sicredi" (CNPJ · Empresa · Banco ou adquirente), sem repetir nada e sem a forma ("Link", "Link 59", "Link de pagamento").
  *  Escritas antigas também entram: "LINK - SICREDI - SERENITY - 59", "CNPJ 59 · Serenity · Link · Link 59", "CNPJ 34 · Sorelly Atacadista · Sicredi Sorelly 34". O banco vem do texto; se não houver, de `banco` (instituição cadastrada do meio). Nunca presume o banco.
  *  Conta que não é de CNPJ (família, funcionária, representante) só perde as palavras de forma. */
-function rotuloContaPadrao(txt, banco){
+function rotuloContaPadrao(txt, banco){ var nmq0 = nomeMaquininha(txt); if(nmq0) return nmq0;   // 08/12/2026: maquininha com o nome único (Getnet · Pontual, Safra 59)
   var unT = !/link|maquin|cr[eé]dito|d[eé]bito|getnet|cielo|rede\b/i.test(String(txt||"")) ? contaUnica(txt) : null; if(unT) return unT.nome;   // 06/12/2026 (Marcus): identidade única da conta vale em toda tela
   var segs = String(txt==null ? "" : txt).split(/\s+[·–—-]\s+/).map(function(x){ return x.trim(); }).filter(Boolean), cn = "", resto = [];
   segs.forEach(function(sg){
@@ -152,4 +168,4 @@ function contaUnica(txt){
   return null;
 }
 function mesmaConta(a, b){ var x = contaUnica(a), y = contaUnica(b); return !!x && !!y && x.id===y.id; }
-export { nomeContaEmpresa, contaUnica, mesmaConta, formaPagamento, rotuloContaPadrao, contaRecebePix, rotuloContaCnpj, NOME_CURTO_CNPJ, bancoDeConta, nomeCurto, nomePropio, nomeRepPadrao, nomePessoa, rotuloMeio, numeroCnpj, rotuloCnpj, rotuloDestino, rotuloPrestadorFamilia, junta };
+export { nomeMaquininha, rotuloMaquininha, nomeContaEmpresa, contaUnica, mesmaConta, formaPagamento, rotuloContaPadrao, contaRecebePix, rotuloContaCnpj, NOME_CURTO_CNPJ, bancoDeConta, nomeCurto, nomePropio, nomeRepPadrao, nomePessoa, rotuloMeio, numeroCnpj, rotuloCnpj, rotuloDestino, rotuloPrestadorFamilia, junta };

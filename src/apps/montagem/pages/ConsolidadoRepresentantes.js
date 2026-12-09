@@ -16,7 +16,7 @@ import { AGENDAMENTO, BIPADORAS, BIPA_RETORNO_PADRAO, FINANCEIRO, SUPERVISORA, n
 import { corDaFila, podeBiparRetorno, qtdFila } from "@/apps/montagem/domain/retornos";
 import { BKC as BK, isoDia } from "@/apps/montagem/lib/format";
 import { buscarAnexo } from "@/apps/montagem/lib/anexo";
-import { pedeConta, pedidoDe } from "@/apps/montagem/domain/pagamento-rep";
+import { pedeConta, pedidoDe, comissaoEfetiva } from "@/apps/montagem/domain/pagamento-rep";
 import { acertoPorPeca, condsParaBuscar, pecasRetornadasDoAcerto, pecasVendidasDoAcerto } from "@/apps/montagem/domain/pecas-vendidas";
 import { dadosDaConta } from "@/apps/montagem/lib/chave-da-parte";
 import { nomePropio, rotuloContaPadrao } from "@/apps/montagem/lib/nome-conta";
@@ -280,6 +280,7 @@ function FichaConferencia(p){
   var matV = (r.memoria||{}).materiais!=null ? (r.memoria||{}).materiais : (r.materiais||0), kitApV = (r.kitApoio && r.kitApoio.valor) || 0, totalRegistro = r.totalAPagar!=null ? r.totalAPagar : l.devido;
   var cobLinhas = [["Materiais de apoio e bolsinhas", matV], ["Kit de apoio", kitApV], ["Tags danificadas", r.tagsValor||0], ["Multas e taxas", r.multas||0], ["Excedente de brinde", r.excedenteBrinde||0]].filter(function(x){ return x[1]>0.009; });
   var outras = r2(totalRegistro-(r.valorAcerto||0)-cobLinhas.reduce(function(s, x){ return s+x[1]; }, 0)), saldoC = r2(totalRegistro-l.pago);
+  var comEf = comissaoEfetiva(r, saldoC);
   var acL = [];
   if(r.vendaBruta!=null) acL.push(e(ParFin,{key:"a1", t:"Valor vendido", v:BK(r.vendaBruta)}));
   if((r.trocasAjuste||0)!==0) acL.push(e(ParFin,{key:"a2", t:"Trocas", v:(r.trocasAjuste>0 ? "+ " : "− ")+BK(Math.abs(r.trocasAjuste))}));
@@ -366,7 +367,8 @@ function FichaConferencia(p){
     e(ParFin,{t:"Total informado", v:BK(l.pago)}),
     l.tol && l.tol.aplica ? e(ParFin,{t:"Diferença tolerada", v:fmtDifTol(l.tol.dif), title:l.tol.regra+". Devido "+BK(l.tol.devido)+", pago "+BK(l.tol.pago)+". Nada foi criado para cobrir a diferença.", fundo:"bg-[#2D5190] text-[#F0DFB7]", cor:"font-semibold"})
       : e(ParFin,{t:saldoC>0.009 ? "Saldo pendente" : saldoC<-0.009 ? "Excedente" : "Saldo", v:BK(Math.abs(saldoC)), title:saldoC<-0.009 && rec.sobra ? "Motivo: "+rec.sobra.motivo+(rec.sobra.obs ? " · "+rec.sobra.obs : "")+(rec.sobra.quem ? " (informado por "+rec.sobra.quem+")" : "") : undefined, fundo:"bg-[#2D5190] text-[#F0DFB7]", cor:saldoC>0.009 ? "text-destructive font-semibold" : "font-semibold"}),
-    saldoC<-0.009 && rec.sobra && e(ParFin,{t:"Motivo do excedente", v:rec.sobra.motivo+(rec.sobra.obs ? " · "+rec.sobra.obs : "")}));   // 08/12/2026 (Leonardo): o agendamento informa o motivo ao terminar a conferência
+    saldoC<-0.009 && rec.sobra && e(ParFin,{t:"Motivo do excedente", v:rec.sobra.motivo+(rec.sobra.obs ? " · "+rec.sobra.obs : "")}),
+    comEf && e(ParFin,{t:"Comissão efetiva", v:comEf.pct.toFixed(2).replace(".", ",")+"% · "+BK(comEf.v), title:"Contratual "+comEf.contrato+"% ("+BK(comEf.c)+"). Efetiva = contratual + devido − pago. A venda e a regra do contrato não mudam."}));   // 08/12/2026 (Marcus): pago diferente do devido muda só o resultado efetivo
   // prazo e regras da cobrança vão para a coluna do lado (Marcus, 26/11/2026: o bloco 2 termina nas formas de pagamento)
   var blocoRegras = vc && l.ac && l.falta>0.009 && e(Bloco,{key:"reg", t:"Prazo e cobrança", cresce:true},
     pzS && e(Par,{t:"Prazo", v:pzS.atraso>0 ? pzS.atraso+" dias de atraso · +"+pzS.pct+"%" : "dia "+pzS.dias+" de "+pzS.prazo, cor:pzS.atraso>0 ? "text-destructive" : ""}),

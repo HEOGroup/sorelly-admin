@@ -901,6 +901,28 @@ function lpReduz(s, a){
   }
 }
 
+// DIRECIONAR × SETOR DE LINKS (Marcus, 08/12/2026, acerto 000474): a linha "Link" do acerto acha a solicitação ORIGINAL do setor: pelo linkSolId; sem ele, o link
+// pago já usado NESTE acerto (acertoId) com o mesmo valor; sem acerto conhecido, o da mesma revendedora. usados = {solId:1}: um link serve a uma linha só.
+function solDoLinkPago(lp, q, nome, acertoId, usados){
+  var sols = (lp && lp.solicitacoes) || [], u = usados || {}, v = r2(num(q && q.valor));
+  if(q && q.linkSolId){ var a = sols.find(function(x){ return x.id===q.linkSolId; }); if(a){ u[a.id] = 1; return a; } }
+  var mesmo = function(x){ return !u[x.id] && foiPago(x) && (r2(num(x.valor))===v || r2(num(x.usadoValor))===v); };
+  var b = (acertoId ? sols.find(function(x){ return mesmo(x) && x.acertoId===acertoId; }) : null) || (!acertoId && nome ? sols.find(function(x){ return mesmo(x) && x.acertoId && nomeParecido(x.revendedora, nome); }) : null);
+  if(b) u[b.id] = 1; return b || null;
+}
+// Confirmação legítima do setor: pago E (comprovante anexado, NSU/autorização do e-SiTef ou uma pessoa do setor que moveu para pago). Link só gerado ou enviado nunca conta.
+var confirmacaoDoSetor = function(x){ if(!x || !foiPago(x)) return null; var h = (x.historico || []).filter(function(z){ return z && z.para==="pago" && z.de!=="pago"; }).slice(-1)[0];
+  var pessoa = h && h.por && !/^sistema$|^IA\b/i.test(h.por) ? h : null;
+  if(!temComprovante(x) && !x.esitefNsu && !x.autorizacao && !pessoa) return null;
+  return {por:pessoa ? pessoa.por : x.esitefNsu || x.importadoEsitef ? "e-SiTef" : (x.comprovantePor || "Setor de links"), em:(h && h.em) || x.pagoEm || "", nota:(h && h.nota) || ""}; };
+// Dados da transação original para o botão "Ver" quando não há arquivo: [[rótulo, valor]], sem senha nem dado pessoal da cliente.
+function dadosDoLink(lp, x){ if(!x) return []; var m = ((lp && lp.meios) || []).find(function(y){ return y.id===x.meioId; }) || null, c = confirmacaoDoSetor(x), n = Number(x.parcelas)||0;
+  return [["Link", x.id], ["Valor", formatarReais(x.valor)], ["CNPJ", m && m.cnpjId ? "CNPJ "+m.cnpjId : "Não informado"], ["Conta", m ? [m.adquirente, m.nome].filter(Boolean).join(" · ") : "Não informada"],
+    ["Parcelas", n>=1 ? n+"x" : "Não informadas"], ["Bandeira", x.bandeira || "Não informada"], ["Data do pagamento", x.pagoEm ? formatarDataHora(x.pagoEm) : "Não informada"],
+    ["Autorização", x.autorizacao || "—"], ["NSU", x.esitefNsu || "—"], ["Comprovante", temComprovante(x) ? "Anexado no setor de links" : "Sem arquivo"],
+    ["Confirmação", c ? c.por+(c.em ? " · "+formatarDataHora(c.em) : "")+(c.nota ? " · "+c.nota : "") : "Sem confirmação do setor"]]; }
+export { solDoLinkPago, confirmacaoDoSetor, dadosDoLink };
+
 export { solDoPagamento, linkVivo, MORTOS_LINK, indicePorNome, nomeProprio, agruparTentativas, numerosTentativa, retentativa, esitefPlanejar, ROT_ESITEF, vendidoNoApp, vendasDaRevendedora, cobrancasDaRevendedora, resumoLinks, resumoVendasApp, lpDemo, lpMigrar, lpReduz, hojeSP, agoraSP, somaDias, diasEntre, formatarReais, formatarDia, formatarDataHora,
   TIPOS_MEIO, ADQUIRENTES, BANDEIRAS, CANAIS, EMISSORES, INFORMACOES, ROTULO_INFO, STATUS, STATUS_SEM_SUCESSO, EM_ANDAMENTO, MOTIVOS_NAO_CONCLUSAO, ROTULO_STATUS, COR_STATUS, FLUXO, TRANSICOES, EXIGE_MOTIVO, MAX_PARCELAS, CONFIG_PADRAO, PRAZO_PADRAO, ROTULO_STATUS_FN,
   opcoesCnpj, rotuloCnpj, resumoAluguel, isencaoDoMes, meioDe, nomeMeio, adquirenteVira, normalizarTaxas, taxaDe, validarMeio, calcularTaxa, passadaParaFornecedor, avisoFornecedor,
