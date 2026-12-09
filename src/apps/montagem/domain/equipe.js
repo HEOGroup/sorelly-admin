@@ -104,7 +104,8 @@ function podeBipRetorno(id){ return podeAgendar(id) || BIPADORAS.some(function(b
 // Castilho (47, 11/11/2026, Marcus): Marketing, Fotos de catálogo e Criativos (sem Tráfego pago, que tem os valores dos anúncios); a conta dele tem só o setor, sem lista de telas. Em 12/11/2026 o Marcus liberou também Modelos, as telas de Metas e a tela Apps.
 // Mariana (25, Agendamento, 07/12/2026, Marcus): também abre Representantes & Kits › Listagens (o grupo Agendamento não traz essa tela).
 // Majorry (23, 08/12/2026): a conta passou para o grupo Agendamento e continua com Listagens (ela é a responsável pelas listagens).
-var TELAS_DA_PESSOA = {23:["painel"], 25:["painel"], 46:["trafego","criativos"],47:["marketing","fotoscat","criativos","modelos","metrev","metacomp","methist","metnotif","metregras","apps"]};
+// Kits novos (09/12/2026, Marcus e Leonardo): Majorry (23), Ana Maria (24) e Mariana (25) também lançam kit novo em Cadastro de revendedoras › Revendedoras novas; a conta delas ganhou o setor kitsnovos (servidor, módulo kndados).
+var TELAS_DA_PESSOA = {23:["painel","kitnovo"], 24:["kitnovo"], 25:["painel","kitnovo"],46:["trafego","criativos"],47:["marketing","fotoscat","criativos","modelos","metrev","metacomp","methist","metnotif","metregras","apps"]};
 // TAMBÉM BIPAM, sem sair do próprio setor (Marcus, 08/12/2026): Elen, Agatha e Eduarda Gabriela (Encomendas), Camilly, Michele, Helen e Thalyanny (Cadastro), Rayssa (Cadastro de peças),
 // Ana Paula (RH), e as bipadoras novas Paula Souza Dias (66) e Maria Vitoria Krefta da Silva (67, contas no grupo Atendimento e bipagem). Abrem as telas da bipagem em qualquer grupo
 // e entram em "Bipar os retornos dos kits" (BIPA_RETORNO_PADRAO). No servidor, a conta delas tem os setores montagem e agendamento, iguais aos da Geisimara.

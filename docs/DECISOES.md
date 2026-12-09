@@ -3,6 +3,10 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 09/12/2026 · Kits novos: Ana Maria, Mariana e Majorry lançam revendedoras novas (Marcus e Leonardo, v0.21.510)
+- Ana Maria, Mariana e Majorry (Agendamento) abrem Cadastro de revendedoras › Revendedoras novas e usam o botão Nova revendedora, além das telas que já tinham (tela por pessoa em `TELAS_DA_PESSOA`, `equipe.js`).
+- A conta delas ganhou o setor `kitsnovos` no servidor (lê e grava o módulo `kndados`); Michele (Kits novos) já tinha. Backup das contas antes da mudança.
+
 ## 08/12/2026 · Entrada das montadoras: topo fixo e botões por situação (Marcus, v0.21.507)
 - Topo inteiro preto e dourado, de borda a borda, colado no alto e FIXO na rolagem; Sair no centro; foto, nome (22 px, sem a função) e logo maior na mesma linha; "Listagens abertas" e o filtro dentro do topo, sem ícone nem legenda.
 - Faltam montar = só Condicional e Montagem de kit físico; Todos = as quatro etapas. Uma fonte e uma ordem (data e horário da listagem; horário e posição da revendedora): o filtro só esconde linhas. Cada grupo mostra "N kits" visíveis.

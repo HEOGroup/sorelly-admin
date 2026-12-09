@@ -4,6 +4,8 @@ Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste 
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 Lista separada por palavras-chave em 01/11/2026: pode ter decisão de outro setor misturada (revisar com o Marcus).
 
+- **09/12/2026** (diário, Kits novos · v0.21.510): Ana Maria, Mariana e Majorry (Agendamento) passam a abrir Cadastro de revendedoras › Revendedoras novas e a usar o botão Nova revendedora (tela por pessoa em `TELAS_DA_PESSOA`; setor `kitsnovos` na conta, no servidor). Michele já tinha. Ver `docs/DECISOES.md` de 09/12/2026.
+
 - **25/11/2026** (diário, Cadastro ao vivo): Aprovação de cadastros e Desempenho do cadastro passam a usar os leads reais da Kommo (guardados pelo admin antigo, com fotos no CDN), o funil Desempenho ao vivo da Kommo e as campanhas da Meta Ads. Aprovar, reprovar e desfazer gravam na Kommo e no banco do antigo (só Diretoria, com `CADASTRO_GRAVAR=1`). Modo "Analisar fila" com atalhos A/R/P/Z. Ver `docs/DECISOES.md` de 25/11/2026.
 
 - **17/11/2026** (diário, Indicações): Indicações virou palavra do menu com 5 telas, funil no padrão de Kits novos, blocos azuis do Financeiro, nomes só com a primeira letra maiúscula e importação única dos dados do app e do admin antigo (sem ligação ao vivo ainda). Ver `docs/DECISOES.md` de 17/11/2026.

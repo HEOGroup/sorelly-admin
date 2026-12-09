@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.510", data:"2026-12-09", titulo:"Kits novos: Ana Maria, Mariana e Majorry também lançam revendedoras novas", itens:[
+   {tipo:"melhoria", area:"Cadastro de revendedoras › Revendedoras novas", txt:"Ana Maria, Mariana e Majorry (Agendamento) passam a abrir a tela Revendedoras novas e a usar o botão Nova revendedora, além das telas que já tinham. A conta delas ganhou o setor Kits novos no servidor (lê e grava a lista de kits novos)."}]},
  {v:"0.21.509", data:"2026-12-09", titulo:"Representante: brinde de maleta já fechada volta a ter o Lançar manual", itens:[
    "A conta de representante agora consulta o preço oficial das peças (código, descrição e preço de venda; nunca custo). Antes o servidor recusava e o Lançar manual do brinde nunca aparecia para ela.",
    "Caso: brinde que a revendedora pegou da maleta do mês anterior, já fechada na DevMaster, dava só Peça fora das condicionais ativas.",
