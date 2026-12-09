@@ -8,7 +8,8 @@ import { creditoExterna, ehProdPecas } from "@/apps/montagem/domain/pf";
 import { aplicarSaldosPr } from "@/apps/montagem/domain/saldo-externa";
 import { pfDaEdicao } from "@/apps/montagem/domain/edicao-pf";
 import { ehMarcus, NOME_MARCUS } from "@/apps/montagem/domain/correcao-valor";
-import { aplicarEdicaoAcerto } from "@/apps/montagem/domain/edicao-acerto";
+import { aplicarEdicaoAcerto, trocarContaParte } from "@/apps/montagem/domain/edicao-acerto";
+import { rotuloDestino } from "@/apps/montagem/lib/nome-conta";
 
 const falha = (msg, statusCode) => Object.assign(new Error(msg), { statusCode });
 const URL_OK = /^(data:(image\/(jpeg|png|webp)|application\/pdf);base64,[A-Za-z0-9+/=]+|\/api\/arquivo\/ar_[a-f0-9]{32}\.(jpg|png|webp|gif|pdf))$/;
@@ -34,23 +35,24 @@ async function ler(key) {
 // (domain/edicao-pf.js: valor novo, retirada com histórico ou lançamento novo pelo mesmo caminho da confirmação; nunca em dobro). Gravação À PARTE, depois do pag:
 // falha aqui não desfaz a edição; o aviso volta para a tela e o log registra. Na 3110 (simulação) a decisão fica no lote local de Negociações (decisoes-3110.js).
 const diaSP = (ts) => new Date(ts - 3 * 3600e3).toISOString().slice(0, 10);
-export async function sincNegociacoes(antesPorPid, depoisPorPid, ts) {
+export async function sincNegociacoes(antesPorPid, depoisPorPid, ts, quem) {
+  const por = quem || NOME_MARCUS;
   const A = {}, D = {};
   Object.keys(depoisPorPid || {}).forEach((pid) => { const d = depoisPorPid[pid]; if (!d || !d.id) return; D[d.id] = d; if (antesPorPid && antesPorPid[pid]) A[d.id] = antesPorPid[pid]; });
   if (!Object.keys(D).length) return [];
   const cp = ((await consulta("select conteudo from sorelly.estado_modulo where modulo = 'cp'")).rows[0] || {}).conteudo || {};
   let mud = [], saldos = [];
-  await gravarModulo("pf", {}, "chaves", NOME_MARCUS + " · edição do acerto", (guardado, novo) => {
-    const base = sobrepor("pf", guardado), r = pfDaEdicao(base, cp, A, D, { por: NOME_MARCUS, data: diaSP(ts) });
+  await gravarModulo("pf", {}, "chaves", por + " · edição do acerto", (guardado, novo) => {
+    const base = sobrepor("pf", guardado), r = pfDaEdicao(base, cp, A, D, { por, data: diaSP(ts) });
     mud = r.mud; if (!mud.length) return novo;
     // SALDO CREDOR DA PRODUÇÃO EXTERNA (08/12/2026): só o efeito DESTA edição (excedente depois − antes) vai para pr.saldoExterna, a única origem
     saldos = (r.pf.fornecedores || []).filter((f) => ehProdPecas(f)).map((f) => ({ f, d: Math.round((creditoExterna(r.pf, f) - creditoExterna(base, f)) * 100) / 100 }))
-      .filter((x) => Math.abs(x.d) >= 0.01).map((x) => ({ id: "edicao|" + ts + "|" + x.f.id, func: x.f.nome, valor: x.d, motivo: (x.d > 0 ? "Pix enviado a mais" : "Pix a mais desfeito") + " na edição do acerto (" + diaSP(ts) + ")", por: NOME_MARCUS, em: diaSP(ts) }));
+      .filter((x) => Math.abs(x.d) >= 0.01).map((x) => ({ id: "edicao|" + ts + "|" + x.f.id, func: x.f.nome, valor: x.d, motivo: (x.d > 0 ? "Pix enviado a mais" : "Pix a mais desfeito") + " na edição do acerto (" + diaSP(ts) + ")", por, em: diaSP(ts) }));
     return { ...novo, lancamentos: r.pf.lancamentos, pedidos: r.pf.pedidos, seq: r.pf.seq };
   });
   if (saldos.length) {
     if (simulando()) registrarSaldoPr(saldos);   // 3110: a gravação volta; a decisão fica no lote local da Produção
-    else await gravarModulo("pr", {}, "chaves", NOME_MARCUS + " · edição do acerto", (guardado, novo) => ({ ...novo, ...aplicarSaldosPr(guardado, saldos).pr }));
+    else await gravarModulo("pr", {}, "chaves", por + " · edição do acerto", (guardado, novo) => ({ ...novo, ...aplicarSaldosPr(guardado, saldos).pr }));
     mud = mud.concat(saldos.map((x) => "Produção: saldo de " + x.func + " " + (x.valor > 0 ? "+" : "−") + " R$ " + Math.abs(x.valor).toFixed(2).replace(".", ",")));
   }
   return mud;
@@ -78,4 +80,42 @@ export async function editarAcerto(eu, b) {
   try { negociacoes = await sincNegociacoes(c.dps, r.dps, ts); }
   catch (e) { console.warn("[edição → Negociações] " + id + ": " + ((e && e.message) || e)); negociacoes = ["Negociações NÃO foi atualizada (" + ((e && e.message) || e) + "): avise o financeiro."]; }
   return { ok: true, resumo: r.resumo.concat(negociacoes), itens, negociacoes };
+}
+
+// TROCAR A CONTA DO PAGAMENTO (Financeiro, 09/12/2026). Regra em domain/edicao-acerto.js › trocarContaParte (teste: scripts/testar-edicao-acerto.mjs).
+// Quem: Diretoria (perfil ADMIN) ou conta com o setor Financeiro; nunca conta de representante. Só Pix, só pagamento NÃO confirmado, uma parte por vez.
+// A conta nova é montada AQUI, pelo cadastro de destinos (cp.destinos, ativo e do tipo CNPJ) e pelo mesmo rótulo do Direcionar (rotuloDestino): a tela não escolhe o texto gravado.
+// UMA gravação: lançamento (lf_) e pedido do Direcionar (dp_) juntos. Registro: contaHist {ts, por, porId, de, para} na parte e no pedido; contaOriginal = o que a representante marcou.
+export function podeTrocarConta(eu) {
+  if (!eu || eu.repCod) return false;
+  return eu.perfil === "ADMIN" || (eu.setores || []).includes("financeiro") || ehMarcus(eu);
+}
+export async function trocarContaPagamento(eu, b) {
+  if (!podeTrocarConta(eu)) throw falha("Só o Financeiro troca a conta de um pagamento.", 403);
+  const id = String((b && b.lfId) || ""); if (!/^[A-Za-z0-9_-]{2,60}$/.test(id)) throw falha("Lançamento inválido.", 400);
+  const pid = String((b && b.pid) || ""); if (!/^[A-Za-z0-9_-]{2,60}$/.test(pid)) throw falha("Pagamento inválido.", 400);
+  const j = Math.floor(Number(b && b.j) || 0); if (j < 0 || j > 20) throw falha("Pagamento inválido.", 400);
+  const destinoId = String((b && b.destinoId) || ""), cta = String((b && b.conta) || "").slice(0, 80);
+  if (!destinoId || !cta) throw falha("Escolha a conta certa.", 400);
+  const cp = ((await consulta("select conteudo from sorelly.estado_modulo where modulo = 'cp'")).rows[0] || {}).conteudo || {};
+  const d = (cp.destinos || []).find((x) => x && String(x.id) === destinoId && x.ativo && x.tipo === "CNPJ");
+  if (!d) throw falha("Conta não encontrada no cadastro de contas da empresa.", 422);
+  const conta = { id: d.id, cta, rot: rotuloDestino(d, cta) };
+  const key = "lf_" + id, c = await ler(key); if (!c.lf) throw falha("Lançamento não encontrado.", 404);
+  const antes = marca(c.lf), ts = Date.now(), por = String(eu.nome || eu.id || "");
+  const r = trocarContaParte(c.lf, c.dps[pid] || null, { pid, j }, conta, { por, porId: eu.id, ts });
+  if (!r.ok) throw falha(r.erro, 422);
+  if (r.igual) return { ok: true, igual: true };
+  const chegou = { [key]: r.lf }; if (r.dp) chegou[c.chaves[pid] || "dp_r" + pid] = r.dp;
+  const ajustar = (guardado, novo) => { if (marca(guardado[key]) !== antes) throw falha("O acerto mudou enquanto a troca era feita. Atualize a tela e tente de novo.", 409); return novo; };
+  const saida = { correcaoServidor: true, trocaConta: true };
+  await gravarModulo("pag", chegou, "chaves", String(eu.id), ajustar, saida);
+  const itens = {}; Object.keys(chegou).forEach((k) => { itens[k] = (saida.devolver && k in saida.devolver) ? saida.devolver[k] : chegou[k]; });
+  // o Pix que abatia um fornecedor ou prestador acompanha a conta nova (mesmo caminho da edição do acerto); falha aqui não desfaz a troca
+  let negociacoes = [];
+  if (r.dp && c.dps[pid]) {
+    try { negociacoes = await sincNegociacoes({ [pid]: c.dps[pid] }, { [pid]: r.dp }, ts, por); }
+    catch (e) { console.warn("[troca de conta → Negociações] " + id + ": " + ((e && e.message) || e)); negociacoes = ["Negociações NÃO foi atualizada (" + ((e && e.message) || e) + "): avise a direção."]; }
+  }
+  return { ok: true, de: r.de, para: r.para, itens, negociacoes };
 }

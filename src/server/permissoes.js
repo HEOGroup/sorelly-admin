@@ -101,5 +101,6 @@ export function bloqueiaEscrita(usuario, caminho) {
     return !lista.some((s) => podem.includes(s));
   }
   if (/^\/api\/faturamento\//.test(caminho)) return !podem.includes("financeiro");
+  if (/^\/api\/pagamentos\/trocar-conta/.test(caminho)) return !podem.includes("financeiro");   // troca de conta do Pix pelo Financeiro (09/12/2026)
   return true;
 }

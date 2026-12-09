@@ -19,7 +19,10 @@ import { buscarAnexo } from "@/apps/montagem/lib/anexo";
 import { pedeConta, pedidoDe, comissaoEfetiva } from "@/apps/montagem/domain/pagamento-rep";
 import { acertoPorPeca, condsParaBuscar, pecasRetornadasDoAcerto, pecasVendidasDoAcerto } from "@/apps/montagem/domain/pecas-vendidas";
 import { dadosDaConta } from "@/apps/montagem/lib/chave-da-parte";
-import { nomePropio, rotuloContaPadrao } from "@/apps/montagem/lib/nome-conta";
+import { nomePropio, rotuloContaPadrao, rotuloDestino } from "@/apps/montagem/lib/nome-conta";
+import { SeletorConta } from "@/apps/montagem/components/seletor-conta";
+import { dataReferencia, posicaoEm } from "@/apps/montagem/domain/saldos-contas";
+import { hojeIsoCp } from "@/apps/montagem/domain/controle-pagamentos";
 import { use } from "@/apps/montagem/state/context";
 import { Icon } from "@/apps/montagem/ui/icon";
 import { MoneyInput } from "@/apps/montagem/ui/input";
@@ -241,6 +244,7 @@ var CACHE_QTD = {};   // número da condicional → quantidade de peças (DevMas
 function FichaConferencia(p){
   var l = p.l, r = l.r, rec = l.rec, nums = numsCond(l), ce = condEstado(l), agenda = p.agenda, vc = p.vc;
   var vs = useState(""), v = vs[0], setV = vs[1], as = useState(false), abre = as[0], setAbre = as[1];
+  var tcs = useState(null), troca = tcs[0], setTroca = tcs[1];   // troca da conta do Pix pelo Financeiro (09/12/2026): {lfId, pid, de, valor, nova, salvando, erro}
   var din = l.din, diverge = din.ok && din.contado!=null && Math.abs(din.contado-l.dinTot)>0.009, ok = !!rec.ok, rodando = !!rec.inicioTs && !ok;
   var grava = function(lista, ass){ var todas = lista.length>0 && lista.every(function(n){ return ass[n]===true; });
     p.onSet({condNums:lista, condAss:ass, prom:todas ? {ok:true, em:new Date().toISOString(), por:p.usuario} : {ok:false}}); };
@@ -341,6 +345,26 @@ function FichaConferencia(p){
     linhasSit.push("Com "+((NR && NR.juridicoDias) || 60)+" dias de atraso perde comissão e brinde e vai ao Jurídico.");
   }
   var pags = r.pagamentos||[];
+  var finR = r.fin || null, recFat = rec.fat || null, fatOk = !!(recFat || (finR && finR.k) || (l.an && l.an.linhas && l.an.linhas.some(function(x){ return x.fin; }))), fatSoFin = fatOk && !recFat;
+  // TROCAR A CONTA DO PIX (09/12/2026, Financeiro: "a representante marcou Safra 46 e o Pix foi para o Sicredi 46"): antes de faturar, o Financeiro escolhe a conta certa.
+  // Só Pix de uma parte, ainda não confirmado, para uma conta da empresa (CNPJ). Grava no servidor (/pagamentos/trocar-conta) com conta original, conta nova, quem e quando (contaHist).
+  var podeTrocar = function(pg, lnh){ var pt = lnh && (lnh.partes||[]).length===1 ? lnh.partes[0] : null; return !!(p.podeFat && apiAtiva() && !fatOk && pg.forma==="pix" && !pg.componente && pt && pt.descricao && pt.ok!==true); };
+  var nosTroca = [];
+  if(troca){ var cpD = ((p.estado && p.estado.cp) || {}).destinos || [], scT = p.estado && p.estado.saldosContas, refT = scT ? dataReferencia(scT, hojeIsoCp()) : null, blT = refT ? posicaoEm(scT, refT).blocos : [];
+    var contasPixDe = function(cnpjId){ var b = blT.filter(function(x){ return x.id===cnpjId; })[0]; return b ? b.contas.filter(function(x){ return !x.conta.bloqueada && x.conta.tipo!=="CAIXA" && !/rotativo/i.test(x.conta.nome) && !/garantida/i.test(x.conta.nome); }).map(function(x){ return x.conta.nome; }) : []; };   // mesma lista do Direcionar (contasPixDoCnpj)
+    nosTroca = cpD.filter(function(d){ return d.ativo && d.tipo==="CNPJ"; }).map(function(d){ var cs = contasPixDe(d.cnpjId); return cs.length ? {d:d, nome:rotuloDestino(d, ""), itens:cs.map(function(n){ return {nome:n, id:d.id, conta:n}; })} : null; }).filter(Boolean); }
+  var confirmaTroca = function(){ if(!troca || !troca.nova || troca.salvando) return; var t = troca; setTroca(Object.assign({}, t, {salvando:true, erro:""}));
+    chamar("POST", "/pagamentos/trocar-conta", {lfId:t.lfId, pid:t.pid, j:0, destinoId:t.nova.id, conta:t.nova.cta}).then(function(x){
+      if(x && x.itens && p.onSyncPag) p.onSyncPag(x.itens); if(p.aviso) p.aviso(x && x.igual ? "A conta já era essa" : "Conta trocada para "+t.nova.rot); setTroca(null);
+    }, function(err){ setTroca(Object.assign({}, t, {salvando:false, erro:(err && err.message) || "Não consegui trocar a conta."})); }); };
+  var painelTroca = troca && e("div",{key:"tc", className:"flex flex-col items-center gap-1 border-b border-white/[.18] bg-[#1F3358] px-[6px] py-1.5 text-center text-[11px] text-white"},
+    e("b",{className:"text-[#F0DFB7]"}, "Trocar a conta do Pix de "+BK(troca.valor||0)),
+    e("span",null, "Marcada pela representante: "+rotuloConta(troca.de, false)),
+    e("div",{className:"w-[240px]"}, nosTroca.length ? e(SeletorConta,{nos:nosTroca, texto:troca.nova ? troca.nova.rot : "Escolha a conta certa", rotulo:"Conta certa do Pix", titulo:"Contas da empresa", centro:true, compacto:true, vazio:!troca.nova,
+      onEscolher:function(id, cta){ var g = nosTroca.filter(function(x){ return x.d.id===id; })[0]; if(g && cta) setTroca(Object.assign({}, troca, {nova:{id:id, cta:cta, rot:rotuloDestino(g.d, cta)}, erro:""})); }}) : e("span",{className:"text-[#AAB6C7]"}, "Carregando as contas da empresa…")),
+    troca.erro && e("span",{className:"text-destructive"}, troca.erro),
+    e("div",{className:"flex items-center justify-center gap-1"}, e(Botao,{principal:true, desabilitado:!troca.nova || troca.salvando, onClick:confirmaTroca}, troca.salvando ? "Salvando…" : "Confirmar troca"), e(Botao,{desabilitado:troca.salvando, onClick:function(){ setTroca(null); }}, "Cancelar")),
+    e("span",{className:"text-[#AAB6C7]"}, "Fica registrado: conta original, conta nova, quem trocou e quando."));
   // FORMAS DE PAGAMENTO (Marcus, 26/11/2026): Conta | DevMaster | Valor | Comprovante, uma linha para cada pagamento e nada quebra de linha
   // DINHEIRO NA TABELA (Marcus, 26/11/2026): a confirmação do recebimento fica na coluna Comprovante da linha Dinheiro; depois de confirmada mostra "Recebido" e o mesmo clique desfaz. As regras de recebimento (p.onDin, p.onDinDesfaz) não mudaram.
   var primDin = pags.filter(function(x){ return x.forma==="dinheiro"; })[0];
@@ -359,11 +383,18 @@ function FichaConferencia(p){
       dtIso = (lnh ? (lnh.partes||[]).map(function(q){ return q.dataPagamento; }).filter(Boolean)[0] : "") || pg.dataPagamento || "", dtPag = /^[0-9]{4}-[0-9]{2}-[0-9]{2}/.test(dtIso) ? dtIso.slice(8,10)+"/"+dtIso.slice(5,7)+"/"+dtIso.slice(0,4) : "—",   // data em que o dinheiro saiu (comprovante ou extrato); desconhecida = traço, nunca a de hoje
       cmp = lnh ? (lnh.partes||[]).map(function(q){ return q.comprovante; }).filter(Boolean)[0] : null, u = (an && an.dados) || (cmp && cmp.url) || null,   // comprovante anexado pela representante no admin dela (Marcus, 26/11/2026)
       cel = pg.forma==="dinheiro" ? celDin(pg) : pg.mesmoComp ? e("span",{className:"font-bold text-success", title:"Uma transferência só de "+BK(pg.transferido||0)+", ligada às duas partes"}, "Mesmo comprovante") : !pedeConta(pg.forma) ? "—" : u ? e("button",{type:"button", onClick:function(){ abreComp(u); }, className:"font-bold text-success underline"}, "Ver comprovante") : (an || cmp) ? "Anexado" : e("span",{className:"text-destructive"}, "Sem comprovante");
-    return [conta, e("b",null, sis), pg.corr ? e("b",null, e(ValorCorrigido,{texto:BK(pg.valor||0), corr:pg.corr, informadoPor:(pedL && pedL.por) || "", className:"tabular-nums"})) : e("b",{className:"tabular-nums text-success"}, BK(pg.valor||0)), dtPag, cel]; })});   // corrigido (IA ou Marcus): vermelho com tooltip
+    // conta trocada pelo Financeiro: a ficha mostra a conta do lançamento (a certa), em dourado, com a troca na dica
+    var pt1 = lnh && (lnh.partes||[]).length===1 ? lnh.partes[0] : null, hT = pt1 && pt1.contaHist && pt1.contaHist.length ? pt1.contaHist[pt1.contaHist.length-1] : null;
+    if(hT && pt1.descricao){ var cT = rotuloConta(pt1.descricao, false); conta = cT && cT.toLowerCase()!==String(f).toLowerCase() ? f+" · "+cT : f; }
+    var dicaT = hT ? "Conta trocada de "+rotuloConta(hT.de, false)+" para "+rotuloConta(hT.para, false)+(hT.por ? " · por "+nome(hT.por) : "")+(hT.ts ? " em "+hmd(hT.ts)+" "+hm(hT.ts) : "")+(pt1.contaOriginal && pt1.contaOriginal!==hT.de ? " · marcada pela representante: "+rotuloConta(pt1.contaOriginal, false) : "") : "";
+    var contaCel = (hT || podeTrocar(pg, lnh)) ? e("span",{className:"inline-flex items-center gap-1"}, e("span",{className:hT ? "text-[#F0DFB7]" : "", title:dicaT || undefined}, conta+(hT ? " ↺" : "")),
+      podeTrocar(pg, lnh) && e("button",{type:"button", title:"Trocar a conta deste Pix (Financeiro)", "aria-label":"Trocar a conta deste Pix", onClick:function(){ setTroca({lfId:pedL.id, pid:pg.pid, de:pt1.descricao, valor:pg.valor}); }, className:"grid size-4 shrink-0 place-items-center rounded text-[11px] leading-none text-white/80 hover:bg-white/20 hover:text-white"}, "✎")) : conta;
+    return [contaCel, e("b",null, sis), pg.corr ? e("b",null, e(ValorCorrigido,{texto:BK(pg.valor||0), corr:pg.corr, informadoPor:(pedL && pedL.por) || "", className:"tabular-nums"})) : e("b",{className:"tabular-nums text-success"}, BK(pg.valor||0)), dtPag, cel]; })});   // corrigido (IA ou Marcus): vermelho com tooltip
   // PAGAMENTOS (V12): tabela Conta | DevMaster | Valor | Comprovante e, embaixo, total informado, total confirmado, percentual e saldo (só a linha do saldo tem fundo de destaque)
   var blocoSit = vc && l.ac && e(Bloco,{key:"sit", t:"Pagamentos", cresce:true},
     pags.length===0 && e("div",{className:MSG}, "Nenhum pagamento registrado."),
     tabPag && e("div",{key:"rol", className:"max-h-[15rem] overflow-y-auto [scrollbar-width:none]"}, tabPag),
+    painelTroca,
     e(ParFin,{t:"Total informado", v:BK(l.pago)}),
     l.tol && l.tol.aplica ? e(ParFin,{t:"Diferença tolerada", v:fmtDifTol(l.tol.dif), title:l.tol.regra+". Devido "+BK(l.tol.devido)+", pago "+BK(l.tol.pago)+". Nada foi criado para cobrir a diferença.", fundo:"bg-[#2D5190] text-[#F0DFB7]", cor:"font-semibold"})
       : e(ParFin,{t:saldoC>0.009 ? "Saldo pendente" : saldoC<-0.009 ? "Excedente" : "Saldo", v:BK(Math.abs(saldoC)), title:saldoC<-0.009 && rec.sobra ? "Motivo: "+rec.sobra.motivo+(rec.sobra.obs ? " · "+rec.sobra.obs : "")+(rec.sobra.quem ? " (informado por "+rec.sobra.quem+")" : "") : undefined, fundo:"bg-[#2D5190] text-[#F0DFB7]", cor:saldoC>0.009 ? "text-destructive font-semibold" : "font-semibold"}),
@@ -375,7 +406,7 @@ function FichaConferencia(p){
     linhasSit.length>0 && e("details",null, e("summary",{className:LIN+" cursor-pointer font-semibold"}, "Regras da cobrança"), linhasSit.map(function(x, i){ return e("p",{key:i, className:MSG}, x); })));
   // CONTROLE DO ATENDIMENTO (01/12/2026, Marcus): Etapa | Status | Responsável | Data/hora | Ação, uma linha por etapa e o botão da etapa na própria linha. As 3 etapas são independentes (uma não espera a outra); cada uma grava quem fez e quando. Etapa não feita = "—".
   // Conferência e bipagem gravam em recebimento.ok/bip (como antes); o faturamento grava recebimento.fat (só registro: valores e conciliação do financeiro não mudam). Faturamento que veio da conciliação do financeiro continua aparecendo como feito.
-  var finR = r.fin || null, recFat = rec.fat || null, fatOk = !!(recFat || (finR && finR.k) || (l.an && l.an.linhas && l.an.linhas.some(function(x){ return x.fin; }))), fatSoFin = fatOk && !recFat;
+  // (finR, recFat, fatOk e fatSoFin são calculados antes da tabela de pagamentos: a troca de conta só vale antes do faturamento)
   var dh = function(ts){ return ts ? hmd(ts)+" "+hm(ts) : null; }, fQuem = recFat ? recFat.por : finR && (finR.por||finR.quem||finR.usuario), fTs = recFat ? recFat.ts : finR && (finR.ts||finR.em);
   var etp = function(n){ return e("span",{className:"font-medium"}, n); };
   // BOTÕES DO CONTROLE (01/12/2026, Marcus): 10 px, peso 500, 20 px de altura, borda dourada fina, sem fundo forte, texto inteiro numa linha e largura do conteúdo; os três iguais.
@@ -406,7 +437,7 @@ function FichaConferencia(p){
         e("div",{className:CEL+" border-r border-white/[.18]"}, e("input",{value:v, placeholder:"Nº da nova condicional", "aria-label":"Número da condicional", className:CAMPO, autoFocus:true, onChange:function(ev){ setV(ev.target.value); }, onKeyDown:function(ev){ if(ev.key==="Enter") adiciona(); }})),
         e("div",{className:CEL+" gap-1"}, e(Botao,{onClick:adiciona, desabilitado:!v.trim()}, "Adicionar"), e(Botao,{onClick:function(){ setV(""); setAbre(false); }}, "Cancelar"))),
       agenda && !abre && todasOk && e("div",{className:LIN}, e("button",{type:"button", onClick:function(){ setAbre(true); }, className:"font-semibold text-white/80 underline hover:text-white"}, "+ Adicionar condicional")));
-  var colP = blocoSit || e(Bloco,{key:"pag", t:"Pagamento", cresce:true}, tabPag || e("div",{className:MSG}, "Este atendimento não tem pagamento."));
+  var colP = blocoSit || e(Bloco,{key:"pag", t:"Pagamento", cresce:true}, tabPag || e("div",{className:MSG}, "Este atendimento não tem pagamento."), painelTroca);
   var pm = function(parte){ return e(PecasMini,{parte:parte, l:l, agenda:agenda, receber:p.receber, todos:p.todos, usuario:p.usuario, podeProx:p.podeProx, podeBip:p.podeBip}); };
   var col = function(k, c){ return e("div",{key:k, className:"flex flex-1 flex-col"}, c); };   // enche a altura da coluna: lançados e resumo dos brindes ficam fixos embaixo
   var semPecas = e(Bloco,{t:"Peças e brindes"}, e("div",{className:MSG}, "Este atendimento não tem peças do acerto."));
@@ -937,6 +968,7 @@ function AbaConsolidadoRep(){
       onDin:function(contado){ receber(lp.r.id, {din:{ok:true, contado:contado, ts:agora(), por:s.usuario}}); }, onDinDesfaz:function(){ receber(lp.r.id, {din:{ok:false}}); },
       kits:s.kits||[], usuarioNome:usuarioNome, onDif:function(item){ d({type:"RETORNO_DIF", id:lp.r.id, item:item}); }, onDifTira:function(id){ d({type:"RETORNO_DIF", id:lp.r.id, remover:id}); },
       onBipar:function(){ if(!podeBip) return d({type:"AVISO", txt:"Só quem bipa o retorno registra a bipagem"}); if(lp.rec.bip) d({type:"RETORNO_BIPAR", id:lp.r.id, desfazer:true}); else d({type:"RETORNO_BIPAR", id:lp.r.id, por:nomeDe(s.usuario), porId:s.usuario}); },
+      onSyncPag:function(itens){ d({type:"SYNC_MODULO", chave:"pag", conteudo:itens}); }, aviso:function(txt){ d({type:"AVISO", txt:txt}); },   // troca da conta do Pix (09/12/2026)
       podeFat:podeFat, onFatura:function(){ if(!podeFat) return d({type:"AVISO", txt:"Só o financeiro e a supervisão registram o faturamento"}); if(lp.rec.fat) d({type:"RETORNO_FATURAR", id:lp.r.id, desfazer:true}); else d({type:"RETORNO_FATURAR", id:lp.r.id, por:nomeDe(s.usuario), porId:s.usuario}); }}),
     ls && e(MotivoExcedente,{key:"sobra_"+ls.r.id, devido:ls.devido, pago:ls.pago, fechar:function(){ setSobraId(null); }, confirmar:function(info){ relogio(ls, info); }}));
 }

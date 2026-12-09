@@ -73,6 +73,9 @@ export function aplicarEdicaoAcerto(lf, dps, pedido, o){
     var p = Object.assign({}, base, {descricao:r.conta ? r.conta.rot : String(base.descricao||""), valor:r.vc/100, ok:okMantido, comprovante:lista[0] || null});
     if(lista.length>1) p.extras = lista.slice(1); else delete p.extras;
     if(r.data) p.dataPagamento = r.data;
+    if(r.conta && r.de.length && String(base.descricao||"") && String(base.descricao||"")!==r.conta.rot){   // 09/12/2026: conta trocada na edição também entra no registro da conta (contaHist), o mesmo da troca pelo Financeiro
+      p.contaHist = (base.contaHist || []).concat([{ts:ts, por:por, de:String(base.descricao||""), para:r.conta.rot, onde:MOTIVO_EDICAO}]); if(!("contaOriginal" in base)) p.contaOriginal = String(base.descricao||"");
+      resumo.push("Conta de "+String(base.descricao||"")+" para "+r.conta.rot); }
     if(hist.length){ p.compHist = hist; if(!("compOriginal" in base)) p.compOriginal = arq(base.comprovante); }
     if(r.de.length>1) p.juntouDe = r.de.map(function(d){ var q = lf.linhas[d.i], x = q.partes[d.j]; return {pid:String(q.pid||""), valor:Number(x.valor)||0, descricao:String(x.descricao||"")}; });
     if(!okMantido){ delete p.confPor; delete p.confEm; } else resumo.push("Pagamento confirmado editado (continua confirmado)");
@@ -159,6 +162,64 @@ export function protegerEdicaoAcerto(guardado, novo, permitir){
     g.linhas.forEach(function(a){ if(a && a.edAc && a.pid && !linhas.some(function(l){ return l && l.pid===a.pid; })){ linhas.push(a); mexeu = true; } });
     if(JSON.stringify(v.edAcerto||null)!==JSON.stringify(g.edAcerto)) mexeu = true;
     if(mexeu){ novo[k] = Object.assign({}, v, {linhas:linhas, edAcerto:g.edAcerto}); n++; }
+  });
+  return n;
+}
+
+// TROCAR A CONTA DO PAGAMENTO (Financeiro, 09/12/2026, pedido do Financeiro via Leonardo: "o Pix foi feito para o Sicredi 46, mas ela marcou Safra 46").
+// Antes de confirmar, o Financeiro troca a conta de UM pagamento Pix de representante para a conta em que o dinheiro caiu (Consolidado › Ficha do atendimento).
+// Só a conta muda: valor, forma, comprovante e confirmação ficam como estão. Pagamento já confirmado não troca (reabra a conferência antes).
+// Registro: cada troca entra em contaHist da parte e do pedido do Direcionar {ts, por, porId, de, para}; contaOriginal guarda a conta que a representante marcou.
+// lf = lançamento; dp = pedido do Direcionar do pagamento (pode faltar); alvo = {pid, j}; conta = {id, cta, rot} (rot montado pelo servidor com rotuloDestino); o = {por, porId, ts}.
+// Devolve {ok, igual, lf, dp, de, para} ou {ok:false, erro}.
+export function trocarContaParte(lf, dp, alvo, conta, o){
+  var falha = function(m){ return {ok:false, erro:m}; };
+  if(!lf || !Array.isArray(lf.linhas)) return falha("Lançamento não encontrado.");
+  var pid = String((alvo && alvo.pid) || ""), j = Math.floor(Number(alvo && alvo.j) || 0);
+  var i = lf.linhas.findIndex(function(q){ return q && String(q.pid||"")===pid; }), q = i>=0 ? lf.linhas[i] : null;
+  if(!q) return falha("Pagamento não encontrado neste acerto.");
+  if(q.tipo!=="pagamento" || q.isento) return falha("Este pagamento não tem conta para trocar.");
+  if(String(q.forma||"")!=="pix") return falha("A troca de conta vale só para pagamento Pix.");
+  var p = Array.isArray(q.partes) ? q.partes[j] : null; if(!p) return falha("Pagamento não encontrado neste acerto.");
+  if(p.ok===true) return falha("Pagamento já confirmado: reabra a conferência antes de trocar a conta.");
+  var de = String(p.descricao||""); if(!de) return falha("Este pagamento ainda não tem conta: defina a conta pelo Direcionar.");
+  if(!conta || !conta.rot || !conta.id) return falha("Escolha a conta certa.");
+  if(de===conta.rot) return {ok:true, igual:true};
+  var ts = (o && o.ts) || Date.now(), h = {ts:ts, por:String((o && o.por) || ""), porId:(o && o.porId!=null) ? String(o.porId) : "", de:de, para:String(conta.rot)};
+  var np = Object.assign({}, p, {descricao:String(conta.rot), contaHist:(p.contaHist || []).concat([h])}); if(!("contaOriginal" in p)) np.contaOriginal = de;
+  var nq = Object.assign({}, q, {partes:q.partes.map(function(x, k){ return k===j ? np : x; })});
+  var nlf = Object.assign({}, lf, {linhas:lf.linhas.map(function(x, k){ return k===i ? nq : x; })});
+  var ndp = null;
+  if(dp){ var ds = Array.isArray(dp.divisoes) ? dp.divisoes : [], nova = {destinoId:String(conta.id), conta:String(conta.cta||"")}, nds;
+    if(ds.length===q.partes.length) nds = ds.map(function(d, k){ return k===j ? Object.assign({}, d, nova) : d; });
+    else if(q.partes.length===1) nds = [Object.assign({valor:Number(p.valor)||0, regra:0, via:"pix"}, ds[0] || {}, nova, {valor:Number(p.valor)||0})];
+    else nds = ds;   // divisão diferente das partes (caso raro): o lançamento é a fonte; a divisão do pedido fica como está
+    ndp = Object.assign({}, dp, {divisoes:nds, contaHist:(dp.contaHist || []).concat([Object.assign({parte:j, antes:ds}, h)])}); }
+  return {ok:true, lf:nlf, dp:ndp, de:de, para:String(conta.rot)};
+}
+
+// TRAVA DA TROCA DE CONTA (dentro de gravarModulo, módulo "pag"): tela aberta antes da troca (cópia velha) não volta a conta antiga.
+// Parte com contaHist guardado e que chega com um registro MENOR (a cópia é de antes da troca) volta com a conta, o registro e a conta original guardados.
+// O mesmo no pedido do Direcionar (divisoes e contaHist). Mudança de estrutura (partes juntadas ou separadas) fica com as outras travas. permitir = a própria rota da troca.
+export function protegerTrocaConta(guardado, novo, permitir){
+  if(permitir) return 0;
+  var n = 0, tam = function(x){ return (x && Array.isArray(x.contaHist)) ? x.contaHist.length : 0; };
+  Object.keys(novo).forEach(function(k){
+    var g = guardado[k], v = novo[k];
+    if(!g || typeof g!=="object" || !v || typeof v!=="object") return;
+    if(k.indexOf("lf_")===0 && Array.isArray(g.linhas) && Array.isArray(v.linhas)){
+      var mexeu = false, linhas = v.linhas.map(function(l){
+        if(!l || !l.pid || !Array.isArray(l.partes)) return l;
+        var a = g.linhas.filter(function(x){ return x && String(x.pid)===String(l.pid); })[0];
+        if(!a || !Array.isArray(a.partes) || a.partes.length!==l.partes.length || !a.partes.some(function(x){ return tam(x)>0; })) return l;
+        var trocou = false, partes = l.partes.map(function(p, j){ var ga = a.partes[j];
+          if(!p || !ga || tam(ga)<=tam(p)) return p;
+          trocou = true; var np = Object.assign({}, p, {descricao:ga.descricao, contaHist:ga.contaHist}); if("contaOriginal" in ga) np.contaOriginal = ga.contaOriginal; return np; });
+        if(!trocou) return l; mexeu = true; return Object.assign({}, l, {partes:partes}); });
+      if(mexeu){ novo[k] = Object.assign({}, v, {linhas:linhas}); n++; }
+    } else if(k.indexOf("dp_")===0 && tam(g)>tam(v)){
+      novo[k] = Object.assign({}, v, {divisoes:g.divisoes, contaHist:g.contaHist}); n++;
+    }
   });
   return n;
 }

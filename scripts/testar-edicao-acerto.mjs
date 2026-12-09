@@ -135,4 +135,41 @@ t("D5 Pix intacto", JSON.stringify(r.lf.linhas.find((l) => l.pid === "PP")) === 
 t("D6 sem cobrança nova nem pedido novo", Object.keys(r.dps).join() === "PL" && r.lf.linhas.length === 2 && r.dps.PL.status === "direcionado" && !r.lf.linhas.find((l) => l.pid === "PL").corr);
 t("D7 histórico da edição", r.lf.edAcerto.hist.length === 1 && r.lf.edAcerto.hist[0].por === "Marcus Hess");
 
+// T. TROCA DE CONTA PELO FINANCEIRO (09/12/2026): Pix marcado "Safra 46" que foi para o Sicredi 46
+const { trocarContaParte, protegerTrocaConta } = await jiti.import("@/apps/montagem/domain/edicao-acerto.js");
+const lfT = { id: "LFR_T", origem: "rep", linhas: [
+  { tipo: "pagamento", forma: "pix", valor: 400.5, isento: false, pid: "PT", parcelas: 1, data: "2026-12-09", enviada: true, partes: [{ descricao: "CNPJ 46 · Safra", valor: 400.5, comprovante: comp("t"), ok: false }] },
+  { tipo: "pagamento", forma: "dinheiro", valor: 50, isento: false, pid: "PD", partes: [{ descricao: "", valor: 50, ok: false }] }] };
+const dpT = dp("PT", 400.5, [{ destinoId: "d46", valor: 400.5, regra: 0, conta: "Safra", via: "pix" }]);
+const sic = { id: "d46", cta: "Sicredi", rot: "CNPJ 46 · Sicredi" }, oF = { por: "Ana Financeiro", porId: 7, ts: 2000 };
+r = trocarContaParte(clone(lfT), clone(dpT), { pid: "PT", j: 0 }, sic, oF);
+const pT = r.ok && r.lf.linhas[0].partes[0];
+t("T1 ok", r.ok && r.de === "CNPJ 46 · Safra" && r.para === "CNPJ 46 · Sicredi");
+t("T2 conta nova na parte", pT.descricao === "CNPJ 46 · Sicredi" && pT.valor === 400.5 && pT.comprovante.url === comp("t").url && pT.ok === false);
+t("T3 registro (original, nova, quem, quando)", pT.contaOriginal === "CNPJ 46 · Safra" && pT.contaHist.length === 1 && pT.contaHist[0].de === "CNPJ 46 · Safra" && pT.contaHist[0].para === "CNPJ 46 · Sicredi" && pT.contaHist[0].por === "Ana Financeiro" && pT.contaHist[0].ts === 2000);
+t("T4 direcionamento acompanha", r.dp.divisoes.length === 1 && r.dp.divisoes[0].destinoId === "d46" && r.dp.divisoes[0].conta === "Sicredi" && r.dp.divisoes[0].valor === 400.5 && r.dp.contaHist[0].antes[0].conta === "Safra");
+t("T5 resto intacto", JSON.stringify(r.lf.linhas[1]) === JSON.stringify(lfT.linhas[1]) && r.lf.linhas[0].valor === 400.5 && !r.lf.linhas[0].corr);
+const r2t = trocarContaParte(clone(r.lf), clone(r.dp), { pid: "PT", j: 0 }, { id: "d46", cta: "Itaú", rot: "CNPJ 46 · Itaú" }, { por: "Ana Financeiro", ts: 3000 });
+t("T6 segunda troca guarda a original", r2t.ok && r2t.lf.linhas[0].partes[0].contaOriginal === "CNPJ 46 · Safra" && r2t.lf.linhas[0].partes[0].contaHist.length === 2);
+t("T7 mesma conta = nada muda", trocarContaParte(clone(r.lf), null, { pid: "PT", j: 0 }, sic, oF).igual === true);
+const lfOk = clone(lfT); lfOk.linhas[0].partes[0].ok = true;
+t("T8 confirmado recusa", !trocarContaParte(lfOk, null, { pid: "PT", j: 0 }, sic, oF).ok);
+t("T9 não-Pix recusa", !trocarContaParte(clone(lfT), null, { pid: "PD", j: 0 }, sic, oF).ok && !trocarContaParte(clone(lfD), null, { pid: "PL", j: 0 }, sic, oF).ok);
+t("T10 pagamento inexistente recusa", !trocarContaParte(clone(lfT), null, { pid: "XX", j: 0 }, sic, oF).ok);
+// trava: cópia velha (sem a troca) não volta a conta antiga; a própria rota passa
+const gT = { lf_LFR_T: r.lf, dp_rPT: r.dp }, velho = { lf_LFR_T: clone(lfT), dp_rPT: clone(dpT) };
+velho.lf_LFR_T.linhas[0].partes[0].dataPagamento = "2026-12-09";   // outra mudança legítima da tela velha
+const nV = protegerTrocaConta(gT, velho, false);
+t("T11 trava devolve a conta trocada", nV === 2 && velho.lf_LFR_T.linhas[0].partes[0].descricao === "CNPJ 46 · Sicredi" && velho.lf_LFR_T.linhas[0].partes[0].contaHist.length === 1 && velho.lf_LFR_T.linhas[0].partes[0].contaOriginal === "CNPJ 46 · Safra");
+t("T12 trava mantém o resto da tela velha", velho.lf_LFR_T.linhas[0].partes[0].dataPagamento === "2026-12-09");
+t("T13 trava devolve o direcionamento", velho.dp_rPT.divisoes[0].conta === "Sicredi" && velho.dp_rPT.contaHist.length === 1);
+const pr = { lf_LFR_T: clone(lfT) };
+t("T14 rota da troca passa", protegerTrocaConta(gT, pr, true) === 0 && pr.lf_LFR_T.linhas[0].partes[0].descricao === "CNPJ 46 · Safra");
+const atual = { lf_LFR_T: clone(r.lf) };
+t("T15 cópia atual não é mexida", protegerTrocaConta(gT, atual, false) === 0);
+// Editar acerto do Marcus também registra a troca de conta
+r = aplicarEdicaoAcerto(clone(lfT), { PT: clone(dpT) }, { linhas: [row([{ i: 0, j: 0 }], "pix", 40050, { conta: sic }), manter(1, 0)] }, o());
+const pE = r.ok && r.lf.linhas.find((l) => l.pid === "PT").partes[0];
+t("T16 Editar acerto registra a conta", r.ok && pE.descricao === "CNPJ 46 · Sicredi" && pE.contaOriginal === "CNPJ 46 · Safra" && pE.contaHist && pE.contaHist[0].de === "CNPJ 46 · Safra" && pE.contaHist[0].por === "Marcus Hess");
+
 console.log("edição do acerto: " + ok + " OK, " + falha + " falha(s)"); process.exit(falha ? 1 : 0);
