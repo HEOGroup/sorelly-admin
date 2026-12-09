@@ -142,6 +142,7 @@ export async function responder(codigo, b, cab) {
   const at = x.r || { conf: false, tipos: [] }, ts = new Date().toISOString();
   let novo;
   if (b && b.acao === "ok") { if (x.conf === "ok") return true; novo = Object.assign({}, at, { conf: true, fpConf: x.fp, ts, por: n.conta.usuario }); }
+  else if (b && b.acao === "desfaz") { if (!at.conf) return true; novo = Object.assign({}, at, { conf: false, fpConf: "", ts, por: n.conta.usuario }); }   // clicar em Confirmado desconfirma (Marcus, 08/12/2026)
   else if (b && b.acao === "div" && Array.isArray(b.tipos)) novo = Object.assign({}, at, { tipos: Object.keys(TIPOS_DIV).filter((t) => b.tipos.includes(t)), ts, por: n.conta.usuario });
   else throw erro("Ação inválida.");
   delete novo.acao; delete novo.obs;
@@ -169,7 +170,7 @@ table{border-collapse:collapse;width:100%;min-width:560px;table-layout:fixed;mar
 td{background:rgba(31,51,88,.38);height:26px;padding:2px 6px;border:1px solid rgba(255,255,255,.35);text-align:center;overflow-wrap:anywhere}tfoot td{background:#19263D;font-weight:700}
 .v{color:#4ADE80}.r{color:#F87171}.am{color:#FACC15;font-weight:600}td.mk{background:rgba(250,204,21,.16);color:#FACC15;font-weight:600}
 .b{display:inline-flex;align-items:center;justify-content:center;height:18px;padding:0 10px;margin:2px 3px;border-radius:4px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#fff;font:600 10px Inter,Arial,sans-serif;cursor:pointer;text-decoration:none}
-.b.ok{border-color:#4ADE80;color:#4ADE80}.b.dv{border-color:#FACC15;color:#FACC15}.b.on{background:#FACC15;color:#0f1729;border-color:#FACC15}.c{text-align:center;margin:4px 0 8px}
+.b.ok{border-color:#4ADE80;color:#4ADE80}.b.az{background:#2563EB;border-color:#2563EB;color:#fff}.b.dv{border-color:#FACC15;color:#FACC15}.b.on{background:#FACC15;color:#0f1729;border-color:#FACC15}.c{text-align:center;margin:4px 0 8px}
 .lg{max-width:300px;margin:12vh auto 0;text-align:center}.lg img{height:44px;margin-bottom:10px}.lg b{display:block;font-size:13px;margin-bottom:14px}.lg input{display:block;width:100%;height:28px;margin:0 0 8px;padding:0 8px;border-radius:4px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#fff;font:12px Inter,Arial,sans-serif}
 .lg .b{width:100%;height:28px;margin:4px 0 0;font-size:12px}.er{color:#F87171;min-height:16px;margin-top:8px}`;
 const cabecalho = (titulo) => `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>${esc(titulo)}</title><style>${CSS}</style></head><body>`;
@@ -187,7 +188,7 @@ function pagina(n, codigo) {
   const marca = (x, t) => (x.tipos.includes(t) ? ` class="mk" title="${esc(TIPOS_DIV[t])}"` : "");
   const sit = (x) => {
     const tg = x.tipos.length ? `<div class="am">${x.tipos.map((t) => esc(TIPOS_DIV[t])).join(" · ")}</div>` : "";
-    const conf = x.conf === "ok" ? `<span class="v" style="font-weight:700">Confirmado</span>` : `<button class="b ok" data-l="${esc(x.id)}" onclick="fx(this.dataset.l,'ok')">Confirmar</button>`;
+    const conf = x.conf === "ok" ? `<button class="b az" data-l="${esc(x.id)}" title="Clique para desconfirmar" onclick="fx(this.dataset.l,'desfaz')">Confirmado</button>` : `<button class="b ok" data-l="${esc(x.id)}" onclick="fx(this.dataset.l,'ok')">Confirmar</button>`;
     const div = Object.keys(TIPOS_DIV).map((t) => `<button class="b dv${x.tipos.includes(t) ? " on" : ""}" data-l="${esc(x.id)}" data-t="${t}" onclick="mk(this)">${esc(TIPOS_DIV[t])}</button>`).join("");
     return `<div class="so">${conf}${tg}</div><div class="sd" style="display:none">${div}</div>`;
   };

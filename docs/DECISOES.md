@@ -3,6 +3,10 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 08/12/2026 · Conferência de pagamentos do fornecedor: Confirmado azul desfaz (Marcus, v0.21.506)
+- No link externo, "Confirmado" é um botão azul; clicar nele desfaz a confirmação (ação `desfaz` no servidor).
+- CORREÇÃO da entrada v0.21.505: o Marcus confirmou que os Pix 1785 (R$ 1.556,40) e 1821 (R$ 1.506,00) da Pontual 21/11 a 30/11 SÃO duplicidade. Na base oficial ficaram retirados (não apagados), com histórico, versão 1690 do módulo pf. Valores: A pagar R$ 66.273,81, Pago R$ 61.200,91, Falta R$ 5.072,90.
+
 ## 08/12/2026 · Conferência de pagamentos do fornecedor: validade, parcelas e comprovante (Marcus, v0.21.505)
 - Link externo vale 72 horas desde a geração, conferido no servidor (página, login, Confirmar, divergências e comprovante). Abrir não renova. Vencido: "Link expirado. Solicite um novo acesso à Sorelly."
 - Gerar novo link (mesmo ícone no Admin) desativa o anterior da mesma negociação. Respostas e conta do fornecedor ficam.

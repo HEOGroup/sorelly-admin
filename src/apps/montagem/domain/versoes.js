@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.506", data:"2026-12-08", titulo:"Conferência de pagamentos do fornecedor: Confirmado azul desfaz", itens:[
+   "No link externo, o pagamento confirmado mostra o botão azul Confirmado; clicar nele desfaz a confirmação."]},
  {v:"0.21.505", data:"2026-12-08", titulo:"Conferência de pagamentos do fornecedor: validade, parcelas e comprovante na tela", itens:[
    "Link externo vale 72 horas desde a geração; vencido, o servidor bloqueia página, login, respostas e comprovantes (\"Link expirado. Solicite um novo acesso à Sorelly.\"); abrir não renova.",
    "Gerar novo link pelo mesmo ícone desativa o anterior; confirmações, divergências e login do fornecedor continuam.",
