@@ -3,6 +3,12 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.505", data:"2026-12-08", titulo:"Conferência de pagamentos do fornecedor: validade, parcelas e comprovante na tela", itens:[
+   "Link externo vale 72 horas desde a geração; vencido, o servidor bloqueia página, login, respostas e comprovantes (\"Link expirado. Solicite um novo acesso à Sorelly.\"); abrir não renova.",
+   "Gerar novo link pelo mesmo ícone desativa o anterior; confirmações, divergências e login do fornecedor continuam.",
+   "Período escrito só com as datas (ex.: 21/11 a 30/11).",
+   "Bloco de parcelas da negociação à direita (65%/35%; no celular, embaixo): Pedido, Parcela, Vencimento, Valor e total. Mesma lista da tela Resumo (parcelasDaJanela em domain/pf-negociacao.js).",
+   "Comprovante abre na própria página, com ✕ e botão Baixar ao lado."]},
  {v:"0.21.504", data:"2026-12-08", titulo:"Conferência de pagamentos do fornecedor: login e tela simples", itens:[
    "Login do fornecedor com a logo da Sorelly (piloto: Valdir, Pontual); senha guardada só em hash; a conta só abre negociação do próprio fornecedor e não entra no Admin",
    "Tela simples: sem repetir o cabeçalho, colunas alinhadas, só o botão Confirmar por linha (Confirmado em verde)",

@@ -181,7 +181,7 @@ function auditaConta(l){
 var FX = {links:[], resp:{}}, fxOuv = [];
 function fxCarregar(){ return chamar("GET", "/negociacao-externa").then(function(r){ FX = {links:r.links||[], resp:r.resp||{}}; fxOuv.slice().forEach(function(f){ f(); }); }, function(){}); }
 function useFx(){ var forca = useState(0)[1]; useEffect(function(){ var f = function(){ forca(function(n){ return n+1; }); }; fxOuv.push(f); return function(){ fxOuv = fxOuv.filter(function(x){ return x!==f; }); }; }, [forca]); useAoAbrirEVoltar(fxCarregar, [], 60000); return FX; }   // ao abrir e ao voltar para a aba, no máximo 1 vez por minuto
-function fxLinkDe(chave){ return FX.links.filter(function(x){ return x.chave===chave && !x.revogado; })[0] || null; }
+function fxLinkDe(chave){ return FX.links.filter(function(x){ return x.chave===chave && !x.revogado && Date.parse(x.expira)>Date.now(); })[0] || null; }   // vale 72 horas (o servidor confere)
 function SitFx(p){ var r = respAtual(FX.resp[p.chave], p.id); if(!r) return null; var cf = confDe(r, p.fp), tp = (r.tipos||[]).map(function(t){ return TIPOS_DIV[t] || t; });
   var quando = " em "+dbr(String(r.ts).slice(0, 10)), out = [];
   if(cf) out.push(e("span",{key:"c", className:"ml-1 "+(cf==="ok" ? "text-success" : "text-warning"), title:(cf==="ok" ? "Fornecedor confirmou o recebimento" : "Valor ou comprovante mudou depois da confirmação do fornecedor")+quando}, cf==="ok" ? "· Fornecedor confirmou" : "· Fornecedor: confirmar de novo"));
@@ -197,10 +197,12 @@ function ModalFx(p){
     lk && e("div",{className:"flex gap-2"}, e("input",{readOnly:true, value:url, "aria-label":"Link do fornecedor", className:INPUT+" h-8! min-w-0 flex-1 text-[13px]!", onFocus:function(ev){ ev.target.select(); }}),
       e(Bt,{ic:"copy", onClick:function(){ copiar(url).then(function(){ aviso(c, "Link copiado."); }); }}, "Copiar"),
       e(Bt,{ic:"arrow-square-out", onClick:function(){ window.open(url, "_blank", "noopener"); }}, "Abrir")),
+    lk && e("div",{className:"text-[13px]"}, "Válido até "+new Date(lk.expira).toLocaleString("pt-BR", {day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"})),
     e("div",{className:"text-[13px]"}, nResp ? nResp+(nResp>1 ? " pagamentos com resposta do fornecedor" : " pagamento com resposta do fornecedor") : "Sem resposta do fornecedor"),
     e("div",{className:"flex justify-end gap-2"},
       lk ? e(Bt,{tipo:"perigo", ic:"link-break", disabled:ocupado, onClick:function(){ if(window.confirm("Desativar este link? Ele para de abrir na hora. As respostas recebidas continuam guardadas.")) faz({acao:"revogar", codigo:lk.codigo}, "Link desativado."); }}, "Desativar link")
-        : e(Bt,{tipo:"forte", ic:"link", disabled:ocupado, onClick:function(){ faz({acao:"criar", chave:p.chave}, "Link criado."); }}, "Gerar link"),
+        : null,
+      e(Bt,{tipo:"forte", ic:"link", disabled:ocupado, onClick:function(){ if(!lk || window.confirm("Gerar um link novo? O link atual para de abrir na hora. As respostas recebidas continuam guardadas.")) faz({acao:"criar", chave:p.chave}, "Link criado."); }}, lk ? "Gerar novo link" : "Gerar link"),
       e(Bt,{onClick:p.fechar}, "Fechar")));
 }
 function ListaPagamentos(p){

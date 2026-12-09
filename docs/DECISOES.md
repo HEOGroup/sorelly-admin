@@ -3,6 +3,14 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 08/12/2026 · Conferência de pagamentos do fornecedor: validade, parcelas e comprovante (Marcus, v0.21.505)
+- Link externo vale 72 horas desde a geração, conferido no servidor (página, login, Confirmar, divergências e comprovante). Abrir não renova. Vencido: "Link expirado. Solicite um novo acesso à Sorelly."
+- Gerar novo link (mesmo ícone no Admin) desativa o anterior da mesma negociação. Respostas e conta do fornecedor ficam.
+- Período = só as datas ("21/11 a 30/11"), sem o vencimento.
+- Bloco de parcelas à direita (65% pagamentos / 35% parcelas; no celular, embaixo), só consulta: Pedido, Parcela, Vencimento, Valor, total. Fonte única com a tela Resumo: `parcelasDaJanela` em `domain/pf-negociacao.js` (fmtPed e bonito saíram do Resumo para lá).
+- Comprovante abre na página, com ✕ e "Baixar" ao lado.
+- Pix 1785 e 1821 da Pontual (21/11 a 30/11): NÃO são duplicados. As cópias (1784, 1819, 1820) foram apagadas na base oficial em 07/12; a retirada deles na 3110 vinha de lote antigo da auditoria de 06/12 e foi tirada do arquivo local. Valores certos: A pagar R$ 66.273,81, Pago R$ 64.263,31, Falta R$ 2.010,50.
+
 ## 08/12/2026 · Conferência de pagamentos do fornecedor: login e tela simples (Marcus, v0.21.504)
 - O link `/n/<código>` pede login do fornecedor (tela com a logo da Sorelly). Conta em `pfx.us_<usuário>`: só o hash scrypt da senha e o fornecedor; criada por `scripts/fx-conta.mjs` (senha só pela variável `FX_SENHA`). Sessão em cookie HttpOnly assinado com o hash; trocar a senha derruba as sessões.
 - A conta só abre negociação do próprio fornecedor (página, comprovante e respostas conferem no servidor). Não é conta do Admin: rotas internas recusam.

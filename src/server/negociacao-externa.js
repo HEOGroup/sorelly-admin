@@ -13,13 +13,17 @@ import { gravarModulo } from "@/server/estado-modulo";
 import { overlayDe, sobrepor } from "@/server/decisoes-3110";
 import { arquivoDoPix } from "@/server/acerto-link";
 import { brl, dbr } from "@/apps/montagem/domain/pf";
-import { cicloDaChave, confDe, fpLinha, fxLiberado, linhasPixCiclo, respAtual, TIPOS_DIV } from "@/apps/montagem/domain/pf-negociacao";
+import { cicloDaChave, parcelasDaJanela, confDe, fpLinha, fxLiberado, linhasPixCiclo, respAtual, TIPOS_DIV } from "@/apps/montagem/domain/pf-negociacao";
 
 const MOD = "pfx";
 const CODIGO_OK = /^[A-Za-z0-9_-]{32}$/;
 const CHAVE_OK = /^\d{1,6}\|\d{4}-\d{2}-\d{2}$/;
 const USUARIO_OK = /^[a-z0-9._-]{3,40}$/;
 const COOKIE = "fx_s", DIAS_SESSAO = 30;
+// VALIDADE DO LINK (Marcus, 08/12/2026): 72 horas desde a geração, conferida no servidor em toda leitura (página, login, resposta e comprovante). Abrir não renova.
+const VALIDADE_MS = 72 * 3600 * 1000, MSG_EXPIROU = "Link expirado. Solicite um novo acesso à Sorelly.";
+const expiraDe = (lk) => lk.expira || new Date(Date.parse(lk.criado) + VALIDADE_MS).toISOString();   // link antigo, sem a data: conta 72 horas da criação
+const vencido = (lk) => !(Date.parse(expiraDe(lk)) > Date.now());
 export const podeFx = (eu) => !!eu && (eu.perfil === "ADMIN" || (Array.isArray(eu.setores) && eu.setores.includes("financeiro")));
 const erro = (m) => Object.assign(new Error(m), { statusCode: 400 });
 
@@ -35,7 +39,6 @@ async function pixUnificados() {
   return Object.keys(mapa).map((k) => ({ id: k.slice(3), uni: mapa[k] }));
 }
 const linkDe = (fx, codigo) => (CODIGO_OK.test(String(codigo || "")) ? fx["lk_" + codigo] || null : null);
-const ativoDaChave = (fx, chave) => { const k = Object.keys(fx).find((x) => x.startsWith("lk_") && fx[x] && fx[x].chave === chave && !fx[x].revogado); return k ? Object.assign({ codigo: k.slice(3) }, fx[k]) : null; };
 const fornDaChave = (chave) => String(chave || "").split("|")[0];
 
 // ── conta e sessão do fornecedor ──
@@ -62,6 +65,7 @@ function contaDaSessao(fx, cab, chave) {
 export async function entrar(codigo, b, https) {
   const fx = await lerModulo(MOD), lk = linkDe(fx, codigo);
   if (!lk || lk.revogado) throw erro("Link não encontrado ou desativado.");
+  if (vencido(lk)) throw erro(MSG_EXPIROU);
   const usuario = String((b && b.usuario) || "").trim().toLowerCase(), conta = USUARIO_OK.test(usuario) ? fx["us_" + usuario] : null;
   const ok = !!conta && conta.ativo && (() => { const a = Buffer.from(hashSenha((b && b.senha) || "", conta.sal), "hex"), h = Buffer.from(conta.hash, "hex"); return a.length === h.length && timingSafeEqual(a, h); })();
   if (!ok || conta.fornId !== fornDaChave(lk.chave)) throw erro("Usuário ou senha incorretos.");
@@ -73,6 +77,7 @@ export async function entrar(codigo, b, https) {
 async function negociacao(codigo, cab) {
   const fx = await lerModulo(MOD), lk = linkDe(fx, codigo);
   if (!lk || lk.revogado) return null;
+  if (vencido(lk)) return { lk, expirado: true };   // vencido: nada abre, nem com sessão aberta
   const conta = contaDaSessao(fx, cab, lk.chave);
   if (!conta) return { lk, conta: null };
   const pf = await lerModulo("pf"), ci = pf && pf.lancamentos ? cicloDaChave(pf, lk.chave) : null;
@@ -85,13 +90,13 @@ async function negociacao(codigo, cab) {
   const info = [];
   if (ci.cd.mq > 0.005) info.push({ conta: "Desconto Maquininha Banho" + (ci.cd.mqRef ? " · " + ci.cd.mqRef : ""), valor: ci.cd.mq });
   (ci.cd.saldoVeio || []).forEach((x) => info.push({ conta: "Saldo transferido de " + dbr(x.chave.split("|")[1]).slice(0, 5), valor: x.valor }));
-  return { lk, conta, ci, linhas, info, resp };
+  return { lk, conta, ci, linhas, info, resp, pf };
 }
 
 // ── Admin (Conferência de pagamentos) ──
 export async function listarFx() {
   const fx = await lerModulo(MOD), links = [], resp = {};
-  Object.keys(fx).forEach((k) => { if (k.startsWith("lk_")) links.push(Object.assign({ codigo: k.slice(3) }, fx[k])); else if (k.startsWith("rs_")) resp[k.slice(3)] = fx[k]; });   // contas (us_) nunca saem
+  Object.keys(fx).forEach((k) => { if (k.startsWith("lk_")) links.push(Object.assign({ codigo: k.slice(3) }, fx[k], { expira: expiraDe(fx[k]) })); else if (k.startsWith("rs_")) resp[k.slice(3)] = fx[k]; });   // contas (us_) nunca saem
   return { links, resp };
 }
 export async function criarLink(eu, chave) {
@@ -100,10 +105,13 @@ export async function criarLink(eu, chave) {
   const pf = await lerModulo("pf"), ci = cicloDaChave(pf, chave);
   if (!ci) throw erro("Negociação não encontrada.");
   if (!fxLiberado(ci.f)) throw erro("O link externo está liberado só para a Pontual (piloto).");
-  const fx = await lerModulo(MOD), ja = ativoDaChave(fx, chave);
-  if (ja) return ja;
-  const codigo = randomBytes(24).toString("base64url"), novo = { chave, forn: ci.f.nome, criado: new Date().toISOString(), por: (eu && (eu.nome || eu.id)) || "" };
-  await gravarModulo(MOD, { ["lk_" + codigo]: novo }, "chaves", "link externo: " + novo.por);
+  const criado = new Date(), por = (eu && (eu.nome || eu.id)) || "", codigo = randomBytes(24).toString("base64url");
+  const novo = { chave, forn: ci.f.nome, criado: criado.toISOString(), expira: new Date(criado.getTime() + VALIDADE_MS).toISOString(), por };
+  // gerar um link novo invalida o anterior da mesma negociação (as respostas ficam: são da negociação, não do link)
+  await gravarModulo(MOD, {}, "chaves", "link externo: " + por, (g, n) => {
+    Object.keys(g).forEach((k) => { if (k.startsWith("lk_") && g[k] && g[k].chave === chave && !g[k].revogado) n[k] = Object.assign({}, g[k], { revogado: { em: novo.criado, por, motivo: "novo link" } }); });
+    n["lk_" + codigo] = novo; return n;
+  });
   return Object.assign({ codigo }, novo);
 }
 export async function revogarLink(eu, codigo) {
@@ -127,6 +135,7 @@ export function limiteFx(chave, max = 60) {
 export async function responder(codigo, b, cab) {
   const n = await negociacao(codigo, cab);
   if (!n) throw erro("Link não encontrado ou desativado.");
+  if (n.expirado) throw erro(MSG_EXPIROU);
   if (!n.conta) throw erro("Entre com o seu usuário e senha.");
   const x = n.linhas.find((y) => y.id === String((b && b.linha) || ""));
   if (!x) throw erro("Pagamento não encontrado nesta negociação.");
@@ -146,7 +155,7 @@ export async function responder(codigo, b, cab) {
   return true;
 }
 export async function comprovanteFx(codigo, id, cab) {
-  const n = await negociacao(codigo, cab); if (!n || !n.conta) return null;
+  const n = await negociacao(codigo, cab); if (!n || n.expirado || !n.conta) return null;
   const l = n.linhas.reduce((a, x) => a || x.lancs.find((z) => z && String(z.id) === String(id)), null);
   return l ? arquivoDoPix(l) : null;
 }
@@ -154,7 +163,8 @@ export async function comprovanteFx(codigo, id, cab) {
 // ── HTML ──
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const CSS = `*{box-sizing:border-box}body{margin:0;background:#0f1729;color:#fff;font:11px/1.4 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;padding:14px}
-.w{max-width:900px;margin:auto}.topo{display:flex;align-items:center;justify-content:center;gap:10px;margin:2px 0 12px}.topo img{height:26px}.topo b{font-size:13px}.x{overflow-x:auto}
+.w{max-width:1280px;margin:auto}.g{display:grid;grid-template-columns:65fr 35fr;gap:10px;align-items:start}.g>div{min-width:0}.g .p table{min-width:0}@media(max-width:820px){.g{grid-template-columns:1fr}}
+.mv{position:fixed;inset:0;z-index:9;background:rgba(5,10,20,.88);display:none;flex-direction:column}.mv.on{display:flex}.mv .bar{display:flex;justify-content:flex-end;gap:6px;padding:8px}.mv .bar .b{height:26px;font-size:12px}.mv .cx{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:0 8px 8px}.mv img{max-width:100%;max-height:100%;object-fit:contain}.mv iframe{width:100%;height:100%;border:0;background:#fff}.topo{display:flex;align-items:center;justify-content:center;gap:10px;margin:2px 0 12px}.topo img{height:26px}.topo b{font-size:13px}.x{overflow-x:auto}
 table{border-collapse:collapse;width:100%;min-width:560px;table-layout:fixed;margin-bottom:10px}th{background:#1F3358;font-weight:700;height:24px;padding:0 6px;border:1px solid rgba(255,255,255,.35);text-align:center}
 td{background:rgba(31,51,88,.38);height:26px;padding:2px 6px;border:1px solid rgba(255,255,255,.35);text-align:center;overflow-wrap:anywhere}tfoot td{background:#19263D;font-weight:700}
 .v{color:#4ADE80}.r{color:#F87171}.am{color:#FACC15;font-weight:600}td.mk{background:rgba(250,204,21,.16);color:#FACC15;font-weight:600}
@@ -181,25 +191,32 @@ function pagina(n, codigo) {
     const div = Object.keys(TIPOS_DIV).map((t) => `<button class="b dv${x.tipos.includes(t) ? " on" : ""}" data-l="${esc(x.id)}" data-t="${t}" onclick="mk(this)">${esc(TIPOS_DIV[t])}</button>`).join("");
     return `<div class="so">${conf}${tg}</div><div class="sd" style="display:none">${div}</div>`;
   };
-  const comp = (x) => (x.comp ? `<a class="b" href="/n/${esc(codigo)}/c/${esc(x.comp.id)}" target="_blank" rel="noopener noreferrer">Comprovante</a>` : "—");
+  const comp = (x) => (x.comp ? `<button class="b" data-u="/n/${esc(codigo)}/c/${esc(x.comp.id)}" onclick="vc(this)">Comprovante</button>` : "—");   // abre na própria página (Marcus, 08/12/2026)
   const tiposDe = (x) => esc(JSON.stringify(x.tipos));
   const corpo = linhas.map((x) => `<tr data-l="${esc(x.id)}" data-tipos="${tiposDe(x)}"><td>${esc(x.data)}</td><td${marca(x, "conta")}>${esc(x.conta)}</td><td${marca(x, "valor") || ` class="${x.valor < 0 ? "r" : "v"}"`}>${esc(brl(x.valor))}</td><td>${comp(x)}</td><td>${sit(x)}</td></tr>`).join("") +
     info.map((x) => `<tr><td>—</td><td>${esc(x.conta)}</td><td class="v">${esc(brl(x.valor))}</td><td>—</td><td>—</td></tr>`).join("");
   const soma = linhas.reduce((t, x) => t + (Number(x.valor) || 0), 0) + info.reduce((t, x) => t + x.valor, 0), nConf = linhas.filter((x) => x.conf === "ok").length;
+  const parc = parcelasDaJanela(n.pf, ci.cd.chave), totParc = parc.reduce((t, x) => t + (Number(x.valor) || 0), 0);
+  const blocoParc = `<div class="x p"><table><colgroup><col style="width:40%"><col style="width:18%"><col style="width:20%"><col style="width:22%"></colgroup><thead><tr><th>Pedido</th><th>Parcela</th><th>Vencimento</th><th>Valor</th></tr></thead><tbody>${parc.map((x) => `<tr><td>${esc(x.ped)}</td><td>${esc(x.parc)}</td><td>${esc(dbr(x.venc))}</td><td>${esc(brl(x.valor))}</td></tr>`).join("") || "<tr><td colspan=\"4\">Nenhuma parcela.</td></tr>"}</tbody><tfoot><tr><td>Total</td><td>${parc.length} parcelas</td><td></td><td>${esc(brl(totParc))}</td></tr></tfoot></table></div>`;
   const COLS = `<colgroup><col style="width:13%"><col style="width:31%"><col style="width:16%"><col style="width:16%"><col style="width:24%"></colgroup>`;
   return cabecalho("Conferência de pagamentos · Sorelly") + `<div class="w"><div class="topo"><img src="/logo-sorelly.png" alt="Sorelly"><b>Conferência de pagamentos</b></div>
-<div class="x"><table>${COLS}<thead><tr><th>Fornecedor</th><th>Período</th><th>A pagar</th><th>Pago</th><th>Falta pagar</th></tr></thead><tbody><tr><td>${esc(ci.f.nome)}</td><td>${esc((ci.periodo || "Mês") + " · vencimento " + dbr(ci.cd.limite))}</td><td>${esc(brl(ci.total))}</td><td class="v">${esc(brl(ci.pago))}</td><td class="${falta > 0.005 ? "r" : "v"}">${esc(brl(Math.abs(falta) < 0.005 ? 0 : Math.abs(falta)))}${falta < -0.005 ? " de crédito" : ""}</td></tr></tbody></table></div>
-<div class="x"><table>${COLS}<thead><tr><th>Data</th><th>Conta</th><th>Valor</th><th>Comprovante</th><th>Situação</th></tr></thead><tbody>${corpo || '<tr><td colspan="5">Nenhum pagamento lançado.</td></tr>'}</tbody>
+<div class="x"><table>${COLS}<thead><tr><th>Fornecedor</th><th>Período</th><th>A pagar</th><th>Pago</th><th>Falta pagar</th></tr></thead><tbody><tr><td>${esc(ci.f.nome)}</td><td>${esc(ci.periodo || "Mês")}</td><td>${esc(brl(ci.total))}</td><td class="v">${esc(brl(ci.pago))}</td><td class="${falta > 0.005 ? "r" : "v"}">${esc(brl(Math.abs(falta) < 0.005 ? 0 : Math.abs(falta)))}${falta < -0.005 ? " de crédito" : ""}</td></tr></tbody></table></div>
+<div class="g"><div><div class="x"><table>${COLS}<thead><tr><th>Data</th><th>Conta</th><th>Valor</th><th>Comprovante</th><th>Situação</th></tr></thead><tbody>${corpo || '<tr><td colspan="5">Nenhum pagamento lançado.</td></tr>'}</tbody>
 <tfoot><tr><td>Total</td><td>${linhas.length} pagamentos</td><td>${esc(brl(soma))}</td><td></td><td>${linhas.length ? nConf + " confirmados" : "—"}</td></tr></tfoot></table></div>
-${linhas.length ? `<div class="c"><button class="b dv" id="bd" onclick="md()">Divergências</button></div>` : ""}</div>
+${linhas.length ? `<div class="c"><button class="b dv" id="bd" onclick="md()">Divergências</button></div>` : ""}</div>${blocoParc}</div></div>
+<div class="mv" id="mv" onclick="if(event.target===this)fc()"><div class="bar"><a class="b" id="mb" download>Baixar</a><button class="b" onclick="fc()" aria-label="Fechar">✕</button></div><div class="cx" id="mc"></div></div>
 <script>function fx(l,a,t){document.querySelectorAll('button').forEach(function(x){x.disabled=true});return fetch(${API},{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({linha:l,acao:a,tipos:t})}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.erro||'Não foi possível salvar.');location.reload()})}).catch(function(e){alert(e.message);document.querySelectorAll('button').forEach(function(x){x.disabled=false})})}
 function md(on){var a=on===undefined?location.hash!=='#div':on;location.hash=a?'div':'';document.querySelectorAll('.sd').forEach(function(x){x.style.display=a?'':'none'});document.querySelectorAll('.so').forEach(function(x){x.style.display=a?'none':''});document.getElementById('bd').textContent=a?'Concluir divergências':'Divergências'}
 function mk(b){var tr=b.closest('tr'),t=JSON.parse(tr.dataset.tipos||'[]'),k=b.dataset.t;t=t.indexOf(k)>=0?t.filter(function(x){return x!==k}):t.concat([k]);fx(tr.dataset.l,'div',t)}
-if(location.hash==='#div'&&document.getElementById('bd'))md(true)</script></body></html>`;
+if(location.hash==='#div'&&document.getElementById('bd'))md(true)
+var mu=null;function vc(b){var m=document.getElementById('mv'),c=document.getElementById('mc');c.textContent='Abrindo…';m.classList.add('on');fetch(b.dataset.u).then(function(r){if(!r.ok)throw new Error('Comprovante indisponível.');return r.blob()}).then(function(x){if(mu)URL.revokeObjectURL(mu);mu=URL.createObjectURL(x);var pdf=/pdf/.test(x.type),el=document.createElement(pdf?'iframe':'img');el.src=mu;el.alt='Comprovante';c.textContent='';c.appendChild(el);var a=document.getElementById('mb');a.href=mu;a.download='comprovante'+(pdf?'.pdf':/png/.test(x.type)?'.png':'.jpg')}).catch(function(e){c.textContent=e.message})}
+function fc(){document.getElementById('mv').classList.remove('on');document.getElementById('mc').textContent=''}
+document.addEventListener('keydown',function(e){if(e.key==='Escape')fc()})</script></body></html>`;
 }
 // HTML da página: null = link inexistente ou desativado; sem sessão = tela de login
 export async function paginaFx(codigo, cab) {
   const n = await negociacao(codigo, cab);
   if (!n) return null;
+  if (n.expirado) return { expirado: MSG_EXPIROU };
   return n.conta ? pagina(n, codigo) : paginaLogin();
 }

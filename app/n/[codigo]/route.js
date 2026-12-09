@@ -10,6 +10,7 @@ export async function GET(req, { params }) {
   try {
     const p = await params, h = await paginaFx(String(p.codigo || ""), req.headers.get("cookie"));
     if (!h) return html(PAGINA_ERRO("Link não encontrado", "Este link não existe ou foi desativado. Peça um link novo ao Financeiro do Grupo Sorelly."), 404);
+    if (h.expirado) return html(PAGINA_ERRO("Link expirado", h.expirado), 410);   // 72 horas (src/server/negociacao-externa.js)
     return html(h);
   } catch (x) {
     console.error(x);

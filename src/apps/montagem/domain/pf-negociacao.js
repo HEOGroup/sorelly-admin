@@ -1,7 +1,7 @@
 // Sorelly Admin · montagem — domain/pf-negociacao.js
 // Linhas de UMA negociação (data de pagamento de um fornecedor), sem tela: a Conferência de pagamentos (pages/pf/Lancamentos.js) e a página
 // externa do fornecedor (src/server/negociacao-externa.js, 08/12/2026) usam a MESMA conta. Só de exibição: nada muda no banco.
-import { cartoesLancamento, filtrarLancamentos, janelaPorChave, janelasDoForn } from "@/apps/montagem/domain/pf";
+import { cartoesLancamento, filtrarLancamentos, FORMAS, janelaPorChave, janelasDoForn, origemSaldoTxt } from "@/apps/montagem/domain/pf";
 import { nomeJanela } from "@/apps/montagem/domain/pf-mes";
 
 var r2 = function(x){ return Math.round(x*100)/100; };
@@ -75,4 +75,12 @@ var TIPOS_DIV = {valor:"Valor errado", conta:"Conta errada"};
 // piloto (Marcus, 08/12/2026): só a Pontual tem o link externo por enquanto
 function fxLiberado(f){ return !!f && /pontual/i.test(String(f.nome||"")); }
 
-export { repartirPix, linhasPixCiclo, cicloDaChave, fpLinha, respAtual, confDe, TIPOS_DIV, fxLiberado };
+var bonito = function(n){ var t = String(n || "").trim(); if(t!==t.toUpperCase() || !/[A-ZÀ-Ú]/.test(t)) return t; return t.toLowerCase().replace(/(^|[\s(\-\/])([a-zà-ú])/g, function(m, a, b){ return a+b.toUpperCase(); }).replace(/ (De|Da|Do|Das|Dos|E) /g, function(m){ return m.toLowerCase(); }); };
+var fmtPed = function(n){ var t = String(n==null ? "" : n).trim(); if(!t || /^[-—– ]+$/.test(t)) return "Sem número"; if(/\bNF\b/i.test(t)) return t; var m = t.match(/romaneio[^0-9]*0*(\d+)/i); if(m) return "Romaneio nº "+m[1]; m = t.match(/fatura[^0-9]*0*(\d+)\s*\*?$/i); if(m) return "Fatura nº "+m[1]; return bonito(t.replace(/\*+$/, "")); };
+// PARCELAS DA NEGOCIAÇÃO (08/12/2026): as parcelas dos pedidos que compõem a janela (mesma lista do Resumo e do link externo do fornecedor)
+function parcelasDaJanela(pf, chave){
+  var jn = janelaPorChave(pf, chave);
+  return ((jn && jn.itens) || []).map(function(it, i){ var pd = it.pd || {}, og = origemSaldoTxt(it.p); return {id:i, ped:fmtPed(pd.numero)+(og ? " · "+og : ""), parc:(it.idx+1)+" de "+((pd.parcelas || []).length || 1), venc:it.p.venc, forma:(FORMAS[it.p.forma] || {}).label || it.p.forma || "—", valor:it.p.valor, sit:it.p.status || "—"}; })
+    .sort(function(a, b){ return String(a.venc).localeCompare(String(b.venc)) || String(a.ped).localeCompare(String(b.ped)); });
+}
+export { bonito, fmtPed, parcelasDaJanela, repartirPix, linhasPixCiclo, cicloDaChave, fpLinha, respAtual, confDe, TIPOS_DIV, fxLiberado };

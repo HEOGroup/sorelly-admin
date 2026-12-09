@@ -29,6 +29,7 @@ import { e, Fragment, useEffect, useRef, useState } from "@/shared/react";
 import { AcoesLanc, BotaoMini, COMPACTA } from "./Lancamentos";
 import { JanelaLancarPag } from "./JanelaLancarPag";
 import { BlocoPixConferencia } from "./PixConferenciaBloco";
+import { bonito, fmtPed, parcelasDaJanela } from "@/apps/montagem/domain/pf-negociacao";
 
 var COMP_SOBE = {};   // comprovantes já tentados nesta sessão (não repete)
 var tdn = TD+" text-right font-mono whitespace-nowrap";
@@ -467,9 +468,7 @@ function Geral(){
 var ULTDIA = function(m){ return m+"-"+String(new Date(parseInt(m.slice(0, 4), 10), parseInt(m.slice(5, 7), 10), 0).getDate()).padStart(2, "0"); };
 var SEL_RG = "h-7 min-w-0 rounded-md border border-border bg-card px-1.5 text-[11px] font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary";   // padrao-ok: faixa compacta, a pedido do Marcus (16/11/2026)
 // NÚMERO DO PEDIDO padronizado (Marcus, 20/11/2026: Xangai vinha "ROMANEIO N.º 005457*" e "XANGAI — FATURA Nº 5499"): sem caixa alta, sem zeros à esquerda, sem asterisco e sem o nome do fornecedor antes. Linhas com NF (ex.: Pontual NF 11660 · Fatura 13401) ficam como estão.
-var fmtPed = function(n){ var t = String(n==null ? "" : n).trim(); if(!t || /^[-—– ]+$/.test(t)) return "Sem número"; if(/\bNF\b/i.test(t)) return t; var m = t.match(/romaneio[^0-9]*0*(\d+)/i); if(m) return "Romaneio nº "+m[1]; m = t.match(/fatura[^0-9]*0*(\d+)\s*\*?$/i); if(m) return "Fatura nº "+m[1]; return bonito(t.replace(/\*+$/, "")); };
 var norm = function(t){ return String(t==null ? "" : t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); };
-var bonito = function(n){ var t = String(n || "").trim(); if(t!==t.toUpperCase() || !/[A-ZÀ-Ú]/.test(t)) return t; return t.toLowerCase().replace(/(^|[\s(\-\/])([a-zà-ú])/g, function(m, a, b){ return a+b.toUpperCase(); }).replace(/ (De|Da|Do|Das|Dos|E) /g, function(m){ return m.toLowerCase(); }); };
 var contaPadrao = function(c){ var t = String(c || "").replace(/\s+/g, " ").trim(); if(!t || t==="—") return "—"; t = t.replace(/^pix\s*-\s*/i, "Pix "); if(t===t.toUpperCase() && /[A-ZÀ-Ú]/.test(t)) t = bonito(t); return t.replace(/\bLTDA\b/gi, "Ltda").replace(/\bS\/A\b/gi, "S.A."); };
 var TIPO_CHAVE = {TELEFONE:"Celular", CELULAR:"Celular", CPF:"CPF", CNPJ:"CNPJ", EMAIL:"E-mail", RANDOM:"Aleatória", ALEATORIA:"Aleatória"};
 var tipoChave = function(ch, cad){ var t = String(ch || "").trim(); if(!t) return "—"; if(cad && cad.chave===t && cad.chaveTipo) return TIPO_CHAVE[String(cad.chaveTipo).toUpperCase()] || String(cad.chaveTipo); var d = t.replace(/\D/g, ""); if(t.indexOf("@")>=0) return "E-mail"; if(/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(t)) return "Aleatória"; if(d.length===14) return "CNPJ"; if(d.length===11) return d.charAt(2)==="9" ? "Celular" : "CPF"; if(d.length===10 || d.length===12 || d.length===13) return "Celular"; return "—"; };
@@ -615,7 +614,7 @@ function ResumoGeral(){
     }
     lista.sort(function(a, b){ return String(b.data).localeCompare(String(a.data)); });
     var parcelas = [];
-    chvs.forEach(function(chv0, k){ var jn = janelaPorChave(pf, chv0); ((jn && jn.itens) || []).forEach(function(it, i){ var pd = it.pd || {}, og = origemSaldoTxt(it.p); parcelas.push({id:"pc"+k+"_"+i, ped:fmtPed(pd.numero)+(og ? " · "+og : ""), parc:(it.idx+1)+" de "+((pd.parcelas || []).length || 1), venc:it.p.venc, forma:(FORMAS[it.p.forma] || {}).label || it.p.forma || "—", valor:it.p.valor, sit:it.p.status || "—"}); }); });
+    chvs.forEach(function(chv0, k){ parcelasDaJanela(pf, chv0).forEach(function(x, i){ parcelas.push(Object.assign({}, x, {id:"pc"+k+"_"+i})); }); });   // mesma lista do link externo (domain/pf-negociacao.js)
     if(l.prestId){ var bxD = baixaDividas({dividas:ffP.dividas || [], repasses:ffRep}, l.prestId); (bxD.lista || []).forEach(function(d, i){ var b = bxD.porId[d.id] || {falta:d.valor}, fl = Math.max(0, Math.round((b.falta || 0)*100)/100); parcelas.push({id:"dv"+i, ped:d.titulo || d.descricao || d.codigo || "Dívida", parc:fl>0.005 ? "Falta "+brl(fl) : "Quitada", venc:prazoDaDivida(d, hoje), forma:"—", valor:d.valor, sit:fl>0.005 ? "Aberta" : "Quitada"}); }); }
     parcelas.sort(function(a, b){ return String(a.venc).localeCompare(String(b.venc)) || String(a.ped).localeCompare(String(b.ped)); });
     var totP = parcelas.reduce(function(t, x){ return t+x.valor; }, 0);
