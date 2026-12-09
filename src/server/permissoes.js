@@ -92,7 +92,7 @@ export const ehSomenteLeitura = (usuario) => usuario?.perfil !== "ADMIN" && usua
 // true = a gravação deve ser recusada (caminho = pathname da rota; só chamar para métodos que alteram)
 export function bloqueiaEscrita(usuario, caminho) {
   if (!ehSomenteLeitura(usuario)) return false;
-  if (/^\/api\/(chat|perfil|auth)\//.test(caminho)) return false;
+  if (/^\/api\/(chat|perfil|auth)\//.test(caminho) || caminho === "/api/coroinha") return false;   // Coroinha (01/12/2026) só responde pergunta: não grava nada
   const podem = SOMENTE_LEITURA[usuario.pessoaId];
   const m = /^\/api\/estado\/([^/]+)/.exec(caminho);
   if (m) {

@@ -159,6 +159,7 @@ Armadilhas do app:
 | Sistema | Variável | Uso | Arquivo |
 |---|---|---|---|
 | IA (leitura de fotos de peças) | `ANTHROPIC_API_KEY` | Encomendas, Separar peças | `src/server/separar-pecas.js` |
+| IA do Coroinha (ajudante do sistema, GPT) | `OPENAI_API_KEY`, `OPENAI_MODEL` e `OPENAI_RACIOCINIO` (opcionais) | Botão "Pergunte ao Coroinha" em todas as telas; consulta dados só para leitura, com o acesso de quem pergunta | `src/server/coroinha.js`, `src/server/coroinha-ferramentas.js`, `app/api/coroinha/route.js` |
 | Armazenamento de arquivos da hospedagem | `BLOB_READ_WRITE_TOKEN` | Envio de criativos do Marketing | `app/api/criativos/upload/route.js` |
 | Banco do admin antigo | `ADMIN_ANTIGO_DATABASE_URL` | Cópia do balcão de indicações, do antigo para o novo, a cada 2 minutos | `src/server/indicacoes.js` |
 | Agendador da hospedagem | `CRON_SECRET` | Autoriza as rotas `/api/automatico/*` | ver seção 7 |

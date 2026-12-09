@@ -42,6 +42,7 @@ import { nr1Alertas, PESSOAS_CLIMA, PESSOAS_DENUNCIAS } from "@/apps/montagem/do
 import { PESSOAS_ATIVIDADES_FIN } from "@/apps/montagem/domain/atividades-fin";
 import { BarraCascata } from "@/apps/montagem/components/barra-cascata";
 import { MenuSetor } from "@/apps/montagem/components/barra-menu";
+import { BotaoCoroinha } from "@/apps/montagem/components/coroinha/botao";
 import { setPlano } from "@/apps/montagem/lib/estilo-plano";
 import { BuscaTela } from "@/apps/montagem/components/busca-tela";
 import { iniciarAtalhos } from "@/apps/montagem/lib/atalhos-tela";
@@ -344,6 +345,7 @@ function App(){
       return Object.assign({}, ar, {telas:ts, grupos:gs}); }).filter(Boolean);
     return ars.length ? Object.assign({}, st, {areas:ars}) : null; }).filter(Boolean).filter(function(st){ return visao==="pontual" ? st.id==="pontual" : st.id!=="pontual"; }).filter(function(st){ var lig = setoresLigados(); return !lig || visao==="pontual" || st.id==="marcus" || lig.indexOf(st.id)>=0; });   // fase de subida: só os setores ligados
   definirSetoresInicio(setoresV.filter(function(st){ return st.id!=="inicio"; }));   // a página inicial mostra os mesmos setores do menu lateral
+  var setoresNomes = setoresV.map(function(st){ return String(st.nome||"").replace(/\n/g, " "); });   // Coroinha (01/12/2026): os setores que a pessoa vê
   useEffect(function(){ if(s.logado) registrarVisita(s.usuario, aba); }, [aba]);   // telas visitadas recentemente (página inicial)
   var abrirTela = function(t){ navigate(t.breve ? caminhoDaAba("breve", t.nome) : caminhoDaAba(t.aba)); setMenu(false); };
   // menu em cascata (Financeiro): Contas a pagar leva junto o modo escolhido (Sorelly, Família ou Sorelly + Família)
@@ -450,12 +452,14 @@ function App(){
           // ao lado do ícone fica o NOME DO SETOR (ex.: "Financeiro"), sempre o mesmo não importa a tela aberta; a tela atual aparece como aba, não aqui (Marcus, 26/10/2026)
           e("span",{className:"truncate"}, navPerg ? "" : titulo)),
         e("span",{className:"hidden whitespace-nowrap text-sm text-muted-foreground "+(colAr ? "min-[2200px]:inline" : "min-[1800px]:inline")}, new Date().toLocaleDateString("pt-BR",{weekday:"long", day:"numeric", month:"long"})),
+        !navPerg && e(BotaoCoroinha,{contexto:{setor:setorAtual ? setorAtual.st.nome.replace("\n"," ") : "", tela:titulo || "", setores:setoresNomes}, nome:nomeDe(s.usuario)}),   // Coroinha (01/12/2026): tela sem faixa de abas = no canto direito da barra de cima
         // 13/11/2026 (Marcus): os botões "App representante" e "App das funcionárias" saíram da barra de cima, para todo mundo (a tela Apps continua só para quem já a via no menu)
 
         // 16/11/2026 (Marcus): a busca e o cronômetro do Progresso foram para o menu lateral, abaixo do logo
         // 13/11/2026 (Marcus): saíram da barra de cima o botão do SorellyChat e o sino de avisos (limpar o topo)
         ),
-      navPerg && e(MenuSetor,{topo:recolhido ? "top-9" : "top-9 md:top-0", menu:setorAtual.st.menu, semAbas:false, visao:visao, setor:setorAtual.st.nome.replace("\n"," "), cor:setorAtual.st.cor, pode:podeMenu, ativo:ativoMenu, abrir:abrirMenu}),
+      navPerg && e(MenuSetor,{topo:recolhido ? "top-9" : "top-9 md:top-0", menu:setorAtual.st.menu, semAbas:false, visao:visao, setor:setorAtual.st.nome.replace("\n"," "), cor:setorAtual.st.cor, pode:podeMenu, ativo:ativoMenu, abrir:abrirMenu,
+        nome:nomeDe(s.usuario), ajuda:{setores:setoresNomes}}),   // Coroinha (01/12/2026): nome da pessoa e setores que ela vê
       setorAtual && !navPerg && (APPS_SETOR[setorAtual.st.id]||[]).length>0 && e("div",{className:"z-20 flex gap-x-3 gap-y-1.5 sombra-baixo bg-background/95 px-3 backdrop-blur md:px-5 "+"sticky top-9 items-center py-1.5"},
         false && botoesAgrupados(setorAtual.st.areas, function(ar, i){ var ativa = ar===setorAtual.ar || ar.nome===setorAtual.ar.nome, unica = ar.telas.length===1 ? ar.telas[0] : null, cc = ar.cor || COR_AREA[ar.nome] || setorAtual.st.cor;
           return e("button",{key:i, onClick:function(ev){ if(unica){ abrirTela(unica); setAreaTopo(null); return; } var r = ev.currentTarget.getBoundingClientRect(); setAreaTopo(areaTopo && areaTopo.i===i ? null : {i:i, x:r.left, y:r.bottom+4}); },

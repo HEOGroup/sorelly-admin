@@ -3,6 +3,12 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 09/12/2026 · Coroinha: ajudante do sistema com IA, que consulta dados e lê prints (Leonardo, v0.21.523)
+- Botão "Pergunte ao Coroinha" no canto direito da linha do menu do setor; o símbolo é uma estrela de IA dourada. A conversa abre no canto da tela, desenhada por cima da página (portal), sem cobrir o botão.
+- Consulta os dados SÓ com o acesso de quem pergunta (decisão do Leonardo: "só o que já vê"): ele lê as mesmas rotas que as telas usam, com o login da pessoa, então as permissões são as do servidor. Nunca grava. CPF e documentos escondidos para quem não é da Diretoria; consulta direta ao banco (só leitura, 10 s, 200 linhas) só para a Diretoria completa.
+- Aceita prints (clipe, Ctrl+V ou arrastar; até 4, reduzidos na tela antes de ir). Erro do sistema: ele diz que precisa do Leonardo (Tecnologia) e escreve "📋 Resumo para o Leonardo:", que a pessoa copia com um botão e manda (decisão do Leonardo: "só avisar a pessoa", sem chamado automático).
+- Tom profissional e humano, respostas curtas. GPT da OpenAI (gpt-5.5, API Responses); a pergunta, os prints e o que ele consulta vão para a OpenAI.
+
 ## 09/12/2026 · Kits novos: Ana Maria, Mariana e Majorry lançam revendedoras novas (Marcus e Leonardo, v0.21.510)
 - Ana Maria, Mariana e Majorry (Agendamento) abrem Cadastro de revendedoras › Revendedoras novas e usam o botão Nova revendedora, além das telas que já tinham (tela por pessoa em `TELAS_DA_PESSOA`, `equipe.js`).
 - A conta delas ganhou o setor `kitsnovos` no servidor (lê e grava o módulo `kndados`); Michele (Kits novos) já tinha. Backup das contas antes da mudança.

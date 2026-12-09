@@ -138,3 +138,19 @@ th[data-alvo="1"] { box-shadow: inset 6px 0 0 #fff, inset 0 0 0 200px #3b4a6b !i
 .ficha-azul input:not([type=checkbox]):not([type=radio]), .ficha-azul select, .ficha-azul textarea { background-color: rgba(147,197,253,.24) !important; border-color: rgba(191,219,254,.5) !important; text-align: center; text-align-last: center; }
 .ficha-azul input::placeholder { color: rgba(255,255,255,.6); }
 .ficha-azul select option { background-color: #1f3a75; color: #fff; }
+
+/* COROINHA (01/12/2026): o ajudante do sistema, no canto direito da faixa de abas (components/coroinha/). Efeitos discretos:
+   um brilho que atravessa o botão a cada 9 s, o ícone balança de leve ao passar o mouse,
+   a janela entra deslizando e os pontinhos de "escrevendo" sobem e descem. Quem pede menos animação no computador não vê nada se mexendo. */
+.coroinha-botao::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(100deg, transparent 30%, rgba(245,214,138,.55) 50%, transparent 70%); transform: translateX(-120%); animation: coroinha-brilho 9s ease-in-out 1.5s infinite; }
+@keyframes coroinha-brilho { 0%, 82% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+.coroinha-botao:hover .coroinha-icone { animation: coroinha-balanca .5s ease-in-out; }
+@keyframes coroinha-balanca { 0%,100% { transform: rotate(0); } 30% { transform: rotate(-12deg); } 65% { transform: rotate(9deg); } }
+.coroinha-painel:not([hidden]) { animation: coroinha-entra .18s ease-out; }
+@keyframes coroinha-entra { from { opacity: 0; transform: translateY(-6px) scale(.985); } to { opacity: 1; transform: none; } }
+.coroinha-pontinho { animation: coroinha-pontinho 1s ease-in-out infinite; }
+@keyframes coroinha-pontinho { 0%,100% { transform: translateY(0); opacity: .45; } 40% { transform: translateY(-3px); opacity: 1; } }
+/* brilhinhos de IA (09/12/2026). Keyframe com nome próprio: "coroinha-brilho" é o do brilho que atravessa o botão (usar o mesmo nome quebrou os dois) */
+.coroinha-cintila { animation: coroinha-cintila 4s ease-in-out infinite; transform-origin: center; }
+@keyframes coroinha-cintila { 0%,80%,100% { transform: scale(1); opacity: 1; } 88% { transform: scale(.82); opacity: .75; } }
+@media (prefers-reduced-motion: reduce) { .coroinha-botao::after, .coroinha-botao:hover .coroinha-icone, .coroinha-painel:not([hidden]), .coroinha-pontinho, .coroinha-cintila { animation: none; } }
