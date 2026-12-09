@@ -7,6 +7,7 @@ import { ESTADO } from "@/apps/montagem/components/padrao";
 import { DIRETORIA, nomeDe, veTotais } from "@/apps/montagem/domain/equipe";
 import { avReduz, formatarDia, formatarNota, tomDaNota } from "@/apps/montagem/domain/avaliacoes";
 import { REPS_AVAL } from "@/apps/montagem/domain/representantes";
+import { MSG_SO_ANTIGO, OPS_DO_ANTIGO, comAntigo, useAvAntigo } from "@/apps/montagem/lib/avaliacoes-servidor";
 import { use } from "@/apps/montagem/state/context";
 import { INPUT, MONO } from "@/apps/montagem/ui/input";
 import { e, useState } from "@/shared/react";
@@ -17,17 +18,19 @@ var nomeCurto = function(n){ var t = String(n||"").trim().split(/\s+/).filter(Bo
 var CAMPO = INPUT+" h-9! w-full text-center text-[13px]!";
 
 // estado da tela: quem está logado, se é diretoria, quem vê dinheiro e a lista das representantes
+// 09/12/2026: com servidor, perguntas e avaliações das revendedoras vêm do admin antigo (lib/avaliacoes-servidor.js) e não se mudam por aqui
 function useAv(){
-  var cx = use(), s = cx.state, d = cx.dispatch, st = useState(null);
+  var cx = use(), antigo = useAvAntigo(), s = comAntigo(cx.state, antigo), d = cx.dispatch, st = useState(null);
   var dir = DIRETORIA.some(function(x){ return x.id===s.usuario; }) || s.usuario===29;
   var reps = REPS_AVAL.concat((s.listagens||[]).map(function(l){ return l.rep; })).filter(function(r, i, a){ return r && a.indexOf(r)===i; });
   // agir: confere pela regra do domínio ANTES de gravar; se recusar, mostra o motivo na tela e não grava
   var agir = function(acao){
-    var a = Object.assign({type:"AV", por:nomeDe(s.usuario)}, acao), r = avReduz(s, a);
+    if(antigo && OPS_DO_ANTIGO.test(String(acao && acao.op || ""))){ st[1](MSG_SO_ANTIGO); return false; }
+    var a = Object.assign({type:"AV", por:nomeDe(s.usuario)}, acao), r = avReduz(cx.state, a);
     if(!r.patch.av){ st[1](r.msg || "Não foi possível salvar."); return false; }
     st[1](null); d(a); return true;
   };
-  return {s:s, av:s.av, d:d, dir:dir, reps:reps, ver:veTotais(s.usuario), por:nomeDe(s.usuario), quem:{usuarioId:s.usuario, diretoria:dir}, agir:agir, erro:st[0], setErro:st[1]};
+  return {s:s, av:s.av, antigo:!!antigo, d:d, dir:dir, reps:reps, ver:veTotais(s.usuario), por:nomeDe(s.usuario), quem:{usuarioId:s.usuario, diretoria:dir}, agir:agir, erro:st[0], setErro:st[1]};
 }
 
 // cor de estado da nota (escala 0 a 5 do módulo, limites do Configurador)
