@@ -4,7 +4,7 @@
 import { consulta } from "@/server/db";
 import { gravarModulo } from "@/server/estado-modulo";
 import { ativo as simulando, overlayDe, registrarSaldoPr, sobrepor } from "@/server/decisoes-3110";
-import { creditoExterna } from "@/apps/montagem/domain/pf";
+import { creditoExterna, ehProdPecas } from "@/apps/montagem/domain/pf";
 import { aplicarSaldosPr } from "@/apps/montagem/domain/saldo-externa";
 import { pfDaEdicao } from "@/apps/montagem/domain/edicao-pf";
 import { ehMarcus, NOME_MARCUS } from "@/apps/montagem/domain/correcao-valor";
@@ -44,7 +44,7 @@ export async function sincNegociacoes(antesPorPid, depoisPorPid, ts) {
     const base = sobrepor("pf", guardado), r = pfDaEdicao(base, cp, A, D, { por: NOME_MARCUS, data: diaSP(ts) });
     mud = r.mud; if (!mud.length) return novo;
     // SALDO CREDOR DA PRODUÇÃO EXTERNA (08/12/2026): só o efeito DESTA edição (excedente depois − antes) vai para pr.saldoExterna, a única origem
-    saldos = (r.pf.fornecedores || []).filter((f) => f.cat === "Produção externa").map((f) => ({ f, d: Math.round((creditoExterna(r.pf, f) - creditoExterna(base, f)) * 100) / 100 }))
+    saldos = (r.pf.fornecedores || []).filter((f) => ehProdPecas(f)).map((f) => ({ f, d: Math.round((creditoExterna(r.pf, f) - creditoExterna(base, f)) * 100) / 100 }))
       .filter((x) => Math.abs(x.d) >= 0.01).map((x) => ({ id: "edicao|" + ts + "|" + x.f.id, func: x.f.nome, valor: x.d, motivo: (x.d > 0 ? "Pix enviado a mais" : "Pix a mais desfeito") + " na edição do acerto (" + diaSP(ts) + ")", por: NOME_MARCUS, em: diaSP(ts) }));
     return { ...novo, lancamentos: r.pf.lancamentos, pedidos: r.pf.pedidos, seq: r.pf.seq };
   });

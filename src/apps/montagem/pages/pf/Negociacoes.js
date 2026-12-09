@@ -9,7 +9,7 @@ import { BlocoPainel, PADRAO_BLOCOS } from "@/apps/montagem/components/bloco-pai
 import { menuMini } from "@/apps/montagem/pages/ContasReceberLista";
 import { FILTRO_PADRAO, FORMAS, FORN_CATS, addDias, addMeses, F_PER, F_SIT, F_TIPO, NF_LABEL, PT_FORN, acertoPreset, acertoPresetAtivo, acertoResumo, agregar, alertasDe, blocosDoMes, cicloLabel,
   coletar, dataValida, janelasDoForn, pagoJanela, dividirNF, diaISO, ehPrestador, ehRepresentante, expandirParcelas, pendentesPrestadores, forn, formasDoPedido, gerarParcelas, hojeIso, mesLabel, painelTotais, parcelaSituacao, pedidoDetalhe, pedidosSemParcela, pfReduz,
-  origemSaldoTxt, pixVale, relacaoPorMes, resumoAlertas, resumoNegociacao, saldoParcela, tabelaJanelas, temOverride, ultDia, viewMatriz, viewTempo } from "@/apps/montagem/domain/pf";
+  origemSaldoTxt, pixVale, ehProdPecas, SUF_PROD_PECAS, relacaoPorMes, resumoAlertas, resumoNegociacao, saldoParcela, tabelaJanelas, temOverride, ultDia, viewMatriz, viewTempo } from "@/apps/montagem/domain/pf";
 import { INPUT, MONO } from "@/apps/montagem/ui/input";
 import { Dinheiro } from "@/apps/montagem/components/padrao";
 import { Segmentado } from "@/apps/montagem/components/padrao-fin";
@@ -291,13 +291,13 @@ function AbaPfNeg(props){
       var lancMes = pf.lancamentos.filter(function(l){ return l.fornId===x.fornId && l.valor>0 && pixVale(l) && String(l.data).slice(0,7)===hj.slice(0,7); }).reduce(function(t, l){ return t+l.valor; }, 0);
       pgS = Math.min(apS, Math.max(pgS, lancMes));   // Pix já lançado no Admin conta como pago no mês, mesmo sem baixa na DevMaster (Marcus, 23/11/2026; caso Point)
       var dv = Math.max(0, x.divida-dmAbat), sit2 = dv>0.005 ? "Em aberto" : semP ? "Sem parcela" : parado>30 ? "Encerrado" : "Quitado";   // a baixa que a DevMaster já deu tira a parcela do aberto
-      return Object.assign({}, x, {nome:ff && ff.cat==="Produção externa" ? ff.nome+" - Prod. Exter." : x.nome, divida:dv, dmAbat:dmAbat, apC:apC, pgC:pgC, fC:apC-pgC, apS:apS, pgS:pgS, fS:apS-pgS, apT:apC+apS, pgT:pgC+pgS, fT:apC+apS-pgC-pgS, tipo:tipo, sit:sit2, ultimo:ultPed[x.fornId] || "", abCom:abCom, abSem:abSem, nAb:nAb, em7:em7, prox:prox});
+      return Object.assign({}, x, {nome:ehProdPecas(ff) ? ff.nome+SUF_PROD_PECAS : x.nome, divida:dv, dmAbat:dmAbat, apC:apC, pgC:pgC, fC:apC-pgC, apS:apS, pgS:pgS, fS:apS-pgS, apT:apC+apS, pgT:pgC+pgS, fT:apC+apS-pgC-pgS, tipo:tipo, sit:sit2, ultimo:ultPed[x.fornId] || "", abCom:abCom, abSem:abSem, nAb:nAb, em7:em7, prox:prox});
     }).filter(function(x){
       if(fTipo!=="todos" && x.tipo!==fTipo) return false;
       if(fSit==="ativos" ? x.sit==="Encerrado" : fSit==="todos" ? false : x.sit!==({aberto:"Em aberto", semparcela:"Sem parcela", quitado:"Quitado", encerrado:"Encerrado"})[fSit]) return false;
       var q = fBusca.trim().toLowerCase(); if(q && (x.nome+" "+x.tipo+" "+x.sit).toLowerCase().indexOf(q)<0 && String(x.total).indexOf(q)<0) return false;
       return true;
-    }).sort(function(a, b){ var ex = function(l){ return /Prod\. Exter\.$/.test(String(l.nome)) ? 1 : 0; }; if(ex(a)!==ex(b)) return ex(a)-ex(b);   // Prod. Exter. sempre no fim da lista (Marcus, 26/11/2026)
+    }).sort(function(a, b){ var ex = function(l){ return String(l.nome).slice(-SUF_PROD_PECAS.length)===SUF_PROD_PECAS ? 1 : 0; }; if(ex(a)!==ex(b)) return ex(a)-ex(b);   // Produção de peças sempre no fim da lista (Marcus, 26/11/2026)
       var O = ["Banho", "Bruto", "Material gráfico", "Sistema", "Tintas", "Prestador", "Representante"], i = O.indexOf(a.tipo), j = O.indexOf(b.tipo); var N = ["Pontual", "Ellos Galvânica", "Point", "Point · Compra de NF", "Mega Sul"], p = N.indexOf(a.nome), q = N.indexOf(b.nome); return (i<0 ? 99 : i)-(j<0 ? 99 : j) || (p<0 ? 99 : p)-(q<0 ? 99 : q) || String(a.nome).localeCompare(String(b.nome)); });   // ordem pedida pelo Marcus (23/11/2026): Pontual, Ellos; no bruto Point, Point · Compra de NF, Mega Sul
     if(fornF) linhasR = linhasR.filter(function(x){ return String(x.fornId)===fornF; });   // fornecedor escolhido: fecha os outros e fica só a linha dele (clicar de novo reabre a lista)
     var ocultos = RN.linhas.length - linhasR.length;

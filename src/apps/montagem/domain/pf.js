@@ -40,7 +40,10 @@ var LIMIAR_MES = 1.5, LIMIAR_JANELA = 1.6, DIAS_ALERTA_PROXIMO = 7;   // limiare
 var MQ_MAQUINAS = ["Cielo","Getnet","Link de pagamento Cielo","Link de pagamento Getnet"];
 var PT_FORN = 2;   // a Point funciona como conta corrente (tela própria)
 // prestador de serviço (pessoa que presta serviço e recebe por fora; pode ser funcionário ou sócio) é separado do fornecedor
-var PREST_CATS = ["Segurança","Valor extra","Consultoria / assessoria","Serviço pontual","Outros"];
+// PRODUÇÃO DE PEÇAS (09/12/2026, Lucas: "aonde está produção externa vai ficar como Produção de peças, igual ao sistema DevMaster"). O nome antigo "Produção externa" continua reconhecido.
+var CAT_PROD_PECAS = "Produção de peças", SUF_PROD_PECAS = " - Produção de peças";
+function ehProdPecas(f){ return !!f && (f.cat===CAT_PROD_PECAS || f.cat==="Produção externa"); }
+var PREST_CATS = ["Segurança","Valor extra","Consultoria / assessoria","Serviço pontual",CAT_PROD_PECAS,"Outros"];
 var VINCULOS = [["funcionario","Funcionário(a)"],["socio","Sócio / família"],["dentro","Prestador dentro da empresa"],["externo","Externo"]];
 function ehPrestador(f){ return !!f && (f.tipo==="prestador" || /^Prestador/.test(f.cat||"")); }
 // REPRESENTANTE (Lucas, 02/12/2026): terceiro tipo do Cadastro. Continua sendo prestador (tipo "prestador", entra em tudo que soma prestadores); a categoria "Representante" separa na tela.
@@ -620,7 +623,7 @@ function dmy(d){ d = String(d||""); return d.slice(8,10)+"/"+d.slice(5,7)+"/"+d.
 function ajusteDaChave(pf, chave){ return pf.pedidos.find(function(pd){ return pd.ajusteChave===chave; }) || null; }
 function ajusteValor(pd){ return pd ? r2(pd.parcelas.filter(function(p){ return p.valor>0; }).reduce(function(s, p){ return s+p.valor; }, 0)) : 0; }
 // Produção externa fica FORA (Marcus, 26/11/2026: "a diferença não precisa ser um pedido de entrada e saída, só ficar no registro do próximo pagamento"): o excesso vai para pr.saldoExterna e desconta da próxima semana na Produção.
-function ajustaExcesso(pf, chave){ var l = String(chave).split("|"), fo = pf.fornecedores.find(function(f){ return f.id===+l[0]; }); return +l[0]!==PT_FORN && !(fo && fo.cat==="Produção externa") && l[1]>=PASSA_DESDE && !(mqAplicado(pf, chave)>0.005); }
+function ajustaExcesso(pf, chave){ var l = String(chave).split("|"), fo = pf.fornecedores.find(function(f){ return f.id===+l[0]; }); return +l[0]!==PT_FORN && !ehProdPecas(fo) && l[1]>=PASSA_DESDE && !(mqAplicado(pf, chave)>0.005); }
 // desconto que uma data recebeu de ajustes de datas anteriores: [{chave (de onde veio), limite, valor}]
 function descontoVeio(pf, j){ var out = []; j.itens.forEach(function(l){ if(l.pd.ajusteChave && l.pd.ajusteChave!==j.chave && l.p.valor<0) out.push({chave:l.pd.ajusteChave, valor:-l.p.valor}); }); return somaPorChave(out, "chave"); }
 function descontoSaiu(pf, j){ var aj = ajusteDaChave(pf, j.chave), fid = j.fornId, out = []; if(!aj) return [];
@@ -1110,7 +1113,7 @@ function mqDistribuicao(pf, m){   // personalizada ou cascata automática (1ª d
 function excedenteJanela(pf, chave, total){ return Math.max(0, pagoJanela(pf, chave)-total); }
 // SALDO CREDOR DA PRODUÇÃO EXTERNA (08/12/2026, Marcus: "não limitar a dívida a zero nem perder o valor excedente"). Produção externa fica fora do ajuste "Diferença enviada a mais"
 // (ajustaExcesso); o Pix pago acima da data ficava só como excedente da janela e a coluna Falta mostrava zero. Aqui ele volta como crédito: Falta = dívida − crédito (negativa = saldo a favor).
-function creditoExterna(pf, f){ if(!f || f.cat!=="Produção externa") return 0; var c = 0;
+function creditoExterna(pf, f){ if(!ehProdPecas(f)) return 0; var c = 0;
   janelasDoForn(pf, f.id).forEach(function(j){ if(j.limite<PASSA_DESDE) return; var tot = soma(j.itens, function(x){ return x.p.valor||0; }); c += excedenteJanela(pf, j.chave, tot); });
   return r2(c); }
 function mqDistribuido(pf, m){ return soma(mqDistribuicao(pf, m), function(d){ return d.valor; }); }
@@ -1771,7 +1774,7 @@ export { REV_MOTIVOS, revDe, extratoMq };
 export { creditoExterna };
 export {
   conferidoDe, temComprovante, TEM_ATU_PF, fornDoDestino, contaDoDestino, janelaMaisAntigaAberta,
-  FORMAS, NF_LABEL, MESES, PERIODICIDADES, F_TIPO, F_PER, F_SIT, FILTRO_PADRAO, LIMIAR_MES, LIMIAR_JANELA, DIAS_ALERTA_PROXIMO, MQ_MAQUINAS, PT_FORN, FORN_CATS, PREST_CATS, VINCULOS, ehPrestador, ehRepresentante, REP_CAT, pfMigrar, semearCharmeLinda, pendentesPrestadores, CAMPOS_BUSCA,
+  FORMAS, NF_LABEL, MESES, PERIODICIDADES, F_TIPO, F_PER, F_SIT, FILTRO_PADRAO, LIMIAR_MES, LIMIAR_JANELA, DIAS_ALERTA_PROXIMO, MQ_MAQUINAS, PT_FORN, FORN_CATS, PREST_CATS, VINCULOS, ehPrestador, ehRepresentante, ehProdPecas, CAT_PROD_PECAS, SUF_PROD_PECAS, REP_CAT, pfMigrar, semearCharmeLinda, pendentesPrestadores, CAMPOS_BUSCA,
   brl, nbr, dbr, dias, prazoTxt, ultDia, diaISO, addDias, addMeses, dataValida, mesLabel, mesCurto, mesAtual, mesMais, hojeIso, semanaAtual, invalidar,
   pfVazio, pfInicial, pfDeDados, forn, eSem, cicloDe, cicloLabel, cicloCor, blocosDoMes, temOverride, distribuir, chipClasse,
   calcJanelasDoForn, janelasDoForn, lancDaJanela, pixVale, voltaDuplicata, pagoPix, pagoJanela, janelaPorChave, sincronizarJanela, sincronizarForn, sincronizarTudo, semearLancamentos, statusJanela,

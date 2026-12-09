@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.515", data:"2026-12-09", titulo:"Prestadores: serviço Produção de peças (antes Produção externa)", itens:[
+  {tipo:"melhoria", area:"Financeiro › Pagamentos a fornecedores › Prestadores", txt:"Nova opção de serviço Produção de peças, igual à DevMaster, no lugar de Produção externa. No Direcionar, em Negociações e no Resumo de pagamentos o nome sai como \"Nome - Produção de peças\" (antes \"- Prod. Exter.\"). As regras continuam as mesmas: saldo credor, diferença enviada a mais e lista do Direcionar."}]},
  {v:"0.21.514", data:"2026-12-09", titulo:"Atendimento Sorelly: botão de nova chance de volta na Condicional nova", itens:[
   {tipo:"correção", area:"Atendimento interno › Atendimento Sorelly › Condicional nova", txt:"Com a média das vendas abaixo de R$ 700,00, o kit novo ficava bloqueado sem saída: o botão \"Dar nova chance\" (uma vez por revendedora) tinha ficado só no layout antigo. Agora aparece na tabela Kit novo · liberação, junto com a média usada na conta. O % pago do acerto fica verde quando atinge o mínimo, mesmo com o kit bloqueado por outro motivo."}]},
  {v:"0.21.513", data:"2026-12-09", titulo:"Entrada das montadoras: busca com um só botão de limpar", itens:[

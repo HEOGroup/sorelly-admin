@@ -31,6 +31,7 @@ import { pagamentosDaProducao, hojeSP as hojeProd } from "@/apps/montagem/domain
 import { destinoGetnetInterno } from "@/apps/montagem/domain/getnet-pontual";
 import { NUMERARIO_REP } from "@/apps/montagem/domain/rep-mei";
 import { adiantaveisPf, DIAS_FORN, descontoCartao, fornecedoresDoMesPf, geradoEm, limiteFornecedor, prestadoresAbertosPf, prestadoresProducaoPf, prestadoresServicoPf } from "@/apps/montagem/domain/pf-mes";
+import { ehProdPecas, SUF_PROD_PECAS } from "@/apps/montagem/domain/pf";
 import { linkVivo, solDoPagamento, vinculoDeRep, solDoLinkPago, confirmacaoDoSetor, dadosDoLink } from "@/apps/montagem/domain/link-pagamento";
 import { nomeDe, podeConferirPag, podeFinanceiro } from "@/apps/montagem/domain/equipe";
 import { ACESSO_FF, CASAS_PIX, baixaDividas, contaDePrestador, diasEntre, parcelasDe, prazoDaDivida } from "@/apps/montagem/domain/financeiro-familiar";
@@ -376,8 +377,8 @@ function AbaDirecionarReal(){
     return Object.keys(porNome).map(function(n){
       // 01/12/2026 (Marcus): o primeiro nome só vale se um nome couber dentro do outro (Michele = Michele Brito). Sobrenome diferente é OUTRA pessoa: Amanda de Oliveira saía com o nome e o destino da Amanda de Miranda.
       var pri = sa(n).split(" ")[0], dentro = function(x, y){ return x.every(function(t){ return y.indexOf(t)>=0; }); }, mesmaPessoa = function(nm){ var a0 = sa(nm).split(" "), b0 = sa(n).split(" "); return sa(nm)===sa(n) || (a0[0]===pri && (dentro(a0, b0) || dentro(b0, a0))); };
-      var pfsP = (s.pf && s.pf.fornecedores || []).filter(function(f0){ return f0.cat==="Produção externa" && mesmaPessoa(f0.nome); }), d = cp.destinos.filter(function(z){ return z.ativo && z.tipo==="PRESTADOR" && mesmaPessoa(z.nome); })[0];
-      return {id:"pr-"+n, nome:(pfsP[0] || {nome:n}).nome+" - Prod. Exter.", aPagar:porNome[n].valor, pago:0, saldo:porNome[n].valor, ate:porNome[n].ate, obs:"", destinoId:d ? d.id : "", pontual:false};
+      var pfsP = (s.pf && s.pf.fornecedores || []).filter(function(f0){ return ehProdPecas(f0) && mesmaPessoa(f0.nome); }), d = cp.destinos.filter(function(z){ return z.ativo && z.tipo==="PRESTADOR" && mesmaPessoa(z.nome); })[0];
+      return {id:"pr-"+n, nome:(pfsP[0] || {nome:n}).nome+SUF_PROD_PECAS, aPagar:porNome[n].valor, pago:0, saldo:porNome[n].valor, ate:porNome[n].ate, obs:"", destinoId:d ? d.id : "", pontual:false};
     });
   })();
   fornAbertos = fornAbertos.concat(prodRows.map(function(f){ return {id:f.id, nome:f.nome, total:f.saldo, dMin:f.ate, obs:f.obs, destinoId:f.destinoId}; })).filter(function(f){ return !f.dMin || f.dMin<=limForn; });

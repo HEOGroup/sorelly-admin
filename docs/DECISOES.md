@@ -5659,3 +5659,9 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 - Regra única `pixVale` em `domain/pf.js`: Pix retirado aparece riscado e fica fora do total em todas as telas. O detalhe da Conferência passa a MOSTRAR o retirado (antes ele sumia só ali; decisão de 08/12 substituída). O link externo do fornecedor continua sem o retirado.
 - Trava `voltaDuplicata`: ao apagar o Pix original, a cópia retirada por duplicidade dele volta a valer.
 - Dados: 1785 (Maria Eduarda Faber, R$ 1.556,40) e 1821 (Monica Carvalho, R$ 1.506,00) da Pontual 30/11 voltaram a valer. O original (1784 e 1819) foi apagado em 07/12 e a cópia retirada em 08/12; o Pix sumia das duas formas. Backup em logs/.
+
+## 09/12/2026 · Prestadores: serviço Produção de peças (Lucas, v0.21.515)
+- Pedido do Lucas: "aonde está produção externa vai ficar como Produção de peças, para ficar igual ao sistema DevMaster".
+- `domain/pf.js`: `CAT_PROD_PECAS` = "Produção de peças", `ehProdPecas(f)` reconhece o nome novo e o antigo "Produção externa". Todas as regras que olhavam o nome antigo usam a função (Direcionar, Negociações, Resumo, saldo credor, diferença enviada a mais, edição do acerto).
+- Nome nas listas: "Nome - Produção de peças" (antes "- Prod. Exter."; nada abreviado).
+- Não mudou: o destino do Direcionar "Dávila (produção externa)" e a Produção (telas internas e o nome dos pedidos "Produção externa · ...").

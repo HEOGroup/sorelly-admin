@@ -3,7 +3,7 @@
 // Dados reais ficam em domain/pf-mes.local.js (fora do GitHub). Usado pela faixa "Fornecedores em aberto" do Direcionar Pix (24/10/2026).
 // Regras do Marcus (REGRAS-DE-PIX.md, 11 a 13): Pix do dia quita a parcela aberta mais antiga da Pontual; o que passa no cartão quita o 1 a 10 do mês seguinte, com desconto estimado pela média dos últimos meses.
 import { globLocal } from "@/lib/glob-local";
-import { addDias, blocosDoMes, ehPrestador, ehRepresentante, hojeIso, janelasDoForn, mesAtual, mesMais, pagoJanela } from "@/apps/montagem/domain/pf";
+import { addDias, blocosDoMes, ehPrestador, ehProdPecas, ehRepresentante, hojeIso, SUF_PROD_PECAS, janelasDoForn, mesAtual, mesMais, pagoJanela } from "@/apps/montagem/domain/pf";
 
 // nome do fornecedor com o período junto, igual em Resumo, Direcionar e Lançamento de pagamentos (Marcus, 21/11/2026): "Pontual 11/11 à 20/11"; fornecedor com uma data só no mês fica só com o nome
 // js = janelas do fornecedor NO MÊS, em ordem de data; j = a janela do nome
@@ -110,14 +110,14 @@ function prestadoresProducaoPf(pf, cp, todos){
   if(!pf || !pf.fornecedores || !pf.pedidos) return [];
   var atual = mesAtual(), out = [];
   pf.fornecedores.forEach(function(f){
-    if(!ehPrestador(f) || f.cat!=="Produção externa") return;
+    if(!ehPrestador(f) || !ehProdPecas(f)) return;
     janelasDoForn(pf, f.id).forEach(function(j){
       var left = Math.min(pagoJanela(pf, j.chave), j.total);
       j.itens.slice().sort(function(a, b){ return String(a.p.venc).localeCompare(String(b.p.venc)) || (a.pd.id-b.pd.id) || (a.idx-b.idx); }).forEach(function(l){
         var v = l.p.valor, pg = Math.min(left, v), falta = Math.round((v-pg)*100)/100; left = Math.round((left-pg)*100)/100;
         if(!(falta>0.005) && !(todos && String(l.p.venc).slice(0, 7)===atual)) return;
         var m = /Produ[çc][ãa]o externa\s*·\s*(.+?)\s*·\s*\d{2}\/\d{2}\/\d{4}/.exec(l.pd.numero||""), pessoa = m ? m[1] : f.nome, d = destinoDoPrestador(cp, pessoa);
-        out.push({id:"pp"+l.pd.id+"-"+l.idx, nome:pessoa+" - Prod. Exter."+(/complemento/i.test(l.pd.numero||"") ? " (comp)" : ""), aPagar:v, pago:Math.round(pg*100)/100, saldo:falta, ate:l.p.venc, obs:"", destinoId:d ? d.id : "", pontual:false});
+        out.push({id:"pp"+l.pd.id+"-"+l.idx, nome:pessoa+SUF_PROD_PECAS+(/complemento/i.test(l.pd.numero||"") ? " (comp)" : ""), aPagar:v, pago:Math.round(pg*100)/100, saldo:falta, ate:l.p.venc, obs:"", destinoId:d ? d.id : "", pontual:false});
       });
     });
   });
@@ -130,7 +130,7 @@ function prestadoresServicoPf(pf, cp, todos){
   if(!pf || !pf.fornecedores || !pf.pedidos) return [];
   var atual = mesAtual(), desde = mesMais(atual, -3), out = [];
   pf.fornecedores.forEach(function(f){
-    if(!ehPrestador(f) || f.cat==="Produção externa") return;
+    if(!ehPrestador(f) || ehProdPecas(f)) return;
     var d = destinoPrestadorOuPrimeiro(cp, f.nome, ehRepresentante(f));
     janelasDoForn(pf, f.id).forEach(function(j){
       if(j.mes>atual || j.mes<desde) return;
