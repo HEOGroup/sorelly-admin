@@ -188,7 +188,7 @@ function InicioMontagem(){
             return e("button",{key:o[0], type:"button", "aria-pressed":on, onClick:function(){ sfi[1](o[0]); }, className:"h-9 whitespace-nowrap rounded-md px-2 text-[13px] outline-none transition-colors "+(on ? "bg-[#E8B84B] font-semibold text-[#0B0B0D] shadow-sm" : "font-medium text-white")}, o[1]);
           })),
         e("div",{className:"relative"},
-          e("input",{type:"search", value:busca, placeholder:"Buscar revendedora", "aria-label":"Buscar revendedora", autoComplete:"off", onChange:function(ev){ sbu[1](ev.target.value); },
+          e("input",{type:"text", inputMode:"search", enterKeyHint:"search", value:busca, placeholder:"Buscar revendedora", "aria-label":"Buscar revendedora", autoComplete:"off", onChange:function(ev){ sbu[1](ev.target.value); },
             className:"h-9 w-full rounded-lg bg-white px-3 pr-9 text-[14px] text-[#111827] outline-none ring-1 ring-[#E8B84B]/60 placeholder:text-[#6B7280]"}),
           busca && e("button",{type:"button", onClick:function(){ sbu[1](""); }, "aria-label":"Limpar busca", className:"absolute right-1 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-md text-[16px] text-[#5B4410] outline-none"}, "×")))));
 

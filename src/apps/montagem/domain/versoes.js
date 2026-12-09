@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.513", data:"2026-12-09", titulo:"Entrada das montadoras: busca com um só botão de limpar", itens:[
+  {tipo:"correção", area:"Montagem › Entrada das montadoras", txt:"O campo Buscar revendedora mostrava dois X de limpar (o do navegador e o da tela). Agora fica só o X da tela; no celular o teclado continua com a tecla de busca."}]},
  {v:"0.21.512", data:"2026-12-09", titulo:"Rifa, material de apoio e bolsinha não entram como brinde; busca de revendedora na entrada das montadoras", itens:[
   {tipo:"melhoria", area:"Representantes & Kits › Celular da representante › Acerto", txt:"Rifas, materiais de apoio e bolsinhas de presente (códigos MP e MU) não podem mais ser lançados como brinde: a bipagem avisa \"Rifa, material de apoio e bolsinha de presente não podem ser brinde\", a busca de peças não mostra esses códigos e o lançamento manual não aceita. A flanela (MP0062) é peça vendida e continua podendo. Esses materiais já ficavam fora da comissão no acerto (cobrados integral)."},
   {tipo:"melhoria", area:"Atendimento interno › Calculadora", txt:"Mesma trava no lançamento de brinde do atendimento interno, com o mesmo aviso."},
