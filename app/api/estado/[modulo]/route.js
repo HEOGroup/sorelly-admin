@@ -25,6 +25,7 @@ import { gravarItensRep } from "@/server/rep-gravar";
 import { gravarPagRep, respostaPagRep } from "@/server/rep-pag";
 import { respostaKnRep } from "@/server/app-rep/kits-novos-rep";
 import { entregarAvisos } from "@/server/compras-chat";
+import { conferenciaDeKitNovo } from "@/server/kn-condicional";
 
 const MODULO = /^[a-z][a-zA-Z0-9_]{0,29}$/;
 const nega = () => erro("Você não tem acesso a este módulo.", 403);
@@ -42,6 +43,10 @@ async function putItens(modulo, chaves, eu) {
   Object.entries(chaves).forEach(([k, v]) => { if (donoDaChave(k) === "admin") doAdmin[k] = v; else ignoradas.push(k); });
   const versao = Object.keys(doAdmin).length ? await gravarItens(modulo, doAdmin, "admin", eu.id) : await versaoItens(modulo);
   if (ativo3110(modulo) && Object.keys(doAdmin).length) registrarDecisao(modulo, doAdmin, {}, String(eu.id));   // 3110: guarda a decisão (só ax_)
+  // KIT NOVO (09/12/2026, src/server/kn-condicional.js): o agendamento conferiu a condicional de um kit novo = Entregue no quadro da Michele. Erro aqui não desfaz a gravação.
+  if (modulo === "rpf" && !ativo3110(modulo) && Object.keys(doAdmin).length) {
+    try { await conferenciaDeKitNovo(doAdmin, eu.nome || "Agendamento"); } catch (e) { console.warn("[kn-condicional] " + ((e && e.message) || e)); }
+  }
   return json({ ok: true, versao, ignoradas });
 }
 

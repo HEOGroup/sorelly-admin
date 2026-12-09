@@ -142,6 +142,22 @@ async function marcarDivergencia(id, texto) {
   return patchKit(semKN(id), (k) => (!valido(k) || k.divergencia === texto ? null : Object.assign({}, k, { divergencia: texto, hist: (k.hist || []).concat([{ em: Date.now(), quem: "App da representante", txt: texto }]) })));
 }
 
+// KIT NOVO ENTREGUE PELA REPRESENTANTE (09/12/2026, Michele via Leonardo: "condicional entregue = kit entregue").
+// 1) Ela toca em Entreguei no app do Admin: o quadro da Michele ganha o atendimento "entregue" e a linha no histórico; a ETAPA não muda (falta o agendamento conferir a condicional).
+// 2) O agendamento confere a condicional no Consolidado (src/server/kn-condicional.js): a etapa vira Entregue, com a data que a representante informou.
+// Kit já Entregue, Devolvido ou Cancelado no quadro não muda (a Michele pode ter avançado à mão antes).
+const FECHADO = ["entregue", "devolvido", "cancelado"];
+const diaBR = (iso) => String(iso || "").split("-").reverse().slice(0, 2).join("/");
+export async function kitNovoMarcadoEntregue(knId, data, repNome) {
+  return patchKit(semKN(knId), (k) => (!valido(k) || FECHADO.includes(k.st) || (k.atend && k.atend.st === "entregue" && k.atend.dia === data) ? null
+    : Object.assign({}, k, { atend: { st: "entregue", em: new Date().toISOString(), dia: data }, hist: (k.hist || []).concat([{ em: Date.now(), quem: repNome || "App da representante", txt: "Representante marcou o kit como entregue em " + diaBR(data) + " (falta o agendamento conferir a condicional)" }]) })));
+}
+export async function kitNovoConferido(knId, data, quem) {
+  return patchKit(semKN(knId), (k) => (!valido(k) || FECHADO.includes(k.st) ? null
+    : Object.assign({}, k, { st: "entregue", ret: data, ap: false, apEm: null, atend: { st: "entregue", em: new Date().toISOString(), dia: data },
+      hist: (k.hist || []).concat([{ em: Date.now(), quem: quem || "Agendamento", txt: "Condicional conferida pelo agendamento: kit entregue em " + diaBR(data) }]) })));
+}
+
 // DECISÃO PURA da resposta do app (testável sem banco): devolve {novo, listagem, atend} ou null. listagem: "incluir" (1ª vez), "mover" (reagendou), "remover" (recusou com o kit já na listagem).
 export function decidirResposta(item, resp) {
   const ag = { data: resp.agendadoPara || null, periodo: resp.periodo || null, em: resp.respondidoEm };

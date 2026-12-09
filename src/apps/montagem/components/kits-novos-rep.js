@@ -27,20 +27,24 @@ function responderNova(s, d, n, acao, data){
     if(acao==="recusar"){ d({type:"RECUSAR_NOVA", id:n.id}); return Promise.resolve(true); }
     d({type:"AVISO", txt:"O dia da entrega é marcado pela representante, na conta dela.", tom:"alerta"}); return Promise.resolve(false);
   }
-  if(acao==="agendar" && !/^\d{4}-\d{2}-\d{2}$/.test(String(data||""))){ d({type:"AVISO", txt:"Escolha o dia da entrega.", tom:"alerta"}); return Promise.resolve(false); }
+  if((acao==="agendar" || acao==="entregue") && !/^\d{4}-\d{2}-\d{2}$/.test(String(data||""))){ d({type:"AVISO", txt:"Escolha o dia da entrega.", tom:"alerta"}); return Promise.resolve(false); }
   // 03/12/2026 (Jaqueline entrou 5 vezes com toques repetidos): um envio por kit novo de cada vez; os toques no meio do envio são ignorados
   if(ENVIANDO_KN[n.id]) return Promise.resolve(false);
   ENVIANDO_KN[n.id] = 1;
-  return chamar("POST", "/representante/kits-novos", acao==="agendar" ? {id:n.id, acao:acao, data:data} : {id:n.id, acao:acao}).then(function(r){
+  return chamar("POST", "/representante/kits-novos", acao==="recusar" ? {id:n.id, acao:acao} : {id:n.id, acao:acao, data:data}).then(function(r){
     delete ENVIANDO_KN[n.id];
-    recarregarModulos(["kn"]);
+    recarregarModulos(acao==="entregue" ? ["kn", "rpf"] : ["kn"]);   // Entreguei: o registro novo (rpf) aparece em Comissões › Entrega na empresa
     if(!r || !r.ok){ d({type:"AVISO", txt:(r && r.erro) || "Não foi possível registrar. Tente de novo.", tom:"alerta"}); return false; }
-    d({type:"AVISO", txt:acao==="agendar" ? "Entrega de "+n.nome+" marcada para "+fmtDataISO(data)+"." : "Kit novo recusado. Ele volta para a Michele.", tom:"ok"});
+    d({type:"AVISO", txt:acao==="agendar" ? "Entrega de "+n.nome+" marcada para "+fmtDataISO(data)+"."
+      : acao==="entregue" ? "Kit novo de "+n.nome+" entregue em "+fmtDataISO(data)+". Leve a condicional assinada para a empresa (Comissões › Entrega na empresa)."
+      : "Kit novo recusado. Ele volta para a Michele.", tom:"ok"});
     return true;
   }).catch(function(x){ delete ENVIANDO_KN[n.id]; d({type:"AVISO", txt:(x && x.message) || "Sem conexão. Tente de novo.", tom:"alerta"}); return false; });
 }
 var ENVIANDO_KN = {};
-function hojeISO(){ var h = new Date(); return h.getFullYear()+"-"+String(h.getMonth()+1).padStart(2,"0")+"-"+String(h.getDate()).padStart(2,"0"); }
+function hojeISO(){ return isoDe(new Date()); }
+function isoDe(h){ return h.getFullYear()+"-"+String(h.getMonth()+1).padStart(2,"0")+"-"+String(h.getDate()).padStart(2,"0"); }
+function seteDiasAtras(){ var h = new Date(); h.setDate(h.getDate()-7); return isoDe(h); }
 function linhaInfoNova(label, valor, primeiro){
   return e("div",{key:label, className:"flex flex-col gap-0.5 py-1.5"+(primeiro?"":" border-t "+LINHA_CARD)},
     e("p",{className:"text-[10px] font-bold uppercase tracking-wide", style:{color:CorInfo}}, label),
@@ -64,6 +68,11 @@ function CardNova(p){
   var marcada = n.agendamentoApp && n.agendamentoApp.data;
   var dt = useState(marcada || hojeISO()), dia = dt[0], setDia = dt[1];
   var onMarcar = function(){ responderNova(s, d, n, "agendar", dia).then(function(ok){ if(!ok) return; setAberto(false); if(!marcada && p.onAceitou) p.onAceitou(n, mensagemApresentacao(n, p.rep)); }); };
+  // ENTREGUEI (09/12/2026, Michele via Leonardo): entregou o kit à revendedora = registro de entrega do kit novo. Vai para Comissões › Entrega na empresa
+  // e para o Consolidado do agendamento; quando o agendamento confere a condicional, o kit vira Entregue sozinho no quadro da Michele.
+  var en = useState(false), entAberto = en[0], setEntAberto = en[1];
+  var de = useState(hojeISO()), diaEnt = de[0], setDiaEnt = de[1];
+  var onEntregar = function(){ responderNova(s, d, n, "entregue", diaEnt).then(function(ok){ if(ok) setEntAberto(false); }); };
   return e("div",{className:"overflow-hidden rounded-2xl border "+LINHA_CARD, style:{background:GRAD_OURO}},
     e("div",{className:"flex items-center justify-between gap-2 px-3.5 py-3"},
       e("div",{className:"min-w-0 flex-1"},
@@ -92,7 +101,14 @@ function CardNova(p){
             e("input",{id:"dia-"+n.id, type:"date", value:dia, min:hojeISO(), onChange:function(ev){ setDia(ev.target.value); },
               className:"h-6 rounded-lg border "+LINHA_CARD+" px-2 text-[11px] text-[#111827]"}),
             e("p",{className:"text-[11px] text-[#6B7280]"},"O kit já vem montado pelo setor de Kits novos. Não entra na listagem."),
-            e("button",{disabled:!dia, onClick:onMarcar, className:"h-6 rounded-lg text-[11px] font-bold disabled:opacity-40 "+OURO_APP},"Marcar entrega"))));
+            e("button",{disabled:!dia, onClick:onMarcar, className:"h-6 rounded-lg text-[11px] font-bold disabled:opacity-40 "+OURO_APP},"Marcar entrega")),
+          e("button",{onClick:function(){ setEntAberto(!entAberto); }, className:"h-6 w-full rounded-lg text-[11px] font-bold text-white", style:{background:"#15803D"}},"Entreguei o kit"),
+          entAberto && e("div",{className:"flex flex-col gap-1.5 rounded-xl border "+LINHA_CARD+" bg-white p-2.5"},
+            e("label",{htmlFor:"ent-"+n.id, className:"text-[11px] font-bold", style:{color:CorInfo}},"Dia em que entregou"),
+            e("input",{id:"ent-"+n.id, type:"date", value:diaEnt, min:seteDiasAtras(), max:hojeISO(), onChange:function(ev){ setDiaEnt(ev.target.value); },
+              className:"h-6 rounded-lg border "+LINHA_CARD+" px-2 text-[11px] text-[#111827]"}),
+            e("p",{className:"text-[11px] text-[#6B7280]"},"A condicional assinada vai para Comissões › Entrega na empresa. Quando o agendamento conferir, o kit fica como entregue para a Michele."),
+            e("button",{disabled:!diaEnt, onClick:onEntregar, className:"h-6 rounded-lg text-[11px] font-bold text-white disabled:opacity-40", style:{background:"#15803D"}},"Confirmar entrega"))));
 }
 function KitsNovosRep(p){
   var cx = use(), s = cx.state, d = cx.dispatch, l = p.l;
