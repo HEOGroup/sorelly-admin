@@ -29,7 +29,7 @@ import { nomeParecido as nomeParecidoPx } from "@/apps/montagem/domain/pix-adian
 import { abrirAnexo } from "@/apps/montagem/lib/anexo";
 import { useIndAoVivo } from "@/apps/montagem/lib/indicacoes-servidor";
 import { statusLinhaFin, vaiAoDirecionar, contasDefinidas } from "@/apps/montagem/domain/atendimento-interno";
-import { estadoModulo } from "@/apps/montagem/lib/sync-modulos";
+import { estadoModulo, vigiarPagamentos } from "@/apps/montagem/lib/sync-modulos";
 import { LIMITE_ISENCAO_AUTO } from "@/apps/montagem/domain/direcionar-pix";
 import { DESCONTO_BRINDE_ATRASO, TOLERANCIA_CHEGADA_MIN, tempoMaxEscolhaMin, textoAntesEscolha, textoFimEscolha } from "@/apps/montagem/domain/atendimento-interno";
 import { e as eBase, useEffect, useRef, useState } from "@/shared/react";
@@ -200,6 +200,9 @@ function AtendimentoInterno(){
   useEffect(function(){ if(sel && (s.lancFin||[]).some(function(x){ return x.internoId===sel.id && !x.conferido; })) d({type:"FIN_FILA", internoId:sel.id}); }, [sel && sel.id, s.lancFin]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(function(){ if(!(sel && sel.escolhaIni && !sel.escolhaFim)) return; var i = setInterval(function(){ tick(function(n){ return n+1; }); }, 1000); return function(){ clearInterval(i); }; },
     [sel ? sel.id : null, sel ? sel.escolhaIni : null, sel ? sel.escolhaFim : null]);
+  // 09/12/2026 (Lucas): enquanto um pagamento deste atendimento espera a conta do Financeiro, a tela busca os pagamentos a cada 10 s (antes só ao abrir ou voltar para a aba, e a conta direcionada não aparecia)
+  var esperaConta = !!sel && (s.lancFin||[]).some(function(x){ return x.internoId===sel.id && !x.cancelado && !x.conferido && (x.linhas||[]).some(function(l){ return !!l && statusLinhaFin(l)==="aguardando"; }); });
+  useEffect(function(){ return esperaConta ? vigiarPagamentos() : undefined; }, [esperaConta]);
   useIndAoVivo(!!(sel && sel.tipo==="indicacao"));   // Brinde de indicação (19/11/2026): o pedido aprovado vem do app ao vivo e a retirada é confirmada lá
   useEffect(function(){
     setForm(FORM_ACERTO_VAZIO); setBrindeIn(BRINDE_VAZIO); setLancForm(LANC_VAZIO); setNegociarAberto(false); setRegForm({isenta:false, motivo:""});

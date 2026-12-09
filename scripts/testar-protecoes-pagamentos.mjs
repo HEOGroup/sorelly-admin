@@ -563,6 +563,21 @@ try {
     t("atendimento: reenvio de tela atrasada (ainda via o pedido na fila) não desfaz o direcionamento nem a confirmação; a observação entra", intDp().status==="direcionado" && intLf().conferido===true && intLf().finalizado===true && intLf().linhas[0].partes.length===2 && intLf().linhas[0].partes.every((p) => p.ok===true) && intLf().obs==="reenviado", {status:intDp().status, conferido:intLf().conferido, partes:intLf().linhas[0].partes.length});
     n16 = await sobeN(DP(n16, {op:"reabre", id:"PII1"}));
     t("atendimento: Reabrir pela tela em dia passa inteiro (pedido na fila, linha sem conta, acerto volta a pendente)", intDp().status==="fila" && intLf().finalizado===false && intLf().conferido===false && intLf().linhas[0].partes.length===1 && intLf().linhas[0].partes[0].ok===false, {status:intDp().status, partes:intLf().linhas[0].partes});
+    // Lucas, 09/12/2026: Pix + dinheiro. O Financeiro direciona o Pix; a tela da atendente (aberta antes) anexa o comprovante do dinheiro e manda a linha do Pix ainda sem conta
+    const bW = bancoDeMentira({mod:{pag:{}}}), sobeW = ligar(bW);
+    const wLf = () => bW.mod.pag.lf_LFI2, wDp = () => bW.mod.pag.dp_PII2, wP = () => wLf().linhas[0];
+    const pedeW = (st) => DP(st, {op:"int_pedir", internoId:"I2", nome:"Cliente Dois", atendente:"Amanda", vendas:3000, aPagar:1500, abertas:[{forma:"pix", valor:1000, linha:0}], pagos:[]});
+    let w = Object.assign(base(), {internos:[{id:"I2", nome:"Cliente Dois"}], lancFin:[{id:"LFI2", internoId:"I2", nome:"Cliente Dois", finalizado:false, conferido:false, linhas:[{tipo:"pagamento", forma:"pix", valor:1000, isento:false, partes:[{descricao:"", valor:1000, comprovante:null, ok:false}]}, {tipo:"pagamento", forma:"dinheiro", valor:500, isento:false, partes:[{descricao:"", valor:500, comprovante:null, ok:false}]}]}]});
+    w = await sobeW(pedeW(w), "Amanda");
+    const telaAtendente = w;
+    w = DP(w, {op:"divisao", id:"PII2", divisoes:[{destinoId:"D34", valor:1000, via:"pix", parte:"pix#0"}]}); w = await sobeW(DP(w, {op:"confirma", id:"PII2"}), "Lucas");
+    t("atendimento (Lucas 09/12): Direcionar define a conta do Pix no servidor", wDp().status==="direcionado" && wP().enviada===true && /^Direcionar/.test(wP().auto||"") && /CNPJ 34/.test(wP().partes[0].descricao), wP());
+    const anexo = {nome:"dinheiro.jpg", dados:"data:image/jpeg;base64,AAAA"};
+    const devolvida = await sobeW(reducer(telaAtendente, {type:"FIN_LINHA", id:"LFI2", i:1, patch:{partes:[{descricao:"Dinheiro", valor:500, comprovante:anexo, ok:false}]}, por:"Amanda"}), "Amanda");
+    t("atendimento (Lucas 09/12): tela velha da atendente anexa comprovante em outra linha e NÃO apaga a conta do Pix; o anexo entra", wP().enviada===true && /CNPJ 34/.test(wP().partes[0].descricao) && /^Direcionar/.test(wP().auto||"") && wLf().linhas[1].partes[0].comprovante && wLf().linhas[1].partes[0].comprovante.nome==="dinheiro.jpg", {pix:wP(), dinheiro:wLf().linhas[1].partes[0]});
+    t("atendimento (Lucas 09/12): a tela velha recebe a conta de volta na hora (aparece para a atendente)", lfDe(devolvida, "LFI2").linhas[0].enviada===true && /CNPJ 34/.test(lfDe(devolvida, "LFI2").linhas[0].partes[0].descricao) && contasDefinidas(lfDe(devolvida, "LFI2").linhas[0]), lfDe(devolvida, "LFI2").linhas[0]);
+    w = await sobeW(DP(w, {op:"reabre", id:"PII2"}), "Lucas");
+    t("atendimento (Lucas 09/12): Cancelar/Reabrir pelo Direcionar continua limpando a conta", wDp().status==="fila" && wP().enviada===false && !wP().auto && wP().partes[0].descricao==="", wP());
   } else nota("fatia do módulo pag não carregou fora do navegador: o teste da tela de verdade com o servidor não rodou.");
 } catch(err) { falhou++; console.log("  FALHOU  o teste parou com erro -> "+String((err && err.stack) || err).split("\n").slice(0, 5).join("\n")); }
 

@@ -210,6 +210,17 @@ export function protegerConfirmados(guardado, novo, chaves, opc) {
       if (!perdida || acaoNaLinha(k, g, gl, i)) return;
       linhas[j] = gl; velha = true; mudou = true;
     });
+    // 2b) conta definida pelo Direcionar: cópia velha da tela do atendimento (linha ainda sem conta) não apaga a conta (Lucas, 09/12/2026)
+    let contaVolta = false;
+    if (g) g.linhas.forEach((gl, i) => {
+      if (!objeto(gl) || gl.enviada !== true || !/^Direcionar/.test(String(gl.auto || "")) || !Array.isArray(gl.partes) || !gl.partes.some((q) => objeto(q) && !vazio(q.descricao))) return;
+      const j = gl.pid ? linhas.findIndex((x) => objeto(x) && x.pid === gl.pid) : i, nl = linhas[j];
+      if (!mesmaLinha(gl, nl) || nl === gl || nl.enviada === true || nl.alterado === true || !vazio(nl.auto)) return;
+      const ps = Array.isArray(nl.partes) ? nl.partes : [];
+      if (ps.some((x) => objeto(x) && (!vazio(x.descricao) || x.ok === true || temComprovante(x)))) return;
+      if (acaoNaLinha(k, g, gl, i)) return;
+      linhas[j] = gl; velha = true; mudou = true; contaVolta = true;
+    });
     // 3) carimbo de quem confirmou
     linhas.forEach((nl, j) => {
       if (!objeto(nl) || !Array.isArray(nl.partes) || !nl.partes.some((q) => objeto(q) && q.ok === true)) return;
@@ -242,7 +253,7 @@ export function protegerConfirmados(guardado, novo, chaves, opc) {
       if (g.conferido === true && v.conferido !== true && v.finalizado === true && linhas.every(objeto) && lancamentoConferido(linhas)) { v.conferido = true; if (g.conferidoPor) v.conferidoPor = g.conferidoPor; }
     }
     novo[k] = v;
-    mexidas.push({ chave: k, velha, motivo: velha ? "cópia velha desfazia pagamento confirmado" : "confirmação carimbada" });
+    mexidas.push({ chave: k, velha, motivo: velha ? (contaVolta ? "cópia velha apagava a conta definida pelo Direcionar" : "cópia velha desfazia pagamento confirmado") : "confirmação carimbada" });
   });
   return mexidas;
 }
