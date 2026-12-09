@@ -8,7 +8,7 @@ import { JanelaIncluirCliente, sincronizarDm } from "@/apps/montagem/pages/Reven
 import { Aviso, BotaoRemover as Remover, LinhaCampo, Secao, TabelaSimples as Tab, TdSimples as Td, Tile } from "@/apps/montagem/components/padrao-fin";
 import { FORM_ACERTO_VAZIO, derivarAcerto, novaChanceUsada } from "@/apps/montagem/domain/acerto-derivado";
 import { totalDividaAnterior } from "@/apps/montagem/domain/comissoes";
-import { AVISO_BB, PARCELAS_CARTAO, linhasAtraso, codigoBrindeValido, comissaoEspecialDe, formasPagamentoPadrao, modalidadeDe, normalizarCodigo, textoRegras, vezCobravel, versaoEfetiva, versaoVigente } from "@/apps/montagem/domain/consignado";
+import { AVISO_BB, AVISO_MATERIAL_BRINDE, PARCELAS_CARTAO, linhasAtraso, codigoBrindeValido, materialNaoBrinde, comissaoEspecialDe, formasPagamentoPadrao, modalidadeDe, normalizarCodigo, textoRegras, vezCobravel, versaoEfetiva, versaoVigente } from "@/apps/montagem/domain/consignado";
 import { ATENDENTE_PECAS, BIPADORAS, MONTADORAS, nomeDe } from "@/apps/montagem/domain/equipe";
 import { creditoDisponivel } from "@/apps/montagem/domain/garantias-rev";
 import { mensagemFechamento } from "@/apps/montagem/domain/mensagem-fechamento";
@@ -739,7 +739,7 @@ function AtendimentoInterno(){
         e(Btn,{v:st.cod ? "secondary" : "primary", sm:true, disabled:!codOk, onClick:function(){ setSt(Object.assign({}, st, {cod:true})); setTimeout(function(){ var el = document.getElementById("bv-"+cat); if(el) el.focus(); }, 30); }}, st.cod ? "✓" : "OK"),
         e(CampoReais,{id:"bv-"+cat, value:st.valor, disabled:!st.cod, label:"Valor da peça "+titulo, className:CPD+" disabled:opacity-40", onChange:function(v){ setSt(Object.assign({}, st, {valor:v})); }}),
         e(Btn,{v:"primary", sm:true, disabled:!(codOk && st.cod && st.valor>0), onClick:function(){ addBrinde(cat, st, setSt); }}, "OK")),
-      st.codigo && !codOk && e("p",{className:"text-[13px] font-semibold text-destructive"}, cat==="bb" ? "BB + 4 números (ex.: BB0001 brinco, BBA0001 anel)" : "Informe o código"),
+      st.codigo && !codOk && e("p",{className:"text-[13px] font-semibold text-destructive"}, materialNaoBrinde(st.codigo) ? AVISO_MATERIAL_BRINDE : cat==="bb" ? "BB + 4 números (ex.: BB0001 brinco, BBA0001 anel)" : "Informe o código"),
       e("div",{className:"flex justify-between border-t border-border/50 pt-1.5 text-[13px] font-bold"}, e("span",null,"Lançado "+din(lanc)), e("span",{className:rest>0 ? "text-success" : "text-muted-foreground"},"Restante "+din(rest))));
   };
   var pBrindes = !pa ? e("p",{className:"rounded-lg border border-dashed border-border p-3 text-center text-[13px] text-muted-foreground"},"Lance as vendas e os pagamentos primeiro.")
@@ -1158,6 +1158,7 @@ function AtendimentoInterno(){
           onChange:function(ev){ var c = normalizarCodigo(ev.target.value).slice(0,12); if(cat==="bb" && c) c = "BB"+c.replace(/^B{1,2}/,""); setSt(Object.assign({}, st, {codigo:c})); }}),
         e(CampoReais,{id:"bv-"+cat, value:st.valor, label:"Valor da peça "+titulo, className:CPT, placeholder:"R$ 0,00", onChange:function(v){ setSt(Object.assign({}, st, {valor:v})); }}),
         e("button",{type:"button", disabled:!(codOk && st.valor>0), onClick:function(){ addBrinde(cat, st, setSt); }, "aria-label":"Lançar peça", className:"grid h-8 w-8 place-items-center rounded-md bg-primary text-[13px] font-bold text-primary-foreground disabled:opacity-40"}, "+")),
+      !travado && materialNaoBrinde(st.codigo) && e("p",{className:"px-2 py-1 text-[11px] font-semibold text-destructive"}, AVISO_MATERIAL_BRINDE),
       e("div",{className:"flex-1"}),
       faixaCel([{t:"Libera", v:din(lib)}, {t:"Lançado", v:din(lanc)}, {t:"Saldo", v:(lanc>lib ? "−"+din(lanc-lib) : din(lib-lanc)), cor:(lanc>lib ? "text-destructive" : "text-primary")}]),
       cat==="normal" && motivosBr.length>0 && e("div",{className:"border-t border-foreground/25 px-2 py-1.5 text-center text-[11px] font-medium uppercase tracking-[.05em]"}, "Redução: "+motivosBr.join(" · "))));

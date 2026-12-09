@@ -15,7 +15,7 @@ import { resumoDoRegistro, tabelasDoResumo, textoResumo } from "@/apps/montagem/
 import { confirmarNoBanco, recarregarModulos } from "@/apps/montagem/lib/sync-modulos";
 import { CarregaConds } from "@/apps/montagem/mobile/conds-reais";
 import { atrasoAcerto, linhasAtraso, textoNegociacao, vezCobravel, versaoDoKit, versaoVigente, PARCELAS_CARTAO,
-  AVISO_BB, NOVAS_PADRAO, MEDIA_N, codigoBrindeValido, normalizarCodigo, limitarCodigo, codigoPecaValido, formasPagamentoPadrao, textoRegras, textoRegrasPrata, versaoEfetiva, comissaoEspecialDe, modalidadeDe, MODALIDADE_LB, hojeIso } from "@/apps/montagem/domain/consignado";
+  AVISO_BB, NOVAS_PADRAO, MEDIA_N, codigoBrindeValido, materialNaoBrinde, AVISO_MATERIAL_BRINDE, normalizarCodigo, limitarCodigo, codigoPecaValido, formasPagamentoPadrao, textoRegras, textoRegrasPrata, versaoEfetiva, comissaoEspecialDe, modalidadeDe, MODALIDADE_LB, hojeIso } from "@/apps/montagem/domain/consignado";
 import { TOLERANCIA_ACERTO } from "@/apps/montagem/domain/tolerancia-acerto";   // 06/12/2026: resto de até R$ 10,00 não trava o acerto por diferença de brinde
 import { ComissoesRep } from "@/apps/montagem/mobile/comissoes-rep";
 import { PedidoDataRep } from "@/apps/montagem/mobile/pedido-data-rep";
@@ -941,7 +941,7 @@ function AppRepresentante(p){
       setAvisoBipB(sei && sei.nao ? {tipo:"nao", codigo:c0, texto:NAO_ACHEI} : {tipo:"fora", codigo:cod, texto: pecasCondAtivas ? "Peça fora das condicionais ativas" : "Condicionais da revendedora não carregadas"}); return; }
     var sit = situacaoPeca(cod), catB = catDe(cod);
     if(sit!=="Liberada"){ bipeErro(); setAvisoBipB({tipo:"repetida", codigo:cod, texto:pc.qtd>1 ? "As "+pc.qtd+" unidades já foram lançadas" : "Peça já lançada como "+sit.toLowerCase()}); return; }
-    if(!(codigoBrindeValido(catB, cod) && codigoCompleto(cod) && pc.valor>0 && pc.origem)){ bipeErro(); setAvisoBipB({tipo:"fora", codigo:cod, texto:"Essa peça não pode ser brinde"}); return; }
+    if(!(codigoBrindeValido(catB, cod) && codigoCompleto(cod) && pc.valor>0 && pc.origem)){ bipeErro(); setAvisoBipB({tipo:"fora", codigo:cod, texto:materialNaoBrinde(cod) ? AVISO_MATERIAL_BRINDE : "Essa peça não pode ser brinde"}); return; }
     var nU = (acertoForm.brindes||[]).filter(function(b){ return normalizarCodigo(b.codigo)===cod; }).length+(acertoForm.trocas||[]).filter(function(t){ return normalizarCodigo(t.antigaCod)===cod || normalizarCodigo(t.novaCod)===cod; }).length+1;
     bipeOk(); lancarBrinde(cod); setAvisoBipB({tipo:"ok", codigo:cod, valor:pc.valor, texto:(catB==="bb" ? "Brinde BB (Select)" : "Brinde Normal")+(pc.qtd>1 ? " · "+nU+" de "+pc.qtd : "")});
   };
@@ -966,7 +966,7 @@ function AppRepresentante(p){
   var blocoBrindesNovo = function(){
     var itens = acertoForm.brindes.map(function(b,i){ return {b:b, i:i}; });
     var f = brindeIn.normal, cat = catDe(f.codigo), codOk = codigoBrindeValido(cat, f.codigo) && codigoCompleto(f.codigo), naCond = !codOk || (!!pecasCondAtivas && !!pecasCondAtivas[normalizarCodigo(f.codigo)]), situ = codOk && naCond ? situacaoPeca(f.codigo) : "";
-    var digitado = normalizarCodigo(f.codigo), sugestoes = (pecasCondAtivas && digitado.length>=1) ? Object.keys(pecasCondAtivas).filter(function(k){ return k.indexOf(digitado)===0; }).slice(0,30) : [], semResultado = !!pecasCondAtivas && digitado.length>=1 && sugestoes.length===0;
+    var digitado = normalizarCodigo(f.codigo), sugestoes = (pecasCondAtivas && digitado.length>=1) ? Object.keys(pecasCondAtivas).filter(function(k){ return k.indexOf(digitado)===0 && !materialNaoBrinde(k); }).slice(0,30) : [], avisoMat = /^(MP|MU)/.test(digitado) && sugestoes.length===0, semResultado = !avisoMat && !!pecasCondAtivas && digitado.length>=1 && sugestoes.length===0;   // 09/12/2026 (Marcus): rifa, material de apoio e bolsinha (MP/MU) não aparecem nem entram como brinde
     var setF = function(patch){ var o = {}; o.normal = Object.assign({}, f, patch); setBrindeIn(Object.assign({}, brindeIn, o)); };
     var cats = [["normal","Normal",libN,confBrinde.lancadoNormal,dv.excedenteNormal||0], ["bb","BB (Select)",libS,confBrinde.lancadoSelect,dv.excedenteSelect||0]].map(function(g){ return {k:g[0], nome:g[1], dir:g[2], sel:g[3], efet:g[4], nom:g[3]-g[2]}; });
     var exMot = function(c){ return c.k==="bb" ? (dv.excedenteSelect||0) : (dv.excedenteNormal||0); };   // 30/11/2026: Restante e Excedente vêm do motor (conferirBrindes), nunca de conta feita na tela
@@ -980,6 +980,7 @@ function AppRepresentante(p){
         e("button",{type:"button", disabled:!f.codigo, onClick:bipar, className:"h-8 cursor-pointer rounded-lg px-4 text-[13px] font-bold disabled:opacity-40 "+BR2, style:{background:"#C9A13B"}}, "Bipar"),
         sugestoes.length>0 && e("div",{className:"absolute inset-x-0 top-full z-30 mt-1 flex max-h-[216px] flex-col overflow-y-auto rounded-lg border-2 border-[#C9A13B] bg-white shadow-2xl"}, sugestoes.map(function(k){ var pc = pecasCondAtivas[k], st = situacaoPeca(k), livre = st==="Liberada";
           return e("button",{key:"sg"+k, type:"button", onClick:function(){ if(livre) lancarBrinde(k); }, className:"grid min-h-9 cursor-pointer grid-cols-[1fr_1fr_1fr] items-center gap-2 border-b border-[#E5E7EB] bg-white px-2 text-[13px] last:border-b-0 hover:bg-[#FEF3C7]"}, e("b",{className:"text-left text-[#111827]"}, k), e("span",{className:"text-center text-[#111827]"}, BK(pc.valor)), e("b",{className:"text-right "+(livre ? "text-[#15803D]" : "text-[#B45309]")}, st)); }))),
+      !jaAcertado && avisoMat && e("p",{className:"text-[11px] font-semibold text-[#B91C1C]"}, AVISO_MATERIAL_BRINDE),
       !jaAcertado && semResultado && e("p",{className:"text-[11px] font-semibold text-[#B91C1C]"}, "Nenhuma peça das condicionais ativas começa com "+digitado+"."),
       !jaAcertado && codOk && !naCond && e("p",{className:"text-[11px] font-semibold text-[#B91C1C]"}, pecasCondAtivas ? "Peça fora das condicionais ativas." : "Carregando as condicionais da revendedora..."),
       // LANÇAMENTO MANUAL (06/12/2026, Marcus): peça válida que não está nas condicionais ativas pode entrar à mão, com a marca "CONFERIR" (pendência de conferência). Nada é criado no estoque.

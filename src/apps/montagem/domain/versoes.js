@@ -3,6 +3,10 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.512", data:"2026-12-09", titulo:"Rifa, material de apoio e bolsinha não entram como brinde; busca de revendedora na entrada das montadoras", itens:[
+  {tipo:"melhoria", area:"Representantes & Kits › Celular da representante › Acerto", txt:"Rifas, materiais de apoio e bolsinhas de presente (códigos MP e MU) não podem mais ser lançados como brinde: a bipagem avisa \"Rifa, material de apoio e bolsinha de presente não podem ser brinde\", a busca de peças não mostra esses códigos e o lançamento manual não aceita. A flanela (MP0062) é peça vendida e continua podendo. Esses materiais já ficavam fora da comissão no acerto (cobrados integral)."},
+  {tipo:"melhoria", area:"Atendimento interno › Calculadora", txt:"Mesma trava no lançamento de brinde do atendimento interno, com o mesmo aviso."},
+  {tipo:"novo", area:"Montagem › Entrada das montadoras", txt:"Campo Buscar revendedora no topo fixo, embaixo de Faltam montar | Todos. Com texto, procura pelo nome (sem diferença de acento ou maiúscula) em todas as listagens abertas, ignorando o filtro e abrindo os grupos recolhidos. Só muda o que aparece: não libera montagem nem muda etapa."}]},
  {v:"0.21.511", data:"2026-12-09", titulo:"Pagamentos a fornecedores: Pix retirado igual em todas as telas", itens:[
   {tipo:"correção", area:"Financeiro › Pagamentos a fornecedores", txt:"Regra única do Pix retirado: aparece riscado e fica fora do total em todas as telas (Pagamentos, Conferência, Resumo de pagamentos, Negociações, Pix por pedido, Conferência de Pix, extrato e divisão do Pix). Antes umas telas somavam, outras escondiam e o valor divergia."},
   {tipo:"correção", area:"Financeiro › Pagamentos a fornecedores", txt:"Trava: apagar o Pix original faz a cópia retirada por duplicidade voltar a valer. Pontual 30/11: Maria Eduarda Faber (R$ 1.556,40) e Monica Carvalho (R$ 1.506,00) voltaram a valer."}]},

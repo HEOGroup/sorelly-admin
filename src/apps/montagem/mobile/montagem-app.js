@@ -66,6 +66,9 @@ function InicioMontagem(){
   var foto = fotoDoServidor(eu);
   var prefsOk = usePrefsApp();
   var sm = useState(null), montar = sm[0], sab = useState(null), abrindo = sab[0], ser = useState(null), erro = ser[0], sf = useState({}), fechadas = sf[0], sr = useState(false), regras = sr[0], sfi = useState("faltam"), filtro = sfi[0];
+  // BUSCAR REVENDEDORA (09/12/2026, Marcus: "colocar ali no topo um buscar revendedora, daí elas buscam qualquer uma"): com texto, procura em TODAS as listagens abertas
+  // (ignora Faltam montar | Todos e abre os grupos recolhidos). Só muda o que se vê: não muda etapa, trava nem permissão do kit.
+  var sbu = useState(""), busca = sbu[0];
   var vivo = useRef(true), rolagem = useRef(null);
   var sh = useState(hojeBrasil()), hoje = sh[0];   // vira o dia sozinho: a janela de 3 dias é refeita ao passar da meia-noite (sem buscar dado, só confere a data)
   useEffect(function(){ vivo.current = true; return function(){ vivo.current = false; }; }, []);
@@ -183,7 +186,11 @@ function InicioMontagem(){
           [["faltam", "Faltam montar"], ["todos", "Todos"]].map(function(o){
             var on = filtro===o[0];
             return e("button",{key:o[0], type:"button", "aria-pressed":on, onClick:function(){ sfi[1](o[0]); }, className:"h-9 whitespace-nowrap rounded-md px-2 text-[13px] outline-none transition-colors "+(on ? "bg-[#E8B84B] font-semibold text-[#0B0B0D] shadow-sm" : "font-medium text-white")}, o[1]);
-          })))));
+          })),
+        e("div",{className:"relative"},
+          e("input",{type:"search", value:busca, placeholder:"Buscar revendedora", "aria-label":"Buscar revendedora", autoComplete:"off", onChange:function(ev){ sbu[1](ev.target.value); },
+            className:"h-9 w-full rounded-lg bg-white px-3 pr-9 text-[14px] text-[#111827] outline-none ring-1 ring-[#E8B84B]/60 placeholder:text-[#6B7280]"}),
+          busca && e("button",{type:"button", onClick:function(){ sbu[1](""); }, "aria-label":"Limpar busca", className:"absolute right-1 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-md text-[16px] text-[#5B4410] outline-none"}, "×")))));
 
   // ---------- 2. listagens abertas, uma linha por revendedora ----------
   // LINHA COMPACTA (07/12/2026, Marcus: "o próprio botão indica o status"): nome da revendedora e, embaixo, o valor do kit; a situação está no BOTÃO.
@@ -260,11 +267,14 @@ function InicioMontagem(){
         e("p",{className:"text-[13px] font-normal tabular-nums leading-snug text-[#111827]"}, e("span",{className:td[1]}, td[0]), semValor ? null : " · ", semValor ? null : e("span",{className:k.valor>0 ? "whitespace-nowrap" : "break-words"}, k.valor>0 ? BK(k.valor) : motivoSemValor(k)))),   // 08/12/2026: nunca "Valor pendente"; mostra o motivo real (domain/kit-emitido.js)
       acao);
   };
+  var semAcento = function(t){ return String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim(); };
+  var termo = semAcento(busca), buscando = termo.length>0;
+  var achou = function(k){ return semAcento(k.rev).indexOf(termo)>=0; };
   var grupos = lsts.map(function(l){
-    var ks = todos.filter(function(k){ return k.lid===l.id && (filtro==="todos" || faltaMontar(k)); })
+    var ks = todos.filter(function(k){ return k.lid===l.id && (buscando ? achou(k) : (filtro==="todos" || faltaMontar(k))); })
       .sort(function(a, b){ return minutosDe(a.horaAtend)-minutosDe(b.horaAtend) || (a.ordem || 0)-(b.ordem || 0); });
     if(!ks.length) return null;
-    var fechada = fechadas[l.id]!==undefined ? !!fechadas[l.id] : String(l.data || "").slice(0, 10) > hoje;   // futuro começa recolhido: só desenha as linhas ao abrir
+    var fechada = buscando ? false : fechadas[l.id]!==undefined ? !!fechadas[l.id] : String(l.data || "").slice(0, 10) > hoje;   // futuro começa recolhido: só desenha as linhas ao abrir; na busca, tudo aberto
     var resumo = ks.length+(ks.length===1 ? " kit" : " kits");   // 08/12/2026: kits VISÍVEIS no filtro ativo (não muda total salvo)
     return e("section",{key:l.id, className:"overflow-hidden rounded-xl bg-white ring-1 ring-[#DCC99A]"},
       e("button",{type:"button", "aria-expanded":!fechada, onClick:function(){ var o = Object.assign({}, fechadas); o[l.id] = !fechada; sf[1](o); }, className:"flex min-h-9 w-full items-center justify-between gap-2 bg-[#F0E7D0] px-2.5 py-1 text-left outline-none"},
@@ -275,8 +285,9 @@ function InicioMontagem(){
           e("span",{className:"font-normal"}, resumo), retirada(l) ? e("span",{"aria-hidden":true}, "·") : null, retirada(l) || "", e("span",{"aria-hidden":true, className:"w-3 text-center text-[13px]"}, fechada ? "▸" : "▾"))),
       !fechada && e("ul",{className:"flex flex-col divide-y divide-[#EFE5CC]"}, ks.map(linha)));
   }).filter(Boolean);
+  var antigosV = buscando ? antigos.filter(achou) : antigos, antigosAbertos = buscando || !!fechadas.__antigos;
 
-  var conta = function(et){ return todos.filter(function(k){ var l = lstDe(k); return l && !l.fechada && naOperacao(l) && etapaLinha(k)===et; }).length; };   // 08/12/2026: as mesmas quatro etapas da linha
+  var conta =function(et){ return todos.filter(function(k){ var l = lstDe(k); return l && !l.fechada && naOperacao(l) && etapaLinha(k)===et; }).length; };   // 08/12/2026: as mesmas quatro etapas da linha
   var resumoSup = sup && e("p",{className:"px-1 text-[14px] leading-snug text-[#4B5563]"},
     "Condicional "+conta("cond")+" · Montagem "+conta("mont")+" · Bipagem "+conta("bip")+" · Pronto "+conta("pronto")+" · ",
     e("button",{type:"button", onClick:function(){ navigate(caminhoDaAba("painel")); }, className:"font-semibold text-[#8A6A12] underline outline-none"}, "Abrir as Listagens completas"));
@@ -289,14 +300,14 @@ function InicioMontagem(){
       e("p",{className:"text-[14px] leading-snug text-[#4B5563]"}, erro.msg),
       e("button",{type:"button", onClick:function(){ abrir(erro.k); }, className:BT_LINHA_VAZIO+" mt-2 w-full"}, "Tentar novamente")),
     resumoSup,
-    grupos.length===0 ? e("p",{className:"px-1 text-[15px] text-[#4B5563]"}, filtro==="faltam" ? "Nenhum kit falta montar agora." : "Nenhum kit nas listagens abertas.")
+    grupos.length===0 ? (buscando && antigosV.length ? null : e("p",{className:"px-1 text-[15px] text-[#4B5563]"}, buscando ? "Nenhuma revendedora com “"+busca.trim()+"” nas listagens abertas." : filtro==="faltam" ? "Nenhum kit falta montar agora." : "Nenhum kit nas listagens abertas."))
       : e("div",{className:"flex flex-col gap-2"}, grupos),
     // montagem de listagem antiga ainda em andamento (não emitida na DevMaster): à parte, recolhida; nada some
-    antigos.length>0 && e("section",{className:"overflow-hidden rounded-xl bg-white ring-1 ring-[#DCC99A]"},
-      e("button",{type:"button", "aria-expanded":!!fechadas.__antigos, onClick:function(){ var o = Object.assign({}, fechadas); o.__antigos = !fechadas.__antigos; sf[1](o); }, className:"flex min-h-10 w-full items-center justify-between gap-2 bg-[#F0E7D0] px-2.5 py-1 text-left outline-none"},
-        e("span",{className:"min-w-0 whitespace-nowrap text-[15px] font-semibold leading-snug text-[#5B4410]"}, "Montagens antigas em andamento", e("span",{className:"font-medium"}, " — "+antigos.length)),
-        e("span",{"aria-hidden":true, className:"text-[14px] text-[#5B4410]"}, fechadas.__antigos ? "▾" : "▸")),
-      fechadas.__antigos && e("ul",{className:"flex flex-col divide-y divide-[#EFE5CC]"}, antigos.map(linha))),
+    antigosV.length>0 && e("section",{className:"overflow-hidden rounded-xl bg-white ring-1 ring-[#DCC99A]"},
+      e("button",{type:"button", "aria-expanded":antigosAbertos, onClick:function(){ var o = Object.assign({}, fechadas); o.__antigos = !fechadas.__antigos; sf[1](o); }, className:"flex min-h-10 w-full items-center justify-between gap-2 bg-[#F0E7D0] px-2.5 py-1 text-left outline-none"},
+        e("span",{className:"min-w-0 whitespace-nowrap text-[15px] font-semibold leading-snug text-[#5B4410]"}, "Montagens antigas em andamento", e("span",{className:"font-medium"}, " — "+antigosV.length)),
+        e("span",{"aria-hidden":true, className:"text-[14px] text-[#5B4410]"}, antigosAbertos ? "▾" : "▸")),
+      antigosAbertos && e("ul",{className:"flex flex-col divide-y divide-[#EFE5CC]"}, antigosV.map(linha))),
     // 3. regras, discretas, no fim da página
     e("div",{className:"px-1 pt-1"},
       e("button",{type:"button", "aria-expanded":regras, onClick:function(){ sr[1](!regras); }, className:"text-[14px] font-medium text-[#8A6A12] underline outline-none"}, regras ? "Esconder as regras" : "Regras da montagem"),

@@ -442,8 +442,13 @@ function normalizarCodigo(c){ return String(c||"").toUpperCase().replace(/[^A-Z0
 // 02/12/2026 (Leonardo, caso Michely): a DevMaster tem código que começa com número (2B0010) e que termina com letra (CL2723J); a regra antiga (letras + números) cortava esses códigos e não deixava lançar como brinde.
 function limitarCodigo(c){ return normalizarCodigo(c).slice(0, 12); }
 function codigoPecaValido(c){ return /^(?=.*[A-Z])(?=.*[0-9])[A-Z0-9]{3,12}$/.test(normalizarCodigo(c)); }
+// 09/12/2026 (Marcus, aviso "Rifas, materiais de apoio e bolsinhas de presente"): esses materiais NUNCA podem ser brinde (e já não têm comissão no acerto).
+// São os códigos MP e MU (rifa, kit apoio, bolsinhas MP0063, suporte...), a mesma regra de ehMaterialCobrado (domain/conferencia-pecas.js). A flanela MP0062 é peça vendida e continua valendo.
+var AVISO_MATERIAL_BRINDE = "Rifa, material de apoio e bolsinha de presente não podem ser brinde.";
+function materialNaoBrinde(codigo){ var c = normalizarCodigo(codigo); return /^(MP|MU)/.test(c) && c!=="MP0062"; }
 function codigoBrindeValido(cat, codigo){
   var c = normalizarCodigo(codigo);
+  if(materialNaoBrinde(c)) return false;
   if(cat==="bb") return /^BB(?=[A-Z0-9]*\d)[A-Z0-9]{1,10}$/.test(c);   // 06/12/2026 (Marcus): BB também pode terminar com letra (BB1234L) e ter tamanhos diferentes; antes exigia terminar em número e a peça não lançava
   return codigoPecaValido(c);
 }
@@ -563,5 +568,5 @@ function diffVersoes(atual, anterior){
 
 export { VIGENCIA_CONDICOES_2, ID_CONDICOES_2, FAIXAS_2, PRATA_FAIXAS_2, NOVAS_2, PECAS_PROX_2, versaoCondicoes2, condicoes2Ativas, versaoDoAcerto,
   MEDIA_N, MOTIVOS_ISENCAO, NOVAS_PADRAO, hojeIso, atrasoAcerto, linhasAtraso, textoNegociacao, versaoComissaoAntiga, BRINDE_FAIXA_500_ANTIGA, mediaVendas, avaliarMinimo, kitNovoLiberado, versaoLegada, versaoDaRevendedora, versaoDaEntrega, AVISO_BB, FAIXAS_OFICIAIS, PRATA_FAIXAS, REMARCACAO, FATOR_BRINDE_PAGAMENTO, TAXA_BAIXA_VENDA, REGRAS_GERAIS_OFICIAIS, CONTAS_PAGAMENTO, FORMA_LABEL, PARCELAS_CARTAO, novaVersaoRegras, normalizarVersao, versaoVigente, versaoDoKit,
-  faixaPor, descontoRemarcacao, vezCobravel, fatorBrindePagamento, taxaBaixaVenda, calcularAcerto, normalizarCodigo, limitarCodigo, codigoPecaValido, codigoBrindeValido, conferirBrindes, diffVersoes, contasLista, totalPago,
+  faixaPor, descontoRemarcacao, vezCobravel, fatorBrindePagamento, taxaBaixaVenda, calcularAcerto, normalizarCodigo, limitarCodigo, codigoPecaValido, codigoBrindeValido, materialNaoBrinde, AVISO_MATERIAL_BRINDE, conferirBrindes, diffVersoes, contasLista, totalPago,
   formasPagamentoPadrao, reais, textoRegras, textoRegrasPrata, pecasProximoMes, pecasProxDaData, limitarPecasProx, PECAS_PROX_MAX, VIGENCIA_PECAS_100, PECAS_PROX_PADRAO, versaoEfetiva, aplicarComissaoEspecial, comissaoEspecialDe, modalidadeDe, MODALIDADE_LB, PRATA_PADRAO };
