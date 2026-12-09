@@ -3,6 +3,12 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 08/12/2026 · Entrada das montadoras: topo fixo e botões por situação (Marcus, v0.21.507)
+- Topo inteiro preto e dourado, de borda a borda, colado no alto e FIXO na rolagem; Sair no centro; foto, nome (22 px, sem a função) e logo maior na mesma linha; "Listagens abertas" e o filtro dentro do topo, sem ícone nem legenda.
+- Faltam montar = só Condicional e Montagem de kit físico; Todos = as quatro etapas. Uma fonte e uma ordem (data e horário da listagem; horário e posição da revendedora): o filtro só esconde linhas. Cada grupo mostra "N kits" visíveis.
+- Botões com a mesma medida (92 × 28 px): Aguardando / Condicional ou Condicional OK / Vai sair (vermelho; OK = conferência prévia completa, antes de liberar), Montar e Nome / Montando (azul, pulsa), Bipar e Nome / Bipando (laranja, pulsa), Bipado (verde). Nome = responsável gravado no kit. Kit novo mostra Montar no lugar da condicional (só o texto; a liberação continua a oficial).
+- Kit sem valor mostra o motivo real (motivoSemValor), nunca "Valor pendente".
+
 ## 08/12/2026 · Conferência de pagamentos do fornecedor: Confirmado azul desfaz (Marcus, v0.21.506)
 - No link externo, "Confirmado" é um botão azul; clicar nele desfaz a confirmação (ação `desfaz` no servidor).
 - CORREÇÃO da entrada v0.21.505: o Marcus confirmou que os Pix 1785 (R$ 1.556,40) e 1821 (R$ 1.506,00) da Pontual 21/11 a 30/11 SÃO duplicidade. Na base oficial ficaram retirados (não apagados), com histórico, versão 1690 do módulo pf. Valores: A pagar R$ 66.273,81, Pago R$ 61.200,91, Falta R$ 5.072,90.

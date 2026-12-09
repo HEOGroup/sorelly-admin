@@ -3,6 +3,11 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.507", data:"2026-12-08", titulo:"Entrada das montadoras: topo fixo preto e dourado e botões por situação", itens:[
+   "Topo inteiro preto e dourado, colado no alto e fixo na rolagem: Sair no centro, foto, nome maior e logo na mesma linha; filtro Faltam montar | Todos dentro do topo.",
+   "Faltam montar mostra só Condicional e Montagem de kit físico; Todos mostra as quatro etapas, na mesma ordem; cada grupo conta os kits visíveis.",
+   "Botões do mesmo tamanho: Aguardando Condicional ou Condicional OK Vai sair (vermelho), Montar e Nome Montando (azul, pulsa), Bipar e Nome Bipando (laranja, pulsa), Bipado (verde). Kit novo não mostra condicional.",
+   "Kit sem valor mostra o motivo real no lugar de \"Valor pendente\"."]},
  {v:"0.21.506", data:"2026-12-08", titulo:"Conferência de pagamentos do fornecedor: Confirmado azul desfaz", itens:[
    "No link externo, o pagamento confirmado mostra o botão azul Confirmado; clicar nele desfaz a confirmação."]},
  {v:"0.21.505", data:"2026-12-08", titulo:"Conferência de pagamentos do fornecedor: validade, parcelas e comprovante na tela", itens:[
