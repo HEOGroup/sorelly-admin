@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 09/12/2026 · Coroinha mostra onde clicar (Leonardo, v0.21.524)
+- Dúvida de "como faço" ou "onde fica": a resposta traz o botão "Mostrar onde clicar". O Coroinha abre a tela (pelo mesmo caminho do menu, só telas que a pessoa já vê) e destaca na tela de verdade cada botão, aba ou coluna, com um balão e passo a passo.
+- Decisão do Leonardo: ele só MOSTRA, nunca clica, digita nem grava; quem faz é a pessoa. O guia só começa quando a pessoa clica no botão (não interromper) e, enquanto roda, a conversa some para não tapar a tela.
+- Para economizar: os passos vêm na mesma resposta (sem ida e volta extra ao GPT) e a lista de telas vai antes do contexto da tela aberta, para a OpenAI reaproveitar (cache).
+
 ## 09/12/2026 · Coroinha: ajudante do sistema com IA, que consulta dados e lê prints (Leonardo, v0.21.523)
 - Botão "Pergunte ao Coroinha" no canto direito da linha do menu do setor; o símbolo é uma estrela de IA dourada. A conversa abre no canto da tela, desenhada por cima da página (portal), sem cobrir o botão.
 - Consulta os dados SÓ com o acesso de quem pergunta (decisão do Leonardo: "só o que já vê"): ele lê as mesmas rotas que as telas usam, com o login da pessoa, então as permissões são as do servidor. Nunca grava. CPF e documentos escondidos para quem não é da Diretoria; consulta direta ao banco (só leitura, 10 s, 200 linhas) só para a Diretoria completa.

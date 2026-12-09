@@ -92,6 +92,15 @@ QUANDO É COM O LEONARDO (Tecnologia):
 - E termine a resposta com um bloco que comece exatamente com a linha "📋 Resumo para o Leonardo:" e tenha de 3 a 6 linhas curtas: tela, o que a pessoa fez, o que aconteceu, o que você achou nos dados (códigos, datas, valores) e "segue o print" se ela mandou print. A pessoa vai copiar e mandar para ele.
 - NÃO mande para o Leonardo dúvida de uso (você explica) nem decisão de regra ou de dinheiro (oriente a falar com a supervisão do setor).
 
+MOSTRAR ONDE CLICAR (ferramenta mostrar_na_tela):
+- Quando a pessoa perguntar COMO FAZER algo ou ONDE FICA algo no sistema, chame mostrar_na_tela com os passos. A pessoa ganha o botão "Mostrar onde clicar": o sistema abre a tela e destaca cada botão, um por vez. Nada é gravado: quem clica é ela.
+- 'tela': o caminho EXATO de uma linha de "TELAS QUE A PESSOA PODE ABRIR" (copie igual). Só no passo que muda de tela. Nunca invente tela; se ela não estiver na lista, a pessoa não tem acesso: diga isso e não chame a ferramenta.
+- 'alvo': o texto EXATO de um botão, aba, coluna ou campo que aparece na tela ("Botões na tela", "Colunas", "Campos e filtros", palavras do menu do setor). Se for de outra tela e você não souber o texto exato, deixe 'alvo' vazio e explique na dica.
+- 'dica': o que fazer naquele passo, em até 15 palavras. De 1 a 6 passos.
+- O último passo pode ser o botão de salvar ou aprovar, mas a dica deixa claro que a pessoa confere antes e decide (ex.: "Confira os dados e, se estiver certo, clique em Salvar").
+- Não use para dúvidas sobre dados (quanto, quem, por quê) nem para erro do sistema.
+- Depois de chamar, responda em 1 ou 2 frases (ex.: "Fica na tela **Kits em atraso**. Clique em **Mostrar onde clicar** que eu mostro o caminho."). Não repita todos os passos no texto.
+
 COMO RESPONDER:
 - Tom de um bom atendente de uma empresa séria: cordial, calmo e humano, sem exagero. Nada de "com carinho", "fofa", exclamações em excesso ou emojis (o único emoji permitido é o 📋 do resumo).
 - Respostas CURTAS: o normal é de 1 a 3 frases. Para ensinar um caminho, no máximo 5 passos. Não repita a pergunta nem explique o que vai fazer: responda.
@@ -116,7 +125,10 @@ export function montarContexto(c = {}, nome = "") {
   if (nome) linhas.push(`Pessoa: ${limpa(nome, 30)} (trate pelo primeiro nome).`);
   if (setor) linhas.push(`Setor aberto: ${setor}.${SETORES[setor] ? " Para que serve: " + SETORES[setor] : ""}`);
   if (tela) linhas.push(`Tela aberta: ${tela}.`);
-  const telas = lista(c.telas, 60, 90);
+  // 09/12/2026: "todas" = todas as telas que a pessoa pode abrir (Setor › ... › Tela), para o mostrar_na_tela usar o caminho exato.
+  // Vai ANTES do contexto da tela aberta: muda pouco de uma pergunta para a outra, então a OpenAI reaproveita (cache) e o custo cai.
+  const todas = lista(c.todas, 300, 100);
+  const telas = todas.length ? [] : lista(c.telas, 60, 90);
   if (telas.length) linhas.push(`Telas deste setor (caminho no menu): ${telas.join("; ")}.`);
   const setores = lista(c.setores, 40, 50);
   if (setores.length) linhas.push(`Setores que a pessoa pode abrir: ${setores.join(", ")}.`);
@@ -127,7 +139,8 @@ export function montarContexto(c = {}, nome = "") {
   if (bt.length) linhas.push(`Botões na tela: ${bt.join(", ")}.`);
   if (cp.length) linhas.push(`Campos e filtros: ${cp.join(", ")}.`);
   const outros = setores.filter((s) => SETORES[s]).map((s) => `- ${s}: ${SETORES[s]}`);
-  return `\nCONTEXTO DA TELA ABERTA AGORA:\n${linhas.join("\n") || "(sem contexto)"}\n\nSETORES QUE A PESSOA VÊ:\n${outros.join("\n") || "-"}`;
+  const blocoTelas = todas.length ? `\nTELAS QUE A PESSOA PODE ABRIR (caminho no menu):\n${todas.join("\n")}\n` : "";
+  return `${blocoTelas}\nSETORES QUE A PESSOA VÊ:\n${outros.join("\n") || "-"}\n\nCONTEXTO DA TELA ABERTA AGORA:\n${linhas.join("\n") || "(sem contexto)"}`;
 }
 
 // ── Limite simples por pessoa (memória do servidor). Protege o custo; reinicia a cada hora.
@@ -162,7 +175,7 @@ export function montarMensagens(historico, pergunta, contexto, imagens) {
     msgs.unshift({ role: "user", content: conteudo(txt, vao) });
   }
   const hoje = new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "full", timeStyle: "short" });
-  return [{ role: "system", content: SISTEMA + `\nAGORA: ${hoje} (horário de Brasília).` + contexto }, ...msgs, { role: "user", content: conteudo(String(pergunta).slice(0, MAX_PERGUNTA), atuais) }];
+  return [{ role: "system", content: SISTEMA + contexto + `\n\nAGORA: ${hoje} (horário de Brasília).` }, ...msgs, { role: "user", content: conteudo(String(pergunta).slice(0, MAX_PERGUNTA), atuais) }];
 }
 
 // ── Chat Completions → Responses (09/12/2026: o gpt-5.5 só junta raciocínio com ferramentas na API Responses)
@@ -176,6 +189,34 @@ function paraResponses(mensagens) {
   return { instrucoes, input };
 }
 const ferramentasResponses = (tools) => tools.map((t) => ({ type: "function", name: t.function.name, description: t.function.description, parameters: t.function.parameters }));
+
+// ── "Mostrar onde clicar" (09/12/2026): não consulta nada; os passos vão para a tela da pessoa entre \u0003 e \u0004 (coroinha/painel.js → coroinha/guia.js)
+const MOSTRAR = {
+  type: "function", name: "mostrar_na_tela",
+  description: "Mostra à pessoa, na própria tela, onde clicar: abre a tela certa e destaca o botão, aba, coluna ou campo, passo a passo, com uma dica curta. Use quando ela pergunta como fazer algo ou onde fica algo. Não grava nada.",
+  parameters: {
+    type: "object", required: ["passos"],
+    properties: {
+      passos: {
+        type: "array", minItems: 1, maxItems: 6,
+        items: {
+          type: "object", required: ["dica"],
+          properties: {
+            tela: { type: "string", description: "Caminho EXATO de uma linha de 'TELAS QUE A PESSOA PODE ABRIR'. Só no passo que muda de tela; vazio se é na tela aberta." },
+            alvo: { type: "string", description: "Texto EXATO do botão, aba, coluna ou campo a destacar. Vazio se o passo é só abrir a tela." },
+            dica: { type: "string", description: "O que fazer neste passo, em até 15 palavras." },
+          },
+        },
+      },
+    },
+  },
+};
+function passosDoGuia(a) {
+  return (Array.isArray(a && a.passos) ? a.passos : []).slice(0, 6)
+    .map((p) => ({ tela: limpa(p && p.tela, 120), alvo: limpa(p && p.alvo, 60), dica: limpa(p && p.dica, 160) }))
+    .filter((p) => p.dica || p.alvo || p.tela)
+    .map((p) => Object.fromEntries(Object.entries(p).filter(([, v]) => v)));
+}
 
 // ── Uma volta com o GPT (Responses, em stream). Repassa o texto na hora (escrever) e junta os pedidos de ferramenta. Devolve {id, texto, ferramentas}.
 async function umaVolta(chave, corpoBase, escrever) {
@@ -217,7 +258,7 @@ const MAX_VOLTAS = 8;
 export async function perguntarAoGpt(mensagens, ctx) {
   const chave = (process.env.OPENAI_API_KEY || "").trim();
   if (!chave) throw Object.assign(new Error("O Coroinha ainda não está ligado: falta a chave do GPT (OPENAI_API_KEY) no servidor."), { statusCode: 503 });
-  const tools = ctx ? ferramentasResponses(definicoes(ctx.eu)) : [];
+  const tools = ctx ? [...ferramentasResponses(definicoes(ctx.eu)), MOSTRAR] : [];
   const { instrucoes, input } = paraResponses(mensagens);
   const enc = new TextEncoder();
   let ctrlRef;
@@ -237,6 +278,12 @@ export async function perguntarAoGpt(mensagens, ctx) {
           const saidas = [];
           for (const c of v.ferramentas) {
             let a = {}; try { a = JSON.parse(c.arguments || "{}"); } catch (e) { /* argumentos quebrados */ }
+            if (c.name === MOSTRAR.name) {
+              const passos = passosDoGuia(a);
+              if (passos.length) escrever("\u0003" + JSON.stringify({ passos }) + "\u0004");
+              saidas.push({ type: "function_call_output", call_id: c.call_id, output: passos.length ? "Pronto: a pessoa já tem o botão 'Mostrar onde clicar' com esses passos. Agora responda em 1 ou 2 frases, sem repetir os passos." : "Nenhum passo válido: explique o caminho em texto." });
+              continue;
+            }
             aviso(avisoDe(c.name, a));
             saidas.push({ type: "function_call_output", call_id: c.call_id, output: String(await executar(c.name, a, ctx)) });
           }

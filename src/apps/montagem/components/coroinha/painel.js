@@ -7,9 +7,12 @@
 // ESQUELETO da tela (títulos, colunas, botões, campos). O Coroinha consulta dados só pelo servidor, com o acesso de quem pergunta (src/server/coroinha-ferramentas.js).
 // Enquanto consulta, o servidor manda um aviso entre \u0001 e \u0002 ("Consultando ..."), que aparece embaixo da resposta e some no fim.
 // Quando o problema precisa do Leonardo, a resposta termina com "📋 Resumo para o Leonardo:" e aparece o botão "Copiar resumo".
+// 09/12/2026 "Mostrar onde clicar": quando é dúvida de COMO FAZER, o servidor manda os passos entre \u0003 e \u0004 e aparece o botão "Mostrar onde clicar",
+// que abre o guia em cima da tela (coroinha/guia.js). Também vai junto a lista de telas que a pessoa pode abrir (coroinha/navegar.js), para o Coroinha usar o nome exato.
 import { e, useEffect, useRef, useState } from "@/shared/react";
 import { apiBase, token } from "@/apps/montagem/lib/api";
 import { AvatarCoroinhaIA } from "@/apps/montagem/components/coroinha/avatar";
+import { listarTelas } from "@/apps/montagem/components/coroinha/navegar";
 
 var OURO = "#E8B84B", OURO_CLARO = "#F5D68A";
 var MAX_IMAGENS = 4, MARCA_RESUMO = "📋 Resumo para o Leonardo:";
@@ -94,6 +97,9 @@ function Mensagem(p){
     e("div",{className:"min-w-0 flex-1 whitespace-pre-wrap rounded-lg rounded-tl-sm px-3 py-1.5 text-[13px] leading-relaxed text-white "+(m.erro ? "border border-red-400/60" : ""), style:{background:"rgba(255,255,255,.06)"}},
       m.texto ? textoRico(m.texto) : e(Pontinhos),
       m.aviso && e("p",{className:"mt-1 flex items-center gap-1.5 text-[11px] italic", style:{color:OURO_CLARO}}, m.texto && e(Pontinhos), m.aviso),
+      m.guia && p.pronta && p.iniciarGuia && e("button",{type:"button", onClick:function(){ p.iniciarGuia(m.guia); }, title:"O Coroinha abre a tela e destaca onde clicar, passo a passo. Nada é gravado.",
+        className:"mt-2 flex items-center gap-1.5 rounded-md px-2.5 text-[11px] font-semibold text-[#111111]", style:{height:24, background:OURO}},
+        e(AvatarCoroinhaIA,{s:12, parado:true}), "Mostrar onde clicar"),
       iResumo>=0 && e("button",{type:"button", onClick:copiar, className:"mt-2 block rounded-md px-2.5 text-[11px] font-semibold text-[#111111]", style:{height:24, background:OURO}},
         copiado ? "Resumo copiado ✓" : "Copiar resumo para o Leonardo"),
       m.erro && p.tentar && e("button",{type:"button", onClick:p.tentar, className:"mt-1.5 block rounded-md border border-white/30 px-2 text-[11px] font-semibold text-white hover:bg-white/10", style:{height:22}}, "Tentar de novo")));
@@ -148,21 +154,24 @@ export default function PainelCoroinha(p){
     var ctrl = new AbortController(); refPedido.current = ctrl;
     try {
       var r = await fetch(apiBase()+"/coroinha", {method:"POST", signal:ctrl.signal, headers:{"content-type":"application/json", authorization:"Bearer "+token()},
-        body:JSON.stringify({pergunta:q, imagens:imgs, historico:historicoParaEnviar(antes, imgs.length), contexto:Object.assign({}, c, {pagina:esqueletoDaTela()})})});
+        body:JSON.stringify({pergunta:q, imagens:imgs, historico:historicoParaEnviar(antes, imgs.length), contexto:Object.assign({}, c, {pagina:esqueletoDaTela(), todas:listarTelas()})})});
       if(!r.ok || !r.body){ var j = await r.json().catch(function(){ return {}; }); throw new Error(j.erro || "O Coroinha não conseguiu responder agora."); }
       var leitor = r.body.getReader(), dec = new TextDecoder(), resto = "";
       for(;;){
         var pd = await leitor.read(); if(pd.done) break;
         resto += dec.decode(pd.value, {stream:true});
-        // separa os avisos (\u0001...\u0002) do texto da resposta; um aviso cortado no meio espera o próximo pedaço
-        var junta = "", aviso = null;
+        // separa os avisos (\u0001...\u0002) e o guia "mostrar onde clicar" (\u0003{json}\u0004) do texto da resposta; um pedaço cortado no meio espera o próximo
+        var junta = "", aviso = null, guia = null;
         for(;;){
-          var a = resto.indexOf("\u0001"); if(a<0){ junta += resto; resto = ""; break; }
+          var a1 = resto.indexOf("\u0001"), a3 = resto.indexOf("\u0003"), a = a1<0 ? a3 : a3<0 ? a1 : Math.min(a1, a3);
+          if(a<0){ junta += resto; resto = ""; break; }
           junta += resto.slice(0, a);
-          var b = resto.indexOf("\u0002", a); if(b<0){ resto = resto.slice(a); break; }
-          aviso = resto.slice(a+1, b); resto = resto.slice(b+1);
+          var b = resto.indexOf(a===a1 ? "\u0002" : "\u0004", a); if(b<0){ resto = resto.slice(a); break; }
+          var miolo = resto.slice(a+1, b); resto = resto.slice(b+1);
+          if(a===a1) aviso = miolo;
+          else { try { var gj = JSON.parse(miolo); if(gj && Array.isArray(gj.passos) && gj.passos.length) guia = gj.passos; } catch(x){ /* guia quebrado: ignora */ } }
         }
-        if(junta || aviso!==null) (function(t, av){ muda(function(m){ return av===null ? {texto:m.texto+t} : {texto:m.texto+t, aviso:av}; }); })(junta, aviso);
+        if(junta || aviso!==null || guia) (function(t, av, gu){ muda(function(m){ var f = {texto:m.texto+t}; if(av!==null) f.aviso = av; if(gu) f.guia = gu; return f; }); })(junta, aviso, guia);
       }
       muda(function(m){ return m.texto ? {aviso:""} : {texto:"Não consegui pensar numa resposta. Pode perguntar de outro jeito?", erro:true, aviso:""}; });
     } catch(x){
@@ -207,7 +216,7 @@ export default function PainelCoroinha(p){
         e("div",{className:"flex flex-col gap-1.5 pl-8"},
           prontas.map(function(q){ return e("button",{key:q, type:"button", onClick:function(){ perguntar(q); },
             className:"rounded-lg border border-white/15 px-3 py-1.5 text-left text-[13px] leading-snug text-white transition-colors hover:border-[#E8B84B] hover:bg-[#B8862B]/20"}, q); }))),
-      msgs.map(function(m, i){ var ultima = i===msgs.length-1; return e(Mensagem,{key:i, m:m, pronta:!(ultima && ocupado), tentar:m.erro && ultima && !ocupado ? tentarDeNovo : null}); })),
+      msgs.map(function(m, i){ var ultima = i===msgs.length-1; return e(Mensagem,{key:i, m:m, pronta:!(ultima && ocupado), iniciarGuia:p.iniciarGuia, tentar:m.erro && ultima && !ocupado ? tentarDeNovo : null}); })),
     // campo
     e("form",{className:"flex flex-col gap-2 border-t border-white/10 px-3 py-2.5", onSubmit:function(ev){ ev.preventDefault(); enviar(); }},
       e(Miniaturas,{imagens:anexos, tirar:function(i){ setAnexos(function(a){ return a.filter(function(x, j){ return j!==i; }); }); }}),

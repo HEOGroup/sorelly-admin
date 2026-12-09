@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.524", data:"2026-12-09", titulo:"Coroinha mostra onde clicar", itens:[
+  {tipo:"novo", area:"Coroinha", txt:"Quando a pessoa pergunta como fazer algo ou onde fica uma tela, a resposta ganha o botão Mostrar onde clicar: o Coroinha abre a tela certa e destaca, na tela de verdade, o botão, a aba ou a coluna, um passo de cada vez, com um balão explicando o que fazer."},
+  {tipo:"novo", area:"Coroinha", txt:"Clicar no destaque passa para o próximo passo sozinho; também dá para usar Voltar e Próximo, e fechar com Esc. Ao concluir, a conversa volta. O guia nunca clica, digita nem grava nada: quem faz é a pessoa, e ele só abre telas que ela já pode ver."}]},
  {v:"0.21.523", data:"2026-12-09", titulo:"Coroinha: ajudante do sistema com IA, que consulta dados e lê prints", itens:[
   {tipo:"novo", area:"Todas as telas › Pergunte ao Coroinha", txt:"Botão Pergunte ao Coroinha no canto direito da linha do menu do setor. Abre uma conversa no canto da tela, sem cobrir o que a pessoa está fazendo, que explica em linguagem simples como usar a tela aberta e cada setor."},
   {tipo:"novo", area:"Coroinha", txt:"O Coroinha consulta os dados do sistema para responder (revendedoras, kits, acertos, pagamentos), sempre só para leitura e só com o que a própria pessoa já pode ver: se ela não tem acesso a uma tela, ele também não tem. CPF e documentos ficam escondidos para quem não é da Diretoria. Ele nunca grava, aprova nem muda nada."},

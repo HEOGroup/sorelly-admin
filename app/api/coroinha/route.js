@@ -3,7 +3,8 @@ export const runtime = "nodejs";
 export const maxDuration = 300;   // 09/12/2026: com as consultas aos dados a resposta pode levar mais de um minuto
 // Coroinha, o ajudante do sistema (01/12/2026; 09/12/2026: consulta os dados e lê prints).
 // POST {pergunta, imagens:["data:image/jpeg;base64,..."], historico:[{papel:"eu"|"coroinha", texto, imagens?}], contexto:{setor, tela, telas[], setores[], pagina:{...}}}
-// Resposta: texto puro, chegando aos poucos (stream); entre \u0001 e \u0002 vem o aviso "Consultando ..." para a tela. Erro: JSON {erro}.
+// contexto.todas (09/12/2026): caminhos de todas as telas que a pessoa pode abrir, para o "mostrar onde clicar".
+// Resposta: texto puro, chegando aos poucos (stream); entre \u0001 e \u0002 vem o aviso "Consultando ..." para a tela; entre \u0003 e \u0004, o guia {passos:[{tela?, alvo?, dica}]}. Erro: JSON {erro}.
 // As consultas usam o login de quem pergunta (mesma permissão das telas). Regras: src/server/coroinha.js e src/server/coroinha-ferramentas.js.
 import { corpo, erro, invalido, rota } from "@/server/http";
 import { dentroDoLimite, montarContexto, montarMensagens, perguntarAoGpt } from "@/server/coroinha";

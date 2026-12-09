@@ -43,6 +43,7 @@ import { PESSOAS_ATIVIDADES_FIN } from "@/apps/montagem/domain/atividades-fin";
 import { BarraCascata } from "@/apps/montagem/components/barra-cascata";
 import { MenuSetor } from "@/apps/montagem/components/barra-menu";
 import { BotaoCoroinha } from "@/apps/montagem/components/coroinha/botao";
+import { registrarNavegacao } from "@/apps/montagem/components/coroinha/navegar";
 import { setPlano } from "@/apps/montagem/lib/estilo-plano";
 import { BuscaTela } from "@/apps/montagem/components/busca-tela";
 import { iniciarAtalhos } from "@/apps/montagem/lib/atalhos-tela";
@@ -374,6 +375,13 @@ function App(){
   // setor da tela aberta (para a barra do topo)
   // setor com uma tela só (Dashboard, Link de pagamento...) também tem menu e entra na faixa de telas abertas (Marcus, 26/10/2026)
   var comoSetor = function(st){ return st.direto ? Object.assign({}, st, {menu:[{nome:st.direto.nome, aba:st.direto.aba, breve:st.direto.breve}], areas:[{nome:st.nome, telas:[st.direto]}]}) : st; };
+  // Coroinha "mostrar onde clicar" (09/12/2026): as telas que esta pessoa pode abrir (mesmo filtro do menu) e como abrir cada uma. A lista só é montada quando o Coroinha pede.
+  registrarNavegacao({abrir:function(x){ setSetorAb(x.setorId); abrirMenu(x.no); },
+    telas:function(){ var out = [];
+      setoresV.forEach(function(st0){ var st = comoSetor(st0), nomeSt = String(st.nome || "").replace(/\n/g, " ");
+        var anda = function(nos, trilha){ (nos || []).forEach(function(n){ if(n.itens) anda(n.itens, trilha.concat([n.nome])); else if(!n.breve && podeMenu(n)) out.push({caminho:trilha.concat([n.nome]).join(" › "), no:n, setorId:st.id}); }); };
+        anda(st.menu || menuAuto(st), [nomeSt]); });
+      return out; }});
   var setorAtual = (function(){ var ach = []; setoresV.map(comoSetor).forEach(function(st){ var f = null; st.areas.forEach(function(ar){ ar.telas.forEach(function(t){ if(!f && ativaTela(t)) f = {st:st, ar:ar}; }); }); if(f) ach.push(f); });
     return ach.find(function(x){ return x.st.id===setorAb; }) || ach[0] || null; })();
   // entrada do setor: a barra de cima mostra o setor (menu sem tela ativa) e o título é o nome do setor
