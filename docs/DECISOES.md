@@ -5665,3 +5665,7 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 - `domain/pf.js`: `CAT_PROD_PECAS` = "Produção de peças", `ehProdPecas(f)` reconhece o nome novo e o antigo "Produção externa". Todas as regras que olhavam o nome antigo usam a função (Direcionar, Negociações, Resumo, saldo credor, diferença enviada a mais, edição do acerto).
 - Nome nas listas: "Nome - Produção de peças" (antes "- Prod. Exter."; nada abreviado).
 - Não mudou: o destino do Direcionar "Dávila (produção externa)" e a Produção (telas internas e o nome dos pedidos "Produção externa · ...").
+
+## 09/12/2026 · Conferência de pagamentos: Enviar acerto ao fornecedor de volta (Lucas, v0.21.518)
+- Pedido do Lucas: o botão tinha sumido (saiu em 08/12, v0.21.501, junto com a faixa Pix/Acerto/Ciclo do detalhe).
+- Volta só o botão "Enviar acerto ao fornecedor", numa barra em cima da tabela do detalhe do fornecedor; um botão por data quando há mais de uma. O resto do detalhe fica como em 08/12.

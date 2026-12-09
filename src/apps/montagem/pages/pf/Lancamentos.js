@@ -488,6 +488,8 @@ function AbaPfLanc(){
   var detalheForn = function(l){ if(l.cs.length>1) return null; var cds = l.cs.map(function(x){ return x.cd; }), aberto = cds.filter(function(cd){ return cd.aberto>0.005; })[0] || cds[cds.length-1], multi = cds.length>1;
     var rot = function(cd){ var x = l.cs.filter(function(y){ return y.cd===cd; })[0]; var t = x ? String(x.forn).replace(l.g.f.nome, "").trim() : ""; return t || dbr(cd.limite); };
     return e("div",{className:"w-0 min-w-full overflow-x-auto bg-[#0f1729]", "data-sem-arrastar":"", onClick:function(ev){ ev.stopPropagation(); }},   // sem a faixa Pix/Acerto/Ciclo (08/12/2026): o "+ Lançar pagamento" fica na barra do bloco
+      // 09/12/2026 (Lucas): "Enviar acerto ao fornecedor" volta no detalhe (tinha saído em 08/12 com a faixa); um botão por data quando o fornecedor tem mais de uma
+      e(BarraTabela,null, e(CelulaBarra,{rotulo:"Acerto"}, e("div",{className:"flex flex-wrap justify-center gap-1"}, cds.map(function(cd){ return e(BotaoMini,{key:cd.chave, title:"Mensagem, link e extrato do acerto desta data para o fornecedor", onClick:function(){ enviar(cd.chave); }}, "Enviar acerto ao fornecedor"+(multi ? " · "+rot(cd) : "")); })))),
       e(ListaPagamentos,multi ? {cds:cds, rotulo:rot, c:c, enxuto:true} : {cd:cds[0], c:c, enxuto:true}),
       null); };   // 08/12/2026 (Marcus): só a tabela de pagamentos; o bloco "Pedidos deste acerto" saiu do detalhe (os vínculos seguem salvos)
   // bloco de cima = filtro PRÓPRIO (não mexe no "Pagamentos do mês"): abre com o mês atual e os 6 seguintes; a coluna Mês deixa marcar os outros (Marcus, 20/11/2026)

@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.518", data:"2026-12-09", titulo:"Conferência de pagamentos: Enviar acerto ao fornecedor de volta", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos a fornecedores › Conferência de pagamentos", txt:"O botão Enviar acerto ao fornecedor volta no detalhe de cada fornecedor (tinha saído em 08/12 com a faixa de botões). Abre a mesma janela de antes: mensagem, link e extrato. Fornecedor com mais de uma data tem um botão por data."}]},
  {v:"0.21.517", data:"2026-12-09", titulo:"Acerto de funcionária: Comissão antiga volta à tabela de funcionária anterior", itens:[
   {tipo:"correção", area:"Atendimento Sorelly › Acerto", txt:"Para funcionária, o botão Comissão antiga agora também usa a tabela de funcionária anterior (Cartaz atual, até 30/11/2026: 50% a partir de R$ 1.000,00), e não só o brinde da faixa de R$ 500,00. Antes a tela ligava o botão mas seguia cobrando a tabela nova (45%), e o acerto ficava com falta. Vale na conta da tela e no acerto gravado."}]},
  {v:"0.21.516", data:"2026-12-09", titulo:"Kits novos: Entreguei no app da representante e Entregue sozinho no quadro da Michele", itens:[
