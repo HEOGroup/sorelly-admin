@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.533", data:"2026-12-10", titulo:"Giovanna (Garantia) bipa os retornos e abre o Consolidado", itens:[
+  {tipo:"melhoria", area:"Atendimento interno › Bipagem", txt:"A Giovanna Franco, das trocas (Garantia), passou a bipar os retornos dos kits e a abrir o Consolidado Sorelly e o Consolidado dos representantes com os dados, sem sair do setor dela, igual às outras pessoas que também bipam. Pedido do Marcus."}]},
  {v:"0.21.532", data:"2026-12-10", titulo:"Coroinha passa a se chamar Sorelly IA", itens:[
   {tipo:"melhoria", area:"Sorelly IA", txt:"A ajudante com inteligência artificial do admin agora se chama Sorelly IA: o botão no alto virou Pergunte à Sorelly IA, e o nome mudou também na janela da conversa, nos avisos e na forma como ela se apresenta. O funcionamento continua o mesmo."}]},
  {v:"0.21.531", data:"2026-12-10", titulo:"Atendimento interno: multa de remarcação da ficha da revendedora entra no acerto", itens:[
