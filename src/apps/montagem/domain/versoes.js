@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.529", data:"2026-12-10", titulo:"Calculadora de acertos: pagamento acima do total pede confirmação em vez de bloquear", itens:[
+  {tipo:"melhoria", area:"Representantes › Calculadora de acertos", txt:"Pix, link ou cartão maior que o total a pagar do acerto era bloqueado (\"Lance no máximo...\"). Isso travava casos como peça bipada errada no kit, em que a revendedora vendeu outra peça e pagou mais. Agora a tela mostra quanto passa do total (e quanto já foi pedido ao financeiro neste acerto, para pegar pedido repetido) e lança se a pessoa confirmar. A diferença aparece no acerto como pago a mais."}]},
  {v:"0.21.528", data:"2026-12-10", titulo:"Coroinha: resumo para o Leonardo pronto para o WhatsApp, com número da solicitação", itens:[
   {tipo:"melhoria", area:"Coroinha", txt:"O resumo para o Leonardo sai no formato do WhatsApp (negrito com asterisco) e, ao copiar, já vai assim. Ganha um número de solicitação (ex.: COR-1012-K7Q2), o nome de quem pediu e a data e hora, colocados pelo próprio sistema."},
   {tipo:"melhoria", area:"Coroinha", txt:"Antes de escrever o resumo, o Coroinha confere se tem o que o suporte precisa para resolver sem voltar a perguntar (o que aconteceu, o caso exato, quando, se acontece com outros e o print). Se faltar algo, pergunta à pessoa antes, em até 3 perguntas curtas; se estiver tudo claro, escreve o resumo direto."}]},
