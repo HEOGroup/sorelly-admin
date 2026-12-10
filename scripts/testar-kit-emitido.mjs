@@ -168,7 +168,10 @@ confere("V1 média acima do limite de análise recebe o valor automático e vai 
 const kv2 = reducer(est(null, { cond: { condBuscaEm: "x", condRegra: 4, valorBuscaEm: "antes", mediaRegra: 4 } }), { type: "KIT_COND_NUMS", kitId: "KV", conds: [], media: { acertos: ac3, vendaApp: null, info: { histCompleto: true } } }).kits[0];
 confere("V2 kit já buscado pela regra antiga e ainda sem valor recebe o valor (Yanka)", kv2.valor > 0 && kv2.status === "pendente", JSON.stringify(kv2));
 const kv3 = reducer(est(), { type: "KIT_COND_NUMS", kitId: "KV", conds: [], media: { acertos: [], vendaApp: null, info: { histCompleto: true } } }).kits[0];
-confere("V3 sem acertos anteriores: sem valor e o motivo é contextual", kv3.valor === null && ke.motivoSemValor(kv3) === "Sem acertos anteriores · supervisão define o valor", ke.motivoSemValor(kv3));
+// 08/12/2026 (direção): sem acerto e sem venda nenhuma = referência R$ 6.000,00; primeira venda abaixo de R$ 500,00 = sem valor, aguardando a representante
+confere("V3 sem acertos e sem venda: referência R$ 6.000,00 e vai para a fila", kv3.valor === 6000 && kv3.status === "pendente" && kv3.cond.mediaFonte === "padrao", JSON.stringify(kv3));
+const kv3b = reducer(est(), { type: "KIT_COND_NUMS", kitId: "KV", conds: [], media: { acertos: [], vendaApp: 346, info: { histCompleto: true } } }).kits[0];
+confere("V3b primeira venda de R$ 346,00: sem valor e o motivo é a confirmação da representante", kv3b.valor === null && ke.motivoSemValor(kv3b) === "Aguardando confirmação da representante · vendeu R$ 346,00, faltam R$ 154,00", ke.motivoSemValor(kv3b));
 const kv4 = reducer(est(null, { valor: 9000, status: "pendente", manual: true }), { type: "KIT_COND_NUMS", kitId: "KV", conds: [], media: { acertos: ac3, vendaApp: null, info: { histCompleto: true } } }).kits[0];
 confere("V4 valor mudado pela direção (manual) fica como está", kv4.valor === 9000 && kv4.manual === true);
 confere("V5 motivos: kit novo, sem código e histórico incompleto",

@@ -35,22 +35,17 @@ var ESPERA_MONTAR = e("p",{className:"py-10 text-center text-[13px]"}, "Carregan
 var BTN_BARRA = "inline-flex h-[18px] items-center justify-center whitespace-nowrap rounded border border-white/25 bg-white/10 px-1.5 text-[10px] font-normal normal-case text-white hover:bg-white/20";
 var semAcento = function(t){ return String(t||"").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); };
 // Situação (filtro do topo): as faixas da conferência de condicionais e as etapas da montagem e da bipagem
-var SITUACOES = [["", "Todas"], ["precond", "Esperando conferência"], ["falta", "Com falta"], ["conferida", "Conferidas"], ["libhoje", "Liberadas hoje"], ["montagem", "Em montagem"], ["bipagem", "Em bipagem"], ["prontos", "Prontos"]];
-var DA_SITUACAO = {
-  precond:function(k){ return k.status==="precond"; },
-  falta:function(k){ return k.status==="precond" && condResumoPre(k).faltas>0; },
-  conferida:function(k){ return k.status==="precond" && condResumoPre(k).ok; },
-  libhoje:function(k){ return condLiberadaHoje(k); },
-  montagem:function(k){ return ["semvalor", "pendente", "ajuste", "montando"].indexOf(k.status)>=0; },
-  bipagem:function(k){ return ["montado", "bipando", "supervisao"].indexOf(k.status)>=0; },
-  prontos:function(k){ return ["bipado", "retirado"].indexOf(k.status)>=0; }
-};
+// 09/12/2026 (Marcus: "situação ter ... e todas somente e começar em ... listagens pendentes e do dia"): duas opções; a tela abre em "Pendentes e do dia"
+// = as listagens de HOJE + as de dias anteriores que ainda têm kit por fazer (nem pronto, nem retirado, nem emitido na DevMaster). Datas futuras: "Todas".
+var SITUACOES = [["dia", "Pendentes e do dia"], ["", "Todas"]];
+var KIT_RESOLVIDO = {bipado:1, retirado:1, acertado:1};
+var kitPorFazer = function(k){ return !KIT_RESOLVIDO[k.status] && !k.emitidoDm; };
 
 function AbaPainel(){
   var cx = use(), s = cx.state, d = cx.dispatch;
   // quem pode GRAVAR a conferência das condicionais: a mesma regra de antes (a aba "Condicionais" no RH → Acessos, e a exceção por pessoa)
   var abasPapel = abasDoPapel(grupoDe(s.usuario), s.acessos), pode = (!abasPapel || abasPapel.indexOf("condicionais")>=0) && abasVetadas(s.usuario).indexOf("condicionais")<0;
-  var va = useState(false), verAntigas = va[0], setVerAntigas = va[1], fs0 = useState(""), fSit = fs0[0], setFSit = fs0[1], bs = useState(""), busca = bs[0], setBusca = bs[1];
+  var va = useState(false), verAntigas = va[0], setVerAntigas = va[1], fs0 = useState("dia"), fSit = fs0[0], setFSit = fs0[1], bs = useState(""), busca = bs[0], setBusca = bs[1];
   // kits da conferência: esperando (precond), liberados hoje e, se a funcionária marcar no menu do Dia, os liberados antes
   // 01/12/2026 (Marcus): aparecem AUTOMATICAMENTE todas as listagens abertas que ainda têm kit pendente (nem retirado nem acertado), de qualquer dia, em ordem cronológica. Sem filtro de representante.
   var pendente = function(k){ return k.status!=="retirado" && k.status!=="acertado"; };
@@ -71,11 +66,13 @@ function AbaPainel(){
   var reps = []; abertas.forEach(function(l){ var n = nomeProprio(l.rep); if(n && reps.indexOf(n)<0) reps.push(n); });   // nome como na tela ("JESSICA TOBIAS" da lista da DevMaster vira "Jessica Tobias"; sem repetir) reps.sort(function(a, b2){ return a.localeCompare(b2); });
   var rs = useState(null), repSel = rs[0], setRepSel = rs[1];
   var repsAtivas = (repSel||[]).filter(function(x){ return reps.indexOf(x)>=0; }); if(!repsAtivas.length) repsAtivas = reps.slice();
-  var doDia = abertas.filter(function(l){ return diasAtivos.indexOf(diaDe(l))>=0 && repsAtivas.indexOf(nomeProprio(l.rep))>=0; }).sort(function(a, b2){ return chaveGrupo(a).localeCompare(chaveGrupo(b2)); });   // ordem cronológica: dia, horário, representante
+  var hoje = isoDeData(new Date());
+  var pendenteOuHoje = function(l){ var d = diaDe(l); return d===hoje || (d<hoje && (s.kits||[]).some(function(k){ return k.lid===l.id && kitPorFazer(k); })); };
+  var doDia = abertas.filter(function(l){ return diasAtivos.indexOf(diaDe(l))>=0 && repsAtivas.indexOf(nomeProprio(l.rep))>=0 && (fSit!=="dia" || pendenteOuHoje(l)); }).sort(function(a, b2){ return chaveGrupo(a).localeCompare(chaveGrupo(b2)); });   // ordem cronológica: dia, horário, representante
   // o que entra em cada listagem: dia passado só mostra os kits da conferência; busca e situação valem para todas
   var filtroKit = function(k, l){
     if(busca.trim() && semAcento(k.rev).indexOf(semAcento(busca.trim()))<0) return false;
-    return !fSit || !DA_SITUACAO[fSit] || DA_SITUACAO[fSit](k);
+    return fSit!=="dia" || diaDe(l)>=hoje || kitPorFazer(k);   // em "Pendentes e do dia", listagem de dia passado mostra só o kit que ainda falta
   };
   var conferir = s.kits.filter(function(k){ return k.status==="supervisao"; }).length;
   var abreTodas = function(v){ var o = {}; doDia.forEach(function(l){ o[chaveGrupo(l)] = !v; }); setFechadas(o); };   // v=true: abre todas; v=false: fecha todas (a escolha vale por cima da regra "concluída vem recolhida")

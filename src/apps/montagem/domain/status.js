@@ -18,6 +18,8 @@ var SITUACOES = [
   {id:"retirado", lb:"Retirado", st:["retirado"], tom:"muted"}];
 var STATUS_TP = {semvalor:"warning", pendente:"muted", montando:"purple", supervisao:"warning", ajuste:"destructive",
   montado:"info", bipando:"primary", bipado:"success", retirado:"muted", condicional:"warning", precond:"warning"};
-function StatusBadge(p){ var k=p.k; return badge(k.pausadoEm?"Pausado":STATUS_LB[k.status], k.pausadoEm?"warning":STATUS_TP[k.status]); }
+// 08/12/2026 (direção): primeira venda abaixo do mínimo = kit parado até a resposta da representante (k.primeiroCiclo, ver primeiroCicloPendente em domain/vendas.js)
+function rotuloCiclo(k){ var pc = k && k.primeiroCiclo; return pc && pc.status==="aguardando" ? "Aguardando confirmação da representante" : pc && pc.status==="recusado" ? "Recusado pela representante" : null; }
+function StatusBadge(p){ var k=p.k, rc = k.status==="semvalor" ? rotuloCiclo(k) : null; if(rc) return badge(rc, "warning"); return badge(k.pausadoEm?"Pausado":STATUS_LB[k.status], k.pausadoEm?"warning":STATUS_TP[k.status]); }
 
-export { STATUS_LB, TIPO_KIT, SEM_KIT, SITUACOES, STATUS_TP, StatusBadge };
+export { rotuloCiclo, STATUS_LB, TIPO_KIT, SEM_KIT, SITUACOES, STATUS_TP, StatusBadge };

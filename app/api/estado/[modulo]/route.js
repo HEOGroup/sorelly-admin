@@ -15,6 +15,7 @@ import { protegerSaldos } from "@/server/trava-saldos";
 import { protegerProducao } from "@/server/trava-producao";
 import { protegerStatusComprador } from "@/server/trava-status-comprador";
 import { protegerMontagem } from "@/server/trava-montagem";
+import { protegerAvulsas } from "@/server/trava-avulsas";
 import { veValoresMontagem } from "@/server/valores-montagem";
 import { protegerAcertosRepetidos } from "@/server/trava-acertos";
 import { protegerCreditoAci } from "@/server/trava-creditos";
@@ -85,7 +86,7 @@ export const PUT = rota(async (req, { eu, params }) => {
   if (eu.repCod && (modulo === "kn" || modulo === "comis")) { const v = await consulta("select versao from sorelly.estado_modulo where modulo = $1", [modulo]); return json({ ok: true, versao: v.rows[0] ? v.rows[0].versao : 0, ignoradas: Object.keys(b.chaves || b.patches || {}) }); }
   if (eu.repCod) { if (modulo === "pag" && b.chaves) return json({ ok: true, ...(await gravarPagRep(b.chaves, eu)) }); if (!ehModuloItens(modulo) || !b.chaves) return nega(); return json({ ok: true, ...(await gravarItensRep(modulo, b.chaves, eu)) }); }
   if (ehModuloItens(modulo)) { if (!b.chaves) throw invalido("chaves"); return putItens(modulo, b.chaves, eu); }
-  if (eu.perfil !== "ADMIN" && modulo !== "mel" && modulo !== "kn" && modulo !== "pag" && modulo !== "int" && modulo !== "aci" && modulo !== "agrev" && modulo !== "rhsol" && modulo !== "finativ") {   // mel e kn: qualquer funcionário pode criar o módulo ao enviar o 1º pedido / 1º kit novo
+  if (eu.perfil !== "ADMIN" && modulo !== "mel" && modulo !== "kn" && modulo !== "pag" && modulo !== "int" && modulo !== "aci" && modulo !== "agrev" && modulo !== "rhsol" && modulo !== "finativ" && modulo !== "mav") {   // mel e kn: qualquer funcionário pode criar o módulo ao enviar o 1º pedido / 1º kit novo
     const ja = await consulta("select 1 from sorelly.estado_modulo where modulo = $1", [modulo]);
     if (!ja.rowCount) return erro("Este módulo ainda não recebeu a carga inicial. Peça à Diretoria.", 403);
   }
@@ -137,7 +138,9 @@ export const PUT = rota(async (req, { eu, params }) => {
   // Contas Automáticas 2.0 (07/12/2026, src/server/trava-ca2.js): faixa que mudou de conta ou foi ativada só grava se a conta for elegível pela mesma função do motor (ca2DestinoValido). Vale para tela, tela antiga e chamada direta.
   const pedidoDpc = modulo === "dpc" ? (b.patches || b.chaves) : null, baseCa2 = pedidoDpc && "ca2" in pedidoDpc ? await dadosCa2() : null;
   const ajustarDpc = baseCa2 ? (guardado, novo) => { const rc = protegerCa2(guardado, novo, baseCa2, Date.now()); if (rc.length) { console.warn("[trava ca2] gravação de " + eu.id + " recusada em: " + rc.join("; ")); (saida.devolver = saida.devolver || {}).ca2 = novo.ca2; } return novo; } : undefined;
-  const ajustar2 = ajustar || ajustarCe || ajustarLst || ajustarDpc;
+  // montagens avulsas (10/12/2026, src/server/trava-avulsas.js): nenhuma some; quem não é supervisão só mexe nas dela
+  const ajustarMav = modulo === "mav" ? (guardado, novo) => { const c = protegerAvulsas(guardado, novo, { supervisao: veValoresMontagem(eu), pessoaId: eu.pessoaId != null ? eu.pessoaId : null }); if (c.length) { console.warn("[trava mav] gravação de " + eu.id + " corrigida em " + c.join(", ")); c.forEach((k) => { if (novo[k]) (saida.devolver = saida.devolver || {})[k] = novo[k]; }); } return novo; } : undefined;
+  const ajustar2 = ajustar || ajustarCe || ajustarLst || ajustarDpc || ajustarMav;
   // Trava dos acertos repetidos (05/12/2026, src/server/trava-acertos.js): o mesmo atendimento interno não ganha um segundo registro de acerto. Não apaga nem muda o que já está guardado.
   // ATÔMICA (05/12/2026): a conferência roda DENTRO da transação da gravação, com o módulo travado (`antes` de gravarModulo). Duas gravações no mesmo instante passam uma de cada vez.
   let acertosRepetidos = [];

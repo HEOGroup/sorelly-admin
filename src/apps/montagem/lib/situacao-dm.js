@@ -6,7 +6,7 @@
 // Resposta: sit = {kitId: {s: FEITO | PENDENTE | EM_MONTAGEM | DIVERGENCIA, n: condicional nova, e: emissão}}.
 // DevMaster fora do ar ou resposta com erro: fora = true (nada é dado como feito nem como seguramente não emitido: "não verificado").
 // Sem relógio (docs/PERFORMANCE.md): pede ao abrir, ao voltar para a aba e quando `deps` mudam; no máximo 1 vez a cada 30 s ao voltar. O servidor guarda 60 s.
-import { useAoAbrirEVoltar } from "@/apps/montagem/lib/aba-visivel";
+import { abaVisivel, useAoAbrirEVoltar } from "@/apps/montagem/lib/aba-visivel";
 import * as srv from "@/apps/montagem/lib/api";
 import { recarregarModulos } from "@/apps/montagem/lib/sync-modulos";
 import { useEffect, useRef, useState } from "@/shared/react";
@@ -27,6 +27,17 @@ function useSituacaoDm(pausado){
   var st = useState(ultimo), vivo = useRef(true);
   useEffect(function(){ vivo.current = true; return function(){ vivo.current = false; }; }, []);
   useAoAbrirEVoltar(function(){ if(!pausado) conferirEmitidos(function(m){ if(vivo.current) st[1](m); }); }, [pausado], 30000);
+  // 09/12/2026 (Marcus: "precisa que seja atualizado essa tela a cada 30 min"): tela aberta e à vista = a cada 30 min lê de novo a DevMaster e as Listagens.
+  // Exceção à regra "sem relógio" de docs/PERFORMANCE.md pedida pelo Marcus: 1 leitura a cada 30 min, só com a aba visível e fora de um kit.
+  useEffect(function(){
+    if(pausado) return undefined;
+    var t = setInterval(function(){   // performance-ok: pedido do Marcus (09/12/2026), 1 vez a cada 30 min, só com a aba visível
+      if(!abaVisivel()) return;
+      conferirEmitidos(function(m){ if(vivo.current) st[1](m); });
+      recarregarModulos(["lst"]);
+    }, 30 * 60000);
+    return function(){ clearInterval(t); };
+  }, [pausado]);   // eslint-disable-line react-hooks/exhaustive-deps
   return st[0];
 }
 

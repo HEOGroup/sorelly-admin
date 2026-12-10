@@ -15,7 +15,7 @@ import { BIPADORAS, DIRETORIA, KITNOVO, SUPERVISORA, montadorValido, podeMontarK
 import { dataPagamento, ehAtencao, motivoNaoMonta, nomeMes, resumoBipadora, resumoMontadora, soEncomendas } from "@/apps/montagem/domain/regras";
 import { kit } from "@/apps/montagem/domain/seed";
 import { SEM_KIT } from "@/apps/montagem/domain/status";
-import { calculoMediaKitComInformada, sugerido } from "@/apps/montagem/domain/vendas";
+import { calculoMediaKitComInformada, sugerido, primeiroCicloPendente } from "@/apps/montagem/domain/vendas";
 import { destinosDe } from "@/apps/montagem/domain/avisos";
 import { acaoDoKitExcluido, listagensDoDia, passouPrazo, prazoDaListagem, tituloDoDia } from "@/apps/montagem/domain/listagem-regras";
 import { validarInclusao } from "@/apps/montagem/domain/listagem-inclusao";
@@ -372,6 +372,7 @@ function reducer(s, a){
     }
     case "SYNC_MODULO": {
       if(a.chave==="nav") return Object.assign({}, s, a.conteudo);   // módulo nav (25/11/2026): cada chave do banco é uma chave do estado (o que antes ficava só no navegador)
+      if(a.chave==="mav") return Object.assign({}, s, {mav:Object.assign({}, s.mav, a.conteudo)});   // montagens avulsas: o servidor manda só as chaves que mudaram; aqui só junta
       if(a.chave==="mr") return Object.assign({}, s, {mr:Object.assign({}, s.mr, a.conteudo)});   // Marketing › Relatório diário: o servidor manda só o que mudou; aqui só junta
       if(a.chave==="sg") return Object.assign({}, s, {sg:Object.assign({}, s.sg, a.conteudo)});   // PGR e PCMSO: o servidor manda só o que mudou; aqui só junta
       if(a.chave==="jp") return Object.assign({}, s, {jp:Object.assign({}, s.jp, a.conteudo)});   // Pagamento em joias: o servidor manda só o que mudou; aqui só junta
@@ -645,6 +646,7 @@ function reducer(s, a){
 
     case "DEFINIR_VALOR": {
       k = kitDe(s, a.id); if(!k || !(a.valor>0)) return s;
+      if(primeiroCicloPendente(k)) return com(s, {}, k.rev+": aguardando confirmação da representante (primeira venda abaixo do mínimo)", "alerta");   // 08/12/2026: a trava também está no servidor
       // 07/12/2026 (Marcus: "o valor autorizado em Listagens \u00e9 a fonte oficial da montagem"): o valor tamb\u00e9m muda com a montagem EM ANDAMENTO. O kit continua "montando" com a mesma montadora,
       // nada do que j\u00e1 foi separado \u00e9 apagado, e a tela dela recalcula as faixas pelo valor novo (categoria com quantidade fora da faixa nova volta para confer\u00eancia). Depois de conclu\u00edda a montagem, n\u00e3o muda.
       if(["semvalor","pendente","montando"].indexOf(k.status)<0) return com(s, {}, "O valor s\u00f3 pode ser alterado at\u00e9 o fim da montagem", "alerta");
@@ -661,7 +663,7 @@ function reducer(s, a){
     // VALOR LIDO NO SERVIDOR (07/12/2026): ao abrir ou iniciar a montagem a tela confere o kit no servidor; se o valor autorizado mudou nas Listagens e a c\u00f3pia desta tela est\u00e1 atrasada,
     // entra aqui o valor vigente (com a data da defini\u00e7\u00e3o). S\u00f3 aceita defini\u00e7\u00e3o mais nova que a da tela. N\u00e3o \u00e9 uma defini\u00e7\u00e3o de valor: ningu\u00e9m muda valor por aqui.
     case "KIT_VALOR_SRV": {
-      k = kitDe(s, a.id); if(!k || !(a.valor>0) || a.valor===k.valor || Number(a.defEm || 0)<Number(k.defEm || 0)) return s;
+      k = kitDe(s, a.id); if(!k || !(a.valor>0) || a.valor===k.valor || Number(a.defEm || 0)<Number(k.defEm || 0) || primeiroCicloPendente(k)) return s;
       return com(s, {kits: mapKit(s, a.id, function(x){ return {valor:a.valor, manual:!!a.manual, defPor:a.defPor!=null ? a.defPor : x.defPor, defEm:a.defEm || x.defEm, defAuto:!!a.defAuto, status:x.status==="semvalor" ? "pendente" : x.status}; })});
     }
     // Deysiane marca que j\u00e1 mandou a an\u00e1lise (prints) pro relat\u00f3rio de vendas daquela revendedora
@@ -672,7 +674,7 @@ function reducer(s, a){
     }
     case "CONFIRMAR_SUGERIDOS": {
       var n = 0;
-      var kits = s.kits.map(function(x){ if(x.lid!==a.lid || x.status!=="semvalor") return x; n++;
+      var kits = s.kits.map(function(x){ if(x.lid!==a.lid || x.status!=="semvalor" || primeiroCicloPendente(x)) return x; n++;
         return Object.assign({}, x, {valor:sugerido(x.vendas, s.cfg), manual:false, defPor:SUPERVISORA.id, defEm:agora, status:"pendente"}); });
       return com(s, {kits:kits}, n+(n>1?" valores confirmados":" valor confirmado")+" pela sugest\u00e3o");
     }
@@ -713,6 +715,23 @@ function reducer(s, a){
     // 04/12/2026: tipos de peça já marcados como separados na montagem em andamento (tela Montar kit). Fica no kit para a montadora retomar de onde parou, em qualquer aparelho. Sem aviso na tela.
     // 04/12/2026 (Marcus: "a montadora separa quantidades"): o valor de sep["t:tipo"] pode ser a QUANTIDADE separada (número). a.fx = {"t:tipo": {min, max}} é a faixa do motor naquele momento;
     // quantidade fora da faixa é recusada (a categoria não conclui) e a faixa fica gravada no kit (fx) junto com a quantidade, para a bipagem e o histórico.
+    // MONTAGEM LIVRE (10/12/2026, Marcus): montagem avulsa. Registro próprio em s.mav; não toca em kit, listagem, estoque, bipagem nem acerto. Quantidade sem limite.
+    // a.base = dados da revendedora e do valor sugerido (só entram na criação, ou quando ainda não havia valor) · a.soma = {tipo: +1/-1} · a.dados = campos a trocar.
+    case "AVULSA_SALVAR": {
+      if(!a.id) return s;
+      var chaveAv = "a_"+a.id, antesAv = (s.mav || {})[chaveAv] || null;
+      if(antesAv && antesAv.montId!==s.usuario && papelDe(s.usuario)!=="supervisao") return com(s, {}, "Só quem montou altera esta montagem", "alerta");
+      var avN = Object.assign({}, antesAv || Object.assign({}, a.base, {id:a.id, montId:s.usuario, criadaEm:Date.now(), itens:{}}));
+      if(antesAv && !(antesAv.valor>0) && a.base && a.base.valor>0){ avN.valor = a.base.valor; avN.origem = a.base.origem; avN.fonte = a.base.fonte; avN.media = a.base.media; }
+      // OK DE ETAPA (10/12/2026, Marcus): confirmação manual da montadora, com qualquer quantidade. Mudar a quantidade tira o OK (0 = sem OK; zerar em vez de apagar para a gravação por diferença levar).
+      var okAv = Object.assign({}, avN.ok);
+      if(a.soma){ var itAv = Object.assign({}, avN.itens); Object.keys(a.soma).forEach(function(t){ itAv[t] = Math.max(0, (itAv[t] || 0)+a.soma[t]); if(okAv[t]) okAv[t] = 0; }); avN.itens = itAv; }
+      if(a.ok) Object.keys(a.ok).forEach(function(t){ okAv[t] = a.ok[t] ? Date.now() : 0; });
+      avN.ok = okAv;
+      Object.assign(avN, a.dados || {}, {atualizadaEm:Date.now(), alteradaPor:s.usuario});
+      var mavN = Object.assign({}, s.mav); mavN[chaveAv] = avN;
+      return com(s, {mav:mavN});
+    }
     case "SEPARAR_M": { k = kitDe(s, a.id); if(!k || k.status!=="montando") return s;
       var sepN = a.sep || {}, fxN = a.fx || null;
       if(fxN && Object.keys(fxN).some(function(c){ var q = sepN[c], f = fxN[c]; return typeof q==="number" && f && (q<f.min || q>f.max || q!==Math.round(q)); })) return com(s, {}, "Quantidade fora da faixa indicada", "alerta");
@@ -865,6 +884,18 @@ function reducer(s, a){
       var txtAdd = SEM_KIT[nk.tipoKit] ? a.rev+" entrou s\u00f3 para retirar a condicional" : nk.tipoKit==="reposicao" ? "Reposi\u00e7\u00e3o de "+a.rev+" inclu\u00edda: defina o valor (at\u00e9 o m\u00e1ximo liberado)" : "Kit de \u00faltima hora inclu\u00eddo, defina o valor para ele entrar na fila";
       return com(s, {kits: s.kits.concat([nk])}, txtAdd+(nk.atrasado?" \u00b7 atrasado":""));
     }
+    // 09/12/2026 (Marcus, layout compacto das Listagens da representante): a representante troca SÓ o tipo de atendimento do kit, enquanto a listagem não foi enviada.
+    // Mesmas travas da inclusão (validarInclusao: limite de reposição da semana); valor, vendas e vínculos do kit ficam como estão.
+    case "KIT_TIPO": {
+      var kT = kitDe(s, a.id), lT = kT && s.listagens.find(function(x){ return x.id===kT.lid; });
+      if(!kT || !lT || lT.enviadaEm || lT.fechada || ["acerto_kit","reposicao","saiu","kit_novo"].indexOf(a.tipoKit)<0 || kT.tipoKit===a.tipoKit) return s;
+      if(a.tipoKit==="reposicao"){ var limT = validarInclusao(s, lT, {rev:kT.rev, tipoKit:"reposicao", porRep:true, ignorarKitId:kT.id, agora:agora}); if(limT && limT.indexOf("reposi")>=0) return com(s, {}, limT, "alerta"); }
+      return com(s, {kits: mapKit(s, a.id, function(x){
+        var n = Object.assign({}, x, {tipoKit:a.tipoKit});
+        if(SEM_KIT[a.tipoKit]){ n.status = "condicional"; n.valor = null; n.prio = false; }
+        else if(SEM_KIT[x.tipoKit]){ n.status = "semvalor"; n.valor = null; }
+        return n; })}, kT.rev+": atendimento mudou para "+({acerto_kit:"Acerto + kit", reposicao:"Reposição", saiu:"Acerto vai sair", kit_novo:"Kit novo"}[a.tipoKit]));
+    }
     // Listagens da representante (27/11/2026): observação por revendedora e geral, envio para a montagem e confirmação de recebimento.
     case "KIT_OBS": { var lO = s.listagens.find(function(x){ return x.id===a.lid; }); if(!lO || lO.enviadaEm) return s; return com(s, {kits: s.kits.map(function(k){ return k.id===a.id ? Object.assign({}, k, {obsMontagem:String(a.obs||"").slice(0,400)}) : k; })}); }
     case "LISTAGEM_OBS": { var lG = s.listagens.find(function(x){ return x.id===a.lid; }); if(!lG || lG.enviadaEm) return s; return com(s, {listagens: s.listagens.map(function(x){ return x.id===a.lid ? Object.assign({}, x, {obsGeral:String(a.obs||"").slice(0,400)}) : x; })}); }
@@ -964,6 +995,19 @@ function reducer(s, a){
       return com(s, {kits: mapKit(s, a.id, function(x){ var f = Object.assign({}, (x.cond||{}).faltas); delete f[a.num];
         return {cond:Object.assign({}, x.cond, {faltas:f})}; })}, "Condicional "+a.num+" reaberta: volta para conferir");
     }
+    // RESPOSTA DA REPRESENTANTE NO PRIMEIRO CICLO (08/12/2026, direção). a = {id, querKit, compromisso, por, obs}. As duas respostas "sim" = "confirmado": o kit recebe o valor da tabela
+    // para a venda mínima com que a revendedora se comprometeu (sugerido([mínimo])) e entra na fila. Qualquer "não" = "recusado": continua bloqueado. Kit já com valor ou fora da fila não muda.
+    case "KIT_PRIMEIRO_CICLO": {
+      k = kitDe(s, a.id); var pcR = k && k.primeiroCiclo;
+      if(!pcR || (pcR.status!=="aguardando" && pcR.status!=="recusado") || k.status!=="semvalor" || typeof a.querKit!=="boolean" || typeof a.compromisso!=="boolean") return s;
+      var okR = a.querKit && a.compromisso, porR = a.por || s.usuario || null;
+      var respR = {querKit:a.querKit, compromisso:a.compromisso, por:porR, em:agora, obs:String(a.obs || "").slice(0, 300)};
+      return com(s, {kits: mapKit(s, a.id, function(x){
+        var pc = Object.assign({}, x.primeiroCiclo, {status:okR ? "confirmado" : "recusado", resposta:respR, hist:(x.primeiroCiclo.hist || []).concat([respR]).slice(-20)});
+        if(!okR || (x.valor!==null && x.valor!==undefined)) return {primeiroCiclo:pc};
+        return {primeiroCiclo:pc, valor:sugerido([pc.minimo], s.cfg), manual:false, defPor:SUPERVISORA.id, defEm:agora, defAuto:true, status:"pendente"}; })},
+        okR ? "Primeira venda confirmada pela representante: "+k.rev+" segue para a montagem" : "Representante registrou recusa: montagem de "+k.rev+" continua bloqueada", okR ? undefined : "alerta");
+    }
     case "KIT_VENDA_INFORMADA": {
       // 03/12/2026 (Marcus): venda que a revendedora informou à representante (WhatsApp). Grava valor, quem e quando; valor null/0 limpa. Só alimenta a média (maior entre app e informada); não é pagamento.
       k = kitDe(s, a.id); if(!k) return s;
@@ -1035,8 +1079,21 @@ function reducer(s, a){
       if(fazValor || fazBase){
         var calcC = calculoMediaKitComInformada(a.media.acertos, a.media.vendaApp, kCn.vendaRep, s.cfg, a.media.info);   // 03/12/2026: maior entre a venda do app e a informada pela representante
         if(fazValor) condC.valorBuscaEm = agora;
-        condC.mediaRegra = 4; condC.mediaN = calcC.n; condC.mediaApp = calcC.app.usado; condC.histIncompleto = calcC.histIncompleto || undefined;
-        if(calcC.n){
+        condC.mediaRegra = 4; condC.mediaN = calcC.n; condC.mediaApp = calcC.app.usado; condC.histIncompleto = calcC.histIncompleto || undefined; condC.mediaFonte = calcC.fonte || undefined;   // 08/12/2026: acertos | app | informada | padrao
+        // 08/12/2026 (direção, caso Daiane): sem acerto, sem venda do app e sem venda informada o kit recebe a referência padrão (R$ 6.000,00), em vez de ficar "Valor pendente"
+        if(!calcC.n && calcC.fonte==="padrao" && fazValor && (kCn.tipoKit==="acerto_kit" || kCn.tipoKit==="acerto_kit_exp") && (kCn.valor===null || kCn.valor===undefined) && (s.cfg||{}).valorAutomatico!==false && calcC.sugerido>0){
+          kitC.valor = calcC.sugerido; kitC.manual = false; kitC.defPor = SUPERVISORA.id; kitC.defEm = agora; kitC.defAuto = true;
+          if(kitC.status==="semvalor") kitC.status = "pendente";
+        }
+        // 08/12/2026 (direção, caso Daiane: R$ 346,00): primeira venda acima de zero e abaixo do mínimo = pendência da representante no kit (uma só por kit; repetir a busca só atualiza a venda).
+        // O kit fica "semvalor" (sem valor, montagem bloqueada) até a resposta registrada em KIT_PRIMEIRO_CICLO. Venda que chega ao mínimo antes da resposta = "superado" (segue a regra normal).
+        var pcC = kCn.primeiroCiclo;
+        if(calcC.fonte==="abaixo-minimo" && calcC.primeiroCiclo && (kCn.tipoKit==="acerto_kit" || kCn.tipoKit==="acerto_kit_exp") && (kCn.valor===null || kCn.valor===undefined)){
+          if(!pcC) kitC.primeiroCiclo = Object.assign({}, calcC.primeiroCiclo, {status:"aguardando", criadoEm:agora, codRev:kCn.codRev || null, lid:kCn.lid || null, hist:[]});
+          else if(pcC.status==="aguardando" && pcC.vendeu!==calcC.primeiroCiclo.vendeu) kitC.primeiroCiclo = Object.assign({}, pcC, {vendeu:calcC.primeiroCiclo.vendeu, falta:calcC.primeiroCiclo.falta});
+        } else if(pcC && pcC.status==="aguardando" && calcC.n>0) kitC.primeiroCiclo = Object.assign({}, pcC, {status:"superado", superadoEm:agora});
+        if(primeiroCicloPendente(kitC)){ kitC.valor = kCn.valor; kitC.status = kCn.status; }   // pendente ou recusado: nenhum valor automático
+        if(calcC.n && !primeiroCicloPendente(kitC)){
           kitC.vendas = calcC.valores; condC.mediaAuto = Math.round(calcC.media*100)/100;
           // histórico incompleto com menos de 4 acertos: a média pode estar errada; fica para a supervisão
           if(fazValor && !calcC.histIncompleto && (kCn.tipoKit==="acerto_kit" || kCn.tipoKit==="acerto_kit_exp") && (kCn.valor===null || kCn.valor===undefined) && (s.cfg||{}).valorAutomatico!==false){

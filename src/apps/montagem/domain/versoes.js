@@ -3,6 +3,13 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.536", data:"2026-12-10", titulo:"Montadora 2.0: montagem livre, primeira venda abaixo do mínimo e Listagens compactas", itens:[
+  {tipo:"novo", area:"Montagem › Montadora", txt:"A montadora busca qualquer revendedora pelo nome ou código e monta o kit sem depender de listagem. A quantidade é sugestão, sem limite. Cada etapa tem o seu OK. A montagem salva a cada toque e não mexe em estoque, bipagem, venda nem acerto."},
+  {tipo:"melhoria", area:"Montagem › Montadora", txt:"Anéis com número fixo na sugestão. Aviso quando a observação pede só prata e a sugestão ainda tem ouro."},
+  {tipo:"novo", area:"Representantes › Listagens", txt:"Primeira venda abaixo de R$ 500,00: o kit fica bloqueado e a representante registra a resposta da revendedora. Sem acerto, a venda do app é a base do kit; sem venda nenhuma, R$ 6.000,00."},
+  {tipo:"melhoria", area:"Admin das representantes › Listagens", txt:"Uma linha por revendedora, quatro atendimentos em grade e troca do tipo de atendimento antes de enviar."},
+  {tipo:"melhoria", area:"Montagem › Listagens", txt:"A tela abre em Pendentes e do dia. Kit já separado mostra a situação da DevMaster; condicional nova emitida conta como Feito."}
+ ]},
  {v:"0.21.535", data:"2026-12-10", titulo:"App da representante: vários comprovantes de uma vez no pagamento", itens:[
   {tipo:"melhoria", area:"App da representante › Acerto", txt:"Todo botão de comprovante (no Lançar pagamento e no cartão do pagamento) agora deixa escolher vários arquivos de uma vez na galeria. O primeiro vira o comprovante do pagamento e os outros vão juntos, para o Financeiro ver como \"Ver comprovante 2\", \"3\"... O botão do cartão passou a se chamar \"+ Anexar mais comprovantes\". O limite subiu de 6 para 21 comprovantes por pagamento. Arquivo que não abre não trava os outros: a tela avisa qual ficou de fora. Pedido do Marcus."},
   {tipo:"correção", area:"App da representante › Acerto", txt:"O botão de comprovante a mais aparecia em pagamento que ainda não tinha chegado ao financeiro e, ali, não guardava nada. Agora só aparece quando o pagamento já está com o financeiro."}]},

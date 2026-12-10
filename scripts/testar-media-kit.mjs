@@ -9,7 +9,8 @@ const cfg = { minVendaApp: 500, kitInicial: 7000, tabelaAtiva: "alto", tabelaKit
 const A = (...v) => v.map((x, i) => ({ d: "2026-11-" + String(28 - i * 7).padStart(2, "0"), v: x }));   // do mais novo para o mais antigo
 let r;
 r = calculoMediaKit([], 800, cfg);
-t("0 acertos: regra de kit novo (kitInicial), sem média, sem inventar zero", r.novo === true && r.media === null && r.sugerido === 7000 && r.n === 0 && r.acertos.length === 0, r);
+// 08/12/2026 (direção): sem acerto, a venda do app (>= mínimo) é a base do kit
+t("0 acertos + app 800: a venda do app vira a base, sem inventar zero", r.novo === true && r.fonte === "app" && r.media === 800 && r.sugerido === 5000 && r.n === 1 && r.acertos.length === 0, r);
 r = calculoMediaKit(A(1800), 100, cfg);
 t("1 acerto: usa o valor desse acerto", r.n === 1 && r.media === 1800 && r.sugerido === 9000 && !r.novo, r);
 r = calculoMediaKit(A(1000, 2000), 100, cfg);
@@ -31,7 +32,7 @@ t("2 acertos + app 600: 3 registros, sem preencher com zero", r.n === 3 && r.med
 r = calculoMediaKit(A(1000), 500, cfg);
 t("1 acerto + app 500: 2 registros", r.n === 2 && r.media === 750, r);
 r = calculoMediaKit([], 900, cfg);
-t("0 acertos + app 900: continua kit novo (app só aparece)", r.novo === true && r.app.usado === false && r.app.valor === 900 && r.sugerido === 7000, r);
+t("0 acertos + app 900: usa a venda do app (08/12/2026)", r.novo === true && r.app.usado === true && r.app.valor === 900 && r.fonte === "app" && r.sugerido === 5000, r);
 r = calculoMediaKit([{ d: "2026-11-28", v: 0 }, ...A(1500)], null, cfg);
 t("acerto zerado não conta; app sem informação não entra", r.n === 1 && r.media === 1500 && r.app.valor === null && r.app.usado === false, r);
 

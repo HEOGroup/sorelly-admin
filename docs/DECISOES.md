@@ -3,6 +3,16 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 10/12/2026 · Montadora 2.0: montagem livre e primeira venda abaixo do mínimo (Marcus, v0.21.536)
+- A montadora busca qualquer revendedora e monta o kit sem listagem. As listagens ficam guardadas atrás de `LISTAGENS_ATIVAS`.
+- Valor sugerido: kit registrado em listagem (30 dias), depois média de vendas; sem referência, quem monta informa. A quantidade não tem limite.
+- OK por etapa: confirmação manual, com qualquer quantidade. Mudar a quantidade tira o OK.
+- Registro próprio no módulo `mav`. Não mexe em estoque, bipagem, venda nem acerto. Montadora só altera a dela; nada é apagado.
+- Anéis: número fixo na sugestão (sem a folga de 80%).
+- Observação que pede só prata: a tela avisa. A conta não muda.
+- Primeira venda abaixo de R$ 500,00 (08/12/2026, direção, caso Daiane): kit sem valor e bloqueado até a representante registrar as duas respostas "sim". Sem acerto, a venda do app é a base; sem venda nenhuma, R$ 6.000,00.
+- Ordem do Marcus em 10/12/2026: publicar tudo isso.
+
 ## 09/12/2026 · Coroinha mostra onde clicar (Leonardo, v0.21.524)
 - Dúvida de "como faço" ou "onde fica": a resposta traz o botão "Mostrar onde clicar". O Coroinha abre a tela (pelo mesmo caminho do menu, só telas que a pessoa já vê) e destaca na tela de verdade cada botão, aba ou coluna, com um balão e passo a passo.
 - Decisão do Leonardo: ele só MOSTRA, nunca clica, digita nem grava; quem faz é a pessoa. O guia só começa quando a pessoa clica no botão (não interromper) e, enquanto roda, a conversa some para não tapar a tela.

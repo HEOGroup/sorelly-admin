@@ -3,6 +3,7 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam de representantes, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+- **10/12/2026** (diário; v0.21.536): no admin das representantes, as Listagens ficam compactas (uma linha por revendedora, quatro atendimentos, troca do tipo antes de enviar). Primeira venda abaixo de R$ 500,00: a representante liga para a revendedora e registra a resposta ali.
 - **08/12/2026** (Marcus, diário geral, seção "Multa sobre o pendente só no resumo final", v0.21.496): **durante o acerto a multa sobre o pendente não entra na conta da calculadora (nem com "recusou negociar" nem com acordo); ela nasce só ao finalizar, sobre o que ficou sem pagar, e aparece no resumo final.**
 - **08/12/2026** (Marcus, diário geral, seção "Consolidado: só o agendamento marca o dinheiro como Recebido", v0.21.489): **o Recebi do agendamento basta para o dinheiro do acerto ficar Recebido e terminar a conferência; a representante não confirma mais o dinheiro no admin dela (saíram "Falta a representante confirmar o dinheiro" e "Aguarda representante").**
 - **08/12/2026** (Marcus, diário geral, seção "Direcionar: Pix da representante pelo destino Representante", v0.21.484): **o Pix para a representante fica na conta dela em Negociações; na DevMaster o numerário é sempre o mesmo, RP · Pix Representantes, para todas (Marciane, Thalita e as outras).**

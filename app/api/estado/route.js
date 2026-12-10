@@ -51,6 +51,7 @@ export const GET = rota(async (req, { eu, url }) => {
     }
     Object.keys(modulos).forEach((m) => { if (emMod[m]) modulos[m].em = emMod[m]; });
   }
+  if (!eu.repCod && modulos.mav && modulos.mav.conteudo) modulos.mav.conteudo = sobrepor("mav", modulos.mav.conteudo);   // 3110: montagens avulsas de teste ficam em arquivo local
   if (!eu.repCod && modulos.pag && modulos.pag.conteudo) modulos.pag.conteudo = sobrepor("pag", modulos.pag.conteudo);
   if (!eu.repCod && modulos.dpc && modulos.dpc.conteudo) modulos.dpc.conteudo = sobrepor("dpc", modulos.dpc.conteudo);   // 3110: configuração das Contas Automáticas 2.0 (chave ca2) fica fora do banco
   if (!eu.repCod && modulos.pf && modulos.pf.conteudo) modulos.pf.conteudo = sobrepor("pf", modulos.pf.conteudo);   // 3110: lote de Negociações por cima da leitura (só com SIMULACAO_ACERTOS=1)   // 3110: decisões locais por cima (só com SIMULACAO_ACERTOS=1)

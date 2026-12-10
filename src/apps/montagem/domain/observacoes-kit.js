@@ -153,4 +153,11 @@ function observacoesLiterais(texto){
   return {trechos:trechos};
 }
 
-export { organizarObservacoes, observacoesLiterais, NOME_CATEGORIA };
+// OBSERVAÇÃO QUE PEDE SÓ PRATA (10/12/2026, caso Amanda: "não quero nada dourado, apenas prata"). Texto livre NÃO muda a conta: serve só para avisar a montadora.
+function pedeSoPrata(texto){
+  var t = semAcento(texto).toLowerCase().replace(/\s+/g, " ");
+  if(/\bnao\b[^.;,]{0,20}\b(so|somente|apenas)\b/.test(t)) return false;   // "não quero só prata"
+  return /\b(so|somente|apenas|tudo)( (quero|pecas?|joias?))?( (em|de|na))? prata/.test(t) || /\b(nada|nao (quero|gosto|gosta|vende|mandar|enviar))( nada)?( de)? (dourad\w*|ouro)\b/.test(t);
+}
+
+export { organizarObservacoes, observacoesLiterais, pedeSoPrata, NOME_CATEGORIA };

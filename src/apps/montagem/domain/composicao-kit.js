@@ -337,7 +337,8 @@ function ordemSeparacao(en){
   // sem faixa aprovada, min = FOLGA_FAIXA abaixo da quantidade (PROPOSTA, ainda não aprovada). A faixa do tipo é a soma das faixas das linhas. Flanela e linha de 1 peça não têm folga.
   // A montadora nunca muda a faixa: registra quantas separou dentro dela. O valor em R$ é conferido na bipagem, não aqui.
   tipos.forEach(function(t){
-    t.linhas = t.linhas.map(function(l){ var min = l.max>l.q ? l.q : Math.min(l.q, Math.ceil(l.q*FOLGA_FAIXA)); return Object.assign({}, l, {min:Math.max(1, min)}); });
+    // ANÉIS = NÚMERO FIXO (20/10/2026; reforçado em 10/12/2026, Marcus): sem a folga de 80%. Faixa só se o Configurador tiver faixa aprovada.
+    t.linhas = t.linhas.map(function(l){ var min = l.max>l.q || t.id==="aneis" ? l.q : Math.min(l.q, Math.ceil(l.q*FOLGA_FAIXA)); return Object.assign({}, l, {min:Math.max(1, min)}); });
     t.min = t.linhas.reduce(function(s, l){ return s+l.min; }, 0); t.max = t.linhas.reduce(function(s, l){ return s+l.max; }, 0);
     t.prioridades = prioridadesDe(vend[t.id], prata, t.id);   // orientação só de venda comprovada; [] = amostra pequena
     if(t.id==="aneis") t.dist = distribuicaoAneis(t, vend[t.id], en.tamanhos, (prefs[t.id] || {}).ouroPct, prata);

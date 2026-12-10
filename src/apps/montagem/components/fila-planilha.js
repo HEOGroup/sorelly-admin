@@ -312,6 +312,8 @@ function FilaPlanilha(p){
     var k = l.k, et = etapasDoKit(k).filter(function(y){ return y.rot===rot; })[0] || {};
     if(et.feito) return rot==="Montagem" ? e("span",{className:"font-semibold text-success", title:"Peças separadas"+(et.quando ? " em "+et.quando : "")+(et.por ? " por "+et.por : "")}, "Separado")   // 07/12/2026: separado ≠ emitido na DevMaster (coluna DevMaster)
       : e("span",{className:"font-semibold text-success", title:et.quando ? "Feito em "+et.quando : "Feito"}, "Feito");
+    // 09/12/2026 (Marcus: "tem a condicional e está pendente"): condicional nova emitida na DevMaster = kit feito (regra de 07/12); a Montagem não fica "Pendente"
+    if(rot==="Montagem" && etapaM(k).sit==="FEITO") return e("span",{className:"font-semibold text-success", title:"Condicional nova emitida na DevMaster"}, "Feito");
     if(rot==="Montagem" && ETAPA_DA_VEZ[k.status]===rot){
       var pend = k.status==="montando" ? e("span",{className:"whitespace-nowrap font-semibold text-primary"}, "Montando"+(k.montId!=null ? " · "+nomeDe(k.montId) : "")+(k.confPend ? " · conferência de preço pendente" : "")) : e("span",{className:"font-semibold text-white"}, "Pendente");   // confPend (07/12/2026): iniciou sem a conferência de preço da DevMaster
       // 04/12/2026 (Marcus): supervisão e diretoria veem ao lado o atalho "Ver como montadora" (abre o kit na tela de celular, sem valores)

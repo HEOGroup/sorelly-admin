@@ -33,17 +33,24 @@ function calculoMediaKit(acertos, vendaApp, cfg, info){
   var ultimo = lista.length ? String(lista[0].d || "").slice(0, 10) : "";
   var temApp = typeof vendaApp==="number" && isFinite(vendaApp);
   var jaFechado = temApp && !!ultimo && ((info.appAcerto && String(info.appAcerto).slice(0, 10) <= ultimo) || (!info.appAcerto && info.appEm && String(info.appEm).slice(0, 10) < ultimo));
-  var appConta = temApp && vendaApp>=minimo && lista.length>0 && !jaFechado;
+  // 08/12/2026 (direção, caso Daiane Aparecida Moura da Costa): SEM acerto, a venda do app (>= mínimo) passa a ser a base do kit (antes: kit ficava "Valor pendente")
+  var appConta = temApp && vendaApp>=minimo && !jaFechado && (lista.length>0 || !(info.histCompleto===false));
   var usadosAc = lista.slice(0, appConta ? 3 : 4);
   var valores = (appConta ? [vendaApp] : []).concat(usadosAc.map(function(x){ return x.v; }));
   var media = valores.length ? valores.reduce(function(t, x){ return t+x; }, 0)/valores.length : null;
   var incompleto = info.histCompleto===false && lista.length<4;
+  // PRIMEIRO CICLO ABAIXO DO MÍNIMO (08/12/2026, direção, caso Daiane: R$ 346,00): sem acerto e com venda real (app ou informada) acima de zero e abaixo do mínimo, o kit NÃO recebe valor automático
+  // e a montagem fica bloqueada até a representante confirmar com a revendedora (quer outro kit e se compromete com o mínimo). A referência de R$ 6.000,00 é só para quem não tem venda nenhuma.
+  var abaixo = !lista.length && !incompleto && temApp && vendaApp>0 && vendaApp<minimo;
   return {
     acertos:lista.map(function(x, i){ return {d:x.d, v:x.v, usado:i<usadosAc.length}; }),   // do mais novo para o mais antigo; a tela inverte
     app:{valor:temApp ? vendaApp : null, usado:appConta, motivo:!temApp || appConta ? null : jaFechado ? "ja-fechado" : vendaApp<minimo ? "abaixo" : "sem-acertos"},
     valores:valores,   // o que entrou na média, do mais novo para o mais antigo (vai para kit.vendas: "Usar sugerido" e "Confirmar valores" dão o mesmo valor da ficha)
     media:media, n:valores.length, novo:lista.length===0 && !incompleto, histIncompleto:incompleto,
-    sugerido:lista.length===0 ? (incompleto ? null : cfg ? cfg.kitInicial : null) : sugerido(valores, cfg)
+    // REFERÊNCIA DO KIT (08/12/2026, direção): 1 acertos reais · 2 venda do app · 3 venda informada pela representante (calculoMediaKitComInformada) · 4 nenhuma = R$ 6.000,00 (cfg.kitSemVendas)
+    sugerido:valores.length ? sugerido(valores, cfg) : incompleto || abaixo ? null : ((cfg && cfg.kitSemVendas) || 6000),
+    fonte:lista.length ? "acertos" : appConta ? "app" : incompleto ? null : abaixo ? "abaixo-minimo" : "padrao",
+    primeiroCiclo:abaixo ? {vendeu:vendaApp, minimo:minimo, falta:Math.round((minimo-vendaApp)*100)/100} : null
   };
 }
 
@@ -64,11 +71,13 @@ function calculoMediaKitComInformada(acertos, vendaApp, informada, cfg, info){
   var viOk = vi!==null && !viMotivo;
   var appOk = base.app.valor!==null && base.app.valor>0 && base.app.motivo!=="ja-fechado";   // venda zero não "vence": sem fonte positiva, ninguém é considerada
   var origem = null, valor = null;
-  if(viOk && appOk){ valor = Math.max(vi, base.app.valor); origem = vi===base.app.valor ? "igual" : vi>base.app.valor ? "informada" : "app"; }
+  if(!base.acertos.length && base.app.usado){ valor = base.app.valor; origem = "app"; }   // 08/12/2026: sem acerto, a venda do app vem antes da informada (ordem da direção)
+  else if(viOk && appOk){ valor = Math.max(vi, base.app.valor); origem = vi===base.app.valor ? "igual" : vi>base.app.valor ? "informada" : "app"; }
   else if(viOk){ valor = vi; origem = "informada"; }
   else if(appOk){ valor = base.app.valor; origem = "app"; }
   var calc = base;
   if(viOk && origem!=="app") calc = calculoMediaKit(acertos, valor, cfg, Object.assign({}, info, {appAcerto:null, appEm:null}));   // a informada vence: o ciclo é o dela, não o do app
+  if(calc.fonte==="app" && (origem==="informada" || origem==="igual")) calc.fonte = "informada";
   calc.considerada = {valor:valor, origem:origem, app:base.app.valor, informada:vi, informadaMotivo:viMotivo, appMotivo:base.app.motivo};
   return calc;
 }
@@ -81,10 +90,15 @@ function calculoMediaKitComInformada(acertos, vendaApp, informada, cfg, info){
 function elegibilidadeKit(calc, cfg){
   var minimo = (cfg && cfg.minVendaApp) || 500;
   if(!calc) return {estado:"sem-dados", pode:null, porVenda:false, porMedia:false, minimo:minimo, valorKit:null};
+  if(calc.primeiroCiclo) return {estado:"confirmar", pode:false, porVenda:false, porMedia:false, minimo:minimo, valorKit:null, falta:calc.primeiroCiclo.falta};   // 08/12/2026: aguardando a representante
   if(calc.novo) return {estado:"novo", pode:true, porVenda:false, porMedia:false, minimo:minimo, valorKit:calc.sugerido};
   var cons = calc.considerada ? calc.considerada.valor : null;
   var porVenda = typeof cons==="number" && cons>=minimo, porMedia = typeof calc.media==="number" && calc.media>=minimo, pode = porVenda || porMedia;
   return {estado:pode ? "pode" : "nao", pode:pode, porVenda:porVenda, porMedia:porMedia, minimo:minimo, incompleto:!!calc.histIncompleto, valorKit:pode ? calc.sugerido : null};
 }
 
-export { comissaoRev, media3, sugerido, FAIXA_VENDA, vendasPara, calculoMediaKit, calculoMediaKitComInformada, elegibilidadeKit };
+// PENDÊNCIA DA REPRESENTANTE NO KIT (08/12/2026): k.primeiroCiclo = {vendeu, minimo, falta, status, criadoEm, resposta, hist}. Bloqueia a montagem enquanto "aguardando" ou "recusado".
+// "confirmado" (quer outro kit E confirma o compromisso) libera; "superado" = a venda chegou ao mínimo antes da resposta (segue a regra normal).
+function primeiroCicloPendente(k){ var pc = k && k.primeiroCiclo; return !!pc && (pc.status==="aguardando" || pc.status==="recusado"); }
+
+export { primeiroCicloPendente, comissaoRev, media3, sugerido, FAIXA_VENDA, vendasPara, calculoMediaKit, calculoMediaKitComInformada, elegibilidadeKit };

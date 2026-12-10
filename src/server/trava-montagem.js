@@ -17,6 +17,8 @@
 //   8. SOMENTE LEITURA PARA AS OUTRAS (07/12/2026, Marcus: "um kit pode ter somente uma montadora responsável pela edição em cada momento"): kit guardado como
 //      "montando" com a montadora X só muda por gravação da própria X, da supervisão da montagem ou da Diretoria. Qualquer outra pessoa (outra montadora que abriu
 //      em "Ver", tela antiga com cópia velha, chamada direta à API) recebe o kit de volta como está guardado: não soma, não tira, não conclui, não registra falta e não devolve.
+//   9. PRIMEIRO CICLO ABAIXO DO MÍNIMO (08/12/2026, direção, caso Daiane): kit com pendência da representante (primeiroCiclo "aguardando" ou "recusado") não recebe valor nem sai de "semvalor";
+//      a pendência guardada não some nem volta atrás. Libera só com "confirmado" e as duas respostas "sim".
 // O que for recusado volta como estava guardado (o kit inteiro) e o chamador recebe quantos foram devolvidos. Nunca lança erro: o resto da gravação segue.
 const lista = (v) => (Array.isArray(v) ? v : []);
 const INICIAVEL = ["pendente", "ajuste"];
@@ -50,6 +52,18 @@ export function protegerMontagem(guardado, novo, { diretoria = false, supervisao
     if (k1.status === "montando" && k0.status !== "montando" && Number(k1.valor) > 0 && Number(k1.valorM) !== Number(k1.valor)) k1 = { ...k1, valorM: k1.valor };
     // 7: a marca de emitido na DevMaster nunca é tirada por gravação de tela (a tela que ainda não tinha a marca manda o kit sem ela)
     if (k0.emitidoDm && !k1.emitidoDm) k1 = { ...k1, emitidoDm: k0.emitidoDm };
+    // 9: PRIMEIRO CICLO ABAIXO DO MÍNIMO (08/12/2026, direção). A pendência guardada não some nem volta atrás por tela antiga; enquanto "aguardando"/"recusado" o kit não sai de "semvalor".
+    // Só libera com "confirmado" e as duas respostas "sim" registradas (querKit e compromisso), com resposta mais nova que a guardada.
+    const pc0 = k0.primeiroCiclo;
+    if (pc0) {
+      const pc1 = k1.primeiroCiclo, em0 = Number((pc0.resposta && pc0.resposta.em) || 0), em1 = Number((pc1 && pc1.resposta && pc1.resposta.em) || 0);
+      const valida = (pc) => pc && pc.status === "confirmado" && pc.resposta && pc.resposta.querKit === true && pc.resposta.compromisso === true;
+      if (!pc1 || em1 < em0 || (pc1.status === "confirmado" && !valida(pc1)) || (pc0.status !== "aguardando" && pc1.status === "aguardando")) k1 = { ...k1, primeiroCiclo: pc0 };
+      else if (pc1.criadoEm !== pc0.criadoEm) k1 = { ...k1, primeiroCiclo: { ...pc1, criadoEm: pc0.criadoEm } };   // uma pendência só por kit: vale a primeira criada
+      const bloq = k1.primeiroCiclo.status === "aguardando" || k1.primeiroCiclo.status === "recusado";
+      if (bloq && k1.status !== "semvalor" && k1.status !== k0.status) return volta(k0, "primeira venda abaixo do mínimo: aguardando confirmação da representante");
+      if (bloq && k0.status === "semvalor" && Number(k1.valor) > 0 && !(Number(k0.valor) > 0)) k1 = { ...k1, valor: k0.valor, manual: k0.manual, defPor: k0.defPor, defEm: k0.defEm, defAuto: k0.defAuto };
+    }
     // 1 e 4: início
     if (k1.status === "montando" && k0.status !== "montando") {
       if (k0.emitidoDm) return volta(k0, "kit já emitido na DevMaster (condicional " + k0.emitidoDm.numero + "), não se monta de novo");

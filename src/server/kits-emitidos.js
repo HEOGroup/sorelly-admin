@@ -8,7 +8,7 @@
 import { consulta } from "@/server/db";
 import { todasAsPaginas } from "@/server/devmaster2";
 import { gravarModulo } from "@/server/estado-modulo";
-import { JANELA_EMISSAO_DIAS, auditarKits, kitsParaConferir, marcarEmitidos, situacoesDaFila } from "../apps/montagem/domain/kit-emitido.js";
+import { JANELA_EMISSAO_DIAS, auditarKits, kitsParaConferir, kitsSoParaVer, marcarEmitidos, situacoesDaFila } from "../apps/montagem/domain/kit-emitido.js";
 import { hojeBrasil, maisDias } from "../apps/montagem/domain/listagem-regras.js";
 
 const TTL = 60 * 1000;
@@ -49,9 +49,10 @@ export async function conferirKitsEmitidos({ forcar = false } = {}) {
   const c = G.__kitsEmitidos;
   if (!forcar && c && c.hoje === hoje && Date.now() - c.lidoEm < TTL) return c;
   const conteudo = await lerLst();
-  const lista = kitsParaConferir(conteudo, hoje);
-  const clientes = [...new Set(lista.map((x) => String(x.kit.codRev).trim()))];
-  const desde = maisDias(lista.reduce((m, x) => (x.data < m ? x.data : m), hoje), -JANELA_EMISSAO_DIAS);
+  // 09/12/2026: kits já separados/bipados entram só na LEITURA da DevMaster (coluna DevMaster das Listagens); a marca continua só nos kits a fazer
+  const lista = kitsParaConferir(conteudo, hoje), ler = lista.concat(kitsSoParaVer(conteudo, hoje));
+  const clientes = [...new Set(ler.map((x) => String(x.kit.codRev).trim()))];
+  const desde = maisDias(ler.reduce((m, x) => (x.data < m ? x.data : m), hoje), -JANELA_EMISSAO_DIAS);
   let conds = [];
   if (clientes.length) {
     try { conds = await condicionaisDe(clientes, desde); }

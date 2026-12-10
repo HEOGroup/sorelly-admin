@@ -151,6 +151,7 @@ ok(O.tipos.every((t) => t.min >= 1 && t.min <= t.q && t.q <= t.max), "faixa: mí
 ok(O.tipos.every((t) => t.min === t.linhas.reduce((s, l) => s + l.min, 0) && t.max === t.linhas.reduce((s, l) => s + l.max, 0)), "faixa: a do tipo é a soma das linhas");
 igual([de(O, "flanela").min, de(O, "flanela").max], [1, 1], "faixa: flanela é 1 e 1");
 igual([de(ordemSeparacao({ tabela: tabFaixa }), "aneis").min, de(ordemSeparacao({ tabela: tabFaixa }), "aneis").max], [17, 20], "faixa: a faixa aprovada na tabela vale como está (sem folga nova)");
+igual([de(O, "aneis").min, de(O, "aneis").max], [de(O, "aneis").q, de(O, "aneis").q], "faixa: anéis é número fixo, sem a folga de 80% (10/12/2026)");
 ok(T1.tipos.every((t) => t.min <= t.q && t.max <= (t.qTabela || t.max)), "faixa: com corte pelo teto o máximo nunca passa da quantidade cortada");
 igual(de(OP, "colares").linhas.map((l) => [l.rotulo, l.min, l.max]), [["Prata", 20, 24]], "faixa: Kit 100% Prata junta ouro e prata numa linha só");
 

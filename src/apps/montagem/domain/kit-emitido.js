@@ -96,7 +96,24 @@ export function situacoesDaFila(conteudo, hoje, conds){
     if(r.nova) (uso[r.nova.numero] = uso[r.nova.numero] || []).push(k.id);
   });
   Object.keys(uso).forEach(function(n){ if(uso[n].length > 1) uso[n].forEach(function(id){ if(out[id].c) out[id] = {s:"DIVERGENCIA", n:n, e:out[id].e, c:null}; }); });
+  // 09/12/2026 (Marcus: "uns feito mas não tem condicional da DevMaster"): kit já separado ou bipado no Admin também mostra a situação da DevMaster.
+  // Só leitura (c:null: nunca grava marca) e fora da conta de repetidas (não muda a situação dos kits a fazer).
+  kitsSoParaVer(conteudo, hoje).forEach(function(x){
+    if(out[x.kit.id]) return;
+    var r = analisarKit(x.kit, x.data, conds);
+    out[x.kit.id] = {s:r.situacao, n:r.nova ? r.nova.numero : null, e:r.nova ? r.nova.emissao : "", c:null};
+  });
   return out;
+}
+
+// 09/12/2026: kits já separados, em conferência ou bipados (ainda não retirados) das mesmas listagens: o servidor lê a DevMaster deles SÓ para mostrar a situação
+var SO_VER = {supervisao:1, montado:1, bipando:1, bipado:1};
+export function kitsSoParaVer(conteudo, hoje){
+  var ls = {}, ini = maisDias(hoje, -DIAS_PARA_TRAS);
+  ((conteudo && conteudo.listagens) || []).forEach(function(l){ var d = dia(l && l.data); if(l && !l.fechada && d >= ini) ls[l.id] = d; });
+  var ini7 = maisDias(hoje, -7);   // retirado ou acertado: só das listagens da última semana (a leitura da DevMaster não cresce com o histórico)
+  return ((conteudo && conteudo.kits) || []).filter(function(k){ return k && ls[k.lid] && (SO_VER[k.status] || ((k.status==="retirado" || k.status==="acertado") && ls[k.lid] >= ini7)) && s(k.codRev) && !k.emitidoDm; })
+    .map(function(k){ return {kit:k, data:ls[k.lid]}; });
 }
 
 // AUDITORIA (só leitura): todos os kits das listagens de `de` até `ate` (qualquer situação no Admin), com a situação real pela DevMaster.
@@ -144,6 +161,9 @@ export function motivoSemValor(k){
   if(k && k.tipoKit && String(k.tipoKit).indexOf("kit_novo")===0) return "Valor com o setor Kit novo";
   if(!(k && k.codRev)) return "Sem código da revendedora · supervisão define o valor";
   if(c.histIncompleto) return "Histórico incompleto · supervisão define o valor";
+  var pc = k && k.primeiroCiclo;   // 08/12/2026 (direção): primeira venda abaixo do mínimo
+  if(pc && pc.status==="aguardando") return "Aguardando confirmação da representante · vendeu R$ "+Number(pc.vendeu).toLocaleString("pt-BR",{minimumFractionDigits:2})+", faltam R$ "+Number(pc.falta).toLocaleString("pt-BR",{minimumFractionDigits:2});
+  if(pc && pc.status==="recusado") return "Recusado pela representante · montagem bloqueada";
   if(c.mediaRegra===4 && !c.mediaN) return "Sem acertos anteriores · supervisão define o valor";
   return "Calculando o valor do kit";
 }
