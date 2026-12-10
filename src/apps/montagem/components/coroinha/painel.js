@@ -15,8 +15,24 @@ import { AvatarCoroinhaIA } from "@/apps/montagem/components/coroinha/avatar";
 import { listarTelas } from "@/apps/montagem/components/coroinha/navegar";
 
 var OURO = "#E8B84B", OURO_CLARO = "#F5D68A";
-var MAX_IMAGENS = 4, MARCA_RESUMO = "📋 Resumo para o Leonardo:";
+var MAX_IMAGENS = 4, MARCA_RESUMO = /📋\s*\**\s*Resumo para o Leonardo\s*\**[ \t]*:?\**[ \t]*/;
 var memoria = { msgs: [] };   // {papel:"eu"|"coroinha", texto, imagens?, erro?, aviso?}: dura enquanto a página estiver aberta
+
+// ── Resumo para o Leonardo (10/12/2026): no formato do WhatsApp (*negrito*), com número da solicitação, nome completo e data e hora colocados AQUI (o GPT não inventa).
+// Número: COR-DDMM-XXXX (dia e mês de Brasília + 4 letras sorteadas, sem letras que confundem). O suporte usa esse número para registrar o caso.
+var LETRAS_ID = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+function novoIdResumo(){
+  var b = new Uint8Array(4); (window.crypto || {}).getRandomValues ? window.crypto.getRandomValues(b) : b.forEach(function(x, i){ b[i] = Math.floor(Math.random()*256); });
+  var dm = new Date().toLocaleDateString("pt-BR", {timeZone:"America/Sao_Paulo", day:"2-digit", month:"2-digit"}).replace(/\D/g, "");
+  return "COR-" + dm + "-" + [].map.call(b, function(x){ return LETRAS_ID[x % LETRAS_ID.length]; }).join("");
+}
+function comIdentificacao(texto, nome){
+  var m = MARCA_RESUMO.exec(texto || ""); if(!m) return texto;
+  var quando = new Date().toLocaleString("pt-BR", {timeZone:"America/Sao_Paulo", day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit"}).replace(",", " às");
+  var cab = "📋 *Resumo para o Leonardo*\n*Solicitação:* " + novoIdResumo() + (nome ? "\n*Quem pediu:* " + nome : "") + "\n*Quando:* " + quando;
+  var resto = texto.slice(m.index + m[0].length).split("\n").filter(function(l){ return !/^\s*\**\s*(ID|Solicitação|Quem pediu|Quando)\s*\**\s*:/i.test(l); }).join("\n");
+  return texto.slice(0, m.index) + cab + "\n" + resto.replace(/^\n+/, "");
+}
 
 // ── Esqueleto da tela aberta: só rótulos (o servidor ainda limpa números e textos longos)
 function esqueletoDaTela(){
@@ -56,10 +72,10 @@ function reduzirImagem(arquivo){
   });
 }
 
-// ── Texto da resposta: **negrito** vira negrito; o resto fica como veio (quebras de linha e passos numerados)
+// ── Texto da resposta: **negrito** e *negrito* (do resumo, formato WhatsApp) viram negrito; o resto fica como veio (quebras de linha e passos numerados)
 function textoRico(t){
-  return String(t || "").split(/(\*\*[^*]+\*\*)/g).map(function(parte, i){
-    var m = /^\*\*([^*]+)\*\*$/.exec(parte);
+  return String(t || "").split(/(\*\*[^*\n]+\*\*|\*[^*\n]+\*)/g).map(function(parte, i){
+    var m = /^\*\*([^*\n]+)\*\*$/.exec(parte) || /^\*([^*\n]+)\*$/.exec(parte);
     return m ? e("b",{key:i, className:"font-semibold text-white"}, m[1]) : parte;
   });
 }
@@ -87,9 +103,9 @@ function Mensagem(p){
   if(eu) return e("div",{className:"flex flex-col items-end gap-1"},
     e(Miniaturas,{imagens:m.imagens}),
     m.texto && e("div",{className:"max-w-[85%] whitespace-pre-wrap rounded-lg rounded-br-sm px-3 py-1.5 text-[13px] leading-snug text-white", style:{background:"rgba(184,134,43,.32)"}}, m.texto));
-  var iResumo = p.pronta && m.texto ? m.texto.indexOf(MARCA_RESUMO) : -1;
+  var achado = p.pronta && m.texto ? MARCA_RESUMO.exec(m.texto) : null, iResumo = achado ? achado.index : -1;
   var copiar = function(){
-    var t = m.texto.slice(iResumo).replace(/\*\*/g, "").trim();
+    var t = m.texto.slice(iResumo).replace(/\*\*([^*\n]+)\*\*/g, "*$1*").trim();   // copia já no negrito do WhatsApp
     (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function(){ setCopiado(true); setTimeout(function(){ setCopiado(false); }, 2000); }, function(){ setCopiado(false); });
   };
   return e("div",{className:"flex items-start gap-2"},
@@ -173,7 +189,7 @@ export default function PainelCoroinha(p){
         }
         if(junta || aviso!==null || guia) (function(t, av, gu){ muda(function(m){ var f = {texto:m.texto+t}; if(av!==null) f.aviso = av; if(gu) f.guia = gu; return f; }); })(junta, aviso, guia);
       }
-      muda(function(m){ return m.texto ? {aviso:""} : {texto:"Não consegui pensar numa resposta. Pode perguntar de outro jeito?", erro:true, aviso:""}; });
+      muda(function(m){ return m.texto ? {aviso:"", texto:comIdentificacao(m.texto, String(p.nome || "").trim())} : {texto:"Não consegui pensar numa resposta. Pode perguntar de outro jeito?", erro:true, aviso:""}; });
     } catch(x){
       if(x && x.name==="AbortError") return;
       muda(function(){ return {texto:(x && x.message) || "Sem conexão com o servidor.", erro:true, aviso:""}; });

@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.528", data:"2026-12-10", titulo:"Coroinha: resumo para o Leonardo pronto para o WhatsApp, com número da solicitação", itens:[
+  {tipo:"melhoria", area:"Coroinha", txt:"O resumo para o Leonardo sai no formato do WhatsApp (negrito com asterisco) e, ao copiar, já vai assim. Ganha um número de solicitação (ex.: COR-1012-K7Q2), o nome de quem pediu e a data e hora, colocados pelo próprio sistema."},
+  {tipo:"melhoria", area:"Coroinha", txt:"Antes de escrever o resumo, o Coroinha confere se tem o que o suporte precisa para resolver sem voltar a perguntar (o que aconteceu, o caso exato, quando, se acontece com outros e o print). Se faltar algo, pergunta à pessoa antes, em até 3 perguntas curtas; se estiver tudo claro, escreve o resumo direto."}]},
  {v:"0.21.527", data:"2026-12-10", titulo:"Telas do app das representantes carregam mais rápido ao abrir", itens:[
   {tipo:"melhoria", area:"Representantes & Kits", txt:"Os acertos e pedidos do app das representantes e as listagens, que já vinham à parte desde a versão anterior, agora vêm cada um no seu pedido. Juntos levavam cerca de 24 segundos; separados, as listagens e os pedidos chegam em cerca de 6 segundos e os acertos em cerca de 11."}]},
  {v:"0.21.526", data:"2026-12-10", titulo:"Telas abrem mais rápido e Solicitações de link mostra que está carregando", itens:[
