@@ -687,7 +687,7 @@ function AppRepresentante(p){
   // 08/12/2026 (Marcus, cadastro oficial): as máquinas vêm do cadastro DELA (Link de pagamento › vínculos, rota /api/representante/maquininhas). null = ainda não carregou (nada muda).
   var smq = useState(null), maqCad = smq[0], setMaqCad = smq[1], repMaq = l && l.rep ? l.rep : "";
   useEffect(function(){ if(!repMaq || !apiAtiva()) return undefined; var vivo = true; chamar("GET", "/representante/maquininhas?rep="+encodeURIComponent(repMaq)).then(function(r){ if(vivo && r && Array.isArray(r.maquininhas)) setMaqCad(r); }, function(){}); return function(){ vivo = false; }; }, [repMaq]);
-  var lkPg = useLinksPagos(tela==="calcacerto" && kitSel && !jaAcertado && apiAtiva() ? sel.rev : ""), lkBaixando = useRef({});
+  var lkPg = useLinksPagos(tela==="calcacerto" && kitSel && !jaAcertado && apiAtiva() ? sel.rev : "", codDm), lkBaixando = useRef({});
   var linkDaLinha = function(pg){ return pg.linkSolId ? lkPg.links.find(function(x){ return x.id===pg.linkSolId; }) || null : null; };
   var linksLivres = function(lista){ var ja = {}; (lista || acertoForm.pagamentos).forEach(function(q){ if(q.linkSolId) ja[q.linkSolId] = 1; }); return lkPg.links.filter(function(x){ return !ja[x.id] && !x.acertoId && x.saldo>0.009; }); };
   var contaDoLinkRep = function(x){ var lista = formaDe("link").descricoes || [], dsc = x.cnpjId ? lista.find(function(c){ return String(c).replace(/\s+/g, " ").endsWith(" - "+x.cnpjId); }) : null; return dsc || (lista.length===1 ? lista[0] : (x.meio || "LINK")); };
@@ -704,6 +704,11 @@ function AppRepresentante(p){
   var linhaDivergente = function(pg){ return pg.forma==="link" && pg.pid && !pg.linkSolId; };
   useEffect(function(){
     if(!kitSel || jaAcertado || !lkPg.links.length) return;
+    // 0. link de acerto anterior (10/12/2026, caso Maria Vitoria): a linha que entrou sozinha antes desta correção sai do acerto (o servidor marca anterior:true)
+    var velhas = acertoForm.pagamentos.filter(function(q){ var x = q.jaPagoLink && linkDaLinha(q); return !!(x && x.anterior); });
+    if(velhas.length){ var fica = acertoForm.pagamentos.filter(function(q){ return velhas.indexOf(q)<0; }), comPid = velhas.filter(function(q){ return q.pid; });
+      if(comPid.length) comPid.forEach(function(q){ d({type:"REP_PAG", op:"remover", kitId:kitSel.id, pid:q.pid, ctx:ctxPed(fica)}); }); else d({type:"REP_PAG", op:"ctx", kitId:kitSel.id, ctx:ctxPed(fica)});
+      setAcertoForm(Object.assign({}, acertoForm, {pagamentos:fica})); return; }
     var liga = linksDosPagamentos(lkPg.links, acertoForm.pagamentos);
     if(Object.keys(liga).length){ setAcertoForm(function(f0){ return Object.assign({}, f0, {pagamentos:f0.pagamentos.map(function(x){ var y = x.pid && liga[x.pid]; return y && !x.linkSolId ? Object.assign({}, x, {linkSolId:y.id}) : x; })}); }); return; }
     // 1. link pago até ontem entra sozinho (um por vez; não entra se ela já digitou uma linha Link sem link, para não duplicar)

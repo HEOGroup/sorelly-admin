@@ -120,16 +120,17 @@ function LinksDoAcerto(p){
 
 // Links pagos de UMA revendedora, do servidor. Lê ao abrir o acerto e quando a pessoa volta para a aba (30/11/2026: sem relógio): o setor de links pode anexar o comprovante durante o acerto.
 // Devolve {links:[{id, valor, parcelas, pagoEm, acertoId, comprovante:{nome, mime} | null}], versao} (versao muda só quando a lista muda).
-function useLinksPagos(rev){
-  var st = useState({links:[], versao:0, txt:"[]"}), set = st[1];
+// cod (10/12/2026) = código da revendedora na DevMaster: o servidor marca "anterior" o link pago antes do kit deste acerto (já usado no acerto passado).
+function useLinksPagos(rev, cod){
+  var st = useState({links:[], versao:0, txt:"[]"}), set = st[1], c = String(cod || "").replace(/\D/g, "");
   useEffect(function(){
     if(!rev){ set({links:[], versao:0, txt:"[]"}); return undefined; }
     var vivo = true;
-    var busca = function(){ chamar("GET", "/representante/links?rev="+encodeURIComponent(rev)).then(function(r){ if(!vivo) return; var l = (r && r.itens) || [], t = JSON.stringify(l);
+    var busca = function(){ chamar("GET", "/representante/links?rev="+encodeURIComponent(rev)+(c ? "&cod="+c : "")).then(function(r){ if(!vivo) return; var l = (r && r.itens) || [], t = JSON.stringify(l);
       set(function(o){ return o.txt===t ? o : {links:l, versao:o.versao+1, txt:t}; }); }, function(){}); };
     busca(); var desligar = aoVoltarParaAba(busca);
     return function(){ vivo = false; desligar(); };
-  }, [rev]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [rev, c]);   // eslint-disable-line react-hooks/exhaustive-deps
   return st[0];
 }
 // Baixa o comprovante do link e devolve o anexo no formato do acerto ({nome, tipo, dados, tamanho, link}), igual ao que a representante anexaria: foto vira JPEG pequeno; PDF até ~1 MB.

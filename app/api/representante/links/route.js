@@ -3,7 +3,7 @@ export const runtime = "nodejs";
 // LINKS PAGOS DA REVENDEDORA NO ACERTO DO ADMIN DAS REPRESENTANTES (26/11/2026, Leonardo: "a representante não tem que anexar o comprovante, isso dá muito trabalho para ela";
 // "o importante é o link: ele tem comprovante e foi pago, não pode ter divergência"). A conta de representante não abre o módulo lp (Link de pagamento).
 // Esta rota entrega só o necessário de UMA revendedora: os links pagos (valor, SALDO ainda não usado em acerto, se já conta hoje, conta do link) e o comprovante que o setor de links anexou.
-//   GET /api/representante/links?rev=Nome                    -> {itens:[{id, valor, saldo, usavel, parcelas, bandeira, pagoEm, cnpjId, meio, acertoId, comprovante:{nome, mime} | null}]}
+//   GET /api/representante/links?rev=Nome[&cod=009311]       -> {itens:[{id, valor, saldo, usavel, parcelas, bandeira, pagoEm, cnpjId, meio, acertoId, comprovante:{nome, mime} | null}]}
 //   GET /api/representante/links?rev=Nome&comprovante=<id>   -> {nome, mime, url (data URL)}
 // saldo = valor do link − o que já entrou em acertos FINALIZADOS das representantes (rpf). O que sobra de um link maior que o acerto fica para o próximo acerto (mesma regra do Atendimento Sorelly).
 // Representante: só revendedora de um kit dela (mesmos kits dos pedidos de conta, rep-pag.js). Equipe: quem abre o Link de pagamento ou a operação das representantes. Só leitura.
@@ -53,8 +53,20 @@ export const GET = rota(async (req, { eu, url }) => {
   const links = linksPagosDaRevendedora(await pagosRecentes(), rev), hoje = hojeSP();
   const id = url.searchParams.get("comprovante");
   if (id === null) {
-    return json({ itens: links.map((x) => ({ id: x.id, valor: x.valor, saldo: x.saldo, usavel: linkUsavel(x, hoje), parcelas: x.parcelas || 1, bandeira: x.bandeira || "", pagoEm: x.pagoEm || "",
-      cnpjId: x.cnpjId, meio: x.meio, acertoId: x.acertoId || "",
+    // LINK DE ACERTO ANTERIOR (10/12/2026, caso Maria Vitoria Marczak, rep. Maria Eduarda): o link de R$ 240 pago em 09/11 entrou sozinho no acerto de dezembro.
+    // Ele foi usado no acerto de 10/11, feito antes de o acerto das representantes ligar links (26/11): nada no sistema marcava o link como usado.
+    // Regra: link pago ANTES do dia em que saiu a condicional mais antiga ainda aberta (o kit deste acerto) e que nunca entrou em acerto do sistema
+    // (saldo = valor) pertence a um acerto anterior. Pago no próprio dia continua valendo (link do dia não entrava no acerto daquele dia).
+    // cod = código da revendedora na DevMaster; sem cod ou sem condicional aberta no espelho, nada muda.
+    const cod = String(url.searchParams.get("cod") || "").replace(/\D/g, "").slice(0, 6);
+    let inicio = "";
+    if (cod) {
+      const r = await consulta("select min(left(data, 10)) as d from sorelly.dm_cond where cliente = $1 and status = 'A' and coalesce(data, '') <> ''", [cod.padStart(6, "0")]);
+      inicio = (r.rows[0] && r.rows[0].d) || "";
+    }
+    const anterior = (x) => !!inicio && !x.acertoId && String(x.pagoEm || "").slice(0, 10) < inicio && r2(x.saldo) === r2(x.valor);
+    return json({ itens: links.map((x) => ({ id: x.id, valor: x.valor, saldo: anterior(x) ? 0 : x.saldo, usavel: linkUsavel(x, hoje), parcelas: x.parcelas || 1, bandeira: x.bandeira || "", pagoEm: x.pagoEm || "",
+      cnpjId: x.cnpjId, meio: x.meio, acertoId: anterior(x) ? "anterior" : x.acertoId || "", anterior: anterior(x),
       comprovante: x.comprovante && x.comprovante.key ? { nome: x.comprovante.nome || "comprovante", mime: x.comprovante.mime || "" } : x.temImg ? { nome: "comprovante.jpg", mime: "image/jpeg" } : null })) });
   }
   // o arquivo do comprovante: só de um link desta revendedora

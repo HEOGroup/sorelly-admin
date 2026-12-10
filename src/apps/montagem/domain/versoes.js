@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.537", data:"2026-12-10", titulo:"App da representante: link já usado no acerto passado não entra de novo", itens:[
+  {tipo:"correção", area:"Representantes › Calculadora de acertos", txt:"Link de pagamento pago antes de o kit atual sair (ou seja, já usado no acerto passado) entrava sozinho de novo no acerto, como pago. Aconteceu com a Maria Vitoria (rep. Maria Eduarda): o link de R$ 240,00 de 09/11, do acerto de novembro, apareceu no acerto de dezembro. Isso acontecia com os links dos acertos feitos antes de 26/11, quando o sistema ainda não marcava o link como usado. Agora esse link não entra, e a linha que já tinha entrado sai sozinha ao abrir o acerto. Link pago no próprio dia do acerto anterior continua valendo para o acerto seguinte."}]},
  {v:"0.21.536", data:"2026-12-10", titulo:"Montadora 2.0: montagem livre, primeira venda abaixo do mínimo e Listagens compactas", itens:[
   {tipo:"novo", area:"Montagem › Montadora", txt:"A montadora busca qualquer revendedora pelo nome ou código e monta o kit sem depender de listagem. A quantidade é sugestão, sem limite. Cada etapa tem o seu OK. A montagem salva a cada toque e não mexe em estoque, bipagem, venda nem acerto."},
   {tipo:"melhoria", area:"Montagem › Montadora", txt:"Anéis com número fixo na sugestão. Aviso quando a observação pede só prata e a sugestão ainda tem ouro."},
