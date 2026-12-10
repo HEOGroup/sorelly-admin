@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.526", data:"2026-12-10", titulo:"Telas abrem mais rápido e Solicitações de link mostra que está carregando", itens:[
+  {tipo:"melhoria", area:"Todas as telas", txt:"Ao abrir o admin, os dados vinham todos numa leitura só, que levava cerca de 15 segundos porque trazia junto os acertos e pedidos do app das representantes e as listagens (a maior parte do volume). Agora esses três vêm numa leitura à parte, ao mesmo tempo, e as outras telas não esperam por eles."},
+  {tipo:"correção", area:"Link de pagamento › Solicitações", txt:"Enquanto os dados não chegavam, a tela mostrava Nenhuma solicitação. Agora mostra Carregando solicitações… e, se a leitura falhar, Tentar novamente. A conta que era feita duas vezes sobre todas as solicitações passou a ser feita uma vez só."}]},
  {v:"0.21.525", data:"2026-12-10", titulo:"Consolidado: troca da conta do Pix mostra todas as contas", itens:[
   {tipo:"melhoria", area:"Representantes › Consolidado › Ficha do atendimento", txt:"O lápis ao lado da conta do Pix abria só as contas das empresas, e algumas ficavam de fora (Conta Garantida). Agora a lista é a mesma do Direcionar: Empresa (cada CNPJ com todas as contas), Família / sócio, Fornecedor, Representante e Prestador, com busca quando a lista é grande. Assim dá para corrigir um Pix marcado num fornecedor (ex.: Ello Print) ou mandá-lo para qualquer outra conta. O registro da troca continua igual: conta original, conta nova, quem trocou e quando."}]},
  {v:"0.21.524", data:"2026-12-09", titulo:"Coroinha mostra onde clicar", itens:[

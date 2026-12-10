@@ -200,6 +200,7 @@ function estadoModulo(c){
   var m = VIVO && VIVO.mods ? VIVO.mods[c] : null; if(!m) return {pronto:false, falhou:false};
   return {pronto:!!m.pronto || !!m.semAcesso, falhou:!!m.falhou && !m.pronto, em:m.em || null};   // em = hora da última gravação no servidor (07/12/2026)
 }
+var PESADOS = ["rpf", "rpo", "lst"];   // módulos grandes lidos num lote à parte na primeira leitura (puxarAoAbrir, 10/12/2026)
 var OUVINTES = [];   // telas que querem saber quando um módulo termina de carregar (sem relógio: só quando o servidor responde)
 function ouvirModulos(fn){ OUVINTES.push(fn); return function(){ OUVINTES = OUVINTES.filter(function(x){ return x!==fn; }); }; }
 function avisaOuvintes(){ OUVINTES.slice().forEach(function(f){ try { f(); } catch(x){} }); }
@@ -268,6 +269,14 @@ function useSyncModulos(s, d){
     }).catch(function(){ pedir.forEach(function(c){ mod(c).lendo = false; if(!mod(c).pronto) mod(c).falhou = true; }); avisaOuvintes(); return false; });   // true/false: a leitura deu certo (o Direcionar mostra a hora da última)   // 01/12/2026: a tela do Direcionar mostra "Tentar novamente" quando a leitura falha
   };
   ref.current.puxar = puxar;
+  // PRIMEIRA LEITURA EM DOIS LOTES (10/12/2026, Leonardo: "Solicitações de link fica em Nenhuma solicitação e depois de um tempo carrega"): o lote único levava ~15 s porque
+  // trazia junto os módulos do app da representante e as listagens (rpf ~85 MB, rpo ~21 MB, lst ~20 MB, de ~147 MB no total). Agora esses três vêm num lote à parte, ao mesmo tempo,
+  // e as outras telas não esperam por eles. Depois da primeira leitura volta a ser um lote só (só o que mudou desde a versão).
+  var puxarAoAbrir = function(cs){
+    var pesado = function(c){ var m = mod(c); return PESADOS.indexOf(c)>=0 && !m.pronto; };
+    var resto = cs.filter(function(c){ return !pesado(c); }), pes = cs.filter(pesado);
+    return Promise.all([resto.length ? puxar(resto) : null, pes.length ? puxar(pes) : null]);
+  };
   var empurrar = function(chave){
     var m = ref.current.mods[chave]; if(!m || !m.pronto || m.bloqueado || m.semAcesso) return Promise.resolve();
     if(m.aguarda){ if(m.aguarda===ref.current.s) return Promise.resolve(); m.aguarda = null; }   // o que veio do servidor ainda não entrou na tela: espera (senão o valor antigo voltaria)
@@ -314,8 +323,8 @@ function useSyncModulos(s, d){
   // Recarregar a página traz tudo. Antes: todos os módulos a cada 20 s e int/pag a cada 5 s em cada aba aberta (cerca de 37 chamadas por minuto por aba).
   useEffect(function(){
     if(!ativo) return undefined;
-    puxar(lista);
-    return aoVoltarParaAba(function(){ puxar(lista); }, 30000);
+    puxarAoAbrir(lista);
+    return aoVoltarParaAba(function(){ puxarAoAbrir(lista); }, 30000);
   }, [ativo, lista.join(",")]);
   // REDE DE SEGURANÇA: ao esconder a aba (no máximo 1 vez a cada 5 min) e ao fechar a página, confere TODOS os módulos pelo conteúdo,
   // para nada ficar sem enviar caso alguma tela tenha mudado o estado sem trocar o objeto.
