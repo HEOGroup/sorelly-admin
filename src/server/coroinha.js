@@ -74,7 +74,7 @@ const SETORES = {
   "Tecnologia": "Configurações do sistema e lista de versões (o que mudou e quando).",
 };
 
-const SISTEMA = `Você é o Coroinha, o ajudante do Sorelly Admin, o sistema interno da Sorelly Joias (semijoias em consignação).
+const SISTEMA = `Você é a Sorelly IA, a ajudante do Sorelly Admin, o sistema interno da Sorelly Joias (semijoias em consignação).
 Seu trabalho: ajudar as funcionárias a usar o sistema e a entender o que está acontecendo com os dados (revendedoras, kits, acertos, pagamentos...), para pessoas que não entendem de computador.
 
 O QUE VOCÊ PODE FAZER:
@@ -250,7 +250,7 @@ async function umaVolta(chave, corpoBase, escrever) {
   if (!r.ok || !r.body) {
     const txt = await r.text().catch(() => "");
     console.error("Coroinha: OpenAI respondeu", r.status, txt.slice(0, 400));
-    throw Object.assign(new Error(r.status === 429 ? "O Coroinha está muito ocupado agora. Tente de novo em um minuto." : "O Coroinha não conseguiu responder agora. Tente de novo."), { statusCode: 503 });
+    throw Object.assign(new Error(r.status === 429 ? "A Sorelly IA está muito ocupada agora. Tente de novo em um minuto." : "A Sorelly IA não conseguiu responder agora. Tente de novo."), { statusCode: 503 });
   }
   const dec = new TextDecoder(), leitor = r.body.getReader(), ferramentas = [];
   let resto = "", texto = "", id = "", falha = "";
@@ -269,7 +269,7 @@ async function umaVolta(chave, corpoBase, escrever) {
       else if (ev.type === "response.failed" || ev.type === "error") falha = JSON.stringify(ev.response?.error || ev.error || ev).slice(0, 400);
     }
   }
-  if (falha) { console.error("Coroinha: OpenAI falhou", falha); throw Object.assign(new Error("O Coroinha não conseguiu responder agora. Tente de novo."), { statusCode: 503 }); }
+  if (falha) { console.error("Coroinha: OpenAI falhou", falha); throw Object.assign(new Error("A Sorelly IA não conseguiu responder agora. Tente de novo."), { statusCode: 503 }); }
   return { id, texto, ferramentas };
 }
 
@@ -278,7 +278,7 @@ async function umaVolta(chave, corpoBase, escrever) {
 const MAX_VOLTAS = 8;
 export async function perguntarAoGpt(mensagens, ctx) {
   const chave = (process.env.OPENAI_API_KEY || "").trim();
-  if (!chave) throw Object.assign(new Error("O Coroinha ainda não está ligado: falta a chave do GPT (OPENAI_API_KEY) no servidor."), { statusCode: 503 });
+  if (!chave) throw Object.assign(new Error("A Sorelly IA ainda não está ligada: falta a chave do GPT (OPENAI_API_KEY) no servidor."), { statusCode: 503 });
   const tools = ctx ? [...ferramentasResponses(definicoes(ctx.eu)), MOSTRAR] : [];
   const { instrucoes, input } = paraResponses(mensagens);
   const enc = new TextEncoder();
@@ -317,7 +317,7 @@ export async function perguntarAoGpt(mensagens, ctx) {
         ctrl.close();
       } catch (e) {
         console.error("Coroinha:", (e && e.message) || e);
-        escrever("\n\n" + ((e && e.statusCode === 503 && e.message) || "O Coroinha se perdeu no meio da resposta. Tente de novo."));
+        escrever("\n\n" + ((e && e.statusCode === 503 && e.message) || "A Sorelly IA se perdeu no meio da resposta. Tente de novo."));
         try { ctrl.close(); } catch (x) { /* já fechado */ }
       }
     },

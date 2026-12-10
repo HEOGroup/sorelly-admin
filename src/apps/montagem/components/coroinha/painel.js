@@ -81,7 +81,7 @@ function textoRico(t){
 }
 
 function Pontinhos(){
-  return e("span",{className:"inline-flex items-center gap-1 py-1", "aria-label":"O Coroinha está escrevendo"},
+  return e("span",{className:"inline-flex items-center gap-1 py-1", "aria-label":"A Sorelly IA está escrevendo"},
     [0, 1, 2].map(function(i){ return e("span",{key:i, className:"coroinha-pontinho size-1.5 rounded-full", style:{background:OURO_CLARO, animationDelay:(i*0.15)+"s"}}); }));
 }
 
@@ -113,7 +113,7 @@ function Mensagem(p){
     e("div",{className:"min-w-0 flex-1 whitespace-pre-wrap rounded-lg rounded-tl-sm px-3 py-1.5 text-[13px] leading-relaxed text-white "+(m.erro ? "border border-red-400/60" : ""), style:{background:"rgba(255,255,255,.06)"}},
       m.texto ? textoRico(m.texto) : e(Pontinhos),
       m.aviso && e("p",{className:"mt-1 flex items-center gap-1.5 text-[11px] italic", style:{color:OURO_CLARO}}, m.texto && e(Pontinhos), m.aviso),
-      m.guia && p.pronta && p.iniciarGuia && e("button",{type:"button", onClick:function(){ p.iniciarGuia(m.guia); }, title:"O Coroinha abre a tela e destaca onde clicar, passo a passo. Nada é gravado.",
+      m.guia && p.pronta && p.iniciarGuia && e("button",{type:"button", onClick:function(){ p.iniciarGuia(m.guia); }, title:"A Sorelly IA abre a tela e destaca onde clicar, passo a passo. Nada é gravado.",
         className:"mt-2 flex items-center gap-1.5 rounded-md px-2.5 text-[11px] font-semibold text-[#111111]", style:{height:24, background:OURO}},
         e(AvatarCoroinhaIA,{s:12, parado:true}), "Mostrar onde clicar"),
       iResumo>=0 && e("button",{type:"button", onClick:copiar, className:"mt-2 block rounded-md px-2.5 text-[11px] font-semibold text-[#111111]", style:{height:24, background:OURO}},
@@ -171,7 +171,7 @@ export default function PainelCoroinha(p){
     try {
       var r = await fetch(apiBase()+"/coroinha", {method:"POST", signal:ctrl.signal, headers:{"content-type":"application/json", authorization:"Bearer "+token()},
         body:JSON.stringify({pergunta:q, imagens:imgs, historico:historicoParaEnviar(antes, imgs.length), contexto:Object.assign({}, c, {pagina:esqueletoDaTela(), todas:listarTelas()})})});
-      if(!r.ok || !r.body){ var j = await r.json().catch(function(){ return {}; }); throw new Error(j.erro || "O Coroinha não conseguiu responder agora."); }
+      if(!r.ok || !r.body){ var j = await r.json().catch(function(){ return {}; }); throw new Error(j.erro || "A Sorelly IA não conseguiu responder agora."); }
       var leitor = r.body.getReader(), dec = new TextDecoder(), resto = "";
       for(;;){
         var pd = await leitor.read(); if(pd.done) break;
@@ -210,7 +210,7 @@ export default function PainelCoroinha(p){
   ];
   var cheio = anexos.length>=MAX_IMAGENS;
 
-  return e("section",{"data-coroinha":true, role:"complementary", "aria-label":"Coroinha, o ajudante do sistema", hidden:!p.aberto,
+  return e("section",{"data-coroinha":true, role:"complementary", "aria-label":"Sorelly IA, a ajudante do sistema", hidden:!p.aberto,
       onDragOver:function(ev){ if([].some.call(ev.dataTransfer.types || [], function(t){ return t==="Files"; })){ ev.preventDefault(); setArrastando(true); } },
       onDragLeave:function(ev){ if(!ev.currentTarget.contains(ev.relatedTarget)) setArrastando(false); },
       onDrop:function(ev){ ev.preventDefault(); setArrastando(false); anexar(ev.dataTransfer.files); },
@@ -220,10 +220,10 @@ export default function PainelCoroinha(p){
     e("div",{className:"flex items-center gap-2 border-b border-white/10 px-3", style:{minHeight:44}},
       e("span",{className:"grid size-7 shrink-0 place-items-center rounded-full", style:{background:"rgba(232,184,75,.18)", color:OURO_CLARO}}, e(AvatarCoroinhaIA,{s:17})),
       e("div",{className:"min-w-0 flex-1 leading-tight"},
-        e("p",{className:"text-[13px] font-bold text-white"}, "Coroinha"),
+        e("p",{className:"text-[13px] font-bold text-white"}, "Sorelly IA"),
         e("p",{className:"text-[11px] text-white"}, onde ? "Você está em " + onde : "Ajudante do sistema")),
       msgs.length>0 && e("button",{type:"button", onClick:novaConversa, title:"Começar uma conversa nova", className:"shrink-0 rounded-md border border-white/20 px-2 text-[11px] font-semibold text-white hover:bg-white/10", style:{height:22}}, "Nova conversa"),
-      e("button",{type:"button", onClick:p.fechar, "aria-label":"Fechar o Coroinha", title:"Fechar (Esc)", className:"grid size-6 shrink-0 place-items-center rounded-md text-[13px] text-white hover:bg-white/10"}, "✕")),
+      e("button",{type:"button", onClick:p.fechar, "aria-label":"Fechar a Sorelly IA", title:"Fechar (Esc)", className:"grid size-6 shrink-0 place-items-center rounded-md text-[13px] text-white hover:bg-white/10"}, "✕")),
     // conversa
     e("div",{ref:refLista, className:"flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3 py-3"},
       msgs.length===0 && e("div",{className:"flex flex-col gap-2.5"},
@@ -243,7 +243,7 @@ export default function PainelCoroinha(p){
           className:"grid size-8 shrink-0 place-items-center rounded-lg border border-white/20 text-white transition-colors hover:border-[#E8B84B] hover:bg-[#B8862B]/20 disabled:opacity-40"},
           e("svg",{width:16, height:16, viewBox:"0 0 24 24", fill:"none", stroke:"currentColor", strokeWidth:2, strokeLinecap:"round", strokeLinejoin:"round", "aria-hidden":true},
             e("path",{d:"m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"}))),
-        e("textarea",{ref:refCampo, value:texto, rows:1, maxLength:1500, placeholder:anexos.length ? "Conte o que aconteceu no print" : "Escreva sua dúvida ou cole um print", "aria-label":"Escreva sua dúvida para o Coroinha",
+        e("textarea",{ref:refCampo, value:texto, rows:1, maxLength:1500, placeholder:anexos.length ? "Conte o que aconteceu no print" : "Escreva sua dúvida ou cole um print", "aria-label":"Escreva sua dúvida para a Sorelly IA",
           onChange:function(ev){ setTexto(ev.target.value); var t = ev.target; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 96)+"px"; },
           onPaste:function(ev){ var cd = ev.clipboardData; if(cd && cd.files && cd.files.length && anexar(cd.files)) ev.preventDefault(); },
           onKeyDown:function(ev){ if(ev.key==="Enter" && !ev.shiftKey){ ev.preventDefault(); enviar(); } },
@@ -252,5 +252,5 @@ export default function PainelCoroinha(p){
           className:"grid size-8 shrink-0 place-items-center rounded-lg text-[#111111] transition-opacity disabled:opacity-40", style:{background:OURO}},
           e("svg",{width:15, height:15, viewBox:"0 0 24 24", fill:"none", stroke:"currentColor", strokeWidth:2.2, strokeLinecap:"round", strokeLinejoin:"round", "aria-hidden":true},
             e("path",{d:"m22 2-7 20-4-9-9-4Z"}), e("path",{d:"M22 2 11 13"})))),
-      e("p",{className:"text-center text-[10px] text-white/60"}, "O Coroinha consulta só o que você tem acesso e não altera nada.")));
+      e("p",{className:"text-center text-[10px] text-white/60"}, "A Sorelly IA consulta só o que você tem acesso e não altera nada.")));
 }

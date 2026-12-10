@@ -37,10 +37,10 @@ function BotaoCoroinha(p){
   var l = useLoja();
   if(!apiAtiva()) return null;
   return e(React.Fragment,null,
-    e("button",{type:"button", onClick:function(ev){ var r = ev.currentTarget.getBoundingClientRect(); mudar({topo:Math.round(r.bottom)+6, carregou:true, guia:null, aberto:!loja.aberto}); }, "aria-expanded":l.aberto, "aria-label":"Abrir o Coroinha, o ajudante do sistema", title:"Dúvida sobre esta tela? Pergunte ao Coroinha",
+    e("button",{type:"button", onClick:function(ev){ var r = ev.currentTarget.getBoundingClientRect(); mudar({topo:Math.round(r.bottom)+6, carregou:true, guia:null, aberto:!loja.aberto}); }, "aria-expanded":l.aberto, "aria-label":"Abrir a Sorelly IA, a ajudante do sistema", title:"Dúvida sobre esta tela? Pergunte à Sorelly IA",
         className:"coroinha-botao relative mx-1.5 my-auto flex h-[24px] shrink-0 items-center gap-1.5 overflow-hidden rounded-md border px-2.5 text-[13px] font-semibold text-[#F5D68A] "+(l.aberto ? "border-[#E8B84B] bg-[#B8862B]/35" : "border-[#B8862B]/70 bg-[#B8862B]/15 hover:bg-[#B8862B]/30")},
       e(AvatarCoroinhaIA,{s:16, className:"coroinha-icone"}),
-      e("span",{className:"hidden whitespace-nowrap sm:inline"}, "Pergunte ao Coroinha")),
+      e("span",{className:"hidden whitespace-nowrap sm:inline"}, "Pergunte à Sorelly IA")),
     l.carregou && typeof document!=="undefined" && createPortal(e(React.Suspense,{fallback:null},
       e(Painel,{aberto:l.aberto, fechar:fechar, contexto:p.contexto || {}, nome:p.nome || "", topo:l.topo, iniciarGuia:iniciarGuia}),
       l.guia && e(Guia,{key:l.guia.id, passos:l.guia.passos, i:l.guia.i, ir:irPasso, atual:passoAtual, fim:fimGuia})), document.body));

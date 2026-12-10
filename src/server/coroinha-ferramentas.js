@@ -180,7 +180,7 @@ function saida(v, buscar) {
 // ── Chamada a uma rota do próprio sistema com o login da pessoa
 async function lerRota(caminho, ctx) {
   const [base, qs = ""] = String(caminho || "").replace(/^\/?(api\/)?/, "").split("?");
-  if (!PADROES.some((r) => r.test(base))) return { erro: "Rota não liberada para o Coroinha: " + base };
+  if (!PADROES.some((r) => r.test(base))) return { erro: "Rota não liberada para a Sorelly IA: " + base };
   const p = new URLSearchParams(qs); [...p.keys()].forEach((k) => { if (PARAMS_FORA.has(k)) p.delete(k); });
   const url = ctx.origem + "/api/" + base + (p.toString() ? "?" + p : "");
   const r = await fetch(url, { headers: { authorization: ctx.autorizacao }, signal: AbortSignal.timeout(30000) });

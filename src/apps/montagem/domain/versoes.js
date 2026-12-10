@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.532", data:"2026-12-10", titulo:"Coroinha passa a se chamar Sorelly IA", itens:[
+  {tipo:"melhoria", area:"Sorelly IA", txt:"A ajudante com inteligência artificial do admin agora se chama Sorelly IA: o botão no alto virou Pergunte à Sorelly IA, e o nome mudou também na janela da conversa, nos avisos e na forma como ela se apresenta. O funcionamento continua o mesmo."}]},
  {v:"0.21.531", data:"2026-12-10", titulo:"Atendimento interno: multa de remarcação da ficha da revendedora entra no acerto", itens:[
   {tipo:"correção", area:"Atendimento interno › Atendimento Sorelly", txt:"A ficha da revendedora (Revendedoras) mostrava \"1 com multa · no acerto: −5 pontos de comissão e −15% do brinde\", mas o atendimento calculava com a comissão cheia. O atendimento só copiava as remarcações quando era criado por \"Incluir na listagem\"; aberto pela agenda, ou com a remarcação vinda da DevMaster depois, ficava sem nenhuma. Agora o atendimento usa as mesmas remarcações da ficha (as anotadas aqui e as da DevMaster, desde a última venda), e o acerto finalizado guarda essa lista."}]},
  {v:"0.21.530", data:"2026-12-10", titulo:"App da representante: acerto sem agendamento não some mais antes de salvar", itens:[

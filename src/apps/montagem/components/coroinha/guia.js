@@ -104,7 +104,7 @@ function Guia(p){
   return e("div",{"data-coroinha":true},
     rect && e("div",{"aria-hidden":true, className:"pointer-events-none fixed z-[69] rounded-md motion-safe:transition-all motion-safe:duration-200",
       style:{left:rect.left-M, top:rect.top-M, width:rect.width+M*2, height:rect.height+M*2, border:"2px solid "+OURO, boxShadow:"0 0 0 9999px rgba(0,0,0,.55), 0 0 18px 4px rgba(232,184,75,.55)"}}),
-    e("div",{role:"dialog", "aria-label":"Coroinha mostrando onde clicar", "aria-live":"polite",
+    e("div",{role:"dialog", "aria-label":"Sorelly IA mostrando onde clicar", "aria-live":"polite",
         className:"fixed z-[70] rounded-xl border bg-[#111111] p-3 shadow-2xl", style:Object.assign({width:LARG, maxWidth:"calc(100vw - 16px)", borderColor:OURO}, estiloBalao)},
       e("div",{className:"mb-1.5 flex items-center gap-2"},
         e("span",{className:"flex-1 text-[11px] font-semibold", style:{color:OURO_CLARO}}, total>1 ? "Passo " + (i+1) + " de " + total : "Onde clicar"),
