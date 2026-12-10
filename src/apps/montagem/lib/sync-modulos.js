@@ -250,6 +250,7 @@ function useSyncModulos(s, d){
         novas[k] = v;
       });
       if(Object.keys(novas).length){ d({type:"SYNC_MODULO", chave:chave, conteudo:novas}); m.aguarda = ref.current.s; trouxe = true; }
+      else if(!m.pronto && (chave==="rpo" || chave==="rpf") && !ref.current.s[chave==="rpo" ? "_rpoPronto" : "_rpfPronto"]){ d({type:"SYNC_MODULO", chave:chave, conteudo:{}}); m.aguarda = ref.current.s; trouxe = true; }   // 10/12/2026: app da representante sem nenhum item no servidor também fica "pronto" (senão o que ela faz nunca vira chave do app)
       m.versao = r.versao; if(r.versao>0) m.bloqueado = false;
     }
     m.pronto = true; if(m.versao>0 && !m.semAcesso) lembraModulo(chave);

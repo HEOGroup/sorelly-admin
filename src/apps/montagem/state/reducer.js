@@ -21,7 +21,7 @@ import { acaoDoKitExcluido, listagensDoDia, passouPrazo, prazoDaListagem, titulo
 import { validarInclusao } from "@/apps/montagem/domain/listagem-inclusao";
 import { condsDaDevmaster, internoDeAgendada, idAtendimentoDoDia, semInicioAntigo, separarDoDia, parseObs, agendadoDe, situacaoDoRegistro, remarcacoesDoCiclo, motivoNaoMarcar, isoDe as isoDeRI, primeiroMarcado, remarcacaoLivre, cicloDe } from "@/apps/montagem/domain/revendedoras-internas";
 import { passoAtual, TOTAL_PASSOS } from "@/apps/montagem/domain/kit-novo-entrega";
-import { aplicarAppNoEstado } from "@/apps/montagem/domain/app-rep";
+import { aplicarAppNoEstado, temPendenteDaqui } from "@/apps/montagem/domain/app-rep";
 import { repCodDaConta } from "@/apps/montagem/lib/api";
 import { aplicaFila, codigoRetirada } from "@/apps/montagem/domain/retornos";
 import { bipar as biparConf, condicionaisDoKit, condicionaisConf, totaisDe, resultado as resultadoConf } from "@/apps/montagem/domain/conferencia-pecas";
@@ -383,7 +383,10 @@ function reducer(s, a){
       }
       if(a.chave==="rpo" || a.chave==="rpf"){   // app real da representante (domain/app-rep.js): guarda as chaves cruas e remonta listagens, kits e acertos das telas
         var sRp = Object.assign({}, s); sRp[a.chave] = Object.assign({}, s[a.chave], a.conteudo); sRp[a.chave==="rpo" ? "_rpoPronto" : "_rpfPronto"] = true;
-        return Object.assign(sRp, aplicarAppNoEstado(sRp, !!repCodDaConta()));   // conta de representante: só o que o servidor mandou (filtrado por ela)
+        var repConta = !!repCodDaConta(), sRp2 = Object.assign(sRp, aplicarAppNoEstado(sRp, repConta));   // conta de representante: só o que o servidor mandou (filtrado por ela) e o que ela fez aqui e ainda não subiu
+        // 10/12/2026 (acerto da Jessyka): o que ela criou antes de os dados chegarem vira chave do app agora (l_, k_, a_) e sobe no próximo envio
+        if(repConta && temPendenteDaqui(sRp2)) return com(sRp2, a.chave==="rpo" ? {kits:sRp2.kits, listagens:sRp2.listagens} : {acertosConsignado:sRp2.acertosConsignado});
+        return sRp2;
       }
       if(a.chave==="kn"){   // kits novos vindos do servidor: entram (ou atualizam) na lista de novas da representante
         var nvK = (s.novas||[]).slice();

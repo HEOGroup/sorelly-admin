@@ -126,14 +126,30 @@ function pedidosDataDoServidor(rpo, p45){
     lista.push(Object.assign({}, rpo[c], {id:id})); mudou = true; });
   return mudou ? Object.assign({}, base, {pedidos:lista}) : null;
 }
+// FEITO AQUI E AINDA SEM CHAVE NO SERVIDOR (10/12/2026, acerto da Jessyka, Thalita): a representante criou o kit (acerto sem agendamento) antes de os dados dela chegarem
+// do servidor; quando chegaram, as telas foram montadas só com o que veio e o kit sumiu com o acerto aberto. Agora listagem (L+hora), kit (U+hora) e acerto (AC+hora)
+// criados neste aparelho que não têm NENHUMA chave no servidor (nem a dela, nem a da equipe, nem lápide) continuam na tela e sobem no próximo envio.
+var PEND = {l:/^L\d{12,}$/, k:/^U\d{12,}$/, a:/^AC\d{12,}$/};
+function pendentesDaqui(locais, mapa, pre){
+  if(!mapa) return [];
+  return (locais||[]).filter(function(x){ return x && PEND[pre].test(String(x.id)) && x.origem!=="interno" && mapa[pre+"_"+x.id]===undefined && mapa[pre+"x_"+x.id]===undefined; });
+}
+function temPendenteDaqui(s){ return pendentesDaqui(s.listagens, s.rpo, "l").length + pendentesDaqui(s.kits, s.rpo, "k").length + pendentesDaqui(s.acertosConsignado, s.rpf, "a").length > 0; }
 // devolve o patch do estado montado a partir de s.rpo e s.rpf (chamado no SYNC_MODULO)
-// soApp (conta de REPRESENTANTE, 17/11/2026): as listagens, kits e acertos ficam SÓ com o que o servidor mandou (já filtrado por ela); nada de demonstração do navegador junto.
+// soApp (conta de REPRESENTANTE, 17/11/2026): as listagens, kits e acertos ficam SÓ com o que o servidor mandou (já filtrado por ela) e o que ela fez aqui e ainda não subiu; nada de demonstração do navegador junto.
 function aplicarAppNoEstado(s, soApp){
   var p = {};
   var juntar2 = function(locais, doServidor, origemApp){ return soApp ? doServidor : juntar(locais, doServidor, origemApp); };
   if(s.rpo){
     p.listagens = juntar2(s.listagens, montarListagens(s.rpo), "app");
     p.kits = juntar2(s.kits, montarKits(s.rpo), "app");
+    if(soApp){
+      var lsP = pendentesDaqui(s.listagens, s.rpo, "l"), ksP = pendentesDaqui(s.kits, s.rpo, "k"), troca = {};
+      // listagem criada aqui no dia em que o servidor já tem uma aberta dela: o kit vai para a do servidor (uma listagem por dia) e a daqui sai
+      lsP = lsP.filter(function(l){ var o = p.listagens.find(function(x){ return x.rep===l.rep && x.data===l.data && !x.fechada; }); if(o){ troca[l.id] = o.id; return false; } return true; });
+      p.listagens = p.listagens.concat(lsP);
+      p.kits = p.kits.concat(ksP.map(function(k){ return troca[k.lid] ? Object.assign({}, k, {lid:troca[k.lid]}) : k; }));
+    }
     var en = montarEntregas(s.rpo); if(Object.keys(en).length) p.entregasKN = Object.assign({}, s.entregasKN, en);
     var eb = montarErrosBipagem(s.rpo); if(eb.length) p.errosBipagem = juntar(s.errosBipagem, eb, "app");
     var fi = fichasDoServidor(s.rpo, s.perfisRev); if(fi) p.perfisRev = fi;   // ficha da revendedora preenchida pela representante (pr_)
@@ -141,6 +157,7 @@ function aplicarAppNoEstado(s, soApp){
   }
   if(s.rpf){
     p.acertosConsignado = juntar2(s.acertosConsignado, montarAcertos(s.rpf), "app");
+    if(soApp) p.acertosConsignado = p.acertosConsignado.concat(pendentesDaqui(s.acertosConsignado, s.rpf, "a"));   // acerto feito aqui que ainda não subiu (ver pendentesDaqui)
     // km enviado pela representante entra em comis.fech[data|rep].km (os pagamentos continuam do financeiro)
     var kms = Object.keys(s.rpf).filter(function(c){ return prefixo(c)==="km" && vivo(s.rpf[c]); });
     var gvs = Object.keys(s.rpf).filter(function(c){ return prefixo(c)==="gv" && vivo(s.rpf[c]); });
@@ -283,4 +300,4 @@ function listagemParaApp(l, kits, agoraMs){
 
 export { ITENS_MODULOS, LAPIDE, MAX_LISTAGEM, REPOSICOES_SEMANA, PRAZO_PEDIDO_HORAS, SEM_KIT, TIPOS_KIT_APP, STATUS_TIRAR,
   prefixo, donoDaChave, moduloDaChave, idDaChave, vivo, ehViagem, capacidade, inicioSemana, horasAteRetirada, codigoRetirada, semAcento,
-  montarListagens, montarKits, montarAcertos, aplicarAppNoEstado, espelharAdmin, espelharRep, kitParaApp, listagemParaApp, fichaDe };
+  montarListagens, montarKits, montarAcertos, aplicarAppNoEstado, temPendenteDaqui, espelharAdmin, espelharRep, kitParaApp, listagemParaApp, fichaDe };

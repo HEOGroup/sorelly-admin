@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.530", data:"2026-12-10", titulo:"App da representante: acerto sem agendamento não some mais antes de salvar", itens:[
+  {tipo:"correção", area:"Representantes › Calculadora de acertos", txt:"Quando a representante tocava em Realizar atendimento antes de os atendimentos dela chegarem do servidor, o kit do acerto ficava só no celular e não era salvo. Quando os dados chegavam, a tela era montada só com o que veio do servidor: o kit sumia e o acerto voltava para a ficha com R$ 0 (Jessyka e outros casos em 08 e 09/12). Agora, enquanto os dados não chegam, o app avisa \"Ainda carregando seus atendimentos\" e não cria o kit. E listagem, kit ou acerto feito no celular que ainda não subiu continua na tela quando os dados chegam e é salvo em seguida."}]},
  {v:"0.21.529", data:"2026-12-10", titulo:"Calculadora de acertos: pagamento acima do total pede confirmação em vez de bloquear", itens:[
   {tipo:"melhoria", area:"Representantes › Calculadora de acertos", txt:"Pix, link ou cartão maior que o total a pagar do acerto era bloqueado (\"Lance no máximo...\"). Isso travava casos como peça bipada errada no kit, em que a revendedora vendeu outra peça e pagou mais. Agora a tela mostra quanto passa do total (e quanto já foi pedido ao financeiro neste acerto, para pegar pedido repetido) e lança se a pessoa confirmar. A diferença aparece no acerto como pago a mais."}]},
  {v:"0.21.528", data:"2026-12-10", titulo:"Coroinha: resumo para o Leonardo pronto para o WhatsApp, com número da solicitação", itens:[

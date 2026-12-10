@@ -410,9 +410,14 @@ function AppRepresentante(p){
       rascRef.current = x.dados; envRasc.current.enviado = true; setRascTick(function(n){ return n+1; }); }).catch(function(){});
     return function(){ vivo = false; }; }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   var lPed = minhasL.find(function(x){return x.id===lidPed;}) || minhasL[0];
+  // 10/12/2026 (acerto da Jessyka, Thalita): kit criado antes de os atendimentos dela chegarem do servidor não subia e sumia quando os dados chegavam (o acerto voltava para a ficha).
+  // Conta de representante: sem os dados do app nesta sessão, nada de kit novo; pede a leitura de novo e avisa.
+  var appCarregando = function(){ if(!apiAtiva() || !repCodDaConta() || s._rpoPronto) return false;
+    recarregarModulos(["rpo", "rpf"]); d({type:"AVISO", txt:"Ainda carregando seus atendimentos do servidor. Espere uns segundos e toque de novo.", tom:"alerta"}); return true; };
   var pedir = function(tipo, opts){ opts = opts || {};
     var lidUse = opts.lid || (lPed && lPed.id), lUse = s.listagens.find(function(x){return x.id===lidUse;});
     if(!lUse || !sel) return;
+    if(appCarregando()) return;
     var conds = SEM_KIT[tipo] ? [String(13000 + sel.rev.length*97 + sel.rev.charCodeAt(0)).padStart(6,"0")] : [];
     d({type:"ADD_KIT", lid:lUse.id, rev:sel.rev, bairro:sel.bairro||"", vendas: tipo==="reposicao" ? [] : sel.vendas, prio:false, atrasado:false, tipoKit:tipo, conds:conds, fone:sel.fone, cod:sel.cod, hora:(opts.hora!==undefined?opts.hora:sel.hora)||null, porApp:true, porRep:true, semAgendamento:!!opts.semAgendamento, porRepNome:l.rep});   // porRep: o reducer trava prazo e 1 listagem por dia (09/11/2026)
     if(!opts.ficarNaTela) setTela("revs"); };
@@ -2145,7 +2150,7 @@ function AppRepresentante(p){
         e("span",{className:"grid size-8 shrink-0 place-items-center rounded-xl", style:{background:op.cor+"1F", color:op.cor}}, e(Icon,{n:op.icone, s:15})),
         e("span",{className:"min-w-0 flex-1 leading-tight"}, op.lb),
         e("span",{className:"shrink-0 text-[11px] font-bold "+(on?"text-[#8A6A12]":"text-[#6B7280]")}, on ? "Situação dela" : "Não se aplica")); }));
-  var acertoSemAgenda = function(){ var hojeI = isoDia(new Date()), lh = s.listagens.find(function(x){ return x.rep===l.rep && x.data===hojeI && !x.fechada; });
+  var acertoSemAgenda = function(){ if(appCarregando()) return; var hojeI = isoDia(new Date()), lh = s.listagens.find(function(x){ return x.rep===l.rep && x.data===hojeI && !x.fechada; });
     if(!lh){ var m = new Date(); var hh = String(m.getHours()).padStart(2,"0")+":"+(m.getMinutes()<30 ? "00" : "30"); d({type:"CRIAR_LISTAGEM", rep:l.rep, destino:"Curitiba", viagem:false, horario:hh, data:hojeI, porRep:true, semKit:true, semAgendamento:true}); }
     setSemAg(true); };
   useEffect(function(){ if(!abrirSemAg || !sel || !sel.hoje || !kitSel || !kitSel.semAgendamento) return; setAbrirSemAg(false); opcoesAtendimento[0].onClick(); }, [abrirSemAg, sel && sel.hoje, kitSel && kitSel.id]);   // eslint-disable-line react-hooks/exhaustive-deps
