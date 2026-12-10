@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.527", data:"2026-12-10", titulo:"Telas do app das representantes carregam mais rápido ao abrir", itens:[
+  {tipo:"melhoria", area:"Representantes & Kits", txt:"Os acertos e pedidos do app das representantes e as listagens, que já vinham à parte desde a versão anterior, agora vêm cada um no seu pedido. Juntos levavam cerca de 24 segundos; separados, as listagens e os pedidos chegam em cerca de 6 segundos e os acertos em cerca de 11."}]},
  {v:"0.21.526", data:"2026-12-10", titulo:"Telas abrem mais rápido e Solicitações de link mostra que está carregando", itens:[
   {tipo:"melhoria", area:"Todas as telas", txt:"Ao abrir o admin, os dados vinham todos numa leitura só, que levava cerca de 15 segundos porque trazia junto os acertos e pedidos do app das representantes e as listagens (a maior parte do volume). Agora esses três vêm numa leitura à parte, ao mesmo tempo, e as outras telas não esperam por eles."},
   {tipo:"correção", area:"Link de pagamento › Solicitações", txt:"Enquanto os dados não chegavam, a tela mostrava Nenhuma solicitação. Agora mostra Carregando solicitações… e, se a leitura falhar, Tentar novamente. A conta que era feita duas vezes sobre todas as solicitações passou a ser feita uma vez só."}]},

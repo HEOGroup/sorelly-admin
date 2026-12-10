@@ -270,12 +270,12 @@ function useSyncModulos(s, d){
   };
   ref.current.puxar = puxar;
   // PRIMEIRA LEITURA EM DOIS LOTES (10/12/2026, Leonardo: "Solicitações de link fica em Nenhuma solicitação e depois de um tempo carrega"): o lote único levava ~15 s porque
-  // trazia junto os módulos do app da representante e as listagens (rpf ~85 MB, rpo ~21 MB, lst ~20 MB, de ~147 MB no total). Agora esses três vêm num lote à parte, ao mesmo tempo,
+  // trazia junto os módulos do app da representante e as listagens (rpf ~85 MB, rpo ~21 MB, lst ~20 MB, de ~147 MB no total). Agora esses três vêm em pedidos à parte, ao mesmo tempo,
   // e as outras telas não esperam por eles. Depois da primeira leitura volta a ser um lote só (só o que mudou desde a versão).
   var puxarAoAbrir = function(cs){
     var pesado = function(c){ var m = mod(c); return PESADOS.indexOf(c)>=0 && !m.pronto; };
     var resto = cs.filter(function(c){ return !pesado(c); }), pes = cs.filter(pesado);
-    return Promise.all([resto.length ? puxar(resto) : null, pes.length ? puxar(pes) : null]);
+    return Promise.all([resto.length ? puxar(resto) : null].concat(pes.map(function(c){ return puxar([c]); })));   // um pedido para cada pesado: juntos levavam ~24 s; separados, ~6 s (rpo, lst) e ~11 s (rpf)
   };
   var empurrar = function(chave){
     var m = ref.current.mods[chave]; if(!m || !m.pronto || m.bloqueado || m.semAcesso) return Promise.resolve();
