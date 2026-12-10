@@ -22,7 +22,8 @@ import { dadosDaConta } from "@/apps/montagem/lib/chave-da-parte";
 import { nomePropio, rotuloContaPadrao, rotuloDestino } from "@/apps/montagem/lib/nome-conta";
 import { SeletorConta } from "@/apps/montagem/components/seletor-conta";
 import { dataReferencia, posicaoEm } from "@/apps/montagem/domain/saldos-contas";
-import { hojeIsoCp } from "@/apps/montagem/domain/controle-pagamentos";
+import { TIPOS_DESTINO, hojeIsoCp } from "@/apps/montagem/domain/controle-pagamentos";
+import { ACESSO_FF } from "@/apps/montagem/domain/financeiro-familiar";
 import { use } from "@/apps/montagem/state/context";
 import { Icon } from "@/apps/montagem/ui/icon";
 import { MoneyInput } from "@/apps/montagem/ui/input";
@@ -347,12 +348,22 @@ function FichaConferencia(p){
   var pags = r.pagamentos||[];
   var finR = r.fin || null, recFat = rec.fat || null, fatOk = !!(recFat || (finR && finR.k) || (l.an && l.an.linhas && l.an.linhas.some(function(x){ return x.fin; }))), fatSoFin = fatOk && !recFat;
   // TROCAR A CONTA DO PIX (09/12/2026, Financeiro: "a representante marcou Safra 46 e o Pix foi para o Sicredi 46"): antes de faturar, o Financeiro escolhe a conta certa.
-  // Só Pix de uma parte, ainda não confirmado, para uma conta da empresa (CNPJ). Grava no servidor (/pagamentos/trocar-conta) com conta original, conta nova, quem e quando (contaHist).
+  // Só Pix de uma parte, ainda não confirmado, para qualquer conta do cadastro de destinos (empresa, família, fornecedor, representante ou prestador). Grava no servidor (/pagamentos/trocar-conta) com conta original, conta nova, quem e quando (contaHist).
   var podeTrocar = function(pg, lnh){ var pt = lnh && (lnh.partes||[]).length===1 ? lnh.partes[0] : null; return !!(p.podeFat && apiAtiva() && !fatOk && pg.forma==="pix" && !pg.componente && pt && pt.descricao && pt.ok!==true); };
-  var nosTroca = [];
+  // TODAS AS CONTAS (10/12/2026, Leonardo: "aqui tem que ter todas as contas"): a lista é a mesma do Direcionar, por grupo: Empresa (cada CNPJ com todas as contas Pix, inclusive Conta Garantida),
+  // Família / sócio (contas do Financeiro familiar só para quem abre o Familiar), Fornecedor, Representante e Prestador (todos os ativos, não só quem tem valor devido). Antes só apareciam as contas da empresa.
+  var nosTroca = [], destTroca = {};
   if(troca){ var cpD = ((p.estado && p.estado.cp) || {}).destinos || [], scT = p.estado && p.estado.saldosContas, refT = scT ? dataReferencia(scT, hojeIsoCp()) : null, blT = refT ? posicaoEm(scT, refT).blocos : [];
-    var contasPixDe = function(cnpjId){ var b = blT.filter(function(x){ return x.id===cnpjId; })[0]; return b ? b.contas.filter(function(x){ return !x.conta.bloqueada && x.conta.tipo!=="CAIXA" && !/rotativo/i.test(x.conta.nome) && !/garantida/i.test(x.conta.nome); }).map(function(x){ return x.conta.nome; }) : []; };   // mesma lista do Direcionar (contasPixDoCnpj)
-    nosTroca = cpD.filter(function(d){ return d.ativo && d.tipo==="CNPJ"; }).map(function(d){ var cs = contasPixDe(d.cnpjId); return cs.length ? {d:d, nome:rotuloDestino(d, ""), itens:cs.map(function(n){ return {nome:n, id:d.id, conta:n}; })} : null; }).filter(Boolean); }
+    var contasPixDe = function(cnpjId){ var b = blT.filter(function(x){ return x.id===cnpjId; })[0]; return b ? b.contas.filter(function(x){ return !x.conta.bloqueada && x.conta.tipo!=="CAIXA" && !/rotativo/i.test(x.conta.nome); }).map(function(x){ return x.conta.nome; }) : []; };   // mesma lista do Direcionar (contasPorCnpj)
+    var ffT = ACESSO_FF.indexOf(p.usuario)>=0 ? ((p.estado && p.estado.ff) || {}) : {};
+    var contasFam = function(d){ return d.personaId ? (ffT.contasBanc||[]).filter(function(cb){ return cb.personaId===d.personaId && cb.ativo!==false && !cb.prestadorId; }).map(function(cb){ return cb.nome; }) : []; };
+    var porNomeT = function(a, b2){ return String(a.nome).localeCompare(String(b2.nome)); };
+    var ativosT = cpD.filter(function(d){ return d && d.ativo && TIPOS_DESTINO[d.tipo]; }); ativosT.forEach(function(d){ destTroca[d.id] = d; });
+    nosTroca = Object.keys(TIPOS_DESTINO).map(function(tp){
+      var ds = ativosT.filter(function(d){ return d.tipo===tp; });
+      var itens = tp==="CNPJ" ? ds.map(function(d){ var cs = contasPixDe(d.cnpjId); return cs.length ? {nome:rotuloDestino(d, ""), itens:cs.map(function(n){ return {nome:n, id:d.id, conta:n}; })} : null; }).filter(Boolean)
+        : ds.map(function(d){ var cs = tp==="FAMILIA" ? contasFam(d) : []; return cs.length ? {nome:nomePropio(d.nome), itens:cs.map(function(n){ return {nome:n, id:d.id, conta:n}; })} : {nome:nomePropio(d.nome), id:d.id, conta:""}; }).sort(porNomeT);
+      return {nome:tp==="CNPJ" ? "Empresa" : TIPOS_DESTINO[tp][0], itens:itens}; }).filter(function(g){ return g.itens.length; }); }
   var confirmaTroca = function(){ if(!troca || !troca.nova || troca.salvando) return; var t = troca; setTroca(Object.assign({}, t, {salvando:true, erro:""}));
     chamar("POST", "/pagamentos/trocar-conta", {lfId:t.lfId, pid:t.pid, j:0, destinoId:t.nova.id, conta:t.nova.cta}).then(function(x){
       if(x && x.itens && p.onSyncPag) p.onSyncPag(x.itens); if(p.aviso) p.aviso(x && x.igual ? "A conta já era essa" : "Conta trocada para "+t.nova.rot); setTroca(null);
@@ -360,8 +371,8 @@ function FichaConferencia(p){
   var painelTroca = troca && e("div",{key:"tc", className:"flex flex-col items-center gap-1 border-b border-white/[.18] bg-[#1F3358] px-[6px] py-1.5 text-center text-[11px] text-white"},
     e("b",{className:"text-[#F0DFB7]"}, "Trocar a conta do Pix de "+BK(troca.valor||0)),
     e("span",null, "Marcada pela representante: "+rotuloConta(troca.de, false)),
-    e("div",{className:"w-[240px]"}, nosTroca.length ? e(SeletorConta,{nos:nosTroca, texto:troca.nova ? troca.nova.rot : "Escolha a conta certa", rotulo:"Conta certa do Pix", titulo:"Contas da empresa", centro:true, compacto:true, vazio:!troca.nova,
-      onEscolher:function(id, cta){ var g = nosTroca.filter(function(x){ return x.d.id===id; })[0]; if(g && cta) setTroca(Object.assign({}, troca, {nova:{id:id, cta:cta, rot:rotuloDestino(g.d, cta)}, erro:""})); }}) : e("span",{className:"text-[#AAB6C7]"}, "Carregando as contas da empresa…")),
+    e("div",{className:"w-[240px]"}, nosTroca.length ? e(SeletorConta,{nos:nosTroca, texto:troca.nova ? troca.nova.rot : "Escolha a conta certa", rotulo:"Conta certa do Pix", titulo:"Contas", centro:true, compacto:true, vazio:!troca.nova,
+      onEscolher:function(id, cta){ var dT = destTroca[id]; if(dT && (cta || dT.tipo!=="CNPJ")) setTroca(Object.assign({}, troca, {nova:{id:id, cta:cta || "", rot:rotuloDestino(dT, cta || "")}, erro:""})); }}) : e("span",{className:"text-[#AAB6C7]"}, "Carregando as contas…")),
     troca.erro && e("span",{className:"text-destructive"}, troca.erro),
     e("div",{className:"flex items-center justify-center gap-1"}, e(Botao,{principal:true, desabilitado:!troca.nova || troca.salvando, onClick:confirmaTroca}, troca.salvando ? "Salvando…" : "Confirmar troca"), e(Botao,{desabilitado:troca.salvando, onClick:function(){ setTroca(null); }}, "Cancelar")),
     e("span",{className:"text-[#AAB6C7]"}, "Fica registrado: conta original, conta nova, quem trocou e quando."));

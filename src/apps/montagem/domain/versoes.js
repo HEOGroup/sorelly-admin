@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.525", data:"2026-12-10", titulo:"Consolidado: troca da conta do Pix mostra todas as contas", itens:[
+  {tipo:"melhoria", area:"Representantes › Consolidado › Ficha do atendimento", txt:"O lápis ao lado da conta do Pix abria só as contas das empresas, e algumas ficavam de fora (Conta Garantida). Agora a lista é a mesma do Direcionar: Empresa (cada CNPJ com todas as contas), Família / sócio, Fornecedor, Representante e Prestador, com busca quando a lista é grande. Assim dá para corrigir um Pix marcado num fornecedor (ex.: Ello Print) ou mandá-lo para qualquer outra conta. O registro da troca continua igual: conta original, conta nova, quem trocou e quando."}]},
  {v:"0.21.524", data:"2026-12-09", titulo:"Coroinha mostra onde clicar", itens:[
   {tipo:"novo", area:"Coroinha", txt:"Quando a pessoa pergunta como fazer algo ou onde fica uma tela, a resposta ganha o botão Mostrar onde clicar: o Coroinha abre a tela certa e destaca, na tela de verdade, o botão, a aba ou a coluna, um passo de cada vez, com um balão explicando o que fazer."},
   {tipo:"novo", area:"Coroinha", txt:"Clicar no destaque passa para o próximo passo sozinho; também dá para usar Voltar e Próximo, e fechar com Esc. Ao concluir, a conversa volta. O guia nunca clica, digita nem grava nada: quem faz é a pessoa, e ele só abre telas que ela já pode ver."}]},

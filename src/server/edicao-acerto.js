@@ -14,6 +14,7 @@ import { rotuloDestino } from "@/apps/montagem/lib/nome-conta";
 const falha = (msg, statusCode) => Object.assign(new Error(msg), { statusCode });
 const URL_OK = /^(data:(image\/(jpeg|png|webp)|application\/pdf);base64,[A-Za-z0-9+/=]+|\/api\/arquivo\/ar_[a-f0-9]{32}\.(jpg|png|webp|gif|pdf))$/;
 const marca = (lf) => JSON.stringify((lf && lf.linhas) || null);
+const TIPOS_TROCA = ["CNPJ", "FAMILIA", "FORNECEDOR", "REPRESENTANTE", "PRESTADOR"];   // tipos do cadastro de destinos (TIPOS_DESTINO em domain/controle-pagamentos.js)
 
 // lançamento e pedidos (pelo código pid de cada linha), olhando o banco E as decisões da 3110
 async function ler(key) {
@@ -84,7 +85,7 @@ export async function editarAcerto(eu, b) {
 
 // TROCAR A CONTA DO PAGAMENTO (Financeiro, 09/12/2026). Regra em domain/edicao-acerto.js › trocarContaParte (teste: scripts/testar-edicao-acerto.mjs).
 // Quem: Diretoria (perfil ADMIN) ou conta com o setor Financeiro; nunca conta de representante. Só Pix, só pagamento NÃO confirmado, uma parte por vez.
-// A conta nova é montada AQUI, pelo cadastro de destinos (cp.destinos, ativo e do tipo CNPJ) e pelo mesmo rótulo do Direcionar (rotuloDestino): a tela não escolhe o texto gravado.
+// A conta nova é montada AQUI, pelo cadastro de destinos (cp.destinos ativo, de qualquer tipo desde 10/12/2026) e pelo mesmo rótulo do Direcionar (rotuloDestino): a tela não escolhe o texto gravado.
 // UMA gravação: lançamento (lf_) e pedido do Direcionar (dp_) juntos. Registro: contaHist {ts, por, porId, de, para} na parte e no pedido; contaOriginal = o que a representante marcou.
 export function podeTrocarConta(eu) {
   if (!eu || eu.repCod) return false;
@@ -96,10 +97,12 @@ export async function trocarContaPagamento(eu, b) {
   const pid = String((b && b.pid) || ""); if (!/^[A-Za-z0-9_-]{2,60}$/.test(pid)) throw falha("Pagamento inválido.", 400);
   const j = Math.floor(Number(b && b.j) || 0); if (j < 0 || j > 20) throw falha("Pagamento inválido.", 400);
   const destinoId = String((b && b.destinoId) || ""), cta = String((b && b.conta) || "").slice(0, 80);
-  if (!destinoId || !cta) throw falha("Escolha a conta certa.", 400);
+  if (!destinoId) throw falha("Escolha a conta certa.", 400);
   const cp = ((await consulta("select conteudo from sorelly.estado_modulo where modulo = 'cp'")).rows[0] || {}).conteudo || {};
-  const d = (cp.destinos || []).find((x) => x && String(x.id) === destinoId && x.ativo && x.tipo === "CNPJ");
-  if (!d) throw falha("Conta não encontrada no cadastro de contas da empresa.", 422);
+  // 10/12/2026 (Leonardo: "aqui tem que ter todas as contas"): qualquer destino ativo do cadastro (empresa, família, fornecedor, representante, prestador). Conta da empresa continua exigindo a conta bancária.
+  const d = (cp.destinos || []).find((x) => x && String(x.id) === destinoId && x.ativo && TIPOS_TROCA.includes(x.tipo));
+  if (!d) throw falha("Conta não encontrada no cadastro de contas.", 422);
+  if (d.tipo === "CNPJ" && !cta) throw falha("Escolha a conta certa.", 400);
   const conta = { id: d.id, cta, rot: rotuloDestino(d, cta) };
   const key = "lf_" + id, c = await ler(key); if (!c.lf) throw falha("Lançamento não encontrado.", 404);
   const antes = marca(c.lf), ts = Date.now(), por = String(eu.nome || eu.id || "");
