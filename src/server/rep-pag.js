@@ -9,6 +9,7 @@ import { gravarModulo } from "./estado-modulo.js";
 import { garantirNumeros } from "./numero-acerto.js";
 import { nomeDaRep } from "./rep-filtro.js";
 import { vivo } from "../apps/montagem/domain/app-rep.js";
+import { comExtrasRep, extrasRepDaLinha } from "../apps/montagem/domain/comprovantes-rep.js";
 import { destinoMaqRep } from "../apps/montagem/domain/maquininha-rep.js";
 import { diff } from "../apps/montagem/lib/estado-patch.js";
 import { nomeRepPadrao, nomePropio } from "../apps/montagem/lib/nome-conta.js";
@@ -175,17 +176,21 @@ export async function gravarPagRep(chaves, eu, opc) {
       if ((Array.isArray(v.linhas) ? v.linhas : []).some((l) => obj(l) && l.pid && deOutro(l))) avisos.push("Esse pagamento ficou com o código de outro acerto e não foi enviado. Exclua e lance de novo.");
       const linhas = (Array.isArray(v.linhas) ? v.linhas : []).filter((l) => obj(l) && l.pid && Number(l.valor) > 0 && !deOutro(l) && (!fechL || fechL[l.pid] || porPid[l.pid])).map((l) => {
         const a = porPid[l.pid];
+        // 10/12/2026 (Marcus, casos Vanessa e Jessica): os OUTROS comprovantes que ela juntou ao pagamento (extras rep:true). Entram só na primeira parte não confirmada;
+        // os extras do Financeiro e da direção ficam sempre (domain/comprovantes-rep.js). Pagamento sem arquivo principal não leva extras.
+        const exRep = extrasRepDaLinha(l);
         if (a && definida(a)) {   // conta já definida pelo Financeiro: vale a do servidor; da tela dela só entra o comprovante que faltava
           const c = ((l.partes || [])[0] || {}).comprovante;
           // 07/12/2026 (Marcus): a representante manda UM comprovante por pagamento. Pagamento dividido pelo Financeiro em mais de uma conta: o comprovante vale para as partes DESTE pagamento
           // que ainda não têm arquivo (as outras linhas do acerto não mudam). Nada é confirmado: a parte segue ok:false até o Financeiro conferir.
-          return c && Array.isArray(a.partes) && a.partes.some((q) => q && !q.ok && !q.comprovante) ? Object.assign({}, a, { partes: a.partes.map((q) => (q && !q.ok && !q.comprovante ? Object.assign({}, q, { comprovante: c }) : q)) }) : a;
+          const b = c && Array.isArray(a.partes) && a.partes.some((q) => q && !q.ok && !q.comprovante) ? Object.assign({}, a, { partes: a.partes.map((q) => (q && !q.ok && !q.comprovante ? Object.assign({}, q, { comprovante: c }) : q)) }) : a;
+          return comComp(b) || !exRep.length ? comExtrasRep(b, exRep) : b;
         }
         const c0 = ((l.partes || [])[0] || {}).comprovante || null;
         // 08/12/2026 (Marcus): tipo e parcelas corrigidos pela direção (edPag) não voltam ao que ela lançou; a máquina escolhida por ela (maqRep) segue junto
         return { tipo: "pagamento", forma: a && a.edPag ? a.forma : String(l.forma || "pix"), valor: Number(l.valor), isento: false, pid: String(l.pid), parcelas: a && a.edPag ? a.parcelas : Math.max(1, Math.floor(Number(l.parcelas) || 1)), data: String(l.data || ""), pedidoTs: l.pedidoTs || Date.now(), enviada: false,
           maqRep: String(l.maqRep || (a && a.maqRep) || "").slice(0, 120), ...(a && a.edPag ? { edPag: a.edPag } : {}),
-          partes: [{ descricao: "", valor: Number(l.valor), comprovante: c0, ok: false }] };
+          partes: [Object.assign({ descricao: "", valor: Number(l.valor), comprovante: c0, ok: false }, c0 && exRep.length ? { extras: comExtrasRep({ partes: [{ ok: false }] }, exRep).partes[0].extras } : {})] };
       });
       antigas.forEach((a) => { if (a && a.pid && ((definida(a) && (a.partes || []).some((q) => q && q.ok)) || comComp(a)) && !linhas.some((l) => l.pid === a.pid)) linhas.push(a); });   // pagamento confirmado pelo Financeiro ou com comprovante não some
       if (!linhas.length) { if (existe) gravar[k] = null; else devolver[k] = null; continue; }

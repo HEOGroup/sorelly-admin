@@ -37,6 +37,7 @@ import { ca2Ativa, ca2DestinoValido, cfgFaixa, diaSP, planoPixRep } from "@/apps
 import { hojeIsoCp } from "@/apps/montagem/domain/controle-pagamentos";
 import { pxAplicar, pxReduz } from "@/apps/montagem/domain/pix-regras";
 import { nomePropio } from "@/apps/montagem/lib/nome-conta";   // 06/12/2026: o nome do lançamento nasce no padrão (o cadastro da DevMaster vem em caixa alta)
+import { comExtrasRep, extrasRepDaLinha, repExtraComprovante } from "@/apps/montagem/domain/comprovantes-rep";
 import { idPedidoRep, partesDasDivisoes, pedeConta, pidEmOutroKit, repPedirConta, repRemoverPedido, repCancelarPedido, sincContasRep, conflitosDeAtendimento } from "@/apps/montagem/domain/pagamento-rep";
 import { garantirCharmeLinda } from "@/apps/montagem/domain/charme-linda";
 import { pfReduz, fornDoDestino, contaDoDestino, ehRepresentante } from "@/apps/montagem/domain/pf";
@@ -1244,7 +1245,8 @@ function reducer(s, a){
       if(cfA.ha) return com(s, {}, "Este acerto traz "+(cfA.pids.length ? "um pagamento" : "uma condicional")+" que já está no acerto de outra revendedora. Saia do atendimento, abra de novo e confira os pagamentos e as condicionais antes de finalizar.", "alerta");
       // 07/12/2026 (Marcus, regularização da Manuelly): só a regularização da direção (a.regularizacao com autorizadoPor e motivo; a tela nunca manda) registra sem o comprovante. O pagamento fica "informado": nada é confirmado.
       var regSemComp = !!(a.regularizacao && a.regularizacao.semComprovante && a.regularizacao.autorizadoPor && a.regularizacao.motivo);
-      if(!regSemComp && (a.pagamentos||[]).some(function(p){ return p.pid && !p.anexo; })) return com(s, {}, "Anexe o comprovante de cada pagamento antes de finalizar o acerto", "alerta");   // comprovante obrigatório (Lucas, 25/11/2026)
+      // 10/12/2026 (caso Jessica Castro): Pix juntado (juntadoA) usa o comprovante do Pix único; só trava se o Pix único também estiver sem arquivo
+      if(!regSemComp && (a.pagamentos||[]).some(function(p){ return p.pid && !p.anexo && !(p.juntadoA && (a.pagamentos||[]).some(function(q){ return q.pid===p.juntadoA && q.anexo; })); })) return com(s, {}, "Anexe o comprovante de cada pagamento antes de finalizar o acerto", "alerta");   // comprovante obrigatório (Lucas, 25/11/2026)
       var versaoK0 = versaoDoKit(s, k); if(!versaoK0) return s;
       var modK = a.modalidade || modalidadeDe(s, k.rev), versaoK = versaoEfetiva(versaoK0, modK, comissaoEspecialDe(s, k.rev));   // comissão especial da revendedora (09/11/2026)
       var abK = abaterDividas(s, k.rev, a.pagamentos, null);
@@ -1708,8 +1710,11 @@ function reducer(s, a){
         var dpFm = Object.assign({}, rFm.patch.dp, {pix:rFm.patch.dp.pix.map(function(x){ return x.id===dFm.id ? Object.assign({}, x, {obs:obsFm}) : x; })});
         return autoMaqRep(com(s, {lancFin:lfFm, dp:dpFm}, rFm.msg), dFm.id); }
       if(a.op==="comprovante"){ var sCp = Object.assign({}, s, {lancFin:(s.lancFin||[]).map(function(x){ if(x.id!==idPedidoRep(a.kitId)) return x;
-          return Object.assign({}, x, {linhas:x.linhas.map(function(l){ if(l.pid!==a.pid) return l; var q0 = (l.partes||[])[0] || {}; return Object.assign({}, l, {partes:[Object.assign({}, q0, {comprovante:a.anexo ? {nome:a.anexo.nome, url:a.anexo.dados||null} : null})]}); })}); })});
+          return Object.assign({}, x, {linhas:x.linhas.map(function(l){ if(l.pid!==a.pid) return l; var q0 = (l.partes||[])[0] || {}; return comExtrasRep(Object.assign({}, l, {partes:[Object.assign({}, q0, {comprovante:a.anexo ? {nome:a.anexo.nome, url:a.anexo.dados||null} : null})]}), extrasRepDaLinha(l)); })}); })});   // os outros comprovantes que ela juntou ficam (10/12/2026)
         return sincCompFornecedor(com(Object.assign({}, sCp, dpReduz(sCp, {op:"rep_comp", pid:a.pid, nome:a.anexo ? a.anexo.nome : ""}).patch), {}, a.anexo ? "Comprovante enviado ao financeiro" : "Comprovante removido")); }
+      // 10/12/2026 (Marcus, casos Vanessa e Jessica): "+ Outro comprovante" no mesmo pagamento (domain/comprovantes-rep.js). Não cria pedido nem confirma nada.
+      if(a.op==="comprovante_extra"){ if(!a.kitId || !a.pid || !(a.anexo || a.tirar)) return s;
+        return com(s, {lancFin:repExtraComprovante(s.lancFin, a.kitId, a.pid, {anexo:a.anexo, tirar:a.tirar})}, a.anexo ? "Comprovante enviado ao financeiro" : "Comprovante retirado"); }
       if(a.op==="remover"){ var sRem = com(s, {lancFin:repRemoverPedido(s.lancFin, a.kitId, a.pid)}); var sRem2 = Object.assign({}, sRem, dpReduz(sRem, {op:"rep_remover", pid:a.pid}).patch); return a.ctx ? Object.assign({}, sRem2, dpReduz(sRem2, {op:"rep_ctx", kitId:a.kitId, ctx:a.ctx}).patch) : sRem2; }
       return s;
     }
