@@ -22,7 +22,7 @@ import { Btn } from "@/apps/montagem/ui/button";
 import { agoraSP, formatarDia, ligarLinksAosPagamentos, linhaLinkSemLigacao, linksParaAcertoPorNome, meioDe } from "@/apps/montagem/domain/link-pagamento";
 import { Icon } from "@/apps/montagem/ui/icon";
 import { INPUT, MONO } from "@/apps/montagem/ui/input";
-import { atrasoUteisDe, avaliarKit, condsDaDevmaster, idAtendimentoDoDia, inicioDeOutroDia } from "@/apps/montagem/domain/revendedoras-internas";
+import { atrasoUteisDe, avaliarKit, condsDaDevmaster, idAtendimentoDoDia, inicioDeOutroDia, remarcacoesDoAtendimento } from "@/apps/montagem/domain/revendedoras-internas";
 import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
 import { aoVoltarParaAba, useAoAbrirEVoltar } from "@/apps/montagem/lib/aba-visivel";
 import { nomeParecido as nomeParecidoPx } from "@/apps/montagem/domain/pix-adiantados";
@@ -259,7 +259,7 @@ function AtendimentoInterno(){
   var modalidade = sel ? modalidadeDe(s, sel.nome) : "padrao", ehPrata = modalidade==="prata";
   var especialRev = sel ? comissaoEspecialDe(s, sel.nome, null, !!form.regraAntiga && !ehPrata) : null;   // comissão especial da revendedora (ficha em Revendedoras internas; Edna, 09/11/2026): muda só a % de comissão, brindes iguais
   var versaoBase = sel ? ((s.regrasConsignado.versoes||[]).find(function(v){ return v.id===sel.regrasVersaoId; }) || versaoVigente(s)) : null;
-  var remarcs = sel ? (sel.remarcacoesLista||[]) : [];
+  var remarcs = sel ? remarcacoesDoAtendimento(sel, s.revInternas) : [];   // 10/12/2026 (Majorry): as mesmas remarcações da ficha da revendedora
   // 18/11/2026 (Marcus): as condicionais vêm da DevMaster (todas); a funcionária marca as que está COBRANDO. Só as marcadas entram nas contas (sem a marca = não entra; condicional digitada à mão antes disso, sem o campo, vale como cobrada).
   var condicionaisTodas = sel ? (sel.condicionais||[]) : [];
   var condicionais = condicionaisTodas.filter(function(c){ return c.cobrar!==false; });

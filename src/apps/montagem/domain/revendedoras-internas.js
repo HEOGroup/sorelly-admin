@@ -195,6 +195,19 @@ function resumoMulta(registro, desdeIso, hojeIso){
   var l = remarcacoesDoCiclo(registro, desdeIso, hojeIso), cobr = l.filter(function(c){ return !c.isenta; }).length;
   return {total:l.length, cobraveis:cobr, isentas:l.length-cobr, atual:multaDaVez(cobr), proxima:multaDaVez(cobr+1)};
 }
+// Remarcações que valem no ATENDIMENTO interno (Majorry, 10/12/2026, COR-1012-ZC6C: a ficha da revendedora mostrava "1 com multa" e o atendimento cobrava a comissão cheia).
+// O atendimento só copiava a lista ao ser criado por "Incluir na listagem"; criado pela agenda (REVINT_ATENDER) ou com a remarcação vinda da DevMaster depois, ficava vazio.
+// Agora a fonte é a mesma da ficha (registro da agendadora + linhas da DevMaster, desde a última venda ANTES do dia do atendimento). Atendimento já acertado: vale a lista guardada nele.
+function remarcacoesDoAtendimento(it, revInternas){
+  if(!it) return [];
+  var guardada = it.remarcacoesLista || [];
+  if(it.status==="acertado") return guardada;
+  var r = (revInternas||[]).find(function(x){ return x.id===it.revIntId || (!!x.internoId && x.internoId===it.id); });
+  if(!r) return guardada;
+  var dia = it.data || isoDe(new Date()), ant = (r.hist||[]).filter(function(h){ return h && h.data && h.data<dia; })[0];
+  var lista = remarcacoesDoCiclo(r.registro, ant ? ant.data : null, dia).map(function(c){ return {isenta:!!c.isenta, motivo:c.isenta ? (c.motivo||c.autorizado||"autorizada") : "", em:Date.parse((c.data||dia)+"T12:00:00"), origem:c.origem||""}; });
+  return lista.length>=guardada.length ? lista : guardada;   // nunca perde uma remarcação que já estava no atendimento
+}
 // Textos prontos que a Tamara copia: aviso de remarcação (com a multa) e envio das regras novas
 function avisoRemarcacao(r, c, hojeIso){
   var nome = primeiroNome(r.nome), res = resumoMulta(r.registro, (r.hist && r.hist[0] && r.hist[0].data) || null, hojeIso);
@@ -329,4 +342,4 @@ function agendaHojeDemo(lista, hojeIso, versaoId, agora){
   return itens;
 }
 
-export { condsDaDevmaster, definirFeriadosAgenda, feriadoDe, CAP_HORA, HORAS_AGENDA, diaDaSemana, horasDoDia, capacidadeDia, marcadasDoDia, vagasDoDia, motivoNaoMarcar, TIPOS_REG, MOTIVOS_REG, AUTORIZADORES, tipoReg, classificarLinha, remarcacoesDoCiclo, multaDaVez, resumoMulta, avisoRemarcacao, mensagemRegras, parseObs, agendadoDe, situacaoDoRegistro, MEDIA_MINIMA_SORELLY, mediaTres, kitDaMedia, histDemoDe, avaliarKit, internoDeAgendada, idAtendimentoDoDia, inicioDeOutroDia, semInicioAntigo, separarDoDia, agendaHojeDemo, CICLOS, SITUACOES, DIAS_ALERTA, parteData, isoDe, somaDias, diasEntre, fmtDataBR, proximoAcerto, emAlerta, primeiroNome, mensagens, revInternasDemo, PRAZO_UTEIS, JURIDICO_UTEIS, ANTECEDENCIA_LIVRE, ehDiaUtil, diasUteisDepois, somaDiasUteis, primeiroMarcado, referenciaPrazo, atrasoUteisDe, prazoAcerto, remarcacaoLivre, cicloDe, kitDesde };
+export { condsDaDevmaster, definirFeriadosAgenda, feriadoDe, CAP_HORA, HORAS_AGENDA, diaDaSemana, horasDoDia, capacidadeDia, marcadasDoDia, vagasDoDia, motivoNaoMarcar, TIPOS_REG, MOTIVOS_REG, AUTORIZADORES, tipoReg, classificarLinha, remarcacoesDoCiclo, multaDaVez, resumoMulta, remarcacoesDoAtendimento, avisoRemarcacao, mensagemRegras, parseObs, agendadoDe, situacaoDoRegistro, MEDIA_MINIMA_SORELLY, mediaTres, kitDaMedia, histDemoDe, avaliarKit, internoDeAgendada, idAtendimentoDoDia, inicioDeOutroDia, semInicioAntigo, separarDoDia, agendaHojeDemo, CICLOS, SITUACOES, DIAS_ALERTA, parteData, isoDe, somaDias, diasEntre, fmtDataBR, proximoAcerto, emAlerta, primeiroNome, mensagens, revInternasDemo, PRAZO_UTEIS, JURIDICO_UTEIS, ANTECEDENCIA_LIVRE, ehDiaUtil, diasUteisDepois, somaDiasUteis, primeiroMarcado, referenciaPrazo, atrasoUteisDe, prazoAcerto, remarcacaoLivre, cicloDe, kitDesde };
