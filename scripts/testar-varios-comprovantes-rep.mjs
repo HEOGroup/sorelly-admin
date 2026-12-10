@@ -24,7 +24,7 @@ st = C.repExtraComprovante(st, "K1", "p1", { anexo:{ nome:"3.jpg", dados:"data:3
 conf("três arquivos no pagamento", C.comprovantesDoPagamento(st, "K1", "p1").length === 3);
 st = C.repExtraComprovante(st, "K1", "p1", { tirar:"data:2" });
 conf("tira só o escolhido", C.comprovantesDoPagamento(st, "K1", "p1").map((c) => c.nome).join() === "1.jpg,3.jpg");
-for (let i = 0; i < 8; i++) st = C.repExtraComprovante(st, "K1", "p1", { anexo:{ nome:"x"+i+".jpg", dados:"data:x"+i } });
+for (let i = 0; i < C.MAX_EXTRAS_REP + 3; i++) st = C.repExtraComprovante(st, "K1", "p1", { anexo:{ nome:"x"+i+".jpg", dados:"data:x"+i } });
 conf("no máximo " + C.MAX_EXTRAS_REP + " a mais", C.extrasRepDaLinha(linha(st)).length === C.MAX_EXTRAS_REP);
 
 // extras do Financeiro (sem rep) ficam; parte confirmada não muda

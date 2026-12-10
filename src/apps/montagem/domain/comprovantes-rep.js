@@ -6,7 +6,8 @@
 // ("Ver comprovante 2" na Conferência, no Direcionar, no Consolidado e no editor do acerto).
 // Regras: vão para a primeira parte ainda não confirmada; parte confirmada (ok) não muda; a representante só tira os arquivos que ela mesma juntou;
 // os extras do Financeiro ou da direção (sem rep:true) ficam sempre. Peça pura (sem import): serve à tela dela, ao reducer e ao servidor (src/server/rep-pag.js).
-export var MAX_EXTRAS_REP = 5;
+// 10/12/2026 (Marcus: "quantos comprovante for"): 20 a mais por pagamento (21 com o principal). O teto só protege o envio: cada foto vai reduzida (~100 KB) e o pedido ao servidor tem limite de tamanho.
+export var MAX_EXTRAS_REP = 20;
 var chave = function(c){ return String((c && c.url) || "")+"|"+String((c && c.nome) || "")+"|"+(c && c.rep ? 1 : 0); };
 var linhaDe = function(lancFin, kitId, pid){ var lf = (lancFin||[]).find(function(x){ return x && x.id==="LFR_P"+kitId; }); return lf ? (lf.linhas||[]).find(function(l){ return l && l.pid===pid; }) || null : null; };
 // todos os comprovantes do pagamento (principal de cada parte + extras), sem repetir o mesmo arquivo
