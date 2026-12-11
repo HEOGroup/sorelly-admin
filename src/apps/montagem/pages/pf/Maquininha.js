@@ -13,6 +13,7 @@ import { Dinheiro } from "@/apps/montagem/components/padrao";
 import { e, useState } from "@/shared/react";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { CampoMini } from "@/apps/montagem/components/planilha-cheia";
+import { abrirVisor } from "@/apps/montagem/components/visor-comprovante";   // comprovante abre num bloco com X (08/12/2026)
 
 var BTN = "inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-muted/50 px-3 text-[13px] font-bold text-white hover:bg-white/15";
 var PRIM = "inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-linear-to-r from-[#C2410C] via-[#F97316] to-[#FED7AA] px-3 text-[13px] font-bold text-white hover:brightness-110";
@@ -244,7 +245,7 @@ function AbaPfMaq(){
       !bx.length ? e("p",{className:"text-[13px] text-white/80"}, "Nenhuma baixa manual neste mês.")
         : bx.map(function(b){ return e("div",{key:b.id, className:"flex flex-wrap items-center justify-between gap-2 rounded-lg bg-black/20 px-3 py-1.5 text-[13px]"},
           e("span",{className:"flex flex-wrap items-center gap-x-3 gap-y-1"}, e("span",null, dbr(b.data)), e("span",{className:"text-white/80"}, b.forma), e("span",{className:"text-white/80"}, b.conta||"—"),
-            b.arqData ? e("a",{href:b.arqData, target:"_blank", rel:"noreferrer", download:b.arqNome, className:"inline-flex items-center gap-1 font-semibold underline"}, e(Ph,{n:"paperclip", s:13}), "comprovante") : e("span",{className:"text-white/60"}, "sem comprovante")),
+            b.arqData ? e("a",{href:b.arqData, onClick:function(ev){ ev.preventDefault(); abrirVisor({url:b.arqData, nome:b.arqNome}); }, className:"inline-flex items-center gap-1 font-semibold underline"}, e(Ph,{n:"paperclip", s:13}), "comprovante") : e("span",{className:"text-white/60"}, "sem comprovante")),
           e("span",{className:"flex items-center gap-2"}, e("b",{className:MONO, style:{color:VERDE}}, brl(b.valor)),
             ed && e("button",{type:"button", onClick:function(){ if(window.confirm("Estornar este lançamento de "+brl(b.valor)+"?")) tenta(c, "mq_baixa_del", {id:b.id}); }, className:PERIGO+" h-7! px-2!"}, "Estornar"))); })));
 

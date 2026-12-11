@@ -29,6 +29,16 @@ function alvosPf(pf, cp, dp){
 export function pfDaEdicao(pf, cp, antes, depois, o){
   if(!pf || !Array.isArray(pf.lancamentos)) return {pf:pf, mud:[]};
   var por = (o && o.por) || "", data = (o && o.data) || "", mud = [], itens = [], lancs = pf.lancamentos.map(function(x){ return x; }), mexeu = false;
+  // EXCLUIR (10/12/2026): linha do lançamento excluída ou que mudou de posição. Vínculos que apontam para a posição: "LF:<id>#i" (maquininha), "LF:<id>|i.j" (crédito da representante) e lf.li do interno.
+  var lfId = (o && o.lfId) || "", intId = (o && o.internoId) || "", mapa = (o && o.mapa) || {}, exI = {}, exPid = {};
+  ((o && o.excluidas) || []).forEach(function(z){ exI[z.i] = 1; if(z.pid) exPid[z.pid] = 1; });
+  var cancelados = Object.keys(depois||{}).filter(function(id){ return depois[id] && depois[id].status==="cancelado"; });
+  var LF_L = /^LF:(.+)\|(\d+)\.(\d+)$/, LF_M = /^LF:(.+)#(\d+)$/;
+  var posDe = function(x){ var m = LF_L.exec(String(x.origemPix||"")) || LF_M.exec(String(x.origemPix||"")); if(m && m[1]===lfId) return +m[2]; return x.lf && intId && x.lf.internoId===intId && x.lf.li!=null ? x.lf.li : null; };
+  var moveu = function(i){ return i!=null && mapa[i]!=null && mapa[i]!==i; };
+  var comPos = function(x, i){ var y = Object.assign({}, x), og = String(x.origemPix||""), m = LF_L.exec(og), mm = LF_M.exec(og);
+    if(m && m[1]===lfId) y.origemPix = "LF:"+lfId+"|"+i+"."+m[3]; else if(mm && mm[1]===lfId) y.origemPix = "LF:"+lfId+"#"+i;
+    if(y.lf && intId && y.lf.internoId===intId && y.lf.li!=null) y.lf = Object.assign({}, y.lf, {li:i}); return y; };
   var troca = function(i, patch, txt){ var x = Object.assign({}, lancs[i], patch); x.hist = (lancs[i].hist||[]).concat([{em:data, por:por, antes:txt}]); lancs[i] = x; mexeu = true; mud.push(txt); };
   Object.keys(depois||{}).forEach(function(id){
     var dD = depois[id], dA = (antes||{})[id] || null, alvo = alvosPf(pf, cp, dD), pre = id+"#";
@@ -49,8 +59,17 @@ export function pfDaEdicao(pf, cp, antes, depois, o){
       mud.push("Edição do acerto: Pix novo de "+a.valor.toFixed(2).replace(".", ",")+" para o prestador "+a.fornId);
     });
   });
-  if(!mexeu && !itens.length) return {pf:pf, mud:[]};
-  var base = Object.assign({}, pf, {lancamentos:lancs});
+  // lançamento ligado direto à linha (sem pedido do Direcionar)
+  lancs.forEach(function(l, k){ if(!l || !lfId) return; var i = posDe(l), pid = l.lf && l.lf.pid;
+    if(!l.retirado && ((i!=null && exI[i]) || (pid && exPid[pid]))){ lancs[k] = Object.assign({}, l, {retirado:true, retiradoEm:data, retiradoPor:por, retiradoMotivo:MOTIVO_EDICAO_PF, hist:(l.hist||[]).concat([{em:data, por:por, antes:"Forma de pagamento excluída do acerto: "+r2(l.valor).toFixed(2).replace(".", ",")+" retirado"}])}); mexeu = true; mud.push("Abatimento de "+r2(l.valor).toFixed(2).replace(".", ",")+" retirado"); return; }
+    if(moveu(i)){ lancs[k] = comPos(l, mapa[i]); mexeu = true; mud.push("Vínculo atualizado"); } });
+  // maquininha: a passada da forma excluída sai pela operação oficial (refaz o bruto do mês); as outras só acompanham a posição
+  var tira = [], passadas = (pf.mqPassadas||[]).map(function(p){ var og = String(p.origemPix||""), i = lfId ? posDe(p) : null;
+    if((i!=null && exI[i]) || cancelados.some(function(id){ return og.indexOf(id+"#")===0; })){ tira.push(p); return p; }
+    if(moveu(i)){ mexeu = true; mud.push("Vínculo da maquininha atualizado"); return comPos(p, mapa[i]); } return p; });
+  if(!mexeu && !itens.length && !tira.length) return {pf:pf, mud:[]};
+  var base = Object.assign({}, pf, {lancamentos:lancs}, pf.mqPassadas ? {mqPassadas:passadas} : {});
+  tira.forEach(function(p){ var rm = pfReduz({pf:base}, {op:"mq_passada_del", id:p.id}); if(rm.patch && rm.patch.pf){ base = rm.patch.pf; mud.push("Passada "+p.maq+" de "+r2(p.valor).toFixed(2).replace(".", ",")+" retirada da maquininha"); } });
   // pix_dir cria os novos (sem repetir) e, como toda ação de Negociações, refaz os ajustes e as parcelas pagas; "mut" só refaz
   var r = itens.length ? pfReduz({pf:base}, {op:"pix_dir", itens:itens, mq:[]}) : pfReduz({pf:base}, {op:"mut", fn:function(){ return "Edição do acerto"; }});
   if(!r.patch || !r.patch.pf) r = pfReduz({pf:base}, {op:"mut", fn:function(){ return "Edição do acerto"; }});

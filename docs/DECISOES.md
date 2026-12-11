@@ -258,6 +258,155 @@ Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela t
 - **Regra:** Pix dividido = uma parte por conta, cada uma com o seu valor (`partesDasDivisoes` em `domain/pagamento-rep.js`, usada ao direcionar e ao juntar pedidos). Uma conta só, ou soma diferente do valor (isenção parcial): uma parte, como antes. A representante continua mandando um comprovante por pagamento, que vale para as partes dele; um comprovante por conta fica para depois.
 - **Correção no banco (IA, autorizado pelo Marcus):** o lançamento da Tayna passou a ter as duas partes (R$ 1.108,60 e R$ 41,00), com `divisaoCorrigida` registrando quem e por quê. Nada confirmado; contas e valores do Direcionar não mudaram. Busca em todos os pedidos já direcionados: só esse caso.
 - **Demora:** a conta direcionada só chegava ao admin das representantes quando ela saía e voltava (leitura só ao abrir, 30/11/2026). Agora, com pagamento em "Aguardar conta", a tela lê a diferença do módulo pag a cada 5 s (só nessa tela, aba visível). No Direcionar, a leitura de 5 s parava com o cursor em qualquer campo, inclusive a busca do menu; agora só campo da própria tela segura a leitura.
+## 11/12/2026 · Cadastros, contas e direcionamento: primeira rodada (Marcus; v0.21.538, publicado em 11/12/2026)
+- Pedido do Marcus: organizar a Central Pessoas e empresas, aproveitar as chaves que já existem, reunir as identidades confirmadas e ligar pessoa, conta, chave e numerário. Registro técnico e códigos: `negocio/cerebro-financeiro/09-cadastros-rodada-1.md`.
+- **A conta escolhida determina a chave.** O sistema não usa mais a primeira chave da lista, nome parecido, banco parecido nem a chave de outra conta. Conta sem chave fica "sem chave". O direcionamento novo guarda a conta (`contaId`, `contaOrigem`) e a instrução enviada. Mudança de chave vale só para os novos; registro antigo só com texto continua valendo; a ordem das divisões não muda.
+- **Uma chave por pessoa e conta.** A chave do salário e a do recebimento são o mesmo dado. A Central edita pela operação do dono do dado (`func_set`, `chave_set`, `prest_set`, `cb_set`, `forn_set`); ela não tem base própria.
+- **Funcionário pelo código do RH** (`colabId`), não pelo nome. Troca de nome não perde a chave. As 70 fichas não foram migradas em massa: só as confirmadas.
+- **Identidades confirmadas:** Michele / Michele Brito / Michele Cassemiro = Michele Brito Lima Cassemiro; Amanda de Miranda + Amanda Gonçalves = Amanda de Miranda Gonçalves; Amanda de Oliveira = Amanda de Oliveira Silva (são DUAS Amandas; Amanda Souza não é nenhuma delas); Maria Claudia = Maria Claudia Stresser de Faria; Agatha, Deysiane, Graziella e Rayssa = as funcionárias do RH; Leci Rosa = Leci Nunes da Rosa. Nunca juntar pessoas pelo primeiro nome.
+- **Produção em casa aceita funcionária e produtora externa.** Lígia e Didi são a mesma pessoa: nome "Didi", produtora externa, tia do Marcus, sem ficha de RH. Dávila / Davila Aline: produtora externa, sem ficha de RH. Dá para cadastrar outras (Pessoas e empresas › Nova produtora externa).
+- **Didi:** chave do tipo CPF gravada na ficha `prest|Didi`; o destino que já existia aponta para ela. **Sandra Mara Krefta:** vai receber por Pix; fica "Chave Pix pendente". Falta de chave e falta de código individual na DevMaster são pendências diferentes.
+- **Anamaria tem três contas pessoais:** Santander (telefone), Caixa (CPF) e Itaú Personnalité Marechal (chave aleatória). Vale sobre a orientação antiga de tirar o Itaú. Cada conta dá a própria chave. "Pix rev. Anamaria" é outro nome da conta Santander. Sicredi e Sicredi 34 não são contas pessoais dela (as contas da empresa continuam).
+- **Itaú Black M2 não recebe Pix.** A chave do Marco Itaú PJ saiu só das duas contas M2. M2, Marco Itaú PJ e a chave dele continuam. M2 não é pendência de chave.
+- **H&O:** no destino da H&O Apps, PHO → PSH · Pix Sicredi H&O, ligado à conta Sicredi H&O. Sem troca global de PHO e sem mexer na DevMaster.
+- **Representantes:** destino de representante usa RP · Pix Representantes, mesmo com a classificação antiga "prestador" (Mayara e Nagela ajustadas; representante nova nasce com RP). PS não foi atribuído a Nicole, João Guilherme nem Sandra só por falta de numerário.
+- **Repetidos:** Nicole de Oliveira Ferreira e João Guilherme de Oliveira ficam com um destino ativo cada. O repetido foi desativado (não apagado) e continua achando o principal. Nenhum pagamento foi movido.
+- **Telma** (Fotografia Confraternização / Fotógrafa): mesma prestadora, cadastros ligados, titular da conta preservado. **Marco Antonio PF:** conta pessoal do pai do Marcus, separada de Marcus Itaú e de Marco Itaú PJ.
+- **Adiado pelo Marcus:** todos os pagamentos sem vínculo (inclusive o de R$ 331,00 da H&O), origem de pagamento antigo, lançamento faltante, saldo, baixa, conciliação, comissão e migração. Resumo geral e Conferência de pagamentos ficam como estão.
+- **Onde ficou:** o código está na pasta de edição. Os ajustes de cadastro estão só no ambiente de edição (`C:/Sorelly/lote-comprovantes/cadastro-3110.json`, fora do Git): continuam depois de recarregar a 3110. Banco oficial e DevMaster sem mudança. Roteiro que repete sem duplicar: `scripts/aplicar-cadastros-rodada1.mjs`.
+- **Testes:** `scripts/testar-cadastros-rodada1.mjs` (54) e os testes de chave, Direcionar, produção, representantes e numerários, todos sem falha. Na 3110: fichas conferidas, chave editada pela Central apareceu em Chaves Pix › Funcionários e continuou depois de recarregar (teste desfeito).
+- **Pendências:** chave da Sandra; chave da Amanda de Oliveira Silva; Nicole com duas chaves diferentes (Chaves Pix e Negociações); ficha da representante Nagela Eliney Hess com chave de teste no cadastro oficial desde 04/11/2026; Itaú da Anamaria sem código na DevMaster.
+
+## 11/12/2026 · Direcionar: Editar acerto edita TODOS os pagamentos (Marcus; na 3110, sem publicar)
+- Pedido: "na Conferência eu consiga editar todos os tipos de pagamentos, não importa quais sejam".
+- Antes travavam: "Já pago" e pedido solto (só Excluir), Dinheiro (não era opção) e acerto sem lançamento (sem o botão). Agora editam forma, conta, valor, parcelas, data e comprovante.
+- Continua travado só o CONFIRMADO (reabrir a conferência). Editar um "Já pago" muda o que o Direcionar mostra; não muda venda, comissão nem a conta da representante.
+- Onde: `domain/edicao-acerto.js` (`aplicarEdicaoFora`, `semLancamento`), `server/edicao-acerto.js`, `pages/dp/EditorAcerto.js`, `pages/DirecionarPix.js`. Teste: `scripts/testar-edicao-acerto.mjs` (60).
+
+## 10/12/2026 · Levantamento: como o financeiro funciona na DevMaster (Marcus; só leitura, nada alterado)
+- Pedido do Marcus: entender a DevMaster antes de decidir a Central de Cadastros e as integrações. Resultado em `negocio/cerebro-financeiro/08-mapa-financeiro-devmaster.md`. Nenhuma decisão tomada; os próximos passos são proposta.
+- Achados que mudam leitura anterior: (1) banco/caixa se identifica por código + agência + conta, nunca só pelo código (CXA repete); (2) numerário e forma de pagamento não são duas entidades: forma é um campo do numerário; (3) o caixa de passagem recebe a baixa automática da venda e é esvaziado pela baixa do título a pagar de quem recebeu, então o saldo dele não é zero (a análise de 26/11 dizia R$ 0,00: era o campo de saldo, que a API devolve vazio); (4) quem recebeu fica no título a pagar (fornecedor), não na entrada; (5) comissão de representante é baixada automaticamente contra o caixa Pix Representantes; (6) conciliação só existe nas contas reais de CNPJ.
+
+## 10/12/2026 · Central de Cadastros V1: Pessoas e empresas (Marcus; v0.21.489, na 3110, sem publicar)
+- O Marcus mandou o pedido completo com a referência visual (Contas a pagar / Pagas). Vale sobre o "Ainda NÃO criar" do registro abaixo.
+- Menu: Financeiro › Cadastro › Pessoas e empresas, Bancos da DevMaster, Formas de pagamento, Numerários, Chaves Pix. Nenhum menu novo.
+- V1 é só leitura. As fontes atuais continuam oficiais. Sem gravação dupla, cópia, migração ou mudança de chave.
+- Identidade conservadora: junta só por ligação guardada ou CPF/CNPJ válido igual. Nome, chave Pix ou numerário iguais = aviso "conferir", nunca junção automática.
+- Numerários: a tela lê só a cópia guardada (`/api/numerarios?copia=1`), para não gravar o cache do dia.
+- Pendente com o Marcus: regra para juntar as fichas repetidas por nome.
+- Código: `domain/cadastro-central.js`, `domain/cadastro-fontes.js`, `pages/CadastroPessoas.js`; teste `scripts/testar-central-cadastros.mjs`.
+
+## 10/12/2026 · Alinhamento do Direcionar e premissas da Central de Cadastros (Marcus; na 3110, sem publicar)
+- Central de Cadastros: família e empresa ficam juntas, sem restrição nova (valem as permissões gerais do Admin). Ainda NÃO criar: o Marcus manda o layout de referência.
+- Direcionar da 3110 recebeu o código do oficial (junção de 3 vias). Ficaram o "Excluir" do Editar acerto e as decisões locais da 3110. Cópia de antes: `C:\Sorelly\lote-comprovantes\backup-alinhar-direcionar-1012`.
+
+## 10/12/2026 · Excluir uma forma de pagamento do acerto (Marcus; na 3110, sem publicar)
+- Editar acerto › cada linha não confirmada tem "Excluir". Vale ao Salvar; antes disso há "Desfazer". Linha confirmada não tem Excluir.
+- A edição lista também o que o acerto mostra e não é linha do lançamento (pedido solto e "já pago" de versão anterior). Caso que originou: Elen Soares Henrique (acerto 616).
+- Exclui só a forma escolhida. Histórico em lf.edAcerto e no pedido. O Direcionar cancela ou reduz o pedido; Negociações retira o abatimento e a passada de maquininha ligados. Não mexe no cadastro de formas de pagamento.
+- Não volta: gravação de tela antiga e sincronização do admin das representantes respeitam o que foi excluído.
+- O acerto não pode ficar sem nenhum pagamento. Nenhum pagamento real foi excluído no teste. Botão só na conta do Marcus (como o Editar acerto).
+- Código: domain/edicao-acerto.js e edicao-pf.js, server/edicao-acerto.js, pages/dp/EditorAcerto.js; teste: scripts/testar-excluir-pagamento.mjs.
+
+## 10/12/2026 · Pix das representantes aparece e acumula no nome dela, com ou sem conta (Marcus; na 3110, sem publicar)
+- Representante sem conta a pagar: linha própria no bloco Representantes, situação "Sem conta". Direcionado, Conferência e Confirmados nas colunas; Pago = só confirmados; A pagar e Falta "—". Não cria dívida nem comissão. Nunca vai para "Sem vínculo" (visão CNPJ).
+- Conta a pagar manual e opcional. Quando existe, o confirmado ainda não usado entra nela, uma vez, como lançamento ligado ao comprovante e com histórico (mesmo caminho da confirmação do Direcionar). A sobra segue para a próxima conta pela regra "Diferença enviada a mais". Direcionado e Conferência não abatem no Resumo.
+- Conta lançada ou mudada depois: o reducer grava o abatimento. Para conta que já existia, a tela mostra o abatimento sem gravar; ele é gravado na próxima mudança de conta dessa representante.
+- "Sicredi 59 · Mayara" e "Maquininha · Sicredi 59 · Mayara" são dinheiro do CNPJ 59, não pagamento à representante.
+- Limite conhecido: a aba Negociações ainda abate o Pix já no Direcionado (regra de 05/12). Código: domain/rep-creditos.js; teste: scripts/testar-rep-sem-conta.mjs.
+
+## 10/12/2026 · Ordem no bloco Fornecedores: Pontual, Getnet, Cielo, depois os demais (Marcus; na 3110, sem publicar)
+- Empresa: os períodos da Pontual abrem o bloco; abaixo vêm Pontual · Getnet e Pontual · Cielo; depois Ellos e os outros.
+- As duas máquinas existem mesmo sem o cadastro do Link de pagamento carregado: as passadas não somem da tela.
+- Causa provável do print sem as linhas: a aba da 3110 estava com cópia antiga da tela (uma delas travou num erro do meio da edição). Depois de recarregar, as linhas aparecem.
+
+## 10/12/2026 · Getnet e Cielo da Pontual: só na visão Empresa (Marcus; na 3110, sem publicar)
+- Substitui a orientação de manter essas linhas na visão CNPJ. As maquininhas de outros CNPJs não mudaram.
+- Empresa: linhas "Pontual · Getnet" e "Pontual · Cielo" logo abaixo dos períodos; Situação "Só recebe"; A pagar, Pago e Falta com "—"; o clique abre os pagamentos.
+- Pago fica "—" porque o dinheiro das passadas já abate os períodos pelo fechamento mensal (Negociações); somar em Pago contaria duas vezes. Direcionado, Conferência e Confirmados entram no total da Empresa e saem do total da CNPJ.
+- Mesma fonte (linhasCnpj; maquininhasPontual em pages/pf/ConferenciaSocios.js). Nada reimportado ou gravado. Com o filtro Situação em Quitados ou Não quitados, as duas linhas não aparecem.
+- Outubro: passam a aparecer R$ 45.919,18 em Conferência (passadas). A ordem de confirmação de outubro não as incluiu; não foram confirmadas.
+- Barras laranja, azul e verde um tom mais claras.
+
+## 10/12/2026 · Resumo de pagamentos, Empresa: cores das etapas e fim do "Consolidado do mês" (Marcus; na 3110, sem publicar)
+- Barra do título e valores na mesma cor: Direcionado laranja, Conferência azul, Confirmados verde, Falta vermelho (zero fica neutro; crédito segue verde). Vale na tabela e no detalhe da linha. No mesmo dia o Marcus pediu as mesmas cores em Sócios e CNPJ: feito, na tabela e no detalhe (CNPJ não tem coluna Falta). As cores ficam num lugar só: COR_ET e FUNDO_ET em pages/pf/ConferenciaSocios.js.
+- O bloco "Consolidado do mês" (aparecia no fim da tela quando o mês fechava) saiu da tela, com o botão "Copiar consolidado".
+
+## 10/12/2026 · Direção confirmou a Conferência de outubro/2026 (Marcus; na 3110, sem publicar)
+- 18 pagamentos das negociações de outubro (visão Empresa) foram de Conferência para Confirmados: Pontual 21/10 a 31/10 (15, R$ 14.628,68), Office Graf (1, R$ 36,86) e Ello Print (2, R$ 345,00). Total R$ 15.010,54, com ou sem comprovante.
+- Ação oficial `lanc_conferido`; o histórico de cada pagamento guarda a ordem da direção com data e hora. Fica em `C:/Sorelly/lote-comprovantes/pf-decisoes-3110.json`; para a 3000 só com ordem de publicar.
+- Não é regra automática: vale só para os registros dessa seleção.
+
+## 10/12/2026 · Resumo de pagamentos: nome do grupo acima das colunas (Marcus; na 3110, sem publicar)
+- Empresa, Sócios e CNPJ: faixa do grupo, depois o cabeçalho, depois as linhas. O cabeçalho repete em cada grupo; não há cabeçalho geral no topo.
+
+## 10/12/2026 · Resumo de pagamentos: grupo Produção Casa (Marcus; na 3110, sem publicar)
+- Visão Empresa: grupo "Produção Casa" entre Prestadores e Representantes. Cada pessoa tem a sua linha. Outra atividade da mesma pessoa fica no grupo dela.
+- Vínculo: o pedido que a Produção enviou ao Financeiro (não pelo nome nem pelo numerário). Não cria dívida a partir da produção diária.
+
+## 10/12/2026 · Resumo de pagamentos: etapas em Empresa e Sócios (Marcus; na 3110, sem publicar)
+- Colunas Direcionado, Conferência e Confirmados (mesma regra da visão CNPJ). "Pago" = só confirmados; Falta = A pagar − desconto da maquininha − confirmados.
+- Confirmado = conferido à mão ou confirmado no Direcionar. Comprovante sozinho não confirma. Antes de 01/11/2026 não havia conferência: lançamento manual sem comprovante segue como confirmado.
+
+## 10/12/2026 · Montadora: etapa mais enxuta e OK por etapa (Marcus; na 3110, sem publicar)
+- Cada etapa mostra nome e quantidade no cabeçalho; dentro, a distribuição sugerida, as prioridades e um rodapé "Referência · [−] n [+] · OK". Saíram o bloco "Sugestão" e o texto "Peças colocadas". A barra preta "Brincos" só nomeia: a quantidade aparece uma vez, na barra bege de cada etapa ("32 peças · ✓ OK" quando confirmada).
+- O OK é a confirmação manual da montadora, com qualquer quantidade (inclusive 0 ou acima da referência). Recolhe a etapa e mostra "✓ OK". Tocar em "✓ OK" desfaz; mudar a quantidade também tira o OK.
+- Fica salvo na montagem avulsa (campo `ok` do módulo `mav`). Não valida quantidade, não bloqueia "Concluir montagem" e não mexe em estoque nem bipagem.
+
+## 10/12/2026 · Montadora 2.0: montagem livre, sem depender das listagens (Marcus; na 3110, sem publicar)
+- A tela da montadora tem a busca de revendedoras como função principal. As listagens ficam guardadas atrás da chave `LISTAGENS_ATIVAS` (`domain/montagem-avulsa.js`); nada foi apagado. Para voltar, mudar a chave para `true`.
+- Montagem avulsa para qualquer revendedora, sem exigir listagem, agendamento, autorização da representante nem situação da DevMaster. Quantidades são sugestão, sem limite e sem justificativa.
+- Valor sugerido: 1) kit já registrado; 2) média de vendas (condicionais, depois app); 3) critério oficial `calculoMediaKitComInformada`. Sem referência confiável (ou só o valor padrão), quem está montando informa o valor, com o nome registrado. Confirmado pelo Marcus: a montadora continua podendo informar (não fica só com a supervisão).
+- A montadora passa a ver a média de vendas na busca e na montagem (muda a regra antiga de não ver vendas).
+- Dados no módulo novo `mav` (um registro por montagem). Não mexe em kit, listagem, estoque, bipagem, venda nem acerto. Conta peças por categoria: não dá baixa em unidade física.
+
+## 09/12/2026 · Direcionar: Editar acerto (acabamento, Juntar com escolha de comprovante) e ajuste de comissão PENDENTE (Marcus; na 3110, sem publicar)
+- Acabamento do modo edição: botões e campos com 18 px, borda de 1 px, cantos pequenos; valor sempre com R$; Total original/atualizado/Diferença saíram da tela (o cálculo fica); "Editar acerto" abre em qualquer etapa para a conta do Marcus (confirmado abre travado).
+- Juntar: só pagamentos do mesmo tipo, modo, parcelas e conta. Com 2 ou mais comprovantes, a direção escolhe o principal vendo a prévia; o outro sai da coluna, fica em `compHist` ("removido") e o arquivo não é apagado; o escolhido é registrado ("principal"). Teste: `scripts/testar-edicao-acerto.mjs` (44 OK).
+- Coluna Comprovante: "Ver" sem borda e sem o menu ⋯ (para o Marcus; a equipe mantém o menu). Coluna Ações: "Confirmar" sem borda; o ⋯ FICA porque guarda Isentar, Rejeitar, Reabrir conferência, Mover etapa e Confirmar sem comprovante, que ainda não têm lugar no Editar acerto. Decisão do Marcus pendente.
+- Ajuste de comissão pela diferença de brinde: SÓ o cálculo e as travas existem (`domain/ajuste-comissao.js`, `scripts/testar-ajuste-comissao.mjs`, 21 OK). NÃO está ligado ao registro do acerto, a `comissoes.js` nem ao servidor: falta decidir onde gravar e como os outros setores leem o novo devido.
+
+## 09/12/2026 · Direcionar: só linhas inteiras nas seis tabelas (Marcus; na 3110, sem publicar)
+- Na fila, Direcionados, Conferência, Confirmados, Contas negativas e Fornecedores e prestadores: linha de 20 px sem esticar; a área de rolagem = cabeçalho + Total + N linhas inteiras, recalculada a cada render e ao redimensionar; rolagem com encaixe por linha (scroll snap). Cabeçalho e Total fixos. Dados, filtros e ordem não mudam.
+
+## 08/12/2026 · Direcionar: revisão final das solicitações pendentes (Marcus; na 3110, sem publicar, junto da v0.21.478)
+- **Rolagem:** nas tabelas de baixo do Direcionar a tabela passa a ter bordas separadas (`border-separate`, espaçamento 0), cabeçalho na camada 30 e Total na camada 20. Antes, com bordas coladas, as linhas apareciam por trás do cabeçalho e do Total.
+- **Nome da maquininha:** `nomeMaquininha` também no lançamento automático do Direcionar, em Contas a receber (Forma, Título DevMaster, Conta; nova `rotuloMaquininha` = forma + nome) e em Chaves Pix (o campo passa a se chamar "Código na DevMaster"; o código `GETNET - P` guardado não muda). Cielo só vira "Cielo · Pontual" sem outro banco no nome: "Bradesco Cielo 59" é Bradesco 59. Nenhum dado gravado foi trocado.
+
+## 08/12/2026 · Direcionar: links do setor, status sem "Pago", parcelas e datas, nome único das maquininhas (Marcus; na 3110, sem publicar, v0.21.478)
+- **Link × setor de links:** a linha "Link" do acerto acha a solicitação original (linkSolId; sem ele, o link pago já usado no mesmo acerto e de mesmo valor). Funções `solDoLinkPago`, `confirmacaoDoSetor`, `dadosDoLink` em `domain/link-pagamento.js`. Caso Diovana (000474): Pix R$ 740,40 + links R$ 156,00 (3x) e R$ 96,00 (1x), confirmados pelo e-SiTef = R$ 992,40.
+- **"Confirmado Setor Link"** só com prova do setor: pago E (comprovante anexado, NSU/autorização do e-SiTef ou pessoa do setor que moveu para pago). Link só gerado ou enviado nunca conta. Sem arquivo, "Ver" mostra os dados da transação; ninguém anexa de novo.
+- **Status:** "Pago" saiu do Direcionar. Ficam A direcionar, Direcionado, Conferência, Confirmado e Confirmado Setor Link, iguais no detalhe, no resumo e no Editar acerto. O resumo separa Confirmado e Confirmado Setor Link (nada soma duas vezes).
+- **Parcelas e data:** o admin das representantes manda data, parcelas, link, bandeira e comprovante no contexto do acerto (`ctxPed`); o `rep_ctx` não os descarta mais. Corrigida a expressão do CNPJ do link (`/d+s*$/` → `/\d+\s*$/`, também na master). Acerto antigo usa o lançamento; sem informação = "Não informado".
+- **Maquininhas:** `nomeMaquininha` (lib/nome-conta.js) é a regra única de exibição: Getnet · Pontual, Cielo · Pontual, Safra 59, Bradesco 59, Itaú Empresa 59, Sicredi 59, Sicredi 67. Ids, nomes gravados e vínculos não mudam. Crédito na maquininha exige parcelas; débito = 1x.
+- **Pendente na publicação:** o número 0.21.478 já existe na master (outra mudança): renumerar ao publicar. Os nomes gravados no cadastro de meios (lp.meios: "Getnet", "Cielo", "Safra · Ana Claudia") continuam; só a exibição mudou.
+
+## 08/12/2026 · Decisões da direção na homologação: padrão, saldo credor, reabrir conferência (Marcus; na 3110, sem publicar, v0.21.477)
+- Padrão visual sem exceção: o editor do acerto (pages/dp/EditorAcerto.js) usa a peça oficial AvisoMini. O layout e as funções ficam iguais.
+- Saldo credor da produção externa: a ÚNICA origem é pr.saldoExterna (Produção). O Pix pago a mais entra lá pela operação oficial saldo_somar, uma vez por id (pr.saldoOrigens). Negociações só lê esse saldo (domain/saldo-externa.js). O pf guarda só o "excedente" informativo, nunca como crédito.
+- Graziella: + R$ 22,35 (acerto Mylena 000525, Pix R$ 376,50 para a dívida de R$ 354,15). Na 3110 fica em pr-decisoes-3110.json. A próxima semana da Produção desconta o valor.
+- Editar acerto que muda o Pix de uma prestadora da produção externa soma só o efeito da edição (excedente depois − antes) no saldo da Produção.
+- Reabrir conferência na 3110: 13 acertos confirmados hoje pelo Financeiro voltaram para Conferência (ok:false; comprovante, conta, valor, data e histórico ficam). Preservados: Khenlsen, Gabrielli, Mylena, Carolina Kreutz (confirmações do Marcus) e Karolayne (R$ 607,00). Negociações não muda: o abatimento nasce no direcionamento, não na conferência.
+- Conflito da Khenlsen resolvido pelo oficial atual: fica a decisão do Marcus (Pix R$ 541,01 Itaú Marco PJ) e entram as 4 rejeições do Lucas como histórico.
+- Lote da direção: cada decisão da 3110 guarda a impressão do oficial (campo oficial). O lote aceita chaves avulsas e leva o saldo da Produção.
+
+## 08/12/2026 · Editar acerto integrado e lote da direção (Marcus; na 3110, sem publicar, v0.21.476)
+- O lançamento editado pela direção é a fonte única: o acerto da representante (ax_) segue valor, conta, modo, parcelas, junção e separação (`sincContasRep`). A sincronização da representante (a_) não restaura o antigo: o ax_ vale por cima.
+- Conta juntada não é "a mesma conta": "Ligia (Didi) + Itaú Marco PJ" → "Itaú Marco PJ" troca o rótulo (caso Khenlsen, acerto 521).
+- Edição que muda conta ou valor de Pix de fornecedor/prestador corrige Negociações pelo mecanismo oficial (`domain/edicao-pf.js`): valor novo com histórico, retirada sem apagar, lançamento novo pelo caminho da confirmação, nunca em dobro (caso Mylena → Graziella: 354,15 → 376,50).
+- Produção externa: Pix pago acima da data vira saldo credor (Falta negativa) em Negociações; não é limitado a zero (Graziella −22,35).
+- Comissão contratual não muda; o Consolidado mostra "Comissão efetiva" = contratual + devido − pago quando o pago difere (Khenlsen 21,25%).
+- 3110: decisões de Negociações ficam em `C:\Sorelly\lote-comprovantes\pf-decisoes-3110.json`. Lote por acerto para o oficial: `scripts/lote-direcao.mjs` (ensaio compara com o oficial de agora; conflito nunca é sobrescrito). Aplicar só com ordem do Marcus.
+
+## 08/12/2026 · P0 Sabrina (acerto 534): busca pelo nome completo e "Anexar comprovante" na calculadora
+- **Caso:** Pix R$ 748,80 (dp_rpmxetjok1txt). Pedido 11h53, direcionado pela conta do Lucas 11h55 (Sicredi Shopping 46), comprovante e acerto finalizado pela Edlaine 12h09. Das 11h55 às 12h09 ficou em **Direcionados**; depois em **Conferência**. A regra da etapa é a mesma na 3000 e na 3110. Nada sumiu.
+- **Direcionar:** o filtro Revendedora busca o nome COMPLETO de qualquer pagamento do acerto (a célula mostra dois nomes), sem diferença de acento, maiúscula ou espaço repetido.
+- **Calculadora da representante:** com pagamento pedido e conta recebida sem comprovante, o "Lançar pagamento" mostra no topo "Pix de R$ X já pedido · Anexar comprovante" (leva ao cartão do pagamento). O valor inteiro não vem preenchido quando já está comprometido nesse pedido. Pagamento parcial continua com o que falta. Nenhuma regra, valor ou estado mudou.
+
+## 08/12/2026 · Direcionar: Enviar no pé da tela e só o Marcus confirma (Marcus; na 3110, sem publicar)
+- O mesmo botão Enviar (mesma função e regras) saiu do pé do Resumo financeiro e foi para uma faixa fixa no pé da tela, na largura toda. A faixa fica visível na rolagem e ocupa o próprio espaço. Só aparece com um pedido aberto que ainda não foi direcionado. O Cancelar pedido continua no Resumo.
+- Direcionador: a linha "Direcionador" do Resumo já mostra quem abriu o acerto (trava do servidor, `src/server/direcionador.js`). Nada mudou nela.
+- Conferência → Confirmados: só a conta do Marcus (pessoaId 16). A tela esconde Confirmar e Confirmar brinde das outras contas. O servidor (`src/server/trava-confirmar-marcus.js`, na gravação do pag) devolve a confirmação nova de parte existente e o "conferido" novo quando quem grava não é o Marcus. Linha nova (link já pago, crédito da cliente), desfazer, baixa da conciliação e lote do servidor continuam passando. Teste: `node scripts/testar-trava-confirmar-marcus.mjs` (10/10).
 
 ## 07/12/2026 · Regras automáticas na chegada, 1ª etapa (direção / Marcus)
 - Regra 1 · Pix do link ou da maquininha: acerto com link ou maquininha de UM CNPJ ⇒ o Pix elegível vai para a conta desse CNPJ com o saldo mais negativo (saldo + Pix já direcionados e ainda sem recebimento). Vale para representantes E Atendimento Interno. Decide o SERVIDOR, na chegada do pedido (rep-pag.js e PUT /api/estado/pag para pedido NOVO dp_PI...), sem conta "padrão", sem sugestão da tela e sem clique. Código: `dpPlanoChegada` (domain/direcionamento-cnpj.js, reusa `dpPlanoPixRep` e a mesma escolha da conta) e `regrasNaChegada` (src/server/robo-noturno.js, mesmo reducer e trava de conflito do robô).
@@ -5690,3 +5839,11 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 ## 09/12/2026 · Conferência de pagamentos: Enviar acerto ao fornecedor de volta (Lucas, v0.21.518)
 - Pedido do Lucas: o botão tinha sumido (saiu em 08/12, v0.21.501, junto com a faixa Pix/Acerto/Ciclo do detalhe).
 - Volta só o botão "Enviar acerto ao fornecedor", numa barra em cima da tabela do detalhe do fornecedor; um botão por data quando há mais de uma. O resto do detalhe fica como em 08/12.
+## 10/12/2026 · Oficial mais novo vence na 3110; Resumo por conta mostra o que ficava escondido (Marcus; na 3110, sem publicar)
+- Causa: a decisão local da 3110 sempre cobria o banco. Confirmação feita depois na 3000 não aparecia. Agora cada decisão guarda a base (o oficial daquele momento); oficial mudou depois, sai a parte velha (src/server/mesclar-3110.js, reconciliar em decisoes-3110.js).
+- Limpeza feita no arquivo local: 716 chaves do pag viraram 2 (Ana Karoline: nomes; Manuelly 398: repAcertoId). rpf, nac e pfx intactos. Histórico preservado. Cópia: C:/Sorelly/lote-comprovantes/copia-antes-sincronizar-20261210-174400.
+- Lote de 06/12: item que o oficial já registrou (mesmo vínculo do Direcionar) não entra de novo na 3110 (eram 2 repetidos).
+- Link confirmado no acerto sem pedido no Direcionar entra no link do CNPJ; Pix confirmado no Itaú PJ do Marco, também. Dinheiro continua fora.
+- Maquininha sem conta na divisão: vale a máquina escrita na parte, só quando é o nome de um cadastro.
+- Pedido "~2" (diferença do brinde) passa a achar o acerto dele. O R$ 16,00 da Ingridy (588) NÃO é isenção no registro: tem comprovante e confirmação.
+- Pendências (dados do oficial, não alterados): passadas Getnet da Karolayne (485) repetidas (614/618, 615/619, 616/620; R$ 900,20) e o acerto diz Safra; Caroline Berti R$ 1.000,00 e Ranielli R$ 1.204,00 sem máquina escrita; Pix R$ 347,60 no Marcus PF sem pedido no Direcionar.

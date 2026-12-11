@@ -43,6 +43,6 @@ var numBR = function(t){ var s = String(t==null ? "" : t).replace(/[^0-9,.-]/g, 
 var semAc = function(t){ return String(t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); };
 // só um valor preenchido = valor exato; os dois = intervalo; "até" sozinho = no máximo
 var passaValor = function(v, f){ var a = numBR(f.min), b = numBR(f.max); if(a===null && b===null) return true; if(a!==null && b===null) return Math.abs(v-a)<0.005; if(a===null) return v<=b+0.005; return v>=a-0.005 && v<=b+0.005; };
-var passaTexto = function(t, f){ return !f.q || semAc(t).indexOf(semAc(f.q).trim())>=0; };
+var passaTexto = function(t, f){ var sp = function(x){ return semAc(x).replace(/\s+/g, " ").trim(); }; return !f.q || sp(t).indexOf(sp(f.q))>=0; };   // 08/12/2026 (P0 Sabrina): espaços repetidos não impedem achar o nome completo
 
 export { CabFiltro, passaValor, passaTexto };

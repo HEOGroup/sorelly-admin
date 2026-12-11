@@ -4,6 +4,7 @@ export const runtime = "nodejs";
 //   -> {aguardando, contas:[{rotulo, valor, chave, tipo, empresa, numerario, banco, semChave?, naoAchou?}]}
 // Só a representante DONA do kit (mesmos kits dos pedidos de conta, rep-pag.js) e só depois que o Financeiro definiu e enviou a conta. Só leitura; nenhuma chave de reserva (src/server/rep-pix-conta.js).
 import { consulta } from "@/server/db";
+import { comCadastro } from "@/server/cadastro-3110";
 import { erro, json, rota } from "@/server/http";
 import { codigosDe } from "@/server/rep-codigos";
 import { kitsDaRep } from "@/server/rep-pag";
@@ -14,7 +15,7 @@ const ID = /^[A-Za-z0-9_-]{1,64}$/;
 // De ff e pf vêm só as listas que a leitura da chave usa (pf inteiro tem 4 MB de lançamentos).
 const ler = async () => {
   const r = await consulta("select modulo, case when modulo = 'ff' then jsonb_build_object('prest', conteudo->'prest', 'contasBanc', conteudo->'contasBanc') when modulo = 'pf' then jsonb_build_object('fornecedores', conteudo->'fornecedores', 'pedidos', conteudo->'pedidos') else conteudo end as conteudo from sorelly.estado_modulo where modulo = any($1::text[])", [["sc", "px", "cp", "ff", "pf"]]);
-  const o = {}; r.rows.forEach((x) => { o[x.modulo] = x.conteudo || {}; }); return o;
+  const o = {}; r.rows.forEach((x) => { o[x.modulo] = comCadastro(x.modulo, x.conteudo || {}, true); }); return o;   // 3110 (11/12/2026): os ajustes de cadastro da simulação valem também para a chave que a representante vê (cadastro-3110.js; na 3000 não faz nada)
 };
 
 export const GET = rota(async (req, { eu, url }) => {

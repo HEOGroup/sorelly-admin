@@ -203,6 +203,7 @@ export const SLUG_DA_ABA = {
   previsaocaixa: "previsao-de-caixa",
   fffaturas: "ff-faturas-do-cartao",   // Financeiro › Faturas (19/11/2026)
   fincontas: "bancos-cadastro",   // Financeiro › Contas bancárias › Bancos (26/11/2026)
+  finpessoas: "pessoas-e-empresas",   // Financeiro › Cadastro › Pessoas e empresas (10/12/2026)
   finbancos: "bancos",   // Financeiro › Cadastro › Bancos (20/11/2026)
   findestinos: "destinos-de-pagamento",   // Destinos saiu do menu em 06/12/2026: o endereço antigo redireciona para Numerários (rotas.js)
   finnumerarios: "numerarios",   // Financeiro › Cadastro › Numerários (25/11/2026)

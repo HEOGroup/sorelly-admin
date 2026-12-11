@@ -25,8 +25,8 @@ t("histórico registrado", p1.compHist.length === 1 && p1.compHist[0].acao === "
 // 2. adicionar com comprovante = vira extra
 r = C.aplicarComprovante(r.lf, { i: 1, j: 0, acao: "adicionar", comp: B, por, ts: 2 });
 t("segundo arquivo vira extra", r.lf.linhas[1].partes[0].extras.length === 1 && C.arquivosDaParte(r.lf.linhas[1].partes[0]).length === 2);
-// 3. substituir exige motivo
-t("substituir sem motivo recusa", !C.aplicarComprovante(r.lf, { i: 1, j: 0, acao: "substituir", alvo: 0, comp: X, por }).ok);
+// 3. substituir NÃO exige motivo (08/12/2026, Marcus): o histórico guarda o texto automático
+{ const s0 = C.aplicarComprovante(r.lf, { i: 1, j: 0, acao: "substituir", alvo: 0, comp: X, por }); t("substituir sem motivo grava com histórico automático", s0.ok && /dire/.test(s0.lf.linhas[1].partes[0].compHist.slice(-1)[0].motivo)); }
 r = C.aplicarComprovante(r.lf, { i: 1, j: 0, acao: "substituir", alvo: 0, comp: X, motivo: "arquivo errado", por, ts: 3 });
 const p3 = r.lf.linhas[1].partes[0];
 t("substitui o principal", p3.comprovante.url === X.url && p3.compHist[2].de.url === A.url);

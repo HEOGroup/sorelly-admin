@@ -1239,9 +1239,12 @@ function pfReduz(s, a){
         if(!it.origemPix || !(it.valor>0) || jaP) return;
         var primD = function(t){ return normBusca(t).split(" ")[0]; }, diasD = function(a, b){ return Math.abs((Date.parse(a+"T12:00:00")-Date.parse(b+"T12:00:00"))/864e5); };
         if(pf.lancamentos.some(function(x){ return !x.origemPix && x.fornId===it.fornId && Math.abs(x.valor-it.valor)<0.01 && diasD(x.data, it.data||hojeIso())<=5 && primD(x.revendedora)===primD(it.revendedora); })) return;   // já lançado à mão: vale o manual (Lucas, 26/11/2026)
+        // Pix de representante já usado pela parte do acerto (origemPix "LF:…", domain/rep-creditos): a confirmação no Direcionar não repete (10/12/2026)
+        if(it.lf && it.lf.pid && pf.lancamentos.some(function(x){ return /^LF:/.test(x.origemPix||"") && !x.retirado && x.fornId===it.fornId && Math.abs(x.valor-it.valor)<0.01 && x.lf && x.lf.pid===it.lf.pid; })) return;
         invalidar(pf); var jEsc = it.chave ? janelaPorChave(pf, it.chave) : null, jn2 = jEsc && jEsc.fornId===it.fornId ? jEsc : janelaMaisAntigaAberta(pf, it.fornId); if(!jn2) return;   // adiantamento: cai na data escolhida no Direcionar (30/11/2026)
         pf.lancamentos.push({id:pf.seq.L++, chave:jn2.chave, fornId:it.fornId, mes:jn2.mes, limite:jn2.limite, data:it.data||hojeIso(), revendedora:String(it.revendedora||"").trim()||"Pix do Direcionar", valor:r2(it.valor), conta:String(it.conta||"").trim()||"—", lf:it.lf||null,
-          arqNome:"", arqTipo:"", arqData:"", chavePix:"", conferido:false, conferidoEm:"", origemPix:it.origemPix, aguardaComp:true, direcionadoPor:it.por||""});
+          arqNome:it.arqNome||"", arqTipo:"", arqData:it.arqData||"", chavePix:"", conferido:false, conferidoEm:"", origemPix:it.origemPix, aguardaComp:!(it.arqData||it.arqNome), direcionadoPor:it.por||""});
+        if(it.hist) pf.lancamentos[pf.lancamentos.length-1].hist = [{em:hojeIso(), por:it.por||"", antes:it.hist+" · "+brl(it.valor)}];
         nNovos++; invalidar(pf); });
       // cartão ou link direcionado ao fornecedor da maquininha (23/11/2026, Lucas): vira passada na Maquininha Banho; bandeira e parcela ficam "A informar" para o financeiro completar
       var nMq = 0; (a.mq||[]).forEach(function(it){ if(!it.origemPix || !(it.valor>0) || !DATA_OK.test(it.data||"") || pf.mqPassadas.some(function(x){ return x.origemPix===it.origemPix; })) return;

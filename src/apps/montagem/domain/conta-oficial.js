@@ -83,8 +83,8 @@ var CONTAS_OFICIAIS = [].concat(
     contaSocio("PF_ANAMARIA_SANTANDER", "Anamaria", "Santander", /\banamaria\b/, [num("PXA", "pix")]),
     contaSocio("PF_ANA_BEATRIZ_SICREDI", "Ana Beatriz", "Sicredi", /\bana beatriz\b/),
     // Maquininhas P = Pontual (docs/negocio/FORMAS-DE-PAGAMENTO-PDV-DEVMASTER.md). Não são conta da Sorelly.
-    {id:"GETNET_PONTUAL", nome:junta(["Pontual", "Getnet"]), tipo:"maquininha", numerarios:[num("CCP", "credito"), num("CDP", "debito")]},
-    {id:"CIELO_PONTUAL", nome:junta(["Pontual", "Cielo"]), tipo:"maquininha", numerarios:[]},
+    {id:"GETNET_PONTUAL", nome:junta(["Getnet", "Pontual"]), tipo:"maquininha", numerarios:[num("CCP", "credito"), num("CDP", "debito")]},
+    {id:"CIELO_PONTUAL", nome:junta(["Cielo", "Pontual"]), tipo:"maquininha", numerarios:[]},
     {id:"DINHEIRO", nome:"Dinheiro", tipo:"dinheiro", numerarios:[num("DIN", "dinheiro")]},
     // Fornecedores. Pontual: "PIX - BANHO" é o numerário PXB; Nisis Joias Ltda recebe pela Pontual (comprovante-conferir.js, BENEF_FORNECEDOR).
     fornecedor("PONTUAL", "Pontual", /^pontual( · nisis joias( ltda)?)?$|^nisis joias( ltda)?$|^banho$/, [num("PXB", "pix")]),

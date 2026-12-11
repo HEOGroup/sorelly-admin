@@ -25,7 +25,7 @@ export function aplicarComprovante(lf, b){
   if(!p0) return falha("Parte do pagamento não encontrada.");
   if(ACOES_COMP.indexOf(b.acao)<0) return falha("Ação inválida.");
   var motivo = String(b.motivo || "").trim().slice(0, 300), comp = arq(b.comp), lista = arquivosDaParte(p0), alvo = Number(b.alvo) || 0;
-  if(b.acao!=="adicionar" && motivo.length<3) return falha("Escreva o motivo.");
+  if(b.acao!=="adicionar" && motivo.length<3) motivo = b.acao==="revisado" ? "Revisado pela direção" : "Alterado pela direção";   // 08/12/2026 (Marcus): sem exigir motivo; o histórico é automático
   if((b.acao==="adicionar" || b.acao==="substituir") && !comp) return falha("Escolha o arquivo do comprovante.");
   if((b.acao==="substituir" || b.acao==="remover") && !lista[alvo]) return falha("Comprovante não encontrado.");
   if(b.acao==="revisado" && !p0.compRevisar) return falha("Não há revisão pendente.");

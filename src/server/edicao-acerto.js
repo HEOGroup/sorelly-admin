@@ -1,6 +1,6 @@
 // EDITAR ACERTO, lado do SERVIDOR (Marcus, 08/12/2026). Regras em apps/montagem/domain/edicao-acerto.js (a mesma peça do teste scripts/testar-edicao-acerto.mjs).
 // Só a conta do Marcus (pessoaId 16, conferido aqui). UMA gravação para o acerto inteiro: lançamento (lf_), pedidos do Direcionar (dp_) e auditoria de valor (ac_) entram juntos ou nada entra.
-// Nunca confirma, baixa ou abate; parte confirmada continua confirmada (editar não a confirma de novo). Sem motivo digitado: o histórico é automático. Gravação comum não desfaz a edição: ver protegerEdicaoAcerto em gravarModulo.
+// Nunca confirma, baixa ou abate; parte confirmada não é tocada. Sem motivo digitado: o histórico é automático. Gravação comum não desfaz a edição: ver protegerEdicaoAcerto em gravarModulo.
 import { consulta } from "@/server/db";
 import { gravarModulo } from "@/server/estado-modulo";
 import { ativo as simulando, overlayDe, registrarSaldoPr, sobrepor } from "@/server/decisoes-3110";
@@ -8,7 +8,7 @@ import { creditoExterna, ehProdPecas } from "@/apps/montagem/domain/pf";
 import { aplicarSaldosPr } from "@/apps/montagem/domain/saldo-externa";
 import { pfDaEdicao } from "@/apps/montagem/domain/edicao-pf";
 import { ehMarcus, NOME_MARCUS } from "@/apps/montagem/domain/correcao-valor";
-import { aplicarEdicaoAcerto, trocarContaParte } from "@/apps/montagem/domain/edicao-acerto";
+import { aplicarEdicaoAcerto, trocarContaParte, aplicarEdicaoFora, aplicarExclusoes, foraDoLancamento, semLancamento } from "@/apps/montagem/domain/edicao-acerto";
 import { rotuloDestino } from "@/apps/montagem/lib/nome-conta";
 
 const falha = (msg, statusCode) => Object.assign(new Error(msg), { statusCode });
@@ -32,24 +32,35 @@ async function ler(key) {
   return { lf, dps, chaves };
 }
 
+// 10/12/2026 (Excluir): todos os pedidos do acerto (também os que não são linha do lançamento) e os outros lançamentos do mesmo acerto
+async function doAcerto(lf) {
+  const ov = overlayDe("pag"), intId = String(lf.internoId || ""), kit = String(lf.pedidoRep || ""), todos = {}, outrosLf = [];
+  if (!intId && !kit) return { todos, outrosLf };
+  const meu = (k, v) => !!v && (k.startsWith("dp_") ? (intId ? v.internoId === intId : v.kitId === kit && v.origem === "rep") : (intId ? v.internoId === intId : v.pedidoRep === kit || v.repAcertoId === kit));
+  const r = await consulta("select e.key, e.value from sorelly.estado_modulo m, jsonb_each(m.conteudo) e where m.modulo = 'pag' and left(e.key, 3) in ('dp_', 'lf_') and (case when $1 <> '' then e.value->>'internoId' = $1 else (e.value->>'kitId' = $2 or e.value->>'pedidoRep' = $2 or e.value->>'repAcertoId' = $2) end)", [intId, kit]);
+  const juntos = {}; r.rows.forEach((x) => { juntos[x.key] = x.value; }); Object.keys(ov).forEach((k) => { if (k in juntos || meu(k, ov[k])) juntos[k] = ov[k]; });
+  Object.keys(juntos).forEach((k) => { const v = juntos[k]; if (!meu(k, v)) return; if (k.startsWith("dp_")) todos[k] = v; else if (v.id !== lf.id) outrosLf.push(v); });
+  return { todos, outrosLf };
+}
+
 // NEGOCIAÇÕES (08/12/2026, Marcus): a edição mudou a conta ou o valor de um Pix que já abatia um fornecedor ou prestador → o abatimento acompanha
 // (domain/edicao-pf.js: valor novo, retirada com histórico ou lançamento novo pelo mesmo caminho da confirmação; nunca em dobro). Gravação À PARTE, depois do pag:
 // falha aqui não desfaz a edição; o aviso volta para a tela e o log registra. Na 3110 (simulação) a decisão fica no lote local de Negociações (decisoes-3110.js).
 const diaSP = (ts) => new Date(ts - 3 * 3600e3).toISOString().slice(0, 10);
-export async function sincNegociacoes(antesPorPid, depoisPorPid, ts, quem) {
-  const por = quem || NOME_MARCUS;
+export async function sincNegociacoes(antesPorPid, depoisPorPid, ts, extraOuQuem) {
+  const extra = extraOuQuem && typeof extraOuQuem === "object" ? extraOuQuem : null, por = typeof extraOuQuem === "string" && extraOuQuem ? extraOuQuem : NOME_MARCUS;   // a troca de conta manda quem fez; o Editar acerto manda os dados da edição
   const A = {}, D = {};
   Object.keys(depoisPorPid || {}).forEach((pid) => { const d = depoisPorPid[pid]; if (!d || !d.id) return; D[d.id] = d; if (antesPorPid && antesPorPid[pid]) A[d.id] = antesPorPid[pid]; });
-  if (!Object.keys(D).length) return [];
+  if (!Object.keys(D).length && !(extra && extra.lfId)) return [];
   const cp = ((await consulta("select conteudo from sorelly.estado_modulo where modulo = 'cp'")).rows[0] || {}).conteudo || {};
   let mud = [], saldos = [];
   await gravarModulo("pf", {}, "chaves", por + " · edição do acerto", (guardado, novo) => {
-    const base = sobrepor("pf", guardado), r = pfDaEdicao(base, cp, A, D, { por, data: diaSP(ts) });
+    const base = sobrepor("pf", guardado), r = pfDaEdicao(base, cp, A, D, Object.assign({ por, data: diaSP(ts) }, extra || {}));
     mud = r.mud; if (!mud.length) return novo;
     // SALDO CREDOR DA PRODUÇÃO EXTERNA (08/12/2026): só o efeito DESTA edição (excedente depois − antes) vai para pr.saldoExterna, a única origem
     saldos = (r.pf.fornecedores || []).filter((f) => ehProdPecas(f)).map((f) => ({ f, d: Math.round((creditoExterna(r.pf, f) - creditoExterna(base, f)) * 100) / 100 }))
       .filter((x) => Math.abs(x.d) >= 0.01).map((x) => ({ id: "edicao|" + ts + "|" + x.f.id, func: x.f.nome, valor: x.d, motivo: (x.d > 0 ? "Pix enviado a mais" : "Pix a mais desfeito") + " na edição do acerto (" + diaSP(ts) + ")", por, em: diaSP(ts) }));
-    return { ...novo, lancamentos: r.pf.lancamentos, pedidos: r.pf.pedidos, seq: r.pf.seq };
+    return { ...novo, lancamentos: r.pf.lancamentos, pedidos: r.pf.pedidos, seq: r.pf.seq, ...(extra && extra.excluidas && extra.excluidas.length || Object.values(D).some((d) => d.status === "cancelado") ? { mqPassadas: r.pf.mqPassadas } : {}) };
   });
   if (saldos.length) {
     if (simulando()) registrarSaldoPr(saldos);   // 3110: a gravação volta; a decisão fica no lote local da Produção
@@ -61,26 +72,53 @@ export async function sincNegociacoes(antesPorPid, depoisPorPid, ts, quem) {
 
 export async function editarAcerto(eu, b) {
   if (!ehMarcus(eu)) throw falha("Só a conta do Marcus Hess edita os pagamentos de um acerto.", 403);
-  const id = String((b && b.lfId) || ""); if (!/^[A-Za-z0-9_-]{2,60}$/.test(id)) throw falha("Lançamento inválido.", 400);
+  const id = String((b && b.lfId) || ""), dpId = String((b && b.dpId) || ""), semLf = !id;   // 11/12/2026: acerto sem lançamento vem pelo pedido (dpId)
+  if (!/^[A-Za-z0-9_-]{2,60}$/.test(semLf ? dpId : id)) throw falha("Lançamento inválido.", 400);
   const linhas = b && Array.isArray(b.linhas) ? b.linhas : null; if (!linhas || linhas.length > 60) throw falha("Edição inválida.", 400);
-  linhas.forEach((r) => (Array.isArray(r && r.compNovo) ? r.compNovo : []).forEach((c) => { if (!c || !URL_OK.test(String(c.url || ""))) throw falha("Arquivo inválido: use foto (JPG, PNG, WEBP) ou PDF.", 400); }));
-  const key = "lf_" + id, c = await ler(key); if (!c.lf) throw falha("Lançamento não encontrado.", 404);
+  const foraEd = b && Array.isArray(b.foraEdit) ? b.foraEdit.slice(0, 40) : [];
+  linhas.concat(foraEd).forEach((r) => (Array.isArray(r && r.compNovo) ? r.compNovo : []).forEach((c) => { if (!c || !URL_OK.test(String(c.url || ""))) throw falha("Arquivo inválido: use foto (JPG, PNG, WEBP) ou PDF.", 400); }));
+  const fora = b && Array.isArray(b.fora) ? b.fora.slice(0, 40).map(String) : [];
+  const key = "lf_" + id, dpKey = "dp_" + dpId;
+  let c, dpBase = null;
+  if (semLf) {
+    const ov = overlayDe("pag");
+    if (dpKey in ov) dpBase = ov[dpKey] || null;
+    else { const q = await consulta("select conteudo->$1 as v from sorelly.estado_modulo where modulo = 'pag'", [dpKey]); dpBase = (q.rows[0] && q.rows[0].v) || null; }
+    if (!dpBase) throw falha("Pagamento não encontrado.", 404);
+    c = { lf: semLancamento(dpBase), dps: {}, chaves: {} };
+  } else { c = await ler(key); if (!c.lf) throw falha("Lançamento não encontrado.", 404); }
   const antes = marca(c.lf), ts = Date.now();
-  const r = aplicarEdicaoAcerto(c.lf, c.dps, { linhas }, { por: NOME_MARCUS, ts });
+  const ac = await doAcerto(c.lf); if (semLf) ac.todos[dpKey] = dpBase;
+  const itensFora = foraDoLancamento(c.lf, Object.values(ac.todos), ac.outrosLf), escolhidos = itensFora.filter((x) => fora.includes(x.chave));
+  if (escolhidos.length !== new Set(fora).size) throw falha("O pagamento mudou enquanto a edição era feita. Atualize a tela e tente de novo.", 409);
+  const r = semLf ? { ok: true, igual: true, lf: c.lf, dps: {}, auds: {}, resumo: [] } : aplicarEdicaoAcerto(c.lf, c.dps, { linhas }, { por: NOME_MARCUS, ts, outros: itensFora.length - escolhidos.length });
   if (!r.ok) throw falha(r.erro, 422);
-  if (r.igual) return { ok: true, igual: true };
-  const chegou = { [key]: r.lf };
-  Object.keys(r.dps).forEach((pid) => { chegou[c.chaves[pid] || "dp_r" + pid] = r.dps[pid]; });
+  if (semLf && escolhidos.length && escolhidos.length >= itensFora.length) throw falha("O acerto não pode ficar sem nenhum pagamento. Use o Cancelar do pedido se for o caso.", 422);
+  const editados = foraEd.filter((e) => e && !fora.includes(String(e.chave)));
+  if (r.igual && !escolhidos.length && !editados.length) return { ok: true, igual: true };
+  const depois = {}; Object.keys(r.dps).forEach((pid) => { depois[c.chaves[pid] || "dp_r" + pid] = r.dps[pid]; });
+  const excluidas = r.excluidas || [], x = aplicarExclusoes(r.lf, { ...ac.todos, ...depois }, { por: NOME_MARCUS, ts, excluidas, mapa: r.mapa || {}, itens: escolhidos });
+  Object.assign(depois, x.dps);
+  const f = aplicarEdicaoFora({ ...ac.todos, ...depois }, itensFora, editados, { por: NOME_MARCUS, ts });
+  if (!f.ok) throw falha(f.erro, 422);
+  Object.assign(depois, f.dps);
+  const chegou = semLf ? { ...depois } : { [key]: x.lf, ...depois };
   Object.keys(r.auds).forEach((pid) => { chegou["ac_" + pid] = r.auds[pid]; });
-  // alteração concorrente: se o lançamento mudou entre a leitura e a gravação, nada é gravado
-  const ajustar = (guardado, novo) => { if (marca(guardado[key]) !== antes) throw falha("O acerto mudou enquanto a edição era feita. Atualize a tela e tente de novo.", 409); return novo; };
+  // alteração concorrente: se o lançamento (ou, sem lançamento, o pedido) mudou entre a leitura e a gravação, nada é gravado
+  const marcaDp = (d) => JSON.stringify(d ? [d.status, d.valor, d.pagos || null] : null);
+  const ajustar = (guardado, novo) => {
+    const mudou = semLf ? !!guardado[dpKey] && !(dpKey in overlayDe("pag")) && marcaDp(guardado[dpKey]) !== marcaDp(dpBase) : marca(guardado[key]) !== antes;
+    if (mudou) throw falha("O acerto mudou enquanto a edição era feita. Atualize a tela e tente de novo.", 409);
+    return novo;
+  };
   const saida = { correcaoServidor: true, comprovanteServidor: true, edicaoAcerto: true };
   await gravarModulo("pag", chegou, "chaves", String(eu.id), ajustar, saida);
   const itens = {}; Object.keys(chegou).forEach((k) => { if (!k.startsWith("ac_")) itens[k] = (saida.devolver && k in saida.devolver) ? saida.devolver[k] : chegou[k]; });   // arquivo novo vira link /api/arquivo ao gravar
   let negociacoes = [];
-  try { negociacoes = await sincNegociacoes(c.dps, r.dps, ts); }
+  const dpsAntes = { ...ac.todos }; Object.keys(c.dps).forEach((pid) => { dpsAntes[c.chaves[pid]] = c.dps[pid]; });
+  try { negociacoes = await sincNegociacoes(dpsAntes, depois, ts, { lfId: id, internoId: c.lf.internoId || "", excluidas, mapa: r.mapa || {} }); }
   catch (e) { console.warn("[edição → Negociações] " + id + ": " + ((e && e.message) || e)); negociacoes = ["Negociações NÃO foi atualizada (" + ((e && e.message) || e) + "): avise o financeiro."]; }
-  return { ok: true, resumo: r.resumo.concat(negociacoes), itens, negociacoes };
+  return { ok: true, resumo: r.resumo.concat(x.resumo, f.resumo, negociacoes), itens, negociacoes };
 }
 
 // TROCAR A CONTA DO PAGAMENTO (Financeiro, 09/12/2026). Regra em domain/edicao-acerto.js › trocarContaParte (teste: scripts/testar-edicao-acerto.mjs).

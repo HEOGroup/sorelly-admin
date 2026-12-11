@@ -14,8 +14,11 @@ import { INPUT, MONO } from "@/apps/montagem/ui/input";
 import { Dinheiro } from "@/apps/montagem/components/padrao";
 import { Segmentado } from "@/apps/montagem/components/padrao-fin";
 import { abrirAnexo, enviarAnexo, lerArquivo as lerAnexo } from "@/apps/montagem/lib/anexo";
+import { abrirVisorAnexo } from "@/apps/montagem/components/visor-comprovante";   // comprovante abre num bloco com X (08/12/2026)
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { e, useEffect, useState } from "@/shared/react";
+import { use as useLoja } from "@/apps/montagem/state/context";
+import { creditoDaProducao } from "@/apps/montagem/domain/saldo-externa";
 import { apiAtiva, chamar, token } from "@/apps/montagem/lib/api";
 import { BotaoMini, COMPACTA } from "./Lancamentos";
 import { PointPainel } from "./Point";
@@ -154,6 +157,7 @@ function somaBoletosPoint(nf, mes){
 function AbaPfNeg(props){
   var visao = (props && props.visao) || "neg";
   var c = usePf(), pf = c.pf, ed = c.edita;
+  var prNeg = useLoja().state.pr;   // Produção: saldo da produção externa (pr.saldoExterna)
   var pnf = usePointNf();   // boletos da Point na DevMaster, ligados pela nota fiscal
   var sf = useState(FILTRO_PADRAO), filtro = sf[0], setFiltro = sf[1];
   var sfo = useState(""), fornF = sfo[0], setFornF = sfo[1];
@@ -290,7 +294,8 @@ function AbaPfNeg(props){
       if(ff && ff.nome==="Point" && pnf){ var bp = somaBoletosPoint(pnf, hj.slice(0,7)); abCom += bp.aberto; apC += bp.mesAP; pgC += bp.mesPg; dmAbat -= bp.aberto; }   // boletos com nota da Point (DevMaster, pela NF) entram no Com NF; dmAbat negativo soma ao Em aberto
       var lancMes = pf.lancamentos.filter(function(l){ return l.fornId===x.fornId && l.valor>0 && pixVale(l) && String(l.data).slice(0,7)===hj.slice(0,7); }).reduce(function(t, l){ return t+l.valor; }, 0);
       pgS = Math.min(apS, Math.max(pgS, lancMes));   // Pix já lançado no Admin conta como pago no mês, mesmo sem baixa na DevMaster (Marcus, 23/11/2026; caso Point)
-      var dv = Math.max(0, x.divida-dmAbat), sit2 = dv>0.005 ? "Em aberto" : semP ? "Sem parcela" : parado>30 ? "Encerrado" : "Quitado";   // a baixa que a DevMaster já deu tira a parcela do aberto
+      var cred = ehProdPecas(ff) ? Math.max(0, creditoDaProducao(prNeg, ff.nome)) : 0;   // saldo credor: a ÚNICA origem é pr.saldoExterna (Produção), 08/12/2026
+      var dv = Math.round((Math.max(0, x.divida-dmAbat)-cred)*100)/100, sit2 = dv>0.005 ? "Em aberto" : dv<-0.005 ? "Saldo credor" : semP ? "Sem parcela" : parado>30 ? "Encerrado" : "Quitado";   // a baixa que a DevMaster já deu tira a parcela do aberto   // 08/12/2026: Pix pago a mais na Produção externa = saldo credor (Falta negativa)
       return Object.assign({}, x, {nome:ehProdPecas(ff) ? ff.nome+SUF_PROD_PECAS : x.nome, divida:dv, dmAbat:dmAbat, apC:apC, pgC:pgC, fC:apC-pgC, apS:apS, pgS:pgS, fS:apS-pgS, apT:apC+apS, pgT:pgC+pgS, fT:apC+apS-pgC-pgS, tipo:tipo, sit:sit2, ultimo:ultPed[x.fornId] || "", abCom:abCom, abSem:abSem, nAb:nAb, em7:em7, prox:prox});
     }).filter(function(x){
       if(fTipo!=="todos" && x.tipo!==fTipo) return false;
@@ -615,7 +620,7 @@ function JanelaDetalhe(p){
       {k:"venc", t:"Vencimento", w:"7.5rem", fmt:function(v){ return dbr(v); }}, {k:"forma", t:"Forma"}, {k:"conta", t:"Conta ou bandeira"}, {k:"valor", t:"Valor", fmt:brl},
       {k:"origem", t:"Origem", cor:function(r){ return r.origem!=="—" ? "text-warning font-semibold" : ""; }},
       {k:"bol", t:"Boleto", w:"8rem", render:function(v, r){ if(r.x.p.forma!=="boleto") return "—"; var ar = r.x.p.arq;
-        return e("span",{className:"flex items-center justify-center gap-2", onClick:function(ev){ ev.stopPropagation(); }}, ar && LKJ("Ver", function(){ abrirAnexo(ar.key); }), c.edita && e("label",{className:"cursor-pointer underline text-[#7DD3FC]"}, ar ? "Trocar" : "Anexar", e("input",{type:"file", accept:"image/*,application/pdf", className:"hidden", onChange:function(ev){ anexaB(ev, r.x.i); }}))); }},
+        return e("span",{className:"flex items-center justify-center gap-2", onClick:function(ev){ ev.stopPropagation(); }}, ar && LKJ("Ver", function(){ abrirVisorAnexo(ar.key); }), c.edita && e("label",{className:"cursor-pointer underline text-[#7DD3FC]"}, ar ? "Trocar" : "Anexar", e("input",{type:"file", accept:"image/*,application/pdf", className:"hidden", onChange:function(ev){ anexaB(ev, r.x.i); }}))); }},
       {k:"sit", t:"Situação", w:"7rem", cor:function(r){ return "font-semibold "+(r.sit==="Pago" ? "text-success" : (r.sit==="Registro" ? "text-white" : "text-warning")); }},
       {k:"n", t:"Ação", w:"7rem", render:function(v, r){ return r.x.registro ? "sem baixa" : (c.edita ? LKJ(r.sit==="Pago" ? "Estornar" : "Dar baixa", function(){ p.baixa(pd.id, r.x.i); }, r.sit==="Pago" ? "text-destructive" : "text-[#7DD3FC]") : "—"); }}]})], g.t);
   }) : [caixa("Parcelas", [e("p",{key:"v", className:"py-3 text-center text-[11px]"}, "Nenhuma parcela lançada neste pedido.")], "vazio")];

@@ -11,7 +11,8 @@ import { respostaComisRep, respostaItensRep } from "@/server/rep-filtro";
 import { respostaPagRep } from "@/server/rep-pag";
 import { respostaKnRep } from "@/server/app-rep/kits-novos-rep";
 import { diferencaModulo } from "@/server/estado-modulo";
-import { sobrepor } from "@/server/decisoes-3110";
+import { sobrepor, sobreporOficial } from "@/server/decisoes-3110";
+import { comCadastro } from "@/server/cadastro-3110";
 
 const MODULO = /^[a-z][a-zA-Z0-9_]{0,29}$/;
 
@@ -52,9 +53,11 @@ export const GET = rota(async (req, { eu, url }) => {
     Object.keys(modulos).forEach((m) => { if (emMod[m]) modulos[m].em = emMod[m]; });
   }
   if (!eu.repCod && modulos.mav && modulos.mav.conteudo) modulos.mav.conteudo = sobrepor("mav", modulos.mav.conteudo);   // 3110: montagens avulsas de teste ficam em arquivo local
-  if (!eu.repCod && modulos.pag && modulos.pag.conteudo) modulos.pag.conteudo = sobrepor("pag", modulos.pag.conteudo);
+  if (!eu.repCod && modulos.pag && modulos.pag.conteudo) modulos.pag.conteudo = sobreporOficial("pag", modulos.pag.conteudo);
   if (!eu.repCod && modulos.dpc && modulos.dpc.conteudo) modulos.dpc.conteudo = sobrepor("dpc", modulos.dpc.conteudo);   // 3110: configuração das Contas Automáticas 2.0 (chave ca2) fica fora do banco
-  if (!eu.repCod && modulos.pf && modulos.pf.conteudo) modulos.pf.conteudo = sobrepor("pf", modulos.pf.conteudo);   // 3110: lote de Negociações por cima da leitura (só com SIMULACAO_ACERTOS=1)   // 3110: decisões locais por cima (só com SIMULACAO_ACERTOS=1)
+  if (!eu.repCod && modulos.pf && modulos.pf.conteudo) modulos.pf.conteudo = sobrepor("pf", modulos.pf.conteudo);
+  if (!eu.repCod && modulos.ff && modulos.ff.conteudo) modulos.ff.conteudo = sobrepor("ff", modulos.ff.conteudo);   // 3110: baixas manuais preparadas do Financeiro familiar (só com SIMULACAO_ACERTOS=1)   // 3110: lote de Negociações por cima da leitura (só com SIMULACAO_ACERTOS=1)   // 3110: decisões locais por cima (só com SIMULACAO_ACERTOS=1)
+  if (!eu.repCod) ["cp", "ff", "pr", "pf"].forEach((m) => { const x = modulos[m]; if (x && x.conteudo) x.conteudo = comCadastro(m, x.conteudo, !x.parcial); });   // 3110 · cadastro (11/12/2026, cadastro-3110.js): ajustes de chave, conta, destino e vínculo por cima da leitura (só com SIMULACAO_ACERTOS=1)
   if (eu.repCod && normais.includes("pag")) modulos.pag = await respostaPagRep(desde.pag > 0 ? desde.pag : undefined, eu.repCods);   // conta de representante: só os pedidos de conta dos kits dela
   if (eu.repCod && normais.includes("comis")) modulos.comis = await respostaComisRep(desde.comis > 0 ? desde.comis : undefined, eu.repCods);   // conta de representante: só a comissão dela
   if (eu.repCod && normais.includes("kn")) modulos.kn = await respostaKnRep(desde.kn > 0 ? desde.kn : undefined, eu.repCods);   // conta de representante: só os kits novos dela (03/12/2026)

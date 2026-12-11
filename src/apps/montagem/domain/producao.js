@@ -35,6 +35,18 @@ function pessoaDaProducao(nome){ var n = trim(nome), k = n.toLowerCase().normali
 var EXTERNAS = {"Davila Aline":1, "Ligia (Didi)":1, "Didi":1, "Ligia":1};   // só fazem produção em casa (Dávila e Didi, tia do Marcus); a Leci é funcionária e só tem as linhas de unidade Externa como casa
 var SEM_BONUS = {'Ingred "Taxa"':1, "Davila Aline":1, "Ligia (Didi)":1, "Didi":1, "Ligia":1};
 function ehExterna(nome){ return !!EXTERNAS[trim(nome)]; }
+// PESSOAS DA PRODUÇÃO EM CASA, LIGADAS POR IDENTIFICADOR (11/12/2026, rodada 1 dos cadastros). pr.pessoasCasa = [{id, nome, tipo, colabId, destinoId, fornId, chaveRef, nomes}]
+//   tipo "rh"      = funcionária; colabId = id dela no RH (a chave Pix é a da ficha de funcionária, a mesma do salário)
+//   tipo "externo" = produtora externa, SEM ficha no RH (Dávila, Didi e as próximas); a chave fica na ficha de Chaves Pix apontada pelo destino
+//   nomes     = todos os nomes com que a pessoa aparece nos lançamentos e envios. Os registros antigos NÃO mudam: continuam com o nome de quando foram lançados.
+//   destinoId = destino no Direcionar (cp.destinos) · fornId = prestador em Negociações (pf.fornecedores)
+// Onde não há ligação gravada, o nome continua valendo como antes. Esta lista NUNCA junta pessoas pelo primeiro nome: só o que foi confirmado e gravado
+// (as duas Amandas são duas pessoas: cada uma tem a sua entrada). Gravação: prReduz › casa_pessoa_set.
+var normCasa = function(t){ return trim(t).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim(); };
+function pessoaCasa(pr, nome){ var n = normCasa(nome); if(!n) return null; return ((pr && pr.pessoasCasa) || []).filter(function(p){ return p && (normCasa(p.nome)===n || (p.nomes || []).some(function(x){ return normCasa(x)===n; })); })[0] || null; }
+function pessoaCasaPorId(pr, id){ return ((pr && pr.pessoasCasa) || []).filter(function(p){ return p && p.id===id; })[0] || null; }
+/** produtora externa pela ligação gravada; sem ligação, vale a lista fixa de sempre */
+function ehExternaCasa(pr, nome){ var p = pessoaCasa(pr, nome); return p ? p.tipo==="externo" : ehExterna(nome); }
 var PADRAO_EXTERNA = "Davila Aline";   // envios antigos (sem nome) são dela
 /** quem faz produção em casa: as três de sempre mais qualquer nome com linha Externa ou envio anotado */
 function listaExternas(pr){
@@ -347,6 +359,19 @@ function fimDoCicloCasa(dias){
   var pe = cicloMensal(u); if(pe) return pe.ate;
   var dow = new Date(utcDe(u)).getUTCDay(); return somaDias(u, (1-dow+7)%7);
 }
+// PRODUÇÃO CASA no Financeiro (10/12/2026, Marcus: grupo próprio no Resumo de pagamentos). O vínculo é o pedido que a própria Produção enviou: pr.envios["casa|..."].pedId, ou o número/referência que a Produção › Pagamentos escreve.
+var NUM_CASA = /^Produção (externa|em casa) · /;
+/** devolve o teste "este pedido do Financeiro (pf) nasceu na Produção Casa?" */
+function pedidoDaCasa(pr){
+  var ids = {}; Object.keys((pr && pr.envios) || {}).forEach(function(k){ var v = pr.envios[k]; if(k.indexOf("casa|")===0 && v && v.pedId!=null) ids[v.pedId] = 1; });
+  return function(p){ return !!ids[p.id] || NUM_CASA.test(String(p.numero||"")) || NUM_CASA.test(String(p.ref||"")); };
+}
+/** a data de pagamento é da Produção Casa? Olha os pedidos da data (ajuste automático não conta); sem pedido próprio, olha os do fornecedor. Data com pedido de outra atividade fica no grupo de antes. */
+function dataDaCasa(daCasa, pedidosDaData, pedidosDoFornecedor){
+  var proprios = function(ls){ return (ls || []).filter(function(p){ return p && !p.auto; }); };
+  var l = proprios(pedidosDaData); if(!l.length) l = proprios(pedidosDoFornecedor);
+  return !!l.length && l.every(daCasa);
+}
 /** Lista de pagamentos da produção: diária da produção em casa (por quinta) e bônus de mês fechado. pr.diasPagos = dias da casa já pagos; pr.pagos = bônus pagos; pr.envios = o que já foi enviado ao Financeiro. */
 function pagamentosDaProducao(pr, hoje){
   var out = [], grupos = {}, dp = pr.diasPagos || {};
@@ -432,6 +457,24 @@ function prReduz(s, a){
   var cod1 = function(id){ return pr.codigos.find(function(x){ return String(x.id)===String(id); }); };
   // valida uma faixa {min,max,valor}; devolve texto de erro ou null
   switch(a.op){
+    // 11/12/2026 (rodada 1 dos cadastros): cria ou atualiza uma pessoa da produção em casa (pr.pessoasCasa), funcionária ou produtora externa. Nome antigo nunca sai da lista `nomes`;
+    // um nome não pode ficar em duas pessoas; produtora externa nunca recebe ficha de RH. Repetir a mesma gravação não muda nada.
+    case "casa_pessoa_set": {
+      pr.pessoasCasa = pr.pessoasCasa || [];
+      var nmC = trim(a.nome), tipoC = a.tipo==="rh" || a.tipo==="externo" ? a.tipo : "", pc = a.id ? pr.pessoasCasa.find(function(x){ return x.id===String(a.id); }) : null, novaC = !pc;
+      if(novaC){ if(!nmC || !tipoC) return recusa("Informe o nome e se é funcionária ou produtora externa."); pc = {id:a.id ? String(a.id) : "pc"+Date.now().toString(36)+Math.floor(Math.random()*46656).toString(36), nome:nmC, tipo:tipoC, colabId:"", destinoId:"", fornId:"", chaveRef:"", nomes:[]}; }
+      var antesC = JSON.stringify(pc), depoisC = Object.assign({}, pc);
+      if(nmC) depoisC.nome = nmC; if(tipoC) depoisC.tipo = tipoC;
+      ["colabId", "destinoId", "chaveRef"].forEach(function(k){ if(a[k]!==undefined) depoisC[k] = a[k]==null ? "" : String(a[k]); });
+      if(a.fornId!==undefined) depoisC.fornId = a.fornId==null ? "" : a.fornId;
+      if(depoisC.tipo==="externo") depoisC.colabId = "";
+      if(depoisC.tipo==="rh" && !depoisC.colabId) return recusa("Funcionária precisa estar ligada ao cadastro do RH.");
+      var vistosC = {}; depoisC.nomes = (pc.nomes || []).concat(a.nomes || [], [depoisC.nome]).map(trim).filter(function(x){ var k = normCasa(x); if(!k || vistosC[k]) return false; vistosC[k] = 1; return true; });
+      var choqueC = pr.pessoasCasa.filter(function(o){ return o.id!==pc.id && depoisC.nomes.some(function(x){ var k = normCasa(x); return normCasa(o.nome)===k || (o.nomes || []).some(function(y){ return normCasa(y)===k; }); }); })[0];
+      if(choqueC) return recusa("O nome já está em outra pessoa da produção em casa: "+choqueC.nome+".");
+      if(!novaC && JSON.stringify(depoisC)===antesC) return recusa("");
+      if(novaC) pr.pessoasCasa.push(depoisC); else pr.pessoasCasa = pr.pessoasCasa.map(function(o){ return o.id===pc.id ? depoisC : o; });
+      log("casa_pessoa_set", depoisC.nome+" · "+(depoisC.tipo==="rh" ? "funcionária" : "produtora externa")); return ok(novaC ? "Pessoa da produção em casa cadastrada" : "Pessoa da produção em casa atualizada"); }
     case "dia_salvar": {   // salvar um dia SUBSTITUI o dia inteiro; linhas vazias saem; dia sem linhas é apagado
       if(!ehDia(a.dia)) return recusa("Data inválida.");
       if(!Array.isArray(a.linhas)) return recusa("Faltam as linhas do dia.");
@@ -683,7 +726,7 @@ function prReduz(s, a){
   }
 }
 
-export { ENVIO_AUTO_DESDE, fimDoCicloCasa, pessoaDaProducao, precoPecaCasa, periodoCasa, SUPERVISORAS, descontoMeta, ehSupervisora, faixasDe, metaDoDia, dataPagBonus, situacaoCasa, CASA_CONTROLE_DESDE, prDemo, prMigrar, prReduz, hojeSP, somaDias, quartaApos, quartaDaSemana, LIMITE_EXCEDENTE, controleDaCasa, valorDiaCasa, CASA_POR_PECA, CASA_PECA_DESDE, estatisticasDoMes, comparativoCasa, CUSTO_DIA_INTERNA, pagamentosDaProducao, CASA_DIARIA,
+export { pessoaCasa, pessoaCasaPorId, ehExternaCasa, pedidoDaCasa, dataDaCasa, ENVIO_AUTO_DESDE, fimDoCicloCasa,pessoaDaProducao, precoPecaCasa, periodoCasa, SUPERVISORAS, descontoMeta, ehSupervisora, faixasDe, metaDoDia, dataPagBonus, situacaoCasa, CASA_CONTROLE_DESDE, prDemo, prMigrar, prReduz, hojeSP, somaDias, quartaApos, quartaDaSemana, LIMITE_EXCEDENTE, controleDaCasa, valorDiaCasa, CASA_POR_PECA, CASA_PECA_DESDE, estatisticasDoMes, comparativoCasa, CUSTO_DIA_INTERNA, pagamentosDaProducao, CASA_DIARIA,
   UNIDADES, ROTULO_UNIDADE, PERIODOS, ROTULO_PERIODO, FAIXAS_BONUS, META_DIA_PADRAO, DIA_MINIMO, CODIGOS_PADRAO, DIAS_SEMANA,
   formatarReais, formatarInteiro, formatarDia, diaDaSemana, nomeMes,
   valorLinha, limparLinha, limparLinhas, montarMapa, categoriaDe, agregar, tendencia, ranking,

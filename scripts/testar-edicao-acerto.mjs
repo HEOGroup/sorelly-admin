@@ -83,35 +83,30 @@ const lfB = { id: "LFR_PK3", origem: "rep", conferido: false, linhas: [
   { tipo: "pagamento", forma: "debito", valor: 798, isento: false, pid: "P3", parcelas: 1, partes: [{ descricao: "Getnet", valor: 798, comprovante: comp("3"), ok: false }] },
   { tipo: "pagamento", forma: "credito", valor: 9, isento: false, pid: "P4", parcelas: 1, partes: [{ descricao: "Getnet", valor: 9, comprovante: comp("2"), ok: false }] }] };
 const dpsB = { P1: dp("P1", 607, [{ destinoId: "s", valor: 607 }], { forma: "maquininha", modo: "credito" }), P2: dp("P2", 93.2, [], { forma: "maquininha", modo: "credito", status: "fila" }), P3: dp("P3", 798, [], { forma: "maquininha", modo: "debito", status: "fila" }), P4: dp("P4", 9, [], { forma: "maquininha", modo: "credito", status: "fila" }) };
-// B1. confirmado edita e continua confirmado (09/12/2026); sumir ou misturar com não confirmado é recusado
-r = aplicarEdicaoAcerto(clone(lfB), clone(dpsB), { linhas: [row([{ i: 0, j: 0 }], "credito", 60000, { conta: { id: "s", cta: "", rot: "Getnet" } }), manter(1, 0), manter(2, 0), manter(3, 0)] }, o());
-t("B1 confirmado editado", r.ok && !r.igual && r.lf.linhas[0].partes[0].ok === true && r.lf.linhas[0].partes[0].confPor === "Marcus Hess" && r.lf.linhas[0].partes[0].descricao === "Getnet" && r.lf.linhas[0].valor === 600 && r.lf.linhas[0].corr && r.lf.linhas[0].corr.orig === 60700);
-t("B1 histórico guarda o antes", r.lf.edAcerto.hist.length === 1 && r.lf.edAcerto.hist[0].antes.some(function(q){ return q.pid === "P1" && q.valor === 607; }));
-r = aplicarEdicaoAcerto(clone(lfB), clone(dpsB), { linhas: [manter(1, 0), manter(2, 0), manter(3, 0)] }, o());
-t("B1b confirmado não pode sumir", !r.ok && /confirmado/i.test(r.erro));
-r = aplicarEdicaoAcerto(clone(lfB), clone(dpsB), { linhas: [row([{ i: 0, j: 0 }, { i: 1, j: 0 }], "credito", 70000), manter(2, 0), manter(3, 0)] }, o());
-t("B1c confirmado não junta com não confirmado", !r.ok && /junte/i.test(r.erro));
+// B1. confirmado não se edita
+r = aplicarEdicaoAcerto(clone(lfB), clone(dpsB), { linhas: [row([{ i: 0, j: 0 }], "credito", 60000), manter(1, 0), manter(2, 0), manter(3, 0)] }, o());
+t("B1 confirmado recusado", !r.ok && /reabra/i.test(r.erro));
 // B2. juntar P2 + P4 (mesmo comprovante) e manter P3
-r = aplicarEdicaoAcerto(clone(lfB), clone(dpsB), { linhas: [manter(0, 0), row([{ i: 1, j: 0 }, { i: 3, j: 0 }], "credito", 10220, { conta: { id: "s", cta: "", rot: "Safra" } }), manter(2, 0)] }, o());
+r = aplicarEdicaoAcerto(clone(lfB), clone(dpsB), { linhas: [row([{ i: 1, j: 0 }, { i: 3, j: 0 }], "credito", 10220, { conta: { id: "s", cta: "", rot: "Safra" } }), manter(2, 0)] }, o());
 t("B2 ok", r.ok && r.lf.linhas.length === 3 && r.lf.linhas[0].partes[0].ok === true);
 t("B2 juntado", r.lf.linhas[1].pid === "P2" && r.lf.linhas[1].valor === 102.2 && r.lf.linhas[1].partes.length === 1 && !r.lf.linhas[1].partes[0].extras && r.lf.linhas[1].partes[0].comprovante.url === comp("2").url);
 t("B2 pedido cancelado com histórico", r.dps.P4.status === "cancelado" && r.dps.P4.historico.length === 1 && r.dps.P4.historico[0].antes.valor === 9 && r.lf.edAcerto.retirados.P4 === 1000);
 t("B2 fila vira direcionado com conta", r.dps.P2.status === "direcionado" && r.dps.P2.valor === 102.2 && r.dps.P2.divisoes[0].destinoId === "s");
 t("B2 total igual e P3 intocado", somaPagamentos(r.lf) === somaPagamentos(lfB) && !r.dps.P3 && JSON.stringify(r.lf.linhas[2]) === JSON.stringify(lfB.linhas[2]));
 // B3. nada mudou
-r = aplicarEdicaoAcerto(clone(lfB), clone(dpsB), { linhas: [manter(0, 0), manter(1, 0), manter(2, 0), manter(3, 0)] }, o());
+r = aplicarEdicaoAcerto(clone(lfB), clone(dpsB), { linhas: [manter(1, 0), manter(2, 0), manter(3, 0)] }, o());
 t("B3 igual", r.ok && r.igual);
 // B4. a mesma parte duas vezes
-r = aplicarEdicaoAcerto(clone(lfB), clone(dpsB), { linhas: [manter(0, 0), manter(1, 0), row([{ i: 1, j: 0 }], "credito", 100), manter(2, 0), manter(3, 0)] }, o());
+r = aplicarEdicaoAcerto(clone(lfB), clone(dpsB), { linhas: [manter(1, 0), row([{ i: 1, j: 0 }], "credito", 100), manter(2, 0), manter(3, 0)] }, o());
 t("B4 duplicidade recusada", !r.ok);
 // B5. tirar todos os pagamentos não confirmados: fica só o confirmado
-r = aplicarEdicaoAcerto(clone(lfB), clone(dpsB), { linhas: [manter(0, 0)] }, o());
+r = aplicarEdicaoAcerto(clone(lfB), clone(dpsB), { linhas: [] }, o());
 t("B5 retira os três", r.ok && r.lf.linhas.length === 1 && r.dps.P2.status === "cancelado" && r.dps.P3.status === "cancelado" && r.dps.P4.status === "cancelado");
 r = aplicarEdicaoAcerto(clone(lfA), clone(dpsA), { linhas: [] }, o());
 t("B5 acerto não fica vazio", !r.ok);
 
 // C. trava do servidor: tela velha não desfaz a edição
-const ed = aplicarEdicaoAcerto(clone(lfB), clone(dpsB), { linhas: [manter(0, 0), row([{ i: 1, j: 0 }, { i: 3, j: 0 }], "credito", 10220, { conta: { id: "s", cta: "", rot: "Safra" } }), manter(2, 0)] }, o());
+const ed = aplicarEdicaoAcerto(clone(lfB), clone(dpsB), { linhas: [row([{ i: 1, j: 0 }, { i: 3, j: 0 }], "credito", 10220, { conta: { id: "s", cta: "", rot: "Safra" } }), manter(2, 0)] }, o());
 let novo = { lf_LFR_PK3: clone(lfB) }, n = protegerEdicaoAcerto({ lf_LFR_PK3: ed.lf }, novo, false);
 t("C1 tela velha devolvida", n === 1 && novo.lf_LFR_PK3.linhas.length === 3 && novo.lf_LFR_PK3.linhas.find((l) => l.pid === "P2").valor === 102.2 && !novo.lf_LFR_PK3.linhas.some((l) => l.pid === "P4") && novo.lf_LFR_PK3.edAcerto);
 novo = { lf_LFR_PK3: clone(ed.lf) }; novo.lf_LFR_PK3.linhas[1].partes[0].ok = true;
@@ -171,5 +166,28 @@ t("T15 cópia atual não é mexida", protegerTrocaConta(gT, atual, false) === 0)
 r = aplicarEdicaoAcerto(clone(lfT), { PT: clone(dpT) }, { linhas: [row([{ i: 0, j: 0 }], "pix", 40050, { conta: sic }), manter(1, 0)] }, o());
 const pE = r.ok && r.lf.linhas.find((l) => l.pid === "PT").partes[0];
 t("T16 Editar acerto registra a conta", r.ok && pE.descricao === "CNPJ 46 · Sicredi" && pE.contaOriginal === "CNPJ 46 · Safra" && pE.contaHist && pE.contaHist[0].de === "CNPJ 46 · Safra" && pE.contaHist[0].por === "Marcus Hess");
+// E. Editar TODOS (Marcus, 11/12/2026): "já pago", pedido solto, dinheiro e acerto sem lançamento
+const { aplicarEdicaoFora, semLancamento, foraDoLancamento } = await jiti.import("@/apps/montagem/domain/edicao-acerto.js");
+const dpsE = { dp_a: dp("PA", 28, [], { id: "ra", pagos: [{ forma: "dinheiro", valor: 200, obs: "DINHEIRO" }, { forma: "link", valor: 138, cnpj: "59", parcInf: 2, obs: "" }] }),
+  dp_b: dp("PB", 1377.6, [{ destinoId: "dA", valor: 1377.6, regra: 0, conta: "", via: "pix" }], { id: "rb", comprovante: { nome: "x.jpg" } }) };
+const lfE = semLancamento(dpsE.dp_a);
+let itensE = foraDoLancamento(lfE, Object.values(dpsE), []);
+t("E1 sem lançamento lista pedidos e já pagos", itensE.filter((x) => x.tipo === "pedido").length === 2 && itensE.filter((x) => x.tipo === "pago").length === 2);
+const din = itensE.find((x) => x.forma === "dinheiro"), solto = itensE.find((x) => x.id === "rb");
+let f = aplicarEdicaoFora(clone(dpsE), itensE, [{ chave: din.chave, forma: "dinheiro", valorCent: 25000 }, { chave: solto.chave, forma: "pix", valorCent: 137960 }], o());
+t("E2 ok", f.ok);
+t("E3 já pago muda valor e guarda a edição", f.dps.dp_a.pagos[0].valor === 250 && f.dps.dp_a.pagos[0].edK === din.chave && f.dps.dp_a.pagosEditados.length === 1 && f.dps.dp_a.pagos[1].valor === 138);
+t("E4 pedido solto muda valor e mantém a conta", f.dps.dp_b.valor === 1379.6 && f.dps.dp_b.divisoes[0].valor === 1379.6 && f.dps.dp_b.divisoes[0].destinoId === "dA" && f.dps.dp_b.status === "direcionado");
+const velhoE = { dp_a: clone(dpsE.dp_a), dp_b: clone(dpsE.dp_b) };
+protegerEdicaoAcerto({ dp_a: f.dps.dp_a, dp_b: f.dps.dp_b }, velhoE, false);
+t("E5 tela velha não desfaz", velhoE.dp_a.pagos[0].valor === 250 && velhoE.dp_b.valor === 1379.6);
+itensE = foraDoLancamento(lfE, [f.dps.dp_a, f.dps.dp_b], []);
+t("E6 segunda edição acha o mesmo pagamento", itensE.some((x) => x.chave === din.chave && x.valor === 250));
+const link = foraDoLancamento(lfE, Object.values(dpsE), []).find((x) => x.forma === "link");
+f = aplicarEdicaoFora(clone(dpsE), foraDoLancamento(lfE, Object.values(dpsE), []), [{ chave: link.chave, forma: "pix", valorCent: 13800, conta: { id: "dZ", cta: "", rot: "Sicredi 59" } }], o());
+t("E7 já pago muda de Link para Pix com conta", f.ok && f.dps.dp_a.pagos[1].forma === "pix" && f.dps.dp_a.pagos[1].obs === "Sicredi 59" && f.dps.dp_a.pagos[1].cnpj === "");
+t("E8 confirmado não edita", !aplicarEdicaoFora({ dp_b: dp("PB", 10, [], { id: "rb", status: "confirmado" }) }, [{ tipo: "pedido", chave: "o:rb", id: "rb" }], [{ chave: "o:rb", forma: "pix", valorCent: 100 }], o()).ok);
+r = aplicarEdicaoAcerto(clone(lfD), clone(dpsD), { linhas: [manter(0, 0), row([{ i: 1, j: 0 }], "dinheiro", 29600)] }, o());
+t("E9 Pix vira dinheiro", r.ok && r.lf.linhas.find((l) => l.pid === "PP").forma === "dinheiro" && r.lf.linhas.find((l) => l.pid === "PP").partes[0].descricao === "Dinheiro" && r.dps.PP.forma === "dinheiro" && r.dps.PP.divisoes.length === 0);
 
 console.log("edição do acerto: " + ok + " OK, " + falha + " falha(s)"); process.exit(falha ? 1 : 0);

@@ -1,4 +1,5 @@
 import { globLocal } from "@/lib/glob-local";
+import { entradaParaGravar } from "@/apps/montagem/lib/func-do-colab";
 // Sorelly Admin · montagem — domain/controle-pagamentos.js
 // Controle de pagamentos (Financeiro, primeira aba): para onde vai o Pix das revendedoras. O Financeiro (Nayale) cria ORIENTAÇÕES ("direcionar R$ X para tal conta até tal data"),
 // o sistema acompanha quanto falta e SUGERE o destino de cada Pix que chega; quem direciona (Lucas) confirma ou troca. Contexto completo em docs/negocio/FLUXO-DE-PAGAMENTOS.md.
@@ -8,6 +9,11 @@ var TIPOS_DESTINO = {CNPJ:["Conta da empresa","#3B82F6"], FAMILIA:["Família / s
 var r2 = function(n){ return Math.round((n||0)*100)/100; };
 var hojeIso = function(){ var d = new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
 var uid = function(p){ return p+Date.now().toString(36)+Math.floor(Math.random()*46656).toString(36); };
+// 11/12/2026 (rodada 1 dos cadastros). Numerário único das representantes na DevMaster (o mesmo de domain/rep-mei.js › NUMERARIO_REP) e os vínculos ESTÁVEIS de um destino:
+// colabId = funcionário no RH · chaveRef = ficha em Chaves Pix · fornId = Negociações · prestFamId e personaId = Financeiro familiar · contaId = conta bancária da empresa (saldosContas)
+// casaId = pessoa da Produção em casa (pr.pessoasCasa) · duplicadoDe = destino principal quando este é uma cópia desativada (o id antigo continua valendo no histórico)
+var NUM_REP = {cod:"RP", nome:"Pix Representantes"};
+var LIGACOES_DESTINO = ["colabId", "chaveRef", "fornId", "prestFamId", "personaId", "contaId", "casaId", "duplicadoDe"];
 
 function cpDemo(){
   var d = function(nome, tipo, extra){ return Object.assign({id:uid("d"), nome:nome, tipo:tipo, cnpjId:"", banco:"", chavePix:"", obs:"", ativo:true}, extra||{}); };
@@ -55,8 +61,13 @@ function cpReduz(s, a){
         if(ja){ if(!ja.prestFamId && ja.tipo==="PRESTADOR"){ ja.prestFamId = pr.id; if(!ja.personaId) ja.personaId = pr.responsavelId||""; nNovos++; } return; }   // destino de mesmo nome já existia sem a ligação: só liga
         cp.destinos.push({id:"dpf-"+pr.id, nome:pr.nome, tipo:"PRESTADOR", cnpjId:"", banco:"", chavePix:"", obs:"", ativo:true, prestFamId:pr.id, personaId:pr.responsavelId||""}); nNovos++; });
       return nNovos ? ok(nNovos+" prestador(es) da família como destino") : recusa(""); }
-    case "destino_add": { var nm = String(a.nome||"").trim(); if(!nm || !TIPOS_DESTINO[a.tipo]) return recusa("Informe o nome e o tipo."); cp.destinos.push({id:uid("d"), nome:nm, tipo:a.tipo, cnpjId:a.cnpjId||"", banco:a.banco||"", chavePix:a.chavePix||"", obs:a.obs||"", ativo:true, numerario:String(a.numerario||""), numerarioNome:String(a.numerarioNome||"")}); return ok("Destino criado"); }   // numerário = código e nome na DevMaster (regra R1, docs/regras/NUMERARIOS-ADMIN-X-DEVMASTER.md); vazio = destino pendente
-    case "func_set": { var nmf = String(a.nome||"").trim(); if(!nmf) return recusa("Informe o nome."); cp.func = cp.func||{}; cp.func[nmf] = Object.assign({chave:"", vinculo:""}, cp.func[nmf], a.patch||{}); return ok(a.novo ? "Prestador cadastrado" : undefined); }
+    // 11/12/2026 (rodada 1 dos cadastros): destino de REPRESENTANTE nasce com o numerário único RP · Pix Representantes quando quem cria não informa outro. `ligacao` = vínculos estáveis aceitos na criação.
+    case "destino_add": { var nm = String(a.nome||"").trim(); if(!nm || !TIPOS_DESTINO[a.tipo]) return recusa("Informe o nome e o tipo."); var numA = String(a.numerario||""), numN = String(a.numerarioNome||""); if(a.tipo==="REPRESENTANTE" && !numA){ numA = NUM_REP.cod; numN = NUM_REP.nome; }
+      var novoD = {id:a.id ? String(a.id) : uid("d"), nome:nm, tipo:a.tipo, cnpjId:a.cnpjId||"", banco:a.banco||"", chavePix:a.chavePix||"", obs:a.obs||"", ativo:true, numerario:numA, numerarioNome:numN}; LIGACOES_DESTINO.forEach(function(k){ if(a.ligacao && a.ligacao[k]) novoD[k] = String(a.ligacao[k]); });
+      if(cp.destinos.some(function(x){ return x.id===novoD.id; })) return recusa("Destino já existe."); cp.destinos.push(novoD); return ok("Destino criado"); }   // numerário = código e nome na DevMaster (regra R1, docs/regras/NUMERARIOS-ADMIN-X-DEVMASTER.md); vazio = destino pendente
+    // 11/12/2026: com o id do RH (colabId), a gravação cai na ficha que já tem esse id, mesmo que o nome da pessoa tenha mudado (lib/func-do-colab.js): não perde a chave e não cria ficha repetida. Sem id, tudo como antes.
+    case "func_set": { var nmf = String(a.nome||"").trim(); if(!nmf) return recusa("Informe o nome."); cp.func = cp.func||{}; var alvoF = a.colabId ? entradaParaGravar(cp, a.colabId, nmf) : nmf;
+      cp.func[alvoF] = Object.assign({chave:"", vinculo:""}, cp.func[alvoF], a.patch||{}, a.colabId ? {colabId:String(a.colabId)} : null, a.colabId && alvoF!==nmf ? {nomeAtual:nmf} : null); return ok(a.novo ? "Prestador cadastrado" : undefined); }
     case "chave_set": { var idc = String(a.id||""); if(!idc) return recusa("Chave sem identificação."); cp.chaves = cp.chaves||{}; cp.chaves[idc] = Object.assign({}, cp.chaves[idc], a.base||{}, a.patch||{}); return ok(); }
     case "func_del": { if(cp.func && cp.func[a.nome] && cp.func[a.nome].extra) delete cp.func[a.nome]; return ok("Removido"); }
     case "destino_set": { var ds = cp.destinos.find(function(x){ return x.id===a.id; }); if(!ds) return recusa("Destino não encontrado."); Object.assign(ds, a.patch); return ok(); }
@@ -74,4 +85,6 @@ function cpReduz(s, a){
 
 // Numerário da DevMaster ligado ao destino (26/11/2026): o que a funcionária escolhe na DevMaster ao dar a baixa. Vazio = pendente.
 var numerarioDoDestino = function(d){ return d && d.numerario ? {cod:d.numerario, nome:d.numerarioNome || d.numerario} : null; };
-export { numerarioDoDestino, TIPOS_DESTINO, cpAjustar, SOCIOS_FAM, cpDemo, cpReduz, direcionado, faltaDe, sugestoes, hojeIso as hojeIsoCp };
+/** destino que vale hoje para um id: o próprio, ou o principal quando o id é de uma cópia desativada (duplicadoDe). O histórico continua apontando o id antigo; nada é transferido. */
+var destinoVigente = function(cp, id){ var ds = (cp && cp.destinos) || [], d = ds.filter(function(x){ return x.id===id; })[0]; if(d && d.ativo===false && d.duplicadoDe){ var p = ds.filter(function(x){ return x.id===d.duplicadoDe; })[0]; if(p) return p; } return d || null; };
+export { destinoVigente, NUM_REP, LIGACOES_DESTINO, numerarioDoDestino, TIPOS_DESTINO, cpAjustar, SOCIOS_FAM, cpDemo, cpReduz, direcionado, faltaDe, sugestoes, hojeIso as hojeIsoCp };

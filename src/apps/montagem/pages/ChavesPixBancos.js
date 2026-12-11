@@ -13,6 +13,8 @@ import { temAutorizacao } from "@/apps/montagem/domain/autorizacoes";
 import { chaveAdminDaConta, contaDaCaixa, extraSeed, extrasSeed, funcSeed } from "@/apps/montagem/domain/pix-regras";
 import { bancoDaConta, cnpjFormatado } from "@/apps/montagem/lib/mensagem-pix";
 import { chavePedidoAberto } from "@/apps/montagem/lib/chave-do-destino";
+import { fichaFunc } from "@/apps/montagem/lib/func-do-colab";
+var idDoRh = function(nome){ return String(nome || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().replace(/ /g, "-"); };   // o mesmo id que o RH dá a cada pessoa do quadro (domain/rh.js)
 import { nomeDe } from "@/apps/montagem/domain/equipe";
 import { rotuloCnpj } from "@/apps/montagem/lib/nome-conta";
 import { FUNCIONARIOS_POR_SETOR, REPRESENTANTES, funcionarios } from "@/apps/montagem/domain/pessoas";
@@ -58,7 +60,7 @@ export function blocosChavesPix(s, d, eu, viewFam){
   var cch = Object.assign({}, cch0); extrasSeed().forEach(function(x){ var cur = cch[x[0]] || {}; if(/@exemplo\.com$/i.test(String(cur.chave||""))) cur = Object.assign({}, cur, {chave:"", chaveTipo:""});   // sobra de teste: chave de exemplo nunca vale
     cch[x[0]] = Object.assign({}, cur, {grupo:x[1], nome:x[2] || cur.nome, banco:x[3] || cur.banco, servico:x[4] || cur.servico, favorecido:x[7] || cur.favorecido || ""}, cur.chave ? {} : {chaveTipo:x[5], chave:x[6]}); });   // nome, banco, serviço e favorecido do arquivo valem sobre o estado salvo (o Marcus acerta os textos aqui)
   var comSeed = function(k, nome){ return (k && k.chave) ? k : Object.assign({}, k, chaveAdminDaConta(nome) || {}); };
-  var gravaFunc = function(nome){ return function(pt){ d({type:"CP", op:"func_set", nome:nome, por:eu, patch:{chave:pt.chave, chaveTipo:pt.tipo, chaveEm:Date.now(), chavePor:eu}}); }; };
+  var gravaFunc = function(nome, colabId){ return function(pt){ d({type:"CP", op:"func_set", nome:nome, colabId:colabId || undefined, por:eu, patch:{chave:pt.chave, chaveTipo:pt.tipo, chaveEm:Date.now(), chavePor:eu}}); }; };
   var gravaChave = function(id, base){ return function(pt){ d({type:"CP", op:"chave_set", id:id, por:eu, base:base, patch:{chave:pt.chave, chaveTipo:pt.tipo, chaveEm:Date.now(), chavePor:eu}}); }; };
   var rowDeChave = function(id, c1, c2, base){ var k = cch[id] || {}; if(!k.chave && id.indexOf("rep|")===0) k = Object.assign({}, k, extraSeed(id) || {}); return {id:id, c1:c1, c2:c2, banco:k.banco || (base && base.banco) || "", fav:k.favorecido || "", chave:k.chave||"", tipo:k.chaveTipo || tipoDe(k.chave), em:k.chaveEm||0, por:k.chavePor||"", regra:k.regra||"", salva:gravaChave(id, base), edit:function(patch){ d({type:"CP", op:"chave_set", id:id, por:eu, base:base, patch:Object.assign({}, patch, {chaveEm:Date.now(), chavePor:eu})}); }}; };   // 26/11/2026: favorecido, banco e regra também se editam (Lucas: "algumas vão alterar nos próximos meses")
 
@@ -82,7 +84,7 @@ export function blocosChavesPix(s, d, eu, viewFam){
 
   // ── Funcionários: como na tela Funcionários do RH (por CNPJ ou por setor)
   var cn = cnpjsDe(s.cnpjs), nomeCnpjDe = function(id){ var c = cn.find(function(x){ return x.id===id; }); return c ? (c.num ? rotuloCnpj(c.num, c.nome) : c.nome) : "CNPJ a informar"; };
-  var funcs = funcionarios(), rowDeFunc = function(f, c1){ var k = cpf[f.nome] || {}, sd = !k.chave ? funcSeed(f.nome) : null; if(sd) k = Object.assign({}, k, {chave:sd[2], chaveTipo:sd[1], banco:sd[3]}); return {id:f.nome, c1:c1, c2:f.nome, banco:k.banco || "", chave:k.chave||"", tipo:k.chaveTipo || tipoDe(k.chave), em:k.chaveEm||0, por:k.chavePor||"", salva:gravaFunc(f.nome)}; };
+  var funcs = funcionarios(), rowDeFunc = function(f, c1){ var idRh = idDoRh(f.nome), achada = fichaFunc(s.cp, idRh, f.nome), k = (achada && achada.ficha) || {}, sd = !k.chave ? funcSeed(f.nome) : null; if(sd) k = Object.assign({}, k, {chave:sd[2], chaveTipo:sd[1], banco:sd[3]}); return {id:f.nome, c1:c1, c2:f.nome, banco:k.banco || "", chave:k.chave||"", tipo:k.chaveTipo || tipoDe(k.chave), em:k.chaveEm||0, por:k.chavePor||"", salva:gravaFunc(f.nome, idRh)}; };   // 11/12/2026: a ficha é achada e gravada pelo id do RH (lib/func-do-colab.js); o nome é só reserva
   var blocosFunc = modoFunc==="setor"
     ? FUNCIONARIOS_POR_SETOR.map(function(st, i){ return {id:"s|"+st[0], nome:st[0], cor:["#B8892B", "#BE185D", "#0F766E", "#1D4ED8", "#6D28D9", "#0E7490", "#B45309", "#15803D", "#9333EA", "#DC2626"][i % 10], rows:funcs.filter(function(f){ return f.setor===st[0]; }).map(function(f){ return rowDeFunc(f, nomeCnpjDe(f.cnpj)); })}; })
     : cn.map(function(c){ return {id:"c|"+c.id, cnpjId:c.id, nome:(c.num ? rotuloCnpj(c.num, c.nome) : c.nome), cor:c.cor || "#64748B", rows:funcs.filter(function(f){ return f.cnpj===c.id; }).map(function(f){ return rowDeFunc(f, f.setor); })}; }).concat([{id:"c|", cnpjId:"", nome:"CNPJ a informar", cor:"#64748B", rows:funcs.filter(function(f){ return !f.cnpj; }).map(function(f){ return rowDeFunc(f, f.setor); })}]);

@@ -7,11 +7,12 @@ export const runtime = "nodejs";
 //   POST /api/comprovantes/leitura  {arquivo, confirmo:true}    lê UM comprovante com a IA e guarda; só com COMPROVANTES_IA=1 no servidor
 import { erro, json, rota, corpo } from "@/server/http";
 import { podeModulo } from "@/server/permissoes";
-import { iaLigada, leiturasGuardadas, lerComprovante, lerLote, planejarLote, exportarLote, todasLeituras, VERSAO_LEITURA } from "@/server/comprovante-leitura";
+import { iaLigada, leiturasGuardadas, lerComprovante, lerLote, planejarLote, exportarLote, exportarLista, todasLeituras, VERSAO_LEITURA } from "@/server/comprovante-leitura";
 
 export const GET = rota(async (req, { url, eu }) => {
   if (!podeModulo(eu, "pf")) return erro("Só o Financeiro e a Diretoria veem a leitura de comprovantes.", 403);
   if (url.searchParams.get("todas") === "1") return json({ iaLigada: iaLigada(), versao: VERSAO_LEITURA, ...(await todasLeituras()) });   // só o que já foi lido; sem custo
+  if (url.searchParams.get("exportarLista") === "1") return json(await exportarLista("C:/Sorelly/lote-comprovantes/" + (url.searchParams.get("pasta") === "auditoria" ? "auditoria" : "pontual"), String(url.searchParams.get("arquivos") || "").split(",").map((x) => x.trim()).filter(Boolean)));   // só grava arquivos locais; não chama a IA (08/12/2026)
   if (url.searchParams.get("exportar") === "1") return json(await exportarLote("C:/Sorelly/lote-comprovantes"));   // só grava arquivos locais; não chama a IA
   if (url.searchParams.get("lote") === "1") { const p = await planejarLote(); delete p.arquivos; return json(p); }
   const lista = String(url.searchParams.get("arquivos") || "").split(",").map((x) => x.trim()).filter(Boolean);

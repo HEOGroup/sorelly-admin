@@ -62,6 +62,8 @@ function podeGerirAgend(id, ag){ return DIRETORIA.some(function(x){ return x.id=
 var ACAO_AGENDAMENTO = [24,25,26], ACAO_FINANCEIRO = [27,36];
 var EQUIPE = MONTADORAS.concat(BIPADORAS,[ATENDENTE_PECAS],ACESSO_TOTAL,[AMANDA_M],FAMILIA,[SUPERVISORA],DIRETORIA,[LEONARDO],[TRAFEGO],[KITNOVO],CADASTRO_REV,CADASTRO_PECAS,[LISTAGENS_RESP],AGENDAMENTO,FINANCEIRO);
 // Quem pode ser montador de um kit: pessoa que existe na equipe e é da montagem ou da supervisão/diretoria (bipadora, financeiro etc. não montam)
+// MONTAGEM LIVRE (08/12/2026, direção: "qualquer funcionário autorizado no setor de montagem pode montar qualquer kit aberto"): monta quem é da montagem: montadoras (inclusive Encomendas), bipadoras e supervisão/Diretoria. Antes só o papel "montadora" ou "supervisao":
+// conta com grupo "encomendas" ou "bipadora" via "Este kit não está liberado para você montar agora". Inativa (Rakieli) continua sem montar.
 function montadorValido(id){ return id!=null && nomeDe(id)!=="—" && (MONTADORAS.some(function(m){ return m.id===id && !m.inativa; }) || papelDe(id)==="supervisao"); }   // inativa (Rakieli): não monta mais
 // podeMontarKit: quem pode INICIAR e registrar a montagem. montadorValido continua sendo "é montadora" (layout de celular, Atuar como, listas).
 var PAPEIS_MONTAM = ["montadora", "encomendas", "bipadora", "supervisao"];

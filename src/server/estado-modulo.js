@@ -8,7 +8,8 @@
 //   3. sorelly.estado_modulo_log: TODA gravação fica registrada (quem, quando, o que mudou), por 45 dias. Dá para refazer qualquer módulo.
 //   4. sorelly.estado_modulo_copia: cópia de todos os módulos uma vez por dia (chamada pela rotina diária), por 30 dias.
 import { consulta, pool } from "./db.js";
-import { ativo as decisoesAtivo, overlayDe, registrar as registrarDecisao } from "./decisoes-3110.js";
+import { ativo as decisoesAtivo, overlayDe, registrar as registrarDecisao, reconciliar } from "./decisoes-3110.js";
+import { cadastroAtivo, cadastroNaGravacao, registrarCadastro } from "./cadastro-3110.js";
 import { aplicar, juntarSemApagar, seqNuncaVolta } from "../apps/montagem/lib/estado-patch.js";
 import { protegerCorrecoes } from "@/apps/montagem/domain/correcao-valor";
 import { protegerEdicaoAcerto, protegerTrocaConta } from "@/apps/montagem/domain/edicao-acerto";
@@ -18,7 +19,8 @@ import { protegerDirecionamentoAuto } from "./trava-direcionamento.js";
 import { travarCobrancaFunc, travarPedidoInterno } from "./numero-acerto.js";
 import { carimbarBrindeAParte, manterMarcaGuardada, internosComBrindeMudado, marcarBrindeNoAcerto } from "./brinde-a-parte.js";   // 07/12/2026: diferença do brinde do atendimento interno paga ou isenta à parte não vira dívida falsa
 import { protegerIdentidadeAcerto, tirarPartesRepetidas, protegerAbatimentoUnico, protegerConfirmados, tirarSemVinculo, ORIGEM_FF } from "./identidade-acerto.js";   // 06/12/2026: um acerto, uma identidade (o kit); parte e abatimento nunca em dobro; confirmado não volta sozinho; pagamento sem vínculo não entra
-import { travarEtapaEIsencao } from "./trava-etapa-isencao.js";   // 08/12/2026: etapa manual só do Marcus; isenção só na diferença do brinde
+import { travarEtapaEIsencao } from "./trava-etapa-isencao.js";
+import { travarConfirmacaoSoMarcus } from "./trava-confirmar-marcus.js";   // 08/12/2026: Conferência → Confirmados só na conta do Marcus   // 08/12/2026: etapa manual só do Marcus; isenção só na diferença do brinde
 
 let pronta = null;
 export function garantirTabelas() {
@@ -110,7 +112,10 @@ export async function gravarComCliente(c, modulo, chegou, modo, por, ajustar, sa
       ? await c.query("select conteudo as parte, versao from sorelly.estado_modulo where modulo = $1 for update", [modulo])
       : await c.query("select (select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) from jsonb_each(conteudo) e where e.key = any($2::text[])) as parte, versao from sorelly.estado_modulo where modulo = $1 for update", [modulo, chaves]);
     const guardado = (at.rows[0] && at.rows[0].parte) || {};
-    if (decisoesAtivo(modulo)) { const ov = overlayDe(modulo); Object.keys(ov).forEach((k) => { if (ajustar || chaves.includes(k)) guardado[k] = ov[k]; }); }   // 3110: a base é o que o Marcus já decidiu
+    const oficialCru = decisoesAtivo(modulo) ? { ...guardado } : null;   // 3110: o banco como está, antes das decisões locais
+    if (decisoesAtivo(modulo)) { reconciliar(modulo, oficialCru); const ov = overlayDe(modulo); Object.keys(ov).forEach((k) => { if (ajustar || chaves.includes(k)) guardado[k] = ov[k]; }); }   // 3110: a base é o que o Marcus já decidiu
+    const cadCru = cadastroAtivo(modulo) ? { ...guardado } : null;   // 3110 · cadastro (11/12/2026, cadastro-3110.js): o oficial cru das coleções de cadastro; a base da gravação é o oficial com os ajustes locais
+    if (cadCru) Object.assign(guardado, cadastroNaGravacao(modulo, guardado, chaves, !!ajustar));
     let novo = juntar(guardado, chegou, modo);
     if (modulo === "pag") { const n = protegerCorrecoes(guardado, novo, !!(saida && saida.correcaoServidor)); if (n) console.warn("[trava correção] gravação de " + por + " mexia em valor corrigido ou enviado em " + n + " item(ns); devolvido(s)"); }   // 05/12/2026: vale para tela, app da representante e qualquer chamada direta
     if (modulo === "pag") { const n = protegerEdicaoAcerto(guardado, novo, !!(saida && saida.edicaoAcerto)); if (n) console.warn("[trava edição do acerto] gravação de " + por + " desfazia a edição da direção em " + n + " lançamento(s); devolvido(s)"); }   // 08/12/2026
@@ -143,6 +148,8 @@ export async function gravarComCliente(c, modulo, chegou, modo, por, ajustar, sa
             if (saida) saida.avisos = (saida.avisos || []).concat(semAc.map((x) => { const k = x.split(" ")[0], nome = ((x.match(/\((.*)\)$/) || [])[1] || "").replace(/^conferência falhou$/, "");
               return /^dp_(PI)?WS/.test(k) ? "O pedido de pagamento" + (nome ? " de " + nome : "") + " NÃO foi para o Financeiro: pedido pelo chat não tem acerto gravado. Abra o atendimento na Calculadora de acertos e envie por lá."
                 : "O pedido de pagamento" + (nome ? " de " + nome : "") + " NÃO foi para o Financeiro: o atendimento ainda não estava gravado no sistema. Espere alguns segundos e clique em Reenviar ao financeiro."; })); }
+          // 08/12/2026 (Marcus): Conferência → Confirmados só na conta do Marcus (src/server/trava-confirmar-marcus.js); a tela recebe de volta o que ficou valendo
+          if (saida && saida.soMarcusConfirma) { const sm = travarConfirmacaoSoMarcus(guardado, novo, chaves); if (sm.length) { console.warn("[só Marcus confirma] gravação de " + por + " confirmava pagamento: " + sm.map((x) => x.chave).join("; ") + "; devolvido"); sm.forEach((x) => { (saida.devolver = saida.devolver || {})[x.chave] = novo[x.chave]; }); } }
           const conf = protegerConfirmados(guardado, novo, chaves, { por }), velhas = conf.filter((x) => x.velha);
           if (velhas.length) console.warn("[confirmado não volta] gravação de " + por + " vinha de cópia velha: " + velhas.map((x) => x.chave + " (" + x.motivo + ")").join("; "));
           if (saida) conf.forEach((x) => { (saida.devolver = saida.devolver || {})[x.chave] = novo[x.chave]; });
@@ -180,7 +187,8 @@ export async function gravarComCliente(c, modulo, chegou, modo, por, ajustar, sa
     Object.keys(novo).forEach((k) => { if (novo[k] !== undefined && (!(k in guardado) || !mesmoValor(guardado[k], novo[k]))) mudou[k] = novo[k]; });
     if (!Object.keys(mudou).length) { await c.query("commit"); return at.rows[0] ? at.rows[0].versao : 0; }
     if (modulo === "pag" && saida) { try { const bm = internosComBrindeMudado(guardado, mudou); if (bm.length) saida.brindeMudou = (saida.brindeMudou || []).concat(bm); } catch (e) { console.warn("[brinde à parte] " + ((e && e.message) || e)); } }
-    if (decisoesAtivo(modulo)) registrarDecisao(modulo, mudou, guardado, por);   // 3110: guarda a decisão no registro local (o banco volta atrás)
+    if (decisoesAtivo(modulo)) registrarDecisao(modulo, mudou, guardado, por, chegou, oficialCru);   // 3110: guarda a decisão no registro local (o banco volta atrás)
+    if (cadCru) { try { registrarCadastro(modulo, mudou, cadCru, por); } catch (e) { console.warn("[cadastro 3110] ajuste não guardado: " + ((e && e.message) || e)); } }   // 3110: ajuste de cadastro fica no arquivo local e volta nas leituras
     const r = await c.query("update sorelly.estado_modulo set conteudo = conteudo || $2::jsonb, versao = versao + 1, atualizado_por = $3, atualizado_em = now() where modulo = $1 returning versao", [modulo, JSON.stringify(mudou), por]);
     const versao = r.rows[0].versao;
     const registro = {}; Object.keys(mudou).forEach((k) => { registro[k] = semArquivos(k in chegou ? chegou[k] : mudou[k]); });

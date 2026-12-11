@@ -48,7 +48,7 @@ async function gravar(c, r, por) {
 
 export async function corrigirManual(eu, b) {
   if (!ehMarcus(eu)) throw falha("Só a conta do Marcus Hess edita o valor de um pagamento.", 403);
-  const motivo = String((b && b.motivo) || "").trim(); if (motivo.length < 3) throw falha("Escreva o motivo da correção.", 400);
+  const motivo = String((b && b.motivo) || "").trim() || "Corrigido pelo Marcus";   // 08/12/2026 (Marcus): sem exigir motivo; o histórico (quem, quando, de, para) é automático
   const para = b && b.valorCent != null ? Math.round(Number(b.valorCent)) : Math.round(Number(String(b && b.valor).replace(/\./g, "").replace(",", ".")) * 100);
   if (!(para > 0)) throw falha("Valor inválido.", 400);
   const c = await localizar(b && b.pid); if (!c.lf) throw falha("Pagamento não encontrado.", 404);

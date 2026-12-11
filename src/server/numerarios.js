@@ -65,6 +65,9 @@ async function guardar(dados) {
   await consulta("insert into sorelly.estado_modulo (modulo, conteudo, versao, atualizado_por) values ($1, $2::jsonb, 1, 'automatico') on conflict (modulo) do update set conteudo = excluded.conteudo, versao = sorelly.estado_modulo.versao + 1, atualizado_por = 'automatico', atualizado_em = now()", [MODULO, JSON.stringify(dados)]);
 }
 
+// Central de cadastros (10/12/2026): só a cópia já guardada. Não consulta a DevMaster e não grava nada.
+export async function numerariosCopia() { const c = await lerGuardado(); return c ? { ...c, atualizado: false } : { dia: "", linhas: [] }; }
+
 // Devolve a cópia do dia. Refaz quando não existe, quando é de outro dia (hora de Brasília) ou quando pedirem (forcar). Duas chamadas ao mesmo tempo usam a mesma leitura.
 export async function numerariosDoDia({ forcar = false } = {}) {
   const atual = await lerGuardado();

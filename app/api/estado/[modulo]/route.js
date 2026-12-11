@@ -10,7 +10,8 @@ import { consulta } from "@/server/db";
 import { podeModulo } from "@/server/permissoes";
 import { donoDaChave, ehModuloItens, gravarItens, versaoItens, respostaItens } from "@/server/estado-itens";
 import { diferencaModulo, gravarModulo } from "@/server/estado-modulo";
-import { sobrepor, ativo as ativo3110, overlayDe, registrar as registrarDecisao } from "@/server/decisoes-3110";
+import { comCadastro } from "@/server/cadastro-3110";
+import { ativo as ativo3110, overlayDe, registrar as registrarDecisao, sobreporOficial } from "@/server/decisoes-3110";
 import { protegerSaldos } from "@/server/trava-saldos";
 import { protegerProducao } from "@/server/trava-producao";
 import { protegerStatusComprador } from "@/server/trava-status-comprador";
@@ -26,7 +27,6 @@ import { gravarItensRep } from "@/server/rep-gravar";
 import { gravarPagRep, respostaPagRep } from "@/server/rep-pag";
 import { respostaKnRep } from "@/server/app-rep/kits-novos-rep";
 import { entregarAvisos } from "@/server/compras-chat";
-import { conferenciaDeKitNovo } from "@/server/kn-condicional";
 
 const MODULO = /^[a-z][a-zA-Z0-9_]{0,29}$/;
 const nega = () => erro("Você não tem acesso a este módulo.", 403);
@@ -44,10 +44,6 @@ async function putItens(modulo, chaves, eu) {
   Object.entries(chaves).forEach(([k, v]) => { if (donoDaChave(k) === "admin") doAdmin[k] = v; else ignoradas.push(k); });
   const versao = Object.keys(doAdmin).length ? await gravarItens(modulo, doAdmin, "admin", eu.id) : await versaoItens(modulo);
   if (ativo3110(modulo) && Object.keys(doAdmin).length) registrarDecisao(modulo, doAdmin, {}, String(eu.id));   // 3110: guarda a decisão (só ax_)
-  // KIT NOVO (09/12/2026, src/server/kn-condicional.js): o agendamento conferiu a condicional de um kit novo = Entregue no quadro da Michele. Erro aqui não desfaz a gravação.
-  if (modulo === "rpf" && !ativo3110(modulo) && Object.keys(doAdmin).length) {
-    try { await conferenciaDeKitNovo(doAdmin, eu.nome || "Agendamento"); } catch (e) { console.warn("[kn-condicional] " + ((e && e.message) || e)); }
-  }
   return json({ ok: true, versao, ignoradas });
 }
 
@@ -65,10 +61,10 @@ export const GET = rota(async (req, { eu, params, url }) => {
   const versao = v.rows[0] ? v.rows[0].versao : 0;
   if (desde !== undefined && versao > 0 && versao === desde) return json({ modulo, versao, igual: true });
   const dif = desde > 0 ? await diferencaModulo(modulo, desde, versao) : null;   // 30/11/2026: só as chaves que mudaram depois de `desde`
-  if (dif) return json({ modulo, ...dif, conteudo: sobrepor(modulo, dif.conteudo) });   // 3110: decisões locais por cima
+  if (dif) return json({ modulo, ...dif, conteudo: comCadastro(modulo, sobreporOficial(modulo, dif.conteudo), false) });   // 3110: decisões locais por cima; depois os ajustes de cadastro (cadastro-3110.js, 11/12/2026)
   const r = await consulta("select conteudo, versao, atualizado_em from sorelly.estado_modulo where modulo = $1", [modulo]);
   const l = r.rows[0];
-  return json({ modulo, versao: l ? l.versao : 0, conteudo: sobrepor(modulo, l ? l.conteudo : {}), atualizadoEm: l ? l.atualizado_em : null });
+  return json({ modulo, versao: l ? l.versao : 0, conteudo: comCadastro(modulo, sobreporOficial(modulo, l ? l.conteudo : {}), true), atualizadoEm: l ? l.atualizado_em : null });
 });
 
 export const PUT = rota(async (req, { eu, params }) => {
@@ -157,7 +153,7 @@ export const PUT = rota(async (req, { eu, params }) => {
     const chegouPag = b.patches || b.chaves || {}, ks = Object.keys(chegouPag).filter((k) => k.startsWith("dp_PI") && chegouPag[k]);
     if (ks.length) { const ja = await consulta("select e.key from sorelly.estado_modulo m, jsonb_each(m.conteudo) e where m.modulo = 'pag' and e.key = any($1::text[])", [ks]); const tem = new Set(ja.rows.map((x) => x.key)), ov = overlayDe("pag"); novosPI = ks.filter((k) => !tem.has(k) && !(k in ov)); }
   }
-  const saida = modulo === "pag" && !ehMarcus(eu) ? { naoMarcus: true } : {};   // 08/12/2026: etapa manual do Direcionar só na conta do Marcus (src/server/trava-etapa-isencao.js)
+  const saida = modulo === "pag" && !ehMarcus(eu) ? { naoMarcus: true, soMarcusConfirma: true } : {};   // 3110: só o Marcus confirma (trava-confirmar-marcus.js)   // 08/12/2026: etapa manual do Direcionar só na conta do Marcus (src/server/trava-etapa-isencao.js)
  //   // 30/11/2026: chaves em que o servidor trocou arquivo (data URL) por link /api/arquivo/... voltam para a tela em `devolver`
   let versao = b.patches ? await gravarModulo(modulo, b.patches, "patch", eu.id, ajustar2, saida, antesAci) : await gravarModulo(modulo, b.chaves, "chaves", eu.id, ajustar2, saida, antesAci);
   if (acertosRepetidos.length) console.warn("[trava aci] gravação de " + eu.id + " repetia o acerto de " + acertosRepetidos.length + " atendimento(s): " + acertosRepetidos.map((x) => (x.internoId || x.chave) + ": " + x.ja).join("; "));

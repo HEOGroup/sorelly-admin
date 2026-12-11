@@ -3,6 +3,15 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+  {v:"0.21.538", data:"2026-12-11", titulo:"Cadastros, contas e direcionamento: primeira rodada", itens:[
+  "A conta escolhida no Direcionar define a chave Pix. O sistema não usa mais a chave de outra conta, de outro banco nem de nome parecido",
+  "O direcionamento novo guarda a conta escolhida e a chave enviada. Mudança de chave vale só para os novos",
+  "Financeiro › Cadastro › Pessoas e empresas: trocar ou cadastrar a chave Pix pela ficha (grava no cadastro de origem) e cadastrar produtora externa",
+  "Funcionário ligado pelo código do RH: troca de nome não perde a chave. Produção em casa aceita funcionária e produtora externa",
+  "Conta que não recebe Pix (Itaú Black M2) sai da escolha de Pix e não vira pendência. Representante nova nasce com RP · Pix Representantes",
+  "Resumo de pagamentos: grupos, cores das etapas, Produção Casa, links e maquininhas; Pix das representantes no nome dela",
+  "Pessoas e empresas (Financeiro › Cadastro): uma ficha por pessoa ou empresa, com contas, chaves, numerários e pendências",
+  "Conferência de pagamentos: Direcionado, Conferência e Confirmados em colunas; Editar acerto edita todos os tipos de pagamento"]},
  {v:"0.21.537", data:"2026-12-10", titulo:"App da representante: link já usado no acerto passado não entra de novo", itens:[
   {tipo:"correção", area:"Representantes › Calculadora de acertos", txt:"Link de pagamento pago antes de o kit atual sair (ou seja, já usado no acerto passado) entrava sozinho de novo no acerto, como pago. Aconteceu com a Maria Vitoria (rep. Maria Eduarda): o link de R$ 240,00 de 09/11, do acerto de novembro, apareceu no acerto de dezembro. Isso acontecia com os links dos acertos feitos antes de 26/11, quando o sistema ainda não marcava o link como usado. Agora esse link não entra, e a linha que já tinha entrado sai sozinha ao abrir o acerto. Link pago no próprio dia do acerto anterior continua valendo para o acerto seguinte."}]},
  {v:"0.21.536", data:"2026-12-10", titulo:"Montadora 2.0: montagem livre, primeira venda abaixo do mínimo e Listagens compactas", itens:[

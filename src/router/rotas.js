@@ -246,6 +246,7 @@ const montagem = {
     pagina("previsao-de-caixa", () => import("@/apps/montagem/pages/PrevisaoCaixa"), "AbaPrevisaoCaixa"),
     pagina("ff-faturas-do-cartao", () => import("@/apps/montagem/pages/FinFamiliarFaturas"), "AbaFfFaturas"),   // faturas do cartão conferidas com as contas (19/11/2026)
     pagina("bancos-cadastro", () => import("@/apps/montagem/pages/ConfigContas"), "AbaContasCadastro"),   // Financeiro › Contas bancárias › Bancos (26/11/2026)
+    pagina("pessoas-e-empresas", () => import("@/apps/montagem/pages/CadastroPessoas"), "AbaCadastroPessoas"),   // Central de cadastros (10/12/2026), só leitura
     pagina("bancos", () => import("@/apps/montagem/pages/CadastroFin"), "AbaFinBancos"),   // Financeiro › Cadastro (20/11/2026)
     pagina("formas-de-pagamento", () => import("@/apps/montagem/pages/CadastroFin"), "AbaFinFormas"),
     pagina("numerarios", () => import("@/apps/montagem/pages/CadastroFin"), "AbaFinNumerarios"),

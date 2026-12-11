@@ -664,7 +664,7 @@ function AtendimentoInterno(){
         var marca = e("span",{className:"justify-self-center rounded-md px-2 py-0.5 text-[11px] font-bold", style:{background:st[1]+"26", color:st[1]}}, st[0]);
         if(!partes.length){ acc.push(linha(i+"-s", contaNo("—", null), l.valor, marca)); return acc; }
         partes.forEach(function(p,j){
-          var ckP = p.ok ? null : chaveDaParte(s, p.descricao);   // chave Pix da conta direcionada, para passar à revendedora: fica visível até o financeiro conferir (19/11/2026)
+          var ckP = p.ok ? null : chaveDaParte(s, p.descricao, p);   // chave Pix da conta direcionada, para passar à revendedora: fica visível até o financeiro conferir (19/11/2026)
           acc.push(linha(i+"-"+j, contaNo(p.descricao||"—", ckP, p.valor), p.valor, e("span",{className:"flex flex-wrap items-center justify-center gap-1.5"},
             campoMq(i, j, p),
             p.ok ? e("span",{className:"flex flex-wrap items-center justify-center gap-1.5"}, e("span",{className:"font-bold text-success"},"✓ conferido"),

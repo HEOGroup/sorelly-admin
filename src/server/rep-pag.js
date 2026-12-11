@@ -95,7 +95,7 @@ export async function respostaPagRep(desde, repCod) {
   return { modulo: "pag", versao, conteudo };
 }
 
-const definida = (linha) => (linha.partes || []).some((q) => q && (q.descricao || q.ok));   // o Financeiro já mexeu nesta linha
+const definida = (linha) => !!linha.edAc || (linha.partes || []).some((q) => q && (q.descricao || q.ok));   // o Financeiro já mexeu nesta linha
 const comComp = (linha) => (linha.partes || []).some((q) => q && q.comprovante);   // já tem comprovante: houve dinheiro, nunca some sozinho
 // gravação: {versao, aceitas, devolver, avisos}
 // opc.dpc e opc.sc (só teste e homologação): configuração das regras e saldos no lugar dos gravados nos módulos dpc e sc. A rota nunca passa.
@@ -174,7 +174,7 @@ export async function gravarPagRep(chaves, eu, opc) {
       const fechL = await pidsFechados(kitId);
       const deOutro = (l) => { const q = at["dp_r" + l.pid]; return !porPid[l.pid] && obj(q) && String(q.kitId || "") !== kitId; };   // 02/12/2026: código de pagamento de outro acerto não entra
       if ((Array.isArray(v.linhas) ? v.linhas : []).some((l) => obj(l) && l.pid && deOutro(l))) avisos.push("Esse pagamento ficou com o código de outro acerto e não foi enviado. Exclua e lance de novo.");
-      const linhas = (Array.isArray(v.linhas) ? v.linhas : []).filter((l) => obj(l) && l.pid && Number(l.valor) > 0 && !deOutro(l) && (!fechL || fechL[l.pid] || porPid[l.pid])).map((l) => {
+      const linhas = (Array.isArray(v.linhas) ? v.linhas : []).filter((l) => obj(l) && l.pid && Number(l.valor) > 0 && !deOutro(l) && !(existe && existe.edAcerto && (existe.edAcerto.retirados || {})[String(l.pid)]) && (!fechL || fechL[l.pid] || porPid[l.pid])).map((l) => {
         const a = porPid[l.pid];
         // 10/12/2026 (Marcus, casos Vanessa e Jessica): os OUTROS comprovantes que ela juntou ao pagamento (extras rep:true). Entram só na primeira parte não confirmada;
         // os extras do Financeiro e da direção ficam sempre (domain/comprovantes-rep.js). Pagamento sem arquivo principal não leva extras.
@@ -192,10 +192,10 @@ export async function gravarPagRep(chaves, eu, opc) {
           maqRep: String(l.maqRep || (a && a.maqRep) || "").slice(0, 120), ...(a && a.edPag ? { edPag: a.edPag } : {}),
           partes: [Object.assign({ descricao: "", valor: Number(l.valor), comprovante: c0, ok: false }, c0 && exRep.length ? { extras: comExtrasRep({ partes: [{ ok: false }] }, exRep).partes[0].extras } : {})] };
       });
-      antigas.forEach((a) => { if (a && a.pid && ((definida(a) && (a.partes || []).some((q) => q && q.ok)) || comComp(a)) && !linhas.some((l) => l.pid === a.pid)) linhas.push(a); });   // pagamento confirmado pelo Financeiro ou com comprovante não some
+      antigas.forEach((a) => { if (a && a.pid && (a.edAc || (definida(a) && (a.partes || []).some((q) => q && q.ok)) || comComp(a)) && !linhas.some((l) => l.pid === a.pid)) linhas.push(a); });   // pagamento confirmado pelo Financeiro ou com comprovante não some
       if (!linhas.length) { if (existe) gravar[k] = null; else devolver[k] = null; continue; }
       gravar[k] = { id: "LFR_P" + kitId, origem: "rep", pedidoRep: kitId, repAcertoId: (existe && existe.repAcertoId) || v.repAcertoId || null, nome: nomePropio(String(v.nome || (existe && existe.nome) || "")).slice(0, 200), por: nome,
-        enviadoTs: (existe && existe.enviadoTs) || v.enviadoTs || Date.now(), etapaComprovantes: true, finalizado: true, conferido: !!(existe && existe.conferido) && linhas.every((l) => (l.partes || []).every((q) => q.ok)), linhas };
+        enviadoTs: (existe && existe.enviadoTs) || v.enviadoTs || Date.now(), ...(existe && existe.edAcerto ? { edAcerto: existe.edAcerto } : {}), etapaComprovantes: true, finalizado: true, conferido: !!(existe && existe.conferido) && linhas.every((l) => (l.partes || []).every((q) => q.ok)), linhas };
     }
   }
   // 07/12/2026 (Marcus, caso Viviane): pagamento excluído pela representante cancela o pedido do Direcionar que ficou sem linha no acerto (antes ficava ativo, até direcionado).

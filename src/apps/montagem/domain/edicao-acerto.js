@@ -10,18 +10,18 @@
 import { cent, montarAuditoria } from "@/apps/montagem/domain/correcao-valor";
 
 export var MOTIVO_EDICAO = "Editar acerto";
-var FORMAS = ["pix", "credito", "debito", "link"];
+var FORMAS = ["pix", "credito", "debito", "link", "dinheiro"];   // 11/12/2026 (Marcus: "preciso editar todos"): dinheiro também
 var r2 = function(n){ return Math.round((Number(n)||0)*100)/100; };
 var arq = function(c){ return c && c.url ? {nome:String(c.nome||"Comprovante").slice(0, 120), url:String(c.url)} : null; };
 var arquivos = function(p){ return [p && p.comprovante].concat((p && p.extras) || []).filter(function(c){ return c && c.url; }); };
-var formaDp = function(f){ return f==="credito" || f==="debito" ? "maquininha" : f==="link" ? "link" : "pix"; };
-var parcDe = function(f, n){ n = Math.floor(Number(n)||0); return f==="debito" || f==="pix" ? 1 : n>=1 ? n : 1; };
-var semDados = function(x){ return JSON.parse(JSON.stringify(x, function(k, v){ return k==="url" && typeof v==="string" && v.indexOf("data:")===0 ? "" : v; })); };   // performance-ok: cópia só na gravação da edição (uma por clique do Marcus), tira data: do histórico
+var formaDp = function(f){ return f==="credito" || f==="debito" ? "maquininha" : f==="link" ? "link" : f==="dinheiro" ? "dinheiro" : "pix"; };
+var parcDe = function(f, n){ n = Math.floor(Number(n)||0); return f==="debito" || f==="pix" || f==="dinheiro" ? 1 : n>=1 ? n : 1; };
+var semDados = function(x){ return JSON.parse(JSON.stringify(x, function(k, v){ return k==="url" && typeof v==="string" && v.indexOf("data:")===0 ? "" : v; })); };   // performance-ok: copia só UM lançamento para comparar antes e depois da edição, sem os arquivos
 
-// parte que a edição pode tocar: pagamento comum e não isento. Confirmado também (09/12/2026, Marcus): a confirmação, o carimbo de quem confirmou e o comprovante ficam; a edição entra no histórico do acerto
+// parte que a edição pode tocar: pagamento comum, não isento, não confirmado
 export function parteEditavel(lf, i, j){
   var q = lf && lf.linhas && lf.linhas[i], p = q && Array.isArray(q.partes) ? q.partes[j] : null;
-  return !!(q && p && q.tipo==="pagamento" && !q.isento);
+  return !!(q && p && q.tipo==="pagamento" && !q.isento && !p.ok);
 }
 // soma em centavos dos pagamentos comuns do lançamento (para a tela mostrar a diferença em relação ao valor a pagar)
 export function somaPagamentos(lf){ var s = 0; ((lf && lf.linhas) || []).forEach(function(q){ if(q && q.tipo==="pagamento" && !q.isento) s += cent(q.valor); }); return s; }
@@ -38,20 +38,19 @@ export function aplicarEdicaoAcerto(lf, dps, pedido, o){
   // 1. conferência do pedido
   var R = rows.map(function(r, n){
     var de = (Array.isArray(r.de) ? r.de : []).map(function(d){ return {i:Number(d.i), j:Number(d.j)}; });
-    de.forEach(function(d){ var k = d.i+"|"+d.j; if(!parteEditavel(lf, d.i, d.j)) erro = erro || "Pagamento isento não se edita pela Editar acerto."; if(usados[k]) erro = erro || "O mesmo pagamento apareceu duas vezes na edição."; usados[k] = 1; });
+    de.forEach(function(d){ var k = d.i+"|"+d.j; if(!parteEditavel(lf, d.i, d.j)) erro = erro || "Pagamento confirmado ou isento não se edita: reabra a conferência antes."; if(usados[k]) erro = erro || "O mesmo pagamento apareceu duas vezes na edição."; usados[k] = 1; });
     if(r.manter){ if(de.length!==1) erro = erro || "Linha sem alteração precisa de uma origem só."; return {manter:true, de:de, n:n}; }
     var forma = String(r.forma||""), vc = Math.round(Number(r.valorCent));
     if(FORMAS.indexOf(forma)<0) erro = erro || "Forma de pagamento inválida.";
     if(!(vc>0)) erro = erro || "Valor inválido em um dos pagamentos.";
     var conta = r.conta && r.conta.rot ? {id:String(r.conta.id||""), cta:String(r.conta.cta||""), rot:String(r.conta.rot).slice(0, 160)} : null;
     var sep = r.sep && parteEditavel(lf, Number(r.sep.i), Number(r.sep.j)) ? {i:Number(r.sep.i), j:Number(r.sep.j)} : null;   // parte separada de outra: fica no mesmo pagamento e herda a conta (nunca o comprovante)
-    if(!de.length && !conta && !sep) erro = erro || "Escolha a conta do pagamento novo.";
+    if(forma==="dinheiro") conta = null;
+    if(!de.length && !conta && !sep && forma!=="dinheiro") erro = erro || "Escolha a conta do pagamento novo.";
+    if(!conta && forma!=="dinheiro" && de.some(function(d){ var x = lf.linhas[d.i] && lf.linhas[d.i].partes && lf.linhas[d.i].partes[d.j]; return !!x && x.descricao==="Dinheiro"; })) erro = erro || "Escolha a conta do pagamento que deixou de ser dinheiro.";
     var data = /^\d{4}-\d{2}-\d{2}$/.test(String(r.data||"")) ? String(r.data) : "";
     return {de:de, sep:de.length ? null : sep, n:n, forma:forma, parcelas:parcDe(forma, r.parcelas), vc:vc, conta:conta, data:data, compNovo:(Array.isArray(r.compNovo) ? r.compNovo : []).map(arq).filter(Boolean), compTira:(Array.isArray(r.compTira) ? r.compTira : []).map(String), compPrincipal:String(r.compPrincipal||""), compMotivo:String(r.compMotivo||"").slice(0, 160)};
   });
-  // confirmado edita, mas não some nem se mistura: toda parte confirmada precisa estar no pedido, e juntar só confirmado com confirmado (09/12/2026)
-  lf.linhas.forEach(function(q, i){ if(q && q.tipo==="pagamento" && !q.isento) (q.partes||[]).forEach(function(p, j){ if(p && p.ok===true && !usados[i+"|"+j]) erro = erro || "Pagamento confirmado não se retira nem se separa pela edição: reabra a conferência antes."; }); });
-  R.forEach(function(r){ if(!r.manter && r.de.length>1){ var oks = r.de.map(function(d){ return lf.linhas[d.i].partes[d.j].ok===true; }); if(oks.some(function(x){ return x; }) && !oks.every(function(x){ return x; })) erro = erro || "Não junte pagamento confirmado com pagamento não confirmado."; } if(!r.manter && r.sep && !r.de.length){ var ps = lf.linhas[r.sep.i] && lf.linhas[r.sep.i].partes[r.sep.j]; if(ps && ps.ok===true) erro = erro || "Pagamento confirmado não se separa: reabra a conferência antes."; } });
   if(erro) return falha(erro);
   if(!R.some(function(r){ return !r.manter; }) && lf.linhas.every(function(q, i){ return !q || (q.partes||[]).every(function(p, j){ return !parteEditavel(lf, i, j) || usados[i+"|"+j]; }); })) return {ok:true, igual:true, lf:lf, dps:{}, auds:{}, resumo:[]};
 
@@ -69,8 +68,7 @@ export function aplicarEdicaoAcerto(lf, dps, pedido, o){
     if(escolhido){ hist.push({ts:ts, por:por, acao:"principal", alvo:0, de:null, para:escolhido, motivo:MOTIVO_EDICAO+" · juntar pagamentos"+(r.compMotivo ? ": "+r.compMotivo : "")}); resumo.push("Comprovante principal escolhido ao juntar"); }
     r.compNovo.forEach(function(c){ if(vistos[c.url] && lista.some(function(x){ return x.url===c.url; })) return; hist.push({ts:ts, por:por, acao:"adicionado", alvo:lista.length, de:null, para:c, motivo:MOTIVO_EDICAO}); lista.push(c); });
     if(r.sep) base = {descricao:String(lf.linhas[r.sep.i].partes[r.sep.j].descricao||"")};
-    var okMantido = !r.sep && orig.length>0 && orig.every(function(x){ return x && x.ok===true; });   // 09/12/2026 (Marcus): editar um pagamento confirmado não o desconfirma: ok e carimbo ficam (nada é confirmado de novo nem em dobro); o antes fica no histórico
-    var p = Object.assign({}, base, {descricao:r.conta ? r.conta.rot : String(base.descricao||""), valor:r.vc/100, ok:okMantido, comprovante:lista[0] || null});
+    var p = Object.assign({}, base, {descricao:r.forma==="dinheiro" ? "Dinheiro" : r.conta ? r.conta.rot : String(base.descricao||""), valor:r.vc/100, ok:false, comprovante:lista[0] || null});
     if(lista.length>1) p.extras = lista.slice(1); else delete p.extras;
     if(r.data) p.dataPagamento = r.data;
     if(r.conta && r.de.length && String(base.descricao||"") && String(base.descricao||"")!==r.conta.rot){   // 09/12/2026: conta trocada na edição também entra no registro da conta (contaHist), o mesmo da troca pelo Financeiro
@@ -78,12 +76,13 @@ export function aplicarEdicaoAcerto(lf, dps, pedido, o){
       resumo.push("Conta de "+String(base.descricao||"")+" para "+r.conta.rot); }
     if(hist.length){ p.compHist = hist; if(!("compOriginal" in base)) p.compOriginal = arq(base.comprovante); }
     if(r.de.length>1) p.juntouDe = r.de.map(function(d){ var q = lf.linhas[d.i], x = q.partes[d.j]; return {pid:String(q.pid||""), valor:Number(x.valor)||0, descricao:String(x.descricao||"")}; });
-    if(!okMantido){ delete p.confPor; delete p.confEm; } else resumo.push("Pagamento confirmado editado (continua confirmado)");
+    delete p.confPor; delete p.confEm;
     r.parte = p; r.casa = r.de.length ? r.de[0].i : r.sep ? r.sep.i : -1; r.mexeuComp = lista.length!==antesN || r.compNovo.length>0;
-    r.div = r.conta ? {destinoId:r.conta.id, valor:r.vc/100, regra:0, conta:r.conta.cta, via:formaDp(r.forma)} : (r.de.length || r.sep) ? (function(){ var d0 = r.de.length ? divAnt(r.de[0].i, r.de[0].j) : divAnt(r.sep.i, r.sep.j); return d0 ? Object.assign({}, d0, {valor:r.vc/100}) : null; })() : null;
+    r.div = r.forma==="dinheiro" ? null : r.conta ? {destinoId:r.conta.id, valor:r.vc/100, regra:0, conta:r.conta.cta, via:formaDp(r.forma)} : (r.de.length || r.sep) ? (function(){ var d0 = r.de.length ? divAnt(r.de[0].i, r.de[0].j) : divAnt(r.sep.i, r.sep.j); return d0 ? Object.assign({}, d0, {valor:r.vc/100}) : null; })() : null;
   });
 
   // 3. monta as linhas do lançamento: cada linha antiga recebe as partes da sua casa com a mesma forma e as mesmas parcelas; o resto vira linha nova
+  var mapa = {}, excluidas = [];   // EXCLUIR (10/12/2026): posição antiga → nova de cada linha (null = saiu) e as linhas excluídas
   var chF = function(r){ return r.forma+"|"+r.parcelas; }, linhas = [], ndps = {}, retirados = Object.assign({}, (lf.edAcerto && lf.edAcerto.retirados) || {}), modelo = null;
   lf.linhas.forEach(function(q){ if(!modelo && q && q.tipo==="pagamento" && dps[q.pid]) modelo = dps[q.pid]; });
   var corrDe = function(q, para){ var de = cent(q.valor); if(de===para) return q.corr; var prev = q.corr && Array.isArray(q.corr.hist) ? q.corr : null;
@@ -98,6 +97,7 @@ export function aplicarEdicaoAcerto(lf, dps, pedido, o){
     linhas.push({tipo:"pagamento", forma:forma, valor:valor, isento:false, pid:pid, parcelas:parcelas, data:String((base && base.data) || ""), pedidoTs:ts, enviada:true, manual:true, edAc:ts, criadaPor:por, maqRep:String((base && base.maqRep) || ""), partes:lista.map(function(x){ return x.parte; })});
     dpNovo(pid, forma, parcelas, lista, valor); resumo.push("Pagamento novo de "+valor.toFixed(2).replace(".", ",")); };
   lf.linhas.forEach(function(q, i){
+    mapa[i] = linhas.length;
     if(!q || q.tipo!=="pagamento" || q.isento || !Array.isArray(q.partes)){ linhas.push(q); return; }
     var fixas = [], daCasa = R.filter(function(r){ return r.casa===i; }).sort(function(a, b){ return a.n-b.n; }), tinhaEditavel = false;
     q.partes.forEach(function(p, j){ if(parteEditavel(lf, i, j)) tinhaEditavel = true; else fixas.push({parte:p, div:divAnt(i, j), fixa:true}); });
@@ -108,8 +108,9 @@ export function aplicarEdicaoAcerto(lf, dps, pedido, o){
     var fica = daCasa.filter(function(r){ return chF(r)===chave; }), sai = daCasa.filter(function(r){ return chF(r)!==chave; });
     if(!fixas.length && !fica.length){   // a linha ficou sem pagamento: retirada (ou juntada em outra); o pedido do Direcionar vira cancelado, com histórico
       var destino = R.filter(function(r){ return !r.manter && r.de.some(function(d){ return d.i===i; }); })[0], txt = destino ? "Juntado em outro pagamento do acerto" : "Retirado do acerto";
-      retirados[String(q.pid||"")] = ts; resumo.push(txt+": "+(Number(q.valor)||0).toFixed(2).replace(".", ","));
-      if(dp) ndps[q.pid] = Object.assign({}, dp, {status:"cancelado", canceladoEm:ts, canceladoPor:por, motivoCancelamento:MOTIVO_EDICAO+": "+txt.toLowerCase(), divisoes:[], historico:(dp.historico||[]).concat([{ts:ts, por:por, acao:"cancelou", motivo:MOTIVO_EDICAO+": "+txt.toLowerCase(), antes:{status:dp.status, valor:dp.valor, divisoes:dp.divisoes||[]}}])});
+      mapa[i] = null; if(!destino) excluidas.push({i:i, pid:String(q.pid||""), forma:q.forma||"pix", valor:Number(q.valor)||0});
+      if(q.pid) retirados[String(q.pid)] = ts; resumo.push(txt+": "+(Number(q.valor)||0).toFixed(2).replace(".", ","));
+      if(dp) ndps[q.pid] = Object.assign({}, dp, {status:"cancelado", excluidoDoAcerto:ts, canceladoEm:ts, canceladoPor:por, motivoCancelamento:MOTIVO_EDICAO+": "+txt.toLowerCase(), divisoes:[], historico:(dp.historico||[]).concat([{ts:ts, por:por, acao:"cancelou", motivo:MOTIVO_EDICAO+": "+txt.toLowerCase(), antes:{status:dp.status, valor:dp.valor, divisoes:dp.divisoes||[]}}])});
     } else {
       var todas = fixas.concat(fica), forma = chave.split("|")[0], parcelas = Number(chave.split("|")[1]), para = todas.reduce(function(t, x){ return t+cent(x.parte.valor); }, 0);
       var mexeu = fica.some(function(r){ return !r.manter; }) || todas.length!==q.partes.length;
@@ -133,13 +134,138 @@ export function aplicarEdicaoAcerto(lf, dps, pedido, o){
   if(erro) return falha(erro);
   var base0 = lf.linhas.filter(function(q){ return q && q.tipo==="pagamento"; })[0] || null;
   R.filter(function(r){ return r.casa===-1; }).forEach(function(r){ linhaNova(base0, r.forma, r.parcelas, [r]); });
-  if(!linhas.some(function(q){ return q && q.tipo==="pagamento" && !q.isento; })) return falha("O acerto não pode ficar sem nenhum pagamento. Use o Cancelar do pedido se for o caso.");
+  // 10/12/2026: sem nenhuma linha só pode se o acerto ainda tiver outro pagamento (sobra de versão anterior, pedido solto); senão ele sumiria da tela
+  if(!(o && o.outros>0) && !linhas.some(function(q){ return q && q.tipo==="pagamento" && !q.isento; })) return falha("O acerto não pode ficar sem nenhum pagamento. Use o Cancelar do pedido se for o caso.");
 
   var antes = semDados(lf.linhas.filter(function(q, i){ return q && (q.partes||[]).some(function(p, j){ return parteEditavel(lf, i, j); }); }));
   var hist = ((lf.edAcerto && lf.edAcerto.hist) || []).concat([{ts:ts, por:por, resumo:resumo, antes:antes}]).slice(-30);
-  var nlf = Object.assign({}, lf, {linhas:linhas, conferido:!!lf.conferido && linhas.every(function(q){ return !q || !Array.isArray(q.partes) || q.partes.every(function(p){ return !p || p.ok; }); }), edAcerto:{retirados:retirados, hist:hist}});
+  var nlf = Object.assign({}, lf, {linhas:linhas, conferido:!!lf.conferido && linhas.every(function(q){ return !q || !Array.isArray(q.partes) || q.partes.every(function(p){ return !p || p.ok; }); }), edAcerto:Object.assign({}, lf.edAcerto, {retirados:retirados, hist:hist})});
   var auds = {}; linhas.forEach(function(q){ if(q && q.pid && q.corr && (ndps[q.pid] || q.edAc===ts)){ var a = montarAuditoria(nlf, ndps[q.pid] || dps[q.pid] || null, q.pid); if(a) auds[q.pid] = a; } });
-  return {ok:true, lf:nlf, dps:ndps, auds:auds, resumo:resumo};
+  return {ok:true, lf:nlf, dps:ndps, auds:auds, resumo:resumo, mapa:mapa, excluidas:excluidas};
+}
+
+// ---------- EXCLUIR UMA FORMA DE PAGAMENTO (Marcus, 10/12/2026) ----------
+// O acerto pode mostrar pagamento que NÃO é linha do lançamento: pedido solto ou resumo "já pago" de uma versão anterior (caso Elen). Cada um tem uma chave.
+export function chavePago(q){ return q.edK ? String(q.edK) : q.pid ? "p:"+q.pid : q.pagId ? "g:"+q.pagId : "v:"+String(q.forma||"")+"|"+cent(q.valor)+"|"+String(q.data||""); }
+var LF_IDX = /^LF(.+)#(\d+)$/;
+// dps = pedidos do Direcionar (qualquer acerto; filtra aqui). outrosLf = outros lançamentos do mesmo acerto. Devolve os pagamentos de fora do lançamento.
+export function foraDoLancamento(lf, dps, outrosLf){
+  if(!lf) return [];
+  var todas = [lf].concat(outrosLf||[]).filter(Boolean), pids = {};
+  todas.forEach(function(l){ (l.linhas||[]).forEach(function(q){ if(q && q.pid) pids[q.pid] = 1; }); });
+  var meus = (dps||[]).filter(function(x){ return x && x.status!=="cancelado" && ((lf.semLf && x.id===lf.dpId) || (lf.internoId ? x.internoId===lf.internoId : !!lf.pedidoRep && x.kitId===lf.pedidoRep && x.origem==="rep")); });
+  var out = [], vistos = {}, pidFora = {};
+  meus.forEach(function(x){ if(!lf.semLf && (x.pid ? pids[x.pid] : (!lf.internoId || (x.linhas && x.linhas.length)))) return; if(x.pid) pidFora[x.pid] = 1;
+    out.push({tipo:"pedido", chave:"o:"+x.id, id:x.id, pid:x.pid||"", forma:x.forma||"pix", modo:x.modo||"", parcelas:x.parcelas==null ? null : x.parcelas, valor:Number(x.valor)||0, data:x.dataPagamento || x.confirmadoEm || x.recebidoEm || 0, comp:x.comprovante||null, divisoes:x.divisoes||[]}); });
+  var temLinha = function(q){ if(q.pid && pids[q.pid]) return true;
+    var m = LF_IDX.exec(String(q.pagId||"")); if(m) return todas.some(function(l){ return l.internoId===m[1] && !!(l.linhas||[])[+m[2]]; });
+    if(q.pid || q.pagId) return false; if(typeof q.linha==="number") return !!(lf.linhas||[])[q.linha];
+    return todas.some(function(l){ return (l.linhas||[]).some(function(z){ return z && z.forma===q.forma && cent(z.valor)===cent(q.valor); }); }); };
+  meus.forEach(function(x){ (x.pagos||[]).forEach(function(q){ if(!q || temLinha(q) || (q.pid && pidFora[q.pid])) return; var k = chavePago(q); if(vistos[k]) return; vistos[k] = 1;
+    out.push({tipo:"pago", chave:k, pid:q.pid||"", forma:q.forma||"pix", modo:q.modo||"", parcelas:Number(q.parcInf)||null, valor:Number(q.valor)||0, data:q.data||"", comp:q.comp||null, obs:q.obs||""}); }); });
+  return out;
+}
+
+// ACERTO SEM LANÇAMENTO (11/12/2026): só pedidos do Direcionar e "já pago". Faz as vezes do lançamento para listar e editar; nunca é gravado.
+export function semLancamento(dp){
+  return {id:"", semLf:true, dpId:String(dp.id||""), internoId:dp.internoId||"", pedidoRep:dp.origem==="rep" ? String(dp.kitId||"") : "", linhas:[]};
+}
+
+// EDITAR OS PAGAMENTOS DE FORA DO LANÇAMENTO (Marcus, 11/12/2026: "preciso que eu possa editar todos"): pedido solto e resumo "já pago".
+// dps = {chave dp_: pedido} do acerto; itens = foraDoLancamento; edicoes = [{chave, forma, parcelas, valorCent, data, conta, compNovo, compTira}].
+// Não confirma, não baixa, não abate. O "já pago" editado fica em dp.pagosEditados (a sincronização das representantes não desfaz).
+export function aplicarEdicaoFora(dps, itens, edicoes, o){
+  var falha = function(m){ return {ok:false, erro:m}; }, por = (o && o.por) || "", ts = (o && o.ts) || Date.now(), out = {}, resumo = [];
+  var atual = function(k){ return out[k] || dps[k]; };
+  for(var n=0; n<(edicoes||[]).length; n++){
+    var ed = edicoes[n] || {}, it = (itens||[]).filter(function(x){ return x.chave===String(ed.chave); })[0];
+    if(!it) return falha("O pagamento mudou enquanto a edição era feita. Atualize a tela e tente de novo.");
+    var forma = String(ed.forma||""), vc = Math.round(Number(ed.valorCent));
+    if(FORMAS.indexOf(forma)<0) return falha("Forma de pagamento inválida.");
+    if(!(vc>0)) return falha("Valor inválido em um dos pagamentos.");
+    var conta = forma!=="dinheiro" && ed.conta && ed.conta.rot ? {id:String(ed.conta.id||""), cta:String(ed.conta.cta||""), rot:String(ed.conta.rot).slice(0, 160)} : null;
+    var parc = parcDe(forma, ed.parcelas), modo = forma==="credito" || forma==="debito" ? forma : "";
+    var data = /^\d{4}-\d{2}-\d{2}$/.test(String(ed.data||"")) ? String(ed.data) : "";
+    var novos = (Array.isArray(ed.compNovo) ? ed.compNovo : []).map(arq).filter(Boolean), tirou = Array.isArray(ed.compTira) && ed.compTira.length>0;
+    var comp = novos.length ? novos[novos.length-1] : null;
+    if(it.tipo==="pedido"){
+      var k = Object.keys(dps).filter(function(x){ return atual(x) && atual(x).id===it.id; })[0], d = k && atual(k);
+      if(!d || d.status==="cancelado") return falha("O pagamento mudou enquanto a edição era feita. Atualize a tela e tente de novo.");
+      if(d.status==="confirmado") return falha("Pagamento confirmado não se edita: reabra a conferência antes.");
+      var mudouValor = vc!==cent(d.valor), mudouGrupo = formaDp(forma)!==String(d.forma||"pix"), ds = d.divisoes||[];
+      if(mudouValor && d.recebimentos && d.recebimentos.length) return falha("Pagamento com recebimento registrado: reabra pelo mecanismo oficial antes de mudar o valor.");
+      var nd = Object.assign({}, d, {valor:vc/100, forma:formaDp(forma), modo:modo, parcelas:parc, edFora:ts});
+      if(forma==="dinheiro") nd.divisoes = [];
+      else if(conta) nd.divisoes = [{destinoId:conta.id, valor:vc/100, regra:0, conta:conta.cta, via:formaDp(forma)}];
+      else if(mudouGrupo) nd.divisoes = [];
+      else if(mudouValor){ if(ds.length>1) return falha("Pagamento dividido em mais de uma conta: escolha a conta para mudar o valor."); nd.divisoes = ds.map(function(x){ return Object.assign({}, x, {valor:vc/100}); }); }
+      if(Array.isArray(d.partes) && d.partes.length===1) nd.partes = [Object.assign({}, d.partes[0], {forma:formaDp(forma), valor:vc/100})];
+      if(data) nd.dataPagamento = data;
+      if(comp || tirou){ nd.comprovante = comp; nd.compHist = (d.compHist||[]).concat([{ts:ts, por:por, acao:comp ? (d.comprovante ? "substituido" : "adicionado") : "removido", de:semDados(d.comprovante||null), para:comp ? {nome:comp.nome} : null, motivo:MOTIVO_EDICAO}]); }
+      nd.edAc = Object.assign({}, d.edAc, {hist:((d.edAc && d.edAc.hist) || []).concat([{ts:ts, por:por, de:{valor:d.valor, forma:d.forma, modo:d.modo||"", parcelas:d.parcelas==null ? null : d.parcelas, divisoes:ds}}])});
+      out[k] = nd;
+    } else {
+      var achou = 0;
+      Object.keys(dps).forEach(function(k2){
+        var d2 = atual(k2); if(!d2 || d2.status==="cancelado" || !Array.isArray(d2.pagos)) return;
+        var de = null, pagos = d2.pagos.map(function(q){ if(!q || chavePago(q)!==it.chave) return q;
+          de = q; var trocou = formaDp(q.forma==="getnet" ? "credito" : String(q.forma||"pix"))!==formaDp(forma);
+          var nq = Object.assign({}, q, {edK:it.chave, forma:forma, modo:modo, valor:vc/100, parc:parc, parcInf:parc, data:data || q.data || "", obs:conta ? conta.rot : forma==="dinheiro" ? "DINHEIRO" : trocou ? "" : (q.obs||"")});
+          if(conta || trocou) nq.cnpj = "";
+          if(comp || tirou) nq.comp = comp;
+          return nq; });
+        if(!de) return; achou++;
+        var novoQ = pagos.filter(function(q){ return q && q.edK===it.chave; })[0];
+        out[k2] = Object.assign({}, d2, {pagos:pagos, pagosEditados:(d2.pagosEditados||[]).filter(function(z){ return z.chave!==it.chave; }).concat([{chave:it.chave, pago:novoQ, de:semDados(de), ts:ts, por:por}])});
+      });
+      if(!achou) return falha("O pagamento mudou enquanto a edição era feita. Atualize a tela e tente de novo.");
+    }
+    resumo.push("Editado: "+(vc/100).toFixed(2).replace(".", ","));
+  }
+  return {ok:true, dps:out, resumo:resumo};
+}
+
+// Reflete a exclusão nos pedidos do acerto. dps = {chave dp_: pedido} (só deste acerto). o = {por, ts, excluidas, mapa, itens} (itens = os de foraDoLancamento escolhidos).
+export function aplicarExclusoes(lf, dps, o){
+  var por = o.por || "", ts = o.ts || Date.now(), mapa = o.mapa || {}, itens = o.itens || [], resumo = [], out = {};
+  var exI = {}, exPid = {}; (o.excluidas||[]).forEach(function(z){ exI[z.i] = 1; if(z.pid) exPid[z.pid] = 1; });
+  var exPago = {}, exPed = {}; itens.forEach(function(x){ if(x.tipo==="pago") exPago[x.chave] = 1; else exPed[x.id] = 1; resumo.push("Excluído do acerto: "+(Number(x.valor)||0).toFixed(2).replace(".", ",")); });
+  var novoI = function(i){ return mapa[i]!=null ? mapa[i] : i; };
+  var idxPago = function(q){ var m = LF_IDX.exec(String(q.pagId||"")); if(m && lf.internoId && m[1]===lf.internoId) return +m[2]; return lf.internoId && typeof q.linha==="number" ? q.linha : null; };
+  var cancela = function(d){ return Object.assign({}, d, {status:"cancelado", excluidoDoAcerto:ts, canceladoEm:ts, canceladoPor:por, motivoCancelamento:MOTIVO_EDICAO+": excluído do acerto", divisoes:[], historico:(d.historico||[]).concat([{ts:ts, por:por, acao:"cancelou", motivo:MOTIVO_EDICAO+": excluído do acerto", antes:{status:d.status, valor:d.valor, divisoes:d.divisoes||[]}}])}); };
+  // chaves que não podem voltar como "já pago": as escolhidas e os pagamentos (pid) excluídos. Posição de linha não entra: ela muda quando uma linha sai
+  var barra = {}; Object.keys(exPago).forEach(function(c){ barra[c] = {chave:c}; }); Object.keys(exPid).forEach(function(p){ barra["p:"+p] = {chave:"p:"+p, pid:p}; });
+  itens.forEach(function(x){ if(x.tipo==="pedido" && x.pid) barra["p:"+x.pid] = {chave:"p:"+x.pid, pid:x.pid}; else if(x.tipo==="pago") barra[x.chave] = {chave:x.chave, pid:x.pid||"", forma:x.forma, valor:x.valor}; });
+  Object.keys(dps||{}).forEach(function(k){
+    var d = dps[k], novoCancelado = !!d && d.excluidoDoAcerto===ts && d.status==="cancelado"; if(!d || (d.status==="cancelado" && !novoCancelado)) return;
+    var n = d, mudou = novoCancelado;
+    if(exPed[d.id]){ n = cancela(d); mudou = true; }
+    if(n.status!=="cancelado" && lf.internoId && Array.isArray(d.linhas) && d.linhas.length){   // interno: o pedido aponta para as linhas pela posição
+      var ficam = [], saem = []; d.linhas.forEach(function(i, p){ if(exI[i]) saem.push(p); else ficam.push(novoI(i)); });
+      if(saem.length){
+        if(!ficam.length){ n = cancela(d); mudou = true; }
+        else {
+        var sem = function(l){ return (l||[]).filter(function(_, p){ return saem.indexOf(p)<0; }); }, partes = Array.isArray(d.partes) && d.partes.length===d.linhas.length ? sem(d.partes) : d.partes;
+        var foraV = saem.map(function(p){ return cent((d.partes && d.partes[p] && d.partes[p].valor) || 0); }), valor = r2((cent(d.valor)-foraV.reduce(function(t, v){ return t+v; }, 0))/100);
+        var divisoes = Array.isArray(d.divisoes) && d.divisoes.length===d.linhas.length ? sem(d.divisoes) : (d.divisoes||[]).length===1 ? [Object.assign({}, d.divisoes[0], {valor:valor})] : (d.divisoes||[]).filter(function(z){ var p = foraV.indexOf(cent(z.valor)); if(p<0) return true; foraV.splice(p, 1); return false; });
+        n = Object.assign({}, n, {linhas:ficam, partes:partes, valor:valor, divisoes:divisoes, linhasExcluidas:(d.linhasExcluidas||0)+saem.length}); mudou = true; }
+      } else if(JSON.stringify(ficam)!==JSON.stringify(d.linhas)){ n = Object.assign({}, n, {linhas:ficam}); mudou = true; }
+    }
+    if(Array.isArray(d.pagos) && d.pagos.length){
+      var tirados = [], resto = [], mexeuPos = false;
+      d.pagos.forEach(function(q){ var i = idxPago(q); if(exPago[chavePago(q)] || (q.pid && exPid[q.pid]) || (i!=null && exI[i])){ tirados.push(q); return; }
+        if(i!=null && novoI(i)!==i){ mexeuPos = true; var c = Object.assign({}, q); if(c.pagId) c.pagId = "LF"+lf.internoId+"#"+novoI(i); if(typeof c.linha==="number") c.linha = novoI(i); resto.push(c); } else resto.push(q); });
+      if(tirados.length || mexeuPos){ n = Object.assign({}, n, {pagos:resto}); mudou = true; }
+    }
+    var jaBarra = {}; (d.pagosExcluidos||[]).forEach(function(z){ jaBarra[z.chave] = 1; });
+    var novas = Object.keys(barra).filter(function(c){ return !jaBarra[c]; });
+    if(novas.length){ n = Object.assign({}, n, {pagosExcluidos:(d.pagosExcluidos||[]).concat(novas.map(function(c){ return Object.assign({ts:ts, por:por}, barra[c]); }))}); mudou = true; }
+    if(mudou) out[k] = n;
+  });
+  var ed = Object.assign({retirados:{}, hist:[]}, lf.edAcerto), semPid = (o.excluidas||[]).filter(function(z){ return !z.pid; }).length;
+  if(semPid) ed.semPid = (ed.semPid||0)+semPid;
+  if(itens.length){ ed.pagosFora = (ed.pagosFora||[]).concat(itens.map(function(x){ return {chave:x.chave, tipo:x.tipo, forma:x.forma, valor:x.valor, ts:ts, por:por}; })); ed.hist = (ed.hist||[]).concat([{ts:ts, por:por, resumo:resumo, antes:itens}]).slice(-30); }
+  return {lf:(semPid || itens.length) ? Object.assign({}, lf, {edAcerto:ed}) : lf, dps:out, resumo:resumo};
 }
 
 // TRAVA DO SERVIDOR (dentro de gravarModulo, módulo "pag"): gravação comum (tela aberta antes, admin das representantes, chamada direta) não desfaz a edição do acerto.
@@ -148,10 +274,26 @@ export function aplicarEdicaoAcerto(lf, dps, pedido, o){
 export function protegerEdicaoAcerto(guardado, novo, permitir){
   if(permitir) return 0;
   var n = 0;
+  // 10/12/2026: o que foi EXCLUÍDO do acerto não volta por gravação comum (tela aberta antes ou sincronização do admin das representantes)
+  Object.keys(novo).forEach(function(k){
+    var g = guardado[k], v = novo[k]; if(k.indexOf("dp_")!==0 || !g || typeof g!=="object") return;
+    if(g.excluidoDoAcerto){ if(!v || v.status!=="cancelado" || v.excluidoDoAcerto!==g.excluidoDoAcerto){ novo[k] = g; n++; } return; }
+    if(!v || typeof v!=="object") return;
+    if(Array.isArray(g.pagosExcluidos) && g.pagosExcluidos.length){ var fora = {}; g.pagosExcluidos.forEach(function(z){ fora[z.chave] = 1; });
+      var pg = (v.pagos||[]).filter(function(q){ return !fora[chavePago(q)]; });
+      if(pg.length!==(v.pagos||[]).length || JSON.stringify(v.pagosExcluidos||null)!==JSON.stringify(g.pagosExcluidos)){ v = novo[k] = Object.assign({}, v, {pagos:pg, pagosExcluidos:g.pagosExcluidos}); n++; } }
+    // 11/12/2026: "já pago" e pedido solto editados pela direção também não voltam
+    if(Array.isArray(g.pagosEditados) && g.pagosEditados.length){ var edit = {}; g.pagosEditados.forEach(function(z){ edit[z.chave] = z.pago; });
+      var pg2 = (v.pagos||[]).map(function(q){ return (q && edit[chavePago(q)]) || q; });
+      if(JSON.stringify(pg2)!==JSON.stringify(v.pagos||[]) || JSON.stringify(v.pagosEditados||null)!==JSON.stringify(g.pagosEditados)){ v = novo[k] = Object.assign({}, v, {pagos:pg2, pagosEditados:g.pagosEditados}); n++; } }
+    if(g.edFora && v.edFora!==g.edFora){ v = novo[k] = Object.assign({}, v, {valor:g.valor, forma:g.forma, modo:g.modo, parcelas:g.parcelas, divisoes:g.divisoes, partes:g.partes, dataPagamento:g.dataPagamento, comprovante:g.comprovante, edFora:g.edFora}); n++; }
+    if(g.linhasExcluidas && Array.isArray(v.linhas) && Array.isArray(g.linhas) && v.linhas.length>g.linhas.length){ novo[k] = Object.assign({}, v, {linhas:g.linhas, partes:g.partes, valor:g.valor, divisoes:g.divisoes, linhasExcluidas:g.linhasExcluidas}); n++; }
+  });
   Object.keys(novo).forEach(function(k){
     var g = guardado[k], v = novo[k];
     if(k.indexOf("lf_")!==0 || !g || typeof g!=="object" || !g.edAcerto || !Array.isArray(g.linhas)) return;
     if(!v || typeof v!=="object" || !Array.isArray(v.linhas)){ novo[k] = g; n++; return; }   // lançamento editado pela direção não é apagado por gravação comum
+    if(g.edAcerto.semPid && g.internoId && v.linhas.length>g.linhas.length){ novo[k] = Object.assign({}, v, {linhas:g.linhas, edAcerto:g.edAcerto}); n++; return; }   // interno: linha excluída não volta
     var ret = g.edAcerto.retirados || {}, mexeu = false, linhas = v.linhas.filter(function(l){ if(l && l.pid && ret[String(l.pid)] && !g.linhas.some(function(a){ return a && a.pid===l.pid; })){ mexeu = true; return false; } return true; });
     linhas = linhas.map(function(l){ if(!l || !l.pid) return l; var a = g.linhas.filter(function(x){ return x && x.edAc && String(x.pid)===String(l.pid); })[0]; if(!a) return l;
       var igual = String(l.forma)===String(a.forma) && Number(l.parcelas||1)===Number(a.parcelas||1) && cent(l.valor)===cent(a.valor) && Array.isArray(l.partes) && l.partes.length===a.partes.length && l.partes.every(function(p, j){ return p && cent(p.valor)===cent(a.partes[j].valor); });

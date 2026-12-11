@@ -5,6 +5,7 @@
 import { chaveAdminDaConta, contaDaCaixa, extrasSeed } from "@/apps/montagem/domain/pix-regras";
 import { bancoDaConta } from "@/apps/montagem/lib/mensagem-pix";
 import { acharChaveCentral } from "@/apps/montagem/lib/chave-central";
+import { fichaFunc } from "@/apps/montagem/lib/func-do-colab";
 var paraSaida = function(c){ return {folha:"", banco:c.banco || "", fav:c.fav || "", chave:c.chave, tipo:c.tipo || tipoDe(c.chave)}; };
 
 var FAV_EMPRESA = {"34":"Sorelly Comércio Atacadista de Semijoias", "46":"Mayz Comércio de Moda Praia, Lingeries e Acessórios Ltda", "59":"Serenity", "67":"Axis Comércio de Joias e Acessórios Ltda", "HO":"H&O Apps", "ho":"H&O Apps", "ITM":"Marco Antônio de Oliveira"};
@@ -77,12 +78,17 @@ export function chavePedidoAberto(s, nome){
 function chavesDoDestinoBase(s, d){
   var sc = s.saldosContas || {}, px = s.px || {}, cp = s.cp || {}, out = [];
   if(d.cnpjId){
-    (sc.contas||[]).filter(function(c){ return c.bloco===d.cnpjId && c.tipo!=="CAIXA" && !c.bloqueada && !/rotativo|garantida/i.test(c.nome); }).forEach(function(c){
+    var doBloco = (sc.contas||[]).filter(function(c){ return c.bloco===d.cnpjId && c.tipo!=="CAIXA" && !c.bloqueada && !/rotativo|garantida/i.test(c.nome); });
+    if(d.contaId && doBloco.some(function(c){ return c.id===d.contaId; })) doBloco = doBloco.filter(function(c){ return c.id===d.contaId; });   // 11/12/2026: destino ligado a UMA conta (contaId): só a chave dela
+    doBloco.forEach(function(c){
       var k = contaDaCaixa(px, c.id) || {}, sd = !k.chave ? chaveAdminDaConta(c.nome) : null, chave = String(k.chave || (sd && sd.chave) || "").trim();
       if(chave) out.push({folha:FOLHA[d.cnpjId] || k.label || ("PIX - "+String(c.nome).toUpperCase()), banco:bancoDaConta(c.nome), fav:FAV_EMPRESA[d.cnpjId] || "", chave:chave, tipo:k.chaveTipo || (sd && sd.chaveTipo) || tipoDe(chave)});
     });
     return out;
   }
+  // 11/12/2026 (rodada 1 dos cadastros): destino ligado a um FUNCIONÁRIO pelo id do RH (colabId). A chave é a da ficha dele em Chaves Pix › Funcionários, achada pelo id (lib/func-do-colab.js).
+  // Vínculo guardado não procura por nome parecido: sem chave na ficha, o destino fica "sem chave" (pendência), nunca com a chave de outra pessoa.
+  if(d.colabId){ var fc = fichaFunc(cp, d.colabId, ""); return fc && chaveValida(fc.ficha.chave) ? [{folha:"", banco:fc.ficha.banco || "", fav:"", chave:String(fc.ficha.chave).trim(), tipo:fc.ficha.chaveTipo || tipoDe(fc.ficha.chave)}] : out; }
   // 08/12/2026 (suporte, Lucas Castilho): a ficha ligada no destino (chaveRef) vale antes da procura pelo nome do prestador da família. Antes, "Lucas Castilho" achava pelo nome a chave do "Lucas" (outra pessoa).
   var lerRef = function(){ var rf = d.chaveRef ? (cp.chaves || {})[d.chaveRef] : null; return rf && chaveValida(rf.chave) ? [{folha:rf.folha || "", banco:rf.banco || "", fav:rf.favorecido || "", chave:String(rf.chave).trim(), tipo:rf.chaveTipo || tipoDe(rf.chave), regra:rf.regra || ""}] : null; };
   var porRef = d.tipo!=="FORNECEDOR" ? lerRef() : null; if(porRef) return porRef;

@@ -18,7 +18,7 @@ function Visor(p){
       e("div",{className:"grid min-h-0 flex-1 place-items-center overflow-auto bg-black/40 p-2"},
         !p.url ? e("span",{className:"text-[11px] text-white"}, p.erro || "Abrindo o comprovante")
         : pdf ? e("iframe",{src:p.url, title:"Comprovante", className:"h-[82vh] w-full rounded bg-white"})
-        : e("img",{src:p.url, alt:"Comprovante", decoding:"async", className:"max-h-[84vh] max-w-full object-contain"}))));   // performance-ok: um comprovante só, aberto ao clicar (não é lista)
+        : e("img",{src:p.url, alt:"Comprovante", loading:"lazy", decoding:"async", className:"max-h-[84vh] max-w-full object-contain"}))));
 }
 
 var raiz = null, el = null;

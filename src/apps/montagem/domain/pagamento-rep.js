@@ -132,13 +132,17 @@ function pidEmOutroKit(s, pid, kitId){ if(!pid) return false; var k = String(kit
 var novoPidPag = function(){ return "p"+Date.now().toString(36)+Math.floor(Math.random()*46656).toString(36); };
 // 07/12/2026 (Marcus, caso Lysie/Tayna, acerto 475): Pix que o Financeiro dividiu em mais de uma conta = uma parte por conta, cada uma com o seu valor.
 // Antes ia tudo numa parte só, com os nomes das contas juntos e sem valor, e a representante via duas contas sem saber quanto mandar em cada uma.
-function partesDasDivisoes(divisoes, valor, comp, nomeDestino){
-  var ps = [], r2 = function(x){ return Math.round(x*100)/100; };
+// 11/12/2026 (rodada 1 dos cadastros): `extra(descricao, divisao)` (opcional) devolve os campos que a parte nova guarda a mais: a identidade da conta e a instrução definida
+// (lib/chave-da-parte.js › identidadeEInstrucao). Só entra quando a parte é de UMA conta; parte com contas juntas ("A + B") fica como antes.
+function partesDasDivisoes(divisoes, valor, comp, nomeDestino, extra){
+  var ps = [], origem = {}, r2 = function(x){ return Math.round(x*100)/100; };
   (divisoes||[]).forEach(function(d){ var desc = (nomeDestino(d.destinoId)||"")+(d.conta ? " · "+d.conta : ""), j = ps.findIndex(function(q){ return q.descricao===desc; });
-    if(j>=0) ps[j].valor = r2(ps[j].valor+(Number(d.valor)||0)); else ps.push({descricao:desc, valor:r2(Number(d.valor)||0), comprovante:comp||null, ok:false}); });
+    if(j>=0) ps[j].valor = r2(ps[j].valor+(Number(d.valor)||0)); else { ps.push({descricao:desc, valor:r2(Number(d.valor)||0), comprovante:comp||null, ok:false}); origem[desc] = d; } });
   var soma = r2(ps.reduce(function(t, q){ return t+q.valor; }, 0));
-  if(ps.length>1 && ps.every(function(q){ return q.descricao && q.valor>0; }) && Math.abs(soma-valor)<0.01) return ps;
-  return [{descricao:ps.map(function(q){ return q.descricao; }).filter(Boolean).join(" + ") || "Conta definida", valor:valor, comprovante:comp||null, ok:false}];   // uma conta só (ou soma diferente do valor, ex.: isenção parcial): como antes
+  var comExtra = function(q){ return extra && origem[q.descricao] ? Object.assign(q, extra(q.descricao, origem[q.descricao])) : q; };
+  if(ps.length>1 && ps.every(function(q){ return q.descricao && q.valor>0; }) && Math.abs(soma-valor)<0.01) return ps.map(comExtra);
+  var unica = {descricao:ps.map(function(q){ return q.descricao; }).filter(Boolean).join(" + ") || "Conta definida", valor:valor, comprovante:comp||null, ok:false};   // uma conta só (ou soma diferente do valor, ex.: isenção parcial): como antes
+  return [ps.length===1 ? comExtra(unica) : unica];
 }
 // COMISSÃO EFETIVA (08/12/2026, Marcus): a comissão do contrato não muda; quando o pago difere do devido, o resultado efetivo do acerto muda.
 // saldo = devido − pago (positivo = faltou; negativo = pagou a mais). Efetiva = contratual + saldo. Sem diferença ou sem venda = null (vale a contratual).

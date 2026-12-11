@@ -28,7 +28,7 @@ var MENU_FINANCEIRO = [
   {nome:"Família", perm:"financeiro_familia", itens:[M("Home da família","ffhome"), {nome:"Contas", itens:[M("A pagar","ffcontas"), M("Pagas","ffpagas")]}, M("Gasto por casa","ffcasas"), M("PIX revendedoras","ffpix"), M("Sócios","ffsocios"), M("Cadastro de prestadores","ffprest"), M("Pró-labores","ffprolab"), M("Relatório","ffrelatorio"), M("Histórico","ffhist"), M("Configurações","ffconfig")]},
   Object.assign(M("PIX dos sócios","ffpix"), {perm:"ff_pix,ff_pix_ver"}),   // só quem tem a autorização ff_pix (Ana Beatriz) vê este atalho para a tela PIX, sem o resto da Família
   {nome:"Relatórios", itens:[M("Resultado do mês","resultado"), M("Dinheiro","dinheiro"), Object.assign(M("Resumo do grupo","ffgrupo"), {perm:"financeiro_familia"}), M("Previsão de caixa","previsaocaixa"), M("Estoque Sorelly","estoquesorelly"), M("Análise de custos","ctapagar"), M("Taxas e adquirentes","adquirentes")]},
-  {nome:"Cadastro", itens:[M("Bancos da DevMaster","finbancos"), M("Formas de pagamento","finformas"), M("Numerários","finnumerarios"), M("Chaves Pix","chavespixbanco")]},   // 05/12/2026 (Marcus): Chaves Pix saiu de Pagamentos e veio para Cadastro; a rota /chaves-pix-dos-bancos não muda   // copia da DevMaster (Marcus, 20/11/2026): bancos e tipos de numerário, com dono e uso em 90 dias
+  {nome:"Cadastro", itens:[M("Pessoas e empresas","finpessoas"), M("Bancos da DevMaster","finbancos"), M("Formas de pagamento","finformas"), M("Numerários","finnumerarios"), M("Chaves Pix","chavespixbanco")]},   // 05/12/2026 (Marcus): Chaves Pix saiu de Pagamentos e veio para Cadastro; a rota /chaves-pix-dos-bancos não muda   // copia da DevMaster (Marcus, 20/11/2026): bancos e tipos de numerário, com dono e uso em 90 dias
   {nome:"Controle", itens:[M("Arrumar na DevMaster","findm"), M("Atividades","finativ")]}   // só o Marcus (18/11/2026): o menu esconde para as demais pessoas e o servidor confere   // Análise de custos: uma tela só (Sorelly, Família, Sorelly + Família e Funcionários são escolhidos DENTRO da tela)   // no FINAL (Marcus, 12/11/2026): Resumo do grupo e Previsão de caixa
 ];
 // Fiscal (Marcus, 12/11/2026): saiu do Financeiro e virou setor próprio, logo abaixo dele.
@@ -159,7 +159,7 @@ var SETORES = [
     {nome:"Resultado", telas:[T("resultado","Resultado do mês")]},
     {nome:"Atividades", telas:[T("finativ","Atividades")]},
     {nome:"Arrumar na DevMaster", telas:[T("findm","Arrumar na DevMaster")]},
-    {nome:"Cadastro", telas:[T("finbancos","Bancos da DevMaster"), T("finformas","Formas de pagamento"), T("finnumerarios","Numerários")]},
+    {nome:"Cadastro", telas:[T("finpessoas","Pessoas e empresas"), T("finbancos","Bancos da DevMaster"), T("finformas","Formas de pagamento"), T("finnumerarios","Numerários")]},
     {nome:"Bancos", telas:[T("fincontas","Bancos")]},
     {nome:"Faturas", telas:[T("fffaturas","Faturas do cartão")]},
     {nome:"Pagamentos", telas:[T("pflanc","Conferência de pagamentos"), T("direcionar","Direcionar"), T("pagauto","Regras automáticas")]},

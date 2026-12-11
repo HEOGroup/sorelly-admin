@@ -3,6 +3,7 @@
 var MESES_LONGO_R = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
 import { aplicaFdFixos } from "@/apps/montagem/state/fd-patches";
 import { ehArquivo } from "@/apps/montagem/lib/arquivo";
+import { abaterNaContaNova } from "@/apps/montagem/domain/rep-creditos";
 import { aplicaAgendPatches } from "@/apps/montagem/state/agend-patches";
 import { acumularFaturamento } from "@/apps/montagem/domain/saldos-contas";
 import { condNums, condOk, condVisiveisPre } from "@/apps/montagem/domain/condicionais";
@@ -19,9 +20,9 @@ import { calculoMediaKitComInformada, sugerido, primeiroCicloPendente } from "@/
 import { destinosDe } from "@/apps/montagem/domain/avisos";
 import { acaoDoKitExcluido, listagensDoDia, passouPrazo, prazoDaListagem, tituloDoDia } from "@/apps/montagem/domain/listagem-regras";
 import { validarInclusao } from "@/apps/montagem/domain/listagem-inclusao";
-import { condsDaDevmaster, internoDeAgendada, idAtendimentoDoDia, semInicioAntigo, separarDoDia, parseObs, agendadoDe, situacaoDoRegistro, remarcacoesDoCiclo, remarcacoesDoAtendimento, motivoNaoMarcar, isoDe as isoDeRI, primeiroMarcado, remarcacaoLivre, cicloDe } from "@/apps/montagem/domain/revendedoras-internas";
+import { condsDaDevmaster, internoDeAgendada, parseObs, agendadoDe, situacaoDoRegistro, remarcacoesDoCiclo, motivoNaoMarcar, isoDe as isoDeRI, primeiroMarcado, remarcacaoLivre, cicloDe } from "@/apps/montagem/domain/revendedoras-internas";
 import { passoAtual, TOTAL_PASSOS } from "@/apps/montagem/domain/kit-novo-entrega";
-import { aplicarAppNoEstado, temPendenteDaqui } from "@/apps/montagem/domain/app-rep";
+import { aplicarAppNoEstado } from "@/apps/montagem/domain/app-rep";
 import { repCodDaConta } from "@/apps/montagem/lib/api";
 import { aplicaFila, codigoRetirada } from "@/apps/montagem/domain/retornos";
 import { bipar as biparConf, condicionaisDoKit, condicionaisConf, totaisDe, resultado as resultadoConf } from "@/apps/montagem/domain/conferencia-pecas";
@@ -37,7 +38,7 @@ import { ca2Ativa, ca2DestinoValido, cfgFaixa, diaSP, planoPixRep } from "@/apps
 import { hojeIsoCp } from "@/apps/montagem/domain/controle-pagamentos";
 import { pxAplicar, pxReduz } from "@/apps/montagem/domain/pix-regras";
 import { nomePropio } from "@/apps/montagem/lib/nome-conta";   // 06/12/2026: o nome do lançamento nasce no padrão (o cadastro da DevMaster vem em caixa alta)
-import { comExtrasRep, extrasRepDaLinha, repExtraComprovante } from "@/apps/montagem/domain/comprovantes-rep";
+import { identidadeEInstrucao } from "@/apps/montagem/lib/chave-da-parte";   // 11/12/2026: a conta escolhida determina a chave
 import { idPedidoRep, partesDasDivisoes, pedeConta, pidEmOutroKit, repPedirConta, repRemoverPedido, repCancelarPedido, sincContasRep, conflitosDeAtendimento } from "@/apps/montagem/domain/pagamento-rep";
 import { garantirCharmeLinda } from "@/apps/montagem/domain/charme-linda";
 import { pfReduz, fornDoDestino, contaDoDestino, ehRepresentante } from "@/apps/montagem/domain/pf";
@@ -385,10 +386,7 @@ function reducer(s, a){
       }
       if(a.chave==="rpo" || a.chave==="rpf"){   // app real da representante (domain/app-rep.js): guarda as chaves cruas e remonta listagens, kits e acertos das telas
         var sRp = Object.assign({}, s); sRp[a.chave] = Object.assign({}, s[a.chave], a.conteudo); sRp[a.chave==="rpo" ? "_rpoPronto" : "_rpfPronto"] = true;
-        var repConta = !!repCodDaConta(), sRp2 = Object.assign(sRp, aplicarAppNoEstado(sRp, repConta));   // conta de representante: só o que o servidor mandou (filtrado por ela) e o que ela fez aqui e ainda não subiu
-        // 10/12/2026 (acerto da Jessyka): o que ela criou antes de os dados chegarem vira chave do app agora (l_, k_, a_) e sobe no próximo envio
-        if(repConta && temPendenteDaqui(sRp2)) return com(sRp2, a.chave==="rpo" ? {kits:sRp2.kits, listagens:sRp2.listagens} : {acertosConsignado:sRp2.acertosConsignado});
-        return sRp2;
+        return Object.assign(sRp, aplicarAppNoEstado(sRp, !!repCodDaConta()));   // conta de representante: só o que o servidor mandou (filtrado por ela)
       }
       if(a.chave==="kn"){   // kits novos vindos do servidor: entram (ou atualizam) na lista de novas da representante
         var nvK = (s.novas||[]).slice();
@@ -520,7 +518,10 @@ function reducer(s, a){
     case "GR": { var rGr = grReduz(s, a); return com(s, rGr.patch, rGr.msg); }   // Garantias e condicionais do app da revendedora
     case "PK": { var rPk = a.op==="app_salvar" ? pkSalvarDoApp(s, a) : pkReduz(s, a); return com(s, rPk.patch, rPk.msg); }   // Preferências do Kit (blocos do formulário e respostas das revendedoras)
     case "ES": { var rEs = esReduz(s, a); return com(s, rEs.patch, rEs.msg); }   // Estoque Sorelly (geral de peças, Financeiro)
-    case "PF": { var rPf = pfReduz(s, a); return com(s, rPf.patch, rPf.msg); }
+    case "PF": { var rPf = pfReduz(s, a);
+      // conta a pagar de representante lançada ou mudada: os Pix confirmados dela ainda não usados entram nessa conta (10/12/2026)
+      if(rPf.patch.pf && /^(pedido_|parcela_)/.test(a.op||"")) rPf.patch = Object.assign({}, rPf.patch, {pf:abaterNaContaNova(s.pf, rPf.patch.pf, {dp:(s.dp && s.dp.pix) || [], lancFin:s.lancFin || [], destinos:(s.cp && s.cp.destinos) || []})});
+      return com(s, rPf.patch, rPf.msg); }
     case "PX": { var rPx = pxReduz(s, a); return com(s, rPx.patch, rPx.msg); }
     case "CP": { var rCp = cpReduz(s, a); return com(s, rCp.patch, rCp.msg); }
     case "ITAU_UNIR": return com(uneItau(s), {}, "Itaú: uma conta só (Itaú Marco PJ)");
@@ -539,7 +540,7 @@ function reducer(s, a){
       if(a.op==="limpar_fila"){ var lfL = sDp.lancFin||[]; ((s.dp && s.dp.pix)||[]).filter(function(x){ return x.status==="fila" && x.pid && x.kitId; }).forEach(function(x){ lfL = repRemoverPedido(lfL, x.kitId, x.pid); }); return Object.assign({}, sDp, {lancFin:lfL}); }
       if(a.op==="juntar_pedidos" && rDp.patch.dp){ var pPr = rDp.patch.dp.pix.find(function(x){ return x.id===a.id; });   // 05/12/2026: dois Pix viram um também na linha do acerto da representante (as linhas somem para o histórico, a principal soma)
         if(pPr && pPr.kitId && pPr.pid){ var lfJ = sDp.lancFin; rDp.patch.dp.pix.filter(function(x){ return x.juntadoA===a.id && x.pid; }).forEach(function(o){ lfJ = repCancelarPedido(lfJ, o.kitId, o.pid, "", o.motivoCancelamento, a.por); });
-          lfJ = (lfJ||[]).map(function(x){ return x.id!==idPedidoRep(pPr.kitId) ? x : Object.assign({}, x, {linhas:x.linhas.map(function(l){ return l.pid===pPr.pid ? Object.assign({}, l, {valor:pPr.valor}, pPr.status==="direcionado" ? {partes:partesDasDivisoes(pPr.divisoes, pPr.valor, ((l.partes||[])[0] || {}).comprovante || pPr.comprovante || null, function(id){ var dz = ((s.cp && s.cp.destinos) || []).find(function(z){ return z.id===id; }); return dz ? dz.nome : ""; })} : {partes:[]}) : l; })}); });   // conta já enviada: a representante continua vendo a conta, agora com o valor somado (05/12/2026)
+          lfJ = (lfJ||[]).map(function(x){ return x.id!==idPedidoRep(pPr.kitId) ? x : Object.assign({}, x, {linhas:x.linhas.map(function(l){ return l.pid===pPr.pid ? Object.assign({}, l, {valor:pPr.valor}, pPr.status==="direcionado" ? {partes:partesDasDivisoes(pPr.divisoes, pPr.valor, ((l.partes||[])[0] || {}).comprovante || pPr.comprovante || null, function(id){ var dz = ((s.cp && s.cp.destinos) || []).find(function(z){ return z.id===id; }); return dz ? dz.nome : ""; }, function(desc, d){ return identidadeEInstrucao(s, desc, d); })} : {partes:[]}) : l; })}); });   // conta já enviada: a representante continua vendo a conta, agora com o valor somado (05/12/2026)
           var pidsJ = rDp.patch.dp.pix.filter(function(x){ return x.juntadoA===a.id && x.pid; }).map(function(x){ return x.pid; });
           // 05/12/2026 (Marcus): a junção NÃO apaga a composição. O registro do acerto mantém uma linha para cada componente ("Pix - Acerto", "Pix - Diferença do brinde"), com o mesmo grupo e o mesmo comprovante; o valor transferido é um só.
           var lfAntes = (sDp.lancFin||[]).filter(function(x){ return x.id===idPedidoRep(pPr.kitId); })[0], lnAntes = function(pid){ return lfAntes ? (lfAntes.linhas||[]).filter(function(l){ return l.pid===pid; })[0] : null; };
@@ -563,7 +564,7 @@ function reducer(s, a){
             var descRp = Math.round((pDp.partes||[]).reduce(function(t0, z){ return t0+(z.forma==="desconto" ? z.valor : 0); }, 0)*100)/100;   // 05/12/2026: isenção em QUALQUER parte do pedido da representante (antes só valia na primeira)
             if((pDp.partes||[]).length && (pDp.partes||[]).every(function(z){ return z.forma==="desconto"; })) return Object.assign({}, l, {isento:true, desconto:true, isencaoPedido:true, enviada:true, partes:[], auto:"Isenção · "+(pDp.confirmadoPor||"")});   // 05/12/2026: isenção total: a linha do acerto fica isenta, sem conta e sem comprovante
             var efRp = Math.round((pDp.valor-descRp)*100)/100, vRp = (pDp.valorOriginal!=null || descRp>0) && Math.abs(efRp-l.valor)>0.009 ? efRp : l.valor, ajRp = vRp!==l.valor ? {valorOriginal:l.valorOriginal!=null ? l.valorOriginal : l.valor, valor:vRp, isencaoPedido:true} : {};   // isenção parcial: a linha passa a valer só o que será recebido (o valor original fica guardado)
-            return Object.assign({}, l, ajRp, {enviada:true, partes:partesDasDivisoes(pDp.divisoes, vRp, q0.comprovante || ((pDp.recebimentos||[]).filter(function(z){ return z.comprovante && !z.estornadoEm; })[0] || {}).comprovante || null, nomeD)}); })}); });   // 07/12/2026: uma parte por conta, com o seu valor
+            return Object.assign({}, l, ajRp, {enviada:true, partes:partesDasDivisoes(pDp.divisoes, vRp, q0.comprovante || ((pDp.recebimentos||[]).filter(function(z){ return z.comprovante && !z.estornadoEm; })[0] || {}).comprovante || null, nomeD, function(desc, d){ return identidadeEInstrucao(s, desc, d); })}); })}); });   // 07/12/2026: uma parte por conta, com o seu valor   // 11/12/2026: a parte nova guarda a identidade da conta e a instrução definida
           sDp = sincContasRep(Object.assign({}, sDp, {lancFin:lfD})); }
         // pedido do atendimento interno (09/11/2026): cada parte (forma#n) é uma linha do lançamento; a conta escolhida volta para a Atendimento Sorelly
         // 23/11/2026 (Lucas): cartão ou link para o fornecedor da Maquininha Banho: a funcionária informa bandeira e parcelas ao anexar o comprovante
@@ -572,7 +573,7 @@ function reducer(s, a){
           var porLinha = {}, valLinha = {}, isentaLinha = {}, ajVal = function(l, i){ var nv = valLinha[i]; return pDp.valorOriginal!=null && nv!=null && Math.abs(nv-l.valor)>0.009 ? {valorOriginal:l.valorOriginal!=null ? l.valorOriginal : l.valor, valor:nv, isencaoPedido:true} : null; };   // 05/12/2026: isenção parcial: a linha vale o que será recebido
           (pDp.partes||[]).forEach(function(pt, n){ var li = (pDp.linhas||[])[n]; if(li==null) return; valLinha[li] = pt.valor; var ds = (pDp.divisoes||[]).filter(function(d){ return d.parte===(pt.forma||"pix")+"#"+n; });
             if(pt.forma==="desconto"){ porLinha[li] = "desconto"; if(pt.isenta) isentaLinha[li] = true; return; }   // 01/12/2026 (Lucas): diferença do brinde em desconto = linha isenta, sem conta e sem comprovante
-            if(ds.length) porLinha[li] = ds.map(function(d){ var rcI = d.recId ? (pDp.recebimentos||[]).filter(function(z){ return z.id===d.recId; })[0] : null, pt0 = {descricao:nomeI(d.destinoId)+(d.conta ? " · "+d.conta : ""), valor:d.valor, comprovante:rcI && rcI.comprovante ? rcI.comprovante : null, ok:false}; /* 05/12/2026: o comprovante do pagamento já realizado segue para a linha do atendimento */ if(ehMqBanho(d)) pt0.mqBanho = true; return pt0; }); });
+            if(ds.length) porLinha[li] = ds.map(function(d){ var rcI = d.recId ? (pDp.recebimentos||[]).filter(function(z){ return z.id===d.recId; })[0] : null, pt0 = {descricao:nomeI(d.destinoId)+(d.conta ? " · "+d.conta : ""), valor:d.valor, comprovante:rcI && rcI.comprovante ? rcI.comprovante : null, ok:false}; /* 05/12/2026: o comprovante do pagamento já realizado segue para a linha do atendimento */ if(ehMqBanho(d)) pt0.mqBanho = true; Object.assign(pt0, identidadeEInstrucao(s, pt0.descricao, d)); /* 11/12/2026: a parte nova guarda a identidade da conta e a instrução definida (lib/chave-da-parte.js) */ return pt0; }); });
           sDp = Object.assign({}, sDp, {lancFin:(sDp.lancFin||[]).map(function(x){ if(x.internoId!==pDp.internoId) return x;
             return Object.assign({}, x, {linhas:x.linhas.map(function(l, i){ if(porLinha[i]==="desconto") return Object.assign({}, l, {isento:true, desconto:true, enviada:true, partes:[], auto:(isentaLinha[i] ? "Isenção · " : "Desconto · ")+(pDp.confirmadoPor||"")}, isentaLinha[i] ? {isencaoPedido:true} : null);
               return porLinha[i] ? Object.assign({}, l, ajVal(l, i), {partes:porLinha[i].map(function(q){ return q.mqBanho && !q.band && bandMqDe(l) ? Object.assign({}, q, {band:bandMqDe(l), parc:parcMqDe(l) || q.parc}) : q; }), enviada:true, auto:"Direcionar · "+(pDp.confirmadoPor||"")}) : l; })}); })}); } }
@@ -705,7 +706,8 @@ function reducer(s, a){
       if(mnM) return com(s, {}, mnM, "alerta");
       var usouExc = soEncomendas(k, s.cfg) && !!a.excecao && !(aj && k.montId===a.montId) && (s.montadoras.find(function(m){ return m.id===a.montId; })||{}).encomendas!==true;
       // valorM (07/12/2026) = valor autorizado para o qual a ordem de separação foi calculada no início. Se o valor mudar depois, valorM diferente de valor mostra que a composição foi recalculada.
-      return com(s, {kits: mapKit(s, a.id, function(x){ return {status:"montando", montId:a.montId, iniM:agora, valorM:x.valor>0 ? x.valor : null, confPend:!!a.confPend,   // confPend (07/12/2026): começou sem a conferência de preço da DevMaster
+      // confPend (07/12/2026): a montagem começou sem a conferência de preço da DevMaster (direção: não bloqueia a montadora). Fica no kit para a supervisão ver nas Listagens.
+      return com(s, {kits: mapKit(s, a.id, function(x){ return {status:"montando", montId:a.montId, iniM:agora, valorM:x.valor>0 ? x.valor : null, confPend:!!a.confPend,
         fimM:null, tempoM:null, pausaMs:0, pausadoEm:null, designada:null, ajustes: x.ajustes + (aj?1:0), excecaoEnc: usouExc ? s.usuario : (x.excecaoEnc||null)}; })},
         aj ? "Ajuste iniciado" : nomeDe(a.montId)+" iniciou a montagem de "+k.rev);
     }
@@ -1302,8 +1304,7 @@ function reducer(s, a){
       if(cfA.ha) return com(s, {}, "Este acerto traz "+(cfA.pids.length ? "um pagamento" : "uma condicional")+" que já está no acerto de outra revendedora. Saia do atendimento, abra de novo e confira os pagamentos e as condicionais antes de finalizar.", "alerta");
       // 07/12/2026 (Marcus, regularização da Manuelly): só a regularização da direção (a.regularizacao com autorizadoPor e motivo; a tela nunca manda) registra sem o comprovante. O pagamento fica "informado": nada é confirmado.
       var regSemComp = !!(a.regularizacao && a.regularizacao.semComprovante && a.regularizacao.autorizadoPor && a.regularizacao.motivo);
-      // 10/12/2026 (caso Jessica Castro): Pix juntado (juntadoA) usa o comprovante do Pix único; só trava se o Pix único também estiver sem arquivo
-      if(!regSemComp && (a.pagamentos||[]).some(function(p){ return p.pid && !p.anexo && !(p.juntadoA && (a.pagamentos||[]).some(function(q){ return q.pid===p.juntadoA && q.anexo; })); })) return com(s, {}, "Anexe o comprovante de cada pagamento antes de finalizar o acerto", "alerta");   // comprovante obrigatório (Lucas, 25/11/2026)
+      if(!regSemComp && (a.pagamentos||[]).some(function(p){ return p.pid && !p.anexo; })) return com(s, {}, "Anexe o comprovante de cada pagamento antes de finalizar o acerto", "alerta");   // comprovante obrigatório (Lucas, 25/11/2026)
       var versaoK0 = versaoDoKit(s, k); if(!versaoK0) return s;
       var modK = a.modalidade || modalidadeDe(s, k.rev), versaoK = versaoEfetiva(versaoK0, modK, comissaoEspecialDe(s, k.rev));   // comissão especial da revendedora (09/11/2026)
       var abK = abaterDividas(s, k.rev, a.pagamentos, null);
@@ -1319,22 +1320,21 @@ function reducer(s, a){
       var res = ctK ? ctK.res : calcularAcerto({vendaBruta:a.vendaBruta, devolvida:a.devolvida||0, garantia:a.garantia||0, vez:vezCobravel(k.remarcacoesLista),
         valorPago:(a.valorPago||0) > abK.pago+0.009 ? a.valorPago : Math.max(0, (a.valorPago||0)-abK.total), atrasoDias:(modK==="prata" || versaoK.novas) ? (a.atrasoDias||0) : 0, diasQuitacao:a.diasQuitacao||0}, versaoK);
       // Revendedora recusou negociar o que faltava: sem brinde de jeito nenhum, vira nota promissória (executada em 48h úteis).
-      var recusaK = !!(a.recusouNegociar && res.pendente>0.009);   // 06/12/2026 (incidente Vanuza): recusa só vale com valor em aberto
-      if(recusaK) res = Object.assign({}, res, {brindeNormal:0, brindeSelect:0, fatorPagamento:0});
+      if(a.recusouNegociar) res = Object.assign({}, res, {brindeNormal:0, brindeSelect:0, fatorPagamento:0});
       var registro = Object.assign({id:reabA ? reabA.id : "AC"+agora, kitId:k.id, rev:k.rev, rep:(function(){ var l = s.listagens.find(function(x){return x.id===k.lid;}); return l?l.rep:null; })(),
         tipo:"acerto", tipoKit:k.tipoKit||"acerto_kit", data:isoDia(new Date(agora)), regrasVersaoId:vUsoK.id, regrasCondicoes:vUsoK.condicoes||1, modalidade:modK, atrasoDias:a.atrasoDias||0, diasQuitacao:a.diasQuitacao||0, abatidoDivida:Math.round((abK.total+manAbat)*100)/100, dividaManual:manK && semDivReg ? {valor:Math.round(manK.valor*100)/100, ref:manK.ref||"", obs:manK.obs||"", por:manK.por||"", em:manK.em||agora, pago:manAbat, pagamentos:[]} : null, regrasNovas:vUsoK.novas ? copiaNovas(vUsoK.novas) : null, hora:new Date(agora).toTimeString().slice(0,5), vendaBruta:a.vendaBruta, garantia:a.garantia||0, pecasCond:a.pecasCond||0,
         reagendamentos:(k.remarcacoesLista||[]).length, remarcacoes:(k.remarcacoesLista||[]).slice(), formSnapshot:a.formSnapshot||null, motivoVendaBaixa:a.motivoVendaBaixa||"", recebimento:null,
         vendaDigitada:a.vendaDigitada!=null ? a.vendaDigitada : a.vendaBruta, trocas:a.trocas||[], tagsDanificadas:a.tagsDanificadas||0, tagsValor:a.tagsValor||0,
         pecasVendidas:a.pecasVendidas||null, pecasBrinde:a.pecasBrinde||null, pecasTrocas:a.pecasTrocas||null,
         pecasADevolver:a.pecasADevolver!=null?a.pecasADevolver:null, condicionaisSelecionadas:a.condicionaisSelecionadas||[],
-        pagamentos:a.pagamentos||[], acordo:a.acordo||null, recusouNegociar:recusaK,
-        brindesLancados:ctK && ctK.brindeBloqueado ? [] : (a.brindesLancados||[]), brindesSemDireito:ctK && ctK.brindeBloqueado ? (a.brindesLancados||[]).slice(0, 60) : [], excedenteBrinde:ctK ? ctK.excedenteBrinde : (a.excedenteBrinde||0), contaUnica:!!ctK, totalAPagar:ctK ? ctK.totalAPagar : null, cobrancasAParte:ctK ? ctK.cobrancasAParte : null,
+        pagamentos:a.pagamentos||[], acordo:a.acordo||null, recusouNegociar:!!a.recusouNegociar,
+        brindesLancados:ctK && ctK.brindeBloqueado ? [] : (a.brindesLancados||[]), excedenteBrinde:ctK ? ctK.excedenteBrinde : (a.excedenteBrinde||0), contaUnica:!!ctK, totalAPagar:ctK ? ctK.totalAPagar : null, cobrancasAParte:ctK ? ctK.cobrancasAParte : null,
         memoria:ctK ? ctK.memoria : null, garantiaUsada:ctK ? ctK.garantiaUsada : null, creditoGarantiaSobra:ctK ? ctK.garantiaSobra : 0, creditosGarantiaUsados:Array.isArray(a.creditosGarantiaUsados) ? a.creditosGarantiaUsados.slice(0, 50) : [],novaChance:!!(ctK && ctK.novaChance), kitApoio:a.kitApoio||null, semAssinatura:a.semAssinatura||null,
         pecasProxCodigos:a.pecasProxCodigos||[], pecasProxValores:Array.isArray(a.pecasProxValores) ? a.pecasProxValores.slice(0, 100) : [], pecasProxLiberadas:ctK && ctK.memoria && ctK.memoria.pecasProximoMes!=null ? ctK.memoria.pecasProximoMes : (a.pecasProxLiberadas||0), kitNovoOk:!!a.kitNovoOk, expositoresMarcados:a.expositoresMarcados||[],   // 07/12/2026: a quantidade liberada vem da conta oficial (teto de 100)
         assinatura:a.assinatura||null, regrasLidas:!!a.regrasLidas}, res);
       registro = limitarPecasProx(registro);
       registro = Object.assign({}, registro, {comissaoRepPct:pctRepNoAcerto(s, registro.rep, registro.repCod)});   // 07/12/2026: % da representante vigente no acerto (Configurador); mudança futura não mexe neste acerto
-      var lpU1 =usarLinksNoAcerto(s.lp, a.pagamentos, registro.id, agoraSPLp(), k.rev);   // links de pagamento usados como pagamento ficam marcados (não descontam duas vezes)
+      var lpU1 = usarLinksNoAcerto(s.lp, a.pagamentos, registro.id, agoraSPLp(), k.rev);   // links de pagamento usados como pagamento ficam marcados (não descontam duas vezes)
       // Venda do app só entra na média quando é de R$ 500 ou mais (Marcus, 04/11/2026): abaixo disso a revendedora pode ter marcado só uma venda ou outra.
       var vendaAppOk = (a.vendaBruta||0) >= (s.cfg.minVendaApp||0) && (a.vendaBruta||0) > 0;
       return com(s, {kits: mapKit(s, a.id, function(k1){ var o = {acerto:res, status:"acertado", acertoAssinado:!!a.assinatura}; if(k1.acertoReaberto) o.acertoReaberto = null; if(vendaAppOk) o.vendas = [a.vendaBruta].concat((k1.vendas||[]).slice(1)); return o; }),
@@ -1547,15 +1547,13 @@ function reducer(s, a){
       if(tpMulta && (rg.registro||[]).some(function(x){ return x.data===hojeRg && x.tipo===a.tipo && (x.dia||"")===(comDia ? a.dia||"" : "") && (x.hora||"")===(comDia ? (a.hora||"08:00") : ""); })) return com(s, {}, "Esta ocorrência já está registrada hoje.", "alerta");   // trava: a mesma ocorrência não entra duas vezes no mesmo dia (caso Carolina, 12/11/2026)
       var ent = {data:hojeRg, tipo:a.tipo, motivo:a.motivo||"", quem:a.quem||a.por||"", por:a.por||"", autor:a.quem||a.por||"", autorizado:a.autorizado||"", isenta:tpMulta && (!!a.isenta || livreRg), livre:livreRg || undefined, prova:tpMulta && a.isenta ? String(a.prova||"").trim() : undefined, dia:comDia ? a.dia : "", hora:comDia ? (a.hora||"08:00") : "", ciclo:a.tipo==="ciclo" ? Number(a.ciclo)||0 : 0, texto:String(a.texto||"").trim(), origem:"sistema", ts:agoraRg};
       var patchRg = {registro:[ent].concat(rg.registro||[])}, intsRg = s.internos||[], exRg = intsRg.find(function(x){ return x.id===rg.internoId && x.status!=="acertado"; });
-      var comecouRg = function(x){ return !!x.inicioTs || (s.lancFin||[]).some(function(l){ return l.internoId===x.id; }); };   // 08/12/2026: atendimento já começado não muda de dia; o dia novo ganha atendimento próprio
       if(comDia && !primeiroMarcado(rg)) patchRg.primeira = {dia:ent.dia, desde:cicloDe(rg)};   // primeiro dia marcado do ciclo: é dele que o prazo de 5 dias úteis conta
-      if(comDia){ patchRg.agend = {data:ent.dia, hora:ent.hora}; patchRg.situacao = "agendada"; if(exRg && comecouRg(exRg) && exRg.data!==ent.dia){ patchRg.internoId = null; exRg = null; }
-        if(exRg) intsRg = intsRg.map(function(x){ return x.id!==exRg.id ? x : Object.assign({}, x.data!==ent.dia ? semInicioAntigo(x, ent.dia, agoraRg) : x, {data:ent.dia, hora:ent.hora}); }); }   // 08/12/2026: o começo marcado em outro dia não passa para o dia novo
+      if(comDia){ patchRg.agend = {data:ent.dia, hora:ent.hora}; patchRg.situacao = "agendada"; if(exRg) intsRg = intsRg.map(function(x){ return x.id!==exRg.id ? x : Object.assign({}, x, {data:ent.dia, hora:ent.hora}); }); }
       if(a.tipo==="nao_veio" || a.tipo==="desmarcado"){
         // 10/11/2026 (Marcus): quem cancelou NÃO sai da lista do Atendimento Sorelly; fica como "Cancelada" (e a lista de todos mostra, pelo servidor)
         var motCanc = a.tipo==="nao_veio" ? "Não veio" : "Desmarcou";
         if(exRg && exRg.status==="agendado" && !exRg.inicioTs){ intsRg = intsRg.map(function(x){ return x.id!==exRg.id ? x : Object.assign({}, x, {status:"cancelado", canceladoTs:agoraRg, canceladoMotivo:motCanc}); }); }
-        else if(!exRg && rg.agend && rg.agend.data){ var vigRg = versaoVigente(s); intsRg = [internoDeAgendada(rg, vigRg ? vigRg.id : null, agoraRg, {id:idAtendimentoDoDia(rg.id, rg.agend.data), status:"cancelado", canceladoTs:agoraRg, canceladoMotivo:motCanc, obs:"Agendada pela Tamara (DevMaster)", condicionais:[], tipo:rg.kitNovo ? "kit_novo" : "acerto"})].concat(intsRg); }
+        else if(!exRg && rg.agend && rg.agend.data){ var vigRg = versaoVigente(s); intsRg = [internoDeAgendada(rg, vigRg ? vigRg.id : null, agoraRg, {id:"IRV"+rg.id, status:"cancelado", canceladoTs:agoraRg, canceladoMotivo:motCanc, obs:"Agendada pela Tamara (DevMaster)", condicionais:[], tipo:rg.kitNovo ? "kit_novo" : "acerto"})].concat(intsRg); }
         patchRg.agend = null; patchRg.situacao = "contato"; patchRg.internoId = null;
       }
       if(tpMulta && exRg && exRg.status==="agendado" && a.tipo==="remarcado") intsRg = intsRg.map(function(x){ return x.id!==exRg.id ? x : Object.assign({}, x, {remarcacoesLista:(x.remarcacoesLista||[]).concat([{isenta:ent.isenta, motivo:ent.isenta ? (ent.motivo||ent.autorizado||"autorizada") : "", em:agoraRg}])}); });
@@ -1593,8 +1591,8 @@ function reducer(s, a){
       if(!a.imediato && motivoNaoMarcar(s.revInternas, a.data, a.hora, rr.id)) return s;   // regras da agenda (imediato = chegou agora, pela Listagem): 3 por horário, 15 por dia, sábado até 11h, domingo fechado
       var vLib = a.valor>0 ? " · Valor liberado: R$ "+Number(a.valor).toLocaleString("pt-BR", {minimumFractionDigits:2, maximumFractionDigits:2}) : "";   // valor liberado da reposição ou do kit novo (Tamara, 03/11/2026)
       var rrN = Object.assign({}, rr, primeiroMarcado(rr) ? {} : {primeira:{dia:a.data, desde:cicloDe(rr)}}, {agend:{data:a.data, hora:a.hora}, situacao:"agendada", tipoAtend:a.tipo || rr.tipoAtend || "acerto", quer:a.quer!==undefined ? a.quer : (rr.quer || ""), valorLiberado:a.valor!==undefined ? a.valor : (rr.valorLiberado || null)});   // tipo do atendimento e o que a cliente quer (Tamara, 03/11/2026)
-      var exI = (s.internos||[]).find(function(x){ return x.id===rr.internoId && x.status!=="acertado" && !(x.data!==a.data && (x.inicioTs || (s.lancFin||[]).some(function(l){ return l.internoId===x.id; }))); }), vigR = versaoVigente(s), intsR;
-      if(exI){ intsR = s.internos.map(function(x){ return x.id!==exI.id ? x : Object.assign({}, x.data!==a.data ? semInicioAntigo(x, a.data, agora) : x, {data:a.data, hora:a.hora}, a.tipo ? {tipo:a.tipo} : {}, (a.quer || vLib) ? {obs:(a.quer ? "Quer: "+a.quer : "Atendimento")+vLib} : {}); }); }
+      var exI = (s.internos||[]).find(function(x){ return x.id===rr.internoId && x.status!=="acertado"; }), vigR = versaoVigente(s), intsR;
+      if(exI){ intsR = s.internos.map(function(x){ return x.id!==exI.id ? x : Object.assign({}, x, {data:a.data, hora:a.hora}, a.tipo ? {tipo:a.tipo} : {}, (a.quer || vLib) ? {obs:(a.quer ? "Quer: "+a.quer : "Atendimento")+vLib} : {}); }); }
       else { var itR = internoDeAgendada(rrN, vigR ? vigR.id : null, agora, Object.assign({tipo:a.tipo || "acerto", obs:(a.quer ? "Quer: "+a.quer : "Agendada em Revendedoras internas")+vLib, remarcacoesLista:remarcacoesDoCiclo(rr.registro, (rr.hist && rr.hist[0] && rr.hist[0].data) || null, isoDeRI(new Date())).map(function(c){ return {isenta:!!c.isenta, motivo:c.isenta ? (c.motivo||c.autorizado||"autorizada") : "", em:Date.parse((c.data||isoDeRI(new Date()))+"T12:00:00")}; })}, Array.isArray(rr.conds) ? {condicionais:condsDaDevmaster(rr.conds)} : {})); rrN.internoId = itR.id; intsR = [itR].concat(s.internos||[]); }
       return com(s, {internos:intsR, revInternas:s.revInternas.map(function(r){ return r.id!==a.id ? r : rrN; })}, rr.nome.split(" ")[0]+" agendada para "+a.data.split("-").reverse().join("/")+" às "+a.hora);
     }
@@ -1628,10 +1626,8 @@ function reducer(s, a){
     // Atender uma agendada que ainda só existe na lista da Tamara (veio da DevMaster): cria o atendimento com as condicionais REAIS dela e a média pelas últimas vendas
     case "REVINT_ATENDER": {
       var ra = (s.revInternas||[]).find(function(r){ return r.id===a.id; }); if(!ra || !ra.agend) return s;
-      // 08/12/2026 (itens 17, 18 e 20): só conta atendimento do MESMO dia; o do mês anterior (mesmo código antigo IRV + revendedora) não segura o de hoje
-      var idA = a.internoId || idAtendimentoDoDia(ra.id, ra.agend.data);
-      if((s.internos||[]).some(function(x){ return x.id===idA || ((x.id===ra.internoId || x.revIntId===ra.id) && x.data===ra.agend.data && x.status!=="cancelado"); })) return s;
-      var vigA = versaoVigente(s), itA = internoDeAgendada(ra, vigA ? vigA.id : null, Date.now(), {id:idA, obs:"Agendada pela Tamara (DevMaster)",
+      if((s.internos||[]).some(function(x){ return x.id===ra.internoId || x.id===a.internoId || (x.revIntId===ra.id && x.data===ra.agend.data && x.status!=="cancelado"); })) return s;
+      var vigA = versaoVigente(s), itA = internoDeAgendada(ra, vigA ? vigA.id : null, Date.now(), {id:a.internoId, obs:"Agendada pela Tamara (DevMaster)",
         condicionais:condsDaDevmaster(ra.conds),
         vendasAnt:[ra.hist && ra.hist[0] && ra.hist[0].venda, ra.hist && ra.hist[1] && ra.hist[1].venda].filter(function(v){ return v>0; }), tipo:ra.tipoAtend || (ra.kitNovo ? "kit_novo" : "acerto")});
       return com(s, {internos:[itA].concat(s.internos||[]), revInternas:s.revInternas.map(function(r){ return r.id!==a.id ? r : Object.assign({}, r, {internoId:itA.id}); })});
@@ -1668,17 +1664,6 @@ function reducer(s, a){
     // Acerto feito (Tamara, 12/11/2026): a linha da lista fica cinza e vai para o fim até a DevMaster mostrar um kit novo (data do kit depois da marcação)
     case "REVINT_ACERTO_FEITO": return com(s, {revInternas:(s.revInternas||[]).map(function(r){ return r.id!==a.id ? r : Object.assign({}, r, {acertoFeito:a.desfazer ? null : {em:isoDia(new Date(agora)), por:a.por||""}}); })}, a.desfazer ? "Marcação de acerto feito removida" : "Acerto marcado como feito");
     case "INT_ABRIR": return com(s, {aba:"intcalc", intSel:a.id});
-    // 08/12/2026 (item 18 do relatório do Atendimento, Camilla): atendimento começado em outro dia e levado para esta data. O antigo volta para o dia em que
-    // foi começado (com o pedido de pagamento dele); o de agora nasce limpo, com código do dia, e a tela passa para ele. Regra em separarDoDia (revendedoras-internas.js).
-    case "INT_SEPARAR_DIA": {
-      var itSp = (s.internos||[]).find(function(x){ return x.id===a.id; }), sp = separarDoDia(itSp, agora); if(!sp) return s;
-      var revSp = (s.revInternas||[]).find(function(r){ return r.id===itSp.revIntId; });
-      if(revSp && Array.isArray(revSp.conds) && revSp.conds.length) sp.novo.condicionais = condsDaDevmaster(revSp.conds);   // condicionais de hoje (as do mês anterior ficam no antigo)
-      var jaTem = (s.internos||[]).some(function(x){ return x.id===sp.novo.id; });
-      var intsSp = s.internos.map(function(x){ return x.id===itSp.id ? sp.antigo : x; }); if(!jaTem) intsSp = [sp.novo].concat(intsSp);
-      return com(s, {internos:intsSp, intSel:s.intSel===itSp.id ? sp.novo.id : s.intSel, intAbas:(s.intAbas||[]).map(function(id){ return id===itSp.id ? sp.novo.id : id; }),
-        revInternas:(s.revInternas||[]).map(function(r){ return r.internoId===itSp.id ? Object.assign({}, r, {internoId:sp.novo.id}) : r; })});
-    }
     // até 2 atendimentos abertos ao mesmo tempo (abas): abrir um terceiro troca a aba que está ativa
     case "INT_SEL": {
       var abI = (s.intAbas||[]).slice();
@@ -1749,7 +1734,7 @@ function reducer(s, a){
         if(pidEmOutroKit(s, a.pid, a.kitId)) return com(s, {}, "Esse pagamento ficou com o código de outro acerto e não foi enviado. Exclua e lance de novo.", "atencao");   // 02/12/2026: nunca junta pagamento de dois acertos
         // trava de repetição (Marcus, 30/11/2026: a mesma revendedora apareceu 3 vezes no Direcionar, 3 pedidos de R$ 928,20 para um acerto de R$ 928,20): o que já foi pedido neste acerto, mais este pedido, não passa do "A pagar". Pedido repetido não entra de novo; pagar em duas partes continua valendo. Cancelado não conta.
         var apPed = a.ctx && a.ctx.aPagar>0 ? a.ctx.aPagar + (Number(a.ctx.dividaAnt)||0) : 0;   // 04/12/2026: com a dívida anterior em aberto o teto é acerto + dívida (o pedido leva a parte da dívida em "divida")
-        if(apPed && !a.acima && !((s.dp && s.dp.pix) || []).some(function(x){ return x.pid===a.pid; })){   // a.acima: a pessoa confirmou na tela que o pedido passa do total (10/12/2026, Marcus: peça bipada errada; não bloqueia mais)
+        if(apPed && !((s.dp && s.dp.pix) || []).some(function(x){ return x.pid===a.pid; })){
           var jaPed = ((s.dp && s.dp.pix) || []).filter(function(x){ return x.origem==="rep" && x.kitId===a.kitId && x.status!=="cancelado"; }).reduce(function(t, x){ return t+(Number(x.valor)||0); }, 0);
           if(jaPed + a.valor > apPed + 0.009) return com(s, {}, jaPed>0.009 ? "Esse acerto já tem pedido de pagamento. Nada foi enviado de novo." : "O valor passa do total a pagar do acerto. Nada foi enviado ao financeiro.", "atencao"); }
         var sPed = com(s, {lancFin:repPedirConta(s.lancFin, s.px, a, agora)});   // sem aviso de sucesso: o botão só vira "Aguardando" (Marcus, 27/11/2026)
@@ -1767,11 +1752,8 @@ function reducer(s, a){
         var dpFm = Object.assign({}, rFm.patch.dp, {pix:rFm.patch.dp.pix.map(function(x){ return x.id===dFm.id ? Object.assign({}, x, {obs:obsFm}) : x; })});
         return autoMaqRep(com(s, {lancFin:lfFm, dp:dpFm}, rFm.msg), dFm.id); }
       if(a.op==="comprovante"){ var sCp = Object.assign({}, s, {lancFin:(s.lancFin||[]).map(function(x){ if(x.id!==idPedidoRep(a.kitId)) return x;
-          return Object.assign({}, x, {linhas:x.linhas.map(function(l){ if(l.pid!==a.pid) return l; var q0 = (l.partes||[])[0] || {}; return comExtrasRep(Object.assign({}, l, {partes:[Object.assign({}, q0, {comprovante:a.anexo ? {nome:a.anexo.nome, url:a.anexo.dados||null} : null})]}), extrasRepDaLinha(l)); })}); })});   // os outros comprovantes que ela juntou ficam (10/12/2026)
+          return Object.assign({}, x, {linhas:x.linhas.map(function(l){ if(l.pid!==a.pid) return l; var q0 = (l.partes||[])[0] || {}; return Object.assign({}, l, {partes:[Object.assign({}, q0, {comprovante:a.anexo ? {nome:a.anexo.nome, url:a.anexo.dados||null} : null})]}); })}); })});
         return sincCompFornecedor(com(Object.assign({}, sCp, dpReduz(sCp, {op:"rep_comp", pid:a.pid, nome:a.anexo ? a.anexo.nome : ""}).patch), {}, a.anexo ? "Comprovante enviado ao financeiro" : "Comprovante removido")); }
-      // 10/12/2026 (Marcus, casos Vanessa e Jessica): "+ Outro comprovante" no mesmo pagamento (domain/comprovantes-rep.js). Não cria pedido nem confirma nada.
-      if(a.op==="comprovante_extra"){ if(!a.kitId || !a.pid || !(a.anexo || a.tirar)) return s;
-        return com(s, {lancFin:repExtraComprovante(s.lancFin, a.kitId, a.pid, {anexo:a.anexo, tirar:a.tirar})}, a.anexo ? "Comprovante enviado ao financeiro" : "Comprovante retirado"); }
       if(a.op==="remover"){ var sRem = com(s, {lancFin:repRemoverPedido(s.lancFin, a.kitId, a.pid)}); var sRem2 = Object.assign({}, sRem, dpReduz(sRem, {op:"rep_remover", pid:a.pid}).patch); return a.ctx ? Object.assign({}, sRem2, dpReduz(sRem2, {op:"rep_ctx", kitId:a.kitId, ctx:a.ctx}).patch) : sRem2; }
       return s;
     }
@@ -1800,32 +1782,30 @@ function reducer(s, a){
       var it = (s.internos||[]).find(function(x){ return x.id===a.id; }); if(!it) return s;
       var vBase = (s.regrasConsignado.versoes||[]).find(function(v){ return v.id===it.regrasVersaoId; }) || versaoVigente(s); if(!vBase) return s;
       if(it.status==="acertado" && (s.acertosConsignado||[]).some(function(r0){ return r0.internoId===it.id && r0.tipo==="acerto"; })) return s;   // 28/11/2026: dois cliques em Finalizar não gravam dois acertos
-      var remI = remarcacoesDoAtendimento(it, s.revInternas);   // 10/12/2026 (Majorry): as remarcações da ficha, as mesmas da tela; ficam guardadas no atendimento acertado
       var modI = a.modalidade || modalidadeDe(s, it.nome), antigaI = !!a.regraAntiga && modI!=="prata";   // comissão antiga: a revendedora questionou (Marcus, 16/11/2026); vale só neste acerto
-      var vEf = versaoEfetiva(antigaI ? versaoComissaoAntiga(vBase) : vBase, modI, comissaoEspecialDe(s, it.nome, null, antigaI));   // comissão especial da revendedora (Edna, 09/11/2026)
+      var vEf = versaoEfetiva(antigaI ? versaoComissaoAntiga(vBase) : vBase, modI, comissaoEspecialDe(s, it.nome));   // comissão especial da revendedora (Edna, 09/11/2026)
       var abI = abaterDividas(s, it.nome, a.pagamentos, null);
       // CÁLCULO ÚNICO (Marcus, 28/11/2026): mesma conta da tela do Atendimento Sorelly (sem taxa de deslocamento, com o desconto de brinde por atraso de chegada). Sem formulário, vale a conta de antes.
-      var ctI = a.formSnapshot ? contaDoRegistro({regraAntiga:antigaI, brindeFator:a.brindeFator, versaoBase:vBase, modalidade:modI, especial:comissaoEspecialDe(s, it.nome, null, antigaI), vez:vezCobravel(remI), form:a.formSnapshot, condicionais:[], semTaxa:true, novaChanceUsada:novaChanceUsada(s.acertosConsignado, it.nome),
+      var ctI = a.formSnapshot ? contaDoRegistro({regraAntiga:antigaI, brindeFator:a.brindeFator, versaoBase:vBase, modalidade:modI, especial:comissaoEspecialDe(s, it.nome), vez:vezCobravel(it.remarcacoesLista), form:a.formSnapshot, condicionais:[], semTaxa:true, novaChanceUsada:novaChanceUsada(s.acertosConsignado, it.nome),
         dividaAnterior:dividasAnteriores(s.acertosConsignado, it.nome).reduce(function(t, x){ return t+x.falta; }, 0)}) : null;
       if(ctI && ctI.bloqueio) return com(s, {}, ctI.bloqueio, "alerta");   // 28/11/2026: brinde escolhido sem direito não fecha o acerto
       var vUsoI = ctI && ctI.versao ? ctI.versao : vEf; if(vUsoI.condicoes===2) antigaI = false;   // versão aplicada na data do acerto; a comissão antiga não existe nas condições de 28/11/2026
-      var resI = ctI ? ctI.res : calcularAcerto({vendaBruta:a.vendaBruta, devolvida:0, garantia:a.garantia||0, vez:vezCobravel(remI),
+      var resI = ctI ? ctI.res : calcularAcerto({vendaBruta:a.vendaBruta, devolvida:0, garantia:a.garantia||0, vez:vezCobravel(it.remarcacoesLista),
         valorPago:(a.valorPago||0) > abI.pago+0.009 ? a.valorPago : Math.max(0, (a.valorPago||0)-abI.total), atrasoDias:(modI==="prata" || vEf.novas) ? (a.atrasoDias||0) : 0, diasQuitacao:a.diasQuitacao||0, semTaxa:true}, vEf);
-      var recusaI = !!(a.recusouNegociar && resI.pendente>0.009);   // 06/12/2026: recusa só vale com valor em aberto
-      if(recusaI) resI = Object.assign({}, resI, {brindeNormal:0, brindeSelect:0, fatorPagamento:0});
+      if(a.recusouNegociar) resI = Object.assign({}, resI, {brindeNormal:0, brindeSelect:0, fatorPagamento:0});
       var regI = Object.assign({id:"AC"+agora, internoId:it.id, rev:it.nome, rep:"Atendimento interno", origem:"interno", tipo:"acerto",
         data:isoDia(new Date(agora)), regrasVersaoId:vUsoI.id, regrasCondicoes:vUsoI.condicoes||1, regraAntiga:antigaI, modalidade:modI, atrasoDias:a.atrasoDias||0, diasQuitacao:a.diasQuitacao||0, abatidoDivida:abI.total, regrasNovas:vUsoI.novas ? copiaNovas(vUsoI.novas) : null, hora:new Date(agora).toTimeString().slice(0,5), vendaBruta:a.vendaBruta, garantia:a.garantia||0, pecasCond:a.pecasCond||0,
-        reagendamentos:remI.length, formSnapshot:a.formSnapshot||null, recebimento:null,
+        reagendamentos:(it.remarcacoesLista||[]).length, formSnapshot:a.formSnapshot||null, recebimento:null,
         pecasVendidas:a.pecasVendidas||null, pecasBrinde:a.pecasBrinde||null, pecasTrocas:a.pecasTrocas||null, pecasADevolver:a.pecasADevolver!=null ? a.pecasADevolver : null,
-        condicionaisSelecionadas:a.condicionaisSelecionadas||[], pagamentos:a.pagamentos||[], acordo:a.acordo||null, recusouNegociar:recusaI,
-        brindesLancados:ctI && ctI.brindeBloqueado ? [] : (a.brindesLancados||[]), brindesSemDireito:ctI && ctI.brindeBloqueado ? (a.brindesLancados||[]).slice(0, 60) : [], excedenteBrinde:ctI ? ctI.excedenteBrinde : (a.excedenteBrinde||0), contaUnica:!!ctI, totalAPagar:ctI ? ctI.totalAPagar : null, cobrancasAParte:ctI ? ctI.cobrancasAParte : null,
+        condicionaisSelecionadas:a.condicionaisSelecionadas||[], pagamentos:a.pagamentos||[], acordo:a.acordo||null, recusouNegociar:!!a.recusouNegociar,
+        brindesLancados:ctI && ctI.brindeBloqueado ? [] : (a.brindesLancados||[]), excedenteBrinde:ctI ? ctI.excedenteBrinde : (a.excedenteBrinde||0), contaUnica:!!ctI, totalAPagar:ctI ? ctI.totalAPagar : null, cobrancasAParte:ctI ? ctI.cobrancasAParte : null,
         memoria:ctI ? ctI.memoria : null, garantiaUsada:ctI ? ctI.garantiaUsada : null, creditoGarantiaSobra:ctI ? ctI.garantiaSobra : 0, novaChance:!!(ctI && ctI.novaChance), pecasProxCodigos:a.pecasProxCodigos||[], pecasProxLiberadas:a.pecasProxLiberadas||0,
         kitNovoOk:!!a.kitNovoOk, expositoresMarcados:a.expositoresMarcados||[], assinatura:a.assinatura||null, regrasLidas:!!a.regrasLidas, por:a.por||"", inicioTs:it.inicioTs||null, fimTs:it.fimTs||null}, resI);
       // termo assinado: fica na ficha da revendedora (quando ela voltar no mês seguinte, aparece que leu, confirmou e assinou)
       var prT = Object.assign({}, s.perfisRev||{}); prT[it.nome] = Object.assign({}, prT[it.nome], (a.regrasLidas ? {termoConsignado:{ts:agora, assinatura:a.assinatura||null, regras:a.regrasPassadas||[], versaoId:vBase.id, por:a.por||"", origem:"interno", semExplicacao:!!a.semExplicacao, saiuSemAssinar:!!a.saiuSemAssinar}} : {}), a.kitNovoOk && versaoDaEntrega(s) ? {regrasEntregaId:versaoDaEntrega(s).id, regrasEntregaEm:hojeIso()} : {});
       // registro na ficha: este acerto foi cobrado pela comissão antiga; o próximo acerto volta sozinho para a regra nova
       if(antigaI) prT[it.nome] = Object.assign({}, prT[it.nome], {historicoRegras:((prT[it.nome]||{}).historicoRegras||[]).concat([{ts:agora, tipo:"comissao_antiga", acertoId:"AC"+agora, por:a.por||"", motivo:"A revendedora questionou a regra nova. Acerto cobrado pela comissão antiga; o próximo acerto vale a regra nova."}])});
-      return com(s, {lp:(s.lp ? usarLinksNoAcerto(s.lp, a.pagamentos, "AC"+agora, agoraSPLp(), a.por) : null) || s.lp, perfisRev:prT, internos:(s.internos||[]).map(function(x){ return x.id!==a.id ? x : Object.assign({}, x, {status:"acertado", remarcacoesLista:remI, regraAntiga:antigaI, acerto:resI, acertoAssinado:!!a.assinatura, formSnapshot:a.formSnapshot||null, bipou:a.bipou||x.bipou||"", atendeu:x.atendeu||a.por||"", kitNovo:!!a.kitNovoOk, continua:a.continuidade||"", renovaDia:a.renovaDia||"", novaCond:a.novaCond||"", vendaApp:a.vendaBruta||0}); }),
+      return com(s, {lp:(s.lp ? usarLinksNoAcerto(s.lp, a.pagamentos, "AC"+agora, agoraSPLp(), a.por) : null) || s.lp, perfisRev:prT, internos:(s.internos||[]).map(function(x){ return x.id!==a.id ? x : Object.assign({}, x, {status:"acertado", regraAntiga:antigaI, acerto:resI, acertoAssinado:!!a.assinatura, formSnapshot:a.formSnapshot||null, bipou:a.bipou||x.bipou||"", atendeu:x.atendeu||a.por||"", kitNovo:!!a.kitNovoOk, continua:a.continuidade||"", renovaDia:a.renovaDia||"", novaCond:a.novaCond||"", vendaApp:a.vendaBruta||0}); }),
         // 16/11/2026 (Sthefany, Stefany Winter): "Renova outro dia" vai para a lista da agendadora (Atendimento interno › Revendedoras) como A contatar, com o dia combinado em "Próximo acerto"; a Tamara liga e agenda a retirada do próximo kit
         revInternas:(a.continuidade==="outro_dia" && a.renovaDia) ? (s.revInternas||[]).map(function(r){ return (r.id===it.revIntId || r.nome===it.nome) ? Object.assign({}, r, {proximoManual:a.renovaDia, situacao:"contatar", agend:null, internoId:null}) : r; }) : s.revInternas,
         acertosConsignado:[regI].concat(aplicarAbatimento(s.acertosConsignado||[], abI, (a.pagamentos||[])[0], regI.id, agora))},

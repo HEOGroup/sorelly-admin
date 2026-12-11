@@ -14,6 +14,8 @@ Documento de memória. Reúne o desenho do setor (CNPJs, contas bancárias, cont
 | [05-dados-e-qualidade.md](05-dados-e-qualidade.md) | Erros achados na DevMaster, estornos, extrato |
 | [06-perguntas-e-respostas.md](06-perguntas-e-respostas.md) | As 12 perguntas da vistoria com as respostas do Marcus e o que ainda está aberto |
 | [07-como-funciona-a-devmaster.md](07-como-funciona-a-devmaster.md) | Título real x PREVISÃO, cartão Itaú, "CCI" (prefixo x numerário), Pix de revendedora, diarista e lançamento em dobro |
+| [08-mapa-financeiro-devmaster.md](08-mapa-financeiro-devmaster.md) | Mapa de 10/12/2026: banco/caixa, numerário, natureza, título, baixa, estorno e conciliação; função dos caixas de passagem; comparação com o Admin |
+| [09-cadastros-rodada-1.md](09-cadastros-rodada-1.md) | Rodada de 11/12/2026: a conta escolhida define a chave; dono de cada dado; códigos ligados, mantidos e desativados; arquivo local da 3110; pendências |
 
 Outros documentos do assunto: `../CAIXA-FINANCEIRO.md`, `../FLUXO-DE-PAGAMENTOS.md`, `../REGRAS-DE-PIX.md`, `../RESULTADO-DO-MES.md`, `../../setores/financeiro/chaves-pix/LEIA-ME.md`.
 

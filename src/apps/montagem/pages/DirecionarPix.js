@@ -19,7 +19,8 @@ import { ROTULO_ORIGEM, tipoDoPedido } from "@/apps/montagem/domain/contas-autom
 import { REGRAS0, sugerir, dpReduz, duplicadosNaFila, LIMITE_ALTO_PADRAO, saldoPedido, vivos, dpPreviaAuto } from "@/apps/montagem/domain/direcionar-pix";
 import { chavesDoDestino } from "@/apps/montagem/lib/chave-do-destino";
 import { PedidosKit } from "@/apps/montagem/pages/dp/PedidosKit";
-import { EditorAcerto } from "@/apps/montagem/pages/dp/EditorAcerto";   // performance-ok: mesmo pacote do PedidosKit (Direcionar); o editor só abre com o acerto
+import { EditorAcerto } from "@/apps/montagem/pages/dp/EditorAcerto";   // performance-ok: o editor do acerto é parte desta tela (pasta dp), abre na janela do Direcionar
+import { foraDoLancamento, semLancamento } from "@/apps/montagem/domain/edicao-acerto";
 import { maqsDaRep, destinoMaqRep } from "@/apps/montagem/domain/maquininha-rep";
 import { parteEditavel } from "@/apps/montagem/domain/edicao-acerto";
 import { lerComp } from "@/apps/montagem/components/pagamento-conta";
@@ -27,7 +28,7 @@ import { createPortal } from "react-dom";
 import { MenuAcoesLinha } from "@/apps/montagem/components/menu-acoes-linha";
 import { lerArquivo, abrirAnexo } from "@/apps/montagem/lib/anexo";
 import { menuMini } from "@/apps/montagem/pages/ContasReceberLista";
-import { pagamentosDaProducao, hojeSP as hojeProd } from "@/apps/montagem/domain/producao";
+import { pagamentosDaProducao, pessoaCasa, hojeSP as hojeProd } from "@/apps/montagem/domain/producao";
 import { destinoGetnetInterno } from "@/apps/montagem/domain/getnet-pontual";
 import { NUMERARIO_REP } from "@/apps/montagem/domain/rep-mei";
 import { adiantaveisPf, DIAS_FORN, descontoCartao, fornecedoresDoMesPf, geradoEm, limiteFornecedor, prestadoresAbertosPf, prestadoresProducaoPf, prestadoresServicoPf } from "@/apps/montagem/domain/pf-mes";
@@ -378,6 +379,9 @@ function AbaDirecionarReal(){
       // 01/12/2026 (Marcus): o primeiro nome só vale se um nome couber dentro do outro (Michele = Michele Brito). Sobrenome diferente é OUTRA pessoa: Amanda de Oliveira saía com o nome e o destino da Amanda de Miranda.
       var pri = sa(n).split(" ")[0], dentro = function(x, y){ return x.every(function(t){ return y.indexOf(t)>=0; }); }, mesmaPessoa = function(nm){ var a0 = sa(nm).split(" "), b0 = sa(n).split(" "); return sa(nm)===sa(n) || (a0[0]===pri && (dentro(a0, b0) || dentro(b0, a0))); };
       var pfsP = (s.pf && s.pf.fornecedores || []).filter(function(f0){ return ehProdPecas(f0) && mesmaPessoa(f0.nome); }), d = cp.destinos.filter(function(z){ return z.ativo && z.tipo==="PRESTADOR" && mesmaPessoa(z.nome); })[0];
+      // 11/12/2026 (rodada 1 dos cadastros): pessoa da produção em casa com ligação gravada (pr.pessoasCasa) usa o destino e o prestador pelo CÓDIGO; o nome só vale para quem ainda não tem ligação
+      var pcR = pessoaCasa(s.pr, n), dR = pcR && pcR.destinoId ? cp.destinos.filter(function(z){ return z.id===pcR.destinoId && z.ativo; })[0] : null, fR = pcR && pcR.fornId!=="" && pcR.fornId!=null ? (s.pf && s.pf.fornecedores || []).filter(function(f0){ return String(f0.id)===String(pcR.fornId); })[0] : null;
+      if(dR) d = dR; if(fR) pfsP = [fR];
       return {id:"pr-"+n, nome:(pfsP[0] || {nome:n}).nome+SUF_PROD_PECAS, aPagar:porNome[n].valor, pago:0, saldo:porNome[n].valor, ate:porNome[n].ate, obs:"", destinoId:d ? d.id : "", pontual:false};
     });
   })();
@@ -793,7 +797,7 @@ function AbaDirecionarReal(){
   var CABC = "flex min-h-[22px] items-center justify-center bg-[var(--bloco-colunas)] px-2.5 text-center text-[11px] font-semibold uppercase tracking-[.05em] text-white";
   var linha = function(k, a, b, c2, d2, e2){ return {k:k, b:b, c2:c2, d2:d2, e2:e2}; };
   // contas bancárias de cada sócio vêm do Financeiro familiar (só quem abre o Financeiro familiar vê); a lista abre em cascata: grupo > nome > conta
-  var contasDe = function(d){ if(!veFam || d.tipo!=="FAMILIA" || !d.personaId) return []; return ((s.ff||{}).contasBanc||[]).filter(function(cb){ return cb.personaId===d.personaId && cb.ativo!==false; }).map(function(cb){ return cb.nome; }); };
+  var contasDe = function(d){ if(!veFam || d.tipo!=="FAMILIA" || !d.personaId) return []; return ((s.ff||{}).contasBanc||[]).filter(function(cb){ return cb.personaId===d.personaId && cb.ativo!==false && !cb.semPix; }).map(function(cb){ return cb.nome; }); };   // 11/12/2026: conta marcada "não recebe Pix" (Itaú Black M2) não é destino de Pix
   // contas bancárias de cada CNPJ (Saldo das contas); clicar no CNPJ abre as contas dele
   var contasPorCnpj = (function(){ var m = {}, sc = s.saldosContas; if(!sc) return m; var ref = dataReferencia(sc, hojeIsoCp()); if(!ref) return m; posicaoEm(sc, ref).blocos.forEach(function(b){ m[b.id] = b.contas.filter(function(x){ return !x.conta.bloqueada && x.conta.tipo!=="CAIXA" && !ehRotativo(x.conta.nome); }).map(function(x){ return x.conta.nome; }); }); return m; })();
   // saldo de cada conta do CNPJ (Marcus, 12/11/2026: ao abrir as contas, mostrar o saldo)
@@ -832,7 +836,7 @@ function AbaDirecionarReal(){
     var socio = function(d){
       if(!veFam || !d.personaId) return {nome:d.nome, id:d.id, conta:""};
       var curto = d.nome.replace(/\s+PF$/i, "");
-      var contas = (ff.contasBanc||[]).filter(function(cb){ return cb.personaId===d.personaId && cb.ativo!==false && !cb.prestadorId; }).map(function(cb){ return {nome:cb.nome, id:d.id, conta:cb.nome}; });
+      var contas = (ff.contasBanc||[]).filter(function(cb){ return cb.personaId===d.personaId && cb.ativo!==false && !cb.prestadorId && !cb.semPix; }).map(function(cb){ return {nome:cb.nome, id:d.id, conta:cb.nome}; });   // 11/12/2026: conta que não recebe Pix fica fora da escolha; a chave sai da conta escolhida (lib/conta-escolhida.js)
       var prests = (ff.prest||[]).filter(function(pr){ return pr.ativo && pr.responsavelId===d.personaId; }).map(function(pr){
         var bx = baixaDividas(ff, pr.id), falta = r2(bx.falta); if(!(falta>0.005)) return null;
         var prazo = (ff.dividas||[]).filter(function(dv){ var b = bx.porId[dv.id]; return dv.prazo && dv.valor>0 && b && b.falta>0.005; }).map(function(dv){ return dv.prazo; }).sort()[0] || "";
@@ -1205,6 +1209,13 @@ function AbaDirecionarReal(){
   var pagosSel = sel ? (sel.pagos||[]).filter(function(q){ return !pagoRepetido(q); }) : [];
   // 08/12/2026 (Marcus, acerto 000474): cada "Link" já pago acha a solicitação ORIGINAL do setor de links (parcelas, data, CNPJ, comprovante e quem confirmou).
   // Status sem "Pago": Confirmado Setor Link (só com prova do setor), ou a etapa do pedido irmão (A direcionar, Direcionado, Conferência, Confirmado).
+  // EXCLUIR (10/12/2026): pagamentos do acerto aberto que não são linha do lançamento, para o Editar acerto mostrar com "Excluir" (a mesma regra que o servidor confere)
+  var foraDaEdicao = function(l0){ if(!l0) return []; var outros = (s.lancFin||[]).filter(function(x){ return x.id!==l0.id && (l0.internoId ? x.internoId===l0.internoId : !!l0.pedidoRep && (x.pedidoRep===l0.pedidoRep || x.repAcertoId===l0.pedidoRep)); });
+    return foraDoLancamento(l0, dp.pix, outros).map(function(it){ var y = it.tipo==="pedido" ? dp.pix.filter(function(z){ return z.id===it.id; })[0] : null, et = y ? (y.status==="confirmado" ? 3 : etapaDe(y)) : 0;
+      var conta = it.tipo==="pedido" ? (it.divisoes||[]).map(function(d){ return rotuloDestino(destinoDe(d.destinoId), d.conta || ""); }).filter(Boolean).join(" + ") : it.obs;
+      var dia = it.data ? String(typeof it.data==="number" ? new Date(it.data-3*3600e3).toISOString() : it.data).slice(0, 10) : "";
+      var arqY = y && !(it.comp && it.comp.url) ? recupArqs(y).arqs[0] : null;   // 11/12/2026: o pedido guarda só o nome; o arquivo é procurado como na tabela normal
+      return Object.assign({}, it, {comp:arqY || it.comp, contaTxt:conta ? nomeC(contaCurta(conta)) : (it.tipo==="pago" ? "Destino a conferir" : "—"), dataTxt:/^\d{4}-\d{2}-\d{2}$/.test(dia) ? dia.split("-").reverse().join("/") : "", status:it.tipo==="pago" ? "Já pago" : et===3 ? "Confirmado" : et===2 ? "Conferência" : "Direcionado", travado:et===3}); }); };
   var lfSel = sel ? (lfDe(sel) || (s.lancFin||[]).filter(function(x){ return sel.internoId ? x.internoId===sel.internoId : !!sel.kitId && (x.id==="LFR_"+sel.kitId || x.repAcertoId===sel.kitId); })[0]) : null;
   var usLk = {}, solsPg = sel ? (sel.pagos||[]).map(function(q){ return q.forma==="link" ? solDoLinkPago(s.lp, q, sel.revendedora || sel.quem, (lfSel && lfSel.repAcertoId) || "", usLk) : null; }) : [];
   var stPago = function(q, n){ var sl = solsPg[n], cs = sl ? confirmacaoDoSetor(sl) : null;
@@ -1239,7 +1250,7 @@ function AbaDirecionarReal(){
   var datasTxt = function(ds){ if(!ds.length) return "—"; if(ds.length===1) return dtBr(ds[0]); var ult = dtBr(ds[ds.length-1]), anoU = ult.slice(6); var corpo = ds.slice(0, -1).map(function(d){ return d.slice(0, 4)===anoU ? dtBr(d).slice(0, 5) : dtBr(d); }); return corpo.join(", ")+" e "+ult; };
   var horaSync = ultSync ? e("span",{className:"whitespace-nowrap text-[10px] font-normal tabular-nums", title:"Última atualização bem-sucedida (a tela lê a cada 5 segundos)"}, "Atualizado às "+new Date(ultSync).toLocaleTimeString("pt-BR")) : null;
   var pedido = Painel({t:"Direcionar pagamento", acao:horaSync || botaoAtend}, "", "", "", e("div",{className:"@container"}, e("div",{className:"flex flex-col gap-px bg-border @[78rem]:grid @[78rem]:[grid-template-columns:var(--gtopo)]", style:{"--gtopo":"minmax(7.5rem,.6fr) minmax(14rem,1.4fr) "+GR}},   // tela larga: cabeçalho, Resumo e Pagamento usam as MESMAS colunas, então toda linha vertical continua na de baixo (Marcus, 26/11/2026)
-    e("div",{className:"grid grid-cols-2 gap-px bg-border @[78rem]:col-span-11 @[78rem]:grid-cols-subgrid"}, e("div",{className:CABC+" @[78rem]:col-span-2"}, "Resumo financeiro"), e("div",{className:CABC+" gap-2 @[78rem]:col-span-9"}, "Pagamentos do acerto", souMarcus && sel && edAc!==sel.id && lfDe(sel) ? e("button",{type:"button", onClick:function(){ setErro(""); setEdAc(sel.id); }, title:"Edita todos os pagamentos deste acerto, confirmados também. Só a conta do Marcus", className:"inline-flex h-[18px] items-center whitespace-nowrap rounded-sm border-[0.5px] border-primary bg-primary/20 px-1.5 text-[11px] font-semibold normal-case leading-none tracking-normal text-primary hover:bg-primary/30"}, "Editar acerto") : null)),
+    e("div",{className:"grid grid-cols-2 gap-px bg-border @[78rem]:col-span-11 @[78rem]:grid-cols-subgrid"}, e("div",{className:CABC+" @[78rem]:col-span-2"}, "Resumo financeiro"), e("div",{className:CABC+" gap-2 @[78rem]:col-span-9"}, "Pagamentos do acerto", souMarcus && sel && edAc!==sel.id? e("button",{type:"button", onClick:function(){ setErro(""); setEdAc(sel.id); }, title:"Edita todos os pagamentos não confirmados deste acerto. Só a conta do Marcus", className:"inline-flex h-[18px] items-center whitespace-nowrap rounded-sm border-[0.5px] border-primary bg-primary/20 px-1.5 text-[11px] font-semibold normal-case leading-none tracking-normal text-primary hover:bg-primary/30"}, "Editar acerto") : null)),
     e("div",{className:"grid grid-cols-1 gap-px bg-border @[78rem]:col-span-11 @[78rem]:grid-cols-subgrid"},
       e("div",{className:"grid min-w-0 grid-cols-[7.5rem_minmax(0,1fr)] content-start bg-card @[78rem]:col-span-2 @[78rem]:grid-cols-subgrid @[78rem]:gap-x-0"},
         !sel ? ROTS_VAZIO.map(function(r){ return RL(r, r==="Direcionador" ? "Disponível" : ""); }) : [
@@ -1278,7 +1289,7 @@ function AbaDirecionarReal(){
             e("button",{type:"button", onClick:function(){ c.d({type:"DP", op:"cancelar", id:sel.id, ref:canc.ref || undefined, motivo:canc.motivo, por:c.por}); setCanc(null); setSelId(null); }, className:"h-6 w-full whitespace-nowrap rounded-md border border-[var(--negativo)] px-3 text-[13px] leading-none text-[var(--negativo)] hover:bg-white/10"}, "Cancelar com histórico"),
             e("button",{type:"button", onClick:function(){ setCanc(null); }, className:"h-6 w-full whitespace-nowrap rounded-md border border-border px-3 text-[13px] leading-none hover:bg-white/10"}, "Voltar")) : null,
           avisoTxt.t!=="—" ? e("span",{className:"text-center text-[13px] font-semibold", style:avisoTxt.cor ? {color:avisoTxt.cor} : undefined}, avisoTxt.t) : null)),
-      e("div",{className:"min-w-0 overflow-x-auto bg-[#0f1829] @[78rem]:col-span-9 @[78rem]:grid @[78rem]:grid-cols-subgrid @[78rem]:overflow-visible"}, sel && edAc===sel.id && lfDe(sel) ? e(EditorAcerto,{key:"ed"+sel.id, lf:lfDe(sel), linkSetor:function(v){ var sl = solDoLinkPago(s.lp, {valor:v}, sel.revendedora || sel.quem, (lfSel && lfSel.repAcertoId) || "", {}); return !!(sl && confirmacaoDoSetor(sl)); }, curta:function(t){ return t ? nomeC(contaCurta(t)) : t; }, gr:GR, cel:CEL, cab:CABC, ver:function(lista){ setVerComp({nome:nomePropio(String(sel.revendedora || sel.quem || "")), lista:lista}); }, maqs:sel.origem!=="rep" ? [] : maqsDaRep(s.lp, sel.repOrigem).filter(function(m){ return m.ativo; }).map(function(m){ var dM = destinoMaqRep(Object.assign({}, s, {cp:cp}), sel.repOrigem, m.nome); return dM.ok ? {nome:m.nome, conta:{id:dM.destinoId, cta:dM.conta || "", rot:m.nome+" · "+rotuloDestino(destinoDe(dM.destinoId), dM.conta || "")}} : null; }).filter(Boolean), arvore:function(fA){ return arvoreDe(fA, true); }, rotulo:function(vA, ctaA){ return rotuloDestino(destinoDe(vA), ctaA); }, aplicar:function(itens){ c.d({type:"SYNC_MODULO", chave:"pag", conteudo:itens}); }, acoes:function(){ var l0 = lfDe(sel), etS = sel.status==="confirmado" ? 3 : etapaDe(sel), it = [], per = [], ptS = partesDe(sel).filter(function(z){ return z.brinde && !z.isenta; })[0] || null; if(!l0) return {itens:it, perigo:per};
+      e("div",{className:"min-w-0 overflow-x-auto bg-[#0f1829] @[78rem]:col-span-9 @[78rem]:grid @[78rem]:grid-cols-subgrid @[78rem]:overflow-visible"}, sel && edAc===sel.id ? e(EditorAcerto,{key:"ed"+sel.id, lf:lfDe(sel), dpId:sel.id,linkSetor:function(v){ var sl = solDoLinkPago(s.lp, {valor:v}, sel.revendedora || sel.quem, (lfSel && lfSel.repAcertoId) || "", {}); return !!(sl && confirmacaoDoSetor(sl)); }, curta:function(t){ return t ? nomeC(contaCurta(t)) : t; }, gr:GR, cel:CEL, cab:CABC, ver:function(lista){ setVerComp({nome:nomePropio(String(sel.revendedora || sel.quem || "")), lista:lista}); }, maqs:sel.origem!=="rep" ? [] : maqsDaRep(s.lp, sel.repOrigem).filter(function(m){ return m.ativo; }).map(function(m){ var dM = destinoMaqRep(Object.assign({}, s, {cp:cp}), sel.repOrigem, m.nome); return dM.ok ? {nome:m.nome, conta:{id:dM.destinoId, cta:dM.conta || "", rot:m.nome+" · "+rotuloDestino(destinoDe(dM.destinoId), dM.conta || "")}} : null; }).filter(Boolean), arvore:function(fA){ return arvoreDe(fA, true); }, rotulo:function(vA, ctaA){ return rotuloDestino(destinoDe(vA), ctaA); }, aplicar:function(itens){ c.d({type:"SYNC_MODULO", chave:"pag", conteudo:itens}); }, fora:foraDaEdicao(lfDe(sel) || semLancamento(sel)), acoes:function(){ var l0 = lfDe(sel), etS = sel.status==="confirmado" ? 3 : etapaDe(sel), it = [], per = [], ptS = partesDe(sel).filter(function(z){ return z.brinde && !z.isenta; })[0] || null; if(!l0) return {itens:it, perigo:per};
         if(etS<3) [0, 1, 2].forEach(function(et){ if(et!==etS) it.push({rot:"Mover para "+NOMES_ET[et], onClick:function(){ setEdAc(""); c.d({type:"DP", op:"etapa_manual", id:sel.id, et:et, de:etS, por:c.por}); }}); });
         if(etS<3 && sel.etapaManual) it.push({rot:"Voltar à etapa automática", onClick:function(){ setEdAc(""); c.d({type:"DP", op:"etapa_manual", id:sel.id, et:null, de:etS, por:c.por}); }});
         if(etS<3) it.push({rot:"Confirmar sem comprovante", onClick:function(){ setEdAc(""); conferirAqui(sel); }});
