@@ -62,8 +62,12 @@ export const GET = rota(async (req, { eu, url }) => {
     // cod = código da revendedora na DevMaster; sem cod ou sem condicional aberta no espelho, nada muda.
     const cod = String(url.searchParams.get("cod") || "").replace(/\D/g, "").slice(0, 6);
     let inicio = "";
+    // 11/12/2026 (caso Gabriella Skvira de Souza, rep. Francieli): a condicional da loja/expositor (vendedor 04, devolução em 3000) aberta desde 01/07 virava o "início"
+    // e o link de R$ 368 pago em 06/11 (acerto de 13/11) entrou no acerto de dezembro. Conta só condicional de kit, com o mesmo filtro da lista de condicionais
+    // (/api/representante/condicionais: vendedor 04 e 91 fora, previsão de devolução até 2099).
     if (cod) {
-      const r = await consulta("select min(left(data, 10)) as d from sorelly.dm_cond where cliente = $1 and status = 'A' and coalesce(data, '') <> ''", [cod.padStart(6, "0")]);
+      const r = await consulta(`select min(left(data, 10)) as d from sorelly.dm_cond where cliente = $1 and status = 'A' and coalesce(data, '') <> ''
+        and coalesce(vendedor, '') not in ('04', '91') and left(coalesce(prevdevol, ''), 4) < '2100'`, [cod.padStart(6, "0")]);
       inicio = (r.rows[0] && r.rows[0].d) || "";
     }
     // 11/12/2026 (caso Paula Daniele de Faria, rep. Leticia Alves): o kit saiu em 09/11, o acerto foi em 11/11 e o link de R$ 212 pago em 11/11 entrou de novo
