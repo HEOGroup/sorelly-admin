@@ -22,7 +22,7 @@ async function pagosRecentes() {
   const [r, m, u] = await Promise.all([
     consulta(`select jsonb_build_object('id', e->'id', 'revendedora', e->'revendedora', 'valor', e->'valor', 'parcelas', e->'parcelas', 'bandeira', e->'bandeira', 'meioId', e->'meioId',
         'pagoEm', e->'pagoEm', 'geradoEm', e->'geradoEm', 'paraAtendimento', e->'paraAtendimento', 'status', e->'status',
-        'acertoId', e->'acertoId', 'comprovante', e->'comprovante', 'temImg', coalesce(e->>'comprovanteImg', '') <> '') as x
+        'acertoId', e->'acertoId', 'dataAcerto', e->'dataAcerto', 'usadoEm', e->'usadoEm', 'comprovante', e->'comprovante', 'temImg', coalesce(e->>'comprovanteImg', '') <> '') as x
       from sorelly.estado_modulo, jsonb_array_elements(conteudo->'solicitacoes') e
       where modulo = 'lp' and e->>'status' in ('pago', 'comprovante') and left(e->>'pagoEm', 10) >= $1
         and coalesce(e->>'importado', '') <> 'true' and coalesce(e->>'descontado', '') <> 'true'`, [somaDias(hojeSP(), -60)]),
@@ -39,7 +39,9 @@ async function pagosRecentes() {
   const meios = new Map(m.rows.map((l) => [String(l.id), l])), usado = new Map(u.rows.map((l) => [String(l.id), Number(l.usado) || 0]));
   return r.rows.map((l) => {
     const x = l.x, mm = meios.get(String(x.meioId || "")), saldo = x.acertoId ? 0 : Math.max(0, r2((Number(x.valor) || 0) - (usado.get(String(x.id)) || 0)));
-    return Object.assign({}, x, { saldo, acertoId: x.acertoId || (saldo <= 0.009 ? "acerto" : ""), cnpjId: (mm && mm.cnpj) || "", meio: (mm && mm.nome) || "" });
+    // usadoAntes = o setor de links marcou o link como usado num acerto de outro dia (ex.: "Descontado no acerto de 11/11/2026 (lançado à mão)")
+    const dia = String(x.usadoEm || x.dataAcerto || "").slice(0, 10), usadoAntes = !!x.acertoId && !!dia && dia < hojeSP();
+    return Object.assign({}, x, { saldo, usadoAntes, acertoId: x.acertoId || (saldo <= 0.009 ? "acerto" : ""), cnpjId: (mm && mm.cnpj) || "", meio: (mm && mm.nome) || "" });
   });
 }
 
@@ -64,7 +66,10 @@ export const GET = rota(async (req, { eu, url }) => {
       const r = await consulta("select min(left(data, 10)) as d from sorelly.dm_cond where cliente = $1 and status = 'A' and coalesce(data, '') <> ''", [cod.padStart(6, "0")]);
       inicio = (r.rows[0] && r.rows[0].d) || "";
     }
-    const anterior = (x) => !!inicio && !x.acertoId && String(x.pagoEm || "").slice(0, 10) < inicio && r2(x.saldo) === r2(x.valor);
+    // 11/12/2026 (caso Paula Daniele de Faria, rep. Leticia Alves): o kit saiu em 09/11, o acerto foi em 11/11 e o link de R$ 212 pago em 11/11 entrou de novo
+    // no acerto de dezembro (a regra da data do kit não pega). Link que o setor de links marcou como usado num acerto de OUTRO dia também é "anterior":
+    // a linha sai sozinha do acerto aberto. O acerto das representantes não grava no módulo lp, então essa marca nunca é deste acerto.
+    const anterior = (x) => !!x.usadoAntes || (!!inicio && !x.acertoId && String(x.pagoEm || "").slice(0, 10) < inicio && r2(x.saldo) === r2(x.valor));
     return json({ itens: links.map((x) => ({ id: x.id, valor: x.valor, saldo: anterior(x) ? 0 : x.saldo, usavel: linkUsavel(x, hoje), parcelas: x.parcelas || 1, bandeira: x.bandeira || "", pagoEm: x.pagoEm || "",
       cnpjId: x.cnpjId, meio: x.meio, acertoId: anterior(x) ? "anterior" : x.acertoId || "", anterior: anterior(x),
       comprovante: x.comprovante && x.comprovante.key ? { nome: x.comprovante.nome || "comprovante", mime: x.comprovante.mime || "" } : x.temImg ? { nome: "comprovante.jpg", mime: "image/jpeg" } : null })) });

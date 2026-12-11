@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.539", data:"2026-12-11", titulo:"App da representante: link marcado como usado em acerto passado sai do acerto", itens:[
+  {tipo:"correção", area:"Representantes › Calculadora de acertos", txt:"Link que o setor de links já marcou como usado num acerto de outro dia entrava (e ficava) no acerto atual como pago, sem botão para tirar. Aconteceu com a Paula Daniele de Faria (rep. Leticia Alves): o link de R$ 212,00 de 11/11, usado no acerto de novembro, apareceu no acerto de dezembro. Agora esse link não entra, e a linha que já tinha entrado sai sozinha ao abrir o acerto de novo."}]},
   {v:"0.21.538", data:"2026-12-11", titulo:"Cadastros, contas e direcionamento: primeira rodada", itens:[
   "A conta escolhida no Direcionar define a chave Pix. O sistema não usa mais a chave de outra conta, de outro banco nem de nome parecido",
   "O direcionamento novo guarda a conta escolhida e a chave enviada. Mudança de chave vale só para os novos",
