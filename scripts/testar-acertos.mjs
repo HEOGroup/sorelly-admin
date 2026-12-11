@@ -19,7 +19,7 @@ const titulo = t => console.log(t);
 const V1 = C.novaVersaoRegras({id:"rv20261027", vigenciaDesde:"2026-10-27"}), V2 = C.versaoCondicoes2();
 const hoje = C.hojeIso(), pg = v => ({forma:"pix", valor:v, data:hoje});
 const base = (v, form, extra) => Object.assign({versaoBase:v, modalidade:"padrao", especial:null, vez:0, form:Object.assign({}, FORM_ACERTO_VAZIO, form), condicionais:[], autoPecas:true, dividaAnterior:0}, extra||{});
-const reg = (ct, form) => Object.assign({tipo:"acerto", data:hoje, modalidade:"padrao", pagamentos:form.pagamentos||[], formSnapshot:Object.assign({}, FORM_ACERTO_VAZIO, form), excedenteBrinde:ct.excedenteBrinde, contaUnica:true, totalAPagar:ct.totalAPagar, cobrancasAParte:ct.cobrancasAParte, memoria:ct.memoria}, ct.res);
+const reg = (ct, form) => Object.assign({tipo:"acerto", data:(ct.memoria && ct.memoria.dataAcerto) || hoje, modalidade:"padrao", pagamentos:form.pagamentos||[], formSnapshot:Object.assign({}, FORM_ACERTO_VAZIO, form), excedenteBrinde:ct.excedenteBrinde, contaUnica:true, totalAPagar:ct.totalAPagar, cobrancasAParte:ct.cobrancasAParte, memoria:ct.memoria}, ct.res);
 
 titulo("1. Faixas de comissão e brinde, limite por limite (Ouro e Prata, regras em vigor e condições novas)");
 const T = {
@@ -56,11 +56,12 @@ d = lim(V1, f3b, 524.02); confere("em vigor: falta exatamente 5% (R$ 27,58 de R$
 d = lim(V1, f3b, 496.44); confere("em vigor: falta exatamente 10% = 50%", d.libN, 44);
 d = lim(V1, {vendaBruta:2000, materiaisValor:100}, 1200); confere("em vigor: material fora da base (joias pagas = brinde cheio)", d.libN, 196);
 
-titulo("4. Multa do valor pendente e dívida");
-let f4 = {vendaBruta:2000, pagamentos:[pg(1000)]}, ct = contaDoRegistro(base(V2, f4)), rg = reg(ct, f4);
+titulo("4. Multa do valor pendente e dívida (acerto ANTES de 11/12/2026, quando a multa ainda existia)");
+const ANTES = {dataAcerto:"2026-12-10"};   // 11/12/2026: a multa sobre o pendente acabou; estas contas valem para acerto de antes (registro antigo)
+let f4 = {vendaBruta:2000, pagamentos:[pg(1000)]}, ct = contaDoRegistro(base(V2, f4, ANTES)), rg = reg(ct, f4);
 confere("novas: multa de 5% sobre R$ 200,00", ct.res.multaPendente, 10); confere("novas: valor a pagar", ct.totalAPagar, 1210); confere("novas: dívida = valor a pagar", devidoDe(rg), 1210); confere("novas: falta na Inadimplência", faltaDe(rg), 210);
-ct = contaDoRegistro(base(V1, f4)); confere("em vigor: multa de 10% sobre R$ 200,00", ct.res.multaPendente, 20); confere("em vigor: valor a pagar", ct.totalAPagar, 1220);
-f4 = {vendaBruta:2000, materiaisValor:115, tagsDanificadas:3, pagamentos:[pg(1200)]}; ct = contaDoRegistro(base(V2, f4)); rg = reg(ct, f4);   // pagou só as joias: faltam R$ 130,00 de material e tags
+ct = contaDoRegistro(base(V1, f4, ANTES)); confere("em vigor: multa de 10% sobre R$ 200,00", ct.res.multaPendente, 20); confere("em vigor: valor a pagar", ct.totalAPagar, 1220);
+f4 = {vendaBruta:2000, materiaisValor:115, tagsDanificadas:3, pagamentos:[pg(1200)]}; ct = contaDoRegistro(base(V2, f4, ANTES)); rg = reg(ct, f4);   // pagou só as joias: faltam R$ 130,00 de material e tags
 confere("novas: dívida só de material tem multa de 5% (R$ 6,50)", ct.res.multaPendente, 6.5); confere("novas: multa não incide sobre ela mesma", ct.res.multas, 6.5);
 confere("novas: valor a pagar", ct.totalAPagar, 1336.5); confere("novas: dívida", devidoDe(rg), 1336.5); confere("novas: falta", faltaDe(rg), 136.5); confere("novas: falta 9,77% = brinde 50%", ct.res.brindeNormal, 98);
 ct = contaDoRegistro(base(V1, f4)); rg = reg(ct, f4); confere("em vigor: material não pago é dívida, sem multa", faltaDe(rg), 130);
@@ -74,11 +75,11 @@ confere("sem pagamento não é acerto finalizado sem pagamento", derivarAcerto(b
 d = derivarAcerto(base(V2, {vendaBruta:2000, brindes, pagamentos:[pg(1000)]}));
 confere("pagou R$ 1.000,00: sem direito", d.libN+d.libS, 0); confere("pagou R$ 1.000,00: trava a entrega", d.brindeSemDireito, true); confere("pagou R$ 1.000,00: diferença sai da conta", d.excedenteBrinde, 0);
 confere("pagou R$ 1.000,00: gravação recusada com brinde", !!contaDoRegistro(base(V2, {vendaBruta:2000, brindes, pagamentos:[pg(1000)]})).bloqueio, true);
-ct = contaDoRegistro(base(V2, {vendaBruta:2000, brindes:[], pagamentos:[pg(1000)]}));
+ct = contaDoRegistro(base(V2, {vendaBruta:2000, brindes:[], pagamentos:[pg(1000)]}, ANTES));
 confere("brindes retirados: acerto parcial fecha", ct.bloqueio, ""); confere("brindes retirados: pendência de R$ 200,00 + multa", ct.memoria.restante, 210); confere("brindes retirados: nenhuma dívida de brinde", ct.excedenteBrinde, 0);
 d = derivarAcerto(base(V2, {vendaBruta:2000, brindes, pagamentos:[pg(1150)]}));
 confere("pagou R$ 1.150,00: direito 80%", d.libN, 157); confere("pagou R$ 1.150,00: diferença proibida com pendência", d.excedenteProibido, true); confere("pagou R$ 1.150,00: não cobra a diferença", d.excedenteBrinde, 0); confere("pagou R$ 1.150,00: trava até acertar a escolha", d.brindeSemDireito, true);
-ct = contaDoRegistro(base(V2, {vendaBruta:2000, brindes:cabem, pagamentos:[pg(1150)]}));
+ct = contaDoRegistro(base(V2, {vendaBruta:2000, brindes:cabem, pagamentos:[pg(1150)]}, ANTES));
 confere("brindes dentro do direito: fecha", ct.bloqueio, ""); confere("brindes dentro do direito: multa 5% de R$ 50,00", ct.res.multaPendente, 2.5); confere("brindes dentro do direito: valor a pagar", ct.totalAPagar, 1202.5);
 d = derivarAcerto(base(V2, {vendaBruta:2000, brindes, pagamentos:[pg(1200)]}));
 confere("acerto quitado: diferença permitida", d.excedenteBrinde, 26); confere("acerto quitado: falta só a diferença", d.restanteTotal, 26); confere("acerto quitado: sem trava de direito", d.brindeSemDireito, false);
@@ -150,9 +151,16 @@ confere("conferência do registro: conta refeita bate", conferirRegistro(rg, V2)
 const adulterado = conferirRegistro(Object.assign({}, rg, {comissao:rg.comissao+50, valorDevido:rg.valorDevido-50}), V2);
 confere("conferência do registro: número alterado é apontado", adulterado.ok, false); confere("campo apontado", adulterado.divergencias.map(x => x.campo).join(","), "comissao,valorDevido");
 confere("memória de cálculo guarda a base", ct.memoria.baseDaPendencia, 1330); confere("memória de cálculo guarda a versão", ct.memoria.regras.id, C.ID_CONDICOES_2);
+titulo("4b. Fim da multa sobre o valor pendente (11/12/2026): acerto de hoje não tem multa automática; acerto antigo segue como foi");
+confere("data de corte", C.SEM_MULTA_PENDENTE_DESDE, "2026-12-11"); confere("10/12 ainda tinha multa", C.multaPendenteVale("2026-12-10"), true); confere("11/12 já não tem", C.multaPendenteVale("2026-12-11"), false);
+{ const fh = {vendaBruta:2000, pagamentos:[pg(1000)]};
+  let c = contaDoRegistro(base(V1, fh)), g = reg(c, fh); confere("hoje, em vigor: sem multa sobre R$ 200,00", c.res.multas, 0); confere("hoje, em vigor: valor a pagar sem multa", c.totalAPagar, 1200); confere("hoje: dívida sem multa", devidoDe(g), 1200); confere("hoje: falta R$ 200,00", faltaDe(g), 200); confere("hoje: conferência do registro bate", conferirRegistro(g, V1).ok, true);
+  c = contaDoRegistro(base(V2, fh)); confere("hoje, condições novas: sem multa", c.res.multas, 0);
+  const fl = Object.assign({}, fh, {multaEdit:{valor:15}}); c = contaDoRegistro(base(V1, fl)); confere("multa lançada à mão continua valendo", c.res.multas, 15);
+  const fa = {vendaBruta:2000, pagamentos:[pg(1000)]}; c = contaDoRegistro(base(V1, fa, ANTES)); g = reg(c, fa); confere("acerto de 10/12 guardado com multa confere sem divergência hoje", conferirRegistro(g, V1).ok, true); confere("acerto de 10/12 mantém a multa de R$ 20,00", g.multas, 20); }
 const of = regrasAcertoOficiais();
-confere("leitura das regras: versão vigente", of.versaoVigente.condicoes, 1); confere("leitura das regras: multa em vigor", of.pagamento.multaSobrePendentePct, 10); confere("leitura das regras: condições novas desligadas", of.condicoesNovas.ativas, false);
-confere("leitura das regras: multa nova", of.condicoesNovas.pagamento.multaSobrePendentePct, 5); confere("leitura das regras: brinde novo de R$ 500,00 (Select)", of.condicoesNovas.comissaoEBrinde.kitNormal[1].brindeSelect, 44); confere("leitura das regras: só leitura", of.somenteLeitura, true);
+confere("leitura das regras: versão vigente", of.versaoVigente.condicoes, 1); confere("leitura das regras: multa sobre o pendente acabou (11/12/2026)", of.pagamento.multaSobrePendentePct, 0); confere("leitura das regras: condições novas desligadas", of.condicoesNovas.ativas, false);
+confere("leitura das regras: condições novas também sem multa", of.condicoesNovas.pagamento.multaSobrePendentePct, 0); confere("leitura das regras: brinde novo de R$ 500,00 (Select)", of.condicoesNovas.comissaoEBrinde.kitNormal[1].brindeSelect, 44); confere("leitura das regras: só leitura", of.somenteLeitura, true);
 
 titulo("12. Gravação: tela = registro = dívida, sem duplicar");
 const { reducer } = await jiti.import("@/apps/montagem/state/reducer"); const { novo: inicial } = await jiti.import("@/apps/montagem/state/store");

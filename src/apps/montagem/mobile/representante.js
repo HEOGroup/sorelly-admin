@@ -14,7 +14,7 @@ import { NumeroAcerto } from "@/apps/montagem/lib/numero-acerto";
 import { resumoDoRegistro, tabelasDoResumo, textoResumo } from "@/apps/montagem/domain/resumo-acerto";
 import { confirmarNoBanco, recarregarModulos } from "@/apps/montagem/lib/sync-modulos";
 import { CarregaConds } from "@/apps/montagem/mobile/conds-reais";
-import { atrasoAcerto, linhasAtraso, textoNegociacao, vezCobravel, versaoDoKit, versaoVigente, PARCELAS_CARTAO,
+import { multaPendenteVale, atrasoAcerto, linhasAtraso, textoNegociacao, vezCobravel, versaoDoKit, versaoVigente, PARCELAS_CARTAO,
   AVISO_BB, NOVAS_PADRAO, MEDIA_N, codigoBrindeValido, materialNaoBrinde, AVISO_MATERIAL_BRINDE, normalizarCodigo, limitarCodigo, codigoPecaValido, formasPagamentoPadrao, textoRegras, textoRegrasPrata, versaoEfetiva, comissaoEspecialDe, modalidadeDe, MODALIDADE_LB, hojeIso } from "@/apps/montagem/domain/consignado";
 import { TOLERANCIA_ACERTO } from "@/apps/montagem/domain/tolerancia-acerto";   // 06/12/2026: resto de até R$ 10,00 não trava o acerto por diferença de brinde
 import { ComissoesRep } from "@/apps/montagem/mobile/comissoes-rep";
@@ -1176,7 +1176,7 @@ function AppRepresentante(p){
                     e("button",{onClick:function(){ setRegrasInadAberto(!regrasInadAberto); }, "aria-label":"Regras da inadimplência", "aria-expanded":regrasInadAberto, className:"h-8 shrink-0 rounded-lg bg-white px-3 text-[13px] font-bold ring-1 ring-[#CA8A04]"}, "Regras")),
                   regrasInadAberto && e("div",{className:"flex flex-col gap-1 rounded-lg bg-white p-2 text-[12px]"},
                     e("p",{className:"font-bold"},"Regras da inadimplência"),
-                    e("p",null,"1. Qualquer valor pendente tem multa de "+((versaoSel && versaoSel.novas) || {}).multaPendentePct+"% sobre o pendente. "+(versaoSel && versaoSel.novas ? textoNegociacao(versaoSel.novas)+" Parcela atrasada soma "+versaoSel.novas.atrasoQuitacaoPctDia+"% ao dia, até "+versaoSel.novas.atrasoQuitacaoTetoPct+"%." : "")),
+                    e("p",null,"1. "+(multaPendenteVale() ? "Qualquer valor pendente tem multa de "+((versaoSel && versaoSel.novas) || {}).multaPendentePct+"% sobre o pendente. " : "Valor pendente não tem multa. ")+(versaoSel && versaoSel.novas ? textoNegociacao(versaoSel.novas)+(multaPendenteVale() ? " Parcela atrasada soma "+versaoSel.novas.atrasoQuitacaoPctDia+"% ao dia, até "+versaoSel.novas.atrasoQuitacaoTetoPct+"%." : "") : "")),   // 11/12/2026: sem multa sobre o pendente
                     e("p",null,"2. Sem negociar o valor que falta, os brindes não são liberados."),
                     e("p",null,"3. As parcelas negociadas precisam fechar exatamente o valor em aberto."),
                     e("p",null,"4. Se a revendedora não quiser negociar, o jurídico entra em contato. Sem negociação em 48 horas depois do aviso final, a nota promissória vai para execução no valor pendente.")),
@@ -2363,7 +2363,7 @@ function AppRepresentante(p){
           return linhaRegra("p"+i, t.max===0 ? "Pagou tudo" : "Faltou "+(ant ? "de "+ant+"% até " : "até ")+t.max+"%", Math.round(t.fator*100)+"% dos brindes", t.fator<1 ? "#B45309" : "#15803D"); })
         .concat([linhaRegra("pz", "Faltou mais de "+((vr.pagamentoBrinde||[]).slice(-1)[0]||{max:10}).max+"%", "sem brindes", "#B91C1C"),
           e("p",{key:"pn1"},"O pagamento tem que ser integral e o brinde só é entregue depois do pagamento. Negociar o que falta em parcelas libera o kit novo, mas não libera o brinde: o brinde segue o valor em aberto."),
-          vr.novas ? e("p",{key:"pn2"},"Qualquer valor pendente tem multa de "+vr.novas.multaPendentePct+"% sobre o pendente. "+textoNegociacao(vr.novas)+" Parcela atrasada soma "+vr.novas.atrasoQuitacaoPctDia+"% ao dia, até "+vr.novas.atrasoQuitacaoTetoPct+"%. O próximo kit só sai depois de quitar.")
+          vr.novas ? e("p",{key:"pn2"},(multaPendenteVale() ? "Qualquer valor pendente tem multa de "+vr.novas.multaPendentePct+"% sobre o pendente. " : "")+textoNegociacao(vr.novas)+(multaPendenteVale() ? " Parcela atrasada soma "+vr.novas.atrasoQuitacaoPctDia+"% ao dia, até "+vr.novas.atrasoQuitacaoTetoPct+"%." : "")+" O próximo kit só sai depois de quitar.")
             : e("p",{key:"pn2"},"Se a revendedora não quiser negociar o que falta: sem brinde. O jurídico entra em contato; sem negociação em 48 horas depois do aviso final, a nota promissória vai para execução no valor pendente.")])),
     vr.novas && cartaoRegra("atraso","Acerto atrasado","#DC2626","calendario",
       linhasAtraso(vr.novas).map(function(l,i){ return linhaRegra("ar"+i, l[0], l[1], i===0 ? "#15803D" : "#B91C1C"); })

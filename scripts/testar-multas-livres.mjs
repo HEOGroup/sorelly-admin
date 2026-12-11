@@ -26,7 +26,10 @@ const ctx = (ev, j) => ({por:"Rep Teste", em:Date.now(), justificativa:j||"teste
 titulo("1. Multa sobre o valor pendente: adicionar, editar, retirar e restaurar na conta da calculadora");
 const f1 = {vendaBruta:2000, pagamentos:[pg(1000)]};   // pagou só uma parte: sobra valor pendente e o sistema calcula a multa sozinho
 const auto = derivarAcerto(Object.assign(base(V2, f1), {finalizado:true}));
-verdade("o sistema calcula multa sobre o pendente (sem mexer em nada)", auto.multasSoma>0.009 && !auto.multaEditada);
+// 11/12/2026: a multa automática sobre o pendente acabou (acerto a partir de 11/12). A multa livre continua: a representante ainda pode lançar uma.
+const autoAntes = derivarAcerto(Object.assign(base(V2, f1, {dataAcerto:"2026-12-10"}), {finalizado:true}));
+verdade("acerto de 10/12: o sistema calculava multa sobre o pendente (sem mexer em nada)", autoAntes.multasSoma>0.009 && !autoAntes.multaEditada);
+confere("acerto de hoje: o sistema não calcula multa sobre o pendente", auto.multasSoma, 0);
 const multaAuto = auto.multasSoma;
 const ed = v => derivarAcerto(Object.assign(base(V2, Object.assign({}, f1, {multaEdit:{valor:v}})), {finalizado:true}));
 confere("editar: a multa passa a ser o valor dela", ed(120).multasSoma, 120);

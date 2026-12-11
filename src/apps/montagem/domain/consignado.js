@@ -113,6 +113,11 @@ var NOVAS_PADRAO = {
   // 28/11/2026 (Marcus: seguir o folder oficial, sem regra antiga): a escada em dias corridos (5 a 25%) e o Jurídico de 60 dias SAÍRAM do código. Só existe esta regra.
   prazoAcertoDiasUteis:5, atrasoPctDiaUtil:1, juridicoDiasUteis:30
 };
+// 11/12/2026 (Leonardo): A MULTA SOBRE O VALOR PENDENTE ACABOU. Acerto feito a partir desta data não gera multa automática sobre o que ficou sem pagar,
+// nem a de atraso na quitação (+1% ao dia). Acerto de antes continua com a conta da data dele (o registro e a conferência usam a data do acerto).
+// A multa lançada à mão pela representante (multa livre, form.multaEdit) continua possível; o automático é que fica zerado.
+var SEM_MULTA_PENDENTE_DESDE = "2026-12-11";
+function multaPendenteVale(dataIso){ return String(dataIso || hojeIso()).slice(0, 10) < SEM_MULTA_PENDENTE_DESDE; }
 // Motivos que isentam a multa da remarcação (02/11/2026, Marcus: a representante marca um deles; a lista cresce aqui)
 var MOTIVOS_ISENCAO = ["Falecimento na família", "Doença da revendedora", "Doença na família", "Internação ou cirurgia", "Acidente", "Parto ou maternidade", "Chuva forte ou alagamento", "Feriado ou data comemorativa", "Atraso da própria Sorelly", "Pedido da representante autorizado pela empresa", "Outro"];
 function r2n(n){ return Math.round(n*100)/100; }
@@ -416,8 +421,9 @@ function calcularAcerto(entrada, versao){
   var brindeNormal = faixa ? inteiro(faixa.bn * fatorBrinde) : 0;
   var brindeSelect = faixa ? inteiro(faixa.bb * fatorBrinde) : 0;
   // multas sobre o valor pendente (só versão nova): N.multaPendentePct do pendente (10% nas regras de 27/10; 5% nas condições de 28/11, sobre tudo que ficou pendente); depois do prazo de quitação, +1% ao dia (teto 10%). A multa nunca entra na própria base.
+  // 11/12/2026: sem multa automática para acerto feito a partir de SEM_MULTA_PENDENTE_DESDE (entrada.dataAcerto; sem data = hoje)
   var multaPendente = 0, multaAtrasoQuitacao = 0;
-  if(N && pendente>0.01){
+  if(N && pendente>0.01 && multaPendenteVale(entrada.dataAcerto)){
     multaPendente = r2n(pendente * N.multaPendentePct/100);
     var diasAtrasoQ = Math.max(0, (entrada.diasQuitacao||0) - N.prazoQuitarDias);
     multaAtrasoQuitacao = r2n(pendente * Math.min(N.atrasoQuitacaoTetoPct, diasAtrasoQ*N.atrasoQuitacaoPctDia)/100);
@@ -525,7 +531,7 @@ function textoRegrasNovas(v, modalidade){
     {t:"Venda mínima", x:"A média das suas últimas "+MEDIA_N+" vendas precisa ser de pelo menos "+reais(N.minimoRepresentante)+" no acerto com a representante e "+reais(N.minimoInterno)+" no acerto na Sorelly. Com média abaixo, o kit novo não é liberado e o cadastro fica bloqueado. Venda do acerto abaixo de "+reais(N.minimoRepresentante)+" pede uma justificativa da representante."},
     {t:"Acerto na data", x:"O acerto e a devolução são na data marcada. Depois dela a revendedora tem "+uP+" dias úteis (segunda a sexta, sem feriado) para fazer o acerto. Do "+(uP+1)+"º ao "+uJ+"º dia útil perde "+uPc+"% de comissão e "+uPc+"% de brinde por dia. Depois do "+uJ+"º dia útil perde toda a comissão e todo o brinde, não recebe novo kit, e o valor integral do kit pode ser cobrado pela nota promissória."},
     {t:"Remarcação", x:"Remarcar em cima da hora, cancelar ou não vir tira comissão e brinde — "+rem+". Pedido feito com 10 dias ou mais de antecedência não tem multa (uma vez por kit). A nova data fica em até 5 dias úteis. Motivo sério com prova não conta."},
-    {t:"Pagamento", x:"O acerto precisa ser pago por inteiro. Qualquer valor pendente tem multa de "+N.multaPendentePct+"% sobre o valor pendente. "+textoNegociacao(N)+" Parcela atrasada soma "+N.atrasoQuitacaoPctDia+"% ao dia sobre ela, até "+N.atrasoQuitacaoTetoPct+"%. Quem está devendo um acerto anterior só recebe novo kit depois de quitar tudo, e o que pagar no acerto seguinte quita primeiro a dívida mais antiga."},
+    {t:"Pagamento", x:"O acerto precisa ser pago por inteiro. "+(multaPendenteVale() ? "Qualquer valor pendente tem multa de "+N.multaPendentePct+"% sobre o valor pendente. " : "")+textoNegociacao(N)+(multaPendenteVale() ? " Parcela atrasada soma "+N.atrasoQuitacaoPctDia+"% ao dia sobre ela, até "+N.atrasoQuitacaoTetoPct+"%." : "")+" Quem está devendo um acerto anterior só recebe novo kit depois de quitar tudo, e o que pagar no acerto seguinte quita primeiro a dívida mais antiga."},
     {t:"Brinde", x:"Existem o brinde Normal e o Select (BB). BB não é só brinco: toda peça cujo código começa com BB (brinco, anel, colar, pulseira…) é Select. O brinde só é entregue depois do pagamento e precisa ser retirado NA HORA DO ACERTO: peça que não estiver nesse momento é considerada vendida. Com valor pendente o brinde diminui — "+(pag||"sem desconto")+" · faltou mais de "+teto+"%: sem brinde. O que passar do valor liberado soma no total a pagar."},
     {t:"Kit novo", x:"Com "+g.kitNovoMinPct+"% ou mais do acerto pago e média de vendas acima do mínimo, o kit novo é liberado. Abaixo disso precisa de autorização do financeiro."},
     {t:"Peças", x:(g.pecaSemEtiquetaVendida ? "Peça sem etiqueta é considerada vendida. " : "")+"Cada tag riscada ou extraviada custa "+reais(g.taxaTagExtraviada)+". O que não foi vendido volta para a empresa."},
@@ -567,7 +573,7 @@ function diffVersoes(atual, anterior){
   return {faixas:faixas, gerais:gerais};
 }
 
-export { VIGENCIA_CONDICOES_2, ID_CONDICOES_2, FAIXAS_2, PRATA_FAIXAS_2, NOVAS_2, PECAS_PROX_2, versaoCondicoes2, condicoes2Ativas, versaoDoAcerto,
+export { SEM_MULTA_PENDENTE_DESDE, multaPendenteVale, VIGENCIA_CONDICOES_2, ID_CONDICOES_2, FAIXAS_2, PRATA_FAIXAS_2, NOVAS_2, PECAS_PROX_2, versaoCondicoes2, condicoes2Ativas, versaoDoAcerto,
   MEDIA_N, MOTIVOS_ISENCAO, NOVAS_PADRAO, hojeIso, atrasoAcerto, linhasAtraso, textoNegociacao, versaoComissaoAntiga, BRINDE_FAIXA_500_ANTIGA, mediaVendas, avaliarMinimo, kitNovoLiberado, versaoLegada, versaoDaRevendedora, versaoDaEntrega, AVISO_BB, FAIXAS_OFICIAIS, PRATA_FAIXAS, REMARCACAO, FATOR_BRINDE_PAGAMENTO, TAXA_BAIXA_VENDA, REGRAS_GERAIS_OFICIAIS, CONTAS_PAGAMENTO, FORMA_LABEL, PARCELAS_CARTAO, novaVersaoRegras, normalizarVersao, versaoVigente, versaoDoKit,
   faixaPor, descontoRemarcacao, vezCobravel, fatorBrindePagamento, taxaBaixaVenda, calcularAcerto, normalizarCodigo, limitarCodigo, codigoPecaValido, codigoBrindeValido, materialNaoBrinde, AVISO_MATERIAL_BRINDE, conferirBrindes, diffVersoes, contasLista, totalPago,
   formasPagamentoPadrao, reais, textoRegras, textoRegrasPrata, pecasProximoMes, pecasProxDaData, limitarPecasProx, PECAS_PROX_MAX, VIGENCIA_PECAS_100, PECAS_PROX_PADRAO, versaoEfetiva, aplicarComissaoEspecial, comissaoEspecialDe, modalidadeDe, MODALIDADE_LB, PRATA_PADRAO };

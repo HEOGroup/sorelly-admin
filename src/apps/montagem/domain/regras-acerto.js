@@ -3,7 +3,7 @@
 // Nenhum número é escrito aqui: tudo vem das constantes de domain/consignado.js, as mesmas que a conta usa (calcularAcerto e derivarAcerto).
 // Texto para pessoas: docs/regras/CALCULADORA-DE-ACERTOS.md. Folder oficial: materiais-do-app/folder-revendedoras.html (PDF em public/regras/GUIA-DA-REVENDEDORA.pdf).
 // Devolve a versão VIGENTE e, separadas, as CONDIÇÕES NOVAS de 28/11/2026 (ativas ou não, com a data de vigência). Regra nova aparece aqui sozinha.
-import { MEDIA_N, MOTIVOS_ISENCAO, VIGENCIA_CONDICOES_2, condicoes2Ativas, novaVersaoRegras, versaoCondicoes2 } from "@/apps/montagem/domain/consignado";
+import { MEDIA_N, MOTIVOS_ISENCAO, VIGENCIA_CONDICOES_2, condicoes2Ativas, novaVersaoRegras, versaoCondicoes2, multaPendenteVale, SEM_MULTA_PENDENTE_DESDE } from "@/apps/montagem/domain/consignado";
 import { RESPONSAVEIS } from "@/apps/montagem/domain/ocorrencias-acerto";
 import { feriadosDe } from "@/apps/montagem/domain/feriados";
 
@@ -26,9 +26,9 @@ function regrasDaVersao(v){
     acertoForaDaData:{semDescontoAteDiaUtil:N.prazoAcertoDiasUteis, descontoPctPorDiaUtil:N.atrasoPctDiaUtil, juridicoDepoisDoDiaUtil:N.juridicoDiasUteis,
       regra:"Dia útil = segunda a sexta, sem feriado de Curitiba. Conta da primeira data marcada e não recomeça na remarcação nem em mudança de data. O desconto vale para comissão e brinde e soma com a multa da remarcação. A comissão nunca fica negativa. Depois do limite: perde tudo, sem kit novo, e o caso segue para análise do Jurídico (não é automático)."},
     brindePorPendencia:pb.map(function(x){ return {pendenteAtePct:x.max, brindeLiberadoPct:Math.round(x.fator*100)}; }).concat([{pendenteAcimaDePct:pb[pb.length-1].max, brindeLiberadoPct:0}]),
-    pagamento:{multaSobrePendentePct:N.multaPendentePct, multaBase:c2 ? "Todo o valor pendente ao finalizar o acerto (joias, taxa, materiais e tags). A multa não incide sobre ela mesma." : "Valor pendente do acerto (joias e taxa).",
+    pagamento:{multaSobrePendentePct:multaPendenteVale() ? N.multaPendentePct : 0, multaBase:!multaPendenteVale() ? "Sem multa sobre o valor pendente em acerto feito desde "+SEM_MULTA_PENDENTE_DESDE.split("-").reverse().join("/")+"." : c2 ? "Todo o valor pendente ao finalizar o acerto (joias, taxa, materiais e tags). A multa não incide sobre ela mesma." : "Valor pendente do acerto (joias e taxa).",
       ordem:"Dívida mais antiga, depois o acerto, por último a diferença de brinde.", kitNovoComPagoMinimoPct:G.kitNovoMinPct, parcelasMaximo:N.parcelasMax, parcelaMinima:N.parcelaMinima, parcelaUnicaAbaixoDe:N.parcelaUnicaAbaixo,
-      prazoQuitarDiasCorridos:N.prazoQuitarDias, parcelaAtrasadaPctAoDia:N.atrasoQuitacaoPctDia, parcelaAtrasadaTetoPct:N.atrasoQuitacaoTetoPct},
+      prazoQuitarDiasCorridos:N.prazoQuitarDias, parcelaAtrasadaPctAoDia:multaPendenteVale() ? N.atrasoQuitacaoPctDia : 0, parcelaAtrasadaTetoPct:multaPendenteVale() ? N.atrasoQuitacaoTetoPct : 0},
     vendaMinima:{mediaDasUltimasVendas:MEDIA_N, comMenosVendas:"Usa as vendas que existem.", vendaZero:"Acerto com venda zero entra na média.", referenciaRepresentante:N.minimoRepresentante, referenciaInterno:N.minimoInterno,
       abaixo:"Kit novo bloqueado.", novaChance:"Uma única vez por revendedora, registrada no acerto."},
     tags:{valorPorTagRiscadaOuExtraviada:G.taxaTagExtraviada},

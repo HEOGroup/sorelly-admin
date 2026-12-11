@@ -13,7 +13,8 @@ let ok = 0, falha = 0;
 const t = (nome, cond, det) => { if(cond){ ok++; console.log("  OK   "+nome); } else { falha++; console.log("  FALHA "+nome+(det ? " -> "+det : "")); } };
 const pg = (v) => ({forma:"dinheiro", valor:v, data:"2026-12-08", descricao:"DINHEIRO", parcelas:1});
 const s = inicial(), kit = {id:"KT-MF", rev:"Revendedora teste", status:"entregue", remarcacoesLista:[], vendas:[]};
-const base = (form, fin) => ({finalizado:fin, versaoBase:C.versaoDoKit(s, kit), modalidade:C.modalidadeDe(s, kit.rev), especial:null, vez:0, form:Object.assign({}, FORM_ACERTO_VAZIO, form, {kitApoio:null}), condicionais:[], autoPecas:true, dividaAnterior:0});
+// 11/12/2026: a multa sobre o pendente acabou para acerto feito a partir de 11/12; este teste confere a regra da multa no regime antigo (acerto de 08/12) e, no fim, que hoje não há multa
+const base = (form, fin, dataAcerto) => ({dataAcerto:dataAcerto || "2026-12-08", finalizado:fin, versaoBase:C.versaoDoKit(s, kit), modalidade:C.modalidadeDe(s, kit.rev), especial:null, vez:0, form:Object.assign({}, FORM_ACERTO_VAZIO, form, {kitApoio:null}), condicionais:[], autoPecas:true, dividaAnterior:0});
 const conta = (form, fin) => derivarAcerto(base(form, fin));
 
 console.log("1) Miriam: venda R$ 2.528,00, nada pago, marcou 'recusou negociar'");
@@ -34,5 +35,10 @@ t("registro pago: multa R$ 0,00", reg2 && reg2.res && (reg2.res.multas||0)===0, 
 console.log("3) Acordo (parcelas) durante o acerto: a tela não mostra a multa");
 const ac = {vendaBruta:2528, pagamentos:[pg(500)], acordoParcelas:[{data:"2026-12-20", valor:null}]};
 t("com acordo, durante o acerto: multa R$ 0,00", (conta(ac, false).multasSoma||0)===0, conta(ac, false).multasSoma);
+
+console.log("4) Acerto a partir de 11/12/2026: sem multa sobre o pendente, nem no final");
+const hoje = C.hojeIso(), fimHoje = derivarAcerto(base(miriam, true, hoje)), regHoje = contaDoRegistro(base(miriam, false, hoje));
+t("finalizado hoje: multa R$ 0,00", (fimHoje.multasSoma||0)===0, fimHoje.multasSoma);
+t("registro de hoje: multa R$ 0,00", regHoje && regHoje.res && (regHoje.res.multas||0)===0, regHoje && regHoje.res && regHoje.res.multas);
 
 console.log("\nRESUMO: "+ok+" certos, "+falha+" errados"); process.exit(falha ? 1 : 0);

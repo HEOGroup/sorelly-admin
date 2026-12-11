@@ -12,6 +12,7 @@
 //  · Kit novo (R$ 20, R$ 35 com expositor — provisório) só com o termo assinado; reposição tem comissão fixa da própria entrega.
 import { nomeDe } from "@/apps/montagem/domain/equipe";
 import { REPS_AVAL } from "@/apps/montagem/domain/representantes";
+import { multaPendenteVale } from "@/apps/montagem/domain/consignado";
 
 var r2 = function(n){ return Math.round((n||0)*100)/100; };
 var pad = function(n){ return String(n).padStart(2,"0"); };
@@ -176,7 +177,8 @@ function prazoPendente(r, hoje){
   var N = r.regrasNovas; if(!N || !r.data) return null;
   var dias = Math.max(0, Math.floor((new Date((hoje||new Date().toISOString().slice(0,10))+"T12:00:00") - new Date(r.data+"T12:00:00"))/86400000));
   var atraso = Math.max(0, dias-(N.prazoQuitarDias||30));
-  return {dias:dias, prazo:N.prazoQuitarDias||30, atraso:atraso, pct:Math.min(N.atrasoQuitacaoTetoPct||10, atraso*(N.atrasoQuitacaoPctDia||1))};
+  // 11/12/2026: acerto feito a partir do fim da multa sobre o pendente não tem multa de atraso na quitação (o prazo continua contando para as etapas)
+  return {dias:dias, prazo:N.prazoQuitarDias||30, atraso:atraso, pct:multaPendenteVale(r.data) ? Math.min(N.atrasoQuitacaoTetoPct||10, atraso*(N.atrasoQuitacaoPctDia||1)) : 0};
 }
 function faltaDe(r){ return Math.max(0, r2(devidoDe(r) - pagoDe(r))); }
 // Dívidas abertas de acertos anteriores da mesma revendedora, da mais antiga para a mais nova: [{id, falta}]

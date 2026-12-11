@@ -73,7 +73,7 @@ function derivarAcerto(p){
   // Crédito de garantia: reduz a venda antes da faixa. O que passar da venda NÃO é consumido neste acerto: fica como sobra, para uso futuro (garantiaSobra vai para o registro).
   // 05/12/2026 (diretoria): o crédito vem sozinho do setor Garantia e a representante confirma ou não o uso. Sem confirmação (form.garantiaNaoUsar) ele não desconta e não é consumido: fica disponível para o próximo acerto.
   var garantiaFora = garantiaNaoUsada(form), garantiaTotal = garantiaFora ? 0 : Math.max(0, form.garantia||0), garantiaUsada = vendaEfetiva==null ? 0 : r2c(Math.min(garantiaTotal, vendaEfetiva)), garantiaSobra = r2c(garantiaTotal-garantiaUsada);
-  var entrada = function(pago){ return {vendaBruta:vendaEfetiva, devolvida:0, garantia:garantiaUsada, vez:p.vez||0, valorPago:pago, atrasoDias:(ehPrata || novas) ? (form.atrasoDias||0) : 0, diasQuitacao:form.diasQuitacao||0, semTaxa:!!p.semTaxa, cobrancas:cobrancas}; };
+  var entrada = function(pago){ return {vendaBruta:vendaEfetiva, devolvida:0, garantia:garantiaUsada, vez:p.vez||0, valorPago:pago, atrasoDias:(ehPrata || novas) ? (form.atrasoDias||0) : 0, diasQuitacao:form.diasQuitacao||0, semTaxa:!!p.semTaxa, cobrancas:cobrancas, dataAcerto:dataAcerto}; };   // dataAcerto (11/12/2026): a multa sobre o pendente só existe em acerto anterior a SEM_MULTA_PENDENTE_DESDE
   var previaBase = versao && form.vendaBruta!=null ? calcularAcerto(entrada(pagoComCredito), versao) : null;
   var baseAcerto = previaBase ? previaBase.baseAcerto : 0;   // regras de 27/10: joias e taxa · condições de 28/11: joias, taxa, materiais e tags
   var faltaAtual = previaBase ? Math.max(0, r2c(baseAcerto-pagoComCredito)) : 0;

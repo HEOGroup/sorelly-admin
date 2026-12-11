@@ -68,7 +68,7 @@ var COLS = [
   {k:"quem", t:"Representante"}, {k:"rev", t:"Revendedora"}, {k:"data", t:"Acerto em", data:true, fmt:fmtDataBR},
   {k:"acerto", t:"Valor do acerto", fmt:R$}, {k:"pago", t:"Pago", fmt:R$},
   {k:"saldo", t:"Saldo devedor", fmt:ouTraco,
-    render:function(v, l){ return e("span",{title:l.multaAt>0 ? "Falta "+R$(l.falta)+" (com a multa de 10% do pendente) + multa de atraso "+R$(l.multaAt) : undefined}, ouTraco(v)); }},
+    render:function(v, l){ return e("span",{title:l.multaAt>0 ? "Falta "+R$(l.falta)+" (com a multa do pendente, se houver) + multa de atraso "+R$(l.multaAt) : undefined}, ouTraco(v)); }},
   {k:"sit", t:"Situação"}, {k:"prazo", t:"Prazo"},
   {k:"etapa", t:"Etapa"}, {k:"kit", t:"Kit"},
   {k:"juntas", t:"Pendências"},

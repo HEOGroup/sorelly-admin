@@ -8,7 +8,7 @@ import { JanelaIncluirCliente, sincronizarDm } from "@/apps/montagem/pages/Reven
 import { Aviso, BotaoRemover as Remover, LinhaCampo, Secao, TabelaSimples as Tab, TdSimples as Td, Tile } from "@/apps/montagem/components/padrao-fin";
 import { FORM_ACERTO_VAZIO, derivarAcerto, novaChanceUsada } from "@/apps/montagem/domain/acerto-derivado";
 import { totalDividaAnterior } from "@/apps/montagem/domain/comissoes";
-import { AVISO_BB, AVISO_MATERIAL_BRINDE, PARCELAS_CARTAO, linhasAtraso, codigoBrindeValido, materialNaoBrinde, comissaoEspecialDe, formasPagamentoPadrao, modalidadeDe, normalizarCodigo, textoRegras, vezCobravel, versaoEfetiva, versaoVigente } from "@/apps/montagem/domain/consignado";
+import { multaPendenteVale, AVISO_BB, AVISO_MATERIAL_BRINDE, PARCELAS_CARTAO, linhasAtraso, codigoBrindeValido, materialNaoBrinde, comissaoEspecialDe, formasPagamentoPadrao, modalidadeDe, normalizarCodigo, textoRegras, vezCobravel, versaoEfetiva, versaoVigente } from "@/apps/montagem/domain/consignado";
 import { ATENDENTE_PECAS, BIPADORAS, MONTADORAS, nomeDe } from "@/apps/montagem/domain/equipe";
 import { creditoDisponivel } from "@/apps/montagem/domain/garantias-rev";
 import { mensagemFechamento } from "@/apps/montagem/domain/mensagem-fechamento";
@@ -1238,7 +1238,7 @@ function AtendimentoInterno(){
     else if(t==="Venda mínima" && NV) lst.push(["Média mínima (representante)", din(NV.minimoRepresentante)], ["Média mínima (Sorelly)", din(NV.minimoInterno)], ["Vendas na média", String(NV.mediaVendas)]);
     else if(t==="Acerto na data" && NV) linhasAtraso(NV).forEach(function(l){ lst.push(l); });   // dias úteis (regra de 11/11/2026), sem a escada antiga
     else if(t==="Remarcação") efReg.remarcacao.forEach(function(x,i,arr){ lst.push([(i+1)+"ª vez"+(i===arr.length-1 ? " em diante" : ""), "−"+x.comissaoPct+"% comissão · "+(x.brindePct>=100 ? "sem brinde" : "−"+x.brindePct+"% brinde")]); });
-    else if(t==="Pagamento" && NV) lst.push(["Multa sobre o pendente", NV.multaPendentePct+"%"], ["Negociação", "até "+(NV.parcelasMax||2)+" parcelas de no mínimo R$ "+(NV.parcelaMinima||200)+",00"], ["Dívida abaixo de R$ "+(NV.parcelaUnicaAbaixo||400)+",00", "parcela única"], ["Prazo para quitar", NV.prazoQuitarDias+" dias corridos"], ["Parcela atrasada","+"+NV.atrasoQuitacaoPctDia+"% ao dia, até "+NV.atrasoQuitacaoTetoPct+"%"]);
+    else if(t==="Pagamento" && NV) lst.push(["Multa sobre o pendente", multaPendenteVale() ? NV.multaPendentePct+"%" : "Sem multa"], ["Negociação", "até "+(NV.parcelasMax||2)+" parcelas de no mínimo R$ "+(NV.parcelaMinima||200)+",00"], ["Dívida abaixo de R$ "+(NV.parcelaUnicaAbaixo||400)+",00", "parcela única"], ["Prazo para quitar", NV.prazoQuitarDias+" dias corridos"], ["Parcela atrasada", multaPendenteVale() ? "+"+NV.atrasoQuitacaoPctDia+"% ao dia, até "+NV.atrasoQuitacaoTetoPct+"%" : "Sem multa"]);
     else if(t==="Brinde"){ (efReg.pagamentoBrinde||[]).filter(function(x){ return x.max>0; }).forEach(function(x,i,arr){ lst.push(["Faltou "+(i>0 ? "de "+arr[i-1].max+"% até " : "até ")+x.max+"%", Math.round(x.fator*100)+"% do brinde"]); }); var ult = (efReg.pagamentoBrinde||[]); if(ult.length) lst.push(["Faltou mais de "+ult[ult.length-1].max+"%","Sem brinde"]); }
     else if(t==="Kit novo") lst.push(["Acerto pago", g.kitNovoMinPct+"% ou mais"]);
     else if(t==="Peças") lst.push(["Tag riscada ou extraviada", din(g.taxaTagExtraviada)]);

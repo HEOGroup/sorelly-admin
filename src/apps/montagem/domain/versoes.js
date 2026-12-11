@@ -3,6 +3,10 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.542", data:"2026-12-11", titulo:"Acertos: fim da multa sobre o valor pendente", itens:[
+  {tipo:"melhoria", area:"Representantes › Calculadora de acertos", txt:"Acerto feito a partir de 11/12/2026 não gera mais a multa automática de 10% sobre o valor que ficou pendente. Os textos de regras do app da representante deixaram de falar dessa multa. A multa lançada à mão (multa livre) continua possível. Acerto feito antes de 11/12 fica como foi registrado. Pedido do Leonardo."},
+  {tipo:"melhoria", area:"Inadimplência", txt:"Acerto feito a partir de 11/12/2026 também não soma a multa de atraso na quitação (+1% ao dia, até 10%). O prazo de 30 dias para quitar continua valendo. Dívida de acerto anterior segue como antes."},
+  {tipo:"melhoria", area:"Atendimento interno › Calculadora", txt:"As regras de pagamento mostram \"Sem multa\" para a multa sobre o pendente e para a parcela atrasada. A ficha de conferência do Consolidado dos representantes só fala de multa quando o acerto tem multa."}]},
  {v:"0.21.541", data:"2026-12-11", titulo:"Calculadora de acertos: aviso do brinde antes do pagamento ficou claro", itens:[
   {tipo:"correção", area:"Representantes › Calculadora de acertos", txt:"Com os brindes escolhidos dentro do direito e nenhum pagamento lançado, o Finalizar mostrava \"brinde sem direito: retire ou troque\" e o bloco Brindes pedia para retirar o excedente, sem haver excedente. Agora a pendência diz \"Vendas e pagamentos: lance o pagamento para liberar os brindes\" e abre os pagamentos. A trava continua a mesma: o brinde só sai depois do pagamento."}]},
  {v:"0.21.540", data:"2026-12-11", titulo:"App da representante: link do acerto passado não entra quando a revendedora tem condicional da loja aberta", itens:[

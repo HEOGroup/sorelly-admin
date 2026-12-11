@@ -10,7 +10,7 @@ import { Janela, Pagina } from "@/apps/montagem/components/padrao";
 import { BarraMini, BarraTabela, CelulaBarra, BuscaMini, CLS_FINA_ESPACO, CampoMini, PAGINA_CHEIA } from "@/apps/montagem/components/planilha-cheia";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { analisar, comisEfetiva, devidoDe, itensComissao, pagoDe, prazoPendente, statusDe, taxaDe, totalDividaAnterior } from "@/apps/montagem/domain/comissoes";
-import { conferirBrindes } from "@/apps/montagem/domain/consignado";
+import { conferirBrindes, multaPendenteVale } from "@/apps/montagem/domain/consignado";
 import { GRUPOS_CONTA, grupoDaConta } from "@/apps/montagem/domain/contas-grupos";
 import { AGENDAMENTO, BIPADORAS, BIPA_RETORNO_PADRAO, FINANCEIRO, SUPERVISORA, nomeDe, papelDe, grupoDe, ENCOMENDAS_IDS, podeAgendar, podeBipRetorno, podeFinanceiro, veTotais } from "@/apps/montagem/domain/equipe";
 import { corDaFila, podeBiparRetorno, qtdFila } from "@/apps/montagem/domain/retornos";
@@ -336,8 +336,9 @@ function FichaConferencia(p){
   if(l.falta>0.009){
     if(nadaPago) linhasSit.push("A revendedora não pagou nada deste acerto. A representante precisa cobrar e avisar a empresa.");
     if(NR){
-      linhasSit.push("Multa de "+(NR.multaPendentePct||10)+"% sobre o valor pendente"+((r.multas||0)>0 ? " ("+BK(r.multas)+"). Ela já está somada no total a pagar." : "."));
-      linhasSit.push("Prazo para quitar: "+(NR.prazoQuitarDias||30)+" dias corridos e antes do próximo acerto. Passou do prazo: +"+(NR.atrasoQuitacaoPctDia||1)+"% ao dia, até "+(NR.atrasoQuitacaoTetoPct||10)+"%.");
+      var semMultaR = !multaPendenteVale(r.data);   // 11/12/2026: acerto feito depois do fim da multa sobre o pendente
+      if(!semMultaR || (r.multas||0)>0) linhasSit.push((semMultaR ? "Multa lançada à mão" : "Multa de "+(NR.multaPendentePct||10)+"% sobre o valor pendente")+((r.multas||0)>0 ? " ("+BK(r.multas)+"). Ela já está somada no total a pagar." : "."));
+      linhasSit.push("Prazo para quitar: "+(NR.prazoQuitarDias||30)+" dias corridos e antes do próximo acerto."+(semMultaR ? "" : " Passou do prazo: +"+(NR.atrasoQuitacaoPctDia||1)+"% ao dia, até "+(NR.atrasoQuitacaoTetoPct||10)+"%."));
       linhasSit.push("Dá para negociar em até "+(NR.parcelasMax||2)+" parcelas de no mínimo "+BK(NR.parcelaMinima||200)+". Dívida abaixo de "+BK(NR.parcelaUnicaAbaixo||400)+" é parcela única.");
     }
     linhasSit.push("Kit novo: bloqueado até quitar tudo. Quem paga "+(NR && NR.kitNovoMinPct || 80)+"% ou mais e negocia o resto na hora pode levar o kit.");
