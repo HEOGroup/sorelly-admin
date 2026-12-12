@@ -61,5 +61,13 @@ const tx = C.textoRegras(Object.assign({}, V, { novas: C.NOVAS_PADRAO }), "padra
 confere("regra escrita existe", !!tx, true);
 confere("cita acima de R$ 5.000,00 até 100", !!(tx && /acima de R\$\s?5\.000,00: até 100 peças/.test(tx.x)), true);
 
+console.log("8. 15 peças a partir de R$ 750,00 (12/12/2026)");
+confere("749,99", lib(749.99, "2026-12-12"), 0);
+confere("750,00", lib(750, "2026-12-12"), 15);
+confere("1.000,00", lib(1000, "2026-12-12"), 15);
+confere("3.000,00", lib(3000, "2026-12-12"), 20);
+confere("750,00 antes da vigência", lib(750, "2026-12-11"), 0);
+confere("1.000,00 antes da vigência", lib(1000, "2026-12-11"), 10);
+
 console.log("\n" + ok + " ok · " + erro + " com erro");
 if (erro) { falhas.forEach((f) => console.log("  ✗ " + f)); process.exit(1); }

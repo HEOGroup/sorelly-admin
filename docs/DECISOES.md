@@ -5857,3 +5857,7 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 - Maquininha sem conta na divisão: vale a máquina escrita na parte, só quando é o nome de um cadastro.
 - Pedido "~2" (diferença do brinde) passa a achar o acerto dele. O R$ 16,00 da Ingridy (588) NÃO é isenção no registro: tem comprovante e confirmação.
 - Pendências (dados do oficial, não alterados): passadas Getnet da Karolayne (485) repetidas (614/618, 615/619, 616/620; R$ 900,20) e o acerto diz Safra; Caroline Berti R$ 1.000,00 e Ranielli R$ 1.204,00 sem máquina escrita; Pix R$ 347,60 no Marcus PF sem pedido no Direcionar.
+
+## 12/12/2026 · Peças do próximo mês: 15 peças a partir de R$ 750,00 (v0.21.545)
+- **Marcus:** a faixa de 15 peças começa em R$ 750,00 de venda (antes R$ 2.000,00). A faixa de R$ 1.000,00 (10 peças) deixa de existir. Demais faixas e a redução por valor em aberto não mudam.
+- Vale para acerto com data a partir de 12/12/2026 (não retroativo). Base: venda do acerto, não a média. Código: `FAIXA_PECAS_750` em `consignado.js`.

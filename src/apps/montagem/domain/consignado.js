@@ -223,8 +223,11 @@ var PECAS_PROX_PADRAO = {
 // R$ 5.000,00 exatos seguem a faixa antiga; R$ 5.000,01 em diante = 100 (a faixa de R$ 7.000,00 das condições novas também passa a 100). Não é retroativa: vale para acerto com data a partir de VIGENCIA_PECAS_100.
 // Teto: nenhum acerto libera mais de PECAS_PROX_MAX peças (tela, reducer e servidor).
 var PECAS_PROX_MAX = 100, VIGENCIA_PECAS_100 = "2026-12-07", FAIXA_PECAS_100 = {min:5000, qtd:100, acima:true};
+// 15 PEÇAS A PARTIR DE R$ 750,00 (12/12/2026, Marcus): a faixa de 15 começa em R$ 750,00; a de R$ 1.000,00 (10 peças) deixa de existir. Não é retroativa.
+var VIGENCIA_PECAS_750 = "2026-12-12", FAIXA_PECAS_750 = {min:750, qtd:15};
 function pecasProxDaData(cfg, dataIso){
   cfg = cfg || PECAS_PROX_PADRAO;
+  if((dataIso || hojeIso()) >= VIGENCIA_PECAS_750 && !cfg.faixas.some(function(f){ return f.min===FAIXA_PECAS_750.min; })) cfg = Object.assign({}, cfg, {faixas:[Object.assign({}, FAIXA_PECAS_750)].concat(cfg.faixas.filter(function(f){ return f.min<FAIXA_PECAS_750.min || f.qtd>FAIXA_PECAS_750.qtd; }))});
   if((dataIso || hojeIso()) < VIGENCIA_PECAS_100 || cfg.faixas.some(function(f){ return f.acima; })) return cfg;
   return Object.assign({}, cfg, {faixas:cfg.faixas.filter(function(f){ return f.min<=FAIXA_PECAS_100.min; }).concat([Object.assign({}, FAIXA_PECAS_100)])});
 }

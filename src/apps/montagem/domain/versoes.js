@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.545", data:"2026-12-12", titulo:"Peças do próximo mês: 15 peças a partir de R$ 750,00", itens:[
+  {tipo:"melhoria", area:"Representantes › Calculadora de acertos", txt:"Venda de R$ 750,00 a R$ 2.999,99 libera até 15 peças para o próximo mês. A faixa de 10 peças saiu. Valor em aberto continua reduzindo a quantidade. Vale para acerto a partir de 12/12/2026."}]},
  {v:"0.21.544", data:"2026-12-12", titulo:"Montadoras: busca, preferências e montagem funcionam com a conta delas", itens:[
   {tipo:"correção", area:"Montagem › Montadora", txt:"A conta da montadora não tem setor. O servidor recusava a busca de revendedoras, as preferências, a sugestão de peças, as fotos, a montagem livre e o registro do kit. Agora abre pela pessoa. A montadora continua sem vendas em dinheiro, bônus e análise, e só lê a configuração das preferências"}]},
  {v:"0.21.543", data:"2026-12-12", titulo:"Direcionar: a conta escolhida não some mais", itens:[

@@ -72,6 +72,7 @@ Ordem das etapas: Condicionais → Remarcação → Crédito de garantia → Ven
 
 ## Peças liberadas para o próximo mês
 Controla só a QUANTIDADE. O valor individual das peças escolhidas não interfere.
+**Desde 12/12/2026 (acertos novos, não retroativo): venda de R$ 750,00 a R$ 2.999,99 → 15 peças. A faixa de 10 peças deixou de existir.** O item 1 abaixo vale para acertos anteriores nas faixas de baixo.
 1. Base pelo valor da venda: R$ 1.000 a 1.999,99 → 10 peças · 2.000 a 2.999,99 → 15 · 3.000 a 4.999,99 → 20 · 5.000 a 10.000 → 35. **Desde 07/12/2026 (acertos novos, não retroativo): acima de R$ 5.000,00 → até 100 peças (R$ 5.000,00 exatos = 35). Máximo de 100 também no servidor. Código: `pecasProxDaData`/`limitarPecasProx` em `consignado.js`.**
 2. percentual_em_aberto = valor_em_aberto / valor_total_do_acerto × 100.
 3. Quitado (diferença de até R$ 0,01) → 100% da base · em aberto até 5% → 75% · acima de 5% e até 10% → 50% · acima de 10% → 0 peças.
