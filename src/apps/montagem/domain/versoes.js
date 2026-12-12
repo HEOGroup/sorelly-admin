@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.544", data:"2026-12-12", titulo:"Montadoras: busca, preferências e montagem funcionam com a conta delas", itens:[
+  {tipo:"correção", area:"Montagem › Montadora", txt:"A conta da montadora não tem setor. O servidor recusava a busca de revendedoras, as preferências, a sugestão de peças, as fotos, a montagem livre e o registro do kit. Agora abre pela pessoa. A montadora continua sem vendas em dinheiro, bônus e análise, e só lê a configuração das preferências"}]},
  {v:"0.21.543", data:"2026-12-12", titulo:"Direcionar: a conta escolhida não some mais", itens:[
   {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"O envio do admin das representantes podia gravar uma cópia antiga do acerto por cima da conta que o Financeiro tinha acabado de salvar. O servidor agora confere antes de gravar e refaz o envio. Caso: acerto 749."},
   {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"Pix já pago de acerto de representante mostrava \"Destino a conferir\" mesmo com a conta gravada. Agora mostra a conta."}]},

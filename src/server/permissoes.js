@@ -54,7 +54,14 @@ export const SETORES_DO_MODULO = {
 };
 
 // Módulos que uma PESSOA específica abre além da Diretoria e dos setores da lista (Marcus, 12/11/2026): Castilho (47, Marketing) abre Modelos e Metas.
-export const PESSOAS_DO_MODULO = { mod: [47, 61], metas: [47] };
+// MONTADORAS (12/12/2026, Marcus: "preciso que consigam montar os kits pelo sistema"): a conta delas é básica, SEM setor. O que a tela delas pede ao
+// servidor abre pela PESSOA. Mesmos números das montadoras ativas de domain/equipe.js (o teste scripts/testar-acesso-montadoras.mjs confere).
+// Vale só para a tela de montar: Fila, análise, bônus, edição de registro e venda em dinheiro continuam só do setor Montagem e da Diretoria.
+export const MONTADORAS_ACESSO = [1, 2, 3, 4, 5, 6, 7, 19, 21, 64, 65];
+export const ehMontadora = (usuario) => !usuario?.repCod && MONTADORAS_ACESSO.includes(usuario?.pessoaId);
+export const podeTelaMontadora = (usuario) => usuario?.perfil === "ADMIN" || (usuario?.setores || []).includes("montagem") || ehMontadora(usuario);
+
+export const PESSOAS_DO_MODULO = { mod: [47, 61], metas: [47], mav: MONTADORAS_ACESSO, pk: MONTADORAS_ACESSO };   // pk = as perguntas das preferências: a montadora só LÊ (bloqueiaEscrita)
 
 // Acesso total SEM o RH (Marcus, 24/11/2026): Priscila (37) e Amanda de Miranda (32) abrem tudo, menos os dados do RH (cadastro, folha, equipes).
 export const PESSOAS_SEM_RH = [37, 32, 63];   // 63 = Nicole (Marcus, 26/11/2026)
@@ -92,6 +99,8 @@ const SOMENTE_LEITURA = { 30: ["financeiro"], 31: [] };
 export const ehSomenteLeitura = (usuario) => usuario?.perfil !== "ADMIN" && usuario?.pessoaId != null && Object.prototype.hasOwnProperty.call(SOMENTE_LEITURA, usuario.pessoaId);
 // true = a gravação deve ser recusada (caminho = pathname da rota; só chamar para métodos que alteram)
 export function bloqueiaEscrita(usuario, caminho) {
+  // montadora lê a configuração das preferências (pk) para a tela de montar; mudar continua sendo do setor Montagem, do Cadastro e da Diretoria
+  if (ehMontadora(usuario) && usuario?.perfil !== "ADMIN" && /^\/api\/estado\/pk(\/|$)/.test(caminho) && !(usuario?.setores || []).some((s) => SETORES_DO_MODULO.pk.includes(s))) return true;
   if (!ehSomenteLeitura(usuario)) return false;
   if (/^\/api\/(chat|perfil|auth)\//.test(caminho) || caminho === "/api/coroinha") return false;   // Coroinha (01/12/2026) só responde pergunta: não grava nada
   const podem = SOMENTE_LEITURA[usuario.pessoaId];

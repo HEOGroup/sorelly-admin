@@ -3,6 +3,12 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 12/12/2026 · Montadoras sem acesso na tela de montar (Marcus, v0.21.544)
+- **Pedido:** "preciso que o acesso delas seja possível, que consigam montar os kits pelo sistema", com as preferências aparecendo.
+- **Causa:** a conta de montadora é básica, sem o setor Montagem. As rotas da tela pediam o setor. A Maria Vitória viu "Só o setor Montagem e a Diretoria buscam revendedoras aqui." A v0.21.536 pôs a busca como tela inicial delas e expôs o erro.
+- **Regra:** o que a tela da montadora pede abre pela PESSOA (`MONTADORAS_ACESSO` em `src/server/permissoes.js`, mesmos números das montadoras ativas). Montadora nova entra nas duas listas; o teste `scripts/testar-acesso-montadoras.mjs` avisa se esquecer.
+- **Continua fechado para ela:** vendas em dinheiro, lista de registros, bônus, análise, Fila e mudança das perguntas das preferências (`pk` é só leitura).
+
 ## 12/12/2026 · Acerto 749: a conta escolhida sumia (Marcus, v0.21.543)
 - Causa 1: o envio da representante lia o acerto, demorava e gravava a cópia velha por cima da conta que o Financeiro acabava de salvar. Agora o servidor confere com o módulo travado e refaz o envio (`server/rep-pag.js`, teste `scripts/testar-rep-copia-velha.mjs`).
 - Causa 2: o Pix já pago mostrava "Destino a conferir" com a conta já gravada: a busca não achava o lançamento da representante (`pages/DirecionarPix.js`, destinoPago).

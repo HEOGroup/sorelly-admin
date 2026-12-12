@@ -8,13 +8,13 @@ export const runtime = "nodejs";
 import { erro, json, rota } from "@/server/http";
 import { consultarTabela, todasAsPaginas } from "@/server/devmaster2";
 import { listaRevendedorasBase, nomeNormal, vendedores } from "@/server/revendedoras";
-import { podeMontagem } from "@/server/montagem-kit";
+import { podeTelaMontadora } from "@/server/permissoes";
 
 const cod6 = (c) => String(c || "").replace(/\D/g, "").padStart(6, "0");
 const norm = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 
 export const GET = rota(async (req, { eu, url }) => {
-  if (!podeMontagem(eu)) return erro("Só o setor Montagem e a Diretoria buscam revendedoras aqui.", 403);
+  if (!podeTelaMontadora(eu)) return erro("Só o setor Montagem e a Diretoria buscam revendedoras aqui.", 403);
   const q = norm(url.searchParams.get("q")).replace(/[%_]/g, " ").replace(/\s+/g, " ").trim(), digitos = /^\d+$/.test(q);
   if (q.length < 3) return json({ total: 0, parcial: false, itens: [] });
   const palavras = q.split(" ");

@@ -2,11 +2,12 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 // Preferências de UMA revendedora, lidas agora do app (tela de montar), com as montagens já registradas dela.
 import { erro, json, rota } from "@/server/http";
-import { detalheRevendedora, podeMontagem } from "@/server/montagem-kit";
+import { detalheRevendedora } from "@/server/montagem-kit";
 import { registrosSemValor, veValoresMontagem } from "@/server/valores-montagem";
+import { podeTelaMontadora } from "@/server/permissoes";
 
 export const GET = rota(async (req, { eu, params }) => {
-  if (!podeMontagem(eu)) return erro("Só o setor Montagem e a Diretoria abrem a Fila de montagem.", 403);
+  if (!podeTelaMontadora(eu)) return erro("Só o setor Montagem e a Diretoria abrem a Fila de montagem.", 403);
   const id = Number(params.id);
   if (!Number.isInteger(id)) return erro("Revendedora inválida.", 400);
   try {
