@@ -118,7 +118,18 @@ async function maqDestino(v, chaves, at, nome) {
   } catch (e) { return { maqExcecao: "Não consegui ler o cadastro das maquininhas" }; }
 }
 
+// 12/12/2026 (Marcus, acerto 749): o envio dela lê, calcula e só depois grava. Se o Financeiro salva no meio, a cópia velha não pode passar por cima (a conta escolhida sumia).
+// A conferência roda com a linha do módulo travada; mudou desde a leitura = refaz tudo com o que está valendo.
+export function mudouDesdeALeitura(lido, agora, chaves) {
+  return chaves.some((k) => Object.prototype.hasOwnProperty.call(lido, k) && JSON.stringify(lido[k] ?? null) !== JSON.stringify((agora || {})[k] ?? null));
+}
 export async function gravarPagRep(chaves, eu, opc) {
+  for (let n = 1; ; n++) {
+    try { return await gravarPagRepUmaVez(chaves, eu, opc); }
+    catch (e) { if (!e || !e.copiaVelha || n >= 5) throw e; }
+  }
+}
+async function gravarPagRepUmaVez(chaves, eu, opc) {
   const cod = String(eu.repCod || "").trim();   // principal (carimbo e nome)
   const nome = (await nomeDaRep(cod)) || String(eu.nome || "").trim().split(/ +/)[0] || cod;
   const kits = await kitsDaRep(eu.repCods && eu.repCods.length ? eu.repCods : cod);
@@ -127,6 +138,7 @@ export async function gravarPagRep(chaves, eu, opc) {
   const pidsRec = []; Object.entries(chaves).forEach(([k, v]) => { if (k.startsWith("lf_LFR_P") && obj(v) && Array.isArray(v.linhas)) v.linhas.forEach((l) => { if (obj(l) && l.pid) pidsRec.push("dp_r" + String(l.pid)); }); });
   const r = await consulta("select (select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) from jsonb_each(conteudo) e where e.key = any($1::text[])) as conteudo, versao from sorelly.estado_modulo where modulo = 'pag'", [Object.keys(chaves).concat(pidsRec)]);
   const at = (r.rows[0] && r.rows[0].conteudo) || {};
+  const lido = {}; Object.keys(chaves).concat(pidsRec).forEach((k) => { lido[k] = at[k] === undefined ? null : at[k]; });   // o banco como foi lido (antes da decisão local da 3110)
   { const ov3110 = overlayDe("pag"); Object.keys(ov3110).forEach((k) => { if (k in chaves || pidsRec.includes(k)) at[k] = ov3110[k]; }); }   // 3110 (simulação): a base é a decisão local, como em gravarModulo; fora da simulação o overlay é vazio
   const gravar = {}, devolver = {}, avisos = [], desfazer = [], acertoDe = {};
   const gravadoMemo = {}, gravadoDe = async (kid) => { if (!(kid in gravadoMemo)) gravadoMemo[kid] = await acertoGravado(kid); return gravadoMemo[kid]; };
@@ -231,7 +243,11 @@ export async function gravarPagRep(chaves, eu, opc) {
   // 07/12/2026 (Marcus, P0 integridade dos acertos): pedido NOVO sem número de acerto não entra no Direcionar. O que já existia segue como está (comprovante, exclusão, conta já definida).
   Object.keys(gravar).forEach((k) => { const v = gravar[k]; if (obj(v) && v.status !== "cancelado" && !(Number(v.numeroAcerto) > 0) && (at[k] === undefined || at[k] === null)) { delete gravar[k]; devolver[k] = null; if (!avisos.includes(AVISO_SEM_NUMERO)) avisos.push(AVISO_SEM_NUMERO); } });
   let versao = r.rows[0] ? Number(r.rows[0].versao) : 0;
-  if (Object.keys(gravar).length) versao = await gravarModulo("pag", gravar, "chaves", "rep:" + cod);
+  if (Object.keys(gravar).length) versao = await gravarModulo("pag", gravar, "chaves", "rep:" + cod, undefined, undefined, async (sql) => {
+    const mexe = Object.keys(gravar);
+    const q = await sql("select (select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) from jsonb_each(conteudo) e where e.key = any($1::text[])) as conteudo from sorelly.estado_modulo where modulo = 'pag'", [mexe]);
+    if (mudouDesdeALeitura(lido, q.rows[0] && q.rows[0].conteudo, mexe)) throw Object.assign(new Error("O acerto mudou enquanto era enviado. Envie de novo."), { copiaVelha: true, statusCode: 409 });
+  });
   Object.keys(gravar).forEach((k) => { if (JSON.stringify(gravar[k]) !== JSON.stringify(chaves[k])) devolver[k] = gravar[k]; });
   if (desfazer.length) await desfazerLancamentos(desfazer, cod);
   // 06/12/2026 (direção): direcionamento automático NA HORA, no servidor (regras de Financeiro › Pagamentos › Regras automáticas). Roda só para os acertos deste envio; o que a regra decidir volta

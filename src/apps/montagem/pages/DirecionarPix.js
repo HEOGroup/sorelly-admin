@@ -981,7 +981,7 @@ function AbaDirecionarReal(){
     var d0 = String(q.obs||"").trim(); if(d0) return d0;
     if(q.destinoId) return rotuloDestino(destinoDe(q.destinoId), q.conta||"");
     var ig = function(z){ return z.forma===q.forma && Math.abs((z.valor||0)-(q.valor||0))<0.005; }, k = (sel.pagos||[]).slice(0, n).filter(ig).length;
-    var lf = (s.lancFin||[]).filter(function(x){ return sel.internoId ? x.internoId===sel.internoId : !!sel.kitId && (x.id==="LFR_"+sel.kitId || x.repAcertoId===sel.kitId); })[0];
+    var lf = lfDe(sel);   // 12/12/2026 (acerto 749): a mesma busca do resto da tela (o lançamento da representante é "LFR_P"+kit)
     var ls = lf ? (q.linha!=null && lf.linhas[q.linha] ? [lf.linhas[q.linha]] : lf.linhas.filter(function(l){ return l.tipo==="pagamento" && !l.isento && ig(l); })) : [], lx = q.linha!=null ? ls[0] : ls[k];
     var dl = lx ? (lx.partes||[]).map(function(z){ return String(z.descricao||"").trim(); }).filter(Boolean).join(" + ") : ""; if(dl) return dl;
     var od = dp.pix.filter(function(y){ return y.id!==sel.id && y.status==="direcionado" && ((sel.internoId && y.internoId===sel.internoId) || (sel.kitId && y.kitId===sel.kitId)) && Math.abs((y.valor||0)-(q.valor||0))<0.005; })[k];

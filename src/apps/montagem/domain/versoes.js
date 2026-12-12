@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.543", data:"2026-12-12", titulo:"Direcionar: a conta escolhida não some mais", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"O envio do admin das representantes podia gravar uma cópia antiga do acerto por cima da conta que o Financeiro tinha acabado de salvar. O servidor agora confere antes de gravar e refaz o envio. Caso: acerto 749."},
+  {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"Pix já pago de acerto de representante mostrava \"Destino a conferir\" mesmo com a conta gravada. Agora mostra a conta."}]},
  {v:"0.21.542", data:"2026-12-11", titulo:"Acertos: fim da multa sobre o valor pendente", itens:[
   {tipo:"melhoria", area:"Representantes › Calculadora de acertos", txt:"Acerto feito a partir de 11/12/2026 não gera mais a multa automática de 10% sobre o valor que ficou pendente. Os textos de regras do app da representante deixaram de falar dessa multa. A multa lançada à mão (multa livre) continua possível. Acerto feito antes de 11/12 fica como foi registrado. Pedido do Leonardo."},
   {tipo:"melhoria", area:"Inadimplência", txt:"Acerto feito a partir de 11/12/2026 também não soma a multa de atraso na quitação (+1% ao dia, até 10%). O prazo de 30 dias para quitar continua valendo. Dívida de acerto anterior segue como antes."},

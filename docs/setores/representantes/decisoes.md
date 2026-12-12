@@ -121,6 +121,10 @@ O texto é o original. Para a decisão completa, abra o diário na linha indicad
 - **Comprovante no formulário de novo pagamento (P0, 07/12/2026, 0.21.449).** Sem valor e com um pagamento lançado sem comprovante, o arquivo vai para esse pagamento. Caso Edlaine, acerto 467. Detalhes no diário geral.
 - **Diferença de brindes com pagamento parcial (diretoria, 07/12/2026, 0.21.441).** Com pagamento parcial, a diferença a cobrar é medida no direito cheio: pagar o que falta do acerto devolve o direito a 100%. O botão vira "OK, completar o pagamento" e o acerto só fecha quitado. Caso Jaqueline Thainara: R$ 71,60 em vez de R$ 229,60. Detalhes no diário geral (`docs/DECISOES.md`, 07/12/2026).
 
+## 12/12/2026 · Acerto 749: a conta escolhida sumia (Marcus, v0.21.543)
+- Causa 1: o envio da representante lia o acerto, demorava e gravava a cópia velha por cima da conta que o Financeiro acabava de salvar. Agora o servidor confere com o módulo travado e refaz o envio (`server/rep-pag.js`, teste `scripts/testar-rep-copia-velha.mjs`).
+- Causa 2: o Pix já pago mostrava "Destino a conferir" com a conta já gravada: a busca não achava o lançamento da representante (`pages/DirecionarPix.js`, destinoPago).
+
 ## 05/12/2026 — Pagamentos Automáticos, atendimento em andamento e auditoria dos brindes
 
 - **Pedido do Marcus (P0):** tirar do Financeiro as autorizações que já estão decididas, ver no Consolidado o atendimento antes de finalizar e conferir o cálculo dos brindes.

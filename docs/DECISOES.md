@@ -3,6 +3,10 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 12/12/2026 · Acerto 749: a conta escolhida sumia (Marcus, v0.21.543)
+- Causa 1: o envio da representante lia o acerto, demorava e gravava a cópia velha por cima da conta que o Financeiro acabava de salvar. Agora o servidor confere com o módulo travado e refaz o envio (`server/rep-pag.js`, teste `scripts/testar-rep-copia-velha.mjs`).
+- Causa 2: o Pix já pago mostrava "Destino a conferir" com a conta já gravada: a busca não achava o lançamento da representante (`pages/DirecionarPix.js`, destinoPago).
+
 ## 10/12/2026 · Montadora 2.0: montagem livre e primeira venda abaixo do mínimo (Marcus, v0.21.536)
 - A montadora busca qualquer revendedora e monta o kit sem listagem. As listagens ficam guardadas atrás de `LISTAGENS_ATIVAS`.
 - Valor sugerido: kit registrado em listagem (30 dias), depois média de vendas; sem referência, quem monta informa. A quantidade não tem limite.

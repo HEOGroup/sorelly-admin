@@ -3,6 +3,10 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 12/12/2026 · Acerto 749: a conta escolhida sumia (Marcus, v0.21.543)
+- Causa 1: o envio da representante lia o acerto, demorava e gravava a cópia velha por cima da conta que o Financeiro acabava de salvar. Agora o servidor confere com o módulo travado e refaz o envio (`server/rep-pag.js`, teste `scripts/testar-rep-copia-velha.mjs`).
+- Causa 2: o Pix já pago mostrava "Destino a conferir" com a conta já gravada: a busca não achava o lançamento da representante (`pages/DirecionarPix.js`, destinoPago).
+
 ## 08/12/2026 · Direcionar: Lucas Castilho com a chave Pix dele (Leonardo, via suporte, v0.21.500)
 - Erro: o destino Lucas Castilho mostrava o CPF do Lucas (Lucas Oliveira). O destino casava pelo nome com o prestador da família "Lucas Castilho" (inativo), e a procura na aba Chaves Pix aceitava "Lucas" como o mesmo nome; a ficha "Lucas" vinha antes na lista. A ficha ligada no destino (chaveRef) era ignorada.
 - Efeito: em 08/12/2026 uma revendedora pagou R$ 595,00 nessa chave e o dinheiro caiu na conta do Lucas Oliveira; o Direcionar recusou como "Conta errada".
