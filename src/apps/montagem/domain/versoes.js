@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.547", data:"2026-12-14", titulo:"Pix vindo do Direcionar não volta como pago antes do acerto", itens:[
+  {tipo:"correção", area:"Atendimento interno › Atendimento Sorelly", txt:"Pix direcionado para uma conta da família aparecia como já pago antes do próximo acerto e podia contar duas vezes. Não aparece mais."}]},
  {v:"0.21.546", data:"2026-12-14", titulo:"Atendimento interno: alteração em atendimento antigo passa a gravar", itens:[
   {tipo:"correção", area:"Atendimento interno › Atendimento Sorelly", txt:"Em atendimento com mais de 2 dias, o que se alterava voltava ao valor antigo ao atualizar a tela. Agora a alteração fica gravada."}]},
  {v:"0.21.545", data:"2026-12-12", titulo:"Peças do próximo mês: 15 peças a partir de R$ 750,00", itens:[

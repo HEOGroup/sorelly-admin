@@ -33,6 +33,8 @@ function pixAdiantadosDe(ff, nome, opcoes){
     if(x.personaId==="familia" || x.semAcerto) return false;   // transferência entre contas da casa não é pagamento de revendedora
     if(!(x.data>desde)) return false;
     var u = usos[x.id]; if(u && u.internoId!==o.internoId) return false;   // já consumido por outro acerto
+    // 14/12/2026 (Marcus, Ana Claudia R$ 82): Pix que NASCEU no Direcionar (origemDirecionar) já é pagamento de um acerto; oferecer de novo contava o mesmo dinheiro duas vezes. Só continua à vista no atendimento que já o marcou.
+    if(x.origemDirecionar && !u) return false;
     return nomeParecido(x.origem, nome);
   }).sort(function(a, b){ return a.data<b.data ? -1 : a.data>b.data ? 1 : 0; }).map(function(x){
     return {id:x.id, data:x.data, valor:r2(x.valor), origem:x.origem, conta:conta(x.contaId) || "PIX DIRETO", auditoria:x.auditoria || "PENDENTE", compKey:x.compKey || "", compNome:x.compNome || "", meu:!!(usos[x.id] && usos[x.id].internoId===o.internoId)};

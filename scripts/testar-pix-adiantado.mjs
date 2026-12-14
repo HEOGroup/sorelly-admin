@@ -50,6 +50,12 @@ t("do mais antigo para o mais novo", l[0].data<=l[1].data && l[1].data<=l[2].dat
 t("traz o nome da conta, nunca o do prestador", l[0].conta==="Banco Alfa" && !JSON.stringify(l).includes("Prestador"));
 t("sem acerto anterior: só os últimos 45 dias (aos 31/12 sobram só 2; aos 10/03/2027 nenhum)", pa.pixAdiantadosDe(s.ff, nome, {internoId:"A1", hoje:"2026-12-31"}).length===2 && pa.pixAdiantadosDe(s.ff, nome, {internoId:"A1", hoje:"2027-03-10"}).length===0);
 
+// Pix que nasceu no Direcionar já é de um acerto (14/12/2026): não volta como pago antes
+const doDir = Object.assign({}, s.ff, {pix:s.ff.pix.concat([{id:"pxDir", data:"2026-11-18", valor:82, origem:nome, personaId:"marcus", origemDirecionar:"PIIA0#2"}])});
+t("Pix vindo do Direcionar não entra em outro acerto", !pa.pixAdiantadosDe(doDir, nome, {desde:"2026-10-23", internoId:"A1", hoje:"2026-11-19"}).some(x => x.id==="pxDir"));
+const jaMarcado = Object.assign({}, doDir, {pixUsados:{pxDir:{internoId:"A1"}}});
+t("quem já tinha marcado continua vendo", pa.pixAdiantadosDe(jaMarcado, nome, {desde:"2026-10-23", internoId:"A1", hoje:"2026-11-19"}).some(x => x.id==="pxDir"));
+
 // ---------- 3) o acerto CONSOME o Pix ----------
 console.log("3) usar no acerto");
 const nRepAntes = s.ff.repasses.length, idsAcerto = l.map(x => x.id);

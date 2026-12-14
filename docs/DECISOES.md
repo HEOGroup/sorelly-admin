@@ -3,6 +3,10 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 14/12/2026 · Pix do Direcionar não é Pix adiantado (Marcus, v0.21.547)
+- **Caso:** R$ 82,00 da Ana Claudia, direcionado para a conta PF do Marcus, apareceu como já pago antes do acerto.
+- **Regra:** Pix com `origemDirecionar` já pertence a um acerto. Não é oferecido em outro. Teste: `node scripts/testar-pix-adiantado.mjs`.
+
 ## 14/12/2026 · Atendimento antigo não gravava alteração (Marcus, v0.21.546)
 - **Caso:** acerto de 10/12 (Ana Claudia) sem finalizar. O que se mudava sumia ao atualizar a tela.
 - **Causa:** o módulo `int` só enviava atendimentos dos últimos 3 dias. A mudança ia só para o módulo `nav`, e a cópia velha do `int` voltava por cima.
