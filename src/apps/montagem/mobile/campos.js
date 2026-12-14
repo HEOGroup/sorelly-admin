@@ -15,12 +15,12 @@ function CampoDinheiro(p){
 
 
 // Dinheiro automático (02/11/2026, Marcus): o que se digita são reais inteiros e o ",00" aparece sozinho (888 → R$ 888,00 · 10 → R$ 10,00).
-// Para centavos, digita a vírgula (888,5 → R$ 888,50). Usado na Calculadora de acertos do app; o CampoDinheiro (centavos subindo) segue nas outras telas.
+// Para centavos, digita a vírgula ou o ponto (888,5 → R$ 888,50). Usado na Calculadora de acertos do app; o CampoDinheiro (centavos subindo) segue nas outras telas.
 function milharAuto(i){ return String(i||"0").replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
 function rawDeNumero(n, mostraZero){
   if(!n && !(mostraZero && n===0)) return {int:"", dec:null};
   var inteiro = Math.floor(n), cent = Math.round((n-inteiro)*100);
-  return {int:String(inteiro), dec: cent ? (cent%10===0 ? String(cent/10) : String(cent).padStart(2,"0")) : null};
+  return {int:String(inteiro), dec: cent ? String(cent).padStart(2,"0") : null};   // 14/12/2026: valor que vem pronto (ex.: parcela sugerida) mostra 36,50, não 36,5
 }
 function numeroDeRaw(r){ if(r.int==="" && r.dec===null) return null; return parseFloat((r.int||"0")+"."+(r.dec||"0")); }
 function textoDeRaw(r){ if(r.int==="" && r.dec===null) return ""; return "R$ "+milharAuto(r.int)+","+(r.dec===null ? "00" : r.dec); }
@@ -31,9 +31,10 @@ function CampoReaisAuto(p){
   useEffect(function(){ var el = ref.current; if(el && document.activeElement===el){ try{ el.setSelectionRange(el.value.length, el.value.length); }catch(x){} } }, [raw]);
   var muda = function(ev){
     var tx = ev.target.value, digs = tx.replace(/\D/g,""), antes = textoDeRaw(raw).replace(/\D/g,""), nr;
-    if(digs.length===0 && !/,/.test(tx)) nr = {int:"", dec:null};                                        // apagou tudo
+    if(digs.length===0 && !/[,.]/.test(tx)) nr = {int:"", dec:null};                                     // apagou tudo
     else if(raw.dec===null){
-      if((tx.match(/,/g)||[]).length>1) nr = {int:raw.int, dec:""};                                   // digitou a vírgula: abre os centavos
+      if((tx.match(/,/g)||[]).length>(textoDeRaw(raw).match(/,/g)||[]).length) nr = {int:raw.int, dec:""};   // digitou a vírgula: abre os centavos (também com o campo vazio)
+      else if(digs.length===antes.length && (tx.match(/\./g)||[]).length>(textoDeRaw(raw).match(/\./g)||[]).length) nr = {int:raw.int, dec:""};   // 14/12/2026 (Thalita): o ponto do teclado também abre os centavos
       else if(digs.length-antes.length>1) nr = {int:digs.replace(/^0+(?=\d)/,"").slice(0,9), dec:null};   // colou um valor
       else if(digs.length>antes.length) nr = {int:(raw.int+digs.slice(-1)).replace(/^0+(?=\d)/,"").slice(0,9), dec:null};
       else if(digs.length<antes.length) nr = {int:raw.int.slice(0,-1), dec:null};

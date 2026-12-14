@@ -88,6 +88,8 @@ function condProximoCiclo(lista){
   return r;
 }
 function BK(n){ return"R$ " + Number(n||0).toLocaleString("pt-BR",{minimumFractionDigits:2, maximumFractionDigits:2}); }
+// 14/12/2026 (Thalita): a parcela nova já vem com o que falta para fechar o acordo, com centavos; sem sobra fica vazia
+function parcelaQueFalta(alvo, parcelas){ var s = (parcelas||[]).reduce(function(t,p){ return t+(Number(p.valor)||0); }, 0), r = Math.round((Number(alvo||0)-s)*100)/100; return r>0.009 ? r : null; }
 var MESES_CHEIOS = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
 var MESES_ABR = ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
 function mesesApp(){ var h = new Date(), r = []; for(var i=0;i<3;i++){ r.push(MESES_ABR[new Date(h.getFullYear(), h.getMonth()-i, 1).getMonth()]); } return r; } // [atual, anterior, retrasado] = índices de k.vendas
@@ -1177,7 +1179,7 @@ function AppRepresentante(p){
                 pendAnexo.map(function(q){ return e("button",{key:"pa"+q.pid, onClick:function(){ setLancAberto(false); setLancForm(LANC_VAZIO); setPagAberto(q.pid); }, className:"flex h-8 w-full items-center justify-between gap-2 rounded-lg bg-white px-2.5 text-[13px] ring-1 ring-[#B45309]"},
                   e("span",{className:"min-w-0 text-left"}, formaDe(q.forma).label+" de "+BK(q.valor)+" já pedido"), e("b",{className:"shrink-0 text-[#B45309]"}, "Anexar comprovante")); }),   // 08/12/2026 (P0 Sabrina): leva ao cartão do pagamento, onde o comprovante se anexa
                 e(MenuForma,{value:fm, label:"Forma de pagamento", opcoes:opF, onChange:function(k){ setLancForm(Object.assign({}, LANC_VAZIO, {forma:k, valor:lancForm.valor}));
-                    if(k==="acerto_loja" && !acertoForm.acordoParcelas.length) setAcertoForm(Object.assign({}, acertoForm, {acordoParcelas:[{data:isoDia(new Date()), valor:null}]})); }}),
+                    if(k==="acerto_loja" && !acertoForm.acordoParcelas.length) setAcertoForm(Object.assign({}, acertoForm, {acordoParcelas:[{data:isoDia(new Date()), valor:parcelaQueFalta(restanteTotal, [])}]})); }}),
                 fm==="acerto_loja" && e("div",{key:"inad", className:"flex flex-col gap-2 rounded-xl bg-white/60 p-1.5"},
                   e("div",{className:"flex items-center justify-between gap-2"},
                     e("p",{className:"text-[13px] font-bold"},"Negociar o valor em aberto"),
@@ -1192,14 +1194,15 @@ function AppRepresentante(p){
                     e("span",{className:"col-span-2 text-[11px] font-semibold"}, "Parcela "+(i+1)),
                     e("input",{type:"date", value:p.data, "aria-label":"Data da parcela", onChange:function(ev){ var o = acertoForm.acordoParcelas.slice(); o[i] = Object.assign({}, o[i], {data:ev.target.value}); setAcertoForm(Object.assign({}, acertoForm, {acordoParcelas:o, acordoSalvo:false})); }, className:campoSel+" w-full min-w-0 [color-scheme:light]"}),
                     e(CampoReaisAuto,{value:p.valor, label:"Valor da parcela", onChange:function(v){ var o = acertoForm.acordoParcelas.slice(); o[i] = Object.assign({}, o[i], {valor:v}); setAcertoForm(Object.assign({}, acertoForm, {acordoParcelas:o, acordoSalvo:false})); }, className:campoValor+" w-full min-w-0"})); }),
-                  e("button",{onClick:function(){ setAcertoForm(Object.assign({}, acertoForm, {acordoParcelas:acertoForm.acordoParcelas.concat([{data:isoDia(new Date()), valor:null}])})); }, className:"h-8 w-full rounded-lg text-[13px] font-semibold"}, "+ Adicionar parcela"),
+                  e("p",{className:"text-[11px] text-[#5B4410]"}, "Centavos: toque na vírgula e digite (ex.: 36,50)."),
+                  e("button",{onClick:function(){ setAcertoForm(Object.assign({}, acertoForm, {acordoParcelas:acertoForm.acordoParcelas.concat([{data:isoDia(new Date()), valor:parcelaQueFalta(restanteTotal, acertoForm.acordoParcelas)}]), acordoSalvo:false})); }, className:"h-8 w-full rounded-lg text-[13px] font-semibold"}, "+ Adicionar parcela"),
                   e("div",{className:"grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 border-t border-[#C9A13B]/40 pt-2 text-[13px]"}, e("span",{className:"whitespace-nowrap"},"Soma das parcelas"), e("b",{className:MONO+" whitespace-nowrap text-right"}, BK(acordoSoma)), e("span",null,"Falta"), e("b",{className:MONO+" text-right"}, BK(restanteTotal))),
                   e("div",{className:"grid grid-cols-1 gap-2"},
                     e("button",{onClick:function(){ var validas = acertoForm.acordoParcelas.filter(function(p){return p.data && p.valor>0;}); var soma = validas.reduce(function(a,p){return a+p.valor;},0);
                         setAcertoForm(Object.assign({}, acertoForm, {acordoParcelas:validas, acordoSalvo:validas.length>0, recusouNegociar:false}));
                         if(validas.length && Math.abs(soma-restanteTotal)<=0.01){ setBlocoAberto(6); setLancAberto(false); setLancForm(LANC_VAZIO); } }, className:"h-8 w-full rounded-lg text-[13px] font-bold "+BR2, style:{background:"#C9A13B"}}, "Salvar acordo"),
                     e("button",{onClick:function(){ setAcertoForm(Object.assign({}, acertoForm, {recusouNegociar:true, acordoParcelas:[], acordoSalvo:false})); setBlocoAberto(6); setLancAberto(false); setLancForm(LANC_VAZIO); }, className:"h-8 w-full rounded-lg text-[13px] font-bold "+BR2, style:{background:"#3F3F46"}}, "Não quis negociar")),
-                  acertoForm.acordoSalvo && e("p",{className:"text-[13px] font-semibold"}, Math.abs(acordoSoma-restanteTotal)<=0.01 ? "Acordo fecha o valor: libera o kit novo, não o brinde." : "As parcelas ainda não fecham o valor em aberto.")),
+                  acertoForm.acordoSalvo && e("p",{className:"text-[13px] font-semibold"+(Math.abs(acordoSoma-restanteTotal)<=0.01 ? "" : " text-[#B91C1C]")}, Math.abs(acordoSoma-restanteTotal)<=0.01 ? "Acordo fecha o valor: libera o kit novo, não o brinde." : "As parcelas somam "+BK(acordoSoma)+" e falta "+BK(restanteTotal)+": ajuste para fechar o valor exato, senão o kit novo não sai.")),
                 fm==="link" && linksLivres().map(function(x){   // links pagos da revendedora: o valor vem do link, ela só toca (26/11/2026)
                   return e("button",{key:"lk"+x.id, type:"button", onClick:function(){ usarLink(x); setLancAberto(false); setLancForm(LANC_VAZIO); }, className:"h-8 w-full rounded-lg text-[13px] font-bold ring-1 ring-[#CA8A04]", style:{background:"#F6EFDF", color:"#7A5D12"}},
                     "Usar link pago de "+BK(x.saldo)+" · "+String(x.pagoEm||"").slice(0, 10).split("-").reverse().slice(0, 2).join("/")); }),
@@ -1621,7 +1624,7 @@ function AppRepresentante(p){
           null),
           !quitado && !acordoExistente && !negociarAberto && !acertoForm.recusouNegociar && !(lancAberto && lancForm.forma==="acerto_loja") && e("div",{key:"neg0", className:"grid grid-cols-2 gap-2"},
             e("button",{onClick:function(){ setNegociarAberto(true);
-                if(!acertoForm.acordoParcelas.length) setAcertoForm(Object.assign({}, acertoForm, {acordoParcelas:[{data:isoDia(new Date()), valor:null}]})); },
+                if(!acertoForm.acordoParcelas.length) setAcertoForm(Object.assign({}, acertoForm, {acordoParcelas:[{data:isoDia(new Date()), valor:parcelaQueFalta(faltaAtual, [])}]})); },
                 className:"h-7 w-full rounded-lg text-[12px] font-semibold ring-1 ring-[#C9A13B]/60", style:{background:"#F6EFDF", color:"#7A5D12"}}, "Negociar o que falta"),
             e("button",{onClick:function(){ setAcertoForm(Object.assign({}, acertoForm, {recusouNegociar:true})); setBlocoAberto(6); },
                 className:"h-7 w-full rounded-lg text-[12px] font-semibold ring-1 ring-[#C9A13B]/60", style:{background:"#F6EFDF", color:"#7A5D12"}}, "Não quis negociar")),
@@ -1641,7 +1644,8 @@ function AppRepresentante(p){
                 className:"h-8 w-0 min-w-0 flex-1 rounded-lg bg-white px-1.5 text-[13px] text-[#111827] outline-none ring-1 ring-[#C9A13B]/60 [color-scheme:light]"}),
               e(CampoReaisAuto,{value:p.valor, label:"Valor da parcela", onChange:function(v){ var o = acertoForm.acordoParcelas.slice(); o[i] = Object.assign({}, o[i], {valor:v}); setAcertoForm(Object.assign({}, acertoForm, {acordoParcelas:o, acordoSalvo:false})); },
                 className:"h-8 w-24 min-w-0 shrink-0 rounded-lg bg-white px-2 text-right text-[13px] text-[#111827] outline-none ring-1 ring-[#C9A13B]/60"})); }),
-            e("button",{onClick:function(){ setAcertoForm(Object.assign({}, acertoForm, {acordoParcelas:acertoForm.acordoParcelas.concat([{data:isoDia(new Date()), valor:null}])})); },
+            e("p",{className:"text-[11px] text-[#5B4410]"}, "Centavos: toque na vírgula e digite (ex.: 36,50)."),
+            e("button",{onClick:function(){ setAcertoForm(Object.assign({}, acertoForm, {acordoParcelas:acertoForm.acordoParcelas.concat([{data:isoDia(new Date()), valor:parcelaQueFalta(faltaAtual, acertoForm.acordoParcelas)}]), acordoSalvo:false})); },
               className:"h-8 w-full rounded-lg text-[11px] font-semibold text-[#8A6A12]"}, "+ Adicionar parcela"),
             e("div",{className:"flex items-center justify-between gap-2 border-t border-[#C9A13B]/40 pt-1.5 text-[13px]"},
               e("span",{className:"shrink-0"},"Soma / Falta"),
@@ -1652,7 +1656,9 @@ function AppRepresentante(p){
                 setAcertoForm(Object.assign({}, acertoForm, {acordoParcelas:validas, acordoSalvo:validas.length>0}));
                 if(validas.length && Math.abs(soma-faltaAtual)<=0.01) setBlocoAberto(6);   // negociação fechou o valor: abre os brindes
               }, className:"h-8 w-full rounded-lg text-[13px] font-semibold "+BR2, style:{background:"#C9A13B"}}, "Salvar acordo"),
-            acertoForm.acordoSalvo && e("p",{className:"text-[11px]"}, "Acordo salvo com "+acertoForm.acordoParcelas.length+" parcela(s). As parcelas precisam fechar exatamente o valor que falta para liberar brinde."),
+            acertoForm.acordoSalvo && (Math.abs(acordoSoma-faltaAtual)<=0.01
+              ? e("p",{className:"text-[11px]"}, "Acordo salvo com "+acertoForm.acordoParcelas.length+" parcela(s). As parcelas precisam fechar exatamente o valor que falta para liberar brinde.")
+              : e("p",{className:"text-[11px] font-semibold text-[#B91C1C]"}, "As parcelas somam "+BK(acordoSoma)+" e falta "+BK(faltaAtual)+": ajuste para fechar o valor exato, senão o kit novo não sai.")),   // 14/12/2026 (Thalita): salvava 37 sem avisar que não fechava 36,50
             acertoForm.acordoSalvo && e("p",{className:"text-[11px]"}, "Sem conta a receber."),
             e("button",{onClick:function(){ setNegociarAberto(false); setAcertoForm(Object.assign({}, acertoForm, {acordoParcelas:[], acordoSalvo:false})); },
               className:"h-8 w-full rounded-lg text-[11px] font-semibold text-[#8A6A12] underline"}, "Remover acordo")),
