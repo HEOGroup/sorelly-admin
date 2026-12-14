@@ -3,6 +3,10 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 14/12/2026 · Pix da representante pago em 2 comprovantes aparecia duas vezes na Conferência (Lucas, v0.21.553)
+- **Caso:** Sandra Pereira Gomes (Mayara, 11/12): 1 Pix de R$ 656,20 no Direcionar, pago com 2 comprovantes na folha (R$ 571,00 + R$ 85,20). A Conferência mostrava o R$ 571,00 duas vezes; o Resumo, não.
+- **Regra:** quando a divisão do Direcionar já tem lançamento, as partes da folha que somam o valor dela pertencem a ela. Nenhum Pix novo é montado na tela por essas partes. Nada é gravado por essa leitura.
+
 ## 14/12/2026 · Cartão confirmado não segura o acerto em Direcionados (Marcus, v0.21.548)
 - **Caso:** acerto da Ana Claudia: Pix movidos à mão para Conferência, mas a lista continuava em Direcionados por causa do cartão confirmado.
 - **Regra:** a parte automática do acerto é avaliada só pelas linhas dela. Nada é confirmado por isso.

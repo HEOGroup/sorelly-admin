@@ -70,6 +70,11 @@ function pagamentosRep(pf, ctx){
       var mp = livre.filter(function(x){ return !d.conta || String(x.pt.descricao || "").indexOf(d.conta)>=0; })[0] || livre[0]; if(mp) usadas[mp.k] = true;
       var dest = des[d.destinoId], rep = dest && repDe(pf, ctx.destinos, dest.nome), key = p.id+"#"+n;
       var ja = porChave[key];
+      // 14/12/2026 (Lucas, Sandra R$ 656,20 = R$ 571,00 + R$ 85,20): uma divisão paga com 2+ comprovantes na folha. As partes que somam o valor da divisão
+      // são dela; sem isso o passo 2 via a parte de R$ 571,00 "sem lançamento" e a Conferência mostrava o mesmo Pix duas vezes.
+      if(ja && !mp){ var soltas = partes.filter(function(x){ return !usadas[x.k] && (Number(x.pt.valor) || 0)>0; }), juntas = [], soma = 0;
+        soltas.forEach(function(x){ var pv = Number(x.pt.valor) || 0; if(soma+pv<=v+0.01){ juntas.push(x); soma += pv; } });
+        if(juntas.length>1 && Math.abs(soma-v)<0.01) juntas.forEach(function(x){ usadas[x.k] = true; }); }
       if(ja){ if(!ja.auto && !ja.retirado) cobre(linhaDe(ja.lf), Number(ja.valor) || 0); return; }
       if(!rep || (d.via && d.via!=="pix")) return;
       if(mp && cobre(linhaDe(mp.q.pid ? {pid:mp.q.pid} : lf && lf.internoId!=null ? {internoId:lf.internoId, li:mp.li} : null), v)) return;
