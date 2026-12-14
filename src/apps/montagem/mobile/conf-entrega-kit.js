@@ -5,7 +5,7 @@
 // Bipando: contadores Todas / Pendentes / Conferidas, câmera de 190 px que abre sozinha, uma coluna por padrão, bip só quando a peça é registrada, rodapé fixo.
 import { bipar, condicionaisConf, descBonita, itensDe, rotuloUnidade, totaisDe, totaisKit, unidadesDe, unidadesLinhas, unir } from "@/apps/montagem/domain/conferencia-pecas";
 import { nomeDe } from "@/apps/montagem/domain/equipe";
-import { AvisoBip, avisoUnidades, CameraBipagem, conhecido, indexar, useNomes } from "@/apps/montagem/mobile/bip-comum";
+import { AvisoBip, avisoUnidades, CameraBipagem, conhecido, indexar, ModalRepetida, useNomes, useRepetida } from "@/apps/montagem/mobile/bip-comum";
 import { marcarDigitado } from "@/apps/montagem/lib/metricas-bip";
 import { useCondsReais } from "@/apps/montagem/mobile/conds-reais";
 import { bipeErro, bipeOk } from "@/apps/montagem/mobile/leitor-camera";
@@ -22,7 +22,7 @@ function ConfEntregaKit(p){
   var real = useCondsReais(s, d, k);   // busca as condicionais reais do kit na DevMaster (só leitura)
   var reais = React.useMemo(function(){ return condicionaisConf(k, conf); }, [k.condsReais, conf.sel]), conds = React.useMemo(function(){ return reais.map(unir); }, [reais]), tot = totaisKit(conds);
   React.useMemo(function(){ indexar(reais); }, [reais]);   // número de barras -> código comercial das peças deste kit
-  var nome = useNomes();
+  var nome = useNomes(), rep = useRepetida(), lerRef = React.useRef(null);
   var cd = useState(""), codigo = cd[0], setCodigo = cd[1];
   var cfm = useState(false), confirma = cfm[0], setConfirma = cfm[1];
   var fl = useState("todas"), fil = fl[0], setFil = fl[1];
@@ -84,12 +84,23 @@ function ConfEntregaKit(p){
       e("button",{key:"denovo", type:"button", onClick:function(){ setSoContagem(false); setContadas(""); d({type:"CONF_REINICIAR", kitId:k.id}); }, className:B2}, "Conferir de novo"));
   }
   // 3) bipando
-  var ler = function(c0){
-    var cod = String(c0||"").trim().toUpperCase().replace(/\s+/g, ""); if(!cod) return;
-    var sei = conhecido(cod), cod2 = sei && sei.codigo ? sei.codigo : cod, novo = bipar(conds, conf, cod2);
+  // 14/12/2026 (Leonardo, "às vezes bipa 2x a mesma peça"): código já conferido (ainda com unidade sobrando, ou já na lista de outro kit) pergunta antes de contar.
+  // forcar = veio do "+1 igual" ou do "Bipar mesmo assim". Com a pergunta aberta, a câmera não registra nada.
+  var ler = function(c0, forcar){
+    var cod = String(c0||"").trim().toUpperCase().replace(/\s+/g, ""); if(!cod || (!forcar && rep.aberta())) return;
+    var sei = conhecido(cod), cod2 = sei && sei.codigo ? sei.codigo : cod;
+    if(!forcar){
+      var un0 = unidadesDe(conds, conf, cod2), jaFora = !un0.total && (conf.erros||[]).some(function(x){ return x.codigo===cod2 || x.codigo===cod; });
+      if((un0.lidas>0 && un0.lidas<un0.total) || jaFora){
+        rep.pedir({codigo:cod2, texto:jaFora ? "Ela já está na lista de peças de outro kit. Se for outra peça igual, toque em Bipar mesmo assim." : "Já conferida "+un0.lidas+" de "+un0.total+". Se for outra peça igual, toque em Bipar mesmo assim.", aoSim:function(){ lerRef.current(c0, true); }});
+        return;
+      }
+    }
+    var novo = bipar(conds, conf, cod2);
     if(novo.ultimo && novo.ultimo.tipo==="ok") bipeOk(); else bipeErro();   // bip de sucesso só quando a peça é reconhecida e registrada
     d({type:"CONF_BIPAR", kitId:k.id, codigo:cod2});
   };
+  lerRef.current = ler;
   var pares = function(a, n){ var m = n===1 ? 1 : 2, o = []; for(var q = 0; q<a.length; q += m) o.push(a.slice(q, q+m)); return o; };
   var cats = [], ixc = {};
   conds.forEach(function(c){ c.grupos.forEach(function(g){ if(!(g.cod in ixc)){ ixc[g.cod] = cats.length; cats.push({cod:g.cod, nome:g.nome, its:[]}); } g.itens.forEach(function(i){ cats[ixc[g.cod]].its.push({c:c, i:i}); }); }); });
@@ -102,6 +113,7 @@ function ConfEntregaKit(p){
       topo(e("div",{className:"grid grid-cols-3 gap-px border-t border-[#E4D3A3] bg-[#E4D3A3]"}, [["todas","Todas",tot.pecas],["pendentes","Não conferidas",pendentes],["conferidas","Conferidas",conferidas]].map(function(o){ var on = fil===o[0];
         return e("button",{key:o[0], type:"button", "aria-pressed":on, onClick:function(){ setFil(o[0]); }, className:"flex h-7 min-w-0 items-center justify-center gap-1.5 text-[13px] "+(on ? "bg-[#C9A13B] text-[#1F1B0E]" : "bg-white text-[#8A6A12]")}, e("span",null,o[1]), e("b",{className:"font-semibold"}, String(o[2]))); }))),
       e(CameraBipagem,{aoLer:ler, onde:"entrega"}),
+      e(ModalRepetida,{r:rep}),
       e("form",{onSubmit:function(ev){ ev.preventDefault(); if(codigo.trim()){ marcarDigitado("entrega"); ler(codigo); } setCodigo(""); setTimeout(function(){ var el = document.getElementById("conf-kit-codigo"); if(el) el.focus(); }, 0); }, className:"grid gap-[6px]", style:{gridTemplateColumns:"minmax(0, 3fr) repeat(2, minmax(0, 1fr))"}},
         e("input",{id:"conf-kit-codigo", enterKeyHint:"go", autoComplete:"off", inputMode:"text", value:codigo, onChange:function(ev){ setCodigo(ev.target.value); }, placeholder:"Código da peça", autoCapitalize:"characters", className:"h-8 w-full min-w-0 rounded-lg bg-white px-3 text-left text-[13px] text-[#111827] outline-none border border-[#C9A13B]/70"}),
         e("button",{type:"submit", className:BT+" bg-[#C9A13B] text-[#1F1B0E]"},"Bipar"),
@@ -109,7 +121,7 @@ function ConfEntregaKit(p){
       (function(u){ if(!u) return null;
         // código com 2 ou mais unidades (na mesma condicional ou em condicionais diferentes): mostra "1 de 2" e o botão da outra unidade (28/11/2026)
         var un = unidadesDe(conds, conf, u.codigo);
-        if(u.tipo==="ok"){ var au = avisoUnidades(un, descBonita(u.desc) || "Sem descrição", function(){ ler(u.codigo); }); return e(AvisoBip,{aviso:{tipo:"ok", codigo:u.codigo, valor:u.valor, texto:au.texto, acao:au.acao}}); }
+        if(u.tipo==="ok"){ var au = avisoUnidades(un, descBonita(u.desc) || "Sem descrição", function(){ ler(u.codigo, true); }); return e(AvisoBip,{aviso:{tipo:"ok", codigo:u.codigo, valor:u.valor, texto:au.texto, acao:au.acao}}); }
         if(u.tipo==="repetida") return e(AvisoBip,{aviso:{tipo:"repetida", codigo:u.codigo, texto:un.total>1 ? "As "+un.total+" unidades já foram conferidas" : "Peça já conferida"}});
         var n = nome(u.codigo);
         return e(AvisoBip,{aviso: n.achou===null ? {tipo:"buscando", codigo:u.codigo, texto:"Identificando a peça"} : n.achou ? {tipo:"fora", codigo:n.codigo, texto:"Peça fora deste kit"} : {tipo:"nao", codigo:u.codigo, texto:"Código não localizado no cadastro"}}); })(ult)),

@@ -36,7 +36,7 @@ import { LinksDoAcerto, comprovanteDoLink, useLinksPagos } from "@/apps/montagem
 import { linksDosPagamentos } from "@/apps/montagem/domain/link-pagamento";
 import { nomeMaquininha } from "@/apps/montagem/lib/nome-conta";
 import { EntregaKNRep } from "@/apps/montagem/mobile/kn-entrega-rep";
-import { AvisoBip, CameraBipagem, conhecido, identificar, indexar } from "@/apps/montagem/mobile/bip-comum";
+import { AvisoBip, CameraBipagem, conhecido, identificar, indexar, ModalRepetida, useRepetida } from "@/apps/montagem/mobile/bip-comum";
 import { ContagemTotal } from "@/apps/montagem/mobile/conf-pecas";
 import { bipeErro, bipeOk } from "@/apps/montagem/mobile/leitor-camera";
 import { ConfEntregaKit } from "@/apps/montagem/mobile/conf-entrega-kit";
@@ -926,6 +926,9 @@ function AppRepresentante(p){
     chamar("GET", "/precos-pecas?codigos="+encodeURIComponent(falta.join(","))).then(function(r){ if(!vivo || !r || !r.itens) return; setPrecoProx(function(o){ var n = Object.assign({}, o); falta.forEach(function(c){ n[c] = r.itens[c] && r.itens[c].preco>0 ? r.itens[c].preco : 0; }); return n; }); }).catch(function(){});
     return function(){ vivo = false; }; }, [codsProx]);
   var pxRef = React.useRef(0); pxRef.current = (acertoForm.pecasProxCodigos||[]).length;
+  // 14/12/2026 (Leonardo, "às vezes bipa 2x a mesma peça"): peça já lançada (brinde) ou já na lista do próximo mês pergunta "Essa peça já foi bipada" antes de contar de novo.
+  var repB = useRepetida(), repP = useRepetida(), pxCods = React.useRef([]); pxCods.current = (acertoForm.pecasProxCodigos||[]).slice();
+  var bipBrindeRef = React.useRef(null), bipProxRef = React.useRef(null);
   var csS = useState(null), pecasCondAtivas = csS[0], setPecasCondAtivas = csS[1], revCodBrinde = String((kitSel && kitSel.codRev) || (sel && sel.cod) || "");
   var precoPecaProx = function(k){ var pc = pecasCondAtivas && pecasCondAtivas[k]; return pc && pc.valor>0 ? pc.valor : (precoProx[k]>0 ? precoProx[k] : 0); };   // 07/12/2026: o mesmo preço da tabela Peças do próximo mês, gravado no acerto para o resumo do WhatsApp
   // 03/12/2026 (Mayara, 45 min num acerto): uma falha da DevMaster ao abrir o acerto deixava os brindes travados em "Condicionais não carregadas" até recarregar o app. Agora tenta de novo sozinho (3 s, 6 s, 12 s...) e a cada bipe enquanto não carregar.
@@ -971,8 +974,8 @@ function AppRepresentante(p){
   // A categoria (Normal ou BB) vem do próprio código da peça, nunca de quem bipa: código normal não entra como BB e os saldos não se misturam.
   // Só lança peça das condicionais ativas e ainda liberada (mesmas travas do lançamento digitado). Não mexe na conferência das peças que voltaram.
   var NAO_ACHEI = "Código não localizado no cadastro";
-  var bipBrinde = function(lido){
-    if(jaAcertado) return;
+  var bipBrinde = function(lido, forcar){
+    if(jaAcertado || (!forcar && repB.aberta())) return;   // pergunta "já foi bipada" aberta: a câmera não lança nada até ela responder
     var c0 = String(lido||"").trim().toUpperCase().replace(/\s+/g, ""); if(!c0) return;
     var sei = conhecido(c0), cod = normalizarCodigo(sei && sei.codigo ? sei.codigo : c0), pc = pecasCondAtivas && pecasCondAtivas[cod];
     if(!pc){ bipeErro();
@@ -983,17 +986,20 @@ function AppRepresentante(p){
     if(sit!=="Liberada"){ bipeErro(); setAvisoBipB({tipo:"repetida", codigo:cod, texto:pc.qtd>1 ? "As "+pc.qtd+" unidades já foram lançadas" : "Peça já lançada como "+sit.toLowerCase()}); return; }
     if(!(codigoBrindeValido(catB, cod) && codigoCompleto(cod) && pc.valor>0 && pc.origem)){ bipeErro(); setAvisoBipB({tipo:"fora", codigo:cod, texto:materialNaoBrinde(cod) ? AVISO_MATERIAL_BRINDE : "Essa peça não pode ser brinde"}); return; }
     var nU = (acertoForm.brindes||[]).filter(function(b){ return normalizarCodigo(b.codigo)===cod; }).length+(acertoForm.trocas||[]).filter(function(t){ return normalizarCodigo(t.antigaCod)===cod || normalizarCodigo(t.novaCod)===cod; }).length+1;
+    if(nU>1 && !forcar){ repB.pedir({codigo:cod, valor:pc.valor, texto:"Já lançada "+(nU-1)+" de "+pc.qtd+". Se for outra peça igual, toque em Bipar mesmo assim.", aoSim:function(){ bipBrindeRef.current(lido, true); }}); return; }
     bipeOk(); lancarBrinde(cod); setAvisoBipB({tipo:"ok", codigo:cod, valor:pc.valor, texto:(catB==="bb" ? "Brinde BB (Select)" : "Brinde Normal")+(pc.qtd>1 ? " · "+nU+" de "+pc.qtd : "")});
   };
   // PEÇAS DO PRÓXIMO MÊS PELA CÂMERA (28/11/2026, Marcus): mesma câmera. Nunca passa da quantidade liberada pelo motor (dv.pecasProx.liberadas).
   // Não são brinde nem venda deste acerto: só entram em pecasProxCodigos.
-  var bipProx = function(lido){
-    if(jaAcertado) return;
+  var bipProx = function(lido, forcar){
+    if(jaAcertado || (!forcar && repP.aberta())) return;
     var c0 = String(lido||"").trim().toUpperCase().replace(/\s+/g, ""), lib = dv.pecasProx ? dv.pecasProx.liberadas : 0; if(!c0) return;
     var entra = function(cod){
       if(pxRef.current>=lib){ bipeErro(); setAvisoBipP({tipo:"limite", codigo:cod, texto:"Limite de "+lib+" peça(s) atingido"}); return; }
       if(!codigoPecaValido(cod)){ bipeErro(); setAvisoBipP({tipo:"nao", codigo:cod, texto:"Código de peça inválido"}); return; }
-      pxRef.current++; bipeOk();
+      var ja = pxCods.current.filter(function(x){ return normalizarCodigo(x)===cod; }).length;
+      if(ja && !forcar){ if(!repP.aberta()) repP.pedir({codigo:cod, texto:"Ela já está na lista do próximo mês"+(ja>1 ? " ("+ja+" vezes)" : "")+". Se for outra peça igual, toque em Bipar mesmo assim.", aoSim:function(){ bipProxRef.current(lido, true); }}); return; }
+      pxRef.current++; pxCods.current = pxCods.current.concat([cod]); bipeOk();
       setAcertoForm(function(f){ var l = f.pecasProxCodigos||[]; return l.length>=lib ? f : Object.assign({}, f, {pecasProxCodigos:l.concat([cod])}); });
       setAvisoBipP({tipo:"ok", codigo:cod, texto:"Peça "+pxRef.current+" de "+lib});
     };
@@ -1003,6 +1009,7 @@ function AppRepresentante(p){
     setAvisoBipP({tipo:"buscando", codigo:c0, texto:"Identificando a peça"});
     identificar(c0).then(function(r){ if(r && r.codigo) entra(normalizarCodigo(r.codigo)); else { bipeErro(); setAvisoBipP({tipo:"nao", codigo:c0, texto:NAO_ACHEI}); } });
   };
+  bipBrindeRef.current = bipBrinde; bipProxRef.current = bipProx;
   var blocoBrindesNovo = function(){
     var itens = acertoForm.brindes.map(function(b,i){ return {b:b, i:i}; });
     var f = brindeIn.normal, cat = catDe(f.codigo), codOk = codigoBrindeValido(cat, f.codigo) && codigoCompleto(f.codigo), naCond = !codOk || (!!pecasCondAtivas && !!pecasCondAtivas[normalizarCodigo(f.codigo)]), situ = codOk && naCond ? situacaoPeca(f.codigo) : "";
@@ -1014,6 +1021,7 @@ function AppRepresentante(p){
     return e("div",{key:"bnovo", className:"flex flex-col gap-1.5"},
       !jaAcertado && e(CameraBipagem,{aoLer:bipBrinde, altura:130, onde:"brindes"}),
       e(AvisoBip,{aviso:avisoBipB}),
+      e(ModalRepetida,{r:repB}),
       !jaAcertado && e("div",{className:"relative grid grid-cols-[minmax(0,1fr)_auto] gap-1.5"},
         e("input",{value:f.codigo, placeholder:"Código da peça", autoCapitalize:"characters", "aria-label":"Código da peça", onChange:function(ev){ var novoCod = limitarCodigo(ev.target.value); setF({codigo:novoCod, valor:null, doCadastro:false}); buscaPrecoBrinde(cat, novoCod); }, onKeyDown:function(ev){ if(ev.key==="Enter") bipar(); },
           className:"h-8 min-w-0 rounded-lg border border-[#C9A13B] bg-white px-2 text-[13px] text-[#111827] outline-none placeholder:text-[13px] placeholder:normal-case placeholder:text-[#7A5D12] uppercase"}),
@@ -1661,6 +1669,7 @@ function AppRepresentante(p){
             return e("div",{key:x[0], className:"flex flex-col "+(k ? "border-l border-[#DCC99A]" : "")}, e("span",{className:"bg-[#F0E7D0] py-0.5 text-[11px] font-semibold text-[#806421]"}, x[0]), e("b",{className:"py-1 text-[13px] font-semibold tabular-nums"}, String(x[1]))); })),
           !jaAcertado && acertoForm.pecasProxCodigos.length<dv.pecasProx.liberadas && e(CameraBipagem,{aoLer:bipProx, altura:130, onde:"proximo"}),
           e(AvisoBip,{aviso:avisoBipP}),
+          e(ModalRepetida,{r:repP}),
           !jaAcertado && acertoForm.pecasProxCodigos.length<dv.pecasProx.liberadas && e("div",{className:"grid grid-cols-[minmax(0,1fr)_auto] gap-1.5"},
             e("input",{value:codProx, placeholder:"Código da peça", autoCapitalize:"characters", "aria-label":"Código da peça", onChange:function(ev){ setCodProx(limitarCodigo(ev.target.value)); }, onKeyDown:function(ev){ if(ev.key==="Enter" && codProx){ marcarDigitado("proximo"); bipProx(codProx); setCodProx(""); } },
               className:"h-9 min-w-0 rounded-lg border border-[#C9A13B] !bg-white px-2 text-[12px] uppercase text-[#171717] outline-none placeholder:normal-case placeholder:text-[#7A5D12]"}),

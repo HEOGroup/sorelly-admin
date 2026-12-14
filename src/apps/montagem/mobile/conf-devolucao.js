@@ -5,7 +5,7 @@
 // As condicionais selecionadas formam UM kit só. O que não voltou foi vendido. Nada é gravado como erro de ninguém: peça de fora só fica registrada.
 import { bipar, descBonita, ehMaterialCobrado, ehMaterialVendido, itensDe, rotuloUnidade, totaisKit, unidadesDe, unidadesLinhas, unir } from "@/apps/montagem/domain/conferencia-pecas";
 import { chamar } from "@/apps/montagem/lib/api";
-import { AvisoBip, avisoUnidades, CameraBipagem, conhecido, indexar, useNomes } from "@/apps/montagem/mobile/bip-comum";
+import { AvisoBip, avisoUnidades, CameraBipagem, conhecido, indexar, ModalRepetida, useNomes, useRepetida } from "@/apps/montagem/mobile/bip-comum";
 import { marcarDigitado } from "@/apps/montagem/lib/metricas-bip";
 import { bipeOk, bipeErro } from "@/apps/montagem/mobile/leitor-camera";
 var MONO = "tabular-nums";   // 30/11/2026 (Marcus): números na mesma fonte do resto, sem monoespaçada
@@ -42,8 +42,8 @@ function ConfDevolucao(p){
   var conds = React.useMemo(function(){ return (carga.todas||[]).filter(function(c){ return (p.numeros||[]).indexOf(c.numero)>=0; }).map(unir); }, [carga.todas, (p.numeros||[]).join(",")]), tot = totaisKit(conds);   // eslint-disable-line react-hooks/exhaustive-deps
   // 28/11/2026 (Marcus): a etiqueta traz o número de barras (00033139); a tela mostra sempre o código comercial (COL0088). Todas as condicionais dela entram no índice, não só as marcadas.
   React.useMemo(function(){ indexar(carga.todas); }, [carga.todas]);
-  var nome = useNomes();
-  var lido = function(c, i){ return Math.min(i.qtd, (conf.lidos||{})[c.numero+"|"+i.codigo]||0); };
+  var nome = useNomes(), rep = useRepetida(), lerRef = React.useRef(null);
+  var lido =function(c, i){ return Math.min(i.qtd, (conf.lidos||{})[c.numero+"|"+i.codigo]||0); };
   var voltaram = conds.reduce(function(t, c){ return t+itensDe(c).reduce(function(x, i){ return x+lido(c, i); }, 0); }, 0);
   // 28/11/2026 (Marcus, definição final): material sujeito a cobrança (MP, MU, maleta, bolsa, expositor, kit de apoio) é conferido pela BIPAGEM. Não bipado = não devolvido = cobrado inteiro, sem comissão e sem desconto.
   var cobrado = function(c, i){ return i.qtd-lido(c, i); };
@@ -60,10 +60,20 @@ function ConfDevolucao(p){
   var reiniciar = function(){ var novo = {lidos:{}, erros:[], hist:[], maleta:false, ultimo:null, confirmou:true};
     jaFim.current = false; setReinicia(false); setConfirma(false); setFil("todas"); setDescAberta(""); setCodigo(""); confRef.current = novo; setConf(novo);
     p.aoSalvar({lidos:{}, erros:[], hist:[], maleta:false, confirmou:true, ultimo:null, resumo:null, reinicio:Date.now()}); };
-  var ler = function(c0){
-    if(!conds.length) return;
-    var c1 = String(c0||"").trim().toUpperCase().replace(/\s+/g, ""), sei = conhecido(c1);
-    var cf0 = confRef.current, antes = JSON.stringify((cf0.lidos)||{}), novo = bipar(conds, cf0, sei && sei.codigo ? sei.codigo : c1);
+  // 14/12/2026 (Leonardo, "às vezes bipa 2x a mesma peça"): código que JÁ foi bipado (ainda com unidade sobrando, ou já na lista de fora) não conta sozinho:
+  // abre "Essa peça já foi bipada" e só conta com "Bipar mesmo assim". forcar = veio do "+1 igual" ou do "Bipar mesmo assim".
+  var ler = function(c0, forcar){
+    if(!conds.length || (!forcar && rep.aberta())) return;   // pergunta aberta: a câmera não registra nada até ela responder
+    var c1 = String(c0||"").trim().toUpperCase().replace(/\s+/g, ""), sei = conhecido(c1), cod = sei && sei.codigo ? sei.codigo : c1;
+    var cf0 = confRef.current;
+    if(!forcar && cod){
+      var un0 = unidadesDe(conds, cf0, cod), jaFora = !un0.total && (cf0.erros||[]).some(function(x){ return x.codigo===cod || x.codigo===c1; });
+      if((un0.lidas>0 && un0.lidas<un0.total) || jaFora){
+        rep.pedir({codigo:cod, texto:jaFora ? "Ela já está na lista de peças fora destas condicionais. Se for outra peça igual, toque em Bipar mesmo assim." : "Já bipada "+un0.lidas+" de "+un0.total+". Se for outra peça igual, toque em Bipar mesmo assim.", aoSim:function(){ lerRef.current(c0, true); }});
+        return;
+      }
+    }
+    var antes = JSON.stringify((cf0.lidos)||{}), novo = bipar(conds, cf0, cod);
     if(JSON.stringify(novo.lidos||{})!==antes){   // contou uma peça nova: guarda a chave dela para o "Desfazer"
       var chave = Object.keys(novo.lidos).find(function(k){ return (novo.lidos[k]||0)!==((cf0.lidos||{})[k]||0); });
       novo = Object.assign({}, novo, {hist:(cf0.hist||[]).concat([chave])});
@@ -72,6 +82,7 @@ function ConfDevolucao(p){
     if(novo.ultimo && novo.ultimo.tipo==="ok") bipeOk(); else bipeErro();   // bip de sucesso só quando a peça é reconhecida e registrada
     guardar(novo);
   };
+  lerRef.current = ler;
   if(carga.est==="carregando") return null;   // sem banner: a calculadora já espera os dados antes de abrir esta tela
   if(carga.est!=="ok") return e("div",{className:"flex flex-col gap-2.5"},
     e("p",{className:"rounded-xl bg-[#FEE2E2] px-3 py-2 text-[13px] font-bold text-[#991B1B]"}, carga.msg),
@@ -117,6 +128,7 @@ function ConfDevolucao(p){
             return e("div",{key:o[0], className:"flex min-w-0 flex-col items-center justify-center bg-white py-1 text-center"}, e("span",{className:"text-[11px] text-[#374151]"},o[0]), e("b",{className:"whitespace-nowrap text-[13px] font-semibold "+(o[2] || "text-[#111827]")}, BR(o[1]))); })); })()),
       carga.daBase && e("p",{className:"border border-[#F59E0B]/60 bg-[#FEF3C7] px-3 py-1 text-center text-[13px] font-semibold text-[#92400E]"}, "A DevMaster não respondeu: peças da cópia das "+new Date(carga.daBase).toTimeString().slice(0,5)+"."),
       e(CameraBipagem,{aoLer:ler, onde:"devolucao"}),
+      e(ModalRepetida,{r:rep}),
       e("form",{onSubmit:function(ev){ ev.preventDefault(); if(codigo.trim()){ marcarDigitado("devolucao"); ler(codigo); } setCodigo(""); setTimeout(function(){ var el = document.getElementById("conf-dev-codigo"); if(el) el.focus(); }, 0); }, className:"grid gap-[6px]", style:{gridTemplateColumns:"minmax(0, 3fr) repeat(2, minmax(0, 1fr))"}},
         e("input",{id:"conf-dev-codigo", enterKeyHint:"go", autoComplete:"off", inputMode:"text", value:codigo, onChange:function(ev){ setCodigo(ev.target.value); }, placeholder:"Código da peça", autoCapitalize:"characters", className:"h-8 w-full min-w-0 rounded-lg bg-white px-3 text-left text-[13px] text-[#111827] outline-none border border-[#C9A13B]/70"}),
         e("button",{type:"submit", className:BT+" bg-[#C9A13B] text-[#1F1B0E]"},"Bipar"),
@@ -124,7 +136,7 @@ function ConfDevolucao(p){
       (function(u){ if(!u) return null;
         // código com 2 ou mais unidades (na mesma condicional ou em condicionais diferentes): mostra "1 de 2" e o botão da outra unidade (28/11/2026)
         var un = unidadesDe(conds, conf, u.codigo);
-        if(u.tipo==="ok"){ var au = avisoUnidades(un, descBonita(u.desc) || "Sem descrição", function(){ ler(u.codigo); }); return e(AvisoBip,{aviso:{tipo:"ok", codigo:u.codigo, valor:u.valor, texto:au.texto, acao:au.acao}}); }
+        if(u.tipo==="ok"){ var au = avisoUnidades(un, descBonita(u.desc) || "Sem descrição", function(){ ler(u.codigo, true); }); return e(AvisoBip,{aviso:{tipo:"ok", codigo:u.codigo, valor:u.valor, texto:au.texto, acao:au.acao}}); }
         if(u.tipo==="repetida") return e(AvisoBip,{aviso:{tipo:"repetida", codigo:u.codigo, texto:un.total>1 ? "As "+un.total+" unidades já foram bipadas" : "Peça já bipada"}});
         var n = nome(u.codigo);
         return e(AvisoBip,{aviso: n.achou===null ? {tipo:"buscando", codigo:u.codigo, texto:"Identificando a peça"} : n.achou ? {tipo:"fora", codigo:n.codigo, texto:"Peça fora destas condicionais"} : {tipo:"nao", codigo:u.codigo, texto:"Código não localizado no cadastro"}}); })(ult)),

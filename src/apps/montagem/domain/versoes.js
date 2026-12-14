@@ -3,6 +3,10 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.551", data:"2026-12-14", titulo:"Bipagem da representante: bip com som confiável e aviso de peça já bipada", itens:[
+  {tipo:"correção", area:"App da representante › Bipagem (peças que voltaram, novo kit, brindes, próximo mês)", txt:"O bip às vezes ficava mudo (o celular \"adormecia\" o som depois de trocar de app ou bloquear a tela). Agora o som é religado antes de cada bip e ao voltar para o admin, e ficou mais alto."},
+  {tipo:"correção", area:"App da representante › Bipagem (peças que voltaram, novo kit, brindes, próximo mês)", txt:"A mesma etiqueta parada na câmera às vezes contava duas vezes. Agora ela só conta de novo depois de sair da mira por 2,5 s, e a câmera lembra todas as peças que ainda estão na imagem, não só a última."},
+  {tipo:"melhoria", area:"App da representante › Bipagem (peças que voltaram, novo kit, brindes, próximo mês)", txt:"Ao bipar de novo uma peça que já foi bipada, aparece \"Essa peça já foi bipada\" com as opções Não bipar e Bipar mesmo assim (para outra peça igual). Nada conta sem a confirmação."}]},
  {v:"0.21.550", data:"2026-12-14", titulo:"Agenda mostra quem foi marcada fora dos horários de meia hora", itens:[{tipo:"correção", area:"Atendimento interno › Revendedoras internas › Agenda", txt:"Quem era marcada em hora quebrada (ex.: 12:08) ou fora da grade (ex.: 18:00) não aparecia nos horários do dia. Agora entra na meia hora em que cai, e o que fica fora da grade ganha uma linha própria com a hora real (caso Rian, 14/12)."}]},
  {v:"0.21.549", data:"2026-12-14", titulo:"Atendimento começado em outro dia volta a abrir limpo no dia de hoje", itens:[
   {tipo:"correção", area:"Atendimento interno › Atendimento Sorelly", txt:"Atendimento remarcado que tinha sido começado em outro dia abria já iniciado, com os valores e pagamentos antigos e travado em só acompanhar. Agora o antigo volta para o dia dele e o de hoje abre limpo (caso Isabella, 14/12)."}]},

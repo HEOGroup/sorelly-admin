@@ -6,14 +6,16 @@
 //   indexar / conhecido / identificar / useNomes = troca o NÚMERO DE BARRAS da etiqueta (00033139) pelo CÓDIGO COMERCIAL da peça (COL0088).
 // Cada tela faz as suas validações comerciais; aqui não há regra de negócio nem valor.
 import { chamar } from "@/apps/montagem/lib/api";
-import { ALTURA_CAMERA, LeitorCamera } from "@/apps/montagem/mobile/leitor-camera";
-import { e, useState } from "@/shared/react";
+import { ALTURA_CAMERA, LeitorCamera, bipeErro } from "@/apps/montagem/mobile/leitor-camera";
+import { e, useRef, useState } from "@/shared/react";
+import { createPortal } from "react-dom";
 
 var BR = function(n){ return "R$ "+Number(n||0).toLocaleString("pt-BR",{minimumFractionDigits:2, maximumFractionDigits:2}); };
 
 // 07/12/2026 (Marcus): a mesma etiqueta só conta de novo depois de sair da mira por 1,5 s (nova apresentação).
 // 08/12/2026 (Leonardo, representantes reclamando do bipe lento): a espera depois de uma leitura aceita caiu de 3 s para 0,6 s. Peça diferente entra logo; a regra da mesma etiqueta (1,5 s fora da mira) continua.
-var INTERVALO_BIP = 600, AUSENCIA_BIP = 1500;
+// 14/12/2026 (Leonardo, "às vezes bipa 2x a mesma peça"): a etiqueta parada na mira às vezes passava 1,5 s sem ser lida (reflexo, mão tremendo) e contava de novo. Agora precisa sair da mira por 2,5 s.
+var INTERVALO_BIP = 600, AUSENCIA_BIP = 2500;
 function CameraBipagem(p){
   var cm = useState(true), on = cm[0], setOn = cm[1], alt = p.altura || ALTURA_CAMERA;
   return on ? e(LeitorCamera,{aoLer:p.aoLer, altura:alt, semBip:true, onde:p.onde||"", intervalo:INTERVALO_BIP, ausencia:AUSENCIA_BIP, aoDesligar:function(){ setOn(false); }})
@@ -35,6 +37,31 @@ function AvisoBip(p){
 function avisoUnidades(un, texto, aoMais){
   if(!un || un.total<2) return {texto:texto, acao:null};
   return {texto:texto+" · "+un.lidas+" de "+un.total, acao:un.lidas<un.total && aoMais ? {rotulo:"+1 igual", aoTocar:aoMais} : null};
+}
+
+// ── PEÇA JÁ BIPADA ── 14/12/2026 (Leonardo, representantes: "às vezes bipa 2x a mesma peça"). Quando a câmera lê de novo um código que já foi registrado,
+// a tela não conta sozinha: pergunta "Essa peça já foi bipada" e só conta se a representante tocar em "Bipar mesmo assim" (outra peça igual).
+// rep = useRepetida(); rep.pedir({codigo, valor, texto, aoSim}); e(ModalRepetida,{r:rep}). Enquanto a pergunta está aberta, as leituras da câmera são ignoradas (rep.aberta()).
+function useRepetida(){
+  var ref = useRef(null), st = useState(null), pend = st[0], setPend = st[1];
+  return {
+    pend:pend,
+    aberta:function(){ return !!ref.current; },
+    pedir:function(d){ if(ref.current) return; ref.current = d; bipeErro(); setPend(d); },
+    responder:function(sim){ var d = ref.current; ref.current = null; setPend(null); if(sim && d && d.aoSim) d.aoSim(); }
+  };
+}
+function ModalRepetida(p){
+  var r = p.r, d = r && r.pend; if(!d || typeof document === "undefined") return null;
+  return createPortal(e("div",{className:"fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4"},
+    e("div",{role:"alertdialog", "aria-modal":"true", "aria-labelledby":"bip-repetida-titulo", className:"flex w-full max-w-[360px] flex-col gap-3 rounded-2xl border border-[#C9A13B] bg-white p-4 text-[#1F1B0E] shadow-xl"},
+      e("div",{id:"bip-repetida-titulo", className:"text-[17px] font-semibold"}, "Essa peça já foi bipada"),
+      e("div",{className:"flex items-center justify-between gap-2 text-[14px] font-semibold"}, e("span",{className:"whitespace-nowrap"}, d.codigo), d.valor ? e("span",{className:"whitespace-nowrap"}, BR(d.valor)) : null),
+      e("div",{className:"text-[14px] leading-snug"}, d.texto || "Se for outra peça igual, toque em Bipar mesmo assim."),
+      e("div",{className:"grid grid-cols-2 gap-2"},
+        e("button",{type:"button", onClick:function(){ r.responder(false); }, className:"h-11 rounded-lg bg-[#C9A13B] text-[14px] font-semibold text-[#1F1B0E]"}, "Não bipar"),
+        e("button",{type:"button", onClick:function(){ r.responder(true); }, className:"h-11 rounded-lg border border-[#C9A13B] bg-white text-[14px] font-semibold text-[#1F1B0E]"}, "Bipar mesmo assim")))),
+    document.body);
 }
 
 // ── Número de barras -> código comercial ──
@@ -73,4 +100,4 @@ function useNomes(){
   };
 }
 
-export { CameraBipagem, AvisoBip, avisoUnidades, indexar, conhecido, identificar, useNomes };
+export { CameraBipagem, AvisoBip, avisoUnidades, useRepetida, ModalRepetida, indexar, conhecido, identificar, useNomes };

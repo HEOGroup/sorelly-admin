@@ -33,11 +33,16 @@ var ENTRE_LEITURAS = 800;   // ms: o mesmo número na mira não conta de novo an
 // g = {cod, aceito, visto} guardado por tela (PORTOES[onde]), para valer também se a câmera for fechada e aberta de novo. Teste: scripts/testar-bipagem-unica.mjs.
 var PORTOES = {};
 function portaoDe(onde){ var k = onde || "_"; return PORTOES[k] || (PORTOES[k] = {cod:"", aceito:-1e15, visto:-1e15}); }
+// 14/12/2026 (Leonardo, representantes: "às vezes bipa 2x a mesma peça"): o portão lembra TODAS as etiquetas aceitas que ainda estão na mira (g.vistos), não só a última.
+// Antes, com duas peças na imagem (A, depois B), a A voltava a contar assim que a B era lida. Cada etiqueta só conta de novo depois de sumir da mira por `ausencia` ms.
 function portaoLeitura(g, cod, agora, opc){
-  var intervalo = (opc && opc.intervalo) || 0, ausencia = (opc && opc.ausencia) || ENTRE_LEITURAS;
-  if(cod===g.cod && agora-g.visto < ausencia){ g.visto = agora; return false; }   // a mesma etiqueta continua na mira
-  if(agora-g.aceito < intervalo){ if(cod===g.cod) g.visto = agora; return false; }   // dentro do intervalo depois da última leitura aceita
-  g.cod = cod; g.aceito = agora; g.visto = agora; return true;
+  var intervalo = (opc && opc.intervalo) || 0, ausencia = (opc && opc.ausencia) || ENTRE_LEITURAS, vs = g.vistos || (g.vistos = {});
+  if(g.cod && !(g.cod in vs)) vs[g.cod] = g.visto;   // portão criado antes desta versão
+  var visto = vs[cod];
+  if(visto!==undefined && agora-visto < ausencia){ vs[cod] = agora; g.visto = agora; return false; }   // a mesma etiqueta continua na mira
+  if(agora-g.aceito < intervalo){ if(visto!==undefined) vs[cod] = agora; return false; }   // dentro do intervalo depois da última leitura aceita
+  Object.keys(vs).forEach(function(k){ if(agora-vs[k] >= ausencia) delete vs[k]; });   // etiquetas que já saíram da mira
+  vs[cod] = agora; g.cod = cod; g.aceito = agora; g.visto = agora; return true;
 }
 var MAX_PONTOS = 2600000;    // teto de pontos lidos por quadro, para não sobrecarregar o celular
 var MAX_PONTOS_NATIVO = 1000000;   // leitor nativo do Android: o tempo dele quase não cai com menos pontos, e com 1 milhão ele já lia (a redução automática deixava todos em 0,85 milhão)
@@ -88,11 +93,12 @@ var AUDIO = null, DESTRAVADO = false;
 function audio(){
   try {
     var AC = window.AudioContext || window.webkitAudioContext; if(!AC) return null;
-    if(!AUDIO) AUDIO = new AC();
-    if(AUDIO.state !== "running") AUDIO.resume();   // "suspended" ou "interrupted" (iPhone, depois de sair do Safari)
+    if(!AUDIO || AUDIO.state === "closed"){ AUDIO = new AC(); DESTRAVADO = false; }   // 14/12/2026: o iPhone pode fechar o contexto de vez (ligação, outro app com som); sem isso o bip ficava mudo até recarregar
+    if(AUDIO.state !== "running"){ var r = AUDIO.resume(); if(r && r.catch) r.catch(function(){}); }   // "suspended" ou "interrupted" (iPhone, depois de sair do Safari)
     return AUDIO;
   } catch(x){ return null; }
 }
+if(typeof document !== "undefined") document.addEventListener("visibilitychange", function(){ if(!document.hidden && AUDIO) audio(); });   // ao voltar para o admin, religa o som antes do próximo bip
 function destravar(){
   var a = audio(); if(!a || DESTRAVADO) return;
   try { var s = a.createBufferSource(); s.buffer = a.createBuffer(1, 1, 22050); s.connect(a.destination); s.start(0); DESTRAVADO = true; } catch(x){}
@@ -100,9 +106,20 @@ function destravar(){
 if(typeof window !== "undefined") ["pointerdown", "touchend", "keydown"].forEach(function(ev){ window.addEventListener(ev, destravar, {capture:true, passive:true}); });
 // No iPhone o som do site fica mudo com a chave de silêncio. Enquanto a câmera está aberta o bip toca mesmo assim; ao sair volta ao normal.
 function sessaoSom(on){ try { if(navigator.audioSession) navigator.audioSession.type = on ? "playback" : "auto"; } catch(x){} }
+// 14/12/2026 (representantes sem som): com o som "dormindo", o bip era agendado antes de o contexto acordar e se perdia. Agora espera acordar (até 1,5 s; depois disso o bip chegaria atrasado e confundiria).
 function tom(freq, ini, dur, vol){
   try {
     var a = audio(); if(!a) return;
+    if(a.state !== "running"){
+      var t0 = Date.now(), r = a.resume();
+      if(r && r.then) r.then(function(){ if(Date.now() - t0 < 1500 && a.state === "running") tocar(a, freq, ini, dur, vol); }, function(){});
+      return;
+    }
+    tocar(a, freq, ini, dur, vol);
+  } catch(x){}
+}
+function tocar(a, freq, ini, dur, vol){
+  try {
     var o = a.createOscillator(), g = a.createGain(), t = a.currentTime + ini;
     o.type = "sine"; o.frequency.value = freq;
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.004);
@@ -112,8 +129,9 @@ function tom(freq, ini, dur, vol){
 }
 function vibrar(v){ try { if(navigator.vibrate) navigator.vibrate(v); } catch(x){} }
 // 28/11/2026 (Marcus): bip curto e fino, de leitor comercial. Sucesso = 1 bip de 70 ms em 2.350 Hz. Erro = 2 bips de 50 ms, mais baixos. Quem chama é a tela, só quando a peça foi (ou não foi) registrada.
-function bipeOk(){ vibrar(40); tom(2350, 0, 0.07, 0.3); }
-function bipeErro(){ vibrar([35, 45, 35]); tom(1250, 0, 0.05, 0.28); tom(1250, 0.11, 0.05, 0.28); }
+// 14/12/2026: volume subiu (0,3 → 0,5 e 0,28 → 0,45); em loja com barulho o bip não era ouvido.
+function bipeOk(){ vibrar(40); tom(2350, 0, 0.07, 0.5); }
+function bipeErro(){ vibrar([35, 45, 35]); tom(1250, 0, 0.05, 0.45); tom(1250, 0.11, 0.05, 0.45); }
 // Vale número de barras com 7 a 13 dígitos (a DevMaster guarda 8) ou código de peça (CL2542, BB0531). Leitura torta (ex.: 6 dígitos) é descartada.
 // 02/12/2026: também 2B0010 (começa com número) e CL2723J (termina com letra), sempre com pelo menos uma letra.
 function valido(c){ return /^\d{7,13}$/.test(c) || /^(?=.*[A-Z])[A-Z0-9]{1,4}\d{3,6}[A-Z]?$/.test(c); }
