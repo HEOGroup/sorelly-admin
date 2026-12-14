@@ -63,7 +63,7 @@ var MSG0 = {
   "34": {razaoMsg:"Sorelly Comércio Atacadista de Semijoias Ltda", endMsg:"Rua Marechal Deodoro, 950 - Sala 501, Centro, Curitiba/PR", socioMsg:"Anamaria Hess de Oliveira", socioRot:"Sócia", semEmailMsg:true},
   "46": {razaoMsg:"Mayz Comércio de Moda Praia, Lingerie e Acessórios Ltda", endMsg:"Rua Marechal Deodoro, 950 - Sala 703, Centro, Curitiba/PR", socioMsg:"Marcus Vinícius Hess de Oliveira", socioRot:"Sócio", im:"17 02 1.028.774-3", telefone:"(41) 3366-9676", contrato:"alteração nº 6, assinada em 24/08/2026 (protocolo PRP2617311333)"},
   "59": {razaoMsg:"Serenity Porta Joias e Acessórios Ltda", endMsg:"Rua Marechal Deodoro, 857 - Sala 1401, Centro, Curitiba/PR", socioMsg:"Marco Antonio de Oliveira", socioRot:"Sócio"},
-  "67": {razaoMsg:"Axis Comércio de Joias e Acessórios Ltda", endMsg:"Rua Vinte e Quatro de Maio, 412 - Cj 50, Centro, Curitiba/PR", socioMsg:"Lucas Oliveira da Rocha", socioRot:"Sócio"}};
+  "67": {razaoMsg:"Axis Comércio de Joias e Acessórios Ltda", endMsg:"Rua Vinte e Quatro de Maio, 412 - Cj 50, Centro, Curitiba/PR", socioMsg:"Lucas Rocha de Oliveira", socioRot:"Sócio"}};
 // mensagem pronta para copiar e colar (WhatsApp): cabeçalho com nome e CNPJ e as palavras importantes entre * (ficam em negrito)
 function mensagemCnpj(c){
   var m = Object.assign({}, MSG0[c.id], {}), v = function(k){ return c[k] || m[k] || ""; };

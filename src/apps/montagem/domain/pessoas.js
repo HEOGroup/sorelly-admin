@@ -35,7 +35,7 @@ var FUNCIONARIOS_POR_SETOR = [
   ["Trocas", [["Ana Paula Slovinski","","59"], ["Giovanna Franco Rodrigues","","67"]]],
   // fora da lista de funcionários (CLT): sócios e família (CNPJ = empresa da qual é sócio) e PJs que trabalham para a Sorelly (H&O Apps = "ho")
   ["Sócios e família", [["Anamaria Hess de Oliveira","","34","Sócia"], ["Marcus Vinicius Hess de Oliveira","","46","Sócio (dono)"], ["Marco Antonio de Oliveira","","59","Sócio"],
-    ["Lucas Oliveira da Rocha","","67","Sócio"], ["Ana Beatriz Hess de Oliveira","","","Sócia"]]],
+    ["Lucas Rocha de Oliveira","","67","Sócio"], ["Ana Beatriz Hess de Oliveira","","","Sócia"]]],
   ["PJ · prestadores", [["Leonardo","","ho","Desenvolvedor (H&O Apps)"], ["Diego Franco","","","Gestor de tráfego"]]]];
 var VINCULO_DO_SETOR = {"Sócios e família":"socio", "PJ · prestadores":"pj"};
 
@@ -46,7 +46,7 @@ var REPRESENTANTES0 = ["Ana Claudia Adriano", "Anne Asley de Souza Crispim", "Br
   "Leticia Alves de Oliveira Bariveira", "Lysie Karine Lencioni", "Marciane Silva de Castro", "Maria Eduarda Antunes", "Mariana Ribeiro Amaral",
   "Mayara Heloise Cruz de Almeida", "Nagela Eliney Hess", "Thaina Cristina Idalgo", "Thalita Torazzi Arndt", "Vanessa Alves Lapa",
   "Veridiana da Rosa Lemke Fausto", "Viviane Laskoski"];
-var TAMBEM_FUNCIONARIA = ["Thalita Torazzi Arndt"];
+var TAMBEM_FUNCIONARIA = ["Thalita Torazzi Arndt", "Maria Eduarda Antunes"];
 var REPRESENTANTES = REPRESENTANTES0.map(function(n){ return {nome:n, cpf:"", cnpj:"", tambemFunc:TAMBEM_FUNCIONARIA.indexOf(n)>=0}; });
 
 function funcionarios(){

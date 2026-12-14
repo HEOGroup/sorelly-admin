@@ -101,7 +101,7 @@ var CONTAS_OFICIAIS = [].concat(
     // Prestadores da empresa. Dávila e Leci: produção de peças (numerário PPP, regra R5 de docs/regras/NUMERARIOS-ADMIN-X-DEVMASTER.md).
     prestador("DAVILA", "Dávila", /^davila( aline)?( \(producao externa\))?$/, [num("PPP", "pix")]),
     prestador("LECI", "Leci Nunes da Rosa", /^leci( nunes da rosa)?$/, [num("PPP", "pix")]),
-    prestador("LUCAS_ROCHA", "Lucas Oliveira da Rocha", /^(lucas · )?lucas ol(iv|vi)eira( da rocha)?$/),
+    prestador("LUCAS_ROCHA", "Lucas Rocha de Oliveira", /^(lucas · )?lucas (ol(iv|vi)eira( da rocha)?|rocha( de oliveira)?)$/),
     prestador("MADALOSSO", "Madalosso", /^madalosso$/),
     prestador("HELCIO", "Helcio", /^helcio$/),
     prestador("ANA_DECORACOES", "Ana Decorações", /^ana decoracoes$/),
@@ -129,7 +129,7 @@ var GENERICOS = [
   [/^pix prestadores de servicos?$/, "numerário genérico (PS, Pix Prestadores de Serviços): não diz qual prestador"],
   [/^pix marcus hess pf$/, "numerário genérico (PXM, Pix Marcus Hess PF): serve mais de uma conta do Marcus e os prestadores da família; não diz qual"],
   [/^pix lucas pf$/, "numerário Pix Lucas PF: não diz o banco, e há mais de um Lucas no cadastro"],
-  [/^lucas$/, "só o primeiro nome: há mais de um Lucas no cadastro (Lucas Oliveira da Rocha, Lucas Castilho, Pix Lucas PF)"],
+  [/^lucas$/, "só o primeiro nome: há mais de um Lucas no cadastro (Lucas Rocha de Oliveira, Lucas Castilho, Pix Lucas PF)"],
   [/^(pix|link|link de pagamento|credito|debito|maquininha|cartao)$/, "só a forma de pagamento, sem conta"]];
 
 function achado(conta){ return {conta:conta, motivo:""}; }

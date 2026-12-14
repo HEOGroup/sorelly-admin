@@ -7,7 +7,7 @@ import { EQUIPE, grupoDe } from "@/apps/montagem/domain/equipe";
 var sem = function(t){ return String(t||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[^a-z ]/g,"").trim(); };
 var PARTICULAS = {de:1, da:1, do:1, dos:1, das:1, e:1};
 var CORES = ["#1FA855","#128C7E","#34B7F1","#7E57C2","#E91E63","#FF7043","#8D6E63","#00A884","#C2185B","#5C6BC0","#00897B","#F4511E","#6D4C41","#3949AB"];
-var APELIDOS = {"Marcus Vinicius Hess de Oliveira":"Marcus Hess", "Anamaria Hess de Oliveira":"Anamaria Hess", "Marco Antonio de Oliveira":"Marco Antonio", "Lucas Oliveira da Rocha":"Lucas Rocha",
+var APELIDOS = {"Marcus Vinicius Hess de Oliveira":"Marcus Hess", "Anamaria Hess de Oliveira":"Anamaria Hess", "Marco Antonio de Oliveira":"Marco Antonio", "Lucas Rocha de Oliveira":"Lucas Rocha",
   "Ana Beatriz Hess de Oliveira":"Ana Beatriz", "Nickolas Gabriel Leal Neves":"Nickolas Neves", "Castilho":"Lucas Castilho"};
 function hash(t){ var h = 7; for(var i=0;i<t.length;i++) h = (h*31 + t.charCodeAt(i)) % 1000003; return h; }
 function curto(completo, todos){

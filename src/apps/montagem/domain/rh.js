@@ -252,7 +252,7 @@ function negocPadrao(){
   return {
     grupos:[G("g-dir","Diretoria",70,125,null,220,2,null,2,"Negociação com Nickolas e Lucas."), G("g-marcus","Setor Marcus",50,120,null,180,2,3,2,"Amanda, Maria Claudia e Deysiane."), G("g-cad","Cadastro (supervisão do Nickolas)",40,80,null,120,2,3,2,"Camilly, Helen, Michelle e Thali."), G("g-geral","Geral Sorelly",null,null,null,null,2,null,2,"Escolhido caso a caso pelo Marcus.")],
     pessoas:[
-      P("nickolas-gabriel-leal-neves","Nickolas Gabriel Leal Neves","g-dir"), P("lucas-oliveira-da-rocha","Lucas Oliveira da Rocha","g-dir"),
+      P("nickolas-gabriel-leal-neves","Nickolas Gabriel Leal Neves","g-dir"), P("lucas-oliveira-da-rocha","Lucas Rocha de Oliveira","g-dir"),
       P("amanda-de-miranda-goncalves","Amanda de Miranda Gonçalves","g-marcus"), P("maria-claudia-stresser-de-faria","Maria Claudia Stresser de Faria","g-marcus"), P("deysiane-portugues-da-silva","Deysiane Portugues da Silva","g-marcus",{h2:120,obs:"Planilha tinha 110 na tabela e 120 nos lançamentos; seguiu 120. Confirmar."}),
       P("camilly-de-sousa-maciel","Camilly de Sousa Maciel","g-cad"), P("helen-garmier-da-silva","Helen Garmier da Silva","g-cad"), P("michele-brito-lima-cassemiro","Michele Brito Lima Cassemiro","g-cad"), P("thalita-torazzi-arndt","Thalita Torazzi Arndt","g-cad"),
       P("rayssa-alessandra-ingatain","Rayssa Alessandra Ingatain","g-geral",{h2:100,h3:150,obs:"Escolhido caso a caso pelo Marcus."}),

@@ -69,11 +69,14 @@ function fontesDoEstado(s, o){
   });
 
   // ── Representantes
+  // Representante com o nome de cadastro diferente do nome na lista de funcionários, mesma pessoa confirmada (Marcus, 14/12/2026): Maria Eduarda Antunes = Maria Eduarda de Assunção.
+  var ALIAS_REP_FUNC = {"maria eduarda antunes":"maria eduarda de assuncao"};
   var repPorNome = {};
   REPRESENTANTES.forEach(function(x){
     var r = add({rid:"reps:"+slug(x.nome), ordem:30, fonte:"Representantes", entidade:"Representante", idOriginal:slug(x.nome), nome:x.nome, papel:{categoria:"Representantes", vinculo:"Representante", contexto:"Empresa", responsavel:"", situacao:""}});
     repPorNome[normNome(x.nome)] = r.rid;
-    if(x.tambemFunc && porNomeRh[normNome(x.nome)]) liga(r.rid, porNomeRh[normNome(x.nome)], "Marcada no cadastro como também funcionária");
+    var nomeFunc = ALIAS_REP_FUNC[normNome(x.nome)] || normNome(x.nome);
+    if(x.tambemFunc && porNomeRh[nomeFunc]) liga(r.rid, porNomeRh[nomeFunc], "Marcada no cadastro como também funcionária");
   });
 
   // ── Fornecedores e prestadores das Negociações
