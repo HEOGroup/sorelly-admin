@@ -30,7 +30,9 @@ function fatiaDpc(s){ if(!s.dp) return undefined; var o = {}; CHAVES_DPC.forEach
 // 02/12/2026 (Leonardo): o acerto que veio do APP da representante (origem "app", montado de s.rpf) já mora no banco (módulo rpf) e NÃO sobe de novo no aci.
 // Ele trazia as fotos e assinaturas (~20 MB): o envio do aci passou do limite (413) desde 01/12 11h17 e os acertos do atendimento interno pararam de chegar ao banco.
 function fatiaAci(s){ var o = {}; (s.acertosConsignado||[]).forEach(function(x){ if(x && x.id && !x.demo && x.origem!=="app") o["a_"+x.id] = x; }); return o; }
-function fatiaInt(s){ var o = {}, corte = new Date(Date.now()-2*86400000).toISOString().slice(0, 10); (s.internos||[]).forEach(function(x){ if(x && x.id && !x.demo && !x.demoHoje && x.data && x.data>=corte) o["i_"+x.id] = x; }); return o; }
+// 14/12/2026 (Marcus, Ana Claudia: "alteração em atendimento antigo não grava"): o corte dos 3 dias vale só para COMEÇAR a subir um atendimento. O que o servidor JÁ TEM neste módulo
+// (conhecidas = SNAPS.int) continua sincronizado em qualquer data. Antes a mudança ia só para o módulo nav, e na abertura seguinte a cópia velha do int voltava por cima e desfazia tudo.
+function fatiaInt(s){ var o = {}, corte = new Date(Date.now()-2*86400000).toISOString().slice(0, 10), conhecidas = (SNAPS && SNAPS.int) || {}; (s.internos||[]).forEach(function(x){ if(x && x.id && !x.demo && !x.demoHoje && ((x.data && x.data>=corte) || conhecidas["i_"+x.id]!==undefined)) o["i_"+x.id] = x; }); return o; }
 // fc = Fotos de catálogo (10/11/2026, 17 mil códigos): uma chave por código (c_<código>) e m = histórico/categorias/semeado. Assim duas pessoas marcando códigos diferentes não se apagam, e cada clique envia só o código mexido.
 // A lista de 17 mil é montada uma vez por versão do s.fc (cache pela identidade do objeto), senão cada tecla digitada em qualquer tela refaria tudo.
 var CACHE_FC = new WeakMap(), SIG_FC = new WeakMap(), N_FC = 0;

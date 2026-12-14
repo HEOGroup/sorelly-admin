@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 14/12/2026 · Atendimento antigo não gravava alteração (Marcus, v0.21.546)
+- **Caso:** acerto de 10/12 (Ana Claudia) sem finalizar. O que se mudava sumia ao atualizar a tela.
+- **Causa:** o módulo `int` só enviava atendimentos dos últimos 3 dias. A mudança ia só para o módulo `nav`, e a cópia velha do `int` voltava por cima.
+- **Regra:** o corte dos 3 dias vale só para começar a subir. O que o servidor já tem no `int` continua sincronizado em qualquer data. Teste: `node scripts/testar-atendimento-antigo.mjs`.
+
 ## 12/12/2026 · Montadoras sem acesso na tela de montar (Marcus, v0.21.544)
 - **Pedido:** "preciso que o acesso delas seja possível, que consigam montar os kits pelo sistema", com as preferências aparecendo.
 - **Causa:** a conta de montadora é básica, sem o setor Montagem. As rotas da tela pediam o setor. A Maria Vitória viu "Só o setor Montagem e a Diretoria buscam revendedoras aqui." A v0.21.536 pôs a busca como tela inicial delas e expôs o erro.
