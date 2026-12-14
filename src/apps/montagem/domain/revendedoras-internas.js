@@ -262,8 +262,10 @@ function cicloDe(r){ var h = (r.hist && r.hist[0] && r.hist[0].data) || "", k = 
 function primeiroMarcado(r){
   var desde = cicloDe(r); if(r.primeira && r.primeira.dia && (r.primeira.desde||"")===desde && r.primeira.dia>desde) return r.primeira.dia;   // só vale data marcada DEPOIS do começo do ciclo
   var l = (r.registro||[]).filter(function(c){ return (c.tipo==="marcado" || c.tipo==="remarcado") && c.dia && c.dia>desde && (c.data||"")>=desde; }).sort(function(a, b){ return (a.data||"").localeCompare(b.data||"") || (a.ts||0)-(b.ts||0); });
-  return l.length ? l[0].dia : (r.agend && r.agend.data && r.agend.data>desde ? r.agend.data : "");
+  return l.length ? l[0].dia : (r.agend && r.agend.data && r.agend.data>desde && tipoContaPrazo(r.tipoAtend) ? r.agend.data : "");   // 14/12/2026: visita de reposição/indicação agendada não é dia marcado de acerto
 }
+// 14/12/2026 (caso Maria Luysa): só atendimento que acerta o kit conta como dia marcado do prazo. Reposição, indicação, kit novo, troca e atacado não.
+function tipoContaPrazo(tipo){ var t = tipo || "acerto"; return t==="acerto" || t==="acerto_kit" || t==="retornando"; }
 function referenciaPrazo(r){ return primeiroMarcado(r) || proximoAcerto(r); }
 // dias úteis de atraso de um acerto feito em dataAcerto (0 = dentro da data)
 function atrasoUteisDe(r, dataAcerto){ var ref = referenciaPrazo(r); return ref ? diasUteisDepois(ref, dataAcerto) : 0; }
@@ -342,4 +344,4 @@ function agendaHojeDemo(lista, hojeIso, versaoId, agora){
   return itens;
 }
 
-export { condsDaDevmaster, definirFeriadosAgenda, feriadoDe, CAP_HORA, HORAS_AGENDA, diaDaSemana, horasDoDia, capacidadeDia, marcadasDoDia, vagasDoDia, motivoNaoMarcar, TIPOS_REG, MOTIVOS_REG, AUTORIZADORES, tipoReg, classificarLinha, remarcacoesDoCiclo, multaDaVez, resumoMulta, remarcacoesDoAtendimento, avisoRemarcacao, mensagemRegras, parseObs, agendadoDe, situacaoDoRegistro, MEDIA_MINIMA_SORELLY, mediaTres, kitDaMedia, histDemoDe, avaliarKit, internoDeAgendada, idAtendimentoDoDia, inicioDeOutroDia, semInicioAntigo, separarDoDia, agendaHojeDemo, CICLOS, SITUACOES, DIAS_ALERTA, parteData, isoDe, somaDias, diasEntre, fmtDataBR, proximoAcerto, emAlerta, primeiroNome, mensagens, revInternasDemo, PRAZO_UTEIS, JURIDICO_UTEIS, ANTECEDENCIA_LIVRE, ehDiaUtil, diasUteisDepois, somaDiasUteis, primeiroMarcado, referenciaPrazo, atrasoUteisDe, prazoAcerto, remarcacaoLivre, cicloDe, kitDesde };
+export { condsDaDevmaster, definirFeriadosAgenda, feriadoDe, CAP_HORA, HORAS_AGENDA, diaDaSemana, horasDoDia, capacidadeDia, marcadasDoDia, vagasDoDia, motivoNaoMarcar, TIPOS_REG, MOTIVOS_REG, AUTORIZADORES, tipoReg, classificarLinha, remarcacoesDoCiclo, multaDaVez, resumoMulta, remarcacoesDoAtendimento, avisoRemarcacao, mensagemRegras, parseObs, agendadoDe, situacaoDoRegistro, MEDIA_MINIMA_SORELLY, mediaTres, kitDaMedia, histDemoDe, avaliarKit, internoDeAgendada, idAtendimentoDoDia, inicioDeOutroDia, semInicioAntigo, separarDoDia, agendaHojeDemo, CICLOS, SITUACOES, DIAS_ALERTA, parteData, isoDe, somaDias, diasEntre, fmtDataBR, proximoAcerto, emAlerta, primeiroNome, mensagens, revInternasDemo, PRAZO_UTEIS, JURIDICO_UTEIS, ANTECEDENCIA_LIVRE, ehDiaUtil, diasUteisDepois, somaDiasUteis, primeiroMarcado, tipoContaPrazo, referenciaPrazo, atrasoUteisDe, prazoAcerto, remarcacaoLivre, cicloDe, kitDesde };
