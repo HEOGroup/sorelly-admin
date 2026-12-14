@@ -580,6 +580,8 @@ function AbaDirecionarReal(){
       if(todasF(function(p){ return !!p.ok || !!(p.comprovante && p.descricao); })) return 2;
       return 0; }
     if(l && l.conferido) return 3;   // mesma leitura da coluna Situação das Solicitações: "Conferir" = comprovante pronto esperando o Financeiro
+    // 14/12/2026 (Marcus, Ana Claudia): a parte automática do acerto (ex.: cartão já confirmado) vale pelas linhas DELA; os Pix do pedido, sem comprovante, não a seguram em Direcionados.
+    if(x.auto && (x.ls||[]).length && x.ls.every(function(q){ return (q.partes||[]).length>0 && q.partes.every(function(p){ return !!p.ok; }); })) return 2;
     if(x.semDirecionamento) return x.forma==="maquininha" && !temCompMq(x, l) ? 1 : 2;   // 07/12/2026 (Marcus): maquininha já paga na máquina não passa pela fila. 08/12/2026: sem comprovante = Direcionados; com comprovante (agora ou depois) = Conferência
     var pronto = x.internoId || x.auto ? !!(l && (informadoEt(x, l) || (l.etapaComprovantes && l.finalizado && !temOkEt(l)))) : !!(l && x.pid && l.linhas.some(function(q){ return q.tipo==="pagamento" && !q.isento && q.pid===x.pid; }) ? (informadoEt(x, l) || !!(x.comprovante && x.comprovante.nome && l.linhas.some(function(q){ return q.pid===x.pid && (q.partes||[]).length===1 && !(q.partes[0].ok); }))) : (x.comprovante || informadoEt(x, l))); if(pronto && l && x.status==="direcionado"){ var ssE = subsDe(x); if(ssE && !ssE.every(function(z){ return z.inf; })) pronto = false; }   // nenhuma linha do topo pode estar sem informação
     return pronto ? 2 : 1; };
