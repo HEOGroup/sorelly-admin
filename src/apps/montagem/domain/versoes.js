@@ -3,6 +3,7 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.550", data:"2026-12-14", titulo:"Agenda mostra quem foi marcada fora dos horários de meia hora", itens:[{tipo:"correção", area:"Atendimento interno › Revendedoras internas › Agenda", txt:"Quem era marcada em hora quebrada (ex.: 12:08) ou fora da grade (ex.: 18:00) não aparecia nos horários do dia. Agora entra na meia hora em que cai, e o que fica fora da grade ganha uma linha própria com a hora real (caso Rian, 14/12)."}]},
  {v:"0.21.549", data:"2026-12-14", titulo:"Atendimento começado em outro dia volta a abrir limpo no dia de hoje", itens:[
   {tipo:"correção", area:"Atendimento interno › Atendimento Sorelly", txt:"Atendimento remarcado que tinha sido começado em outro dia abria já iniciado, com os valores e pagamentos antigos e travado em só acompanhar. Agora o antigo volta para o dia dele e o de hoje abre limpo (caso Isabella, 14/12)."}]},
  {v:"0.21.548", data:"2026-12-14", titulo:"Mover para Conferência leva o acerto inteiro", itens:[

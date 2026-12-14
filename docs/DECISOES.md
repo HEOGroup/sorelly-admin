@@ -5880,3 +5880,9 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 - **Causa:** a junção de 11/12 (v0.21.538) tirou do reducer a regra de 08/12 (v0.21.481): `INT_SEPARAR_DIA`, o código do dia (`idAtendimentoDoDia`) e o `semInicioAntigo` na remarcação. A tela continuava pedindo a separação, mas nada acontecia.
 - **Correção:** só esses trechos voltaram, iguais aos de 08/12. Teste: `node scripts/testar-atendimento-do-dia.mjs` (falhava sem a correção; 20 de 20 com ela).
 - **Pendente:** a mesma junção também desfez outras correções de 06 a 10/12 no reducer (recusa só com valor em aberto, Pix juntado, vários comprovantes, remarcações da Majorry, pendente do app da Jessyka, pedido acima do total). Não foram restauradas aqui.
+
+## 14/12/2026 · Agenda mostra quem foi marcada fora da grade (suporte, v0.21.550)
+- **Caso:** Rian foi marcado pela Majorry para 15/12 às 18:00 (registro "Marcado" da ficha, campo de hora livre) e não aparecia nos horários do dia da agenda.
+- **Causa:** `HorariosDoDia` (RevendedorasInternas.js) só mostrava quem tinha a hora IGUAL a um horário da grade (08:00 a 17:30, de meia em meia hora). Hora quebrada (12:08, das inclusões "chegou agora") ou fora da grade (18:00) ficava contada no dia, mas sem lugar na grade.
+- **Correção:** a marcada entra na meia hora em que cai; fora da grade ganha linha própria "HH:MM · fora da grade". Não muda as regras de marcar (3 por horário, 15 por dia).
+- **A decidir:** o registro "Marcado" aceita qualquer hora, inclusive 18:00 (fim do atendimento). Se for para travar, a regra é do Marcus.

@@ -386,16 +386,21 @@ function HorariosDoDia(p){
   if(w!==0 && feriadoDe(iso)) return e("div",null, cab, e("div",{className:"rounded-md border border-warning/40 bg-warning/10 px-2 py-1 text-[13px] text-foreground"}, "Feriado ("+feriadoDe(iso)+"): sem atendimento. Não é possível marcar."));
   if(w===0) return e("div",null, cab, e("div",{className:"rounded-md border border-[rgba(251,191,36,.45)] bg-[rgba(251,191,36,.12)] px-2 py-1 text-[12px]"},"Domingo: sem atendimento. Não é possível marcar."));
   var horas = horasDoDia(iso);
+  // 14/12/2026 (suporte, caso Rian): marcada em hora quebrada (12:08, 17:45) entra na meia hora em que cai; fora da grade (18:00, sábado depois das 17h) ganha linha própria com a hora real. Antes sumia da grade.
+  var faixaDe = function(hr){ var f = null; horas.forEach(function(h){ if(h<=(hr||"")) f = h; }); return f && (hr||"")<(HORAS_AGENDA[HORAS_AGENDA.indexOf(f)+1] || "18:00") ? f : null; };
+  var foraGrade = marc.filter(function(x){ return !faixaDe(x.hora); }).map(function(x){ return x.hora||""; }).filter(function(h, i, l){ return l.indexOf(h)===i; }).sort();
   var candidatas = escolhendo ? lista.filter(function(r){ return !r.agend && (!busca || r.nome.toLowerCase().indexOf(busca.toLowerCase())>=0); }).sort(function(a,b){ return proximoAcerto(a).localeCompare(proximoAcerto(b)); }).slice(0,7) : [];
   return e("div",{className:"flex h-full flex-col"}, cab,
     w===6 && e("div",{className:"mb-1 rounded-md border border-[rgba(251,191,36,.45)] bg-[rgba(251,191,36,.12)] px-2 py-0.5 text-[13px]"},"Sábado: só marca até as 17h (máximo 15 no dia)."),
-    e("div",{className:"min-h-0 flex-1 overflow-y-auto"}, horas.map(function(h, i){
-      var no = marc.filter(function(x){ return x.hora===h; }), fim = HORAS_AGENDA[HORAS_AGENDA.indexOf(h)+1] || "18:00", cheio = no.length>=CAP_HORA, motivo = motivoNaoMarcar(lista, iso, h, null);
+    e("div",{className:"min-h-0 flex-1 overflow-y-auto"}, horas.concat(foraGrade).map(function(h, i){
+      var naGrade = horas.indexOf(h)>=0, no = marc.filter(function(x){ return naGrade ? faixaDe(x.hora)===h : x.hora===h; }), fim = HORAS_AGENDA[HORAS_AGENDA.indexOf(h)+1] || "18:00", cheio = no.length>=CAP_HORA, motivo = motivoNaoMarcar(lista, iso, h, null), nCx = Math.max(3, no.length);
       return e(React.Fragment,{key:h},
-        e("div",{className:"grid grid-cols-[150px_repeat(3,minmax(0,1fr))] items-center gap-1 border-t "+BORDA+" py-px", style:{minHeight:24}},
-          e("b",{className:"whitespace-nowrap text-[13px]"}, h+"–"+fim+" ", e("small",{className:"text-[11px] "+(cheio ? "text-[#f87171]" : no.length ? "text-[#fbbf24]" : "text-[#4ade80]")}, no.length+"/"+CAP_HORA)),
-          [0,1,2].map(function(j){ var x = no[j];
-            if(x) return e("button",{key:j, type:"button", onClick:function(){ p.abrir(x.r.id); }, title:x.r.nome, className:"flex h-[21px] items-center justify-center truncate rounded-[5px] px-1.5 text-[11.5px] font-semibold", style:BARRA_OURO}, curto(x.r.nome));
+        e("div",{className:"grid grid-cols-[150px_repeat(3,minmax(0,1fr))] items-center gap-1 border-t "+BORDA+" py-px", style:nCx>3 ? {minHeight:24, gridTemplateColumns:"150px repeat("+nCx+",minmax(0,1fr))"} : {minHeight:24}},
+          naGrade ? e("b",{className:"whitespace-nowrap text-[13px]"}, h+"–"+fim+" ", e("small",{className:"text-[11px] "+(cheio ? "text-[#f87171]" : no.length ? "text-[#fbbf24]" : "text-[#4ade80]")}, no.length+"/"+CAP_HORA))
+            : e("b",{className:"whitespace-nowrap text-[13px] text-[#fbbf24]"}, h+" · fora da grade"),
+          Array.from({length:nCx}, function(_, j){ return j; }).map(function(j){ var x = no[j];
+            if(x) return e("button",{key:j, type:"button", onClick:function(){ p.abrir(x.r.id); }, title:x.r.nome+" · "+x.hora, className:"flex min-h-[21px] items-center justify-center rounded-[5px] px-1.5 text-center text-[11px] font-semibold leading-tight", style:BARRA_OURO}, curto(x.r.nome)+(x.hora!==h ? " · "+x.hora : ""));
+            if(!naGrade) return e("div",{key:j});
             if(motivo) return e("div",{key:j, title:motivo, className:"flex h-[21px] items-center justify-center rounded-[5px] border border-dashed border-[#3b3b42] bg-[#1b1b1f] text-[11.5px] opacity-50"}, v<=0 ? "dia lotado" : "—");
             return e("button",{key:j, type:"button", onClick:function(){ setEscolhendo(escolhendo===h ? null : h); setBusca(""); }, className:"flex h-[21px] items-center justify-center rounded-[5px] border border-dashed border-[rgba(74,222,128,.6)] bg-[rgba(74,222,128,.10)] text-[11.5px] text-[#bbf7d0] hover:bg-[rgba(74,222,128,.22)]"}, "+ livre"); })),
         escolhendo===h && e("div",{className:"my-1 flex flex-col gap-1 rounded-lg border bg-[#1b1b1f] p-2 "+BORDA},
