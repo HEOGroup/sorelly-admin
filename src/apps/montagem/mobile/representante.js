@@ -145,6 +145,8 @@ function vendasDoSistema(rep, nome, cod){
 // Nome da situação do kit para a REPRESENTANTE (05/11/2026): fala do que ela precisa saber, sem o jargão da montagem. O admin continua com os nomes de domain/status.js.
 var STATUS_REP = {semvalor:"Na fila", pendente:"Na fila", ajuste:"Montando", montando:"Montando", supervisao:"Montando",
   montado:"Aguardando bipagem", bipando:"Bipando", bipado:"Pronto para retirar", retirado:"Retirado", condicional:"Condicional para retirar", precond:"Conferindo a condicional"};   // 05/11/2026 (Marcus): só o que importa para ela (fila, montando, bipagem, pronto, retirado); valor do kit e conferência são etapas internas
+// Atendimentos que têm acerto: a calculadora busca as condicionais abertas da revendedora na DevMaster (14/12/2026). Kit novo e reposição não entram.
+var TIPOS_COM_ACERTO = {acerto_kit:1, acerto_kit_exp:1, condicional:1, saiu:1};
 // Totais REAIS da representante, vindos do app (05/11/2026): quantas revendedoras ela tem e quanto vendeu. Rota só da Diretoria (/api/representantes/painel); se falhar, as linhas não aparecem.
 var PAINEL_APP = null;
 function painelDoApp(){
@@ -474,6 +476,7 @@ function AppRepresentante(p){
   var condicionaisRev = sel ? ((s.perfisRev[sel.rev]||{}).condicionaisAbertas || []) : [];
   // 05/11/2026 (Marcus): as condicionais que VOLTAM no acerto vêm da DevMaster (condicionais abertas da revendedora), não do cadastro local. Só Acerto + kit de revendedora da carteira real (tem código).
   // Entram todas as abertas (kit principal e reposição). As digitadas à mão ("+ Condicional") continuam.
+  // 14/12/2026 (caso Vanessa Miranda, Leticia): vale para todo atendimento com acerto (Acerto + kit, + expositor, + condicional, + saiu). Antes só Acerto + kit, e no "Acerto + condicional" a lista ficava vazia.
   var codDm = kitSel ? (kitSel.codRev || (sel && sel.cod) || "") : "", condCarregada = useRef({});
   // RETIRADA DE EXPOSITORES (07/12/2026): sem novo kit, busca na DevMaster os expositores cedidos que estão com a revendedora (só leitura). Já registrada = não busca de novo.
   var regExp = kitSel ? (s.acertosConsignado||[]).find(function(r0){ return r0.kitId===kitSel.id && r0.tipo==="acerto" && !r0.cancelado; }) : null;
@@ -486,7 +489,7 @@ function AppRepresentante(p){
       its.forEach(function(x, i){ var a0 = ant.find(function(y){ return y.condicional===x.condicional && y.material===x.material; }); ret[i] = a0 ? a0.retirado : 0; });
       setExpRet({chave:chaveExp, est:"ok", itens:its, ret:ret}); }).catch(function(){ setExpRet({chave:chaveExp, est:"erro", itens:[], ret:{}}); }); }, [chaveExp]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(function(){
-    if(!sel || !kitSel || !codDm || !apiAtiva() || kitSel.tipoKit!=="acerto_kit" || condCarregada.current[kitSel.id]) return;
+    if(!sel || !kitSel || !codDm || !apiAtiva() || !TIPOS_COM_ACERTO[kitSel.tipoKit] || condCarregada.current[kitSel.id]) return;
     if((s.acertosConsignado||[]).some(function(r){ return r.kitId===kitSel.id && r.tipo==="acerto"; })) return;   // acerto já feito: não mexe
     condCarregada.current[kitSel.id] = true; var nomeRev = sel.rev;
     chamar("GET", "/representante/condicionais?resumo=1&produto="+KIT_APOIO.codigo+"&cod="+encodeURIComponent(codDm)).then(function(r){

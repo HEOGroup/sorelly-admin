@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.557", data:"2026-12-14", titulo:"Calculadora de acertos: condicional em aberto aparece também no Acerto + condicional", itens:[
+  {tipo:"correção", area:"App da representante › Calculadora de acertos › Condicionais e bipagem", txt:"No atendimento marcado como Acerto + condicional (e também Acerto + saiu e Acerto + kit + expositor), a calculadora mostrava \"Nenhuma condicional em aberto\" e a representante tinha que digitar a condicional à mão. Agora as condicionais abertas da revendedora vêm da DevMaster em todo atendimento com acerto (caso Vanessa Miranda, 14/12)."}]},
  {v:"0.21.556", data:"2026-12-14", titulo:"Indicações: WhatsApp da revendedora à vista nos pedidos de prêmio", itens:[
   {tipo:"melhoria", area:"Cadastro de revendedoras › Indicações › Pedidos e Agenda", txt:"O WhatsApp da revendedora aparece no cartão do pedido, na janela do pedido (agendar, confirmar, cancelar e balcão), nos resgates sem horário e nas tabelas de Agendamentos e Retiradas do dia. Tocar no número abre a conversa no WhatsApp. No funil, a indicadora aparece com o número dela."}]},
  {v:"0.21.554", data:"2026-12-14", titulo:"Acerto da representante: parcela negociada já vem com o valor que falta, com centavos", itens:[
