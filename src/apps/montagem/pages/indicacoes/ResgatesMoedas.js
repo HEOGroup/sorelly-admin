@@ -33,6 +33,14 @@ function Linha(p){ return e("div",{className:"flex flex-wrap items-center justif
 function Nota(p){ return e("p",{className:"rounded-lg bg-black/25 px-3 py-1.5 text-center text-[12.5px] text-white/80"}, p.children); }
 function Alerta(p){ var c = p.cor || ESTADO.alerta; return e("div",{className:"flex flex-wrap items-center justify-center gap-2 rounded-xl px-3 py-2 text-center text-[13px] font-bold", style:{background:c+"22", color:c, boxShadow:"inset 0 0 0 1px "+c+"66"}}, e(Ph,{n:p.ic||"warning", s:16}), p.children); }
 var soDigitos = function(v){ return String(v||"").replace(/\D/g, ""); };
+// WhatsApp da revendedora à vista, com link (14/12/2026, setor de Indicações: "incluir os números de WhatsApp das revendedoras"); antes só no menu ⋯
+var telRev = function(r){ return r && r.revendedora ? r.revendedora.telefone || "" : ""; };
+function ZapRev(p){
+  var t = p.tel, link = linkWhatsapp(t);
+  if(!t) return p.vazio ? e("span",{className:"text-white/60 "+(p.className||"")}, "Sem WhatsApp no cadastro") : null;
+  if(!link) return e("span",{className:p.className}, formatarTelefone(t));
+  return e("a",{href:link, target:"_blank", rel:"noopener noreferrer", title:"Chamar no WhatsApp", onClick:function(ev){ ev.stopPropagation(); }, className:"inline-flex items-center gap-1 text-[#4ADE80] hover:underline "+(p.className||"")}, e(Ph,{n:"whatsapp-logo", s:p.s||12}), formatarTelefone(t));
+}
 
 // ───────────── escolher revendedora (busca por nome, e-mail, telefone ou número) ─────────────
 // ao vivo (19/11/2026): busca no app inteiro (DevMaster de reserva), como no admin antigo; onPick(id, revendedora) entrega também o saldo que veio da busca
@@ -72,6 +80,7 @@ function PedidoInfo(p){
   var r = p.r;
   return e(Painel,{t:"Pedido #"+r.id, ic:"gift", estado:"feito"},
     e("div",{className:"flex flex-col items-center gap-1.5"}, e(Avatar,{nome:r.nomeRevendedora, s:40}), e("b",{className:"text-[14px]"}, r.nomeRevendedora),
+      e(ZapRev,{tel:telRev(r), s:14, vazio:true, className:"text-[13px] font-semibold"}),
       e("span",{className:"flex items-center gap-1 text-[13px] font-semibold"}, e(Ph,{n:"gift", s:14}), r.premioTitulo||"Prêmio"),
       e("div",{className:"flex flex-wrap items-center justify-center gap-1"}, e(Selo,{cor:"#F3D98B", ic:"coins"}, formatarMoedas(r.custoMoedas)), r.premioValor>0 && e(Selo,{cor:"#94A3B8"}, formatarReais(r.premioValor)),
         etapaEmAberto(r.etapa) && e(Selo,{cor:COR_NIVEL[r.nivel], ic:"clock"}, r.esperando), r.horarioAgendado && e(Selo,{cor:"#60A5FA", ic:"calendar-blank"}, r.horarioAgendado))),
@@ -225,6 +234,7 @@ function CartaoResgate(p){
     e("div",{className:"flex items-start justify-between gap-2"},
       e("b",{className:"min-w-0 break-words text-[13px] leading-tight"}, r.nomeRevendedora),
       e(MenuAcoesResgate,{itens:itens})),
+    tel && e(ZapRev,{tel:tel, className:"self-start text-[11px] leading-tight"}),
     e("span",{className:"text-[11px] leading-tight text-white/70", title:"Prêmio e moedas · pedido #"+r.id}, linha2),
     r.etapa==="aprovado" && r.horarioAgendado && e("span",{className:"flex items-center gap-1 text-[13px] font-semibold leading-tight", style:{color:COR_ETAPA.aprovado}, title:"Retirada agendada"}, e(Ph,{n:"calendar-blank", s:14}), r.horarioAgendado),
     r.etapa==="entregue" && e("span",{className:"text-[11px] leading-tight text-white/70"}, "Retirado em "+formatarDataHora(r.entregueEm)+(op.valorVenda!=null ? " · "+formatarReais(op.valorVenda) : "")),
@@ -289,7 +299,7 @@ function CorpoRetiradas(){
     sem.length>0 && e("section",{className:"flex flex-col gap-1.5 rounded-xl p-2.5 text-center", style:{background:"linear-gradient(135deg, "+ESTADO.alerta+"2E, "+ESTADO.alerta+"0F)", boxShadow:"inset 0 0 0 2px "+ESTADO.alerta+"88"}},
       e("b",{className:"flex items-center justify-center gap-1.5 text-[14px]", style:{color:ESTADO.alerta}}, e(Ph,{n:"warning", s:16}), "Resgates sem horário ("+sem.length+")"),
       e(Mosaico,{min:"22rem"}, sem.map(function(r){ return e("div",{key:r.id, className:"flex flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-lg bg-black/30 px-3 py-1.5"},
-        e(Avatar,{nome:r.nomeRevendedora, s:24}), e("b",{className:"text-[13px]"}, r.nomeRevendedora), e("span",{className:"text-[12.5px] text-white/80"}, r.premioTitulo), e(Selo,{cor:"#F3D98B", ic:"coins"}, formatarMoedas(r.custoMoedas)), e(Selo,{cor:COR_NIVEL[r.nivel]}, r.esperando),
+        e(Avatar,{nome:r.nomeRevendedora, s:24}), e("b",{className:"text-[13px]"}, r.nomeRevendedora), e(ZapRev,{tel:telRev(r), className:"text-[11px]"}), e("span",{className:"text-[11px] text-white/80"}, r.premioTitulo), e(Selo,{cor:"#F3D98B", ic:"coins"}, formatarMoedas(r.custoMoedas)), e(Selo,{cor:COR_NIVEL[r.nivel]}, r.esperando),
         e(Bt,{tipo:"forte", ic:"calendar-blank", onClick:function(){ abrir("agendar", r); }, className:BTP}, "Agendar")); }))),
     e(Secao,{ic:"calendar-check", t:"Agendamentos", dir:String(ag.length)},
       e("div",{className:"flex items-center justify-center gap-1.5"},
@@ -299,15 +309,15 @@ function CorpoRetiradas(){
             rotuloDoChip(d, hoje), e("span",{className:MONO+" text-[11px] "+(sel ? "text-black/75" : n ? "text-[#FDBA74]" : "text-white/45")}, n===0 ? "Livre" : n+(n===1 ? " retirada" : " retiradas"))); })),
         e(Bt,{ic:"caret-right", onClick:function(){ st1[1](avancarFaixa(inicio, 1, cfg.agendaDias||7)); }, className:BTP+" shrink-0", titulo:"Próximos dias"})),
       e(FaixaBloco,null, e(FiltroData,{rot:"Outro dia", v:diaAg, set:function(x){ if(x){ st2[1](x); st1[1](x); } }}), diaAg!==hoje && e(Botao,{onClick:function(){ st2[1](hoje); st1[1](hoje); }}, "Hoje")),
-      ag.length ? e(TabelaPlanilha,{cols:[{k:"hora", t:"Horário"}, {k:"nome", t:"Revendedora"}, {k:"premio", t:"Prêmio"}, {k:"moedas", t:"Moedas", fmt:function(v){ return Number(v).toLocaleString("pt-BR"); }}, {k:"espera", t:"Espera"},
-          {k:"acoes", t:"Ações", render:function(v, l){ return Acoes(l.r); }}], linhas:ag.map(function(r){ return {id:r.id, hora:horaDe(r.operacao.dataAgendada), nome:r.nomeRevendedora, premio:r.premioTitulo, moedas:r.custoMoedas, espera:r.esperando, acoes:"", r:r}; }),
+      ag.length ? e(TabelaPlanilha,{cols:[{k:"hora", t:"Horário"}, {k:"nome", t:"Revendedora"}, {k:"zap", t:"WhatsApp", render:function(v, l){ return v ? e(ZapRev,{tel:telRev(l.r), className:"text-[11px]"}) : "—"; }}, {k:"premio", t:"Prêmio"}, {k:"moedas", t:"Moedas", fmt:function(v){ return Number(v).toLocaleString("pt-BR"); }}, {k:"espera", t:"Espera"},
+          {k:"acoes", t:"Ações", render:function(v, l){ return Acoes(l.r); }}], linhas:ag.map(function(r){ return {id:r.id, hora:horaDe(r.operacao.dataAgendada), nome:r.nomeRevendedora, zap:formatarTelefone(telRev(r)), premio:r.premioTitulo, moedas:r.custoMoedas, espera:r.esperando, acoes:"", r:r}; }),
           chave:"id", escura:true, grade:true, semContagem:true, semLimpar:true})
         : e("p",{className:"py-3 text-center text-[13px] text-white/70"}, "Nenhuma retirada agendada para "+(diaAg===hoje ? "hoje" : formatarDia(diaAg))+".")),
     e(Secao,{ic:"package", t:"Retiradas do dia", dir:String(res.quantidade)},
       e(FaixaBloco,null, e(FiltroData,{rot:"Dia", v:diaRet, set:function(x){ if(x) st3[1](x); }}), e(Botao,{onClick:function(){ st3[1](hoje); }}, "Hoje"), e(Botao,{onClick:function(){ st3[1](somaDias(hoje, -1)); }}, "Ontem"),
         e("span",{className:"flex-1"}), e(Botao,{principal:true, desabilitado:res.quantidade===0, title:nomeDoArquivoCsv(diaRet), onClick:baixar}, "Baixar CSV")),
-      res.itens.length ? e(TabelaPlanilha,{cols:[{k:"pedido", t:"Pedido"}, {k:"nome", t:"Revendedora"}, {k:"premio", t:"Prêmio"}, {k:"valor", t:"Valor em venda"}, {k:"moedas", t:"Moedas"}, {k:"resp", t:"Responsável"}, {k:"pecas", t:"Peças"}, {k:"quando", t:"Retirado em"}],
-          linhas:res.itens.map(function(r){ var op = r.operacao; return {id:r.id, pedido:"#"+r.id, nome:r.nomeRevendedora, premio:r.premioTitulo, valor:formatarReais(op.valorVenda!=null ? op.valorVenda : r.premioValor), moedas:r.custoMoedas.toLocaleString("pt-BR"), resp:op.responsavelNome||"—", pecas:(op.codigosPecas||[]).join(" ")||"—", quando:formatarDataHora(r.entregueEm)}; }),
+      res.itens.length ? e(TabelaPlanilha,{cols:[{k:"pedido", t:"Pedido"}, {k:"nome", t:"Revendedora"}, {k:"zap", t:"WhatsApp"}, {k:"premio", t:"Prêmio"}, {k:"valor", t:"Valor em venda"}, {k:"moedas", t:"Moedas"}, {k:"resp", t:"Responsável"}, {k:"pecas", t:"Peças"}, {k:"quando", t:"Retirado em"}],
+          linhas:res.itens.map(function(r){ var op = r.operacao; return {id:r.id, pedido:"#"+r.id, nome:r.nomeRevendedora, zap:formatarTelefone(telRev(r))||"—", premio:r.premioTitulo, valor:formatarReais(op.valorVenda!=null ? op.valorVenda : r.premioValor), moedas:r.custoMoedas.toLocaleString("pt-BR"), resp:op.responsavelNome||"—", pecas:(op.codigosPecas||[]).join(" ")||"—", quando:formatarDataHora(r.entregueEm)}; }),
           chave:"id", escura:true, grade:true, semContagem:true, semLimpar:true})
         : e("p",{className:"py-3 text-center text-[13px] text-white/70"}, "Nenhuma retirada em "+formatarDia(diaRet)+".")),
     dlg && e(DialogoResgate,{key:dlg.tipo+dlg.id, tipo:dlg.tipo, id:dlg.id, fechar:function(){ st4[1](null); }, trocar:function(t){ st4[1]({tipo:t, id:dlg.id}); }}));

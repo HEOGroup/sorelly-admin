@@ -164,7 +164,7 @@ function DialogoDetalhe(p){
     e(Colunas,{n:3},
       !edit ? e(Painel,{t:"Dados da indicada", ic:"identification-card"},
         e("div",{className:"grid grid-cols-2 gap-2"},
-          e(Dado,{t:"WhatsApp", v:i.indicadaWhatsapp ? formatarTelefone(i.indicadaWhatsapp) : ""}), e(Dado,{t:"Indicadora", v:i.nomeRevendedora}), e(Dado,{t:"Cidade", v:i.cidade}), e(Dado,{t:"CEP", v:i.cep}),
+          e(Dado,{t:"WhatsApp", v:i.indicadaWhatsapp ? formatarTelefone(i.indicadaWhatsapp) : ""}), e(Dado,{t:"Indicadora", v:i.nomeRevendedora+(i.revendedora && i.revendedora.telefone ? " · "+formatarTelefone(i.revendedora.telefone) : "")}), e(Dado,{t:"Cidade", v:i.cidade}), e(Dado,{t:"CEP", v:i.cep}),
           e(Dado,{t:"Endereço", v:[i.endereco, i.numero].filter(Boolean).join(", "), className:"col-span-2"}), e(Dado,{t:"Situação", v:sit ? sit.rotulo : ""}), e(Dado,{t:"Profissão", v:i.profissao}), e(Dado,{t:"Empresa", v:i.empresa}),
           e(Dado,{t:"Tempo de atuação", v:i.tempoAtuacao}), e(Dado,{t:"Endereço da empresa", v:i.enderecoEmpresa, className:"col-span-2"}), e(Dado,{t:"Registrada em", v:formatarDataHora(i.criadoEm)}), e(Dado,{t:"Na etapa desde", v:formatarDataHora(i.etapaAlteradaEm)+" ("+Math.max(0, diasEntre(diaDe(i.etapaAlteradaEm), hoje))+" d)"})))
       : e(Painel,{t:"Dados da indicada", ic:"identification-card", estado:"atual"}, e(CamposIndicada,{v:v, set:set, parte:"dados"})),

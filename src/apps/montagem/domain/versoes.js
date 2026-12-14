@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.556", data:"2026-12-14", titulo:"Indicações: WhatsApp da revendedora à vista nos pedidos de prêmio", itens:[
+  {tipo:"melhoria", area:"Cadastro de revendedoras › Indicações › Pedidos e Agenda", txt:"O WhatsApp da revendedora aparece no cartão do pedido, na janela do pedido (agendar, confirmar, cancelar e balcão), nos resgates sem horário e nas tabelas de Agendamentos e Retiradas do dia. Tocar no número abre a conversa no WhatsApp. No funil, a indicadora aparece com o número dela."}]},
  {v:"0.21.554", data:"2026-12-14", titulo:"Acerto da representante: parcela negociada já vem com o valor que falta, com centavos", itens:[
   {tipo:"correção", area:"App da representante › Acerto › Negociar o que falta", txt:"Era difícil pôr centavos na parcela (apagar tirava os reais, e o ponto do teclado era ignorado), e o acordo era salvo mesmo sem fechar o valor, o que bloqueava o kit novo (ex.: faltava R$ 36,50 e ficou R$ 37,00). Agora a parcela já vem preenchida com o valor exato que falta, o ponto também abre os centavos, e se a soma não fechar aparece em vermelho quanto somam as parcelas e quanto falta (caso Thalita, 14/12)."},
   {tipo:"melhoria", area:"App da representante › Acerto › Negociar o que falta", txt:"Nova parcela já vem com o que sobra para fechar o valor, e há a dica \"Centavos: toque na vírgula e digite (ex.: 36,50)\"."}]},
