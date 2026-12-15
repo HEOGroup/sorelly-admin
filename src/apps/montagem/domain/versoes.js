@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.559", data:"2026-12-15", titulo:"Resumo de pagamentos: comprovante que veio do Direcionar aparece como Ver", itens:[
+  {tipo:"correção", area:"Financeiro › Resumo de pagamentos › janela do fornecedor", txt:"O Pix com comprovante anexado pela representante no Direcionar mostrava \"Anexar\" na janela do fornecedor, mesmo com o arquivo guardado (ex.: 11 Pix da Ellos Galvânica). Agora mostra \"Ver\" e abre o arquivo, venha de onde vier o comprovante."}]},
  {v:"0.21.558", data:"2026-12-15", titulo:"Acerto da representante: dá para usar só parte do crédito de garantia", itens:[
   {tipo:"melhoria", area:"App da representante › Calculadora de acertos › Crédito de garantia", txt:"Depois de confirmar o uso do crédito, aparece o campo \"Usar neste acerto\" para digitar quanto usar (até o total). O que sobra fica guardado como crédito da revendedora para o próximo acerto, e a tela mostra esse valor. Antes era tudo ou nada (caso Maria Eduarda, 15/12)."}]},
  {v:"0.21.557", data:"2026-12-14", titulo:"Calculadora de acertos: condicional em aberto aparece também no Acerto + condicional", itens:[
