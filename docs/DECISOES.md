@@ -3,6 +3,10 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 15/12/2026 · PIX revendedoras mostra a conta do Direcionar e diz Automático (Lucas, v0.21.565)
+- **Caso:** em PIX revendedoras, o Pix que veio do Direcionar aparecia sem Banco, Conta e Favorecido e com "Manual".
+- **Regra:** o Pix confirmado no Direcionar para a conta de um sócio leva a conta escolhida (pelo id; nos antigos, pelo nome da conta do sócio). Conta de prestador segue o caminho do repasse. Pix que veio do Direcionar é "Automático"; só o anotado à mão é "Manual".
+
 ## 15/12/2026 · Editar acerto: a conta aparece para a representante (v0.21.564)
 - **Caso:** Michele Cristina Cartelli (Jessica Castro), Pix de R$ 668,85. O Marcus escolheu a conta pelo Editar acerto às 14:53 e a tela dela continuou em "Aguardar conta".
 - **Causa:** o Editar acerto gravava a conta e tirava o pedido da fila, mas não marcava o pagamento como enviado (`enviada`). O Direcionar marca (`FIN_LINHA`).

@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.565", data:"2026-12-15", titulo:"PIX revendedoras: Pix do Direcionar com banco, conta e favorecido, marcado como Automático", itens:[
+  {tipo:"correção", area:"Financeiro › Financeiro familiar › PIX revendedoras", txt:"O Pix confirmado no Direcionar para a conta de um sócio entrava sem a conta escolhida: Banco, Conta e Favorecido ficavam \"—\" e a linha dizia \"Manual\". Agora a conta vai junto e a linha diz \"Automático\". Os 33 Pix antigos receberam a conta escolhida no Direcionar."}]},
  {v:"0.21.564", data:"2026-12-15", titulo:"Editar acerto: a conta escolhida aparece para a representante", itens:[
   {tipo:"correção", area:"Financeiro › Editar acerto", txt:"Quando a conta de um pagamento era escolhida pelo Editar acerto, ela ficava gravada, mas o admin das representantes continuava em \"Aguardar conta\" (caso Michele Cristina Cartelli, da Jessica Castro, 15/12). Agora a conta aparece para a representante do mesmo jeito que no Direcionar."}]},
  {v:"0.21.563", data:"2026-12-15", titulo:"Brindes: Normal e BB não se compensam mais", itens:[
