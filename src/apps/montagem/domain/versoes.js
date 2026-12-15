@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.563", data:"2026-12-15", titulo:"Brindes: Normal e BB não se compensam mais", itens:[
+  {tipo:"correção", area:"App da representante › Calculadora de acertos › Brindes", txt:"Até aqui, se o BB passasse do crédito dele, a sobra do crédito Normal cobria a diferença sem avisar (caso Ana Carolina dos Santos: Restante Normal aparecia R$ 16,00 em vez de R$ 20,00). Agora Normal e BB são contas separadas: cada um fecha com o crédito dele, e o que passar vira \"Excedente Normal\" ou \"Excedente BB\" na hora, no valor certo. Acerto já fechado continua com a conta de antes."}]},
  {v:"0.21.562", data:"2026-12-15", titulo:"Mural de novidades: modal do app mais simples (cada revendedora vê uma vez)", itens:[
   {tipo:"melhoria", area:"Marketing › Mural de novidades", txt:"Saiu a escolha de frequência e de prazo. Agora cada revendedora vê o modal uma vez ao abrir o app, e ele fica até alguém clicar em \"Tirar do modal\". Pôr outra novidade no modal troca a atual sozinho (o sistema pergunta antes). Na novidade, o bloco \"Modal na tela inicial do app\" mostra um estado por vez e uma ação só. No topo da tela, o nome da novidade que está no modal abre ela com um clique."}]},
  {v:"0.21.561", data:"2026-12-15", titulo:"App da representante: anexar comprovante não falha mais calado", itens:[

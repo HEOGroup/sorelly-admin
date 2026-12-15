@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 15/12/2026 · Brindes: Normal e BB não se compensam mais (Marcus, v0.21.563)
+- **Caso:** a Jessica Castro avisou que o acerto da Ana Carolina dos Santos "está errado". Conferido: a conta batia, mas a tela mostrava Restante Normal R$ 16,00 (Liberado R$ 88,00 − Lançado R$ 68,00 = R$ 20,00) sem avisar que R$ 4,00 foram usados para cobrir o BB, que tinha passado do crédito dele.
+- **Regra:** Normal e BB são contas separadas. Nenhum lado usa o crédito do outro. O que passar do crédito de uma categoria vira excedente DAQUELA categoria, na hora (`excedenteNormal`/`excedenteSelect`, `conferirBrindes` em `consignado.js` com `compensa=false` por padrão). Essa separação já existia no código (regra original de 28/11/2026, revogada horas depois); voltou a ser o padrão.
+- **Acerto já fechado não muda:** continua lido pela conta de quando foi feito (`memoria.brindeSeparado`).
+
 ## 15/12/2026 · Mural de novidades: modal do app sem frequência (Leonardo, v0.21.562)
 - **Pedido:** tirar a frequência; o modal aparece uma vez só para cada revendedora e depois não aparece mais. Tela mais simples de entender.
 - **Regras:** um modal por vez. Fica no app até "Tirar do modal", até arquivar a novidade ou até ela expirar. Pôr outra novidade no modal troca a atual (com confirmação). O app guarda no aparelho quem já viu; tirar e pôr de novo a mesma novidade faz ela aparecer mais uma vez.

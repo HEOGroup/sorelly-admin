@@ -141,9 +141,9 @@ function derivarAcerto(p){
   var libNAuto = libN, libSAuto = libS, edBr = form.brindeLibEdit || {};
   if(edBr.normal!=null && edBr.normal>=0) libN = Math.round(edBr.normal*100)/100;
   if(edBr.bb!=null && edBr.bb>=0) libS = Math.round(edBr.bb*100)/100;
-  // 28/11/2026 (Marcus, decisão final): o saldo Normal complementa o BB (o BB que passar do seu crédito consome o saldo do Normal); o crédito BB só serve peça BB; peça Normal só usa o crédito Normal.
-  // p.brindeCompensa = false só para rever acerto gravado pela 0.21.284 com a conta separada (a memória do acerto guarda brindeSeparado).
-  var brindeCompensa = p.brindeCompensa!=null ? !!p.brindeCompensa : true;
+  // REGRA (15/12/2026, Marcus): Normal e BB são contas separadas; nenhum lado usa o crédito do outro. O que passar do crédito da categoria vira excedente na hora, daquela categoria.
+  // p.brindeCompensa = true só para rever acerto fechado com a regra antiga (28/11 a 15/12/2026, o Normal complementava o BB; a memória do acerto guarda brindeSeparado). Padrão agora: separado.
+  var brindeCompensa = p.brindeCompensa!=null ? !!p.brindeCompensa : false;
   var confBrinde = conferirBrindes(form.brindes, libN, libS, brindeCompensa);
   // CONDIÇÕES DE 28/11/2026 (semExcedenteComPendencia): com valor pendente no acerto NÃO existe diferença de brinde. Os brindes têm de caber no direito (tirar ou trocar);
   // a diferença não vira cobrança nem dívida, e a tela não fecha o acerto enquanto a escolha não couber.

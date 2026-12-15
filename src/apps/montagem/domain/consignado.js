@@ -463,9 +463,8 @@ function codigoBrindeValido(cat, codigo){
   return codigoPecaValido(c);
 }
 // Confere os brindes lançados contra o que foi liberado. O que passa do liberado é excedente e entra no total a pagar.
-// REGRA VIGENTE (0.21.285, 28/11/2026; reafirmada em 03/12/2026): o crédito Normal vale para peça Normal e BB; o crédito BB só vale para peça BB.
-// O BB consome primeiro o crédito BB; o que passar dele consome o Normal que sobrou depois das peças Normal. Excedente = só o que o Normal inteiro não cobre.
-// A regra "os saldos nunca se compensam" (0.21.284) foi REVOGADA no mesmo dia. compensa=false só refaz acerto gravado por ela (memoria.brindeSeparado). Padrão: compensa.
+// REGRA (15/12/2026, Marcus): Normal e BB são contas separadas. Cada um usa só o crédito dele; o que passar vira excedente daquela categoria, na hora. Nenhum lado usa o saldo do outro.
+// compensa=true só refaz um acerto fechado com a regra antiga (28/11 a 15/12/2026: o BB que passava do crédito dele usava o Normal que sobrou). Padrão agora: separado.
 function conferirBrindes(lancados, libNormal, libSelect, compensa){
   var soma = function(cat){ return (lancados||[]).filter(function(b){return b.cat===cat;}).reduce(function(t,b){return t+(b.valor||0);}, 0); };
   var r2 = function(n){ return Math.round(n*100)/100; };
