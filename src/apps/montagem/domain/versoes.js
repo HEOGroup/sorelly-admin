@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.562", data:"2026-12-15", titulo:"Mural de novidades: modal do app mais simples (cada revendedora vê uma vez)", itens:[
+  {tipo:"melhoria", area:"Marketing › Mural de novidades", txt:"Saiu a escolha de frequência e de prazo. Agora cada revendedora vê o modal uma vez ao abrir o app, e ele fica até alguém clicar em \"Tirar do modal\". Pôr outra novidade no modal troca a atual sozinho (o sistema pergunta antes). Na novidade, o bloco \"Modal na tela inicial do app\" mostra um estado por vez e uma ação só. No topo da tela, o nome da novidade que está no modal abre ela com um clique."}]},
  {v:"0.21.561", data:"2026-12-15", titulo:"App da representante: anexar comprovante não falha mais calado", itens:[
   {tipo:"correção", area:"App da representante › Acerto › Comprovante", txt:"A foto ou o PDF escolhido não se perde mais quando a tela se atualiza com a galeria aberta. O app mostra \"Enviando o comprovante...\", tenta de novo sozinho se a internet cair e, se não der, diz o motivo e oferece \"Tentar de novo\". PDF de até 4 MB passa a ser aceito."},
   {tipo:"correção", area:"App da representante › Acerto › Comprovante", txt:"\"Anexar mais comprovantes\" voltou a guardar do segundo arquivo em diante (desde a v0.21.538 eles eram descartados sem aviso), e o Pix juntado com comprovante volta a liberar o finalizar."},

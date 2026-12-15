@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 15/12/2026 · Mural de novidades: modal do app sem frequência (Leonardo, v0.21.562)
+- **Pedido:** tirar a frequência; o modal aparece uma vez só para cada revendedora e depois não aparece mais. Tela mais simples de entender.
+- **Regras:** um modal por vez. Fica no app até "Tirar do modal", até arquivar a novidade ou até ela expirar. Pôr outra novidade no modal troca a atual (com confirmação). O app guarda no aparelho quem já viu; tirar e pôr de novo a mesma novidade faz ela aparecer mais uma vez.
+- **Onde:** backend antigo (`sorelly-admin`, `usecases/mural/modal.ts` e `AtivarModalNovidade.ts`); sem migration nova (a coluna de frequência ficou, sempre "uma vez"). No app, o modal perdeu o X.
+
 ## 15/12/2026 · Anexar comprovante no app da representante não pode falhar calado (Leonardo, v0.21.561)
 - **Caso:** a Thalita tentou anexar o comprovante de um Pix e deu falha, logo depois de a internet cair.
 - **Causa encontrada:** o campo de arquivo ficava dentro do cartão do pagamento; se a tela se atualizava com a galeria do iPhone aberta, o arquivo escolhido se perdia sem aviso (reproduzido no motor do Safari). Além disso, a junção da v0.21.538 apagou do reducer o `comprovante_extra` da v0.21.534, e do segundo arquivo em diante tudo era descartado.
