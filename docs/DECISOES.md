@@ -3,7 +3,7 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
-## 15/12/2026 · Comprovante aparece no Resumo venha de onde vier (Lucas, v0.21.559)
+## 15/12/2026 · Comprovante aparece no Resumo venha de onde vier (Lucas, v0.21.559 e v0.21.560)
 - **Caso:** Ellos Galvânica, dezembro: 11 Pix vindos do Direcionar tinham o comprovante guardado, mas a janela do fornecedor no Resumo pedia "Anexar".
 - **Regra:** se o lançamento tem comprovante (anexo do servidor, link `/api/arquivo` ou arquivo do computador), a janela mostra "Ver" e abre o arquivo. "Anexar" só aparece quando não há comprovante nenhum.
 

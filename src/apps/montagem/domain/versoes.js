@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.560", data:"2026-12-15", titulo:"Resumo de pagamentos: botão Ver do comprovante vindo do Direcionar", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos › Resumo geral › janela do fornecedor", txt:"A v0.21.559 não bastou: a coluna Comprovante ainda conferia só o anexo da tela de Lançamento. Agora o Pix com comprovante do Direcionar mostra \"Ver\" e abre o arquivo."}]},
  {v:"0.21.559", data:"2026-12-15", titulo:"Resumo de pagamentos: comprovante que veio do Direcionar aparece como Ver", itens:[
   {tipo:"correção", area:"Financeiro › Resumo de pagamentos › janela do fornecedor", txt:"O Pix com comprovante anexado pela representante no Direcionar mostrava \"Anexar\" na janela do fornecedor, mesmo com o arquivo guardado (ex.: 11 Pix da Ellos Galvânica). Agora mostra \"Ver\" e abre o arquivo, venha de onde vier o comprovante."}]},
  {v:"0.21.558", data:"2026-12-15", titulo:"Acerto da representante: dá para usar só parte do crédito de garantia", itens:[
