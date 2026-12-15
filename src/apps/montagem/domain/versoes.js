@@ -3,6 +3,10 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.561", data:"2026-12-15", titulo:"App da representante: anexar comprovante não falha mais calado", itens:[
+  {tipo:"correção", area:"App da representante › Acerto › Comprovante", txt:"A foto ou o PDF escolhido não se perde mais quando a tela se atualiza com a galeria aberta. O app mostra \"Enviando o comprovante...\", tenta de novo sozinho se a internet cair e, se não der, diz o motivo e oferece \"Tentar de novo\". PDF de até 4 MB passa a ser aceito."},
+  {tipo:"correção", area:"App da representante › Acerto › Comprovante", txt:"\"Anexar mais comprovantes\" voltou a guardar do segundo arquivo em diante (desde a v0.21.538 eles eram descartados sem aviso), e o Pix juntado com comprovante volta a liberar o finalizar."},
+ ]},
  {v:"0.21.560", data:"2026-12-15", titulo:"Resumo de pagamentos: botão Ver do comprovante vindo do Direcionar", itens:[
   {tipo:"correção", area:"Financeiro › Pagamentos › Resumo geral › janela do fornecedor", txt:"A v0.21.559 não bastou: a coluna Comprovante ainda conferia só o anexo da tela de Lançamento. Agora o Pix com comprovante do Direcionar mostra \"Ver\" e abre o arquivo."}]},
  {v:"0.21.559", data:"2026-12-15", titulo:"Resumo de pagamentos: comprovante que veio do Direcionar aparece como Ver", itens:[

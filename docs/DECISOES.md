@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 15/12/2026 · Anexar comprovante no app da representante não pode falhar calado (Leonardo, v0.21.561)
+- **Caso:** a Thalita tentou anexar o comprovante de um Pix e deu falha, logo depois de a internet cair.
+- **Causa encontrada:** o campo de arquivo ficava dentro do cartão do pagamento; se a tela se atualizava com a galeria do iPhone aberta, o arquivo escolhido se perdia sem aviso (reproduzido no motor do Safari). Além disso, a junção da v0.21.538 apagou do reducer o `comprovante_extra` da v0.21.534, e do segundo arquivo em diante tudo era descartado.
+- **Regra:** o campo de arquivo fica fora da tela que se redesenha (`lib/anexar-comprovante.js`), o arquivo sobe antes por `/api/representante/comprovante`, e toda falha aparece com o motivo e "Tentar de novo". `testar-varios-comprovantes-rep` e `testar-anexo-comprovante-rep` rodam no CI: se uma junção apagar isso de novo, a verificação fica vermelha.
+
 ## 15/12/2026 · Comprovante aparece no Resumo venha de onde vier (Lucas, v0.21.559 e v0.21.560)
 - **Caso:** Ellos Galvânica, dezembro: 11 Pix vindos do Direcionar tinham o comprovante guardado, mas a janela do fornecedor no Resumo pedia "Anexar".
 - **Regra:** se o lançamento tem comprovante (anexo do servidor, link `/api/arquivo` ou arquivo do computador), a janela mostra "Ver" e abre o arquivo. "Anexar" só aparece quando não há comprovante nenhum.
