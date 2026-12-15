@@ -8,6 +8,7 @@
 //   sep:{i,j} (só em linha sem `de`) = parte separada daquela: fica no mesmo pagamento e herda a conta.
 //   manter = linha sem alteração (fica exatamente como está).
 import { cent, montarAuditoria } from "@/apps/montagem/domain/correcao-valor";
+import { contasDefinidas } from "@/apps/montagem/domain/atendimento-interno";
 
 export var MOTIVO_EDICAO = "Editar acerto";
 var FORMAS = ["pix", "credito", "debito", "link", "dinheiro"];   // 11/12/2026 (Marcus: "preciso editar todos"): dinheiro também
@@ -118,6 +119,7 @@ export function aplicarEdicaoAcerto(lf, dps, pedido, o){
       else {
         var corr = corrDe(q, para), edPag = edPagDe(q, forma, parcelas), nl = Object.assign({}, q, {forma:forma, parcelas:parcelas, valor:para/100, partes:todas.map(function(x){ return x.parte; }), manual:true, edAc:ts});
         if(corr) nl.corr = corr; if(edPag) nl.edPag = edPag;
+        if((lf.origem==="rep" || lf.origem==="func") && contasDefinidas(nl)) nl.enviada = true;   // 15/12/2026 (caso Michele, Jessica Castro): conta definida na edição já aparece para a representante, igual ao Direcionar (FIN_LINHA)
         linhas.push(nl);
         if(dp){ var nd = Object.assign({}, dp, {valor:para/100, forma:formaDp(forma), modo:formaDp(forma)==="maquininha" ? forma : "", parcelas:parcelas, divisoes:divs(todas)});
           if(corr) nd.corr = corr; if(edPag) nd.edPag = edPag;

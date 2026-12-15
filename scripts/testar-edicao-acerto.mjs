@@ -76,6 +76,20 @@ t("A6 parcelas", r.ok && r.lf.linhas[0].parcelas === 4 && r.lf.linhas[0].edPag.h
 t("A6 comprovante trocado", r.lf.linhas[0].partes[0].comprovante.url === comp("d").url && !r.lf.linhas[0].partes[0].extras && r.lf.linhas[0].partes[0].compHist.length === 2 && r.lf.linhas[0].partes[0].compOriginal.url === comp("c").url);
 t("A6 conta e pedido", r.lf.linhas[0].partes[0].descricao === "CNPJ 59 · Safra" && r.dps.PC.divisoes[0].destinoId === "mq1" && r.dps.PC.comprovante.nome === "d.jpg" && !r.lf.linhas[0].corr);
 
+// A7. pedido ainda na fila recebe a conta pelo Editar acerto (15/12/2026, caso Michele): a representante tem que ver a conta
+const { estadoPagRep } = await jiti.import("@/apps/montagem/domain/pagamento-rep.js");
+const lfF = { id: "LFR_PK7", origem: "rep", pedidoRep: "K7", linhas: [{ tipo: "pagamento", forma: "pix", valor: 668.85, isento: false, pid: "PF", parcelas: 1, data: "2026-12-15", enviada: false, partes: [{ descricao: "", valor: 668.85, comprovante: null, ok: false }] }] };
+const dpsF = { PF: dp("PF", 668.85, [], { status: "fila", kitId: "K7" }) }, contaF = { conta: { id: "d34", cta: "Safra 34", rot: "CNPJ 34 · Sorelly · Safra" } };
+t("A7 antes: aguardando conta", estadoPagRep([lfF], "K7", "PF").aguardando === true);
+r = aplicarEdicaoAcerto(clone(lfF), clone(dpsF), { linhas: [row([{ i: 0, j: 0 }], "pix", 66885, contaF)] }, o());
+t("A7 conta enviada e pedido direcionado", r.ok && r.lf.linhas[0].enviada === true && r.dps.PF.status === "direcionado");
+t("A7 a representante vê a conta", estadoPagRep([r.lf], "K7", "PF").aguardando === false && estadoPagRep([r.lf], "K7", "PF").conta === "CNPJ 34 · Sorelly · Safra");
+t("A7 nada confirmado", r.lf.linhas[0].partes[0].ok === false && !estadoPagRep([r.lf], "K7", "PF").pago);
+r = aplicarEdicaoAcerto(clone(lfF), clone(dpsF), { linhas: [row([{ i: 0, j: 0 }], "pix", 60000)] }, o());
+t("A7 sem conta continua aguardando", !r.ok || (r.lf.linhas[0].enviada === false && estadoPagRep([r.lf], "K7", "PF").aguardando === true));
+r = aplicarEdicaoAcerto(Object.assign(clone(lfF), { origem: "interno" }), clone(dpsF), { linhas: [row([{ i: 0, j: 0 }], "pix", 66885, contaF)] }, o());
+t("A7 atendimento interno não muda", r.ok && r.lf.linhas[0].enviada === false);
+
 // B. quatro pagamentos separados (caso do tipo Karolayne); o primeiro já confirmado
 const lfB = { id: "LFR_PK3", origem: "rep", conferido: false, linhas: [
   { tipo: "pagamento", forma: "credito", valor: 607, isento: false, pid: "P1", parcelas: 1, partes: [{ descricao: "Safra", valor: 607, comprovante: comp("1"), ok: true, confPor: "Marcus Hess" }] },

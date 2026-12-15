@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 15/12/2026 · Editar acerto: a conta aparece para a representante (v0.21.564)
+- **Caso:** Michele Cristina Cartelli (Jessica Castro), Pix de R$ 668,85. O Marcus escolheu a conta pelo Editar acerto às 14:53 e a tela dela continuou em "Aguardar conta".
+- **Causa:** o Editar acerto gravava a conta e tirava o pedido da fila, mas não marcava o pagamento como enviado (`enviada`). O Direcionar marca (`FIN_LINHA`).
+- **Regra:** pagamento de representante (ou funcionária) com a conta definida no Editar acerto fica enviado na hora, igual ao Direcionar. Nada é confirmado. Atendimento interno não muda. Teste: `node scripts/testar-edicao-acerto.mjs` (A7).
+
 ## 15/12/2026 · Brindes: Normal e BB não se compensam mais (Marcus, v0.21.563)
 - **Caso:** a Jessica Castro avisou que o acerto da Ana Carolina dos Santos "está errado". Conferido: a conta batia, mas a tela mostrava Restante Normal R$ 16,00 (Liberado R$ 88,00 − Lançado R$ 68,00 = R$ 20,00) sem avisar que R$ 4,00 foram usados para cobrir o BB, que tinha passado do crédito dele.
 - **Regra:** Normal e BB são contas separadas. Nenhum lado usa o crédito do outro. O que passar do crédito de uma categoria vira excedente DAQUELA categoria, na hora (`excedenteNormal`/`excedenteSelect`, `conferirBrindes` em `consignado.js` com `compensa=false` por padrão). Essa separação já existia no código (regra original de 28/11/2026, revogada horas depois); voltou a ser o padrão.
