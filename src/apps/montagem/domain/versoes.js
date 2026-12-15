@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.558", data:"2026-12-15", titulo:"Acerto da representante: dá para usar só parte do crédito de garantia", itens:[
+  {tipo:"melhoria", area:"App da representante › Calculadora de acertos › Crédito de garantia", txt:"Depois de confirmar o uso do crédito, aparece o campo \"Usar neste acerto\" para digitar quanto usar (até o total). O que sobra fica guardado como crédito da revendedora para o próximo acerto, e a tela mostra esse valor. Antes era tudo ou nada (caso Maria Eduarda, 15/12)."}]},
  {v:"0.21.557", data:"2026-12-14", titulo:"Calculadora de acertos: condicional em aberto aparece também no Acerto + condicional", itens:[
   {tipo:"correção", area:"App da representante › Calculadora de acertos › Condicionais e bipagem", txt:"No atendimento marcado como Acerto + condicional (e também Acerto + saiu e Acerto + kit + expositor), a calculadora mostrava \"Nenhuma condicional em aberto\" e a representante tinha que digitar a condicional à mão. Agora as condicionais abertas da revendedora vêm da DevMaster em todo atendimento com acerto (caso Vanessa Miranda, 14/12)."}]},
  {v:"0.21.556", data:"2026-12-14", titulo:"Indicações: WhatsApp da revendedora à vista nos pedidos de prêmio", itens:[

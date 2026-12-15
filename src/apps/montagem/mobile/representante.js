@@ -535,7 +535,10 @@ function AppRepresentante(p){
   var credGarantia = sel ? Math.round(credsDaRev().filter(function(c){ return !c.usado; }).reduce(function(t, c){ return t+(Number(c.valor)||0); }, 0)*100)/100 : 0;
   var garAplicRef = useRef(""), chaveGar = (sel ? sel.rev : "")+"|"+(kitSel ? kitSel.id : "")+"|"+credGarantia;
   var garantiaCarregando = !jaAcertado && credGarantia>0 && garAplicRef.current!==chaveGar;
-  var formBase = garantiaCarregando && acertoForm.garantiaConf===true ? Object.assign({}, acertoForm, {garantia:credGarantia}) : acertoForm;   // 06/12/2026 (Marcus): o crédito só abate a venda depois que a representante confirma (garantiaConf)
+  // USO PARCIAL DO CRÉDITO (15/12/2026, Leonardo, caso Maria Eduarda/Flavia: crédito de R$ 122, a revendedora pegou um brinco de R$ 96 e quer o resto depois): form.garantiaParcial = valor a usar (null = total).
+  // O servidor já consome só o valor usado, do crédito mais antigo para o mais novo, e a sobra volta como crédito novo (rep-gravar.js, consumirCreditos).
+  var garUsarDe = function(f){ var pv = f ? f.garantiaParcial : null; if(pv==null || pv==="") return credGarantia; pv = Number(pv)||0; return Math.round(Math.min(Math.max(pv, 0), credGarantia)*100)/100; };   // null = usa tudo; número = valor digitado (campo vazio = 0 enquanto digita)
+  var formBase = garantiaCarregando && acertoForm.garantiaConf===true ? Object.assign({}, acertoForm, {garantia:garUsarDe(acertoForm)}) : acertoForm;   // 06/12/2026 (Marcus): o crédito só abate a venda depois que a representante confirma (garantiaConf)
   var dv = derivarAcerto({finalizado:!!jaAcertado, dividaSoExplicita:!jaAcertado, versaoBase:versaoBaseSel, modalidade:modalidadeKit, especial:especialSel, vez:vezAtual, form:Object.assign({}, formBase, {kitApoio:null}), condicionais:condicionaisRev, autoPecas:true, novaChanceUsada:sel ? novaChanceUsada((s.acertosConsignado||[]).filter(function(r0){ return r0!==regDoKit; }), sel.rev) : false, dataAcerto:jaAcertado && regDoKit ? regDoKit.data : undefined, brindeCompensa:!(jaAcertado && regDoKit && regDoKit.memoria && regDoKit.memoria.brindeSeparado), dividaAnterior:cenDemo ? (cenDemo.dividaAnterior||0) : sel ? totalDividaAnterior(s.acertosConsignado, sel.rev, regDoKit && regDoKit.id) : 0});
   var apoioDisp = condicionaisRev.filter(function(c){ return (acertoForm.condicionaisSelecionadas||[]).indexOf(c.numero)>=0; }).reduce(function(t0,c){ return t0+(c.apoioQtd||0); }, 0);   // kit apoio (MP0063) que veio nas condicionais deste acerto
   var totalPagoAtual = dv.totalPagoAtual, acordoSoma = dv.acordoSoma, previaBase = dv.previaBase, faltaAtual = dv.faltaAtual, quitado = dv.quitado,
@@ -804,9 +807,9 @@ function AppRepresentante(p){
     setRegEscolha(null); setBrindeIn(BRINDE_IN_VAZIO); setLancAberto(false); setNegociarAberto(false); setBlocoAberto(0); setTela("calcacerto"); setPendAbrir(null);
   }, [pendAbrir, selId, condicionaisRev.length]);
   useEffect(function(){ garAplicRef.current = chaveGar;
-    if(acertoForm.garantiaConf===true){ if(credGarantia>0 && acertoForm.garantia!==credGarantia) setAcertoForm(function(f0){ return Object.assign({}, f0, {garantia:credGarantia}); }); }   // confirmado: vale o total disponível (a representante não digita)
+    if(acertoForm.garantiaConf===true){ var gu = garUsarDe(acertoForm); if(credGarantia>0 && acertoForm.garantia!==gu) setAcertoForm(function(f0){ return Object.assign({}, f0, {garantia:gu}); }); }   // confirmado: vale o total disponível ou o valor parcial digitado (15/12/2026)
     else if(!jaAcertado && acertoForm.garantia!==0) setAcertoForm(function(f0){ return Object.assign({}, f0, {garantia:0}); });   // não confirmado: nada abate da venda
-  }, [credGarantia, selId, tela, acertoForm.garantiaConf]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [credGarantia, selId, tela, acertoForm.garantiaConf, acertoForm.garantiaParcial]); // eslint-disable-line react-hooks/exhaustive-deps
   // 04/12/2026: acerto que já estava contaminado antes da correção (rascunho sem dono): as condicionais marcadas não são de nenhuma condicional aberta desta revendedora → limpa e avisa
   useEffect(function(){ if(!sel || !kitSel || jaAcertado || !condicionaisRev.length || !condsDeOutra(acertoForm, condicionaisRev)) return;
     setAcertoForm(Object.assign({}, FORM_ACERTO_VAZIO)); setBrindeIn(BRINDE_IN_VAZIO);
@@ -1408,10 +1411,16 @@ function AppRepresentante(p){
               : e("span",{className:CEL+" col-span-3 justify-center text-[#374151]"}, "Nenhum crédito liberado pela Garantia.")),
           e("div",{className:"flex min-h-8 items-center justify-between gap-2 rounded-lg border border-[#C9A13B]/60 bg-[#F8F3E8] px-2 text-[13px] font-semibold text-[#111827]"}, e("span",null,"Total disponível"), e("span",{className:MONO+" whitespace-nowrap"}, BK(Math.round(lista.reduce(function(t, c){ return t+vlDisp(c); }, 0)*100)/100))),
           lista.length>0 && (acertoForm.garantiaConf===true
-            ? e("div",{className:"flex min-h-8 items-center justify-between gap-2 rounded-lg border border-[#C9A13B]/60 bg-white px-2 text-[13px]"},
+            ? e(React.Fragment,null,
+              e("div",{className:"flex min-h-8 items-center justify-between gap-2 rounded-lg border border-[#C9A13B]/60 bg-white px-2 text-[13px]"},
                 e("span",{className:"font-semibold text-[#15803D]"}, "Uso confirmado · − "+BK(acertoForm.garantia)+" na venda"),
-                e("button",{type:"button", onClick:function(){ setAcertoForm(function(f){ return Object.assign({}, f, {garantiaConf:false, garantiaNaoUsar:true, garantia:0, garantiaOferecida:credGarantia}); }); }, className:"h-6 shrink-0 rounded-md bg-white px-2 text-[11px] font-bold text-[#1F1A10] ring-1 ring-[#C9A13B]/50"}, "Não utilizar"))
-            : e("button",{type:"button", onClick:function(){ setAcertoForm(function(f){ return Object.assign({}, f, {garantiaConf:true, garantiaNaoUsar:false, garantia:credGarantia, garantiaOferecida:0}); }); }, className:"h-8 w-full rounded-lg bg-[#C9A13B] text-[13px] font-semibold text-[#1F1B0E]"}, "Confirmar uso do crédito · "+BK(credGarantia)+(lista.length>1 ? " ("+lista.length+" créditos)" : ""))),   // 06/12/2026 (Marcus): só abate da venda depois de confirmar; "Não utilizar" desfaz na hora
+                e("button",{type:"button", onClick:function(){ setAcertoForm(function(f){ return Object.assign({}, f, {garantiaConf:false, garantiaNaoUsar:true, garantia:0, garantiaParcial:null, garantiaOferecida:credGarantia}); }); }, className:"h-6 shrink-0 rounded-md bg-white px-2 text-[11px] font-bold text-[#1F1A10] ring-1 ring-[#C9A13B]/50"}, "Não utilizar")),
+              // 15/12/2026 (Leonardo): pode usar só parte do crédito (acima do total = usa tudo). A sobra continua como crédito da revendedora.
+              e("div",{className:"grid grid-cols-[minmax(0,1fr)_7.5rem] items-center gap-2"},
+                e("span",{className:"text-[13px] text-[#374151]"}, "Usar neste acerto"),
+                e(CampoReaisAuto,{value:garUsarDe(acertoForm), label:"Valor do crédito a usar neste acerto", onChange:function(v){ setAcertoForm(function(f){ return Object.assign({}, f, {garantiaParcial:Math.min(Math.max(Number(v)||0, 0), credGarantia)}); }); }, className:CI+" text-right"})),
+              garUsarDe(acertoForm)<credGarantia && e("p",{className:"text-[13px] text-[#8A6A12]"}, "Fica guardado para o próximo acerto: "+BK(Math.round((credGarantia-garUsarDe(acertoForm))*100)/100)))
+            : e("button",{type:"button", onClick:function(){ setAcertoForm(function(f){ return Object.assign({}, f, {garantiaConf:true, garantiaNaoUsar:false, garantia:credGarantia, garantiaParcial:null, garantiaOferecida:0}); }); }, className:"h-8 w-full rounded-lg bg-[#C9A13B] text-[13px] font-semibold text-[#1F1B0E]"}, "Confirmar uso do crédito · "+BK(credGarantia)+(lista.length>1 ? " ("+lista.length+" créditos)" : ""))),   // 06/12/2026 (Marcus): só abate da venda depois de confirmar; "Não utilizar" desfaz na hora
           e("button",{type:"button", "aria-expanded":gm.aberto, onClick:function(){ setGm(Object.assign({}, gm, {aberto:!gm.aberto, erro:""})); }, className:"flex h-8 w-full items-center justify-center rounded-lg border border-dashed border-[#C9A13B] text-[13px] font-semibold text-[#8A6A12]"}, "+ Lançar crédito manual"),
           gm.aberto && e("div",{className:"grid grid-cols-2 gap-[6px]"},
             e("input",{value:gm.cod, placeholder:"Código ou referência", "aria-label":"Código ou referência da peça", onChange:function(ev){ setGm(Object.assign({}, gm, {cod:ev.target.value, erro:""})); }, className:CI}),
