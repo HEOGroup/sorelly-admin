@@ -5890,3 +5890,9 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 - **Causa:** `HorariosDoDia` (RevendedorasInternas.js) só mostrava quem tinha a hora IGUAL a um horário da grade (08:00 a 17:30, de meia em meia hora). Hora quebrada (12:08, das inclusões "chegou agora") ou fora da grade (18:00) ficava contada no dia, mas sem lugar na grade.
 - **Correção:** a marcada entra na meia hora em que cai; fora da grade ganha linha própria "HH:MM · fora da grade". Não muda as regras de marcar (3 por horário, 15 por dia).
 - **A decidir:** o registro "Marcado" aceita qualquer hora, inclusive 18:00 (fim do atendimento). Se for para travar, a regra é do Marcus.
+
+## 14/12/2026 · Mural de novidades: modal na tela inicial do app (Leonardo, v0.21.555)
+- **Pedido:** uma novidade do mural pode abrir num modal na tela inicial do app, controlado pelo Marketing.
+- **Regras:** um modal por vez. Frequência: só uma vez (fica 3 dias no app), primeira vez e de novo após 3 dias (fica 7 dias), primeira vez e de novo após 7 dias (fica 14 dias). No fim do prazo a vaga libera sozinha; "Encerrar agora" libera antes. Só novidade publicada e já no app. Arquivar a novidade encerra o modal.
+- **Onde:** dados e regras no backend antigo (`sorelly-admin`, `usecases/mural/modal.ts`, rotas `POST/DELETE /admin/novidades/:id/modal`); a ponte `/api/app-marketing` passou a aceitar `/modal`. Quantas vezes cada revendedora vê fica no aparelho (app).
+- **Depende de:** migration `20261214120000_mural_novidade_modal` aplicada no banco do admin antigo e o backend antigo publicado. Antes disso, "Mostrar no modal" dá erro e a coluna Modal fica com "—".

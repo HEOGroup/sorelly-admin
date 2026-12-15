@@ -2,6 +2,8 @@
 // Marketing › Mural de novidades (03/12/2026, pedido do Marketing pelo Leonardo): comunicados, lançamentos e funcionalidades que as revendedoras leem no app, em "Novidades".
 // Mesmo funcionamento do admin antigo (dados lá, pela ponte /api/app-marketing): rascunho, publicada e arquivada; capa; texto com negrito, listas e links; botão que abre uma tela do app ou um link;
 // "Publicar em" (aparece no app a partir dessa hora) e "Expira em" (some do app depois dessa hora).
+// Modal na tela inicial do app (14/12/2026, Leonardo): uma novidade publicada pode abrir sozinha num modal ao entrar no app. Um modal por vez;
+// o prazo vem da frequência (3, 7 ou 14 dias) e a vaga libera sozinha no fim, ou antes com "Encerrar agora". Regras no backend antigo (usecases/mural/modal.ts).
 import { BlocoPainel, PADRAO_BLOCOS } from "@/apps/montagem/components/bloco-painel";
 import { Janela } from "@/apps/montagem/components/padrao";
 import { Botao, CampoSel, Rotulo } from "@/apps/montagem/components/padrao-fin";
@@ -12,6 +14,8 @@ import { e, useEffect, useRef, useState } from "@/shared/react";
 
 var CATEGORIAS = [["COMUNICADO", "Comunicado"], ["LANCAMENTO", "Lançamento"], ["FUNCIONALIDADE", "Funcionalidade"]];
 var SITUACOES = [["DRAFT", "Rascunho"], ["PUBLISHED", "Publicada"], ["ARCHIVED", "Arquivada"]];
+// quantas vezes cada revendedora vê o modal · quanto tempo ele fica no app
+var FREQUENCIAS = [["UMA_VEZ", "Só uma vez · fica 3 dias no app"], ["REPETE_3_DIAS", "Primeira vez e de novo após 3 dias · fica 7 dias no app"], ["REPETE_7_DIAS", "Primeira vez e de novo após 7 dias · fica 14 dias no app"]];
 var nome = function(lista, v){ var x = lista.filter(function(i){ return i[0]===v; })[0]; return x ? x[1] : (v || "—"); };
 var TIPOS_CAPA = ["image/jpeg", "image/png", "image/webp"];
 var SEL_AZUL = "h-7 cursor-pointer rounded-md border border-white/30 bg-white/20 px-1.5 text-center text-[13px] text-white outline-none [text-align-last:center] hover:bg-white/30 focus-visible:ring-2 focus-visible:ring-white";
@@ -44,6 +48,16 @@ function JanelaNovidade(p){
   var sa = useState(null), arq = sa[0], setArq = sa[1], se = useState(""), erro = se[0], setErro = se[1], so = useState(false), ocupado = so[0], setOcupado = so[1], ref = useRef(null);
   var set = function(k, v){ sf[1](function(a){ var x = Object.assign({}, a); x[k] = v; return x; }); };
   var tirouCapa = !!n.imagemUrl && !f.imagemUrl && !arq;
+  var sm = useState(n.modal || null), modal = sm[0], setModal = sm[1], sq = useState("UMA_VEZ"), freq = sq[0], setFreq = sq[1];
+  var publicada = n.status==="PUBLISHED", noModal = !!(modal && modal.ativo);
+  var outro = p.modalAtivo && p.modalAtivo.id!==n.id ? p.modalAtivo : null;
+  // ativar e encerrar gravam na hora (não dependem do Salvar)
+  var mexerModal = function(ativar){
+    if(!ativar && !window.confirm("Encerrar o modal agora? Ele sai da tela inicial do app e libera a vaga para outro.")) return;
+    setErro(""); setOcupado(true);
+    (ativar ? api("POST", "/admin/novidades/"+n.id+"/modal", {frequencia:freq}) : api("DELETE", "/admin/novidades/"+n.id+"/modal"))
+      .then(function(x){ setModal(x.modal || null); setOcupado(false); p.aoSalvar(); }, function(x){ setErro(x.message); setOcupado(false); });
+  };
   var salvar = async function(status){
     if(f.titulo.trim().length < 3){ setErro("O título precisa de pelo menos 3 letras."); return; }
     if(!semTags(f.conteudo)){ setErro("Escreva o conteúdo da novidade."); return; }
@@ -89,8 +103,16 @@ function JanelaNovidade(p){
     e("div",{className:"grid grid-cols-2 gap-2"},
       e(Campo,{t:"Publicar em", id:"mv-pub", tipo:"datetime-local", value:f.publicadoEm, onChange:function(v){ set("publicadoEm", v); }}),
       e(Campo,{t:"Expira em", id:"mv-exp", tipo:"datetime-local", value:f.expiraEm, onChange:function(v){ set("expiraEm", v); }})),
-    e("p",{className:"text-center text-[11px] text-foreground"}, "Horário de Brasília. Sem data de publicação, vale a hora em que publicar."));
-  var publicada = n.status==="PUBLISHED";
+    e("p",{className:"text-center text-[11px] text-foreground"}, "Horário de Brasília. Sem data de publicação, vale a hora em que publicar."),
+    n.id && e("div",{className:"flex flex-col gap-2 border-t border-border pt-2"},
+      noModal ? [
+        e("p",{key:"s", className:"text-center text-[13px] text-success"}, "No modal do app até "+dataHora(modal.fimEm)+" · "+nome(FREQUENCIAS, modal.frequencia)),
+        e("div",{key:"b", className:"flex justify-center"}, e(Botao,{desabilitado:ocupado, onClick:function(){ mexerModal(false); }}, "Encerrar agora"))]
+      : outro ? e("p",{className:"text-center text-[13px] text-foreground"}, "Modal do app ocupado por \""+outro.titulo+"\" até "+dataHora(outro.modal.fimEm)+".")
+      : !publicada ? e("p",{className:"text-center text-[13px] text-foreground"}, "Publique a novidade para mostrar no modal do app.")
+      : [
+        e(CampoSel,{key:"f", t:"Modal na tela inicial do app", id:"mv-modal", value:freq, opcoes:FREQUENCIAS, onChange:setFreq}),
+        e("div",{key:"b", className:"flex justify-center"}, e(Botao,{principal:true, desabilitado:ocupado, onClick:function(){ mexerModal(true); }}, "Mostrar no modal"))]));
   return e(Janela,{t:n.id ? "Editar novidade" : "Nova novidade", sub:n.id ? nome(SITUACOES, n.status)+(n.publicadoEm ? " · publicada em "+dataHora(n.publicadoEm) : "") : "Aparece no app em Novidades depois de publicada", fechar:p.fechar, colunas:[esquerda, direita],
     rodape:[e(Erro,{key:"e"}, erro),
       n.id && e(Botao,{key:"x", desabilitado:ocupado, onClick:excluir}, "Excluir"),
@@ -106,23 +128,27 @@ function AbaMuralNovidades(){
   var carregar = function(){ api("GET", "/admin/novidades").then(function(l){ setLista(l || []); setErro(""); }, function(x){ setErro(x.message); }); };
   useAoAbrirEVoltar(carregar, []);
   var todas = lista || [], conta = function(s){ return todas.filter(function(n){ return n.status===s; }).length; };
+  var modalAtivo = todas.filter(function(n){ return n.modal && n.modal.ativo; })[0] || null;
   var linhas = todas.filter(function(n){ return !sit || n.status===sit; }).map(function(n){
     return {id:n.id, capa:n.imagemUrl || "", titulo:n.titulo, resumo:n.resumo || semTags(n.conteudo).slice(0, 160), categoria:nome(CATEGORIAS, n.categoria), situacao:nome(SITUACOES, n.status),
-      publicacao:n.publicadoEm ? dataHora(n.publicadoEm) : "Não publicada", expira:n.expiraEm ? dataHora(n.expiraEm) : "—", item:n}; });
+      publicacao:n.publicadoEm ? dataHora(n.publicadoEm) : "Não publicada", expira:n.expiraEm ? dataHora(n.expiraEm) : "—",
+      modal:!n.modal ? "—" : n.modal.ativo ? "No ar até "+dataHora(n.modal.fimEm) : "Encerrado em "+dataHora(n.modal.fimEm), item:n}; });
   var cols = [
     {k:"capa", t:"Capa", semFiltro:true, fmt:function(v){ return v ? "Sim" : "—"; }, render:function(v){ return v ? e("img",{src:v, alt:"Capa", loading:"lazy", className:"mx-auto h-7 w-7 rounded object-cover"}) : "—"; }},
     {k:"titulo", t:"Novidade"}, {k:"resumo", t:"Resumo"}, {k:"categoria", t:"Categoria"},
-    {k:"situacao", t:"Situação", cor:function(l){ return l.item.status==="PUBLISHED" ? "text-success" : ""; }}, {k:"publicacao", t:"Publicação"}, {k:"expira", t:"Expira em"}];
+    {k:"situacao", t:"Situação", cor:function(l){ return l.item.status==="PUBLISHED" ? "text-success" : ""; }}, {k:"publicacao", t:"Publicação"}, {k:"expira", t:"Expira em"},
+    {k:"modal", t:"Modal", cor:function(l){ return l.item.modal && l.item.modal.ativo ? "text-success" : ""; }}];
   return e("div",{className:PADRAO_BLOCOS+" -mx-4 -mt-5 flex flex-col gap-2.5 md:-mx-5"},
     e(BlocoPainel,{titulo:"Mural de novidades", compacto:true},
       e("div",{className:"flex flex-wrap items-center gap-x-3 gap-y-1 border-b-2 border-[var(--bloco-titulo)] bg-[var(--bloco-titulo)] px-2 py-1"},
         e("select",{value:sit, "aria-label":"Situação", onChange:function(ev){ setSit(ev.target.value); }, className:SEL_AZUL+" w-56"},
           [["", "Todas ("+todas.length+")"]].concat(SITUACOES.map(function(s){ return [s[0], s[1]+" ("+conta(s[0])+")"]; })).map(function(x){ return e("option",{key:x[0], value:x[0], className:"bg-card"}, x[1]); })),
-        e("span",{className:"flex-1"}), e(Botao,{principal:true, onClick:function(){ setJan({}); }}, "Nova novidade")),
+        e("span",{className:"flex-1 text-center text-[13px] text-white"}, lista===null ? "" : modalAtivo ? "Modal do app: \""+modalAtivo.titulo+"\" até "+dataHora(modalAtivo.modal.fimEm) : "Modal do app: livre"),
+        e(Botao,{principal:true, onClick:function(){ setJan({}); }}, "Nova novidade")),
       erro && e("div",{className:"p-2"}, e(Erro,null, erro)),
       lista===null && !erro ? e(Vazio,null, "Carregando as novidades...") :
         e(TabelaPlanilha,{cols:cols, linhas:linhas, chave:"id", grade:true, semMao:true, semContagem:true, alturaMax:"calc(100vh - 9rem)", aoClicar:function(l){ setJan(l.item); }, vazio:"Nenhuma novidade. Use o botão Nova novidade."})),
-    jan && e(JanelaNovidade,{key:jan.id || "nova", item:jan.id ? jan : null, fechar:function(){ setJan(null); }, aoSalvar:carregar}));
+    jan && e(JanelaNovidade,{key:jan.id || "nova", item:jan.id ? jan : null, modalAtivo:modalAtivo, fechar:function(){ setJan(null); }, aoSalvar:carregar}));
 }
 
 export { AbaMuralNovidades };

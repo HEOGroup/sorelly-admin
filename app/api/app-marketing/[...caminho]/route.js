@@ -3,7 +3,7 @@ export const runtime = "nodejs";
 // Marketing › Mural de criativos, Mural de novidades e Notificações do app (03/12/2026): repassa ao backend do admin antigo, que é quem o app das revendedoras lê.
 // Só os caminhos abaixo passam (nada mais do admin antigo fica aberto por aqui). Acesso: módulo "mk" (setor Marketing e Diretoria). Ponte em src/server/admin-antigo-api.js.
 //   /api/app-marketing/marketing/groups...          Mural de criativos (grupos e imagens)
-//   /api/app-marketing/admin/novidades...           Mural de novidades
+//   /api/app-marketing/admin/novidades...           Mural de novidades (e /:id/modal: modal na tela inicial do app, 14/12/2026)
 //   /api/app-marketing/notificacoes/...             envios, agendamentos e público (revendedoras)
 import { chamarAntigo } from "@/server/admin-antigo-api";
 import { corpo, erro, json, rota } from "@/server/http";
@@ -12,7 +12,7 @@ import { podeModulo } from "@/server/permissoes";
 const ID = "[A-Za-z0-9_-]{1,64}";
 const PERMITIDOS = [
   new RegExp(`^marketing/groups(/${ID}(/images(/presign|/finalize|/${ID})?)?)?$`),
-  new RegExp(`^admin/novidades(/${ID}(/cover/presign)?)?$`),
+  new RegExp(`^admin/novidades(/${ID}(/cover/presign|/modal)?)?$`),
   new RegExp(`^notificacoes/(envios|agendamentos)(/${ID}(/cancelar|/reenviar)?)?$`),
   /^notificacoes\/[a-z-]{1,40}$/,   // público e listas auxiliares (ex.: revendedoras, destinos do app)
 ];
