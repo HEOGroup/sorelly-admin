@@ -190,6 +190,16 @@ function TabelaAnalise(p){
   var pct = function(a2, b2){ return b2>0 ? (a2/b2*100).toFixed(1).replace(".", ",")+"%" : "—"; };
   var corSitA = function(t){ return t==="Concluído" ? "text-success" : t==="Atrasado" ? "text-destructive" : t==="Pagando agora" ? "text-white font-bold" : ""; };
   var comBorda = function(el){ return el ? e("div",{className:"m-1 border-2 border-white/60"}, el) : null; };
+  // DEZENA ABERTA (Lucas, 16/12/2026: "essa tela do Resumo geral tem que aparecer em Negociações, junto de Meses e dezenas"): as parcelas dos pedidos da data (a mesma lista do Resumo geral) e, embaixo, os pagamentos
+  var rotulo = function(t){ return e("p",{className:"bg-[var(--bloco-titulo)] px-2 py-0.5 text-center text-[11px] font-bold"}, t); };
+  var parcelasDez = function(d){
+    var ps = parcelasDaJanela(pf, d.j.chave); if(!ps.length) return null;
+    var totP = ps.reduce(function(t, x){ return t+x.valor; }, 0);
+    return e("div",null, rotulo("Parcelas dos pedidos"), e(TabelaPlanilha, Object.assign({}, TJA, {chave:"id", linhas:ps,
+      cols:[{k:"ped", t:"Número do pedido"}, {k:"parc", t:"Parcela"}, {k:"venc", t:"Vencimento", fmt:dbr}, {k:"valor", t:"Valor", fmt:brl, cor:function(r){ return r.valor<0 ? "text-destructive" : ""; }}],
+      totalRodape:function(){ return ["Total", "", "", brl(totP)]; }})));
+  };
+  var detalheDez = function(d){ var a = parcelasDez(d), b = pagamentos(d); return a || b ? e("div",null, a, b && e("div",null, rotulo("Pagamentos"), b)) : null; };
   var pagamentos = function(d){
     var lanc = lancDaJanela(pf, d.j.chave); if(!lanc.length) return null;
     return e(TabelaPlanilha, Object.assign({}, TJA, {chave:"id", linhas:lanc.map(function(l){ var rv = revDe(l); return {id:l.id, data:l.data, rev:l.revendedora, valor:l.valor, conta:l.conta, comp:compTxt(l), sit:rv ? rv.txt : "—", verm:!!(rv && rv.vermelho), l:l}; }),
@@ -197,7 +207,7 @@ function TabelaAnalise(p){
   };
   var dezenas = function(l){
     var ls = l.x.js.map(function(d){ return {id:d.j.chave, rot:d.rot+" · até "+dbr(d.j.limite).slice(0, 5), sit:SIT[d.sit].txt+(d.est>0 ? " (est.)" : ""), pago:d.pago, falta:d.falta, total:d.j.total, pct:pct(d.pago, d.j.total), d:d}; });
-    return e(TabelaPlanilha, Object.assign({}, TJA, {chave:"id", linhas:ls, detalhe:function(r){ return comBorda(pagamentos(r.d)); }, detAberto:function(){ return false; },
+    return e(TabelaPlanilha, Object.assign({}, TJA, {chave:"id", linhas:ls, detalhe:function(r){ return comBorda(detalheDez(r.d)); }, detAberto:function(){ return false; },
       cols:[{k:"rot", t:"Dezena"}, {k:"sit", t:"Situação", cor:function(r){ return corSitA(r.sit.replace(" (est.)", "")); }}, {k:"pago", t:"Pago", fmt:brl, cor:function(r){ return r.pago>0 ? "text-success" : ""; }}, {k:"falta", t:"Falta pagar", fmt:brl, cor:function(r){ return r.falta>0.005 ? "text-warning" : ""; }}, {k:"total", t:"A pagar", fmt:brl}, {k:"pct", t:"% pago"}]}));
   };
   var base = meses.reduce(function(t, x){ return t+tot(x.js, "total"); }, 0);

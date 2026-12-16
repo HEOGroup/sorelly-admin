@@ -27,7 +27,7 @@ import { CARD, COR, Campo, Chip, Modal, Sel, TD, Tile, Txt, aviso, brl, dbr, opc
 
 // ---------- pequenas peças de desenho ----------
 // mesmo visual da tela Lançamento de pagamentos (Marcus, 20/11/2026): blocos colados na largura toda, letra e linha finas, faixa de escolha dentro do bloco
-var BlocoBarra = function(p){ return e(BlocoPainel,{titulo:p.t, dir:p.dir, acao:p.acao, semBarra:p.semBarra, compacto:true, cls:COMPACTA+(p.semBarra ? "" : " [&>div:first-child]:!py-1")+(p.extra || "")}, p.children); };
+var BlocoBarra = function(p){ return e(BlocoPainel,{titulo:p.t, dir:p.dir, acao:p.acao, semBarra:p.semBarra, aoTitulo:p.aoTitulo, fechado:p.fechado, compacto:true, cls:COMPACTA+(p.semBarra ? "" : " [&>div:first-child]:!py-1")+(p.extra || "")}, p.children); };
 var MIUDO = " [&_*]:!text-[10px] [&_*]:!leading-tight [&_button]:!h-[18px] [&_button]:!min-h-0 [&_button]:!py-0 [&_button]:!px-1.5 [&_select]:!h-[18px] [&_select]:!py-0 [&_input]:!h-[18px] [&_input]:!py-0 [&_td]:!text-center [&_th]:!text-center [&_td]:!whitespace-nowrap [&_th]:!whitespace-nowrap [&_tbody_tr]:!border-b [&_tbody_tr]:!border-white/45 [&_tbody_td]:!border-b [&_tbody_td]:!border-white/45 [&_td_span.rounded-full]:!px-1.5 [&_td_span.rounded-full]:!py-0 [&_td_span.rounded-full]:!leading-[14px]";   // padrao-ok: tela inteira com a letra fina da tela de Lançamento (pedido do Marcus, 20/11/2026)
 var GRANDE = "[&_table_tbody_td]:!h-[46px] [&_table_tbody_tr]:!h-[46px] [&_table_tbody_td]:!text-[17px] [&_table_tbody_td]:!leading-tight";   // padrao-ok: fornecedor escolhido, linha e letra 3 vezes maiores (pedido do Marcus, 21/11/2026)
 var BARRA_TOPO = "flex flex-wrap items-center gap-x-3 gap-y-0.5 border-b-2 border-white/30 bg-[var(--bloco-titulo)] px-2 py-0.5 [&_button]:!h-[18px] [&_button]:!py-0 [&_button]:!leading-none [&_button]:!px-1 [&_button]:!text-[10px] [&_button]:!border-white/25 [&_button]:!bg-white/10";   // padrao-ok: barra única de filtros e abas (Marcus, 21/11/2026)
@@ -173,6 +173,7 @@ function AbaPfNeg(props){
   var sps = useState(null), selPed = sps[0], setSelPed = sps[1];   // pedido escolhido na tabela de pedidos: as parcelas mostram só ele
   var slc = useState(false), todosLanc = slc[0], setTodosLanc = slc[1];   // lista "Pedidos lançados": 30 mais novos ou todos
   var sab = useState({}), abPt = sab[0], setAbPt = sab[1], alPt = function(k, atual){ var o = Object.assign({}, abPt); o[k] = !atual; setAbPt(o); };   // linhas abertas da tela da Pontual
+  var spa = useState(false), pedAberto = spa[0], setPedAberto = spa[1];   // Pedidos da Pontual começa FECHADO; clicar no título abre (Lucas, 16/12/2026)
   if(!pf || !pf.fornecedores) return e("p",{className:"p-6"}, "Carregando…");
 
   var fId = fornF ? parseInt(fornF) : null, fo = fId ? forn(pf, fId) : null, ehPoint = fId===PT_FORN;
@@ -230,7 +231,8 @@ function AbaPfNeg(props){
     var fatTxt = (mFat ? mFat[1].trim() : soNum), cad = pontual ? ligarCadastro((c.s && c.s.cpc) || {}, fatTxt) : {forn:"", nota:""};
     return {id:pd.id, data:pd.data, forn:f ? f.nome : "—", numero:pd.numero || "---", ref:pd.ref || "---", mes:mesLabel(String(pd.data).slice(0, 7)+"-01"), nf:pd.nfNum || (mNF ? mNF[1] : "—"), fat:(mFat ? mFat[1].trim() : soNum) || "—", fb:normForn(pd.fornBruto) || cad.forn || "—", nfb:pd.notaForn || cad.nota || "—", total:pd.total, comNF:pd.comNF, fNF:forma(pd, "com"), semNF:pd.semNF, fPix:forma(pd, "sem"), venc:venc(pd), semParcela:!np, sit:!np ? "Sem parcela" : (pd.total-pg>0.005 ? "Em aberto" : "Quitado"), ac:""};
   });
-  var lancados = (!listaL.length && !fId) ? null : e(BlocoBarra,{t:"Pedidos"+(fo ? " · "+fo.nome : ""), dir:String(listaL.length), acao:fId ? e(BotaoMini,{principal:true, desabilitado:!ed, onClick:function(){ setPed(pedidoNovo(pf, fId)); }}, "Lançar pedido") : null},
+  var recolhe = fId===pf.mqFornId, pedFechado = recolhe && !pedAberto;
+  var lancados = (!listaL.length && !fId) ? null : e(BlocoBarra,{t:(recolhe ? (pedFechado ? "▸ " : "▾ ") : "")+"Pedidos"+(fo ? " · "+fo.nome : ""), dir:String(listaL.length), aoTitulo:recolhe ? function(){ setPedAberto(!pedAberto); } : undefined, fechado:pedFechado, acao:fId ? e("span",{onClick:function(ev){ ev.stopPropagation(); }}, e(BotaoMini,{principal:true, desabilitado:!ed, onClick:function(){ setPed(pedidoNovo(pf, fId)); }}, "Lançar pedido")) : null},
     tab({cols:COLS_L, linhas:linhasL, chave:"id", limite:30, aoClicar:function(l){ if(ehPoint || fId===pf.mqFornId) setDetId(l.id); else setSelPed(selPed===l.id ? null : l.id); }, linhaCls:function(l){ return l.id===selPed ? "!bg-[#26385c]" : ""; }, vazio:"Nenhum pedido lançado.",   // Pontual e Point não têm o bloco do pedido embaixo: clicar na linha abre o detalhe do pedido
       totalRodape:function(ls){ var sm = function(k){ return brl(ls.reduce(function(t, x){ return t+Number(x[k]||0); }, 0)); }; var a = [ "Total", "" ]; if(!fId) a.push(""); return a.concat(pontual ? ["", "", "", "", ""] : ["", ""], [sm("total"), sm("comNF")], pontual ? [] : [""], [sm("semNF")], pontual ? [] : [""], ["", "", ""]); }}));
 
