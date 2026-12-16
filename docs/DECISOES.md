@@ -3,6 +3,13 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 16/12/2026 · Admin das representantes: ver e trocar o comprovante até o financeiro confirmar (Leonardo, v0.21.576)
+- **Caso:** em dois acertos a representante anexou o arquivo errado. A tela mostrava só o nome do arquivo e, depois que a conta chegava, não dava para ver nem trocar.
+- **Regra:** o comprovante aparece em miniatura logo depois de escolhido; tocar abre grande. **Ver e Trocar** valem antes e depois da conta, também nos comprovantes a mais, **até o financeiro confirmar**. Não troca: pagamento com parte confirmada, com recebimento baixado no Direcionar ou com comprovante tratado pela direção. A troca não muda conta, valor, divisão nem conferência.
+- **Como:** a tela diz qual arquivo o novo substitui (`trocaDe`) e o servidor só troca se o guardado for esse, então tela velha não volta o arquivo antigo. O histórico fica na parte do lançamento (`compTrocas`: de, para, quando, quem). Código: `domain/comprovantes-rep.js`, `src/server/rep-pag.js`, `mobile/linha-comprovante.js`.
+- **Fica fora:** lançamento em Negociações que já recebeu o comprovante antigo não é atualizado pela troca.
+- **Testes:** `node scripts/testar-troca-comprovante-rep.mjs`, `testar-varios-comprovantes-rep.mjs` e `testar-anexo-comprovante-rep.mjs`.
+
 ## 16/12/2026 · Bipagem pela câmera: modo leve só no Android (Leonardo, v0.21.574)
 - **Pedido:** a Edlaine disse que o bipe "estava igual uma câmera lenta". O Leonardo: "manter o funcionamento, porém deixar mais rápido no Android".
 - **Medição (09 a 16/12):** Android 733 ms por imagem e 5,5 s entre peças (5 representantes); iPhone 83 ms e 4,0 s (18). A leitura é toda no celular, sem DevMaster.

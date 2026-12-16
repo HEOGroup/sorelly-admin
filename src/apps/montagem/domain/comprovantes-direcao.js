@@ -77,6 +77,7 @@ export function protegerComprovantes(guardado, novo, permitir){
 // Tirar o comprovante: só a própria representante (rep-pag, com as regras dela) ou a direção pela rota do servidor (Remover anexo, com histórico) => permitir = true.
 // Linha casa pelo pid do pagamento (representante) ou pela posição com o mesmo tipo, forma e valor (interno). Divisão em outra quantidade de partes: cada arquivo volta uma vez só (nunca replica). Não muda ok, valor, conta nem status.
 var temComp = function(c){ return !!(c && c.nome); };
+var igual = function(a, b){ return !!a && !!b && (a.url || b.url ? a.url===b.url : a.nome===b.nome); };
 export function protegerComprovanteRecebido(guardado, novo, permitir){
   if(permitir) return 0;
   var n = 0;
@@ -100,6 +101,10 @@ export function protegerComprovanteRecebido(guardado, novo, permitir){
           var mv = partes.map(function(p, j){ return p && !temComp(p.comprovante) && Math.abs((Number(p.valor)||0)-(Number(gp.valor)||0))<0.005 ? j : -1; }).filter(function(j){ return j>=0; });
           var j = mv.length===1 ? mv[0] : partes.findIndex(function(p){ return p && !temComp(p.comprovante); }); if(j<0) return;
           partes[j] = Object.assign({}, partes[j], {comprovante:c}); mudou = true; }); }
+      // 16/12/2026 (Leonardo): arquivo TROCADO pela representante (compTrocas na parte). Tela aberta antes da troca que grava o arquivo antigo: fica o novo e o histórico.
+      a.partes.forEach(function(gp){ var t = (gp && gp.compTrocas) || [], at = gp && gp.comprovante; if(!t.length) return;
+        partes = partes.map(function(p){ if(!p) return p; var velho = temComp(at) && temComp(p.comprovante) && !igual(p.comprovante, at) && t.some(function(x){ return igual(x.de, p.comprovante); });
+          if(!velho && (p.compTrocas || !igual(p.comprovante, at))) return p; mudou = true; return Object.assign({}, p, {comprovante:at, compTrocas:t}); }); });
       if(!mudou) return l; n++; mexeu = true; return Object.assign({}, l, {partes:partes});
     });
     if(mexeu) novo[k] = Object.assign({}, v, {linhas:linhas});

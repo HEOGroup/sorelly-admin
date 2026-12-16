@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.576", data:"2026-12-16", titulo:"Admin das representantes: comprovante com miniatura, Ver e Trocar até o financeiro confirmar", itens:[
+  {tipo:"melhoria", area:"Admin das representantes › Acerto › Vendas e pagamentos", txt:"O comprovante escolhido aparece em miniatura na hora; tocar abre o arquivo grande (PDF abre no leitor). Ver e Trocar continuam depois que a conta chega, até o financeiro confirmar o pagamento, e valem também para os comprovantes a mais. A troca muda só o arquivo: conta, valor e conferência ficam, e o sistema guarda qual era o arquivo antigo, quem trocou e quando."},
+  {tipo:"melhoria", area:"Financeiro › Pagamentos", txt:"Comprovante trocado pela representante: a tela do financeiro que estava aberta desde antes da troca não volta mais o arquivo antigo."}]},
  {v:"0.21.575", data:"2026-12-16", titulo:"Pontual: a correção das parcelas passa a valer nos dados do banco", itens:[
   {tipo:"correção", area:"Financeiro › Contas › Fornecedores › Negociações (Pontual)", txt:"Na v0.21.573 a correção das parcelas rodou antes de os dados do banco chegarem à tela, gravou só a marca de feito e as parcelas continuaram iguais. Agora o sistema confere os próprios dados: enquanto houver parcela da Pontual sem corrigir (30/11, 10/12 e 26/11) ou saldo passado sem a linha \"Saldo passado\", a correção roda; depois disso, não roda mais."}]},
  {v:"0.21.574", data:"2026-12-16", titulo:"Bipagem pela câmera mais leve no Android", itens:[

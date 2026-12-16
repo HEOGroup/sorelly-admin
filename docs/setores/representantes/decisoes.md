@@ -3,6 +3,7 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam de representantes, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+- **16/12/2026** (Leonardo, diário geral, v0.21.576): **a representante vê a miniatura do comprovante e pode Ver e Trocar o arquivo, também depois que a conta chega e nos comprovantes a mais, até o financeiro confirmar o pagamento.** A troca não muda conta, valor nem conferência; o arquivo antigo fica no histórico.
 - **16/12/2026** (decisão do Marcus de 03/12/2026, publicada pelo Leonardo, v0.21.569): **a flanela (MP0062) é cobrada à parte, fora da venda, da faixa e da comissão.** Revoga a regra de 28/11/2026. Acerto já fechado não muda.
 - **10/12/2026** (diário; v0.21.536): no admin das representantes, as Listagens ficam compactas (uma linha por revendedora, quatro atendimentos, troca do tipo antes de enviar). Primeira venda abaixo de R$ 500,00: a representante liga para a revendedora e registra a resposta ali.
 - **08/12/2026** (Marcus, diário geral, seção "Multa sobre o pendente só no resumo final", v0.21.496): **durante o acerto a multa sobre o pendente não entra na conta da calculadora (nem com "recusou negociar" nem com acordo); ela nasce só ao finalizar, sobre o que ficou sem pagar, e aparece no resumo final.**

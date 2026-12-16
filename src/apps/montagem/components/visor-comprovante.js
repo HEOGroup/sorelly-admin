@@ -10,11 +10,11 @@ function ehPdf(url, nome){ return /^data:application\/pdf/i.test(url) || /\.pdf(
 function Visor(p){
   useEffect(function(){ var f = function(ev){ if(ev.key==="Escape") p.fechar(); }; window.addEventListener("keydown", f); return function(){ window.removeEventListener("keydown", f); }; }, []);
   var pdf = p.url && (p.pdf || ehPdf(p.url, p.nome));
-  return e("div",{className:"fixed inset-0 z-[95] grid place-items-center bg-black/70 p-4", role:"dialog", "aria-modal":"true", "aria-label":"Comprovante", onClick:p.fechar},
-    e("div",{className:"flex max-h-[92vh] w-[min(56rem,96vw)] flex-col overflow-hidden rounded-lg border border-white/20 bg-[#0F1A2E]", onClick:function(ev){ ev.stopPropagation(); }},
-      e("div",{className:"flex h-6 items-center justify-between gap-2 bg-[#1F3358] pl-2"},
+  return e("div",{className:"fixed inset-0 z-[95] grid place-items-center bg-black/70 p-4 max-sm:p-2", "data-visor":"1", role:"dialog", "aria-modal":"true", "aria-label":"Comprovante", onClick:p.fechar},
+    e("div",{className:"flex max-h-[92vh] w-[min(56rem,96vw)] max-sm:w-full flex-col overflow-hidden rounded-lg border border-white/20 bg-[#0F1A2E]", onClick:function(ev){ ev.stopPropagation(); }},
+      e("div",{className:"flex h-6 max-sm:h-8 items-center justify-between gap-2 bg-[#1F3358] pl-2"},
         e("span",{className:"text-[11px] font-bold text-white"}, "Comprovante"),
-        e("button",{type:"button", "aria-label":"Fechar", title:"Fechar (Esc)", onClick:p.fechar, className:"grid h-6 w-6 place-items-center text-[13px] font-bold text-white hover:bg-white/15"}, "✕")),
+        e("button",{type:"button", "aria-label":"Fechar", title:"Fechar (Esc)", onClick:p.fechar, className:"grid h-6 w-6 max-sm:h-8 max-sm:w-8 place-items-center text-[13px] font-bold text-white hover:bg-white/15"}, "✕")),
       e("div",{className:"grid min-h-0 flex-1 place-items-center overflow-auto bg-black/40 p-2"},
         !p.url ? e("span",{className:"text-[11px] text-white"}, p.erro || "Abrindo o comprovante")
         : pdf ? e("iframe",{src:p.url, title:"Comprovante", className:"h-[82vh] w-full rounded bg-white"})

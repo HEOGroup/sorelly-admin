@@ -39,7 +39,7 @@ import { hojeIsoCp } from "@/apps/montagem/domain/controle-pagamentos";
 import { pxAplicar, pxReduz } from "@/apps/montagem/domain/pix-regras";
 import { nomePropio } from "@/apps/montagem/lib/nome-conta";   // 06/12/2026: o nome do lançamento nasce no padrão (o cadastro da DevMaster vem em caixa alta)
 import { identidadeEInstrucao } from "@/apps/montagem/lib/chave-da-parte";   // 11/12/2026: a conta escolhida determina a chave
-import { comExtrasRep, extrasRepDaLinha, repExtraComprovante } from "@/apps/montagem/domain/comprovantes-rep";
+import { repComprovante, repExtraComprovante } from "@/apps/montagem/domain/comprovantes-rep";
 import { idPedidoRep, partesDasDivisoes, pedeConta, pidEmOutroKit, repPedirConta, repRemoverPedido, repCancelarPedido, sincContasRep, conflitosDeAtendimento } from "@/apps/montagem/domain/pagamento-rep";
 import { garantirCharmeLinda } from "@/apps/montagem/domain/charme-linda";
 import { pfReduz, fornDoDestino, contaDoDestino, ehRepresentante } from "@/apps/montagem/domain/pf";
@@ -1773,13 +1773,15 @@ function reducer(s, a){
         var obsFm = "Pagamento"+(a.forma==="credito" && a.parcelas>1 ? " em "+a.parcelas+"x" : "")+" · pedido pelo admin das representantes";
         var dpFm = Object.assign({}, rFm.patch.dp, {pix:rFm.patch.dp.pix.map(function(x){ return x.id===dFm.id ? Object.assign({}, x, {obs:obsFm}) : x; })});
         return autoMaqRep(com(s, {lancFin:lfFm, dp:dpFm}, rFm.msg), dFm.id); }
-      if(a.op==="comprovante"){ var sCp = Object.assign({}, s, {lancFin:(s.lancFin||[]).map(function(x){ if(x.id!==idPedidoRep(a.kitId)) return x;
-          return Object.assign({}, x, {linhas:x.linhas.map(function(l){ if(l.pid!==a.pid) return l; var q0 = (l.partes||[])[0] || {}; return comExtrasRep(Object.assign({}, l, {partes:[Object.assign({}, q0, {comprovante:a.anexo ? {nome:a.anexo.nome, url:a.anexo.dados||null} : null})]}), extrasRepDaLinha(l)); })}); })});   // os outros comprovantes que ela juntou ficam (10/12/2026)
+      // 16/12/2026 (Leonardo): trocar o arquivo também depois que a conta chega, até o financeiro confirmar. Conta, valor e divisão ficam (domain/comprovantes-rep.js)
+      if(a.op==="comprovante"){ var rCp = repComprovante(s.lancFin, a.kitId, a.pid, a.anexo, ((s.dp && s.dp.pix) || []).find(function(x){ return x.pid===a.pid; }));
+        if(!rCp.ok) return com(s, {}, "O financeiro já confirmou este pagamento. O comprovante não foi trocado.", "atencao");
+        var sCp = Object.assign({}, s, {lancFin:rCp.lancFin});   // os outros comprovantes que ela juntou ficam (10/12/2026)
         return sincCompFornecedor(com(Object.assign({}, sCp, dpReduz(sCp, {op:"rep_comp", pid:a.pid, nome:a.anexo ? a.anexo.nome : ""}).patch), {}, a.anexo ? "Comprovante enviado ao financeiro" : "Comprovante removido")); }
       // 10/12/2026 (Marcus, casos Vanessa e Jessica): "+ Anexar mais comprovantes" no mesmo pagamento (domain/comprovantes-rep.js). Não cria pedido nem confirma nada.
       // 15/12/2026: este trecho sumiu na junção da v0.21.538 e os arquivos a mais se perdiam sem aviso; scripts/testar-varios-comprovantes-rep.mjs agora roda no CI.
       if(a.op==="comprovante_extra"){ if(!a.kitId || !a.pid || !(a.anexo || a.tirar)) return s;
-        return com(s, {lancFin:repExtraComprovante(s.lancFin, a.kitId, a.pid, {anexo:a.anexo, tirar:a.tirar})}, a.anexo ? "Comprovante enviado ao financeiro" : "Comprovante retirado"); }
+        return com(s, {lancFin:repExtraComprovante(s.lancFin, a.kitId, a.pid, {anexo:a.anexo, tirar:a.tirar, trocar:a.trocar})}, a.anexo ? "Comprovante enviado ao financeiro" : "Comprovante retirado"); }
       if(a.op==="remover"){ var sRem = com(s, {lancFin:repRemoverPedido(s.lancFin, a.kitId, a.pid)}); var sRem2 = Object.assign({}, sRem, dpReduz(sRem, {op:"rep_remover", pid:a.pid}).patch); return a.ctx ? Object.assign({}, sRem2, dpReduz(sRem2, {op:"rep_ctx", kitId:a.kitId, ctx:a.ctx}).patch) : sRem2; }
       return s;
     }

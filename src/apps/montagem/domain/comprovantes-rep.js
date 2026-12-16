@@ -38,13 +38,68 @@ export function comExtrasRep(l, lista){
   });
   return mudou ? Object.assign({}, l, {partes:partes}) : l;
 }
-// ação da tela dela: a.anexo = arquivo novo {nome, dados} | a.tirar = url do arquivo que sai
+// VER E TROCAR O COMPROVANTE ATÉ O FINANCEIRO CONFIRMAR (16/12/2026, Leonardo: dois pagamentos saíram com o arquivo errado e, depois que a conta chegava, não dava mais para trocar).
+// Quem pode: pagamento sem parte confirmada (ok), sem recebimento baixado no Direcionar (dp = o pedido dele) e sem comprovante já tratado pela direção (compHist).
+// A troca só muda o arquivo: conta, valor, divisão e confirmação ficam. trocaDe = os arquivos que o novo substitui; o servidor só troca se o que está lá for um deles,
+// então tela velha que reenvia o arquivo antigo nunca passa por cima do novo. compTrocas = histórico na parte: [{de, para, ts, por}].
+export function chaveArq(c){ return !c ? "" : c.url && !/^data:/i.test(c.url) ? String(c.url) : c.nome ? "nome:"+c.nome : ""; }
+export function mesmoArq(a, b){ return !!a && !!b && (a.url || b.url ? a.url===b.url : a.nome===b.nome); }
+var limpo = function(c){ return {nome:c.nome, url:c.url || null}; };
+export function linhaDefinida(l){ return !!(l && (l.edAc || (l.partes || []).some(function(q){ return q && (q.descricao || q.ok); }))); }
+export function comprovantePrincipal(l){ var q = ((l && l.partes) || []).find(function(x){ return x && x.comprovante && x.comprovante.nome; }); return q ? q.comprovante : null; }
+export function podeTrocarComprovante(l, dp){
+  if(((dp && dp.recebimentos) || []).some(function(r){ return r && !r.estornadoEm && !r.estornado; })) return false;
+  return ((l && l.partes) || []).every(function(q){ return !q || (!q.ok && !(q.compHist && q.compHist.length)); });
+}
+export function podeTrocarNoPagamento(lancFin, kitId, pid, dp){ return podeTrocarComprovante(linhaDe(lancFin, kitId, pid), dp); }
+// o arquivo novo já com a lista do que ele substitui (a lista segue de troca em troca até o servidor responder)
+export function comTrocaDe(atual, novo){
+  var n = limpo(novo); if(!atual || !atual.nome || mesmoArq(atual, n)) return atual && atual.trocaDe ? Object.assign(n, {trocaDe:atual.trocaDe}) : n;
+  var k = chaveArq(n), de = (atual.trocaDe || []).concat([chaveArq(atual)]).filter(function(x, i, t){ return x && x!==k && t.indexOf(x)===i; }).slice(-20);
+  return de.length ? Object.assign(n, {trocaDe:de}) : n;
+}
+export function aceitaTroca(guardado, novo){ var de = (novo && Array.isArray(novo.trocaDe)) ? novo.trocaDe : []; return !!guardado && !mesmoArq(guardado, novo) && (de.indexOf(chaveArq(guardado))>=0 || de.indexOf("nome:"+guardado.nome)>=0); }
+// Linha com a conta já definida: troca o principal (quando pode) e completa as partes sem arquivo; parte com OUTRO arquivo não muda. Devolve {l, de}: de = arquivo trocado (null = não trocou).
+// o.dp = pedido no Direcionar | o.servidor = só troca o que o novo diz substituir e guarda o histórico | o.ts, o.por
+export function trocarPrincipal(l, novo, o){
+  o = o || {}; if(!l || !novo || !novo.nome || !Array.isArray(l.partes)) return {l:l, de:null};
+  var atual = comprovantePrincipal(l), troca = !!atual && !mesmoArq(atual, novo) && podeTrocarComprovante(l, o.dp) && (!o.servidor || aceitaTroca(atual, novo));
+  var poe = o.servidor ? limpo(novo) : troca ? comTrocaDe(atual, novo) : limpo(novo), mudou = false;
+  var partes = l.partes.map(function(q){
+    if(!q || q.ok) return q;
+    if(!q.comprovante){ mudou = true; return Object.assign({}, q, {comprovante:poe}); }
+    if(!troca || !mesmoArq(q.comprovante, atual)) return q;
+    mudou = true; return Object.assign({}, q, {comprovante:poe}, o.servidor ? {compTrocas:maisTroca(q.compTrocas, atual, novo, o)} : {});
+  });
+  return {l:mudou ? Object.assign({}, l, {partes:partes}) : l, de:troca ? limpo(atual) : null};
+}
+export function maisTroca(lista, de, para, o){ return (lista || []).concat([{de:limpo(de), para:limpo(para), ts:o.ts || Date.now(), por:o.por || ""}]).slice(-20); }
+// ação da tela dela (REP_PAG comprovante). Devolve {lancFin, ok}: ok=false = o pagamento já está confirmado e o arquivo não entrou. anexo null = tirar, só enquanto a conta não foi definida
+export function repComprovante(lancFin, kitId, pid, anexo, dp){
+  var ok = true, novo = anexo ? {nome:anexo.nome, url:anexo.dados || null} : null;
+  var lista = (lancFin || []).map(function(x){
+    if(!x || x.id!=="LFR_P"+kitId) return x;
+    return Object.assign({}, x, {linhas:(x.linhas || []).map(function(l){
+      if(!l || l.pid!==pid) return l;
+      if(linhaDefinida(l)){
+        if(!novo){ ok = false; return l; }
+        var r = trocarPrincipal(l, novo, {dp:dp}); ok = !comprovantePrincipal(l) || comprovantesDaLinha(r.l).some(function(c){ return mesmoArq(c, novo); });   // sem arquivo antes = não é troca
+        return comExtrasRep(r.l, extrasRepDaLinha(l));
+      }
+      var q0 = (l.partes || [])[0] || {};
+      return comExtrasRep(Object.assign({}, l, {partes:[Object.assign({}, q0, {comprovante:novo ? comTrocaDe(q0.comprovante, novo) : null})]}), extrasRepDaLinha(l));
+    })});
+  });
+  return {lancFin:lista, ok:ok};
+}
+// ação da tela dela: a.anexo = arquivo novo {nome, dados} | a.tirar = url do arquivo que sai | a.trocar = url do arquivo que dá lugar ao a.anexo (na mesma posição)
 export function repExtraComprovante(lancFin, kitId, pid, a){
   return (lancFin || []).map(function(x){
     if(!x || x.id!=="LFR_P"+kitId) return x;
     return Object.assign({}, x, {linhas:(x.linhas || []).map(function(l){
       if(!l || l.pid!==pid) return l;
       var lista = extrasRepDaLinha(l);
+      if(a && a.trocar && a.anexo && a.anexo.dados) return comExtrasRep(l, lista.map(function(y){ return y.url===a.trocar ? {nome:a.anexo.nome, url:a.anexo.dados, rep:true} : y; }));
       if(a && a.anexo && a.anexo.dados && lista.length<MAX_EXTRAS_REP) lista = lista.concat([{nome:a.anexo.nome, url:a.anexo.dados, rep:true}]);
       if(a && a.tirar) lista = lista.filter(function(y){ return y.url!==a.tirar; });
       return comExtrasRep(l, lista);
