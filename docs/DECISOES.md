@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 16/12/2026 · Brindes: a tela do acerto em aberto segue a regra de 15/12 (Leonardo, v0.21.566)
+- **Caso:** a Thalita avisou que a diferença do brinde não somava certo no valor a pagar (Jaqueline Roberta: R$ 18,00 na tela, R$ 138,00 gravados).
+- **Causa:** `mobile/representante.js` passava `brindeCompensa` verdadeiro quando o acerto ainda não existia, então a tela usava a regra antiga e a gravação usava a nova.
+- **Regra:** a conta antiga (Normal cobre o BB) só vale para rever acerto já fechado sem `memoria.brindeSeparado`. Acerto em aberto é sempre separado.
+
 ## 15/12/2026 · PIX revendedoras mostra a conta do Direcionar e diz Automático (Lucas, v0.21.565)
 - **Caso:** em PIX revendedoras, o Pix que veio do Direcionar aparecia sem Banco, Conta e Favorecido e com "Manual".
 - **Regra:** o Pix confirmado no Direcionar para a conta de um sócio leva a conta escolhida (pelo id; nos antigos, pelo nome da conta do sócio). Conta de prestador segue o caminho do repasse. Pix que veio do Direcionar é "Automático"; só o anotado à mão é "Manual".
