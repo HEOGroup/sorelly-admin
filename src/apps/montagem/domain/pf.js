@@ -762,8 +762,13 @@ function origemSaldoTxt(p){
 // Pontual 10/12: a parcela volta a R$ 6.818,30; os R$ 690,07 que faltaram ficam como "Saldo passado para 20/12". Pontual 26/11: R$ 7.123,33 → R$ 7.123,23 (valor dos outros meses).
 // Depois, todo saldo passado pela regra antiga (parcela diminuída ou movida) vira o par novo: parcela inteira na origem + linha negativa "Saldo passado".
 function totaisPedido(pd){ pd.comNF = r2(soma(pd.parcelas.filter(function(q){ return q.forma==="boleto"; }), function(q){ return q.valor; })); pd.semNF = r2(soma(pd.parcelas.filter(function(q){ return q.forma!=="boleto"; }), function(q){ return q.valor; })); pd.total = r2(pd.comNF+pd.semNF); }
+// 16/12/2026: sem marca "feito" (a v0.21.573 gravou atuV12 rodando no estado vazio do começo, antes dos dados do banco): a correção roda enquanto os próprios dados ainda tiverem o que corrigir
+function pontualSemCorrigir(pf){ var ponF = (pf.fornecedores || []).find(function(f){ return f.nome==="Pontual"; }); if(!ponF) return false;
+  return (pf.pedidos || []).some(function(pd){ return pd.fornId===ponF.id && !pd.ajusteChave && (pd.parcelas || []).some(function(q){ return !q.saldoSaida && !q.adiadaDe && !q.ref && ((q.venc==="2026-11-30" && Math.abs(q.valor-4145.51)<0.005) || (q.venc==="2026-12-10" && Math.abs(q.valor-6128.23)<0.005) || (q.venc==="2026-11-26" && Math.abs(q.valor-7123.33)<0.005)); }); }); }
+function saldoSemPar(pf){ return (pf.pedidos || []).some(function(pd){ return !pd.ajusteChave && (pd.parcelas || []).some(function(p){ return p.adiadaDe && p.valor>0 && !pd.parcelas.some(function(q){ return q.saldoSaida && q.venc===p.adiadaDe && q.forma===p.forma && q.saldoSaida.para===p.venc && Math.abs(q.valor+p.valor)<0.005; }); }); }); }
+function precisaCorrigirParcelas(pf){ return !!pf && (pontualSemCorrigir(pf) || saldoSemPar(pf)); }
 function corrigirParcelasAlteradas(pf){
-  if(pf.atuV12) return;
+  if(!precisaCorrigirParcelas(pf)) return;
   var hoje = hojeIso(), mexidos = [];
   var anota = function(pd, txt){ (pd.correcoes = pd.correcoes||[]).push({em:hoje, por:"Lucas", txt:txt}); if(mexidos.indexOf(pd)<0) mexidos.push(pd); };
   var ponF = pf.fornecedores.find(function(f){ return f.nome==="Pontual"; });
@@ -802,7 +807,7 @@ function corrigirParcelasAlteradas(pf){
     });
   });
   mexidos.forEach(totaisPedido);
-  pf.atuV12 = true; invalidar(pf);
+  invalidar(pf);
 }
 function adiarSaldo(pf, chave, valor){   // muda o pf; devolve o destino ou null
   var fid = parseInt(chave.split("|")[0]), j = janelasDoForn(pf, fid).find(function(x){ return x.chave===chave; }), dst = destinoSaldo(pf, chave);
@@ -1836,7 +1841,7 @@ function extratoMq(x){ return EXTRATO_MQ[x && x.extrato && x.extrato.st] || EXTR
 export { REV_MOTIVOS, revDe, extratoMq };
 export { creditoExterna };
 export {
-  conferidoDe, temComprovante, corrigirParcelasAlteradas, adiarSaldo, TEM_ATU_PF, fornDoDestino, contaDoDestino, janelaMaisAntigaAberta,
+  conferidoDe, temComprovante, corrigirParcelasAlteradas, precisaCorrigirParcelas, adiarSaldo, TEM_ATU_PF, fornDoDestino, contaDoDestino, janelaMaisAntigaAberta,
   FORMAS, NF_LABEL, MESES, PERIODICIDADES, F_TIPO, F_PER, F_SIT, FILTRO_PADRAO, LIMIAR_MES, LIMIAR_JANELA, DIAS_ALERTA_PROXIMO, MQ_MAQUINAS, PT_FORN, FORN_CATS, PREST_CATS, VINCULOS, ehPrestador, ehRepresentante, ehProdPecas, CAT_PROD_PECAS, SUF_PROD_PECAS, REP_CAT, pfMigrar, semearCharmeLinda, pendentesPrestadores, CAMPOS_BUSCA,
   brl, nbr, dbr, dias, prazoTxt, ultDia, diaISO, addDias, addMeses, dataValida, mesLabel, mesCurto, mesAtual, mesMais, hojeIso, semanaAtual, invalidar,
   pfVazio, pfInicial, pfDeDados, forn, eSem, cicloDe, cicloLabel, cicloCor, blocosDoMes, temOverride, distribuir, chipClasse,

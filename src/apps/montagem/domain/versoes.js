@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.575", data:"2026-12-16", titulo:"Pontual: a correção das parcelas passa a valer nos dados do banco", itens:[
+  {tipo:"correção", area:"Financeiro › Contas › Fornecedores › Negociações (Pontual)", txt:"Na v0.21.573 a correção das parcelas rodou antes de os dados do banco chegarem à tela, gravou só a marca de feito e as parcelas continuaram iguais. Agora o sistema confere os próprios dados: enquanto houver parcela da Pontual sem corrigir (30/11, 10/12 e 26/11) ou saldo passado sem a linha \"Saldo passado\", a correção roda; depois disso, não roda mais."}]},
  {v:"0.21.574", data:"2026-12-16", titulo:"Bipagem pela câmera mais leve no Android", itens:[
   {tipo:"melhoria", area:"App da representante › Bipagem pela câmera", txt:"Em celular Android mais simples a câmera ficava em câmera lenta durante a bipagem (caso Edlaine). A câmera abria em qualidade 4K, que a leitura não aproveitava, e dois leitores trabalhavam ao mesmo tempo. Agora ela abre numa qualidade mais leve e os dois leitores se revezam. O jeito de bipar é o mesmo. No iPhone e no computador nada muda."}]},
  {v:"0.21.573", data:"2026-12-16", titulo:"Pontual: parcela não muda mais de valor; saldo passado e desconto aparecem como linha própria", itens:[
