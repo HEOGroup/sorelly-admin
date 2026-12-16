@@ -285,17 +285,19 @@ titulo("13. Correções de 28/11/2026: caso real dos R$ 24,00, brindes sem compe
   confere("só entrega: uma comissão de kit novo", itensComissao(comisEfetiva(s4), s4, Date.now()).filter(i => i.rev===k4.rev && i.tipo==="kitnovo").length, 1);
 }
 
-titulo("14. Flanela (MP0062) que não volta entra em Vendas; os demais MP e MU seguem como cobrança à parte");
+titulo("14. Flanela (MP0062) que não volta é cobrança à parte, como os demais MP e MU: fora da venda, da faixa e da comissão (Marcus, 03/12/2026)");
 {
-  const P = await jiti.import("@/apps/montagem/domain/conferencia-pecas");
-  confere("MP0062 não é cobrança à parte", P.ehMaterialCobrado("MP0062"), false); confere("MP0062 é peça vendida", P.ehMaterialVendido("mp0062"), true);
-  confere("outro MP continua cobrança à parte", P.ehMaterialCobrado("MP0063"), true); confere("MU continua cobrança à parte", P.ehMaterialCobrado("MU0010"), true); confere("peça comum não é material", P.ehMaterialCobrado("A2421016"), false);
-  // caso real com as duas flanelas dentro de Vendas: venda R$ 1.578,00, sem cobrança à parte e cada unidade uma única vez
-  const f14 = {vendaBruta:1578, pagamentos:[pg(1025.70)]};
-  const x14 = derivarAcerto(base(V1, f14));
-  confere("venda bruta com as 2 flanelas", x14.vendaEfetiva, 1578); confere("flanela não vira cobrança à parte", x14.materiaisValor, 0);
-  confere("comissão do cálculo oficial sobre R$ 1.578,00", x14.previaAcerto.comissao, Math.round(1578*x14.previaAcerto.comissaoPct)/100);
-  confere("total = valor do acerto (flanela cobrada uma vez só)", x14.totalAPagar, x14.previaAcerto.valorAcerto);
+  const P = await jiti.import("@/apps/montagem/domain/conferencia-pecas"), E = await jiti.import("@/apps/montagem/mobile/exemplo-base");
+  confere("flanela MP0062 é cobrança à parte", P.ehMaterialCobrado("mp0062"), true); confere("outro MP é cobrança à parte", P.ehMaterialCobrado("MP0063"), true); confere("MU é cobrança à parte", P.ehMaterialCobrado("MU0010"), true); confere("peça comum não é material", P.ehMaterialCobrado("A2421016"), false);
+  // bipagem: a flanela que não voltou sai do valor vendido e entra uma vez só nos materiais
+  const b14 = E.devolucaoBase().resumo, soma = l => l.reduce((x, i) => x+i.qtd*i.valor, 0);
+  confere("bipagem: flanela nos materiais", b14.materiaisItens.filter(i => i.codigo==="MP0062").length, 1); confere("bipagem: flanela fora das peças vendidas", b14.vendidasItens.some(i => i.codigo==="MP0062"), false);
+  confere("bipagem: valor vendido = soma das peças vendidas", b14.valorVendido, soma(b14.vendidasItens)); confere("bipagem: materiais = soma dos materiais", b14.materiais, soma(b14.materiaisItens));
+  // casos reais de dezembro: [venda com a flanela, flanela, comissão certa, total certo]. Os 4 últimos tinham subido de faixa só por causa da flanela.
+  [[1458, 12, 35, 951.90], [1604, 12, 35, 1046.80], [1610, 12, 35, 1050.70], [2510, 12, 40, 1510.80], [5008, 24, 40, 3014.40]].forEach(c => {
+    const x = derivarAcerto(base(V1, {vendaBruta:c[0]-c[1], materiaisValor:c[1], pagamentos:[pg(c[3])]})), n = "venda "+BR(c[0])+" com flanela: ";
+    confere(n+"flanela fora da venda", x.vendaEfetiva, c[0]-c[1]); confere(n+"comissão %", x.previaAcerto.comissaoPct, c[2]); confere(n+"flanela cobrada inteira", x.materiaisValor, c[1]);
+    confere(n+"total", x.totalAPagar, c[3]); confere(n+"nada falta", x.faltaAtual||0, 0); });
 }
 
 console.log("\nRESUMO: "+ok+" certos, "+erro+" errados"); if(falhas.length){ console.log(falhas.map(x => "  ERRO "+x).join("\n")); process.exit(1); }

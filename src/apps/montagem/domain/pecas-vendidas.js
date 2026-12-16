@@ -3,7 +3,7 @@
 // Fonte oficial: o acerto GRAVADO (registro em s.acertosConsignado). A bipagem da devolução grava, por condicional, o que VOLTOU (formSnapshot.devolucaoBip.lidos = {"condicional|código": quantidade})
 // e os totais (resumo.vendidas, resumo.valorVendido, resumo.materiais). A lista de peças de cada condicional (código, quantidade, valor unitário) vem da DevMaster, só leitura (rota /api/consolidado/pecas-condicionais).
 // Conta: vendida = o que SAIU na condicional menos o que VOLTOU na bipagem (a mesma conta de mobile/conf-devolucao.js). Nada é recalculado fora disso.
-//   - Material cobrado (MP e MU, menos a flanela MP0062) NÃO é venda: sai da lista e aparece só como "materiais" (a cobrança à parte do acerto). A flanela é peça vendida (decisão de 28/11/2026).
+//   - Material cobrado (MP e MU, inclusive a flanela MP0062) NÃO é venda: sai da lista e aparece só como "materiais" (a cobrança à parte do acerto). Acerto gravado de 28/11 a 16/12/2026 tem a flanela como venda e continua assim.
 //   - Brinde e troca são lançamentos à parte do acerto: a peça só ganha a marca "Também brinde" ou "Também troca" quando o mesmo código aparece nas listas lançadas; nada é descontado aqui.
 //   - O resultado é conferido com o que a bipagem gravou (valor vendido e quantidade): "confere" é true ou false, nunca escondido.
 import { ehMaterialCobrado } from "@/apps/montagem/domain/conferencia-pecas";
@@ -31,8 +31,8 @@ function pecasVendidasDoAcerto(reg, itens){
   var brindes = {}, trocas = {};
   ((reg && reg.brindesLancados) || (reg && reg.formSnapshot && reg.formSnapshot.brindes) || []).forEach(function(b){ if(b && b.codigo) brindes[String(b.codigo).toUpperCase()] = true; });
   ((reg && reg.trocas) || []).forEach(function(t){ if(t){ if(t.antigaCod) trocas[String(t.antigaCod).toUpperCase()] = true; if(t.novaCod) trocas[String(t.novaCod).toUpperCase()] = true; } });
-  // A conta se repete em até 3 regras de material, porque acertos de antes de 28/11/2026 foram gravados com a regra da época. Vale a PRIMEIRA que bate com o gravado; se nenhuma bate, vale a atual e o aviso de diferença aparece.
-  //   atual: MP/MU (menos a flanela MP0062) é material cobrado; a flanela é venda | flanela-material: toda MP/MU é material, inclusive a flanela (antes de 28/11) | tudo-venda: o material ainda entrava no valor vendido (antes da separação)
+  // A conta se repete em até 3 regras de material, porque os acertos antigos foram gravados com a regra da época. Vale a PRIMEIRA que bate com o gravado; se nenhuma bate, vale a atual e o aviso de diferença aparece.
+  //   atual: toda MP/MU é material cobrado, inclusive a flanela (até 28/11 e desde 16/12/2026) | flanela-venda: a flanela MP0062 entrava na venda (de 28/11 a 16/12/2026) | tudo-venda: o material ainda entrava no valor vendido (antes da separação)
   var calcula = function(regra){
     var por = {}, ordem = [], matQtd = 0, matValor = 0, matPor = {}, matOrdem = [];
     conds.forEach(function(c){
@@ -41,7 +41,7 @@ function pecasVendidasDoAcerto(reg, itens){
       Object.keys(vistos).forEach(function(k){
         var i = vistos[k], lido = Math.min(i.qtd, Number(bip.lidos[c+"|"+i.codigo])||0), q = i.qtd-lido;
         if(q<=0) return;
-        var mat = regra==="tudo-venda" ? false : regra==="flanela-material" ? /^(MP|MU)/.test(String(i.codigo).toUpperCase()) : ehMaterialCobrado(i.codigo);
+        var mat = regra==="tudo-venda" ? false : regra==="flanela-venda" && k==="MP0062" ? false : ehMaterialCobrado(i.codigo);
         if(mat){ matQtd += q; matValor += q*i.valor; var mk = k+"|"+i.valor; if(!matPor[mk]){ matPor[mk] = {codigo:i.codigo, desc:i.desc, valor:i.valor, qtd:0, conds:[]}; matOrdem.push(mk); } matPor[mk].qtd += q; if(matPor[mk].conds.indexOf(c)<0) matPor[mk].conds.push(c); return; }
         var ch = k+"|"+i.valor;
         if(!por[ch]){ por[ch] = {codigo:i.codigo, desc:i.desc, valor:i.valor, qtd:0, conds:[]}; ordem.push(ch); }
@@ -56,7 +56,7 @@ function pecasVendidasDoAcerto(reg, itens){
     return {regra:regra, linhas:linhas, mats:mats, pecas:pecas, valor:valor, matQtd:matQtd, matValor:r2(matValor), dif:dif,
       confere:gravado.valor==null ? null : Math.abs(dif)<0.01 && (gravado.vendidas==null || gravado.vendidas===pecas+matQtd)};
   };
-  var tentativas = ["atual", "flanela-material", "tudo-venda"].map(calcula), c0 = tentativas.filter(function(x){ return x.confere; })[0] || tentativas[0];
+  var tentativas = ["atual", "flanela-venda", "tudo-venda"].map(calcula), c0 = tentativas.filter(function(x){ return x.confere; })[0] || tentativas[0];
   var linhas = c0.linhas, pecas = c0.pecas, valor = c0.valor, matQtd = c0.matQtd, matValor = c0.matValor, dif = c0.dif, confere = c0.confere;
   return {estado:"ok", linhas:linhas, materiaisLinhas:c0.mats, pecas:pecas, valor:valor, materiais:{qtd:matQtd, valor:matValor}, gravado:gravado, confere:confere, dif:dif, conds:conds, regra:c0.regra};
 }
@@ -87,7 +87,7 @@ function pecasRetornadasDoAcerto(reg, itens){
 
 // VALOR DO ACERTO POR PEÇA (Marcus, 01/12/2026): a ficha mostra, em cada peça vendida, o valor da peça e o valor que a Sorelly recebe por ela. SEM motor financeiro novo: usa só o que o acerto GRAVADO já tem.
 //   - Semijoia (e bolsinha que está dentro da venda): total da peça x (100 - comissão efetiva do atendimento)%, a MESMA conta de calcularAcerto (consignado.js): venda líquida - comissão. A comissão efetiva (reg.comissaoPct) já traz faixa, remarcação e atraso.
-//   - Material cobrado à parte (MP/MU, menos a flanela): cobrança integral, sem comissão e fora da base de comissão.
+//   - Material cobrado à parte (MP/MU): cobrança integral, sem comissão e fora da base de comissão.
 //   - Cada linha é arredondada em centavos. Nada é rateado: trocas e crédito de garantia NÃO têm valor por peça, então ficam fora; a conferência usa o acerto gravado menos o efeito das trocas e da garantia.
 //   - Sem comissão gravada (reg.comissaoPct vazio): disponivel=false e nenhum valor é inventado.
 function acertoPorPeca(pvx, reg){

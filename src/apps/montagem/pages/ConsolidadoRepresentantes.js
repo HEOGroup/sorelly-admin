@@ -648,7 +648,7 @@ function PecasMini(p){
     if(pvx.confere===null) partesConf.push("vendas sem total gravado"); else if(!pvx.confere) partesConf.push("vendas divergem "+(dv>0 ? "+" : "−")+BK(Math.abs(dv)));
     if(apx.confere===false) partesConf.push("acerto diverge "+(apx.dif>0 ? "+" : "−")+BK(Math.abs(apx.dif)));
     var confTxt = partesConf.length ? partesConf.join(" · ").replace(/^./, function(c){ return c.toUpperCase(); }) : "Confere com o acerto", confRuim = pvx.confere===false || apx.confere===false;
-    // TABELA ÚNICA (01/12/2026, Marcus): 4 colunas, sem linha de categoria. Primeiro as peças com comissão; no fim o que é cobrado integral (material de apoio e kit de bolsinhas MP/MU). A ordem vem da classificação financeira oficial (apx.linhas x apx.materiaisLinhas, regra de ehMaterialCobrado, com a flanela MP0062 como venda), nunca do prefixo.
+    // TABELA ÚNICA (01/12/2026, Marcus): 4 colunas, sem linha de categoria. Primeiro as peças com comissão; no fim o que é cobrado integral (material de apoio e kit de bolsinhas MP/MU). A ordem vem da classificação financeira oficial (apx.linhas x apx.materiaisLinhas, regra de ehMaterialCobrado; nos acertos gravados de 28/11 a 16/12/2026 a flanela MP0062 está como venda), nunca do prefixo.
     var todasPv = apx.linhas.concat(apx.materiaisLinhas || []), linhasV = todasPv.map(linhasPeca);
     var qTot = todasPv.reduce(function(t2, x){ return t2+x.qtd; }, 0), vTot = r2(todasPv.reduce(function(t2, x){ return t2+x.total; }, 0)), aTot = apx.disponivel ? r2(todasPv.reduce(function(t2, x){ return t2+x.acerto; }, 0)) : null;
     vendidas = e("div",{className:ABA},

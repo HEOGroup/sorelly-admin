@@ -3,7 +3,7 @@
 // e sem valores de venda, comissão e acerto. Fica fixo: nome da revendedora, contadores (Todas, Não devolvidas, Devolvidas), câmera de 190 px (mobile/bip-comum.js, a mesma das outras bipagens) e a linha Código/Bipar/colunas.
 // A lista rola no meio e "Concluir bipagem" fica no rodapé fixo. A conferência é gravada no acerto (acertoForm.devolucaoBip) a cada peça: voltar não perde nada.
 // As condicionais selecionadas formam UM kit só. O que não voltou foi vendido. Nada é gravado como erro de ninguém: peça de fora só fica registrada.
-import { bipar, descBonita, ehMaterialCobrado, ehMaterialVendido, itensDe, rotuloUnidade, totaisKit, unidadesDe, unidadesLinhas, unir } from "@/apps/montagem/domain/conferencia-pecas";
+import { bipar, descBonita, ehMaterialCobrado, itensDe, rotuloUnidade, totaisKit, unidadesDe, unidadesLinhas, unir } from "@/apps/montagem/domain/conferencia-pecas";
 import { chamar } from "@/apps/montagem/lib/api";
 import { AvisoBip, avisoUnidades, CameraBipagem, conhecido, indexar, ModalRepetida, useNomes, useRepetida } from "@/apps/montagem/mobile/bip-comum";
 import { marcarDigitado } from "@/apps/montagem/lib/metricas-bip";
@@ -93,10 +93,9 @@ function ConfDevolucao(p){
     e("button",{onClick:p.aoVoltar, className:BTN},"Voltar ao acerto"));
   // 28/11/2026: o material cobrado vai para o acerto item a item (código, descrição, quantidade e valor), para a calculadora mostrar de onde vem a cobrança.
   var matItens = []; conds.forEach(function(c){ itensDe(c).forEach(function(i){ var q = cobrado(c, i); if(ehMat(i) && q>0) matItens.push({codigo:i.codigo, desc:descBonita(i.desc)||"", qtd:q, valor:i.valor, cond:c.numero}); }); });
-  var vendaItens = []; conds.forEach(function(c){ itensDe(c).forEach(function(i){ var q = cobrado(c, i); if(ehMaterialVendido(i.codigo) && q>0) vendaItens.push({codigo:i.codigo, desc:descBonita(i.desc)||"", qtd:q, valor:i.valor, cond:c.numero}); }); });   // flanela não devolvida: já está em valorVendido (Vendas)
   var vendidasItens = []; conds.forEach(function(c){ itensDe(c).forEach(function(i){ var q = cobrado(c, i); if(!ehMat(i) && q>0) vendidasItens.push({codigo:i.codigo, qtd:q, valor:i.valor, cond:c.numero}); }); });   // 07/12/2026: peças VENDIDAS (não voltaram e não são material cobrado), para o resumo do acerto listar uma por linha; soma = valorVendido
   var concluir = function(){ if(jaFim.current) return; jaFim.current = true;   // uma conclusão só: toque duplo não grava duas vezes
-    try{ p.aoSalvar({lidos:conf.lidos||{}, erros:(conf.erros||[]).map(function(x){ var c = conhecido(x.codigo); return c && c.codigo ? Object.assign({}, x, {codigo:c.codigo, barras:x.codigo}) : x; }), hist:conf.hist||[], maleta:!!conf.maleta, confirmou:true, ultimo:null, resumo:{voltaram:voltaram, saiu:tot.pecas, vendidas:vendidas, valorVendido:Math.round(valorSemi*100)/100, materiais:Math.round(valorMat*100)/100, materiaisItens:matItens, vendaItens:vendaItens, vendidasItens:vendidasItens, conds:conds.map(function(c){ return c.numero; }), em:Date.now()}}); p.aoVoltar(); }catch(x){ jaFim.current = false; setConfirma(false); } };
+    try{ p.aoSalvar({lidos:conf.lidos||{}, erros:(conf.erros||[]).map(function(x){ var c = conhecido(x.codigo); return c && c.codigo ? Object.assign({}, x, {codigo:c.codigo, barras:x.codigo}) : x; }), hist:conf.hist||[], maleta:!!conf.maleta, confirmou:true, ultimo:null, resumo:{voltaram:voltaram, saiu:tot.pecas, vendidas:vendidas, valorVendido:Math.round(valorSemi*100)/100, materiais:Math.round(valorMat*100)/100, materiaisItens:matItens, vendidasItens:vendidasItens, conds:conds.map(function(c){ return c.numero; }), em:Date.now()}}); p.aoVoltar(); }catch(x){ jaFim.current = false; setConfirma(false); } };
   var pares = function(a, n){ var m = n===1 ? 1 : 2, o = []; for(var k = 0; k<a.length; k += m) o.push(a.slice(k, k+m)); return o; };
   // UMA UNIDADE POR LINHA (03/12/2026, Marcus): tocar na linha muda só aquela unidade (devolvida ↔ não devolvida); a contagem continua em condicional|código.
   var alternar = function(i, ok, l, ch){ var cf1 = confRef.current, lid = Object.assign({}, cf1.lidos), h = (cf1.hist||[]).slice();

@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.569", data:"2026-12-16", titulo:"Calculadora de acertos: a flanela é cobrada à parte, sem comissão", itens:[
+  {tipo:"correção", area:"App da representante › Calculadora de acertos › Vendas e pagamentos", txt:"A flanela (MP0062, R$ 12,00) que não voltava entrava no valor vendido: gerava comissão e podia até mudar a faixa (caso Fabila Kerolaine). Agora ela é cobrada inteira em Materiais de apoio, fora da venda, da faixa e da comissão, como os outros materiais. Vale quando a bipagem é concluída a partir desta versão. Acerto já fechado não muda."}]},
  {v:"0.21.568", data:"2026-12-16", titulo:"App da representante: o Pix com o valor que passou do brinde volta a ir para o financeiro", itens:[
   {tipo:"correção", area:"App da representante › Calculadora de acertos › Pagamentos", txt:"Quando a revendedora passava do direito ao brinde e pagava a diferença junto, a tela avisava que o Pix passava do total, mesmo com o valor certo (caso Gabriela, da Edlaine: R$ 12,00 de brinde). Agora o aviso já conta o excedente do brinde."},
   {tipo:"correção", area:"App da representante › Calculadora de acertos › Pagamentos", txt:"Desde a v0.21.538, confirmar um pagamento acima do total (\"Lançar assim mesmo?\") colocava a linha no acerto, mas o pedido não chegava ao financeiro. Agora chega, como era na v0.21.529. Sem a confirmação, o pedido repetido continua barrado."}]},

@@ -3,6 +3,13 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 16/12/2026 · Flanela cobrada à parte, sem comissão (decisão do Marcus de 03/12, publicada pelo Leonardo, v0.21.569)
+- **Caso:** a Fabila Kerolaine avisou que o material de apoio estava indo como comissão. Karla Daniele Cardoso Cit (16/12): venda R$ 1.458,00 com a flanela dentro, total R$ 947,70; o certo é venda R$ 1.446,00, total R$ 951,90.
+- **Causa:** `MATERIAL_VENDIDO = ["MP0062"]` (regra de 28/11) seguia no código; a mudança de 03/12 nunca foi publicada. De 28/11 a 16/12 foram 99 acertos, e em 4 a flanela fez a comissão ou o brinde mudar de faixa.
+- **Regra:** toda MP/MU que não volta, inclusive a flanela, é cobrada inteira à parte: fora da venda, da faixa e da comissão. Revoga a regra de 28/11. A flanela continua podendo ser brinde.
+- **Acerto já fechado não muda:** `pecas-vendidas.js` reconhece a regra da época ("flanela-venda"). Acerto bipado antes e ainda aberto só muda ao concluir a bipagem de novo.
+- **Atendimento interno:** a venda é digitada à mão e não há campo de material; nada mudou lá.
+
 ## 16/12/2026 · Pagamento acima do total: o OK da tela volta a valer (Leonardo, v0.21.568)
 - **Caso:** Gabriela (Edlaine Guerra): excedente de R$ 12,00 no brinde Normal; o Pix de R$ 529,00 fechava o acerto, mas a tela dizia que passava do total.
 - **Causa 1:** `ctxPed` usava a conta de antes do lançamento. O excedente do brinde só entra no total com o acerto pago, então o aviso (e o "A pagar" enviado ao Direcionar) saía sem ele. Agora a conta é refeita com os pagamentos da lista.
