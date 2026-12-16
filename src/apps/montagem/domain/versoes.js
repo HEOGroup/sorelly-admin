@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.577", data:"2026-12-16", titulo:"Pontual: a correção das parcelas roda quando os dados chegam do banco", itens:[
+  {tipo:"correção", area:"Financeiro › Contas › Fornecedores › Negociações (Pontual)", txt:"A v0.21.575 ainda não corrigia as parcelas: os Pagamentos chegam do banco depois que a tela abre, e nesse caminho a correção não rodava. Agora ela roda quando os dados chegam (30/11 separado em Fatura 12777, NF 11595, desconto especial do Valdir e saldo passado; 10/12 volta a R$ 6.818,30; 26/11 = R$ 7.123,23) e a tela grava sozinha."}]},
  {v:"0.21.576", data:"2026-12-16", titulo:"Admin das representantes: comprovante com miniatura, Ver e Trocar até o financeiro confirmar", itens:[
   {tipo:"melhoria", area:"Admin das representantes › Acerto › Vendas e pagamentos", txt:"O comprovante escolhido aparece em miniatura na hora; tocar abre o arquivo grande (PDF abre no leitor). Ver e Trocar continuam depois que a conta chega, até o financeiro confirmar o pagamento, e valem também para os comprovantes a mais. A troca muda só o arquivo: conta, valor e conferência ficam, e o sistema guarda qual era o arquivo antigo, quem trocou e quando."},
   {tipo:"melhoria", area:"Financeiro › Pagamentos", txt:"Comprovante trocado pela representante: a tela do financeiro que estava aberta desde antes da troca não volta mais o arquivo antigo."}]},

@@ -42,7 +42,7 @@ import { identidadeEInstrucao } from "@/apps/montagem/lib/chave-da-parte";   // 
 import { repComprovante, repExtraComprovante } from "@/apps/montagem/domain/comprovantes-rep";
 import { idPedidoRep, partesDasDivisoes, pedeConta, pidEmOutroKit, repPedirConta, repRemoverPedido, repCancelarPedido, sincContasRep, conflitosDeAtendimento } from "@/apps/montagem/domain/pagamento-rep";
 import { garantirCharmeLinda } from "@/apps/montagem/domain/charme-linda";
-import { pfReduz, fornDoDestino, contaDoDestino, ehRepresentante } from "@/apps/montagem/domain/pf";
+import { pfReduz, fornDoDestino, contaDoDestino, ehRepresentante, precisaCorrigirParcelas, corrigirParcelasAlteradas } from "@/apps/montagem/domain/pf";
 import { rotReduz } from "@/apps/montagem/domain/rotina";
 import { CF_NO_FINANCEIRO, cfReduz , lancFinDoPagamento } from "@/apps/montagem/domain/cobranca-func";
 import { clReduz } from "@/apps/montagem/domain/cadastro-leads";
@@ -478,6 +478,9 @@ function reducer(s, a){
       // Expositores e Encomendas vindos do servidor: refazem a migração (cópia do admin antigo e planilhas, 06/11/2026). A marca de versão vale a DO SERVIDOR (se ele não tem, a cópia entra de novo); o que veio do navegador não conta.
       if(a.chave==="ex"){ var mEx = Object.assign({}, s.ex, a.conteudo); mEx.importVersao = a.conteudo ? a.conteudo.importVersao : undefined; return Object.assign({}, s, {ex:exMigrar(mEx)}); }
       if(a.chave==="er"){ var mEr = Object.assign({}, s.er, a.conteudo); mEr.historicoVersao = a.conteudo ? a.conteudo.historicoVersao : undefined; mEr.top50Lista = a.conteudo ? a.conteudo.top50Lista : undefined; return Object.assign({}, s, {er:erMigrar(mEr)}); }
+      // Pagamentos (pf) vindos do servidor: a correção das parcelas (Lucas, 16/12/2026) roda AQUI, nos dados do banco; no início da tela ainda não há dados. Só copia e corrige quando há o que corrigir.
+      if(a.chave==="pf"){ var mPf = Object.assign({}, s.pf, a.conteudo); if(precisaCorrigirParcelas(mPf)){ mPf.pedidos = JSON.parse(JSON.stringify(mPf.pedidos)); corrigirParcelasAlteradas(mPf); }   // performance-ok: cópia só dos pedidos e só quando há correção pendente (uma vez)
+        return Object.assign({}, s, {pf:mPf}); }
       return Object.assign({}, s, {[a.chave]:Object.assign({}, s[a.chave], a.conteudo)});   // vindo do servidor (lib/sync-modulos.js): sem aviso e sem eco
     }
     case "ROT": { var rRot = rotReduz(s, a); return com(s, rRot.patch, rRot.msg); }   // Rotina do dia
