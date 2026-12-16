@@ -3,6 +3,12 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 16/12/2026 · Bipagem pela câmera: modo leve só no Android (Leonardo, v0.21.574)
+- **Pedido:** a Edlaine disse que o bipe "estava igual uma câmera lenta". O Leonardo: "manter o funcionamento, porém deixar mais rápido no Android".
+- **Medição (09 a 16/12):** Android 733 ms por imagem e 5,5 s entre peças (5 representantes); iPhone 83 ms e 4,0 s (18). A leitura é toda no celular, sem DevMaster.
+- **Regra:** no Android a câmera abre em 2560x1440 (era 4K) e os dois leitores se revezam: o nativo com 2/3 do tempo, o zxing com 1/3. iPhone e computador seguem iguais.
+- **Teste:** `node scripts/testar-camera-android.mjs` (navegador com câmera simulada). Falta confirmar em aparelho real: comparar `modo`, `msNativo`, `msCopia` e `msZxing` no módulo `bipm`.
+
 ## 16/12/2026 · Direcionar → Negociações: destino usa o cadastro ligado pelo código (Lucas, v0.21.572)
 - **Caso:** Pix da Suelen Chimim da Silva (acerto 937, R$ 510,60) direcionado e confirmado para "Telma - Fotografia Confraternização" não entrou na Conferência de pagamentos da Telma. Também ficou de fora a parte de R$ 255,50 da Andreza Mafra (08/12); as outras da Telma tinham sido lançadas à mão.
 - **Causa:** a ponte Direcionar → Negociações (`fornDoDestino`/`contaDoDestino` em `domain/pf.js`) achava o cadastro só pelo nome; o destino já guardava `fornId` 47 ("Telma - Fotógrafa"), mas o código era ignorado.
