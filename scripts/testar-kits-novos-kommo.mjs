@@ -105,4 +105,14 @@ t("aprovado e desfeito na mesma leitura: nem entra", () => {
   const r = aplicarEventos({}, cls(ev(27010, [CAD, 1], [A, 109141059], 1795600000), ev(27010, [A, 109141059], [CAD, 109136451], 1795600100)), dadosDe([lead(27010, [f(C.nome, "Gabi")])]));
   assert.equal(Object.keys(r.chaves).length, 0); assert.equal(r.resumo.criados, 0);
 });
+t("entrada automática desligada: não cria, mas acompanha quem já existe", () => {
+  const l = lead(27011, [f(C.nome, "Helena")]), off = Object.assign(dadosDe([l]), { criar: false });
+  for (const para of [[A, 109141059], [A, KOMMO.KIT_LIBERADO], [CAD, 142]]) {
+    const r = aplicarEventos({}, cls(ev(27011, [CAD, 1], para)), off);
+    assert.equal(Object.keys(r.chaves).length, 0); assert.equal(r.resumo.criados, 0); assert.equal(r.resumo.ignorados, 1);
+  }
+  const manual = { r_N1: { id: "N1", nome: "Helena", tel: "", cad: "2026-11-25", st: "cadastrada", hist: [{ quem: "Michele", txt: "Cadastrou" }] } };
+  const r2 = aplicarEventos(manual, cls(ev(27011, [A, 109141059], [A, KOMMO.KIT_LIBERADO])), off);
+  assert.equal(r2.chaves.r_N1.st, "liberado"); assert.equal(r2.chaves.r_N1.kId, 27011); assert.equal(r2.resumo.criados, 0);
+});
 console.log("\n" + ok + " testes passaram.");

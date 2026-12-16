@@ -12,6 +12,8 @@
 // Nada é apagado. Kit que alguém já mexeu no sistema nunca muda de etapa por causa da Kommo (só a etiqueta kEt).
 // A mesma revendedora já cadastrada pela planilha (mesmo telefone, ou mesmo nome com cadastro nos últimos 120 dias) NÃO ganha outro kit: o kit dela
 // recebe só o número do lead (kId) e passa a acompanhar a Kommo.
+// 16/12/2026 (Leonardo): a entrada automática foi DESLIGADA. Com dados.criar === false, lead sem kit aqui não vira cartão (conta em resumo.ignorados);
+// o resto segue igual (liberar, etiqueta da etapa, aprovação desfeita e ligar o lead ao kit já cadastrado).
 
 export const KOMMO = {
   FUNIL_CADASTRO: 14137091,
@@ -160,10 +162,10 @@ const soDaKommo = (r) => (r.hist || []).every((h) => h.quem === "Kommo");
 
 /**
  * Aplica os eventos (já classificados, em ordem) no conteúdo do kndados. Devolve {chaves, resumo}: chaves = só os kits que mudaram.
- * dados = {leads:{id:lead}, contatos:{id:contato}, etapas:{statusId:nome}, padrao}
+ * dados = {leads:{id:lead}, contatos:{id:contato}, etapas:{statusId:nome}, padrao, criar} (criar false = não cria kit novo)
  */
 export function aplicarEventos(conteudo, eventos, dados) {
-  const atual = Object.assign({}, conteudo), chaves = {}, resumo = { criados: 0, liberados: 0, vinculados: 0, desfeitos: 0, etiquetas: 0, semDados: [] };
+  const atual = Object.assign({}, conteudo), chaves = {}, resumo = { criados: 0, liberados: 0, vinculados: 0, desfeitos: 0, etiquetas: 0, ignorados: 0, semDados: [] };
   const grava = (r) => { atual["r_" + r.id] = r; chaves["r_" + r.id] = r; };
   const novosAgora = new Set();   // kits criados nesta mesma leitura (aprovado e desfeito na mesma leitura = nem entra)
   const agora = Date.now();
@@ -174,6 +176,7 @@ export function aplicarEventos(conteudo, eventos, dados) {
     if (r && r.excluido) continue;   // excluído pela Diretoria: não volta
     if (ev.tipo === "aprovou" || ev.tipo === "liberou") {
       if (!r) {
+        if (dados.criar === false) { resumo.ignorados++; continue; }   // entrada automática desligada
         if (!lead) { resumo.semDados.push(ev.lead); continue; }
         const k = montarKit({ lead, contato, dia, st: ev.tipo === "liberou" ? "liberado" : "cadastrada", padrao: dados.padrao, etapaNome });
         grava(k); novosAgora.add(k.id);

@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.571", data:"2026-12-16", titulo:"Revendedoras novas: lead da Kommo não entra mais sozinho", itens:[
+  {tipo:"correção", area:"Cadastro de revendedoras › Revendedoras novas", txt:"Lead arrastado para o funil Aprovadas da Kommo virava cartão sozinho, mesmo sem aprovação, e aparecia sem nome (\"Lead #número\"). A entrada automática foi desligada: a equipe cadastra pelo botão Nova revendedora. Os cartões que já estão na lista não mudam e continuam acompanhando a etapa da Kommo."}]},
  {v:"0.21.570", data:"2026-12-16", titulo:"App da representante: a ficha não volta mais para o acerto antigo ao reabrir o app", itens:[
   {tipo:"correção", area:"App da representante › Revendedoras", txt:"Ao reabrir o app no meio do acerto, os kits chegavam antes dos acertos e, nesse intervalo, a ficha voltava para o kit do mês passado: aparecia \"Acerto já registrado, só consulta\" com a condicional nova desligada (caso Renata Regina Rodrigues, da Letícia Alves). Agora o kit já acertado é reconhecido na hora e a ficha continua no kit novo, com a bipagem guardada."}]},
  {v:"0.21.569", data:"2026-12-16", titulo:"Calculadora de acertos: a flanela é cobrada à parte, sem comissão", itens:[

@@ -3,6 +3,12 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 16/12/2026 · Kits novos: entrada automática pela Kommo desligada (Leonardo, v0.21.571)
+- **Pedido:** o Nickolas perguntou dos leads sem nome em Revendedoras novas; o Leonardo: "não é para ir automático", "desativa isso".
+- **Causa:** qualquer lead que entrava no funil Aprovadas da Kommo virava cartão, mesmo sem aprovação. De 265 cartões da Kommo, 12 entraram sem aprovação (10 como "Lead #número").
+- **Regra:** lead da Kommo não cria mais cartão. A equipe usa Nova revendedora. Os cartões que já existem continuam acompanhando a Kommo (etapa, Liberado, aprovação desfeita). Revoga a entrada automática de 25/11.
+- **Religar:** `KITS_NOVOS_KOMMO_CRIAR=1` no servidor. O que foi aprovado enquanto estava desligado entra com `scripts/kits-novos-kommo-carga.mjs`.
+
 ## 16/12/2026 · Flanela cobrada à parte, sem comissão (decisão do Marcus de 03/12, publicada pelo Leonardo, v0.21.569)
 - **Caso:** a Fabila Kerolaine avisou que o material de apoio estava indo como comissão. Karla Daniele Cardoso Cit (16/12): venda R$ 1.458,00 com a flanela dentro, total R$ 947,70; o certo é venda R$ 1.446,00, total R$ 951,90.
 - **Causa:** `MATERIAL_VENDIDO = ["MP0062"]` (regra de 28/11) seguia no código; a mudança de 03/12 nunca foi publicada. De 28/11 a 16/12 foram 99 acertos, e em 4 a flanela fez a comissão ou o brinde mudar de faixa.
