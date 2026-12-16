@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.567", data:"2026-12-16", titulo:"App da representante: a ficha abre o acerto do kit novo e o crédito não muda depois do acerto", itens:[
+  {tipo:"correção", area:"App da representante › Revendedoras", txt:"Revendedora com o acerto do mês passado feito e o kit novo em aberto ficava presa no kit antigo: só aparecia \"Ver acerto (já registrado)\" e não dava para conferir as peças (caso Renata Regina Rodrigues, da Letícia Alves). Agora a ficha abre o kit novo. O acerto feito no dia continua aparecendo na ficha."},
+  {tipo:"correção", area:"App da representante › Calculadora de acertos › Garantia", txt:"Depois de finalizar o acerto, a tela podia trocar o crédito de garantia usado pelo total lançado em Créditos e mostrar uma falta que não existia, travando a entrega do kit novo (caso Yasmin Vasti dos Santos, da Jessica Castro: R$ 98,00 viraram R$ 44,00). Agora o crédito fica como foi gravado."}]},
  {v:"0.21.566", data:"2026-12-16", titulo:"Brindes: a diferença do BB soma inteira no valor a pagar", itens:[
   {tipo:"correção", area:"App da representante › Calculadora de acertos › Brindes", txt:"Desde a v0.21.563, com o acerto ainda em aberto, a tela continuava usando a sobra do brinde Normal para cobrir o BB, mas o acerto era gravado com os dois separados: a representante cobrava menos do que ficava gravado (caso Jaqueline Roberta, da Thalita: R$ 18,00 na tela e R$ 138,00 gravados). Agora a tela e o acerto gravado usam a mesma conta. Acerto já fechado não muda."}]},
  {v:"0.21.565", data:"2026-12-15", titulo:"PIX revendedoras: Pix do Direcionar com banco, conta e favorecido, marcado como Automático", itens:[

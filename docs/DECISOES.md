@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 16/12/2026 · App da representante: a ficha abre o kit do ciclo atual (Leonardo, v0.21.567)
+- **Caso:** Renata Regina Rodrigues (Letícia Alves): acerto de 28/11 fechado e kit novo em aberto; a ficha só mostrava "Ver acerto (já registrado)". Outras 17 revendedoras iam cair no mesmo.
+- **Regra:** um código continua sendo um cartão só (26/11), mas o kit em aberto de listagem posterior ao último acerto fechado vem antes do kit já acertado. Kit aberto mais velho que o acerto é repetido e não volta. O acerto feito hoje continua no cartão.
+- **Também:** com o acerto já gravado, a tela não recalcula mais o crédito de garantia (caso Yasmin Vasti dos Santos, da Jessica Castro).
+
 ## 16/12/2026 · Brindes: a tela do acerto em aberto segue a regra de 15/12 (Leonardo, v0.21.566)
 - **Caso:** a Thalita avisou que a diferença do brinde não somava certo no valor a pagar (Jaqueline Roberta: R$ 18,00 na tela, R$ 138,00 gravados).
 - **Causa:** `mobile/representante.js` passava `brindeCompensa` verdadeiro quando o acerto ainda não existia, então a tela usava a regra antiga e a gravação usava a nova.

@@ -176,9 +176,13 @@ function carteiraRep(s, rep, reais){
   if(reais && reais.length){ var ativaR = {}; reais.forEach(function(it){ ativaR["c"+String(it.cod||"").padStart(6,"0")] = 1; ativaR["n"+semAcento(it.nome)] = 1; });
     hojeK = hojeK.filter(function(k){ return k.diaRel!=="passado" || k.nova || ativaR["c"+String(k.cod||"").padStart(6,"0")] || ativaR["n"+semAcento(k.rev)]; }); }
   // 26/11/2026 (Marcus): "Ana Ca" mostrava "Ana Caroline" e "Ana Caroline Macedo Santos" (mesmo código, dois kits de hoje) e o toque na de baixo abria a de cima. Um código = um cartão: fica o nome mais completo e as vendas do outro entram se faltarem
+  // 16/12/2026 (Letícia Alves, caso Renata Regina Rodrigues): com o acerto do mês passado e o kit deste mês, o cartão ficava com o ANTIGO ("Ver acerto, já registrado") e o acerto novo não abria. Kit acertado em dia anterior cede o lugar ao kit em aberto de listagem POSTERIOR a esse acerto. Kit aberto mais velho que o acerto é repetido e não volta; o acerto feito HOJE continua no cartão (resumo, entrega e reabertura).
+  var acertoDe = function(k){ var a = (s.acertosConsignado||[]).find(function(x){ return x.kitId===k.id && x.tipo==="acerto" && !x.cancelado; }); return a ? String(a.data||"").slice(0,10) : ""; };
+  var ultimoAc = {}; hojeK.forEach(function(k){ var d = acertoDe(k); if(k.cod && d && d<hojeISO && d>(ultimoAc[k.cod]||"")) ultimoAc[k.cod] = d; });
+  var doCiclo = function(k){ return !!ultimoAc[k.cod] && (diaL[k.lid]||"")>ultimoAc[k.cod]; };   // kit do ciclo atual: listagem depois do último acerto fechado
   (function(){ var porCod = {}, fora = [];
     hojeK.forEach(function(k){ var c = k.cod; if(!c) return; var o = porCod[c]; if(!o){ porCod[c] = k; return; }
-      var manter = String(k.rev||"").length > String(o.rev||"").length ? k : o, solto = manter===k ? o : k;
+      var ck = doCiclo(k), co = doCiclo(o), manter = ck!==co ? (ck ? k : o) : String(k.rev||"").length > String(o.rev||"").length ? k : o, solto = manter===k ? o : k;
       if(!(manter.vendas||[]).some(function(v){ return v>0; })) manter.vendas = solto.vendas || manter.vendas;
       porCod[c] = manter; fora.push(solto); });
     hojeK = hojeK.filter(function(k){ return fora.indexOf(k)<0; }); })();
@@ -818,7 +822,7 @@ function AppRepresentante(p){
     setRegEscolha(null); setBrindeIn(BRINDE_IN_VAZIO); setLancAberto(false); setNegociarAberto(false); setBlocoAberto(0); setTela("calcacerto"); setPendAbrir(null);
   }, [pendAbrir, selId, condicionaisRev.length]);
   useEffect(function(){ garAplicRef.current = chaveGar;
-    if(acertoForm.garantiaConf===true){ var gu = garUsarDe(acertoForm); if(credGarantia>0 && acertoForm.garantia!==gu) setAcertoForm(function(f0){ return Object.assign({}, f0, {garantia:gu}); }); }   // confirmado: vale o total disponível ou o valor parcial digitado (15/12/2026)
+    if(acertoForm.garantiaConf===true){ var gu = garUsarDe(acertoForm); if(!jaAcertado && credGarantia>0 && acertoForm.garantia!==gu) setAcertoForm(function(f0){ return Object.assign({}, f0, {garantia:gu}); }); }   // confirmado: vale o total disponível ou o valor parcial digitado (15/12/2026)
     else if(!jaAcertado && acertoForm.garantia!==0) setAcertoForm(function(f0){ return Object.assign({}, f0, {garantia:0}); });   // não confirmado: nada abate da venda
   }, [credGarantia, selId, tela, acertoForm.garantiaConf, acertoForm.garantiaParcial]); // eslint-disable-line react-hooks/exhaustive-deps
   // 04/12/2026: acerto que já estava contaminado antes da correção (rascunho sem dono): as condicionais marcadas não são de nenhuma condicional aberta desta revendedora → limpa e avisa
