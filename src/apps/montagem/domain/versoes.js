@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.570", data:"2026-12-16", titulo:"App da representante: a ficha não volta mais para o acerto antigo ao reabrir o app", itens:[
+  {tipo:"correção", area:"App da representante › Revendedoras", txt:"Ao reabrir o app no meio do acerto, os kits chegavam antes dos acertos e, nesse intervalo, a ficha voltava para o kit do mês passado: aparecia \"Acerto já registrado, só consulta\" com a condicional nova desligada (caso Renata Regina Rodrigues, da Letícia Alves). Agora o kit já acertado é reconhecido na hora e a ficha continua no kit novo, com a bipagem guardada."}]},
  {v:"0.21.569", data:"2026-12-16", titulo:"Calculadora de acertos: a flanela é cobrada à parte, sem comissão", itens:[
   {tipo:"correção", area:"App da representante › Calculadora de acertos › Vendas e pagamentos", txt:"A flanela (MP0062, R$ 12,00) que não voltava entrava no valor vendido: gerava comissão e podia até mudar a faixa (caso Fabila Kerolaine). Agora ela é cobrada inteira em Materiais de apoio, fora da venda, da faixa e da comissão, como os outros materiais. Vale quando a bipagem é concluída a partir desta versão. Acerto já fechado não muda."}]},
  {v:"0.21.568", data:"2026-12-16", titulo:"App da representante: o Pix com o valor que passou do brinde volta a ir para o financeiro", itens:[

@@ -177,7 +177,10 @@ function carteiraRep(s, rep, reais){
     hojeK = hojeK.filter(function(k){ return k.diaRel!=="passado" || k.nova || ativaR["c"+String(k.cod||"").padStart(6,"0")] || ativaR["n"+semAcento(k.rev)]; }); }
   // 26/11/2026 (Marcus): "Ana Ca" mostrava "Ana Caroline" e "Ana Caroline Macedo Santos" (mesmo código, dois kits de hoje) e o toque na de baixo abria a de cima. Um código = um cartão: fica o nome mais completo e as vendas do outro entram se faltarem
   // 16/12/2026 (Letícia Alves, caso Renata Regina Rodrigues): com o acerto do mês passado e o kit deste mês, o cartão ficava com o ANTIGO ("Ver acerto, já registrado") e o acerto novo não abria. Kit acertado em dia anterior cede o lugar ao kit em aberto de listagem POSTERIOR a esse acerto. Kit aberto mais velho que o acerto é repetido e não volta; o acerto feito HOJE continua no cartão (resumo, entrega e reabertura).
-  var acertoDe = function(k){ var a = (s.acertosConsignado||[]).find(function(x){ return x.kitId===k.id && x.tipo==="acerto" && !x.cancelado; }); return a ? String(a.data||"").slice(0,10) : ""; };
+  var acertoDe = function(k){ var a = (s.acertosConsignado||[]).find(function(x){ return x.kitId===k.id && x.tipo==="acerto" && !x.cancelado; }); if(a) return String(a.data||"").slice(0,10);
+    // os kits chegam do servidor antes dos acertos: sem isto, ao reabrir o app o cartão voltava por alguns segundos ao kit antigo e a ficha ficava presa nele (Renata, 16/12 às 14:38). O próprio kit diz que foi acertado.
+    var kk = s.kits.find(function(x){ return x.id===k.id; }); if(!kk || kk.status!=="acertado" || !kk.acerto) return "";
+    var pe = kk.preAcerto && kk.preAcerto.em ? isoDia(new Date(kk.preAcerto.em)) : "", dl = diaL[k.lid]||""; return pe>dl ? pe : dl; };
   var ultimoAc = {}; hojeK.forEach(function(k){ var d = acertoDe(k); if(k.cod && d && d<hojeISO && d>(ultimoAc[k.cod]||"")) ultimoAc[k.cod] = d; });
   var doCiclo = function(k){ return !!ultimoAc[k.cod] && (diaL[k.lid]||"")>ultimoAc[k.cod]; };   // kit do ciclo atual: listagem depois do último acerto fechado
   (function(){ var porCod = {}, fora = [];
@@ -384,7 +387,7 @@ function AppRepresentante(p){
     if(!alvo){ if(reais!==null) rascRef.current = null; return; }
     rascRef.current = null; pularSalvar.current = true;   // pularSalvar: o efeito de guardar não apaga o rascunho no mesmo ciclo da restauração
     // só volta para uma tela do acerto se o kit de hoje ainda existe e o acerto ainda não foi registrado; senão volta na ficha da revendedora (nunca numa tela em branco)
-    var kitR = alvo.hoje ? s.kits.find(function(k){ return k.id===alvo.id; }) : null, jaR = (s.acertosConsignado||[]).some(function(x){ return x.kitId===alvo.id && x.tipo==="acerto"; });
+    var kitR = alvo.hoje ? s.kits.find(function(k){ return k.id===alvo.id; }) : null, jaR = (s.acertosConsignado||[]).some(function(x){ return x.kitId===alvo.id && x.tipo==="acerto"; }) || !!(kitR && kitR.status==="acertado" && kitR.acerto);   // 16/12/2026: vale também pelo kit, porque a lista de acertos pode ainda não ter chegado
     if(alvo.hoje && !kitR && !jaR && r.tela!=="rev" && Date.now()-(r.esperaDesde || (r.esperaDesde = Date.now())) < 20000){ rascRef.current = r; setTimeout(function(){ setRascTick(function(n){ return n+1; }); }, 1500); return; }   // kit ainda carregando: espera (26/11/2026: o acerto da Crislaine foi zerado aqui)
     var telaR = r.tela!=="rev" && (!kitR || jaR) ? "rev" : (r.tela==="assinaracerto" ? "calcacerto" : r.tela);   // a tela de assinatura do acerto não existe mais (30/11/2026)
     var outraR = r.dono && !mesmoDono(r.dono, donoRev(alvo)); if(outraR) jaR = true;   // rascunho gravado com o formulário de outra revendedora: abre limpo
