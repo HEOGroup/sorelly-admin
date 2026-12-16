@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.568", data:"2026-12-16", titulo:"App da representante: o Pix com o valor que passou do brinde volta a ir para o financeiro", itens:[
+  {tipo:"correção", area:"App da representante › Calculadora de acertos › Pagamentos", txt:"Quando a revendedora passava do direito ao brinde e pagava a diferença junto, a tela avisava que o Pix passava do total, mesmo com o valor certo (caso Gabriela, da Edlaine: R$ 12,00 de brinde). Agora o aviso já conta o excedente do brinde."},
+  {tipo:"correção", area:"App da representante › Calculadora de acertos › Pagamentos", txt:"Desde a v0.21.538, confirmar um pagamento acima do total (\"Lançar assim mesmo?\") colocava a linha no acerto, mas o pedido não chegava ao financeiro. Agora chega, como era na v0.21.529. Sem a confirmação, o pedido repetido continua barrado."}]},
  {v:"0.21.567", data:"2026-12-16", titulo:"App da representante: a ficha abre o acerto do kit novo e o crédito não muda depois do acerto", itens:[
   {tipo:"correção", area:"App da representante › Revendedoras", txt:"Revendedora com o acerto do mês passado feito e o kit novo em aberto ficava presa no kit antigo: só aparecia \"Ver acerto (já registrado)\" e não dava para conferir as peças (caso Renata Regina Rodrigues, da Letícia Alves). Agora a ficha abre o kit novo. O acerto feito no dia continua aparecendo na ficha."},
   {tipo:"correção", area:"App da representante › Calculadora de acertos › Garantia", txt:"Depois de finalizar o acerto, a tela podia trocar o crédito de garantia usado pelo total lançado em Créditos e mostrar uma falta que não existia, travando a entrega do kit novo (caso Yasmin Vasti dos Santos, da Jessica Castro: R$ 98,00 viraram R$ 44,00). Agora o crédito fica como foi gravado."}]},

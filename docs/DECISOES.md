@@ -3,6 +3,12 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 16/12/2026 · Pagamento acima do total: o OK da tela volta a valer (Leonardo, v0.21.568)
+- **Caso:** Gabriela (Edlaine Guerra): excedente de R$ 12,00 no brinde Normal; o Pix de R$ 529,00 fechava o acerto, mas a tela dizia que passava do total.
+- **Causa 1:** `ctxPed` usava a conta de antes do lançamento. O excedente do brinde só entra no total com o acerto pago, então o aviso (e o "A pagar" enviado ao Direcionar) saía sem ele. Agora a conta é refeita com os pagamentos da lista.
+- **Causa 2:** a junção de 11/12 (v0.21.538) tirou do reducer o `a.acima` de 10/12 (v0.21.529, Marcus: "coloca que pode"). A linha entrava no acerto e o pedido não ia ao financeiro.
+- **Teste:** `node scripts/testar-pedido-acima-do-total.mjs`, agora no CI. Resolve o item "pedido acima do total" da pendência anotada na v0.21.549.
+
 ## 16/12/2026 · App da representante: a ficha abre o kit do ciclo atual (Leonardo, v0.21.567)
 - **Caso:** Renata Regina Rodrigues (Letícia Alves): acerto de 28/11 fechado e kit novo em aberto; a ficha só mostrava "Ver acerto (já registrado)". Outras 17 revendedoras iam cair no mesmo.
 - **Regra:** um código continua sendo um cartão só (26/11), mas o kit em aberto de listagem posterior ao último acerto fechado vem antes do kit já acertado. Kit aberto mais velho que o acerto é repetido e não volta. O acerto feito hoje continua no cartão.
