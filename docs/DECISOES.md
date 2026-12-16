@@ -3,6 +3,12 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 16/12/2026 · Direcionar → Negociações: destino usa o cadastro ligado pelo código (Lucas, v0.21.572)
+- **Caso:** Pix da Suelen Chimim da Silva (acerto 937, R$ 510,60) direcionado e confirmado para "Telma - Fotografia Confraternização" não entrou na Conferência de pagamentos da Telma. Também ficou de fora a parte de R$ 255,50 da Andreza Mafra (08/12); as outras da Telma tinham sido lançadas à mão.
+- **Causa:** a ponte Direcionar → Negociações (`fornDoDestino`/`contaDoDestino` em `domain/pf.js`) achava o cadastro só pelo nome; o destino já guardava `fornId` 47 ("Telma - Fotógrafa"), mas o código era ignorado.
+- **Regra:** destino com código de cadastro (`fornId`) usa esse cadastro; sem código, vale o nome como antes. Vale na confirmação (reducer), na edição do acerto (`edicao-pf.js`), nas contas automáticas e nos créditos da representante.
+- **Dado:** o Pix da Suelen foi lançado à mão no banco em 16/12 (lançamento 2137, com comprovante). A parte da Andreza (R$ 255,50) aguarda decisão do Lucas.
+
 ## 16/12/2026 · Kits novos: entrada automática pela Kommo desligada (Leonardo, v0.21.571)
 - **Pedido:** o Nickolas perguntou dos leads sem nome em Revendedoras novas; o Leonardo: "não é para ir automático", "desativa isso".
 - **Causa:** qualquer lead que entrava no funil Aprovadas da Kommo virava cartão, mesmo sem aprovação. De 265 cartões da Kommo, 12 entraram sem aprovação (10 como "Lead #número").

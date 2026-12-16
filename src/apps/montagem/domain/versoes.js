@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.572", data:"2026-12-16", titulo:"Direcionar: Pix para prestador cai em Negociações mesmo com nome diferente do cadastro", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar e Conferência de pagamentos", txt:"Pix confirmado no Direcionar para um destino ligado a um cadastro de Negociações (código do fornecedor no destino) agora usa esse cadastro. Antes o sistema procurava só pelo nome: o destino \"Telma - Fotografia Confraternização\" não achava o cadastro \"Telma - Fotógrafa\" e o Pix da Suelen Chimim (R$ 510,60) não apareceu na Conferência. Sem código, vale o nome, como antes. Conferido com os 29 destinos com código: só a Telma muda."}]},
  {v:"0.21.571", data:"2026-12-16", titulo:"Revendedoras novas: lead da Kommo não entra mais sozinho", itens:[
   {tipo:"correção", area:"Cadastro de revendedoras › Revendedoras novas", txt:"Lead arrastado para o funil Aprovadas da Kommo virava cartão sozinho, mesmo sem aprovação, e aparecia sem nome (\"Lead #número\"). A entrada automática foi desligada: a equipe cadastra pelo botão Nova revendedora. Os cartões que já estão na lista não mudam e continuam acompanhando a etapa da Kommo."}]},
  {v:"0.21.570", data:"2026-12-16", titulo:"App da representante: a ficha não volta mais para o acerto antigo ao reabrir o app", itens:[

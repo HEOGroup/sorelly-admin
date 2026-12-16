@@ -90,7 +90,7 @@ function titulosPrestadores(s, hojeIso){
   var dests = ((s.cp && s.cp.destinos) || []).filter(function(d){ return d.ativo!==false && ((d.tipo==="PRESTADOR" && !d.prestFamId) || d.tipo==="FORNECEDOR"); });
   var bloq = ca2Cfg(s.dp).titulosBloq, led = s.ca2r || {}, lim = limiteJanela(hojeIso), out = [], porForn = {};
   // 07/12/2026 (direção: Point e Pontual): obrigação de FORNECEDOR de Negociações também é título, com o mesmo vínculo da ponte do Direcionar (fornDoDestino) e só se o cadastro aceita "Pix revendedora"
-  dests.forEach(function(d){ var fo = d.tipo==="FORNECEDOR" ? fornDoDestino(pf, d.nome) : contaDoDestino(pf, d.nome);
+  dests.forEach(function(d){ var fo = d.tipo==="FORNECEDOR" ? fornDoDestino(pf, d.nome, d.fornId) : contaDoDestino(pf, d.nome, d.fornId);
     if(fo && (d.tipo==="FORNECEDOR" ? !ehPrestador(fo) && (fo.formas || []).indexOf("pix_revendedora")>=0 : ehPrestador(fo) && !ehRepresentante(fo))) (porForn[fo.id] = porForn[fo.id] || []).push(d); });
   Object.keys(porForn).forEach(function(fid){
     var ds = porForn[fid], d = ds[0], ambiguo = ds.length>1;   // dois destinos ativos para o mesmo prestador: vínculo não é confiável, o título fica fora

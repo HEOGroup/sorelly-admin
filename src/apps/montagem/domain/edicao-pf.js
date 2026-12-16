@@ -17,7 +17,7 @@ function alvosPf(pf, cp, dp){
   (dp.divisoes||[]).forEach(function(d, n){
     var dest = ((cp && cp.destinos) || []).find(function(z){ return z.id===d.destinoId; });
     if(!dest || (dest.tipo!=="FORNECEDOR" && dest.tipo!=="REPRESENTANTE" && !(dest.tipo==="PRESTADOR" && !dest.prestFamId))) return;
-    var fo = dest.tipo==="FORNECEDOR" ? fornDoDestino(pf, dest.nome) : contaDoDestino(pf, dest.nome); if(!fo || (dest.tipo==="REPRESENTANTE" && !ehRepresentante(fo))) return;
+    var fo = dest.tipo==="FORNECEDOR" ? fornDoDestino(pf, dest.nome, dest.fornId) : contaDoDestino(pf, dest.nome, dest.fornId); if(!fo || (dest.tipo==="REPRESENTANTE" && !ehRepresentante(fo))) return;
     if(d.via && d.via!=="pix") return;
     out[n] = {fornId:fo.id, valor:r2(d.valor), conta:d.conta||""};
   });

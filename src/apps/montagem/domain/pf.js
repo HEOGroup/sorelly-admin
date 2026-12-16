@@ -407,15 +407,17 @@ function voltaDuplicata(pf, idsApagados, por){ var ids = idsApagados.map(Number)
     (x.hist = x.hist||[]).push({em:hojeIso(), por:por||"", antes:"O nº "+ref+" (original) foi apagado: este Pix volta a valer"}); volta.push(x.id); });
   return volta.join(", "); }
 function pagoPix(pf, chave){ return soma(lancDaJanela(pf, chave).filter(function(l){ return pixVale(l); }), function(l){ return l.valor; }); }   // só o dinheiro que saiu por Pix
-function fornDoDestino(pf, nomeDestino){   // destino do Direcionar (tipo FORNECEDOR) -> fornecedor do pf, pelo nome
+// 16/12/2026 (Lucas): destino que já guarda o código do cadastro (fornId) usa esse cadastro; o nome só vale sem código (Telma: destino "Telma - Fotografia Confraternização", cadastro "Telma - Fotógrafa")
+function cadastroPorId(lista, fornId){ var id = Number(fornId); return id>0 ? lista.find(function(f){ return f.id===id; }) || null : null; }
+function fornDoDestino(pf, nomeDestino, fornId){   // destino do Direcionar (tipo FORNECEDOR) -> fornecedor do pf, pelo código ligado ou pelo nome
+  var lista = pf.fornecedores.filter(function(f){ return f.tipo!=="prestador"; }), porId = cadastroPorId(lista, fornId); if(porId) return porId;
   var n = normBusca(nomeDestino); if(!n) return null;
-  var lista = pf.fornecedores.filter(function(f){ return f.tipo!=="prestador"; });
   return lista.find(function(f){ return normBusca(f.nome)===n; }) || lista.find(function(f){ var m = normBusca(f.nome); return m.indexOf(n+" ")===0 || n.indexOf(m+" ")===0; }) || null;
 }
 // destino do Direcionar (FORNECEDOR ou PRESTADOR) -> fornecedor ou prestador do pf, pelo nome (ex.: "Dávila (produção externa)" acha a Dávila) (Lucas, 26/11/2026; o Direcionar usa: não apagar)
-function contaDoDestino(pf, nomeDestino){
+function contaDoDestino(pf, nomeDestino, fornId){
+  var lista = pf.fornecedores || [], porId = cadastroPorId(lista, fornId); if(porId) return porId;
   var n = normBusca(nomeDestino); if(!n) return null;
-  var lista = pf.fornecedores || [];
   return lista.find(function(f){ return normBusca(f.nome)===n; }) || lista.find(function(f){ var m = normBusca(f.nome); return m && (m.indexOf(n+" ")===0 || n.indexOf(m+" ")===0); }) || null;
 }
 // janela (data de pagamento) MAIS ANTIGA com valor em aberto; sem nenhuma aberta, a última
