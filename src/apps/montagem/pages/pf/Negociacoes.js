@@ -22,6 +22,7 @@ import { creditoDaProducao } from "@/apps/montagem/domain/saldo-externa";
 import { apiAtiva, chamar, token } from "@/apps/montagem/lib/api";
 import { BotaoMini, COMPACTA } from "./Lancamentos";
 import { PointPainel } from "./Point";
+import { PagamentosMes } from "./PagamentosMes";
 import { PainelPontual } from "./Resumo";
 import { CARD, COR, Campo, Chip, Modal, Sel, TD, Tile, Txt, aviso, brl, dbr, opc, th, usePf } from "./ui";
 
@@ -372,7 +373,8 @@ function AbaPfNeg(props){
   var painelMes = visao==="mes" ? e("div",{className:TELA}, e("div",{className:BARRA_TOPO}, props && props.abasEl), painel, sepBloco("fim")) : null;
   if(visao==="mes") return e("div",null, painelMes, modais);
 
-  return e("div",null, e("div",{className:TELA}, topo, resumo, fId ? (especial ? [sepBloco("s0"), especial] : [sepBloco("s1"), e("div",{key:"pd", className:"flex flex-col gap-0"}, lancados || Vazio("Este fornecedor ainda não tem pedidos lançados.")), parcelasBloco && sepBloco("s2"), parcelasBloco && e("div",{key:"pc", className:"flex flex-col gap-0"}, parcelasBloco)]) : null, sepBloco("fim")), modais);
+  return e("div",null, e("div",{className:TELA}, topo, resumo, fId ? (especial ? [sepBloco("s0"), especial] : [sepBloco("s1"), e("div",{key:"pd", className:"flex flex-col gap-0"}, lancados || Vazio("Este fornecedor ainda não tem pedidos lançados.")), parcelasBloco && sepBloco("s2"), parcelasBloco && e("div",{key:"pc", className:"flex flex-col gap-0"}, parcelasBloco)]) : null,
+    fId ? [sepBloco("s9"), e(PagamentosMes,{key:"pgm:"+fId, pf:pf, fId:fId, nome:fo ? fo.nome : ""})] : null, sepBloco("fim")), modais);   // Pagamentos por mês em todo fornecedor (Lucas, 17/12/2026)
 }
 
 

@@ -1043,6 +1043,20 @@ function relacaoPorMes(pf, linhas, fornId){   // "Relação detalhada por mês":
     return r;
   });
 }
+// PAGAMENTOS POR MÊS (Lucas, 17/12/2026: "em todas as negociações, um resumo dos pagamentos realizados em cada mês e a relação de pedido que entrou naquela parcela paga").
+// Um mês = as datas de pagamento (janelas) daquele mês; cada data traz o que vencia (pedidos e parcelas), o pago (Pix que vale + maquininha) e os Pix.
+function pagamentosPorMes(pf, fid){
+  var porMes = {};
+  janelasDoForn(pf, fid).forEach(function(j){
+    var pix = lancDaJanela(pf, j.chave).filter(pixVale), mq = mqAplicado(pf, j.chave), pago = soma(pix, function(l){ return l.valor; })+mq;
+    var m = porMes[j.mes] = porMes[j.mes] || {mes:j.mes, total:0, pago:0, nPix:0, mq:0, janelas:[], pedidos:{}};
+    m.total += j.total; m.pago += pago; m.nPix += pix.length; m.mq += mq;
+    m.janelas.push({chave:j.chave, limite:j.limite, total:j.total, pago:pago, pix:pix, mq:mq, itens:j.itens});
+    j.itens.forEach(function(it){ m.pedidos[it.pd.id] = 1; });
+  });
+  return Object.keys(porMes).sort().map(function(k){ var m = porMes[k];
+    return Object.assign(m, {nPedidos:Object.keys(m.pedidos).length, falta:Math.round((m.total-m.pago)*100)/100}); });
+}
 function pedidoDetalhe(pf, pedId){   // modal de detalhe do pedido
   var pd = pf.pedidos.find(function(p){ return p.id===pedId; }); if(!pd) return null;
   var comAloc = soma(pd.parcelas.filter(function(p){ return FORMAS[p.forma].nf==="com"; }), function(p){ return p.valor; });
@@ -1840,6 +1854,7 @@ var EXTRATO_MQ = {localizado:"Extrato localizado", sem:"Sem extrato", aguardando
 function extratoMq(x){ return EXTRATO_MQ[x && x.extrato && x.extrato.st] || EXTRATO_MQ.sem; }
 export { REV_MOTIVOS, revDe, extratoMq };
 export { creditoExterna };
+export { pagamentosPorMes };
 export {
   conferidoDe, temComprovante, corrigirParcelasAlteradas, precisaCorrigirParcelas, adiarSaldo, TEM_ATU_PF, fornDoDestino, contaDoDestino, janelaMaisAntigaAberta,
   FORMAS, NF_LABEL, MESES, PERIODICIDADES, F_TIPO, F_PER, F_SIT, FILTRO_PADRAO, LIMIAR_MES, LIMIAR_JANELA, DIAS_ALERTA_PROXIMO, MQ_MAQUINAS, PT_FORN, FORN_CATS, PREST_CATS, VINCULOS, ehPrestador, ehRepresentante, ehProdPecas, CAT_PROD_PECAS, SUF_PROD_PECAS, REP_CAT, pfMigrar, semearCharmeLinda, pendentesPrestadores, CAMPOS_BUSCA,

@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.593", data:"2026-12-17", titulo:"Negociações: pagamentos por mês em todo fornecedor", itens:[
+  {tipo:"novo", area:"Financeiro › Negociações", txt:"Ao abrir um fornecedor aparece o bloco Pagamentos por mês: datas de pagamento, a pagar, pago, falta, Pix e maquininha de cada mês. Clicar no mês mostra os pedidos e parcelas de cada data de pagamento e os Pix que pagaram. Vale para todos (Pontual, Point, prestadores, representantes)."}]},
  {v:"0.21.592", data:"2026-12-17", titulo:"Atendimento Sorelly: atendimento cancelado não prende mais a cliente", itens:[
   {tipo:"correção", area:"Atendimento interno › Atendimento Sorelly", txt:"A limpeza de 23/11/2026 cancelou atendimentos sem soltar a ficha da cliente. Ao agendar de novo (inclusive \"Chegou sem agendar\"), o sistema mudava só o dia e a hora do atendimento cancelado e a cliente entrava na lista já como \"Cancelada\", sem como atender. Agora atendimento cancelado não é reaproveitado: nasce um atendimento novo, e o cancelado fica como estava no histórico."}]},
  {v:"0.21.591", data:"2026-12-17", titulo:"Entrega do kit novo: kit lançado em mais de uma condicional aparece inteiro", itens:[

@@ -6079,3 +6079,8 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 - **Correção:** `recuperaPonte` (`state/reducer.js`) leva o Pix para Negociações uma vez, pelo caminho da confirmação (`pix_dir`), quando chegam os dados de pf, pag ou cp. Lista fechada (`PONTE_ATRASADA`), conferida um por um.
 - **Conferido e fora da lista:** Renata R$ 623,00 e Andreza R$ 131,50 já estavam lançados à mão; Veridiana (Karoline R$ 312,80) também. **Andreza R$ 255,50 (08/12):** o Lucas confirmou que foi para o Itaú Marco PJ (17/12/2026); não entra na Telma. O Direcionar ainda mostra Telma nessa parte (edição do Marcus); corrigir pelo Editar acerto.
 - **Correção do registro (v0.21.585):** a parte de R$ 255,50 da Andreza passa a ter destino Itaú Marco PJ no Direcionar (`corrigeDestinos`, `state/reducer.js`, lista fechada `DESTINO_CORRIGIR`; o antes fica em `corrDestino`). Ordem do Lucas: "Pode corrigir".
+
+## 17/12/2026 · Negociações: pagamentos por mês em todo fornecedor (Lucas, v0.21.593)
+- Pedido do Lucas: "em todas as negociações tenha um resumo dos pagamentos realizados em cada mês e a relação de pedido que entrou naquela parcela paga".
+- Bloco novo `pages/pf/PagamentosMes.js` (conta em `pagamentosPorMes`, `domain/pf.js`): uma linha por mês com datas de pagamento, a pagar, pago, falta, a mais, Pix e maquininha. Clicar no mês abre os pedidos/parcelas de cada data e os Pix.
+- Mesma conta das janelas (Pix que vale + maquininha). O pago de cada data não passa do que vencia; o excedente fica em "A mais" (igual a Meses e dezenas: Pontual dez/2026 = R$ 168.456,05 a pagar, R$ 114.351,16 pago).
