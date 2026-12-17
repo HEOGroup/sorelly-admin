@@ -187,6 +187,14 @@ function recuperaPonte(s){
   var rR = pfReduz(s, {op:"pix_dir", itens:itens, mq:[]}); if(!(rR.patch && rR.patch.pf)) return s;
   return sincCompFornecedor(Object.assign({}, s, {pf:rR.patch.pf}));
 }
+// DESTINO CORRIGIDO NO DIRECIONAR (Lucas, 17/12/2026): parte de Pix com destino errado no registro. Troca uma vez (só se ainda está no destino antigo) e guarda o antes em corrDestino.
+var DESTINO_CORRIGIR = [{id:"rpmxf7e7x1czq", n:1, valor:255.5, de:"dmx648r2r8ik", para:"dmwaw8980jby", txt:"Andreza Mafra Cardoso, R$ 255,50: foi para o Itaú Marco PJ, não para a Telma"}];
+function corrigeDestinos(pix){
+  return pix.map(function(x){ var cs = DESTINO_CORRIGIR.filter(function(c){ var d = x && (x.divisoes||[])[c.n]; return x.id===c.id && d && d.destinoId===c.de && Math.abs((Number(d.valor)||0)-c.valor)<0.01; }); if(!cs.length) return x;
+    var divs = x.divisoes.map(function(d){ return d; }), reg = (x.corrDestino||[]).slice();
+    cs.forEach(function(c){ divs[c.n] = Object.assign({}, divs[c.n], {destinoId:c.para}); reg.push({em:"2026-12-17", por:"Lucas", parte:c.n, valor:c.valor, de:c.de, para:c.para, txt:c.txt}); });
+    return Object.assign({}, x, {divisoes:divs, corrDestino:reg}); });
+}
 // data LOCAL (dia no relógio de quem confirmou): toISOString() usa UTC e jogava o Pix das 21h para o dia seguinte (revisão de 18/11/2026)
 function dataLocalDe(ts){ var d = new Date(ts || Date.now()); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2, "0")+"-"+String(d.getDate()).padStart(2, "0"); }
 function contaDoSocioDir(ff, d, personaId){ if(!d) return ""; var nm = function(t){ return String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim(); }, cbs = (ff && ff.contasBanc) || [], cb = d.contaOrigem==="ff.cb" && d.contaId ? cbs.find(function(z){ return z.id===d.contaId; }) : null; if(!cb && d.conta){ var ach = cbs.filter(function(z){ return z.personaId===personaId && nm(z.nome)===nm(d.conta); }); if(ach.length===1) cb = ach[0]; } return cb && !cb.prestadorId ? cb.id : ""; }   // conta do sócio escolhida no Direcionar (15/12/2026): pelo id ou, nos antigos, pelo nome; conta de prestador fica de fora (o repasse tem caminho próprio)
@@ -462,7 +470,7 @@ function reducer(s, a){
         var poe = function(lista, it, id, frente){ var ix = lista.findIndex(function(x){ return x.id===id; }); if(it===null){ if(ix>=0) lista.splice(ix, 1); } else if(ix>=0) lista[ix] = it; else if(frente) lista.unshift(it); else lista.push(it); };
         Object.keys(a.conteudo||{}).forEach(function(k){ var v = a.conteudo[k];
           if(k.indexOf("lf_")===0) poe(lfP, v, k.slice(3), true); else if(k.indexOf("dp_")===0) poe(pixP, v, k.slice(3), false); else if(k.indexOf("kp_")===0) poe(kitsP, v, k.slice(3), false); });   // kp_ = pedido de kit novo (11/11/2026)
-        dpP.pix = pixP; dpP.kits = kitsP; return recuperaPonte(sincCompFornecedor(Object.assign({}, s, {lancFin:lfP, dp:dpP}))); }   // o comprovante anexado por OUTRA pessoa chega aqui: libera o pagamento do fornecedor (revisão de 18/11/2026)
+        dpP.pix = corrigeDestinos(pixP); dpP.kits = kitsP; return recuperaPonte(sincCompFornecedor(Object.assign({}, s, {lancFin:lfP, dp:dpP}))); }   // o comprovante anexado por OUTRA pessoa chega aqui: libera o pagamento do fornecedor (revisão de 18/11/2026)
       if(a.chave==="ri"){ var pRi = {}; if(a.conteudo && a.conteudo.revInternas) pRi.revInternas = a.conteudo.revInternas; if(a.conteudo && a.conteudo.comissaoFunc) pRi.comissaoFunc = a.conteudo.comissaoFunc; return Object.keys(pRi).length ? Object.assign({}, s, pRi) : s; }   // revendedoras do atendimento interno vindas do servidor
       if(a.chave==="fatdia" && a.conteudo && a.conteudo.diario){
         var fdm = Object.assign({}, s.faturamentoDiario);

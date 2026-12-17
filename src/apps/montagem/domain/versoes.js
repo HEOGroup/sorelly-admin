@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.585", data:"2026-12-17", titulo:"Direcionar: Pix da Andreza (R$ 255,50) com destino Itaú Marco PJ", itens:[
+  {tipo:"correção", area:"Financeiro › Direcionar Pix", txt:"A parte de R$ 255,50 do Pix de Andreza Mafra Cardoso (08/12/2026) estava registrada como Telma. O dinheiro foi para o Itaú Marco PJ. O registro foi corrigido uma vez, e o destino anterior fica guardado. A parte de R$ 131,50 continua na Telma."}]},
  {v:"0.21.584", data:"2026-12-17", titulo:"Montar kit: quantidades pelo que sai de verdade (experimental, motor 3.3.0)", itens:[
     "A sugestão parte da quantidade que a empresa envia em kits do mesmo valor. Depois o desempenho da revendedora aumenta, reduz ou zera.",
     "O orçamento é só o limite: o valor que sai de uma categoria não infla as outras.",
