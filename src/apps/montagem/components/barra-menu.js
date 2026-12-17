@@ -223,7 +223,7 @@ function MenuSetor(p){
   // Coroinha (01/12/2026; 09/12 pedido do Leonardo: botão maior, no canto direito da linha de baixo, a do menu do setor) recebe o setor, a tela aberta e o caminho de cada tela do menu
   var folhasSetor = folhas(filtrar(p.menu || [], p.pode), [], []), telaAtual = folhasSetor.filter(function(x){ return p.ativo(x.no); })[0];
   var ctxAjuda = Object.assign({setor:p.setor, tela:telaAtual ? telaAtual.no.nome : "", telas:folhasSetor.map(function(x){ return x.trilha.concat([x.no.nome]).join(" › "); })}, p.ajuda || {});
-  return e("div",{className:"sticky "+(p.topo || "top-9")+" z-20 sombra-baixo bg-background/95 backdrop-blur", style:p.semAbas ? undefined : {minHeight:53}},
+  return e("div",{className:"sticky "+(p.topo || "top-9")+" z-20 sombra-baixo bg-background md:bg-background/95 md:backdrop-blur", style:p.semAbas ? undefined : {minHeight:53}},
     !p.semAbas && e(AbasAbertas,{menu:p.menu, pode:p.pode, ativo:p.ativo, abrir:p.abrir, setor:p.setor, cor:p.cor, visao:p.visao}),
     e("div",{className:"flex items-stretch border-l border-border", style:{height:LIN}},
       e(BarraMenu,{menu:p.menu, pode:p.pode, ativo:p.ativo, abrir:abrirComVoo}),

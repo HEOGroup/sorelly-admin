@@ -453,7 +453,8 @@ function App(){
       e("div",{className:"mx-auto h-full w-0.5 transition-colors "+(arrastando ? "bg-primary" : "group-hover:bg-primary/70")})),
     e("div",{className:(arrastando ? "" : "transition-[margin] duration-200 ")+(recolhido ? "md:ml-0" : "md:ml-[var(--mw)]"), style:{"--mw":menuW+"px"}},
       // 16/11/2026 (Marcus): setor com menu (as 2 linhas: telas abertas + menu) NÃO tem mais a linha de cima (Voltar, nome do setor, busca). No computador, com o menu lateral aberto, ela some; só sobra o botão do menu no celular ou com o menu recolhido.
-      e("header",{className:"sticky top-0 z-30 flex h-9 items-center gap-2 bg-background/80 px-3 backdrop-blur md:px-4"+(navPerg && !recolhido ? " md:hidden" : "")},
+      // 17/12/2026 (Leonardo, celular esquentando): o desfoque de fundo das barras fixas só no computador (md:). No celular ele refazia o desfoque a cada rolagem; lá a barra fica com fundo cheio.
+      e("header",{className:"sticky top-0 z-30 flex h-9 items-center gap-2 bg-background px-3 md:bg-background/80 md:backdrop-blur md:px-4"+(navPerg && !recolhido ? " md:hidden" : "")},
         e("button",{className:"grid size-7 place-items-center rounded-lg hover:bg-muted/50 "+(recolhido ? "" : "md:hidden"), "aria-label":"Menu", title:recolhido ? "Abrir o menu" : "Menu", onClick:function(){ if(recolhido) alternarMenu(false); else setMenu(!menu); }}, e(Icon,{n:"menu"})),
         !navPerg && window.history.state && window.history.state.idx>0 && e("button",{type:"button", title:"Voltar para a tela anterior", "aria-label":"Voltar para a tela anterior", onClick:function(){ navigate(-1); }, className:"flex h-7 shrink-0 items-center gap-1 rounded-lg bg-white/10 px-2.5 text-[11px] font-bold hover:bg-white/20"}, e(Icon,{n:"chevron", s:12, className:"rotate-180"}), "Voltar"),
         setorAtual && !navPerg ? e("div",{className:"min-w-0 flex-1"}, e(BarraCascata,{menu:setorAtual.st.menu || menuAuto(setorAtual.st), cor:setorAtual.st.cor, pode:podeMenu, ativo:ativoMenu, abrir:abrirMenu})) : e("span",{className:"flex min-w-0 flex-1 items-center gap-2.5 text-sm whitespace-nowrap"},
@@ -468,7 +469,7 @@ function App(){
         ),
       navPerg && e(MenuSetor,{topo:recolhido ? "top-9" : "top-9 md:top-0", menu:setorAtual.st.menu, semAbas:false, visao:visao, setor:setorAtual.st.nome.replace("\n"," "), cor:setorAtual.st.cor, pode:podeMenu, ativo:ativoMenu, abrir:abrirMenu,
         nome:nomeDe(s.usuario), ajuda:{setores:setoresNomes}}),   // Coroinha (01/12/2026): nome da pessoa e setores que ela vê
-      setorAtual && !navPerg && (APPS_SETOR[setorAtual.st.id]||[]).length>0 && e("div",{className:"z-20 flex gap-x-3 gap-y-1.5 sombra-baixo bg-background/95 px-3 backdrop-blur md:px-5 "+"sticky top-9 items-center py-1.5"},
+      setorAtual && !navPerg && (APPS_SETOR[setorAtual.st.id]||[]).length>0 && e("div",{className:"z-20 flex gap-x-3 gap-y-1.5 sombra-baixo bg-background px-3 md:bg-background/95 md:backdrop-blur md:px-5 "+"sticky top-9 items-center py-1.5"},
         false && botoesAgrupados(setorAtual.st.areas, function(ar, i){ var ativa = ar===setorAtual.ar || ar.nome===setorAtual.ar.nome, unica = ar.telas.length===1 ? ar.telas[0] : null, cc = ar.cor || COR_AREA[ar.nome] || setorAtual.st.cor;
           return e("button",{key:i, onClick:function(ev){ if(unica){ abrirTela(unica); setAreaTopo(null); return; } var r = ev.currentTarget.getBoundingClientRect(); setAreaTopo(areaTopo && areaTopo.i===i ? null : {i:i, x:r.left, y:r.bottom+4}); },
             style:{background:"linear-gradient(135deg,"+cc+(ativa ? "66" : "33")+","+cc+(ativa ? "26" : "0d")+")", boxShadow:"inset 0 0 0 1px "+cc+(ativa ? "bb" : "55")},

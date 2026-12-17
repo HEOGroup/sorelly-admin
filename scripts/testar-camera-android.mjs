@@ -75,9 +75,9 @@ if (process.env.VELOCIDADE) {
   await nav.close(); process.exit(0);
 }
 let r = await rodar({ ua: "android", nativo: "ok" }, CENA);
-conf("Android pede 2560x1440", r.pedidos.join() === "2560x1440", r.pedidos); conf("Android: cada etiqueta conta uma vez, na ordem", cods(r) === ORDEM, r.lidos);
+conf("Android pede 1920x1080 (era 2560x1440 até 17/12/2026)", r.pedidos.join() === "1920x1080", r.pedidos); conf("Android: cada etiqueta conta uma vez, na ordem", cods(r) === ORDEM, r.lidos);
 conf("Android: nunca dois leitores juntos", r.juntos === 0, r.juntos); conf("Android: os dois leitores trabalham", r.nativo > 3 && r.zxing > 1, [r.nativo, r.zxing]);
-conf("Android: o nativo recebe a mesma quantidade de detalhe de antes (perto de 1 milhão de pontos)", Math.min(...r.areas) > 980000, Math.min(...r.areas)); conf("Android: a redução para em 90%", r.fechou?.escala >= 0.9, r.fechou?.escala);
+conf("Android: o nativo recebe a faixa de 1080 inteira, sem reduzir (17/12/2026: menos pontos; o zoom 1,5x devolve o detalhe por listra)", Math.min(...r.areas) > 540000, Math.min(...r.areas)); conf("Android: a redução para em 90%", r.fechou?.escala >= 0.9, r.fechou?.escala);
 conf("Android: medição diz modo leve e o tempo de cada leitor", r.fechou?.modo === "leve" && r.fechou.msNativo > 0 && r.fechou.msZxing > 0, r.fechou); conf("Android: sem erro na tela", !r.erros.length, r.erros);
 r = await rodar({ ua: "android", nativo: "cego" }, CENA); conf("nativo não enxerga a etiqueta: o zxing lê todas", cods(r) === ORDEM && r.juntos === 0, r.lidos);
 r = await rodar({ ua: "android", nativo: "falha" }, CENA); conf("nativo com defeito: segue só com o zxing", cods(r) === ORDEM && r.nativo <= 12, [r.nativo, r.lidos]);

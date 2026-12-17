@@ -52,7 +52,7 @@ function App(){
           e("select",{className:INPUT+" h-9! w-full text-sm!", value:s.usuario, "aria-label":"Usu\u00e1rio", onChange:function(ev){d({type:"USUARIO", id:ev.target.value});}}, USUARIOS.map(function(x){return e("option",{key:x.id, value:x.id}, x.nome+", "+x.papel);}))))),
     menu && e("div",{className:"fixed inset-0 z-30 bg-black/60 md:hidden", onClick:function(){setMenu(false);}}),
     e("div",{className:"md:ml-60"},
-      e("header",{className:"sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-background/80 px-4 backdrop-blur md:px-6"},
+      e("header",{className:"sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-background px-4 md:bg-background/80 md:backdrop-blur md:px-6"},
         e("button",{className:"grid size-9 place-items-center rounded-lg hover:bg-muted/50 md:hidden", "aria-label":"Menu", onClick:function(){setMenu(!menu);}}, e(Icon,{n:"menu"})),
         e("span",{className:"text-sm text-muted-foreground"},"Kits e produ\u00e7\u00e3o", e("span",{className:"mx-1.5"},"/"), e("span",{className:"text-foreground"}, titulo)),
         e("span",{className:"ml-auto hidden text-sm text-muted-foreground sm:inline"}, new Date().toLocaleDateString("pt-BR",{weekday:"long", day:"numeric", month:"long"})),

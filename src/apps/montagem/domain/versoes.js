@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.588", data:"2026-12-17", titulo:"Celular mais leve: câmera do Android em 1080p e barras sem desfoque no celular", itens:[
+  {tipo:"melhoria", area:"Admin das representantes › Bipagem pela câmera", txt:"A câmera do Android passa de 2560x1440 para Full HD (1920x1080), como já estava no iPhone. O zoom abre em 1,5x: a etiqueta chega com o mesmo detalhe e o celular gera quase metade da imagem."},
+  {tipo:"melhoria", area:"Geral › Barras do topo", txt:"No celular, as barras fixas do topo (título e menu do setor) deixam de desfocar o fundo e ficam com fundo cheio. O desfoque era refeito a cada rolagem e pesava no celular. No computador nada muda."}]},
  {v:"0.21.587", data:"2026-12-17", titulo:"Direcionar mais leve no celular (celular esquentando)", itens:[
   {tipo:"melhoria", area:"Financeiro › Direcionar Pix", txt:"A tela lê os Pix a cada 5 segundos e se redesenhava inteira umas 3 vezes nesse tempo, mesmo sem nada novo, e ainda media a altura de todas as linhas das tabelas a cada vez. Agora só a hora \"Atualizado às\" muda; a tela só se redesenha quando chega Pix, trava ou dado novo, e as linhas só são medidas quando a quantidade ou a janela muda. As outras telas que leem módulos sozinhas (Cadastro de pessoas, Solicitações de link) também deixam de se redesenhar sem novidade."}]},
  {v:"0.21.586", data:"2026-12-17", titulo:"Bipagem: câmera sem 4K no iPhone (celular esquentando no acerto)", itens:[

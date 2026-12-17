@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 17/12/2026 · Câmera do Android em 1080p e barras sem desfoque no celular (Leonardo: "abaixa do Android para 1080p"; v0.21.588)
+- Câmera: o Android passa de 2560x1440 para 1920x1080 (o iPhone já estava assim desde a v0.21.586). Com 1.080 px o modo leve abre o zoom em 1,5x, e a etiqueta chega com mais detalhe por listra que o 1.440 em 1x. Teste `scripts/testar-camera-android.mjs` 15/15.
+- Barras fixas do topo (`App.js`, `barra-menu.js`, Kits novos): `backdrop-blur` só no computador (`md:`); no celular o fundo fica cheio. O desfoque era refeito a cada rolagem.
+- Conferir nas medições da bipagem (`bipm`) do Android o tempo por peça e o % digitado. Se piorar, voltar o Android para 1.440.
+
 ## 17/12/2026 · Direcionar leve no celular (Leonardo: "na tela do direcionar o celular fica quente"; v0.21.587)
 - Causa: a leitura de 5 s redesenhava a tela inteira (~280 KB de código, com todos os cálculos) cerca de 3 vezes a cada 5 s sem dado novo: aviso de módulo lido, hora "Atualizado às" e lista de travas (objeto novo a cada leitura). Depois de cada redesenho, o encaixe das linhas media e reescrevia a altura de todas as linhas.
 - Feito: a hora fica num pedaço próprio (`HoraSync`); `ouvirModulos` só avisa quando o módulo carregou, falhou ou mudou de versão (`sync-modulos.js`); travas iguais não trocam o estado; o encaixe só roda quando muda o número de linhas ou a janela (o tamanho segue com o ResizeObserver).
