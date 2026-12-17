@@ -310,7 +310,8 @@ function useSyncModulos(s, d){
       // 30/11/2026: nos outros módulos o servidor devolve as chaves em que trocou arquivo (data URL) por link /api/arquivo/... (src/server/arquivos-modulo.js).
       // Só entra na tela a chave que a pessoa não mexeu desde o envio; a que mudou no meio fica com o que a pessoa fez e segue no próximo envio (o servidor troca o arquivo de novo, mesmo link).
       if(r.devolver && Object.keys(r.devolver).length){
-        var porItemRep = chave==="rpo" || chave==="rpf", agora2 = porItemRep ? null : (fatia(ref.current.s, chave) || {}), aplica = {};
+        // 17/12/2026: o PUT da equipe em rpo/rpf também devolve (foto virou link). Só a conta da representante (resposta com "aceitas") aplica sem conferir.
+        var porItemRep = (chave==="rpo" || chave==="rpf") && r.aceitas!==undefined, agora2 = porItemRep ? null : (fatia(ref.current.s, chave) || {}), aplica = {};
         Object.keys(r.devolver).forEach(function(k){ m.snaps[k] = json(r.devolver[k]); if(porItemRep || agora2[k]===atual[k]) aplica[k] = r.devolver[k]; });
         if(Object.keys(aplica).length){ d({type:"SYNC_MODULO", chave:chave, conteudo:aplica}); m.aguarda = ref.current.s; }
       }

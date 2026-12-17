@@ -9,7 +9,8 @@ import crypto from "node:crypto";
 import { consulta } from "./db.js";
 import { garantirTabelaAnexo } from "./anexos.js";
 
-export const MODULOS_ARQUIVO_FORA = ["aci", "pag", "pf", "mel", "mod", "nav"];
+// 17/12/2026: lst entrou (assinaturas das entregas de renovação dentro de "kits", ~29 MB). rpo e rpf (uma linha por chave) extraem em estado-itens.js.
+export const MODULOS_ARQUIVO_FORA = ["aci", "pag", "pf", "mel", "mod", "nav", "lst"];
 const MINIMO = 4096;
 const EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "application/pdf": "pdf" };
 const MIME = { jpg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif", pdf: "application/pdf" };

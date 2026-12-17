@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 17/12/2026 · Fotos e assinaturas fora de rpo, rpf e lst (Leonardo: "pode fazer o que for recomendado para melhorar a performance"; v0.21.589)
+- Causa: assinaturas e fotos em base64 dentro de rpf (a_, ax_), rpo (ke_) e lst (`kits`, entregas de renovação): 217 MB de dados, 185 MB eram arquivos. Todo celular da equipe baixava, transformava em texto e comparava isso; cada mudança em lst reenviava a chave `kits` inteira (41 MB).
+- Feito: `gravarItens` (`estado-itens.js`) troca data URL > 4 KB de rpo e rpf por link `/api/arquivo/ar_<hash>` (mesma regra de `arquivos-modulo.js`); lst entrou em `MODULOS_ARQUIVO_FORA`. O PUT da equipe em rpo/rpf devolve as chaves trocadas; a tela só aplica se a pessoa não mexeu no meio.
+- Migração do que já estava gravado: `scripts/migrar-arquivos-modulos.mjs` (agora com rpo, rpf e lst, `--backup` obrigatório ao gravar). Simulação: lst 40,3 → 11,1 MB; rpo 38,1 → 8,4 MB; rpf 131,8 → 6,2 MB.
+
 ## 17/12/2026 · Câmera do Android em 1080p e barras sem desfoque no celular (Leonardo: "abaixa do Android para 1080p"; v0.21.588)
 - Câmera: o Android passa de 2560x1440 para 1920x1080 (o iPhone já estava assim desde a v0.21.586). Com 1.080 px o modo leve abre o zoom em 1,5x, e a etiqueta chega com mais detalhe por listra que o 1.440 em 1x. Teste `scripts/testar-camera-android.mjs` 15/15.
 - Barras fixas do topo (`App.js`, `barra-menu.js`, Kits novos): `backdrop-blur` só no computador (`md:`); no celular o fundo fica cheio. O desfoque era refeito a cada rolagem.

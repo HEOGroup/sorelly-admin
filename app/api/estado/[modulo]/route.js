@@ -42,9 +42,12 @@ async function getItens(modulo, desde) {
 async function putItens(modulo, chaves, eu) {
   const doAdmin = {}, ignoradas = [];
   Object.entries(chaves).forEach(([k, v]) => { if (donoDaChave(k) === "admin") doAdmin[k] = v; else ignoradas.push(k); });
+  const antes = { ...doAdmin };
   const versao = Object.keys(doAdmin).length ? await gravarItens(modulo, doAdmin, "admin", eu.id) : await versaoItens(modulo);
   if (ativo3110(modulo) && Object.keys(doAdmin).length) registrarDecisao(modulo, doAdmin, {}, String(eu.id));   // 3110: guarda a decisão (só ax_)
-  return json({ ok: true, versao, ignoradas });
+  // 17/12/2026: foto/assinatura que virou link no servidor volta para a tela já como link (a tela troca a cópia pesada pela leve)
+  const devolver = {}; Object.keys(doAdmin).forEach((k) => { if (doAdmin[k] !== antes[k]) devolver[k] = doAdmin[k]; });
+  return json(Object.keys(devolver).length ? { ok: true, versao, ignoradas, devolver } : { ok: true, versao, ignoradas });
 }
 
 // ?desde=<versão que o navegador já tem>: se não mudou, responde só {igual:true} (poupa banda: a consulta roda a cada 20 s)

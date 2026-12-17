@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.589", data:"2026-12-17", titulo:"Celular mais leve: fotos e assinaturas fora dos dados das representantes e das listagens", itens:[
+  {tipo:"melhoria", area:"Geral › Dados das representantes e listagens", txt:"Fotos e assinaturas dos acertos, entregas e kits ficavam escritas dentro dos dados (cerca de 185 MB) e todo celular da equipe baixava e comparava tudo. Agora ficam guardadas à parte e os dados levam só o link: de 217 MB para 32 MB. As fotos e assinaturas abrem como antes."}]},
  {v:"0.21.588", data:"2026-12-17", titulo:"Celular mais leve: câmera do Android em 1080p e barras sem desfoque no celular", itens:[
   {tipo:"melhoria", area:"Admin das representantes › Bipagem pela câmera", txt:"A câmera do Android passa de 2560x1440 para Full HD (1920x1080), como já estava no iPhone. O zoom abre em 1,5x: a etiqueta chega com o mesmo detalhe e o celular gera quase metade da imagem."},
   {tipo:"melhoria", area:"Geral › Barras do topo", txt:"No celular, as barras fixas do topo (título e menu do setor) deixam de desfocar o fundo e ficam com fundo cheio. O desfoque era refeito a cada rolagem e pesava no celular. No computador nada muda."}]},

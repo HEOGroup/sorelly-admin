@@ -8,6 +8,7 @@
 // descem uma vez por navegador). Apagar = gravar a lápide {_apagado:true} (apagar a linha não chegaria aos navegadores).
 import { consulta, pool } from "./db.js";
 import { donoDaChave, ITENS_MODULOS } from "../apps/montagem/domain/app-rep.js";
+import { extrairArquivos, gravarArquivos } from "./arquivos-modulo.js";
 
 export { ITENS_MODULOS, donoDaChave };
 export const ehModuloItens = (m) => ITENS_MODULOS.includes(m);
@@ -74,6 +75,14 @@ export async function lerPrefixos(modulo, prefixos) {
 export async function gravarItens(modulo, chaves, dono, por, cli) {
   await garantirTabela();
   const q = cli ? (sql, p) => cli.query(sql, p) : consulta;
+  // 17/12/2026 (desempenho, celular quente): fotos e assinaturas (data URL > 4 KB) de rpo e rpf vão para sorelly.anexo_modulo e o item guarda só o link
+  // /api/arquivo/ar_<hash>.<ext> (o mesmo de arquivos-modulo.js). Eram ~150 MB de base64 que todo celular da equipe baixava e comparava.
+  // `chaves` é trocado no lugar: quem chama (rep-gravar, PUT) devolve à tela a versão com link.
+  if (modulo === "rpo" || modulo === "rpf") {
+    const achados = new Map();
+    for (const k of Object.keys(chaves)) { const d = extrairArquivos(chaves[k], achados); if (d !== chaves[k]) chaves[k] = d; }
+    await gravarArquivos(cli || null, modulo, achados, por);
+  }
   // 30/11/2026 (desempenho): várias chaves num INSERT só (antes era um por chave; a rodada das fichas fazia até 400 idas ao banco).
   // Mesma regra de antes: chave nova ganha seq da sequência; chave existente troca valor/dono/quem e ganha seq nova; a versão devolvida é a maior seq.
   // Lotes de até 500 chaves ou ~8 MB de texto, para nenhuma consulta ficar enorme. Sem transação (cli), cada lote vale sozinho (antes, cada chave).

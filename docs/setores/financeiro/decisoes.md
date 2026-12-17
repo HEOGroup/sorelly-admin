@@ -3,6 +3,11 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 17/12/2026 · Fotos e assinaturas fora de rpo, rpf e lst (Leonardo: "pode fazer o que for recomendado para melhorar a performance"; v0.21.589)
+- Causa: assinaturas e fotos em base64 dentro de rpf (a_, ax_), rpo (ke_) e lst (`kits`, entregas de renovação): 217 MB de dados, 185 MB eram arquivos. Todo celular da equipe baixava, transformava em texto e comparava isso; cada mudança em lst reenviava a chave `kits` inteira (41 MB).
+- Feito: `gravarItens` (`estado-itens.js`) troca data URL > 4 KB de rpo e rpf por link `/api/arquivo/ar_<hash>` (mesma regra de `arquivos-modulo.js`); lst entrou em `MODULOS_ARQUIVO_FORA`. O PUT da equipe em rpo/rpf devolve as chaves trocadas; a tela só aplica se a pessoa não mexeu no meio.
+- Migração do que já estava gravado: `scripts/migrar-arquivos-modulos.mjs` (agora com rpo, rpf e lst, `--backup` obrigatório ao gravar). Simulação: lst 40,3 → 11,1 MB; rpo 38,1 → 8,4 MB; rpf 131,8 → 6,2 MB.
+
 ## 17/12/2026 · Direcionar leve no celular (Leonardo: "na tela do direcionar o celular fica quente"; v0.21.587)
 - Causa: a leitura de 5 s redesenhava a tela inteira (~280 KB de código, com todos os cálculos) cerca de 3 vezes a cada 5 s sem dado novo: aviso de módulo lido, hora "Atualizado às" e lista de travas (objeto novo a cada leitura). Depois de cada redesenho, o encaixe das linhas media e reescrevia a altura de todas as linhas.
 - Feito: a hora fica num pedaço próprio (`HoraSync`); `ouvirModulos` só avisa quando o módulo carregou, falhou ou mudou de versão (`sync-modulos.js`); travas iguais não trocam o estado; o encaixe só roda quando muda o número de linhas ou a janela (o tamanho segue com o ResizeObserver).

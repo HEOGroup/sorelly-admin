@@ -3,6 +3,7 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam de representantes, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+- **17/12/2026** (Leonardo, diário geral, v0.21.589): **fotos e assinaturas de acertos, entregas e kits (rpo, rpf, lst) saem de dentro dos dados e viram link `/api/arquivo`.** Motivo: 185 MB de base64 que todo celular da equipe baixava e comparava (celular quente). Dados: 217 MB → 32 MB. Abrem como antes.
 - **17/12/2026** (Leonardo, diário geral, v0.21.588): **a câmera do Android também passa para 1920x1080 (era 2560x1440), com zoom 1,5x automático.** Motivo: celular esquentando no acerto.
 - **17/12/2026** (Leonardo, diário geral, v0.21.586): **a câmera da bipagem não abre mais em 4K: iPhone e computador em 1920x1080 com zoom 2x automático; Android segue em 2560x1440.** Motivo: celular esquentando no acerto.
 - **16/12/2026** (Leonardo, diário geral, v0.21.576): **a representante vê a miniatura do comprovante e pode Ver e Trocar o arquivo, também depois que a conta chega e nos comprovantes a mais, até o financeiro confirmar o pagamento.** A troca não muda conta, valor nem conferência; o arquivo antigo fica no histórico.
