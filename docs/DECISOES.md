@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 17/12/2026 · Atendimento cancelado não é reaproveitado ao agendar de novo (Natalia, revendedora 002617; v0.21.592)
+- Causa: a limpeza de 23/11/2026 cancelou atendimentos internos ("Não compareceu") sem soltar o `internoId` da ficha. `REVINT_AGENDAR` (também usado por "Chegou sem agendar") e `REVINT_REG` reaproveitavam o atendimento do `internoId` sempre que ele não era "acertado": mudavam só dia e hora e a cliente entrava na Atendimento Sorelly como "Cancelada", sem clique.
+- Feito: atendimento "cancelado" não é mais reaproveitado. Agendar ou incluir quem chegou cria atendimento novo; o cancelado fica como estava. Em `REVINT_REG`, ficha presa a atendimento cancelado tem o `internoId` solto.
+- Mais 5 fichas estavam presas do mesmo jeito (datas já passadas); a correção vale para elas quando forem agendadas de novo. Nenhum dado foi alterado no banco.
+
 ## 17/12/2026 · Kit novo em mais de uma condicional entra inteiro na entrega (Thalita, revendedora 006413; v0.21.591)
 - Causa: `?recente=1` de `/api/representante/condicionais` (entrega do kit novo, `mobile/conds-reais.js`) guardava só a condicional mais nova. O kit novo da revendedora saiu em duas na DevMaster em 14/12/2026 (099785 com 103 peças às 16:56 e 099789 com 3 peças às 17:04); a entrega mostrou 3 peças e a representante finalizou o acerto com "Kit indisponível".
 - Feito: com `recente=1` entram todas as condicionais emitidas no mesmo dia da mais nova, com a mesma devolução e o mesmo tipo (reposição ou não). A condicional do kit anterior (outra data) continua fora. A representante segue escolhendo quais saem (`conf.sel`).

@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.592", data:"2026-12-17", titulo:"Atendimento Sorelly: atendimento cancelado não prende mais a cliente", itens:[
+  {tipo:"correção", area:"Atendimento interno › Atendimento Sorelly", txt:"A limpeza de 23/11/2026 cancelou atendimentos sem soltar a ficha da cliente. Ao agendar de novo (inclusive \"Chegou sem agendar\"), o sistema mudava só o dia e a hora do atendimento cancelado e a cliente entrava na lista já como \"Cancelada\", sem como atender. Agora atendimento cancelado não é reaproveitado: nasce um atendimento novo, e o cancelado fica como estava no histórico."}]},
  {v:"0.21.591", data:"2026-12-17", titulo:"Entrega do kit novo: kit lançado em mais de uma condicional aparece inteiro", itens:[
   {tipo:"correção", area:"Admin das representantes › Entrega do novo kit", txt:"Quando o kit novo é lançado na DevMaster em duas condicionais no mesmo dia (ex.: uma com 103 peças e outra com 3), a entrega mostrava só a mais nova e o kit aparecia com 3 peças. Agora aparecem todas as condicionais do mesmo kit (mesmo dia de emissão e mesma data de devolução); a representante escolhe quais saem."}]},
  {v:"0.21.590", data:"2026-12-17", titulo:"Acerto: material MP e MU de bipagem antiga não entra na venda nem na comissão", itens:[
