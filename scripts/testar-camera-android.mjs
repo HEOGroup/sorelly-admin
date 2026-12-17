@@ -83,6 +83,6 @@ r = await rodar({ ua: "android", nativo: "cego" }, CENA); conf("nativo não enxe
 r = await rodar({ ua: "android", nativo: "falha" }, CENA); conf("nativo com defeito: segue só com o zxing", cods(r) === ORDEM && r.nativo <= 12, [r.nativo, r.lidos]);
 r = await rodar({ ua: "android", nativo: "ok", zxing: "falha" }, CENA); conf("zxing não carrega: o nativo lê todas", cods(r) === ORDEM, r.lidos);
 r = await rodar({ ua: "android", nativo: "" }, CENA); conf("Android sem leitor nativo: o zxing lê todas", cods(r) === ORDEM, r.lidos);
-r = await rodar({ ua: "iphone", nativo: "" }, CENA); conf("iPhone continua pedindo 3840x2160", r.pedidos.join() === "3840x2160", r.pedidos); conf("iPhone: cada etiqueta conta uma vez, na ordem", cods(r) === ORDEM, r.lidos); conf("iPhone: medição sem modo leve", r.fechou && !r.fechou.modo, r.fechou);
+r = await rodar({ ua: "iphone", nativo: "" }, CENA); conf("iPhone pede 1920x1080 (sem 4K desde 17/12/2026)", r.pedidos.join() === "1920x1080", r.pedidos); conf("iPhone: cada etiqueta conta uma vez, na ordem", cods(r) === ORDEM, r.lidos); conf("iPhone: medição sem modo leve", r.fechou && !r.fechou.modo, r.fechou);
 await nav.close();
 console.log("\n" + ok + " ok · " + falhou + " com erro"); process.exit(falhou ? 1 : 0);

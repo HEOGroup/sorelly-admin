@@ -23,6 +23,11 @@
 //   8) MODO LEVE, SÓ NO ANDROID. A câmera abria em 4K, mas os leitores só usavam a imagem reduzida (~1.300 a 1.380 px de largura): o celular carregava o 4K à toa. Agora pede 2560x1440 (1.440 px de largura, celular em pé),
 //      com os tetos abaixo, para o código nunca chegar aos leitores com menos detalhe do que chegava. Os dois motores continuam, mas um de CADA VEZ: o nativo fica com 2/3 do tempo (faz 8 de cada 10 leituras) e o zxing com 1/3.
 //      Depois de uma leitura aceita, descansa enquanto nada seria aceito mesmo (p.intervalo). iPhone e computador: nada muda.
+//
+// 17/12/2026 (Leonardo, representantes: "o celular esquenta na hora do acerto"; "não precisa de 4K, tem que ser o suficiente para bipar"). Medição de 7 dias: iPhone com a câmera em 4K
+//   lendo ~12 vezes por segundo; em sessões de mais de 10 min, 55% precisaram reduzir a imagem (aparelho quente).
+//   9) SEM 4K NO IPHONE E NO COMPUTADOR. Agora pede 1920x1080. O leitor só usa a faixa central; com imagem de 1.080 px o zoom da câmera vai sozinho a 2x (regra de 28/11 abaixo),
+//      e a faixa chega com o mesmo detalhe por listra que o 4K em 1x dava, mas com 1/4 dos pontos para a câmera gerar, copiar e ler. A representante ainda troca o zoom no botão.
 // Nada é presumido: o que o aparelho aplicou de verdade aparece no diagnóstico (segure o dedo 1 segundo sobre a imagem da câmera).
 // Segurança do uso: a imagem NÃO sai do aparelho e nada é gravado; só o número lido sobe. A câmera e o som desligam ao sair da tela.
 import { e, useEffect, useRef, useState } from "@/shared/react";
@@ -51,7 +56,7 @@ function portaoLeitura(g, cod, agora, opc){
 }
 var MAX_PONTOS = 2600000;    // teto de pontos lidos por quadro, para não sobrecarregar o celular
 var MAX_PONTOS_NATIVO = 1000000;   // leitor nativo do Android: o tempo dele quase não cai com menos pontos, e com 1 milhão ele já lia (a redução automática deixava todos em 0,85 milhão)
-var PEDIDO = {width:{ideal:3840}, height:{ideal:2160}, frameRate:{ideal:30}};
+var PEDIDO = {width:{ideal:1920}, height:{ideal:1080}, frameRate:{ideal:30}};   // 17/12/2026: era 3840x2160 (4K esquentava o celular no acerto); ver item 9 no topo
 // Modo leve (Android). Teto e redução mínima do zxing: 1.100.000 x 0,9 x 0,9 = 891 mil pontos, o mesmo que ele lia antes (2.460.000 x 0,6 x 0,6 = 886 mil).
 var PEDIDO_LEVE = {width:{ideal:2560}, height:{ideal:1440}, frameRate:{ideal:30}}, MAX_PONTOS_LEVE = 1100000, ESCALA_MIN = 0.6, ESCALA_MIN_LEVE = 0.9;
 function modoLeve(){ return typeof navigator !== "undefined" && /android/i.test(navigator.userAgent || ""); }

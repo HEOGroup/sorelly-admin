@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.586", data:"2026-12-17", titulo:"Bipagem: câmera sem 4K no iPhone (celular esquentando no acerto)", itens:[
+  {tipo:"melhoria", area:"Admin das representantes › Bipagem pela câmera", txt:"No iPhone a câmera abria em 4K e o celular esquentava no acerto. Agora abre em Full HD (1920x1080), com zoom 2x automático: a etiqueta chega com o mesmo detalhe e o celular trabalha 4 vezes menos. O Android continua em 2560x1440. A representante ainda troca o zoom no botão."}]},
  {v:"0.21.585", data:"2026-12-17", titulo:"Direcionar: Pix da Andreza (R$ 255,50) com destino Itaú Marco PJ", itens:[
   {tipo:"correção", area:"Financeiro › Direcionar Pix", txt:"A parte de R$ 255,50 do Pix de Andreza Mafra Cardoso (08/12/2026) estava registrada como Telma. O dinheiro foi para o Itaú Marco PJ. O registro foi corrigido uma vez, e o destino anterior fica guardado. A parte de R$ 131,50 continua na Telma."}]},
  {v:"0.21.584", data:"2026-12-17", titulo:"Montar kit: quantidades pelo que sai de verdade (experimental, motor 3.3.0)", itens:[

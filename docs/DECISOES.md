@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 17/12/2026 · Bipagem: câmera sem 4K (Leonardo: "não precisa de 4K, tem que ser o suficiente para bipar"; v0.21.586)
+- Representantes reclamaram que o celular esquenta no acerto. Medição de 7 dias: no iPhone, a câmera em 4K lia ~12 vezes por segundo, e 55% das sessões com mais de 10 min reduziram a imagem (aparelho quente).
+- iPhone e computador pedem 1920x1080. Com imagem de 1.080 px, o zoom vai sozinho a 2x (regra de 28/11), e a faixa lida tem o mesmo detalhe por listra que o 4K em 1x. Android continua em 2560x1440 (modo leve de 16/12).
+- Conferir nas medições da bipagem (módulo `bipm`) o tempo por peça e o % digitado no iPhone antes e depois. Se piorar, a próxima tentativa é 1.440 px.
+
 ## 16/12/2026 · Motor de kits e Montar kit publicados (ordem do Marcus: "publica tudo")
 - Sobem os motores 3.0 a 3.3.0, o limite comercial, a média por acerto, a tela de simulação e os dois blocos da montadora.
 - O GitHub é público: a referência das semelhantes (só totais) fica na linha `motorref` do banco (`scripts/simulador-kits/17-referencia-no-banco.cjs`). Para atualizar: passos 10 e 17.

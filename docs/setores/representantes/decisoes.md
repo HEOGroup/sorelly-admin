@@ -3,6 +3,7 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam de representantes, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+- **17/12/2026** (Leonardo, diário geral, v0.21.586): **a câmera da bipagem não abre mais em 4K: iPhone e computador em 1920x1080 com zoom 2x automático; Android segue em 2560x1440.** Motivo: celular esquentando no acerto.
 - **16/12/2026** (Leonardo, diário geral, v0.21.576): **a representante vê a miniatura do comprovante e pode Ver e Trocar o arquivo, também depois que a conta chega e nos comprovantes a mais, até o financeiro confirmar o pagamento.** A troca não muda conta, valor nem conferência; o arquivo antigo fica no histórico.
 - **16/12/2026** (decisão do Marcus de 03/12/2026, publicada pelo Leonardo, v0.21.569): **a flanela (MP0062) é cobrada à parte, fora da venda, da faixa e da comissão.** Revoga a regra de 28/11/2026. Acerto já fechado não muda.
 - **10/12/2026** (diário; v0.21.536): no admin das representantes, as Listagens ficam compactas (uma linha por revendedora, quatro atendimentos, troca do tipo antes de enviar). Primeira venda abaixo de R$ 500,00: a representante liga para a revendedora e registra a resposta ali.
