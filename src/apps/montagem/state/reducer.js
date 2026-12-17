@@ -172,6 +172,21 @@ function sincCompFornecedor(s){
     if(r.patch && r.patch.pf) sx = Object.assign({}, sx, {pf:r.patch.pf}); });
   return sx;
 }
+// PIX QUE NÃO CHEGOU EM NEGOCIAÇÕES (Lucas, 17/12/2026): confirmado no Direcionar antes da v0.21.572 (destino com nome diferente do cadastro), por isso não virou pagamento.
+// Entra uma vez pelo MESMO caminho da confirmação (pfReduz "pix_dir", que recusa o repetido e o já lançado à mão) e o comprovante vem do acerto. Lista fechada: só o que foi conferido um por um.
+var PONTE_ATRASADA = ["rpmxqckkep56i#0"];   // Suelen Chimim da Silva, R$ 510,60, Telma (16/12/2026)
+function recuperaPonte(s){
+  if(!s.pf || !s.dp || !Array.isArray(s.dp.pix) || !s.cp || !Array.isArray(s.cp.destinos)) return s;
+  var falta = PONTE_ATRASADA.filter(function(o){ return !(s.pf.lancamentos||[]).some(function(l){ return l.origemPix===o; }); }); if(!falta.length) return s;
+  var itens = [];
+  falta.forEach(function(o){ var id = o.split("#")[0], n = +o.split("#")[1], px = s.dp.pix.find(function(x){ return x.id===id; }); if(!px || px.status!=="direcionado") return;
+    var d = (px.divisoes||[])[n], dest = d && s.cp.destinos.find(function(z){ return z.id===d.destinoId; }); if(!dest || (d.via && d.via!=="pix")) return;
+    var fo = dest.tipo==="FORNECEDOR" ? fornDoDestino(s.pf, dest.nome, dest.fornId) : contaDoDestino(s.pf, dest.nome, dest.fornId); if(!fo) return;
+    itens.push({origemPix:o, lf:px.pid && px.kitId ? {repId:idPedidoRep(px.kitId), pid:px.pid} : null, fornId:fo.id, chave:d.janela||"", valor:d.valor, data:dataLocalDe(px.confirmadoEm), revendedora:px.revendedora||px.quem||px.repOrigem||"", conta:d.conta||"", por:px.confirmadoPor||"", hist:"Pix do Direcionar recuperado (confirmado antes da v0.21.572)"}); });
+  if(!itens.length) return s;
+  var rR = pfReduz(s, {op:"pix_dir", itens:itens, mq:[]}); if(!(rR.patch && rR.patch.pf)) return s;
+  return sincCompFornecedor(Object.assign({}, s, {pf:rR.patch.pf}));
+}
 // data LOCAL (dia no relógio de quem confirmou): toISOString() usa UTC e jogava o Pix das 21h para o dia seguinte (revisão de 18/11/2026)
 function dataLocalDe(ts){ var d = new Date(ts || Date.now()); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2, "0")+"-"+String(d.getDate()).padStart(2, "0"); }
 function contaDoSocioDir(ff, d, personaId){ if(!d) return ""; var nm = function(t){ return String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim(); }, cbs = (ff && ff.contasBanc) || [], cb = d.contaOrigem==="ff.cb" && d.contaId ? cbs.find(function(z){ return z.id===d.contaId; }) : null; if(!cb && d.conta){ var ach = cbs.filter(function(z){ return z.personaId===personaId && nm(z.nome)===nm(d.conta); }); if(ach.length===1) cb = ach[0]; } return cb && !cb.prestadorId ? cb.id : ""; }   // conta do sócio escolhida no Direcionar (15/12/2026): pelo id ou, nos antigos, pelo nome; conta de prestador fica de fora (o repasse tem caminho próprio)
@@ -447,7 +462,7 @@ function reducer(s, a){
         var poe = function(lista, it, id, frente){ var ix = lista.findIndex(function(x){ return x.id===id; }); if(it===null){ if(ix>=0) lista.splice(ix, 1); } else if(ix>=0) lista[ix] = it; else if(frente) lista.unshift(it); else lista.push(it); };
         Object.keys(a.conteudo||{}).forEach(function(k){ var v = a.conteudo[k];
           if(k.indexOf("lf_")===0) poe(lfP, v, k.slice(3), true); else if(k.indexOf("dp_")===0) poe(pixP, v, k.slice(3), false); else if(k.indexOf("kp_")===0) poe(kitsP, v, k.slice(3), false); });   // kp_ = pedido de kit novo (11/11/2026)
-        dpP.pix = pixP; dpP.kits = kitsP; return sincCompFornecedor(Object.assign({}, s, {lancFin:lfP, dp:dpP})); }   // o comprovante anexado por OUTRA pessoa chega aqui: libera o pagamento do fornecedor (revisão de 18/11/2026)
+        dpP.pix = pixP; dpP.kits = kitsP; return recuperaPonte(sincCompFornecedor(Object.assign({}, s, {lancFin:lfP, dp:dpP}))); }   // o comprovante anexado por OUTRA pessoa chega aqui: libera o pagamento do fornecedor (revisão de 18/11/2026)
       if(a.chave==="ri"){ var pRi = {}; if(a.conteudo && a.conteudo.revInternas) pRi.revInternas = a.conteudo.revInternas; if(a.conteudo && a.conteudo.comissaoFunc) pRi.comissaoFunc = a.conteudo.comissaoFunc; return Object.keys(pRi).length ? Object.assign({}, s, pRi) : s; }   // revendedoras do atendimento interno vindas do servidor
       if(a.chave==="fatdia" && a.conteudo && a.conteudo.diario){
         var fdm = Object.assign({}, s.faturamentoDiario);
@@ -480,7 +495,8 @@ function reducer(s, a){
       if(a.chave==="er"){ var mEr = Object.assign({}, s.er, a.conteudo); mEr.historicoVersao = a.conteudo ? a.conteudo.historicoVersao : undefined; mEr.top50Lista = a.conteudo ? a.conteudo.top50Lista : undefined; return Object.assign({}, s, {er:erMigrar(mEr)}); }
       // Pagamentos (pf) vindos do servidor: a correção das parcelas (Lucas, 16/12/2026) roda AQUI, nos dados do banco; no início da tela ainda não há dados. Só copia e corrige quando há o que corrigir.
       if(a.chave==="pf"){ var mPf = Object.assign({}, s.pf, a.conteudo); if(precisaCorrigirParcelas(mPf)){ mPf.pedidos = JSON.parse(JSON.stringify(mPf.pedidos)); corrigirParcelasAlteradas(mPf); }   // performance-ok: cópia só dos pedidos e só quando há correção pendente (uma vez)
-        return Object.assign({}, s, {pf:mPf}); }
+        return recuperaPonte(Object.assign({}, s, {pf:mPf})); }
+      if(a.chave==="cp") return recuperaPonte(Object.assign({}, s, {cp:Object.assign({}, s.cp, a.conteudo)}));
       return Object.assign({}, s, {[a.chave]:Object.assign({}, s[a.chave], a.conteudo)});   // vindo do servidor (lib/sync-modulos.js): sem aviso e sem eco
     }
     case "ROT": { var rRot = rotReduz(s, a); return com(s, rRot.patch, rRot.msg); }   // Rotina do dia
