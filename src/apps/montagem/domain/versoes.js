@@ -3,6 +3,31 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.583", data:"2026-12-17", titulo:"Montar kit: quantidades pelo que sai de verdade (experimental, motor 3.3.0)", itens:[
+    "A sugestão parte da quantidade que a empresa envia em kits do mesmo valor. Depois o desempenho da revendedora aumenta, reduz ou zera.",
+    "O orçamento é só o limite: o valor que sai de uma categoria não infla as outras.",
+    "Cada categoria separa as orientações de montagem das preferências do app."]},
+ {v:"0.21.582", data:"2026-12-17", titulo:"Montar kit: justificativas claras e tela mais limpa (experimental)", itens:[
+    {tipo:"melhoria", area:"Montar kit → Categorias", txt:"Cada categoria diz em frase curta como a revendedora vende e, quando preciso, por que a quantidade sobe ou desce. Saíram da tela o último kit e a tabela, que continuam na simulação da diretoria."},
+    {tipo:"melhoria", area:"Montar kit → Topo e anéis", txt:"O valor do kit aparece uma vez só, com média de vendas, peças sugeridas e colocadas. Anéis mostram os tamanhos mais vendidos, do maior para o menor."},
+    {tipo:"correção", area:"Montar kit → Observações", txt:"Pedido geral que cita várias peças aparece só no começo, e não mais dentro de Peças infantis. O texto dela não muda."},
+    {tipo:"correção", area:"Montar kit → Sugestão inteligente", txt:"Categoria com 3 acertos seguidos sem venda não recebe mais o valor liberado por outra categoria suspensa. O ouro e a prata dos anéis agora são os do motor."}]},
+ {v:"0.21.581", data:"2026-12-17", titulo:"Motor de kits: média por acerto, cenário Equilibrado e suspensão após 3 acertos (experimental)", itens:[
+    {tipo:"mudou", area:"Montar kit → Sugestão inteligente", txt:"A média agora é por acerto: a compra avulsa do mesmo período soma no acerto dela e não conta como outra venda. Acerto completo com pouca ou nenhuma venda continua na conta. A busca, a montagem e o motor usam a mesma média e o mesmo limite."},
+    {tipo:"novo", area:"Montar kit → Sugestão inteligente", txt:"Cenário Equilibrado para todas as montadoras. Categoria com 3 acertos seguidos sem venda, e com os outros critérios atendidos, fica com sugestão zero, inclusive anéis. O valor dela vai para as categorias que vendem mais, sem aumentar o kit. O quadro mostra para qual valor as peças foram calculadas quando ele é diferente do recomendado."}]},
+ {v:"0.21.580", data:"2026-12-17", titulo:"Motor de kits: limite comercial por faixa de venda (experimental)", itens:[
+  "Nenhum cenário passa do limite da faixa de venda. O limite é o valor da tabela oficial; acima de R$ 10.000,00 de venda vai a R$ 25.000,00, teto de qualquer kit",
+  "As peças são calculadas de novo dentro do limite, também quando o kit pedido é maior",
+  "Montar kit mostra o limite e avisa quando o valor do kit ou as peças colocadas passam dele. A montadora continua livre"]},
+ {v:"0.21.579", data:"2026-12-17", titulo:"Montadora: peças sugeridas pelo motor inteligente (experimental)", itens:[
+  "Montar kit: ao abrir a revendedora, as quantidades de cada categoria vêm do motor inteligente, com a decisão, o último kit, a tabela e o motivo curto",
+  "O valor do kit em uso continua o oficial. O valor recomendado pelo motor aparece ao lado, só para comparar",
+  "Categoria com suspensão sugerida fica na lista com sugestão 0 e continua livre: mais, menos e OK funcionam como antes",
+  "Sem histórico, sem resposta ou com erro, vale a tabela Peças por kit. Montagem já começada ou concluída não muda"]},
+ {v:"0.21.578", data:"2026-12-17", titulo:"Simulação inteligente de kits (experimental)", itens:[
+  "Representantes & Kits › Simulação inteligente de kits: busca qualquer revendedora e recomenda o valor do kit e as peças por categoria, com o motivo",
+  "Três cenários, valor ajustável e suspensão de categoria com 2, 3 ou 4 acertos sem venda. Compara com o kit atual e com o motor atual",
+  "Só Diretoria e só leitura: não muda montagem, estoque, tabela Peças por kit nem DevMaster. Parâmetros provisórios, nada publicado"]},
  {v:"0.21.566", data:"2026-12-16", titulo:"Brindes: a diferença do BB soma inteira no valor a pagar", itens:[
   {tipo:"correção", area:"App da representante › Calculadora de acertos › Brindes", txt:"Desde a v0.21.563, com o acerto ainda em aberto, a tela continuava usando a sobra do brinde Normal para cobrir o BB, mas o acerto era gravado com os dois separados: a representante cobrava menos do que ficava gravado (caso Jaqueline Roberta, da Thalita: R$ 18,00 na tela e R$ 138,00 gravados). Agora a tela e o acerto gravado usam a mesma conta. Acerto já fechado não muda."}]},
  {v:"0.21.565", data:"2026-12-15", titulo:"PIX revendedoras: Pix do Direcionar com banco, conta e favorecido, marcado como Automático", itens:[

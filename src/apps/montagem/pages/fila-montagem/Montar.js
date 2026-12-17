@@ -17,6 +17,8 @@ import { entradaMedia, useVendasMensais } from "@/apps/montagem/lib/vendas-mensa
 import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
 import { confirmarNoBanco, recarregarModulos } from "@/apps/montagem/lib/sync-modulos";
 import { kitsDela, ordemLivre, sugestaoDeValor } from "@/apps/montagem/domain/montagem-avulsa";
+import { MOTOR_NA_MONTAGEM, marcarSugestao, sugestaoServe, tabelaDoMotor } from "@/apps/montagem/domain/sugestao-inteligente";
+import { tetoComercial, valorColocado } from "@/apps/montagem/domain/teto-kit";
 import { BT_LINHA } from "@/apps/montagem/mobile/estilo-montagem";   // performance-ok: arquivo só com textos de estilo, sem tela
 import { pedeSoPrata } from "@/apps/montagem/domain/observacoes-kit";
 import { use } from "@/apps/montagem/state/context";
@@ -211,32 +213,44 @@ function MontarAvulso(p){
   var cx = use(), s = cx.state, a = p.alvo, mv = (s.mav || {})["a_"+a.id] || null;
   var det = useServidor("/montagem/revendedoras/"+Number(a.cod)), d = det.dados;
   var compS = useServidor("/montagem/composicao?cod="+a.cod), cd = compS.dados;
-  var med = useServidor("/media-kit?cods="+a.cod+(a.repCod ? "&reps="+encodeURIComponent(a.repCod) : ""));
+  var med = useServidor("/media-kit?ciclos=1&cods="+a.cod+(a.repCod ? "&reps="+encodeURIComponent(a.repCod) : ""));
   var an = useServidor("/montagem/revendedoras/"+Number(a.cod)+"/aneis?nome="+encodeURIComponent(a.nome)).dados;
   var szm = useState(null), svm = useState(null), valorDigitado = svm[0], sco = useState(""), conf = sco[0];
   var ks = kitsDela(s, a, new Date(Date.now()-30*86400000).toISOString().slice(0, 10)), kitReg = ks.length ? ks[ks.length-1].k : null;
   var sug = sugestaoDeValor({kits:ks, m:med.dados ? entradaMedia(med.dados, a.cod) : med.erro ? null : undefined, ativa:a.ativa, cfg:s.cfg});
-  var temValor = !!(mv && mv.valor>0), valor = temValor ? mv.valor : sug.valor, fonte = temValor ? mv.fonte : sug.fonte;
+  var temValor = !!(mv && mv.valor>0), valor = temValor ? mv.valor : sug.valor, fonte = temValor ? mv.fonte : sug.fonte, origem = temValor ? mv.origem : sug.texto;
+  // SUGESTÃO INTELIGENTE (15/12/2026, Marcus): o motor calcula as peças desta revendedora e entra no lugar da tabela fixa, para qualquer montadora. O valor em uso continua sendo o oficial; o valor do motor só aparece ao lado.
+  // A sugestão usada fica guardada na montagem (mv.motor) no primeiro toque: reabrir mostra os mesmos números. Montagem começada ou concluída antes do motor (sem comMotor) continua com a tabela. Sem resposta em 20 s, com erro ou sem acerto lido: tabela "Peças por kit".
+  var guardada = mv && mv.motor && mv.motor.teto>0 && Number(mv.motor.valor)===Number(valor) ? mv.motor : null, antiga = !!mv && !mv.comMotor, pede = MOTOR_NA_MONTAGEM && !guardada && !antiga && !(mv && mv.concluidaEm) && (valor>0 || sug.estado==="sem") && !!(med.dados || med.erro);   // espera a média: ela traz o valor recomendado e a faixa do limite
+  var cam = pede ? "/montagem/sugestao-inteligente?cod="+a.cod+"&valor="+(valor || 0) : "", mot = useServidor(cam), sdm = useState(""), demorou = !!cam && sdm[0]===cam;
+  useEffect(function(){ if(!cam) return undefined; var t = setTimeout(function(){ sdm[1](cam); }, 20000); return function(){ clearTimeout(t); }; }, [cam]);   // eslint-disable-line react-hooks/exhaustive-deps -- sdm é estado fixo
+  var respondeu = !!(mot.dados && mot.dados.cod===a.cod && (!valor || Number(mot.dados.valor)===Number(valor))), motor = guardada || (pede && respondeu && sugestaoServe(mot.dados, valor) ? mot.dados : null), calculando = (pede && !respondeu && !mot.erro && !demorou) || (MOTOR_NA_MONTAGEM && !guardada && !antiga && !(mv && mv.concluidaEm) && !med.dados && !med.erro);
+  if(motor && !(valor>0)){ valor = motor.valor; fonte = "robo"; origem = "Sem valor oficial: valor da sugestão inteligente"; }
+  // MOTOR SEM RESPOSTA: valor e peças voltam juntos para as tabelas oficiais (valor pela média, "Peças por kit"), com o aviso na tela
+  if(pede && !motor && !calculando && !temValor && sug.reserva){ valor = sug.reserva.valor; origem = sug.reserva.texto; }
   var prata = modalidadeDe(s, a.nome)==="prata";
   var pf = (d && d.preferencias) || {}, resumo = (pf.resumoGeral || [])[0], ans = pf.answers || {}, temPrefs = !!pf.temPreferencias;
   var blocos = pkBlocos(s, {apenasAtivos:true}).filter(function(b){ return b.type!=="observacoes"; });
-  var tabela = valor>0 ? pecasPara(valor, s.cfg) : null;
-  var base0 = tabela ? ordemSeparacao({tabela:tabela, vendas:cd ? cd.vendas : null, prefs:temPrefs ? prefsPorTipo(linhasDePref(blocos, ans), resumo ? resumo.ouro : null) : null, modalidade:prata ? "prata" : "padrao", teto:valor, precos:cd ? cd.precoLista : null, tamanhos:an && an.tamanhos ? an.tamanhos : null}) : null;
-  var ordem = ordemLivre(base0 && base0.ok ? base0 : null);
+  // LIMITE COMERCIAL (15/12/2026, direção): a montadora coloca quanto quiser; a tela avisa quando o valor em uso ou as peças colocadas passam do limite da faixa de venda. Só avisa, nunca trava.
+  var teto = antiga ? 0 : motor ? motor.teto : MOTOR_NA_MONTAGEM && (med.dados || med.erro) ? tetoComercial(sug.media, s.cfg, kitReg && /^kit_novo/.test(String(kitReg.tipoKit || "")) ? kitReg.valor : 0).teto : 0, colocado = teto && motor ? valorColocado((mv && mv.itens) || {}, motor.tipos, teto) : null;
+  var valorPecas = motor ? motor.valorPecas : teto ? Math.min(valor, teto) : valor, tabela = valor>0 ? pecasPara(valorPecas, s.cfg) : null;   // a tabela de reserva também para no limite
+  var limite = teto ? {teto:teto, valor:valor>teto, pecas:colocado && colocado.passou ? colocado.valor : 0} : null;
+  var base0 = tabela && !calculando ? ordemSeparacao({tabela:motor ? tabelaDoMotor(tabela, motor) : tabela, vendas:cd ? cd.vendas : null, prefs:temPrefs ? prefsPorTipo(linhasDePref(blocos, ans), resumo ? resumo.ouro : null) : null, modalidade:prata ? "prata" : "padrao", teto:valorPecas, precos:cd && !motor ? cd.precoLista : null, tamanhos:an && an.tamanhos ? an.tamanhos : null}) : null;   // o motor já fecha no valor do kit: sem segundo corte
+  var ordem = ordemLivre(base0 && base0.ok ? base0 : null); if(motor && tabela) ordem = marcarSugestao(ordem, motor, tabela);
   var naOrdem = function(id){ return !!(id && ordem.tipos.some(function(t){ return t.id===id; })); };
   var prefsDe = function(id){ if(!temPrefs) return null; var bs = blocos.filter(function(bl){ return tipoDeExibicao(bl.title)===id && !pkExibirResposta(bl, ans[bl.key]).vazio; }); return bs.length ? bs.map(function(bl){ return blocoDePref(bl, ans, an); }) : null; };
   var soltos = temPrefs ? blocos.filter(function(bl){ return !naOrdem(tipoDeExibicao(bl.title)) && !pkExibirResposta(bl, ans[bl.key]).vazio; }) : [];
   var sup = papelDe(s.usuario)==="supervisao", deOutra = !!(mv && mv.montId!==s.usuario && !sup), concluida = !!(mv && mv.concluidaEm);
-  var baseReg = {cod:a.cod, nome:a.nome, rep:a.rep, repCod:a.repCod, ativa:!!a.ativa, prata:prata, valor:valor || 0, origem:temValor ? mv.origem : sug.valor>0 ? sug.texto : "", fonte:fonte || "", media:sug.media};
-  var salvar = function(extra){ cx.dispatch(Object.assign({type:"AVULSA_SALVAR", id:a.id, base:baseReg}, extra)); };
+  var baseReg = {cod:a.cod, nome:a.nome, rep:a.rep, repCod:a.repCod, ativa:!!a.ativa, prata:prata, valor:valor || 0, origem:valor>0 ? origem : "", fonte:fonte || "", media:sug.media, comMotor:MOTOR_NA_MONTAGEM};
+  var salvar = function(extra){ var dd = extra.dados || {}, junto = motor && !guardada && dd.valor===undefined ? {dados:Object.assign({motor:motor}, dd)} : null; cx.dispatch(Object.assign({type:"AVULSA_SALVAR", id:a.id, base:baseReg}, extra, junto)); };
   // concluir só diz "salva" depois que o servidor confirma a gravação
   var concluir = function(){
     var em = Date.now(); sco[1]("salvando"); salvar({dados:{concluidaEm:em}});
     confirmarNoBanco(["mav"], 8000, function(st){ var x = (st.mav || {})["a_"+a.id]; return !!x && x.concluidaEm===em; }).then(function(r){ sco[1](r.ok ? "ok" : "erro"); });
   };
-  var media = sug.media!==null ? "Média de vendas: "+brl(sug.media)+(sug.vendas ? " · "+sug.vendas+(sug.vendas===1 ? " venda" : " vendas") : "") : mv && mv.media ? "Média de vendas: "+brl(mv.media) : sug.estado==="lendo" ? "" : "Sem histórico de vendas";
-  var estado = conf==="salvando" ? "Salvando…" : conf==="erro" ? "Não deu para confirmar a gravação. Confira a internet." : concluida ? "Concluída em "+dataHoraBR(new Date(mv.concluidaEm).toISOString())+" · "+nomeDe(mv.montId) : deOutra ? "Montagem de "+nomeDe(mv.montId)+" · somente leitura" : mv ? "Montagem avulsa · salva a cada toque · "+nomeDe(mv.montId) : "Montagem avulsa · começa no primeiro toque";
-  var podeValor = !concluida && !deOutra && (temValor ? mv.fonte==="manual" || mv.fonte==="padrao" : sug.manual);
+  var media = sug.media!==null ? brl(sug.media) : mv && mv.media ? brl(mv.media) : sug.estado==="lendo" ? "" : "Sem histórico";
+  var estado = conf==="salvando" ? "Salvando…" : conf==="erro" ? "Não deu para confirmar a gravação. Confira a internet." : concluida ? "Concluída em "+dataHoraBR(new Date(mv.concluidaEm).toISOString())+" · "+nomeDe(mv.montId) : deOutra ? "Montagem de "+nomeDe(mv.montId)+" · somente leitura" : "";   // montagem normal não precisa de recado: salva sozinha a cada toque
+  var podeValor = !concluida && !deOutra && (temValor ? ["manual", "padrao", "robo"].indexOf(mv.fonte)>=0 : sug.manual);
   var campo = podeValor && e("div",{className:"relative z-10 mt-1.5 flex items-center gap-2"},
     e(CampoDinheiro,{value:valorDigitado, label:"Informar o valor do kit", placeholder:"Informar o valor do kit", className:"h-10 min-w-0 flex-1 rounded-lg border border-[#E8B84B] bg-[#FFFDF7] px-2.5 text-center text-[15px] tabular-nums text-[#111827] outline-none", onChange:function(v){ svm[1](v); }}),
     e("button",{type:"button", disabled:!(valorDigitado>0), onClick:function(){ salvar({dados:{valor:valorDigitado, fonte:"manual", origem:"Valor informado por "+nomeDe(s.usuario), valorPor:s.usuario, valorEm:Date.now()}}); svm[1](null); }, className:BT_LINHA}, "Usar"));
@@ -249,7 +263,8 @@ function MontarAvulso(p){
     obs:temPrefs ? String(pf.observations || "").trim() : "", obsRep:String((kitReg && kitReg.obsMontagem) || "").trim(),
     referencia:kitNovo ? referenciaKitNovo(prata) : null, iniciado:true,
     solta:{qtd:(mv && mv.itens) || {}, travada:concluida || deOutra, concluida:concluida, estado:estado, campo:campo,
-      origem:temValor ? mv.origem : sug.texto, media:media,
+      // "recomendado" só quando o valor em uso é o do motor; se o registrado na listagem for outro, o rótulo é "Valor do kit". De onde veio o valor só aparece quando alguém digitou ou quando falta valor.
+      rotuloValor:motor && Number(motor.valorRobo)===Number(valor) ? "Valor recomendado" : "Valor do kit", origem:!(valor>0) || fonte==="manual" ? origem : "", media:media, limite:limite, robo:calculando ? {lendo:true} : motor ? null : pede && !(mot.dados && mot.dados.desligado) ? {tabela:!(valor>0) ? "Sem valor e sem histórico para sugerir peças" : respondeu ? "Sem histórico de acertos: quantidades da tabela Peças por kit" : "Sugestão inteligente indisponível: quantidades da tabela Peças por kit", deNovo:respondeu ? null : function(){ sdm[1](""); mot.recarregar(); }} : null,
       somar:function(t, n){ var o = {}; o[t] = n; sco[1](""); salvar({soma:o}); }, concluir:concluir,
       ok:(mv && mv.ok) || {}, confirmar:function(t, v){ var o = {}; o[t] = v; sco[1](""); salvar({ok:o}); },
       reabrir:deOutra ? null : function(){ sco[1](""); salvar({dados:{concluidaEm:null}}); }, nova:mv ? p.nova : null}},

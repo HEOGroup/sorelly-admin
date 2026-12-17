@@ -91,6 +91,7 @@ export const SLUG_DA_ABA = {
   comprasrep: "compras-joias-representantes",
   configrep: "configuracoes-representantes",
   consrep: "consolidado-representantes",
+  simkits: "simulacao-inteligente-de-kits",   // 15/12/2026: só consulta, só Diretoria
   reppainel: "painel-representantes",
   comissoes: "comissoes",
   inadimp: "inadimplencia",

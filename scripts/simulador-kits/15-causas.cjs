@@ -1,0 +1,24 @@
+// 15. CAUSAS DO DIMENSIONAMENTO (15/12/2026): quanto o histórico dela prevê a próxima venda, por categoria (kD), classificação, repetição e preço por faixa. Só leitura dos arquivos baixados.
+const fs=require("fs"),path=require("path");const {jiti,RAIZ}=require("./lib.cjs");const {DADOS:D}=require("./pastas.cjs");const J=f=>JSON.parse(fs.readFileSync(D+"/"+f)),src=p=>jiti(path.join(RAIZ,"src/apps/montagem/domain/"+p));
+const {disponivel,tipoDoProduto}=src("motor-kits-ciclos.js"),M=src("motor-kits.js"),{classificarItem}=src("composicao-kit.js"),{CATS,MODELO}=M;
+const val=J("ciclos-motor.json").filter(c=>!c.mot),por=new Map();val.forEach(c=>{const l=por.get(c.cli);if(l)l.push(c);else por.set(c.cli,[c]);});por.forEach(l=>l.sort((a,b)=>a.env<b.env?-1:1));
+const refs=new Map(),refDe=e=>{const c=e.slice(0,8)+(e.slice(8)>="16"?"16":"01");if(!refs.has(c))refs.set(c,M.montarReferencia(val,c));return refs.get(c);};
+const casos=(de,ate)=>{const o=[];por.forEach(l=>l.forEach((c,i)=>{if(c.env<de||c.env>=ate||c.v<3000)return;const h=l.slice(0,i).filter(x=>x.fech<=c.env).reverse();if(h.length<2)return;o.push({c,h,ref:M.leitorReferencia(refDe(c.env),h)});}));return o;};
+const A=casos("2026-06-01","2026-09-16"),B=casos("2026-09-16","2027-01-01"),K=[1.5,3,5,8,12,20,35,60,200];
+// verossimilhança da parte de cada categoria no total vendido no acerto seguinte (multinomial): não depende do nível geral dela
+const conta=L=>{const r={};CATS.forEach(t=>{r[t]=Object.fromEntries(K.map(k=>[k,0]));});
+ for(const x of L){const k0=M.estrato(x.c.v,x.c.plan),b={},S=CATS.reduce((s,t)=>s+(x.c.T[t]?x.c.T[t].s:0),0);if(!S)continue;const pf=M.perfilDela(x.h,x.ref,{...MODELO,kD:20}),mu={},So={};
+  CATS.forEach(t=>{const e=disponivel(x.c.T[t]),g=e>0?x.ref(k0,t):null;b[t]=g?g.a*Math.pow(e,.85):0;let m=0,s=0;x.h.slice(0,10).forEach((c,i)=>{const d=disponivel(c.T[t]),q=d>0?x.ref(M.estrato(c.v,c.plan),t):null;if(!q)return;const w=Math.pow(.8,i);m+=w*q.a*Math.pow(d,.85);s+=w*c.T[t].s;});mu[t]=pf.T*m;So[t]=s;});
+  const P20=CATS.reduce((s,t)=>s+b[t]*(So[t]+20)/(mu[t]+20),0);
+  CATS.forEach(t=>{if(!(b[t]>0))return;const s=x.c.T[t].s,p0=b[t]*(So[t]+20)/(mu[t]+20),resto=P20-p0;if(!(resto>0))return;K.forEach(k=>{const p=b[t]*(So[t]+k)/(mu[t]+k),f=p/(p+resto);r[t][k]+=s*Math.log(f)+(S-s)*Math.log(1-f);});});}
+ const o={};CATS.forEach(t=>{const m=Math.max(...K.map(k=>r[t][k]));o[t]=Object.fromEntries(K.map(k=>["k"+k,Math.round((r[t][k]-m)*10)/10]));o[t].melhor=K.find(k=>r[t][k]===m);});return o;};
+console.log("peso do histórico por categoria: 0 = melhor previsão. casos",A.length,B.length);console.table(conta(A));console.table(conta(B));
+// vende pouco de verdade? quem teve giro do tipo abaixo da metade do giro do kit dela, com 10 peças ou mais, quanto vende do tipo no acerto seguinte
+const ind={};CATS.forEach(t=>{const g={baixo:[0,0,0,0,0],meio:[0,0,0,0,0],alto:[0,0,0,0,0]};A.concat(B).forEach(x=>{let e=0,s=0,E=0,S=0;x.h.slice(0,4).forEach(c=>CATS.forEach(z=>{const d=disponivel(c.T[z]);E+=d;S+=c.T[z]?c.T[z].s:0;if(z===t){e+=d;s+=c.T[z]?c.T[z].s:0;}}));const d=disponivel(x.c.T[t]);if(e<10||S<8||!d)return;let E2=0,S2=0;CATS.forEach(z=>{E2+=disponivel(x.c.T[z]);S2+=x.c.T[z]?x.c.T[z].s:0;});const r=(s/e)/(S/E),a=g[r<.5?"baixo":r>1.5?"alto":"meio"];a[0]++;a[1]+=d;a[2]+=x.c.T[t].s;a[3]+=E2;a[4]+=S2;});ind[t]=Object.fromEntries(Object.entries(g).flatMap(([k,a])=>[[k+"_n",a[0]],[k+"_enviou",a[0]?Math.round(a[1]/a[0]*10)/10:null],[k+"_giroRel",a[0]?Math.round((a[2]/a[1])/(a[4]/a[3])*100)/100:null]]));});
+console.log("giro do tipo no acerto SEGUINTE dividido pelo giro do kit, por desempenho ANTERIOR no tipo");console.table(ind);
+// classificação: produtos em que o grupo da DevMaster e a descrição discordam, pelo peso nos kits desde agosto
+const kits=new Set(J("kits-reais.json").map(k=>k.id)),prod=new Map(J("produto.json").map(p=>[String(p.codigo).trim(),p])),dis={},tot={};let rep=0,n=0;const porKit=new Map();
+fs.readFileSync(D+"/dmafj.ndjson","utf8").split("\n").forEach(l=>{if(!l)return;const a=JSON.parse(l);if(!kits.has(a[0]))return;const c=String(a[2]).trim(),p=prod.get(c),q=+a[3]||0,t=tipoDoProduto(c,p).t,d=p?classificarItem(c,p.descricao).tipo:null;tot[t]=(tot[t]||0)+q;n+=q;const k=a[0]+"|"+c;if(porKit.has(k))rep+=q;else porKit.set(k,1);if(q>1)rep+=q-1;if(d&&d!==t){const z=t+" (grupo "+p.grupo+") descrição diz "+d;dis[z]=(dis[z]||0)+q;}});
+console.log("peças",n,"mesmo código repetido no mesmo kit",rep,(rep/n*100).toFixed(1)+"%");console.log("por tipo",JSON.stringify(tot));console.table(Object.entries(dis).sort((a,b)=>b[1]-a[1]).slice(0,14));
+// mês a mês no kit de 12 mil
+const m={};J("kits-reais.json").filter(k=>k.env>="2026-08-01"&&Math.abs(k.v-12000)<=1200).forEach(k=>{const z=m[k.env.slice(0,7)]||(m[k.env.slice(0,7)]={n:0});z.n++;CATS.forEach(t=>{z[t]=(z[t]||0)+(k.q[t]||0);});});for(const k in m)CATS.forEach(t=>{m[k][t]=Math.round(m[k][t]/m[k].n*10)/10;});console.table(m);

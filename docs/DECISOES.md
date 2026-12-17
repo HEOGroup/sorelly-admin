@@ -3,6 +3,62 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 16/12/2026 · Motor de kits e Montar kit publicados (ordem do Marcus: "publica tudo")
+- Sobem os motores 3.0 a 3.3.0, o limite comercial, a média por acerto, a tela de simulação e os dois blocos da montadora.
+- O GitHub é público: a referência das semelhantes (só totais) fica na linha `motorref` do banco (`scripts/simulador-kits/17-referencia-no-banco.cjs`). Para atualizar: passos 10 e 17.
+- Continuam abertos: colares pela tabela (24) ou pelo que sai (28), e o uso do saldo do kit.
+
+## 15/12/2026 · Motor de kits: dimensionamento pelo que sai de verdade (motor 3.3.0; pedido do Marcus; publicado em 16/12)
+- **Problema (caso real, kit R$ 12.000,00):** o motor 3.2.1 sugeria 28 colares, 19 pulseiras, 17 anéis e 5 masculinas.
+- **Causas:** partia da tabela teórica; usava o preço dos kits antigos dela, menores e mais baratos; completava o orçamento e empurrava o valor cortado para outras categorias; reagia pouco a quem vende pouco.
+- **Cálculo novo:** quantidade = partida × giro das semelhantes ^ 0,5 × desempenho dela ^ (2 para baixo, 0,4 para cima). Partida = mediana enviada naquele valor (120 dias). Se a mediana passa da tabela "Peças por kit" e a categoria gira menos que o kit, vale a tabela. Orçamento é teto: o que sobra fica como saldo.
+- **Valor de categoria suspensa:** só vai para categoria com venda comprovada dela, até o alto da faixa habitual. O resto fica sem destino.
+- **Continuam iguais:** Equilibrado, suspensão após 3 acertos, limite por faixa de venda, teto de R$ 25.000,00.
+- **Experimental, falta o Marcus confirmar:** queda 2, alta 0,4, histórico por categoria (kD), janela de 120 dias, máximo no percentil 90, preço.
+- **Teste no histórico:** kit sugerido cerca de 10% menor; venda estimada 2,6% a 3,9% menor pela elasticidade do kit inteiro e 7,5% menor pela soma das categorias. É simulação, não venda medida.
+- **Classificação:** pulseira com "cordão baiano" na descrição contava como colar no resumo de vendas da tela (6,6% das pulseiras). Corrigido.
+- **Tela da montadora:** cada categoria tem "Orientações de montagem" (sistema) e, depois da linha, "Preferências do app" (declaradas por ela). Observação da representante não entra nas preferências.
+
+## 15/12/2026 · Montadora: justificativas, topo, anéis e observações (motor 3.2.1; pedido do Marcus; publicado em 16/12)
+- Justificativa: uma frase sobre como ela vende a categoria e, só quando isso não explica a quantidade, o motivo real. Sai da conta do motor (`fraseDoTipo`, `domain/motor-kits.js`). Nunca "este tipo", percentual ou dinheiro.
+- O texto antigo juntava a venda dela com o giro das revendedoras semelhantes na mesma frase. Na simulação da diretoria, o texto técnico agora diz de quem é o giro.
+- Diferença de 1 peça em categoria com 4 peças ou mais no último kit = Manter.
+- Correção do motor: categoria com os acertos seguidos sem venda da regra (3) não recebe o valor liberado por outra suspensa, mesmo quando ela não atinge os outros critérios (caso real, trios).
+- Topo: valor uma vez só, média, sugeridas e colocadas. Aviso de limite, motor fora do ar, erro ao salvar e montagem de outra pessoa continuam.
+- Último kit e tabela: só na simulação da diretoria.
+- Anéis: "Tamanhos mais vendidos" = quantidade vendida em 4 meses, do maior para o menor, até 6 tamanhos. Nunca é quantidade a colocar e não existe "Outros tamanhos".
+- Observação: o app só tem um campo geral. Texto que cita várias peças fica no começo da montagem. O registro não muda.
+
+## 15/12/2026 · Motor de kits 3.2: quatro decisões aprovadas (Marcus; publicado em 16/12)
+- Acerto de valor baixo: não existe valor mínimo. A média é por acerto (`domain/media-ciclos.js`). Compra avulsa do mesmo período soma no acerto dela. Acerto completo com pouca ou nenhuma venda conta. Sem prova para tirar, o registro fica e aparece com aviso.
+- Caso real: a venda 059595, de R$ 20,00, é a diferença paga num resgate de brinde, dentro do acerto de 31/08. Ela soma nele (R$ 8.262,00). Média: R$ 10.621,50.
+- Cenário padrão: Equilibrado, em `REGRA_MONTADORA` (`domain/sugestao-inteligente.js`). A tela de simulação não muda esse padrão.
+- Suspensão: 3 acertos seguidos sem venda, mais os critérios que já existiam (peças, dias, venda esperada, giro, modelos repetidos, reteste). Vale para todas as categorias, inclusive anéis.
+- O valor liberado vai para as categorias com melhor giro, dentro do orçamento e do limite. Pode sobrar saldo.
+- Sem histórico: limite de entrada de R$ 6.000,00, nunca R$ 25.000,00.
+- Na 3110 a montagem de teste (`mav`) fica só no arquivo local: a gravação para antes de chegar ao banco (`server/estado-modulo.js`).
+- Em aberto: o valor registrado na listagem ainda vale mais que o recomendado pelo motor.
+
+## 15/12/2026 · Limite comercial do kit por faixa de venda (direção; publicado em 16/12)
+- Regra da direção: R$ 25.000,00 é o teto absoluto de qualquer kit, só para venda acima de R$ 10.000,00. As outras têm limite menor.
+- Faixas lidas na tabela oficial em uso (`cfg.tabelaKit`, pela média oficial de vendas): 4.000 até menos de 5.000 = R$ 17.000,00; de 5.000 até 10.000 = R$ 20.000,00; as demais linhas valem do mesmo jeito. O valor da linha passa a ser também o teto do motor.
+- Teto não é valor obrigatório: venda de R$ 10.001,00 não leva a R$ 25.000,00 sozinha.
+- Regra em `domain/teto-kit.js`, aplicada em `recomendarValor`, `recomendarKit` e `comporKit` (`domain/motor-kits.js`) antes de repartir as peças. Caso real: de R$ 38.000,00 para R$ 20.000,00.
+- A montadora pode passar do limite: a tela avisa e não trava. O valor das peças colocadas é estimado pelo preço médio da categoria.
+
+## 15/12/2026 · Montadora com o motor inteligente (pedido do Marcus; publicado em 16/12)
+- A tela Montar kit, de todas as montadoras, usa as quantidades do motor 3.0 no lugar da tabela fixa. Marcado como experimental. Ponto da troca: `MontarAvulso` em `pages/fila-montagem/Montar.js` (`tabelaDoMotor` antes de `ordemSeparacao`).
+- O valor do kit em uso continua o oficial; o do motor só aparece ao lado. Falta o Marcus decidir se o valor do motor passa a mandar.
+- Suspensão é só sugestão: a categoria fica na lista com 0 e os botões livres. Tabela Peças por kit continua como referência e como reserva.
+- Montagem começada antes do motor continua com a tabela. Nas novas, a sugestão fica guardada na montagem (`mav.motor`) e não muda ao reabrir.
+- Para desligar: `MOTOR_NA_MONTAGEM = false` em `domain/sugestao-inteligente.js`. Nada de venda, preço ou percentual vai para a montadora.
+
+## 15/12/2026 · Simulação inteligente de kits (pedido do Marcus; publicado em 16/12)
+- Pedido: robô de recomendação de kit funcionando na 3110, sem substituir o motor atual. Tela `/representantes-kits/simulacao-inteligente-de-kits`, só Diretoria, só leitura.
+- Motor em `domain/motor-kits.js` (conta) e `domain/motor-kits-ciclos.js` (ciclos); servidor `src/server/motor-kits.js`; testes `scripts/testar-motor-kits.mjs` e `scripts/simulador-kits/10` a `13`. Motor em uso (`composicao-kit.js`) e tabela Peças por kit sem mudança.
+- PROVISÓRIO, falta o Marcus decidir: cenário padrão, acertos sem venda para suspender (2, 3 ou 4) e o que fazer com o valor da categoria suspensa (repartir ou diminuir o kit).
+- Medido no histórico: suspender categoria não aumenta a venda; metade das categorias suspensas venderia no acerto seguinte.
+
 ## 16/12/2026 · Brindes: a tela do acerto em aberto segue a regra de 15/12 (Leonardo, v0.21.566)
 - **Caso:** a Thalita avisou que a diferença do brinde não somava certo no valor a pagar (Jaqueline Roberta: R$ 18,00 na tela, R$ 138,00 gravados).
 - **Causa:** `mobile/representante.js` passava `brindeCompensa` verdadeiro quando o acerto ainda não existia, então a tela usava a regra antiga e a gravação usava a nova.

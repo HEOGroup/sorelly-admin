@@ -37,6 +37,9 @@ function sugestaoDeValor(en){
   if(calc.fonte==="padrao" && !en.ativa) return sai("sem", "", 0, "Sem referência confiável: sem kit, sem condicional aberto e sem vendas");
   if((en.cfg || {}).valorAutomatico===false || !(calc.sugerido>0)) return sai("sem", "", 0, "Sem referência: o valor automático está desligado");
   if(calc.fonte==="padrao") return sai("ok", "padrao", calc.sugerido, "Sem histórico de vendas: valor padrão oficial");
+  // o valor recomendado pelo motor (media-kit?ciclos=1) vem antes do valor da tabela; o da tabela fica de reserva para quando o motor não responder
+  var txt = calc.fonte==="app" ? "Pela venda no app" : "Pela média de "+vendas+(vendas===1 ? " venda" : " vendas");
+  if(m.robo && m.robo.valor>0) return Object.assign(sai("ok", calc.fonte, m.robo.valor, "Sugestão inteligente · "+txt.charAt(0).toLowerCase()+txt.slice(1)), {reserva:{valor:calc.sugerido, texto:txt}});
   return sai("ok", calc.fonte, calc.sugerido, calc.fonte==="app" ? "Pela venda no app" : "Pela média de "+vendas+(vendas===1 ? " venda" : " vendas"));
 }
 

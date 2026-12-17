@@ -113,6 +113,7 @@ const montagem = {
     pagina("expositores", () => import("@/apps/montagem/pages/ExpositoresModulo"), "AbaExpositoresModulo"),   // a tela antiga (pages/Expositores.js, só fotos) virou a aba "Fotos dos kits novos"
     pagina("compras-joias-representantes", () => import("@/apps/montagem/pages/ComprasJoias"), "AbaComprasJoias"),
     pagina("consolidado-representantes", () => import("@/apps/montagem/pages/ConsolidadoRepresentantes"), "AbaConsolidadoRep"),
+    pagina("simulacao-inteligente-de-kits", () => import("@/apps/montagem/pages/SimulacaoKits"), "AbaSimulacaoKits"),   // 15/12/2026: só consulta, só Diretoria
     pagina("painel-representantes", () => import("@/apps/montagem/pages/RepresentantesApp"), "AbaRepresentantesApp"),
     pagina("comissoes", () => import("@/apps/montagem/pages/Comissoes"), "AbaComissoes"),
     pagina("inadimplencia", () => import("@/apps/montagem/pages/Inadimplencia"), "AbaInadimplencia"),

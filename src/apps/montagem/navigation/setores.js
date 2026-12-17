@@ -86,6 +86,7 @@ var MENU_REPRESENTANTES = [
   // 27/11/2026 (Marcus): nenhuma aba dentro de outra; ordem do fluxo: Consolidado, Listagens, Equipe e, por último, Preferências do kit. 01/12/2026: Condicionais saiu do menu e entrou em Listagens (a chave "condicionais" continua só como PERMISSÃO no RH → Acessos)
   M("Consolidado","consrep"),
   M("Listagens","painel"),
+  M("Simulação inteligente de kits","simkits"),   // 15/12/2026 (Marcus): só consulta e só Diretoria; não muda montagem, estoque nem tabela de peças
   M("Preferências","prefrev"),   // 03/12/2026 (Marcus): Listagem, Relatórios e Configurações (Formulário do app e Importar); sem acesso para montadoras. A rota prefkit (Configuração) continua, fora do topo.
   M("Equipe e comissões","equipe")
   // 03/12/2026 (Marcus): "Preferências antigo" (prefantigo) saiu do topo; a rota e o código continuam (endereço /representantes-kits/preferencias-antigo). A montagem começa só por Listagens → Montar kit.
@@ -220,7 +221,7 @@ var SETORES = [
   {id:"pontual", nome:"Pontual", ic:"caixa", cor:"#C98B2C", menu:MENU_PONTUAL, semAbas:true, areas:[
     {nome:"Pontual", telas:[T("pontclientes","Clientes"), T("pontprecos","Tabelas de preço"), T("pontinad","Inadimplência"), T("pontposvenda","Pós-venda"), T("pontregras","Regras")]}]},   // admin do Valdir (empresa de banho), dados de demonstração; só a supervisão abre (06/11/2026)
   {id:"representantes", nome:"Representantes & Kits", ic:"representante", cor:"#8B5CF6", menu:MENU_REPRESENTANTES, areas:[
-    {nome:"Representantes", telas:[T("consrep","Consolidado Representante")]},
+    {nome:"Representantes", telas:[T("consrep","Consolidado Representante"), T("simkits","Simulação inteligente de kits")]},
     {nome:"Regras", telas:[T("regrasrep","Regras dos representantes"), T("regrasacerto","Regras dos acertos")]},
     {nome:"Kits (interno)", telas:[T("meudesemp"), T("comisbip","Comissões da bipagem"), T("painel"), T("condicionais"),
       T("consolidado"), T("regras"),

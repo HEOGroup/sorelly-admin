@@ -94,6 +94,8 @@ function distribuicaoAneis(t, g, tamanhos, ouroApp, prata){
   if(ouro!==null){ var mt = monta(["Ouro", "Prata"], [ouro, 1-ouro]).filter(function(x){ return x.max>0; }); out.metais = mt; }
   var vend = (tamanhos || []).filter(function(x){ return x && x.tam!=="Sem tamanho" && Number(x.qtd)>0; }).map(function(x){ return {tam:String(x.tam), qtd:Number(x.qtd)}; });
   var S = vend.reduce(function(s, x){ return s+x.qtd; }, 0);
+  // TAMANHOS MAIS VENDIDOS (15/12/2026, Marcus): o que a montadora vê. É a quantidade VENDIDA de cada tamanho, do maior para o menor, e nunca uma quantidade a colocar.
+  if(S>0) out.maisVendidos = vend.slice().sort(function(a, b){ return b.qtd-a.qtd || Number(a.tam)-Number(b.tam); }).slice(0, 6);
   if(S>=MIN_TAM){
     vend.sort(function(a, b){ return b.qtd-a.qtd || Number(a.tam)-Number(b.tam); });
     var topo = vend.slice(0, 3), resto = S-topo.reduce(function(s, x){ return s+x.qtd; }, 0);
@@ -145,6 +147,7 @@ function classificarItem(codigo, descricao){
   else if(/\bTRIO\b/.test(d) && /\bARGOLA/.test(d)) tipo = "trios";
   else if(/\bANEL\b|\bANEIS\b|\bALIANCA/.test(d)) tipo = "aneis";
   else if(/\bBRINCO|\bARGOLA|\bPIERCING|\bEAR ?CUFF|\bEAR ?HOOK/.test(d)) tipo = "brincos";
+  else if(/^(PULSEIRA|BRACELETE)/.test(d.trim())) tipo = "pulseiras";   // "PULSEIRA ... CORDÃO BAIANO" contava como colar (15/12/2026): a primeira palavra diz o que a peça é
   else if(/\bCOLAR|\bCHOKER|\bGARGANTILHA|\bCORRENTE|\bESCAPULARIO|\bCORDAO|\bGRAVATINHA/.test(d)) tipo = "colares";
   else if(/\bPULSEIRA|\bBRACELETE/.test(d)) tipo = "pulseiras";
   return {tipo:tipo, metal:metal};

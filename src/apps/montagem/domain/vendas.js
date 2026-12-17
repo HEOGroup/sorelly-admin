@@ -29,7 +29,7 @@ function vendasPara(alvo, n, s){
 //   - HISTÓRICO INCOMPLETO (histCompleto === false): a base de acertos não cobre a janela de 12 meses. Menos de 4 acertos então não prova "poucos acertos" nem "kit novo".
 function calculoMediaKit(acertos, vendaApp, cfg, info){
   info = info || {};
-  var minimo = (cfg && cfg.minVendaApp) || 500, lista = (acertos || []).filter(function(x){ return x && typeof x.v==="number" && x.v>0; }).slice(0, 4);
+  var minimo = (cfg && cfg.minVendaApp) || 500, lista = (acertos || []).filter(function(x){ return x && typeof x.v==="number" && (x.v>0 || (info.comZero && x.v===0)); }).slice(0, 4);   // comZero (15/12/2026, montadoras): os acertos já vêm por ciclo; ciclo completo sem venda conta como zero
   var ultimo = lista.length ? String(lista[0].d || "").slice(0, 10) : "";
   var temApp = typeof vendaApp==="number" && isFinite(vendaApp);
   var jaFechado = temApp && !!ultimo && ((info.appAcerto && String(info.appAcerto).slice(0, 10) <= ultimo) || (!info.appAcerto && info.appEm && String(info.appEm).slice(0, 10) < ultimo));

@@ -10,7 +10,7 @@ var MAX_TEXTO = 2000, MAX_ITENS = 30, MAX_ITEM = 240;
 
 var NOME_CATEGORIA = {brincos:"Brincos", select:"Brincos Select", aneis:"Anéis", colares:"Colares", pulseiras:"Pulseiras", conjuntos:"Conjuntos", trios:"Trios", infantil:"Infantil", masculino:"Masculino", tornozeleiras:"Tornozeleiras", flanela:"Flanela"};
 // a primeira que casar vale; masculino, infantil e trio vêm antes de colar e brinco ("trio de brincos" é Trios; "pingente masculino" é Masculino)
-var CATEGORIAS = [["masculino", /masculin|homem/], ["infantil", /infantil|crianca|bebe/], ["trios", /\btrios?\b/], ["conjuntos", /conjunto/], ["select", /\bselect\b|\bbb\b/], ["tornozeleiras", /tornozeleira/],
+var CATEGORIAS = [["masculino", /masculin|homem/], ["infantil", /infanti[ls]|crianca|bebe/], ["trios", /\btrios?\b/], ["conjuntos", /conjunto/], ["select", /\bselect\b|\bbb\b/], ["tornozeleiras", /tornozeleira/],
   ["aneis", /\baneis\b|\banel\b|solitario/], ["pulseiras", /pulseira|bracelete/], ["colares", /colar|colares|choc?ker|gargantilha|pingente|corrente/], ["brincos", /brinco|argola|ear ?cuff|piercing/], ["flanela", /flanela/]];
 var PRODUTOS = [[/\bpingente/, "Pingente"], [/\bchoker/, "Choker"], [/\bcolar|\bcolares/, "Colar"], [/\bargola/, "Argola"], [/\bbrinco/, "Brinco"], [/\banel\b|\baneis\b/, "Anel"], [/\bpulseira/, "Pulseira"], [/\btrio/, "Trio"], [/\bconjunto/, "Conjunto"], [/\btornozeleira/, "Tornozeleira"]];
 var CARACTERISTICAS = [[/\bduo\b/, "duo"], [/\blis[oa]s?\b/, "liso"], [/cravej|zirconia/, "cravejado"], [/pontos? de luz/, "ponto de luz"], [/crucifixo/, "crucifixo"], [/\bargola/, "argola"], [/solitario/, "solitário"],
@@ -128,8 +128,10 @@ function organizarObservacoes(texto, contexto){
 // trecho que cita DUAS peças principais e não pôde ser separado (ex.: "Chocker mais grossas combinando com pulseiras") não é de uma categoria só: fica nas Observações gerais
 var PRINCIPAIS = ["aneis", "pulseiras", "colares", "brincos", "tornozeleiras", "conjuntos"];
 function categoriaClara(sa){
-  var c = categoriaDe(sa); if(!c || PRINCIPAIS.indexOf(c)<0) return c;
-  return CATEGORIAS.filter(function(x){ return PRINCIPAIS.indexOf(x[0])>=0 && x[1].test(sa); }).length>1 ? null : c;
+  var c = categoriaDe(sa), outras = CATEGORIAS.filter(function(x){ return PRINCIPAIS.indexOf(x[0])>=0 && x[0]!==c && x[1].test(sa); }).length; if(!c) return c;
+  // 15/12/2026 (pedido do Marcus): pedido geral que cita várias peças e também "infantil" ia inteiro para Infantil. Infantil, masculino e as outras só ficam com o trecho quando ele fala delas ("pulseira infantil", "colar e brinco infantil")
+  if(PRINCIPAIS.indexOf(c)<0) return outras>2 || (outras===2 && sa.split(/\s+/).length>10) ? null : c;
+  return outras>0 ? null : c;
 }
 function observacoesLiterais(texto){
   var trechos = [];
