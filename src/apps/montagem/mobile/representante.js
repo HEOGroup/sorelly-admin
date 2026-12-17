@@ -9,7 +9,7 @@ import { ETAPA } from "@/apps/montagem/components/fila";
 import { KitsNovosRep } from "@/apps/montagem/components/kits-novos-rep";import { derivarAcerto, FORM_ACERTO_VAZIO, novaChanceUsada } from "@/apps/montagem/domain/acerto-derivado";
 import { comisEfetiva, itensComissao, pctRepNoAcerto, totalDividaAnterior } from "@/apps/montagem/domain/comissoes";
 import { mensagemEntrega, abrirPdfAcerto } from "@/apps/montagem/domain/mensagem-fechamento";
-import { condicionaisConf, condicionaisDoKit, itensDe, reinicioDe, totaisDe, totaisKit } from "@/apps/montagem/domain/conferencia-pecas";
+import { condicionaisConf, condicionaisDoKit, itensDe, reinicioDe, resumoSemMaterialNaVenda, totaisDe, totaisKit } from "@/apps/montagem/domain/conferencia-pecas";
 import { NumeroAcerto } from "@/apps/montagem/lib/numero-acerto";
 import { resumoDoRegistro, tabelasDoResumo, textoResumo } from "@/apps/montagem/domain/resumo-acerto";
 import { confirmarNoBanco, recarregarModulos } from "@/apps/montagem/lib/sync-modulos";
@@ -840,6 +840,12 @@ function AppRepresentante(p){
   useEffect(function(){ if(!sel || !kitSel || jaAcertado || !condicionaisRev.length || !condsDeOutra(acertoForm, condicionaisRev)) return;
     setAcertoForm(Object.assign({}, FORM_ACERTO_VAZIO)); setBrindeIn(BRINDE_IN_VAZIO);
     d({type:"AVISO", txt:"O acerto aberto tinha peças de outra revendedora e foi limpo. Faça o acerto de "+sel.rev+" do começo.", tom:"alerta"}); }, [selId, condicionaisRev.map(function(c){ return c.numero; }).join(",")]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // 17/12/2026 (Marcus: "tudo que começa com MU ou MP não pode somar na comissão do acerto"): bipagem de devolução gravada antes da regra da flanela (16/12/2026)
+  // trazia MP/MU nas vendidas. Acerto ainda aberto: o material sai da venda (e da comissão) e passa para os materiais cobrados à parte. Acerto finalizado fica como foi gravado.
+  useEffect(function(){ if(jaAcertado) return; var bip = acertoForm.devolucaoBip, cx = resumoSemMaterialNaVenda(bip && bip.resumo); if(!cx) return;
+    setAcertoForm(function(f){ var b0 = f.devolucaoBip, c0 = resumoSemMaterialNaVenda(b0 && b0.resumo); if(!c0) return f;
+      var vb = f.vendaBruta==null ? f.vendaBruta : Math.max(0, Math.round(((Number(f.vendaBruta)||0)-c0.movido)*100)/100);
+      return Object.assign({}, f, {devolucaoBip:Object.assign({}, b0, {resumo:c0.resumo}), vendaBruta:vb, materiaisValor:c0.resumo.materiais}); }); }, [acertoForm.devolucaoBip, jaAcertado]);   // eslint-disable-line react-hooks/exhaustive-deps
   var autoSelRef = useRef({});   // 30/11/2026 (Marcus): todas as condicionais elegíveis já nascem selecionadas; roda uma vez por acerto e nunca desfaz escolha da representante
   useEffect(function(){ if(!kitSel || jaAcertado || !condicionaisRev.length || autoSelRef.current[kitSel.id]) return; autoSelRef.current[kitSel.id] = true;
     var prox = condProximoCiclo(condicionaisRev);   // 04/12/2026: a condicional do kit novo (já emitida, devolução no próximo ciclo) NÃO nasce marcada

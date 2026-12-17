@@ -3,6 +3,7 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam de representantes, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+- **17/12/2026** (Marcus, diário geral, v0.21.590): **tudo que começa com MP ou MU nunca soma na venda nem na comissão do acerto, mesmo com bipagem de devolução feita antes da regra da flanela (16/12/2026).** Acerto aberto com material nas vendidas passa o material para os materiais cobrados à parte. Acerto finalizado não muda. Caso encontrado: Anne Asley (Barbara Rafaela), R$ 9,60 de comissão sobre a flanela, correção só com ok.
 - **17/12/2026** (Leonardo, diário geral, v0.21.589): **fotos e assinaturas de acertos, entregas e kits (rpo, rpf, lst) saem de dentro dos dados e viram link `/api/arquivo`.** Motivo: 185 MB de base64 que todo celular da equipe baixava e comparava (celular quente). Dados: 217 MB → 32 MB. Abrem como antes.
 - **17/12/2026** (Leonardo, diário geral, v0.21.588): **a câmera do Android também passa para 1920x1080 (era 2560x1440), com zoom 1,5x automático.** Motivo: celular esquentando no acerto.
 - **17/12/2026** (Leonardo, diário geral, v0.21.586): **a câmera da bipagem não abre mais em 4K: iPhone e computador em 1920x1080 com zoom 2x automático; Android segue em 2560x1440.** Motivo: celular esquentando no acerto.

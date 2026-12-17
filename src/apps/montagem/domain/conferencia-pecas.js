@@ -76,4 +76,19 @@ function descBonita(t){ var s = String(t||"").toLowerCase().replace(/\b(folhead[
 // De 28/11 a 16/12/2026 a flanela contava como venda: acerto fechado nesse período fica como foi gravado (regra "flanela-venda" em domain/pecas-vendidas.js).
 function ehMaterialCobrado(codigo){ return /^(MP|MU)/.test(String(codigo||"").toUpperCase()); }
 
-export { ehMaterialCobrado, condicionaisDoKit, condicionaisConf, unir, itensDe, totaisDe, totaisKit, bipar, unidadesDe, unidadesLinhas, rotuloUnidade, reinicioDe, resultado, descBonita };
+// 17/12/2026 (Marcus: "tudo que começa com MU ou MP não pode somar na comissão do acerto"): bipagem de devolução gravada ANTES da regra da flanela (16/12/2026)
+// guardou MP/MU nas vendidas. No acerto ainda aberto, esse material sai da venda e vai para os materiais. Devolve null quando não há o que mudar.
+function resumoSemMaterialNaVenda(rs){
+  if(!rs || !Array.isArray(rs.vendidasItens)) return null;
+  var mov = rs.vendidasItens.filter(function(i){ return i && ehMaterialCobrado(i.codigo); });
+  if(!mov.length) return null;
+  var r = function(n){ return Math.round(n*100)/100; };
+  var v = mov.reduce(function(t, i){ return t+(Number(i.qtd)||0)*(Number(i.valor)||0); }, 0);
+  return { movido:r(v), resumo:Object.assign({}, rs, {
+    vendidasItens: rs.vendidasItens.filter(function(i){ return !(i && ehMaterialCobrado(i.codigo)); }),
+    materiaisItens: (rs.materiaisItens||[]).concat(mov.map(function(i){ return {codigo:i.codigo, desc:i.desc||"", qtd:i.qtd, valor:i.valor, cond:i.cond}; })),
+    valorVendido: r(Math.max(0, (Number(rs.valorVendido)||0)-v)),
+    materiais: r((Number(rs.materiais)||0)+v) }) };
+}
+
+export { ehMaterialCobrado, resumoSemMaterialNaVenda,condicionaisDoKit, condicionaisConf, unir, itensDe, totaisDe, totaisKit, bipar, unidadesDe, unidadesLinhas, rotuloUnidade, reinicioDe, resultado, descBonita };
