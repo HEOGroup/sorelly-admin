@@ -3,6 +3,11 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.594", data:"2026-12-17", titulo:"Central de Cadastros: uma ficha por pessoa, listagem nova e janela com Cadastro e Histórico", itens:[
+  {tipo:"novo", area:"Financeiro › Cadastro › Pessoas e empresas", txt:"Uma ficha por pessoa ou empresa, com as negociações da Sorelly e de cada sócio separadas. Listagem por categoria e escolha das colunas, guardada por usuário. A ficha abre em janela com duas abas: Cadastro e Histórico."},
+  {tipo:"melhoria", area:"Financeiro › Cadastro › Pessoas e empresas", txt:"Só aparece pendência quando o dado faz falta para pagar. Chave Pix que é o CPF de outra pessoa é avisada em quem tem a chave errada. Relação, chave, disponibilidade para direcionar e dívida são coisas separadas: prestador sem dívida continua ativo."},
+  {tipo:"novo", area:"Financeiro › Negociações e Financeiro familiar", txt:"Ao abrir uma negociação, o campo Cadastro mostra quem já existe. A negociação nova entra na mesma ficha e fica separada das outras."},
+  {tipo:"correção", area:"Financeiro › Direcionar", txt:"O prestador de um sócio não usa mais o destino da empresa com o mesmo nome. A mesma chave aparece uma vez só. Destino ligado a uma pessoa nunca entrega a chave que é o CPF de outra pessoa: fica sem chave até corrigir."}]},
  {v:"0.21.593", data:"2026-12-17", titulo:"Negociações: pagamentos por mês em todo fornecedor", itens:[
   {tipo:"novo", area:"Financeiro › Negociações", txt:"Ao abrir um fornecedor aparece o bloco Pagamentos por mês: datas de pagamento, a pagar, pago, falta, Pix e maquininha de cada mês. Clicar no mês mostra os pedidos e parcelas de cada data de pagamento e os Pix que pagaram. Vale para todos (Pontual, Point, prestadores, representantes)."}]},
  {v:"0.21.592", data:"2026-12-17", titulo:"Atendimento Sorelly: atendimento cancelado não prende mais a cliente", itens:[

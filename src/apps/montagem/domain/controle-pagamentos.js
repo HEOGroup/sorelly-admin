@@ -48,18 +48,30 @@ function sugestoes(cp, hoje){
     .sort(function(a, b){ return (b.atrasada?1:0)-(a.atrasada?1:0) || (a.o.ate||"9999").localeCompare(b.o.ate||"9999") || b.falta-a.falta; });
 }
 
+// DESTINO DO PRESTADOR DA FAMÍLIA (15/12/2026): a mesma pessoa pode receber da Sorelly e de um ou mais sócios. O vínculo guardado (prestFamId) vale antes do nome.
+// Destino de mesmo nome que já é da empresa (ligado a Negociações, RH ou Produção) ou de outro sócio NUNCA é reaproveitado: cada contexto tem o seu destino, com o seu numerário.
+// → {pronto} nada a fazer · {ligar:destino} destino livre de mesmo nome · {ocupado} criar outro, com o nome do sócio · {} criar com o nome do prestador
+function destinoDoPrestFam(cp, pr){
+  var nm = function(t){ return String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim(); }, ds = cp.destinos || [];
+  if(ds.some(function(d){ return d.prestFamId===pr.id; })) return {pronto:true};
+  var iguais = ds.filter(function(d){ return nm(d.nome)===nm(pr.nome) && !d.duplicadoDe; }); if(!iguais.length) return {};
+  var livre = iguais.filter(function(d){ return d.tipo==="PRESTADOR" && !d.prestFamId && !d.fornId && !d.colabId && !d.casaId && !pr.identidade; })[0];
+  return livre ? {ligar:livre} : {ocupado:true};
+}
+
 // devolve {patch, msg}; patch vazio + msg = recusado
 function cpReduz(s, a){
   var cp = JSON.parse(JSON.stringify(s.cp)), por = a.por||"—", recusa = function(t){ return {patch:{}, msg:t}; }, ok = function(msg){ return {patch:{cp:cp}, msg:msg}; };
   var orient = function(id){ return cp.orientacoes.find(function(o){ return o.id===id; }); };
   switch(a.op){
     // Prestadores da família com dívida em aberto viram destino do Direcionar (18/11/2026): o Lucas escolhe o prestador do sócio e o Pix abate a dívida. Lê s.ff; não repete nome que já existe.
-    case "destinos_prest": { var nmP = function(t){ return String(t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim(); }, nNovos = 0;
+    case "destinos_prest": { var nNovos = 0;
       ((s.ff && s.ff.prest) || []).forEach(function(pr){ if(!pr.ativo) return;
         if(!((s.ff.dividas||[]).some(function(y){ return y.prestId===pr.id && y.valor>0; }))) return;
-        var ja = cp.destinos.find(function(d){ return nmP(d.nome)===nmP(pr.nome); });
-        if(ja){ if(!ja.prestFamId && ja.tipo==="PRESTADOR"){ ja.prestFamId = pr.id; if(!ja.personaId) ja.personaId = pr.responsavelId||""; nNovos++; } return; }   // destino de mesmo nome já existia sem a ligação: só liga
-        cp.destinos.push({id:"dpf-"+pr.id, nome:pr.nome, tipo:"PRESTADOR", cnpjId:"", banco:"", chavePix:"", obs:"", ativo:true, prestFamId:pr.id, personaId:pr.responsavelId||""}); nNovos++; });
+        var fz = destinoDoPrestFam(cp, pr); if(fz.pronto) return;
+        if(fz.ligar){ var ja = fz.ligar; ja.prestFamId = pr.id; if(!ja.personaId) ja.personaId = pr.responsavelId||""; nNovos++; return; }   // destino de mesmo nome já existia sem a ligação: só liga
+        var soc = fz.ocupado ? ((s.ff.personas||[]).find(function(q){ return q.id===pr.responsavelId; }) || {}).nome : "";   // nome já usado por outro contexto: o destino do sócio leva o nome dele
+        cp.destinos.push({id:"dpf-"+pr.id, nome:pr.nome+(soc ? " · "+soc : ""), tipo:"PRESTADOR", cnpjId:"", banco:"", chavePix:"", obs:"", ativo:true, prestFamId:pr.id, personaId:pr.responsavelId||""}); nNovos++; });
       return nNovos ? ok(nNovos+" prestador(es) da família como destino") : recusa(""); }
     // 11/12/2026 (rodada 1 dos cadastros): destino de REPRESENTANTE nasce com o numerário único RP · Pix Representantes quando quem cria não informa outro. `ligacao` = vínculos estáveis aceitos na criação.
     case "destino_add": { var nm = String(a.nome||"").trim(); if(!nm || !TIPOS_DESTINO[a.tipo]) return recusa("Informe o nome e o tipo."); var numA = String(a.numerario||""), numN = String(a.numerarioNome||""); if(a.tipo==="REPRESENTANTE" && !numA){ numA = NUM_REP.cod; numN = NUM_REP.nome; }
@@ -87,4 +99,4 @@ function cpReduz(s, a){
 var numerarioDoDestino = function(d){ return d && d.numerario ? {cod:d.numerario, nome:d.numerarioNome || d.numerario} : null; };
 /** destino que vale hoje para um id: o próprio, ou o principal quando o id é de uma cópia desativada (duplicadoDe). O histórico continua apontando o id antigo; nada é transferido. */
 var destinoVigente = function(cp, id){ var ds = (cp && cp.destinos) || [], d = ds.filter(function(x){ return x.id===id; })[0]; if(d && d.ativo===false && d.duplicadoDe){ var p = ds.filter(function(x){ return x.id===d.duplicadoDe; })[0]; if(p) return p; } return d || null; };
-export { destinoVigente, NUM_REP, LIGACOES_DESTINO, numerarioDoDestino, TIPOS_DESTINO, cpAjustar, SOCIOS_FAM, cpDemo, cpReduz, direcionado, faltaDe, sugestoes, hojeIso as hojeIsoCp };
+export { destinoDoPrestFam, destinoVigente, NUM_REP, LIGACOES_DESTINO, numerarioDoDestino, TIPOS_DESTINO, cpAjustar, SOCIOS_FAM, cpDemo, cpReduz, direcionado, faltaDe, sugestoes, hojeIso as hojeIsoCp };

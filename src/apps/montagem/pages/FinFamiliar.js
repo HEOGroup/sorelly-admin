@@ -20,6 +20,7 @@ import { BlocoPainel, PADRAO_BLOCOS } from "@/apps/montagem/components/bloco-pai
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { CaixaEscolha } from "@/apps/montagem/components/caixa-escolha";
 import { PAGINA_CHEIA, CLS_FINA_ESPACO, BarraTabela, CelulaBarra, CampoMini, BuscaMini, refCheia } from "@/apps/montagem/components/planilha-cheia";
+import { CampoCadastro, abrirNaFamilia, useFichasCadastro } from "@/apps/montagem/components/campo-cadastro";
 import { chavesParaGravar } from "@/apps/montagem/lib/chave-do-destino";
 import { temAutorizacao } from "@/apps/montagem/domain/autorizacoes";
 import { e, useState } from "@/shared/react";
@@ -1061,7 +1062,7 @@ function DetPrest(p){   // o que abre embaixo da linha do prestador (Prestadores
 }
 function AbaFfPrest(){
   var c = useFF(), ff = c.ff, nf = useState({nome:"", servico:"", chavePix:"", responsavelId:""}), f = nf[0], setF = nf[1], ncb = useState({nome:"", banco:"", chavePix:"", prestadorId:""}), cb = ncb[0], setCb = ncb[1];
-  var am = useState({}), abMap = am[0], nv = useState(false), novoAberto = nv[0], sel = useState(""), selId = sel[0], cc = useState(null), confC = cc[0], vf = useState(false), verFin = vf[0];   // prestador escolhido na tabela: os dados dele abrem num bloco separado embaixo (Marcus, 18/11/2026)
+  var am = useState({}), abMap = am[0], nv = useState(false), novoAberto = nv[0], sel = useState(""), selId = sel[0], cc = useState(null), confC = cc[0], vf = useState(false), verFin = vf[0], sfc = useState(null), fichaC = sfc[0], fichasC = useFichasCadastro(c.s, novoAberto && c.pode);   // prestador escolhido na tabela: os dados dele abrem num bloco separado embaixo (Marcus, 18/11/2026)
   if(!c.pode) return e(Guarda,{c:c});
   // chaves Pix que o prestador ainda não tem no cadastro mas existem por outro caminho (arquivo local, conta ligada, Greicy universal): um clique grava no servidor e o Direcionar e o Atendimento passam a puxar (Marcus, 18/11/2026)
   var paraGravar = chavesParaGravar(c.s);
@@ -1077,7 +1078,7 @@ function AbaFfPrest(){
   var lnAberto = {id:"aberto", ind:"Em aberto", total:totN}, lnSaldo = {id:"saldo", ind:"Saldo devedor", total:totS};
   chavesResp.forEach(function(k){ lnAberto["r"+k] = porResp[k].n; lnSaldo["r"+k] = porResp[k].saldo; });
   var linhasResumo = [lnAberto, lnSaldo];
-  var criar = function(){ if(!f.nome.trim()) return; acao(c, "prest_add", f); setF({nome:"", servico:"", chavePix:"", responsavelId:""}); nv[1](false); };
+  var criar = function(){ if(!f.nome.trim() || !abrirNaFamilia(c.s, fichasC, fichaC, f, function(op2, dados){ acao(c, op2, dados); })) return; sfc[1](null); setF({nome:"", servico:"", chavePix:"", responsavelId:""}); nv[1](false); };
   var criarConta = function(){ if(!cb.nome.trim() || !cb.prestadorId) return; acao(c, "cb_add", cb); setCb({nome:"", banco:"", chavePix:"", prestadorId:""}); };
   var linhasContas = ff.contasBanc.filter(function(b){ if(!b.prestadorId) return false; var pp = ff.prest.find(function(x){ return x.id===b.prestadorId; }); return !pp || pp.ativo!==false || verFin; }).map(function(b){ return {id:b.id, conta:b.nome || "—", banco:b.banco || "—", chave:b.chavePix || "Sem chave", prest:(ff.prest.find(function(x){ return x.id===b.prestadorId; }) || {}).nome || "—", acao:"Excluir"}; });
   var colsContas = [{k:"conta", t:"Conta"}, {k:"banco", t:"Banco"}, {k:"chave", t:"Chave PIX"}, {k:"prest", t:"Prestador"}, {k:"acao", t:"Excluir", render:function(v, l){ return botaoLinha("Excluir", "Excluir conta", function(){ cc[1]({id:l.id, nome:l.conta}); }); }}];
@@ -1107,6 +1108,7 @@ function AbaFfPrest(){
         e(Botao,{principal:!novoAberto, onClick:function(){ nv[1](!novoAberto); }}, novoAberto ? "Fechar novo prestador" : "Novo prestador"))),
     novoAberto && e("div",{className:"rounded-lg border border-border bg-card/60"},
       e("div",{className:FORM_PREST+" border-b-0"},
+        e("div",{className:"flex min-w-0 items-center gap-1.5"}, e("label",{htmlFor:"np-cad", className:"shrink-0 whitespace-nowrap text-[11px] font-medium"}, "Cadastro"), e(CampoCadastro,{id:"np-cad", className:SEL_AZUL, fichas:fichasC, valor:fichaC ? fichaC.id : "", aoMudar:function(x){ sfc[1](x); setF(Object.assign({}, f, {nome:x ? x.nome : ""})); }})),   // 15/12/2026: quem já tem cadastro é escolhido aqui; não vira outra pessoa
         e(CampoTxt,{t:"Nome", cls:"min-w-[12rem] flex-1", id:"np-nome", value:f.nome, onChange:function(v){ setF(Object.assign({}, f, {nome:v})); }, onEnter:criar}),
         e(CampoTxt,{t:"Serviço", cls:"min-w-[10rem] flex-1", id:"np-serv", value:f.servico, onChange:function(v){ setF(Object.assign({}, f, {servico:v})); }, onEnter:criar}),
         e(CampoTxt,{t:"Chave PIX", cls:"w-72", id:"np-chave", value:f.chavePix, onChange:function(v){ setF(Object.assign({}, f, {chavePix:v})); }, onEnter:criar}),

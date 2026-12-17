@@ -3,6 +3,15 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 17/12/2026 · Central de Cadastros publicada: rodadas 5 a 8 (Marcus; v0.21.594)
+- Publicação autorizada pelo Marcus. Reúne o que foi aprovado e testado na 3110 de 15 a 17/12: uma ficha por pessoa, negociações separadas, listagem por categoria, escolha de colunas, janela com as abas Cadastro e Histórico, campo Cadastro ao abrir negociação.
+- **Regra permanente:** prestador não é inativado por não ter dívida. Relação, disponibilidade para direcionar, conta, chave, obrigação e numerário são coisas separadas.
+- **Últimas correções (rodada 8):** saiu de uma negociação a chave que era o CPF de outra pessoa; numerário corrigido para Produção de peças pelas baixas da DevMaster; um destino de representante criado; um destino ligado ao RH.
+- **Trava nova no Direcionar:** destino ligado a uma pessoa do RH não entrega chave que é o CPF de outra pessoa do RH (`chaveDeOutraPessoa`, `lib/chave-do-destino.js`). Fica sem chave até corrigir.
+- **Dados:** `scripts/aplicar-cadastros-oficial.mjs`, item a item e campo a campo, com backup, conferência de versão e volta (`--desfazer`). Nenhum pagamento, pedido, dívida, saldo ou conciliação muda.
+- **Pendente, sem inventar:** aparece na própria ficha, em Pessoas e empresas.
+- Os documentos e roteiros das rodadas, com nomes e valores de pessoas, ficam FORA do Git: `C:/Sorelly/lote-comprovantes/publicacao-0594/`.
+
 ## 17/12/2026 · Fotos e assinaturas fora de rpo, rpf e lst (Leonardo: "pode fazer o que for recomendado para melhorar a performance"; v0.21.589)
 - Causa: assinaturas e fotos em base64 dentro de rpf (a_, ax_), rpo (ke_) e lst (`kits`, entregas de renovação): 217 MB de dados, 185 MB eram arquivos. Todo celular da equipe baixava, transformava em texto e comparava isso; cada mudança em lst reenviava a chave `kits` inteira (41 MB).
 - Feito: `gravarItens` (`estado-itens.js`) troca data URL > 4 KB de rpo e rpf por link `/api/arquivo/ar_<hash>` (mesma regra de `arquivos-modulo.js`); lst entrou em `MODULOS_ARQUIVO_FORA`. O PUT da equipe em rpo/rpf devolve as chaves trocadas; a tela só aplica se a pessoa não mexeu no meio.

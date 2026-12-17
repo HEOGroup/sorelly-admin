@@ -3,6 +3,15 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 17/12/2026 · Central de Cadastros publicada: rodadas 5 a 8 (Marcus; v0.21.594)
+- Publicação autorizada pelo Marcus. Reúne o que foi aprovado e testado na 3110 de 15 a 17/12: uma ficha por pessoa, negociações separadas, listagem por categoria, escolha de colunas, janela com as abas Cadastro e Histórico, campo Cadastro ao abrir negociação.
+- **Regra permanente:** prestador não é inativado por não ter dívida. Relação, disponibilidade para direcionar, conta, chave, obrigação e numerário são coisas separadas.
+- **Últimas correções (rodada 8):** saiu de uma negociação a chave que era o CPF de outra pessoa; numerário corrigido para Produção de peças pelas baixas da DevMaster; um destino de representante criado; um destino ligado ao RH.
+- **Trava nova no Direcionar:** destino ligado a uma pessoa do RH não entrega chave que é o CPF de outra pessoa do RH (`chaveDeOutraPessoa`, `lib/chave-do-destino.js`). Fica sem chave até corrigir.
+- **Dados:** `scripts/aplicar-cadastros-oficial.mjs`, item a item e campo a campo, com backup, conferência de versão e volta (`--desfazer`). Nenhum pagamento, pedido, dívida, saldo ou conciliação muda.
+- **Pendente, sem inventar:** aparece na própria ficha, em Pessoas e empresas.
+- Os documentos e roteiros das rodadas, com nomes e valores de pessoas, ficam FORA do Git: `C:/Sorelly/lote-comprovantes/publicacao-0594/`.
+
 ## 17/12/2026 · Atendimento cancelado não é reaproveitado ao agendar de novo (Natalia, revendedora 002617; v0.21.592)
 - Causa: a limpeza de 23/11/2026 cancelou atendimentos internos ("Não compareceu") sem soltar o `internoId` da ficha. `REVINT_AGENDAR` (também usado por "Chegou sem agendar") e `REVINT_REG` reaproveitavam o atendimento do `internoId` sempre que ele não era "acertado": mudavam só dia e hora e a cliente entrava na Atendimento Sorelly como "Cancelada", sem clique.
 - Feito: atendimento "cancelado" não é mais reaproveitado. Agendar ou incluir quem chegou cria atendimento novo; o cancelado fica como estava. Em `REVINT_REG`, ficha presa a atendimento cancelado tem o `internoId` solto.

@@ -10,6 +10,7 @@ import { FORMAS_REPASSE, baixaDividas, br, hojeIso, janela, nomeMes, pixDoMes, r
 import { dataIso, lerOrcamento, lerTextoPdf, msgDivida } from "@/apps/montagem/domain/orcamento-texto";
 import { baixarArquivo } from "@/apps/montagem/lib/arquivos";
 import { abrirAnexo, enviarAnexo, lerArquivo as lerAnexo } from "@/apps/montagem/lib/anexo";
+import { CampoCadastro, abrirNaFamilia, useFichasCadastro } from "@/apps/montagem/components/campo-cadastro";
 import { temAutorizacao } from "@/apps/montagem/domain/autorizacoes";
 import { BKC as BK } from "@/apps/montagem/lib/format";
 import { use } from "@/apps/montagem/state/context";
@@ -34,6 +35,7 @@ function AbaFfSocios(){
   // estado dos formulários fica aqui (sempre no mesmo lugar), para não perder o que foi digitado
   var sfn = useState({nome:"", banco:"", chave:"", dono:"minha", prest:"", servico:""}), fN = sfn[0], setFN = sfn[1], sfe = useState({data:hojeIso(), valor:"", conta:"", forma:"PIX", pixRev:false, div:""}), fE = sfe[0], setFE = sfe[1], sfd = useState({data:hojeIso(), valor:"", prazo:"", codigo:"", titulo:"", descricao:"", arquivoId:"", arquivoNome:"", msg:"", pags:[], aviso:""}), fD = sfd[0], setFD = sfd[1];
   var sfv = useState(""), fDiv = sfv[0], setFDiv = sfv[1], sed = useState(false), edDiv = sed[0], setEdDiv = sed[1], see = useState(false), edEnv = see[0], setEdEnv = see[1], sul = useState(""), ultimo = sul[0], setUltimo = sul[1], slc = useState(false), lancDiv = slc[0], setLancDiv = slc[1];
+  var sfc = useState(null), fichaC = sfc[0], setFichaC = sfc[1], fichasC = useFichasCadastro(s, novo==="prest" && pode);   // 15/12/2026: cadastro que já existe na Central
   if(!pode) return e("p",{className:"rounded-xl bg-muted/30 px-4 py-6 text-center text-[14px]"}, "Esta tela é só dos sócios.");
   var persona = ff.personas.find(function(p){ return p.id===pid; }) || {nome:""}, acao = function(op, extra){ cx.dispatch(Object.assign({type:"FF", op:op, por:"Marcus"}, extra)); };
   var M = ym ? [ym] : janela(), noPeriodo = function(iso){ return !ym || iso.slice(0, 7)===ym; }, rotP = ym ? nomeMes(ym) : "todos os meses";
@@ -68,8 +70,8 @@ function AbaFfSocios(){
   // formulários de cadastro (conta e prestador)
   var NovoForm = function(){
     var f = fN, setF = setFN, u = function(k, v){ var o = Object.assign({}, f); o[k] = v; setF(o); };
-    if(novo==="prest") return e(BlocoBarra,{cor:"azul", compacto:true, t:"Novo prestador de "+persona.nome}, e("div",{className:"flex flex-wrap items-end gap-3 p-3"}, campo("Nome", e("input",{value:f.nome, className:INPUT+" h-8! w-56", onChange:function(ev){ u("nome", ev.target.value); }})), campo("Serviço", e("input",{value:f.servico, className:INPUT+" h-8! w-44", onChange:function(ev){ u("servico", ev.target.value); }})),
-      e(Btn,{v:"primary", disabled:!f.nome.trim(), onClick:function(){ acao("prest_add", {nome:f.nome, servico:f.servico, responsavelId:pid}); setNovo(null); }}, "Criar prestador")));
+    if(novo==="prest") return e(BlocoBarra,{cor:"azul", compacto:true, t:"Novo prestador de "+persona.nome}, e("div",{className:"flex flex-wrap items-end gap-3 p-3"}, campo("Cadastro", e(CampoCadastro,{className:INPUT+" h-8! w-72 cursor-pointer", fichas:fichasC, valor:fichaC ? fichaC.id : "", aoMudar:function(x){ setFichaC(x); u("nome", x ? x.nome : ""); }})), campo("Nome", e("input",{value:f.nome, className:INPUT+" h-8! w-56", onChange:function(ev){ u("nome", ev.target.value); }})), campo("Serviço", e("input",{value:f.servico, className:INPUT+" h-8! w-44", onChange:function(ev){ u("servico", ev.target.value); }})),
+      e(Btn,{v:"primary", disabled:!f.nome.trim(), onClick:function(){ if(!abrirNaFamilia(s, fichasC, fichaC, {nome:f.nome, servico:f.servico, responsavelId:pid}, acao)) return; setFichaC(null); setNovo(null); }}, "Criar prestador")));
     if(novo==="conta") return e(BlocoBarra,{cor:"azul", compacto:true, t:"Nova conta"}, e("div",{className:"flex flex-wrap items-end gap-3 p-3"}, campo("De quem é", e("select",{value:f.dono, className:INPUT+" h-8! w-52 cursor-pointer", onChange:function(ev){ u("dono", ev.target.value); }}, e("option",{value:"minha"}, "Minha conta ("+persona.nome+")"), e("option",{value:"prest"}, "Conta de um prestador"))),
       f.dono==="prest" && campo("Prestador", e("select",{value:f.prest, className:INPUT+" h-8! w-52 cursor-pointer", onChange:function(ev){ u("prest", ev.target.value); }}, e("option",{value:""}, "Escolha…"), ff.prest.map(function(x){ return e("option",{key:x.id, value:x.id}, x.nome); }))),
       campo("Nome da conta", e("input",{value:f.nome, className:INPUT+" h-8! w-48", onChange:function(ev){ u("nome", ev.target.value); }})), campo("Banco", e("input",{value:f.banco, className:INPUT+" h-8! w-36", onChange:function(ev){ u("banco", ev.target.value); }})),

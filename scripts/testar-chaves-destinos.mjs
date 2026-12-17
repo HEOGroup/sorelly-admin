@@ -41,4 +41,10 @@ t("chaves a gravar no servidor: só quem não tem chave válida e tem por outro 
 const s3 = JSON.parse(JSON.stringify(s)); s3.ff.prest.push({id:"q5", nome:"Greicy Marcus", ativo:true, chavePix:"universal-nova", responsavelId:"a"}, {id:"q6", nome:"Greicy Anamaria", ativo:true, chavePix:"", responsavelId:"b"}, {id:"q7", nome:"Greicy Ana Beatriz", ativo:true, chavePix:"CPF", responsavelId:"c"});
 const h3 = (nome) => cd.chavesDoDestino(s3, {nome, tipo:"PRESTADOR", prestFamId:s3.ff.prest.find(x => x.nome===nome).id});
 t("nomes padronizados: Greicy Anamaria e Greicy Ana Beatriz usam a chave da Greicy Marcus", h3("Greicy Anamaria")[0] && h3("Greicy Anamaria")[0].chave==="universal-nova" && h3("Greicy Ana Beatriz")[0] && h3("Greicy Ana Beatriz")[0].chave==="universal-nova", JSON.stringify([h3("Greicy Anamaria"), h3("Greicy Ana Beatriz")]));
+// 17/12/2026: chave que é o CPF de OUTRA pessoa do RH não sai do destino ligado a uma pessoa (caso real: chave de uma funcionária na ficha de outra)
+const s4 = JSON.parse(JSON.stringify(s)); s4.rh = {colab:{ana:{cpf:"529.982.247-25"}, bia:{cpf:"11144477735"}}}; s4.cp.func = {"Ana Teste":{colabId:"ana", chave:"111.444.777-35", chaveTipo:"CPF"}, "Bia Teste":{colabId:"bia", chave:"11144477735", chaveTipo:"CPF"}};
+t("CPF de outra pessoa: o destino fica sem chave", cd.chavesDoDestino(s4, {nome:"Ana Teste", tipo:"PRESTADOR", colabId:"ana"}).length===0);
+t("CPF da própria pessoa: a chave sai", cd.chavesDoDestino(s4, {nome:"Bia Teste", tipo:"PRESTADOR", colabId:"bia"}).length===1);
+s4.cp.func["Ana Teste"].chave = "47999887766"; s4.cp.func["Ana Teste"].chaveTipo = "TELEFONE";
+t("telefone com 11 números que não é CPF de ninguém: a chave sai", cd.chavesDoDestino(s4, {nome:"Ana Teste", tipo:"PRESTADOR", colabId:"ana"}).length===1);
 console.log(ok+" ok, "+falha+" falha"); process.exit(falha ? 1 : 0);

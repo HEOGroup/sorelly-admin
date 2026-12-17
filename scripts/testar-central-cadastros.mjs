@@ -17,6 +17,8 @@ let f = montarCentral([reg("a:1", "Joana Prado"), reg("b:1", "Joana Prado")], []
 t("nome igual NÃO junta: 2 fichas com possível duplicidade", f.length === 2 && f.every(x => x.pendente && x.candidatos.length === 1 && x.candidatos[0].motivo === "Mesmo nome"), f.map(x => x.candidatos));
 f = montarCentral([reg("a:1", "Joana", { chaves: [chave("11 98888-7777")] }), reg("b:1", "Joana Prado", { chaves: [chave("+55 (11) 98888-7777")] })], []);
 t("chave Pix igual NÃO junta: avisa mesma chave", f.length === 2 && f[0].candidatos[0].motivo === "Mesma chave Pix", f.map(x => x.candidatos));
+f = montarCentral([reg("a:1", "Joana Prado", { doc: CPF, chaves: [chave(CPF)] }), reg("b:1", "Carla Dias", { doc: CPF2, chaves: [chave(CPF)] })], []);
+t("chave que é o CPF de outra pessoa: sem duplicidade; aviso só em quem tem a chave errada", f.length === 2 && f.every(x => !x.candidatos.length) && f.filter(x => x.pendencias.some(p => p.texto === "Chave Pix é o CPF de outra pessoa")).map(x => x.nome).join() === "Carla Dias", f.map(x => x.pendencias));
 f = montarCentral([reg("a:1", "Joana"), reg("b:1", "Joana Prado Silva")], []);
 t("nome parcial NÃO junta: candidato 'Nome parecido'", f.length === 2 && f[0].candidatos[0].motivo === "Nome parecido", f.map(x => x.candidatos));
 f = montarCentral([reg("a:1", "Joana", { numerarios: [{ cod: "PS", nome: "Prestadores", ligadoA: "x" }] }), reg("b:1", "Carla", { numerarios: [{ cod: "PS", nome: "Prestadores", ligadoA: "y" }] })], []);
@@ -41,7 +43,7 @@ f = montarCentral([reg("a:1", "Sem Nada", { papel: papel("Fornecedores") })], []
 t("sem situação na origem = Não informada (não inventa)", f[0].situacao === "Não informada" && f[0].incompleto, f[0]);
 t("registro incompleto não some", f[0].pendencias.some(p => p.texto === "Chave Pix pendente") && f[0].pendencias.some(p => p.texto === "Sem CPF/CNPJ"), f[0].pendencias);
 f = montarCentral([reg("a:1", "Alfa", { papel: papel("Sem categoria") }), reg("b:1", "Alfa", { papel: papel("Empresas do grupo") }), reg("c:1", "Gama", { papel: papel("Sem categoria") })], [{ a: "a:1", b: "b:1", como: "id" }]);
-t("'Sem categoria' só aparece quando não há outra", f.find(x => x.id === "a:1").categorias.join() === "Empresas do grupo" && f.find(x => x.id === "c:1").categorias.join() === "Sem categoria", f.map(x => x.categorias));
+t("'Sem categoria' some quando há outra; conta sem titular fica fora da listagem (15/12/2026)", f.find(x => x.id === "a:1").categorias.join() === "Empresas do grupo" && !f.some(x => x.id === "c:1"), f.map(x => x.categorias));
 const ids = () => montarCentral([reg("b:2", "Beta"), reg("a:1", "Alfa")], []).map(x => x.id).join();
 t("id estável e ordem determinística", ids() === "a:1,b:2" && ids() === ids(), ids());
 

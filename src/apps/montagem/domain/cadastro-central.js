@@ -61,11 +61,12 @@ function montarCentral(registros, ligacoes){
 
   var fichas = ordemGrupos.map(function(g){
     var rs = grupos[g], primeiro = rs[0];   // já em ordem de prioridade: a primeira fonte dá o nome
-    var junta = function(campo){ var out = []; rs.forEach(function(r){ (r[campo] || []).forEach(function(x){ out.push(Object.assign({fonte:r.fonte}, x)); }); }); return out; };
+    var junta = function(campo){ var out = []; rs.forEach(function(r){ (r[campo] || []).forEach(function(x){ out.push(Object.assign({fonte:r.fonte, rid:r.rid}, x)); }); }); return out; };
     var nomes = unicos(rs.reduce(function(l, r){ return l.concat([r.nomeCompleto || "", r.nome || ""], r.apelidos || []); }, []).filter(Boolean), normNome);
     var preferido = rs.filter(function(r){ return r.nomePreferido && r.nome; })[0];   // 11/12/2026: nome de exibição confirmado (ex.: Didi), quando a fonte o declara
     var completo = preferido ? preferido.nome : rs.map(function(r){ return r.nomeCompleto; }).filter(Boolean)[0] || primeiro.nome || "";
-    var nomeFicha = preferido ? preferido.nome : primeiro.nome || completo;
+    var exibir = rs.map(function(r){ return r.exibir; }).filter(Boolean)[0]; if(exibir) completo = exibir;   // 15/12/2026: nome da identidade confirmado pela direção (domain/cadastro-identidades.js)
+    var nomeFicha = exibir ? exibir : preferido ? preferido.nome : primeiro.nome || completo;
     var docs = unicos(rs.map(function(r){ return docValido(r.doc); }).filter(Boolean));
     var vinculos = unicos(rs.map(function(r){ return r.papel ? Object.assign({fonte:r.fonte, idOriginal:r.idOriginal, rid:r.rid}, r.papel) : null; }).filter(Boolean), function(v){ return [v.categoria, v.vinculo, v.fonte, v.idOriginal].join("|"); });
     // chaves: mesmo valor = uma linha só, guardando TODAS as origens
@@ -73,14 +74,15 @@ function montarCentral(registros, ligacoes){
     junta("chaves").forEach(function(k){
       var n = chaveComparavel(k.valor); if(!n) return;
       var j = porChave[n];
-      if(!j){ porChave[n] = j = Object.assign({}, k, {origens:[]}); chaves.push(j); }
+      if(!j){ porChave[n] = j = Object.assign({}, k, {origens:[], rids:[]}); chaves.push(j); }
+      if(j.rids.indexOf(k.rid)<0) j.rids.push(k.rid);   // de quais registros a chave veio: a ficha mostra o contexto de cada conta (15/12/2026)
       ["tipo", "banco", "titular", "regra", "contaId"].forEach(function(f){ if(!j[f] && k[f]) j[f] = k[f]; });
       if(k.editar && (!j.editar || k.editar.pri<j.editar.pri)) j.editar = k.editar;   // onde a chave é editada: vale o cadastro DONO do dado (menor prioridade)
       if(j.origens.indexOf(k.origem || k.fonte)<0) j.origens.push(k.origem || k.fonte);
     });
     var contas = unicos(junta("contas"), function(x){ return x.id; });
     var numerarios = unicos(junta("numerarios"), function(x){ return x.cod+"|"+x.ligadoA; });
-    var empresa = rs.some(function(r){ return r.empresa; });
+    var empresa = rs.some(function(r){ return r.empresa; }), donos = vinculos.filter(function(v){ return rs.some(function(r){ return r.principal && r.rid===v.rid; }); });   // `principal`: o papel deste registro é a categoria principal da ficha (17/12/2026)
     var sits = vinculos.map(function(v){ return v.situacao || ""; });
     var situacao = sits.indexOf("Ativo")>=0 ? "Ativo" : sits.length && sits.every(function(x){ return x==="Inativo"; }) ? "Inativo" : "Não informada";
 
@@ -99,11 +101,14 @@ function montarCentral(registros, ligacoes){
     Object.keys(porBanco).forEach(function(b){ var ks = porBanco[b]; if(ks.length>1 && unicos(ks.reduce(function(l, k){ return l.concat(k.origens); }, [])).length>1 && !empresa) add("divergencia", "Chaves diferentes no mesmo banco entre fontes", ks[0].banco+": "+ks.map(function(k){ return k.origens.join("/"); }).join(" x ")); });
     rs.forEach(function(r){ (r.alertas || []).forEach(function(a){ add(a.grupo, a.texto, a.evidencia); }); });
 
-    return {id:primeiro.rid, nome:nomeFicha, nomeCompleto:completo, novaChave:novaChave, outrosNomes:nomes.filter(function(n){ return normNome(n)!==normNome(nomeFicha) && normNome(n)!==normNome(completo); }),
+    return {despesa:rs.every(function(r){ return !!r.despesa; }), id:primeiro.rid, nome:nomeFicha, nomeCompleto:completo, novaChave:novaChave, outrosNomes:nomes.filter(function(n){ return normNome(n)!==normNome(nomeFicha) && normNome(n)!==normNome(completo); }),
       doc:docs[0] || "", docs:docs, docRestrito:docRestrito && !docs.length, tipo:docs[0] ? (docs[0].length===14 ? "PJ" : "PF") : "", empresa:empresa, situacao:situacao,
-      categorias:unicos(vinculos.map(function(v){ return v.categoria; })).filter(function(c, i, l){ return c!=="Sem categoria" || l.length===1; }), vinculos:vinculos, contas:contas, chaves:chaves, numerarios:numerarios,
+      distintoDe:rs.reduce(function(l, r){ return l.concat(r.distintoDe || []); }, []), categorias:unicos(donos.concat(vinculos).map(function(v){ return v.categoria; })).filter(function(c, i, l){ return c!=="Sem categoria" || l.length===1; }), vinculos:vinculos, contas:contas, chaves:chaves, numerarios:numerarios,
       fontes:rs.map(function(r){ return {fonte:r.fonte, entidade:r.entidade, id:r.idOriginal, rid:r.rid, nome:r.nome}; }), ligacoes:ligDo[g] || [], pendencias:pend, candidatos:[]};
   });
+
+  // 17/12/2026: conta, chave avulsa e despesa não são pessoa nem empresa. Saem ANTES da procura por duplicidade, para não acusar a própria pessoa (ver item 4).
+  fichas = fichas.filter(function(f){ return !f.despesa && !(f.categorias.length===1 && f.categorias[0]==="Sem categoria"); });
 
   // 3. candidatos a duplicidade (só aviso). Índices por nome, primeira palavra e chave: sem comparar todos com todos.
   var porNome = {}, porInicio = {}, porValor = {};
@@ -117,10 +122,18 @@ function montarCentral(registros, ligacoes){
     }
     f.chaves.forEach(function(x){ var k = chaveComparavel(x.valor); (porValor[k] = porValor[k] || []).push(f); });
   });
-  var marcar = function(a, b, motivo){ if(a===b || a.candidatos.some(function(x){ return x.id===b.id; })) return; a.candidatos.push({id:b.id, nome:b.nomeCompleto, fontes:unicos(b.fontes.map(function(x){ return x.fonte; })).join(", "), motivo:motivo}); };
+  var marcar = function(a, b, motivo){ if(a===b || a.distintoDe.some(function(id){ return b.fontes.some(function(x){ return x.rid===id; }); }) || a.candidatos.some(function(x){ return x.id===b.id; })) return; a.candidatos.push({id:b.id, nome:b.nomeCompleto, fontes:unicos(b.fontes.map(function(x){ return x.fonte; })).join(", "), motivo:motivo}); };
   var pares = function(lista, motivo){ var l = unicos(lista, function(f){ return f.id; }); l.forEach(function(a){ l.forEach(function(b){ marcar(a, b, motivo); }); }); };
   Object.keys(porNome).forEach(function(k){ pares(porNome[k], "Mesmo nome"); });
-  Object.keys(porValor).forEach(function(k){ pares(porValor[k], "Mesma chave Pix"); });
+  // 17/12/2026 (rodada 7): a chave é o CPF de UMA das fichas e a outra ficha tem CPF próprio e diferente. Não é duplicidade: são duas pessoas, e a chave está guardada no cadastro errado. O aviso vai só para quem tem a chave errada.
+  var temDoc = function(f, k){ return f.docs.some(function(d){ return String(d).replace(/\D/g, "")===k; }); };
+  Object.keys(porValor).forEach(function(k){
+    var l = unicos(porValor[k], function(f){ return f.id; }), dono = l.length>1 ? l.filter(function(f){ return temDoc(f, k); })[0] : null;
+    if(!dono) return pares(l, "Mesma chave Pix");
+    var alheias = l.filter(function(f){ return f!==dono && f.docs.length; });
+    alheias.forEach(function(f){ f.pendencias.push({grupo:"divergencia", texto:"Chave Pix é o CPF de outra pessoa", evidencia:dono.nomeCompleto}); });
+    pares(l.filter(function(f){ return alheias.indexOf(f)<0; }), "Mesma chave Pix");
+  });
   Object.keys(porInicio).forEach(function(k){
     var l = porInicio[k];
     l.forEach(function(a){ l.forEach(function(b){
@@ -134,6 +147,9 @@ function montarCentral(registros, ligacoes){
     f.pendente = f.pendencias.some(function(p){ return p.grupo==="duplicidade" || p.grupo==="vinculo" || p.grupo==="divergencia"; });
     f.busca = textoDeBusca(f);
   });
+  // 4. conta, cartão, caixa ou numerário sem titular identificado NÃO é pessoa nem empresa (15/12/2026, pedido do Marcus):
+  // fica de fora da listagem principal; continua inteiro nos cadastros financeiros (Contas da família, Chaves das contas, Contas bancárias).
+  // Despesa ou referência de evento confirmada pela direção também fica fora (decisões 3.16 e 3.17). O filtro está no começo do item 3.
   fichas.sort(function(a, b){ return a.nomeCompleto.localeCompare(b.nomeCompleto, "pt-BR", {sensitivity:"base"}) || (a.id<b.id ? -1 : 1); });
   return fichas;
 }
@@ -160,6 +176,7 @@ var FILTROS_SITUACAO = {
   "":function(){ return true; },
   ativo:function(f){ return f.situacao==="Ativo"; },
   inativo:function(f){ return f.situacao==="Inativo"; },
+  naoinformada:function(f){ return f.situacao==="Não informada"; },
   incompleto:function(f){ return !!f.incompleto; },
   pendente:function(f){ return !!f.pendente; }
 };

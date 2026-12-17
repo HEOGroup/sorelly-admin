@@ -1,54 +1,56 @@
 // Sorelly Admin · montagem — pages/CadastroPessoas.js
-// Financeiro › Cadastro › Pessoas e empresas (CENTRAL DE CADASTROS V1, 10/12/2026). Consulta e, desde 11/12/2026 (rodada 1), EDIÇÃO DA CHAVE PIX pela operação do cadastro dono do dado (func_set, chave_set, prest_set, cb_set, forn_set): a Central não guarda chave própria.
-// Reúne numa ficha o que hoje está em Negociações, Destinos de pagamento, Chaves Pix, RH, Representantes, Produção em casa, contas bancárias e Financeiro familiar.
-// As fontes oficiais continuam nos módulos de hoje. Leitura em domain/cadastro-fontes.js; junção conservadora em domain/cadastro-central.js.
-// Visual igual ao da Contas pagas / A pagar (ContasPagarLista.js): mesmas peças e mesma barra.
+// Financeiro › Cadastro › Pessoas e empresas (CENTRAL DE CADASTROS, 10/12/2026; interface 2.0 em 15/12/2026, Marcus).
+// Listagem enxuta em oito blocos; o clique na linha abre a ficha numa janela central com duas abas, Cadastro e Histórico (components/ficha-cadastro.js). A lista não desmonta: rolagem, filtros, ordem e blocos ficam como estavam.
+// As fontes oficiais continuam nos módulos de hoje. Leitura em domain/cadastro-fontes.js, junção em domain/cadastro-central.js, o que aparece em domain/cadastro-ficha.js.
+// EDIÇÃO DA CHAVE PIX pela operação do cadastro dono do dado (func_set, chave_set, prest_set, cb_set, forn_set): a Central não guarda chave própria.
+// Aparência do "Resumo de pagamentos" (pages/pf/Lancamentos.js): fundo #0f1729, faixa de grupo #1F3358 de 24 px, linha ao passar #1e2d4c.
 import { Pagina } from "@/apps/montagem/components/padrao";
 import { BlocoPainel } from "@/apps/montagem/components/bloco-painel";
 import { PAGINA_CHEIA, CLS_FINA_ESPACO, BarraTabela, CelulaBarra, CampoMini, BuscaMini, AvisoMini, refCheia } from "@/apps/montagem/components/planilha-cheia";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { MenuMulti } from "@/apps/montagem/components/padrao-fin";
-import { montarCentral, filtrarFichas, chaveComparavel, formatarDoc, normNome } from "@/apps/montagem/domain/cadastro-central";
+import { BOTAO_MINI, FichaCadastro, JanelaCentral } from "@/apps/montagem/components/ficha-cadastro";
+import { montarCentral, filtrarFichas, formatarDoc } from "@/apps/montagem/domain/cadastro-central";
+import { indiceDoEstado, projetarFicha } from "@/apps/montagem/domain/cadastro-ficha";
 import { fontesDoEstado, CATEGORIAS } from "@/apps/montagem/domain/cadastro-fontes";
 import { temAutorizacao } from "@/apps/montagem/domain/autorizacoes";
 import { DIRETORIA, nomeDe } from "@/apps/montagem/domain/equipe";
 import { pessoaCasa } from "@/apps/montagem/domain/producao";
-import { chaveValida } from "@/apps/montagem/lib/chave-do-destino";
 import { NUMERARIO_PRODUCAO } from "@/apps/montagem/lib/numerarios";
 import { estadoModulo, ouvirModulos, recarregarModulos } from "@/apps/montagem/lib/sync-modulos";
-import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
+import { abasDaConta, apiAtiva, chamar, ehAdmin } from "@/apps/montagem/lib/api";
 import { use } from "@/apps/montagem/state/context";
-import { e, useEffect, useMemo, useState } from "@/shared/react";
+import { e, useCallback, useEffect, useMemo, useRef, useState } from "@/shared/react";
 
-var TIPO_CHAVE = {CNPJ:"CNPJ", CPF:"CPF", EMAIL:"E-mail", TELEFONE:"Telefone", ALEATORIA:"Aleatória"};
-var tipoDaChave = function(k){ if(TIPO_CHAVE[k.tipo]) return TIPO_CHAVE[k.tipo]; var t = String(k.valor || "").trim(), d = t.replace(/\D/g, ""); if(t.indexOf("@")>=0) return "E-mail"; if(/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(t)) return "Aleatória"; return d.length===14 ? "CNPJ" : d.length===11 ? "CPF ou telefone" : d.length>=10 && d.length<=13 ? "Telefone" : "Não informado"; };
-var distintos = function(l){ var v = {}; return l.filter(function(x){ var k = normNome(x); if(!k || v[k]) return false; v[k] = 1; return true; }); };
-var resumo = function(l, plural, nada){ return l.length===0 ? (nada || "—") : l.length===1 ? l[0] : l.length+" "+plural; };
-var GRUPO_PEND = {dados:"Dado ausente", conta:"Conta sem chave", chave:"Chave sem conta", vinculo:"Vínculo incompleto", duplicidade:"Possível duplicidade", divergencia:"Divergência entre fontes"};
-var amarelo = function(){ return "text-warning"; };
+// "Produção Casa" (domain/cadastro-fontes.js) junta produção interna e externa; quem tem RH vira Funcionários antes (menor ordem), então só a externa sobra aqui (15/12/2026, Rodada 5).
+var ROTULO_CATEGORIA = {"Produção Casa":"Produção externa"};
+var rotuloCategoria = function(c){ return ROTULO_CATEGORIA[c] || c; };
+// ORDEM DOS BLOCOS (Marcus, 15/12/2026, Rodada 5): cada ficha entra só no bloco da categoria PRINCIPAL; os outros papéis continuam na ficha, na busca e no filtro de categoria.
+var ORDEM_BLOCOS = ["Empresas do grupo", "Sócios e familiares", "Funcionários", "Representantes", "Fornecedores", "Prestadores de serviço", "Produção Casa", "Prestadores familiares"];
+var nomeBloco = function(v){ return rotuloCategoria(String(v).slice(String(v).indexOf("|")+1)); };
 
-// o que aparece na coluna Vínculo: setor ou serviço; destino e ficha de chave só quando não há mais nada
-var vinculoTxt = function(f){
-  var bons = f.vinculos.filter(function(v){ return v.vinculo!=="Destino de pagamento" && v.vinculo!=="Ficha de chave Pix"; });
-  var l = distintos((bons.length ? bons : f.vinculos).map(function(v){ return v.vinculo+(v.responsavel && v.contexto==="Família" ? " ("+v.responsavel+")" : ""); }));
-  return l.length>2 ? l.slice(0, 2).join(" · ")+" · mais "+(l.length-2) : l.join(" · ") || "—";
+var linhaDe = function(l){
+  var f = l.f;
+  return {id:f.id, l:l, catBloco:Math.max(0, ORDEM_BLOCOS.indexOf(f.categorias[0]))+"|"+f.categorias[0], nome:f.nomeCompleto, doc:f.doc ? formatarDoc(f.doc) : f.docRestrito ? "Restrito" : "—", categoria:rotuloCategoria(f.categorias[0])+(f.categorias.length>1 ? " · mais "+(f.categorias.length-1) : ""),
+    vinculo:l.txVinculos, banco:l.txBanco, contas:l.txContas, chave:l.txChaves, numerario:l.txNumerario, situacao:l.situacao+(l.conferir ? " · conferir" : ""), pendencias:l.txPendencias};
 };
-var linhaDe = function(f){
-  var bancos = distintos(f.chaves.map(function(k){ return k.banco; }).concat(f.contas.map(function(c){ return c.banco; })).filter(Boolean));
-  var tipos = distintos(f.chaves.map(tipoDaChave)), nums = distintos(f.numerarios.map(function(n){ return n.cod+(n.nome ? " · "+n.nome : ""); }));
-  return {id:f.id, f:f, nome:f.nomeCompleto, doc:f.doc ? formatarDoc(f.doc) : f.docRestrito ? "Restrito" : "—", categoria:f.categorias.join(" · "), vinculo:vinculoTxt(f),
-    banco:resumo(bancos, "bancos"), tipo:resumo(tipos, "tipos"), chave:f.chaves.length===1 ? f.chaves[0].valor : f.chaves.length ? f.chaves.length+" chaves" : "Chave Pix pendente",
-    numerario:resumo(nums, "numerários"), situacao:f.situacao+(f.pendente ? " · conferir" : "")};
-};
+var ESQ = function(){ return "!text-left"; };
 var COLUNAS = [
-  {k:"nome", t:"Nome", fixaSempre:true}, {k:"doc", t:"CPF/CNPJ"}, {k:"categoria", t:"Categoria"}, {k:"vinculo", t:"Vínculo"}, {k:"banco", t:"Banco"}, {k:"tipo", t:"Tipo de chave"},
-  {k:"chave", t:"Chave Pix", cor:function(l){ return l.f.chaves.length ? "" : "text-warning"; }}, {k:"numerario", t:"Numerário"},
-  {k:"situacao", t:"Situação", cor:function(l){ return l.f.pendente ? "text-warning" : ""; }}];
+  {k:"nome", t:"Nome", fixaSempre:true, cor:ESQ, render:function(v){ return e("button",{type:"button", title:v, className:"cursor-pointer whitespace-nowrap font-semibold"}, v); }},   // botão para abrir também pelo teclado; o clique sobe para a linha
+  {k:"doc", t:"CPF/CNPJ"}, {k:"categoria", t:"Categoria", cor:ESQ}, {k:"vinculo", t:"Vínculos", cor:ESQ}, {k:"banco", t:"Banco"}, {k:"contas", t:"Contas"},
+  {k:"chave", t:"Chaves Pix", cor:function(l){ return l.chave==="Pendente" ? "text-warning" : ""; }}, {k:"numerario", t:"Numerário"},
+  {k:"situacao", t:"Situação", render:function(v, l){ return l.l.conferir ? e("span",null, l.l.situacao, e("span",{className:"text-warning"}, " · conferir")) : v; }},
+  {k:"pendencias", t:"Pendências", cor:function(l){ return "!text-left"+(l.pendencias==="—" ? "" : " text-warning"); }}];
+var PADRAO = ["doc", "vinculo", "banco", "chave", "numerario", "situacao"];   // Categoria, Contas e Pendências começam escondidas
+// as colunas escolhidas são preferência da tela: ficam no navegador, por usuário, nunca no cadastro (autorizado pelo Marcus em 17/12/2026; exceção só desta linha em scripts/padrao-regras.mjs)
+var chavePref = function(u){ return "sorelly_cadastro_pessoas_colunas_"+u; };
+var lerPref = function(u){ try{ var l = JSON.parse(localStorage.getItem(chavePref(u)) || "null"); return Array.isArray(l) ? l.filter(function(k){ return COLUNAS.some(function(c){ return c.k===k; }); }) : PADRAO; }catch(x){ return PADRAO; } };
+
+var CLS_GRUPO = "!h-[24px] !bg-[#1F3358] !text-[10px] !font-bold !text-white";   // a mesma faixa dos blocos do Resumo de pagamentos
+var CLS_LISTA = CLS_FINA_ESPACO+" [&_.overflow-x-auto]:!bg-[#0f1729] [&_tbody_tr>td]:!bg-transparent [&_tbody_tr:hover]:!bg-[#1e2d4c] [&_tbody_tr]:!cursor-pointer [&_tbody_tr>td]:!cursor-pointer [&_tbody_tr>td[colspan]]:!h-[24px] [&_tbody_tr>td[colspan]]:!bg-[#1F3358] [&_th:first-child]:!w-[26%] [&_th:first-child_button]:!justify-start [&_th_button[title*=Categoria]]:!justify-start [&_th_button[title*=nculos]]:!justify-start [&_th_button[title*=ncias]]:!justify-start [&_tbody_td_button]:!justify-start [&_tbody_td_button]:!bg-transparent [&_tbody_td_button]:!text-inherit [&_tfoot_td:first-child]:!text-left";
 
 // ── EDIÇÃO DA CHAVE (11/12/2026): cada alvo diz qual cadastro é o dono da chave; a gravação usa a operação que esse cadastro já tem. Os consumidores (Direcionar, Chaves Pix, Produção, Família) leem o mesmo dado.
-var OPS_TIPO = [["CPF", "CPF"], ["CNPJ", "CNPJ"], ["TELEFONE", "Telefone"], ["EMAIL", "E-mail"], ["ALEATORIA", "Aleatória"]];
-var BOTAO_MINI = "h-[18px] rounded border px-2 text-[10px] font-semibold text-white disabled:opacity-40";   // padrao-ok: botão de 18 px e letra de 10 px da barra fina, igual aos campos da barra (11/12/2026)
-function acoesDaChave(alvo, tipo, valor, eu){
+export function acoesDaChave(alvo, tipo, valor, eu){
   var pt = {chave:valor, chaveTipo:tipo, chaveEm:Date.now(), chavePor:eu};
   if(alvo.op==="func_set") return [{type:"CP", op:"func_set", nome:alvo.nome, colabId:alvo.colabId || undefined, por:eu, patch:pt}];
   if(alvo.op==="chave_set") return [{type:"CP", op:"chave_set", id:alvo.id, por:eu, base:alvo.base || {}, patch:pt}];
@@ -62,57 +64,22 @@ function acoesDaChave(alvo, tipo, valor, eu){
   }
   return [];
 }
-function EditarChave(p){
-  var f = p.f, sa = useState(""), alvoK = sa[0], stp = useState("CPF"), tipo = stp[0], sv = useState(""), valor = sv[0], sm = useState(""), msg = sm[0];
-  var alvos = [];
-  f.chaves.forEach(function(k, i){ if(k.editar) alvos.push({k:"c"+i, rot:"Trocar: "+(k.banco ? k.banco+" · " : "")+k.valor, alvo:k.editar, tipo:TIPO_CHAVE[k.tipo] ? k.tipo : ""}); });
-  f.contas.forEach(function(c){ if(c.editar) alvos.push({k:"a"+c.id, rot:"Nova chave: conta "+c.nome, alvo:c.editar}); });
-  if(f.novaChave && !f.chaves.length) alvos.push({k:"n", rot:"Nova chave: "+f.novaChave.onde, alvo:f.novaChave});
-  if(!alvos.length) return null;
-  var escolhido = alvos.filter(function(a){ return a.k===alvoK; })[0], pode = !!escolhido && !!chaveValida(valor);
-  var salvar = function(){ if(!pode) return; acoesDaChave(escolhido.alvo, tipo, String(valor).trim(), p.eu).forEach(function(a){ p.dispatch(a); }); sm[1]("Gravado em "+(escolhido.alvo.onde || "cadastro")); sa[1](""); sv[1](""); };
-  return e(BarraTabela,null,
-    e(CelulaBarra,{rotulo:"Editar chave Pix"}, e(CampoMini,{valor:alvoK, rotulo:"O que editar", ops:[["", "Escolher"]].concat(alvos.map(function(a){ return [a.k, a.rot]; })), aoMudar:function(v){ sa[1](v); sm[1](""); var a = alvos.filter(function(x){ return x.k===v; })[0]; if(a && a.tipo) stp[1](a.tipo); }})),
-    e(CelulaBarra,{rotulo:"Tipo"}, e(CampoMini,{valor:tipo, aoMudar:stp[1], rotulo:"Tipo de chave", ops:OPS_TIPO})),
-    e(CelulaBarra,{rotulo:"Chave nova"}, e(BuscaMini,{valor:valor, aoMudar:sv[1], ph:"Digite a chave", rotulo:"Chave Pix nova"})),
-    e(CelulaBarra,{rotulo:"Gravar"}, e("button",{type:"button", className:BOTAO_MINI, disabled:!pode, onClick:salvar}, "Salvar")),
-    msg ? e(CelulaBarra,{rotulo:"Situação"}, e(AvisoMini,null, msg)) : null);
-}
-
-// ── FICHA aberta embaixo da linha
-var TITULO = "px-2 pt-1 pb-0.5 text-center text-[10px] font-bold";   // padrao-ok: letra de 10 px da tela fina, igual à ficha de Numerários (10/12/2026)
-function Quadro(p){
-  return e("div",{className:"flex flex-col"}, e("div",{className:TITULO}, p.titulo),
-    e("div",{className:CLS_FINA_ESPACO}, e(TabelaPlanilha,{fina:true, cols:p.cols, linhas:p.linhas.map(function(l, i){ return Object.assign({_i:i}, l); }), chave:"_i", grade:true, centro:true, semCaixaAlta:true, semContagem:true, semLimpar:true, semMao:true, semFiltro:true, limite:200, vazio:p.vazio})));
-}
-function Ficha(p){
-  var f = p.f;
-  var nomeDe = {}; f.fontes.forEach(function(x){ nomeDe[x.rid] = x.fonte+": "+x.nome; });
-  var comoLigou = function(rid){ var l = distintos(f.ligacoes.filter(function(x){ return x.de===rid || x.para===rid; }).map(function(x){ return x.como; })); return l.join(" · ") || "Ficha própria"; };
-  var contasEChaves = f.chaves.map(function(k){
-    var c = f.contas.filter(function(x){ return x.id===k.contaId; })[0];
-    return {banco:k.banco || "—", titular:k.titular || (c && c.titular) || "—", conta:c ? c.nome : "—", tipo:tipoDaChave(k), chave:k.valor, regra:k.regra==="fixa" ? "Fixa até segunda ordem" : k.regra==="pedido" ? "Até o final de cada pedido" : k.regra==="periodo" ? "Muda a cada período de pagamento" : "—", origem:k.origens.join(" · ")};
-  }).concat(f.contas.filter(function(c){ return !f.chaves.some(function(k){ return k.contaId===c.id; }) && !(c.temChave); }).map(function(c){ return {banco:c.banco || "—", titular:c.titular || "—", conta:c.nome, tipo:"—", chave:c.semPix ? "Não recebe Pix" : c.pessoal===false ? "Fora das contas pessoais" : "Chave Pix pendente", regra:"—", origem:c.fonte}; }));
-  return e("div",{className:"flex flex-col gap-1 pb-1"},
-    e(Quadro,{titulo:"Dados cadastrais", cols:[{k:"a", t:"Nome completo"}, {k:"b", t:"Outros nomes"}, {k:"c", t:"CPF/CNPJ"}, {k:"d", t:"Pessoa"}, {k:"s", t:"Situação"}],
-      linhas:[{a:f.nomeCompleto, b:f.outrosNomes.join(" · ") || "—", c:f.docs.length ? f.docs.map(formatarDoc).join(" · ") : f.docRestrito ? "Restrito à diretoria" : "Não informado", d:f.tipo==="PF" ? "Física" : f.tipo==="PJ" ? "Jurídica" : "Não informado", s:f.situacao}]}),
-    e(Quadro,{titulo:"Vínculos", vazio:"Nenhum vínculo.", cols:[{k:"cat", t:"Categoria"}, {k:"v", t:"Setor ou serviço"}, {k:"cod", t:"Código de origem"}, {k:"ctx", t:"Contexto"}, {k:"resp", t:"Responsável"}, {k:"sit", t:"Situação"}, {k:"mod", t:"Módulo"}],
-      linhas:f.vinculos.map(function(v){ return {cat:v.categoria, v:v.vinculo+(v.detalhe ? " · "+v.detalhe : ""), cod:v.idOriginal, ctx:v.contexto, resp:v.responsavel || "—", sit:v.situacao || "Não informada", mod:v.fonte}; })}),
-    p.podeEditar ? e(EditarChave,{f:f, dispatch:p.dispatch, eu:p.eu}) : null,
-    e(Quadro,{titulo:"Contas e chaves Pix", vazio:"Nenhuma conta ou chave cadastrada.", cols:[{k:"banco", t:"Banco"}, {k:"titular", t:"Titular"}, {k:"conta", t:"Conta"}, {k:"tipo", t:"Tipo de chave"}, {k:"chave", t:"Chave Pix"}, {k:"regra", t:"Regra"}, {k:"origem", t:"Origem"}], linhas:contasEChaves}),
-    f.numerarios.length ? e(Quadro,{titulo:"Numerários", cols:[{k:"cod", t:"Código"}, {k:"nome", t:"Descrição"}, {k:"lig", t:"Ligado a"}, {k:"origem", t:"Origem"}], linhas:f.numerarios.map(function(n){ return {cod:n.cod, nome:n.nome || "—", lig:n.ligadoA, origem:n.origem}; })}) : null,
-    e(Quadro,{titulo:"Pendências cadastrais", vazio:"Nenhuma pendência.", cols:[{k:"g", t:"Tipo", cor:amarelo}, {k:"t", t:"Pendência"}, {k:"ev", t:"Evidência"}], linhas:f.pendencias.map(function(x){ return {g:GRUPO_PEND[x.grupo] || x.grupo, t:x.texto, ev:x.evidencia || "—"}; })}),
-    e(Quadro,{titulo:"Origens dos dados", cols:[{k:"fonte", t:"Módulo"}, {k:"ent", t:"Registro"}, {k:"id", t:"Código original"}, {k:"nome", t:"Nome na origem"}, {k:"como", t:"Como foi ligado a esta ficha"}],
-      linhas:f.fontes.map(function(x){ return {fonte:x.fonte, ent:x.entidade, id:x.id, nome:x.nome, como:comoLigou(x.rid)}; })}));
-}
 
 var CATALOGO = null;   // cópia dos numerários já guardada no servidor (leitura pura, ?copia=1)
-var OPS_SITUACAO = [["", "Todos"], ["ativo", "Ativos"], ["inativo", "Inativos"], ["incompleto", "Cadastro incompleto"], ["pendente", "Vínculo pendente"]];
+var OPS_SITUACAO = [["ativo", "Ativos"], ["inativo", "Inativos"], ["naoinformada", "Não informados"], ["", "Todas"]];
+var OPS_PENDENCIA = [["", "Todas"], ["com", "Com pendência"], ["chave", "Chave Pix pendente"], ["dados", "Dado ausente"], ["conferir", "Conferir"], ["sem", "Sem pendência"]];
+var passaPendencia = function(l, q){ return !q || (q==="com" ? l.pendencias.length>0 : q==="sem" ? !l.pendencias.length : q==="conferir" ? l.conferir : q==="chave" ? l.pendencias.some(function(x){ return /sem chave Pix|Chave Pix pendente/.test(x.texto); }) : l.pendencias.some(function(x){ return x.grupo===q; })); };
+var NOMES_FONTE = {cp:"Chaves Pix e destinos", pf:"Negociações", px:"Chaves das contas", sc:"Contas bancárias", rh:"RH", pr:"Produção", ff:"Financeiro familiar"};
+var veAba = function(aba){ var l = abasDaConta(); return !apiAtiva() || ehAdmin() || !l || l.indexOf(aba)>=0 || l.indexOf("set_financeiro")>=0; };   // valor e atalho só para quem abre a tela dona
 
 export function AbaCadastroPessoas(){
   var cx = use(), s = cx.state;
   var viewFam = temAutorizacao("financeiro_familia", s.usuario), verCpf = s.usuario===29 || DIRETORIA.some(function(x){ return x.id===s.usuario; });   // a mesma regra de CPF da tela de Funcionários
-  var sb = useState(""), busca = sb[0], sc = useState(""), cat = sc[0], ss = useState(""), sit = ss[0], so = useState([]), ocultas = so[0], st = useState(0), tick = st[0], setTick = st[1], sn = useState(CATALOGO), catalogo = sn[0], setCatalogo = sn[1];
+  var sb = useState(""), busca = sb[0], sc = useState(""), cat = sc[0], ss = useState("ativo"), sit = ss[0], spd = useState(""), pend = spd[0], st = useState(0), tick = st[0], setTick = st[1], sn = useState(CATALOGO), catalogo = sn[0], setCatalogo = sn[1];
+  var sv = useState(0), versaoPref = sv[0], visiveis = useMemo(function(){ return lerPref(s.usuario); }, [s.usuario, versaoPref]);   // eslint-disable-line react-hooks/exhaustive-deps
+  var guardar = function(l){ try{ if(l) localStorage.setItem(chavePref(s.usuario), JSON.stringify(l)); else localStorage.removeItem(chavePref(s.usuario)); }catch(x){} sv[1](versaoPref+1); };   // performance-ok: só a preferência de colunas da tela, por usuário (aprovado pelo Marcus em 17/12/2026); nenhum dado da empresa
+  var sf = useState({}), fechados = sf[0], setFechados = sf[1];   // blocos recolhidos; abertos por padrão
+  var sab = useState(""), abertaId = sab[0], abrir = sab[1], sjn = useState(false), janelaNova = sjn[0];
   var servidor = apiAtiva(), eu = nomeDe(s.usuario), podeEditar = verCpf, sx = useState(""), nomeExt = sx[0], sxm = useState(""), msgExt = sxm[0];   // edita quem já vê o CPF (diretoria e financeiro)
   // PRODUTORA EXTERNA NOVA (11/12/2026): pessoa da produção em casa SEM ficha no RH. Nasce na Produção (pr.pessoasCasa) com o destino no Direcionar; a chave entra depois, pela ficha.
   var novaExterna = function(){
@@ -144,29 +111,41 @@ export function AbaCadastroPessoas(){
     var f = fontesDoEstado(s, {viewFam:viewFam, verCpf:verCpf, catalogo:catalogo, tem:function(m){ return !!temMod[m]; }});
     return montarCentral(f.registros, f.ligacoes);
   }, [pronto, s.cp, s.pf, s.px, s.saldosContas, s.ff, s.rh, s.pr, s.cnpjs, catalogo, viewFam, verCpf, precisa.map(function(m){ return temMod[m] ? 1 : 0; }).join("")]);   // eslint-disable-line react-hooks/exhaustive-deps
-  var linhas = useMemo(function(){ return filtrarFichas(fichas, {busca:busca, categoria:cat, situacao:sit}).map(linhaDe); }, [fichas, busca, cat, sit]);
-  var cols = useMemo(function(){ return COLUNAS.filter(function(c){ return c.fixaSempre || ocultas.indexOf(c.k)<0; }); }, [ocultas]);
-  var rodape = function(ls){ return cols.map(function(c, j){ return j===0 ? ls.length+(ls.length===1 ? " ficha" : " fichas") : ""; }); };
+  var ix = useMemo(function(){ return indiceDoEstado(s); }, [s.cp, s.pf, s.px, s.saldosContas, s.ff, s.rh, s.pr]);   // eslint-disable-line react-hooks/exhaustive-deps
+  var projetadas = useMemo(function(){ var m = {}; fichas.forEach(function(f){ m[f.id] = projetarFicha(f, ix); }); return m; }, [fichas, ix]);
+  var linhas = useMemo(function(){
+    return filtrarFichas(fichas, {busca:busca, categoria:cat, situacao:sit}).map(function(f){ return projetadas[f.id]; }).filter(function(l){ return passaPendencia(l, pend); }).map(linhaDe).sort(function(a, b){ return a.nome.localeCompare(b.nome, "pt-BR"); });
+  }, [fichas, projetadas, busca, cat, sit, pend]);
+  var cols = useMemo(function(){ return COLUNAS.filter(function(c){ return c.fixaSempre || visiveis.indexOf(c.k)>=0; }); }, [visiveis]);
+  var rodape = function(ls){ return cols.map(function(c, j){ return j===0 ? ls.length+(ls.length===1 ? " cadastro" : " cadastros") : ""; }); };
   var escolhiveis = COLUNAS.filter(function(c){ return !c.fixaSempre; });
-  var NOMES_FONTE = {cp:"Chaves Pix e destinos", pf:"Negociações", px:"Chaves das contas", sc:"Contas bancárias", rh:"RH", pr:"Produção", ff:"Financeiro familiar"};
+  // mede a altura uma vez por caixa: abrir a ficha não mexe na rolagem da lista
+  var refLista = useRef(null), caixa = useCallback(function(el){ if(!el){ refLista.current = null; return; } if(refLista.current!==el){ refLista.current = el; refCheia({"Situação":"Ativo ou inativo conforme a origem. Conferir = possível duplicidade, divergência ou vínculo incompleto"})(el); } }, []);
+  var aberta = abertaId ? projetadas[abertaId] : null;
 
   return e(Pagina,{className:PAGINA_CHEIA, "data-tick":tick},
-    e(BlocoPainel,{titulo:"Cadastro de pessoas e empresas - Sorelly", compacto:true},
+    e(BlocoPainel,{titulo:"Pessoas e empresas", compacto:true},
       e(BarraTabela,null,
-        e(CelulaBarra,{rotulo:"Buscar"}, e(BuscaMini,{valor:busca, aoMudar:sb[1], adiar:250, ph:"Nome, CPF/CNPJ, banco, chave...", rotulo:"Buscar nos cadastros"})),
-        e(CelulaBarra,{rotulo:"Categoria"}, e(CampoMini,{valor:cat, aoMudar:sc[1], rotulo:"Categoria", ops:[["", "Todos"]].concat(CATEGORIAS.map(function(c){ return [c, c]; }))})),
+        e(CelulaBarra,{rotulo:"Buscar"}, e(BuscaMini,{valor:busca, aoMudar:sb[1], adiar:250, ph:"Nome, CPF/CNPJ, banco, chave", rotulo:"Buscar nos cadastros"})),
+        e(CelulaBarra,{rotulo:"Categoria"}, e(CampoMini,{valor:cat, aoMudar:sc[1], rotulo:"Categoria", ops:[["", "Todas"]].concat(CATEGORIAS.filter(function(c){ return c!=="Sem categoria"; }).map(function(c){ return [c, rotuloCategoria(c)]; }))})),
         e(CelulaBarra,{rotulo:"Situação"}, e(CampoMini,{valor:sit, aoMudar:ss[1], rotulo:"Situação", ops:OPS_SITUACAO})),
-        e(CelulaBarra,{rotulo:"Colunas"}, e(MenuMulti,{cls:"w-20 [&>button]:h-[18px] [&>button]:px-1", rodape:{rotulo:"Voltar ao padrão", onClick:function(){ so[1]([]); }}, opcoes:escolhiveis.map(function(c){ return [c.k, c.t]; }),
-          valor:escolhiveis.filter(function(c){ return ocultas.indexOf(c.k)<0; }).map(function(c){ return c.k; }), onChange:function(l){ so[1](escolhiveis.map(function(c){ return c.k; }).filter(function(k){ return l.indexOf(k)<0; })); }, plural:"colunas", vazio:"Nenhuma coluna"})),
-        podeEditar && temMod.pr && temMod.cp ? e(CelulaBarra,{rotulo:"Nova produtora externa"}, e("div",{className:"flex items-center gap-1"},
-          e(BuscaMini,{valor:nomeExt, aoMudar:function(v){ sx[1](v); sxm[1](""); }, ph:"Nome", rotulo:"Nome da produtora externa", larg:"w-36"}),
-          e("button",{type:"button", className:BOTAO_MINI, disabled:!nomeExt.trim(), onClick:novaExterna}, "Cadastrar"),
-          msgExt ? e(AvisoMini,null, msgExt) : null)) : null),
+        e(CelulaBarra,{rotulo:"Pendências"}, e(CampoMini,{valor:pend, aoMudar:spd[1], rotulo:"Pendências", ops:OPS_PENDENCIA})),
+        e(CelulaBarra,{rotulo:"Colunas"}, e(MenuMulti,{cls:"w-24 [&>button]:h-[18px] [&>button]:px-1", rodape:{rotulo:"Voltar ao padrão", onClick:function(){ guardar(null); }}, opcoes:escolhiveis.map(function(c){ return [c.k, c.t]; }),
+          valor:visiveis, onChange:guardar, rotFn:function(l){ return (l.length+1)+" colunas"; }})),
+        podeEditar && temMod.pr && temMod.cp ? e(CelulaBarra,{rotulo:"Cadastrar"}, e("button",{type:"button", className:BOTAO_MINI, onClick:function(){ sx[1](""); sxm[1](""); sjn[1](true); }}, "Nova produtora externa")) : null),
       falhou.length ? e("div",{className:"flex items-center justify-center gap-2 py-1 text-center text-[11px] text-warning"}, "Não consegui ler: "+falhou.map(function(y){ return NOMES_FONTE[y.m]; }).join(", ")+".",
-        e("button",{type:"button", className:"rounded border px-2 text-white", onClick:function(){ recarregarModulos(falhou.map(function(y){ return y.m; })); }}, "Tentar novamente")) : null,
+        e("button",{type:"button", className:BOTAO_MINI, onClick:function(){ recarregarModulos(falhou.map(function(y){ return y.m; })); }}, "Tentar novamente")) : null,
       semFonte.length ? e("div",{className:"py-0.5 text-center text-[11px] text-warning"}, "Fora desta lista (sem acesso ou sem dados): "+semFonte.map(function(m){ return NOMES_FONTE[m]; }).join(", ")+".") : null,
       !pronto ? e("p",{className:"py-4 text-center text-[13px]"}, "Carregando os cadastros.")
-        : e("div",{ref:refCheia({"Situação":"Ativo ou inativo conforme a origem. \"conferir\" = há vínculo pendente, possível duplicidade ou divergência"}), className:CLS_FINA_ESPACO},
-          e(TabelaPlanilha,{key:cat+"|"+sit, fina:true, cols:cols, linhas:linhas, chave:"id", grade:true, semContagem:true, semLimpar:true, semMao:true, limite:1000, alturaMax:"calc(100vh - 6.6rem)", totalRodape:rodape,
-            detalhe:function(l){ return e(Ficha,{f:l.f, podeEditar:podeEditar, dispatch:cx.dispatch, eu:eu}); }, detUnico:true, vazio:"Nenhuma ficha neste filtro."}))));
+        : e("div",{ref:caixa, className:CLS_LISTA},
+          e(TabelaPlanilha,{fina:true, cols:cols, linhas:linhas, chave:"id", grade:true, semCaixaAlta:true, semContagem:true, semLimpar:true, semMao:true, alturaMax:"calc(100vh - 6.6rem)", totalRodape:rodape, vazio:"Nenhum cadastro neste filtro.",
+            aoClicar:function(l){ abrir(l.id); }, linhaCls:function(l){ return (l.id===abertaId ? "[&>td]:!bg-[#26385c] " : "")+(l.l.situacao==="Ativo" ? "" : "[&>td]:!text-white/60"); },
+            agrupar:"catBloco", clsGrupo:CLS_GRUPO, grupoAberto:function(v){ return !fechados[v]; }, aoGrupo:function(v){ setFechados(Object.assign({}, fechados, {[v]:!fechados[v]})); },
+            linhaGrupo:function(v, ls){ return {span:cols.length, rotulo:e("span",{className:"text-[11px] font-bold"}, (fechados[v] ? "▸ " : "▾ ")+nomeBloco(v)+" · "+ls.length), resto:[]}; }}))),
+    aberta ? e(FichaCadastro,{key:abertaId, l:aberta, ix:ix, verDoc:verCpf, podeEditar:podeEditar, rotulo:rotuloCategoria, veAba:veAba, fechar:function(){ abrir(""); }, irPara:function(aba){ cx.dispatch({type:"ABA", aba:aba}); },
+      aoSalvar:function(alvo, tipo, valor){ acoesDaChave(alvo, tipo, valor, eu).forEach(function(a){ cx.dispatch(a); }); }}) : null,
+    janelaNova ? e(JanelaCentral,{rotulo:"Nova produtora externa", titulo:"Nova produtora externa", larg:420, fechar:function(){ sjn[1](false); }},
+      e("form",{className:"flex flex-col gap-2 p-3", onSubmit:function(ev){ ev.preventDefault(); novaExterna(); }},
+        e("label",{className:"flex flex-col gap-1 text-[11px] font-semibold"}, "Nome completo", e("input",{type:"text", autoFocus:true, autoComplete:"off", value:nomeExt, onChange:function(ev){ sx[1](ev.target.value); sxm[1](""); }, className:"h-6 rounded border border-white/40 bg-[#1e2d4c] px-2 text-[11px] text-white outline-none focus-visible:ring-2 focus-visible:ring-primary"})),
+        e("div",{className:"flex items-center gap-2"}, e("button",{type:"submit", className:BOTAO_MINI, disabled:!nomeExt.trim()}, "Cadastrar"), e("button",{type:"button", className:BOTAO_MINI, onClick:function(){ sjn[1](false); }}, "Fechar"), msgExt ? e(AvisoMini,null, msgExt) : null))) : null);
 }

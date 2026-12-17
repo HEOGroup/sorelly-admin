@@ -1477,6 +1477,7 @@ function pfReduz(s, a){
       var ePrest = a.tipo==="prestador";
       var novoF = {id:pf.seq.F++, nome:nome, tipo:ePrest ? "prestador" : "fornecedor", cat:a.cat||(ePrest ? "Outros" : "Fornecedor de peças"), cnpj:a.cnpj||"", formas:Object.keys(FORMAS), ciclo:cic};
       if(ePrest) novoF.vinculo = a.vinculo||"externo";
+      if(a.identidade) novoF.identidade = String(a.identidade);   // 15/12/2026: negociação nova de quem já tem cadastro (Central de cadastros)
       pf.fornecedores.push(novoF); return ok(a.rapido ? "Fornecedor "+nome+" cadastrado · ciclo mensal (ajuste na aba Fornecedores)" : (ePrest ? "Prestador cadastrado" : "Fornecedor cadastrado"));
     }
     case "forn_set": {

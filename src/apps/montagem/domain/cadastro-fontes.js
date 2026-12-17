@@ -13,6 +13,7 @@ import { listaExternas, pessoaCasa } from "@/apps/montagem/domain/producao";
 import { chaveDoPrestFam, chavePedidoAberto, chaveValida } from "@/apps/montagem/lib/chave-do-destino";
 import { bancoDaConta } from "@/apps/montagem/lib/mensagem-pix";
 import { normNome, docValido } from "@/apps/montagem/domain/cadastro-central";
+import { IDENTIDADES, DESPESAS, DISTINTAS } from "@/apps/montagem/domain/cadastro-identidades";
 
 var compacto = function(t){ return normNome(t).replace(/ /g, ""); };
 var slug = function(t){ return normNome(t).replace(/ /g, "-"); };   // mesmo id que o RH usa para cada colaborador (domain/rh.js)
@@ -71,14 +72,18 @@ function fontesDoEstado(s, o){
   // ── Representantes
   // Representante com o nome de cadastro diferente do nome na lista de funcionários, mesma pessoa confirmada (Marcus, 14/12/2026): Maria Eduarda Antunes = Maria Eduarda de Assunção.
   var ALIAS_REP_FUNC = {"maria eduarda antunes":"maria eduarda de assuncao"};
-  // Chave de Chaves Pix (grupo "rep") de quem já saiu da lista de representantes e hoje é só funcionária, confirmada pelo Marcus (15/12/2026): Ana Maria Divino da Silva.
-  var ALIAS_CHAVE_REP_RH = {"ana maria divino da silva":"ana-maria-divino-da-silva"};
+  // Chave de Chaves Pix (grupo "rep") de quem já saiu da lista de representantes e hoje é só funcionária (confirmado pela direção).
+  var ALIAS_CHAVE_REP_RH = {"ana maria divino da silva":"ana-maria-divino-da-silva", "nayale emanuele calixto":"nayale-emanuele-calixto", "rayssa alessandra ingatain teixeira":"rayssa-alessandra-ingatain"};
+  // Representante da lista fixa que já tem Destino/Negociações ligados pelo código do fornecedor, confirmado pelo Marcus (15/12/2026):
+  // liga a representante ao mesmo grupo (destino + fornecedor), sem duplicar cadastro nem criar campo novo em Negociações.
+  var REP_FORN_ALIAS = {"mayara heloise cruz de almeida":40, "nagela eliney hess":43, "marciane silva de castro":44, "veridiana da rosa lemke fausto":42, "jessica tobias da silva":45};
   var repPorNome = {};
   REPRESENTANTES.forEach(function(x){
-    var r = add({rid:"reps:"+slug(x.nome), ordem:30, fonte:"Representantes", entidade:"Representante", idOriginal:slug(x.nome), nome:x.nome, papel:{categoria:"Representantes", vinculo:"Representante", contexto:"Empresa", responsavel:"", situacao:""}});
+    var r = add({rid:"reps:"+slug(x.nome), ordem:30, fonte:"Representantes", entidade:"Representante", idOriginal:slug(x.nome), nome:x.nome, papel:{categoria:"Representantes", vinculo:"Representante", contexto:"Empresa", responsavel:"", situacao:"Ativo"}});   // quem está na lista atual de representantes é ativa (17/12/2026); quem saiu não entra aqui
     repPorNome[normNome(x.nome)] = r.rid;
     var nomeFunc = ALIAS_REP_FUNC[normNome(x.nome)] || normNome(x.nome);
     if(x.tambemFunc && porNomeRh[nomeFunc]) liga(r.rid, porNomeRh[nomeFunc], "Marcada no cadastro como também funcionária");
+    if(REP_FORN_ALIAS[normNome(x.nome)]) liga(r.rid, "pf.fornecedores:"+REP_FORN_ALIAS[normNome(x.nome)], "Confirmado pelo Marcus: mesma pessoa (Destino/Negociações)");
   });
 
   // ── Fornecedores e prestadores das Negociações
@@ -87,7 +92,8 @@ function fontesDoEstado(s, o){
   var fornPorNome = {};
   (pf.fornecedores || []).forEach(function(f){
     var prest = f.tipo==="prestador", r = add({rid:"pf.fornecedores:"+f.id, ordem:40, fonte:"Negociações", entidade:prest ? "Prestador" : "Fornecedor", idOriginal:String(f.id), nome:f.nome, nomeCompleto:f.nomeCompleto || "", doc:docValido(f.documento) || docValido(f.cnpj),
-      papel:{categoria:prest ? "Prestadores de serviço" : "Fornecedores", vinculo:f.cat || f.tipoNeg || (prest ? "Prestador" : "Fornecedor"), contexto:"Empresa", responsavel:"", situacao:""}});
+      papel:{categoria:prest ? "Prestadores de serviço" : "Fornecedores", vinculo:f.cat || f.tipoNeg || (prest ? "Prestador" : "Fornecedor"), contexto:"Empresa", responsavel:"", situacao:f.ativo===false ? "Inativo" : f.ativo===true ? "Ativo" : ""}});   // 17/12/2026: ativo escrito = relação mantida pela direção, mesmo sem dívida aberta (Izadora)
+    if(f.identidade) liga(r.rid, f.identidade, "Negociação aberta para um cadastro que já existia");   // 15/12/2026: escolhido na abertura (components/campo-cadastro.js)
     if(FORN_QUADRO_ALIAS[f.id] && porNomeRh[FORN_QUADRO_ALIAS[f.id]]) liga(r.rid, porNomeRh[FORN_QUADRO_ALIAS[f.id]], "Confirmado pelo Marcus: mesma pessoa (Quadro de pessoas)");
     poe(r, chave(f.chavePix, "", f.banco, "", "Negociações", {editar:{pri:3, op:"forn_set", id:f.id, onde:"Negociações"}}));
     if(prest) r.novaChave = {pri:3, op:"forn_set", id:f.id, onde:"Negociações"};
@@ -132,8 +138,8 @@ function fontesDoEstado(s, o){
 
   // ── Família: sócios, familiares e prestadores
   var personaPorId = {}, personaPorNome = {};
-  // Pessoa do Financeiro familiar que também está no Quadro de pessoas (sócios), com nome mais completo lá, mesma pessoa confirmada (Marcus, 15/12/2026).
-  var ALIAS_PERSONA_QUADRO = {"anabeatriz":"ana beatriz hess de oliveira", "anamaria":"anamaria hess de oliveira"};
+  // Pessoa do Financeiro familiar que também está no Quadro de pessoas (sócios), com nome mais completo lá, mesma pessoa confirmada (Marcus, 15/12/2026, Rodada 5).
+  var ALIAS_PERSONA_QUADRO = {"anabeatriz":"ana beatriz hess de oliveira", "anamaria":"anamaria hess de oliveira", "lucas":"lucas rocha de oliveira"};
   (ff.personas || []).forEach(function(p){
     if(CENTRO_DE_CUSTO(p)){ fora.centrosDeCusto++; return; }
     var r = add({rid:"ff.personas:"+p.id, ordem:35, fonte:"Financeiro familiar", entidade:"Pessoa", idOriginal:p.id, nome:p.nome,
@@ -148,6 +154,7 @@ function fontesDoEstado(s, o){
   (ff.prest || []).forEach(function(x){
     var r = add({rid:"ff.prest:"+x.id, ordem:50, fonte:"Financeiro familiar", entidade:"Prestador familiar", idOriginal:x.id, nome:x.nome,
       papel:{categoria:"Prestadores familiares", vinculo:x.servico || "Prestador da família", contexto:"Família", responsavel:nomePersona(x.responsavelId), situacao:x.ativo===false ? "Inativo" : "Ativo"}});
+    if(x.identidade) liga(r.rid, x.identidade, "Negociação aberta para um cadastro que já existia");
     var edPrest = {pri:2, op:"prest_set", id:x.id, onde:"Prestadores da família"}, doCadastro = function(v){ return chaveValida(x.chavePix) && String(v || "").replace(/[^a-z0-9]/gi, "").toLowerCase()===String(x.chavePix).replace(/[^a-z0-9]/gi, "").toLowerCase(); };
     var k = chaveDoPrestFam(s, x); if(k) poe(r, chave(k.chave, k.tipo, k.banco, k.fav, "Cadastro de prestadores", doCadastro(k.chave) ? {editar:edPrest} : null));
     if(!k) r.novaChave = edPrest;
@@ -156,10 +163,14 @@ function fontesDoEstado(s, o){
   });
   var apelidosDe = {}; (ff.contasBanc || []).forEach(function(b){ if(b.aliasDe) (apelidosDe[b.aliasDe] = apelidosDe[b.aliasDe] || []).push(b.nome); });   // outro nome da MESMA conta (ex.: "Pix rev. Anamaria" = conta Santander)
   (ff.contasBanc || []).forEach(function(b){
+    // 15/12/2026 (decisão 3.2): registro da família que é a MESMA conta bancária da empresa (contaEmpresaId = saldosContas.contas[].id). Entra na ficha da conta oficial, sem conta nem chave repetida.
+    var daEmpresa = b.contaEmpresaId ? (sc.contas || []).filter(function(x){ return x.id===b.contaEmpresaId; })[0] : null;
+    if(daEmpresa && porRid["sc.blocos:"+daEmpresa.bloco]){ var re = add({rid:"ff.contasBanc:"+b.id, ordem:80, fonte:"Contas da família", entidade:"Conta bancária", idOriginal:b.id, nome:b.nome, papel:null}); liga(re.rid, "sc.blocos:"+daEmpresa.bloco, "Mesma conta bancária da empresa ("+daEmpresa.nome+")"); return; }
     var dono = (b.prestadorId && porRid["ff.prest:"+b.prestadorId] ? "ff.prest:"+b.prestadorId : "") || personaPorId[b.personaId] || "";
+    var daFicha = !dono && b.chaveRef && porRid["cp.chaves:"+b.chaveRef] ? "cp.chaves:"+b.chaveRef : "";   // 17/12/2026: conta sem pessoa, mas com a ficha de Chaves Pix guardada
     var r = add({rid:"ff.contasBanc:"+b.id, ordem:80, fonte:"Contas da família", entidade:"Conta bancária", idOriginal:b.id, nome:dono ? porRid[dono].nome : b.nome,
-      papel:dono ? null : {categoria:"Sem categoria", vinculo:"Conta sem pessoa identificada", contexto:"Família", responsavel:"", situacao:b.ativo===false ? "Inativo" : "Ativo"},
-      alertas:dono ? [] : [{grupo:"vinculo", texto:"Conta sem pessoa identificada", evidencia:b.nome}]});
+      papel:dono || daFicha ? null : {categoria:"Sem categoria", vinculo:"Conta sem pessoa identificada", contexto:"Família", responsavel:"", situacao:b.ativo===false ? "Inativo" : "Ativo"},
+      alertas:dono || daFicha ? [] : [{grupo:"vinculo", texto:"Conta sem pessoa identificada", evidencia:b.nome}]});
     var fRef = b.chaveRef ? fichas[b.chaveRef] : null, principal = b.aliasDe ? b.aliasDe : b.id, edConta = {pri:2, op:"cb_set", id:b.id, onde:"Contas da família"};
     var kk = b.semPix ? null : fRef && chaveValida(fRef.chave)
       ? chave(fRef.chave, fRef.chaveTipo, b.banco || fRef.banco, fRef.favorecido, "Chaves Pix (ficha ligada à conta)", {contaId:principal, editar:{pri:1, op:"chave_set", id:b.chaveRef, onde:"Chaves Pix"}})
@@ -168,6 +179,7 @@ function fontesDoEstado(s, o){
     poe(r, kk);
     if(b.numerarioPendente && b.ativo!==false) r.alertas.push({grupo:"vinculo", texto:"Conta sem numerário na DevMaster", evidencia:b.nome});
     if(b.numerario) r.numerarios.push(num(b.numerario, "", "Conta "+b.nome, "Contas da família"));
+    if(daFicha) liga(r.rid, daFicha, "Conta guarda a ficha de Chaves Pix");
     if(dono) liga(r.rid, dono, b.prestadorId && dono==="ff.prest:"+b.prestadorId ? "Conta guardada com o código do prestador" : "Conta guardada com o código da pessoa");
   });
 
@@ -189,7 +201,8 @@ function fontesDoEstado(s, o){
   (cp.destinos || []).forEach(function(d){
     var famDest = d.tipo==="FAMILIA" || !!d.prestFamId;
     if(famDest && !fam) return;
-    var categoria = d.tipo==="CNPJ" ? "Empresas do grupo" : d.tipo==="FAMILIA" ? "Sócios e familiares" : d.tipo==="FORNECEDOR" ? "Fornecedores" : d.tipo==="REPRESENTANTE" ? "Representantes" : d.prestFamId ? "Prestadores familiares" : "Prestadores de serviço";
+    var dono0 = d.duplicadoDe ? (cp.destinos || []).filter(function(z){ return z.id===d.duplicadoDe; })[0] : null, tp = dono0 ? dono0.tipo : d.tipo;   // 15/12/2026: destino repetido não dá categoria própria; vale a do destino principal
+    var categoria = tp==="CNPJ" ? "Empresas do grupo" : tp==="FAMILIA" ? "Sócios e familiares" : tp==="FORNECEDOR" ? "Fornecedores" : tp==="REPRESENTANTE" ? "Representantes" : d.prestFamId ? "Prestadores familiares" : "Prestadores de serviço";
     var r = add({rid:"cp.destinos:"+d.id, ordem:60, fonte:"Destinos de pagamento", entidade:"Destino", idOriginal:d.id, nome:d.nome, empresa:d.tipo==="CNPJ",
       papel:{categoria:categoria, vinculo:"Destino de pagamento", contexto:famDest ? "Família" : "Empresa", responsavel:d.prestFamId ? nomePersona(d.personaId) : "", situacao:d.ativo===false ? "Inativo" : "Ativo"}});
     poe(r, chave(d.chavePix, "", d.banco, "", "Destino de pagamento"));
@@ -214,6 +227,7 @@ function fontesDoEstado(s, o){
     var ext = p.tipo==="externo";
     var r = add({rid:"pr.casa:"+p.id, ordem:65, fonte:"Produção", entidade:ext ? "Produtora externa" : "Produção em casa", idOriginal:p.id, nome:p.nome, nomePreferido:ext, apelidos:p.nomes || [],
       papel:{categoria:"Produção Casa", vinculo:ext ? "Produtora externa" : "Produção em casa (funcionária)", contexto:"Empresa", responsavel:"", situacao:""}});
+    if(ext){ r.principal = true; if(p.chaveRef && porRid["cp.chaves:"+p.chaveRef]) porRid["cp.chaves:"+p.chaveRef].papel = null; }   // 17/12/2026 (Marcus): produtora externa: a ficha de chave só guarda a chave, não vira "fornecedor"
     var une2 = function(alvo, como){ if(alvo && porRid[alvo]) liga(r.rid, alvo, como); };
     if(p.colabId) une2("rh.colab:"+p.colabId, "Produção guarda o código do funcionário no RH");
     if(p.destinoId) une2("cp.destinos:"+p.destinoId, "Produção guarda o código do destino de pagamento");
@@ -226,6 +240,11 @@ function fontesDoEstado(s, o){
     var r = add({rid:"pr.casa:"+slug(nome), ordem:65, fonte:"Produção", entidade:"Produção em casa", idOriginal:nome, nome:nome, papel:{categoria:"Produção Casa", vinculo:"Produção em casa", contexto:"Empresa", responsavel:"", situacao:""}});
     var rh = porNomeRh[normNome(nome)]; if(rh) liga(r.rid, rh, "Produção e RH usam o mesmo nome completo");
   });
+
+  // ── Identidades confirmadas pela direção (domain/cadastro-identidades.js). Registro que não veio (módulo sem acesso) é ignorado: liga os que existem.
+  IDENTIDADES.forEach(function(x){ var l = []; x.rids.forEach(function(id){ if(id.slice(-2)==="|*"){ Object.keys(porRid).forEach(function(k){ if(k.indexOf(id.slice(0, -1))===0) l.push(k); }); } else if(porRid[id]) l.push(id); }); if(!l.length) return; if(x.exibir) porRid[l[0]].exibir = x.exibir; l.slice(1).forEach(function(id){ liga(id, l[0], "Confirmado pela direção: mesma identidade (decisão "+x.n+")"); }); });
+  DISTINTAS.forEach(function(x){ x.forEach(function(id){ if(porRid[id]) porRid[id].distintoDe = x.filter(function(o){ return o!==id; }); }); });
+  DESPESAS.forEach(function(id){ if(porRid[id]) porRid[id].despesa = true; });
 
   regs.forEach(function(r){ r.numerarios.forEach(function(n){ if(n.inexistente) r.alertas.push({grupo:"divergencia", texto:"Numerário não existe na DevMaster", evidencia:n.cod}); }); });
   return {registros:regs, ligacoes:ligs, fora:fora};

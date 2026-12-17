@@ -104,7 +104,8 @@ function chavesDoDestinoBase(s, d){
   var casa = function(nome){ var o = palavras(nome); return o.length && mine.every(function(w){ return o.indexOf(w)>=0; }); };
   var cch = Object.assign({}, cp.chaves || {});
   extrasSeed().forEach(function(x){ var cur = cch[x[0]] || {}; cch[x[0]] = Object.assign({}, cur, {nome:x[2] || cur.nome, banco:x[3] || cur.banco, favorecido:cur.favorecido || x[7] || ""}, cur.chave ? {} : {chaveTipo:x[5], chave:x[6]}); });   // arquivo local completa o que o estado salvo ainda não tem
-  Object.keys(cch).forEach(function(id){ var x = cch[id]; if(x && x.chave && casa(x.nome)) out.push({folha:x.folha || "", banco:x.banco || "", fav:x.favorecido || "", chave:String(x.chave).trim(), tipo:x.chaveTipo || tipoDe(x.chave), regra:x.regra || ""}); });   // 26/11/2026: fornecedor pode ter "folha" (numerário) e "regra" (fixa até segunda ordem)
+  Object.keys(cch).forEach(function(id){ var x = cch[id]; if(d.tipo==="FAMILIA" && id.indexOf("ffp|")===0) return;   // 17/12/2026: a chave da prestadora com o nome do sócio no fim aparecia no destino do sócio
+    if(x && x.chave && casa(x.nome)) out.push({folha:x.folha || "", banco:x.banco || "", fav:x.favorecido || "", chave:String(x.chave).trim(), tipo:x.chaveTipo || tipoDe(x.chave), regra:x.regra || ""}); });   // 26/11/2026: fornecedor pode ter "folha" (numerário) e "regra" (fixa até segunda ordem)
   Object.keys(cp.func||{}).forEach(function(n){ var x = cp.func[n]; if(x && x.chave && casa(n)) out.push({folha:"", banco:x.banco || "", fav:"", chave:String(x.chave).trim(), tipo:x.chaveTipo || tipoDe(x.chave)}); });
   if(!out.length && (d.tipo==="FORNECEDOR" || d.tipo==="PRESTADOR")){   // nome escrito diferente ("Mega Sul" x "MegaSul")
     Object.keys(cch).forEach(function(id){ var x = cch[id]; if(x && chaveValida(x.chave) && casaFrouxa(d.nome, x.nome)) out.push({folha:"", banco:x.banco || "", fav:x.favorecido || "", chave:String(x.chave).trim(), tipo:x.chaveTipo || tipoDe(x.chave)}); });
@@ -112,12 +113,21 @@ function chavesDoDestinoBase(s, d){
   }
   if(!out.length && d.tipo==="PRESTADOR"){ var pq = chavePedidoAberto(s, d.nome); if(pq) return [pq]; }   // 08/12/2026: prestador com pedido em Negociações (Ana Decorações) e sem chave em Chaves Pix: vale a chave do pedido em aberto
   if(!out.length){ var cf = acharChaveCentral(s, d.nome, {grupos:["func", "prest", "ffp", "forn", "rep", "pes"]}); if(cf) out.push(paraSaida(cf)); }   // 24/11/2026: nome diferente do cadastro (Higor x Higor Fernando Goulart) ou chave só numa cópia antiga
-  return out;
+  var visto = {};   // 17/12/2026: a mesma chave do mesmo banco guardada em duas fichas (Marcus · Nubank) aparece uma vez só
+  return out.filter(function(x){ var k = [x.banco, x.folha, x.fav, x.chave.indexOf("@")>=0 ? x.chave.toLowerCase() : x.chave.replace(/[^0-9a-z]/gi, "")].join("|"); return visto[k] ? false : (visto[k] = true); });
 }
 
 // 26/11/2026 (regra R3 de docs/regras/NUMERARIOS-ADMIN-X-DEVMASTER.md): o "Escrever na folha" é o NUMERÁRIO da DevMaster ligado ao destino. Sem numerário, vale o texto antigo de cada caso.
+// 17/12/2026 (Marcus: "impedir direcionamentos para chaves conflitantes"): destino ligado a uma pessoa do RH nunca entrega uma chave que é o CPF de OUTRA pessoa do RH.
+// O destino fica "sem chave" (pendência) até alguém corrigir o cadastro. Só age com prova: CPF igual, escrito na ficha do RH de outro código.
+export function chaveDeOutraPessoa(s, d, chave){
+  var t = String(chave || "").trim(), n = t.replace(/\D/g, ""), colab = (s.rh && s.rh.colab) || {};
+  if(!d || !d.colabId || n.length!==11 || /[a-z@]/i.test(t)) return false;
+  var meu = colab[d.colabId]; if(meu && String(meu.cpf || "").replace(/\D/g, "")===n) return false;
+  return Object.keys(colab).some(function(id){ return id!==d.colabId && String((colab[id] || {}).cpf || "").replace(/\D/g, "")===n; });
+}
 export function chavesDoDestino(s, d){
   var num = d && d.numerario ? (d.numerarioNome || d.numerario) : "";
-  var l = chavesDoDestinoBase(s, d);
+  var l = chavesDoDestinoBase(s, d).filter(function(k){ return !chaveDeOutraPessoa(s, d, k.chave); });
   return num ? l.map(function(k){ return Object.assign({}, k, {folha:num}); }) : l;
 }

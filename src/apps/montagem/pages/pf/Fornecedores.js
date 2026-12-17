@@ -2,6 +2,7 @@
 // Tela "Fornecedores" (v-config do HTML original): cadastro base com categoria, ciclo de acerto e a conta em aberto (sem NF) derivada dos pedidos.
 // Contas em domain/pf.js (contaForn, cicloLabel...); aqui só desenha. Janela "Novo fornecedor / Editar" igual ao m-forn do HTML.
 import { Ph } from "@/apps/montagem/components/chat/chat-ui";
+import { CampoCadastro, abrirNaEmpresa, useFichasCadastro } from "@/apps/montagem/components/campo-cadastro";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { FORN_CATS, PREST_CATS, REP_CAT, VINCULOS, ehPrestador, ehRepresentante, cicloDe, cicloLabel, contaForn, cortesDoPreset, limpaCortes, mesAtual, previewCiclo } from "@/apps/montagem/domain/pf";
 import { INPUT, MONO } from "@/apps/montagem/ui/input";
@@ -18,6 +19,7 @@ function ModalForn(p){
   var c = p.c, f = p.f, rep = !!p.rep, prest = !!p.prest || rep, QUEM = rep ? "representante" : prest ? "prestador" : "fornecedor", cats = rep ? [REP_CAT] : prest ? PREST_CATS : FORN_CATS,   // rep (02/12/2026): representante = prestador com a categoria Representante
   ini = f ? cicloDe(f) : {periodicidade:"mensal", cortes:[31], prazoDias:0};
   var sNome = useState(f ? f.nome : ""), sCat = useState(f ? f.cat : cats[0]), sVin = useState(f && f.vinculo ? f.vinculo : "externo"), sPer = useState(ini.periodicidade), sCor = useState(ini.cortes.map(String)), sPrazo = useState(ini.prazoDias||0);
+  var sFic = useState(null), ficha = sFic[0], fichas = useFichasCadastro(c.s, !f);   // 15/12/2026: negociação nova de quem já tem cadastro usa a mesma identidade
   var nome = sNome[0], cat = sCat[0], vinc = sVin[0], per = sPer[0], cortes = sCor[0], prazo = sPrazo[0];
   var setPer = function(pp){ sPer[1](pp); if(pp!=="custom" && pp!=="venc") sCor[1](cortesDoPreset(pp, mesAtual()).map(String)); };   // ao escolher um ciclo pronto, preenche os cortes; "Livre" mantém os atuais
   var setCorte = function(i, v){ var n = cortes.slice(); n[i] = v; sCor[1](n); sPer[1]("custom"); };
@@ -26,7 +28,8 @@ function ModalForn(p){
     if(!nome.trim()){ window.alert("Informe o nome do "+QUEM+"."); return; }
     var ciclo = {periodicidade:per, cortes:limpos.length ? limpos : [31], prazoDias:parseInt(prazo)||0};
     if(f) op(c, "forn_set", {id:f.id, patch:prest ? {nome:nome, cat:cat, vinculo:vinc, ciclo:ciclo} : {nome:nome, cat:cat, ciclo:ciclo}});
-    else op(c, "forn_add", prest ? {nome:nome, cat:cat, tipo:"prestador", vinculo:vinc, ciclo:ciclo} : {nome:nome, cat:cat, ciclo:ciclo});
+    else { var lig = abrirNaEmpresa(c.s, fichas, ficha, nome, prest ? "prestador" : "fornecedor"); if(!lig) return;
+      op(c, "forn_add", Object.assign(prest ? {nome:nome, cat:cat, tipo:"prestador", vinculo:vinc, ciclo:ciclo} : {nome:nome, cat:cat, ciclo:ciclo}, lig)); }
     p.fechar();
   };
   var excluir = function(){
@@ -36,6 +39,7 @@ function ModalForn(p){
   };
   return e(Modal,{t:(f ? "Editar " : "Novo ")+QUEM, sub:prest ? "Quem presta serviço e recebe por fora: vínculo, tipo de serviço e ciclo de pagamento." : "Nome, categoria, ciclo de acerto e a conta em aberto deste fornecedor.", fechar:p.fechar},
     e("div",{className:"grid grid-cols-1 gap-3 sm:grid-cols-2"},
+      !f && e("label",{className:"flex flex-col gap-1 "+LBL}, "Cadastro", e(CampoCadastro,{className:INPUT+" w-full cursor-pointer", fichas:fichas, valor:ficha ? ficha.id : "", aoMudar:function(x){ sFic[1](x); sNome[1](x ? x.nome : ""); }})),
       e("label",{className:"flex flex-col gap-1 "+LBL}, (prest ? "Nome do prestador" : "Nome do fornecedor"), e("input",{value:nome, placeholder:"Ex.: Pontual", "aria-label":"Nome do fornecedor", className:INPUT+" h-10!", onChange:function(ev){ sNome[1](ev.target.value); }})),
       e("label",{className:"flex flex-col gap-1 "+LBL}, prest ? "Tipo de serviço" : "Categoria", e(Sel,{value:cat, label:"Categoria", className:"w-full", onChange:sCat[1]}, cats.map(function(x){ return e("option",{key:x, value:x}, x); }))),
       prest && e("label",{className:"flex flex-col gap-1 "+LBL}, "Vínculo com a Sorelly", e(Sel,{value:vinc, label:"Vínculo", className:"w-full", onChange:sVin[1]}, VINCULOS.map(function(x){ return e("option",{key:x[0], value:x[0]}, x[1]); })))),

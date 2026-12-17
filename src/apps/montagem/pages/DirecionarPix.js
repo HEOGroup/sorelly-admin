@@ -14,7 +14,7 @@ import { BarraTabela, CelulaBarra, CampoMini } from "@/apps/montagem/components/
 import { setBaixas, setClasse, setLancamentos, setPf, filtrar } from "@/apps/montagem/domain/contas-empresa";
 import { estadoModulo, ouvirModulos, recarregarModulos, vigiarPagamentos } from "@/apps/montagem/lib/sync-modulos";
 import { abaVisivel } from "@/apps/montagem/lib/aba-visivel";
-import { TIPOS_DESTINO, direcionado, faltaDe, hojeIsoCp, numerarioDoDestino } from "@/apps/montagem/domain/controle-pagamentos";
+import { TIPOS_DESTINO, destinoDoPrestFam, direcionado, faltaDe, hojeIsoCp, numerarioDoDestino } from "@/apps/montagem/domain/controle-pagamentos";
 import { ROTULO_ORIGEM, tipoDoPedido } from "@/apps/montagem/domain/contas-automaticas";
 import { REGRAS0, sugerir, dpReduz, duplicadosNaFila, LIMITE_ALTO_PADRAO, saldoPedido, vivos, dpPreviaAuto } from "@/apps/montagem/domain/direcionar-pix";
 import { chavesDoDestino } from "@/apps/montagem/lib/chave-do-destino";
@@ -284,7 +284,7 @@ function AbaDirecionarReal(){
   var semHO = podeCriar && c.edita && !cp.destinos.some(function(d){ return d.cnpjId==="HO"; });
   useEffect(function(){ if(semHO) c.d({type:"CP", op:"destino_add", nome:"CNPJ H&O · H&O Apps", tipo:"CNPJ", cnpjId:"HO"}); }, [semHO]);   // eslint-disable-line react-hooks/exhaustive-deps
   // prestadores da família com dívida em aberto viram destino (18/11/2026)
-  var semPrestFam = podeCriar && c.edita && s.ff && (s.ff.prest||[]).some(function(pr){ if(!pr.ativo || !(s.ff.dividas||[]).some(function(y){ return y.prestId===pr.id && y.valor>0; })) return false; var ja = cp.destinos.find(function(d){ return nmRep(d.nome)===nmRep(pr.nome); }); return !ja || (ja.tipo==="PRESTADOR" && !ja.prestFamId); });
+  var semPrestFam = podeCriar && c.edita && s.ff && (s.ff.prest||[]).some(function(pr){ if(!pr.ativo || !(s.ff.dividas||[]).some(function(y){ return y.prestId===pr.id && y.valor>0; })) return false; return !destinoDoPrestFam(cp, pr).pronto; });   // 15/12/2026: a mesma regra de quem cria (vínculo guardado antes do nome)
   useEffect(function(){ if(semPrestFam) c.d({type:"CP", op:"destinos_prest"}); }, [semPrestFam]);   // eslint-disable-line react-hooks/exhaustive-deps
   var limAlto = dp.limiteAlto || LIMITE_ALTO_PADRAO;
   // valor alto passa na frente da fila; depois, o mais antigo (24/10/2026)

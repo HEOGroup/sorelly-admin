@@ -25,12 +25,14 @@ var norm = function(f){ return String(f || "").replace(/\\/g, "/"); };
 // Dado vai para o banco (módulo do estado, lib/sync-modulos.js; arquivo, lib/anexo.js). Única exceção: a chave de login em src/apps/montagem/lib/api.js (identificação, não é dado).
 // As linhas antigas continuam até serem mexidas: quem mexer leva o dado para o banco (ver docs/DECISOES.md de 25/11/2026). Esta trava NÃO aceita padrao-ok.
 var LIBERADOS_NAVEGADOR = ["src/apps/montagem/lib/api.js"];
+// Exceção única (Marcus, 17/12/2026): preferência de COLUNAS de Pessoas e empresas. Vale só para a chave chavePref(...) desse arquivo; qualquer outra gravação nele continua reprovada.
+var PREFERENCIA_LIBERADA = {arquivo:"src/apps/montagem/pages/CadastroPessoas.js", linha:/localStorage\.setItem\(chavePref\(s\.usuario\), JSON\.stringify\(l\)\)/};
 var GRAVA_NAVEGADOR = /\b(localStorage|sessionStorage)\s*\.\s*setItem\s*\(|\bindexedDB\s*\.\s*open\s*\(|\bwindow\s*\.\s*(localStorage|sessionStorage)\s*\[/;
 export function ehCodigo(f){ return /(^|\/)src\/.*\.js$/.test(norm(f)); }
 export function conferirNavegador(arquivo, linhas){
   if(!ehCodigo(arquivo) || LIBERADOS_NAVEGADOR.some(function(x){ return norm(arquivo).endsWith(x); })) return [];
   var erros = [];
-  (linhas || []).forEach(function(l){ var t = String(l).trim(); if(!t || t.indexOf("//") === 0 || t.indexOf("*") === 0) return; var c = String(l).replace(/\/\/.*$/, "");
+  (linhas || []).forEach(function(l){ var t = String(l).trim(); if(!t || t.indexOf("//") === 0 || t.indexOf("*") === 0) return; var c = String(l).replace(/\/\/.*$/, ""); if(norm(arquivo).endsWith(PREFERENCIA_LIBERADA.arquivo)) c = c.replace(PREFERENCIA_LIBERADA.linha, "");
     if(GRAVA_NAVEGADOR.test(c)) erros.push("grava no NAVEGADOR (trava de 25/11/2026: dado vai SEMPRE para o banco, pelo módulo do estado ou anexo): " + t.slice(0, 110)); });
   return erros;
 }

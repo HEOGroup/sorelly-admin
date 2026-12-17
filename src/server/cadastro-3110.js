@@ -3,6 +3,7 @@
 // Solução: o que mudou nas COLEÇÕES DE CADASTRO fica num arquivo FORA do Git e FORA do banco, item a item e campo a campo, e volta por cima de toda leitura.
 //   cp.destinos · cp.chaves · cp.func  (Direcionar e Chaves Pix)      ff.contasBanc · ff.prest  (Financeiro familiar)
 //   pr.pessoasCasa  (Produção em casa)                                pf.fornecedores  (Negociações)
+//   rh.colab: SÓ o campo cpf (17/12/2026, rodada 7). Salário, situação, férias e o resto da ficha do RH continuam fora daqui.
 // Regras:
 //   1. Só estas coleções. Pagamento, saldo, baixa, comprovante, dívida e lançamento NÃO passam por aqui (cada um tem o seu registro em decisoes-3110.js).
 //   2. OFICIAL MAIS NOVO VENCE, campo a campo: cada campo guarda o valor oficial de quando foi alterado (`confere`). Se o oficial mudou depois, o campo local deixa de valer.
@@ -19,7 +20,21 @@ export const COLECOES = {
   ff: { contasBanc: "lista", prest: "lista" },
   pr: { pessoasCasa: "lista" },
   pf: { fornecedores: "lista" },
+  rh: { colab: "mapa" },
 };
+// Coleção que só guarda alguns campos: o resto da diferença é ignorado e item novo não entra.
+const SO_CAMPOS = { rh: { colab: ["cpf"] } };
+function soCampos(dif, campos) {
+  if (!campos) return dif;
+  const out = {};
+  Object.entries(dif).forEach(([id, en]) => {
+    if (en.novo || !en.confere) return;
+    const fica = (o) => Object.fromEntries(Object.entries(o || {}).filter(([c]) => campos.includes(c)));
+    const confere = fica(en.confere), tira = (en.tira || []).filter((c) => campos.includes(c));
+    if (Object.keys(confere).length) out[id] = tira.length ? { set: fica(en.set), confere, tira } : { set: fica(en.set), confere };
+  });
+  return out;
+}
 export const cadastroAtivo = (modulo) => ligado() && !!COLECOES[modulo];
 
 const canon = (v) => (v === null || typeof v !== "object" ? JSON.stringify(v === undefined ? null : v) : Array.isArray(v) ? "[" + v.map(canon).join(",") + "]" : "{" + Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => JSON.stringify(k) + ":" + canon(v[k])).join(",") + "}");
@@ -126,7 +141,7 @@ export function registrarCadastro(modulo, mudou, oficialCru, por, dados) {
   const d = dados || lerCadastro(); d.colecoes = d.colecoes || {}; d.registro = d.registro || [];
   const doMod = (d.colecoes[modulo] = d.colecoes[modulo] || {}), ts = new Date().toISOString(); let n = 0;
   chaves.forEach((k) => {
-    const antes = doMod[k] || {}, depois = diferencaColecao(COLECOES[modulo][k], (oficialCru || {})[k], mudou[k]);
+    const antes = doMod[k] || {}, depois = soCampos(diferencaColecao(COLECOES[modulo][k], (oficialCru || {})[k], mudou[k]), (SO_CAMPOS[modulo] || {})[k]);
     new Set([...Object.keys(antes), ...Object.keys(depois)]).forEach((id) => {
       if (igual(antes[id], depois[id])) return; n++;
       const en = depois[id];   // o registro é a trilha (quem, quando, o quê); os valores ficam mascarados nele. O valor inteiro está só em `colecoes`.
