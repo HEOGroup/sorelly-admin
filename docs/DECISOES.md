@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 17/12/2026 · Direcionar leve no celular (Leonardo: "na tela do direcionar o celular fica quente"; v0.21.587)
+- Causa: a leitura de 5 s redesenhava a tela inteira (~280 KB de código, com todos os cálculos) cerca de 3 vezes a cada 5 s sem dado novo: aviso de módulo lido, hora "Atualizado às" e lista de travas (objeto novo a cada leitura). Depois de cada redesenho, o encaixe das linhas media e reescrevia a altura de todas as linhas.
+- Feito: a hora fica num pedaço próprio (`HoraSync`); `ouvirModulos` só avisa quando o módulo carregou, falhou ou mudou de versão (`sync-modulos.js`); travas iguais não trocam o estado; o encaixe só roda quando muda o número de linhas ou a janela (o tamanho segue com o ResizeObserver).
+- Em aberto (precisa de ok do Leonardo, mexe em dado guardado): o módulo `lst` tem 41 MB, 29 MB são assinaturas do kit novo em base64 (`kitNovoEntregue.assinatura`); passar para link `/api/arquivo` (como `pag`, `pf`) e carregar `lst`, `rpf`, `rpo` só nas telas que usam.
+
 ## 17/12/2026 · Bipagem: câmera sem 4K (Leonardo: "não precisa de 4K, tem que ser o suficiente para bipar"; v0.21.586)
 - Representantes reclamaram que o celular esquenta no acerto. Medição de 7 dias: no iPhone, a câmera em 4K lia ~12 vezes por segundo, e 55% das sessões com mais de 10 min reduziram a imagem (aparelho quente).
 - iPhone e computador pedem 1920x1080. Com imagem de 1.080 px, o zoom vai sozinho a 2x (regra de 28/11), e a faixa lida tem o mesmo detalhe por listra que o 4K em 1x. Android continua em 2560x1440 (modo leve de 16/12).

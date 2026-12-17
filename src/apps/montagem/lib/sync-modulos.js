@@ -264,12 +264,15 @@ function useSyncModulos(s, d){
     var pedir = chaves.filter(function(c){ var m = mod(c); return !m.semAcesso && !m.lendo; });
     if(!pedir.length) return Promise.resolve();
     pedir.forEach(function(c){ mod(c).lendo = true; });
+    // 17/12/2026 (celular quente no Direcionar): as telas que ouvem (ouvirModulos) só são avisadas quando algo mudou (carregou, falhou, versão nova). Antes, toda leitura sem novidade redesenhava a tela.
+    var sig = function(){ return pedir.map(function(c){ var m = mod(c); return c+(m.pronto ? 1 : 0)+(m.falhou ? 1 : 0)+(m.semAcesso ? 1 : 0)+":"+m.versao+":"+(m.em || ""); }).join("|"); }, antes = sig();
+    var avisa = function(){ if(sig()!==antes) avisaOuvintes(); };
     var q = pedir.map(function(c){ var m = mod(c); return c+"."+(m.pronto && m.versao>0 ? m.versao : 0); }).join(",");
     return chamar("GET", "/estado?m="+q).then(function(r){
       (r.semAcesso||[]).forEach(function(c){ mod(c).semAcesso = true; });
       pedir.forEach(function(c){ mod(c).lendo = false; mod(c).falhou = false; var x = (r.modulos||{})[c]; if(x) receber(c, x); });
-      avisaOuvintes(); return true;
-    }).catch(function(){ pedir.forEach(function(c){ mod(c).lendo = false; if(!mod(c).pronto) mod(c).falhou = true; }); avisaOuvintes(); return false; });   // true/false: a leitura deu certo (o Direcionar mostra a hora da última)   // 01/12/2026: a tela do Direcionar mostra "Tentar novamente" quando a leitura falha
+      avisa(); return true;
+    }).catch(function(){ pedir.forEach(function(c){ mod(c).lendo = false; if(!mod(c).pronto) mod(c).falhou = true; }); avisa(); return false; });   // true/false: a leitura deu certo (o Direcionar mostra a hora da última)   // 01/12/2026: a tela do Direcionar mostra "Tentar novamente" quando a leitura falha
   };
   ref.current.puxar = puxar;
   // PRIMEIRA LEITURA EM DOIS LOTES (10/12/2026, Leonardo: "Solicitações de link fica em Nenhuma solicitação e depois de um tempo carrega"): o lote único levava ~15 s porque

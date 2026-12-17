@@ -3,6 +3,11 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 17/12/2026 · Direcionar leve no celular (Leonardo: "na tela do direcionar o celular fica quente"; v0.21.587)
+- Causa: a leitura de 5 s redesenhava a tela inteira (~280 KB de código, com todos os cálculos) cerca de 3 vezes a cada 5 s sem dado novo: aviso de módulo lido, hora "Atualizado às" e lista de travas (objeto novo a cada leitura). Depois de cada redesenho, o encaixe das linhas media e reescrevia a altura de todas as linhas.
+- Feito: a hora fica num pedaço próprio (`HoraSync`); `ouvirModulos` só avisa quando o módulo carregou, falhou ou mudou de versão (`sync-modulos.js`); travas iguais não trocam o estado; o encaixe só roda quando muda o número de linhas ou a janela (o tamanho segue com o ResizeObserver).
+- Em aberto (precisa de ok do Leonardo, mexe em dado guardado): o módulo `lst` tem 41 MB, 29 MB são assinaturas do kit novo em base64 (`kitNovoEntregue.assinatura`); passar para link `/api/arquivo` (como `pag`, `pf`) e carregar `lst`, `rpf`, `rpo` só nas telas que usam.
+
 ## 12/12/2026 · Acerto 749: a conta escolhida sumia (Marcus, v0.21.543)
 - Causa 1: o envio da representante lia o acerto, demorava e gravava a cópia velha por cima da conta que o Financeiro acabava de salvar. Agora o servidor confere com o módulo travado e refaz o envio (`server/rep-pag.js`, teste `scripts/testar-rep-copia-velha.mjs`).
 - Causa 2: o Pix já pago mostrava "Destino a conferir" com a conta já gravada: a busca não achava o lançamento da representante (`pages/DirecionarPix.js`, destinoPago).
