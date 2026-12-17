@@ -51,7 +51,13 @@ export const GET = rota(async (req, { eu, url }) => {
   // A representante só vê revendedora com condicional no vendedor dela; a Diretoria vê todas.
   if (eu.repCod ? (kits.length && !kits.some((x) => codigosDe(eu).includes(x.afi_vendedor))) : (eu.perfil !== "ADMIN" && kits.length && !kits.some((x) => sem(mapa.get(x.afi_vendedor)).split(" ")[0] === sem(eu.nome).split(" ")[0]))) return erro("Essa revendedora não é da sua carteira.", 403);
   // ?recente=1: só o kit mais novo (o que está sendo ENTREGUE). A revendedora costuma ter o kit anterior ainda aberto até o acerto; esse não entra na conferência do kit novo.
-  if (url.searchParams.get("recente") === "1") { kits.sort((a, b) => String(b.afi_data).localeCompare(String(a.afi_data))); kits.splice(1); }
+  // 17/12/2026 (Thalita, Lorayne 006413): o kit novo pode sair em MAIS DE UMA condicional (099785 com 103 peças e 099789 com 3, emitidas no mesmo dia, 8 minutos depois).
+  // Só a mais nova entrava e a entrega mostrava 3 peças. Agora entram todas do mesmo kit: emitidas no mesmo dia, com a mesma devolução e o mesmo tipo (reposição ou não) da mais nova.
+  if (url.searchParams.get("recente") === "1" && kits.length) {
+    kits.sort((a, b) => String(b.afi_data).localeCompare(String(a.afi_data)));
+    const n0 = kits[0], mesmoKit = (c) => d10(c.afi_data) === d10(n0.afi_data) && d10(c.afi_prevdevol) === d10(n0.afi_prevdevol) && String(c.afi_xreposicao || "") === String(n0.afi_xreposicao || "");
+    const doKit = kits.filter(mesmoKit); kits.splice(0, kits.length, ...doKit);
+  }
   const numeros = kits.map((x) => x.afi_codigo);
   const resumo = url.searchParams.get("resumo") === "1";   // ?resumo=1: só número, peças, valor e previsão (sem a lista de peças): é o que o acerto usa para saber quais condicionais voltam
   // peças: da cópia quando a condicional não mudou desde a última sincronização (ou com a DevMaster fora do ar); o resto, ao vivo

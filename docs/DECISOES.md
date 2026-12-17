@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 17/12/2026 · Kit novo em mais de uma condicional entra inteiro na entrega (Thalita, revendedora 006413; v0.21.591)
+- Causa: `?recente=1` de `/api/representante/condicionais` (entrega do kit novo, `mobile/conds-reais.js`) guardava só a condicional mais nova. O kit novo da revendedora saiu em duas na DevMaster em 14/12/2026 (099785 com 103 peças às 16:56 e 099789 com 3 peças às 17:04); a entrega mostrou 3 peças e a representante finalizou o acerto com "Kit indisponível".
+- Feito: com `recente=1` entram todas as condicionais emitidas no mesmo dia da mais nova, com a mesma devolução e o mesmo tipo (reposição ou não). A condicional do kit anterior (outra data) continua fora. A representante segue escolhendo quais saem (`conf.sel`).
+- Depois do acerto, o botão "Entregar novo kit agora" continua valendo para quem finalizou com "Kit indisponível".
+
 ## 17/12/2026 · MP e MU nunca somam na venda nem na comissão, nem com bipagem antiga (Marcus: "Tudo que começa com MU ou MP não pode somar na comissão do acerto"; v0.21.590)
 - Regra já existia (`ehMaterialCobrado`, 28/11/2026; flanela MP0062 desde 16/12/2026 14:39). Conferido em dezembro: 37 de 40 acertos com material têm a venda só com semijoias; os outros têm troca (diferença legítima).
 - Furo: a bipagem de devolução guarda o resumo (`devolucaoBip.resumo`). Bipagem gravada antes de 16/12/2026 14:39 tinha a flanela em `vendidasItens` e no `valorVendido`; o acerto finalizado depois com esse resumo contou a flanela como venda. Caso: Anne Asley (rep. Barbara Rafaela), finalizado em 17/12/2026 11:14, flanela 2 × R$ 12,00 na venda, R$ 9,60 de comissão a mais. Correção desse acerto só com ok do Leonardo/Marcus.

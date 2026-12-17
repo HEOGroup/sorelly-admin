@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.591", data:"2026-12-17", titulo:"Entrega do kit novo: kit lançado em mais de uma condicional aparece inteiro", itens:[
+  {tipo:"correção", area:"Admin das representantes › Entrega do novo kit", txt:"Quando o kit novo é lançado na DevMaster em duas condicionais no mesmo dia (ex.: uma com 103 peças e outra com 3), a entrega mostrava só a mais nova e o kit aparecia com 3 peças. Agora aparecem todas as condicionais do mesmo kit (mesmo dia de emissão e mesma data de devolução); a representante escolhe quais saem."}]},
  {v:"0.21.590", data:"2026-12-17", titulo:"Acerto: material MP e MU de bipagem antiga não entra na venda nem na comissão", itens:[
   {tipo:"correção", area:"Admin das representantes › Calculadora de acertos", txt:"Tudo que começa com MP ou MU (kits de apoio, maletas, flanela) é cobrado à parte e não soma na venda nem na comissão. Uma bipagem de devolução feita antes de 16/12/2026 ainda guardava a flanela como peça vendida, e o acerto fechado depois com ela contava a flanela na comissão. Agora, com o acerto aberto, esse material sai da venda e passa para os materiais cobrados à parte. Acerto já finalizado não muda."}]},
  {v:"0.21.589", data:"2026-12-17", titulo:"Celular mais leve: fotos e assinaturas fora dos dados das representantes e das listagens", itens:[
