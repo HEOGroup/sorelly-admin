@@ -56,6 +56,7 @@ async function pagina(api) {
     if (q.startsWith("/ponte/")) return rt.fulfill({ ...JS, body: PONTE(q.slice(7)) });
     if (q.startsWith("/src/")) { const b = path.join(raiz, q), f = [b, b + ".js", path.join(b, "index.js")].find((x) => fs.existsSync(x) && fs.statSync(x).isFile()); return f ? rt.fulfill({ ...JS, body: fonte(q, f) }) : rt.fulfill({ status: 404 }); }
     if (q === "/api/representante/comprovante") { const b = rt.request().postDataJSON(); env.pedidos.push(b); return env.api(rt, b, env.pedidos.length); }
+    if (q.startsWith("/api/arquivo/")) return rt.fulfill({ contentType: "image/png", body: process.env.FOTO_COMP ? fs.readFileSync(process.env.FOTO_COMP) : PNG });
     return rt.fulfill({ status: 404, contentType: "application/json", body: "{}" }); });
   await pg.goto(SITE + "/"); return { pg, env, fim: () => ctx.close() };
 }
@@ -123,8 +124,13 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   conf("foi ao servidor uma vez", env.pedidos.length === 1, env.pedidos.length);
   if (process.env.CSS_TELA) await pg.addStyleTag({ content: fs.readFileSync(process.env.CSS_TELA, "utf8") });   // só para a foto
   if (FOTO_TELA) await pg.screenshot({ path: FOTO_TELA });
-  const subst = () => pg.getByRole("button", { name: "Substituir o comprovante do pagamento" });
-  fc = await escolhe(subst()); await fc.setFiles(arq("novo.png", "image/png", PNG)); conf("Substituir troca o arquivo", await espera("✓ Comprovante anexado: novo.png"));
+  // 16/12/2026 (Leonardo): miniatura, Ver e Trocar, antes e depois da conta, até o Financeiro confirmar
+  const subst = () => pg.getByRole("button", { name: "Trocar o comprovante do pagamento" }), mini = (n) => pg.getByRole("button", { name: "Abrir o comprovante " + n, exact: true }), visor = pg.locator("[data-visor]"), carregou = (n) => mini(n).locator("img").evaluate(async (i) => { const t0 = performance.now(); while (!i.naturalWidth && performance.now() - t0 < 5000) await new Promise((r) => setTimeout(r, 20)); return i.naturalWidth > 0; }, null, { timeout: 5000 }).catch(() => false);   // a foto vem da rede: espera até 5 s
+  conf("a miniatura aparece logo depois de escolher", await carregou("IMG_0100.png"));
+  await mini("IMG_0100.png").click(); conf("tocar na miniatura abre o comprovante grande", await visor.locator("img").evaluate((i) => i.decode().then(() => i.naturalWidth > 0 && i.getBoundingClientRect().right <= innerWidth)).catch(() => false)); if (FOTO_TELA) await pg.waitForTimeout(400);
+  if (FOTO_TELA) await pg.screenshot({ path: FOTO_TELA.replace(".png", "-visor.png") });
+  await visor.getByRole("button", { name: "Fechar" }).click(); await pg.waitForTimeout(200); conf("fechou o comprovante e o cartão continua aberto", (await visor.count()) === 0 && (await linha().getAttribute("aria-expanded")) === "true");
+  fc = await escolhe(subst()); await fc.setFiles(arq("novo.png", "image/png", PNG)); conf("Trocar põe o arquivo novo", await espera("✓ Comprovante anexado: novo.png"));
   fc = await escolhe(subst()); await fc.setFiles(arq("nota.txt", "text/plain", Buffer.from("ola"))); conf("arquivo errado explica e mantém o comprovante que já estava", (await espera("não é foto nem PDF")) && (await txt()).includes("novo.png"));
   await pg.getByRole("button", { name: "Remover", exact: true }).click(); await espera("Anexar comprovante");
   // PDF grande com a internet fora, e o toque em "Tentar de novo" depois que ela volta
@@ -135,11 +141,18 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   env.api = (rt, b) => devolve(rt, b); await pg.getByRole("button", { name: "Tentar de novo" }).click(); conf("Tentar de novo anexa sem escolher o arquivo outra vez", await espera("✓ Comprovante anexado"));
   conf("o aviso de falha some", !(await txt()).includes("Tentar de novo"));
   fc = await escolhe(pg.getByRole("button", { name: "Anexar mais comprovantes do pagamento" })); await fc.setFiles([arq("2.png", "image/png", PNG), arq("3.png", "image/png", PNG)]); conf("anexar mais aceita vários de uma vez", await espera("3 comprovantes"), (await txt()).match(/✓.*/g));
+  if (FOTO_TELA) await pg.screenshot({ path: FOTO_TELA.replace(".png", "-varios.png") });
+  fc = await escolhe(pg.getByRole("button", { name: "Trocar o comprovante 2", exact: true })); await fc.setFiles(arq("dois.png", "image/png", PNG)); conf("o comprovante a mais também troca", (await espera("Comprovante 2: dois.png")) && (await txt()).includes("3 comprovantes"), (await txt()).match(/✓.*/g));
+  // a conta chega sozinha no exemplo: até o Financeiro confirmar, Ver e Trocar continuam
+  conf("a conta chegou", await espera("SAFRA", 15000)); await abre(); await pg.waitForTimeout(300);
+  if (FOTO_TELA) await pg.screenshot({ path: FOTO_TELA.replace(".png", "-conta.png") });
+  conf("depois da conta: Ver e Trocar continuam", (await subst().count()) === 1 && (await pg.getByRole("button", { name: "Ver", exact: true }).count()) >= 1, await pg.evaluate(() => [...document.querySelectorAll("button")].map((b) => b.getAttribute("aria-label") || b.innerText).filter((x) => /ver|trocar|comprov/i.test(x))));
+  if (await subst().count()) { fc = await escolhe(subst()); await fc.setFiles(arq("certo.png", "image/png", PNG)); conf("depois da conta: Trocar põe o arquivo certo", (await mini("certo.png").waitFor({ timeout: 8000 }).then(() => true, () => false)) && (await carregou("certo.png"))); conf("e a conta continua a mesma", (await txt()).includes("SAFRA")); }
   // formulário de novo pagamento: fechado durante o envio, o arquivo não aparece no próximo
   await fecha(); await lanca(); let solta = null; const chegou = async () => { for (let i = 0; i < 80 && !solta; i++) await pg.waitForTimeout(100); const f = solta; solta = null; return f; }; env.api = (rt, b) => new Promise((res) => { solta = () => res(devolve(rt, b)); });
   fc = await escolhe(pg.getByRole("button", { name: /Anexar os comprovantes \(fotos/ })); await fc.setFiles(arq("outra.png", "image/png", PNG)); await espera("Enviando o comprovante");
   await pg.getByLabel("Valor do pagamento").fill("3000"); conf("não deixa lançar com o arquivo ainda subindo", await pg.getByRole("button", { name: "Lançar pagamento", exact: true }).last().isDisabled());
-  (await chegou())(); conf("formulário novo mostra o arquivo anexado", await espera("📎 outra.png")); conf("o valor digitado durante o envio fica", /30/.test(await pg.getByLabel("Valor do pagamento").inputValue()));
+  (await chegou())(); conf("formulário novo mostra o arquivo anexado", await espera("📎 outra.png")); conf("formulário novo mostra a miniatura", (await mini("outra.png").count()) === 1); conf("o valor digitado durante o envio fica", /30/.test(await pg.getByLabel("Valor do pagamento").inputValue()));
   fc = await escolhe(pg.getByRole("button", { name: /Anexar os comprovantes \(fotos/ })); await fc.setFiles(arq("tarde.png", "image/png", PNG)); const tarde = await chegou();
   await linha().click(); await pg.waitForTimeout(300); tarde(); await pg.waitForTimeout(600); await fecha(); await lanca().catch(() => {}); conf("arquivo de um formulário já fechado não entra no pagamento seguinte", !(await txt()).includes("tarde.png"));
   if (FOTO_TELA) { await pg.screenshot({ path: FOTO_TELA.replace(".png", "-novo.png") }); fs.writeFileSync(FOTO_TELA + ".txt", await txt() + "\n" + await pg.evaluate(() => [...document.querySelectorAll("button,select")].map((b) => b.tagName + (b.getAttribute("aria-label") || "") + "~" + b.innerText.slice(0, 50)).join("\n"))); }

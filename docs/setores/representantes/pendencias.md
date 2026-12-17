@@ -231,7 +231,7 @@ Provas: testes em memória (dados inventados, sem rede, sem gravar) e leitura do
 | Crédito de garantia entra na venda sem a representante saber; "só libera depois do pagamento" sem explicação (P56, P10, P11, P09) | Uso do crédito só depois de "Confirmar uso"; mostra só crédito disponível; um botão desfaz a confirmação | SÓ 3110 (`garantiaConf`, 06/12) | ABERTO | Troca de 1 peça por 2 abate duas vezes; crédito de R$ 72 com peça de R$ 88 não gera os R$ 16 (T08, T21): nenhum teste novo. Setor de Trocas ainda não validou | P0 |
 | Brinde: peça BB escolhida como Normal vai para o saldo BB e cobra excedente errado (C5, P37, P57, P53) | Botão por peça troca BB↔Normal; lançamento manual de peça fora das condicionais com marca CONFERIR; código BB aceita letra no fim (BB1234L) | SÓ 3110 | ABERTO | Teste `testar-acertos` falha (seção D). O dossiê pede que a representante escolha o saldo e o sistema só sugira: parte feita. D5 (kit antigo x mês atual) sem decisão | P1 |
 | Finalizar bloqueado com mensagem errada ("resolva os brindes") quando falta pagamento ou não há excedente (P70, P33) | Resto de até R$ 10,00 não trava o acerto por diferença de brinde (tolerância até 31/12) | SÓ 3110 (`tolFech` no app; a regra `tolerancia-acerto.js` já está na 3000 só para o Financeiro) | PARCIAL (o Financeiro fecha com até R$ 10,00; o app ainda trava) | Texto de cada bloqueio. Teste de finalização com 2 falhas (seção D) | P1 |
-| Flanela MP0062 cobrada à parte, R$ 12,00 cada, aparece como "cobrança escondida" (C3, D3, P52, P55, P60) | Decisão do Marcus em 03/12: flanela NÃO tem comissão, é cobrada à parte e fora da venda e da faixa. Código pronto no commit `8eb92f46` (worktree `wt-brindes-compensa`, 05/12 12:14) | NÃO está (`MATERIAL_VENDIDO = ["MP0062"]`) | NÃO está | Publicar o commit `8eb92f46` ou refazer na 3110; a 3000 ainda coloca a flanela na venda (regra de 28/11, já revogada) | P0 |
+| Flanela MP0062 cobrada à parte, R$ 12,00 cada, aparece como "cobrança escondida" (C3, D3, P52, P55, P60) | Decisão do Marcus em 03/12: flanela NÃO tem comissão, é cobrada à parte e fora da venda e da faixa | Refeito na v0.21.569 (16/12/2026) | Igual | RESOLVIDO: a flanela entra em Materiais de apoio; acerto já fechado não muda | P0 |
 | Dívida de acerto anterior (D4, P23, P47) | 30/11: dívida lançada à mão, bloco próprio, fora da venda, da comissão e do brinde; Pix aceita dívida + acerto | Igual | Igual | Não aparece na tela de Inadimplência; confirmação financeira no Direcionar sem teste com Pix real; D4 (pode entrar no acerto?) sem decisão final | P1 |
 | Conta Pix depende do Financeiro direcionar; representante espera (P02, P13) | Regras automáticas (maquininha única, link por CNPJ, conta fixa e temporária, validade) | SÓ 3110 | ABERTO (`versoes.js` diz "continua em desenvolvimento") | Decidir os CNPJs 34, 46, 67 ligados ou só o 59; vínculo da Getnet do Atendimento Interno | P1 |
 
@@ -271,7 +271,7 @@ Nenhuma publicação do app da representante antes de deixar esses três verdes.
 
 ### F. Ordem sugerida para resolver, uma por vez
 1. Deixar verdes os 3 testes da 3110 (seção D).
-2. Flanela: publicar ou refazer o commit `8eb92f46` (decisão de 03/12).
+2. ~~Flanela: publicar ou refazer o commit `8eb92f46` (decisão de 03/12).~~ Feito na v0.21.569 (16/12/2026).
 3. D1: Marcus decide faixa pela bruta ou líquida; depois `calcularAcerto` único (C4).
 4. Atraso (C1) e multa de 10% (C2): testes T12 a T15 e travas "sem data = zero".
 5. Garantia e troca (C6): testes T08 e T21 com o setor de Trocas; depois publicar `garantiaConf`.

@@ -1042,3 +1042,5 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 - **Falta:** finalizar o acerto da Manuelly pelo fluxo oficial (o rascunho vale até 10/12/2026 17:39); comprovante do Pix de R$ 255,00 (não confirmado); lote oficial da Sara; decidir os 18 rascunhos abertos. A 3110 não guarda acerto novo (só ajuste `ax_`), então finalizar e recarregar não pôde ser provado na tela.
 
 - **07/12/2026 (v0.21.455):** Direcionar: conta da empresa = Banco + final do CNPJ (Sicredi 59, nunca Sicredi Serenity), só na tela; saldos lidos a cada 5 s com a hora da última gravação no título de Contas negativas. Detalhes em `docs/DECISOES.md`.
+
+- **16/12/2026 (v0.21.573):** Pontual: parcela não muda mais de valor ao passar saldo; saldo passado e desconto viram linha própria. Correção de 30/11 (Fatura 12777 + NF 11595 − desconto especial do Valdir − saldo), 10/12 e 26/11. Detalhes em `docs/DECISOES.md`.

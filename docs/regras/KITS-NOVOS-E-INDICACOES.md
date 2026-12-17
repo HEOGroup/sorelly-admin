@@ -88,7 +88,7 @@ O sistema SUGERE; a Michele decide e dá o OK com o motivo escrito. Pesos em `ki
 - Primeiro acerto: "pré-agendado"; 5 dias antes a representante manda mensagem.
 - Assinatura: obrigatória a nota promissória e a ciência das regras na entrega do kit novo **[ver conflito sobre "assinar no sistema" na lista de pendências]**.
 - O kit novo aparece no app antes de o catálogo ser aberto; **enquanto o kit novo não destravar, a revendedora não vende**.
-- Material de apoio = bolsinhas e caixinhas de presente (controle depois). Flanela e porta-joias são venda. Kit de Natal: Rayssa monta; 5 bolsinhas por R$ 10,00 no total, sem comissão; produto criado na DevMaster **[A CONFIRMAR quantidade]**.
+- Material de apoio = bolsinhas e caixinhas de presente (controle depois). Porta-joias é venda; a flanela é cobrada à parte, sem comissão (desde 16/12/2026). Kit de Natal: Rayssa monta; 5 bolsinhas por R$ 10,00 no total, sem comissão; produto criado na DevMaster **[A CONFIRMAR quantidade]**.
 
 ### 5.1 Pagamento da representante pelo kit novo **[FEITO]**
 - **R$ 20,00** por kit novo; **R$ 35,00** se entregar junto com expositor. Só com termo assinado. ACERTO + KIT paga só a comissão do acerto.

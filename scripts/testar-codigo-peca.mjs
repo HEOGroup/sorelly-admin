@@ -20,7 +20,7 @@ t("só números (código de barras) não é código de peça", !C.codigoPecaVali
 t("só letras não é código de peça", !C.codigoPecaValido("ABCD"));
 // 06/12/2026 (diretoria): código válido com letra a mais é aceito (BB0012J). O que não começa com BB continua fora do Select.
 t("BB (Select) exige começar com BB e ter números; letra a mais no fim vale", C.codigoBrindeValido("bb", "BBA0012") && !C.codigoBrindeValido("bb", "2B0010") && C.codigoBrindeValido("bb", "BB0012J"));
-// 09/12/2026 (Marcus): rifa, material de apoio e bolsinha (MP/MU) nunca entram como brinde; a flanela MP0062 é peça vendida e continua valendo
+// 09/12/2026 (Marcus): rifa, material de apoio e bolsinha (MP/MU) nunca entram como brinde; a flanela MP0062 é cobrada à parte, mas continua podendo ser brinde
 for (const c of ["MP0063", "MP0001", "MU0004", "mu-0010"]) t(c+": material não pode ser brinde", !C.codigoBrindeValido("normal", c) && !C.codigoBrindeValido("bb", c) && C.materialNaoBrinde(c));
 t("flanela MP0062 continua podendo ser brinde", C.codigoBrindeValido("normal", "MP0062") && !C.materialNaoBrinde("MP0062"));
 t("corta em 12 caracteres", C.limitarCodigo("ABCDEFGH123456789").length===12);

@@ -26,6 +26,7 @@ export const POST = rota(async (req, { eu }) => {
   const limpos = itens.filter((x) => x && typeof x === "object").map((x) => ({
     em: num(x.em), tipo: txt(x.tipo, 20), onde: txt(x.onde, 20), origem: txt(x.origem, 20), ms: num(x.ms), quadros: num(x.quadros), msQuadro: num(x.msQuadro), fmt: txt(x.fmt, 20),
     escala: num(x.escala), motor: txt(x.motor, 30), imagem: txt(x.imagem, 20), qps: num(x.qps), lente: txt(x.lente, 20), nomeLente: txt(x.nomeLente, 60), zoom: num(x.zoom), erro: txt(x.erro, 60),
+    modo: txt(x.modo, 10), msNativo: num(x.msNativo), msCopia: num(x.msCopia), msZxing: num(x.msZxing),   // 16/12/2026: tempo de cada motor e da cópia da imagem (modo leve do Android)
     kitId: txt(x.kitId, 40), rev: txt(x.rev, 80),
   }));
   if (!limpos.length) return erro("Lote vazio.", 400);

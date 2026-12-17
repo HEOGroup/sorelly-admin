@@ -39,10 +39,10 @@ import { hojeIsoCp } from "@/apps/montagem/domain/controle-pagamentos";
 import { pxAplicar, pxReduz } from "@/apps/montagem/domain/pix-regras";
 import { nomePropio } from "@/apps/montagem/lib/nome-conta";   // 06/12/2026: o nome do lançamento nasce no padrão (o cadastro da DevMaster vem em caixa alta)
 import { identidadeEInstrucao } from "@/apps/montagem/lib/chave-da-parte";   // 11/12/2026: a conta escolhida determina a chave
-import { comExtrasRep, extrasRepDaLinha, repExtraComprovante } from "@/apps/montagem/domain/comprovantes-rep";
+import { repComprovante, repExtraComprovante } from "@/apps/montagem/domain/comprovantes-rep";
 import { idPedidoRep, partesDasDivisoes, pedeConta, pidEmOutroKit, repPedirConta, repRemoverPedido, repCancelarPedido, sincContasRep, conflitosDeAtendimento } from "@/apps/montagem/domain/pagamento-rep";
 import { garantirCharmeLinda } from "@/apps/montagem/domain/charme-linda";
-import { pfReduz, fornDoDestino, contaDoDestino, ehRepresentante } from "@/apps/montagem/domain/pf";
+import { pfReduz, fornDoDestino, contaDoDestino, ehRepresentante, precisaCorrigirParcelas, corrigirParcelasAlteradas } from "@/apps/montagem/domain/pf";
 import { rotReduz } from "@/apps/montagem/domain/rotina";
 import { CF_NO_FINANCEIRO, cfReduz , lancFinDoPagamento } from "@/apps/montagem/domain/cobranca-func";
 import { clReduz } from "@/apps/montagem/domain/cadastro-leads";
@@ -478,6 +478,9 @@ function reducer(s, a){
       // Expositores e Encomendas vindos do servidor: refazem a migração (cópia do admin antigo e planilhas, 06/11/2026). A marca de versão vale a DO SERVIDOR (se ele não tem, a cópia entra de novo); o que veio do navegador não conta.
       if(a.chave==="ex"){ var mEx = Object.assign({}, s.ex, a.conteudo); mEx.importVersao = a.conteudo ? a.conteudo.importVersao : undefined; return Object.assign({}, s, {ex:exMigrar(mEx)}); }
       if(a.chave==="er"){ var mEr = Object.assign({}, s.er, a.conteudo); mEr.historicoVersao = a.conteudo ? a.conteudo.historicoVersao : undefined; mEr.top50Lista = a.conteudo ? a.conteudo.top50Lista : undefined; return Object.assign({}, s, {er:erMigrar(mEr)}); }
+      // Pagamentos (pf) vindos do servidor: a correção das parcelas (Lucas, 16/12/2026) roda AQUI, nos dados do banco; no início da tela ainda não há dados. Só copia e corrige quando há o que corrigir.
+      if(a.chave==="pf"){ var mPf = Object.assign({}, s.pf, a.conteudo); if(precisaCorrigirParcelas(mPf)){ mPf.pedidos = JSON.parse(JSON.stringify(mPf.pedidos)); corrigirParcelasAlteradas(mPf); }   // performance-ok: cópia só dos pedidos e só quando há correção pendente (uma vez)
+        return Object.assign({}, s, {pf:mPf}); }
       return Object.assign({}, s, {[a.chave]:Object.assign({}, s[a.chave], a.conteudo)});   // vindo do servidor (lib/sync-modulos.js): sem aviso e sem eco
     }
     case "ROT": { var rRot = rotReduz(s, a); return com(s, rRot.patch, rRot.msg); }   // Rotina do dia
@@ -570,7 +573,7 @@ function reducer(s, a){
           sDp = sincContasRep(Object.assign({}, sDp, {lancFin:lfD})); }
         // pedido do atendimento interno (09/11/2026): cada parte (forma#n) é uma linha do lançamento; a conta escolhida volta para a Atendimento Sorelly
         // 23/11/2026 (Lucas): cartão ou link para o fornecedor da Maquininha Banho: a funcionária informa bandeira e parcelas ao anexar o comprovante
-        var ehMqBanho = function(d){ if(!d.via || d.via==="pix" || !sDp.pf) return false; var dz = ((s.cp && s.cp.destinos) || []).find(function(z){ return z.id===d.destinoId; }); if(!dz || dz.tipo!=="FORNECEDOR") return false; var fz = fornDoDestino(sDp.pf, dz.nome); return !!fz && fz.id===sDp.pf.mqFornId; };
+        var ehMqBanho = function(d){ if(!d.via || d.via==="pix" || !sDp.pf) return false; var dz = ((s.cp && s.cp.destinos) || []).find(function(z){ return z.id===d.destinoId; }); if(!dz || dz.tipo!=="FORNECEDOR") return false; var fz = fornDoDestino(sDp.pf, dz.nome, dz.fornId); return !!fz && fz.id===sDp.pf.mqFornId; };
         if(pDp && pDp.internoId && pDp.status==="direcionado"){ var nomeI = function(id){ var d = ((s.cp && s.cp.destinos) || []).find(function(z){ return z.id===id; }); return d ? d.nome : ""; };
           var porLinha = {}, valLinha = {}, isentaLinha = {}, ajVal = function(l, i){ var nv = valLinha[i]; return pDp.valorOriginal!=null && nv!=null && Math.abs(nv-l.valor)>0.009 ? {valorOriginal:l.valorOriginal!=null ? l.valorOriginal : l.valor, valor:nv, isencaoPedido:true} : null; };   // 05/12/2026: isenção parcial: a linha vale o que será recebido
           (pDp.partes||[]).forEach(function(pt, n){ var li = (pDp.linhas||[])[n]; if(li==null) return; valLinha[li] = pt.valor; var ds = (pDp.divisoes||[]).filter(function(d){ return d.parte===(pt.forma||"pix")+"#"+n; });
@@ -583,7 +586,7 @@ function reducer(s, a){
       if(a.op==="confirma" && rDp.patch.dp){ var pFo = rDp.patch.dp.pix.find(function(x){ return x.id===a.id; });
         if(pFo && pFo.status==="direcionado" && sDp.pf){
           var itFo = [], itMq = []; (pFo.divisoes||[]).forEach(function(d, n){ var dest = ((s.cp && s.cp.destinos) || []).find(function(z){ return z.id===d.destinoId; }); if(!dest || (dest.tipo!=="FORNECEDOR" && dest.tipo!=="REPRESENTANTE" && !(dest.tipo==="PRESTADOR" && !dest.prestFamId))) return;   // fornecedor ou prestador da empresa (Lucas, 26/11/2026)
-            var fo = dest.tipo==="FORNECEDOR" ? fornDoDestino(sDp.pf, dest.nome) : contaDoDestino(sDp.pf, dest.nome); if(!fo || (dest.tipo==="REPRESENTANTE" && !ehRepresentante(fo))) return;   // 05/12/2026: Pix direto para representante MEI abate a dívida dela em Negociações (mesma ponte do prestador); destino REPRESENTANTE só liga a cadastro de representante
+            var fo = dest.tipo==="FORNECEDOR" ? fornDoDestino(sDp.pf, dest.nome, dest.fornId) : contaDoDestino(sDp.pf, dest.nome, dest.fornId); if(!fo || (dest.tipo==="REPRESENTANTE" && !ehRepresentante(fo))) return;   // 05/12/2026: Pix direto para representante MEI abate a dívida dela em Negociações (mesma ponte do prestador); destino REPRESENTANTE só liga a cadastro de representante
             var lfFo = null; if(pFo.pid && pFo.kitId) lfFo = {repId:idPedidoRep(pFo.kitId), pid:pFo.pid};   // representante: o comprovante vem da calculadora de acerto (lancFin do acerto, linha do pagamento)
             if(pFo.internoId && d.parte){ var nP = parseInt(String(d.parte).split("#")[1]), liP = (pFo.linhas||[])[nP], kP = (pFo.divisoes||[]).filter(function(z){ return z.parte===d.parte; }).indexOf(d); if(liP!=null && kP>=0) lfFo = {internoId:pFo.internoId, li:liP, k:kP}; }   // onde o comprovante do atendimento interno vai aparecer
             // 23/11/2026 (Lucas): cartão ou link NÃO vira Pix do fornecedor; se o fornecedor é o da Maquininha Banho, vira passada na maquininha (bandeira e parcelas vêm do comprovante da funcionária)
@@ -1756,7 +1759,7 @@ function reducer(s, a){
         if(pidEmOutroKit(s, a.pid, a.kitId)) return com(s, {}, "Esse pagamento ficou com o código de outro acerto e não foi enviado. Exclua e lance de novo.", "atencao");   // 02/12/2026: nunca junta pagamento de dois acertos
         // trava de repetição (Marcus, 30/11/2026: a mesma revendedora apareceu 3 vezes no Direcionar, 3 pedidos de R$ 928,20 para um acerto de R$ 928,20): o que já foi pedido neste acerto, mais este pedido, não passa do "A pagar". Pedido repetido não entra de novo; pagar em duas partes continua valendo. Cancelado não conta.
         var apPed = a.ctx && a.ctx.aPagar>0 ? a.ctx.aPagar + (Number(a.ctx.dividaAnt)||0) : 0;   // 04/12/2026: com a dívida anterior em aberto o teto é acerto + dívida (o pedido leva a parte da dívida em "divida")
-        if(apPed && !((s.dp && s.dp.pix) || []).some(function(x){ return x.pid===a.pid; })){
+        if(apPed && !a.acima && !((s.dp && s.dp.pix) || []).some(function(x){ return x.pid===a.pid; })){   // a.acima: a pessoa confirmou na tela que o pedido passa do total (10/12/2026, Marcus). Sumiu na junção da v0.21.538 e voltou em 16/12; scripts/testar-pedido-acima-do-total.mjs roda no CI
           var jaPed = ((s.dp && s.dp.pix) || []).filter(function(x){ return x.origem==="rep" && x.kitId===a.kitId && x.status!=="cancelado"; }).reduce(function(t, x){ return t+(Number(x.valor)||0); }, 0);
           if(jaPed + a.valor > apPed + 0.009) return com(s, {}, jaPed>0.009 ? "Esse acerto já tem pedido de pagamento. Nada foi enviado de novo." : "O valor passa do total a pagar do acerto. Nada foi enviado ao financeiro.", "atencao"); }
         var sPed = com(s, {lancFin:repPedirConta(s.lancFin, s.px, a, agora)});   // sem aviso de sucesso: o botão só vira "Aguardando" (Marcus, 27/11/2026)
@@ -1773,13 +1776,15 @@ function reducer(s, a){
         var obsFm = "Pagamento"+(a.forma==="credito" && a.parcelas>1 ? " em "+a.parcelas+"x" : "")+" · pedido pelo admin das representantes";
         var dpFm = Object.assign({}, rFm.patch.dp, {pix:rFm.patch.dp.pix.map(function(x){ return x.id===dFm.id ? Object.assign({}, x, {obs:obsFm}) : x; })});
         return autoMaqRep(com(s, {lancFin:lfFm, dp:dpFm}, rFm.msg), dFm.id); }
-      if(a.op==="comprovante"){ var sCp = Object.assign({}, s, {lancFin:(s.lancFin||[]).map(function(x){ if(x.id!==idPedidoRep(a.kitId)) return x;
-          return Object.assign({}, x, {linhas:x.linhas.map(function(l){ if(l.pid!==a.pid) return l; var q0 = (l.partes||[])[0] || {}; return comExtrasRep(Object.assign({}, l, {partes:[Object.assign({}, q0, {comprovante:a.anexo ? {nome:a.anexo.nome, url:a.anexo.dados||null} : null})]}), extrasRepDaLinha(l)); })}); })});   // os outros comprovantes que ela juntou ficam (10/12/2026)
+      // 16/12/2026 (Leonardo): trocar o arquivo também depois que a conta chega, até o financeiro confirmar. Conta, valor e divisão ficam (domain/comprovantes-rep.js)
+      if(a.op==="comprovante"){ var rCp = repComprovante(s.lancFin, a.kitId, a.pid, a.anexo, ((s.dp && s.dp.pix) || []).find(function(x){ return x.pid===a.pid; }));
+        if(!rCp.ok) return com(s, {}, "O financeiro já confirmou este pagamento. O comprovante não foi trocado.", "atencao");
+        var sCp = Object.assign({}, s, {lancFin:rCp.lancFin});   // os outros comprovantes que ela juntou ficam (10/12/2026)
         return sincCompFornecedor(com(Object.assign({}, sCp, dpReduz(sCp, {op:"rep_comp", pid:a.pid, nome:a.anexo ? a.anexo.nome : ""}).patch), {}, a.anexo ? "Comprovante enviado ao financeiro" : "Comprovante removido")); }
       // 10/12/2026 (Marcus, casos Vanessa e Jessica): "+ Anexar mais comprovantes" no mesmo pagamento (domain/comprovantes-rep.js). Não cria pedido nem confirma nada.
       // 15/12/2026: este trecho sumiu na junção da v0.21.538 e os arquivos a mais se perdiam sem aviso; scripts/testar-varios-comprovantes-rep.mjs agora roda no CI.
       if(a.op==="comprovante_extra"){ if(!a.kitId || !a.pid || !(a.anexo || a.tirar)) return s;
-        return com(s, {lancFin:repExtraComprovante(s.lancFin, a.kitId, a.pid, {anexo:a.anexo, tirar:a.tirar})}, a.anexo ? "Comprovante enviado ao financeiro" : "Comprovante retirado"); }
+        return com(s, {lancFin:repExtraComprovante(s.lancFin, a.kitId, a.pid, {anexo:a.anexo, tirar:a.tirar, trocar:a.trocar})}, a.anexo ? "Comprovante enviado ao financeiro" : "Comprovante retirado"); }
       if(a.op==="remover"){ var sRem = com(s, {lancFin:repRemoverPedido(s.lancFin, a.kitId, a.pid)}); var sRem2 = Object.assign({}, sRem, dpReduz(sRem, {op:"rep_remover", pid:a.pid}).patch); return a.ctx ? Object.assign({}, sRem2, dpReduz(sRem2, {op:"rep_ctx", kitId:a.kitId, ctx:a.ctx}).patch) : sRem2; }
       return s;
     }

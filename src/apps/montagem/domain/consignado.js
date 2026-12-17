@@ -453,7 +453,7 @@ function normalizarCodigo(c){ return String(c||"").toUpperCase().replace(/[^A-Z0
 function limitarCodigo(c){ return normalizarCodigo(c).slice(0, 12); }
 function codigoPecaValido(c){ return /^(?=.*[A-Z])(?=.*[0-9])[A-Z0-9]{3,12}$/.test(normalizarCodigo(c)); }
 // 09/12/2026 (Marcus, aviso "Rifas, materiais de apoio e bolsinhas de presente"): esses materiais NUNCA podem ser brinde (e já não têm comissão no acerto).
-// São os códigos MP e MU (rifa, kit apoio, bolsinhas MP0063, suporte...), a mesma regra de ehMaterialCobrado (domain/conferencia-pecas.js). A flanela MP0062 é peça vendida e continua valendo.
+// São os códigos MP e MU (rifa, kit apoio, bolsinhas MP0063, suporte...), a mesma regra de ehMaterialCobrado (domain/conferencia-pecas.js), com uma diferença: a flanela MP0062 é cobrada à parte, mas continua podendo ser brinde.
 var AVISO_MATERIAL_BRINDE = "Rifa, material de apoio e bolsinha de presente não podem ser brinde.";
 function materialNaoBrinde(codigo){ var c = normalizarCodigo(codigo); return /^(MP|MU)/.test(c) && c!=="MP0062"; }
 function codigoBrindeValido(cat, codigo){

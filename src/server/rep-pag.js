@@ -9,7 +9,7 @@ import { gravarModulo } from "./estado-modulo.js";
 import { garantirNumeros } from "./numero-acerto.js";
 import { nomeDaRep } from "./rep-filtro.js";
 import { vivo } from "../apps/montagem/domain/app-rep.js";
-import { comExtrasRep, extrasRepDaLinha } from "../apps/montagem/domain/comprovantes-rep.js";
+import { aceitaTroca, comExtrasRep, comprovantePrincipal, extrasRepDaLinha, maisTroca, mesmoArq, trocarPrincipal } from "../apps/montagem/domain/comprovantes-rep.js";
 import { destinoMaqRep } from "../apps/montagem/domain/maquininha-rep.js";
 import { diff } from "../apps/montagem/lib/estado-patch.js";
 import { nomeRepPadrao, nomePropio } from "../apps/montagem/lib/nome-conta.js";
@@ -46,6 +46,7 @@ async function pidsDoAcerto(kitId) {
   return pids;
 }
 const AVISO_SEM_ACERTO = "Grave as vendas do acerto antes de pedir o pagamento. Nada foi enviado ao financeiro.";
+const AVISO_SEM_TROCA = "O comprovante não foi trocado: o financeiro já confirmou este pagamento ou já trocou o arquivo.";
 const AVISO_SEM_NUMERO = "O número do acerto não saiu e o pagamento não foi enviado. Confira a internet e envie de novo.";
 // 07/12/2026 (Marcus): acerto válido e gravado = rascunho da representante com as vendas (dados comerciais) ou acerto já finalizado (rpf). Sem isso, nenhum pedido de pagamento nasce.
 export async function acertoGravado(kitId) {
@@ -140,7 +141,7 @@ async function gravarPagRepUmaVez(chaves, eu, opc) {
   const at = (r.rows[0] && r.rows[0].conteudo) || {};
   const lido = {}; Object.keys(chaves).concat(pidsRec).forEach((k) => { lido[k] = at[k] === undefined ? null : at[k]; });   // o banco como foi lido (antes da decisão local da 3110)
   { const ov3110 = overlayDe("pag"); Object.keys(ov3110).forEach((k) => { if (k in chaves || pidsRec.includes(k)) at[k] = ov3110[k]; }); }   // 3110 (simulação): a base é a decisão local, como em gravarModulo; fora da simulação o overlay é vazio
-  const gravar = {}, devolver = {}, avisos = [], desfazer = [], acertoDe = {};
+  const gravar = {}, devolver = {}, avisos = [], desfazer = [], acertoDe = {}, trocados = {};   // trocados: pid -> arquivo que entrou no lugar do antigo (16/12/2026)
   const gravadoMemo = {}, gravadoDe = async (kid) => { if (!(kid in gravadoMemo)) gravadoMemo[kid] = await acertoGravado(kid); return gravadoMemo[kid]; };
   const pidsFechados = async (kid) => { if (!(kid in acertoDe)) acertoDe[kid] = await pidsDoAcerto(kid); return acertoDe[kid]; };
   const nega = (k) => { devolver[k] = at[k] !== undefined && ehDela(k, at[k], kits) ? at[k] : null; };
@@ -195,14 +196,19 @@ async function gravarPagRepUmaVez(chaves, eu, opc) {
           const c = ((l.partes || [])[0] || {}).comprovante;
           // 07/12/2026 (Marcus): a representante manda UM comprovante por pagamento. Pagamento dividido pelo Financeiro em mais de uma conta: o comprovante vale para as partes DESTE pagamento
           // que ainda não têm arquivo (as outras linhas do acerto não mudam). Nada é confirmado: a parte segue ok:false até o Financeiro conferir.
-          const b = c && Array.isArray(a.partes) && a.partes.some((q) => q && !q.ok && !q.comprovante) ? Object.assign({}, a, { partes: a.partes.map((q) => (q && !q.ok && !q.comprovante ? Object.assign({}, q, { comprovante: c }) : q)) }) : a;
+          // 16/12/2026 (Leonardo): ela também TROCA o arquivo errado, até o Financeiro confirmar. Só entra no lugar do arquivo que a tela dela diz substituir (trocaDe): tela velha nunca volta o antigo. O histórico fica na parte (compTrocas).
+          const tr = trocarPrincipal(a, c, { servidor: true, dp: at["dp_r" + l.pid], ts: Date.now(), por: nome }), b = tr.l;
+          if (tr.de) trocados[l.pid] = c;
+          else if (c && Array.isArray(c.trocaDe) && comprovantePrincipal(b) && !mesmoArq(comprovantePrincipal(b), c) && !avisos.includes(AVISO_SEM_TROCA)) avisos.push(AVISO_SEM_TROCA);
           return comComp(b) || !exRep.length ? comExtrasRep(b, exRep) : b;
         }
-        const c0 = ((l.partes || [])[0] || {}).comprovante || null;
+        const cT = ((l.partes || [])[0] || {}).comprovante || null, c0 = cT ? { ...cT } : null; if (c0) delete c0.trocaDe;   // trocaDe é só recado da tela: não fica guardado
+        const ant = a ? comprovantePrincipal(a) : null, hist = (((a && a.partes) || [])[0] || {}).compTrocas, trocou = aceitaTroca(ant, cT); if (trocou) trocados[l.pid] = c0;
+        const trocas = trocou ? maisTroca(hist, ant, c0, { por: nome }) : hist;
         // 08/12/2026 (Marcus): tipo e parcelas corrigidos pela direção (edPag) não voltam ao que ela lançou; a máquina escolhida por ela (maqRep) segue junto
         return { tipo: "pagamento", forma: a && a.edPag ? a.forma : String(l.forma || "pix"), valor: Number(l.valor), isento: false, pid: String(l.pid), parcelas: a && a.edPag ? a.parcelas : Math.max(1, Math.floor(Number(l.parcelas) || 1)), data: String(l.data || ""), pedidoTs: l.pedidoTs || Date.now(), enviada: false,
           maqRep: String(l.maqRep || (a && a.maqRep) || "").slice(0, 120), ...(a && a.edPag ? { edPag: a.edPag } : {}),
-          partes: [Object.assign({ descricao: "", valor: Number(l.valor), comprovante: c0, ok: false }, c0 && exRep.length ? { extras: comExtrasRep({ partes: [{ ok: false }] }, exRep).partes[0].extras } : {})] };
+          partes: [Object.assign({ descricao: "", valor: Number(l.valor), comprovante: c0, ok: false }, trocas ? { compTrocas: trocas } : {}, c0 && exRep.length ? { extras: comExtrasRep({ partes: [{ ok: false }] }, exRep).partes[0].extras } : {})] };
       });
       antigas.forEach((a) => { if (a && a.pid && (a.edAc || (definida(a) && (a.partes || []).some((q) => q && q.ok)) || comComp(a)) && !linhas.some((l) => l.pid === a.pid)) linhas.push(a); });   // pagamento confirmado pelo Financeiro ou com comprovante não some
       if (!linhas.length) { if (existe) gravar[k] = null; else devolver[k] = null; continue; }
@@ -210,6 +216,12 @@ async function gravarPagRepUmaVez(chaves, eu, opc) {
         enviadoTs: (existe && existe.enviadoTs) || v.enviadoTs || Date.now(), ...(existe && existe.edAcerto ? { edAcerto: existe.edAcerto } : {}), etapaComprovantes: true, finalizado: true, conferido: !!(existe && existe.conferido) && linhas.every((l) => (l.partes || []).every((q) => q.ok)), linhas };
     }
   }
+  // 16/12/2026: arquivo trocado: o pedido do Direcionar passa a ter o nome do novo. Conta, valor, divisão, situação e hora de entrada na Conferência ficam.
+  Object.keys(trocados).forEach((pid) => {
+    const k = "dp_r" + pid, d = gravar[k] || at[k], c = trocados[pid];
+    if (!obj(d) || !ehDela(k, d, kits) || d.status === "fila" || !d.comprovante || !d.comprovante.nome || d.comprovante.nome === c.nome) return;
+    gravar[k] = Object.assign({}, d, { comprovante: Object.assign({}, d.comprovante, { nome: c.nome }, d.comprovante.url ? { url: c.url || null } : {}) }); delete devolver[k];
+  });
   // 07/12/2026 (Marcus, caso Viviane): pagamento excluído pela representante cancela o pedido do Direcionar que ficou sem linha no acerto (antes ficava ativo, até direcionado).
   // O pedido fica no histórico (status "cancelado", como o Cancelar do Direcionar). Com comprovante ou já confirmado, nunca é cancelado aqui.
   const kitsLf = Object.keys(chaves).filter((k) => k.startsWith("lf_LFR_P")).map((k) => k.slice(8)).filter((id) => KIT.test(id) && kits[id]);

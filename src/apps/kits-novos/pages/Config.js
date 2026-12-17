@@ -19,10 +19,11 @@ function BlocoKommo(p){
   useEffect(function(){ ler(); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   var u = info && (info.ultima || (info.estado && Object.assign({em:info.estado.em}, info.estado.ultima)));
   var li = function(r, v){ return e("div",{key:r, className:"flex items-center justify-between gap-3 text-[13px]"}, e("span",null, r), e("b",null, v)); };
-  return e(p.Bloco,{t:"Kommo (entrada dos kits novos)"},
-    e("p",{className:"text-[13px]"}, "A revendedora aprovada na Kommo entra sozinha em Cadastrada. Quando o Cadastro move o lead para \"kit liberado\" na Kommo, o kit passa para Liberado."),
+  return e(p.Bloco,{t:"Kommo (etapa dos kits novos)"},
+    e("p",{className:"text-[13px]"}, info && info.cria ? "A revendedora aprovada na Kommo entra sozinha em Cadastrada. Quando o Cadastro move o lead para \"kit liberado\" na Kommo, o kit passa para Liberado." : "A entrada automática está desligada: cadastre pelo botão Nova revendedora. Quem já está na lista continua acompanhando a Kommo e passa para Liberado quando o lead vai para \"kit liberado\"."),
     !info ? li("Situação", "Lendo…") : info.erro ? li("Situação", "Sem acesso") : li("Situação", info.ligado ? "Ligada (a cada 2 minutos)" : "Desligada no servidor"),
     u && li("Última busca", new Date(u.em).toLocaleString("pt-BR", {day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"})),
+    info && !info.erro && li("Entrada automática", info.cria ? "Ligada" : "Desligada"),
     u && li("Na última busca", (u.criados||0)+" novas · "+(u.liberados||0)+" liberadas · "+(u.vinculados||0)+" ligadas à planilha"),
     u && (u.erros||[]).length>0 && e("p",{className:"text-[13px] text-destructive"}, (u.erros||[]).join(" | ")),
     e("div",{className:"flex justify-end"}, e(Btn,{ic:"refresh", disabled:busy || !info || !info.ligado, onClick:function(){ setBusy(true); chamar("POST", "/kommo/kits-novos").then(function(r){ set(Object.assign({}, info, {ultima:r})); }).catch(function(){}).then(function(){ setBusy(false); }); }}, busy ? "Buscando…" : "Buscar na Kommo agora")));
@@ -73,7 +74,7 @@ function AbaConfig(){
       e(BlocoReps,{Bloco:Bloco}),
       e(Bloco,{t:"Valores e dados"},
         linha("Valor padr\u00e3o do kit novo", e(MoneyInput,{value:cfg.valorPadrao, label:"Valor padr\u00e3o", className:"w-36", onChange:function(v){d({type:"CFG", campo:"valorPadrao", valor:v});}})),
-        e("p",{className:"text-[13px] text-muted-foreground"},"Kits at\u00e9 23/11/2026: planilha Kits Novos 2026 (todas as regi\u00f5es). Desde 25/11/2026: aprovados na Kommo."),
+        e("p",{className:"text-[13px] text-foreground"},"Kits at\u00e9 23/11/2026: planilha Kits Novos 2026 (todas as regi\u00f5es). Desde 25/11/2026: aprovados na Kommo. Desde 16/12/2026: bot\u00e3o Nova revendedora."),
         e("div",{className:"flex justify-end"}, e(Btn,{v:"destructive", ic:"trash", onClick:function(){setConf(true);}},"Recarregar planilha original")))),
     e(Modal,{open:conf, titulo:"Recarregar planilha original", sub:"Tudo o que foi alterado no sistema ser\u00e1 perdido.", confirmar:"Recarregar", icone:"trash", perigo:true, onClose:function(){setConf(false);}, onConfirmar:function(){d({type:"RESET"}); setConf(false);}},
       e("p",{className:"text-sm"},"Os 2.005 registros voltam exatamente como est\u00e3o na planilha.")));

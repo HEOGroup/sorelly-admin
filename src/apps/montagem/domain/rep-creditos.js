@@ -26,7 +26,7 @@ var etapaParte = function(pt, lf, ped){
 function repDe(pf, destinos, nome){
   var n = norm(nome); if(!n || !pf) return null;
   var d = (destinos || []).filter(function(z){ return (z.tipo==="REPRESENTANTE" || z.tipo==="PRESTADOR") && norm(z.nome)===n; })[0];
-  var f = d ? contaDoDestino(pf, d.nome) : (pf.fornecedores || []).filter(function(x){ return norm(x.nome)===n; })[0];
+  var f = d ? contaDoDestino(pf, d.nome, d.fornId) : (pf.fornecedores || []).filter(function(x){ return norm(x.nome)===n; })[0];
   if(f && ehRepresentante(f)) return {chave:"f"+f.id, fornId:f.id, nome:f.nome};
   if(d && d.tipo==="REPRESENTANTE") return {chave:"d:"+n, fornId:null, nome:d.nome};
   return null;

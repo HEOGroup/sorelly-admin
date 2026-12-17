@@ -101,6 +101,7 @@ Condições novas: as mesmas tabelas, com três linhas trocadas (Ouro e Prata):
 
 - Joia não devolvida é vendida, respeitadas as etapas de trocas e garantias.
 - Material sujeito a cobrança (MP, MU, maleta, bolsa, expositor, kit de apoio) é conferido pela **bipagem**. Não bipado = não devolvido = cobrado inteiro, **sem comissão e sem desconto**. Não existe segunda confirmação.
+- A flanela (MP0062, R$ 12,00) segue a mesma regra: cobrada à parte, fora da venda, da faixa e da comissão (Marcus, 03/12/2026; no ar na v0.21.569). De 28/11 a 16/12/2026 ela contava como venda; acerto fechado nesse período fica como foi gravado.
 - Tag riscada ou extraviada: R$ 5,00 cada.
 - Materiais e tags entram no valor a pagar. **Não** entram na venda, na faixa, no brinde nem na média de vendas.
 - Troca: a diferença, para mais ou para menos, altera a venda comissionável.

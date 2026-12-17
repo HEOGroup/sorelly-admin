@@ -24,7 +24,7 @@ import { metasPadrao } from "@/apps/montagem/domain/metas-setor";
 import { cpAjustar, cpDemo } from "@/apps/montagem/domain/controle-pagamentos";
 import { dpDemo } from "@/apps/montagem/domain/direcionar-pix";
 import { TEM_CHAVES_ADMIN, cpAplicarExtras, pxAplicarChavesAdmin, pxDemo, pxMigrar } from "@/apps/montagem/domain/pix-regras";
-import { TEM_ATU_PF, pfInicial, pfMigrar } from "@/apps/montagem/domain/pf";
+import { TEM_ATU_PF, pfInicial, pfMigrar, precisaCorrigirParcelas } from "@/apps/montagem/domain/pf";
 import { cfDemo, cfMigrar } from "@/apps/montagem/domain/cobranca-func";
 import { clDemo, clSemear } from "@/apps/montagem/domain/cadastro-leads";
 import { indDemo } from "@/apps/montagem/domain/indicacoes";
@@ -520,7 +520,7 @@ function inicial(){
     s.cpc = cpcMigrar(s.cpc);   // Cadastro de peças: cria com os dados de teste ou completa campos novos
     s.pp = ppMigrar(s.pp);   // Pedidos de peças: cria vazio ou completa campos novos
     s.pr = prMigrar(s.pr);   // Produção de peças: cria vazio ou completa campos novos
-    if(!s.pf) s.pf = pfInicial(); else if(!s.pf.prestSemeados || !s.pf.helcioSemeado || !s.pf.elloSemeado || !s.pf.charmeLindaSemeado || !s.pf.mqImp2 || (!s.pf.atuV1 && TEM_ATU_PF) || (!s.pf.atuV2c && TEM_ATU_PF) || (!s.pf.atuV5 && TEM_ATU_PF) || (!s.pf.atuV10 && TEM_ATU_PF) || (!s.pf.atuV11 && TEM_ATU_PF) || (!s.pf.atuV3 && TEM_ATU_PF) || !s.pf.lcAjustado || s.pf.fornecedores.some(function(f){ return !f.tipo; })) s.pf = pfMigrar(JSON.parse(JSON.stringify(s.pf)));
+    if(!s.pf) s.pf = pfInicial(); else if(!s.pf.prestSemeados || !s.pf.helcioSemeado || !s.pf.elloSemeado || !s.pf.charmeLindaSemeado || !s.pf.mqImp2 || (!s.pf.atuV1 && TEM_ATU_PF) || (!s.pf.atuV2c && TEM_ATU_PF) || (!s.pf.atuV5 && TEM_ATU_PF) || (!s.pf.atuV10 && TEM_ATU_PF) || (!s.pf.atuV11 && TEM_ATU_PF) || (!s.pf.atuV3 && TEM_ATU_PF) || !s.pf.lcAjustado || precisaCorrigirParcelas(s.pf) || s.pf.fornecedores.some(function(f){ return !f.tipo; })) s.pf = pfMigrar(JSON.parse(JSON.stringify(s.pf)));   // performance-ok: cópia só quando há migração pendente (rara), como já era antes
     if(s.rh && !s.rh.contratos){ s.rh.contratos = []; s.rh.modelos = []; s.rh.colunasRep = []; }   // Contratos do RH chegaram depois
     if(!s.datasPag) s.datasPag = {geral:15, setores:{}};
     if(!s.agend) s.agend = agendDemo(s);

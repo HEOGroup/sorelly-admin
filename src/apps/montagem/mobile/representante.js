@@ -52,7 +52,8 @@ import { IPhone17ProMax } from "@/apps/montagem/mobile/iphone";
 import { plim } from "@/apps/montagem/components/aviso-pagamentos";
 import { minutosParaReabrir } from "@/apps/montagem/domain/reabrir-acerto";
 import { idPedidoRep, pedeConta, pidEmOutroKit, novoPidPag, estadoPagRep, pagamentosDoPedido, pagamentosDoProprioAtendimento, condicionaisDoProprioAtendimento } from "@/apps/montagem/domain/pagamento-rep";
-import { MAX_EXTRAS_REP, comprovantesDoPagamento } from "@/apps/montagem/domain/comprovantes-rep";
+import { MAX_EXTRAS_REP, comprovantesDoPagamento, podeTrocarNoPagamento } from "@/apps/montagem/domain/comprovantes-rep";
+import { LinhaComprovante } from "@/apps/montagem/mobile/linha-comprovante";
 import { chavePixRep } from "@/apps/montagem/domain/pix-regras";
 import { CartaoPixConta } from "@/apps/montagem/mobile/cartao-pix-conta";
 import { creditosDaRevendedora } from "@/apps/montagem/domain/garantias-rev";
@@ -176,9 +177,16 @@ function carteiraRep(s, rep, reais){
   if(reais && reais.length){ var ativaR = {}; reais.forEach(function(it){ ativaR["c"+String(it.cod||"").padStart(6,"0")] = 1; ativaR["n"+semAcento(it.nome)] = 1; });
     hojeK = hojeK.filter(function(k){ return k.diaRel!=="passado" || k.nova || ativaR["c"+String(k.cod||"").padStart(6,"0")] || ativaR["n"+semAcento(k.rev)]; }); }
   // 26/11/2026 (Marcus): "Ana Ca" mostrava "Ana Caroline" e "Ana Caroline Macedo Santos" (mesmo código, dois kits de hoje) e o toque na de baixo abria a de cima. Um código = um cartão: fica o nome mais completo e as vendas do outro entram se faltarem
+  // 16/12/2026 (Letícia Alves, caso Renata Regina Rodrigues): com o acerto do mês passado e o kit deste mês, o cartão ficava com o ANTIGO ("Ver acerto, já registrado") e o acerto novo não abria. Kit acertado em dia anterior cede o lugar ao kit em aberto de listagem POSTERIOR a esse acerto. Kit aberto mais velho que o acerto é repetido e não volta; o acerto feito HOJE continua no cartão (resumo, entrega e reabertura).
+  var acertoDe = function(k){ var a = (s.acertosConsignado||[]).find(function(x){ return x.kitId===k.id && x.tipo==="acerto" && !x.cancelado; }); if(a) return String(a.data||"").slice(0,10);
+    // os kits chegam do servidor antes dos acertos: sem isto, ao reabrir o app o cartão voltava por alguns segundos ao kit antigo e a ficha ficava presa nele (Renata, 16/12 às 14:38). O próprio kit diz que foi acertado.
+    var kk = s.kits.find(function(x){ return x.id===k.id; }); if(!kk || kk.status!=="acertado" || !kk.acerto) return "";
+    var pe = kk.preAcerto && kk.preAcerto.em ? isoDia(new Date(kk.preAcerto.em)) : "", dl = diaL[k.lid]||""; return pe>dl ? pe : dl; };
+  var ultimoAc = {}; hojeK.forEach(function(k){ var d = acertoDe(k); if(k.cod && d && d<hojeISO && d>(ultimoAc[k.cod]||"")) ultimoAc[k.cod] = d; });
+  var doCiclo = function(k){ return !!ultimoAc[k.cod] && (diaL[k.lid]||"")>ultimoAc[k.cod]; };   // kit do ciclo atual: listagem depois do último acerto fechado
   (function(){ var porCod = {}, fora = [];
     hojeK.forEach(function(k){ var c = k.cod; if(!c) return; var o = porCod[c]; if(!o){ porCod[c] = k; return; }
-      var manter = String(k.rev||"").length > String(o.rev||"").length ? k : o, solto = manter===k ? o : k;
+      var ck = doCiclo(k), co = doCiclo(o), manter = ck!==co ? (ck ? k : o) : String(k.rev||"").length > String(o.rev||"").length ? k : o, solto = manter===k ? o : k;
       if(!(manter.vendas||[]).some(function(v){ return v>0; })) manter.vendas = solto.vendas || manter.vendas;
       porCod[c] = manter; fora.push(solto); });
     hojeK = hojeK.filter(function(k){ return fora.indexOf(k)<0; }); })();
@@ -229,7 +237,7 @@ function AppRepresentante(p){
   var lf = useState(false), lancAberto = lf[0], setLancAberto = lf[1];
   var dmS = useState(false), dmAberto = dmS[0], setDmAberto = dmS[1], dmfS = useState({valor:null, ref:"", obs:""}), dmf = dmfS[0], setDmf = dmfS[1];   // conferência manual da dívida anterior (30/11/2026)
   var pgA = useState(""), pagAberto = pgA[0], setPagAberto = pgA[1];   // pagamento com o cartão da conta e do comprovante aberto: um por vez; toque fora fecha (layout de 27/11/2026)
-  useEffect(function(){ if(!pagAberto) return; var fora = function(ev){ var t0 = ev.target; if(!(t0 && t0.closest && t0.closest("[data-pagaberto]"))) setPagAberto(""); }; document.addEventListener("pointerdown", fora); return function(){ document.removeEventListener("pointerdown", fora); }; }, [pagAberto]);
+  useEffect(function(){ if(!pagAberto) return; var fora = function(ev){ var t0 = ev.target; if(!(t0 && t0.closest && t0.closest("[data-pagaberto],[data-visor]"))) setPagAberto(""); }; document.addEventListener("pointerdown", fora); return function(){ document.removeEventListener("pointerdown", fora); }; }, [pagAberto]);
   var mpS = useState(null), mpEd = mpS[0], setMpEd = mpS[1];   // 07/12/2026: rascunho da multa sobre o pendente (Vendas e pagamentos); null = fechado
   var cobS = useState(""), cobAberta = cobS[0], setCobAberta = cobS[1];   // detalhe das cobranças à parte (Vendas e pagamentos): abre já aberto, para a cobrança nunca ficar escondida
   var lv = useState(LANC_VAZIO), lancForm = lv[0], setLancForm = lv[1];
@@ -380,7 +388,7 @@ function AppRepresentante(p){
     if(!alvo){ if(reais!==null) rascRef.current = null; return; }
     rascRef.current = null; pularSalvar.current = true;   // pularSalvar: o efeito de guardar não apaga o rascunho no mesmo ciclo da restauração
     // só volta para uma tela do acerto se o kit de hoje ainda existe e o acerto ainda não foi registrado; senão volta na ficha da revendedora (nunca numa tela em branco)
-    var kitR = alvo.hoje ? s.kits.find(function(k){ return k.id===alvo.id; }) : null, jaR = (s.acertosConsignado||[]).some(function(x){ return x.kitId===alvo.id && x.tipo==="acerto"; });
+    var kitR = alvo.hoje ? s.kits.find(function(k){ return k.id===alvo.id; }) : null, jaR = (s.acertosConsignado||[]).some(function(x){ return x.kitId===alvo.id && x.tipo==="acerto"; }) || !!(kitR && kitR.status==="acertado" && kitR.acerto);   // 16/12/2026: vale também pelo kit, porque a lista de acertos pode ainda não ter chegado
     if(alvo.hoje && !kitR && !jaR && r.tela!=="rev" && Date.now()-(r.esperaDesde || (r.esperaDesde = Date.now())) < 20000){ rascRef.current = r; setTimeout(function(){ setRascTick(function(n){ return n+1; }); }, 1500); return; }   // kit ainda carregando: espera (26/11/2026: o acerto da Crislaine foi zerado aqui)
     var telaR = r.tela!=="rev" && (!kitR || jaR) ? "rev" : (r.tela==="assinaracerto" ? "calcacerto" : r.tela);   // a tela de assinatura do acerto não existe mais (30/11/2026)
     var outraR = r.dono && !mesmoDono(r.dono, donoRev(alvo)); if(outraR) jaR = true;   // rascunho gravado com o formulário de outra revendedora: abre limpo
@@ -541,12 +549,14 @@ function AppRepresentante(p){
   // O servidor já consome só o valor usado, do crédito mais antigo para o mais novo, e a sobra volta como crédito novo (rep-gravar.js, consumirCreditos).
   var garUsarDe = function(f){ var pv = f ? f.garantiaParcial : null; if(pv==null || pv==="") return credGarantia; pv = Number(pv)||0; return Math.round(Math.min(Math.max(pv, 0), credGarantia)*100)/100; };   // null = usa tudo; número = valor digitado (campo vazio = 0 enquanto digita)
   var formBase = garantiaCarregando && acertoForm.garantiaConf===true ? Object.assign({}, acertoForm, {garantia:garUsarDe(acertoForm)}) : acertoForm;   // 06/12/2026 (Marcus): o crédito só abate a venda depois que a representante confirma (garantiaConf)
-  var dv = derivarAcerto({finalizado:!!jaAcertado, dividaSoExplicita:!jaAcertado, versaoBase:versaoBaseSel, modalidade:modalidadeKit, especial:especialSel, vez:vezAtual, form:Object.assign({}, formBase, {kitApoio:null}), condicionais:condicionaisRev, autoPecas:true, novaChanceUsada:sel ? novaChanceUsada((s.acertosConsignado||[]).filter(function(r0){ return r0!==regDoKit; }), sel.rev) : false, dataAcerto:jaAcertado && regDoKit ? regDoKit.data : undefined, brindeCompensa:!!(jaAcertado && regDoKit) && !(regDoKit.memoria && regDoKit.memoria.brindeSeparado), dividaAnterior:cenDemo ? (cenDemo.dividaAnterior||0) : sel ? totalDividaAnterior(s.acertosConsignado, sel.rev, regDoKit && regDoKit.id) : 0});
+  var derivarForm = function(fb){ return derivarAcerto({finalizado:!!jaAcertado, dividaSoExplicita:!jaAcertado, versaoBase:versaoBaseSel, modalidade:modalidadeKit, especial:especialSel, vez:vezAtual, form:Object.assign({}, fb, {kitApoio:null}), condicionais:condicionaisRev, autoPecas:true, novaChanceUsada:sel ? novaChanceUsada((s.acertosConsignado||[]).filter(function(r0){ return r0!==regDoKit; }), sel.rev) : false, dataAcerto:jaAcertado && regDoKit ? regDoKit.data : undefined, brindeCompensa:!!(jaAcertado && regDoKit) && !(regDoKit.memoria && regDoKit.memoria.brindeSeparado), dividaAnterior:cenDemo ? (cenDemo.dividaAnterior||0) : sel ? totalDividaAnterior(s.acertosConsignado, sel.rev, regDoKit && regDoKit.id) : 0}); };
+  var dv = derivarForm(formBase);
   var apoioDisp = condicionaisRev.filter(function(c){ return (acertoForm.condicionaisSelecionadas||[]).indexOf(c.numero)>=0; }).reduce(function(t0,c){ return t0+(c.apoioQtd||0); }, 0);   // kit apoio (MP0063) que veio nas condicionais deste acerto
   var totalPagoAtual = dv.totalPagoAtual, acordoSoma = dv.acordoSoma, previaBase = dv.previaBase, faltaAtual = dv.faltaAtual, quitado = dv.quitado,
     acordoExistente = dv.acordoExistente, acordoValido = dv.acordoValido, previaAcerto = dv.previaAcerto, pecasCondSelecionadas = dv.pecasCondSelecionadas, pecasADevolver = dv.pecasADevolver;
   // Contexto do acerto para o Direcionar (Financeiro): vendas, valor a pagar e todos os pagamentos lançados (igual ao Interno); lista = pagamentos do acerto, com ou sem o que acabou de lançar
-  var ctxPed = function(lista, dd, vb){ dd = dd || dv; var FM = {pix:"pix", pix_representante:"pix", link:"link", credito:"credito", debito:"getnet", dinheiro:"dinheiro"};
+  // 16/12/2026 (caso Gabriela, da Edlaine): o total é o do acerto COM os pagamentos da lista. O excedente do brinde só entra no total quando o acerto fica pago; com a conta de antes do lançamento, o aviso dizia que o Pix passava do total.
+  var ctxPed = function(lista, dd, vb){ dd = dd || derivarForm(Object.assign({}, formBase, {pagamentos:lista})); var FM = {pix:"pix", pix_representante:"pix", link:"link", credito:"credito", debito:"getnet", dinheiro:"dinheiro"};
     return {vendas:dd.vendaEfetiva!=null ? dd.vendaEfetiva : (vb!=null ? vb : acertoForm.vendaBruta), aPagar:dd.totalAPagar, dividaAnt:Math.max(0, Number(dd.dividaAnterior)||0), pagos:lista.filter(function(p){ return FM[p.forma]; }).map(function(p){ var m = /\d+\s*$/.exec(p.descricao||""), an = p.anexo && (p.anexo.dados || p.anexo.url) || "";   // 08/12/2026: a expressão perdia as barras e o CNPJ do link nunca chegava
       // 08/12/2026 (Marcus): data efetiva, parcelas, link do setor e comprovante seguem inteiros para o Direcionar (antes só apareciam no Editar acerto)
       return {pid:p.pid||"", forma:FM[p.forma], modo:p.forma==="credito" || p.forma==="debito" ? p.forma : "", parcInf:p.forma==="debito" ? 1 : Number(p.parcelas)||0, valor:p.valor, cnpj:p.forma==="link" && m ? m[0].trim() : "", parc:p.parcelas>1 ? p.parcelas : 0, obs:p.forma==="pix_representante" ? "Pix representante" : (p.descricao||""),
@@ -578,7 +588,8 @@ function AppRepresentante(p){
   // 10/12/2026 (Marcus: "conseguir anexar quantos comprovante for"): VÁRIOS ARQUIVOS DE UMA VEZ em todo botão de comprovante.
   // 15/12/2026 (caso Thalita): o arquivo é escolhido fora da tela, lido e guardado no servidor com nova tentativa (lib/anexar-comprovante.js). O cartão mostra "Enviando", o motivo da falha e "Tentar de novo".
   // onde = pid do pagamento (+ "+" nos comprovantes a mais) ou "novo" (formulário). fim(lista de anexos {nome, tipo, dados, tamanho}) usa vivoComp.current: o envio leva segundos e a tela pode ter mudado.
-  vivoComp.current = {kitId:kitSel ? kitSel.id : "", lancForm:lancForm, pagSemComp:pagSemComp, maisExtras:function(pid, l0, kit){ maisExtras(pid, l0, kit); }};
+  vivoComp.current = {kitId:kitSel ? kitSel.id : "", lancForm:lancForm, pagSemComp:pagSemComp, maisExtras:function(pid, l0, kit){ maisExtras(pid, l0, kit); }, podeTrocar:function(pid, kit){ return podeTrocarNoPagamento(s.lancFin, kit, pid, ((s.dp && s.dp.pix) || []).find(function(x){ return x.pid===pid; })); }};
+  var SEM_TROCA = "O financeiro já confirmou este pagamento. O comprovante não foi trocado.";   // confirmou enquanto o arquivo novo subia (16/12/2026)
   var marcaComp = function(onde, v){ setCompEnv(function(o){ var n = Object.assign({}, o); if(v) n[onde] = v; else delete n[onde]; return n; }); };
   var enviarComps = function(onde, fls, fim){ var vez = (vezComp.current[onde]||0)+1; vezComp.current[onde] = vez; marcaComp(onde, {enviando:true, n:fls.length});
     prepararComprovantes(fls, {local:EXEMPLO}).then(function(r){
@@ -603,22 +614,28 @@ function AppRepresentante(p){
     var anexar = function(extra){ anexarEm(p.pid+(extra ? "+" : ""), function(ans){
       if(extra){ vivoComp.current.maisExtras(p.pid, ans, kitP); return; }
       var an = ans[0];
+      if(p.anexo && !vivoComp.current.podeTrocar(p.pid, kitP)){ window.alert(SEM_TROCA); return; }
       setAcertoForm(function(f0){ return Object.assign({}, f0, {pagamentos:f0.pagamentos.map(function(x){ return x.pid===p.pid ? Object.assign({}, x, {anexo:an}) : x; })}); });
       if(kitP) d({type:"REP_PAG", op:"comprovante", kitId:kitP, pid:p.pid, anexo:an});
       if(ans.length>1){ if(semPedido) window.alert("Este pagamento ainda não chegou ao financeiro. Entrou só o primeiro arquivo; anexe os outros quando a conta aparecer."); else vivoComp.current.maisExtras(p.pid, ans.slice(1), kitP); } }); };
-    var botaoAnexo = function(rot, extra, cls, st0){ var ocup = extra ? enviandoMais : enviandoP; return e("button",{type:"button", disabled:ocup, onClick:function(){ anexar(extra); }, "aria-label":extra ? "Anexar mais comprovantes do pagamento" : rot==="Substituir" ? "Substituir o comprovante do pagamento" : "Anexar os comprovantes do pagamento", className:cls+" disabled:opacity-60", style:st0}, ocup ? "Enviando..." : rot); };
+    var botaoAnexo = function(rot, extra, cls, st0){ var ocup = extra ? enviandoMais : enviandoP; return e("button",{type:"button", disabled:ocup, onClick:function(){ anexar(extra); }, "aria-label":extra ? "Anexar mais comprovantes do pagamento" : rot==="Trocar" ? "Trocar o comprovante do pagamento" : "Anexar os comprovantes do pagamento", className:cls+" disabled:opacity-60", style:st0}, ocup ? "Enviando..." : rot); };
     var comps = kitSel ? comprovantesDoPagamento(s.lancFin, kitSel.id, p.pid) : [], meus = comps.filter(function(c){ return c.rep; });   // todos os arquivos do pagamento (os do Financeiro e os dela)
     var ladoAnexo = p.anexo ? e("span",{className:"flex min-h-8 flex-1 items-center justify-center text-center text-[13px] font-semibold text-[#15803D]"}, p.anexo.link ? "✓ Comprovante anexado pela Sorelly" : comps.length>1 ? "✓ "+comps.length+" comprovantes anexados" : "✓ Comprovante anexado")
       : botaoAnexo("Anexar comprovante", false, "flex h-8 flex-1 cursor-pointer items-center justify-center rounded-lg px-2 text-center text-[13px] font-semibold", {background:"#C9A13B", color:"#fff"});
     var btn = "flex h-8 flex-1 cursor-pointer items-center justify-center rounded-lg px-2 text-[13px] font-semibold ring-1 ring-[#CA8A04]", est = {background:"#FFFFFF", color:"#7A5D12"};
+    // 16/12/2026 (Leonardo): miniatura do arquivo que o financeiro vê, com Ver e Trocar também depois que a conta chega, até o financeiro confirmar (domain/comprovantes-rep.js). Tirar, só enquanto a conta não chega.
+    var arqP = !p.anexo ? null : comps.filter(function(c){ return !c.rep; })[0] || {nome:p.anexo.nome, url:p.anexo.dados || p.anexo.url || ""};
+    var trocaP = !!p.anexo && !p.anexo.link && !p.juntadoA && !es.pago && vivoComp.current.podeTrocar(p.pid, kitP);
+    var trocarExtra = function(c){ anexarEm(p.pid+"+", function(ans){
+      if(!vivoComp.current.podeTrocar(p.pid, kitP)){ window.alert(SEM_TROCA); return; }
+      d({type:"REP_PAG", op:"comprovante_extra", kitId:kitP, pid:p.pid, trocar:c.url, anexo:ans[0]}); if(ans.length>1) vivoComp.current.maisExtras(p.pid, ans.slice(1), kitP); }); };
     // 10/12/2026 (Marcus, casos Vanessa e Jessica): MAIS DE UM COMPROVANTE no mesmo pagamento (Pix pago em duas vezes, comprovante em dois prints), antes ou depois da conta chegar.
     // Sem excluir nem lançar de novo; nada de pedido novo no Direcionar. Ela tira só os que ela juntou (domain/comprovantes-rep.js).
     var maisComp = p.anexo && !p.anexo.link && !p.juntadoA && kitSel && !es.pago && comps.length>0 && e("div",{className:"flex flex-col gap-1 p-1.5"},   // comps vazio = pagamento ainda fora do financeiro: o botão não teria onde guardar (10/12/2026)
-      meus.map(function(c, k){ return e("div",{key:"cx"+k, className:"flex min-w-0 items-center gap-1"},
-        e("span",{className:"min-w-0 flex-1 truncate font-semibold text-[#15803D]"}, "✓ Comprovante "+(comps.indexOf(c)+1)+": "+(c.nome||"arquivo")),
-        e("button",{type:"button", onClick:function(){ if(window.confirm("Tirar este comprovante do pagamento?")) d({type:"REP_PAG", op:"comprovante_extra", kitId:kitSel.id, pid:p.pid, tirar:c.url}); }, className:btn.replace("flex-1 ", "shrink-0 "), style:est}, "Tirar")); }),
+      meus.map(function(c, k){ return e(LinhaComprovante,{key:"cx"+k, arq:c, rotulo:"✓ Comprovante "+(comps.indexOf(c)+1)+": "+(c.nome||"arquivo")},
+        e("button",{type:"button", disabled:enviandoMais, onClick:function(){ trocarExtra(c); }, "aria-label":"Trocar o comprovante "+(comps.indexOf(c)+1), className:btn+" disabled:opacity-60", style:est}, "Trocar"),
+        e("button",{type:"button", onClick:function(){ if(window.confirm("Tirar este comprovante do pagamento?")) d({type:"REP_PAG", op:"comprovante_extra", kitId:kitSel.id, pid:p.pid, tirar:c.url}); }, className:btn, style:est}, "Tirar")); }),
       meus.length<MAX_EXTRAS_REP && botaoAnexo("+ Anexar mais comprovantes", true, btn, est));
-    var ver = function(){ var u = p.anexo.dados; if(!u) return; if(u.indexOf("/api/arquivo/")===0){ window.open(u, "_blank"); return; } fetch(u).then(function(r){ return r.blob(); }).then(function(b){ var a = document.createElement("a"); a.href = URL.createObjectURL(b); a.target = "_blank"; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove(); }).catch(function(){}); };
     var tira = function(){ setAcertoForm(function(f0){ return Object.assign({}, f0, {pagamentos:f0.pagamentos.map(function(x){ return x.pid===p.pid ? Object.assign({}, x, {anexo:null}) : x; })}); }); if(kitSel) d({type:"REP_PAG", op:"comprovante", kitId:kitSel.id, pid:p.pid, anexo:null}); };
     var lin = function(r, v){ return e("div",{key:r, className:"flex min-h-8 items-center justify-between gap-3 border-b border-[#C9A13B]/30 px-2 text-[13px]"}, e("span",{className:"shrink-0"}, r), e("span",{className:"min-w-0 text-right"}, v)); };
     var lk = linkDaLinha(p);
@@ -635,17 +652,15 @@ function AppRepresentante(p){
           onChange:function(k){ if(!k || k===p.forma) return; d({type:"REP_PAG", op:"forma", kitId:kitSel.id, pid:p.pid, forma:k, parcelas:p.parcelas||1, rep:l.rep});
             setAcertoForm(function(f0){ return Object.assign({}, f0, {pagamentos:f0.pagamentos.map(function(x){ return x.pid===p.pid ? Object.assign({}, x, {forma:k, parcelas:k==="credito" ? (x.parcelas||1) : 1}) : x; })}); }); }}),
         !p.anexo ? botaoAnexo("Anexar comprovante", false, btn, est)
-          : e(React.Fragment,null,
-              e("span",{className:"font-semibold text-[#15803D]"}, "✓ Comprovante anexado: "+(p.anexo.nome||"arquivo")),
-              e("div",{className:"flex gap-1"},
-                e("button",{type:"button", onClick:ver, className:btn, style:est}, "Visualizar"),
-                botaoAnexo("Substituir", false, btn, est),
-                e("button",{type:"button", onClick:tira, className:btn, style:est}, "Remover")))),
+          : e(LinhaComprovante,{arq:arqP, rotulo:"✓ Comprovante anexado: "+(arqP.nome||"arquivo")},
+              trocaP && botaoAnexo("Trocar", false, btn, est),
+              e("button",{type:"button", onClick:tira, className:btn, style:est}, "Remover"))),
       !es.aguardando && ehPix && [].concat.apply([], es.partes.map(function(r0){ return String(r0).split(" + "); })).map(function(rot, qi){ return e(CartaoPixConta,{key:"pxc"+p.pid+"-"+qi, rotulo:rot, kitId:kitSel ? kitSel.id : "", pid:p.pid, servidor:!!repCodDaConta() && String(p.pid||"").indexOf("dx_")!==0, valor:es.partes.length===1 && String(es.partes[0]).indexOf(" + ")<0 ? p.valor : (es.valores && es.valores.length===es.partes.length && es.partes.every(function(r1){ return String(r1).indexOf(" + ")<0; }) ? es.valores[qi] || 0 : 0), lado:qi===0 ? ladoAnexo : null}); }),   // a chave Pix da conta para ela passar à revendedora e copiar (Marcus, 04/11/2026); Pix dividido: cada conta com o seu valor (07/12/2026)
       !es.aguardando && !ehPix && e("div",{className:"box-border flex w-full min-w-0 flex-col bg-white"},
         lin("Conta", contaCurta(es.conta) || "Conta não informada"),
         lk && !p.anexo && lin("Link", "Pago em "+String(lk.pagoEm||"").slice(0, 10).split("-").reverse().slice(0, 2).join("/")+(lk.comprovante ? " · buscando o comprovante" : " · a Sorelly anexa o comprovante")),
         e("div",{className:"box-border flex w-full min-w-0 items-stretch gap-1.5 p-1.5"}, ladoAnexo)),
+      !es.aguardando && arqP && arqP.url && e("div",{className:"p-1.5"}, e(LinhaComprovante,{arq:arqP, rotulo:arqP.nome||"Comprovante"}, trocaP && botaoAnexo("Trocar", false, btn, est))),
       maisComp, avisoComp(p.pid), avisoComp(p.pid+"+")); };
   var avc = useState(null), avisoConta = avc[0], setAvisoConta = avc[1], esperandoConta = useRef({});
   useEffect(function(){   // conta que estava aguardando e chegou: aviso com som no app dela
@@ -818,7 +833,7 @@ function AppRepresentante(p){
     setRegEscolha(null); setBrindeIn(BRINDE_IN_VAZIO); setLancAberto(false); setNegociarAberto(false); setBlocoAberto(0); setTela("calcacerto"); setPendAbrir(null);
   }, [pendAbrir, selId, condicionaisRev.length]);
   useEffect(function(){ garAplicRef.current = chaveGar;
-    if(acertoForm.garantiaConf===true){ var gu = garUsarDe(acertoForm); if(credGarantia>0 && acertoForm.garantia!==gu) setAcertoForm(function(f0){ return Object.assign({}, f0, {garantia:gu}); }); }   // confirmado: vale o total disponível ou o valor parcial digitado (15/12/2026)
+    if(acertoForm.garantiaConf===true){ var gu = garUsarDe(acertoForm); if(!jaAcertado && credGarantia>0 && acertoForm.garantia!==gu) setAcertoForm(function(f0){ return Object.assign({}, f0, {garantia:gu}); }); }   // confirmado: vale o total disponível ou o valor parcial digitado (15/12/2026)
     else if(!jaAcertado && acertoForm.garantia!==0) setAcertoForm(function(f0){ return Object.assign({}, f0, {garantia:0}); });   // não confirmado: nada abate da venda
   }, [credGarantia, selId, tela, acertoForm.garantiaConf, acertoForm.garantiaParcial]); // eslint-disable-line react-hooks/exhaustive-deps
   // 04/12/2026: acerto que já estava contaminado antes da correção (rascunho sem dono): as condicionais marcadas não são de nenhuma condicional aberta desta revendedora → limpa e avisa
@@ -914,7 +929,6 @@ function AppRepresentante(p){
   var travaBrinde = !!dv.brindeSemDireito, avisoBrinde = dv.brindeAviso ? dv.brindeAviso.texto : "";
   var aguardaPagBrinde = travaBrinde && !!(brindeBloqueio && brindeBloqueio.aguardando) && !(confBrinde && confBrinde.excedente>0.009);   // 11/12/2026: sem pagamento lançado o brinde só espera o pagamento; a pendência do Finalizar diz isso, não "sem direito"   // 28/11/2026 (Marcus): a escolha antes do pagamento é provisória; sem direito, o acerto não fecha com o brinde escolhido
   // COBRANÇAS DO ACERTO, UMA A UMA (28/11/2026, Marcus): tudo que soma ao valor do acerto aparece com nome e valor na calculadora, na assinatura e no resumo. A soma fecha sempre no total a pagar (dv.totalAPagar).
-  var vendaMatItens = cenDemo && cenDemo.vendaItens ? cenDemo.vendaItens : (((acertoForm.devolucaoBip||{}).resumo||{}).vendaItens) || [];   // flanela (MP0062) não devolvida: já soma no valor vendido, mostrada em Vendas
   var matItens = cenDemo && cenDemo.materiais ? cenDemo.materiais : (((acertoForm.devolucaoBip||{}).resumo||{}).materiaisItens) || [];   // materiais (MP e MU) não devolvidos, item a item: vêm da bipagem das peças que voltaram
   var cobrancasLinhas = !previaAcerto ? [] : [["tx","Taxa de deslocamento", previaAcerto.taxaDeslocamento||0], ["exn", dv.brindeSeparado ? "Brinde Normal a mais" : "Brinde a mais", dv.excedenteNormal||0], ["exb","Brinde BB a mais", dv.excedenteSelect||0], ["ka","Kit apoio bolsinhas", dv.kitApoio.valor||0],
     ["tg","Tags riscadas ("+(acertoForm.tagsDanificadas||0)+")", dv.tagsValor||0], ["mt","Materiais não devolvidos", dv.materiaisValor||0], ["mu","Multas", dv.multasSoma||0]].filter(function(x){ return x[2]>0.009; });
@@ -1234,6 +1248,7 @@ function AppRepresentante(p){
                   fm!=="acerto_loja" && e("button",{type:"button", disabled:enviandoNovo, "aria-label":"Anexar os comprovantes (fotos ou documentos)", onClick:anexarNovo, className:"flex h-8 w-full cursor-pointer items-center justify-between gap-1.5 rounded-lg bg-white px-2.5 text-[13px] ring-1 "+(lancForm.anexo ? "ring-[#CA8A04]" : "ring-[#C9A13B]/50")},   // 05/12/2026 (Marcus): o comprovante se anexa SEM esperar a conta do financeiro (às vezes ela recebe a conta pessoalmente); só é obrigatório onde não há pedido de conta
                     e("span",{className:"min-w-0 truncate"}, lancForm.anexo ? "📎 "+((lancForm.anexosMais||[]).length ? ((lancForm.anexosMais||[]).length+1)+" comprovantes" : lancForm.anexo.nome) : pedeComp ? "Comprovantes *" : "Comprovantes"),
                     e("span",{className:"shrink-0 font-bold"}, enviandoNovo ? "Enviando..." : lancForm.anexo ? "Trocar" : "Anexar")),
+                  lancForm.anexo && [lancForm.anexo].concat(lancForm.anexosMais||[]).map(function(x, k, t){ return e(LinhaComprovante,{key:"pv"+k, arq:{nome:x.nome, url:x.dados}, rotulo:x.nome, lado:t.length===1}); }),   // 16/12/2026: ela confere o arquivo antes de lançar
                   avisoComp("novo"),
                   maqOps.length ? e(MenuForma,{key:"maq", value:maqSel, label:"Maquininha utilizada", opcoes:(maqOps.length>1 ? [{k:"", label:"Maquininha utilizada"}] : []).concat(maqOps.map(function(x){ var m0 = maqCad.maquininhas.filter(function(m){ return m.nome===x; })[0]; return {k:x, label:(m0 && nomeMaquininha({nome:m0.nome, cnpjId:m0.cnpj, adquirente:m0.adquirente})) || x}; })), onChange:function(k){ setLancForm(Object.assign({}, lancForm, {maqRep:k})); }}) : null,   // 08/12/2026 (Marcus): mostra o nome único (Getnet · Pontual, Safra 59); o valor enviado continua o nome oficial do cadastro
                   e("div",{className:"flex items-center gap-2"},

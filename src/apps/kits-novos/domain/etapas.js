@@ -6,6 +6,7 @@ import { MESES, diasDesde } from "@/apps/kits-novos/lib/datas";
 // (quando passa para ela, é onde o kit mais demora). Bipado = kit pronto na empresa; Retirado = a representante pegou o kit.
 // Cadastrada VOLTOU em 25/11/2026 (pedido do Leonardo: kits novos vêm da Kommo, como no admin antigo): a revendedora aprovada na Kommo entra aqui sozinha
 // (src/server/kits-novos-kommo.js) e passa para Liberado quando o Cadastro libera o kit (no sistema ou na Kommo, etapa "kit liberado" do funil Aprovadas).
+// 16/12/2026: a entrada sozinha foi desligada (KITS_NOVOS_KOMMO_CRIAR); Cadastrada nasce pelo botão Nova revendedora.
 var ETAPAS = [
   {k:"cadastrada", n:1,  nome:"Cadastrada", campo:"cad", ic:"user"},
   {k:"liberado",   n:2,  nome:"Liberado",   campo:"lib", ic:"check"},

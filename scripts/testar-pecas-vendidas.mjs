@@ -10,42 +10,42 @@ const jiti = createJiti(path.join(raiz, "x.js"), { alias: { "@": path.join(raiz,
 const { pecasVendidasDoAcerto, condsParaBuscar, condsDoAcerto } = await jiti.import("@/apps/montagem/domain/pecas-vendidas");
 let ok = 0, bad = 0; const t = (n, c, x) => { if(c){ ok++; console.log("  OK   "+n); } else { bad++; console.log("  FALHA "+n+" -> "+(x ?? "")); } };
 
-// condicional A: 3 anéis iguais (2 voltaram), 1 colar, 1 material cobrado (MU0031), 1 flanela (MP0062). condicional B: 1 brinco (não voltou) e o mesmo anel com OUTRO valor.
+// condicional A: 3 anéis iguais (2 voltaram), 1 colar, 1 material cobrado (MU0031), 1 flanela (MP0062, também material). condicional B: 1 brinco (não voltou) e o mesmo anel com OUTRO valor.
 const itens = {
   "000001": [{codigo:"A100", desc:"Anel", valor:50, qtd:2}, {codigo:"A100", desc:"Anel", valor:50, qtd:1}, {codigo:"C200", desc:"Colar", valor:80, qtd:1}, {codigo:"MU0031", desc:"Material", valor:115, qtd:1}, {codigo:"MP0062", desc:"Flanela", valor:12, qtd:1}],
   "000002": [{codigo:"B300", desc:"Brinco", valor:40, qtd:1}, {codigo:"A100", desc:"Anel", valor:60, qtd:1}],
 };
-const reg = (extra) => Object.assign({id:"x1", pecasVendidas:null, vendaBruta:null, formSnapshot:{devolucaoBip:{lidos:{"000001|A100":2, "000001|C200":1}, resumo:{conds:["000001","000002"], vendidas:5, valorVendido:162, materiais:115, voltaram:3, saiu:8}}}}, extra || {});
-// saiu: A100x3 + C200 + MU0031 + MP0062 (6) + B300 + A100 (2) = 8; voltaram: A100x2 + C200 = 3 → vendidas = 5: A100 (1 de 50), MU0031 (material), MP0062 (flanela 12), B300 (40), A100 (60) → 50+12+40+60 = 162 + material 115
+const reg = (extra) => Object.assign({id:"x1", pecasVendidas:null, vendaBruta:null, formSnapshot:{devolucaoBip:{lidos:{"000001|A100":2, "000001|C200":1}, resumo:{conds:["000001","000002"], vendidas:5, valorVendido:150, materiais:127, voltaram:3, saiu:8}}}}, extra || {});
+// saiu: A100x3 + C200 + MU0031 + MP0062 (6) + B300 + A100 (2) = 8; voltaram: A100x2 + C200 = 3 → vendidas = 5: A100 (1 de 50), MU0031 e MP0062 (material: 115 + 12), B300 (40), A100 (60) → venda 50+40+60 = 150 + material 127
 
 console.log("1) Lista de peças vendidas: saiu menos voltou");
 let r = pecasVendidasDoAcerto(reg(), itens);
 t("estado ok", r.estado==="ok", r.estado);
-t("4 linhas: A100 a 50, A100 a 60, B300, MP0062 (o mesmo código com valor diferente não se mistura)", r.linhas.length===4, JSON.stringify(r.linhas.map(l => l.codigo+"@"+l.valor)));
-t("peças vendidas = 4 (material fora)", r.pecas===4, r.pecas);
-t("valor vendido = R$ 162,00", r.valor===162, r.valor);
+t("3 linhas: A100 a 50, A100 a 60, B300 (o mesmo código com valor diferente não se mistura)", r.linhas.length===3, JSON.stringify(r.linhas.map(l => l.codigo+"@"+l.valor)));
+t("peças vendidas = 3 (material fora)", r.pecas===3, r.pecas);
+t("valor vendido = R$ 150,00", r.valor===150, r.valor);
 t("valor total da linha = quantidade x valor unitário", r.linhas.every(l => Math.abs(l.total-l.qtd*l.valor)<0.001));
-t("material cobrado fora da lista, separado: 1 peça, R$ 115,00", r.materiais.qtd===1 && r.materiais.valor===115 && !r.linhas.some(l => l.codigo==="MU0031"), JSON.stringify(r.materiais));
-t("flanela MP0062 é peça vendida", r.linhas.some(l => l.codigo==="MP0062" && l.qtd===1 && l.total===12));
+t("material cobrado fora da lista, separado: 2 peças, R$ 127,00", r.materiais.qtd===2 && r.materiais.valor===127 && !r.linhas.some(l => l.codigo==="MU0031"), JSON.stringify(r.materiais));
+t("flanela MP0062 é cobrança à parte (decisão de 03/12/2026)", !r.linhas.some(l => l.codigo==="MP0062") && r.materiaisLinhas.some(l => l.codigo==="MP0062" && l.qtd===1 && l.total===12));
 t("peça que voltou não aparece (C200)", !r.linhas.some(l => l.codigo==="C200"));
 t("confere com o que a bipagem gravou", r.confere===true && r.dif===0, JSON.stringify({c:r.confere, d:r.dif}));
 
 console.log("2) Conferência com o gravado: diferença aparece, nunca some");
 const errado = reg(); errado.formSnapshot.devolucaoBip.resumo.valorVendido = 100;
 r = pecasVendidasDoAcerto(errado, itens);
-t("valor gravado diferente: confere=false e a diferença é de R$ 62,00 (nenhuma regra explica)", r.confere===false && r.dif===62 && r.regra==="atual", JSON.stringify({c:r.confere, d:r.dif}));
+t("valor gravado diferente: confere=false e a diferença é de R$ 50,00 (nenhuma regra explica)", r.confere===false && r.dif===50 && r.regra==="atual", JSON.stringify({c:r.confere, d:r.dif}));
 const qtdErrada = reg(); qtdErrada.formSnapshot.devolucaoBip.resumo.vendidas = 9;
 t("quantidade gravada diferente: confere=false", pecasVendidasDoAcerto(qtdErrada, itens).confere===false);
 
 console.log("3) Brinde e troca: só marca, não desconta");
 r = pecasVendidasDoAcerto(reg({brindesLancados:[{codigo:"B300", cat:"normal"}], trocas:[{antigaCod:"A100", novaCod:"X1"}]}), itens);
-t("B300 também é brinde (marca) e continua na lista", r.linhas.find(l => l.codigo==="B300").marca==="Também brinde" && r.pecas===4);
+t("B300 também é brinde (marca) e continua na lista", r.linhas.find(l => l.codigo==="B300").marca==="Também brinde" && r.pecas===3);
 t("A100 também é troca (marca)", r.linhas.filter(l => l.codigo==="A100").every(l => l.marca==="Também troca"));
-t("valor vendido não muda com brinde e troca", r.valor===162);
+t("valor vendido não muda com brinde e troca", r.valor===150);
 
-const velha = reg(); velha.formSnapshot.devolucaoBip.resumo.valorVendido = 150; velha.formSnapshot.devolucaoBip.resumo.materiais = 127;
+const velha = reg(); velha.formSnapshot.devolucaoBip.resumo.valorVendido = 162; velha.formSnapshot.devolucaoBip.resumo.materiais = 115;
 r = pecasVendidasDoAcerto(velha, itens);
-t("acerto de antes de 28/11 (flanela era material): bate pela regra antiga, sem diferença", r.confere===true && r.regra==="flanela-material" && r.valor===150 && !r.linhas.some(l => l.codigo==="MP0062"), JSON.stringify({c:r.confere, g:r.regra}));
+t("acerto gravado de 28/11 a 16/12 (flanela era venda): bate pela regra da época, sem diferença", r.confere===true && r.regra==="flanela-venda" && r.valor===162 && r.linhas.some(l => l.codigo==="MP0062"), JSON.stringify({c:r.confere, g:r.regra}));
 const anterior = reg(); anterior.formSnapshot.devolucaoBip.resumo.valorVendido = 277;
 t("acerto de antes da separação do material: bate com o material dentro da venda", (x => x.confere===true && x.regra==="tudo-venda" && x.linhas.some(l => l.codigo==="MU0031"))(pecasVendidasDoAcerto(anterior, itens)));
 

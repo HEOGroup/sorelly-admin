@@ -14,7 +14,7 @@ const seg = (dia, fim) => Math.floor(Date.parse(dia + (fim ? "T23:59:59-03:00" :
 if (aplicar) process.env.KITS_NOVOS_KOMMO = "1";
 const { sincronizarKommoKitsNovos } = await import("../src/server/kits-novos-kommo.js");
 
-const r = await sincronizarKommoKitsNovos({ desde: seg(desdeDia), ate: ateDia ? seg(ateDia, true) : undefined, simular: !aplicar });
+const r = await sincronizarKommoKitsNovos({ desde: seg(desdeDia), ate: ateDia ? seg(ateDia, true) : undefined, simular: !aplicar, criar: true });   // carga pedida à mão: cria os kits, mesmo com a entrada automática desligada
 console.log("\nPeríodo: " + new Date(r.de * 1000).toLocaleString("pt-BR") + " até " + new Date(r.ate * 1000).toLocaleString("pt-BR"));
 console.log("Eventos da Kommo que interessam: " + r.eventos);
 console.log("Kits novos criados: " + (r.criados || 0) + " · liberados pela Kommo: " + (r.liberados || 0) + " · ligados a kit da planilha: " + (r.vinculados || 0) + " · aprovação desfeita: " + (r.desfeitos || 0) + " · etapa da Kommo: " + (r.etiquetas || 0));

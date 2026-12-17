@@ -52,5 +52,19 @@ conf("reducer tira o outro", C.comprovantesDoPagamento(s.lancFin, "K9", "q1").le
 const s0 = reducer(s, { type:"REP_PAG", op:"comprovante_extra", kitId:"K9", pid:"q1" });
 conf("sem arquivo e sem tirar nada não muda", s0 === s);
 
+// trocar o arquivo até o Financeiro confirmar (16/12/2026, Leonardo)
+const U = (x) => ({ nome:x+".jpg", url:"/api/arquivo/ar_"+x+".jpg" }), parte = (o) => Object.assign({ descricao:"A", valor:60, ok:false, comprovante:U("a") }, o);
+const troca = (l, nome, dp) => C.repComprovante([{ id:"LFR_PK1", linhas:[l] }], "K1", "p1", { nome:nome+".jpg", dados:U(nome).url }, dp), lin = (r) => r.lancFin[0].linhas[0];
+let t = troca({ pid:"p1", partes:[parte(), parte({ valor:40, descricao:"B" })] }, "b");
+conf("troca depois da conta: só o arquivo muda", t.ok && lin(t).partes.map((q) => q.comprovante.nome+q.descricao+q.valor+q.ok).join() === "b.jpgA60false,b.jpgB40false");
+conf("o novo diz qual arquivo ele substitui", lin(t).partes[0].comprovante.trocaDe.join() === U("a").url);
+t = troca(lin(t), "c"); conf("troca em cima de troca guarda os dois antigos", lin(t).partes[0].comprovante.trocaDe.join() === [U("a").url, U("b").url].join());
+t = troca({ pid:"p1", partes:[parte({ descricao:"" })] }, "b"); conf("antes da conta também troca", t.ok && lin(t).partes[0].comprovante.nome === "b.jpg");
+[["parte confirmada", { pid:"p1", partes:[parte(), parte({ ok:true })] }], ["já tratado pela direção", { pid:"p1", partes:[parte({ compHist:[{ ts:1 }] })] }]].forEach(([n, l]) => {
+  const x = troca(l, "b"); conf(n+": não troca e avisa", !x.ok && lin(x).partes[0].comprovante.nome === "a.jpg" && !C.podeTrocarComprovante(l)); });
+conf("recebimento baixado não troca; estornado troca", !troca({ pid:"p1", partes:[parte()] }, "b", { recebimentos:[{ valor:1 }] }).ok && troca({ pid:"p1", partes:[parte()] }, "b", { recebimentos:[{ valor:1, estornadoEm:1 }] }).ok);
+conf("tirar depois da conta continua bloqueado", C.repComprovante([{ id:"LFR_PK1", linhas:[{ pid:"p1", partes:[parte()] }] }], "K1", "p1", null).lancFin[0].linhas[0].partes[0].comprovante.nome === "a.jpg");
+t = C.repExtraComprovante([{ id:"LFR_PK1", linhas:[{ pid:"p1", partes:[parte({ extras:["x", "y", "z"].map((n) => Object.assign(U(n), { rep:true })) })] }] }], "K1", "p1", { trocar:U("y").url, anexo:{ nome:"n.jpg", dados:U("n").url } });
+conf("comprovante a mais troca na mesma posição", t[0].linhas[0].partes[0].extras.map((x) => x.nome).join() === "x.jpg,n.jpg,z.jpg");
 console.log(ok + " conferências certas, " + falhou + " falharam");
 process.exit(falhou ? 1 : 0);

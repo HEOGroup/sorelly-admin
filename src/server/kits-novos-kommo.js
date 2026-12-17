@@ -12,6 +12,10 @@ import { gravarModulo } from "./estado-modulo.js";
 import { gravarCache, lerCache, mesmoValor } from "./cache-servidor.js";
 import { KOMMO, aplicarEventos, classificarEvento } from "./kits-novos-kommo-regras.js";
 
+// Entrada automática DESLIGADA em 16/12/2026 (pedido do Leonardo): lead arrastado para o funil Aprovadas sem aprovação virava cartão "Lead #número".
+// A rodada continua só acompanhando os kits que já existem. Para voltar a criar sozinho: KITS_NOVOS_KOMMO_CRIAR=1 no servidor.
+export function kommoCriaKits() { return process.env.KITS_NOVOS_KOMMO_CRIAR === "1"; }
+
 export function kommoKitsLigado() { return kommoLigada() && process.env.KITS_NOVOS_KOMMO === "1"; }
 
 // onde parou ({cursor, em, ultima}): a linha do sorelly.cache_servidor, gravada a cada rodada (30/11/2026); sem ela (ou mais velha), o knkommo.estado de antes
@@ -68,10 +72,10 @@ async function etapasAprovadas() {
 
 let rodando = false;
 /**
- * Uma rodada. desde = segundos (sem ele, de onde parou); simular = só calcula, não grava nada (nem o cursor).
+ * Uma rodada. criar = cria kit para lead que não tem (padrão: kommoCriaKits()); desde = segundos (sem ele, de onde parou); simular = só calcula, não grava nada (nem o cursor).
  * Devolve {de, ate, eventos, criados, liberados, vinculados, desfeitos, etiquetas, semDados, gravados, erros, exemplos?}.
  */
-export async function sincronizarKommoKitsNovos({ desde, ate: ateIn, simular = false } = {}) {
+export async function sincronizarKommoKitsNovos({ desde, ate: ateIn, simular = false, criar = kommoCriaKits() } = {}) {
   const r = { em: new Date().toISOString(), eventos: 0, gravados: 0, erros: [] };
   if (!kommoLigada()) { r.erros.push("Kommo desligada: falta KOMMO_API_URL ou KOMMO_ACCESS_TOKEN."); return r; }
   if (!simular && !kommoKitsLigado()) { r.erros.push("Kits novos pela Kommo desligado: falta KITS_NOVOS_KOMMO=1."); return r; }
@@ -87,7 +91,7 @@ export async function sincronizarKommoKitsNovos({ desde, ate: ateIn, simular = f
     if (evs.length) {
       const precisa = [...new Set(evs.filter((e) => e.tipo === "aprovou" || e.tipo === "liberou").map((e) => e.lead))];
       const [{ leads, contatos }, etapas, kn] = await Promise.all([dadosDosLeads(precisa), etapasAprovadas(), lerModulo("kndados")]);
-      const dados = { leads, contatos, etapas, padrao: (kn.cfg && kn.cfg.valorPadrao) || 7000 };
+      const dados = { leads, contatos, etapas, padrao: (kn.cfg && kn.cfg.valorPadrao) || 7000, criar };
       const plano = aplicarEventos(kn, evs, dados);
       Object.assign(r, plano.resumo);
       if (simular) {

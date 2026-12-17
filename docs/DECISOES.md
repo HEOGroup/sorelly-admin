@@ -58,6 +58,48 @@ Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela t
 - Motor em `domain/motor-kits.js` (conta) e `domain/motor-kits-ciclos.js` (ciclos); servidor `src/server/motor-kits.js`; testes `scripts/testar-motor-kits.mjs` e `scripts/simulador-kits/10` a `13`. Motor em uso (`composicao-kit.js`) e tabela Peças por kit sem mudança.
 - PROVISÓRIO, falta o Marcus decidir: cenário padrão, acertos sem venda para suspender (2, 3 ou 4) e o que fazer com o valor da categoria suspensa (repartir ou diminuir o kit).
 - Medido no histórico: suspender categoria não aumenta a venda; metade das categorias suspensas venderia no acerto seguinte.
+## 16/12/2026 · Admin das representantes: ver e trocar o comprovante até o financeiro confirmar (Leonardo, v0.21.576)
+- **Caso:** em dois acertos a representante anexou o arquivo errado. A tela mostrava só o nome do arquivo e, depois que a conta chegava, não dava para ver nem trocar.
+- **Regra:** o comprovante aparece em miniatura logo depois de escolhido; tocar abre grande. **Ver e Trocar** valem antes e depois da conta, também nos comprovantes a mais, **até o financeiro confirmar**. Não troca: pagamento com parte confirmada, com recebimento baixado no Direcionar ou com comprovante tratado pela direção. A troca não muda conta, valor, divisão nem conferência.
+- **Como:** a tela diz qual arquivo o novo substitui (`trocaDe`) e o servidor só troca se o guardado for esse, então tela velha não volta o arquivo antigo. O histórico fica na parte do lançamento (`compTrocas`: de, para, quando, quem). Código: `domain/comprovantes-rep.js`, `src/server/rep-pag.js`, `mobile/linha-comprovante.js`.
+- **Fica fora:** lançamento em Negociações que já recebeu o comprovante antigo não é atualizado pela troca.
+- **Testes:** `node scripts/testar-troca-comprovante-rep.mjs`, `testar-varios-comprovantes-rep.mjs` e `testar-anexo-comprovante-rep.mjs`.
+
+## 16/12/2026 · Bipagem pela câmera: modo leve só no Android (Leonardo, v0.21.574)
+- **Pedido:** a Edlaine disse que o bipe "estava igual uma câmera lenta". O Leonardo: "manter o funcionamento, porém deixar mais rápido no Android".
+- **Medição (09 a 16/12):** Android 733 ms por imagem e 5,5 s entre peças (5 representantes); iPhone 83 ms e 4,0 s (18). A leitura é toda no celular, sem DevMaster.
+- **Regra:** no Android a câmera abre em 2560x1440 (era 4K) e os dois leitores se revezam: o nativo com 2/3 do tempo, o zxing com 1/3. iPhone e computador seguem iguais.
+- **Teste:** `node scripts/testar-camera-android.mjs` (navegador com câmera simulada). Falta confirmar em aparelho real: comparar `modo`, `msNativo`, `msCopia` e `msZxing` no módulo `bipm`.
+
+## 16/12/2026 · Direcionar → Negociações: destino usa o cadastro ligado pelo código (Lucas, v0.21.572)
+- **Caso:** Pix da Suelen Chimim da Silva (acerto 937, R$ 510,60) direcionado e confirmado para "Telma - Fotografia Confraternização" não entrou na Conferência de pagamentos da Telma. Também ficou de fora a parte de R$ 255,50 da Andreza Mafra (08/12); as outras da Telma tinham sido lançadas à mão.
+- **Causa:** a ponte Direcionar → Negociações (`fornDoDestino`/`contaDoDestino` em `domain/pf.js`) achava o cadastro só pelo nome; o destino já guardava `fornId` 47 ("Telma - Fotógrafa"), mas o código era ignorado.
+- **Regra:** destino com código de cadastro (`fornId`) usa esse cadastro; sem código, vale o nome como antes. Vale na confirmação (reducer), na edição do acerto (`edicao-pf.js`), nas contas automáticas e nos créditos da representante.
+- **Dado:** o Pix da Suelen foi lançado à mão no banco em 16/12 (lançamento 2137, com comprovante). A parte da Andreza (R$ 255,50) aguarda decisão do Lucas.
+
+## 16/12/2026 · Kits novos: entrada automática pela Kommo desligada (Leonardo, v0.21.571)
+- **Pedido:** o Nickolas perguntou dos leads sem nome em Revendedoras novas; o Leonardo: "não é para ir automático", "desativa isso".
+- **Causa:** qualquer lead que entrava no funil Aprovadas da Kommo virava cartão, mesmo sem aprovação. De 265 cartões da Kommo, 12 entraram sem aprovação (10 como "Lead #número").
+- **Regra:** lead da Kommo não cria mais cartão. A equipe usa Nova revendedora. Os cartões que já existem continuam acompanhando a Kommo (etapa, Liberado, aprovação desfeita). Revoga a entrada automática de 25/11.
+- **Religar:** `KITS_NOVOS_KOMMO_CRIAR=1` no servidor. O que foi aprovado enquanto estava desligado entra com `scripts/kits-novos-kommo-carga.mjs`.
+
+## 16/12/2026 · Flanela cobrada à parte, sem comissão (decisão do Marcus de 03/12, publicada pelo Leonardo, v0.21.569)
+- **Caso:** a Fabila Kerolaine avisou que o material de apoio estava indo como comissão. Karla Daniele Cardoso Cit (16/12): venda R$ 1.458,00 com a flanela dentro, total R$ 947,70; o certo é venda R$ 1.446,00, total R$ 951,90.
+- **Causa:** `MATERIAL_VENDIDO = ["MP0062"]` (regra de 28/11) seguia no código; a mudança de 03/12 nunca foi publicada. De 28/11 a 16/12 foram 99 acertos, e em 4 a flanela fez a comissão ou o brinde mudar de faixa.
+- **Regra:** toda MP/MU que não volta, inclusive a flanela, é cobrada inteira à parte: fora da venda, da faixa e da comissão. Revoga a regra de 28/11. A flanela continua podendo ser brinde.
+- **Acerto já fechado não muda:** `pecas-vendidas.js` reconhece a regra da época ("flanela-venda"). Acerto bipado antes e ainda aberto só muda ao concluir a bipagem de novo.
+- **Atendimento interno:** a venda é digitada à mão e não há campo de material; nada mudou lá.
+
+## 16/12/2026 · Pagamento acima do total: o OK da tela volta a valer (Leonardo, v0.21.568)
+- **Caso:** Gabriela (Edlaine Guerra): excedente de R$ 12,00 no brinde Normal; o Pix de R$ 529,00 fechava o acerto, mas a tela dizia que passava do total.
+- **Causa 1:** `ctxPed` usava a conta de antes do lançamento. O excedente do brinde só entra no total com o acerto pago, então o aviso (e o "A pagar" enviado ao Direcionar) saía sem ele. Agora a conta é refeita com os pagamentos da lista.
+- **Causa 2:** a junção de 11/12 (v0.21.538) tirou do reducer o `a.acima` de 10/12 (v0.21.529, Marcus: "coloca que pode"). A linha entrava no acerto e o pedido não ia ao financeiro.
+- **Teste:** `node scripts/testar-pedido-acima-do-total.mjs`, agora no CI. Resolve o item "pedido acima do total" da pendência anotada na v0.21.549.
+
+## 16/12/2026 · App da representante: a ficha abre o kit do ciclo atual (Leonardo, v0.21.567)
+- **Caso:** Renata Regina Rodrigues (Letícia Alves): acerto de 28/11 fechado e kit novo em aberto; a ficha só mostrava "Ver acerto (já registrado)". Outras 17 revendedoras iam cair no mesmo.
+- **Regra:** um código continua sendo um cartão só (26/11), mas o kit em aberto de listagem posterior ao último acerto fechado vem antes do kit já acertado. Kit aberto mais velho que o acerto é repetido e não volta. O acerto feito hoje continua no cartão.
+- **Também:** com o acerto já gravado, a tela não recalcula mais o crédito de garantia (caso Yasmin Vasti dos Santos, da Jessica Castro).
 
 ## 16/12/2026 · Brindes: a tela do acerto em aberto segue a regra de 15/12 (Leonardo, v0.21.566)
 - **Caso:** a Thalita avisou que a diferença do brinde não somava certo no valor a pagar (Jaqueline Roberta: R$ 18,00 na tela, R$ 138,00 gravados).
@@ -5985,3 +6027,13 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 - **Regras:** um modal por vez. Frequência: só uma vez (fica 3 dias no app), primeira vez e de novo após 3 dias (fica 7 dias), primeira vez e de novo após 7 dias (fica 14 dias). No fim do prazo a vaga libera sozinha; "Encerrar agora" libera antes. Só novidade publicada e já no app. Arquivar a novidade encerra o modal.
 - **Onde:** dados e regras no backend antigo (`sorelly-admin`, `usecases/mural/modal.ts`, rotas `POST/DELETE /admin/novidades/:id/modal`); a ponte `/api/app-marketing` passou a aceitar `/modal`. Quantas vezes cada revendedora vê fica no aparelho (app).
 - **Depende de:** migration `20261214120000_mural_novidade_modal` aplicada no banco do admin antigo e o backend antigo publicado. Antes disso, "Mostrar no modal" dá erro e a coluna Modal fica com "—".
+
+## 16/12/2026 · Parcela não muda de valor; saldo passado e desconto ficam registrados (Lucas, v0.21.573)
+- **Pedido (Lucas):** "Essas movimentações não podem acontecer, preciso que seja informado quando é passado de outro mês, se tiver desconto preciso que tenha o registro do desconto e não pode ter parcelas alteradas."
+- **Regra nova:** passar o saldo de uma data para a próxima NÃO diminui nem move a parcela. A origem ganha a linha negativa "Saldo passado para DD/MM" (`saldoSaida`) e o destino ganha a parcela "Saldo de DD/MM transferido" (`saldoTransf`). O total de cada data fica igual. Desfazer o saldo tira as duas linhas juntas. Desconto = linha negativa própria, com o motivo (`ref`).
+- **Correção da Pontual (uma vez, marca `atuV12`):** 30/11 = Fatura 12777 R$ 5.246,28 + NF 11595 R$ 909,73 − Desconto especial do Valdir R$ 1.600,00 − Saldo passado para 20/12 R$ 410,50 (= R$ 4.145,51 de antes). 10/12 = R$ 6.818,30 − Saldo passado para 20/12 R$ 690,07. 26/11 = R$ 7.123,23 (era R$ 7.123,33; sem explicação da Pontual, vale o valor dos outros meses). Cada pedido guarda a lista `correcoes`.
+- **Efeito:** a data 30/11 fica com R$ 0,10 pago a mais (efeito do 26/11); o ajuste automático "Diferença enviada a mais" leva os R$ 0,10 para a próxima data.
+- **Onde:** `domain/pf.js` (`adiarSaldo`, `origemSaldoTxt`, `corrigirParcelasAlteradas`, caso `saldo_desfazer`).
+- **Telas (mesmo dia, Lucas):** em Negociações › Pontual › Meses e dezenas · Pix, abrir a dezena mostra as Parcelas dos pedidos (mesma lista do Resumo geral, `parcelasDaJanela`) e os Pagamentos. O bloco Pedidos · Pontual começa fechado; o título abre e fecha (`pages/pf/Resumo.js`, `pages/pf/Negociacoes.js`).
+- **Correção (v0.21.575, mesmo dia):** a v0.21.573 rodou a correção no estado vazio do começo, antes dos dados do banco, e gravou só a marca `atuV12`. Agora não há marca: `precisaCorrigirParcelas` olha os dados (Pontual 30/11 R$ 4.145,51, 10/12 R$ 6.128,23, 26/11 R$ 7.123,33 ou saldo passado sem a linha "Saldo passado") e o `store.js` roda a correção só quando ela acha algo. Lição: migração nova do `pf` entra na lista de condições do `store.js`, senão não roda nos dados do banco.
+- **Correção (v0.21.577, mesmo dia):** a v0.21.575 também não corrigiu: o `pf` chega do banco pelo `SYNC_MODULO` (`state/reducer.js`), que só juntava os dados. Agora, ao chegar o `pf`, `precisaCorrigirParcelas` confere e `corrigirParcelasAlteradas` roda numa cópia dos pedidos; a gravação por diferença sobe o resultado. Lição: correção de dados do `pf` tem de rodar no `SYNC_MODULO`, não só no `store.js`.

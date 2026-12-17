@@ -72,10 +72,8 @@ function resultado(conds, conf){
 // "folheado"/"banhado" saem da descrição: ocupam espaço (Marcus, 27/11/2026)
 function descBonita(t){ var s = String(t||"").toLowerCase().replace(/\b(folhead[oa]s?|banhad[oa]s?)\b/g, " ").replace(/\s+/g, " ").trim(); return s ? s.charAt(0).toUpperCase()+s.slice(1) : s; }
 
-// 28/11/2026 (Marcus): código MP/MU = material de apoio, cobrado à parte e sem comissão. EXCEÇÃO: a flanela (MP0062, R$ 12,00, tipo "venda" no DevMaster) é peça vendida:
-// se não voltar, entra em Vendas (valor vendido, faixa e comissão do cálculo oficial) e NÃO em Cobranças à parte. Lista fechada: os demais MP e MU seguem como cobrança.
-var MATERIAL_VENDIDO = ["MP0062"];
-function ehMaterialCobrado(codigo){ var c = String(codigo||"").toUpperCase(); return /^(MP|MU)/.test(c) && MATERIAL_VENDIDO.indexOf(c)<0; }
-function ehMaterialVendido(codigo){ return MATERIAL_VENDIDO.indexOf(String(codigo||"").toUpperCase())>=0; }
+// Código MP/MU = material de apoio, cobrado inteiro à parte: fora da venda, da faixa e da comissão (Marcus, 28/11/2026). Vale também para a flanela (MP0062, R$ 12,00), decisão de 03/12/2026, no ar em 16/12/2026.
+// De 28/11 a 16/12/2026 a flanela contava como venda: acerto fechado nesse período fica como foi gravado (regra "flanela-venda" em domain/pecas-vendidas.js).
+function ehMaterialCobrado(codigo){ return /^(MP|MU)/.test(String(codigo||"").toUpperCase()); }
 
-export { ehMaterialCobrado, ehMaterialVendido, condicionaisDoKit, condicionaisConf, unir, itensDe, totaisDe, totaisKit, bipar, unidadesDe, unidadesLinhas, rotuloUnidade, reinicioDe, resultado, descBonita };
+export { ehMaterialCobrado, condicionaisDoKit, condicionaisConf, unir, itensDe, totaisDe, totaisKit, bipar, unidadesDe, unidadesLinhas, rotuloUnidade, reinicioDe, resultado, descBonita };

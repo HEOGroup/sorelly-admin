@@ -268,6 +268,7 @@ function pfMigrar(pf){
       pf.lancamentos.push({id:pf.seq.L++, fornId:fo2.id, mes:x.mes, limite:lim, chave:fo2.id+"|"+lim, data:x.data, revendedora:x.revendedora, valor:x.valor, conta:x.conta||"", arqNome:"", arqTipo:"", arqData:"", conferido:false, conferidoEm:""}); });
     pf.atuV11 = true; invalidar(pf);
   }
+  corrigirParcelasAlteradas(pf);
   // passadas da maquininha de setembro e outubro (planilha "Pag. Fornecedores 2026", colunas L a Q, 19/10/2026): entra só o que ainda não existe (mesma revendedora e valor), sem duplicar
   if(!pf.mqImp2 && LOCAL && Array.isArray(LOCAL.mqExtra)){
     var chavesX = {}; LOCAL.mqExtra.forEach(function(x){ var k = x.rev.toLowerCase()+"|"+x.valor; chavesX[k] = (chavesX[k]||0)+1; });
@@ -407,15 +408,17 @@ function voltaDuplicata(pf, idsApagados, por){ var ids = idsApagados.map(Number)
     (x.hist = x.hist||[]).push({em:hojeIso(), por:por||"", antes:"O nº "+ref+" (original) foi apagado: este Pix volta a valer"}); volta.push(x.id); });
   return volta.join(", "); }
 function pagoPix(pf, chave){ return soma(lancDaJanela(pf, chave).filter(function(l){ return pixVale(l); }), function(l){ return l.valor; }); }   // só o dinheiro que saiu por Pix
-function fornDoDestino(pf, nomeDestino){   // destino do Direcionar (tipo FORNECEDOR) -> fornecedor do pf, pelo nome
+// 16/12/2026 (Lucas): destino que já guarda o código do cadastro (fornId) usa esse cadastro; o nome só vale sem código (Telma: destino "Telma - Fotografia Confraternização", cadastro "Telma - Fotógrafa")
+function cadastroPorId(lista, fornId){ var id = Number(fornId); return id>0 ? lista.find(function(f){ return f.id===id; }) || null : null; }
+function fornDoDestino(pf, nomeDestino, fornId){   // destino do Direcionar (tipo FORNECEDOR) -> fornecedor do pf, pelo código ligado ou pelo nome
+  var lista = pf.fornecedores.filter(function(f){ return f.tipo!=="prestador"; }), porId = cadastroPorId(lista, fornId); if(porId) return porId;
   var n = normBusca(nomeDestino); if(!n) return null;
-  var lista = pf.fornecedores.filter(function(f){ return f.tipo!=="prestador"; });
   return lista.find(function(f){ return normBusca(f.nome)===n; }) || lista.find(function(f){ var m = normBusca(f.nome); return m.indexOf(n+" ")===0 || n.indexOf(m+" ")===0; }) || null;
 }
 // destino do Direcionar (FORNECEDOR ou PRESTADOR) -> fornecedor ou prestador do pf, pelo nome (ex.: "Dávila (produção externa)" acha a Dávila) (Lucas, 26/11/2026; o Direcionar usa: não apagar)
-function contaDoDestino(pf, nomeDestino){
+function contaDoDestino(pf, nomeDestino, fornId){
+  var lista = pf.fornecedores || [], porId = cadastroPorId(lista, fornId); if(porId) return porId;
   var n = normBusca(nomeDestino); if(!n) return null;
-  var lista = pf.fornecedores || [];
   return lista.find(function(f){ return normBusca(f.nome)===n; }) || lista.find(function(f){ var m = normBusca(f.nome); return m && (m.indexOf(n+" ")===0 || n.indexOf(m+" ")===0); }) || null;
 }
 // janela (data de pagamento) MAIS ANTIGA com valor em aberto; sem nenhuma aberta, a última
@@ -739,23 +742,83 @@ function destinoSaldo(pf, chave){
 // sem o nome de quem passou (Lucas, 07/12/2026: "pode só remover a parte de quem passou")
 // parcelas antigas (antes de 07/12/2026, sem saldoTransf): dia em que o saldo foi passado, pela 1ª vez que a parcela aparece no histórico do módulo (sorelly.estado_modulo_log, Lucas, 07/12/2026: "ajuste as antigas")
 var SALDO_ANTIGO_EM = {"2026-10-15":"2026-11-18", "2026-11-03":"2026-12-07", "2026-11-06":"2026-11-19", "2026-11-16":"2026-11-25", "2026-11-23":"2026-11-30", "2026-11-30":"2026-12-07", "2026-12-03":"2026-12-04"};
+// texto da parcela nas telas: referência própria (NF, fatura, desconto), saldo que SAIU desta data e saldo que VEIO de outra data
 function origemSaldoTxt(p){
-  if(!p || !(p.saldoTransf || p.adiadaDe)) return "";
-  var st = p.saldoTransf || {}, d = String(st.de || p.adiadaDe || ""), em = st.em || (!p.saldoTransf ? SALDO_ANTIGO_EM[d] : "");
-  var txt = "Saldo de "+d.slice(8,10)+"/"+d.slice(5,7)+"/"+d.slice(0,4)+" transferido";
-  return txt+(em ? " em "+String(em).slice(8,10)+"/"+String(em).slice(5,7) : "");
+  if(!p) return "";
+  var dm = function(d){ d = String(d||""); return d.slice(8,10)+"/"+d.slice(5,7); }, partes = [];
+  if(p.ref) partes.push(p.ref);
+  if(p.saldoSaida) partes.push("Saldo passado para "+dm(p.saldoSaida.para)+"/"+String(p.saldoSaida.para).slice(0,4)+(p.saldoSaida.em ? " em "+dm(p.saldoSaida.em) : ""));
+  if(p.saldoTransf || p.adiadaDe){
+    var st = p.saldoTransf || {}, d = String(st.de || p.adiadaDe || ""), em = st.em || (!p.saldoTransf ? SALDO_ANTIGO_EM[d] : "");
+    partes.push("Saldo de "+dm(d)+"/"+d.slice(0,4)+" transferido"+(em ? " em "+dm(em) : "")+(st.via ? " (passou por "+dm(st.via)+")" : ""));
+  }
+  return partes.join(" · ");
+}
+// PARCELA NÃO MUDA (Lucas, 16/12/2026: "não pode ter parcelas alteradas; preciso que seja informado quando é passado de outro mês"):
+// o saldo que passa para outra data NÃO diminui nem move a parcela. A data de origem ganha uma linha negativa "Saldo passado para DD/MM"
+// (saldoSaida) e a data de destino ganha a parcela do saldo (saldoTransf). O total de cada data fica igual ao de antes da regra.
+// CORREÇÃO DAS PARCELAS ALTERADAS (Lucas, 16/12/2026; roda uma vez, marca atuV12). O total de cada data de pagamento fica IGUAL; só aparece o que estava escondido.
+// Pontual 30/11: R$ 4.145,51 era Fatura 12777 (R$ 5.246,28) + NF 11595 (R$ 909,73) − desconto especial do Valdir (R$ 1.600,00) − saldo passado (R$ 410,50).
+// Pontual 10/12: a parcela volta a R$ 6.818,30; os R$ 690,07 que faltaram ficam como "Saldo passado para 20/12". Pontual 26/11: R$ 7.123,33 → R$ 7.123,23 (valor dos outros meses).
+// Depois, todo saldo passado pela regra antiga (parcela diminuída ou movida) vira o par novo: parcela inteira na origem + linha negativa "Saldo passado".
+function totaisPedido(pd){ pd.comNF = r2(soma(pd.parcelas.filter(function(q){ return q.forma==="boleto"; }), function(q){ return q.valor; })); pd.semNF = r2(soma(pd.parcelas.filter(function(q){ return q.forma!=="boleto"; }), function(q){ return q.valor; })); pd.total = r2(pd.comNF+pd.semNF); }
+// 16/12/2026: sem marca "feito" (a v0.21.573 gravou atuV12 rodando no estado vazio do começo, antes dos dados do banco): a correção roda enquanto os próprios dados ainda tiverem o que corrigir
+function pontualSemCorrigir(pf){ var ponF = (pf.fornecedores || []).find(function(f){ return f.nome==="Pontual"; }); if(!ponF) return false;
+  return (pf.pedidos || []).some(function(pd){ return pd.fornId===ponF.id && !pd.ajusteChave && (pd.parcelas || []).some(function(q){ return !q.saldoSaida && !q.adiadaDe && !q.ref && ((q.venc==="2026-11-30" && Math.abs(q.valor-4145.51)<0.005) || (q.venc==="2026-12-10" && Math.abs(q.valor-6128.23)<0.005) || (q.venc==="2026-11-26" && Math.abs(q.valor-7123.33)<0.005)); }); }); }
+function saldoSemPar(pf){ return (pf.pedidos || []).some(function(pd){ return !pd.ajusteChave && (pd.parcelas || []).some(function(p){ return p.adiadaDe && p.valor>0 && !pd.parcelas.some(function(q){ return q.saldoSaida && q.venc===p.adiadaDe && q.forma===p.forma && q.saldoSaida.para===p.venc && Math.abs(q.valor+p.valor)<0.005; }); }); }); }
+function precisaCorrigirParcelas(pf){ return !!pf && (pontualSemCorrigir(pf) || saldoSemPar(pf)); }
+function corrigirParcelasAlteradas(pf){
+  if(!precisaCorrigirParcelas(pf)) return;
+  var hoje = hojeIso(), mexidos = [];
+  var anota = function(pd, txt){ (pd.correcoes = pd.correcoes||[]).push({em:hoje, por:"Lucas", txt:txt}); if(mexidos.indexOf(pd)<0) mexidos.push(pd); };
+  var ponF = pf.fornecedores.find(function(f){ return f.nome==="Pontual"; });
+  var acha = function(venc, valor){ var r = null; pf.pedidos.forEach(function(pd){ if(r || !ponF || pd.fornId!==ponF.id || pd.ajusteChave) return; var p = pd.parcelas.find(function(q){ return q.venc===venc && Math.abs(q.valor-valor)<0.005 && !q.saldoSaida && !q.adiadaDe; }); if(p) r = {pd:pd, p:p}; }); return r; };
+  var a1 = acha("2026-11-30", 4145.51);
+  if(a1){
+    var b = a1.p, base = {forma:b.forma, venc:b.venc, conta:b.conta, status:b.status};
+    b.valor = 5246.28; b.ref = "Fatura 12777";   // a parcela fica no mesmo lugar (mesmo número); as outras entram no fim, para nenhum número de parcela mudar
+    a1.pd.parcelas.push(
+      Object.assign({}, base, {valor:909.73, ref:"NF 11595"}),
+      Object.assign({}, base, {valor:-1600, conta:"Desconto", ref:"Desconto especial do Valdir"}),
+      Object.assign({}, base, {valor:-410.5, conta:"Saldo passado", saldoSaida:{para:"2026-12-20", valor:410.5, em:"2026-12-07"}}));
+    var s1 = a1.pd.parcelas.find(function(q){ return q.adiadaDe && q.venc==="2026-12-20" && Math.abs(q.valor-410.5)<0.005; });
+    if(s1){ s1.adiadaDe = "2026-11-30"; s1.saldoTransf = {de:"2026-11-30", valor:410.5, em:"2026-12-14", via:"2026-12-10"}; }
+    anota(a1.pd, "30/11/2026: R$ 4.145,51 separado em Fatura 12777 R$ 5.246,28 + NF 11595 R$ 909,73 − desconto especial do Valdir R$ 1.600,00 − saldo passado para 20/12 R$ 410,50");
+  }
+  var a2 = acha("2026-12-10", 6128.23);
+  if(a2){
+    a2.p.valor = 6818.3;
+    a2.pd.parcelas.push({forma:a2.p.forma, venc:"2026-12-10", valor:-690.07, conta:"Saldo passado", status:a2.p.status, saldoSaida:{para:"2026-12-20", valor:690.07, em:"2026-12-14"}});
+    anota(a2.pd, "10/12/2026: parcela volta a R$ 6.818,30 (era R$ 6.128,23); R$ 690,07 ficam como saldo passado para 20/12");
+  }
+  var a3 = acha("2026-11-26", 7123.33);
+  if(a3){ a3.p.valor = 7123.23; a3.p.corrigido = {de:7123.33, em:hoje, motivo:"Valor dos outros meses (R$ 7.123,23)"}; anota(a3.pd, "26/11/2026: R$ 7.123,33 → R$ 7.123,23 (valor dos outros meses)"); }
+  // regra antiga em qualquer fornecedor: saldo transferido sem a linha "Saldo passado" na origem
+  pf.pedidos.forEach(function(pd){ if(pd.ajusteChave) return;
+    pd.parcelas.slice().forEach(function(p){
+      if(!p.adiadaDe || !(p.valor>0)) return;
+      var orig = p.adiadaDe, par = pd.parcelas.find(function(q){ return q.saldoSaida && q.venc===orig && q.forma===p.forma && q.saldoSaida.para===p.venc && Math.abs(q.valor+p.valor)<0.005; }); if(par) return;
+      var irma = pd.parcelas.find(function(q){ return q!==p && q.venc===orig && q.forma===p.forma && !q.adiadaDe && !q.saldoSaida && q.valor>0; });
+      var em = (p.saldoTransf && p.saldoTransf.em) || SALDO_ANTIGO_EM[orig] || "";
+      if(irma) irma.valor = r2(irma.valor+p.valor);
+      else pd.parcelas.push({forma:p.forma, venc:orig, valor:p.valor, conta:p.conta, status:p.status});
+      pd.parcelas.push({forma:p.forma, venc:orig, valor:-p.valor, conta:"Saldo passado", status:p.status, saldoSaida:{para:p.venc, valor:p.valor, em:em}});
+      anota(pd, dmy(orig)+": parcela volta ao valor original; "+brl(p.valor)+" ficam como saldo passado para "+dmy(p.venc));
+    });
+  });
+  mexidos.forEach(totaisPedido);
+  invalidar(pf);
 }
 function adiarSaldo(pf, chave, valor){   // muda o pf; devolve o destino ou null
   var fid = parseInt(chave.split("|")[0]), j = janelasDoForn(pf, fid).find(function(x){ return x.chave===chave; }), dst = destinoSaldo(pf, chave);
   var resto = r2(valor); if(!j || !dst || resto<=0.005) return null;
-  var marca = function(v){ return {de:j.limite, valor:r2(v), em:hojeIso()}; };
-  j.itens.filter(eSem).sort(function(a,b){ return b.p.venc.localeCompare(a.p.venc); }).forEach(function(l){
+  var hoje = hojeIso(), marca = function(v){ return {de:j.limite, valor:r2(v), em:hoje}; };
+  j.itens.filter(function(l){ return eSem(l) && l.p.valor>0; }).sort(function(a,b){ return b.p.venc.localeCompare(a.p.venc); }).forEach(function(l){
     if(resto<=0.005) return;
-    var p = l.p, de = p.venc;
-    if(p.valor<=resto+0.005){ resto = r2(resto-p.valor); p.venc = dst.venc; p.status = "Pendente"; p.adiadaDe = de; p.saldoTransf = marca(p.valor); return; }
-    p.valor = r2(p.valor-resto);
-    l.pd.parcelas.push({forma:p.forma, venc:dst.venc, valor:resto, conta:p.conta, status:"Pendente", adiadaDe:de, saldoTransf:marca(resto)});
-    resto = 0;
+    var p = l.p, de = p.venc, jaSaiu = soma(l.pd.parcelas.filter(function(q){ return q.saldoSaida && q.venc===de && q.forma===p.forma; }), function(q){ return -q.valor; });
+    var v = r2(Math.min(resto, Math.max(0, p.valor-jaSaiu))); if(v<=0.005) return; resto = r2(resto-v);
+    l.pd.parcelas.push({forma:p.forma, venc:de, valor:-v, conta:"Saldo passado", status:"Pago", saldoSaida:{para:dst.venc, valor:v, em:hoje}});
+    l.pd.parcelas.push({forma:p.forma, venc:dst.venc, valor:v, conta:p.conta, status:"Pendente", adiadaDe:de, saldoTransf:marca(v)});
   });
   invalidar(pf);
   return dst;
@@ -1282,9 +1345,11 @@ function pfReduz(s, a){
     case "saldo_desfazer": { var jX = janelaPorChave(pf, a.chave); if(!jX) return recusa("Data não encontrada.");
       var nX = 0, vX = 0;
       jX.itens.filter(function(l){ return l.p.adiadaDe && (!a.de || limiteDoVenc(pf, jX.fornId, l.p.adiadaDe)===a.de); }).forEach(function(l){
-        var p = l.p, orig = p.adiadaDe, irma = l.pd.parcelas.find(function(q){ return q!==p && q.venc===orig && q.forma===p.forma && !q.adiadaDe; });
+        var p = l.p, orig = p.adiadaDe, irma = l.pd.parcelas.find(function(q){ return q!==p && q.venc===orig && q.forma===p.forma && !q.adiadaDe && !q.saldoSaida && q.valor>0; });
+        var saida = l.pd.parcelas.find(function(q){ return q.saldoSaida && q.venc===orig && q.forma===p.forma && q.saldoSaida.para===p.venc && Math.abs(q.valor+p.valor)<0.005; });   // regra de 16/12/2026: a parcela ficou inteira; sai o par (−X na origem, +X no destino)
         (l.pd.saldoDesfeito = l.pd.saldoDesfeito||[]).push({de:orig, para:p.venc, valor:p.valor, transf:p.saldoTransf||null, em:hojeIso(), por:a.por||""});
-        if(irma){ irma.valor = r2(irma.valor+p.valor); l.pd.parcelas = l.pd.parcelas.filter(function(q){ return q!==p; }); }
+        if(saida){ l.pd.parcelas = l.pd.parcelas.filter(function(q){ return q!==p && q!==saida; }); }
+        else if(irma){ irma.valor = r2(irma.valor+p.valor); l.pd.parcelas = l.pd.parcelas.filter(function(q){ return q!==p; }); }
         else { p.venc = orig; delete p.adiadaDe; delete p.saldoTransf; }
         nX++; vX = r2(vX+p.valor);
       });
@@ -1776,7 +1841,7 @@ function extratoMq(x){ return EXTRATO_MQ[x && x.extrato && x.extrato.st] || EXTR
 export { REV_MOTIVOS, revDe, extratoMq };
 export { creditoExterna };
 export {
-  conferidoDe, temComprovante, TEM_ATU_PF, fornDoDestino, contaDoDestino, janelaMaisAntigaAberta,
+  conferidoDe, temComprovante, corrigirParcelasAlteradas, precisaCorrigirParcelas, adiarSaldo, TEM_ATU_PF, fornDoDestino, contaDoDestino, janelaMaisAntigaAberta,
   FORMAS, NF_LABEL, MESES, PERIODICIDADES, F_TIPO, F_PER, F_SIT, FILTRO_PADRAO, LIMIAR_MES, LIMIAR_JANELA, DIAS_ALERTA_PROXIMO, MQ_MAQUINAS, PT_FORN, FORN_CATS, PREST_CATS, VINCULOS, ehPrestador, ehRepresentante, ehProdPecas, CAT_PROD_PECAS, SUF_PROD_PECAS, REP_CAT, pfMigrar, semearCharmeLinda, pendentesPrestadores, CAMPOS_BUSCA,
   brl, nbr, dbr, dias, prazoTxt, ultDia, diaISO, addDias, addMeses, dataValida, mesLabel, mesCurto, mesAtual, mesMais, hojeIso, semanaAtual, invalidar,
   pfVazio, pfInicial, pfDeDados, forn, eSem, cicloDe, cicloLabel, cicloCor, blocosDoMes, temOverride, distribuir, chipClasse,
