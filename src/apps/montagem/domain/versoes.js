@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.578", data:"2026-12-17", titulo:"Telma: o Pix da Suelen (R$ 510,60) entra na relação de pagamentos", itens:[
+  {tipo:"correção", area:"Financeiro › Fornecedores › Negociações (Telma - Fotógrafa) e Pagamentos › Resumo geral", txt:"O Pix de Suelen Chimim da Silva (R$ 510,60, 16/12/2026) foi direcionado para a Telma antes da correção v0.21.572 e não chegou à relação de pagamentos. Agora entra uma vez, pelo mesmo caminho do Direcionar, com o comprovante do acerto. Os Pix confirmados depois da v0.21.572 já entram sozinhos."}]},
  {v:"0.21.577", data:"2026-12-16", titulo:"Pontual: a correção das parcelas roda quando os dados chegam do banco", itens:[
   {tipo:"correção", area:"Financeiro › Contas › Fornecedores › Negociações (Pontual)", txt:"A v0.21.575 ainda não corrigia as parcelas: os Pagamentos chegam do banco depois que a tela abre, e nesse caminho a correção não rodava. Agora ela roda quando os dados chegam (30/11 separado em Fatura 12777, NF 11595, desconto especial do Valdir e saldo passado; 10/12 volta a R$ 6.818,30; 26/11 = R$ 7.123,23) e a tela grava sozinha."}]},
  {v:"0.21.576", data:"2026-12-16", titulo:"Admin das representantes: comprovante com miniatura, Ver e Trocar até o financeiro confirmar", itens:[
