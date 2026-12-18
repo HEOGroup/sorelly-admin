@@ -716,19 +716,27 @@ function AbaFfContas(){
 }
 
 // ───────────────── Contas pagas ─────────────────
+// 18/12/2026 (Lucas): Observação das contas pagas = pago no dia do vencimento, adiantado ou atrasado (com os dias)
+function prazoPag(venc, em){
+  if(!venc || !em) return "—";
+  var d = Math.round((Date.parse(String(em).slice(0, 10)+"T12:00:00")-Date.parse(String(venc).slice(0, 10)+"T12:00:00"))/864e5);
+  if(isNaN(d)) return "—";
+  return d===0 ? "No dia" : (d>0 ? "Atrasado · " : "Adiantado · ")+Math.abs(d)+(Math.abs(d)===1 ? " dia" : " dias");
+}
 function AbaFfPagas(){
   var c = useFF(), ff = c.ff, es = useState({ym:hojeYm(), pessoa:"", cat:"", busca:""}), f = es[0], set = function(o){ es[1](Object.assign({}, f, o)); }, ed = useState(null), edit = ed[0], setEdit = ed[1];
   var q = f.busca.trim().toLowerCase();
   var lista = parcelasDe(ff, f.ym ? {ym:f.ym} : {yms:janela()}).filter(function(x){ return x.pago>0 && (!f.pessoa || daPessoa(x.conta, f.pessoa)) && (!f.cat || x.conta.categoria===f.cat) &&
     (!q || (x.conta.descricao+" "+x.conta.beneficiario).toLowerCase().indexOf(q)>=0 || casaValor(f.busca.trim(), x.valor) || casaValor(f.busca.trim(), x.pago)); });
   var linhas = lista.map(function(x){ var g = x.pagamentos[x.pagamentos.length-1]||{};
-    return {id:x.chave, x:x, venc:br(x.venc), em:br(g.em), pessoa:pessoaNome(ff, x.conta.personaId), nome:x.conta.descricao, mes:nomeMes(x.ym)+(x.status==="PARCIAL" ? " · Parcial de "+BK(x.valor) : ""), cat:catNome(ff, x.conta.categoria), forma:g.forma || "—", pagadora:g.conta || "—", pago:x.pago}; });
+    return {id:x.chave, x:x, venc:br(x.venc), em:br(g.em), obs:prazoPag(x.venc, g.em), pessoa:pessoaNome(ff, x.conta.personaId), nome:x.conta.descricao, mes:nomeMes(x.ym)+(x.status==="PARCIAL" ? " · Parcial de "+BK(x.valor) : ""), cat:catNome(ff, x.conta.categoria), forma:g.forma || "—", pagadora:g.conta || "—", pago:x.pago}; });
   var link = function(txt, fn, titulo){ return e("button",{key:txt, type:"button", title:titulo, onClick:function(ev){ ev.stopPropagation(); fn(); }, className:"cursor-pointer underline hover:text-primary"}, txt); };
   var acoes = function(v, l){ var x = l.x; return e("span",{className:"inline-flex items-center justify-center gap-2"},
     x.status==="PAGO" && link("Editar", function(){ setEdit(x); }, "Editar o pagamento"),
     link("Excluir", function(){ if(window.confirm("Excluir TODOS os pagamentos de \""+x.conta.descricao+"\" ("+nomeMes(x.ym)+")? A parcela volta para Contas a pagar.")) acao(c, "parc_reverter", {id:x.conta.id, ym:x.ym}); }, "Excluir o pagamento (volta para Contas a pagar)")); };
   // 18/12/2026 (Lucas): Vencimento na 1ª coluna e Pago em ao lado do valor pago, para comparar a data do pagamento com o vencimento
-  var cols = [{k:"venc", t:"Vencimento"}, {k:"pessoa", t:"Pessoa"}, {k:"nome", t:"Conta"}, {k:"mes", t:"Mês"}, {k:"cat", t:"Categoria"}, {k:"forma", t:"Forma"}, {k:"pagadora", t:"Conta pagadora"}, {k:"em", t:"Pago em"}, {k:"pago", t:"Pago", fmt:BK, cor:function(){ return "text-success"; }}, {k:"acoes", t:"Ações", render:acoes}];
+  var cols = [{k:"venc", t:"Vencimento"}, {k:"pessoa", t:"Pessoa"}, {k:"nome", t:"Conta"}, {k:"mes", t:"Mês"}, {k:"cat", t:"Categoria"}, {k:"forma", t:"Forma"}, {k:"pagadora", t:"Conta pagadora"}, {k:"em", t:"Pago em"}, {k:"pago", t:"Pago", fmt:BK, cor:function(){ return "text-success"; }},
+    {k:"obs", t:"Observação", cor:function(l){ return l.obs.indexOf("Atrasado")===0 ? "text-destructive" : l.obs.indexOf("Adiantado")===0 ? "text-success" : ""; }}, {k:"acoes", t:"Ações", render:acoes}];
   var rodape = function(ls){ return cols.map(function(col, j){ return j===0 ? "Total" : col.k==="nome" ? ls.length+(ls.length===1 ? " conta" : " contas") : col.k==="pago" ? BK(r2(ls.reduce(function(t, l){ return t+(Number(l.pago) || 0); }, 0))) : ""; }); };
   var op = function(l, todos){ return [["", todos]].concat(l); };
   return e(Guarda,{c:c}, e(Pagina,{className:PAGINA_CHEIA},

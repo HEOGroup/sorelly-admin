@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.613", data:"2026-12-18", titulo:"Contas pagas da família: coluna Observação", itens:[
+  {tipo:"melhoria", area:"Financeiro › Família › Contas pagas", txt:"Nova coluna Observação, depois do Pago: compara o Pago em com o Vencimento e mostra No dia, Adiantado · N dias (verde) ou Atrasado · N dias (vermelho)."}]},
  {v:"0.21.612", data:"2026-12-18", titulo:"Agenda interna: a mesma revendedora não ganha ficha repetida", itens:[
   {tipo:"correção", area:"Atendimento interno › Revendedoras internas › Agenda", txt:"Um navegador com a lista desatualizada, ao atualizar a DevMaster, criava uma segunda ficha (RD) para quem já tinha sido incluída à mão (RA), e o nome aparecia duas vezes no mesmo horário (Ingridy 18/12, Mayara 20/12). Agora o servidor recusa ficha nova com código DevMaster que já está na lista: a tela recebe a lista certa e, se a ficha recusada tinha agendamento e a que ficou não, o agendamento passa para a que ficou. Quem inclui à mão uma revendedora que já existe vê o aviso. Teste: node scripts/testar-trava-revint.mjs."}]},
  {v:"0.21.611", data:"2026-12-18", titulo:"Contas pagas da família: coluna Vencimento", itens:[

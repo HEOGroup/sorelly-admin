@@ -6170,7 +6170,7 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 - Domingo listado em `DOMINGOS_ABERTOS` (domain/revendedoras-internas.js) abre como sábado: 08:00 às 17h, até 15 no dia, 3 por horário. Os outros domingos continuam fechados.
 - Só a agenda abre: o prazo do acerto continua contando só dias úteis (`ehDiaUtil` não muda). Para abrir outro domingo, acrescentar a data na lista.
 
-## 18/12/2026 · Contas pagas da família: Vencimento x Pago em (Lucas, v0.21.610)
+## 18/12/2026 · Contas pagas da família: Vencimento x Pago em (Lucas, v0.21.611)
 - Pedido do Lucas: ver quando a conta foi paga comparado ao vencimento. A 1ª coluna passa a ser Vencimento (vencimento cadastrado da parcela) e Pago em vai para o lado do Pago (`AbaFfPagas`, FinFamiliar.js). Contas a pagar não muda.
 
 ## 18/12/2026 · Agenda interna: trava contra ficha repetida (suporte, v0.21.612)
@@ -6178,3 +6178,6 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 - Regra nova no servidor (`src/server/trava-revint.js`, chamada em `app/api/estado/[modulo]/route.js` para o módulo `ri`): ficha NOVA com código DevMaster que já está na lista não entra. A tela recebe a lista que vale. Se a ficha recusada tinha agendamento e a que ficou não, o agendamento passa para a que ficou. Inclusão à mão recusada mostra aviso. Trocar a RA pela RD na mesma gravação continua valendo.
 - Limpeza dos pares existentes feita pelo suporte com ok do Leonardo e cópia de segurança: fica a ficha da DevMaster (RD); os atendimentos da ficha manual passam a apontar para ela.
 - Teste: `node scripts/testar-trava-revint.mjs`.
+
+## 18/12/2026 · Contas pagas da família: coluna Observação (Lucas, v0.21.613)
+- Depois do Pago entra a coluna Observação: Pago em × Vencimento = "No dia", "Adiantado · N dias" (verde) ou "Atrasado · N dias" (vermelho). Usa o último pagamento da parcela (`prazoPag`, FinFamiliar.js).
