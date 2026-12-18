@@ -100,7 +100,7 @@ var baixaDividas = function(ff, prestId){
   var dvs = ff.dividas.filter(function(y){ return y.prestId===prestId && y.valor>0; }).sort(function(a, b){ return a.data.localeCompare(b.data) || a.id.localeCompare(b.id); });
   var por = {}, liga = {}, pool = [];
   dvs.forEach(function(y){ por[y.id] = {pago:0, falta:y.valor, fechouEm:"", cred:[]}; });
-  var cred = ff.repasses.filter(function(r){ return r.prestId===prestId; }).map(function(r){ return {v:r.valor, d:r.data, rid:r.id, div:r.divId, tipo:"pix"}; })
+  var cred = ff.repasses.filter(function(r){ return r.prestId===prestId && !(r.semDestino && !r.divId); }).map(function(r){ return {v:r.valor, d:r.data, rid:r.id, div:r.divId, tipo:"pix"}; })
     .concat(ff.dividas.filter(function(y){ return y.prestId===prestId && y.valor<0; }).map(function(y){ return {v:-y.valor, d:y.data, rid:y.id, div:y.divId, tipo:"desc"}; }));
   cred.sort(function(a, b){ return a.d.localeCompare(b.d); });
   cred.forEach(function(c){ if(c.div && por[c.div]){ por[c.div].cred.push({v:c.v, d:c.d, rid:c.rid, tipo:c.tipo}); if(c.tipo==="pix") liga[c.rid] = c.div; } else pool.push(c); });
@@ -164,15 +164,29 @@ function relatorioMes(ff, ym){
 // devolve {patch, msg}; patch vazio + msg = recusado. Cada ação que dá certo vira uma linha do Histórico.
 function ffReduz(s, a){
   var ff = JSON.parse(JSON.stringify(s.ff)), por = a.por||"—", recusa = function(t){ return {patch:{}, msg:t}; }, hojeI = hojeIso(), hym = hojeYm();
-  var ok = function(msg, area, acao, alvo, detalhe){ ff.hist.unshift({id:uid("h"), em:Date.now(), por:por, area:area||"Outros", acao:acao||a.op, alvo:alvo||"", detalhe:detalhe||""}); if(ff.hist.length>2000) ff.hist.length = 2000; return {patch:{ff:ff}, msg:msg}; };
+  var ok = function(msg, area, acao, alvo, detalhe){ ff.hist.unshift({id:uid("h"), em:Date.now(), por:por, area:area||"Outros", acao:acao||a.op, alvo:alvo||"", detalhe:detalhe||""}); if(ff.hist.length>2000) ff.hist.length = 2000; return {patch:{ff:ff}, msg:msg+(avisoVinculo ? " "+avisoVinculo : "")}; };
   var editavel = function(ym){ return ym>=hym || ff.liberados.indexOf(ym)>=0; };
   var nomeP = function(id){ var p = ff.personas.find(function(x){ return x.id===id; }); return p ? p.nome : "—"; };
   var conta = function(id){ return ff.contas.find(function(c){ return c.id===id; }); };
   var parc = function(id, ym){ return ff.parcelas[id] && ff.parcelas[id][ym]; };
   var money = function(v){ return Number(v||0).toLocaleString("pt-BR",{style:"currency", currency:"BRL"}); };
-  var syncRepasse = function(l){   // o PIX caiu numa conta de prestador: gera (ou ajusta, ou apaga) o repasse automático
-    ff.repasses = ff.repasses.filter(function(r){ return r.origemPixLancId!==l.id; }); var cb = ff.contasBanc.find(function(c){ return c.id===l.contaId; });
-    if(cb && cb.prestadorId) ff.repasses.push({id:uid("rp"), prestId:cb.prestadorId, valor:l.valor, data:l.data, origem:"PIX revendedora", forma:"PIX", conta:cb.nome, chavePixDestino:cb.chavePix||"", origemPixPersonaId:l.personaId, origemPixLancId:l.id}); };
+  // 19/12/2026 (item 6 do Marcus): o repasse automático do Pix é ATUALIZADO NO LUGAR (mesmo id, divId, obs, origemDirecionar, comprovante e demais campos). Só valor, data, conta e chave mudam.
+  // Troca de prestador ou de responsável (persona) NÃO leva a dívida junto: o vínculo anterior fica guardado em vinculoAnterior, o repasse novo nasce com semDestino (não abate dívida nenhuma até definir) e a mensagem avisa.
+  // Nunca fica mais de um repasse por Pix. Pix sem conta de prestador: o repasse sai e o vínculo fica registrado no próprio Pix (vinculoRepasseRemovido).
+  var avisoVinculo = "";
+  var syncRepasse = function(l){
+    var cb = ff.contasBanc.find(function(c){ return c.id===l.contaId; }), alvo = cb && cb.prestadorId ? cb.prestadorId : "";
+    var antes = ff.repasses.filter(function(r){ return r.origemPixLancId===l.id; });
+    var base = antes.filter(function(r){ return r.divId; })[0] || antes[0] || null;
+    ff.repasses = ff.repasses.filter(function(r){ return r.origemPixLancId!==l.id; });
+    var marca = function(r){ return {repasseId:r.id, prestId:r.prestId, divId:r.divId||"", em:new Date().toISOString().slice(0,10), por:por}; };
+    if(!alvo){ if(base && base.divId){ l.vinculoRepasseRemovido = marca(base); avisoVinculo = "A conta deixou de ser de prestador: o repasse saiu e a dívida voltou a faltar."; } return; }
+    var campos = {valor:l.valor, data:l.data, conta:cb.nome, chavePixDestino:cb.chavePix||"", origemPixPersonaId:l.personaId, origemPixLancId:l.id};
+    if(base && base.prestId===alvo && (!base.origemPixPersonaId || base.origemPixPersonaId===l.personaId)){
+      ff.repasses.push(Object.assign({}, base, campos)); return; }
+    var novo = Object.assign({id:uid("rp"), prestId:alvo, origem:"PIX revendedora", forma:"PIX"}, campos);
+    if(base){ novo.vinculoAnterior = marca(base); if(base.divId){ novo.semDestino = true; avisoVinculo = "O prestador ou o responsável mudou: a dívida anterior NÃO foi levada. Defina em Prestadores a dívida que este PIX abate."; } }
+    ff.repasses.push(novo); };
   switch(a.op){
     // ---- configurações
     case "persona_add": { var nm = String(a.nome||"").trim(); if(!nm) return recusa("Informe o nome."); var id = chaveCategoria(nm).toLowerCase().replace(/_/g,"-")||uid("p"); if(ff.personas.some(function(p){ return p.id===id; })) id = id+"-"+Math.floor(Math.random()*99);
@@ -323,7 +337,7 @@ function ffReduz(s, a){
     case "repasse_add": { var rv = r2(a.valor); if(!a.prestId || !a.data || !(rv>0)) return recusa("Informe prestador, data e valor."); if(!String(a.origem||"").trim()) return recusa("Informe quem pagou."); var pxr = ff.prest.find(function(x){ return x.id===a.prestId; });
       if(a.pixRevendedora && (!pxr || !pxr.responsavelId)) return recusa("Defina o sócio responsável do prestador para contar como PIX de revendedora.");
       ff.repasses.push({id:uid("rp"), prestId:a.prestId, valor:rv, data:a.data, origem:String(a.origem).trim(), forma:a.forma||"PIX", conta:a.contaTxt||"", chavePixDestino:a.chavePixDestino||(pxr ? pxr.chavePix : ""), origemPixPersonaId:a.pixRevendedora ? pxr.responsavelId : "", socioId:a.socioId||"", divId:a.divId||"", origemDirecionar:a.origemDirecionar||""}); return ok("Repasse lançado", "Prestadores", "Lançou repasse", pxr ? pxr.nome : "", money(rv)); }
-    case "repasse_set": { var rs = ff.repasses.find(function(x){ return x.id===a.id; }); if(!rs) return recusa("Não encontrado."); var pr2 = a.patch||{}; if(pr2.divId!==undefined) rs.divId = pr2.divId; if(!rs.origemPixLancId){ ["data", "origem", "forma"].forEach(function(k){ if(pr2[k]!==undefined) rs[k] = String(pr2[k]).trim(); }); if(pr2.valor!==undefined){ var vr = r2(pr2.valor); if(!(vr>0)) return recusa("Valor inválido."); rs.valor = vr; } } return ok("Salvo", "Prestadores", "Editou envio", rs.origem, money(rs.valor)); }
+    case "repasse_set": { var rs = ff.repasses.find(function(x){ return x.id===a.id; }); if(!rs) return recusa("Não encontrado."); var pr2 = a.patch||{}; if(pr2.divId!==undefined){ rs.divId = pr2.divId; delete rs.semDestino; } if(!rs.origemPixLancId){ ["data", "origem", "forma"].forEach(function(k){ if(pr2[k]!==undefined) rs[k] = String(pr2[k]).trim(); }); if(pr2.valor!==undefined){ var vr = r2(pr2.valor); if(!(vr>0)) return recusa("Valor inválido."); rs.valor = vr; } } return ok("Salvo", "Prestadores", "Editou envio", rs.origem, money(rs.valor)); }
     case "repasse_del": { var rd = ff.repasses.find(function(x){ return x.id===a.id; }); if(!rd) return recusa("Não encontrado."); if(rd.origemPixLancId) return recusa("Esse repasse veio de um PIX: edite ou exclua o PIX."); ff.repasses = ff.repasses.filter(function(x){ return x.id!==a.id; }); return ok("Repasse excluído", "Prestadores", "Excluiu repasse", money(rd.valor)); }
     // ---- alertas, fechamento
     case "regra_add": { if(!a.tipo || !(Number(a.limite)>0)) return recusa("Escolha o tipo e um limite maior que zero."); ff.regras.push({id:uid("rg"), tipo:a.tipo, limite:Number(a.limite), personaId:a.personaId||"", ativo:true}); return ok("Regra criada", "Alertas", "Criou regra de alerta", a.tipo, String(a.limite)); }

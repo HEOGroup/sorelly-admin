@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.610", data:"2026-12-18", titulo:"Editar o Pix não solta mais a dívida do prestador", itens:[
+  {tipo:"correção", area:"Financeiro › Família › PIX revendedoras (e Prestadores)", txt:"Ao editar valor, data ou conta de um Pix que já abate uma dívida de prestador, o repasse continua o mesmo: mantém a dívida ligada, a observação e a origem, e a dívida segue abatida só uma vez. Se o Pix mudar para OUTRO prestador ou outro responsável, a dívida anterior não vai junto: o repasse novo fica sem destino, com o vínculo antigo guardado, e a mensagem avisa o operador. Repasse sem destino não abate dívida de ninguém até alguém definir a dívida. Só código e testes: nenhum dado foi alterado."}]},
  {v:"0.21.609", data:"2026-12-18", titulo:"Agenda do Atendimento interno: domingo 20/12 aberto", itens:[
   {tipo:"melhoria", area:"Atendimento interno › Revendedoras internas › Agenda", txt:"O domingo 20/12/2026 abre na agenda como um sábado: horários das 08:00 às 17h, até 15 no dia e 3 por horário. Os outros domingos continuam fechados. A lista de domingos abertos fica em domain/revendedoras-internas.js (DOMINGOS_ABERTOS). O prazo do acerto continua contando só dias úteis. Pedido do Atendimento, 18/12."}]},
  {v:"0.21.608", data:"2026-12-18", titulo:"Resumo do topo do acerto: brinde a mais com o próprio nome", itens:[

@@ -1098,3 +1098,4 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 - **07/12/2026 (v0.21.455):** Direcionar: conta da empresa = Banco + final do CNPJ (Sicredi 59, nunca Sicredi Serenity), só na tela; saldos lidos a cada 5 s com a hora da última gravação no título de Contas negativas. Detalhes em `docs/DECISOES.md`.
 
 - **16/12/2026 (v0.21.573):** Pontual: parcela não muda mais de valor ao passar saldo; saldo passado e desconto viram linha própria. Correção de 30/11 (Fatura 12777 + NF 11595 − desconto especial do Valdir − saldo), 10/12 e 26/11. Detalhes em `docs/DECISOES.md`.
+- **18/12/2026 (v0.21.610):** editar um Pix de conta de prestador atualiza o repasse no lugar e preserva a dívida ligada (`divId`), a observação e a origem; troca de prestador ou de responsável gera repasse `semDestino` com vínculo anterior guardado e aviso; `semDestino` não abate dívida. Detalhes em `docs/DECISOES.md`.

@@ -3,6 +3,12 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 18/12/2026 · Editar o Pix preserva o vínculo com a dívida (Marcus; v0.21.610)
+- **Problema:** ao editar um Pix que caía em conta de prestador, o sistema apagava o repasse automático e criava outro sem o vínculo com a dívida (`divId`), observação e origem. A dívida podia voltar a faltar e o valor cair na dívida mais antiga.
+- **Regra:** o repasse automático do Pix é atualizado no lugar (mesmo id, `divId`, observação e origem; mudam só valor, data, conta e chave). Nunca fica mais de um repasse por Pix. Troca de prestador ou de responsável financeiro NÃO leva a dívida junto: nasce um repasse `semDestino`, com `vinculoAnterior`, e a mensagem avisa o operador. Repasse `semDestino` sem `divId` não entra no abatimento de nenhuma dívida; definir a dívida no repasse tira o `semDestino`. Pix em conta sem prestador remove o repasse e deixa `vinculoRepasseRemovido` no Pix.
+- **Teste:** `scripts/testar-vinculo-repasse-pix.mjs` (48 verificações; 30 falham no código antigo). Só código e testes: nada foi gravado no banco nem alterado na DevMaster.
+- **FALTA (próxima rodada):** destacar o repasse `semDestino` na tela de Prestadores, com o botão para definir a dívida. Hoje o operador vê o aviso na mensagem da edição e define a dívida no próprio repasse.
+
 ## 18/12/2026 · Mensagem do Pix: chave na última linha (Marcus; v0.21.607)
 
 **a chave Pix é a ÚLTIMA linha da mensagem que a representante copia para a revendedora**, sozinha, sem negrito, sem emoji, sem pontuação nos documentos e sem nada depois (a revendedora segura o dedo nela e copia só a chave). A linha anterior diz o tipo ("🔑 *Chave Pix (CNPJ):*"), com uma linha em branco entre as duas. CPF e CNPJ numérico saem só com dígitos (zero à esquerda fica); telefone sem espaço, parêntese e hífen, com o + quando existe; e-mail, chave aleatória e CNPJ com letras saem como no cadastro. Só a mensagem muda: cadastro, chaves, direcionamentos e dívidas ficam como estão. Peça única: `mensagemPagamento` em `lib/pagamento-publico.js`; o cartão "Copiar pagamento" é o único consumidor. Não foi testado no WhatsApp real: o reconhecimento da chave como trecho copiável depende do aparelho.
