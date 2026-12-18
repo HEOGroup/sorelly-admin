@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.599", data:"2026-12-18", titulo:"Conferência: Pix preso à data aparece inteiro", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos", txt:"Quando a data passa valor para outra data do mês, o corte sai dos outros Pix e não do Pix preso à data. Caso: Allany Galdino, R$ 1.931,20 inteiro em 20/12 da Pontual."}]},
  {v:"0.21.598", data:"2026-12-18", titulo:"Lançamento de pagamentos: Pix preso à data escolhida", itens:[
   {tipo:"novo", area:"Financeiro › Pagamentos", txt:"Um Pix marcado como preso à data (fixaData) fica inteiro na data de pagamento escolhida e não quita outra data do mesmo mês. Primeiro caso: Allany Galdino, R$ 1.931,20 na data de 31/12 da Pontual."}]},
  {v:"0.21.597", data:"2026-12-18", titulo:"Direcionar: contas do Pix organizadas por uma regra só", itens:[

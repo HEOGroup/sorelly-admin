@@ -10,7 +10,8 @@ var r2 = function(x){ return Math.round(x*100)/100; };
 // Origem e destino calculam igual, então os dois lados mostram o mesmo Pix cortado em partes (Marcus, 21/11/2026)
 function repartirPix(pf, chave){
   var todos = pf.lancamentos.filter(function(l){ return l.chave===chave; });
-  var reais = todos.filter(function(l){ return !l.auto && l.valor>0 && pixVale(l); }).sort(function(a, b){ return String(a.data).localeCompare(String(b.data)) || a.id-b.id; });
+  // Pix preso à data (fixaData, 18/12/2026) fica no começo: o corte começa do fim, então ele é o último a ser cortado e aparece inteiro
+  var reais = todos.filter(function(l){ return !l.auto && l.valor>0 && pixVale(l); }).sort(function(a, b){ return (b.fixaData ? 1 : 0)-(a.fixaData ? 1 : 0) || String(a.data).localeCompare(String(b.data)) || a.id-b.id; });
   var resta = {}; reais.forEach(function(l){ resta[l.id] = l.valor; });
   var saidas = todos.filter(function(l){ return l.auto && l.paraChave && l.valor<0; }).sort(function(a, b){ return String(a.paraChave).localeCompare(String(b.paraChave)); });
   var partes = [], sobra = {};

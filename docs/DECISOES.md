@@ -6135,3 +6135,4 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 ## 18/12/2026 · Pix preso à data de pagamento (Lucas, v0.21.598)
 - Caso: Pix da Allany Galdino (nº 2150, R$ 1.931,20, Pontual) mudou para a data de 31/12. A regra "o mês manda" (19/11/2026) puxava R$ 149,86 dele de volta para 20/12.
 - Agora o Pix com `fixaData` (via `lanc_set`) fica inteiro na data dele e fica fora dessa conta do mês. Os outros Pix seguem a regra de sempre.
+- 18/12/2026 (v0.21.599): o Lucas pediu o Pix da Allany inteiro em 20/12 (não 31/12). Ele fica preso em 20/12; o que passa do total de 20/12 vai para 31/12 cortando os outros Pix (`repartirPix` corta o preso por último).
