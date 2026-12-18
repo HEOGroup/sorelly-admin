@@ -8,7 +8,7 @@ import { acharChaveCentral } from "@/apps/montagem/lib/chave-central";
 import { fichaFunc } from "@/apps/montagem/lib/func-do-colab";
 var paraSaida = function(c){ return {folha:"", banco:c.banco || "", fav:c.fav || "", chave:c.chave, tipo:c.tipo || tipoDe(c.chave)}; };
 
-var FAV_EMPRESA = {"34":"Sorelly Comércio Atacadista de Semijoias", "46":"Mayz Comércio de Moda Praia, Lingeries e Acessórios Ltda", "59":"Serenity", "67":"Axis Comércio de Joias e Acessórios Ltda", "HO":"H&O Apps", "ho":"H&O Apps", "ITM":"Marco Antônio de Oliveira"};
+export var FAV_EMPRESA = {"34":"Sorelly Comércio Atacadista de Semijoias", "46":"Mayz Comércio de Moda Praia, Lingeries e Acessórios Ltda", "59":"Serenity", "67":"Axis Comércio de Joias e Acessórios Ltda", "HO":"H&O Apps", "ho":"H&O Apps", "ITM":"Marco Antônio de Oliveira"};
 var FOLHA = {"ITM":"PIX - ITAÚ PJ - MARCO"};   // texto que se escreve na folha (rótulo da DevMaster), como o Marcus passou em 10/11/2026
 var norm = function(t){ return String(t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\(.*?\)/g, " "); };
 var palavras = function(t){ return norm(t).split(/[^a-z0-9]+/).filter(function(w){ return w.length>2 && ["dos","das","del"].indexOf(w)<0; }); };

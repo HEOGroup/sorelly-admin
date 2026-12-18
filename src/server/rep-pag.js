@@ -11,6 +11,7 @@ import { nomeDaRep } from "./rep-filtro.js";
 import { vivo } from "../apps/montagem/domain/app-rep.js";
 import { aceitaTroca, comExtrasRep, comprovantePrincipal, extrasRepDaLinha, maisTroca, mesmoArq, trocarPrincipal } from "../apps/montagem/domain/comprovantes-rep.js";
 import { destinoMaqRep } from "../apps/montagem/domain/maquininha-rep.js";
+import { instrucaoVencida } from "../apps/montagem/lib/conta-identidade.js";
 import { diff } from "../apps/montagem/lib/estado-patch.js";
 import { nomeRepPadrao, nomePropio } from "../apps/montagem/lib/nome-conta.js";
 
@@ -74,6 +75,15 @@ async function desfazerLancamentos(ids, cod) {
   }
 }
 
+// O QUE SAI PARA A REPRESENTANTE (17/12/2026, Marcus: "não expor informações administrativas no aplicativo ou em sua API"): a instrução interna (numerário, sócio, chave guardada) e o registro de trocas
+// de conta ficam no servidor; vai só o nome público de quem recebe (pub). A chave sai pela rota /representante/pix-conta. A gravação não depende disto: conta já definida é sempre a do banco.
+export function semInterno(v) {
+  if (!obj(v)) return v;
+  const { contaHist, ...o } = v;   // eslint-disable-line no-unused-vars
+  if (Array.isArray(v.linhas)) o.linhas = v.linhas.map((l) => (obj(l) && Array.isArray(l.partes) ? { ...l, partes: l.partes.map((p) => { if (!obj(p) || (!p.pix && !p.contaHist)) return p; const { pix, contaHist: ch, ...q } = p; const vence = instrucaoVencida(p); return pix && !vence ? { ...q, pub: { p: pix.publico || "", n: pix.favorecido || "" } } : q; }) } : l));   // eslint-disable-line no-unused-vars
+  return o;
+}
+
 // leitura: só os pedidos dos kits dela
 // 30/11/2026 (desempenho): o módulo pag tem ~13 MB e era lido inteiro a cada consulta da representante. Agora: primeiro só a versão (igual = nada a mandar);
 // mudou = o banco já devolve só os pedidos dos kits dela (lf_LFR_P<kit> e dp_* com kitId dela, objeto com origem "rep"). A regra final continua em ehDela.
@@ -92,7 +102,7 @@ export async function respostaPagRep(desde, repCod) {
     from sorelly.estado_modulo where modulo = 'pag'`, [ids.map((id) => "lf_LFR_P" + id), ids]);
   const l = r.rows[0], versao = l ? Number(l.versao) : 0;
   if (desde !== undefined && versao > 0 && versao === desde) return { modulo: "pag", versao, igual: true };
-  Object.entries((l && l.conteudo) || {}).forEach(([k, v]) => { if (ehDela(k, v, kits)) conteudo[k] = v; });
+  Object.entries((l && l.conteudo) || {}).forEach(([k, v]) => { if (ehDela(k, v, kits)) conteudo[k] = semInterno(v); });
   return { modulo: "pag", versao, conteudo };
 }
 
@@ -181,6 +191,7 @@ async function gravarPagRepUmaVez(chaves, eu, opc) {
         // 08/12/2026 (Marcus): a máquina escolhida por ela e o destino cadastrado entram sozinhos (domain/maquininha-rep.js). Sem vínculo válido: maqExcecao com o motivo, sem inventar destino.
         maq ? await maqDestino(v, chaves, at, nome) : {},
         existe && existe.edPag ? { forma: existe.forma, modo: existe.modo, parcelas: existe.parcelas, edPag: existe.edPag } : {},   // 08/12/2026: correção de tipo e parcelas da direção fica
+        existe && existe.contaHist ? { contaHist: existe.contaHist } : {},   // 17/12/2026: o registro de trocas não vai para a tela dela (semInterno) e não se perde no reenvio
         existe && existe.comprovanteIncorreto ? { comprovanteIncorreto: existe.comprovanteIncorreto, comprovante: v.comprovante && v.comprovante.nome === existe.comprovanteIncorreto.nome ? null : v.comprovante || null } : {});   // 07/12/2026: arquivo marcado como de outra revendedora não volta pelo reenvio
     } else {
       const antigas = (existe && existe.linhas) || [], porPid = {}; antigas.forEach((l) => { if (l && l.pid) porPid[l.pid] = l; });
@@ -260,7 +271,7 @@ async function gravarPagRepUmaVez(chaves, eu, opc) {
     const q = await sql("select (select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) from jsonb_each(conteudo) e where e.key = any($1::text[])) as conteudo from sorelly.estado_modulo where modulo = 'pag'", [mexe]);
     if (mudouDesdeALeitura(lido, q.rows[0] && q.rows[0].conteudo, mexe)) throw Object.assign(new Error("O acerto mudou enquanto era enviado. Envie de novo."), { copiaVelha: true, statusCode: 409 });
   });
-  Object.keys(gravar).forEach((k) => { if (JSON.stringify(gravar[k]) !== JSON.stringify(chaves[k])) devolver[k] = gravar[k]; });
+  Object.keys(gravar).forEach((k) => { if (JSON.stringify(semInterno(gravar[k])) !== JSON.stringify(chaves[k])) devolver[k] = gravar[k]; });
   if (desfazer.length) await desfazerLancamentos(desfazer, cod);
   // 06/12/2026 (direção): direcionamento automático NA HORA, no servidor (regras de Financeiro › Pagamentos › Regras automáticas). Roda só para os acertos deste envio; o que a regra decidir volta
   // na mesma resposta (a tela dela passa a mostrar a conta e a chave Pix). Qualquer falha aqui NUNCA derruba o envio dela: o pedido só continua na fila do Direcionar.
@@ -274,5 +285,6 @@ async function gravarPagRepUmaVez(chaves, eu, opc) {
       if (opc && opc.dpc) opc.rodada = rd;   // homologação: devolve o resumo da rodada (motivos de quem ficou na fila)
     } catch (e) { console.warn("[direcionamento automático] não rodou para " + kitsFila.join(", ") + ": " + ((e && e.message) || e)); }
   }
+  Object.keys(devolver).forEach((k) => { devolver[k] = semInterno(devolver[k]); });
   return { versao, aceitas: Object.keys(gravar), devolver, avisos };
 }

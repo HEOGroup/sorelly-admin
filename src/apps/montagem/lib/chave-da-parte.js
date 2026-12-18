@@ -5,7 +5,9 @@
 // dadosDaConta devolve {chave, tipo, empresa (favorecido), numerario, ehEmpresa}, ou {semChave:true, numerario} (destino sem chave), ou null (conta não achada).
 import { chavesDoDestino } from "@/apps/montagem/lib/chave-do-destino";
 import { dadosPixDaConta } from "@/apps/montagem/lib/mensagem-pix";
-import { contaEscolhidaFamilia } from "@/apps/montagem/lib/conta-escolhida";
+import { pagamentoPublico } from "@/apps/montagem/lib/pagamento-publico";
+import { bancoBase, contaEscolhidaFamilia } from "@/apps/montagem/lib/conta-escolhida";
+import { instrucaoVencida } from "@/apps/montagem/lib/conta-identidade";
 
 var semAc = function(x){ return String(x||"").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim(); };
 
@@ -18,24 +20,37 @@ function destinoDoRotulo(s, rotulo){
   return alvo;
 }
 
+// "CNPJ 46 · Mayz · Sicredi" (rótulo curto do registro antigo): a conta DESSE banco nesse CNPJ. Antes não era achada, ou saía a primeira chave do CNPJ, de outro banco (17/12/2026).
+// undefined = o texto não é CNPJ + banco (segue a leitura comum); sem uma conta só nesse banco = sem chave, nunca a de outro banco.
+function contaPorBancoDoCnpj(s, txt){
+  var segs = txt.split(" · "), m = segs[0].match(/^CNPJ\s+(\d{2}|H&O)$/i); if(!m || segs.length<2) return undefined;
+  var sc = (s && s.saldosContas) || {}, d = ((s && s.cp && s.cp.destinos) || []).filter(function(x){ return x.tipo==="CNPJ" && x.cnpjId && semAc(x.nome).indexOf(semAc(segs[0])+" ")===0; })[0], bloco = d ? d.cnpjId : m[1];
+  var base = bancoBase(segs[segs.length-1]), cs = (sc.contas||[]).filter(function(c){ return c.bloco===bloco && c.tipo!=="CAIXA" && !c.bloqueada && !/rotativo|garantida/i.test(c.nome) && bancoBase(c.nome)===base; });
+  if(!cs.length) return undefined;
+  var ks = cs.map(function(c){ return dadosPixDaConta(s, c.nome); }).filter(function(x){ return x && x.chave; });
+  return ks.length && ks.every(function(x){ return x.chave===ks[0].chave; }) ? ks[0] : null;
+}
+
 // 11/12/2026 (rodada 1 dos cadastros): A CONTA ESCOLHIDA DETERMINA A CHAVE. `ref` (opcional) = a parte ou a divisão do direcionamento: {destinoId, contaId, contaOrigem, pix}.
 //   - ref.pix = a instrução que foi definida na hora do direcionamento (chave, favorecido, banco, numerário). Instrução já definida NÃO muda quando o cadastro muda; só um direcionamento novo troca.
 //   - ref.contaId = identidade da conta (lib/conta-identidade.js). Sem ref (registro antigo), a conta é achada pelo texto, como sempre.
 //   - conta da família: lib/conta-escolhida.js (a mesma regra do servidor). Antes a tela pegava "a primeira chave com o nome do sócio".
 export function dadosDaConta(s, rotulo, ref){
   var txt = String(rotulo||"").trim(); if(!txt || txt==="—") return null;
-  var r = ref && typeof ref==="object" ? ref : null;
-  if(r && r.pix && r.pix.chave) return {chave:r.pix.chave, tipo:r.pix.tipo || "", empresa:r.pix.favorecido || "", numerario:r.pix.numerario || "", ehEmpresa:!!r.pix.empresa, banco:r.pix.banco || "", nome:r.pix.nome || "", guardada:true};
+  var r = ref && typeof ref==="object" && !instrucaoVencida(ref) ? ref : null;   // conta trocada depois de direcionada: vale a conta de agora, nunca a chave da anterior (17/12/2026)
+  if(r && r.pix && r.pix.chave) return {chave:r.pix.chave, tipo:r.pix.tipo || "", empresa:r.pix.favorecido || "", numerario:r.pix.numerario || "", ehEmpresa:!!r.pix.empresa, banco:r.pix.banco || "", nome:r.pix.nome || "", publico:r.pix.publico || "", guardada:true};
   var fam = contaEscolhidaFamilia(s, txt, r);
-  if(fam!==undefined){ if(!fam) return null; if(fam.semChave) return {semChave:true, semPix:!!fam.semPix, numerario:fam.numerario || "", empresa:fam.empresa || ""}; var dF = r && r.destinoId ? ((s && s.cp && s.cp.destinos) || []).filter(function(x){ return x.id===r.destinoId; })[0] : null; return {chave:fam.chave, tipo:fam.tipo, empresa:fam.empresa, numerario:fam.numerario || "", ehEmpresa:false, banco:fam.banco || "", nome:(dF && dF.nome) || txt.split(" · ")[txt.indexOf("PF · ")===0 ? 1 : 0], contaId:fam.contaId, contaOrigem:fam.contaOrigem}; }
+  if(fam!==undefined){ if(!fam) return null; if(fam.semChave) return {semChave:true, semPix:!!fam.semPix, numerario:fam.numerario || "", empresa:fam.empresa || ""}; var dF = r && r.destinoId ? ((s && s.cp && s.cp.destinos) || []).filter(function(x){ return x.id===r.destinoId; })[0] : null; return {chave:fam.chave, tipo:fam.tipo, empresa:fam.empresa, numerario:fam.numerario || "", ehEmpresa:false, banco:fam.banco || "", nome:(dF && dF.nome) || txt.split(" · ")[txt.indexOf("PF · ")===0 ? 1 : 0], contaId:fam.contaId, contaOrigem:fam.contaOrigem, publico:fam.publico || "", prest:fam.prest || null}; }
   // conta da empresa pela identidade: o nome atual da conta vale mesmo se o texto guardado ficou antigo
   if(r && r.contaId && r.contaOrigem==="sc"){ var cSc = (((s && s.saldosContas) || {}).contas || []).filter(function(c){ return c.id===r.contaId; })[0], empId = cSc ? dadosPixDaConta(s, cSc.nome) : null; if(empId && empId.chave) return {chave:empId.chave, tipo:empId.tipo, empresa:empId.empresa, numerario:empId.numerario || "", ehEmpresa:true, banco:empId.banco || "", contaId:r.contaId, contaOrigem:"sc"}; }
   var emp = dadosPixDaConta(s, txt);
   if(emp && emp.chave) return {chave:emp.chave, tipo:emp.tipo, empresa:emp.empresa, numerario:emp.numerario || "", ehEmpresa:true, banco:emp.banco || ""};
+  var porBanco = contaPorBancoDoCnpj(s, txt); if(porBanco) return {chave:porBanco.chave, tipo:porBanco.tipo, empresa:porBanco.empresa, numerario:porBanco.numerario || "", ehEmpresa:true, banco:porBanco.banco || ""};
+  if(porBanco===null) return {semChave:true, numerario:"", empresa:""};
   var d = destinoDoRotulo(s, txt); if(!d) return null;
   var num = d.numerarioNome || d.numerario || "";
   var ch = chavesDoDestino(s, d)[0]; if(!ch || !ch.chave) return {semChave:true, numerario:num, empresa:d.nome};
-  return {chave:ch.chave, tipo:ch.tipo, empresa:ch.fav || d.nome, numerario:num, ehEmpresa:false, banco:ch.banco || "", nome:d.nome};
+  return {chave:ch.chave, tipo:ch.tipo, empresa:ch.fav || d.nome, numerario:num, ehEmpresa:false, banco:ch.banco || "", nome:d.nome, destinoId:d.id};
 }
 
 // O QUE A PARTE NOVA GUARDA (11/12/2026): a identidade da conta (destinoId, contaId, contaOrigem) e, no Pix, a INSTRUÇÃO definida agora (chave, favorecido, banco, numerário do cadastro deste momento).
@@ -48,6 +63,7 @@ export function identidadeEInstrucao(s, descricao, d){
   if((d.via || "pix")!=="pix") return o;
   var x = dadosDaConta(s, descricao, {destinoId:d.destinoId, contaId:d.contaId, contaOrigem:d.contaOrigem});
   if(x && !x.semChave && x.chave) o.pix = {chave:x.chave, tipo:x.tipo || "", favorecido:x.empresa || "", banco:x.banco || "", numerario:x.numerario || "", empresa:!!x.ehEmpresa, nome:x.nome || "", em:Date.now()};
+  if(o.pix){ var pub = pagamentoPublico(s, x, {destinoId:d.destinoId}); if(pub && pub.titulo) o.pix.publico = pub.titulo; }   // 17/12/2026: o nome que a revendedora pode ver (lib/pagamento-publico.js)
   return o;
 }
 

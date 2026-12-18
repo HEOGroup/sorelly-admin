@@ -9,6 +9,7 @@
 //   manter = linha sem alteração (fica exatamente como está).
 import { cent, montarAuditoria } from "@/apps/montagem/domain/correcao-valor";
 import { contasDefinidas } from "@/apps/montagem/domain/atendimento-interno";
+import { semIdentidadeAntiga } from "@/apps/montagem/lib/conta-identidade";
 
 export var MOTIVO_EDICAO = "Editar acerto";
 var FORMAS = ["pix", "credito", "debito", "link", "dinheiro"];   // 11/12/2026 (Marcus: "preciso editar todos"): dinheiro também
@@ -73,7 +74,7 @@ export function aplicarEdicaoAcerto(lf, dps, pedido, o){
     if(lista.length>1) p.extras = lista.slice(1); else delete p.extras;
     if(r.data) p.dataPagamento = r.data;
     if(r.conta && r.de.length && String(base.descricao||"") && String(base.descricao||"")!==r.conta.rot){   // 09/12/2026: conta trocada na edição também entra no registro da conta (contaHist), o mesmo da troca pelo Financeiro
-      p.contaHist = (base.contaHist || []).concat([{ts:ts, por:por, de:String(base.descricao||""), para:r.conta.rot, onde:MOTIVO_EDICAO}]); if(!("contaOriginal" in base)) p.contaOriginal = String(base.descricao||"");
+      var hC = {ts:ts, por:por, de:String(base.descricao||""), para:r.conta.rot, onde:MOTIVO_EDICAO}; p = semIdentidadeAntiga(p, hC); p.contaHist = (base.contaHist || []).concat([hC]); if(!("contaOriginal" in base)) p.contaOriginal = String(base.descricao||"");
       resumo.push("Conta de "+String(base.descricao||"")+" para "+r.conta.rot); }
     if(hist.length){ p.compHist = hist; if(!("compOriginal" in base)) p.compOriginal = arq(base.comprovante); }
     if(r.de.length>1) p.juntouDe = r.de.map(function(d){ var q = lf.linhas[d.i], x = q.partes[d.j]; return {pid:String(q.pid||""), valor:Number(x.valor)||0, descricao:String(x.descricao||"")}; });
@@ -330,13 +331,13 @@ export function trocarContaParte(lf, dp, alvo, conta, o){
   if(!conta || !conta.rot || !conta.id) return falha("Escolha a conta certa.");
   if(de===conta.rot) return {ok:true, igual:true};
   var ts = (o && o.ts) || Date.now(), h = {ts:ts, por:String((o && o.por) || ""), porId:(o && o.porId!=null) ? String(o.porId) : "", de:de, para:String(conta.rot)};
-  var np = Object.assign({}, p, {descricao:String(conta.rot), contaHist:(p.contaHist || []).concat([h])}); if(!("contaOriginal" in p)) np.contaOriginal = de;
+  var np = Object.assign(semIdentidadeAntiga(p, h), {descricao:String(conta.rot), destinoId:String(conta.id), contaHist:(p.contaHist || []).concat([h])}); if(!("contaOriginal" in p)) np.contaOriginal = de;   // 17/12/2026: a chave e a identidade da conta anterior saem junto
   var nq = Object.assign({}, q, {partes:q.partes.map(function(x, k){ return k===j ? np : x; })});
   var nlf = Object.assign({}, lf, {linhas:lf.linhas.map(function(x, k){ return k===i ? nq : x; })});
   var ndp = null;
   if(dp){ var ds = Array.isArray(dp.divisoes) ? dp.divisoes : [], nova = {destinoId:String(conta.id), conta:String(conta.cta||"")}, nds;
-    if(ds.length===q.partes.length) nds = ds.map(function(d, k){ return k===j ? Object.assign({}, d, nova) : d; });
-    else if(q.partes.length===1) nds = [Object.assign({valor:Number(p.valor)||0, regra:0, via:"pix"}, ds[0] || {}, nova, {valor:Number(p.valor)||0})];
+    if(ds.length===q.partes.length) nds = ds.map(function(d, k){ return k===j ? Object.assign(semIdentidadeAntiga(d), nova) : d; });
+    else if(q.partes.length===1) nds = [Object.assign({valor:Number(p.valor)||0, regra:0, via:"pix"}, semIdentidadeAntiga(ds[0] || {}), nova, {valor:Number(p.valor)||0})];
     else nds = ds;   // divisão diferente das partes (caso raro): o lançamento é a fonte; a divisão do pedido fica como está
     ndp = Object.assign({}, dp, {divisoes:nds, contaHist:(dp.contaHist || []).concat([Object.assign({parte:j, antes:ds}, h)])}); }
   return {ok:true, lf:nlf, dp:ndp, de:de, para:String(conta.rot)};

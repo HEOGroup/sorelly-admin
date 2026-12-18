@@ -59,7 +59,7 @@ fam.cp.chaves = {"pes|Socio Teste|Banco A":{nome:"Socio Teste", grupo:"pes", ban
 fam.ff = {prest:[{id:"pr1", nome:"Oficina Teste", chavePix:"11999990000"}, {id:"pr2", nome:"Sem Chave Teste"}],
   contasBanc:[{id:"c1", nome:"Conta Oficina", personaId:"socio", prestadorId:"pr1", banco:"Banco B"}, {id:"c2", nome:"Conta Propria", personaId:"socio", banco:"Banco C", chavePix:"propria@exemplo.com"}, {id:"c3", nome:"Conta Sem Chave", personaId:"socio", banco:"Banco Z"},{id:"c4", nome:"Conta Prestador Sem Chave", personaId:"socio", prestadorId:"pr2"}]};
 r = contasPixDaLinha(linha("Socio Teste · Conta Oficina"), fam);
-t("conta ligada a prestador: sai a chave DO PRESTADOR", r.contas[0].chave==="11999990000" && r.contas[0].empresa==="Oficina Teste", JSON.stringify(r.contas));
+t("conta ligada a prestador: sai a chave DO PRESTADOR", r.contas[0].chave==="(11) 99999-0000" && r.contas[0].empresa==="Oficina Teste", JSON.stringify(r.contas));
 r = contasPixDaLinha(linha("Socio Teste · Conta Propria"), fam);
 t("conta própria com chave: sai a chave da conta", r.contas[0].chave==="propria@exemplo.com" && r.contas[0].banco==="Banco C", JSON.stringify(r.contas));
 r = contasPixDaLinha(linha("Socio Teste · Conta Sem Chave"), fam);
@@ -69,7 +69,7 @@ t("prestador sem chave: semChave", !r.contas[0].chave && r.contas[0].semChave===
 r = contasPixDaLinha(linha("Socio Teste · Conta Que Nao Existe"), fam);
 t("conta da família fora do cadastro: naoAchou", !r.contas[0].chave && r.contas[0].naoAchou===true, JSON.stringify(r.contas));
 r = contasPixDaLinha(linha("Socio Teste · Oficina Teste"), fam);
-t("nome do prestador no lugar da conta: chave do prestador", r.contas[0].chave==="11999990000", JSON.stringify(r.contas));
+t("nome do prestador no lugar da conta: chave do prestador", r.contas[0].chave==="(11) 99999-0000", JSON.stringify(r.contas));
 
 console.log("8) Conta própria sem chave: a chave da mesma pessoa no MESMO banco (Controle de pagamentos › Chaves), 05/12/2026");
 const f8 = JSON.parse(JSON.stringify(fam));

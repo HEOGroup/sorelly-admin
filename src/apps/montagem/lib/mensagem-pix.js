@@ -95,4 +95,4 @@ function dadosPixDaConta(s, rotulo){
   return ch ? dadosPixDaChave(s, ch) : null;
 }
 
-export { contaPadrao, AVISO_COMPROVANTE, bancoDaConta, cnpjFormatado, mensagemPixPadrao, mensagemPixEmpresa, mensagemPixPessoa, mensagemPixDaChave, dadosPixDaChave, dadosPixDaConta };
+export { EMPRESA_CURTA, contaPadrao, AVISO_COMPROVANTE, bancoDaConta, cnpjFormatado, mensagemPixPadrao, mensagemPixEmpresa, mensagemPixPessoa, mensagemPixDaChave, dadosPixDaChave, dadosPixDaConta };

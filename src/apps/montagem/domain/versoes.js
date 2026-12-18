@@ -3,6 +3,11 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.595", data:"2026-12-17", titulo:"Admin das representantes: mensagem de pagamento pronta para a revendedora", itens:[
+  {tipo:"melhoria", area:"Admin das representantes › Pagamento", txt:"Copiar pagamento: um toque copia a mensagem completa, com o nome de quem recebe, o valor, o banco, a chave Pix e o beneficiário"},
+  {tipo:"correção", area:"Admin das representantes › Pagamento", txt:"A mensagem e o cartão não mostram nome interno de conta, sócio responsável nem numerário"},
+  {tipo:"correção", area:"Financeiro › Direcionar", txt:"Conta trocada pelo Financeiro depois de direcionar: a chave passa a ser a da conta nova"},
+  {tipo:"correção", area:"Financeiro › Direcionar", txt:"Conta de empresa no registro antigo usa a chave do banco escrito, nunca a de outro banco"}]},
  {v:"0.21.594", data:"2026-12-17", titulo:"Central de Cadastros: uma ficha por pessoa, listagem nova e janela com Cadastro e Histórico", itens:[
   {tipo:"novo", area:"Financeiro › Cadastro › Pessoas e empresas", txt:"Uma ficha por pessoa ou empresa, com as negociações da Sorelly e de cada sócio separadas. Listagem por categoria e escolha das colunas, guardada por usuário. A ficha abre em janela com duas abas: Cadastro e Histórico."},
   {tipo:"melhoria", area:"Financeiro › Cadastro › Pessoas e empresas", txt:"Só aparece pendência quando o dado faz falta para pagar. Chave Pix que é o CPF de outra pessoa é avisada em quem tem a chave errada. Relação, chave, disponibilidade para direcionar e dívida são coisas separadas: prestador sem dívida continua ativo."},

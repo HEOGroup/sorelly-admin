@@ -3,6 +3,16 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 17/12/2026 · Mensagem de pagamento para a revendedora e chave depois da troca de conta (Marcus; v0.21.595, NÃO PUBLICADA: espera a ordem dele)
+- **Formato aprovado** (título com o nome público, Valor, Banco, Chave Pix com o tipo, Beneficiário e o pedido do comprovante): `lib/pagamento-publico.js` › `mensagemPagamento`. Nada fixo no código: tudo sai do pagamento direcionado.
+- **Nunca sai** nome interno de conta, sócio responsável, numerário, nome de negociação nem classificação ("produção externa"). Título = nome público de quem recebe. Beneficiário = titular, mesmo quando é outro nome. Dado que falta fica fora da mensagem.
+- **Botão "Copiar pagamento"** no cartão do admin das representantes. Quem seleciona o cartão com o dedo também copia a mensagem pronta; só a chave selecionada continua sendo só a chave.
+- **API da representante:** `/representante/pix-conta` devolve só o dado público (numerário virou sim ou não). `semInterno` (`server/rep-pag.js`) tira da leitura a instrução guardada e o registro de trocas. O texto interno da conta (`descricao` e `divisoes[].conta`) ainda vai na resposta, porque o Consolidado e a comissão usam esse texto; a tela não mostra.
+- **Erro corrigido:** troca de conta depois de direcionar mudava o nome e deixava a chave da conta anterior. Agora `semIdentidadeAntiga` tira a identidade antiga e guarda a instrução antiga no registro da troca (`contaHist[].pixAntes`). Trocas já feitas: a leitura (`instrucaoVencida`) usa a conta de agora. Nenhum registro antigo foi alterado.
+- **Rótulo antigo "CNPJ NN · empresa · banco":** usa a chave desse banco. Sem chave nesse banco = avisa, nunca a de outro.
+- **Testes:** `scripts/testar-mensagem-pagamento.mjs` (dados inventados) e `scripts/certificar-cadastros-e-destinos.mjs` (só leitura no banco: cadastros ativos e todos os destinos, de ponta a ponta).
+- Fora desta mudança: o Atendimento interno e o Contas a receber continuam com `mensagemPixPadrao`.
+
 ## 17/12/2026 · Central de Cadastros publicada: rodadas 5 a 8 (Marcus; v0.21.594)
 - Publicação autorizada pelo Marcus. Reúne o que foi aprovado e testado na 3110 de 15 a 17/12: uma ficha por pessoa, negociações separadas, listagem por categoria, escolha de colunas, janela com as abas Cadastro e Histórico, campo Cadastro ao abrir negociação.
 - **Regra permanente:** prestador não é inativado por não ter dívida. Relação, disponibilidade para direcionar, conta, chave, obrigação e numerário são coisas separadas.

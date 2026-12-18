@@ -570,8 +570,9 @@ function AppRepresentante(p){
       if(qd==="t"){ var prT = Date.now()-(Number(String(pg.pid).split("_").pop())||0) >= 6000; return prT ? {aguardando:false, conta:"PIX - SAFRA - 34", partes:["PIX - SAFRA - 34"], auto:"", ts:0, pago:false, comp:!!pg.anexo} : {aguardando:true, conta:"", partes:[], auto:"", ts:0, pago:false, comp:!!pg.anexo}; }
       return qd==="a" ? {aguardando:true, conta:"", partes:[], auto:"", ts:0, pago:false, comp:!!pg.anexo} : {aguardando:false, conta:cDx, partes:[cDx], auto:"", ts:0, pago:qd==="c", comp:true}; }
     return pg.pid && kitSel ? estadoPagRep(s.lancFin, kitSel.id, pg.juntadoA || pg.pid) : null; };   // Pix juntado: a conta e o estado são os do Pix único (05/12/2026)
-  var rotPag = function(pg){ if(pg.forma==="acerto_loja") return "Inadimplência"; var es = estPag(pg); if(es && es.forma) pg = Object.assign({}, pg, {forma:es.forma, parcelas:es.parcelas||pg.parcelas});  return es && es.aguardando ? formaDe(pg.forma).label+(pg.forma==="credito" && pg.parcelas>1 ? " "+pg.parcelas+"x" : "") : rotuloPagamento(es ? Object.assign({}, pg, {descricao:es.conta}) : pg); };   // 08/12/2026: tipo e parcelas corrigidos pelo Marcus no Direcionar
+  var rotPag = function(pg){ if(pg.forma==="acerto_loja") return "Inadimplência"; var es = estPag(pg); if(es && es.forma) pg = Object.assign({}, pg, {forma:es.forma, parcelas:es.parcelas||pg.parcelas});  return es && es.aguardando ? formaDe(pg.forma).label+(pg.forma==="credito" && pg.parcelas>1 ? " "+pg.parcelas+"x" : "") : (rotuloPagamento(es ? Object.assign({}, pg, {descricao:nomeConta(es)}) : pg) || formaDe(pg.forma).label); };   // 08/12/2026: tipo e parcelas corrigidos pelo Marcus no Direcionar
   // CARTÃO DO PAGAMENTO (layout aprovado em 27/11/2026, recuperado em 28/11/2026): abre ao tocar no status da linha. Traz a conta de recebimento e o comprovante DAQUELE pagamento.
+  var nomeConta = function(es){ return es.publica===undefined ? es.conta : es.publica; };   // 17/12/2026 (Marcus): na tela dela, só o nome público de quem recebe; es.conta é o texto interno que o Consolidado usa
   var contaCurta = function(c){ var pc = String(c||"").split(" - "); return pc.length>2 ? pc[1].charAt(0).toUpperCase()+pc[1].slice(1).toLowerCase()+" "+pc[pc.length-1] : String(c||""); };   // "Sicredi 59"
   // JUNTAR PIX (05/12/2026, Marcus): dois Pix do mesmo acerto viram um só; o Direcionar, o Consolidado e esta tela mostram o mesmo. A composição (Acerto e Diferença do brinde) fica escrita e o comprovante é um só.
   var outrosPixJuntar = function(p){ return ((s.dp && s.dp.pix) || []).filter(function(x){ return kitSel && x.origem==="rep" && x.kitId===kitSel.id && x.pid && x.pid!==p.pid && (x.status==="fila" || x.status==="direcionado") && (x.forma||"pix")==="pix" && !(x.recebimentos||[]).some(function(z){ return !z.estornadoEm; }) && !(x.isencoes||[]).some(function(z){ return !z.estornadoEm; }); })
@@ -655,9 +656,9 @@ function AppRepresentante(p){
           : e(LinhaComprovante,{arq:arqP, rotulo:"✓ Comprovante anexado: "+(arqP.nome||"arquivo")},
               trocaP && botaoAnexo("Trocar", false, btn, est),
               e("button",{type:"button", onClick:tira, className:btn, style:est}, "Remover"))),
-      !es.aguardando && ehPix && [].concat.apply([], es.partes.map(function(r0){ return String(r0).split(" + "); })).map(function(rot, qi){ return e(CartaoPixConta,{key:"pxc"+p.pid+"-"+qi, rotulo:rot, kitId:kitSel ? kitSel.id : "", pid:p.pid, servidor:!!repCodDaConta() && String(p.pid||"").indexOf("dx_")!==0, valor:es.partes.length===1 && String(es.partes[0]).indexOf(" + ")<0 ? p.valor : (es.valores && es.valores.length===es.partes.length && es.partes.every(function(r1){ return String(r1).indexOf(" + ")<0; }) ? es.valores[qi] || 0 : 0), lado:qi===0 ? ladoAnexo : null}); }),   // a chave Pix da conta para ela passar à revendedora e copiar (Marcus, 04/11/2026); Pix dividido: cada conta com o seu valor (07/12/2026)
+      !es.aguardando && ehPix && [].concat.apply([], es.partes.map(function(r0){ return String(r0).split(" + "); })).map(function(rot, qi){ return e(CartaoPixConta,{key:"pxc"+p.pid+"-"+qi, rotulo:rot, pos:qi, parte:(es.itens||[]).length===es.partes.length && String(es.partes[qi]||"")===rot ? es.itens[qi] : null, kitId:kitSel ? kitSel.id : "", pid:p.pid, servidor:!!repCodDaConta() && String(p.pid||"").indexOf("dx_")!==0, valor:es.partes.length===1 && String(es.partes[0]).indexOf(" + ")<0 ? p.valor : (es.valores && es.valores.length===es.partes.length && es.partes.every(function(r1){ return String(r1).indexOf(" + ")<0; }) ? es.valores[qi] || 0 : 0), lado:qi===0 ? ladoAnexo : null}); }),   // a chave Pix da conta para ela passar à revendedora e copiar (Marcus, 04/11/2026); Pix dividido: cada conta com o seu valor (07/12/2026)
       !es.aguardando && !ehPix && e("div",{className:"box-border flex w-full min-w-0 flex-col bg-white"},
-        lin("Conta", contaCurta(es.conta) || "Conta não informada"),
+        lin("Conta", contaCurta(nomeConta(es)) || "Conta não informada"),
         lk && !p.anexo && lin("Link", "Pago em "+String(lk.pagoEm||"").slice(0, 10).split("-").reverse().slice(0, 2).join("/")+(lk.comprovante ? " · buscando o comprovante" : " · a Sorelly anexa o comprovante")),
         e("div",{className:"box-border flex w-full min-w-0 items-stretch gap-1.5 p-1.5"}, ladoAnexo)),
       !es.aguardando && arqP && arqP.url && e("div",{className:"p-1.5"}, e(LinhaComprovante,{arq:arqP, rotulo:arqP.nome||"Comprovante"}, trocaP && botaoAnexo("Trocar", false, btn, est))),
@@ -667,7 +668,7 @@ function AppRepresentante(p){
     var chegou = null;
     acertoForm.pagamentos.forEach(function(pg){ var es = estPag(pg); if(!es) return;
       if(es.aguardando) esperandoConta.current[pg.pid] = true;
-      else if(esperandoConta.current[pg.pid]){ delete esperandoConta.current[pg.pid]; chegou = {valor:pg.valor, conta:es.conta, pid:pg.pid}; } });
+      else if(esperandoConta.current[pg.pid]){ delete esperandoConta.current[pg.pid]; chegou = {valor:pg.valor, conta:nomeConta(es), pid:pg.pid}; } });
     if(chegou){ plim(); setAvisoConta(chegou); setPagAberto(chegou.pid); }
   }, [s.lancFin, acertoForm.pagamentos]);
   // Dias de atraso vêm do pré-acerto e ficam travados no acerto (02/11/2026, Marcus). Acerto já registrado mostra o que foi gravado.
@@ -1301,7 +1302,7 @@ function AppRepresentante(p){
               var lkP = String(p.descricao||"").split(" - "), rotF = p.forma==="link" && p.jaPagoLink && lkP.length>2 ? "Link "+lkP[1].charAt(0)+lkP[1].slice(1).toLowerCase()+" "+lkP[lkP.length-1] : p.forma==="link" && p.pid ? "Link Representante" : p.pid && p.forma==="credito" ? "Crédito"+(p.parcelas>1 ? " "+p.parcelas+"x" : "") : p.pid && p.forma==="debito" ? "Débito" : p.jaPagoLink || !p.pid ? rotPag(p) : formaDe(p.forma).label+(p.forma==="credito" && p.parcelas>1 ? " "+p.parcelas+"x" : "");
               rotF = rotF || formaDe(p.forma).label || "Forma não informada";
               if(p.componente) rotF = "Pix - "+p.componente;   // Pix juntado: cada parte continua escrita (Acerto / Diferença do brinde)
-              var ctP = es && !es.aguardando && es.conta ? contaCurta(es.conta).replace(/^(PIX|LINK|CR[ÉE]DITO|D[ÉE]BITO)\s*-\s*/i, "") : "";
+              var ctP = es && !es.aguardando && es.conta ? contaCurta(nomeConta(es)).replace(/^(PIX|LINK|CR[ÉE]DITO|D[ÉE]BITO)\s*-\s*/i, "") : "";
               ctP = ctP.charAt(0).toUpperCase()+ctP.slice(1).toLowerCase();
               if(ctP && (rotF.toLowerCase().indexOf(ctP.toLowerCase())>=0 || ctP.length>28)) ctP = "";
               var dtP = p.data && (p.data!==hojeP || p.forma==="link") ? p.data.split("-").reverse().slice(0,2).join("/") : "";
@@ -1832,7 +1833,7 @@ function AppRepresentante(p){
   var copiarMsg = function(chave, txt){ try{ var pr = navigator.clipboard.writeText(txt); if(pr && pr.catch) pr.catch(function(){}); }catch(x){} setMsgCopiada(chave); setMsgVer(chave); setTimeout(function(){ setMsgCopiada(null); }, 1600); };
   var COR_RES = {ok:"text-[#16803D]", erro:"text-[#B91C1C]", espera:"text-[#B45309]", ouro:"text-[#806421]"};
   var entregaDoKit = kitSel ? (kitSel.kitNovoEntregue ? {estado:"entregue", conds:kitSel.kitNovoEntregue.condicionais||[]} : regDoKit && regDoKit.semNovoKit ? {estado:"nao", motivo:regDoKit.semNovoKit.motivo, texto:regDoKit.semNovoKit.texto} : {estado:"pendente"}) : {estado:"pendente"};
-  var rsGravado = kitSel && regDoKit ? resumoDoRegistro(regDoKit, {estPag:function(p0){ var es0 = estPag(p0); return es0 && es0.conta ? Object.assign({}, es0, {conta:contaCurta(es0.conta)}) : es0; }, entrega:entregaDoKit}) : null;
+  var rsGravado = kitSel && regDoKit ? resumoDoRegistro(regDoKit, {estPag:function(p0){ var es0 = estPag(p0); return es0 && es0.conta ? Object.assign({}, es0, {conta:contaCurta(nomeConta(es0))}) : es0; }, entrega:entregaDoKit}) : null;
   // RESUMO PARA WHATSAPP (07/12/2026, Marcus): UMA mensagem para representante, revendedora e empresa; sem caixa de texto embaixo (toca e copia) e botão direto para o WhatsApp da revendedora (texto já escrito)
   var botoesCopiar = function(rs){ var txt = textoResumo(rs), ok = msgCopiada==="resumo", dg = String((sel && sel.fone) || "").replace(/\D/g, ""), wa = dg.length>=10 ? "https://wa.me/"+(dg.length>11 && dg.indexOf("55")===0 ? dg : "55"+dg)+"?text="+encodeURIComponent(txt) : "";
     return e("div",{className:"grid "+(wa ? "grid-cols-2" : "grid-cols-1")+" gap-2"},
@@ -1890,7 +1891,7 @@ function AppRepresentante(p){
   var atdsRev = !sel || !verAtd ? [] : (s.acertosConsignado||[]).filter(function(r0){ return r0.rev===sel.rev && !r0.cancelado; }).sort(function(a, b){ return ordemAtd(b).localeCompare(ordemAtd(a)); });
   var dataAtd = function(r0){ return r0.data ? String(r0.data).slice(0, 10).split("-").reverse().join("/")+(r0.hora ? " · "+r0.hora : "") : "—"; };
   var rsAtd = function(r0){ var ek = r0.entregaKit || r0.kitNovoOk ? {estado:"entregue"} : r0.semNovoKit ? {estado:"nao", motivo:r0.semNovoKit.motivo, texto:r0.semNovoKit.texto} : {estado:"pendente"};
-    return resumoDoRegistro(r0, {estPag:function(p0){ var es0 = estPag(p0); return es0 && es0.conta ? Object.assign({}, es0, {conta:contaCurta(es0.conta)}) : es0; }, entrega:ek}); };
+    return resumoDoRegistro(r0, {estPag:function(p0){ var es0 = estPag(p0); return es0 && es0.conta ? Object.assign({}, es0, {conta:contaCurta(nomeConta(es0))}) : es0; }, entrega:ek}); };
   var linhasAtd = function(r0){
     if(r0.tipo==="acerto"){ var x = rsAtd(r0), ek = r0.entregaKit;
       return [["Venda líquida", BK(x.vendaLiquida)], ["Comissão ("+(x.comissaoPct||0)+"%)", BK(x.comissao)], ["Valor do acerto", BK(x.valorAcerto)], ["Pagamentos", BK(x.pago)],

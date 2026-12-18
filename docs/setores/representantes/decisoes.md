@@ -128,6 +128,16 @@ O texto é o original. Para a decisão completa, abra o diário na linha indicad
 - **Comprovante no formulário de novo pagamento (P0, 07/12/2026, 0.21.449).** Sem valor e com um pagamento lançado sem comprovante, o arquivo vai para esse pagamento. Caso Edlaine, acerto 467. Detalhes no diário geral.
 - **Diferença de brindes com pagamento parcial (diretoria, 07/12/2026, 0.21.441).** Com pagamento parcial, a diferença a cobrar é medida no direito cheio: pagar o que falta do acerto devolve o direito a 100%. O botão vira "OK, completar o pagamento" e o acerto só fecha quitado. Caso Jaqueline Thainara: R$ 71,60 em vez de R$ 229,60. Detalhes no diário geral (`docs/DECISOES.md`, 07/12/2026).
 
+## 17/12/2026 · Mensagem de pagamento para a revendedora e chave depois da troca de conta (Marcus; v0.21.595, NÃO PUBLICADA: espera a ordem dele)
+- **Formato aprovado** (título com o nome público, Valor, Banco, Chave Pix com o tipo, Beneficiário e o pedido do comprovante): `lib/pagamento-publico.js` › `mensagemPagamento`. Nada fixo no código: tudo sai do pagamento direcionado.
+- **Nunca sai** nome interno de conta, sócio responsável, numerário, nome de negociação nem classificação ("produção externa"). Título = nome público de quem recebe. Beneficiário = titular, mesmo quando é outro nome. Dado que falta fica fora da mensagem.
+- **Botão "Copiar pagamento"** no cartão do admin das representantes. Quem seleciona o cartão com o dedo também copia a mensagem pronta; só a chave selecionada continua sendo só a chave.
+- **API da representante:** `/representante/pix-conta` devolve só o dado público (numerário virou sim ou não). `semInterno` (`server/rep-pag.js`) tira da leitura a instrução guardada e o registro de trocas. O texto interno da conta (`descricao` e `divisoes[].conta`) ainda vai na resposta, porque o Consolidado e a comissão usam esse texto; a tela não mostra.
+- **Erro corrigido:** troca de conta depois de direcionar mudava o nome e deixava a chave da conta anterior. Agora `semIdentidadeAntiga` tira a identidade antiga e guarda a instrução antiga no registro da troca (`contaHist[].pixAntes`). Trocas já feitas: a leitura (`instrucaoVencida`) usa a conta de agora. Nenhum registro antigo foi alterado.
+- **Rótulo antigo "CNPJ NN · empresa · banco":** usa a chave desse banco. Sem chave nesse banco = avisa, nunca a de outro.
+- **Testes:** `scripts/testar-mensagem-pagamento.mjs` (dados inventados) e `scripts/certificar-cadastros-e-destinos.mjs` (só leitura no banco: cadastros ativos e todos os destinos, de ponta a ponta).
+- Fora desta mudança: o Atendimento interno e o Contas a receber continuam com `mensagemPixPadrao`.
+
 ## 12/12/2026 · Acerto 749: a conta escolhida sumia (Marcus, v0.21.543)
 - Causa 1: o envio da representante lia o acerto, demorava e gravava a cópia velha por cima da conta que o Financeiro acabava de salvar. Agora o servidor confere com o módulo travado e refaz o envio (`server/rep-pag.js`, teste `scripts/testar-rep-copia-velha.mjs`).
 - Causa 2: o Pix já pago mostrava "Destino a conferir" com a conta já gravada: a busca não achava o lançamento da representante (`pages/DirecionarPix.js`, destinoPago).

@@ -7,6 +7,7 @@
 import { pxAplicar } from "@/apps/montagem/domain/pix-regras";
 import { contasDefinidas, contasEnviadas } from "@/apps/montagem/domain/atendimento-interno";
 import { bancoDaConta } from "@/apps/montagem/lib/mensagem-pix";
+import { contaPublica } from "@/apps/montagem/lib/pagamento-publico";   // 17/12/2026: o nome da conta que a representante vê (conta = o texto interno, que o Consolidado usa)
 import { mesmaConta } from "@/apps/montagem/lib/nome-conta";
 
 var FORMAS_PEDEM_CONTA = ["pix", "link", "credito", "debito"];
@@ -48,7 +49,7 @@ function estadoPagRep(lancFin, kitId, pid){
   var lf = pedidoDe(lancFin, kitId), l = lf && lf.linhas.find(function(x){ return x.pid===pid; });
   if(!l) return null;
   var def = contasDefinidas(l) && contasEnviadas(l), ps = l.partes || [];
-  return {aguardando:!def, conta:def ? ps.map(function(q){ return q.descricao; }).join(" + ") : "", partes:def ? ps.map(function(q){ return q.descricao; }) : [], valores:def ? ps.map(function(q){ return Number(q.valor)||0; }) : [], auto:l.auto || "", ts:l.pedidoTs || (lf && lf.enviadoTs) || 0, pago:def && ps.every(function(q){ return q.ok; }), comp:ps.some(function(q){ return !!q.comprovante; }), forma:l.edPag ? l.forma : "", parcelas:l.edPag ? l.parcelas : 0};   // 08/12/2026: tipo e parcelas corrigidos pelo Marcus voltam para o acerto dela
+  return {aguardando:!def, publica:def ? ps.map(contaPublica).filter(Boolean).join(" + ") : "", itens:def ? ps : [], conta:def ? ps.map(function(q){ return q.descricao; }).join(" + ") : "", partes:def ? ps.map(function(q){ return q.descricao; }) : [], valores:def ? ps.map(function(q){ return Number(q.valor)||0; }) : [], auto:l.auto || "", ts:l.pedidoTs || (lf && lf.enviadoTs) || 0, pago:def && ps.every(function(q){ return q.ok; }), comp:ps.some(function(q){ return !!q.comprovante; }), forma:l.edPag ? l.forma : "", parcelas:l.edPag ? l.parcelas : 0};   // 08/12/2026: tipo e parcelas corrigidos pelo Marcus voltam para o acerto dela
 }
 // pagamentos do pedido no formato do formulário do acerto (se a representante sair da tela e voltar antes de registrar)
 function pagamentosDoPedido(lancFin, kitId, st){

@@ -46,18 +46,19 @@ function chaveDaContaFamilia(s, d, ref){
   // numerário: o da própria conta quando ela tem nome de numerário gravado; conta marcada como pendente não herda o do sócio; senão vale o do destino (regra de sempre)
   var num = (cb && cb.numerarioNome) || (cb && cb.numerarioPendente ? "" : (d.numerarioNome || d.numerario || ""));
   var ident = cb ? {contaId:cb.id, contaOrigem:"ff.cb"} : {contaId:prN.id, contaOrigem:"ff.prest"};
-  var sai = function(o){ return Object.assign({numerario:num, banco:banco}, ident, o); };
-  var daFicha = function(k, dono){ return sai({chave:limpa(k.chave), tipo:k.chaveTipo || tipoDe(k.chave), empresa:k.favorecido || dono, banco:k.banco || banco}); };
+  var sai = function(o, mais){ return Object.assign({numerario:num, banco:banco}, ident, o, mais); };   // mais.publico = nome do prestador dono da conta (17/12/2026: a mensagem à revendedora mostra ele, nunca o nome da conta)
+  var daFicha = function(k, dono){ return sai({chave:limpa(k.chave), tipo:k.chaveTipo || tipoDe(k.chave), empresa:k.favorecido || dono, banco:k.banco || banco}, cb && !prN && !cb.prestadorId ? {} : {publico:dono}); };
   if(cb && cb.semPix) return sai({semChave:true, semPix:true, empresa:d.nome});
   if(cb && cb.chaveRef && cch[cb.chaveRef] && chaveValida(cch[cb.chaveRef].chave)) return daFicha(cch[cb.chaveRef], d.nome);
-  if(cb && chaveValida(cb.chavePix)) return sai({chave:limpa(cb.chavePix), tipo:cb.chavePixTipo || tipoDe(cb.chavePix), empresa:d.nome});
+  var prC = cb && cb.prestadorId ? (ff.prest || []).filter(function(p){ return p && p.id===cb.prestadorId; })[0] : null;   // 17/12/2026: chave gravada na conta de um prestador é do prestador, não do sócio (saía com o nome do sócio)
+  if(cb && chaveValida(cb.chavePix)) return sai({chave:limpa(cb.chavePix), tipo:cb.chavePixTipo || tipoDe(cb.chavePix), empresa:prC ? prC.nome : d.nome}, prC ? {publico:prC.nome, prest:prC} : {});
   if(prN || cb.prestadorId){
     var pr = prN || (ff.prest || []).filter(function(p){ return p && p.id===cb.prestadorId; })[0];
-    if(pr && chaveValida(pr.chavePix)) return sai({chave:limpa(pr.chavePix), tipo:pr.chavePixTipo || tipoDe(pr.chavePix), empresa:pr.nome});
+    if(pr && chaveValida(pr.chavePix)) return sai({chave:limpa(pr.chavePix), tipo:pr.chavePixTipo || tipoDe(pr.chavePix), empresa:pr.nome, publico:pr.nome, prest:pr});
     var kp = pr ? Object.keys(cch).map(function(id){ return cch[id]; }).filter(function(c){ return c && (c.grupo==="ffp" || c.grupo==="prest") && chaveValida(c.chave) && semAc(c.nome)===semAc(pr.nome); }) : [];
-    if(kp.length===1) return daFicha(kp[0], pr.nome);
+    if(kp.length===1) return Object.assign(daFicha(kp[0], pr.nome), {prest:pr});
     var kf = pr ? chaveDoPrestFam(s, pr) : null;   // cadastro do prestador por outro caminho já aceito pela tela Chaves Pix (arquivo local, conta ligada, Greicy única)
-    if(kf && chaveValida(kf.chave)) return sai({chave:limpa(kf.chave), tipo:kf.tipo || tipoDe(kf.chave), empresa:kf.fav || pr.nome, banco:kf.banco || banco});
+    if(kf && chaveValida(kf.chave)) return sai({chave:limpa(kf.chave), tipo:kf.tipo || tipoDe(kf.chave), empresa:kf.fav || pr.nome, banco:kf.banco || banco, publico:pr.nome, prest:pr});
   }
   // conta própria sem chave na conta → a chave da MESMA pessoa no MESMO banco. Duas no banco: vale a sem complemento ("Sicredi" ganha de "Sicredi · Beaté"); se ainda sobrar mais de uma, sem chave.
   if(cb && !cb.prestadorId){

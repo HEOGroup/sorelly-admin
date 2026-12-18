@@ -4,6 +4,7 @@
 // Regras: nunca apaga (a linha cancelada fica em `cancelados` e o pedido fica `cancelado` com histórico); nunca mexe em Pix pago/confirmado pelo banco; reaproveita o cancelamento oficial (domain/pagamento-rep.js: repCancelarPedido).
 // Cada ação é idempotente: marca `lote` no item e, se a marca já existe, devolve {igual:true}.
 import { repCancelarPedido, idPedidoRep } from "@/apps/montagem/domain/pagamento-rep";
+import { semIdentidadeAntiga } from "@/apps/montagem/lib/conta-identidade";
 
 var ROTULO_LOTE = "Regularização em lote autorizada pela direção";
 var copia = function(o){ return JSON.parse(JSON.stringify(o)); };   // performance-ok: copia UM lançamento (poucas linhas), nunca o estado inteiro
@@ -91,9 +92,9 @@ function corrigirContaPix(lf, i, j, dp, o){
   var linha = lf.linhas[i], p = linha && (linha.partes||[])[j]; if(!p) return {ok:false, erro:"Parte não encontrada."};
   if(p.descricao===o.descricao && (!dp || (dp.divisoes||[]).every(function(d){ return d.conta===o.conta && d.destinoId===o.destinoId; }))) return {ok:true, igual:true, lf:lf, dp:dp};
   var h = {ts:o.ts||Date.now(), por:o.por||ROTULO_LOTE, de:p.descricao||"", para:o.descricao, motivo:String(o.motivo||"").slice(0, 300), evidencia:String(o.evidencia||"").slice(0, 200)};
-  var np = Object.assign({}, p, {descricao:o.descricao, contaHist:(p.contaHist||[]).concat([h])});
+  var np = Object.assign(semIdentidadeAntiga(p, h), {descricao:o.descricao, contaHist:(p.contaHist||[]).concat([h])});
   var linhas = lf.linhas.slice(); linhas[i] = Object.assign({}, linha, {partes:linha.partes.map(function(x, k){ return k===j ? np : x; })});
-  var ndp = dp ? Object.assign({}, dp, {divisoes:(dp.divisoes||[]).map(function(d){ return Object.assign({}, d, {conta:o.conta, destinoId:o.destinoId}); }), contaHist:(dp.contaHist||[]).concat([{ts:h.ts, por:h.por, de:(dp.divisoes||[]).map(function(d){ return d.conta; }).join(" + "), para:o.conta, motivo:h.motivo}])}) : dp;
+  var ndp = dp ? Object.assign({}, dp, {divisoes:(dp.divisoes||[]).map(function(d){ return Object.assign(semIdentidadeAntiga(d), {conta:o.conta, destinoId:o.destinoId}); }), contaHist:(dp.contaHist||[]).concat([{ts:h.ts, por:h.por, de:(dp.divisoes||[]).map(function(d){ return d.conta; }).join(" + "), para:o.conta, motivo:h.motivo}])}) : dp;
   return {ok:true, lf:Object.assign({}, lf, {linhas:linhas}), dp:ndp};
 }
 

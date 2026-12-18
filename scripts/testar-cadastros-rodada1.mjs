@@ -85,7 +85,7 @@ const porId = dadosDaConta(s3, "Anamaria · Conta Anamaria - Caixa", {destinoId:
 t("conta renomeada é achada pela identidade guardada", porId && porId.chave===K.caixa, porId);
 t("registro antigo, só com o texto, continua valendo", !!chaveDaParte(s, "Anamaria · Conta Anamaria - Santander") && chaveDaParte(s, "Anamaria · Conta Anamaria - Santander").chave===K.sant);
 const srv = contasPixDaLinha({pid:"p1", forma:"pix", valor:100, enviada:true, partes:[{descricao:"Anamaria · Conta Anamaria - Caixa", valor:100, comprovante:null, ok:false, contaId:"cbC", contaOrigem:"ff.cb", destinoId:"dA"}]}, s);
-t("admin das representantes recebe a chave da conta escolhida", srv && srv.contas && srv.contas[0] && srv.contas[0].chave===K.caixa, srv);
+t("admin das representantes recebe a chave da conta escolhida", srv && srv.contas && srv.contas[0] && srv.contas[0].chave.replace(/\D/g,"")===String(K.caixa).replace(/\D/g,""), srv);
 const srv2 = contasPixDaLinha({pid:"p2", forma:"pix", valor:50, enviada:true, partes:[{descricao:"Marcus · Itaú Black M2", valor:50, comprovante:null, ok:false}]}, s);
 t("admin das representantes não recebe chave para o M2", srv2 && srv2.contas && srv2.contas[0] && !srv2.contas[0].chave, srv2);
 
