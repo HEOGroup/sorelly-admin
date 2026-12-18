@@ -28,7 +28,13 @@ function Revela(p){
 }
 
 // números de um CNPJ no período escolhido (ano todo ou um mês)
-function dados(x, modo, mes, meta){
+function dados(x, modo, mes, meta, vg){
+  var k = x.k, d = dadosPeriodo(x, modo, mes, meta), lim = vg.config.sublimiteAnual;
+  // Sublimite (Lucas, 18/12/2026): sempre o ano e o mês atual (último mês com venda), mesmo com o botão Mês ligado
+  d.sb = {fatAno:k.acum, fatMes:k.mc[vg.dec-1].venda, mesNome:MESES[vg.dec-1], restante:k.restante, limite:lim, pct:lim>0 ? Math.max(0, Math.min(1, k.acum/lim)) : 0, st:k.sub};
+  return d;
+}
+function dadosPeriodo(x, modo, mes, meta){
   var k = x.k;
   if(modo==="ano") return {fat:k.acum, lastro:k.lastro, need:k.acum*meta, ilf:k.ilfAno, ilfSt:k.ilfSt, gap:k.gapAno, contas:k.contas, sobra:k.sobra,
     folga:k.folgaFiscal, capSt:k.capSt, folgaRot:"Folga para novas contas", contasRot:"Contas do ano", rot:"do ano", sub:k.sub};
@@ -43,6 +49,7 @@ function Painel2(p){
   var pct = d.need>0 ? Math.max(0, Math.min(1, d.lastro/d.need)) : 0, ce = ESTADO[ilfCor];
   var Linha = function(t, v, cor){ return e("div",{className:"flex items-center justify-between gap-2 border-b border-white/10 py-1 text-[13px]"}, e("span",{className:"text-white/85"}, t), e("b",{className:MONO, style:cor ? {color:ESTADO[cor]} : undefined}, v)); };
   var Aviso = function(cor, txt){ return e("div",{className:"mt-2 flex items-center justify-center gap-1.5 text-center text-[12px] text-white"}, e("span",{className:"h-2 w-2 shrink-0 rounded-full", style:{background:ESTADO[cor]}}), e("span",null, txt)); };
+  var sb = d.sb, sbCor = corCls(sb.st.cls);
   var ilfAviso = semVenda ? ["ruim", "Sem venda lançada"] : d.gap>0 ? [ilfCor==="ruim" ? "ruim" : "alerta", "Faltam "+fmt.brl(d.gap)+" de lastro"] : ["ok", "Meta de lastro batida"];
   var capAviso = d.capSt.cls==="red" ? ["ruim", "Contas passam do que cabe"] : d.capSt.cls==="amber" ? ["alerta", "Contas perto do limite"] : d.capSt.cls==="grey" ? ["neutro", "Sem contas lançadas"] : ["ok", "Contas dentro do que cabe"];
   var painel = function(titulo, selo, cor, rot, valor, corpo, aviso){
@@ -59,7 +66,12 @@ function Painel2(p){
       Aviso(ilfAviso[0], ilfAviso[1])),
     painel("Contas", e(Selo,{cor:capCor}, fmt.cap(d.capSt.txt==="—" ? "sem contas" : d.capSt.txt.toLowerCase())), capCor, d.folgaRot, fmt.brl(d.folga),
       e("div",{className:"mt-1.5 flex flex-col"}, e("div",{className:"mb-1.5 h-2"}), Linha(d.contasRot, fmt.brl(d.contas)), Linha("Sobra (venda − contas)", fmt.brl(d.sobra), d.sobra>=0 ? "ok" : "ruim")),
-      Aviso(capAviso[0], capAviso[1])));
+      Aviso(capAviso[0], capAviso[1])),
+    painel("Sublimite", e(Selo,{cor:sbCor}, fmt.cap(sb.st.txt.toLowerCase())), sb.restante>0 ? sbCor : "ruim", "Restante para o sublimite", fmt.brl(Math.max(0, sb.restante)),
+      e("div",{className:"mt-1.5 flex flex-col"},
+        e("div",{className:"mb-1.5 h-2 overflow-hidden rounded-full bg-white/10"}, e("div",{className:"h-full rounded-full transition-all duration-700", style:{width:(sb.pct*100)+"%", background:ESTADO[sbCor]}})),
+        Linha("Faturamento anual", fmt.brl(sb.fatAno)), Linha("Faturamento de "+sb.mesNome, fmt.brl(sb.fatMes))),
+      Aviso(sbCor, "Sublimite de "+fmt.brl(sb.limite)+" · "+fmt.pct(sb.pct)+" usado")));
 }
 
 // bloco de um CNPJ: cabeçalho com CNPJ inteiro, faturamento do período e as duas partes
@@ -82,7 +94,7 @@ function AbaFxPainel(p){
   var f = useFx(), s = f.s, ano = p.ano, vg = fxVisaoGeral(s, ano), meta = vg.config.metaIlf;
   var st = useState({modo:"ano", mes:vg.dec, aberto:null, saindo:false, resumo:false}), v = st[0];
   var set = function(o){ st[1](Object.assign({}, v, o)); };
-  var lista = vg.ativos.map(function(x){ return {x:x, d:dados(x, v.modo, v.mes, meta)}; }).sort(function(a, b){ return b.d.gap-a.d.gap || (a.x.empresa.nome < b.x.empresa.nome ? -1 : 1); });
+  var lista = vg.ativos.map(function(x){ return {x:x, d:dados(x, v.modo, v.mes, meta, vg)}; }).sort(function(a, b){ return b.d.gap-a.d.gap || (a.x.empresa.nome < b.x.empresa.nome ? -1 : 1); });
   var tot = {fat:0, lastro:0, gap:0, contas:0, folga:0};
   lista.forEach(function(y){ tot.fat += y.d.fat; tot.lastro += y.d.lastro; tot.gap += y.d.gap; tot.contas += y.d.contas; tot.folga += y.d.folga; });
   var ilfG = tot.fat>0 ? tot.lastro/tot.fat : 0, corIlf = tot.fat<=0 ? "neutro" : ilfG>=meta ? "ok" : ilfG>=vg.config.criticoIlf ? "alerta" : "ruim";

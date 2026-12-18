@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.606", data:"2026-12-18", titulo:"Painel fiscal: quadro Sublimite em cada empresa", itens:[
+  {tipo:"novo", area:"Fiscal › Painel e notas › Painel", txt:"Cada empresa ganha o quadro Sublimite, ao lado de ILF e Contas: faturamento anual, faturamento do mês atual e quanto ainda cabe até o sublimite (R$ 3.600.000,00), com barra de uso e a cor do aviso de sublimite (Ok, Atenção, Crítico). Mostra sempre o ano e o mês atual, mesmo com o botão Mês ligado."}]},
  {v:"0.21.605", data:"2026-12-18", titulo:"Conferência de pagamentos: passada da Getnet e da Cielo lançada à mão fica Confirmada", itens:[
   {tipo:"melhoria", area:"Financeiro › Pagamentos › Conferência de pagamentos", txt:"Na Pontual · Getnet e na Pontual · Cielo, a passada lançada à mão (sem pedido no Direcionar) ficava em Conferência com \"Manual · sem Direcionar\". Agora entra em Confirmados, igual às automáticas."}]},
  {v:"0.21.604", data:"2026-12-18", titulo:"Conferência de pagamentos: Pix de representante já lançado não aparece mais \"sem conta\"", itens:[

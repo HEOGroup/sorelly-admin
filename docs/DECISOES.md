@@ -6148,3 +6148,7 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 ## 18/12/2026 · Getnet e Cielo da Pontual: passada lançada à mão = Confirmado (Lucas, v0.21.605)
 - Antes: passada da maquininha lançada à mão, sem pedido no Direcionar e sem parte igual no Controle de pagamentos, ficava em Conferência com "Manual · sem Direcionar" (decisão do Marcus pendente desde 09/12/2026).
 - Agora (Lucas): entra em Confirmados, igual às automáticas (`ConferenciaSocios.js`, 2ª passada).
+
+## 18/12/2026 · Painel fiscal: quadro Sublimite (Lucas, v0.21.606)
+- Pedido do Lucas: em cada empresa do Painel fiscal, um quadro com faturamento anual, faturamento do mês atual e o valor que ainda cabe sem passar do sublimite.
+- Feito em `pages/fiscal/Painel.js` com os números que já existiam em `domain/fiscal.js` (`acum`, `mc[dec-1]`, `restante`, `sub`). Mês atual = último mês com venda (o mesmo do Resumo fiscal). O quadro não muda com o botão Ano | Mês.
