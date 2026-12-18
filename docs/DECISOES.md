@@ -6185,3 +6185,6 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 ## 18/12/2026 · Fiscal › Dashboard anual: cada empresa mês a mês (Lucas, v0.21.614)
 - Pedido do Lucas: o Dashboard anual mostra tudo discriminado. Embaixo do quadro de ILF e do gráfico entra um BlocoPainel por empresa (TabelaPlanilha, 12 meses + total) com Venda, Brindes, Trocas, Entradas, Lastro, ILF, Falta de lastro, Contas a pagar, Pago, A pagar, Sobra, Venda acumulada e Restante do sublimite (`DetalheEmpresa`, pages/fiscal/ContasAnual.js). Contas do mês vêm do mesmo cálculo do Painel (`contasMes` em `fxDashboardAnual`).
 - Pago e A pagar: parte da conta do mês com status pago no Financeiro (`fb.pago` em `fallbackContas`). Mês cujo valor não veio do Financeiro (tabela antiga Contas a pagar por CNPJ ou lançado no Fiscal) mostra "—" nas duas colunas.
+
+## 18/12/2026 · Fiscal › Dashboard anual: Pago e A pagar sem dado (Lucas, v0.21.615)
+- Conferido na tela depois da v0.21.614: a Filial Hess & Oliveira (sem contas do Financeiro) tinha Pago e A pagar vazios nos meses e R$ 0,00 no total, o que parecia conta quitada. Agora mostra "—" nos dois lugares.

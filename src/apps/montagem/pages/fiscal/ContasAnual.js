@@ -74,15 +74,17 @@ function DetalheEmpresa(p){
   var x = p.x, acum = 0, sub = Number(p.sub)||0;
   var linhas = x.meses.map(function(m){ acum = Math.round((acum+m.venda)*100)/100;
     return {id:m.mes, mes:fmt.cap(MESES[m.mes-1]), venda:m.venda, brindes:m.brindes, trocas:m.trocas, entradas:m.entradas, lastro:m.lastro, ilf:m.venda>0 ? fmt.pct(m.ilf) : "—", st:m.st, gap:m.gap,
-      contas:m.contas, pago:m.pago, aPagar:m.pago==null ? null : Math.round((m.contas-m.pago)*100)/100, sobra:Math.round((m.venda-m.contas)*100)/100, acum:acum, resta:Math.round((sub-acum)*100)/100}; });
-  var R = function(v){ return v==null ? "—" : fmt.brl(v); };
+      contas:m.contas, pago:m.pago==null ? "—" : m.pago, aPagar:m.pago==null ? "—" : Math.round((m.contas-m.pago)*100)/100, sobra:Math.round((m.venda-m.contas)*100)/100, acum:acum, resta:Math.round((sub-acum)*100)/100}; });
+  // sem dado do Financeiro, Pago e A pagar ficam "—" (nunca R$ 0,00, que pareceria conta quitada)
+  var R = function(v){ return v==null || typeof v==="string" ? (v || "—") : fmt.brl(v); };
+  var temPago = x.meses.some(function(m){ return m.pago!=null; });
   var soma = function(k){ return Math.round(linhas.reduce(function(t, l){ return t+(Number(l[k])||0); }, 0)*100)/100; };
   var cols = [{k:"mes", t:"Mês"}, {k:"venda", t:"Venda", fmt:R}, {k:"brindes", t:"Brindes", fmt:R}, {k:"trocas", t:"Trocas", fmt:R}, {k:"entradas", t:"Entradas (notas)", fmt:R},
     {k:"lastro", t:"Lastro", fmt:R, cor:function(){ return "text-success"; }}, {k:"ilf", t:"ILF", cor:function(l){ return l.st.cls==="ok" ? "text-success" : l.st.cls==="red" ? "text-destructive" : l.st.cls==="amber" ? "text-warning" : ""; }},
     {k:"gap", t:"Falta de lastro", fmt:R, cor:function(l){ return l.gap>0 ? "text-destructive" : ""; }}, {k:"contas", t:"Contas a pagar", fmt:R}, {k:"pago", t:"Pago", fmt:R, cor:function(l){ return l.pago>0 ? "text-success" : ""; }}, {k:"aPagar", t:"A pagar", fmt:R, cor:function(l){ return l.aPagar>0 ? "text-destructive" : ""; }}, {k:"sobra", t:"Sobra (venda − contas)", fmt:R, cor:function(l){ return l.sobra<0 ? "text-destructive" : l.sobra>0 ? "text-success" : ""; }},
     {k:"acum", t:"Venda acumulada", fmt:R}, {k:"resta", t:"Restante do sublimite", fmt:R, cor:function(l){ return l.resta<0 ? "text-destructive" : ""; }}];
   var tv = soma("venda"), tl = soma("lastro");
-  var rod = ["Total", R(tv), R(soma("brindes")), R(soma("trocas")), R(soma("entradas")), R(tl), tv>0 ? fmt.pct(tl/tv) : "—", R(soma("gap")), R(soma("contas")), R(soma("pago")), R(soma("aPagar")), R(Math.round((tv-soma("contas"))*100)/100), R(tv), R(Math.round((sub-tv)*100)/100)];
+  var rod = ["Total", R(tv), R(soma("brindes")), R(soma("trocas")), R(soma("entradas")), R(tl), tv>0 ? fmt.pct(tl/tv) : "—", R(soma("gap")), R(soma("contas")), temPago ? R(soma("pago")) : "—", temPago ? R(soma("aPagar")) : "—", R(Math.round((tv-soma("contas"))*100)/100), R(tv), R(Math.round((sub-tv)*100)/100)];
   return e(BlocoPainel,{titulo:x.nome+(x.cnpj ? " · CNPJ "+x.cnpj : ""), compacto:true},
     e(TabelaPlanilha,{fina:true, grade:true, semCaixaAlta:true, semContagem:true, semLimpar:true, semMao:true, cols:cols, linhas:linhas, chave:"id", totalRodape:function(){ return rod; }}));
 }
