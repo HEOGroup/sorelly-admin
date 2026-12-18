@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.601", data:"2026-12-18", titulo:"Direcionar: pedido cancelado volta para a fila quando o atendimento reenvia com outro valor", itens:[
+  {tipo:"correção", area:"Financeiro › Direcionar", txt:"Se o Financeiro cancelou o pedido (ex.: valor errado) e o atendimento reenviou com outro valor, o pedido volta para a fila com o histórico. Reenvio com o mesmo valor, cancelado pelo sistema, juntado ou excluído do acerto continua cancelado. Caso: Gabrielle Natasha, acerto 1064."}]},
  {v:"0.21.600", data:"2026-12-18", titulo:"Atendimento Sorelly: tirar o único pagamento não o traz de volta", itens:[
   {tipo:"correção", area:"Atendimento interno › Atendimento Sorelly › Pagamentos", txt:"Depois de enviar ao financeiro, tirar o único pagamento (ex.: Pix inteiro) fazia a tela pôr o mesmo pagamento de volta e não dava para trocar por dinheiro + Pix. Agora o pagamento tirado ou editado pela funcionária não volta. Caso: Gabrielle Natasha."}]},
  {v:"0.21.599", data:"2026-12-18", titulo:"Conferência: Pix preso à data aparece inteiro", itens:[

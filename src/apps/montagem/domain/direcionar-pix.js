@@ -488,7 +488,15 @@ function dpReduz(s, a){
     // a.abertas = [{forma, valor, linha}] (linha = posição no lançamento s.lancFin), a.pagos = o que já está resolvido (dinheiro, cartão na maquininha única...)
     // a forma do brinde escolhida no Direcionar continua quando o Atendimento reenvia (19/11/2026)
     case "int_pedir": { var idI = a.idPedido || "PI"+a.internoId, pI = pix(idI);
-      if(pI && pI.status==="cancelado") return ok();   // 01/12/2026: pedido cancelado com histórico não volta para a fila quando o atendimento sincroniza de novo
+      // 01/12/2026: pedido cancelado com histórico não volta para a fila quando o atendimento sincroniza de novo.
+      // 18/12/2026 (Lucas, caso Gabrielle 1064): cancelado À MÃO pelo Financeiro e o atendimento reenviou com OUTROS valores = volta para a fila; mesmo valor continua cancelado.
+      var reabreI = false;
+      if(pI && pI.status==="cancelado"){
+        var aMaoI = !!pI.canceladoPor && pI.canceladoPor!=="Sistema" && !pI.juntadoA && !pI.duplicadoDe && !pI.excluidoDoAcerto && !pI.lote;
+        var vNovoI = (a.abertas||[]).map(function(l){ return r2(l.valor||0); }).join("|"), vVelhoI = (pI.partes||[]).map(function(z){ return r2(z.valor||0); }).join("|");
+        if(!aMaoI || !(a.abertas||[]).length || vNovoI===vVelhoI) return ok();
+        reabreI = true;
+      }
       // 02/12/2026 (Marcus: Bárbara voltou para a fila depois de direcionada): reenviar o acerto NUNCA apaga um direcionamento. O que já está direcionado fica como está;
       // só o que é novo (linha que o pedido direcionado não cobre, ex.: a diferença do brinde acrescentada depois) vira um pedido pendente à parte.
       if(pI && pI.status==="direcionado"){
@@ -514,6 +522,7 @@ function dpReduz(s, a){
       var novoI = {id:idI, origem:"interno", internoId:a.internoId, atendente:a.atendente||"", quem:a.nome||"", vendas:a.vendas||0, aPagar:a.aPagar||valI, pagos:a.pagos||[], valor:valI,
         partes:partesI, linhas:a.abertas.map(function(l){ return l.linha; }), obs:"", recebidoEm:pI ? pI.recebidoEm : Date.now(), status:"fila", divisoes:[], forma:partesI[0].forma};
       if(pI && pI.historico) novoI.historico = pI.historico;
+      if(reabreI){ novoI.historico = (pI.historico||[]).concat([{ts:Date.now(), por:a.atendente||por, acao:"reabriu", motivo:"Reenviado pelo atendimento com outro valor: "+valoresTxt(partesI)}]); if(pI.numeroAcerto) novoI.numeroAcerto = pI.numeroAcerto; }
       if(naFila && pI.formaMudouEm){ novoI.formaMudouEm = pI.formaMudouEm; novoI.formaMudouPor = pI.formaMudouPor; if(pI.mudouTipo) novoI.mudouTipo = pI.mudouTipo; }
       var valsDe = function(ps){ return (ps||[]).map(function(z){ return r2(z.valor||0); }).join("|"); };
       if(mudou) marcaMudou(novoI, a.atendente||por, mudou.de, mudou.para);

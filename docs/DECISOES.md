@@ -6136,3 +6136,7 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 - Caso: Pix da Allany Galdino (nº 2150, R$ 1.931,20, Pontual) mudou para a data de 31/12. A regra "o mês manda" (19/11/2026) puxava R$ 149,86 dele de volta para 20/12.
 - Agora o Pix com `fixaData` (via `lanc_set`) fica inteiro na data dele e fica fora dessa conta do mês. Os outros Pix seguem a regra de sempre.
 - 18/12/2026 (v0.21.599): o Lucas pediu o Pix da Allany inteiro em 20/12 (não 31/12). Ele fica preso em 20/12; o que passa do total de 20/12 vai para 31/12 cortando os outros Pix (`repartirPix` corta o preso por último).
+
+## 18/12/2026 · Direcionar: cancelado por valor errado volta com o reenvio (Lucas, v0.21.601)
+- Caso Gabrielle Natasha (acerto 1064): cancelado às 09:28 por "Valor incorreto"; o reenvio certo das 10:04 era ignorado (regra de 01/12/2026).
+- Agora (`int_pedir`): cancelado à mão pelo Financeiro + reenvio com OUTROS valores = volta para a fila, com "reabriu" no histórico. Mesmo valor, cancelado pelo sistema, juntado, duplicado, excluído do acerto ou de lote continua cancelado.
