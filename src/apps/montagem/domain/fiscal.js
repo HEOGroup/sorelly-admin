@@ -150,9 +150,11 @@ function anosDisponiveis(s){ var fx = s.fx, a = {}; a[hojeSP().slice(0,4)] = 1; 
 // Sem dado do Financeiro naquele mês/CNPJ, vale o lançado à mão no Fiscal e, por último, a tela antiga Contas a pagar por CNPJ (s.contasCnpj[ano][cnpjId][mes 0-11]).
 function fallbackContas(s){
   var cx = s.cpe||{}; setClasse(cx.classe); setLancamentos(cx.lanc); setBaixas(cx.baixas); setPf(s.pf);
-  var fin = {}; itensEmpresa().forEach(function(i){ if(ehFam(i)) return; var k = i.filial+"|"+i.mes; fin[k] = r2((fin[k]||0)+i.valor); });
+  var fin = {}, pago = {}; itensEmpresa().forEach(function(i){ if(ehFam(i)) return; var k = i.filial+"|"+i.mes; fin[k] = r2((fin[k]||0)+i.valor); if(i.status==="pago") pago[k] = r2((pago[k]||0)+i.valor); });
   var f = function(emp, ym){ var id = emp.cnpjId; if(!id) return undefined; var k = id+"|"+ym; if(fin[k]!=null) return fin[k]; var an = (s.contasCnpj||{})[ym.slice(0,4)]; return an && an[id] ? an[id][Number(ym.slice(5,7))-1] : undefined; };
   f.doFinanceiro = function(emp, ym){ return !!emp.cnpjId && fin[emp.cnpjId+"|"+ym]!=null; };
+  // 18/12/2026 (Lucas): parte já paga das contas do mês (o resto é a pagar); null = o valor não veio do Financeiro
+  f.pago = function(emp, ym){ var k = emp.cnpjId+"|"+ym; return emp.cnpjId && fin[k]!=null ? (pago[k]||0) : null; };
   return f;
 }
 
@@ -169,7 +171,7 @@ function fxVisaoGeral(s, ano){
     vendaPorMes:[0,1,2,3,4,5,6,7,8,9,10,11].map(function(i){ return r2(lista.reduce(function(t,x){ return t+x.k.mc[i].venda; }, 0)); })});
   var com = lista.filter(function(x){ return x.comCnpj; });
   var avisos = fxAvisos(lista, consolidado);
-  return {ano:ano, dec:dec, config:fx.config, porEmpresa:lista, consolidado:consolidado, comCnpj:com, semCnpj:lista.filter(function(x){ return !x.comCnpj; }),
+  return {ano:ano, dec:dec, config:fx.config, fb:fb, porEmpresa:lista, consolidado:consolidado, comCnpj:com, semCnpj:lista.filter(function(x){ return !x.comCnpj; }),
     ativos:com.filter(function(x){ return x.ativo; }), semMovimento:com.filter(function(x){ return !x.ativo; }), avisos:avisos};
 }
 // avisos de risco (CNPJ com CNPJ, venda ≥ mínimo e sublimite vermelho) e de conflito de contas (status vermelho); empresa sem CNPJ nunca dispara
@@ -192,8 +194,8 @@ function fxAindaCabe(s, ano){
 // dashboard anual: ILF mês a mês por CNPJ + totais do ano + linha do grupo
 function fxDashboardAnual(s, ano){
   var vg = fxVisaoGeral(s, ano), cfg = s.fx.config;
-  var porEmpresa = vg.porEmpresa.map(function(x){ var k = x.k; return {empresaId:x.empresa.id, nome:x.empresa.nome, comCnpj:x.comCnpj, ativo:x.ativo,
-    meses:k.mc.map(function(m, i){ return {mes:i+1, rotulo:MES_CURTO[i], venda:m.venda, lastro:m.lastro, entradas:m.entradas, brindes:m.brindes, trocas:m.trocas, ilf:m.venda>0 ? m.ilf : 0, gap:m.gap, st:m.st}; }),
+  var porEmpresa = vg.porEmpresa.map(function(x){ var k = x.k; return {empresaId:x.empresa.id, nome:x.empresa.nome, cnpj:x.empresa.cnpj || "", comCnpj:x.comCnpj, ativo:x.ativo,
+    meses:k.mc.map(function(m, i){ return {mes:i+1, rotulo:MES_CURTO[i], venda:m.venda, lastro:m.lastro, entradas:m.entradas, brindes:m.brindes, trocas:m.trocas, ilf:m.venda>0 ? m.ilf : 0, gap:m.gap, st:m.st, contas:k.contasMes[i] || 0, pago:vg.fb.pago(x.empresa, yearMonth(vg.ano, i+1))}; }),
     totais:{venda:k.acum, lastro:k.lastro, brindes:k.brindes, ilf:k.ilfAno, ilfSt:k.ilfSt, gap:k.gapAno, sub:k.sub, pctSublimite:cfg.sublimiteAnual>0 ? k.acum/cfg.sublimiteAnual : 0}}; });
   var grupo = [0,1,2,3,4,5,6,7,8,9,10,11].map(function(i){ var venda = r2(vg.porEmpresa.reduce(function(t,x){ return t+x.k.mc[i].venda; }, 0)), lastro = r2(vg.porEmpresa.reduce(function(t,x){ return t+x.k.mc[i].lastro; }, 0)); var ilf = venda>0 ? lastro/venda : 0;
     return {mes:i+1, rotulo:MES_CURTO[i], venda:venda, lastro:lastro, ilf:ilf, st:ilfClass(ilf, venda>0, cfg.metaIlf, cfg.criticoIlf)}; });

@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.614", data:"2026-12-18", titulo:"Fiscal: Dashboard anual com cada empresa mês a mês", itens:[
+  {tipo:"melhoria", area:"Fiscal › Painel e notas › Dashboard anual", txt:"Embaixo do gráfico entra um bloco por empresa (nome e CNPJ) com uma linha por mês e o total: Venda, Brindes, Trocas, Entradas (notas), Lastro, ILF, Falta de lastro, Contas a pagar (com Pago e A pagar), Sobra (venda − contas), Venda acumulada e Restante do sublimite. O quadro de ILF e o gráfico continuam."}]},
  {v:"0.21.613", data:"2026-12-18", titulo:"Contas pagas da família: coluna Observação", itens:[
   {tipo:"melhoria", area:"Financeiro › Família › Contas pagas", txt:"Nova coluna Observação, depois do Pago: compara o Pago em com o Vencimento e mostra No dia, Adiantado · N dias (verde) ou Atrasado · N dias (vermelho)."}]},
  {v:"0.21.612", data:"2026-12-18", titulo:"Agenda interna: a mesma revendedora não ganha ficha repetida", itens:[

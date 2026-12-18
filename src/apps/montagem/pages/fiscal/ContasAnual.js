@@ -6,6 +6,8 @@ import { Ph } from "@/apps/montagem/components/chat/chat-ui";
 import { MES_CURTO, MESES, fxDashboardAnual, fxGradeContas } from "@/apps/montagem/domain/fiscal";
 import { COR, Aviso, Bt, Selo, Vazio, corCls, fmt, useFx } from "@/apps/montagem/pages/fiscal/visual";
 import { MONO } from "@/apps/montagem/ui/input";
+import { BlocoPainel } from "@/apps/montagem/components/bloco-painel";
+import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { e, useState } from "@/shared/react";
 
 var ORIGEM = {financeiro:"Valor vindo do Financeiro (Contas a pagar, pago mais falta pagar). Não se edita aqui.", "contas-a-pagar":"Valor vindo de Contas a pagar por CNPJ. Edite aqui para sobrepor.", fiscal:"Valor lançado no Fiscal."};
@@ -63,6 +65,25 @@ function AbaFxAnual(p){
           return e("div",{key:m.mes, className:"flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1", title:fmt.cap(MESES[m.mes-1])+": "+fmt.brl(m.venda)},
             e("span",{className:MONO+" whitespace-nowrap text-[9.5px] leading-none text-white/80"}, m.venda>0 ? fmt.curto(m.venda).replace("R$ ","") : ""),
             e("div",{className:"w-full max-w-10 rounded-t-md", style:{height:h+"%", background:"linear-gradient(180deg,#67E8F9,"+COR+"66)", boxShadow:"inset 0 0 0 1px "+COR+"99"}}),
-            e("span",{className:"text-[10px] font-bold uppercase text-white/75"}, m.rotulo)); })) : e(Vazio,{ic:"chart-bar"}, "Nenhuma venda lançada em "+ano+"."))));
+            e("span",{className:"text-[10px] font-bold uppercase text-white/75"}, m.rotulo)); })) : e(Vazio,{ic:"chart-bar"}, "Nenhuma venda lançada em "+ano+"."))),
+    dash.porEmpresa.map(function(x){ return e(DetalheEmpresa,{key:x.empresaId, x:x, sub:f.fx.config.sublimiteAnual}); }));
+}
+
+// 18/12/2026 (Lucas): cada empresa com todos os valores de cada mês, sem resumo (venda, saídas, entradas, lastro, ILF, contas e sublimite)
+function DetalheEmpresa(p){
+  var x = p.x, acum = 0, sub = Number(p.sub)||0;
+  var linhas = x.meses.map(function(m){ acum = Math.round((acum+m.venda)*100)/100;
+    return {id:m.mes, mes:fmt.cap(MESES[m.mes-1]), venda:m.venda, brindes:m.brindes, trocas:m.trocas, entradas:m.entradas, lastro:m.lastro, ilf:m.venda>0 ? fmt.pct(m.ilf) : "—", st:m.st, gap:m.gap,
+      contas:m.contas, pago:m.pago, aPagar:m.pago==null ? null : Math.round((m.contas-m.pago)*100)/100, sobra:Math.round((m.venda-m.contas)*100)/100, acum:acum, resta:Math.round((sub-acum)*100)/100}; });
+  var R = function(v){ return v==null ? "—" : fmt.brl(v); };
+  var soma = function(k){ return Math.round(linhas.reduce(function(t, l){ return t+(Number(l[k])||0); }, 0)*100)/100; };
+  var cols = [{k:"mes", t:"Mês"}, {k:"venda", t:"Venda", fmt:R}, {k:"brindes", t:"Brindes", fmt:R}, {k:"trocas", t:"Trocas", fmt:R}, {k:"entradas", t:"Entradas (notas)", fmt:R},
+    {k:"lastro", t:"Lastro", fmt:R, cor:function(){ return "text-success"; }}, {k:"ilf", t:"ILF", cor:function(l){ return l.st.cls==="ok" ? "text-success" : l.st.cls==="red" ? "text-destructive" : l.st.cls==="amber" ? "text-warning" : ""; }},
+    {k:"gap", t:"Falta de lastro", fmt:R, cor:function(l){ return l.gap>0 ? "text-destructive" : ""; }}, {k:"contas", t:"Contas a pagar", fmt:R}, {k:"pago", t:"Pago", fmt:R, cor:function(l){ return l.pago>0 ? "text-success" : ""; }}, {k:"aPagar", t:"A pagar", fmt:R, cor:function(l){ return l.aPagar>0 ? "text-destructive" : ""; }}, {k:"sobra", t:"Sobra (venda − contas)", fmt:R, cor:function(l){ return l.sobra<0 ? "text-destructive" : l.sobra>0 ? "text-success" : ""; }},
+    {k:"acum", t:"Venda acumulada", fmt:R}, {k:"resta", t:"Restante do sublimite", fmt:R, cor:function(l){ return l.resta<0 ? "text-destructive" : ""; }}];
+  var tv = soma("venda"), tl = soma("lastro");
+  var rod = ["Total", R(tv), R(soma("brindes")), R(soma("trocas")), R(soma("entradas")), R(tl), tv>0 ? fmt.pct(tl/tv) : "—", R(soma("gap")), R(soma("contas")), R(soma("pago")), R(soma("aPagar")), R(Math.round((tv-soma("contas"))*100)/100), R(tv), R(Math.round((sub-tv)*100)/100)];
+  return e(BlocoPainel,{titulo:x.nome+(x.cnpj ? " · CNPJ "+x.cnpj : ""), compacto:true},
+    e(TabelaPlanilha,{fina:true, grade:true, semCaixaAlta:true, semContagem:true, semLimpar:true, semMao:true, cols:cols, linhas:linhas, chave:"id", totalRodape:function(){ return rod; }}));
 }
 export { AbaFxContas, AbaFxAnual };
