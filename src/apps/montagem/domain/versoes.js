@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.605", data:"2026-12-18", titulo:"Conferência de pagamentos: passada da Getnet e da Cielo lançada à mão fica Confirmada", itens:[
+  {tipo:"melhoria", area:"Financeiro › Pagamentos › Conferência de pagamentos", txt:"Na Pontual · Getnet e na Pontual · Cielo, a passada lançada à mão (sem pedido no Direcionar) ficava em Conferência com \"Manual · sem Direcionar\". Agora entra em Confirmados, igual às automáticas."}]},
  {v:"0.21.604", data:"2026-12-18", titulo:"Conferência de pagamentos: Pix de representante já lançado não aparece mais \"sem conta\"", itens:[
   {tipo:"correção", area:"Financeiro › Pagamentos › Conferência de pagamentos", txt:"Ao abrir, o navegador criava uma cópia do pagamento de acertos que já tinham o lançamento da representante. A cópia repetia o mesmo Pix como \"sem conta\" (Jessica, Marciane, Mayara, Thalita e Veridiana). Agora a cópia não é criada e, se existir, fica de fora."}]},
  {v:"0.21.603", data:"2026-12-18", titulo:"Admin das representantes: pagamento do mês passado não entra no acerto novo", itens:[

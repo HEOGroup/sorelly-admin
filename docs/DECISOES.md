@@ -6144,3 +6144,7 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 ## 18/12/2026 · Conferência: "sem conta" de Pix de representante já lançado (Lucas, v0.21.604)
 - Linhas "Jessica/Marciane/Mayara/Thalita/Veridiana · sem conta" mostravam Pix já lançados nas parcelas. Causa: o `FIN_REP_SYNC` criava no navegador uma cópia `LFR_<acerto>` (sem código de pagamento) de acertos que já tinham o lançamento `LFR_P…` ligado pelo `repAcertoId` (714 cópias na tela do Lucas; não estavam no banco).
 - Agora: o `FIN_REP_SYNC` não cria cópia de acerto já ligado, e `pagamentosRep` (domain/rep-creditos.js) ignora a cópia se ela existir.
+
+## 18/12/2026 · Getnet e Cielo da Pontual: passada lançada à mão = Confirmado (Lucas, v0.21.605)
+- Antes: passada da maquininha lançada à mão, sem pedido no Direcionar e sem parte igual no Controle de pagamentos, ficava em Conferência com "Manual · sem Direcionar" (decisão do Marcus pendente desde 09/12/2026).
+- Agora (Lucas): entra em Confirmados, igual às automáticas (`ConferenciaSocios.js`, 2ª passada).

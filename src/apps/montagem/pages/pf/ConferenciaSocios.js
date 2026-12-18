@@ -255,12 +255,12 @@ function linhasCnpj(ctx, mes){
       else sit = p ? "Pedido cancelado no Direcionar" : "Pedido não encontrado"; }
     empurra(eq, x, idP, et, sit, comp, v); });
   // 2ª passada: passada lançada à mão (sem ligação). Se existe no Controle de pagamentos uma parte livre da MESMA máquina, mesma revendedora (1º nome) e mesmo valor, é o mesmo
-  // pagamento: entra uma vez só, com a etapa dessa parte ("passada manual"). Sem par = "Manual · sem Direcionar" (decisão do Marcus pendente).
+  // pagamento: entra uma vez só, com a etapa dessa parte ("passada manual"). Sem par = Confirmado (Lucas, 18/12/2026: lançada à mão vale como confirmada).
   var livresMq = []; (ctx.lancFin || []).forEach(function(lf){ if(!lf || lf.cancelado || lf.demo) return; partesLf(lf).forEach(function(z){ var mq = maqMq(String(z.pt.descricao || "")+" "+(z.q.conta || ""));
     if(mq && !usadas[z.k]) livresMq.push(Object.assign({lf:lf, mq:mq}, z)); }); });
   semLig.forEach(function(s){ var x = s.x, mq = maqMq(x.maq), m = livresMq.filter(function(z){ return !usadas[z.k] && z.mq===mq && Math.abs((Number(z.pt.valor) || 0)-s.v)<0.01 && primeiro(z.lf.nome)===primeiro(x.rev); })[0];
     if(m){ usadas[m.k] = true; var et = etapaParte(m.pt, m.lf, null); empurra(s.eq, x, "mq|"+x.id, et, ETAPAS[et]+" · passada manual", (m.pt.comprovante && m.pt.comprovante.url) || "", s.v); }
-    else empurra(s.eq, x, "mq|"+x.id, 2, "Manual · sem Direcionar", (x.comp && x.comp.url) || "", s.v); });
+    else empurra(s.eq, x, "mq|"+x.id, 3, ETAPAS[3], (x.comp && x.comp.url) || "", s.v); });   // 18/12/2026 (Lucas): passada lançada à mão = Confirmado, igual às automáticas
   // PEDIDO SEM DIVISÃO (09/12/2026): o Direcionar tem pedido confirmado/agendado sem divisão (a direção confirmou por inteiro). O destino vem da parte do Controle de pagamentos
   // (descrição da conta, ex.: "CNPJ 59 · Serenity · Link · Link 59"). Parte sem CNPJ e sem ligação no Empresa/Sócios = Sem vínculo; sem conta informada = Destino não identificado. Dinheiro e Getnet/Cielo ficam de fora (Getnet/Cielo entram pelo laço do Controle de pagamentos).
   var cnDe = function(t){ return (String(t || "").match(/CNPJ\s*(34|46|59|67)\b/) || String(t || "").match(/\b(34|46|59|67)\b/) || [])[1] || ""; };
