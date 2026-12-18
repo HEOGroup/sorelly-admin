@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.602", data:"2026-12-18", titulo:"Admin das representantes: acerto adiantado abre para quem acertou no mês passado", itens:[
+  {tipo:"correção", area:"Admin das representantes › Revendedoras", txt:"Revendedora acertada no mês passado e sem kit novo na listagem ficava presa no cartão do acerto antigo (\"Realizado\", só \"Ver acerto (já registrado)\") e o acerto adiantado não abria. Agora ela volta para a carteira e \"Realizar atendimento\" abre o acerto do dia. Caso: Milena Santos de Lima, da Ana Claudia."}]},
  {v:"0.21.601", data:"2026-12-18", titulo:"Direcionar: pedido cancelado volta para a fila quando o atendimento reenvia com outro valor", itens:[
   {tipo:"correção", area:"Financeiro › Direcionar", txt:"Se o Financeiro cancelou o pedido (ex.: valor errado) e o atendimento reenviou com outro valor, o pedido volta para a fila com o histórico. Reenvio com o mesmo valor, cancelado pelo sistema, juntado ou excluído do acerto continua cancelado. Caso: Gabrielle Natasha, acerto 1064."}]},
  {v:"0.21.600", data:"2026-12-18", titulo:"Atendimento Sorelly: tirar o único pagamento não o traz de volta", itens:[

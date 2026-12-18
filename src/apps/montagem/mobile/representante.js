@@ -190,6 +190,10 @@ function carteiraRep(s, rep, reais){
       if(!(manter.vendas||[]).some(function(v){ return v>0; })) manter.vendas = solto.vendas || manter.vendas;
       porCod[c] = manter; fora.push(solto); });
     hojeK = hojeK.filter(function(k){ return fora.indexOf(k)<0; }); })();
+  // 18/12/2026 (Ana Claudia, caso Milena Santos de Lima): acertada em 30/11 numa listagem passada e sem kit novo em listagem, a revendedora ficava presa no cartão do acerto antigo ("Realizado", só "Ver acerto (já registrado)") e o acerto adiantado não abria.
+  // Kit de listagem passada acertado em MÊS ANTERIOR sai do cartão: ela volta para a carteira e "Realizar atendimento" abre o acerto sem agendamento. Só com a carteira real carregada e ela nela (sem isso nada some). Acerto deste mês continua no cartão.
+  if(reais && reais.length){ var nomeReal = {}; reais.forEach(function(it){ nomeReal[semAcento(it.nome)] = 1; });
+    hojeK = hojeK.filter(function(k){ var dA = k.diaRel==="passado" ? acertoDe(k) : ""; return !(dA && dA.slice(0,7)<hojeISO.slice(0,7) && (realCod[cod6(k.cod)] || nomeReal[semAcento(k.rev)])); }); }
   // Revendedora que já fez o acerto neste mês: o card mostra "Acerto realizado · mês" e o vendido/acerto reais do acerto
   var mesAtual = isoDia(new Date()).slice(0,7);
   var feito = function(rev){ return (s.acertosConsignado||[]).find(function(a){ return a.tipo==="acerto" && a.rev===rev && (a.data||"").slice(0,7)===mesAtual; }); };
