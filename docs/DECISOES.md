@@ -6169,3 +6169,6 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 - O Atendimento pediu a agenda do domingo 20/12/2026 aberta no admin (Revendedoras internas).
 - Domingo listado em `DOMINGOS_ABERTOS` (domain/revendedoras-internas.js) abre como sábado: 08:00 às 17h, até 15 no dia, 3 por horário. Os outros domingos continuam fechados.
 - Só a agenda abre: o prazo do acerto continua contando só dias úteis (`ehDiaUtil` não muda). Para abrir outro domingo, acrescentar a data na lista.
+
+## 18/12/2026 · Contas pagas da família: Vencimento x Pago em (Lucas, v0.21.610)
+- Pedido do Lucas: ver quando a conta foi paga comparado ao vencimento. A 1ª coluna passa a ser Vencimento (vencimento cadastrado da parcela) e Pago em vai para o lado do Pago (`AbaFfPagas`, FinFamiliar.js). Contas a pagar não muda.
