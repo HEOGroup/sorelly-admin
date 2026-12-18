@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.608", data:"2026-12-18", titulo:"Resumo do topo do acerto: brinde a mais com o próprio nome", itens:[
+  {tipo:"correção", area:"Admin das representantes › Calculadora de acertos › Resumo do topo", txt:"O valor de brinde a mais (Normal ou BB) aparece em linha própria, com o nome \"Brinde BB a mais\" ou \"Brinde Normal a mais\". Antes ele entrava em \"Taxas e multas\" e a representante achava que era multa (caso Anne Carolayne, rep Jessica). A conta e o total a pagar não mudam."}]},
  {v:"0.21.607", data:"2026-12-18", titulo:"Mensagem do Pix: a chave vai na última linha, sozinha", itens:[
   {tipo:"correção", area:"Admin das representantes › Cartão de pagamento Pix › Copiar pagamento", txt:"A chave Pix agora é a última linha da mensagem, sozinha, sem negrito e sem emoji, para a revendedora copiar só a chave. CPF e CNPJ saem só com números, telefone sem espaço nem hífen. O cadastro não muda."}]},
  {v:"0.21.606", data:"2026-12-18", titulo:"Painel fiscal: quadro Sublimite em cada empresa", itens:[

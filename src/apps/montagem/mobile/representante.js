@@ -1140,7 +1140,8 @@ function AppRepresentante(p){
     var somaM = r2t(mats.reduce(function(t, m){ return t+m.valor; }, 0)), restoM = r2t((dv.materiaisValor||0)-somaM);
     if(restoM>0.009) mats.push({desc:"Outros materiais", valor:restoM});
     if(mats.length>3){ var tm = r2t(mats.reduce(function(t, m){ return t+m.valor; }, 0)); mats = [{desc:"Materiais não devolvidos ("+mats.length+")", valor:tm}]; }
-    var outras = r2t(totalAPagar-previaAcerto.valorAcerto-mats.reduce(function(t, m){ return t+m.valor; }, 0));
+    var exN = r2t(dv.excedenteNormal||0), exB = r2t(dv.excedenteSelect||0);   // 18/12/2026 (caso Anne Carolayne, rep Jessica): brinde a mais aparece com o próprio nome; antes caía em "Taxas e multas" e a rep achou que era multa
+    var outras = r2t(totalAPagar-previaAcerto.valorAcerto-mats.reduce(function(t, m){ return t+m.valor; }, 0)-(exN>0.009 ? exN : 0)-(exB>0.009 ? exB : 0));
     var L = function(k, rot, val, cls){ return e("div",{key:k, className:"grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-t border-[#E4D3A3] px-2.5 "+(cls||"")}, e("span",{className:"flex min-h-6 min-w-0 items-center text-[13px]"}, rot), e("span",{className:MONO+" flex min-h-6 items-center justify-end whitespace-nowrap text-[13px]"}, val)); };
     return e("div",{className:"flex flex-col text-[#111827]"},
       L("v", "Vendas", BK(dv.vendaEfetiva!=null ? dv.vendaEfetiva : acertoForm.vendaBruta)),
@@ -1149,6 +1150,8 @@ function AppRepresentante(p){
       L("c", "Comissão "+(previaAcerto.semFaixa ? 0 : previaAcerto.comissaoPct)+"%", "− "+BK(previaAcerto.comissao)),
       L("j", "Joias a pagar", BK(previaAcerto.valorAcerto), "font-semibold"),
       mats.map(function(m, i){ return L("m"+i, "+ "+m.desc+" · não devolvido", "+ "+BK(m.valor)); }),
+      exN>0.009 && L("bn", "+ "+(dv.brindeSeparado ? "Brinde Normal a mais" : "Brinde a mais"), "+ "+BK(exN)),
+      exB>0.009 && L("bb", "+ Brinde BB a mais", "+ "+BK(exB)),
       outras>0.009 && L("o", "+ Taxas e multas", "+ "+BK(outras)),
       L("t", "Total a pagar", BK(totalAPagar), "bg-[#F8F3E8] font-semibold text-[#8A6A12]"));
   }
