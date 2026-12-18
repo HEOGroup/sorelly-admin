@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.604", data:"2026-12-18", titulo:"Conferência de pagamentos: Pix de representante já lançado não aparece mais \"sem conta\"", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos › Conferência de pagamentos", txt:"Ao abrir, o navegador criava uma cópia do pagamento de acertos que já tinham o lançamento da representante. A cópia repetia o mesmo Pix como \"sem conta\" (Jessica, Marciane, Mayara, Thalita e Veridiana). Agora a cópia não é criada e, se existir, fica de fora."}]},
  {v:"0.21.603", data:"2026-12-18", titulo:"Admin das representantes: pagamento do mês passado não entra no acerto novo", itens:[
   {tipo:"correção", area:"Admin das representantes › Calculadora de acertos", txt:"Kit com acerto anterior sem registro trazia o Pix daquele dia para o acerto novo. O Pix antigo cobria o valor, a tela mostrava \"Pagou a mais\" e não deixava pedir a conta. Agora pagamento com mais de 15 dias fica fora do acerto novo, com aviso. Caso: Beatriz de Mello Aparicio, da Bruna (Pix de 25/11 no acerto de 18/12)."}]},
  {v:"0.21.602", data:"2026-12-18", titulo:"Admin das representantes: acerto adiantado abre para quem acertou no mês passado", itens:[

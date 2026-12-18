@@ -43,7 +43,10 @@ function pagamentosRep(pf, ctx){
   if(!pf || !Array.isArray(pf.lancamentos)) return [];
   var des = {}, lfRep = {}, lfId = {}, lfs = [], porChave = {}, pool = {}, manuais = [], usadas = {}, out = [];
   (ctx.destinos || []).forEach(function(d){ des[d.id] = d; });
-  (ctx.lancFin || []).forEach(function(l){ if(!l || l.cancelado || l.demo) return; lfs.push(l); lfId[l.id] = l; if(l.pedidoRep) lfRep[l.pedidoRep] = l; });
+  // 18/12/2026 (Lucas, "sem conta" de Pix já lançados): o acerto da representante que já tem o lançamento oficial (LFR_P…, ligado pelo repAcertoId) às vezes ganha,
+  // no navegador, uma cópia LFR_<acerto> sem código de pagamento; a cópia não é outro dinheiro e fica de fora (senão o mesmo Pix aparecia "sem conta").
+  var ligado = {}; (ctx.lancFin || []).forEach(function(l){ if(l && l.pedidoRep && l.repAcertoId) ligado[l.repAcertoId] = l.id; });
+  (ctx.lancFin || []).forEach(function(l){ if(!l || l.cancelado || l.demo) return; if(!l.pedidoRep && l.repAcertoId && ligado[l.repAcertoId] && ligado[l.repAcertoId]!==l.id) return; lfs.push(l); lfId[l.id] = l; if(l.pedidoRep) lfRep[l.pedidoRep] = l; });
   var linhaDe = function(lf){ return lf && lf.pid ? "p:"+lf.pid : lf && lf.internoId!=null ? "i:"+lf.internoId+"|"+lf.li : ""; };
   pf.lancamentos.forEach(function(l){
     if(l.origemPix) porChave[l.origemPix] = l;

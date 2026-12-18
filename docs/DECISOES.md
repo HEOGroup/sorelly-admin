@@ -6140,3 +6140,7 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 ## 18/12/2026 · Direcionar: cancelado por valor errado volta com o reenvio (Lucas, v0.21.601)
 - Caso Gabrielle Natasha (acerto 1064): cancelado às 09:28 por "Valor incorreto"; o reenvio certo das 10:04 era ignorado (regra de 01/12/2026).
 - Agora (`int_pedir`): cancelado à mão pelo Financeiro + reenvio com OUTROS valores = volta para a fila, com "reabriu" no histórico. Mesmo valor, cancelado pelo sistema, juntado, duplicado, excluído do acerto ou de lote continua cancelado.
+
+## 18/12/2026 · Conferência: "sem conta" de Pix de representante já lançado (Lucas, v0.21.604)
+- Linhas "Jessica/Marciane/Mayara/Thalita/Veridiana · sem conta" mostravam Pix já lançados nas parcelas. Causa: o `FIN_REP_SYNC` criava no navegador uma cópia `LFR_<acerto>` (sem código de pagamento) de acertos que já tinham o lançamento `LFR_P…` ligado pelo `repAcertoId` (714 cópias na tela do Lucas; não estavam no banco).
+- Agora: o `FIN_REP_SYNC` não cria cópia de acerto já ligado, e `pagamentosRep` (domain/rep-creditos.js) ignora a cópia se ela existir.

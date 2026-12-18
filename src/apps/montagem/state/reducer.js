@@ -1375,9 +1375,9 @@ function reducer(s, a){
     // Consolidado das representantes: o setor de agendamento confere o dinheiro e dá o OK de recebimento (libera a comissão)
     // pagamentos dos acertos das representantes (vêm da calculadora de acertos) viram pedidos de pagamento no grupo Financeiro Representantes
     case "FIN_REP_SYNC": {
-      var lfsR = s.lancFin || [], idsR = {}; lfsR.forEach(function(x){ idsR[x.id] = 1; }); var novosR = [], vincR = {};
+      var lfsR = s.lancFin || [], idsR = {}, acR = {}; lfsR.forEach(function(x){ idsR[x.id] = 1; if(x && x.repAcertoId) acR[x.repAcertoId] = 1; }); var novosR = [], vincR = {};   // acR (18/12/2026): acerto já ligado a um lançamento não ganha cópia LFR_<acerto>
       (s.acertosConsignado || []).forEach(function(r){
-        if(r.origem==="interno" || r.tipo!=="acerto" || idsR["LFR_"+r.id] || r.demo || r._apagado || r.teste19 || /^ACD[0-9]+$/.test(String(r.id))) return;   // 06/12/2026: demonstração, teste e acerto apagado nunca viram lançamento financeiro
+        if(r.origem==="interno" || r.tipo!=="acerto" || idsR["LFR_"+r.id] || acR[r.id] || r.demo || r._apagado || r.teste19 || /^ACD[0-9]+$/.test(String(r.id))) return;   // 06/12/2026: demonstração, teste e acerto apagado nunca viram lançamento financeiro
         if(idsR[idPedidoRep(r.kitId)]){ vincR[idPedidoRep(r.kitId)] = r.id; return; }   // a representante já pediu as contas pelo app: é o MESMO lançamento, só liga ao acerto
         var ps = (r.pagamentos || []).map(function(p, i){ return {p:p, i:i}; }).filter(function(x){ return ["pix","link","credito","debito"].indexOf(x.p.forma)>=0 && x.p.valor>0; }); if(!ps.length) return;
         var ok = function(i){ return !!(r.fin && r.fin[i]); };
