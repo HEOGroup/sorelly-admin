@@ -52,7 +52,7 @@ function CartaoPixConta(p){
   }
   if(!p.servidor && (!d || d.semChave)) return e("div",{className:"mt-1 flex flex-col gap-1 text-[13px]"}, e("span",null, "A chave Pix desta conta ainda não está cadastrada no Financeiro. Avise o financeiro."), p.lado && e("div",{className:"flex"}, p.lado));
   // 17/12/2026 (Marcus): tela e mensagem usam só o dado público (lib/pagamento-publico.js): quem recebe, valor, banco, chave formatada e titular
-  var pub = p.servidor ? {titulo:c.titulo || c.empresa, beneficiario:c.empresa, banco:c.banco, tipo:c.tipo, chave:c.chave} : pagamentoPublico(cx.state, d, p.parte), temNum = p.servidor ? !!c.numerario : !!d.numerario;
+  var pub = p.servidor ? {titulo:c.titulo || c.empresa, beneficiario:c.empresa, banco:c.banco, tipo:c.tipo, chave:c.chave, chaveBruta:c.chaveBruta} : pagamentoPublico(cx.state, d, p.parte), temNum = p.servidor ? !!c.numerario : !!d.numerario;
   var texto = mensagemPagamento(Object.assign({}, pub, {valor:p.valor}));
   // ela selecionou o cartão com o dedo e copiou: em vez do texto cru da tela vai a mensagem pronta. Só a chave selecionada continua sendo só a chave.
   var aoCopiar = function(ev){ var sel = String((window.getSelection && window.getSelection()) || "").trim(); if(!sel || sel.indexOf("\n")<0 || !ev.clipboardData) return; ev.clipboardData.setData("text/plain", texto); ev.preventDefault(); };

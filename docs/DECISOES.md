@@ -3,6 +3,12 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 18/12/2026 · Mensagem do Pix: chave na última linha (Marcus; v0.21.607)
+
+**a chave Pix é a ÚLTIMA linha da mensagem que a representante copia para a revendedora**, sozinha, sem negrito, sem emoji, sem pontuação nos documentos e sem nada depois (a revendedora segura o dedo nela e copia só a chave). A linha anterior diz o tipo ("🔑 *Chave Pix (CNPJ):*"), com uma linha em branco entre as duas. CPF e CNPJ numérico saem só com dígitos (zero à esquerda fica); telefone sem espaço, parêntese e hífen, com o + quando existe; e-mail, chave aleatória e CNPJ com letras saem como no cadastro. Só a mensagem muda: cadastro, chaves, direcionamentos e dívidas ficam como estão. Peça única: `mensagemPagamento` em `lib/pagamento-publico.js`; o cartão "Copiar pagamento" é o único consumidor. Não foi testado no WhatsApp real: o reconhecimento da chave como trecho copiável depende do aparelho.
+
+---
+
 ## 18/12/2026 · Direcionar, rodada 9: organização definitiva das contas do Pix (Marcus; v0.21.597)
 
 Uma regra só decide o que recebe Pix novo: `src/apps/montagem/domain/elegibilidade-pix.js`. A tela, o direcionamento automático ativo e a gravação no servidor usam a mesma regra.

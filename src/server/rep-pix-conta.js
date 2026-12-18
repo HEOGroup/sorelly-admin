@@ -32,7 +32,7 @@ export function contasPixDaLinha(linha, estado) {
       else if (d.semChave) contas.push({ ...base, semChave: true });
       else {   // 17/12/2026 (Marcus): só sai o que a revendedora pode ver (lib/pagamento-publico.js). O numerário vira sim ou não: o código e o nome ficam no servidor.
         const pub = pagamentoPublico(estado || {}, d, ref);
-        contas.push({ ...base, chave: pub.chave, tipo: pub.tipo, titulo: pub.titulo, empresa: pub.beneficiario, banco: pub.banco, numerario: !!d.numerario });
+        contas.push({ ...base, chave: pub.chave, chaveBruta: pub.chaveBruta, tipo: pub.tipo, titulo: pub.titulo, empresa: pub.beneficiario, banco: pub.banco, numerario: !!d.numerario });
       }
     });
   });

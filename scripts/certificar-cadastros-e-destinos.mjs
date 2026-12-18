@@ -69,14 +69,14 @@ ativosDest.forEach((d) => {
   else opcoes.push({ d, conta: "" });
 });
 const proibidos = [...new Set([].concat((s.ff.contasBanc || []).map((c) => c.nome), (s.cp.destinos || []).map((d) => d.numerarioNome), (s.saldosContas.contas || []).map((c) => c.numerarioNome)).filter((x) => x && /^(conta|pix|cart)/i.test(x)).map(normNome))];
-const PADRAO = /^💳 \*PAGAMENTO VIA PIX\*\n\n💰 \*Valor:\* R\$ 1\.537,20\n(🏦 \*Banco:\* [^*\n]+\n)?🔑 \*Chave Pix( \((CNPJ|CPF|E-mail|Telefone|Aleatória)\))?:\* [^\n]+\n👤 \*Beneficiário:\* [^*\n]+\n\n✅ Após pagar, \*envie o comprovante aqui\*\. 🙏$/u;
+const PADRAO = /^💳 \*PAGAMENTO VIA PIX\*\n\n💰 \*Valor:\* R\$ 1\.537,20\n(🏦 \*Banco:\* [^*\n]+\n)?👤 \*Beneficiário:\* [^*\n]+\n\n✅ Após pagar, \*envie o comprovante aqui\*\. 🙏\n\n🔑 \*Chave Pix( \((CNPJ|CPF|E-mail|Telefone|Aleatória)\))?:\*\n\n[^\n*]+$/u;
 const bons = [], ruins = [], sem = [], tipos = [];
 opcoes.forEach((o) => {
   const { d, conta } = o, nome = d.nome + (conta ? " · " + conta : ""), id = conta ? identidadeDaConta(s, d, conta) : null, div = { destinoId: d.id, conta, valor: 1537.2, via: "pix", ...(id || {}) };
   const partes = partesDasDivisoes([div], 1537.2, null, (x) => (s.cp.destinos.find((y) => y.id === x) || {}).nome, (desc, dv) => identidadeEInstrucao(s, desc, dv)), linha = { tipo: "pagamento", forma: "pix", pid: "pTESTE", valor: 1537.2, enviada: true, partes };
   const api = contasPixDaLinha(JSON.parse(JSON.stringify(linha)), est), c = api.contas[0] || {}, erros = [];
   if (!c.chave) { sem.push({ o, nome, f: fichaDoRid["cp.destinos:" + d.id] }); return; }
-  const msg = mensagemPagamento({ ...c, beneficiario: c.empresa, valor: c.valor }), lida = (msg.match(/Chave Pix[^:]*:\* (.+)/) || [])[1];
+  const msg = mensagemPagamento({ ...c, beneficiario: c.empresa, valor: c.valor }), lida = msg.split("\n").pop();
   if (!PADRAO.test(msg)) erros.push("fora do formato");
   if (!partes[0].pix || N(lida) !== N(partes[0].pix.chave)) erros.push("chave da mensagem ≠ chave direcionada");
   // a chave tem que ser de quem a Central diz: a ficha do destino, da conta ou do prestador ligado à conta

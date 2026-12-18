@@ -52,7 +52,7 @@ confere("Produção Casa sem PPP", (porCtx.producao || []).every((d) => E.numera
 confere("representante sem RP", (porCtx.representante || []).every((d) => E.numerarioDoContexto(s, d).cod === "RP"));
 confere("prestador da família fora do numerário do sócio", prF.every((x) => x.e.numerario === (x.cb.numerario || x.d.numerario)));
 // chave da conta escolhida e mensagem da v0.21.596
-const PADRAO = /^💳 \*PAGAMENTO VIA PIX\*\n\n💰 \*Valor:\* R\$ 1\.537,20\n(🏦 \*Banco:\* [^*\n]+\n)?🔑 \*Chave Pix( \((CNPJ|CPF|E-mail|Telefone|Aleatória)\))?:\* [^\n]+\n👤 \*Beneficiário:\* [^*\n]+\n\n✅ Após pagar, \*envie o comprovante aqui\*\. 🙏$/u;
+const PADRAO = /^💳 \*PAGAMENTO VIA PIX\*\n\n💰 \*Valor:\* R\$ 1\.537,20\n(🏦 \*Banco:\* [^*\n]+\n)?👤 \*Beneficiário:\* [^*\n]+\n\n✅ Após pagar, \*envie o comprovante aqui\*\. 🙏\n\n🔑 \*Chave Pix( \((CNPJ|CPF|E-mail|Telefone|Aleatória)\))?:\*\n\n[^\n*]+$/u;
 const TP = { CNPJ: "CNPJ", CPF: "CPF", EMAIL: "E-mail", TELEFONE: "Telefone", PHONE: "Telefone", ALEATORIA: "Aleatória", RANDOM: "Aleatória" };
 let msgs = 0; const amostra = [];
 const testa = (rot, ref, nome) => { const x = dadosDaConta(s, rot, ref); if (!x || !x.chave) { erros.push("sem chave na conta escolhida: " + nome); return; } const msg = mensagemPagamento({ valor: 1537.2, banco: x.banco, tipo: (x.tipo || "").replace("RANDOM", "ALEATORIA").replace("PHONE", "TELEFONE"), chave: x.chave, beneficiario: x.empresa }); if (!PADRAO.test(msg)) erros.push("mensagem fora do padrão: " + nome); msgs++; if (/rebel/i.test(nome)) amostra.push(nome + " → banco " + x.banco + " · " + (TP[x.tipo] || x.tipo) + " " + fim(x.chave) + " · beneficiário " + x.empresa + " · numerário " + x.numerario); };

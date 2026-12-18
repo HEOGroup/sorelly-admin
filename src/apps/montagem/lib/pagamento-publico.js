@@ -85,19 +85,30 @@ function pagamentoPublico(s, d, ref){
     var fc = dest && dest.colabId ? fichaFunc(cp, dest.colabId, "") : null;
     benef = fc ? fc.nome : titulo || benef;   // funcionária: o nome completo da ficha de Chaves Pix dela; os outros: o nome público
   }
-  return {titulo:titulo || benef, beneficiario:limpo(benef) || titulo, banco:bancoPublico(d.banco) || bancoDaMesmaChave(est, d.chave), tipo:tipo, chave:chaveFormatada(tipo, d.chave)};
+  return {titulo:titulo || benef, beneficiario:limpo(benef) || titulo, banco:bancoPublico(d.banco) || bancoDaMesmaChave(est, d.chave), tipo:tipo, chave:chaveFormatada(tipo, d.chave), chaveBruta:String(d.chave).trim()};
 }
 
 var reais = function(v){ return "R$ "+Number(v).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, "."); };
-// MENSAGEM PARA A REVENDEDORA (formato aprovado pelo Marcus em 17/12/2026). Os asteriscos são letras do texto: o WhatsApp faz o negrito.
+// A chave da ÚLTIMA linha (18/12/2026, Marcus): só o que o banco aceita ao colar, sem enfeite. Só na mensagem; o cadastro não muda.
+//   CPF e CNPJ numérico = só os dígitos (zero à esquerda fica: é texto) · telefone = sem espaço, parêntese nem hífen, com o + quando existe · e-mail, aleatória e CNPJ com letras = como no cadastro
+function chaveParaCopiar(tipo, bruta){
+  var t = String(bruta==null ? "" : bruta).trim();
+  if((tipo==="CNPJ" || tipo==="CPF") && /^[\d.\-\/\s]+$/.test(t)) return digitos(t);
+  if(tipo==="TELEFONE") return t.replace(/[\s()\-]/g, "");
+  return t;
+}
+// MENSAGEM PARA A REVENDEDORA (formato de 18/12/2026, Marcus). Os asteriscos são letras do texto: o WhatsApp faz o negrito.
+// A chave é SEMPRE o último conteúdo: sozinha numa linha, sem negrito, sem emoji e sem nada depois. d.chaveBruta = a chave do cadastro (pagamentoPublico devolve); sem ela vale d.chave.
 function mensagemPagamento(d){
-  // Título fixo (o nome interno do pagamento é controle financeiro e nunca sai); linhas em branco do modelo do Marcus (17/12/2026).
+  // Título fixo (o nome interno do pagamento é controle financeiro e nunca sai).
   var dados = [];
   if(Number(d.valor)>0) dados.push("💰 *Valor:* "+reais(d.valor));
   if(d.banco) dados.push("🏦 *Banco:* "+limpo(d.banco));
-  dados.push("🔑 *Chave Pix"+(TIPO[d.tipo] ? " ("+TIPO[d.tipo]+")" : "")+":* "+d.chave);
   if(d.beneficiario) dados.push("👤 *Beneficiário:* "+limpo(d.beneficiario));
-  return ["💳 *PAGAMENTO VIA PIX*", "", dados.join("\n"), "", "✅ Após pagar, *envie o comprovante aqui*. 🙏"].join("\n");
+  var l = ["💳 *PAGAMENTO VIA PIX*", ""];
+  if(dados.length) l.push(dados.join("\n"), "");
+  l.push("✅ Após pagar, *envie o comprovante aqui*. 🙏", "", "🔑 *Chave Pix"+(TIPO[d.tipo] ? " ("+TIPO[d.tipo]+")" : "")+":*", "", chaveParaCopiar(d.tipo, d.chaveBruta!=null ? d.chaveBruta : d.chave));
+  return l.join("\n");
 }
 
 // NOME DA CONTA NAS OUTRAS LINHAS DA TELA DELA (status do pagamento, aviso "Conta recebida", resumo). q = parte do pagamento; q.pub = {p (nome público), n (titular)} que o servidor manda no lugar da instrução interna.
@@ -113,4 +124,4 @@ function contaPublica(q){
   }).filter(Boolean).join(" + ");
 }
 
-export { pagamentoPublico, mensagemPagamento, contaPublica, chaveFormatada, tipoPublico, bancoPublico, nomePublico, TIPO };
+export { pagamentoPublico, mensagemPagamento, chaveParaCopiar, contaPublica, chaveFormatada, tipoPublico, bancoPublico, nomePublico, TIPO };
