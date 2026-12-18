@@ -652,8 +652,11 @@ function ajustarExcessos(pf){
     //    do mês (regra da casa: o Pix quita a parcela aberta mais antiga), sem mudar nenhum valor cadastrado. O que sobra do mês fica na última data e vira o passo 3.
     var porMes = {}; js.forEach(function(j){ if(ajustaExcesso(pf, j.chave)) (porMes[j.mes] = porMes[j.mes]||[]).push(j); });
     Object.keys(porMes).forEach(function(mes){
-      var g = porMes[mes].slice().sort(function(a, b){ return a.limite.localeCompare(b.limite); }), resto = r2(g.reduce(function(t, j){ return t+pagoJanela(pf, j.chave); }, 0));
-      var dif = g.map(function(j, i){ var alvo = i===g.length-1 ? resto : r2(Math.min(resto, j.total)); resto = r2(resto-alvo); return {j:j, d:r2(alvo-pagoJanela(pf, j.chave))}; });
+      // Pix com fixaData (Lucas, 18/12/2026, caso Allany Galdino 1931,20 em 31/12): fica inteiro na data dele e não entra nessa conta do mês
+      var fixo = function(j){ return r2(lancDaJanela(pf, j.chave).filter(function(l){ return l.fixaData && pixVale(l); }).reduce(function(t, l){ return t+l.valor; }, 0)); };
+      var movel = function(j){ return r2(pagoJanela(pf, j.chave)-fixo(j)); };
+      var g = porMes[mes].slice().sort(function(a, b){ return a.limite.localeCompare(b.limite); }), resto = r2(g.reduce(function(t, j){ return t+movel(j); }, 0));
+      var dif = g.map(function(j, i){ var alvo = i===g.length-1 ? resto : r2(Math.min(resto, Math.max(0, j.total-fixo(j)))); resto = r2(resto-alvo); return {j:j, d:r2(alvo-movel(j))}; });
       var sobra = dif.filter(function(x){ return x.d<-0.005; }), falta = dif.filter(function(x){ return x.d>0.005; });
       falta.forEach(function(fx){ sobra.forEach(function(sx){
         var v = r2(Math.min(fx.d, -sx.d)); if(v<=0.005) return;
@@ -1405,6 +1408,7 @@ function pfReduz(s, a){
       if(pE.chavePix!==undefined) lE.chavePix = String(pE.chavePix).trim();
       lE.valor = r2(vE);
       if(jE){ lE.chave = jE.chave; lE.mes = jE.mes; lE.limite = jE.limite; delete lE.deChave; }
+      if(pE.fixaData!==undefined){ if(pE.fixaData) lE.fixaData = true; else delete lE.fixaData; }   // Pix preso à data escolhida: não quita outra data do mês (Lucas, 18/12/2026)
       if(pE.arqKey){ lE.arqKey = pE.arqKey; lE.arqNome = pE.arqNome||""; lE.arqTipo = pE.arqTipo||""; lE.arqData = hojeIso(); if(lE.aguardaComp) lE.aguardaComp = false; }
       (lE.hist = lE.hist||[]).push({em:hojeIso(), por:a.por||"", antes:antesE});
       return ok("Pagamento alterado — "+brl(lE.valor)+" para "+lE.revendedora);

@@ -6131,3 +6131,7 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 - Mesma conta das janelas (Pix que vale + maquininha). O pago de cada data não passa do que vencia; o excedente fica em "A mais" (igual a Meses e dezenas: Pontual dez/2026 = R$ 168.456,05 a pagar, R$ 114.351,16 pago).
 
 - **17/12/2026 (Marcus) — Mensagem Pix da representante, título fixo (v0.21.596):** o título é sempre `💳 *PAGAMENTO VIA PIX*`; o nome interno do pagamento não sai (é controle financeiro). Linhas em branco do WhatsApp: antes dos dados e antes do "Após pagar". Banco sem informação = linha omitida. Um só botão: Copiar pagamento.
+
+## 18/12/2026 · Pix preso à data de pagamento (Lucas, v0.21.598)
+- Caso: Pix da Allany Galdino (nº 2150, R$ 1.931,20, Pontual) mudou para a data de 31/12. A regra "o mês manda" (19/11/2026) puxava R$ 149,86 dele de volta para 20/12.
+- Agora o Pix com `fixaData` (via `lanc_set`) fica inteiro na data dele e fica fora dessa conta do mês. Os outros Pix seguem a regra de sempre.
