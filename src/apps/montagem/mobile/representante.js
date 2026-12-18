@@ -51,7 +51,7 @@ import { TelaRegrasComissoes } from "@/apps/montagem/mobile/regras-comissoes-app
 import { IPhone17ProMax } from "@/apps/montagem/mobile/iphone";
 import { plim } from "@/apps/montagem/components/aviso-pagamentos";
 import { minutosParaReabrir } from "@/apps/montagem/domain/reabrir-acerto";
-import { idPedidoRep, pedeConta, pidEmOutroKit, novoPidPag, estadoPagRep, pagamentosDoPedido, pagamentosDoProprioAtendimento, condicionaisDoProprioAtendimento } from "@/apps/montagem/domain/pagamento-rep";
+import { idPedidoRep, pedeConta, pidEmOutroKit, novoPidPag, estadoPagRep, pagamentosDoPedido, pagamentosDoProprioAtendimento, pagamentosRecentes, condicionaisDoProprioAtendimento } from "@/apps/montagem/domain/pagamento-rep";
 import { MAX_EXTRAS_REP, comprovantesDoPagamento, podeTrocarNoPagamento } from "@/apps/montagem/domain/comprovantes-rep";
 import { LinhaComprovante } from "@/apps/montagem/mobile/linha-comprovante";
 import { chavePixRep } from "@/apps/montagem/domain/pix-regras";
@@ -2229,10 +2229,11 @@ function AppRepresentante(p){
   var abrirAcertoNovo = function(){
     // Andrielle Taborda vem com o exemplo que o Marcus pediu já preenchido (condicionais + venda + 1 remarcação), pra testar o resto.
     var demoAndrielle = sel.rev==="Andrielle Taborda", demoMarcia = sel.rev==="Márcia Camargo";   // Márcia: acerto normal de R$ 12.268,00, sem kit novo
-    var pgsPedidos = pagamentosDoPedido(s.lancFin, kitSel.id, s);   // pagamentos que ela já lançou e pediu conta antes de sair da tela
+    var pgsTodos = pagamentosDoPedido(s.lancFin, kitSel.id, s), hojeAc = isoDia(new Date()), pgsPedidos = pagamentosRecentes(pgsTodos, hojeAc);   // pagamentos que ela já lançou e pediu conta antes de sair da tela
+    if(pgsPedidos.length<pgsTodos.length) d({type:"AVISO", txt:"Pagamento de um atendimento anterior deste kit ficou fora deste acerto. Lance só o que a revendedora paga agora."});   // 18/12/2026 (Bruna, caso Beatriz): o Pix de 25/11 voltava no acerto de 18/12
     if(apiAtiva()){ var kidB = kitSel.id; chamar("GET", "/representante/rascunho?rep="+encodeURIComponent(l.rep)+"&kitId="+encodeURIComponent(kidB)).then(function(j){ var x = j && j.rascunho; if(!x) return; var dnB = donoRev(sel), deOutra = function(z){ return !!z && ((z.dono && !mesmoDono(z.dono, dnB)) || (!z.dono && condsDeOutra(z.acertoForm, condicionaisRev))); };   // 04/12/2026: rascunho com o acerto de outra revendedora não volta
       var c = maisCompleto(deOutra(x.dados) ? null : x.dados, deOutra(x.melhor) ? null : x.melhor); if(!c || pontosAcerto(c.acertoForm)<=0) return;
-      setAcertoForm(function(f0){ if(reinicioDe(f0)>reinicioDe(c.acertoForm) || pontosAcerto(f0)>=pontosAcerto(c.acertoForm)) return f0; var f = Object.assign({}, FORM_ACERTO_VAZIO, c.acertoForm||{}); var ps = pagamentosDoProprioAtendimento(s.acertosConsignado, kidB, f.pagamentos||[]); f.condicionaisSelecionadas = condicionaisDoProprioAtendimento(s.acertosConsignado, kidB, f.condicionaisSelecionadas||[]); (f0.pagamentos||[]).forEach(function(z){ if(!ps.some(function(y){ return y.pid===z.pid; })) ps = ps.concat([z]); }); f.pagamentos = ps; d({type:"AVISO", txt:"Acerto recuperado do servidor: continua de onde parou.", tom:"ok"}); return f; }); }).catch(function(){}); }
+      setAcertoForm(function(f0){ if(reinicioDe(f0)>reinicioDe(c.acertoForm) || pontosAcerto(f0)>=pontosAcerto(c.acertoForm)) return f0; var f = Object.assign({}, FORM_ACERTO_VAZIO, c.acertoForm||{}); var ps = pagamentosRecentes(pagamentosDoProprioAtendimento(s.acertosConsignado, kidB, f.pagamentos||[]), hojeAc); f.condicionaisSelecionadas = condicionaisDoProprioAtendimento(s.acertosConsignado, kidB, f.condicionaisSelecionadas||[]); (f0.pagamentos||[]).forEach(function(z){ if(!ps.some(function(y){ return y.pid===z.pid; })) ps = ps.concat([z]); }); f.pagamentos = ps; d({type:"AVISO", txt:"Acerto recuperado do servidor: continua de onde parou.", tom:"ok"}); return f; }); }).catch(function(){}); }
     setAcertoForm(Object.assign({}, FORM_ACERTO_VAZIO, demoAndrielle ? {vendaBruta:3000, condicionaisSelecionadas:["091719","092240"]} : demoMarcia ? {vendaBruta:12268, condicionaisSelecionadas:["093801","093802"]} : {}, {vendasAnteriores:vendasAntSistema()}, pgsPedidos.length ? {pagamentos:pgsPedidos} : {}));
     if(demoAndrielle && !(kitSel.remarcacoesLista||[]).length) d({type:"KIT_REMARCAR", id:kitSel.id, isenta:false, motivo:""});
     setRegEscolha(null); setBrindeIn(BRINDE_IN_VAZIO); setLancAberto(false); setNegociarAberto(false); setBlocoAberto(0); setTela("calcacerto"); };

@@ -82,6 +82,14 @@ function pagamentosDoProprioAtendimento(acertos, kitId, pagamentos){
   var dono = {}; (acertos||[]).forEach(function(r){ if(!r || r.tipo!=="acerto" || String(r.kitId)===String(kitId)) return; (r.pagamentos||[]).forEach(function(p){ if(p && p.pid) dono[p.pid] = r.kitId; }); });
   var ls = pagamentos||[]; return ls.some(function(p){ return p && p.pid && dono[p.pid]!=null; }) ? ls.filter(function(p){ return !(p && p.pid && dono[p.pid]!=null); }) : ls;
 }
+// PAGAMENTO DE ATENDIMENTO ANTERIOR (18/12/2026, Bruna, caso Beatriz de Mello Aparicio): o acerto de 25/11 ficou sem registro e o kit continuou aberto. No acerto de 18/12, no mesmo kit,
+// o Pix de 25/11 (R$ 454,50, já confirmado) voltou sozinho para a tela, cobriu o valor novo e ela não conseguiu pedir a conta. Pagamento com data de mais de 15 dias antes do acerto é de outra visita: não volta para o formulário.
+var DIAS_PAG_ATENDIMENTO = 15;
+function pagamentosRecentes(pagamentos, hojeISO){
+  var lim = new Date(String(hojeISO||"")+"T12:00:00"); if(isNaN(lim)) return pagamentos||[];
+  lim.setDate(lim.getDate()-DIAS_PAG_ATENDIMENTO); var corte = lim.toISOString().slice(0, 10);
+  return (pagamentos||[]).filter(function(p){ var dt = String((p && p.data) || ""); return !/^\d{4}-\d{2}-\d{2}/.test(dt) || dt.slice(0, 10)>=corte; });
+}
 // Mesma regra para as CONDICIONAIS: o acerto da Alessandra (30/11/2026) levou as 2 condicionais da Isabelly junto com a dela (095245) pelo mesmo rascunho. Uma condicional já registrada num acerto de OUTRO kit não entra de novo.
 function condicionaisDoProprioAtendimento(acertos, kitId, nums){
   var dono = {}; (acertos||[]).forEach(function(r){ if(!r || r.tipo!=="acerto" || String(r.kitId)===String(kitId)) return; (r.condicionaisSelecionadas||[]).forEach(function(n){ dono[n] = r.kitId; }); });
@@ -150,4 +158,4 @@ function partesDasDivisoes(divisoes, valor, comp, nomeDestino, extra){
 function comissaoEfetiva(r, saldo){ var venda = Number(r && (r.vendaLiquida!=null ? r.vendaLiquida : r.vendaBruta))||0, c = Number(r && (r.comissaoFinal!=null ? r.comissaoFinal : r.comissao))||0;
   if(!(venda>0) || !(Math.abs(Number(saldo)||0)>=0.01)) return null; var v = Math.round((c+Number(saldo))*100)/100;
   return {v:v, pct:Math.round(v/venda*10000)/100, c:c, contrato:Number(r.comissaoPct)||0}; }
-export { comissaoEfetiva, partesDasDivisoes, pidEmOutroKit, novoPidPag, rotuloPixDaConta, pedeConta, idPedidoRep, pedidoDe, repPedirConta, repRemoverPedido, repCancelarPedido, estadoPagRep, pagamentosDoPedido, pagamentosDoProprioAtendimento, condicionaisDoProprioAtendimento, conflitosDeAtendimento, sincContasRep };
+export { comissaoEfetiva, partesDasDivisoes, pidEmOutroKit, novoPidPag, rotuloPixDaConta, pedeConta, idPedidoRep, pedidoDe, repPedirConta, repRemoverPedido, repCancelarPedido, estadoPagRep, pagamentosDoPedido, pagamentosDoProprioAtendimento, pagamentosRecentes, condicionaisDoProprioAtendimento, conflitosDeAtendimento, sincContasRep };
