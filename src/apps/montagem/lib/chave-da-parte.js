@@ -8,6 +8,7 @@ import { dadosPixDaConta } from "@/apps/montagem/lib/mensagem-pix";
 import { pagamentoPublico } from "@/apps/montagem/lib/pagamento-publico";
 import { bancoBase, contaEscolhidaFamilia } from "@/apps/montagem/lib/conta-escolhida";
 import { instrucaoVencida } from "@/apps/montagem/lib/conta-identidade";
+import { numerarioDoContexto } from "@/apps/montagem/domain/elegibilidade-pix";
 
 var semAc = function(x){ return String(x||"").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim(); };
 
@@ -48,7 +49,7 @@ export function dadosDaConta(s, rotulo, ref){
   var porBanco = contaPorBancoDoCnpj(s, txt); if(porBanco) return {chave:porBanco.chave, tipo:porBanco.tipo, empresa:porBanco.empresa, numerario:porBanco.numerario || "", ehEmpresa:true, banco:porBanco.banco || ""};
   if(porBanco===null) return {semChave:true, numerario:"", empresa:""};
   var d = destinoDoRotulo(s, txt); if(!d) return null;
-  var num = d.numerarioNome || d.numerario || "";
+  var nCtx = numerarioDoContexto(s, d), num = nCtx.nome || nCtx.cod || "";   // 18/12/2026 (rodada 9): numerário pelo contexto financeiro (Produção Casa PPP, prestador PS, representante RP, prestador da família = o do sócio)
   var ch = chavesDoDestino(s, d)[0]; if(!ch || !ch.chave) return {semChave:true, numerario:num, empresa:d.nome};
   return {chave:ch.chave, tipo:ch.tipo, empresa:ch.fav || d.nome, numerario:num, ehEmpresa:false, banco:ch.banco || "", nome:d.nome, destinoId:d.id};
 }

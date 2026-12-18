@@ -128,6 +128,14 @@ O texto é o original. Para a decisão completa, abra o diário na linha indicad
 - **Comprovante no formulário de novo pagamento (P0, 07/12/2026, 0.21.449).** Sem valor e com um pagamento lançado sem comprovante, o arquivo vai para esse pagamento. Caso Edlaine, acerto 467. Detalhes no diário geral.
 - **Diferença de brindes com pagamento parcial (diretoria, 07/12/2026, 0.21.441).** Com pagamento parcial, a diferença a cobrar é medida no direito cheio: pagar o que falta do acerto devolve o direito a 100%. O botão vira "OK, completar o pagamento" e o acerto só fecha quitado. Caso Jaqueline Thainara: R$ 71,60 em vez de R$ 229,60. Detalhes no diário geral (`docs/DECISOES.md`, 07/12/2026).
 
+## 18/12/2026 · Direcionar, rodada 9: organização definitiva das contas do Pix (Marcus; v0.21.597)
+
+- Representante recebe pelo numerário RP, mesmo quando o cadastro dela é de prestador. Ela aparece no grupo Representantes do Direcionar.
+- Toda representante ativa aparece no seletor, com ou sem obrigação aberta. Sem chave Pix: aparece com o aviso "chave pendente". Nenhuma comissão ou obrigação é criada para isso.
+- A mensagem do Pix (v0.21.596, título fixo) não mudou.
+- Pendência: uma representante que também é funcionária tem a escolha da chave em aberto. O sistema não escolhe.
+- Regra completa: `docs/DECISOES.md`, mesma data. Publicada na v0.21.597.
+
 ## 17/12/2026 · Mensagem de pagamento para a revendedora e chave depois da troca de conta (Marcus; v0.21.595, NÃO PUBLICADA: espera a ordem dele)
 - **Formato aprovado** (título com o nome público, Valor, Banco, Chave Pix com o tipo, Beneficiário e o pedido do comprovante): `lib/pagamento-publico.js` › `mensagemPagamento`. Nada fixo no código: tudo sai do pagamento direcionado.
 - **Nunca sai** nome interno de conta, sócio responsável, numerário, nome de negociação nem classificação ("produção externa"). Título = nome público de quem recebe. Beneficiário = titular, mesmo quando é outro nome. Dado que falta fica fora da mensagem.

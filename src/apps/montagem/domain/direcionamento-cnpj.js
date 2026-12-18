@@ -5,6 +5,7 @@
 // Dois CNPJs diferentes entre os links do mesmo acerto = manual. Sem conta negativa ou sem saldo confiável = manual (não existe prioridade aprovada). Nunca mexe em Pix já direcionado ou pago.
 import { dataReferencia, posicaoEm } from "@/apps/montagem/domain/saldos-contas";
 import { contaTempVenceu } from "@/apps/montagem/domain/validade-conta";
+import { contaEmpresaPix } from "@/apps/montagem/domain/elegibilidade-pix";   // 18/12/2026 (rodada 9): a mesma elegibilidade da seleção manual (os numerários vêm do mapa registrado por definirNumerariosPix)
 
 var REGRAS_CNPJ = {"59":{ativa:true, nome:"Link CNPJ 59", aprovada:"2026-12-05"}, "34":{ativa:true, nome:"Link CNPJ 34", aprovada:"2026-12-05"}, "46":{ativa:true, nome:"Link CNPJ 46", aprovada:"2026-12-05"}, "67":{ativa:true, nome:"Link CNPJ 67", aprovada:"2026-12-05"}};
 var norm = function(t){ return String(t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim(); };
@@ -12,7 +13,6 @@ var r2 = function(n){ return Math.round(n*100)/100; };
 var cnpjDoTexto = function(t){ var m = String(t||"").match(/CNPJ\s*(34|46|59|67)/i); return m ? m[1] : ""; };
 // conta do atendimento interno vem com o rótulo do Pix ("LINK - SICREDI - SERENITY - 59"): mesma leitura de cnpjDoTexto de pix-regras.js
 var cnpjDaLabel = function(t){ var s = String(t||"").toUpperCase(), m = s.match(/(?:^|[^0-9])(34|46|59|67)(?![0-9])/); return m ? m[1] : /AXIS/.test(s) ? "67" : /SERENITY/.test(s) ? "59" : ""; };
-var rotativo = function(n){ return /rotativo/i.test(String(n||"")); };
 var diaLocal = function(ts){ var d = new Date(ts); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2, "0")+"-"+String(d.getDate()).padStart(2, "0"); };
 
 // links do acerto e o CNPJ de cada um: (a) linhas de link do lançamento do pedido, com "CNPJ NN" na conta; (b) links pagos em Link de pagamento (solicitações) da mesma revendedora, ligados ao acerto pelo código ou pela data do acerto
@@ -33,7 +33,7 @@ function linksDoAcerto(s, p){
 // contas elegíveis do CNPJ com o saldo de hoje (mesma lista do seletor de contas do Direcionar: sem bloqueada, caixa nem rotativa)
 function contasDoCnpj(s, cnpj, hojeIso){
   var sc = s.saldosContas; if(!sc) return []; var ref = dataReferencia(sc, hojeIso); if(!ref) return [];
-  var out = []; posicaoEm(sc, ref).blocos.forEach(function(b){ if(String(b.id)!==String(cnpj)) return; b.contas.forEach(function(x){ if(x.conta.bloqueada || x.conta.tipo==="CAIXA" || rotativo(x.conta.nome)) return; out.push({nome:x.conta.nome, saldo:typeof x.saldo==="number" ? r2(x.saldo) : null, lancado:x.lancado!==false}); }); });   // lancado (07/12/2026): false = a conta nunca teve saldo informado (o 0 é só ausência)
+  var out = []; posicaoEm(sc, ref).blocos.forEach(function(b){ if(String(b.id)!==String(cnpj)) return; b.contas.forEach(function(x){ if(!contaEmpresaPix(s, x.conta).ok) return; out.push({nome:x.conta.nome, saldo:typeof x.saldo==="number" ? r2(x.saldo) : null, lancado:x.lancado!==false}); }); });   // lancado (07/12/2026): false = a conta nunca teve saldo informado (o 0 é só ausência)
   return out;
 }
 function dpPlanoLinkCnpj(s, id, hojeIso){

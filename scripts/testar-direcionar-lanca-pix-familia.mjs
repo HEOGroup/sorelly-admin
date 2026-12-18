@@ -51,7 +51,7 @@ if(dpr){
 
 console.log("5) caminho completo pelo reducer (confirma e reabre)");
 const { reducer } = await jiti.import("@/apps/montagem/state/reducer");
-const base = { usuario:"Marcus", dp:{pix:[{id:"dpxA", status:"fila", valor:800, origem:"rep", quem:"Rep Teste", revendedora:"Rev Teste Silva", repOrigem:"Rep Teste", recebidoEm:Date.now(), divisoes:[], pagos:[]}], regras:[], contasRep:{}, contasRepExtra:{}}, cp:{destinos:[{id:"dsA", nome:"Anamaria", tipo:"FAMILIA", ativo:true, personaId:"anamaria"}, {id:"dsB", nome:"Pontual", tipo:"FORNECEDOR", ativo:true}], orientacoes:[], lanc:[]}, ff:ff0() };
+const base = { usuario:"Marcus", dp:{pix:[{id:"dpxA", status:"fila", valor:800, origem:"rep", quem:"Rep Teste", revendedora:"Rev Teste Silva", repOrigem:"Rep Teste", recebidoEm:Date.now(), divisoes:[], pagos:[]}], regras:[], contasRep:{}, contasRepExtra:{}}, cp:{destinos:[{id:"dsA", nome:"Anamaria", tipo:"FAMILIA", ativo:true, personaId:"anamaria", numerario:"PXT"}, {id:"dsB", nome:"Pontual", tipo:"FORNECEDOR", ativo:true}], orientacoes:[], lanc:[]}, ff:ff0() };
 try {
   let st = reducer(base, {type:"DP", op:"divisao", id:"dpxA", divisoes:[{destinoId:"dsA", valor:500, via:"pix", casa:"casaalphaville"}, {destinoId:"dsB", valor:300, via:"pix"}]});
   st = reducer(st, {type:"DP", op:"confirma", id:"dpxA", por:"Lucas"});
@@ -65,7 +65,7 @@ try {
 
 console.log("6) conta de PRESTADOR do sócio lança Pix do sócio COM a conta do prestador (regra de 25/11/2026)");
 try {
-  const ffP = Object.assign(ff0(), {prest:[{id:"pr1", nome:"Prestador Teste", ativo:true, responsavelId:"anamaria"}], contasBanc:[{id:"cbP1", nome:"Prestador Teste", prestadorId:"pr1", ativo:true}]});
+  const ffP = Object.assign(ff0(), {prest:[{id:"pr1", nome:"Prestador Teste", ativo:true, responsavelId:"anamaria", chavePix:"41999990000"}], contasBanc:[{id:"cbP1", nome:"Prestador Teste", prestadorId:"pr1", ativo:true}]});
   const b2 = Object.assign({}, base, {ff:ffP, dp:{pix:[{id:"dpxB", status:"fila", valor:400, origem:"rep", quem:"Rep Teste", revendedora:"Rev B", repOrigem:"Rep Teste", recebidoEm:Date.now(), divisoes:[], pagos:[]}], regras:[], contasRep:{}, contasRepExtra:{}}});
   let st2 = reducer(b2, {type:"DP", op:"divisao", id:"dpxB", divisoes:[{destinoId:"dsA", valor:400, via:"pix", conta:"Prestador Teste"}]});
   st2 = reducer(st2, {type:"DP", op:"confirma", id:"dpxB", por:"Lucas"});

@@ -24,7 +24,7 @@ const destinos = () => [
   { id: "DI", nome: "Itaú Marco PJ", tipo: "CONTA", ativo: true, chavePix: "itau-marco@teste.com" },
   { id: "DP1", nome: "Pontual Teste", tipo: "PRESTADOR", ativo: true }, { id: "DP2", nome: "Banho Teste", tipo: "PRESTADOR", ativo: true }, { id: "DF1", nome: "Fornecedor Teste", tipo: "FORNECEDOR", ativo: true }];
 const CONTAS = [["s34", "Sicredi 34", "34"], ["f34", "Safra 34", "34"], ["s46", "Sicredi 46", "46"], ["f46", "Safra 46", "46"], ["i59", "Itaú 59", "59"], ["x67", "Conta 67", "67"]];
-const saldos = (m) => ({ blocos: ["34", "46", "59", "67"].map((id) => ({ id, nome: "CNPJ " + id })), contas: CONTAS.map((c) => ({ id: c[0], nome: c[1], bloco: c[2], tipo: "PJ", limite: 0, bloqueada: false })),
+const saldos = (m) => ({ blocos: ["34", "46", "59", "67"].map((id) => ({ id, nome: "CNPJ " + id })), contas: CONTAS.map((c) => ({ id: c[0], nome: c[1], bloco: c[2], tipo: "PJ", numerario: "N" + c[0], limite: 0, bloqueada: false })),
   saldos: { [ONTEM]: Object.assign({ s34: -45000, f34: -30000, s46: -20000, f46: -60000, i59: -20000.5, x67: 10000 }, m) } });
 const px = () => ({ contas: CONTAS.map((c) => ({ caixaId: c[0], label: "PIX - " + c[1], chave: c[0] + "@teste.com" })) });
 const pfBase = () => { const pf = PF.pfVazio(); pf.mqFornId = 99; const cic = { periodicidade: "venc", cortes: [31], prazoDias: 0 };

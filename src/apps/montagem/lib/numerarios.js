@@ -29,4 +29,11 @@ function opcoesNumerario(lista, atual){
   return [["", "Sem numerário"]].concat(ops);
 }
 
-export { useNumerarios, opcoesNumerario, NUMERARIO_PRODUCAO };
+/** cópia inteira dos numerários (com PDV e situação) para a regra de elegibilidade do Pix (domain/elegibilidade-pix.js → mapaNumerarios). null = ainda lendo ou sem permissão. */
+function useNumerariosDados(){
+  var sd = useState(CACHE.dados);
+  useEffect(function(){ var vivo = true; if(!CACHE.dados) carrega().then(function(j){ if(vivo && j) sd[1](j); }); return function(){ vivo = false; }; }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  return sd[0];
+}
+
+export { useNumerariosDados, useNumerarios, opcoesNumerario, NUMERARIO_PRODUCAO };

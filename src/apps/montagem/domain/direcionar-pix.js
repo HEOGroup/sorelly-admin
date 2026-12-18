@@ -6,6 +6,7 @@
 import { chavePago } from "@/apps/montagem/domain/edicao-acerto";
 import { nomeRepPadrao } from "@/apps/montagem/lib/nome-conta";
 import { identidadeDaConta } from "@/apps/montagem/lib/conta-identidade";
+import { divisaoPixElegivel } from "@/apps/montagem/domain/elegibilidade-pix";
 import { contaTempVenceu, resolverContaRep, rotuloVence } from "@/apps/montagem/domain/validade-conta";
 var r2 = function(n){ return Math.round((n||0)*100)/100; };
 var uid = function(p){ return p+Date.now().toString(36)+Math.floor(Math.random()*46656).toString(36); };
@@ -282,7 +283,10 @@ function dpReduz(s, a){
       // 01/12/2026 (Lucas): diferença do brinde em DESCONTO não leva conta; o resto do pedido fecha com os destinos
       var desc2 = r2((p2.partes||[]).reduce(function(t, z){ return t+(z.forma==="desconto" ? z.valor : 0); }, 0)), alvo2 = r2(p2.valor-desc2);
       if(vivos(p2.recebimentos).length && !p2.fechadoPorSaldo) return recusa("Este pedido já tem pagamento recebido. Use Pagamento já realizado para o que falta.");
-      if(!(p2.divisoes||[]).length && alvo2>0.009) return recusa("Escolha pelo menos um destino."); if(Math.abs(soma-alvo2)>0.009) return recusa("A soma dos destinos precisa fechar com "+brl(alvo2)+"."); p2.status = "direcionado"; p2.confirmadoPor = por; if(!a.manter) p2.confirmadoEm = Date.now();
+      if(!(p2.divisoes||[]).length && alvo2>0.009) return recusa("Escolha pelo menos um destino."); if(Math.abs(soma-alvo2)>0.009) return recusa("A soma dos destinos precisa fechar com "+brl(alvo2)+".");
+      // 18/12/2026 (rodada 9): Pix novo só em conta elegível (ativa, com chave, numerário visível no PDV; nunca Garantida, Rotativo, caixa interno nem conta de controle). Reconfirmação que mantém o horário (a.manter) não é direcionamento novo.
+      if(!a.manter && !p2.fechadoPorSaldo && !vivos(p2.recebimentos).length){ var inel = (p2.divisoes||[]).filter(function(d){ return String(d.via || p2.forma || "pix")==="pix"; }).map(function(d){ return divisaoPixElegivel(s, d); }).filter(function(x){ return !x.ok; })[0]; if(inel) return recusa("Conta indisponível para Pix novo. "+inel.motivo+". Escolha outra conta."); }
+      p2.status = "direcionado"; p2.confirmadoPor = por; if(!a.manter) p2.confirmadoEm = Date.now();
       if(a.auto){ p2.autoRegra = String(a.auto); p2.historico = (p2.historico||[]).concat([{ts:Date.now(), por:"Automático", acao:"direcionou sozinho · "+a.auto}]); return ok(); }   // 05/12/2026: destino decidido pela regra, sem aviso na tela de quem pediu
       return ok("Pix direcionado"); }
     // 05/12/2026 (Marcus): robô noturno. Liga/desliga e janela (hora em Brasília) ficam em dp.auto.noite (módulo dpc); o servidor lê de lá (domain/robo-noturno.js, roboCfg)

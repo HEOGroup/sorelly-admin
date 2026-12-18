@@ -3,6 +3,31 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 18/12/2026 · Direcionar, rodada 9: organização definitiva das contas do Pix (Marcus; v0.21.597)
+
+Uma regra só decide o que recebe Pix novo: `src/apps/montagem/domain/elegibilidade-pix.js`. A tela, o direcionamento automático ativo e a gravação no servidor usam a mesma regra.
+
+- **Elegibilidade:** a conta recebe Pix novo só se está ativa, tem chave Pix ligada a ela, tem numerário ativo e visível no PDV da DevMaster e não é Conta Garantida, Rotativo, caixa interno nem conta de controle. O bloqueio geral da conta bancária não é usado como atalho. A regra não vale para cartão, link, dinheiro nem pagamento já realizado. Pix já gravado continua como está.
+- **Nomes:** gerados dos identificadores (banco, CNPJ, empresa), com " • ". Exemplo: "Itaú • 34 • Sorelly", "Sicredi • H&O", "Itaú • Marco PJ", "Nubank • Marcus", "Itaú • Marco PF", "Marcus • 68 Gang Performance". O nome salvo da conta não muda; muda só o que a tela mostra.
+- **Contas fora da seleção, mantidas no cadastro:** as duas Contas Garantidas da Serenity, o Rotativo, o Itaú Black M2, três contas com numerário invisível no PDV, uma conta sem numerário e a conta pessoal sem numerário próprio.
+- **Sócios e família:** duas opções com a mesma conta, o mesmo vínculo e a mesma instrução viram uma. Contas diferentes nunca se juntam só por chave, banco ou nome igual. Conta pessoal sem numerário próprio não é oferecida.
+- **Prestadores da família:** o numerário é o do sócio responsável; o beneficiário continua o prestador. Banco diferente do numerário herdado não é divergência. O destino próprio que repete o mesmo vínculo não aparece duas vezes.
+- **Numerário pelo contexto:** Produção Casa = PPP; prestador da Sorelly = PS, salvo numerário específico; representante = RP; prestador da família = o do sócio; fornecedor = o individual; conta da empresa = o próprio. Exceção só da Diretoria (`numerarioFixo`). Cadastro novo herda pela mesma regra.
+- **Grupos do seletor:** Empresa, Sócios e família, Prestadores da família, Fornecedores, Prestadores da empresa, Produção Casa, Representantes. Toda representante ativa aparece, com ou sem obrigação. Cadastro encerrado não aparece. Com dívida e sem chave: aparece com o aviso "chave pendente".
+- **Dívidas:** todas as atrasadas (sem limite de 3 meses) e as do mês. As do próximo mês só quando faltam 10 dias ou menos para o mês acabar.
+- **Servidor:** `src/server/trava-elegibilidade-pix.js` recusa, na gravação, o Pix novo em conta inelegível e devolve o pedido ao que estava. Falha na leitura do cadastro não derruba a gravação.
+- **Não mudou:** motor 2.0 continua desligado; limites e prioridades das automações; pagamentos feitos, comprovantes, saldos, baixas e dívidas; mensagem do Pix da v0.21.596.
+- **Opções para Pix novo:** 121 antes, 86 depois (na 3110). Conferência: `scripts/certificar-elegibilidade-pix.mjs` (só leitura). Teste: `scripts/testar-elegibilidade-pix.mjs` (50 casos).
+- **Ajustes de cadastro só na 3110 (falta aplicar no oficial, com ordem do Marcus):** banco, tipo de chave e beneficiário de um prestador da família; duas contas pessoais marcadas "não recebe Pix".
+- **Pendências que ficam:** chave de dois prestadores da família, de três prestadores da empresa, de três fornecedores e de uma representante; numerário de uma conta pessoal e de uma conta da empresa; nove pessoas com numerário PPP sem vínculo na Produção Casa; uma conta pessoal com o banco divergente no cadastro.
+
+### Aprovado e NÃO implementado (só registro; não fazer sem novo pedido)
+- **A · Reserva de valores:** separar valor para uma obrigação antes de pagar.
+- **B · Pagamento maior que a dívida:** quatro opções de tratamento, com crédito por vínculo.
+- **C · Pontual:** recebimentos de Getnet e Cielo acumulam no mês, aguardam a conferência do responsável e abatem as obrigações do mês seguinte.
+- **D · Links:** lançamento manual no e-TiSEF.
+- **E · Lançamentos manuais:** conciliação com a DevMaster.
+
 ## 17/12/2026 · Mensagem de pagamento para a revendedora e chave depois da troca de conta (Marcus; v0.21.595, NÃO PUBLICADA: espera a ordem dele)
 - **Formato aprovado** (título com o nome público, Valor, Banco, Chave Pix com o tipo, Beneficiário e o pedido do comprovante): `lib/pagamento-publico.js` › `mensagemPagamento`. Nada fixo no código: tudo sai do pagamento direcionado.
 - **Nunca sai** nome interno de conta, sócio responsável, numerário, nome de negociação nem classificação ("produção externa"). Título = nome público de quem recebe. Beneficiário = titular, mesmo quando é outro nome. Dado que falta fica fora da mensagem.

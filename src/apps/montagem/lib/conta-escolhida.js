@@ -54,7 +54,7 @@ function chaveDaContaFamilia(s, d, ref){
   if(cb && chaveValida(cb.chavePix)) return sai({chave:limpa(cb.chavePix), tipo:cb.chavePixTipo || tipoDe(cb.chavePix), empresa:prC ? prC.nome : d.nome}, prC ? {publico:prC.nome, prest:prC} : {});
   if(prN || cb.prestadorId){
     var pr = prN || (ff.prest || []).filter(function(p){ return p && p.id===cb.prestadorId; })[0];
-    if(pr && chaveValida(pr.chavePix)) return sai({chave:limpa(pr.chavePix), tipo:pr.chavePixTipo || tipoDe(pr.chavePix), empresa:pr.nome, publico:pr.nome, prest:pr});
+    if(pr && chaveValida(pr.chavePix)) return sai({chave:limpa(pr.chavePix), tipo:pr.chavePixTipo || tipoDe(pr.chavePix), empresa:pr.favorecido || pr.nome, publico:pr.nome, prest:pr});   // 18/12/2026: favorecido = titular da conta quando é diferente do nome do prestador (Rebel Mode)
     var kp = pr ? Object.keys(cch).map(function(id){ return cch[id]; }).filter(function(c){ return c && (c.grupo==="ffp" || c.grupo==="prest") && chaveValida(c.chave) && semAc(c.nome)===semAc(pr.nome); }) : [];
     if(kp.length===1) return Object.assign(daFicha(kp[0], pr.nome), {prest:pr});
     var kf = pr ? chaveDoPrestFam(s, pr) : null;   // cadastro do prestador por outro caminho já aceito pela tela Chaves Pix (arquivo local, conta ligada, Greicy única)

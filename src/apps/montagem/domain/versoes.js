@@ -3,6 +3,13 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.597", data:"2026-12-18", titulo:"Direcionar: contas do Pix organizadas por uma regra só", itens:[
+  {tipo:"melhoria", area:"Financeiro › Direcionar", txt:"Pix novo só em conta ativa, com chave e com numerário visível no PDV. Conta Garantida, Rotativo, caixa interno e conta de controle ficam fora."},
+  {tipo:"melhoria", area:"Financeiro › Direcionar", txt:"Nomes iguais em todo lugar: banco • CNPJ • empresa; banco • sócio; sócio • prestador."},
+  {tipo:"melhoria", area:"Financeiro › Direcionar", txt:"Grupos do seletor: Empresa, Sócios e família, Prestadores da família, Fornecedores, Prestadores da empresa, Produção Casa e Representantes."},
+  {tipo:"melhoria", area:"Financeiro › Direcionar", txt:"Numerário pelo contexto: Produção Casa PPP, prestador PS, representante RP, prestador da família o do sócio. Opção repetida some."},
+  {tipo:"melhoria", area:"Financeiro › Direcionar", txt:"O servidor confere a conta na gravação; sem conseguir conferir, o Pix novo não passa. Pagamento já realizado nunca é barrado."}
+ ]},
  {v:"0.21.596", data:"2026-12-17", titulo:"Mensagem de pagamento: título fixo", itens:[
   {tipo:"correção", area:"Admin das representantes › Pagamento", txt:"A mensagem copiada começa com PAGAMENTO VIA PIX; o nome interno do pagamento não sai mais"},
  ]},

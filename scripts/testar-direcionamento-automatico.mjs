@@ -21,8 +21,8 @@ const base = (auto) => ({
   lp: { meios: [{ id: "MB", tipo: "MAQUININHA", nome: "Itaú Bruna", cnpjId: "59", ativo: true }, { id: "L59", tipo: "LINK", nome: "Link 59", cnpjId: "59", ativo: true }, { id: "MG", tipo: "MAQUININHA", nome: "Getnet", uso: "Sorelly", cnpjId: "", ativo: true }],
     vinculos: [{ id: "V1", representante: "Bruna Lima", maquininhaId: "MB" }], revendedoras: [], solicitacoes: [] },
   saldosContas: { blocos: [{ id: "59", nome: "CNPJ 59" }, { id: "34", nome: "CNPJ 34" }, { id: "46", nome: "CNPJ 46" }],
-    contas: [{ id: "c1", nome: "Itaú 59", bloco: "59", tipo: "CC", limite: 0, bloqueada: false }, { id: "c2", nome: "Sicredi Serenity", bloco: "59", tipo: "CC", limite: 0, bloqueada: false }, { id: "c3", nome: "Safra 34", bloco: "34", tipo: "CC", limite: 0, bloqueada: false },
-      { id: "c4", nome: "Sicredi Shopping 46", bloco: "46", tipo: "CC", limite: 0, bloqueada: false }, { id: "c5", nome: "Safra 46", bloco: "46", tipo: "CC", limite: 0, bloqueada: true }],
+    contas: [{ id: "c1", nome: "Itaú 59", bloco: "59", tipo: "CC", numerario: "PXT", limite: 0, bloqueada: false }, { id: "c2", nome: "Sicredi Serenity", bloco: "59", tipo: "CC", numerario: "PXT", limite: 0, bloqueada: false }, { id: "c3", nome: "Safra 34", bloco: "34", tipo: "CC", numerario: "PXT", limite: 0, bloqueada: false },
+      { id: "c4", nome: "Sicredi Shopping 46", bloco: "46", tipo: "CC", numerario: "PXT", limite: 0, bloqueada: false }, { id: "c5", nome: "Safra 46", bloco: "46", tipo: "CC", numerario: "PXT", limite: 0, bloqueada: true }],
     saldos: { [DIA]: { c1: -500, c2: -3000, c3: -90000, c4: -100, c5: -100 } } } });
 // o pedido chega como src/server/rep-pag.js grava: fila, sem divisão, linha do acerto sem conta e não enviada
 const chega = (s, o) => {
