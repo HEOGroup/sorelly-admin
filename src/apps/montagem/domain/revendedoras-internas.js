@@ -241,9 +241,14 @@ function definirFeriadosAgenda(lista){ var m = {}; (lista||[]).forEach(function(
 function feriadoDe(iso){ return FERIADOS_AG[iso] || ""; }
 // 03/12/2026 (Marcus): sábado vai até as 17h (último horário 16:30–17:00); antes só até as 11h
 var FIM_SABADO = "17:00";
-function horasDoDia(iso){ var w = diaDaSemana(iso); return w===0 || feriadoDe(iso) ? [] : w===6 ? HORAS_AGENDA.filter(function(h){ return h<FIM_SABADO; }) : HORAS_AGENDA; }
+// DOMINGO ABERTO (suporte, 18/12/2026: o Atendimento pediu a agenda de domingo 20/12 aberta). Domingo listado aqui abre como o sábado: 08:00 às 17h, 15 no dia, 3 por horário.
+// Só a agenda abre: o prazo do acerto continua contando só dias úteis (ehDiaUtil não muda).
+var DOMINGOS_ABERTOS = {"2026-12-20":"Domingo aberto (atendimento de dezembro)"};
+function domingoAberto(iso){ return DOMINGOS_ABERTOS[iso] || ""; }
+function fechadoDomingo(iso){ return diaDaSemana(iso)===0 && !domingoAberto(iso); }
+function horasDoDia(iso){ var w = diaDaSemana(iso); return fechadoDomingo(iso) || feriadoDe(iso) ? [] : w===6 || w===0 ? HORAS_AGENDA.filter(function(h){ return h<FIM_SABADO; }) : HORAS_AGENDA; }
 // 03/12/2026 (Marcus): sábado passou de 9 para 15 no dia, igual aos outros dias (3 por horário)
-function capacidadeDia(iso){ var w = diaDaSemana(iso); return w===0 || feriadoDe(iso) ? 0 : 15; }
+function capacidadeDia(iso){ return fechadoDomingo(iso) || feriadoDe(iso) ? 0 : 15; }
 // marcadas num dia: [{r, hora}] vindas de r.agend (dia e hora marcados na revendedora)
 function marcadasDoDia(lista, iso){ return (lista||[]).filter(function(r){ return r.agend && r.agend.data===iso; }).map(function(r){ return {r:r, hora:r.agend.hora}; }); }
 function vagasDoDia(lista, iso){ return capacidadeDia(iso) - marcadasDoDia(lista, iso).length; }
@@ -285,8 +290,8 @@ function remarcacaoLivre(r, tipo, hojeIso){
 }
 
 function motivoNaoMarcar(lista, iso, hora, ignorarId){
-  var w = diaDaSemana(iso); if(feriadoDe(iso)) return "Feriado ("+feriadoDe(iso)+"): sem atendimento."; if(w===0) return "Domingo: sem atendimento.";
-  if(horasDoDia(iso).indexOf(hora)<0) return w===6 ? "Sábado só marca até as 17h." : "Horário fora do atendimento.";
+  var w = diaDaSemana(iso); if(feriadoDe(iso)) return "Feriado ("+feriadoDe(iso)+"): sem atendimento."; if(fechadoDomingo(iso)) return "Domingo: sem atendimento.";
+  if(horasDoDia(iso).indexOf(hora)<0) return w===6 ? "Sábado só marca até as 17h." : w===0 ? "Domingo aberto só marca até as 17h." : "Horário fora do atendimento.";
   var outros = marcadasDoDia((lista||[]).filter(function(r){ return r.id!==ignorarId; }), iso);
   if(outros.length>=capacidadeDia(iso)) return "Dia lotado ("+capacidadeDia(iso)+" marcadas).";
   if(outros.filter(function(x){ return x.hora===hora; }).length>=CAP_HORA) return "Horário cheio ("+CAP_HORA+" no mesmo horário).";
@@ -344,4 +349,4 @@ function agendaHojeDemo(lista, hojeIso, versaoId, agora){
   return itens;
 }
 
-export { condsDaDevmaster, definirFeriadosAgenda, feriadoDe, CAP_HORA, HORAS_AGENDA, diaDaSemana, horasDoDia, capacidadeDia, marcadasDoDia, vagasDoDia, motivoNaoMarcar, TIPOS_REG, MOTIVOS_REG, AUTORIZADORES, tipoReg, classificarLinha, remarcacoesDoCiclo, multaDaVez, resumoMulta, remarcacoesDoAtendimento, avisoRemarcacao, mensagemRegras, parseObs, agendadoDe, situacaoDoRegistro, MEDIA_MINIMA_SORELLY, mediaTres, kitDaMedia, histDemoDe, avaliarKit, internoDeAgendada, idAtendimentoDoDia, inicioDeOutroDia, semInicioAntigo, separarDoDia, agendaHojeDemo, CICLOS, SITUACOES, DIAS_ALERTA, parteData, isoDe, somaDias, diasEntre, fmtDataBR, proximoAcerto, emAlerta, primeiroNome, mensagens, revInternasDemo, PRAZO_UTEIS, JURIDICO_UTEIS, ANTECEDENCIA_LIVRE, ehDiaUtil, diasUteisDepois, somaDiasUteis, primeiroMarcado, tipoContaPrazo, referenciaPrazo, atrasoUteisDe, prazoAcerto, remarcacaoLivre, cicloDe, kitDesde };
+export { condsDaDevmaster, definirFeriadosAgenda, feriadoDe, domingoAberto, fechadoDomingo, CAP_HORA, HORAS_AGENDA, diaDaSemana, horasDoDia, capacidadeDia, marcadasDoDia, vagasDoDia, motivoNaoMarcar, TIPOS_REG, MOTIVOS_REG, AUTORIZADORES, tipoReg, classificarLinha, remarcacoesDoCiclo, multaDaVez, resumoMulta, remarcacoesDoAtendimento, avisoRemarcacao, mensagemRegras, parseObs, agendadoDe, situacaoDoRegistro, MEDIA_MINIMA_SORELLY, mediaTres, kitDaMedia, histDemoDe, avaliarKit, internoDeAgendada, idAtendimentoDoDia, inicioDeOutroDia, semInicioAntigo, separarDoDia, agendaHojeDemo, CICLOS, SITUACOES, DIAS_ALERTA, parteData, isoDe, somaDias, diasEntre, fmtDataBR, proximoAcerto, emAlerta, primeiroNome, mensagens, revInternasDemo, PRAZO_UTEIS, JURIDICO_UTEIS, ANTECEDENCIA_LIVRE, ehDiaUtil, diasUteisDepois, somaDiasUteis, primeiroMarcado, tipoContaPrazo, referenciaPrazo, atrasoUteisDe, prazoAcerto, remarcacaoLivre, cicloDe, kitDesde };

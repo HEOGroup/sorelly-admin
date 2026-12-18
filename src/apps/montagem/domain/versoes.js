@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.609", data:"2026-12-18", titulo:"Agenda do Atendimento interno: domingo 20/12 aberto", itens:[
+  {tipo:"melhoria", area:"Atendimento interno › Revendedoras internas › Agenda", txt:"O domingo 20/12/2026 abre na agenda como um sábado: horários das 08:00 às 17h, até 15 no dia e 3 por horário. Os outros domingos continuam fechados. A lista de domingos abertos fica em domain/revendedoras-internas.js (DOMINGOS_ABERTOS). O prazo do acerto continua contando só dias úteis. Pedido do Atendimento, 18/12."}]},
  {v:"0.21.608", data:"2026-12-18", titulo:"Resumo do topo do acerto: brinde a mais com o próprio nome", itens:[
   {tipo:"correção", area:"Admin das representantes › Calculadora de acertos › Resumo do topo", txt:"O valor de brinde a mais (Normal ou BB) aparece em linha própria, com o nome \"Brinde BB a mais\" ou \"Brinde Normal a mais\". Antes ele entrava em \"Taxas e multas\" e a representante achava que era multa (caso Anne Carolayne, rep Jessica). A conta e o total a pagar não mudam."}]},
  {v:"0.21.607", data:"2026-12-18", titulo:"Mensagem do Pix: a chave vai na última linha, sozinha", itens:[

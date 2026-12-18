@@ -6158,3 +6158,8 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 ## 18/12/2026 · Painel fiscal: quadro Sublimite (Lucas, v0.21.606)
 - Pedido do Lucas: em cada empresa do Painel fiscal, um quadro com faturamento anual, faturamento do mês atual e o valor que ainda cabe sem passar do sublimite.
 - Feito em `pages/fiscal/Painel.js` com os números que já existiam em `domain/fiscal.js` (`acum`, `mc[dec-1]`, `restante`, `sub`). Mês atual = último mês com venda (o mesmo do Resumo fiscal). O quadro não muda com o botão Ano | Mês.
+
+## 18/12/2026 · Agenda: domingo 20/12 aberto (suporte, v0.21.609)
+- O Atendimento pediu a agenda do domingo 20/12/2026 aberta no admin (Revendedoras internas).
+- Domingo listado em `DOMINGOS_ABERTOS` (domain/revendedoras-internas.js) abre como sábado: 08:00 às 17h, até 15 no dia, 3 por horário. Os outros domingos continuam fechados.
+- Só a agenda abre: o prazo do acerto continua contando só dias úteis (`ehDiaUtil` não muda). Para abrir outro domingo, acrescentar a data na lista.

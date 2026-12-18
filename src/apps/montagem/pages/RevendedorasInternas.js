@@ -4,7 +4,7 @@
 // A agendadora trabalha por aqui: contata, agenda, confirma na véspera e manda o lembrete (textos prontos).
 import { modalidadeDe, versaoEfetiva, versaoVigente } from "@/apps/montagem/domain/consignado";
 import { DIRETORIA, nomeDe } from "@/apps/montagem/domain/equipe";
-import { feriadoDe, CAP_HORA, HORAS_AGENDA, diaDaSemana, horasDoDia, capacidadeDia, marcadasDoDia, motivoNaoMarcar, parteData, CICLOS, SITUACOES, TIPOS_REG, MOTIVOS_REG, AUTORIZADORES, tipoReg, resumoMulta, multaDaVez, avisoRemarcacao, mensagemRegras, avaliarKit, MEDIA_MINIMA_SORELLY, mediaTres, kitDaMedia, diasEntre, fmtDataBR, isoDe, mensagens, proximoAcerto, emAlerta, prazoAcerto, remarcacaoLivre } from "@/apps/montagem/domain/revendedoras-internas";
+import { feriadoDe, fechadoDomingo, CAP_HORA, HORAS_AGENDA, diaDaSemana, horasDoDia, capacidadeDia, marcadasDoDia, motivoNaoMarcar, parteData, CICLOS, SITUACOES, TIPOS_REG, MOTIVOS_REG, AUTORIZADORES, tipoReg, resumoMulta, multaDaVez, avisoRemarcacao, mensagemRegras, avaliarKit, MEDIA_MINIMA_SORELLY, mediaTres, kitDaMedia, diasEntre, fmtDataBR, isoDe, mensagens, proximoAcerto, emAlerta, prazoAcerto, remarcacaoLivre } from "@/apps/montagem/domain/revendedoras-internas";
 import { BK, isoDia } from "@/apps/montagem/lib/format";
 import { use } from "@/apps/montagem/state/context";
 import { Icon } from "@/apps/montagem/ui/icon";
@@ -365,7 +365,7 @@ function CalendarioTopo(p){
         if(!d) return e("div",{key:i});
         var iso = isoDe(d), w = d.getDay(), cap = capacidadeDia(iso), n = marcadasDoDia(lista, iso).length, v = cap-n, sel = iso===p.dia, hj = iso===hoje;
         if(w!==0 && feriadoDe(iso)) return e("div",{key:i, title:"Feriado: "+feriadoDe(iso)+" (sem atendimento)", className:"flex flex-col justify-center gap-px rounded-md border border-dashed border-border bg-card/40 px-1.5"}, e("span",{className:"text-[11px] font-bold text-foreground"}, "Feriado"), e("span",{className:"text-[13px] font-bold text-foreground"}, d.getDate()), e("span",{className:"text-[11px] text-foreground"}, "sem atend."));
-        if(w===0) return e("div",{key:i, className:"flex flex-col justify-center gap-px rounded-[7px] border border-dashed border-[#2c2c32] bg-[#0f0f11] px-1.5", title:"Domingo: sem atendimento"},
+        if(fechadoDomingo(iso)) return e("div",{key:i, className:"flex flex-col justify-center gap-px rounded-[7px] border border-dashed border-[#2c2c32] bg-[#0f0f11] px-1.5", title:"Domingo: sem atendimento"},
           e("span",{className:"text-[10.5px] font-bold"},"Domingo"), e("span",{className:"text-[15px] font-extrabold leading-none"}, d.getDate()), e("span",{className:"text-[10px] font-semibold"},"sem atend."));
         return e("button",{key:i, type:"button", onClick:function(){ p.setDia(iso); }, title:NDIA[w]+" "+fmtDataBR(iso)+" · "+n+" de "+cap+" marcadas",
           className:"flex flex-col justify-center rounded-[7px] border bg-[#18181b] px-1.5 text-left hover:border-[rgba(232,184,75,.55)] hover:bg-[#1c1c20] "+(sel ? "border-transparent ring-2 ring-[#E8B84B]" : "border-[#2c2c32]")},
@@ -384,14 +384,14 @@ function HorariosDoDia(p){
     cap>0 && e("span",{className:"inline-flex items-center gap-1.5"}, e("span",null, marc.length+" de "+cap+" marcadas"), e("i",{className:"block h-2 w-[90px] overflow-hidden rounded bg-[#2a2a30]"}, e("u",{className:"block h-2", style:{width:Math.round(marc.length/cap*100)+"%", background:BARRA_OURO.background}}))),
     cap>0 && e("span",{className:corVagas(v, cap)}, v<=0 ? "Dia lotado" : v+" vagas no dia"));
   if(w!==0 && feriadoDe(iso)) return e("div",null, cab, e("div",{className:"rounded-md border border-warning/40 bg-warning/10 px-2 py-1 text-[13px] text-foreground"}, "Feriado ("+feriadoDe(iso)+"): sem atendimento. Não é possível marcar."));
-  if(w===0) return e("div",null, cab, e("div",{className:"rounded-md border border-[rgba(251,191,36,.45)] bg-[rgba(251,191,36,.12)] px-2 py-1 text-[12px]"},"Domingo: sem atendimento. Não é possível marcar."));
+  if(fechadoDomingo(iso)) return e("div",null, cab, e("div",{className:"rounded-md border border-[rgba(251,191,36,.45)] bg-[rgba(251,191,36,.12)] px-2 py-1 text-[13px]"},"Domingo: sem atendimento. Não é possível marcar."));
   var horas = horasDoDia(iso);
   // 14/12/2026 (suporte, caso Rian): marcada em hora quebrada (12:08, 17:45) entra na meia hora em que cai; fora da grade (18:00, sábado depois das 17h) ganha linha própria com a hora real. Antes sumia da grade.
   var faixaDe = function(hr){ var f = null; horas.forEach(function(h){ if(h<=(hr||"")) f = h; }); return f && (hr||"")<(HORAS_AGENDA[HORAS_AGENDA.indexOf(f)+1] || "18:00") ? f : null; };
   var foraGrade = marc.filter(function(x){ return !faixaDe(x.hora); }).map(function(x){ return x.hora||""; }).filter(function(h, i, l){ return l.indexOf(h)===i; }).sort();
   var candidatas = escolhendo ? lista.filter(function(r){ return !r.agend && (!busca || r.nome.toLowerCase().indexOf(busca.toLowerCase())>=0); }).sort(function(a,b){ return proximoAcerto(a).localeCompare(proximoAcerto(b)); }).slice(0,7) : [];
   return e("div",{className:"flex h-full flex-col"}, cab,
-    w===6 && e("div",{className:"mb-1 rounded-md border border-[rgba(251,191,36,.45)] bg-[rgba(251,191,36,.12)] px-2 py-0.5 text-[13px]"},"Sábado: só marca até as 17h (máximo 15 no dia)."),
+    (w===6 || w===0) && e("div",{className:"mb-1 rounded-md border border-[rgba(251,191,36,.45)] bg-[rgba(251,191,36,.12)] px-2 py-0.5 text-[13px]"}, w===0 ? "Domingo aberto: só marca até as 17h (máximo 15 no dia)." : "Sábado: só marca até as 17h (máximo 15 no dia)."),
     e("div",{className:"min-h-0 flex-1 overflow-y-auto"}, horas.concat(foraGrade).map(function(h, i){
       var naGrade = horas.indexOf(h)>=0, no = marc.filter(function(x){ return naGrade ? faixaDe(x.hora)===h : x.hora===h; }), fim = HORAS_AGENDA[HORAS_AGENDA.indexOf(h)+1] || "18:00", cheio = no.length>=CAP_HORA, motivo = motivoNaoMarcar(lista, iso, h, null), nCx = Math.max(3, no.length);
       return e(React.Fragment,{key:h},
@@ -427,7 +427,7 @@ function CalendarioGrande(p){
       if(!d) return e("div",{key:i});
       var iso = isoDe(d), w = d.getDay();
       if(w!==0 && feriadoDe(iso)) return e("div",{key:i, title:"Feriado: "+feriadoDe(iso), className:"flex min-h-[118px] flex-col rounded-lg border border-dashed border-border bg-card/40 p-1.5"}, e("div",{className:"flex items-baseline justify-between"}, e("b",{className:"text-[13px]"}, d.getDate()), e("span",{className:"text-[11px] font-bold text-foreground"}, "Feriado")), e("span",{className:"mt-auto text-center text-[11px] font-bold text-foreground"}, feriadoDe(iso)));
-      if(w===0) return e("div",{key:i, className:"flex min-h-[118px] flex-col rounded-[10px] border border-dashed border-[#2c2c32] bg-[#0e0e10] p-1.5 opacity-80"},
+      if(fechadoDomingo(iso)) return e("div",{key:i, className:"flex min-h-[118px] flex-col rounded-[10px] border border-dashed border-[#2c2c32] bg-[#0e0e10] p-1.5 opacity-80"},
         e("div",{className:"flex items-baseline justify-between"}, e("b",{className:"text-[15px]"}, d.getDate()), e("span",{className:"text-[10.5px] font-bold"},"Domingo")), e("span",{className:"mt-auto text-center text-[11.5px] font-bold"},"sem atendimento"));
       var marc = marcadasDoDia(lista, iso).sort(function(a,b){ return a.hora.localeCompare(b.hora); }), cap = capacidadeDia(iso), v = cap-marc.length;
       return e("div",{key:i, onClick:function(){ p.irParaDia(iso); }, className:"flex min-h-[118px] min-w-0 cursor-pointer flex-col gap-[3px] rounded-[10px] border bg-[#141416] p-1.5 hover:bg-[#1a1a1e] "+(iso===hoje ? "border-[#E8B84B]" : "border-[rgba(232,184,75,.2)]")},
@@ -435,7 +435,7 @@ function CalendarioGrande(p){
         marc.slice(0,5).map(function(x){ return e("button",{key:x.r.id, type:"button", onClick:function(ev){ ev.stopPropagation(); p.abrir(x.r.id); }, title:x.r.nome, className:"grid h-[21px] grid-cols-[32px_1fr] items-center rounded-[5px] border bg-[#25252b] text-[11.5px] "+BORDA},
           e("i",{className:"text-center font-bold not-italic text-[#E8B84B]"}, x.hora.slice(0,2)+"h"), e("span",{className:"truncate pr-8 text-center"}, curto(x.r.nome))); }),
         marc.length>5 && e("div",{className:"text-center text-[11.5px] font-bold"},"+"+(marc.length-5)+" marcadas"),
-        e("div",{className:"mt-auto text-center text-[11px] font-bold "+corVagas(v, cap)}, (v<=0 ? "Dia lotado" : v+" vagas")+(w===6 ? " · até 17h" : "")));
+        e("div",{className:"mt-auto text-center text-[11px] font-bold "+corVagas(v, cap)}, (v<=0 ? "Dia lotado" : v+" vagas")+(w===6 || w===0 ? " · até 17h" : "")));
     })));
 }
 
