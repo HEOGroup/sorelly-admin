@@ -6172,3 +6172,9 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 
 ## 18/12/2026 · Contas pagas da família: Vencimento x Pago em (Lucas, v0.21.610)
 - Pedido do Lucas: ver quando a conta foi paga comparado ao vencimento. A 1ª coluna passa a ser Vencimento (vencimento cadastrado da parcela) e Pago em vai para o lado do Pago (`AbaFfPagas`, FinFamiliar.js). Contas a pagar não muda.
+
+## 18/12/2026 · Agenda interna: trava contra ficha repetida (suporte, v0.21.612)
+- Caso: Ingridy (18/12) e Mayara (20/12) apareciam duas vezes no mesmo horário. Cada uma tinha uma ficha incluída à mão (RA) e outra criada pela atualização da DevMaster (RD) de um navegador com a lista antiga. Havia 19 pares assim.
+- Regra nova no servidor (`src/server/trava-revint.js`, chamada em `app/api/estado/[modulo]/route.js` para o módulo `ri`): ficha NOVA com código DevMaster que já está na lista não entra. A tela recebe a lista que vale. Se a ficha recusada tinha agendamento e a que ficou não, o agendamento passa para a que ficou. Inclusão à mão recusada mostra aviso. Trocar a RA pela RD na mesma gravação continua valendo.
+- Limpeza dos pares existentes feita pelo suporte com ok do Leonardo e cópia de segurança: fica a ficha da DevMaster (RD); os atendimentos da ficha manual passam a apontar para ela.
+- Teste: `node scripts/testar-trava-revint.mjs`.

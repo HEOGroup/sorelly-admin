@@ -17,6 +17,7 @@ import { protegerProducao } from "@/server/trava-producao";
 import { protegerStatusComprador } from "@/server/trava-status-comprador";
 import { protegerMontagem } from "@/server/trava-montagem";
 import { protegerAvulsas } from "@/server/trava-avulsas";
+import { protegerFichasRepetidas } from "@/server/trava-revint";
 import { veValoresMontagem } from "@/server/valores-montagem";
 import { protegerAcertosRepetidos } from "@/server/trava-acertos";
 import { protegerCreditoAci } from "@/server/trava-creditos";
@@ -139,7 +140,9 @@ export const PUT = rota(async (req, { eu, params }) => {
   const ajustarDpc = baseCa2 ? (guardado, novo) => { const rc = protegerCa2(guardado, novo, baseCa2, Date.now()); if (rc.length) { console.warn("[trava ca2] gravação de " + eu.id + " recusada em: " + rc.join("; ")); (saida.devolver = saida.devolver || {}).ca2 = novo.ca2; } return novo; } : undefined;
   // montagens avulsas (10/12/2026, src/server/trava-avulsas.js): nenhuma some; quem não é supervisão só mexe nas dela
   const ajustarMav = modulo === "mav" ? (guardado, novo) => { const c = protegerAvulsas(guardado, novo, { supervisao: veValoresMontagem(eu), pessoaId: eu.pessoaId != null ? eu.pessoaId : null }); if (c.length) { console.warn("[trava mav] gravação de " + eu.id + " corrigida em " + c.join(", ")); c.forEach((k) => { if (novo[k]) (saida.devolver = saida.devolver || {})[k] = novo[k]; }); } return novo; } : undefined;
-  const ajustar2 = ajustar || ajustarCe || ajustarLst || ajustarDpc || ajustarMav;
+  // ficha repetida na agenda interna (18/12/2026, src/server/trava-revint.js): ficha nova com código DevMaster que já está na lista não entra; a tela recebe a lista que vale
+  const ajustarRi = modulo === "ri" && (b.patches || b.chaves || {}).revInternas ? (guardado, novo) => { const rr = protegerFichasRepetidas(guardado, novo); if (rr.length) { console.warn("[trava ri] gravação de " + eu.id + " criava ficha repetida: " + rr.map((x) => x.id + " (já existe " + x.ficou + ")").join("; ")); (saida.devolver = saida.devolver || {}).revInternas = novo.revInternas; const av = rr.filter((x) => x.avulsa); if (av.length) saida.avisos = (saida.avisos || []).concat(av.map((x) => (x.nome || "Esta revendedora") + " já está na lista de revendedoras internas. A ficha nova não foi criada; use a que já existe.")); } return novo; } : undefined;
+  const ajustar2 = ajustar || ajustarCe || ajustarLst || ajustarDpc || ajustarMav || ajustarRi;
   // Trava dos acertos repetidos (05/12/2026, src/server/trava-acertos.js): o mesmo atendimento interno não ganha um segundo registro de acerto. Não apaga nem muda o que já está guardado.
   // ATÔMICA (05/12/2026): a conferência roda DENTRO da transação da gravação, com o módulo travado (`antes` de gravarModulo). Duas gravações no mesmo instante passam uma de cada vez.
   let acertosRepetidos = [];
