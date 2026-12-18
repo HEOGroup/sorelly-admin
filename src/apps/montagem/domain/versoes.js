@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.596", data:"2026-12-17", titulo:"Mensagem de pagamento: título fixo", itens:[
+  {tipo:"correção", area:"Admin das representantes › Pagamento", txt:"A mensagem copiada começa com PAGAMENTO VIA PIX; o nome interno do pagamento não sai mais"},
+ ]},
  {v:"0.21.595", data:"2026-12-17", titulo:"Admin das representantes: mensagem de pagamento pronta para a revendedora", itens:[
   {tipo:"melhoria", area:"Admin das representantes › Pagamento", txt:"Copiar pagamento: um toque copia a mensagem completa, com o nome de quem recebe, o valor, o banco, a chave Pix e o beneficiário"},
   {tipo:"correção", area:"Admin das representantes › Pagamento", txt:"A mensagem e o cartão não mostram nome interno de conta, sócio responsável nem numerário"},

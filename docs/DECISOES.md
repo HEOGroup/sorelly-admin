@@ -6103,3 +6103,5 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 - Pedido do Lucas: "em todas as negociações tenha um resumo dos pagamentos realizados em cada mês e a relação de pedido que entrou naquela parcela paga".
 - Bloco novo `pages/pf/PagamentosMes.js` (conta em `pagamentosPorMes`, `domain/pf.js`): uma linha por mês com datas de pagamento, a pagar, pago, falta, a mais, Pix e maquininha. Clicar no mês abre os pedidos/parcelas de cada data e os Pix.
 - Mesma conta das janelas (Pix que vale + maquininha). O pago de cada data não passa do que vencia; o excedente fica em "A mais" (igual a Meses e dezenas: Pontual dez/2026 = R$ 168.456,05 a pagar, R$ 114.351,16 pago).
+
+- **17/12/2026 (Marcus) — Mensagem Pix da representante, título fixo (v0.21.596):** o título é sempre `💳 *PAGAMENTO VIA PIX*`; o nome interno do pagamento não sai (é controle financeiro). Linhas em branco do WhatsApp: antes dos dados e antes do "Após pagar". Banco sem informação = linha omitida. Um só botão: Copiar pagamento.

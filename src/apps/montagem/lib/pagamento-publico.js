@@ -91,13 +91,13 @@ function pagamentoPublico(s, d, ref){
 var reais = function(v){ return "R$ "+Number(v).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, "."); };
 // MENSAGEM PARA A REVENDEDORA (formato aprovado pelo Marcus em 17/12/2026). Os asteriscos são letras do texto: o WhatsApp faz o negrito.
 function mensagemPagamento(d){
-  var t = limpo(d.titulo), l = ["💳 *PAGAMENTO: "+t.toUpperCase()+"*"];
-  if(Number(d.valor)>0) l.push("💰 *Valor:* "+reais(d.valor));
-  if(d.banco) l.push("🏦 *Banco:* "+limpo(d.banco));
-  l.push("🔑 *Chave Pix"+(TIPO[d.tipo] ? " ("+TIPO[d.tipo]+")" : "")+":* "+d.chave);
-  if(d.beneficiario) l.push("👤 *Beneficiário:* "+limpo(d.beneficiario));
-  l.push("✅ Após pagar, *envie o comprovante aqui*. 🙏");
-  return l.join("\n");
+  // Título fixo (o nome interno do pagamento é controle financeiro e nunca sai); linhas em branco do modelo do Marcus (17/12/2026).
+  var dados = [];
+  if(Number(d.valor)>0) dados.push("💰 *Valor:* "+reais(d.valor));
+  if(d.banco) dados.push("🏦 *Banco:* "+limpo(d.banco));
+  dados.push("🔑 *Chave Pix"+(TIPO[d.tipo] ? " ("+TIPO[d.tipo]+")" : "")+":* "+d.chave);
+  if(d.beneficiario) dados.push("👤 *Beneficiário:* "+limpo(d.beneficiario));
+  return ["💳 *PAGAMENTO VIA PIX*", "", dados.join("\n"), "", "✅ Após pagar, *envie o comprovante aqui*. 🙏"].join("\n");
 }
 
 // NOME DA CONTA NAS OUTRAS LINHAS DA TELA DELA (status do pagamento, aviso "Conta recebida", resumo). q = parte do pagamento; q.pub = {p (nome público), n (titular)} que o servidor manda no lugar da instrução interna.

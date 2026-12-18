@@ -358,3 +358,5 @@ Pix da revendedora direto na conta da representante quita o acerto e abate a dí
 
 - **07/12/2026 (v0.21.449, só na 3110):** admin das representantes: o servidor passou a recusar acerto novo com condicional ou pagamento de outra revendedora e a limpar o rascunho de pagamento alheio (causa: formulário levado de uma revendedora para a outra até 04/12/2026 10:50; casos Isabelly → Alessandra e Manuelly → Sara). Nada muda na tela dela. Detalhes em `docs/DECISOES.md` de 07/12/2026 (P0 integridade dos acertos).
 - **07/12/2026 (v0.21.456):** admin das representantes: a carteira (tela Revendedoras e busca) passou a incluir condicional com devolução em 2027 (antes só 2026: o kit de dezembro sumia). Caso Bruna DH / Manuelly 010634; DH de 84 para 96. Busca também pelo código. Detalhes em `docs/DECISOES.md` de 07/12/2026.
+
+- **17/12/2026 (Marcus) — Mensagem Pix da representante, título fixo (v0.21.596):** o título é sempre `💳 *PAGAMENTO VIA PIX*`; o nome interno do pagamento não sai (é controle financeiro). Linhas em branco do WhatsApp: antes dos dados e antes do "Após pagar". Banco sem informação = linha omitida. Um só botão: Copiar pagamento.

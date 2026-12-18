@@ -69,7 +69,7 @@ ativosDest.forEach((d) => {
   else opcoes.push({ d, conta: "" });
 });
 const proibidos = [...new Set([].concat((s.ff.contasBanc || []).map((c) => c.nome), (s.cp.destinos || []).map((d) => d.numerarioNome), (s.saldosContas.contas || []).map((c) => c.numerarioNome)).filter((x) => x && /^(conta|pix|cart)/i.test(x)).map(normNome))];
-const PADRAO = /^💳 \*PAGAMENTO: [^*\n]+\*\n💰 \*Valor:\* R\$ 1\.537,20\n(🏦 \*Banco:\* [^*\n]+\n)?🔑 \*Chave Pix( \((CNPJ|CPF|E-mail|Telefone|Aleatória)\))?:\* [^\n]+\n👤 \*Beneficiário:\* [^*\n]+\n✅ Após pagar, \*envie o comprovante aqui\*\. 🙏$/u;
+const PADRAO = /^💳 \*PAGAMENTO VIA PIX\*\n\n💰 \*Valor:\* R\$ 1\.537,20\n(🏦 \*Banco:\* [^*\n]+\n)?🔑 \*Chave Pix( \((CNPJ|CPF|E-mail|Telefone|Aleatória)\))?:\* [^\n]+\n👤 \*Beneficiário:\* [^*\n]+\n\n✅ Após pagar, \*envie o comprovante aqui\*\. 🙏$/u;
 const bons = [], ruins = [], sem = [], tipos = [];
 opcoes.forEach((o) => {
   const { d, conta } = o, nome = d.nome + (conta ? " · " + conta : ""), id = conta ? identidadeDaConta(s, d, conta) : null, div = { destinoId: d.id, conta, valor: 1537.2, via: "pix", ...(id || {}) };

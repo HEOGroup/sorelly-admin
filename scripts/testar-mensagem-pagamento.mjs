@@ -34,17 +34,18 @@ const texto = (c) => mensagemPagamento(Object.assign({}, c, {beneficiario:c.empr
 const um = (destinoId, conta, valor) => { const c = api(linhaDe(direciona([{destinoId, conta, valor:valor||1537.2}], valor||1537.2), valor||1537.2))[0]; return c.chave ? texto(c) : c; };
 
 console.log("1) Formato aprovado, letra por letra (conta de prestador na lista do sócio)");
-const esperado = ["💳 *PAGAMENTO: OFICINA TESTE*", "💰 *Valor:* R$ 1.537,20", "🏦 *Banco:* Bradesco", "🔑 *Chave Pix (CNPJ):* 33.333.333/0001-33", "👤 *Beneficiário:* Oficina Teste", "✅ Após pagar, *envie o comprovante aqui*. 🙏"].join("\n");
+const esperado = ["💳 *PAGAMENTO VIA PIX*", "", "💰 *Valor:* R$ 1.537,20", "🏦 *Banco:* Bradesco", "🔑 *Chave Pix (CNPJ):* 33.333.333/0001-33", "👤 *Beneficiário:* Oficina Teste", "", "✅ Após pagar, *envie o comprovante aqui*. 🙏"].join("\n");
+t("título fixo e linhas em branco do WhatsApp", /^💳 \*PAGAMENTO VIA PIX\*\n\n💰/.test(um("dm", "Conta Oficina Performace")) && /\n\n✅ Após pagar/.test(um("dm", "Conta Oficina Performace")));
 t("mensagem igual ao padrão", um("dm", "Conta Oficina Performace")===esperado, um("dm", "Conta Oficina Performace"));
 t("nada do nome interno (sócio, conta, numerário)", !/Marcus|Performace|numer|Pix - /i.test(um("dm", "Conta Oficina Performace")));
 
 console.log("2) Modalidades");
-let m = um("df", ""); t("fornecedor: nome comercial no título, titular certo no Beneficiário", m.includes("*PAGAMENTO: LOJA FORN*") && m.includes("*Beneficiário:* Titular Diferente Teste") && m.includes("(CPF):* 111.444.777-35"), m);
+let m = um("df", ""); t("fornecedor: nome comercial no título, titular certo no Beneficiário", m.includes("*PAGAMENTO VIA PIX*") && m.includes("*Beneficiário:* Titular Diferente Teste") && m.includes("(CPF):* 111.444.777-35"), m);
 t("banco sem o complemento interno", m.includes("*Banco:* Sicredi\n"), m);
-m = um("dp", ""); t("produção externa: sem a classificação, beneficiário com o nome da ficha", m.includes("*PAGAMENTO: PESSOA*") && !/produção/i.test(m) && m.includes("*Beneficiário:* Pessoa Completa De Teste") && m.includes("(Telefone):* (41) 98765-0000"), m);
-m = um("dm", "Conta Beltrana"); t("prestador com o nome do sócio no fim: sai só o nome dele", m.includes("*PAGAMENTO: BELTRANA*") && !/marcus/i.test(m) && m.includes("*Banco:* Nubank\n"), m);
+m = um("dp", ""); t("produção externa: sem a classificação, beneficiário com o nome da ficha", m.includes("*PAGAMENTO VIA PIX*") && !/produção/i.test(m) && m.includes("*Beneficiário:* Pessoa Completa De Teste") && m.includes("(Telefone):* (41) 98765-0000"), m);
+m = um("dm", "Conta Beltrana"); t("prestador com o nome do sócio no fim: sai só o nome dele", m.includes("*PAGAMENTO VIA PIX*") && !/marcus/i.test(m) && m.includes("*Banco:* Nubank\n"), m);
 m = um("dm", "Conta "+SOCIOS_TESTE+" — Caixa"); t("sócio: nome completo, nunca o nome da conta; chave aleatória inteira", /\*Beneficiário:\* Marcus \S+ /.test(m) && m.includes("(Aleatória):* 9b9b9b9b-1111-4222-8333-abcdefabcd32") && !/Conta/.test(m), m);
-m = um("d59", "Itaú Empresas 59"); t("empresa: banco e chave da conta escolhida", m.includes("*PAGAMENTO: SERENITY*") && m.includes("*Banco:* Itaú\n") && m.includes("(E-mail):* caixa59@exemplo.com"), m);
+m = um("d59", "Itaú Empresas 59"); t("empresa: banco e chave da conta escolhida", m.includes("*PAGAMENTO VIA PIX*") && m.includes("*Banco:* Itaú\n") && m.includes("(E-mail):* caixa59@exemplo.com"), m);
 m = um("d59", "Safra Serenity"); t("empresa, outra conta: outra chave", m.includes("0a0a0a0a-1111-4222-8333-abcdefabcdef") && m.includes("*Banco:* Safra\n"), m);
 m = um("dz", ""); t("sem chave: não monta mensagem nem usa chave de outro", m.semChave===true && !m.chave, m);
 
