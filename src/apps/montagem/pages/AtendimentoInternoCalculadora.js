@@ -216,9 +216,11 @@ function AtendimentoInterno(){
   // guarda o que a funcionária já preencheu deste atendimento (se sair da tela ou atender outra pessoa, ao voltar está tudo lá)
   useEffect(function(){ if(!sel || visor || form===FORM_ACERTO_VAZIO || sel.status==="acertado") return; d({type:"INT_ATUALIZAR", id:sel.id, patch:{rascunho:form}}); }, [form]);
   // RESTAURA os pagamentos perdidos (Edna, 16/11/2026, Emilli): se o rascunho voltou SEM pagamentos (outra janela gravou por cima) mas o financeiro já confirmou os pagamentos deste atendimento, a tela refaz as linhas a partir do que o financeiro tem. Sem isso o botão "OK, comprovantes anexados" ficava travado ("os pagamentos mudaram depois do envio").
+  // 18/12/2026 (Geisimara, caso Gabrielle Natasha): a funcionária tirou o único Pix para trocar por dinheiro + Pix e a tela punha o Pix de volta. Quem tira ou edita o pagamento na mão desliga a restauração deste atendimento.
+  var tirouPag = useRef("");
   useEffect(function(){
     // 16/11/2026: vale também com o formulário ainda vazio (Edna, Emilli: a tela mostrava "Nenhuma forma selecionada" mesmo com o financeiro já tendo confirmado o Pix)
-    if(!sel || visor || sel.status==="acertado" || (form.pagamentos||[]).length>0) return;
+    if(!sel || visor || sel.status==="acertado" || (form.pagamentos||[]).length>0 || tirouPag.current===sel.id) return;
     var lf = (s.lancFin||[]).find(function(x){ return x.internoId===sel.id; }); if(!lf) return;
     var linhas = (lf.linhas||[]).filter(function(l){ return l.tipo==="pagamento" && l.forma && l.valor>0; }); if(!linhas.length) return;
     up({pagamentos:linhas.map(function(l){ var o = {data:hoje, anexo:null, forma:l.forma, valor:l.valor, bandeira:l.bandeira || "", parcelas:l.parcelas || 1, descricao:(l.partes && l.partes[0] && l.partes[0].descricao) || ""}; if(l.linkSolId){ o.linkSolId = l.linkSolId; o.jaPagoLink = true; } if(l.pixFfId){ o.pixFfId = l.pixFfId; o.jaPagoPix = true; } return o; })});
@@ -524,8 +526,8 @@ function AtendimentoInterno(){
   var revCred = sel ? (s.revInternas||[]).find(function(r){ return r.id===sel.revIntId; }) : null, credDisp = (revCred && revCred.credito) || 0;
   var mexeCredito = function(valor, motivo){ if(revCred) d({type:"REVINT_CREDITO", id:revCred.id, valor:valor, motivo:motivo, por:nomeDe(s.usuario), internoId:sel.id}); };
   var addPag = function(){ if(!lancOk || travaPag) return; if(lancForm.forma==="credito_cliente") mexeCredito(-lancForm.valor, "Usado no acerto de "+hoje.split("-").reverse().join("/")); up({pagamentos:form.pagamentos.concat([lancForm])}); setLancForm(Object.assign({}, LANC_VAZIO, {forma:lancForm.forma})); };
-  var editarPag = function(i){ if(travaPag || compTravado(form.pagamentos[i])) return; var p = form.pagamentos[i]; if(p.forma==="credito_cliente") mexeCredito(p.valor, "Devolvido (pagamento editado)"); setLancForm(Object.assign({}, LANC_VAZIO, p)); up({pagamentos:form.pagamentos.filter(function(x,j){ return j!==i; })}); };
-  var cancelarPag = function(i){ if(travaPag || compTravado(form.pagamentos[i])) return; var pc = form.pagamentos[i]; if(pc && pc.forma==="credito_cliente") mexeCredito(pc.valor, "Devolvido (pagamento cancelado)"); up({pagamentos:form.pagamentos.filter(function(x,j){ return j!==i; })}); };
+  var editarPag = function(i){ if(travaPag || compTravado(form.pagamentos[i])) return; tirouPag.current = sel.id; var p = form.pagamentos[i]; if(p.forma==="credito_cliente") mexeCredito(p.valor, "Devolvido (pagamento editado)"); setLancForm(Object.assign({}, LANC_VAZIO, p)); up({pagamentos:form.pagamentos.filter(function(x,j){ return j!==i; })}); };
+  var cancelarPag = function(i){ if(travaPag || compTravado(form.pagamentos[i])) return; tirouPag.current = sel.id; var pc = form.pagamentos[i]; if(pc && pc.forma==="credito_cliente") mexeCredito(pc.valor, "Devolvido (pagamento cancelado)"); up({pagamentos:form.pagamentos.filter(function(x,j){ return j!==i; })}); };
   var rot = function(t){ return e("span",{className:"text-[13px] font-semibold text-muted-foreground"}, t); };
   var LINHA_PAG = "grid grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_5.5rem] items-center gap-2";   // forma e conta têm a mesma largura (as linhas se alinham)
   var campoLado = function(nome, campo){ return e("label",{className:"flex min-w-0 items-center gap-2"}, e("span",{className:"w-12 shrink-0 text-[13px] font-semibold text-muted-foreground"}, nome), e("span",{className:"min-w-0 flex-1"}, campo)); };
