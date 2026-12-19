@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.617", data:"2026-12-19", titulo:"Direcionar: confirmar pagamento com conta e comprovante, sem direcionar de novo", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"Pedido do Atendimento interno que já tem conta e comprovante agora vai para Conferência e mostra o botão Confirmar (antes ficava em A direcionar sem ação, porque a etapa só olhava pedidos com código de pagamento). Comprovante válido leva o pagamento à Conferência mesmo sem conta; o comprovante sozinho nunca confirma."},
+  {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"A isenção automática do brinde (até R$ 10,00) passa a ser gravada também ao confirmar sem novo direcionamento: o pedido e o lançamento recebem a isenção uma só vez, sem descontar duas vezes, sem mexer em outros tipos de pagamento. Quando tudo do acerto fecha, o acerto vai para Confirmados; havendo outra pendência, só o pagamento escolhido é confirmado."}]},
  {v:"0.21.616", data:"2026-12-19", titulo:"Direcionar: fila e contas em até 2 segundos, sem F5", itens:[
   {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"O pedido de conta da representante entra na fila em até 2 segundos (antes 5 a 10 s) e a fila não para mais quando há campo em edição ou janela aberta. Uma leitura pendurada não trava mais a fila: o sistema refaz a leitura sozinho."},
   {tipo:"correção", area:"App da representante › Acerto › Pagamento", txt:"A conta enviada pelo Financeiro chega em até 2 segundos (antes 5 s), e também ao voltar para o aplicativo. Pagamentos sobem ao servidor 0,3 s depois da mudança (antes 1 s)."}]},

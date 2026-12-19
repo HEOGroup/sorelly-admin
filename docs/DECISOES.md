@@ -3,6 +3,14 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 19/12/2026 · Direcionar: confirmar com conta e comprovante, sem direcionar de novo (Marcus, emergência; v0.21.617)
+
+- **Caso:** acerto 001143 (Giovanna, Atendimento interno): Pix R$ 2.076,00 com conta Sicredi 34 e comprovante, dinheiro R$ 390,00 confirmado, brinde R$ 8,00. Ficava em "A direcionar" e não dava para confirmar.
+- **Causa 1:** `etapaAuto` achava as linhas do lançamento só por `pid`; pedido do Atendimento interno não tem `pid` (usa `internoId` e `linhas`), então a etapa era sempre 0. **Causa 2:** a isenção do brinde (até R$ 10,00) só existia na prévia da tela; o pedido e a linha do lançamento seguiam sem isenção até o direcionamento.
+- **Regra:** conta + comprovante válido + valor identificado + operador com a vez = botão Confirmar direto, em qualquer etapa. Comprovante vinculado leva à Conferência mesmo sem conta. NUNCA confirma sozinho. Confirmar só o pagamento escolhido; acerto vai a Confirmados quando tudo fecha.
+- **Código:** `domain/etapa-fila.js` (regra pura), op `efetiva_isencao` (`domain/direcionar-pix.js` + `efetivaIsencaoNasLinhas` no reducer), `DirecionarPix.js` (etapaAuto, subsDe, confirmaSub, conferirAqui, resumo). Teste: `scripts/testar-confirmar-sem-direcionar.mjs` (37 verificações).
+- Em leitura no banco real: só esse acerto estava preso. Nada foi confirmado em lote.
+
 ## 19/12/2026 · Direcionar: fila e conta em até 2 segundos, sem F5 (Marcus, emergência; v0.21.616)
 - **Problema:** pedido de conta da representante demorava para entrar na fila e, às vezes, só aparecia com F5. A conta enviada pelo Financeiro também demorava a chegar na representante.
 - **Causas medidas:** (1) fila lida a cada 5 s e **pausada** com campo de texto em foco ou janela aberta; (2) o vigia de reserva só rodava a cada 10 s; (3) leitura sem resposta deixava o módulo "lendo" para sempre (sem limite de tempo): a fila parava até recarregar a página; (4) pagamentos subiam ao servidor 1 s depois da mudança; (5) o app da representante lia a cada 5 s. O servidor não era o gargalo: leitura sem mudança ~50 ms, com mudança ~260 ms, leitura da representante 100 a 250 ms.

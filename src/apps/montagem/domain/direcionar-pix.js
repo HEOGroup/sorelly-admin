@@ -446,6 +446,10 @@ function dpReduz(s, a){
       var roomBa = r2(LIMITE_ISENCAO_AUTO-vivos(pBa.isencoes).reduce(function(t, z){ return t+z.valor; }, 0)), nBa = 0, ptsBa = partesDoPedido(pBa);
       ptsBa.forEach(function(z, i){ if(!z.brinde || z.forma==="desconto" || !(z.valor>0.004) || z.valor>roomBa+0.004) return; var vBa = r2(z.valor); if(!isentaPedido(pBa, i, vBa, MOTIVO_ISENCAO_AUTO, por, true)){ roomBa = r2(roomBa-vBa); nBa++; } });
       if(!nBa) return recusa(""); fechaPeloSaldo(pBa, por); return ok(); }
+    // EFETIVAR A ISENÇÃO SEM DIRECIONAR (Marcus, 19/12/2026, acerto 001143 Giovanna): a isenção automática do brinde (até R$ 10,00) só era gravada no pedido quando o robô da chegada rodava ou no Direcionar; a tela mostrava "Isentado" mas o pedido e o lançamento seguiam sem isenção.
+    // Esta op é chamada ao CONFIRMAR um pagamento que já tem conta e comprovante (sem novo direcionamento): grava a mesma isenção automática (autoIsenta: só parte marcada como brinde, teto R$ 10,00 por pedido, nunca em pedido com pagamento recebido, nunca duplica).
+    // O reducer leva a isenção para a linha do lançamento (efetivaIsencaoNasLinhas). Sem nada a isentar, não muda nada.
+    case "efetiva_isencao": { var pEf = pix(a.id); if(!pEf || pEf.status!=="fila") return recusa(""); var nEf = autoIsenta(pEf, por); if(!nEf) return recusa(""); fechaPeloSaldo(pEf, por); return ok(); }
     // MOVER ETAPA À MÃO (Marcus, 08/12/2026): só a conta do Marcus (a tela só mostra para ele; o servidor devolve de outra conta). Guarda a etapa escolhida (0 Na fila, 1 Direcionados, 2 Conferência) e o histórico.
     // Não confirma, não dá baixa e não abate: Confirmados entra e sai só pelas operações oficiais (Confirmar e Reabrir conferência). et null = volta à etapa automática.
     case "etapa_manual": { var pEm = pix(a.id); if(!pEm) return recusa("Pedido não encontrado."); var etEm = a.et===null || a.et===undefined ? null : parseInt(a.et, 10); if(etEm!==null && !(etEm>=0 && etEm<=2)) return recusa("Etapa inválida.");

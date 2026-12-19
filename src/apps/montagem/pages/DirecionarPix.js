@@ -16,6 +16,7 @@ import { estadoModulo, ouvirModulos, recarregarModulos } from "@/apps/montagem/l
 import { abaVisivel } from "@/apps/montagem/lib/aba-visivel";
 import { TIPOS_DESTINO, destinoDoPrestFam, direcionado, faltaDe, hojeIsoCp, numerarioDoDestino } from "@/apps/montagem/domain/controle-pagamentos";
 import { ROTULO_ORIGEM, tipoDoPedido } from "@/apps/montagem/domain/contas-automaticas";
+import { etapaPedidoFila } from "@/apps/montagem/domain/etapa-fila";
 import { REGRAS0, sugerir, dpReduz, duplicadosNaFila, LIMITE_ALTO_PADRAO, saldoPedido, vivos, dpPreviaAuto } from "@/apps/montagem/domain/direcionar-pix";
 import { chavesDoDestino } from "@/apps/montagem/lib/chave-do-destino";
 import { PedidosKit } from "@/apps/montagem/pages/dp/PedidosKit";
@@ -592,12 +593,9 @@ function AbaDirecionarReal(){
   var etapaAuto = function(x){ var l = lfEt(x);
     var sLk = (x.forma==="link" || (x.partes||[]).some(function(z){ return z.forma==="link"; })) ? solLink(x) : null;   // 07/12/2026: pedido de link do Direcionar
     if(sLk && linkVivo(sLk) && !(l && l.conferido)) return /^(pago|comprovante)$/.test(sLk.status) ? 2 : 1;
-    if(x.status==="fila"){   // 06/12/2026 (Marcus): pedido que ficou na fila mas cujo pagamento já está confirmado (ou já tem conta e comprovante) não volta a pedir direcionamento
-      var qsF = l && x.pid ? (l.linhas||[]).filter(function(q){ return q.tipo==="pagamento" && !q.isento && q.pid===x.pid; }) : [];
-      var todasF = function(fn){ return qsF.length>0 && qsF.every(function(q){ return (q.partes||[]).length>0 && q.partes.every(fn); }); };
-      if((l && l.conferido) || todasF(function(p){ return !!p.ok; })) return 3;
-      if(todasF(function(p){ return !!p.ok || !!(p.comprovante && p.descricao); })) return 2;
-      return 0; }
+    if(x.status==="fila"){   // 06/12/2026 (Marcus): pedido que ficou na fila mas cujo pagamento já está confirmado (ou já tem comprovante) não volta a pedir direcionamento
+      // 19/12/2026 (Marcus, acerto 001143): regra em domain/etapa-fila.js (atendimento interno sem pid, parte do brinde isentável fora, comprovante leva à Conferência mesmo sem conta)
+      return etapaPedidoFila(x, l, x.pid ? null : dpPreviaAuto(x)); }
     if(l && l.conferido) return 3;   // mesma leitura da coluna Situação das Solicitações: "Conferir" = comprovante pronto esperando o Financeiro
     // 14/12/2026 (Marcus, Ana Claudia): a parte automática do acerto (ex.: cartão já confirmado) vale pelas linhas DELA; os Pix do pedido, sem comprovante, não a seguram em Direcionados.
     if(x.auto && (x.ls||[]).length && x.ls.every(function(q){ return (q.partes||[]).length>0 && q.partes.every(function(p){ return !!p.ok; }); })) return 2;
@@ -656,9 +654,10 @@ function AbaDirecionarReal(){
     if(rc.arqs.length) return e("button",{type:"button", onClick:function(ev){ ev.stopPropagation(); setVerComp({nome:nomeV, lista:rc.arqs, analises:rc.arqs.map(function(){ return null; })}); }, className:BTN_CEL}, rc.arqs.length>1 ? "Comprovante ("+rc.arqs.length+")" : "Comprovante");
     if(rc.keys.length) return e("button",{type:"button", onClick:function(ev){ ev.stopPropagation(); abrirAnexo(rc.keys[0]).catch(function(er){ window.alert((er && er.message) || "Não consegui abrir o comprovante."); }); }, className:BTN_CEL}, "Comprovante");
     return e("span",{style:{color:"#f5c14b"}, title:"Há registro do comprovante"+(rc.nome ? " ("+rc.nome+")" : "")+", mas o arquivo não foi encontrado em nenhum lugar do acerto. Peça o arquivo de novo."}, "Comprovante indisponível"); };
-  var conferirAqui = function(x){ var l = lfDe(x); if(!l) return;
+  var conferirAqui = function(x){ var l = lfDe(x); if(!l) return; if(x.status==="fila" && x.internoId) c.d({type:"DP", op:"efetiva_isencao", id:x.id, por:c.por});   // 19/12/2026: confirmar sem direcionar também efetiva a isenção do brinde
     c.d({type:"FIN_ETAPA", id:l.id, patch:Object.assign({etapaComprovantes:true, finalizado:true, finalizadoTs:Date.now()}, l.finalizado ? {} : {viaConfere:true})});
-    l.linhas.forEach(function(q, i){ if(q.isento || !(q.partes||[]).length || (q.tipo==="pagamento" && pagLinhas(l, x).indexOf(q)<0)) return; c.d({type:"FIN_LINHA", id:l.id, i:i, patch:{partes:(q.partes||[]).map(function(p){ return Object.assign({}, p, {ok:true, confPor:c.por||"", confEm:Date.now()}); })}, por:c.por}); }); };   // 05/12/2026: guarda quem e quando confirmou; não depende da DevMaster
+    var isentaAq = {}; if(x.status==="fila" && x.internoId && Array.isArray(x.linhas)){ var pvAq = dpPreviaAuto(x); (x.linhas||[]).forEach(function(li, n){ if(pvAq && pvAq.partes && pvAq.partes[n] && pvAq.partes[n].forma==="desconto") isentaAq[li] = true; }); }   // 19/12/2026: a parte do brinde que a isenção automática isenta não é confirmada como pagamento
+    l.linhas.forEach(function(q, i){ if(q.isento || isentaAq[i] || !(q.partes||[]).length || (q.tipo==="pagamento" && pagLinhas(l, x).indexOf(q)<0)) return; c.d({type:"FIN_LINHA", id:l.id, i:i, patch:{partes:(q.partes||[]).map(function(p){ return Object.assign({}, p, {ok:true, confPor:c.por||"", confEm:Date.now()}); })}, por:c.por}); }); };   // 05/12/2026: guarda quem e quando confirmou; não depende da DevMaster
   var desfazerAqui = function(x){ var l = lfDe(x); if(!l) return;   // volta a conferência para pendente (o comprovante e as etapas ficam)
     pagLinhas(l, x).forEach(function(q){ c.d({type:"FIN_LINHA", id:l.id, i:l.linhas.indexOf(q), patch:{partes:(q.partes||[]).map(function(p){ return Object.assign({}, p, {ok:false}); })}, por:c.por}); }); };
   // REJEITAR (Marcus, 05/12/2026): o Financeiro não aceita o pagamento. O comprovante e o histórico ficam guardados; a conferência volta a pendente e o pedido da representante volta à fila para direcionar de novo. Nada de baixa.
@@ -690,11 +689,12 @@ function AbaDirecionarReal(){
         an ? e("div",{className:"flex flex-col items-center gap-px text-[13px]", style:{color:COR_ANALISE[an.estado]}}, e("span",{className:"font-semibold"}, "Leitura: "+ROTULO[an.estado]+" · valor "+(an.leitura.valorCent!=null ? BKC(an.leitura.valorCent/100) : "—")+(an.leitura.modalidade ? " · "+an.leitura.modalidade+(an.leitura.parcelas>1 ? " "+an.leitura.parcelas+"x" : "") : "")+(an.contaSug && an.contas.length===1 ? " · conta "+nomeDaConta(an.contas[0]) : "")), an.achados.map(function(x, n){ return e("span",{key:n}, x.t); })) : null); })));
   var FORMA_PG = {pix:"Pix", link:"Link", maquininha:"Maquininha"};
   var bancoLink = function(txt){ var t0 = String(txt||"").toLowerCase(), m0 = ((s.lp||{}).meios||[]).filter(function(x){ return x.tipo==="LINK" && x.nome && t0.indexOf(String(x.nome).toLowerCase())>=0; })[0], a0 = m0 ? (m0.adquirente || m0.adq) : ""; return a0 && a0!=="Outro" ? a0 : ""; };   // instituição efetivamente cadastrada do link (nunca presumida)
+  var linhasDoInterno = function(y, l){ var pv = y.status==="fila" ? dpPreviaAuto(y) : y, pts = (pv && pv.partes) || []; return y.linhas.map(function(i, n){ return pts[n] && pts[n].forma==="desconto" && y.status==="fila" ? null : l.linhas[i]; }); };   // 19/12/2026: a parte que a isenção automática do brinde isenta não aparece como pagamento a confirmar
   var subsDe = function(y){ var l = lfDe(y), pts = partesDe(y), out = [];
     if(pts.length && pts.every(function(z){ return z.forma==="desconto"; })) return [{k:"is", isento:true, forma:"Isenção", modo:"Brinde", conta:"—", valor:y.valor, ok:false, inf:true, ps:[]}];   // 07/12/2026 (Marcus): Isenção · Brinde · — · sem comprovante · Isentado
     var fl = function(q){ return ehCartao(q.forma) ? "Maquininha" : FORMA_PG[q.forma] || formaPagamento(q.forma); };
     if(l && Array.isArray(l.linhas)){
-      var linhas = y.auto ? (y.ls || []) : (y.internoId && Array.isArray(y.linhas) ? y.linhas.map(function(i){ return l.linhas[i]; }).filter(function(q){ return q && (q.tipo==="pagamento" || (q.tipo==="brinde" && (q.partes||[]).length>0)) && !q.isento; })   /* 06/12/2026: a diferença do brinde paga à parte (linha "brinde" com parte) é um pagamento do pedido: mostra conta, comprovante e confirmação reais */ : pagLinhas(l, y));
+      var linhas = y.auto ? (y.ls || []) : (y.internoId && Array.isArray(y.linhas) ? linhasDoInterno(y, l).filter(function(q){ return q && (q.tipo==="pagamento" || (q.tipo==="brinde" && (q.partes||[]).length>0)) && !q.isento; })   /* 06/12/2026: a diferença do brinde paga à parte (linha "brinde" com parte) é um pagamento do pedido: mostra conta, comprovante e confirmação reais */ : pagLinhas(l, y));
       var leg = !!(l.etapaComprovantes && l.finalizado && !temOkEt(l));
       var usLkY = {};   // 08/12/2026 (Marcus, acerto 000474): cada linha "Link" acha a solicitação original do setor de links (parcelas, data, comprovante e confirmação)
       linhas.forEach(function(q){ var li = l.linhas.indexOf(q); (q.partes||[]).forEach(function(p, pj){
@@ -1027,7 +1027,7 @@ function AbaDirecionarReal(){
   // Só o Pix juntado pelo Juntar Pix divide uma transferência e um comprovante. Isenção (brinde) é uma linha à parte, sem comprovante. Nenhum valor muda: a soma das linhas é o total do pedido.
   var mudaPartes = function(l, ps, fn){ var por = {}; ps.forEach(function(p){ (por[p.li] = por[p.li] || []).push(p.pj); });
     Object.keys(por).forEach(function(li){ var q = l.linhas[li]; if(!q || !q.partes) return; c.d({type:"FIN_LINHA", id:l.id, i:Number(li), patch:{partes:q.partes.map(function(p, k){ return por[li].indexOf(k)>=0 ? fn(p) : p; })}, por:c.por}); }); };
-  var confirmaSub = function(y, sb){ var l = lfDe(y); if(!l || !sb.ps || !sb.ps.length) return; c.d({type:"FIN_ETAPA", id:l.id, patch:Object.assign({etapaComprovantes:true, finalizado:true, finalizadoTs:Date.now()}, l.finalizado ? {} : {viaConfere:true})}); mudaPartes(l, sb.ps, function(p){ return Object.assign({}, p, {ok:true, confPor:c.por||"", confEm:Date.now()}); }); };   // 05/12/2026: guarda quem e quando confirmou; não depende da DevMaster
+  var confirmaSub = function(y, sb){ var l = lfDe(y); if(!l || !sb.ps || !sb.ps.length) return; if(y.status==="fila" && y.internoId) c.d({type:"DP", op:"efetiva_isencao", id:y.id, por:c.por}); c.d({type:"FIN_ETAPA", id:l.id, patch:Object.assign({etapaComprovantes:true, finalizado:true, finalizadoTs:Date.now()}, l.finalizado ? {} : {viaConfere:true})}); mudaPartes(l, sb.ps, function(p){ return Object.assign({}, p, {ok:true, confPor:c.por||"", confEm:Date.now()}); }); };   // 05/12/2026: guarda quem e quando confirmou; não depende da DevMaster
   var desfazSub = function(y, sb){ var l = lfDe(y); if(!l || !sb.ps) return; mudaPartes(l, sb.ps, function(p){ return Object.assign({}, p, {ok:false}); }); };
   // COMPROVANTES PELA DIREÇÃO (Marcus, 07/12/2026): menu "Ações" da linha, só a conta do Marcus. Grava pela rota do servidor (POST /api/pagamentos/comprovantes), que confere o ID de novo,
   // guarda o original e o histórico e não muda valor, conta, confirmação nem baixa. Adicionar e Substituir abrem direto a escolha do arquivo; Retirar pede confirmação na própria linha.
@@ -1138,7 +1138,7 @@ function AbaDirecionarReal(){
     var lq0 = qDaLinha(y, sb), mkY = sb ? sb.fq : (y.modo || (lq0 && lq0.forma) || y.forma), ehC = !y.auto && ehCartao(sb ? sb.fq : y.forma); if(ehC && !sb){ forma = "Maquininha"; modo = modoCartao(mkY); }
     contaY = contaCurta(contaY);
     // 07/12/2026 (Marcus): cartão na maquininha sem conta: o Financeiro escolhe a máquina (CNPJ) aqui, na Conferência. Sem conta, o Confirmar não aparece.
-    var semContaMq = !!(ja && sb && !sb.ok && !sb.grp && !sb.dc && (/credito|debito|link/.test(sb.fq||"") || (y.semDirecionamento && (sb.fq||"pix")==="pix")) && (sb.ps||[]).length), pixSD = semContaMq && (sb.fq||"pix")==="pix";   // 07/12/2026: Pix já pago sem conta: o Financeiro escolhe a conta aqui
+    var semContaMq = !!(ja && sb && !sb.ok && !sb.grp && !sb.dc && (/credito|debito|link/.test(sb.fq||"") || ((y.semDirecionamento || (y.status==="fila" && sb.inf)) && (sb.fq||"pix")==="pix")) && (sb.ps||[]).length), pixSD = semContaMq && (sb.fq||"pix")==="pix";   // 07/12/2026: Pix já pago sem conta: o Financeiro escolhe a conta aqui
     if(semContaMq && sb.fq!=="link" && pixSD) modo = "Pix já pago";   // 08/12/2026: cartão mostra Crédito ou Débito no Modo
     var corrAqui = !!(souMarcus && sb && corrCt===rk && !sb.ok && !sb.grp && ly && (sb.ps||[]).length); if(corrAqui && !semContaMq) pixSD = (sb.fq||"pix")==="pix";
     if((semContaMq || corrAqui) && c.edita && !c.exemplo){ var lyM = lfDe(y), vinM = y.origem==="rep" ? cnpjDaRep(s, y.repOrigem) : "";
@@ -1299,7 +1299,7 @@ function AbaDirecionarReal(){
                 saldoPedido(sel).recebido>0.009 ? RL("Recebido", BKC(saldoPedido(sel).recebido), "var(--positivo)") : null,
                 saldoPedido(sel).isentado>0.009 ? RL("Valor isentado", BKC(saldoPedido(sel).isentado), "#7cc4ff") : null,
         (function(){ var vb = r2(partes.filter(function(z){ return z.brinde; }).reduce(function(t, z){ return t+z.valor; }, 0));
-          var vi = r2(irmaosTopo(sel).filter(function(y){ return y.status==="fila" && etapaDe(y)<2; }).reduce(function(t, y){ return t+y.valor; }, 0)), viC = r2([sel].concat(irmaosTopo(sel)).filter(function(y){ return y.status==="fila" && etapaDe(y)===2; }).reduce(function(t, y){ return t+y.valor; }, 0)), selC = sel.status==="fila" && etapaDe(sel)>=2;   // 08/12/2026 (Marcus, acerto 000485): com comprovante = Conferência, entra em Aguarda confirmação   // 30/11/2026 (Marcus): outro pagamento do mesmo acerto que ainda espera (ex.: Pix de R$ 100,00 ao lado do cartão) entra em Falta pagar e A direcionar
+          var vi = r2(irmaosTopo(sel).filter(function(y){ return y.status==="fila" && etapaDe(y)<2; }).reduce(function(t, y){ return t+y.valor; }, 0)), viC = r2([sel].concat(irmaosTopo(sel)).filter(function(y){ return y.status==="fila" && etapaDe(y)===2; }).reduce(function(t, y){ var dsc = ((dpPreviaAuto(y) || y).partes || []).reduce(function(t2, z){ return t2+(z.forma==="desconto" ? z.valor : 0); }, 0); return t+y.valor-dsc; }, 0))   /* 19/12/2026: a parte do brinde isentada não é valor a confirmar (Giovanna: R$ 2.076,00, não R$ 2.084,00) */, selC = sel.status==="fila" && etapaDe(sel)>=2;   // 08/12/2026 (Marcus, acerto 000485): com comprovante = Conferência, entra em Aguarda confirmação   // 30/11/2026 (Marcus): outro pagamento do mesmo acerto que ainda espera (ex.: Pix de R$ 100,00 ao lado do cartão) entra em Falta pagar e A direcionar
           var ehDirS = sel.status==="direcionado" || selC, grpS = [sel].concat(irmaosTopo(sel)).filter(function(y){ return y.status==="direcionado"; });   // 05/12/2026: acerto já direcionado mostra o que já está confirmado e o que aguarda; Falta pagar e A direcionar contam só o que ainda está na fila
           var totG = r2(grpS.reduce(function(t, y){ return t+y.valor-(saldoPedido(y).isentado||0); }, 0)), subsG = []; grpS.forEach(function(y){ (subsDe(y) || []).forEach(function(z){ if(!z.isento) subsG.push(z); }); });   // 06/12/2026 (Marcus, Caroline): o resumo somava o pedido inteiro como pendente quando só uma parte aguardava
           var vSetSb = r2(subsG.filter(function(z){ return z.setor; }).reduce(function(t, z){ return t+z.valor; }, 0)), vSetT = r2(vSetSb+vLinkSetor);   // 08/12/2026 (Marcus): link confirmado pelo setor fica numa linha só dele, sem somar de novo em Confirmado

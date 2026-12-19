@@ -200,6 +200,32 @@ function dataLocalDe(ts){ var d = new Date(ts || Date.now()); return d.getFullYe
 function contaDoSocioDir(ff, d, personaId){ if(!d) return ""; var nm = function(t){ return String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim(); }, cbs = (ff && ff.contasBanc) || [], cb = d.contaOrigem==="ff.cb" && d.contaId ? cbs.find(function(z){ return z.id===d.contaId; }) : null; if(!cb && d.conta){ var ach = cbs.filter(function(z){ return z.personaId===personaId && nm(z.nome)===nm(d.conta); }); if(ach.length===1) cb = ach[0]; } return cb && !cb.prestadorId ? cb.id : ""; }   // conta do sócio escolhida no Direcionar (15/12/2026): pelo id ou, nos antigos, pelo nome; conta de prestador fica de fora (o repasse tem caminho próprio)
 // 05/12/2026 (Marcus, P0): isenção desfeita no Direcionar. As linhas do acerto (atendimento interno e representante) voltam a valer o que era cobrado e a linha isenta volta a ser cobrada, sem conta e sem comprovante.
 // Só mexe em linha marcada por isenção (isencaoPedido) e que ainda não tem comprovante: nada de dinheiro recebido some.
+// ISENÇÃO NAS LINHAS SEM DIRECIONAR (19/12/2026, acerto 001143): leva a isenção gravada no pedido (partes em desconto) para a linha do lançamento, o mesmo que o "confirma" faz ao direcionar.
+// Só mexe em linha SEM comprovante e SEM confirmação; isenção total = linha isenta, sem conta e sem comprovante; isenção parcial = a linha passa a valer só o que será recebido (valorOriginal guarda o antes). Idempotente: rodar de novo não muda nada, então nunca desconta duas vezes.
+function efetivaIsencaoNasLinhas(s, it, por){
+  if(!it || it.status!=="fila") return s;
+  var partes = it.partes||[]; if(!partes.some(function(z){ return z.forma==="desconto"; }) && it.valorOriginal==null) return s;
+  var livre = function(l){ return l && !(l.partes||[]).some(function(q){ return q && (q.comprovante || q.ok); }); };
+  var isenta = function(l){ return Object.assign({}, l, {isento:true, desconto:true, enviada:true, partes:[], isencaoPedido:true, auto:"Isenção · "+(por||"")}); };
+  var mudou = false, lf = (s.lancFin||[]).map(function(x){
+    if(it.internoId && x.internoId===it.internoId){
+      var ln = x.linhas.map(function(l, i){ var n = (it.linhas||[]).indexOf(i); if(n<0 || !partes[n] || !livre(l) || l.isento) return l; var pt = partes[n];
+        if(pt.forma==="desconto") return isenta(l);
+        if(it.valorOriginal!=null && Math.abs(pt.valor-l.valor)>0.009) return Object.assign({}, l, {valorOriginal:l.valorOriginal!=null ? l.valorOriginal : l.valor, valor:pt.valor, isencaoPedido:true});
+        return l; });
+      if(ln.some(function(l, i){ return l!==x.linhas[i]; })){ mudou = true; return Object.assign({}, x, {linhas:ln}); } return x; }
+    if(it.pid && it.kitId && x.id===idPedidoRep(it.kitId)){
+      var ln2 = x.linhas.map(function(l){ if(l.pid!==it.pid || !livre(l) || l.isento) return l;
+        if(partes.length && partes.every(function(z){ return z.forma==="desconto"; })) return isenta(l);
+        var descR = Math.round(partes.reduce(function(t0, z){ return t0+(z.forma==="desconto" ? z.valor : 0); }, 0)*100)/100, efR = Math.round((it.valor-descR)*100)/100;
+        if((it.valorOriginal!=null || descR>0) && Math.abs(efR-l.valor)>0.009) return Object.assign({}, l, {valorOriginal:l.valorOriginal!=null ? l.valorOriginal : l.valor, valor:efR, isencaoPedido:true});
+        return l; });
+      if(ln2.some(function(l, i){ return l!==x.linhas[i]; })){ mudou = true; return Object.assign({}, x, {linhas:ln2}); } return x; }
+    return x; });
+  if(!mudou) return s;
+  var n2 = Object.assign({}, s, {lancFin:lf});
+  return it.pid && it.kitId ? sincContasRep(n2) : n2;
+}
 function desfazIsencaoNasLinhas(s, it){
   if(!it) return s;
   var volta = function(l, pt){ if(!l || !l.isencaoPedido || (l.partes||[]).some(function(q){ return q.comprovante; }) || (l.isento && pt && pt.forma==="desconto")) return l;
@@ -559,7 +585,8 @@ function reducer(s, a){
       if(a.op==="ca2_faixa" && a.patch && (a.patch.destino || a.patch.ativa===true)){ var dtC = a.patch.destino || ((cfgFaixa(s.dp, a.rep, a.faixa) || {}).destino), mC = ca2DestinoValido(s, dtC, diaSP(Date.now()), a.faixa); if(mC) return com(s, {}, mC, "atencao"); }
       var rDp = dpReduz(s, a), sDp = com(s, rDp.patch, rDp.msg);
       // 05/12/2026 (Marcus, P0): pagamento já realizado e isenção. Fechou pelo saldo = segue o MESMO caminho do "confirma" (a conta volta ao acerto e ao atendimento; Financeiro, Família e fornecedor lançam sozinhos). A data do pagamento é a real (manter).
-      if((a.op==="realizado" || a.op==="isentar" || a.op==="isenta_brinde_auto" || a.op==="concluir_saldo") && rDp.patch.dp){ var sRz = sDp;   // a.ids: vários pedidos do mesmo acerto dividem um pagamento só
+      if(a.op==="efetiva_isencao" && rDp.patch.dp){ var pEf = rDp.patch.dp.pix.find(function(x){ return x.id===a.id; }); if(pEf && pEf.status==="fila") return efetivaIsencaoNasLinhas(sDp, pEf, a.por); }   // 19/12/2026: confirmar sem direcionar leva a isenção do brinde para a linha do lançamento
+      if((a.op==="realizado" || a.op==="isentar" || a.op==="isenta_brinde_auto" || a.op==="efetiva_isencao" || a.op==="concluir_saldo") && rDp.patch.dp){ var sRz = sDp;   // a.ids: vários pedidos do mesmo acerto dividem um pagamento só
         ((a.ids && a.ids.length) ? a.ids : [a.id]).forEach(function(idz){ var pRz = rDp.patch.dp.pix.find(function(x){ return x.id===idz; });
           if(pRz && pRz.status==="direcionado" && pRz.fechadoPorSaldo) sRz = reducer(sRz, {type:"DP", op:"confirma", id:idz, por:a.por, manter:true}); });
         return sRz; }

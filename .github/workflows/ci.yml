@@ -54,6 +54,9 @@ jobs:
       - name: Pedido da representante acima do total (o OK da tela chega ao financeiro)   # 16/12/2026: a mesma junção apagou este trecho
         run: node scripts/testar-pedido-acima-do-total.mjs
 
+      - name: Confirmar com conta e comprovante, sem direcionar de novo (acerto 001143)   # 19/12/2026
+        run: node scripts/testar-confirmar-sem-direcionar.mjs
+
       - name: Fotos de referência
         run: npx playwright test
         env:
