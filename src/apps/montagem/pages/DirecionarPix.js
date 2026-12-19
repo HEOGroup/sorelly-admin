@@ -12,7 +12,7 @@ import { orientacaoCaixa } from "@/apps/montagem/domain/orientacao-pix";
 import { Botao, CAMPO, FaixaTotais, Rotulo, TabelaP, Td, Tr } from "@/apps/montagem/components/padrao-fin";
 import { BarraTabela, CelulaBarra, CampoMini } from "@/apps/montagem/components/planilha-cheia";
 import { setBaixas, setClasse, setLancamentos, setPf, filtrar } from "@/apps/montagem/domain/contas-empresa";
-import { estadoModulo, ouvirModulos, recarregarModulos, vigiarPagamentos } from "@/apps/montagem/lib/sync-modulos";
+import { estadoModulo, ouvirModulos, recarregarModulos } from "@/apps/montagem/lib/sync-modulos";
 import { abaVisivel } from "@/apps/montagem/lib/aba-visivel";
 import { TIPOS_DESTINO, destinoDoPrestFam, direcionado, faltaDe, hojeIsoCp, numerarioDoDestino } from "@/apps/montagem/domain/controle-pagamentos";
 import { ROTULO_ORIGEM, tipoDoPedido } from "@/apps/montagem/domain/contas-automaticas";
@@ -213,13 +213,17 @@ function AbaDirecionarReal(){
   var numsDados = useNumerariosDados(); definirNumerariosPix(mapaNumerarios(numsDados));   // 18/12/2026 (rodada 9): numerário ativo e visível no PDV entra na elegibilidade assim que a cópia chega; o servidor confere de novo na gravação
   var contasSc = (s.saldosContas && s.saldosContas.contas) || [], nomeC = function(t){ return nomeContaEmpresa(t, contasSc); };   // 07/12/2026 (Marcus): conta da empresa = Banco + final do CNPJ (Sicredi 59), só na tela; o nome gravado não muda
   useEffect(function(){ return ouvirModulos(function(){ setTk(function(n){ return n+1; }); }); }, []);
-  useEffect(function(){ return vigiarPagamentos(); }, []);   // 08/12/2026 (Leonardo): reserva da leitura de 5 s abaixo, que para enquanto o cursor fica num campo da tela; o pedido novo da representante entra em até 10 s mesmo assim (a mudança ainda não enviada é preservada pela sincronização)
-  // ATUALIZAÇÃO A CADA 5 s (Marcus, 07/12/2026): só com esta tela aberta e a aba visível. Lê só o que mudou no módulo pag (desde a última versão), pelo mesmo caminho da sincronização.
-  // Campo em edição ou janela aberta: espera (nada é trocado no meio da digitação). A seleção é pelo id e continua a mesma.
+  // ATUALIZAÇÃO A CADA 2 s (Marcus, 07/12/2026; 19/12/2026): só com esta tela aberta e a aba visível. Lê só o que mudou no módulo pag (desde a última versão), pelo mesmo caminho da sincronização.
   var sUlt = useState(0), ultSync = sUlt[0], setUltSync = sUlt[1];
-  useEffect(function(){ var vivo = true, ler = function(){ var a = document.activeElement, editando = !!(a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && !/^(checkbox|radio|button)$/i.test(a.type || "") && a.closest && a.closest("main")) || !!document.querySelector("[role=dialog]");   // 07/12/2026: só campo DA TELA segura a leitura (o cursor na busca do menu travava a atualização)
-      if(!abaVisivel() || editando) return; var p = recarregarModulos(["pag", "sc"]);   /* 08/12/2026 (Marcus: "demora para atualizar"): o menu de conta (select) continuava focado depois da escolha e parava a leitura; agora só a DIGITAÇÃO num campo de texto segura */   /* 07/12/2026 (Marcus): os saldos (sc) também, para a atualização do Financeiro aparecer sem recarregar */ if(p && p.then) p.then(function(ok){ if(vivo && ok){ marcaSync(Date.now()); setUltSync(function(v){ return v || 1; }); } }); };   // 17/12/2026: só a 1ª leitura redesenha a tela; a hora fica no HoraSync
-    ler(); var t = setInterval(ler, 5000); return function(){ vivo = false; clearInterval(t); }; }, []);   // performance-ok: pedido do Marcus (07/12/2026); lê só a diferença do módulo pag e só com a tela do Direcionar aberta e visível   // o bloco reage quando o servidor responde (sem relógio no navegador)
+  // 19/12/2026 (Marcus, URGENTE: pedido da representante demorava e exigia F5): a fila (pag) é lida a cada 2 s e NUNCA para por causa de campo em edição ou janela aberta
+  // (a mudança ainda não enviada, a seleção, a rolagem e a vez do acerto são preservadas: a sincronização reaplica a diferença local e o estado de tela fica no componente). Os saldos (sc) seguem a cada 10 s e esperam a digitação.
+  // Uma resposta pendurada não bloqueia mais a leitura seguinte (lib/sync-modulos.js, 30 s) e a leitura leve tem limite de 25 s (lib/api.js). Ao voltar para a aba, lê na hora.
+  useEffect(function(){ var vivo = true, n = 0, ler = function(){ if(!abaVisivel()) return; n++;
+      var a = document.activeElement, editando = !!(a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && !/^(checkbox|radio|button)$/i.test(a.type || "") && a.closest && a.closest("main")) || !!document.querySelector("[role=dialog]");
+      var cs = (n % 5 === 1 && !editando) ? ["pag", "sc"] : ["pag"];   // 07/12/2026 (Marcus): os saldos (sc) também, para a atualização do Financeiro aparecer sem recarregar
+      var p = recarregarModulos(cs); if(p && p.then) p.then(function(ok){ if(vivo && ok){ marcaSync(Date.now()); setUltSync(function(v){ return v || 1; }); } }); };   // 17/12/2026: só a 1ª leitura redesenha a tela; a hora fica no HoraSync
+    var aoVoltar = function(){ if(abaVisivel()) ler(); };
+    ler(); var t = setInterval(ler, 2000); document.addEventListener("visibilitychange", aoVoltar); return function(){ vivo = false; clearInterval(t); document.removeEventListener("visibilitychange", aoVoltar); }; }, []);   // performance-ok: pedido do Marcus (07/12/2026, 19/12/2026); resposta mínima ({igual:true}) sem mudança, só com a tela do Direcionar aberta e visível
   var msgCarga = e("div",{className:"flex flex-1 flex-col items-center justify-center gap-1 px-3 py-4 text-center text-[13px] text-foreground"}, e("p",null, falhouDados ? "Não consegui carregar os pagamentos." : "Carregando pagamentos…"), falhouDados ? e("button",{type:"button", onClick:function(){ recarregarModulos(["pf", "sc", "pag"]); }, className:"h-6 whitespace-nowrap rounded-md border border-border bg-card px-3 text-[13px] leading-none hover:bg-white/10"}, "Tentar novamente") : null);
   var sfm = useState(null), edFm = sfm[0], setEdFm = sfm[1];   // 08/12/2026 (Marcus): Corrigir tipo e parcelas na própria linha
   var scc = useState(""), corrCt = scc[0], setCorrCt = scc[1];   // 08/12/2026 (Marcus): linha com a conta em correção (menu ⋯), antes de confirmar

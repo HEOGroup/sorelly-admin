@@ -22,11 +22,17 @@ function avisaConexao(ok){ if(ok===conectado) return; conectado = ok; try { wind
 async function chamar(metodo, caminho, corpo){
   var h = {"content-type":"application/json", "x-sorelly-build":"2026-11-09"}; if(token()) h.authorization = "Bearer "+token();   // x-sorelly-build: o servidor reconhece a tela nova e protege dados de telas antigas ainda abertas (ver app/api/estado/[modulo]/route.js)
   var r;
-  try { r = await fetch(base()+caminho, {method:metodo, headers:h, body:corpo!==undefined ? JSON.stringify(corpo) : undefined}); }
-  catch(x){ avisaConexao(false); throw new Error("Sem conexão com o servidor."); }
+  // 19/12/2026 (fila do Direcionar lenta): leitura leve de pag/sc que não responde em 25 s é cortada e refeita. Antes, uma resposta pendurada deixava o módulo "lendo" para sempre e a fila só voltava a atualizar com F5.
+  // Só estas leituras pequenas têm limite (as pesadas de rpf/rpo levam mais de 10 s de verdade). Corte por tempo não conta como "sem conexão".
+  var ctl = null, tm = null;
+  if(metodo==="GET" && /^\/estado\?m=(pag|sc)(\.\d+)?(,(pag|sc)(\.\d+)?)*$/.test(caminho) && typeof AbortController!=="undefined"){ ctl = new AbortController(); tm = setTimeout(function(){ ctl.abort(); }, 25000); }
+  try { r = await fetch(base()+caminho, {method:metodo, headers:h, body:corpo!==undefined ? JSON.stringify(corpo) : undefined, signal:ctl ? ctl.signal : undefined}); }
+  catch(x){ if(tm) clearTimeout(tm); if(ctl && ctl.signal.aborted) throw new Error("A leitura demorou."); avisaConexao(false); throw new Error("Sem conexão com o servidor."); }
   avisaConexao(true);
   conferirVersao(r.headers.get("x-sorelly-versao"));   // versão nova no ar: aviso "Nova atualização" (sem consulta extra; lib/aviso-versao.js)
-  var j = await r.json().catch(function(){ return {}; });
+  var corte = false, j = await r.json().catch(function(){ corte = !!(ctl && ctl.signal.aborted); return {}; });
+  if(tm) clearTimeout(tm);
+  if(corte) throw new Error("A leitura demorou.");
   if(r.status===401 && caminho!=="/auth/login"){ var vale = caminho==="/auth/eu" ? false : await sessaoValida(); if(!vale){ guardaToken(""); window.dispatchEvent(new Event("sorelly-saiu")); } }
   if(!r.ok) throw new Error(j.erro || ("Erro "+r.status));
   return j;

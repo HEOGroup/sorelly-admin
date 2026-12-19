@@ -202,7 +202,7 @@ function AtendimentoInterno(){
     [sel ? sel.id : null, sel ? sel.escolhaIni : null, sel ? sel.escolhaFim : null]);
   // 09/12/2026 (Lucas): enquanto um pagamento deste atendimento espera a conta do Financeiro, a tela busca os pagamentos a cada 10 s (antes só ao abrir ou voltar para a aba, e a conta direcionada não aparecia)
   var esperaConta = !!sel && (s.lancFin||[]).some(function(x){ return x.internoId===sel.id && !x.cancelado && !x.conferido && (x.linhas||[]).some(function(l){ return !!l && statusLinhaFin(l)==="aguardando"; }); });
-  useEffect(function(){ return esperaConta ? vigiarPagamentos() : undefined; }, [esperaConta]);
+  useEffect(function(){ return esperaConta ? vigiarPagamentos(2000) : undefined; }, [esperaConta]);
   useIndAoVivo(!!(sel && sel.tipo==="indicacao"));   // Brinde de indicação (19/11/2026): o pedido aprovado vem do app ao vivo e a retirada é confirmada lá
   useEffect(function(){
     setForm(FORM_ACERTO_VAZIO); setBrindeIn(BRINDE_VAZIO); setLancForm(LANC_VAZIO); setNegociarAberto(false); setRegForm({isenta:false, motivo:""});

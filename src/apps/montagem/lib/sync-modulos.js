@@ -210,15 +210,25 @@ function recarregarModulos(cs){ if(!VIVO || !VIVO.puxar) return; cs.forEach(func
 // VIGIA DOS PAGAMENTOS (08/12/2026, Leonardo: "tá demorando pra ir do admin da representante pro nosso"): o pedido chega ao servidor em segundos, mas a tela só lia ao abrir ou ao voltar para a aba.
 // Exceção aprovada à regra "sem relógio" (docs/PERFORMANCE.md), SÓ para o módulo pag: com a aba visível, quem confere pagamentos (alerta Nova venda) ou está no Direcionar pergunta a cada 10 s.
 // Sem mudança o servidor responde só a versão ({igual:true}, uma consulta pequena); com mudança, só as chaves que mudaram. Um relógio só, mesmo com várias telas pedindo.
-var VIGIAS = 0, VIGIA_T = null, VIGIA_MS = 10000;
+// 19/12/2026 (Marcus: fila lenta, representantes esperando): quem espera conta (Atendimento interno) pede o vigia de 2 s; os demais ficam em 10 s. Um relógio só, no menor tempo pedido.
+// Leitura feita há menos de 70% do tempo (por outra tela) não se repete; módulo sem resposta há 30 s não bloqueia.
+var VIGIA_T = null, VIGIA_MS = 10000, VIGIA_PEDIDOS = [];
 function vigiaTick(){
   if(!abaVisivel() || !apiAtiva() || !token() || !VIVO || !VIVO.puxar) return;
-  var m = VIVO.mods.pag; if(!m || !m.pronto || m.lendo || m.enviando || m.semAcesso) return;
+  var m = VIVO.mods.pag; if(!m || !m.pronto || m.enviando || m.semAcesso) return;
+  if(m.lendo && Date.now()-m.lendo < 30000) return;
+  if(Date.now()-(m.lidoEm || 0) < VIGIA_MS*0.7) return;
   VIVO.puxar(["pag"]);
 }
-function vigiarPagamentos(){
-  VIGIAS++; if(!VIGIA_T) VIGIA_T = setInterval(vigiaTick, VIGIA_MS);   // performance-ok: exceção aprovada pelo Leonardo em 08/12/2026, só módulo pag, só com aba visível, resposta mínima sem mudança
-  return function(){ VIGIAS = Math.max(0, VIGIAS-1); if(!VIGIAS && VIGIA_T){ clearInterval(VIGIA_T); VIGIA_T = null; } };
+function religaVigia(){
+  if(VIGIA_T){ clearInterval(VIGIA_T); VIGIA_T = null; }
+  if(!VIGIA_PEDIDOS.length) return;
+  VIGIA_MS = Math.min.apply(null, VIGIA_PEDIDOS);
+  VIGIA_T = setInterval(vigiaTick, VIGIA_MS);   // performance-ok: exceção aprovada pelo Leonardo em 08/12/2026 e ampliada pelo Marcus em 19/12/2026, só módulo pag, só com aba visível, resposta mínima sem mudança
+}
+function vigiarPagamentos(ms){
+  var p = Math.max(1000, Number(ms) || 10000); VIGIA_PEDIDOS.push(p); religaVigia();
+  return function(){ var i = VIGIA_PEDIDOS.indexOf(p); if(i>=0) VIGIA_PEDIDOS.splice(i, 1); religaVigia(); };
 }
 // s = estado; d = dispatch (a ação SYNC_MODULO troca as chaves vindas do servidor)
 function useSyncModulos(s, d){
@@ -261,9 +271,10 @@ function useSyncModulos(s, d){
   };
   // LEITURA EM LOTE (11/11/2026): uma chamada para todos os módulos (antes, uma por módulo: ~40 chamadas a cada 20 s por aba aberta, cobradas pela Vercel)
   var puxar = function(chaves){
-    var pedir = chaves.filter(function(c){ var m = mod(c); return !m.semAcesso && !m.lendo; });
+    // 19/12/2026: "lendo" guarda a hora em que a leitura começou; uma leitura sem resposta há 30 s deixa de bloquear a próxima (antes a fila parava até recarregar a página)
+    var pedir = chaves.filter(function(c){ var m = mod(c); return !m.semAcesso && !(m.lendo && Date.now()-m.lendo < 30000); });
     if(!pedir.length) return Promise.resolve();
-    pedir.forEach(function(c){ mod(c).lendo = true; });
+    pedir.forEach(function(c){ mod(c).lendo = Date.now(); mod(c).lidoEm = Date.now(); });
     // 17/12/2026 (celular quente no Direcionar): as telas que ouvem (ouvirModulos) só são avisadas quando algo mudou (carregou, falhou, versão nova). Antes, toda leitura sem novidade redesenhava a tela.
     var sig = function(){ return pedir.map(function(c){ var m = mod(c); return c+(m.pronto ? 1 : 0)+(m.falhou ? 1 : 0)+(m.semAcesso ? 1 : 0)+":"+m.versao+":"+(m.em || ""); }).join("|"); }, antes = sig();
     var avisa = function(){ if(sig()!==antes) avisaOuvintes(); };
@@ -348,7 +359,8 @@ function useSyncModulos(s, d){
   var gatilho = useRef(0); if(algum) gatilho.current++;
   useEffect(function(){
     if(!ativo) return undefined;
-    var t = setTimeout(function(){ var l = Object.keys(ref.current.sujos); ref.current.sujos = {}; l.forEach(empurrar); }, 1000); return function(){ clearTimeout(t); };
+    // 19/12/2026: pagamento (pag) sobe 0,3 s depois da última mudança (pedido da representante e conta enviada pelo Financeiro); os demais módulos seguem em 1 s
+    var t = setTimeout(function(){ var l = Object.keys(ref.current.sujos); ref.current.sujos = {}; l.forEach(empurrar); }, ref.current.sujos.pag ? 300 : 1000); return function(){ clearTimeout(t); };
   }, [ativo, gatilho.current]);   // eslint-disable-line react-hooks/exhaustive-deps
   return modo;
 }

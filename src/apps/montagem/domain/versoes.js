@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.616", data:"2026-12-19", titulo:"Direcionar: fila e contas em até 2 segundos, sem F5", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"O pedido de conta da representante entra na fila em até 2 segundos (antes 5 a 10 s) e a fila não para mais quando há campo em edição ou janela aberta. Uma leitura pendurada não trava mais a fila: o sistema refaz a leitura sozinho."},
+  {tipo:"correção", area:"App da representante › Acerto › Pagamento", txt:"A conta enviada pelo Financeiro chega em até 2 segundos (antes 5 s), e também ao voltar para o aplicativo. Pagamentos sobem ao servidor 0,3 s depois da mudança (antes 1 s)."}]},
  {v:"0.21.615", data:"2026-12-18", titulo:"Fiscal: Pago e A pagar sem dado mostram —", itens:[
   {tipo:"correção", area:"Fiscal › Painel e notas › Dashboard anual", txt:"Empresa sem contas do Financeiro (ex.: Filial Hess & Oliveira) mostra — em Pago e A pagar, nos meses e no total, em vez de célula vazia e R$ 0,00."}]},
  {v:"0.21.614", data:"2026-12-18", titulo:"Fiscal: Dashboard anual com cada empresa mês a mês", itens:[

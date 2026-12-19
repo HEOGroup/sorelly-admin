@@ -716,8 +716,9 @@ function AppRepresentante(p){
   // 07/12/2026 (Marcus, caso Lysie/Tayna): pagamento em "Aguardar conta" busca a conta no servidor a cada 5 s (só nesta tela, com a aba visível e só a diferença do módulo pag).
   // Antes a conta direcionada pelo Financeiro só chegava quando ela saía do app e voltava (leitura só ao abrir e ao voltar para a aba, 30/11/2026).
   var esperaConta = tela==="calcacerto" && !!kitSel && !jaAcertado && (acertoForm.pagamentos||[]).some(function(p){ if(!p || !p.pid || p.juntadoA || !((Number(p.valor)||0)>0)) return false; var es = estPag(p); return !es || es.aguardando; });
+  // 19/12/2026 (Marcus, URGENTE): a conta enviada pelo Financeiro chega em até 2 s (antes 5 s); ao voltar para o app, lê na hora
   useEffect(function(){ if(!esperaConta) return undefined; var ler = function(){ if(document.visibilityState==="visible") recarregarModulos(["pag"]); };
-    var t = setInterval(ler, 5000); return function(){ clearInterval(t); }; }, [esperaConta]);   // performance-ok: só enquanto há pagamento esperando a conta, aba visível, lê só a diferença do pag (0,3 s no ar)
+    var t = setInterval(ler, 2000); document.addEventListener("visibilitychange", ler); return function(){ clearInterval(t); document.removeEventListener("visibilitychange", ler); }; }, [esperaConta]);   // performance-ok: só enquanto há pagamento esperando a conta, aba visível, lê só a diferença do pag (0,3 s no ar)
   var multaKitTxt = JSON.stringify((kitSel && kitSel.multaEdit) || null);
   useEffect(function(){ if(tela!=="calcacerto" || !kitSel || jaAcertado) return; if(JSON.stringify(acertoForm.multaEdit || null)!==multaKitTxt) setAcertoForm(function(f0){ return Object.assign({}, f0, {multaEdit:JSON.parse(multaKitTxt)}); }); }, [tela, multaKitTxt, acertoForm.multaEdit, selId]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(function(){ if(!avisoConta) return; var tm = setTimeout(function(){ setAvisoConta(null); }, 12000); return function(){ clearTimeout(tm); }; }, [avisoConta]);
