@@ -57,7 +57,7 @@ function etapaPed(p){ return ETAPA_DO_STATUS[p.status] || "nobanho"; }
 // romaneio completo = número E arquivo salvos no pedido (Marcus, 04/11/2026)
 // Valor do banho e fatura (Marcus, 09/11/2026): quando o pedido CHEGA NA EMPRESA é obrigatório lançar o valor do banho (a Rayssa digita) e anexar a(s) foto(s) da fatura que a galvânica envia.
 // O total do pedido é o bruto a pagar + o banho.
-function banhoCompleto(p){ return numPonto(p.valorBanho)>0 && Array.isArray(p.faturasBanho) && p.faturasBanho.length>0; }
+function banhoCompleto(p){ return p.semCobranca===true || numPonto(p.valorBanho)>0 && Array.isArray(p.faturasBanho) && p.faturasBanho.length>0; }
 function totalPed(p){ return r2(numPonto(p.pagar)+numPonto(p.valorBanho)); }
 // Resumo por mês (Marcus, 09/11/2026): o BRUTO conta no mês da compra (data do pedido, valor a pagar) e o BANHO no mês da FATURA do banho (Faturas Pontual e Ellos, que cobrem o ano inteiro), porque um
 // pedido comprado num mês pode ter o banho no mês seguinte. A tela abre com os últimos 3 meses; "Todos os meses" lista o ano como uma planilha.
@@ -308,6 +308,7 @@ function cpcReduz(s, a){
         pe.romaneioArq = ra && typeof ra==="object" && /^an_[a-z0-9]{6,40}$/.test(String(ra.key)) ? {key:String(ra.key), nome:trim(ra.nome).slice(0, 120), mime:trim(ra.mime).slice(0, 60), tam:Math.max(0, Math.round(num(ra.tam))), em:hojeISO(), por:por} : null;
       }
       if(a.vernizNovo!==undefined) pe.vernizNovo = a.vernizNovo===true || a.vernizNovo==="sim";
+      if(a.semCobranca!==undefined){ pe.semCobranca = a.semCobranca===true || a.semCobranca==="sim"; if(pe.semCobranca){ pe.valorBanho = 0; pe.banhoEm = ""; } }   // banho sem cobrança (garantia, 18/12/2026, Nickolas): o pedido anda sem valor e sem fatura do banho
       if(a.valorBanho!==undefined){ pe.valorBanho = Math.max(0, numPonto(a.valorBanho)); pe.banhoEm = pe.valorBanho>0 ? (pe.banhoEm || hojeISO()) : ""; }   // banhoEm: dia em que o valor do banho foi lançado (conta no resumo por mês quando não há data de chegada)   // valor do banho, em reais (a Rayssa digita)
       if(a.faturasBanho!==undefined) pe.faturasBanho = (Array.isArray(a.faturasBanho) ? a.faturasBanho : []).filter(function(f){ return f && /^an_[a-z0-9]{6,40}$/.test(String(f.key)); }).slice(0, 10).map(function(f){ return {key:String(f.key), nome:trim(f.nome).slice(0, 120), mime:trim(f.mime).slice(0, 60), tam:Math.max(0, Math.round(num(f.tam))), em:f.em || hojeISO(), por:f.por || por}; });   // fotos das faturas do banho
       if(a.faturaComum!==undefined) pe.faturaComum = a.faturaComum ? {total:Math.max(0, numPonto(a.faturaComum.total)), n:Math.max(1, Math.round(num(a.faturaComum.n))), em:hojeISO(), por:por} : null;   // fatura de banho dividida entre vários pedidos (16/11/2026)

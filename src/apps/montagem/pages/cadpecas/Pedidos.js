@@ -272,7 +272,8 @@ function Ficha(p){
       e(CampoF,{t:"Fotos enviadas", v:pd.fotosEm, data:true, off:!pode, onSet:set("fotosEm")}), e(CampoF,{t:"Verniz novo", v:pd.vernizNovo ? "sim" : "nao", off:!pode, rot:"Tem verniz novo (+2 dias na Pontual)", opcoes:[["nao", "Não"], ["sim", "Sim (+2 dias)"]], onSet:set("vernizNovo")}),
       e(CampoF,{t:"Data que "+(gal ? "a "+gal : "o banho")+" conta", v:pd.contaBanho, data:true, off:!pode, onSet:set("contaBanho"), cls:"col-span-2"})),
     e("div",{className:"grid grid-cols-2 gap-2 border-t border-white/10 pt-2.5"},
-      e(CampoF,{t:"Valor do banho R$", v:pd.valorBanho || "", dica:"0", off:!pode, onSet:set("valorBanho")})),
+      e(CampoF,{t:"Valor do banho R$", v:pd.valorBanho || "", dica:"0", off:!pode || pd.semCobranca, onSet:set("valorBanho")}),
+      e(CampoF,{t:"Cobrança do banho", v:pd.semCobranca ? "sim" : "nao", off:!pode, rot:"A galvânica cobrou o banho", opcoes:[["nao", "Cobrado"], ["sim", "Sem cobrança"]], onSet:set("semCobranca")})),
     e(Linha,{t:"Fatura do banho"}, e(AnexosCampo,{lista:pd.faturasBanho, off:!pode, onMudou:function(l){ x.exec("ped_edit", {id:pd.id, faturasBanho:l}); }})),
     pd.faturaComum && e("p",{className:"text-center text-[13px]"}, "Fatura em comum de ", e("b",{className:"tabular-nums"}, brl(pd.faturaComum.total)), " dividida em "+pd.faturaComum.n+" pedidos"),
     pode && e(Botao,{onClick:function(){ p.comum(pd.id); }}, "Fatura em comum"));
@@ -350,7 +351,9 @@ function FaturaBanho(p){
     e("input",{value:v[0], autoFocus:true, inputMode:"decimal", onChange:function(ev){ v[1](ev.target.value); }, onKeyDown:function(ev){ if(ev.key==="Enter") ok(); }, placeholder:"Valor do banho R$", "aria-label":"Valor do banho", className:INP}),
     e(AnexosCampo,{lista:ls[0], onMudou:function(l){ ls[1](l); }}),
     e("p",{className:"text-center text-[13px]"}, "Total do pedido: ", e("b",{className:"tabular-nums"}, brl(totalPed(Object.assign({}, pd, {valorBanho:valor}))))),
-    e("div",{className:"flex justify-center gap-2"}, e(Botao,{onClick:p.fechar}, "Cancelar"), e(Botao,{principal:true, desabilitado:!pronto, onClick:ok}, "Salvar e concluir")));
+    e("div",{className:"flex justify-center gap-2"}, e(Botao,{onClick:p.fechar}, "Cancelar"),
+      e(Botao,{onClick:function(){ if(p.x.exec("ped_edit", {id:pd.id, semCobranca:true, status:statusDaEtapa(pd, p.para)})) p.fechar(); }}, "Sem cobrança"),
+      e(Botao,{principal:true, desabilitado:!pronto, onClick:ok}, "Salvar e concluir")));
 }
 
 // o pedido espera o romaneio na etapa 3 e só segue com o número E o arquivo salvos (Marcus, 04/11/2026)

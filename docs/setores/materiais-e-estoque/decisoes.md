@@ -111,3 +111,9 @@ Lista separada por palavras-chave em 01/11/2026: pode ter decisão de outro seto
 - Caso: compra #927 (Contabilista, R$ 458,40) com o status antigo `AGUARDANDO_CNPJ` (de antes de 18/11/2026). O CNPJ 46 foi definido, mas o status não mudava; o quadro decide a coluna pelo status e a deixava na etapa 2, sem o botão Liberar.
 - Correção: no `pedido_decisao`, compra em `AGUARDANDO_CNPJ` com CNPJ definido passa a `APROVADA` (etapa 3, pagamento), com registro na linha do tempo.
 - A #927 foi destravada no banco em 08/12/2026 (ce versão 2250), pela mesma regra. Era a única compra com o status antigo.
+
+## 08/12/2026 — Nayale com todas as funções de Compras e estoque (Nickolas)
+- Pedido do Nickolas: a Nayale (Financeiro, id 27) ajuda a Anamaria e faz tudo em Compras e estoque, além de liberar no Financeiro.
+- Gravado no banco (sem mudar código): Compras = papel Diretoria (`ce.acessos.compras["27"]="ADMIN"`); Estoque = Contagem, Compra e Aprovação; autorizações `compra_aprova` e `financeiro_confere` com o id 27 (`nav.autoriz`). `compra_efetua` e `pagamento_registra` ela já tinha.
+- NÃO liberados (ficam para decidir): Editar o Consolidado do faturamento, Aprovar pedido acima do limite mensal e Alterar regras das comissões.
+- Complemento (08/12/2026): o menu dela não mostrava Materiais & Estoque porque a conta de login (`sorelly.conta`, login `nayale`) tem lista fixa de telas (`abas`). Acrescentadas as 10 telas de Materiais & Estoque e as 6 de Material gráfico; as 57 que ela tinha continuam.

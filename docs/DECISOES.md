@@ -6202,3 +6202,19 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 
 ## 18/12/2026 · Fiscal › Dashboard anual: Pago e A pagar sem dado (Lucas, v0.21.615)
 - Conferido na tela depois da v0.21.614: a Filial Hess & Oliveira (sem contas do Financeiro) tinha Pago e A pagar vazios nos meses e R$ 0,00 no total, o que parecia conta quitada. Agora mostra "—" nos dois lugares.
+## 08/12/2026 — Nayale com todas as funções de Compras e estoque (Nickolas)
+- Pedido do Nickolas: a Nayale (Financeiro, id 27) ajuda a Anamaria e faz tudo em Compras e estoque, além de liberar no Financeiro.
+- Gravado no banco (sem mudar código): Compras = papel Diretoria (`ce.acessos.compras["27"]="ADMIN"`); Estoque = Contagem, Compra e Aprovação; autorizações `compra_aprova` e `financeiro_confere` com o id 27 (`nav.autoriz`). `compra_efetua` e `pagamento_registra` ela já tinha.
+- NÃO liberados (ficam para decidir): Editar o Consolidado do faturamento, Aprovar pedido acima do limite mensal e Alterar regras das comissões.
+- Complemento (08/12/2026): o menu dela não mostrava Materiais & Estoque porque a conta de login (`sorelly.conta`, login `nayale`) tem lista fixa de telas (`abas`). Acrescentadas as 10 telas de Materiais & Estoque e as 6 de Material gráfico; as 57 que ela tinha continuam.
+
+## 18/12/2026 — Cadastro de peças: banho sem cobrança (Nickolas, v0.21.618)
+- Caso: Peças Garantias, romaneio 003, na Ellos. A Ellos não cobrou o banho. O pedido ficava travado, porque Chegou na empresa exige valor do banho e foto da fatura.
+- Decisão: o pedido tem o campo Cobrança do banho (Cobrado ou Sem cobrança, `semCobranca`). Com Sem cobrança, o valor do banho fica R$ 0,00 e o pedido anda sem fatura.
+- O pedido 003 (`o576`) foi marcado no banco em 18/12/2026 (cpc versão 1575). O pedido Peças Garantias 001 (`o575`, na Pontual) também foi marcado sem cobrança em 18/12/2026, a pedido do Nickolas.
+
+## 19/12/2026 — Link de pagamento: pedidos do app da revendedora entram em Solicitações (Nickolas, v0.21.619)
+- Problema: a aba Solicitações não recebia os pedidos de link feitos no app real da revendedora. O app já tinha a rota de leitura (`GET /admin/links-pagamento`, criada pelo Leonardo), mas o Admin não lia.
+- Decisão: `src/server/links-app.js` + `/api/automatico/links-app` (agendador da Vercel a cada 10 minutos, `vercel.json`). Só leitura no app.
+- Regras: entra só pedido `em_analise` a partir de 01/12/2026; vira solicitação canal App, status Solicitado, com `appId` (nunca entra duas vezes); pedido com solicitação parecida (mesma revendedora e valor, do mesmo dia em diante) não entra; representante vem do módulo lp ou da base da DevMaster. Depois de entrar, a situação muda só no Admin (o e-SiTef confirma o pagamento).
+- Primeira leitura em 19/12/2026 (lp versão 2315): 10 pedidos entraram (S557 a S568). O pedido da Aline Aparecida Camargo Barbosa (R$ 128,00) ficou de fora: a equipe já gerou o link dela (S553).
