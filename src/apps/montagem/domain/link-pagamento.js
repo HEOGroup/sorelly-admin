@@ -658,6 +658,16 @@ var MORTOS_LINK = {expirado:1, cancelado:1, recusado:1, negada:1, bloqueada:1, a
 function solDoPagamento(lp, dpId, pid){ var l = ((lp && lp.solicitacoes) || []).filter(function(y){ return y.origemAcerto && ((dpId && y.dpId===dpId) || (pid && y.pid===pid)); });
   return l.filter(function(y){ return !MORTOS_LINK[y.status]; }).slice(-1)[0] || l.slice(-1)[0] || null; }
 function linkVivo(y){ return !!y && !MORTOS_LINK[y.status]; }
+// TIPO DO LINK (Nickolas, 19/12/2026): "cliente" = a cliente da revendedora paga uma venda (app ou WhatsApp) e o valor abate o PRÓXIMO acerto;
+// "acerto" = a própria revendedora paga o acerto (Atendimento Sorelly ou Direcionar/representante) e o link vale para AQUELE acerto.
+// Registros antigos ficam como estão: pedido do Atendimento (paraAtendimento) ou do Direcionar (origemAcerto) = acerto; o resto = cliente.
+var ROTULO_TIPO = {cliente:"Link cliente", acerto:"Link de acerto"};
+function tipoDoLink(y){ return y && (y.tipo==="acerto" || y.tipo==="cliente") ? y.tipo : (y && (y.origemAcerto || y.paraAtendimento) ? "acerto" : "cliente"); }
+function origemDoLink(y){ return tipoDoLink(y)!=="acerto" ? (y && y.canal==="app" ? "Aplicativo" : "WhatsApp") : (y.origemAcerto ? "Representante" : "Atendimento"); }
+// 1ª conferência do Link cliente = o anexo do comprovante (Nickolas, 19/12/2026). Links antigos com comprovante contam como 1ª (por quem anexou), salvo se a Helen desfez.
+function conf1De(y){ if(!y || tipoDoLink(y)!=="cliente") return null; if(y.conf1) return y.conf1; if(y.conf1Desfeita || !temComprovante(y)) return null; var c = y.comprovante || {}; return {por:c.por || y.comprovantePor || "Comprovante anexado", em:c.em || y.pagoEm || "", auto:true}; }
+// Acerto em que o link foi descontado: número do acerto, ou a condicional lançada à mão pela Helen (sol_descontar). Vazio = ainda não ligado.
+function acertoDoLink(y){ var a = String((y && y.acertoId) || ""); if(!a) return ""; if(a!=="manual") return a; return y.condicional ? "Condicional "+y.condicional : "Lançado à mão"; }
 
 // ---------- reducer ----------
 function lpReduz(s, a){
@@ -744,7 +754,7 @@ function lpReduz(s, a){
       lp.solicitacoes.push({id:idP, canal:"whatsapp", revendedora:trim(a.revendedora), representante:repDaRevendedora(lp, a.revendedora) || "", valor:r2(num(a.valor)), parcelas:Math.round(num(a.parcelas)), meioId:"", bandeira:a.bandeira || "", status:"solicitado", emissor:"atendimento",
         geradoPor:"", geradoEm:"", expiraEm:"", pagoEm:"", comprovanteEm:"", comprovantePor:"", dataAcerto:"", tentativa:nTentativasDia(lp, a.revendedora, hoje, a.valor, agora)+1,
         observacao:trim(a.observacao) || "Pedido do Atendimento Sorelly: a revendedora está na empresa, o acerto é hoje.", motivo:"", linkUrl:"", acertoId:"", usadoEm:"", usadoValor:0, excedente:0,
-        criadoEm:agora, criadoPor:por, paraAtendimento:true, historico:[{em:agora, por:por, de:"", para:"solicitado", nota:"Pedido do atendimento"}]});
+        criadoEm:agora, criadoPor:por, paraAtendimento:true, tipo:"acerto", historico:[{em:agora, por:por, de:"", para:"solicitado", nota:"Pedido do atendimento"}]});
       return ok("Link pedido à Hellen: "+formatarReais(num(a.valor))+" em "+Math.round(num(a.parcelas))+"x");
     }
     case "sol_pedir_acerto": {   // 07/12/2026: pedido vindo do Direcionar (Financeiro). A Ana gera o link pelo procedimento de sempre; nada é digitado de novo
@@ -756,7 +766,7 @@ function lpReduz(s, a){
       lp.solicitacoes.push({id:idA, canal:"whatsapp", revendedora:trim(a.revendedora), representante:trim(a.representante) || repDaRevendedora(lp, a.revendedora) || "", valor:r2(num(a.valor)), parcelas:Math.round(num(a.parcelas)), meioId:mA ? mA.id : "", bandeira:a.bandeira || "", status:"solicitado", emissor:"atendimento",
         geradoPor:"", geradoEm:"", expiraEm:"", pagoEm:"", comprovanteEm:"", comprovantePor:"", dataAcerto:"", tentativa:nTentativasDia(lp, a.revendedora, hoje, a.valor, agora)+1,
         observacao:trim(a.observacao) || "Pedido do Direcionar (acerto)", motivo:"", linkUrl:"", acertoId:"", usadoEm:"", usadoValor:0, excedente:0,
-        criadoEm:agora, criadoPor:por, paraAtendimento:true, origemAcerto:true, dpId:a.dpId, pid:a.pid, kitId:a.kitId || "", lfId:a.lfId || "", contaInterna:trim(a.conta), historico:[{em:agora, por:por, de:"", para:"solicitado", nota:"Pedido do Direcionar"}]});
+        criadoEm:agora, criadoPor:por, paraAtendimento:true, origemAcerto:true, tipo:"acerto", dpId:a.dpId, pid:a.pid, kitId:a.kitId || "", lfId:a.lfId || "", contaInterna:trim(a.conta), historico:[{em:agora, por:por, de:"", para:"solicitado", nota:"Pedido do Direcionar"}]});
       return ok("Link pedido: "+formatarReais(num(a.valor))+" em "+Math.round(num(a.parcelas))+"x");
     }
     case "sol_por_fora": {
@@ -830,6 +840,7 @@ function lpReduz(s, a){
         if(a.comprovante!==undefined && !comprovanteValido(a.comprovante)) return recusa("Comprovante inválido. Anexe a foto ou o PDF de novo.");
         if(!temComprovante(x) && !a.comprovante) return recusa("Anexe o comprovante antes de confirmar o pagamento.");   // 26/11/2026: comprovante obrigatório
         if(a.comprovante) x.comprovante = {key:a.comprovante.key, nome:trim(a.comprovante.nome).slice(0, 120), mime:a.comprovante.mime, em:agora, por:por};
+        if(a.comprovante && tipoDoLink(x)==="cliente" && !x.conf1){ x.conf1 = {por:por, em:agora}; delete x.conf1Desfeita; }   // anexo = 1ª conferência
         x.pagoEm = pg;
       }
       if(para==="comprovante"){ x.comprovanteEm = agora; x.comprovantePor = por; }
@@ -857,14 +868,38 @@ function lpReduz(s, a){
       var troca = temComprovante(xc);
       xc.comprovante = {key:a.comprovante.key, nome:trim(a.comprovante.nome).slice(0, 120), mime:a.comprovante.mime, em:agora, por:por};
       (xc.historico = xc.historico || []).push({em:agora, por:por, de:xc.status, para:xc.status, nota:troca ? "Comprovante trocado" : "Comprovante anexado"});
+      if(foiPago(xc) && tipoDoLink(xc)==="cliente" && !xc.conf1 && !xc.divergencia){ xc.conf1 = {por:por, em:agora}; delete xc.conf1Desfeita; }   // anexo = 1ª conferência (Nickolas, 19/12/2026)
       return ok(troca ? "Comprovante trocado" : "Comprovante anexado");
     }
     case "sol_obs": { var y = sol1(); if(!y) return recusa("Solicitação não encontrada."); y.observacao = trim(a.observacao); return ok("Observação salva"); }
+    // CONFERÊNCIA DE LINKS (Nickolas, 19/12/2026): só depois do pagamento.
+    // Link cliente: 1ª = anexar o comprovante (setor de links; links antigos com comprovante contam como 1ª) → a Helen liga ao acerto (sol_descontar) → 2ª = Financeiro, depois de descontado.
+    // Link de acerto: a Helen liga ao acerto → 2ª = Financeiro. Quem fez a 1ª não faz a 2ª. A Helen desfaz a 1ª dela (botão) enquanto o link não foi ligado ao acerto.
+    // Quem pode cada passo é conferido na tela (autorizações link_conf_setor e link_conf_fin); aqui ficam as regras de ordem.
+    case "conf_1": case "conf_1_desfazer": case "conf_2": case "conf_2_desfazer": case "conf_devolver": case "conf_resolver": {
+      var cf = sol1(); if(!cf) return recusa("Link não encontrado."); if(!foiPago(cf)) return recusa("A conferência começa depois do pagamento.");
+      var nota = function(t){ (cf.historico = cf.historico || []).push({em:agora, por:por, de:cf.status, para:cf.status, nota:t}); }, cliente = tipoDoLink(cf)==="cliente", c1 = conf1De(cf), ligado = !!acertoDoLink(cf);
+      if(a.op==="conf_1"){ if(!cliente) return recusa("Link de acerto não tem 1ª conferência."); if(!temComprovante(cf)) return recusa("Anexe o comprovante: o anexo é a 1ª conferência."); if(cf.divergencia) return recusa("Link em Divergência: resolva antes de conferir."); if(c1) return recusa("A 1ª conferência já foi feita.");
+        cf.conf1 = {por:por, em:agora}; delete cf.conf1Desfeita; nota("1ª conferência (setor de links)"); return ok("1ª conferência registrada"); }
+      if(a.op==="conf_1_desfazer"){ if(!c1) return recusa("Não há 1ª conferência."); if(ligado) return recusa("O link já está ligado ao acerto: tire o acerto antes."); if(cf.conf1 && cf.conf1.por!==por) return recusa("Só quem fez a 1ª conferência pode desfazer.");
+        delete cf.conf1; cf.conf1Desfeita = {por:por, em:agora}; nota("1ª conferência desfeita"); return ok("1ª conferência desfeita"); }
+      if(a.op==="conf_2"){ if(cf.divergencia) return recusa("Link em Divergência: resolva antes de conferir."); if(cf.conf2) return recusa("A 2ª conferência já foi feita.");
+        if(!ligado) return recusa("O Financeiro confere depois que o link foi descontado no acerto."); if(cliente && !c1) return recusa("Falta a 1ª conferência (setor de links).");
+        if(cliente && c1.por===por) return recusa("Quem fez a 1ª conferência não faz a 2ª.");
+        cf.conf2 = {por:por, em:agora}; nota("2ª conferência (Financeiro)"); return ok("2ª conferência registrada"); }
+      if(a.op==="conf_2_desfazer"){ if(!cf.conf2) return recusa("Não há 2ª conferência."); delete cf.conf2; nota("2ª conferência desfeita"); return ok("2ª conferência desfeita"); }
+      if(a.op==="conf_devolver"){ var mt = trim(a.motivo); if(!mt) return recusa("Informe o motivo da devolução."); if(cf.conf2) return recusa("O Financeiro já conferiu: desfaça a 2ª antes.");
+        cf.divergencia = {motivo:mt, por:por, em:agora}; nota("Devolvido para Divergência: "+mt); return ok("Link devolvido para Divergência"); }
+      if(!cf.divergencia) return recusa("O link não está em Divergência."); delete cf.divergencia; nota("Divergência resolvida"); return ok("Divergência resolvida");
+    }
     // Hellen, 19/11/2026: "como eu incluo os links que foram descontados na aba Descontados no acerto". Lançamento à mão de um link pago (acertoId "manual"); só ele pode ser desfeito.
     case "sol_descontar": {
       var dz = sol1(); if(!dz) return recusa("Solicitação não encontrada.");
       if(!foiPago(dz)) return recusa("Só link pago pode ser descontado no acerto.");
       if((dz.acertoId && dz.acertoId!=="manual") || dz.descontado) return recusa("Esse link já está nos descontados.");   // acertoId "manual" pode ser corrigido (mesma ação)
+      if(dz.divergencia) return recusa("Link em Divergência: resolva antes de ligar ao acerto.");   // Conferência de links (Nickolas, 19/12/2026)
+      if(tipoDoLink(dz)==="cliente" && !conf1De(dz)) return recusa("Falta a 1ª conferência: anexe ou confira o comprovante antes de ligar ao acerto.");
+      if(dz.conf2) return recusa("O Financeiro já conferiu este desconto: desfaça a 2ª antes de corrigir.");
       // 02/12/2026 (Helen, pelo Leonardo): a tela manda só o número da condicional. Sem data, vale a data do lançamento; sem valor, o valor inteiro (ou o que já estava, ao corrigir).
       var jaManual = dz.acertoId==="manual", dAc = String(a.dataAcerto || "").slice(0, 10), temData = /^\d{4}-\d{2}-\d{2}$/.test(dAc);
       if(a.dataAcerto && !temData) return recusa("Data do acerto inválida.");
@@ -880,6 +915,7 @@ function lpReduz(s, a){
     case "sol_descontar_desfazer": {
       var dd = sol1(); if(!dd) return recusa("Solicitação não encontrada.");
       if(dd.acertoId!=="manual") return recusa("Só dá para tirar o que foi lançado à mão.");
+      if(dd.conf2) return recusa("O Financeiro já conferiu: desfaça a 2ª antes.");
       dd.acertoId = ""; dd.usadoEm = ""; dd.usadoValor = 0; dd.excedente = 0; dd.condicional = "";
       (dd.historico = dd.historico || []).push({em:agora, por:por, de:dd.status, para:dd.status, nota:"Lançamento à mão no acerto desfeito"});
       return ok("Link tirado dos descontados");
@@ -923,7 +959,7 @@ function dadosDoLink(lp, x){ if(!x) return []; var m = ((lp && lp.meios) || []).
     ["Confirmação", c ? c.por+(c.em ? " · "+formatarDataHora(c.em) : "")+(c.nota ? " · "+c.nota : "") : "Sem confirmação do setor"]]; }
 export { solDoLinkPago, confirmacaoDoSetor, dadosDoLink };
 
-export { solDoPagamento, linkVivo, MORTOS_LINK, indicePorNome, nomeProprio, agruparTentativas, numerosTentativa, retentativa, esitefPlanejar, ROT_ESITEF, vendidoNoApp, vendasDaRevendedora, cobrancasDaRevendedora, resumoLinks, resumoVendasApp, lpDemo, lpMigrar, lpReduz, hojeSP, agoraSP, somaDias, diasEntre, formatarReais, formatarDia, formatarDataHora,
+export { ROTULO_TIPO, tipoDoLink, origemDoLink, conf1De, acertoDoLink, solDoPagamento, linkVivo, MORTOS_LINK, indicePorNome, nomeProprio, agruparTentativas, numerosTentativa, retentativa, esitefPlanejar, ROT_ESITEF, vendidoNoApp, vendasDaRevendedora, cobrancasDaRevendedora, resumoLinks, resumoVendasApp, lpDemo, lpMigrar, lpReduz, hojeSP, agoraSP, somaDias, diasEntre, formatarReais, formatarDia, formatarDataHora,
   TIPOS_MEIO, ADQUIRENTES, BANDEIRAS, CANAIS, EMISSORES, INFORMACOES, ROTULO_INFO, STATUS, STATUS_SEM_SUCESSO, EM_ANDAMENTO, MOTIVOS_NAO_CONCLUSAO, ROTULO_STATUS, COR_STATUS, FLUXO, TRANSICOES, EXIGE_MOTIVO, MAX_PARCELAS, CONFIG_PADRAO, PRAZO_PADRAO, ROTULO_STATUS_FN,
   opcoesCnpj, rotuloCnpj, resumoAluguel, isencaoDoMes, meioDe, nomeMeio, adquirenteVira, normalizarTaxas, taxaDe, validarMeio, calcularTaxa, passadaParaFornecedor, avisoFornecedor,
   vinculoDeRep, repDaRevendedora, resolverMeio, meioSugerido, validarSolicitacao, parcelasMaximas, parcelasPermitidas, textoFaixas, nTentativasDia, minutosRestantes, textoRestante, expirados, proximosStatus, proximaEtapa,

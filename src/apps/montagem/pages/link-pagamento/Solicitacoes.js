@@ -8,7 +8,7 @@ import { BlocoPainel } from "@/apps/montagem/components/bloco-painel";
 import { Botao } from "@/apps/montagem/components/padrao-fin";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { CANAIS, COR_STATUS, EMISSORES, FLUXO, ROTULO_STATUS, agoraSP, calcularTaxa, expirados, formatarDia, formatarDataHora, BANDEIRAS, formatarReais, hojeSP, indicadoresLp, listaSolicitacoes, somaDias, meioDe, meioSugerido, minutosRestantes, nomeMeio,
-  proximaEtapa, proximosStatus, retentativa, agruparTentativas, numerosTentativa, indicePorNome, parcelasPermitidas, repDaRevendedora, textoFaixas, textoRestante, validarSolicitacao, foiPago, temComprovante } from "@/apps/montagem/domain/link-pagamento";
+  tipoDoLink, proximaEtapa, proximosStatus, retentativa, agruparTentativas, numerosTentativa, indicePorNome, parcelasPermitidas, repDaRevendedora, textoFaixas, textoRestante, validarSolicitacao, foiPago, temComprovante } from "@/apps/montagem/domain/link-pagamento";
 import { abrirAnexo, enviarAnexo, lerAnexo, lerArquivo } from "@/apps/montagem/lib/anexo";
 import { estadoModulo, ouvirModulos, recarregarModulos } from "@/apps/montagem/lib/sync-modulos";
 import { Bt, BtMini, Editor, Sel, Selo } from "@/apps/montagem/pages/compras/visualCompras";
@@ -105,7 +105,7 @@ function AbaLpSolicitacoes(p){
   useEffect(function(){ return ouvirModulos(function(){ cg[1](function(n){ return n+1; }); }); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(function(){ if(carregando) return undefined; var f1 = function(){ if(L.lp.ajusteV!==1) L.exec("ajustar"); if(expirados(L.lp).length) L.exec("expirar"); tick(function(n){ return n+1; }); }; f1(); var t = setInterval(f1, 60000); return function(){ clearInterval(t); }; }, [lp.solicitacoes.length, carregando]);   // performance-ok: relógio que já existia (22/11/2026), não busca dados: só expira links vencidos e atualiza os selos de tempo
   var agora = agoraSP(), desde = somaDias(hojeSP(), -DIAS_NO_QUADRO);
-  var lista = useMemo(function(){ return listaSolicitacoes({lp:{solicitacoes:lp.solicitacoes.filter(function(x){ return noQuadro(x, desde); })}}, f); }, [lp.solicitacoes, f, desde]);
+  var lista = useMemo(function(){ return listaSolicitacoes({lp:{solicitacoes:lp.solicitacoes.filter(function(x){ return tipoDoLink(x)==="cliente" && noQuadro(x, desde); })}}, f); }, [lp.solicitacoes, f, desde]);
   var mover = function(x, de, para){
     if(PEDE_MOTIVO[para]){ md[1]({tipo:"motivo", id:x.id, para:(para==="recusado" && x.status!=="solicitado") ? "negada" : para}); return; }
     if(para==="pago" && !temComprovante(x)){ md[1]({tipo:"comprovante", id:x.id, confirmar:true}); return; }   // sem comprovante não confirma (26/11/2026)
@@ -133,7 +133,7 @@ function AbaLpSolicitacoes(p){
     e(Botao,{onClick:function(){ md[1]({tipo:"esitef"}); }}, "Importar e-SiTef"),
     e(Botao,{principal:true, onClick:function(){ md[1]({tipo:"nova"}); }}, "Nova solicitação"));
   return e("div",{className:"flex flex-col"},
-    e(BlocoPainel,{titulo:"Solicitações de link", compacto:true},
+    e(BlocoPainel,{titulo:"Links cliente", compacto:true},
       faixa,
       carregando ? e("div",{className:"flex flex-col items-center justify-center gap-1 px-3 py-6 text-center text-[13px] text-foreground"}, e("p",null, falhou ? "Não consegui carregar as solicitações." : "Carregando solicitações…"), falhou ? e(Botao,{onClick:function(){ recarregarModulos(["lp"]); }}, "Tentar novamente") : null)
       : modo==="planilha" ? e(Planilha,{lista:lista, s:s, onMover:mover, onComprovante:function(x){ md[1]({tipo:"comprovante", id:x.id}); }, onAbrir:function(x){ md[1]({tipo:"detalhe", id:x.id}); }}) : e("div",{className:"p-2"}, e(Kanban,{colunas:colunas, compacto:true, cabecaFina:true, semMover:true, onAbrir:function(x){ md[1]({tipo:"detalhe", id:x.id}); }, unidade:["solicitação", "solicitações"], vazio:"Nenhuma solicitação nesta etapa.", onMover:mover, card:function(x){ return e(Cartao,{x:x, s:s, agora:agora, onMover:mover}); }}))),
@@ -184,7 +184,7 @@ var dia = function(v){ return v ? String(v).slice(0, 10).split("-").reverse().jo
 // Modo planilha (padrão): as mesmas solicitações do quadro, uma por linha, com filtro e ordem no título de cada coluna e a ação de concluir a etapa. Nada some: o que era selo no cartão virou coluna "Origem".
 function Planilha(p){
   var agora = agoraSP();   // 10/12/2026: saiu um segundo agrupamento das 4,5 mil solicitações que era calculado e não usado
-  var compras = useMemo(function(){ return agruparTentativas(p.s.lp.solicitacoes).map(function(g){ return {x:g.rep, n:g.tentativas, g:g}; }).sort(function(a, b){ return String(b.x.criadoEm || "")<String(a.x.criadoEm || "") ? -1 : String(b.x.criadoEm || "")>String(a.x.criadoEm || "") ? 1 : 0; }); }, [p.s.lp.solicitacoes]);
+  var compras = useMemo(function(){ return agruparTentativas(p.s.lp.solicitacoes.filter(function(y){ return tipoDoLink(y)==="cliente"; })).map(function(g){ return {x:g.rep, n:g.tentativas, g:g}; }).sort(function(a, b){ return String(b.x.criadoEm || "")<String(a.x.criadoEm || "") ? -1 : String(b.x.criadoEm || "")>String(a.x.criadoEm || "") ? 1 : 0; }); }, [p.s.lp.solicitacoes]);
   var recente = somaDias(hojeSP(), -30), idxNome = useMemo(function(){ return indicePorNome(p.s.lp.solicitacoes); }, [p.s.lp.solicitacoes]);
   if(!compras.length) return e("p",{className:"py-6 text-center text-[13px]"}, "Nenhuma solicitação.");
   var linhas = compras.map(function(cp){ var x = cp.x;

@@ -139,6 +139,7 @@ export const SLUG_DA_ABA = {
   linkpag: "link-de-pagamento",
   linkrel: "relatorio-de-links",
   linkcomp: "link-comprovantes",
+  linkconf: "link-conferencia",   // PRÉVIA 3120 (19/12/2026), fora do menu
   linkacertos: "link-solicitacoes-de-acertos",
   linkdesc: "link-descontados-no-acerto",
   linkhist: "link-historico",

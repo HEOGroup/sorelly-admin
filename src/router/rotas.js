@@ -206,6 +206,7 @@ const montagem = {
     pagina("link-taxas-e-recebimentos", () => import("@/apps/montagem/pages/LinkPagamento"), "AbaLinkTaxas"),
     pagina("link-meios-e-acessos", () => import("@/apps/montagem/pages/LinkPagamento"), "AbaLinkMeios"),
     pagina("link-representantes", () => import("@/apps/montagem/pages/LinkPagamento"), "AbaLinkRepresentantes"),
+    pagina("link-conferencia", () => import("@/apps/montagem/pages/ConferenciaLinks"), "AbaConferenciaLinks"),   // PRÉVIA 3120 (19/12/2026), fora do menu
     pagina("equipes", () => import("@/apps/montagem/pages/Equipes"), "AbaEquipes"),
     pagina("compras-e-estoque", () => import("@/apps/montagem/pages/ComprasEstoque"), "AbaComprasEstoque"),
     pagina("compras-quadro", () => import("@/apps/montagem/pages/ComprasEstoque"), "AbaComprasQuadro"),

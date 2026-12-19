@@ -3,6 +3,16 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 19/12/2026 · Links de pagamento: Link cliente, Link de acerto e duas conferências (Nickolas; prévia 3120, v0.21.620)
+
+- **Dois tipos:** Link cliente = a cliente da revendedora paga uma venda (app ou WhatsApp) e o valor abate o PRÓXIMO acerto. Link de acerto = a própria revendedora paga o acerto (Atendimento Sorelly ou Direcionar com a representante) e vale para AQUELE acerto.
+- **Antigos:** ficam como estão. Pedido do Atendimento (`paraAtendimento`) ou do Direcionar (`origemAcerto`) = acerto; o resto = cliente. Nada regravado.
+- **Conferência (só depois do pagamento), ordem:** Link cliente = 1ª (anexar o comprovante já é a 1ª; antigos com comprovante contam como 1ª, por quem anexou) → a Helen verifica e liga ao acerto (número da condicional, o mesmo "Descontado à mão") → 2ª do Financeiro, só depois de descontado → Concluído. Link de acerto = a Helen liga → 2ª do Financeiro.
+- **Quem:** 1ª e ligar = setor de links (`link_conf_setor`, padrão Helen). 2ª = todos que abrem alguma tela do Financeiro (`link_conf_fin` acrescenta pessoas). Quem fez a 1ª não faz a 2ª. A Helen desfaz a 1ª dela com o botão Desfazer enquanto o link não foi ligado; tirar do acerto e devolver só antes da 2ª.
+- **Divergência:** só o que alguém devolveu com motivo. Os 42 "manual" de dezembro já têm condicional: estão ligados e vão para a 2ª. 48 horas sem acerto = alerta vermelho.
+- **Pendente:** pedido do WhatsApp lançado no Admin aparecer no app = rota de gravação no app (pedido ao Leonardo) + aprovação da diretoria. Hoje o Admin só lê o app.
+- **Código:** `domain/link-pagamento.js` (tipoDoLink, ops conf_*), `pages/ConferenciaLinks.js`, `pages/link-pagamento/Solicitacoes.js` e `SolicitacoesAcertos.js`, `domain/autorizacoes.js`, menu em `navigation/`.
+
 ## 19/12/2026 · Direcionar: confirmar com conta e comprovante, sem direcionar de novo (Marcus, emergência; v0.21.617)
 
 - **Caso:** acerto 001143 (Giovanna, Atendimento interno): Pix R$ 2.076,00 com conta Sicredi 34 e comprovante, dinheiro R$ 390,00 confirmado, brinde R$ 8,00. Ficava em "A direcionar" e não dava para confirmar.
