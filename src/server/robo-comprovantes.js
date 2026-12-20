@@ -15,7 +15,7 @@ import { NOME_ROBO, mesDe, situacaoOrcamento, somarGasto, aplicarAcoes, classifi
 
 export const LIMITE_LOCK_MS = 15 * 60000;
 const ID_ROBO = "robo-comprovantes";
-const MAX_LISTA = 40;
+const MAX_LISTA = 40, MAX_ITENS = 600;
 
 // ESTADO DO ROBÔ (rc_cfg, rc_ultima, rc_total, rc_lock). Na 3110 (simulação) fica em arquivo local À PARTE, fora do registro de decisões que vai para a 3000 e fora do banco
 // (o registro de decisões é de lançamentos e é reconciliado com o oficial: configuração do robô não pode ir junto). Fora da simulação, vai para o módulo pag (chaves rc_*).
@@ -49,36 +49,71 @@ async function lerLancamentos() {
   return out;
 }
 
-// lê uma lista de arquivos, 3 por vez; o cache por arquivo (lerComprovante) faz o mesmo arquivo nunca ser cobrado duas vezes. Conta o uso REAL de tokens.
+// FILA DE LEITURA (20/12/2026): todo arquivo a ler passa por sorelly.robo_comprovantes_fila. A reserva (claim) impede dois processos de ler, e cobrar, o mesmo arquivo; erro volta para a fila
+// (até 5 tentativas) e o agendador de 15 minutos tenta de novo. Arquivo já lido sai da fila sem custo (cache por arquivo em comprovante-leitura.js).
+let tabelaFila = null;
+const garantirFila = () => (tabelaFila = tabelaFila || consulta("create table if not exists sorelly.robo_comprovantes_fila (arquivo text primary key, tentativas int not null default 0, claim timestamptz, erro text, criado_em timestamptz not null default now())").catch((e) => { tabelaFila = null; throw e; }));   // performance-ok: create table if not exists, uma vez por processo
+export async function enfileirar(arquivos) {
+  const l = [...new Set((arquivos || []).map(String))]; if (!l.length) return 0;
+  await garantirFila();
+  const r = await consulta("insert into sorelly.robo_comprovantes_fila (arquivo) select unnest($1::text[]) on conflict (arquivo) do nothing", [l]);
+  return r.rowCount || 0;
+}
+async function reservar(arquivos, limite) {
+  const l = [...new Set((arquivos || []).map(String))].slice(0, Math.max(0, limite)); if (!l.length) return [];
+  await garantirFila();
+  const r = await consulta("insert into sorelly.robo_comprovantes_fila (arquivo, claim) select unnest($1::text[]), now() on conflict (arquivo) do update set claim = now() where robo_comprovantes_fila.claim is null or robo_comprovantes_fila.claim < now() - interval '6 minutes' returning arquivo", [l]);
+  return r.rows.map((x) => x.arquivo);
+}
+async function filaPendente(limite) {
+  await garantirFila();
+  const r = await consulta("select arquivo from sorelly.robo_comprovantes_fila where tentativas < 5 and (claim is null or claim < now() - interval '6 minutes') order by criado_em limit $1", [limite]);
+  return r.rows.map((x) => x.arquivo);
+}
+async function lerReservados(arquivos, por, cfgBruta, limite) {
+  const meus = await reservar(arquivos, limite);
+  const out = await lerLista(meus, por, cfgBruta);
+  const falhos = new Set(out.erros.map((x) => x.arquivo)), ok = meus.filter((a) => out.feitos.has(a)), sobra = meus.filter((a) => !out.feitos.has(a) && !falhos.has(a));
+  if (sobra.length) await consulta("update sorelly.robo_comprovantes_fila set claim = null where arquivo = any($1)", [sobra]).catch(() => {});   // parou no orçamento: volta para a fila sem gastar tentativa
+  if (ok.length) await consulta("delete from sorelly.robo_comprovantes_fila where arquivo = any($1)", [ok]).catch(() => {});
+  for (const e of out.erros) await consulta("update sorelly.robo_comprovantes_fila set claim = null, tentativas = tentativas + 1, erro = $2 where arquivo = $1", [e.arquivo, String(e.erro).slice(0, 200)]).catch(() => {});
+  return Object.assign(out, { reservados: meus.length });
+}
+
+// lê uma lista de arquivos, 4 por vez; o cache por arquivo (lerComprovante) faz o mesmo arquivo nunca ser cobrado duas vezes. Conta o uso REAL de tokens e para ao estourar o orçamento do mês.
 async function lerLista(arquivos, por, cfgBruta) {
-  const out = { lidos: 0, deCache: 0, erros: [], entrada: 0, saida: 0, parouOrcamento: false };
+  const out = { lidos: 0, deCache: 0, erros: [], entrada: 0, saida: 0, parouOrcamento: false, feitos: new Set() };
   const gasto = await gastoDoMes(Date.now());
-  for (let i = 0; i < arquivos.length; i += 3) {
+  for (let i = 0; i < arquivos.length; i += 4) {
     if (situacaoOrcamento(somarGasto(gasto, out.entrada, out.saida, Date.now()), cfgBruta, Date.now()).estourou) { out.parouOrcamento = true; break; }   // orçamento do mês acabou: não chama a IA
-    await Promise.all(arquivos.slice(i, i + 3).map((a) => lerComprovante(a, { confirmo: true, por }).then((r) => {
-      if (r.deCache) { out.deCache++; return; } out.lidos++; if (r.uso) { out.entrada += r.uso.entrada || 0; out.saida += r.uso.saida || 0; }
+    await Promise.all(arquivos.slice(i, i + 4).map((a) => lerComprovante(a, { confirmo: true, por }).then((r) => {
+      out.feitos.add(a); if (r.deCache) { out.deCache++; return; } out.lidos++; if (r.uso) { out.entrada += r.uso.entrada || 0; out.saida += r.uso.saida || 0; }
     }).catch((e) => { out.erros.push({ arquivo: a, erro: String((e && e.message) || e).slice(0, 120) }); })));
   }
   return out;
 }
 
 /**
- * LEITURA IMEDIATA (20/12/2026): lê só comprovantes NOVOS ou TROCADOS (arquivo ainda sem leitura). Chamada ao anexar/substituir (gancho de gravação do pag)
- * e por um agendador curto como rede de segurança. Não classifica, não grava em lançamento, não confirma. Sem leitura nova = sem custo.
+ * LEITURA DOS NOVOS (20/12/2026): lê comprovantes NOVOS ou TROCADOS. Três portas:
+ *  1. gancho (arquivos informados): lê na hora o que acabou de ser anexado;
+ *  2. agendador de 15 minutos (sem arquivos): primeiro a FILA de retentativa (o que falhou na hora), depois, só com cfg.lerAtrasados ou {atrasados:true}, o estoque antigo sem leitura;
+ *  3. {atrasados:true} (pedido do Marcus, rota ?lote=1): lê o estoque antigo em lotes, respeitando o orçamento.
+ * Não classifica, não grava em lançamento, não confirma. Sem leitura nova = sem custo.
  */
-export async function lerNovos({ arquivos = null, por = NOME_ROBO, limite = 12 } = {}) {
+export async function lerNovos({ arquivos = null, por = NOME_ROBO, limite = null, atrasados = false } = {}) {
   const k = await lerChaves(["rc_cfg", "rc_imediato"]), cfg = cfgDe(k.rc_cfg);
   if (!cfg.ligado || !cfg.lerIA) return { lidos: 0, motivo: "Leitura automática desligada" };
   if (!iaLigada()) return { lidos: 0, motivo: "Leitura por IA desligada neste servidor (COMPROVANTES_IA e chave da IA)" };
-  if (!arquivos && !cfg.lerAtrasados) return { lidos: 0, motivo: "Estoque antigo só com Executar agora" };   // o agendador de 15 minutos não toca no estoque antigo
-  const fila = (arquivos || (await planejarLote()).arquivos).slice(0, limite);
+  const teto = limite || (arquivos ? 30 : atrasados ? 40 : cfg.limiteTick);
+  let fila = arquivos ? arquivos : await filaPendente(teto);
+  if (!arquivos && fila.length < teto && (cfg.lerAtrasados || atrasados)) fila = fila.concat((await planejarLote()).arquivos.filter((a) => !fila.includes(a)).slice(0, teto - fila.length));
   if (!fila.length) return { lidos: 0, motivo: "Nada novo para ler" };
-  const l = await lerLista(fila, por, k.rc_cfg);
-  if (l.lidos || l.erros.length) {
+  const l = await lerReservados(fila, por, k.rc_cfg, teto);
+  if (l.lidos || l.erros.length || l.parouOrcamento) {
     const ant = k.rc_imediato || {};
-    await gravarChaves({ rc_imediato: { ts: Date.now(), por, lidos: l.lidos, erros: l.erros.slice(0, 5), totalLidos: (ant.totalLidos || 0) + l.lidos, tokensEntrada: (ant.tokensEntrada || 0) + l.entrada, tokensSaida: (ant.tokensSaida || 0) + l.saida } }, por).catch(() => {});
+    await gravarChaves({ rc_imediato: { ts: Date.now(), por, lidos: l.lidos, erros: l.erros.slice(0, 5), parouOrcamento: l.parouOrcamento, totalLidos: (ant.totalLidos || 0) + l.lidos, tokensEntrada: (ant.tokensEntrada || 0) + l.entrada, tokensSaida: (ant.tokensSaida || 0) + l.saida } }, por).catch(() => {});
   }
-  return { lidos: l.lidos, deCache: l.deCache, erros: l.erros, parouOrcamento: l.parouOrcamento, tokens: { entrada: l.entrada, saida: l.saida } };
+  return { lidos: l.lidos, deCache: l.deCache, reservados: l.reservados, erros: l.erros, parouOrcamento: l.parouOrcamento, tokens: { entrada: l.entrada, saida: l.saida } };
 }
 
 export async function salvarConfig(parcial, por) {
@@ -114,7 +149,7 @@ export async function rodarRoboComprovantes({ forcar = false, seco = false, por 
     const limiteIa = forcar ? Math.min(cfg.limiteLeituras, cfg.limiteManual) : cfg.lerAtrasados ? cfg.limiteLeituras : 0;   // agendado só lê o estoque antigo se o Marcus ligar lerAtrasados
     if (querIa && !seco && plano.faltam > 0 && limiteIa > 0) {
       if (!iaLigada()) res.iaMotivo = "Leitura por IA desligada neste servidor (COMPROVANTES_IA)";
-      else { const l = await lerLista(plano.arquivos.slice(0, limiteIa), por, k.rc_cfg); if (l.parouOrcamento) res.iaMotivo = "Orçamento mensal da leitura por IA atingido"; res.iaUsada = true; res.lidos = l.lidos; res.restamSemLeitura = Math.max(0, plano.faltam - l.lidos); res.errosIa = l.erros.slice(0, 10);
+      else { const l = await lerReservados(plano.arquivos, por, k.rc_cfg, limiteIa); if (l.parouOrcamento) res.iaMotivo = "Orçamento mensal da leitura por IA atingido"; res.iaUsada = true; res.lidos = l.lidos; res.restamSemLeitura = Math.max(0, plano.faltam - l.lidos); res.errosIa = l.erros.slice(0, 10);
         res.tokensEstimados = { entrada: l.entrada, saida: l.saida }; }
     } else if (querIa === false) res.iaMotivo = "Leitura por IA não autorizada: usa só leituras já guardadas";
     // 2. conta pelo comprovante (só o que for inequívoco)
@@ -135,7 +170,7 @@ export async function rodarRoboComprovantes({ forcar = false, seco = false, por 
       }
     }
     // 2b. classificação de todos os pendentes (conta, valor, parcelas, duplicidade, divergência): só relatório, nunca grava
-    try { const cl = classificarPendentes({ lfs, leituras }); res.classe = { total: cl.total, porEstado: cl.porEstado }; res.itens = cl.itens.slice(0, MAX_LISTA); res.itensTotal = cl.itens.length; } catch (e) { res.classeErro = String((e && e.message) || e).slice(0, 120); }
+    try { const cl = classificarPendentes({ lfs, leituras }); res.classe = { total: cl.total, porEstado: cl.porEstado }; res.itens = cl.itens.slice(0, MAX_ITENS); res.itensTotal = cl.itens.length; } catch (e) { res.classeErro = String((e && e.message) || e).slice(0, 120); }
     // 3. valor: só pela regra de domain/correcao-valor.js (uma divergência, ≤ R$ 100,00 e ≤ 10%, legível, não confirmado); histórico e auditoria ficam com a própria correção
     if (cfg.corrigirValor && grava && autoLigada()) {
       // só os pagamentos que já têm leitura guardada (sem leitura não há o que corrigir; evita varrer centenas de pagamentos à toa)

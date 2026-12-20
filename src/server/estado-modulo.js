@@ -95,7 +95,7 @@ export async function gravarModulo(modulo, chegou, modo, por, ajustar, saida, an
   }
   // 07/12/2026 (auditoria financeira): a linha do brinde de um atendimento interno mudou de estado (comprovante, conferência, isenção, estorno): o acerto dele é remarcado.
   // Roda DEPOIS de gravar e com a conexão já devolvida (nunca segura duas conexões). Falha aqui não desfaz o pagamento gravado: scripts/conferir-brinde-a-parte.mjs acerta depois.
-  if (modulo === "pag" && s2 && s2.arqsNovos && s2.arqsNovos.length) agendarLeituraImediata(s2.arqsNovos, por);
+  if (modulo === "pag" && s2 && s2.arqsNovos && s2.arqsNovos.length) await agendarLeituraImediata(s2.arqsNovos, por).catch(() => {});
   if (modulo === "pag" && s2 && s2.brindeMudou && s2.brindeMudou.length) {
     try { await marcarBrindeNoAcerto(s2.brindeMudou, consulta, gravarModulo); }
     catch (e) { console.warn("[brinde à parte] acerto não remarcado (" + s2.brindeMudou.join(", ") + "): " + ((e && e.message) || e)); }

@@ -15,6 +15,7 @@ export const CFG_PADRAO = {
   preencherConta: true,        // só grava se gravarOficial estiver ligado
   corrigirValor: false,        // DESLIGADO até o Marcus avaliar a precisão (e CORRECAO_AUTOMATICA_IA não está ligada na nuvem)
   lerAtrasados: false,         // false = os agendamentos leem só comprovante NOVO (anexado ou trocado); o estoque antigo só com o botão Executar agora (até limiteManual) ou depois que o Marcus ligar
+  limiteTick: 30,              // arquivos por passada do agendador de 15 minutos (fila de retentativa e, se ligado, estoque antigo)
   limiteManual: 20,            // comprovantes antigos lidos por clique em Executar agora (piloto)
   orcamentoMensal: 100,        // R$ por mês: passou, o robô PARA de ler (usa só leituras guardadas) até o mês virar ou o Marcus aumentar
   usdBrl: 6,                   // câmbio de referência para estimar o gasto (estimativa, não é a fatura)
@@ -36,7 +37,7 @@ export function cfgDe(raw) {
     preencherConta: r.preencherConta !== false,
     corrigirValor: r.corrigirValor === true,
     gravarOficial: r.gravarOficial === true,
-    lerAtrasados: r.lerAtrasados === true, limiteManual: num(r.limiteManual, CFG_PADRAO.limiteManual, 0, 100),
+    lerAtrasados: r.lerAtrasados === true, limiteTick: num(r.limiteTick, CFG_PADRAO.limiteTick, 1, 60), limiteManual: num(r.limiteManual, CFG_PADRAO.limiteManual, 0, 100),
     orcamentoMensal: num(r.orcamentoMensal, CFG_PADRAO.orcamentoMensal, 0, 10000), usdBrl: num(r.usdBrl, CFG_PADRAO.usdBrl, 1, 20),
     precoEntradaUsd: num(r.precoEntradaUsd, CFG_PADRAO.precoEntradaUsd, 0, 100), precoSaidaUsd: num(r.precoSaidaUsd, CFG_PADRAO.precoSaidaUsd, 0, 500),
   };

@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 20/12/2026 · Robô de comprovantes: fila de retentativa e leitura em lote (v0.21.625)
+
+- **Falha achada:** com `lerAtrasados` desligado, o agendador de 15 minutos não fazia nada, então uma leitura imediata que falhasse nunca era refeita. Agora todo arquivo entra na tabela `sorelly.robo_comprovantes_fila` ANTES de ser lido (o gancho enfileira e só então lê). O agendador lê a fila primeiro (até 5 tentativas); o estoque antigo só entra com `lerAtrasados` ou pela rota `?lote=1`.
+- **Sem cobrança dupla:** cada arquivo é reservado (`claim`, 6 minutos) antes da leitura; mais o cache por arquivo e o teto de R$ 100,00 por mês.
+
 ## 20/12/2026 · Robô de comprovantes na nuvem (Marcus, v0.21.623)
 
 - **Regra:** o robô LÊ e CLASSIFICA. Não confirma pagamento, não corrige valor (CORRECAO_AUTOMATICA_IA fica desligada) e não grava conta em lançamento (`rc_cfg.gravarOficial` = falso) até o Marcus avaliar a precisão.

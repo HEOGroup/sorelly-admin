@@ -109,6 +109,7 @@ t("classe: piores primeiro", cl.itens[0].estado === "duplicidade", cl.itens.map(
 t("classe: não altera os lançamentos", JSON.stringify(lfs2).includes("iaConta") === false);
 
 t("estoque antigo: agendado não lê (lerAtrasados falso), manual lê até 20", c0.lerAtrasados === false && c0.limiteManual === 20 && D.cfgDe({ lerAtrasados: true }).lerAtrasados === true);
+t("agendador: 30 por passada, configurável de 1 a 60", c0.limiteTick === 30 && D.cfgDe({ limiteTick: 999 }).limiteTick === 60 && D.cfgDe({ limiteTick: 0 }).limiteTick === 1);
 // ---- orçamento
 const cO = D.cfgDe({});
 t("orçamento padrão R$ 100", cO.orcamentoMensal === 100);
