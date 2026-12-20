@@ -11,5 +11,5 @@ export const GET = rota(async (req, { url }) => {
   if (!cod || cod.length > 6) return erro("Informe o código da revendedora.", 400);
   const valor = Number(p.get("valor") || 0); if (valor && !(valor >= 3000)) return erro("O valor do kit começa em R$ 3.000,00.", 400);   // acima do limite da faixa, o motor calcula no limite
   const ciclos = Number(p.get("ciclos") || 0);
-  return json(await simular({ cod: cod.padStart(6, "0"), cenario: ["conservador", "agressivo"].includes(p.get("cenario")) ? p.get("cenario") : "equilibrado", ciclos: [2, 3, 4].includes(ciclos) ? ciclos : 0, suspender: p.get("suspender") !== "0", destino: p.get("destino") === "reduzir" ? "reduzir" : "redistribuir", valor, forcar: p.get("reler") === "1" }));
+  return json(await simular({ cod: cod.padStart(6, "0"), cenario: ["conservador", "agressivo"].includes(p.get("cenario")) ? p.get("cenario") : "equilibrado", ciclos: [2, 3, 4].includes(ciclos) ? ciclos : 0, suspender: p.get("suspender") !== "0", destino: p.get("destino") === "reduzir" ? "reduzir" : "redistribuir", valor, listagem: p.get("listagem") === "1", forcar: p.get("reler") === "1" }));
 }, { diretoria: true });

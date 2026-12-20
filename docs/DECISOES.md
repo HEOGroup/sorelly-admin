@@ -3,6 +3,127 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 20/12/2026 · Simulação de kits: listagens por dia, cards de revisão e impressão das selecionadas (Marcus; v0.21.628)
+- As listagens aparecem direto na tela, agrupadas por dia (fundo claro). Abrir uma listagem mostra um card por revendedora; todas começam marcadas. Seleção vale só para aquela abertura e usa o código da revendedora, na ordem original.
+- Card: kit atual, últimas vendas (até 4), Folha e App separados (nunca somados), média pela regra oficial com a legenda ("média de N acertos", "+ app" ou "só a venda do app"), kit sugerido e Valor para montar editável. Os exemplos do Marcus (R$ 879,33 e R$ 1.003,00) não são o resultado da regra; a tela mostra o número da regra. A regra comercial não mudou.
+- Valor digitado = novo pedido ao motor (`valor=X&listagem=1`), o último valor digitado vale, aparece "Recalculando…", "ajustado manualmente" e a sugestão original. Se o motor usar valor diferente do digitado, a tela avisa. Fica salvo por listagem e revendedora (`sorelly.listagem_valor`; na 3110 em simulação, arquivo `C:\Sorelly\lote-comprovantes\listagens-3110.json`). Não muda o motor global nem o histórico.
+- Folha não existe em nenhuma fonte do sistema (é o "Vendeu" do relatório "Acertos de Condicionais"). Só aparece se vier no campo `folha` da programação do dia; senão mostra "sem dado".
+- Imprimir e baixar PDF bloqueiam enquanto houver ficha recalculando ou com erro e usam as fichas aprovadas (A4 em pé ou paisagem). Selecionar para imprimir é diferente de "Impressa": só o check da listagem marca Impressa; imprimir ou baixar não marca.
+
+
+
+## 19/12/2026 · Motor de kits 3.4: calibração por casos reais (começa pela Ana Paula)
+- Matriz comercial aprovada pelo Marcus (peças Pouco/Normal/Muito por categoria; Brincos comuns 20/30/40, Select 10/20/30, Colares 8/12/20, Pulseiras 6/12/20, Anéis 5/12/20, Conjuntos 0/2/5, Trios 0/2/5, Infantil 2/5/10, Masculino 2/4/8, Tornozeleiras 0/1/5). Código: `MATRIZ`, `REGRA`, `classificarDesempenho` e `qComercial` em `domain/motor-kits.js` (VERSAO 3.4.0). `en.regra = "habitual"` volta à conta 3.3.
+- Três camadas: 1) classificar pelo giro dela ÷ giro das comparáveis; 2) quantidade da matriz, escalada pelo valor do kit; 3) restrição declarada, suspensão, teto e orçamento.
+- Caso de teste (não é exceção por nome): kit de R$ 7.000,00, pulseiras 5 de 105 = 6, masculino 2 de 34 = 2, infantil 7 de 28 = 10. Teste permanente: `scripts/simulador-kits/18-calibracao-casos.cjs` (todo caso corrigido entra nele).
+- HIPÓTESE em teste (não aprovada): corte de Pouco razão 0,65; Muito razão 1,15; exposição mínima 30 (Pouco) e 20 enviadas com 5 vendidas (Muito); escala do valor do kit 0,8.
+- Aberto: kit R$ 7.000,00 da ficha passa do limite da faixa dela (R$ 5.000,00). Com o limite, a tela calcula no valor R$ 5.000,00 (pulseiras 4, masculino 1, infantil 7). Decisão do Marcus pendente. 78 vendidas x 26+27 por metal na ficha: não resolvido (DevMaster instável).
+
+
+## 19/12/2026 · Simulação de kits: tela simples, listagem completa e fichas em PDF (v0.21.628)
+- Pedido do Marcus: tirar Motivo e texto técnico da tela principal; trabalhar por listagem; botão Gerar PDF com as fichas de impressão aprovadas.
+- Tela principal: listagem ou busca, identificação (revendedora, representante, valor do kit, total de peças, histórico lido) e tabela Categoria, Vendeu/enviado, Giro, Classificação, Enviar. Cenário, valor, suspensão e visões técnicas em Opções avançadas.
+- Listagens: `/api/motor-kits/listagens` (só leitura, só Diretoria) lê o módulo rpo e entrega as revendedoras na ordem da listagem, completas, sem depender da página visível.
+- Ficha: `domain/ficha-kit.js` (conta pura) monta o modelo e o HTML a partir de `simular()`, o mesmo resultado da tela. `server/motor-kits.js` agora devolve `ficha` (anéis por tamanho, ouro/prata vendido por tipo, respostas do app, preço médio, 90% e máximo). Não existe fórmula só do PDF.
+- PDF: `/api/motor-kits/pdf` imprime o HTML com o Edge ou Chrome do computador do servidor; sem navegador (servidor publicado) a tela cai para Imprimir da prévia. Gerar PDF nunca grava nem muda kit, montagem, bipagem ou entrega.
+- Cores: verde (Muito) e vermelho (Pouco) vêm da classe do motor, com pelo menos 10 enviadas; 🔥 nos dois melhores verdes; anéis por tamanho: verde acima de 20% com 10 enviadas.
+- Valor da listagem manda no cálculo (`listagem=1`): ele substitui o limite da faixa de venda. Categoria Pouco ou Muito mantém a matriz; o orçamento corta primeiro as Normais.
+- Teste permanente: `scripts/simulador-kits/19-fichas-listagem.cjs` (34 conferências: quantidades da ficha = tela, ordem, sem repetição, páginas A4 em pé e paisagem, nada estoura, PDF incompleto). `18-calibracao-casos.cjs` continua com 16 OK.
+- Pendente: origem do pedido manual e da marca ENCOMENDAS MONTA (hoje só as observações do app entram em Pedidos); vendas do app para quem está no primeiro kit; cortes Pouco/Muito ainda são hipótese.
+
+
+## 19/12/2026 · Seletor de listagens por dia e check Impressa (v0.21.628)
+- Seletor em lista de fundo claro, agrupada por dia. Hoje e próximos em ordem; anteriores recolhidos. Dentro do dia, por horário, empate mantém a ordem.
+- Impressa: tabela `sorelly.listagem_impressa` (listagem_id, impressa, por, em), gravada por POST /api/motor-kits/listagens {id, impressa}. Só a pessoa marca; gerar PDF não marca. Listagem marcada continua disponível.
+- Na 3110 (SIMULACAO_ACERTOS=1) a gravação volta atrás (ROLLBACK): a marca some ao recarregar. Persistência real só se confere no servidor oficial.
+
+
+## 20/12/2026 · Seletor só com a programação do dia 21/12
+- Pedido do Marcus: no Simulação inteligente de kits ficam somente as listagens do dia 21 (12 PDFs de acertos agendados) e as outras saem do seletor.
+- Fonte: `dados/motor-kits/programacao-dia.local.json` (fora do Git), feito dos PDFs com as revendedoras achadas pelo número da condicional na DevMaster (dmafi). 12 listagens, 68 revendedoras, nenhuma sem código.
+- A rota `/api/motor-kits/listagens` usa esse arquivo quando ele existe. Apagar o arquivo devolve as listagens do cadastro. Nada foi apagado do banco nem da tela Listagens.
+- Valor do kit: o da listagem já lançada no cadastro no mesmo dia, quando existe; senão o motor calcula ("A calcular"). O "Vendeu R$" do PDF é venda do acerto, não valor do kit.
+
+
+## 20/12/2026 · Ficha de preferências (A4 paisagem) para quem não tem relatório
+- Pedido do Marcus: revendedora com menos de 2 meses de relatório não tem venda para mostrar, então a ficha mostra mais das preferências, em A4 paisagem.
+- Regra no código (`domain/ficha-kit.js`, `prefDet`): nenhuma peça enviada no histórico = ficha de preferências, para qualquer valor de kit (não só 7 mil). Quem tem histórico segue na ficha normal.
+- O PDF mistura páginas em pé e paisagem (página nomeada `pref`). Sem resposta no app, a ficha avisa e mostra só o quanto mandar.
+
+
+## 20/12/2026 · Ficha simples para primeiro kit e poucas vendas (regras do Marcus)
+- Só vale para a ficha simples (`domain/ficha-kit.js`, `REGRA_SIMPLES`, `linhasSimples`). O motor geral ainda NÃO mudou: melhorar o motor é a próxima etapa.
+- Formato: A4 paisagem, ficha na metade esquerda; embaixo ficam revendedora, data, horário e valor do kit.
+- Brincos e BB são a mesma coisa para a montagem: uma linha só. Quantidade = soma dos dois x 0,7 (hipótese, ajustar em `fatorBrincos`). Motivo: 29 + 19 = 48 brincos era demais.
+- Colar comum: no mínimo 8 de ouro e 6 de prata em todo kit até 31/12/2026 (estoque de colar ouro alto). Choker sai em linha separada do colar.
+- Bracelete sai separado da pulseira, mínimo 3 (hipótese, `braceleteMin`).
+- Sem preço máximo nem "90% até" na ficha de primeiro kit: confunde a montagem. Até 25/12/2026 entra aviso de Natal: enviar 1 ou 2 peças mais caras (R$ 188,00, R$ 212,00, R$ 282,00).
+- Pamela Nascimento Ribeiro (011060, Marciane 21/12 8h30): kit passou para R$ 9.000,00.
+
+
+## 20/12/2026 · Regras de Natal levadas ao envio de todo kit
+- As regras da ficha simples passam a valer em toda ficha e na coluna Enviar da tela: `linhasSimples` (domain/ficha-kit.js) é a fonte; `simular` devolve `envio`.
+- A matriz do motor (`recomendarKit`) NÃO mudou: o teste de calibração segue com 16 OK. As regras são uma camada sobre o resultado dele.
+- Consequência: o total de peças da tela e da ficha agora difere do total interno do motor (brincos e BB somados x 0,7; colar com mínimo; bracelete mínimo 3). O teste 19 compara tela e ficha pelas mesmas linhas.
+- Constantes ajustáveis em `REGRA_SIMPLES`: fatorBrincos 0,7, colarOuroMin 8, colarPrataMin 6, braceleteMin 3, datas de fim (colar 31/12, Natal 25/12).
+
+
+## 20/12/2026 · Ficha compacta de histórico bom (modelo)
+- `documentoCompacto` (domain/ficha-kit.js): A4 paisagem, 2 fichas por folha. Anéis com Mandar; tabela única Tipo | Enviar (total, ouro, prata) | Enviou | Vendeu | Vendas % | Situação | Vendas (ouro, prata). Sem barras verde e vermelha, sem coluna "Parecidas vendem"; Situação só com a cor da letra.
+- Choker e bracelete separados pelo cadastro do produto (grupo 34/64 ou "CHOKER" na descrição; grupo 45/63 ou "BRACELETE"). O servidor (`fichaDe`) agora devolve `ms` (vendas por metal dessas subcategorias) e `lux` (peças de R$ 200 a 300 e de R$ 300 a 700: enviadas, vendidas, ouro e prata).
+- Faixas de luxo servem para ver a quem enviar peça cara. Não entram no total de enviar.
+- Situação de linha somada (brincos+BB): giro somado contra a média ponderada das parecidas; abaixo de 30 peças enviadas vira "Poucas peças".
+- Ainda só modelo da Flavia (008695); as fichas normais seguem como estão até o Marcus aprovar.
+
+## 20/12/2026 · Ficha compacta: ajuste de impressão (alinhamento, ordem, peso)
+- `documentoCompacto` (domain/ficha-kit.js): margem 4 mm, duas metades exatas (corte no centro, 148,5 mm), fichas alinhadas no topo e na base, mais largura útil.
+- Tabela de Tipos ordenada só na apresentação: Vende bem, depois Normal/Poucos dados/Poucas peças, depois Vende pouco; dentro do grupo, a ordem de antes. Linhas de luxo ficam depois dos tipos. Anéis sem mudança.
+- Situação e linhas verdes/vermelhas em peso normal; negrito só em títulos, totais e quantidades de Mandar. Motor e cálculos não mudaram (16 + 34 testes OK).
+
+## 20/12/2026 · Ficha compacta: moldura, "O que ela quer" fixo e orientações curtas
+- Cada ficha tem moldura externa fechada (margem interna 1,8 mm, espaço central para o corte) e blocos com respiro de 1,3 mm entre si; células com mais padding.
+- "O que ela quer" na ficha compacta: 2 colunas (campo | conteúdo), ordem fixa Resposta, Metal, Anéis, Não quer, Também, Letras, Filhos (campo vazio some); Filhos destacado.
+- Orientações em todas as fichas: "Natal: enviar 1 ou 2 peças de maior valor." e "Colares: enviar no mínimo 8 de ouro e 6 de prata." Sem R$ 188/212/282 e sem "temos muito colar de ouro". Só o rótulo em negrito.
+- Só layout: motor, números e situações iguais.
+
+## 20/12/2026 · Ficha compacta: colunas, "Informações do app" e rodapé
+- Tabela de Tipos: Tipo | Situação | O que enviar (Total, Ouro, Prata) | Vendas (Enviou, Vendeu, %, Ouro, Prata). Verde/vermelho só na célula do Tipo. Divisória vertical de 2 px do cabeçalho ao total. Cabeçalhos Anéis, Tipo e Situação no mesmo azul dos outros.
+- Bloco "O que ela quer · declarado no app" virou "Informações do app" (Campo | Informação), ordem fixa: Resposta, Metal, Anéis, Não quer, Também vende, Letras, Filhos, Pedido dela. "Pedido dela" saiu do bloco amarelo separado e é a última linha (só na ficha compacta). Filhos separado por grupos com divisória; sem metal escrito = "ouro e prata" (resposta "Ouro + Prata" do app).
+- Rótulo "Também" virou "Também vende" (= categorias em que ela respondeu "Sim, eu vendo" no app; não é pedido de peça). Resposta antiga: "Resposta de dd/mm", sem "conferir antes de montar" (vale para todas as fichas).
+- Rodapé: bloco de identificação (representante e revendedora em linhas separadas; atendimentos, data e horário à direita) e bloco Valor do kit com a mesma altura. Só layout; motor e números iguais.
+
+## 21/12/2026 · Ficha compacta: força ponderada, Situação colorida e Valor de venda
+- Força = taxa (vendeu/enviado) × confiança. Anéis: confiança = min(1, enviado/12). Categorias: confiança = min(1, enviado/30). Só ordena e destaca; classificação (Vende bem/Normal/Vende pouco), quantidades e valor do kit não mudam.
+- Anéis: os 8 de maior força entre os que têm quantidade a mandar, exibidos em ordem crescente de tamanho; 🔥 nos até 3 com força >= 0,25; verde se força >= 0,20, vermelho se enviado >= 8 e taxa < 10% (só na célula do tamanho).
+- Categorias: dentro de cada grupo (Vende bem, intermediárias, Vende pouco) ordena por força; 🔥 nas até 2 melhores "Vende bem" com enviado >= 30 e força >= 0,12.
+- "Poucas peças" deixou de existir: sempre "Poucos dados". Coluna Situação acompanha a cor do Tipo (verde/vermelho suave; neutro no resto). Divisória de 2 px entre O que enviar e Vendas, contínua do cabeçalho ao Total.
+- Rodapé em 3 blocos de mesma altura: Revendedora · listagem | Valor de venda (App: venda do app deste ciclo, `oficial.app.venda`; Folha: valor da listagem passado pela representante; "sem dado" se faltar) | Valor do kit.
+
+## 21/12/2026 · Ficha compacta: Folha só da folha, divisória estrutural, Natal e Colares lado a lado
+- Valor de venda: App = venda do ciclo no app (`oficial.app.venda`, via `vendaAppMapa`); Folha = venda informada na folha "Acertos de Condicionais" (`meta.folha`, vem de `r.folha` da listagem). Nunca usa o valor do kit, o do app nem zero: sem dado mostra "Sem dado". Corrigido o erro em que `vendaFolha` copiava `meta.valor` (valor do kit).
+- Conferido no DevMaster (só leitura): condicionais abertas de Flavia (098160) e Dayana (098402, 098307, 098036) têm `afi_valorvendido` vazio e itens sem `afj_qtdvendido`; a venda só entra na folha no acerto. Por isso as duas mostram Folha "Sem dado". O arquivo da programação do dia 21/12 não traz `folha`.
+- Divisória entre O que enviar e Vendas: borda de 1,25 pt nos dois lados (última coluna de O que enviar e primeira de Vendas), do cabeçalho ao Total. Anéis: mesma separação entre Vendas e O que enviar. Fogo em invólucro interno (position:relative em <td> escondia a grade).
+- Natal e Colares: duas células lado a lado, divisória fina, fonte 8,5 pt.
+
+## 21/12/2026 · Ficha compacta: cabeçalhos sem degrau e ordem da tabela inteira
+- Causa do degrau: os títulos agrupados tinham borda branca de 1 px e os demais cabeçalhos (Tipo, Situação, Anéis) tinham borda da cor do fundo, então os blocos começavam 1 px mais baixo; as duas linhas de cabeçalho também tinham alturas diferentes. Agora todos os `th` têm a mesma borda e altura (5 mm), com rowSpan/colSpan sobre as colunas do colgroup.
+- Causa da ordem errada: as linhas de luxo eram anexadas depois das categorias. Agora `ordenarTipos` (ficha-kit.js) ordena os DADOS (categorias + luxo) por Vende bem, Normal, Poucos dados, Vende pouco; dentro do grupo, força ponderada; empate = ordem original. Total sempre por último.
+- Teste novo: scripts/simulador-kits/20-ordem-tipos.cjs (14 verificações; falha se uma situação melhor aparecer depois de uma pior).
+
+## 20/12/2026 — Ficha compacta: acabamento final (v0.21.628)
+- Divisórias pretas começam e terminam dentro da grade (borda superior do cabeçalho igual à da tabela); cabeçalhos com uma só borda cinza-azulada (#9AA6BE), sem faixa branca entre Tipo e Situação.
+- Cores por situação: Vende bem verde, Normal amarelo fraco (#FFF5CC), Poucos dados azul claro (#DCEBFA), Vende pouco vermelho claro. Só visual; ordem, textos e cálculos intactos.
+
+## 21/12/2026 — Ficha compacta: vendas sem brinde, anéis padronizados (v0.21.628)
+- Causa da divergência (Dayana, Brincos e BB: 111 vendidos x 80 ouro + 52 prata = 132): o motor conta vendida só com TES de venda (S001, S002, S008, S501, S502); a divisão por metal da ficha somava `afj_qtdvendido` da condicional, que também traz brinde (S009, S503), troca, indicação e premiação. 22 brindes (17 BB + 5 brincos) entravam em ouro/prata. Agora `fichaDe` (src/server/motor-kits.js) usa a mesma regra de TES do motor (TES exportado de motor-kits-ciclos.js). Resultado: ouro 67 + prata 43 + sem metal 1 = 111.
+- Vale também para anéis por tamanho, luxo e subcategorias. Enviados dos anéis e do luxo passam a ser "disponíveis" (enviadas − brinde − troca − indicação − premiação − outros), como o motor. Quantidades a enviar não mudaram.
+- Anéis: Tamanho | Situação | O que enviar (Total) | Vendas (Enviados, Vendidos, %, Ouro, Prata); 4 situações na mesma ordem dos tipos; força = taxa × min(1, enviado/12); 🔥 só em Vende bem (máx. 3); linha Total dos tamanhos mostrados ("Total (8 tamanhos)"). Títulos "Enviou/Vendeu" → "Enviados/Vendidos". Teste: scripts/simulador-kits/21-vendas-brindes-aneis.cjs.
+
+## 21/12/2026 — Motor e ficha: últimas 6 vendas, baixo volume, ouro/prata em todas as linhas (v0.21.628)
+- **Histórico:** a classificação por categoria e os números da ficha (Enviados, Vendidos, ouro/prata vendidos, anéis, luxo) usam as ÚLTIMAS 6 vendas/acertos válidos (`MODELO.recentes = 6`, `fichaDe` usa `slice(-6)`). Até 10 ciclos (`maxCiclos`) ficam como complemento: o giro vem sempre do recente; o longo só completa a exposição mínima (enviadas e vendidas) quando os 6 não bastam (`classificarDesempenho` devolve `longo`). Título da ficha: "Análise · últimas 6 vendas" (ou o número real, se menor que 6). TES e exclusão de brindes preservados.
+- **Baixo volume (hipótese):** trios, conjuntos e tornozeleiras usam exposição mínima menor (`REGRA_BAIXO`: expPouco 10, expMuito 5, vendasMuito 3) em `regraDe`; na ficha, "Poucos dados" abaixo de 5 enviadas (`MIN_ENV_BAIXO`) nessas categorias e nos braceletes, e 3 vendidas em 5 enviadas (60%) = sinal inicial de Vende bem quando não há comparação. Dayana: trios 5 de 8 = Vende bem; conjuntos 4 de 9 = Vende bem; tornozeleiras 1 de 10 = Vende pouco (quantidade 0 pela matriz); braceletes 5 de 11 = Vende bem. Não vale para brincos, colares, pulseiras nem anéis. Casos novos em scripts/simulador-kits/18-calibracao-casos.cjs (permanente).
+- **Ouro e prata:** linhas sem divisão do motor (conjuntos, trios, infantil, masculino, tornozeleiras, chokers, braceletes, anéis sem preferência) dividem o "O que enviar" pelo que foi vendido de ouro e de prata (`dividir`, mínimo 3 vendidas nos dois metais, `MIN_VENDA_METAL`). Com menos dados fica "-" (não se preenche à força). Ouro + prata = Total quando a linha tem a divisão. Ex.: Flavia, conjuntos: 8 ouro e 1 prata vendidos, enviar 5 = 4 ouro + 1 prata. Preferência explícita continua vencendo (vem do motor). Composição disponível ainda não entra.
+
 ## 20/12/2026 · Robô de comprovantes: fila de retentativa e leitura em lote (v0.21.625)
 
 - **Falha achada:** com `lerAtrasados` desligado, o agendador de 15 minutos não fazia nada, então uma leitura imediata que falhasse nunca era refeita. Agora todo arquivo entra na tabela `sorelly.robo_comprovantes_fila` ANTES de ser lido (o gancho enfileira e só então lê). O agendador lê a fila primeiro (até 5 tentativas); o estoque antigo só entra com `lerAtrasados` ou pela rota `?lote=1`.
