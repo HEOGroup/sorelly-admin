@@ -10,6 +10,7 @@ import { consulta } from "./db.js";
 import { bytesDoArquivo, idDoLink } from "./arquivos-modulo.js";
 import { chaveAnexoValida } from "./anexos.js";
 
+export const garantirTabelaLeitura = () => garantirTabela();
 export const VERSAO_LEITURA = 1;   // subir quando o texto do pedido ou o formato mudar: as leituras antigas deixam de valer
 const MODELO = "claude-sonnet-5-5";
 const MEMORIA = new Map();   // id -> leitura

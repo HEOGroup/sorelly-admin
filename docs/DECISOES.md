@@ -8,7 +8,7 @@ Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela t
 - **Regra:** o robô LÊ e CLASSIFICA. Não confirma pagamento, não corrige valor (CORRECAO_AUTOMATICA_IA fica desligada) e não grava conta em lançamento (`rc_cfg.gravarOficial` = falso) até o Marcus avaliar a precisão.
 - **Quando roda:** (1) ao anexar ou trocar comprovante: gancho em `estado-modulo.js` (`robo-comprovantes-gancho.js`) lê o arquivo novo em segundo plano (`waitUntil` da Vercel); (2) `/api/automatico/comprovantes?novos=1` a cada 15 minutos lê o que escapou; (3) revisão às 12h e 17h de Brasília (cron 15:00 e 20:00 UTC); (4) botão "Executar agora" no topo do Direcionar.
 - **Custo:** cache por arquivo (o id é o hash do conteúdo: mesmo arquivo nunca é lido duas vezes). Gasto estimado pelos tokens reais da API, somado por mês (`rc_gasto`). Orçamento R$ 100,00/mês (`rc_cfg.orcamentoMensal`); ao chegar nele o robô para de ler e usa só leituras guardadas. Preço e câmbio são referência (US$ 3 e US$ 15 por milhão de tokens, US$ 1 = R$ 6,00): conferir na fatura da Anthropic.
-- **Estado:** chaves `rc_cfg`, `rc_ultima`, `rc_total`, `rc_imediato`, `rc_gasto`, `rc_lock` no módulo `pag`. Testes: `scripts/testar-robo-comprovantes.mjs` (55) e `scripts/testar-robo-gancho.mjs` (17).
+- **Estado:** tabela `sorelly.robo_comprovantes_estado` (chaves `rc_cfg`, `rc_ultima`, `rc_total`, `rc_imediato`, `rc_lock`). NÃO no módulo `pag`: a tela do Direcionar apaga do `pag` toda chave que não conhece (as `rc_*` voltaram null em 20/12). O gasto do mês sai de `sorelly.comprovante_leitura` (tokens reais). Testes: `scripts/testar-robo-comprovantes.mjs` (55) e `scripts/testar-robo-gancho.mjs` (17).
 
 ## 20/12/2026 · Direcionar: confirmar exige comprovante, tela e servidor (Marcus, v0.21.622)
 

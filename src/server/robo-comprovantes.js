@@ -8,11 +8,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { consulta } from "@/server/db";
-import { gravarModulo } from "@/server/estado-modulo";
 import { ativo as simulacao, overlayDe } from "@/server/decisoes-3110";
-import { iaLigada, lerComprovante, planejarLote, todasLeituras } from "@/server/comprovante-leitura";
+import { garantirTabelaLeitura, iaLigada, lerComprovante, planejarLote, todasLeituras } from "@/server/comprovante-leitura";
 import { autoLigada, corrigirAuto } from "@/server/correcao-valor";
-import { NOME_ROBO, situacaoOrcamento, somarGasto, aplicarAcoes, classificarPendentes, arqDoComprovante, cfgDe, devido, planejarContas, proximoHorario, rotulosOficiais } from "@/apps/montagem/domain/robo-comprovantes";
+import { NOME_ROBO, mesDe, situacaoOrcamento, somarGasto, aplicarAcoes, classificarPendentes, arqDoComprovante, cfgDe, devido, planejarContas, proximoHorario, rotulosOficiais } from "@/apps/montagem/domain/robo-comprovantes";
 
 export const LIMITE_LOCK_MS = 15 * 60000;
 const ID_ROBO = "robo-comprovantes";
@@ -22,15 +21,26 @@ const MAX_LISTA = 40;
 // (o registro de decisões é de lançamentos e é reconciliado com o oficial: configuração do robô não pode ir junto). Fora da simulação, vai para o módulo pag (chaves rc_*).
 const ARQ_RC = () => process.env.ROBO_COMPROVANTES_3110_ARQUIVO || "C:/Sorelly/lote-comprovantes/robo-comprovantes-3110.json";
 const lerArq = () => { try { return JSON.parse(fs.readFileSync(ARQ_RC(), "utf8")) || {}; } catch { return {}; } };
+// FORA da 3110 o estado fica em tabela PRÓPRIA (sorelly.robo_comprovantes_estado): a tela do Direcionar apaga do módulo pag toda chave que ela não conhece (20/12/2026: rc_* voltaram null).
+let tabelaRc = null;
+const garantirRc = () => (tabelaRc = tabelaRc || consulta("create table if not exists sorelly.robo_comprovantes_estado (chave text primary key, valor jsonb, atualizado_em timestamptz not null default now())").catch((e) => { tabelaRc = null; throw e; }));   // performance-ok: create table if not exists, uma vez por processo
 async function lerChaves(chaves) {
   if (simulacao("pag")) { const d = lerArq(), out = {}; chaves.forEach((k) => { if (d[k] !== undefined) out[k] = d[k]; }); return out; }
-  const r = await consulta("select e.key, e.value from sorelly.estado_modulo m, jsonb_each(m.conteudo) e where m.modulo = 'pag' and e.key = any($1::text[])", [chaves]);
-  const out = {}; r.rows.forEach((x) => { out[x.key] = x.value; });
+  await garantirRc();
+  const r = await consulta("select chave, valor from sorelly.robo_comprovantes_estado where chave = any($1::text[])", [chaves]);
+  const out = {}; r.rows.forEach((x) => { if (x.valor !== null) out[x.chave] = x.valor; });
   return out;
 }
 async function gravarChaves(obj, por) {
   if (simulacao("pag")) { const f = ARQ_RC(); fs.mkdirSync(path.dirname(f), { recursive: true }); const tmp = f + ".tmp"; fs.writeFileSync(tmp, JSON.stringify({ ...lerArq(), ...obj })); fs.renameSync(tmp, f); return; }
-  await gravarModulo("pag", obj, "chaves", por);
+  await garantirRc();
+  for (const k of Object.keys(obj)) await consulta("insert into sorelly.robo_comprovantes_estado (chave, valor) values ($1, $2::jsonb) on conflict (chave) do update set valor = excluded.valor, atualizado_em = now()", [k, JSON.stringify(obj[k])]);
+}
+// gasto do mês pela tabela de leituras (tokens reais devolvidos pela API); é a fonte do orçamento
+async function gastoDoMes(agora) {
+  const mes = mesDe(agora);
+  try { await garantirTabelaLeitura(); const r = await consulta("select coalesce(sum(entrada),0)::bigint e, coalesce(sum(saida),0)::bigint s from sorelly.comprovante_leitura where entrada is not null and to_char(criado_em at time zone 'America/Sao_Paulo', 'YYYY-MM') = $1", [mes]); return { mes, entrada: Number(r.rows[0].e), saida: Number(r.rows[0].s) }; }
+  catch (e) { return { mes, entrada: 0, saida: 0 }; }
 }
 async function lerLancamentos() {
   const r = await consulta("select e.key, e.value from sorelly.estado_modulo m, jsonb_each(m.conteudo) e where m.modulo = 'pag' and e.key like 'lf\\_%'");
@@ -42,14 +52,13 @@ async function lerLancamentos() {
 // lê uma lista de arquivos, 3 por vez; o cache por arquivo (lerComprovante) faz o mesmo arquivo nunca ser cobrado duas vezes. Conta o uso REAL de tokens.
 async function lerLista(arquivos, por, cfgBruta) {
   const out = { lidos: 0, deCache: 0, erros: [], entrada: 0, saida: 0, parouOrcamento: false };
-  let gasto = (await lerChaves(["rc_gasto"])).rc_gasto;
+  const gasto = await gastoDoMes(Date.now());
   for (let i = 0; i < arquivos.length; i += 3) {
     if (situacaoOrcamento(somarGasto(gasto, out.entrada, out.saida, Date.now()), cfgBruta, Date.now()).estourou) { out.parouOrcamento = true; break; }   // orçamento do mês acabou: não chama a IA
     await Promise.all(arquivos.slice(i, i + 3).map((a) => lerComprovante(a, { confirmo: true, por }).then((r) => {
       if (r.deCache) { out.deCache++; return; } out.lidos++; if (r.uso) { out.entrada += r.uso.entrada || 0; out.saida += r.uso.saida || 0; }
     }).catch((e) => { out.erros.push({ arquivo: a, erro: String((e && e.message) || e).slice(0, 120) }); })));
   }
-  if (out.entrada || out.saida) await gravarChaves({ rc_gasto: somarGasto(gasto, out.entrada, out.saida, Date.now()) }, por).catch(() => {});
   return out;
 }
 
@@ -79,9 +88,9 @@ export async function salvarConfig(parcial, por) {
 }
 
 export async function estadoDoRoboComprovantes({ agora = Date.now(), completo = false } = {}) {
-  const k = await lerChaves(["rc_cfg", "rc_ultima", "rc_total", "rc_lock", "rc_imediato", "rc_gasto"]), cfg = cfgDe(k.rc_cfg);
+  const k = await lerChaves(["rc_cfg", "rc_ultima", "rc_total", "rc_lock", "rc_imediato"]), cfg = cfgDe(k.rc_cfg);
   const plano = completo ? await planejarLote().catch(() => null) : null;   // o plano lê o módulo inteiro: só com ?completo=1 (a barra do Direcionar usa o que a última execução guardou)
-  return { cfg, ultima: k.rc_ultima || null, imediato: k.rc_imediato || null, orcamento: situacaoOrcamento(k.rc_gasto, k.rc_cfg, agora), total: k.rc_total || { execucoes: 0, lidos: 0, tokensEntrada: 0, tokensSaida: 0 }, proxima: cfg.ligado ? proximoHorario(cfg, agora) : 0,
+  return { cfg, ultima: k.rc_ultima || null, imediato: k.rc_imediato || null, orcamento: situacaoOrcamento(await gastoDoMes(agora), k.rc_cfg, agora), total: k.rc_total || { execucoes: 0, lidos: 0, tokensEntrada: 0, tokensSaida: 0 }, proxima: cfg.ligado ? proximoHorario(cfg, agora) : 0,
     emAndamento: !!(k.rc_lock && k.rc_lock.ts && agora - k.rc_lock.ts < LIMITE_LOCK_MS),
     pendentes: plano ? { comprovantes: plano.comprovantes, lidos: plano.jaLidos, semLeitura: plano.faltam, estimativaTokens: plano.estimativaTokens } : null,
     iaDisponivel: iaLigada() && !!String(process.env.ANTHROPIC_API_KEY || "").trim(), correcaoValorLigada: autoLigada(), gravaOficial: simulacao("pag") || cfgDe(k.rc_cfg).gravarOficial };
@@ -119,7 +128,7 @@ export async function rodarRoboComprovantes({ forcar = false, seco = false, por 
         const v = r.feitas.map((a) => ({ lf: lfs[lfKey].id, nome: lfs[lfKey].nome, tipo: a.tipo, conta: a.rotulo || null, texto: a.texto || null }));
         if (grava && r.feitas.length) {
           const antes = JSON.stringify(lfs[lfKey]);
-          try { await gravarModulo("pag", { [lfKey]: r.lf }, "chaves", ID_ROBO, (guardado, novo) => { if (JSON.stringify(guardado[lfKey]) !== antes) throw Object.assign(new Error("Lançamento mexido durante a rodada"), { conflito: true }); return novo; }); }
+          try { await (await import("@/server/estado-modulo")).gravarModulo("pag", { [lfKey]: r.lf }, "chaves", ID_ROBO, (guardado, novo) => { if (JSON.stringify(guardado[lfKey]) !== antes) throw Object.assign(new Error("Lançamento mexido durante a rodada"), { conflito: true }); return novo; }); }
           catch (e) { res.puladas.push({ lf: lfs[lfKey].id, motivo: String((e && e.message) || e).slice(0, 120) }); continue; }
         }
         v.forEach((x) => (x.tipo === "conta" ? res.contas : res.avisos).push(x)); r.puladas.forEach((x) => res.puladas.push({ lf: lfs[lfKey].id, motivo: x.motivo }));

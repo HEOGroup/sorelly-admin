@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.624", data:"2026-12-20", titulo:"Robô de comprovantes: estado em tabela própria e gasto do mês pelas leituras reais", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"A tela do Direcionar apagava os dados do robô guardados no módulo de pagamentos. O estado do robô agora fica em tabela própria, e o gasto do mês sai dos tokens reais de cada leitura."}]},
  {v:"0.21.623", data:"2026-12-20", titulo:"Robô de comprovantes na nuvem: leitura imediata, revisão às 12h e 17h, orçamento de R$ 100 por mês", itens:[
   {tipo:"novo", area:"Financeiro › Pagamentos › Direcionar", txt:"Comprovante anexado ou trocado é lido na hora pela IA, em segundo plano. O robô revisa os pendentes às 12h e às 17h (Brasília) na Vercel, sem depender do computador. O topo do Direcionar mostra a situação, a última execução, os pendentes e o botão Executar agora."},
   {tipo:"novo", area:"Financeiro › Pagamentos › Direcionar", txt:"Cada arquivo é lido uma vez só (cache por arquivo). O robô classifica conta, valor, parcelas, duplicidade e divergência, e para de ler quando o gasto estimado do mês chega a R$ 100,00. Ele não confirma pagamento, não corrige valor e não grava conta em lançamento."}]},
