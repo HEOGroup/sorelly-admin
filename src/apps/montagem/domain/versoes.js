@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.621", data:"2026-12-20", titulo:"Direcionar: dinheiro do acerto aparece como Confirmado", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"Na tabela Pagamentos do acerto, a linha de dinheiro já pago mostra Confirmado (antes mostrava Direcionado, sem comprovante). A conferência física é de outro setor. Só o texto do status muda."}]},
  {v:"0.21.620", data:"2026-12-19", titulo:"Link de pagamento: Links cliente, Links de acerto e Conferência de links (prévia 3120)", itens:[
   {tipo:"novo", area:"Link de pagamento › Conferência de links", txt:"Tela nova depois do pagamento. Link cliente: anexar o comprovante já é a 1ª conferência (os antigos com comprovante contam como 1ª); a Helen liga ao acerto pelo número da condicional (o mesmo Descontado à mão); o Financeiro faz a 2ª conferência depois de descontado. Link de acerto: a Helen liga e o Financeiro confere. Quem fez a 1ª não faz a 2ª. A Helen desfaz a 1ª dela (botão) enquanto o link não foi ligado. Devolver (com motivo) manda para Divergência. 48 horas sem acerto ficam em vermelho."},
   {tipo:"novo", area:"Link de pagamento › Links cliente e Links de acerto", txt:"Solicitações virou Links cliente (venda da revendedora, app ou WhatsApp, abate o próximo acerto). Solicitações de acertos virou Links de acerto (a própria revendedora paga o acerto; pedidos do Atendimento e do Direcionar), com a coluna Origem. Links antigos ficam como estão."},

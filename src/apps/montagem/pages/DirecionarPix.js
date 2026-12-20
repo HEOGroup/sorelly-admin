@@ -1250,7 +1250,8 @@ function AbaDirecionarReal(){
       return Object.assign({}, it, {comp:arqY || it.comp, contaTxt:conta ? nomeC(contaCurta(conta)) : (it.tipo==="pago" ? "Destino a conferir" : "—"), dataTxt:/^\d{4}-\d{2}-\d{2}$/.test(dia) ? dia.split("-").reverse().join("/") : "", status:it.tipo==="pago" ? "Já pago" : et===3 ? "Confirmado" : et===2 ? "Conferência" : "Direcionado", travado:et===3}); }); };
   var lfSel = sel ? (lfDe(sel) || (s.lancFin||[]).filter(function(x){ return sel.internoId ? x.internoId===sel.internoId : !!sel.kitId && (x.id==="LFR_"+sel.kitId || x.repAcertoId===sel.kitId); })[0]) : null;
   var usLk = {}, solsPg = sel ? (sel.pagos||[]).map(function(q){ return q.forma==="link" ? solDoLinkPago(s.lp, q, sel.revendedora || sel.quem, (lfSel && lfSel.repAcertoId) || "", usLk) : null; }) : [];
-  var stPago = function(q, n){ var sl = solsPg[n], cs = sl ? confirmacaoDoSetor(sl) : null;
+  var stPago = function(q, n){ if(q && q.forma==="dinheiro") return ["Confirmado", "var(--positivo)", "Dinheiro: confirmado automaticamente; a conferência física é de outro setor"];   // 20/12/2026 (Marcus): dinheiro registrado no acerto nunca fica pendente
+  var sl = solsPg[n], cs = sl ? confirmacaoDoSetor(sl) : null;
     if(cs) return ["Confirmado Setor Link", "var(--positivo)", "Confirmado pelo setor de links: "+cs.por+(cs.nota ? " · "+cs.nota : "")];
     var y = q.pid ? dp.pix.concat(autoPed).filter(function(z){ return z.pid===q.pid && z.status!=="cancelado"; })[0] : null;
     if(y){ var ey = etapaDe(y); return (jaDir(y) && situ(y)[0]==="Conferido") || ey===3 ? ["Confirmado", "var(--positivo)", ""] : ey===2 ? ["Conferência", "#E879F9", ""] : ey===1 ? ["Direcionado", "#60A5FA", ""] : ["A direcionar", "#f5c14b", ""]; }

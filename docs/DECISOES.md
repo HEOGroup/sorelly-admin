@@ -3,6 +3,10 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 20/12/2026 · Direcionar: dinheiro registrado no acerto aparece como Confirmado (Marcus, v0.21.621)
+
+- **Regra:** dinheiro já pago no acerto é confirmado automático; a conferência física é de outro setor. Na tabela Pagamentos do acerto a linha mostra Confirmado, nunca Direcionado nem Sem comprovante. Só o texto do status mudou (`stPago`); etapas e Confirmados não mudaram.
+
 ## 19/12/2026 · Links de pagamento: Link cliente, Link de acerto e duas conferências (Nickolas; prévia 3120, v0.21.620)
 
 - **Dois tipos:** Link cliente = a cliente da revendedora paga uma venda (app ou WhatsApp) e o valor abate o PRÓXIMO acerto. Link de acerto = a própria revendedora paga o acerto (Atendimento Sorelly ou Direcionar com a representante) e vale para AQUELE acerto.
