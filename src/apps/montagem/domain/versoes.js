@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.623", data:"2026-12-20", titulo:"Robô de comprovantes na nuvem: leitura imediata, revisão às 12h e 17h, orçamento de R$ 100 por mês", itens:[
+  {tipo:"novo", area:"Financeiro › Pagamentos › Direcionar", txt:"Comprovante anexado ou trocado é lido na hora pela IA, em segundo plano. O robô revisa os pendentes às 12h e às 17h (Brasília) na Vercel, sem depender do computador. O topo do Direcionar mostra a situação, a última execução, os pendentes e o botão Executar agora."},
+  {tipo:"novo", area:"Financeiro › Pagamentos › Direcionar", txt:"Cada arquivo é lido uma vez só (cache por arquivo). O robô classifica conta, valor, parcelas, duplicidade e divergência, e para de ler quando o gasto estimado do mês chega a R$ 100,00. Ele não confirma pagamento, não corrige valor e não grava conta em lançamento."}]},
  {v:"0.21.622", data:"2026-12-20", titulo:"Direcionar: confirmar exige comprovante (tela e servidor)", itens:[
   {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"Pix, maquininha e link só confirmam com comprovante válido, também quando o setor de links já registrou. A tela avisa e o servidor devolve a confirmação sem comprovante, venha da tela, de script ou de lote. Dinheiro e isenção seguem como estavam; confirmação por conciliação, extrato ou lote da direção fica."},
   {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"Pedido sem linha no lançamento do acerto não herda mais o Confirmado do acerto (caso Bruna 000642). Confirmar um pagamento do atendimento interno só confirma as linhas dele. Confirmado sem comprovante, ou com comprovante que não abre, aparece como Sem comprovante ou Verificar comprovante."}]},

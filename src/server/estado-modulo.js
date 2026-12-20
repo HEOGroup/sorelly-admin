@@ -22,6 +22,7 @@ import { carimbarBrindeAParte, manterMarcaGuardada, internosComBrindeMudado, mar
 import { protegerIdentidadeAcerto, tirarPartesRepetidas, protegerAbatimentoUnico, protegerConfirmados, tirarSemVinculo, ORIGEM_FF } from "./identidade-acerto.js";   // 06/12/2026: um acerto, uma identidade (o kit); parte e abatimento nunca em dobro; confirmado não volta sozinho; pagamento sem vínculo não entra
 import { travarEtapaEIsencao } from "./trava-etapa-isencao.js";
 import { travarConfirmacaoSoMarcus } from "./trava-confirmar-marcus.js";
+import { arqsNovosDe, agendarLeituraImediata } from "./robo-comprovantes-gancho.js";   // 20/12/2026: comprovante anexado ou trocado é lido na hora (em segundo plano)
 import { travarConfirmacaoSemComprovante } from "./trava-confirmar-sem-comprovante.js";   // 20/12/2026: Pix, cartão e link só confirmam com comprovante   // 08/12/2026: Conferência → Confirmados só na conta do Marcus   // 08/12/2026: etapa manual só do Marcus; isenção só na diferença do brinde
 
 let pronta = null;
@@ -94,6 +95,7 @@ export async function gravarModulo(modulo, chegou, modo, por, ajustar, saida, an
   }
   // 07/12/2026 (auditoria financeira): a linha do brinde de um atendimento interno mudou de estado (comprovante, conferência, isenção, estorno): o acerto dele é remarcado.
   // Roda DEPOIS de gravar e com a conexão já devolvida (nunca segura duas conexões). Falha aqui não desfaz o pagamento gravado: scripts/conferir-brinde-a-parte.mjs acerta depois.
+  if (modulo === "pag" && s2 && s2.arqsNovos && s2.arqsNovos.length) agendarLeituraImediata(s2.arqsNovos, por);
   if (modulo === "pag" && s2 && s2.brindeMudou && s2.brindeMudou.length) {
     try { await marcarBrindeNoAcerto(s2.brindeMudou, consulta, gravarModulo); }
     catch (e) { console.warn("[brinde à parte] acerto não remarcado (" + s2.brindeMudou.join(", ") + "): " + ((e && e.message) || e)); }
@@ -190,6 +192,7 @@ export async function gravarComCliente(c, modulo, chegou, modo, por, ajustar, sa
     const mudou = {};
     Object.keys(novo).forEach((k) => { if (novo[k] !== undefined && (!(k in guardado) || !mesmoValor(guardado[k], novo[k]))) mudou[k] = novo[k]; });
     if (!Object.keys(mudou).length) { await c.query("commit"); return at.rows[0] ? at.rows[0].versao : 0; }
+    if (modulo === "pag" && saida) { try { saida.arqsNovos = arqsNovosDe(guardado, mudou); } catch (x) { /* o gancho nunca derruba a gravação */ } }
     if (modulo === "pag" && saida) { try { const bm = internosComBrindeMudado(guardado, mudou); if (bm.length) saida.brindeMudou = (saida.brindeMudou || []).concat(bm); } catch (e) { console.warn("[brinde à parte] " + ((e && e.message) || e)); } }
     if (decisoesAtivo(modulo)) registrarDecisao(modulo, mudou, guardado, por, chegou, oficialCru);   // 3110: guarda a decisão no registro local (o banco volta atrás)
     if (cadCru) { try { registrarCadastro(modulo, mudou, cadCru, por); } catch (e) { console.warn("[cadastro 3110] ajuste não guardado: " + ((e && e.message) || e)); } }   // 3110: ajuste de cadastro fica no arquivo local e volta nas leituras

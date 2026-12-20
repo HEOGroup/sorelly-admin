@@ -1,0 +1,18 @@
+// GANCHO DA LEITURA IMEDIATA (Marcus, 20/12/2026): quando um comprovante é anexado ou substituído em um lançamento do módulo pag, a leitura começa na hora, em segundo plano.
+// Só dispara se a gravação trouxe um arquivo que o lançamento guardado ainda não tinha. Nunca atrasa nem derruba a gravação. A leitura em si (e o custo) fica em robo-comprovantes.js (lerNovos).
+const ARQ = /\/api\/arquivo\/(ar_[A-Za-z0-9_-]+(?:\.[A-Za-z0-9]+)?)/;
+const arqsDe = (lf) => { const out = new Set(); ((lf && lf.linhas) || []).forEach((l) => ((l && l.partes) || []).forEach((p) => { const u = p && p.comprovante && (p.comprovante.url || p.comprovante.key); const m = u && ARQ.exec(String(u)); if (m) out.add(m[1]); })); return out; };
+/** arquivos que aparecem nos lançamentos que mudaram e não estavam no lançamento guardado */
+export function arqsNovosDe(guardado, mudou) {
+  const novos = new Set();
+  Object.keys(mudou || {}).forEach((k) => { if (!/^lf_/.test(k)) return; const antes = arqsDe(guardado && guardado[k]); arqsDe(mudou[k]).forEach((a) => { if (!antes.has(a)) novos.add(a); }); });
+  return [...novos];
+}
+// waitUntil da Vercel sem pacote: o contexto da requisição fica neste símbolo; fora da Vercel (3110, scripts) a leitura segue sem ele
+const espera = (p) => { try { const c = globalThis[Symbol.for("@vercel/request-context")]; const f = c && c.get && c.get() && c.get().waitUntil; if (f) f(p); } catch (e) { /* sem contexto */ } };
+export function agendarLeituraImediata(arquivos, por) {
+  if (!arquivos || !arquivos.length) return;
+  if (String(process.env.SIMULACAO_ACERTOS || "").trim() === "1") return;   // 3110: nada de custo nem gravação
+  const p = import("./robo-comprovantes.js").then((m) => m.lerNovos({ arquivos, por: "Leitura imediata (" + String(por || "").slice(0, 40) + ")" })).catch((e) => { console.warn("[leitura imediata] " + ((e && e.message) || e)); });
+  espera(p);
+}

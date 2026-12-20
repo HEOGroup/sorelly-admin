@@ -68,6 +68,18 @@
     {
       "path": "/api/automatico/direcionar?ca2=1",
       "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/automatico/comprovantes",
+      "schedule": "0 15 * * *"
+    },
+    {
+      "path": "/api/automatico/comprovantes",
+      "schedule": "0 20 * * *"
+    },
+    {
+      "path": "/api/automatico/comprovantes?novos=1",
+      "schedule": "*/15 * * * *"
     }
   ]
 }

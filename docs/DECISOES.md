@@ -3,6 +3,13 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 20/12/2026 · Robô de comprovantes na nuvem (Marcus, v0.21.623)
+
+- **Regra:** o robô LÊ e CLASSIFICA. Não confirma pagamento, não corrige valor (CORRECAO_AUTOMATICA_IA fica desligada) e não grava conta em lançamento (`rc_cfg.gravarOficial` = falso) até o Marcus avaliar a precisão.
+- **Quando roda:** (1) ao anexar ou trocar comprovante: gancho em `estado-modulo.js` (`robo-comprovantes-gancho.js`) lê o arquivo novo em segundo plano (`waitUntil` da Vercel); (2) `/api/automatico/comprovantes?novos=1` a cada 15 minutos lê o que escapou; (3) revisão às 12h e 17h de Brasília (cron 15:00 e 20:00 UTC); (4) botão "Executar agora" no topo do Direcionar.
+- **Custo:** cache por arquivo (o id é o hash do conteúdo: mesmo arquivo nunca é lido duas vezes). Gasto estimado pelos tokens reais da API, somado por mês (`rc_gasto`). Orçamento R$ 100,00/mês (`rc_cfg.orcamentoMensal`); ao chegar nele o robô para de ler e usa só leituras guardadas. Preço e câmbio são referência (US$ 3 e US$ 15 por milhão de tokens, US$ 1 = R$ 6,00): conferir na fatura da Anthropic.
+- **Estado:** chaves `rc_cfg`, `rc_ultima`, `rc_total`, `rc_imediato`, `rc_gasto`, `rc_lock` no módulo `pag`. Testes: `scripts/testar-robo-comprovantes.mjs` (55) e `scripts/testar-robo-gancho.mjs` (17).
+
 ## 20/12/2026 · Direcionar: confirmar exige comprovante, tela e servidor (Marcus, v0.21.622)
 
 - **Causa (caso Bruna 000642):** (1) a regra de comprovante de 19/12 só existia na 3110; na master o Confirmar e o "Confirmar sem comprovante" não pediam comprovante, e o servidor nunca conferia; (2) o pedido do Pix repetido (R$ 1.096,60) não tinha linha no lançamento e herdava o Confirmado do acerto (`etapaAuto`: `l.conferido`).
