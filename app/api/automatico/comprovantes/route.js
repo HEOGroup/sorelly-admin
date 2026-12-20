@@ -25,7 +25,7 @@ const executar = rota(async (req, { url }) => {
     const agora = url.searchParams.get("agora") === "1", seco = url.searchParams.get("seco") === "1";
     { const res = await rodarRoboComprovantes({ forcar: !ehCron && (agora || seco), seco: !ehCron && seco, por: ehCron ? "Robô de comprovantes (agendado)" : "Robô de comprovantes (" + (eu.nome || "Financeiro") + ")" }); if (ehCron) await registrarTick("revisao", res); return json(res); }
   } catch (e) { console.error("[robo-comprovantes]", e); return erro("Robô de comprovantes: " + String((e && e.message) || "erro").slice(0, 300), 500); }
-});
+}, { publica: true });   // o agendador da Vercel não tem sessão: a conferência do CRON_SECRET e do acesso ao módulo pag é feita dentro da rota
 
 export const GET = executar;
 export const POST = executar;

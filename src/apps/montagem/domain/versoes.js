@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.627", data:"2026-12-20", titulo:"Robô de comprovantes: agendador da Vercel passa a entrar na rota", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"A rota do robô exigia login e recusava o agendador da Vercel (erro 401). Agora o agendador entra com a chave de serviço e as pessoas continuam entrando só com acesso ao módulo de pagamentos."}]},
  {v:"0.21.626", data:"2026-12-20", titulo:"Robô de comprovantes: registro de cada passada do agendador", itens:[
   {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"Cada passada do agendador do robô deixa a hora e o resultado registrados, para provar que a rotina automática roda sem o computador ligado."}]},
  {v:"0.21.625", data:"2026-12-20", titulo:"Robô de comprovantes: fila de retentativa e leitura em lote", itens:[
