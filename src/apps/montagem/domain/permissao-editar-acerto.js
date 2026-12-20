@@ -18,4 +18,63 @@ var achar = function(eu){ if(!eu || eu.repCod) return null; var id = eu.pessoaId
 
 export var podeEditarAcerto = function(eu){ return !!achar(eu); };
 // nome que vai para o histórico das alterações (quem editou)
-export var nomeDoEditor = function(eu){ var x = achar(eu); return x ? x.nome : ""; };
+// 20/12/2026: quem edita pela regra do setor não está na lista; vale o nome da própria conta (nunca o de outra pessoa)
+export var nomeDoEditor = function(eu){ var x = achar(eu); return x ? x.nome : String((eu && (eu.nome || eu.login)) || "").trim() || (eu && eu.id ? "Conta "+eu.id : ""); };
+
+// ---------- EQUIPE DO FINANCEIRO NA CONFERÊNCIA (Marcus, 20/12/2026) ----------
+// Duas permissões, sem misturar:
+//   todas       = a lista individual acima: edita em qualquer etapa (como já era);
+//   conferencia = a conta tem o SETOR Financeiro: edita só o acerto que está na etapa Conferência, e só depois de Assumir.
+// Regra por setor, nunca por nome: quem entrar no Financeiro passa a editar sem mudar código. Representante nunca. Confirmar continua à parte (server/trava-confirmar-marcus.js).
+export var ehEquipeFinanceiro = function(eu){ return !!eu && !eu.repCod && Array.isArray(eu.setores) && eu.setores.indexOf("financeiro")>=0; };
+export var permissaoEditarAcerto = function(eu){ var todas = podeEditarAcerto(eu); return {todas:todas, conferencia:todas || ehEquipeFinanceiro(eu)}; };
+
+// ETAPA DO ACERTO VISTA PELO SERVIDOR. A etapa nunca é gravada: a tela deriva (pages/DirecionarPix.js, etapaAuto). Aqui vale só o que está gravado no lançamento (lf) e nos pedidos do acerto:
+//   "confirmado"  = nenhum pagamento pendente;
+//   "conferencia" = há pagamento pendente e TODO pendente já foi informado (comprovante na parte ou no pedido, pagamento que não passa pela fila, ou acerto movido à mão para a Conferência);
+//   "antes"       = ainda na fila ou em Direcionados.
+// Link pendente conta como informado: a situação do link fica em outro módulo e o servidor não recusa o que não consegue ler (a tela mostra o botão pela etapa exibida).
+var temArquivo = function(c){ return !!c && typeof c==="object" && !!String(c.nome || c.url || c.key || c.anexoKey || "").trim(); };
+export function etapaServidor(lf, pedidos){
+  var ps = (pedidos || []).filter(function(d){ return d && d.status!=="cancelado"; }), porPid = {}, noLf = {};
+  ps.forEach(function(d){ if(d.pid) porPid[String(d.pid)] = d; });
+  var manual = ps.filter(function(d){ return d.status!=="confirmado" && d.etapaManual && d.etapaManual.et>=0 && d.etapaManual.et<=2; }).map(function(d){ return d.etapaManual.et; });
+  var informado = function(d){ return !!d && (temArquivo(d.comprovante) || (d.semDirecionamento && d.forma!=="maquininha") || d.forma==="link" || (d.etapaManual && d.etapaManual.et===2)); };
+  var conferido = !!(lf && lf.conferido), pend = 0, semInfo = 0, total = 0;   // pend = pagamentos sem confirmar; semInfo = pendentes sem nenhuma informação
+  ((lf && lf.linhas) || []).forEach(function(q){ if(!q || q.tipo!=="pagamento" || q.isento) return; if(q.pid) noLf[String(q.pid)] = 1;
+    (q.partes || []).forEach(function(p){ if(!p) return; total++; if(p.ok || conferido) return; pend++; if(!(temArquivo(p.comprovante) || q.forma==="link" || informado(porPid[String(q.pid || "")]))) semInfo++; }); });
+  ps.forEach(function(d){ if((d.pid && noLf[String(d.pid)]) || (d.status!=="fila" && d.status!=="direcionado")) return;
+    if(lf && !lf.semLf && !d.pid && d.internoId) return;   // pedido do atendimento interno: as linhas dele já estão no lançamento
+    total++; pend++; if(!informado(d)) semInfo++; });   // pedido que não é linha do lançamento não herda o Confirmado do acerto
+  if(!pend) return conferido || total ? "confirmado" : "antes";
+  if(manual.length) return Math.min.apply(null, manual)<2 ? "antes" : "conferencia";   // a etapa escolhida à mão pela direção vale sobre a automática
+  if(lf && lf.etapaComprovantes && lf.finalizado && !lf.viaConfere) return "conferencia";
+  return semInfo ? "antes" : "conferencia";
+}
+
+// GUARDA COMPLETA do Editar acerto (pura: a tela, o servidor e o teste scripts/testar-permissao-editar-acerto-servidor.mjs usam a mesma).
+// etapa = etapaServidor(...); vez = {minha:true|false, outro:"nome de quem está com o acerto" ou ""}. Devolve {ok:true} ou {ok:false, status, erro} com o motivo escrito.
+export var MOTIVOS_EDITAR = {
+  semPermissao:"Sua conta não tem permissão para editar os pagamentos de um acerto. Editam a equipe do Financeiro (na Conferência) e as contas liberadas pela direção.",
+  foraConferencia:"A equipe do Financeiro edita só o acerto que está na etapa Conferência. Este acerto ainda não chegou lá.",
+  confirmado:"Este acerto já está confirmado. Pagamento confirmado não se edita: a direção reabre a conferência antes.",
+  semVez:"Clique em Assumir neste acerto antes de editar. Só quem assumiu edita.",
+  outro:function(nome){ return (nome || "Outra pessoa")+" está com este acerto agora. Só uma pessoa edita por vez."; }};
+export function guardaEditarAcerto(eu, etapa, vez){
+  var p = permissaoEditarAcerto(eu), nega = function(status, erro){ return {ok:false, status:status, erro:erro}; };
+  if(!p.conferencia) return nega(403, MOTIVOS_EDITAR.semPermissao);
+  if(vez && vez.outro) return nega(409, MOTIVOS_EDITAR.outro(vez.outro));   // vale para todos: duas pessoas nunca editam o mesmo acerto
+  if(p.todas) return {ok:true};   // lista individual: qualquer etapa, como já era (a tela pede o Assumir; lote e rotina do servidor seguem sem ele)
+  if(etapa!=="conferencia") return nega(403, etapa==="confirmado" ? MOTIVOS_EDITAR.confirmado : MOTIVOS_EDITAR.foraConferencia);
+  if(!(vez && vez.minha)) return nega(409, MOTIVOS_EDITAR.semVez);
+  return {ok:true};
+}
+
+// MOTIVO DA LINHA TRAVADA no Editar acerto (a tela mostra na própria linha). "" = a linha pode ser editada.
+export function motivoParteTravada(q, p){
+  if(!q || !p) return "";
+  if(q.isento) return "Pagamento isento: não se edita aqui.";
+  if(q.tipo!=="pagamento") return "Esta linha não é um pagamento comum: não se edita aqui.";
+  if(p.ok) return (p.conc || p.extrato || p.lote || p.verificacaoBancaria ? "Pagamento conciliado com o banco" : "Pagamento confirmado")+": não se edita. A direção reabre a conferência antes.";
+  return "";
+}

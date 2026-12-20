@@ -3,6 +3,17 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 20/12/2026 · Direcionar: Editar acerto para a equipe do Financeiro na Conferência (Marcus; v0.21.630)
+- **Causa:** a tela calculava a lista de contas liberadas, mas o botão ainda exigia a conta do dono. O servidor já aceitava a lista. A conta só para visualizar, com alteração liberada no Financeiro, era barrada nas rotas de Assumir e de Editar acerto.
+- **Regra (duas permissões, sem misturar):** a lista individual de 19/12/2026 edita em qualquer etapa (não muda). A conta com o setor Financeiro edita só o acerto que está na Conferência. Vale o setor da conta, nunca o nome. Representante nunca. Perfil Diretoria fora da lista e sem o setor não entra (não foi pedido).
+- **Assumir:** a tela exige a vez do acerto para todos. O servidor exige a vez da equipe do Financeiro. O servidor recusa qualquer conta quando outra pessoa está com o acerto. Rotina do servidor com conta da lista individual segue sem a vez, mas respeita a vez de outra pessoa.
+- **Etapa no servidor:** vem do que está gravado. Pagamento pendente com comprovante = Conferência. Etapa movida à mão vale. Link pendente não é recusado (a situação do link fica em outro módulo).
+- **Travas mantidas:** pagamento confirmado, conciliado ou isento não se edita. A linha mostra "Travado" com o motivo. Editar nunca confirma. Confirmar continua só na conta autorizada (trava do servidor). Mover etapa, isentar, rejeitar e reabrir continuam fora do editor da equipe.
+- **Bloqueio com motivo:** o botão fica apagado e o clique mostra o motivo (fora da Conferência, falta Assumir, outra pessoa no acerto). O editor mostra o mesmo motivo e não salva.
+- **Registro:** o histórico da edição e Negociações gravam o nome de quem editou. Valor anterior e novo ficam no histórico do pagamento. Conta anterior e nova ficam no histórico da conta.
+- **Consequência conhecida:** separar ou adicionar pagamento sem comprovante tira o acerto da Conferência. Aí só a lista individual edita. Para o acerto ficar na Conferência, anexar o comprovante na mesma edição.
+- Onde: `domain/permissao-editar-acerto.js`, `server/edicao-acerto.js`, `server/permissoes.js`, `app/api/pagamentos/editar-acerto/route.js`, `pages/DirecionarPix.js`, `pages/dp/EditorAcerto.js`. Teste: `scripts/testar-permissao-editar-acerto-servidor.mjs` (68).
+
 ## 20/12/2026 · Simulação de kits: listagens por dia, cards de revisão e impressão das selecionadas (Marcus; v0.21.628)
 - As listagens aparecem direto na tela, agrupadas por dia (fundo claro). Abrir uma listagem mostra um card por revendedora; todas começam marcadas. Seleção vale só para aquela abertura e usa o código da revendedora, na ordem original.
 - Card: kit atual, últimas vendas (até 4), Folha e App separados (nunca somados), média pela regra oficial com a legenda ("média de N acertos", "+ app" ou "só a venda do app"), kit sugerido e Valor para montar editável. Os exemplos do Marcus (R$ 879,33 e R$ 1.003,00) não são o resultado da regra; a tela mostra o número da regra. A regra comercial não mudou.

@@ -112,5 +112,6 @@ export function bloqueiaEscrita(usuario, caminho) {
   }
   if (/^\/api\/faturamento\//.test(caminho)) return !podem.includes("financeiro");
   if (/^\/api\/pagamentos\/trocar-conta/.test(caminho)) return !podem.includes("financeiro");   // troca de conta do Pix pelo Financeiro (09/12/2026)
+  if (/^\/api\/pagamentos\/(editar-acerto|direcionador)(\/|$)/.test(caminho)) return !podem.includes("financeiro");   // 20/12/2026 (Marcus): Assumir e Editar acerto são do Financeiro; quem pode alterar o Financeiro passa (a regra de quem edita fica em domain/permissao-editar-acerto.js)
   return true;
 }

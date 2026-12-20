@@ -1,6 +1,6 @@
 // Sorelly Admin · montagem — pages/dp/EditorAcerto.js
 import { MenuAcoesLinha } from "@/apps/montagem/components/menu-acoes-linha";
-// EDITAR ACERTO (Marcus, 08/12/2026): o botão "Editar acerto" do cabeçalho de Pagamentos do acerto (só a conta do Marcus) troca a tabela por este bloco.
+// EDITAR ACERTO (Marcus, 08/12/2026): o botão "Editar acerto" do cabeçalho de Pagamentos do acerto troca a tabela por este bloco. Quem abre (20/12/2026): a lista individual em qualquer etapa e a equipe do setor Financeiro na Conferência, sempre com a vez do acerto (p.vez); p.bloqueio = motivo da edição bloqueada.
 // Todas as linhas não confirmadas ficam editáveis de uma vez (pagamento, conta, valor, parcelas, data e comprovante), com Juntar, Separar, Adicionar e Retirar.
 // EXCLUIR (10/12/2026): cada linha tem "Excluir" (vale ao Salvar, com "Desfazer" antes). p.fora = pagamentos do acerto que não são linha do lançamento (pedido solto e "já pago").
 // TODOS EDITÁVEIS (Marcus, 11/12/2026): os de p.fora editam como os outros (forma, conta, valor, parcelas, data, comprovante); dinheiro é forma; acerto sem lançamento (p.lf vazio, p.dpId) também abre.
@@ -12,6 +12,7 @@ import { lerArquivo } from "@/apps/montagem/lib/anexo";
 import { chamar } from "@/apps/montagem/lib/api";
 import { BKC } from "@/apps/montagem/lib/format";
 import { parteEditavel } from "@/apps/montagem/domain/edicao-acerto";
+import { motivoParteTravada } from "@/apps/montagem/domain/permissao-editar-acerto";
 import { AvisoMini } from "@/apps/montagem/components/planilha-cheia";
 
 var CEL = "flex min-h-[26px] min-w-0 items-center justify-center gap-1 bg-card px-1.5 py-0 text-center text-[13px] leading-tight";
@@ -36,7 +37,7 @@ function rascunho(lf, maqs, fora){
   var rows = [];
   ((lf && lf.linhas) || []).forEach(function(q, i){ if(!q || q.tipo!=="pagamento" || q.isento) return;
     (q.partes || []).forEach(function(p, j){ if(!p) return;
-      var r = {k:"o"+i+"_"+j, de:[{i:i, j:j}], sep:null, fixa:!parteEditavel(lf, i, j), forma:String(q.forma || "pix"), parcelas:Number(q.parcelas) || 1, valor:BKC(numBR(reaisBR(p.valor))).replace(/^R\$\s*/, ""), data:iso(p.dataPagamento) || iso(q.data), contaTxt:String(p.descricao || ""), conta:null, arqs:arqs(p), hist:(p.compHist || []).slice(), tira:{}, novos:[], sel:false};
+      var r = {k:"o"+i+"_"+j, de:[{i:i, j:j}], sep:null, fixa:!parteEditavel(lf, i, j), motivo:motivoParteTravada(q, p), forma:String(q.forma || "pix"), parcelas:Number(q.parcelas) || 1, valor:BKC(numBR(reaisBR(p.valor))).replace(/^R\$\s*/, ""), data:iso(p.dataPagamento) || iso(q.data), contaTxt:String(p.descricao || ""), conta:null, arqs:arqs(p), hist:(p.compHist || []).slice(), tira:{}, novos:[], sel:false};
       if(["pix", "credito", "debito", "link", "dinheiro"].indexOf(r.forma)<0) r.forma = "pix";
       if(r.forma==="dinheiro") r.contaTxt = "";
       r.data0 = r.data; r.orig = assin(r); r.st = r.arqs.length ? "Conferência" : "Direcionado"; r.o0 = {forma:r.forma, par:Number(r.parcelas)||1, v:cent(r.valor), conta:r.contaTxt};
@@ -46,7 +47,7 @@ function rascunho(lf, maqs, fora){
   (fora||[]).forEach(function(it){ var f = it.forma==="getnet" || it.forma==="maquininha" ? (it.modo || "credito") : String(it.forma||"pix");
     if(["pix", "credito", "debito", "link", "dinheiro"].indexOf(f)<0) f = "pix";
     var dm = RDT.exec(String(it.dataTxt||"")), ct = f==="dinheiro" || it.contaTxt==="—" || it.contaTxt==="Destino a conferir" ? "" : String(it.contaTxt||"");
-    var r = {k:"f"+it.chave, fora:it.chave, de:[], sep:null, fixa:!!it.travado, forma:f, parcelas:Number(it.parcelas) || 1, valor:BKC(numBR(reaisBR(it.valor))).replace(/^R\$\s*/, ""), data:dm ? dm[3]+"-"+dm[2]+"-"+dm[1] : "", contaTxt:ct, conta:null, arqs:arqs({comprovante:it.comp}), hist:[], tira:{}, novos:[], sel:false};
+    var r = {k:"f"+it.chave, fora:it.chave, de:[], sep:null, fixa:!!it.travado, motivo:it.travado ? "Pagamento confirmado: não se edita. A direção reabre a conferência antes." : "", forma:f, parcelas:Number(it.parcelas) || 1, valor:BKC(numBR(reaisBR(it.valor))).replace(/^R\$\s*/, ""), data:dm ? dm[3]+"-"+dm[2]+"-"+dm[1] : "", contaTxt:ct, conta:null, arqs:arqs({comprovante:it.comp}), hist:[], tira:{}, novos:[], sel:false};
     r.data0 = r.data; r.orig = assin(r); r.st = it.status; r.o0 = {forma:r.forma, par:r.parcelas, v:cent(r.valor), conta:r.contaTxt};
     rows.push(r); });
   return rows;
@@ -102,7 +103,7 @@ export function EditorAcerto(p){
     var foraEdit = edFora.map(function(r){ return {chave:r.fora, forma:r.forma, parcelas:r.forma==="credito" || r.forma==="link" ? Math.max(1, Math.floor(Number(r.parcelas)||1)) : 1, valorCent:cent(r.valor), data:r.data!==r.data0 ? r.data : "", conta:r.conta, compNovo:r.novos, compTira:Object.keys(r.tira)}; });
     var linhas = ed.map(function(r){ return !sujo(r) ? {manter:true, de:r.de} : {de:r.de, sep:r.sep, forma:r.forma, parcelas:r.forma==="credito" || r.forma==="link" ? Math.max(1, Math.floor(Number(r.parcelas)||1)) : 1, valorCent:cent(r.valor), data:r.data!==r.data0 ? r.data : "", conta:r.conta, compNovo:r.novos, compTira:Object.keys(r.tira), compPrincipal:r.compEsc ? r.compEsc.url : "", compMotivo:r.compEscRot || ""}; });
     setSalvando(true); setMsg("");
-    chamar("POST", "/pagamentos/editar-acerto", {lfId:lf ? lf.id : "", dpId:p.dpId || "", linhas:linhas, foraEdit:foraEdit, fora:rows.filter(function(r){ return r.fora && excl[r.k]; }).map(function(r){ return r.fora; })}).then(function(r){ setSalvando(false); if(r && r.itens) p.aplicar(r.itens); p.fechar(); }, function(err){ setSalvando(false); setMsg((err && err.message) || "Não consegui salvar."); });
+    chamar("POST", "/pagamentos/editar-acerto", {lfId:lf ? lf.id : "", dpId:p.dpId || "", vez:p.vez || "", linhas:linhas, foraEdit:foraEdit, fora:rows.filter(function(r){ return r.fora && excl[r.k]; }).map(function(r){ return r.fora; })}).then(function(r){ setSalvando(false); if(r && r.itens) p.aplicar(r.itens); p.fechar(); }, function(err){ setSalvando(false); setMsg((err && err.message) || "Não consegui salvar."); });
   };
 
   var para = function(ev){ ev.stopPropagation(); };
@@ -137,11 +138,11 @@ export function EditorAcerto(p){
       e("button",{type:"button", disabled:selecionadas.length!==1, onClick:separar, title:"Separa o pagamento marcado em duas partes", className:BB}, "Separar"),
       e("button",{type:"button", disabled:!lf, onClick:adicionar, title:lf ? "Adiciona um pagamento ao acerto" : "Este acerto não tem lançamento: não dá para adicionar", className:BB}, "Adicionar"),
       e("button",{type:"button", disabled:!selecionadas.length, onClick:retirar, title:"Retira os pagamentos marcados do acerto. O histórico fica guardado", className:BB}, "Retirar")),
-    msg ? e("span",{className:"min-w-0 text-center leading-tight [&>span]:!whitespace-normal", title:msg}, e(AvisoMini,{erro:true}, msg))
+    msg || p.bloqueio ? e("span",{className:"min-w-0 text-center leading-tight [&>span]:!whitespace-normal", title:msg || p.bloqueio}, e(AvisoMini,{erro:true}, msg || p.bloqueio))   // 20/12/2026: p.bloqueio = motivo da edição bloqueada (sem a vez, outra pessoa no acerto, fora da Conferência)
       : e("div",{className:"min-w-0 flex-1", "data-total-original":antes.current, "data-total-atualizado":agora, "data-diferenca":dif}),   // 09/12/2026 (Marcus): Total original, Total atualizado e Diferença saem da tela; o cálculo continua
     e("div",{className:"flex shrink-0 items-center gap-1"},
       e("button",{type:"button", disabled:salvando, onClick:p.fechar, title:"Descarta tudo que não foi salvo", className:BB}, "Cancelar"),
-      e("button",{type:"button", disabled:salvando || !mexeu, onClick:salvar, title:"Grava todas as alterações de uma vez. Não confirma nenhum pagamento", className:BS}, salvando ? "Salvando" : "Salvar")));
+      e("button",{type:"button", disabled:salvando || !mexeu || !!p.bloqueio, onClick:salvar, title:p.bloqueio || "Grava todas as alterações de uma vez. Não confirma nenhum pagamento", className:BS}, salvando ? "Salvando" : "Salvar")));
   var modalJun = jun ? modal("Qual comprovante deseja manter como principal?",
     e("div",{className:"grid gap-2 sm:grid-cols-2"}, jun.opcoes.map(function(o, n){ return e("label",{key:o.url, className:"flex cursor-pointer flex-col gap-1 rounded-md border p-2 "+(jun.esc===o.url ? "border-primary bg-primary/10" : "border-border")}, e("span",{className:"flex items-center gap-2 font-semibold"}, e("input",{type:"radio", name:"compPrincipal", checked:jun.esc===o.url, onChange:function(){ setJun(Object.assign({}, jun, {esc:o.url})); }}), o.rotulo, " · ", BKC(o.valor/100)), previa(o)); })),
     [e("button",{key:"c", type:"button", onClick:function(){ setJun(null); }, className:BB}, "Voltar"), e("button",{key:"o", type:"button", disabled:!jun.esc, onClick:function(){ fazJuntar(jun.esc); }, title:"O outro comprovante sai da coluna, mas fica no histórico do pagamento. O arquivo não é apagado", className:BS}, "Juntar")]) : null;
@@ -167,9 +168,9 @@ export function EditorAcerto(p){
           e("div",{className:cel+" flex-nowrap !gap-0.5 !px-0.5"+(modM(r, "comp") ? " ring-1 ring-inset ring-[#f5c14b]" : "")},
             vivosA.length ? e("button",{type:"button", onClick:function(){ if(p.ver) p.ver(vivosA); }, title:"Abre o comprovante", className:BV}, vivosA.length>1 ? "Comprovante ("+vivosA.length+")" : "Comprovante") : f ? "—" : null,
             f ? null : e("button",{type:"button", onClick:function(){ anexar(r.k); }, title:"Anexa um comprovante a este pagamento", className:BV}, "Anexar"),
-            (r.hist && r.hist.length) || r.compEsc ? e("button",{type:"button", onClick:function(){ setHistAb({itens:(r.hist || []).concat(r.compEsc ? [{ts:Date.now(), por:"Marcus", acao:"principal", de:null, para:r.compEsc, motivo:"Escolhido ao juntar: "+r.compEscRot}] : [])}); }, title:r.compEsc ? "Escolhido ao juntar: "+r.compEscRot+". Abre o histórico" : "Abre o histórico dos comprovantes", className:BV}, "Histórico") : null,
+            (r.hist && r.hist.length) || r.compEsc ? e("button",{type:"button", onClick:function(){ setHistAb({itens:(r.hist || []).concat(r.compEsc ? [{ts:Date.now(), por:p.por || "Você", acao:"principal", de:null, para:r.compEsc, motivo:"Escolhido ao juntar: "+r.compEscRot}] : [])}); }, title:r.compEsc ? "Escolhido ao juntar: "+r.compEscRot+". Abre o histórico" : "Abre o histórico dos comprovantes", className:BV}, "Histórico") : null,
             f || !(vivosA.length || tirou) ? null : e("button",{type:"button", onClick:function(){ if(tirou) muda(r.k, {tira:{}}); else tiraComp(r); }, title:tirou ? "Põe de volta o comprovante retirado" : "Retira o comprovante deste pagamento. O histórico fica guardado", className:BV}, tirou ? "Repor" : "Retirar")),
-          e("div",{className:cel+" whitespace-nowrap", title:st==="Confirmado" && r.forma==="link" ? "Confirmado pelo setor de links" : st==="Sem comprovante" ? "O setor de links registrou o pagamento, mas falta o comprovante" : undefined, style:{color:x ? "var(--negativo)" : COR_ST[st]}}, st),
-          e("div",{className:cel+" right-0 z-10 flex-nowrap border-l border-border"}, x ? e("button",{type:"button", onClick:function(){ marcaExcl(r.k, false); }, title:"Mantém este pagamento", className:BV}, "Desfazer") : null, !r.fixa && !x ? e("button",{type:"button", onClick:function(){ excluir(r); }, title:"Exclui só este pagamento do acerto. Vale ao Salvar; o histórico fica guardado", className:BV}, "Excluir") : null, !f && r.o0 && (r.k.charAt(0)==="o" || r.fora) && sujo(r) ? e("button",{type:"button", onClick:function(){ desfazer(r); }, title:"Volta este pagamento como estava", className:BV}, "Desfazer") : null, p.acoes && !f && !r.fora ? (function(){ var ac = p.acoes(); return ac && (ac.itens.length || ac.perigo.length) ? e(MenuAcoesLinha,{itens:ac.itens, perigo:ac.perigo}) : null; })() : null, r.fixa ? "—" : null));
+          e("div",{className:cel+" whitespace-nowrap", title:r.fixa && r.motivo ? r.motivo : st==="Confirmado" && r.forma==="link" ? "Confirmado pelo setor de links" : st==="Sem comprovante" ? "O setor de links registrou o pagamento, mas falta o comprovante" : undefined, style:{color:x ? "var(--negativo)" : COR_ST[st]}}, st),
+          e("div",{className:cel+" right-0 z-10 flex-nowrap border-l border-border"}, x ? e("button",{type:"button", onClick:function(){ marcaExcl(r.k, false); }, title:"Mantém este pagamento", className:BV}, "Desfazer") : null, !r.fixa && !x ? e("button",{type:"button", onClick:function(){ excluir(r); }, title:"Exclui só este pagamento do acerto. Vale ao Salvar; o histórico fica guardado", className:BV}, "Excluir") : null, !f && r.o0 && (r.k.charAt(0)==="o" || r.fora) && sujo(r) ? e("button",{type:"button", onClick:function(){ desfazer(r); }, title:"Volta este pagamento como estava", className:BV}, "Desfazer") : null, p.acoes && !f && !r.fora ? (function(){ var ac = p.acoes(); return ac && (ac.itens.length || ac.perigo.length) ? e(MenuAcoesLinha,{itens:ac.itens, perigo:ac.perigo}) : null; })() : null, r.fixa ? e("span",{title:r.motivo || "Pagamento travado: não se edita"}, "Travado") : null));   // 20/12/2026: a linha travada diz por quê (dica no Status e em Travado)
       })));
 }

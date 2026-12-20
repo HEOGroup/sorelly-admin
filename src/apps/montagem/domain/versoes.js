@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.630", data:"2026-12-20", titulo:"Direcionar: Editar acerto para a equipe do Financeiro na Conferência", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"O botão Editar acerto aparecia só na conta do dono, embora o servidor já aceitasse a lista de contas liberadas. Agora aparece para a lista individual (qualquer etapa) e para toda conta do setor Financeiro (só o acerto que está na Conferência)."},
+  {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"Editar exige Assumir. Com outra pessoa no acerto ninguém edita, e o servidor confere a etapa e a vez de novo ao salvar. O botão e o editor mostram o motivo do bloqueio. Pagamento confirmado ou conciliado aparece como Travado. Confirmar continua separado. O histórico e Negociações registram quem editou de verdade."}]},
  {v:"0.21.629", data:"2026-12-20", titulo:"Integração geral: Produção Casa, editar acerto, prévia do Direcionar e motor de kits", itens:[
   {tipo:"melhoria", area:"Negociações › Produção Casa", txt:"Obrigação progressiva por produtora e ciclo, vencimento no dia 29, sem confusão com pedidos manuais."},
   {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Editar acerto com lista central de contas permitidas, seletor de destino e prévia do pagamento; vínculo de comprovante e correção de valor com marca da IA."},
