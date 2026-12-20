@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.626", data:"2026-12-20", titulo:"Robô de comprovantes: registro de cada passada do agendador", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"Cada passada do agendador do robô deixa a hora e o resultado registrados, para provar que a rotina automática roda sem o computador ligado."}]},
  {v:"0.21.625", data:"2026-12-20", titulo:"Robô de comprovantes: fila de retentativa e leitura em lote", itens:[
   {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"Comprovante que falhou na leitura imediata volta para uma fila e o agendador de 15 minutos tenta de novo (até 5 vezes). Cada arquivo é reservado antes de ser lido, então nunca é cobrado duas vezes. A leitura do estoque antigo passa a rodar em lotes de 40, sempre dentro do orçamento do mês."}]},
  {v:"0.21.624", data:"2026-12-20", titulo:"Robô de comprovantes: estado em tabela própria e gasto do mês pelas leituras reais", itens:[

@@ -116,6 +116,9 @@ export async function lerNovos({ arquivos = null, por = NOME_ROBO, limite = null
   return { lidos: l.lidos, deCache: l.deCache, reservados: l.reservados, erros: l.erros, parouOrcamento: l.parouOrcamento, tokens: { entrada: l.entrada, saida: l.saida } };
 }
 
+// batimento: cada passada do agendador deixa a hora e o resultado (prova de que o cron da Vercel está rodando)
+export async function registrarTick(tipo, resultado) { await gravarChaves({ rc_tick: { ts: Date.now(), tipo, lidos: (resultado && resultado.lidos) || 0, motivo: (resultado && (resultado.motivo || resultado.erro)) || "", rodou: !resultado || resultado.rodou !== false } }, NOME_ROBO).catch(() => {}); }
+
 export async function salvarConfig(parcial, por) {
   const atual = cfgDe((await lerChaves(["rc_cfg"])).rc_cfg), nova = cfgDe(Object.assign({}, atual, parcial || {}));
   await gravarChaves({ rc_cfg: nova }, por || NOME_ROBO);
@@ -123,9 +126,9 @@ export async function salvarConfig(parcial, por) {
 }
 
 export async function estadoDoRoboComprovantes({ agora = Date.now(), completo = false } = {}) {
-  const k = await lerChaves(["rc_cfg", "rc_ultima", "rc_total", "rc_lock", "rc_imediato"]), cfg = cfgDe(k.rc_cfg);
+  const k = await lerChaves(["rc_cfg", "rc_ultima", "rc_total", "rc_lock", "rc_imediato", "rc_tick"]), cfg = cfgDe(k.rc_cfg);
   const plano = completo ? await planejarLote().catch(() => null) : null;   // o plano lê o módulo inteiro: só com ?completo=1 (a barra do Direcionar usa o que a última execução guardou)
-  return { cfg, ultima: k.rc_ultima || null, imediato: k.rc_imediato || null, orcamento: situacaoOrcamento(await gastoDoMes(agora), k.rc_cfg, agora), total: k.rc_total || { execucoes: 0, lidos: 0, tokensEntrada: 0, tokensSaida: 0 }, proxima: cfg.ligado ? proximoHorario(cfg, agora) : 0,
+  return { cfg, ultima: k.rc_ultima || null, imediato: k.rc_imediato || null, tick: k.rc_tick || null, orcamento: situacaoOrcamento(await gastoDoMes(agora), k.rc_cfg, agora), total: k.rc_total || { execucoes: 0, lidos: 0, tokensEntrada: 0, tokensSaida: 0 }, proxima: cfg.ligado ? proximoHorario(cfg, agora) : 0,
     emAndamento: !!(k.rc_lock && k.rc_lock.ts && agora - k.rc_lock.ts < LIMITE_LOCK_MS),
     pendentes: plano ? { comprovantes: plano.comprovantes, lidos: plano.jaLidos, semLeitura: plano.faltam, estimativaTokens: plano.estimativaTokens } : null,
     iaDisponivel: iaLigada() && !!String(process.env.ANTHROPIC_API_KEY || "").trim(), correcaoValorLigada: autoLigada(), gravaOficial: simulacao("pag") || cfgDe(k.rc_cfg).gravarOficial };
