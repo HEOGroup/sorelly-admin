@@ -3,6 +3,14 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 20/12/2026 · Direcionar: confirmar exige comprovante, tela e servidor (Marcus, v0.21.622)
+
+- **Causa (caso Bruna 000642):** (1) a regra de comprovante de 19/12 só existia na 3110; na master o Confirmar e o "Confirmar sem comprovante" não pediam comprovante, e o servidor nunca conferia; (2) o pedido do Pix repetido (R$ 1.096,60) não tinha linha no lançamento e herdava o Confirmado do acerto (`etapaAuto`: `l.conferido`).
+- **Regras:** Pix, maquininha (Getnet, Cielo, Pontual...) e link exigem comprovante válido, também quando o setor de links já registrou. Dinheiro e isenção ficam de fora. Confirmação por conciliação, extrato ou lote da direção é histórico e não volta. Pedido sem linha no lançamento não herda o Confirmado e não confirma. Atendimento interno: confirmar um pagamento só confirma as linhas dele. Confirmado sem comprovante = "Sem comprovante"; com registro mas sem arquivo = "Verificar comprovante".
+- **Servidor:** `src/server/trava-confirmar-sem-comprovante.js`, na gravação do `pag` para qualquer quem grava. Devolve a parte EXISTENTE que passou a ok sem comprovante e o `conferido` novo. Linha ou parte nova (link já pago do atendimento interno) passa; a tela mostra "Sem comprovante".
+- **Testes:** `node --import ./scripts/lib/alias-src.mjs scripts/testar-confirmar-sem-comprovante.mjs` (33) e `scripts/testar-comprovante-confirmar.mjs` (15).
+- **Dados (oficial, 20/12/2026):** Bruna: Pix de R$ 1.096,60 cancelado; Silmara: 2 pedidos antigos cancelados; 8 acertos confirmados sem comprovante voltaram. Caroline Berti (R$ 6,00) e Ana Carolina Witzki (R$ 4,00) ficam: são partes legítimas com comprovante próprio, sem linha no lançamento.
+
 ## 20/12/2026 · Direcionar: dinheiro registrado no acerto aparece como Confirmado (Marcus, v0.21.621)
 
 - **Regra:** dinheiro já pago no acerto é confirmado automático; a conferência física é de outro setor. Na tabela Pagamentos do acerto a linha mostra Confirmado, nunca Direcionado nem Sem comprovante. Só o texto do status mudou (`stPago`); etapas e Confirmados não mudaram.

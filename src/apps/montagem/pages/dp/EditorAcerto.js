@@ -123,7 +123,7 @@ export function EditorAcerto(p){
     var conta = trocaGrupo ? (ehMaq(f) && maqs.length===1 ? maqs[0].conta : null) : r.conta;
     muda(r.k, {forma:f, parcelas:f==="credito" || f==="link" ? r.parcelas : 1, conta:conta, contaTxt:trocaGrupo && (!r.de.length || f==="dinheiro") ? "" : r.contaTxt}); };
   var desfazer = function(r){ var o = rascunho(lf, maqs, p.fora).filter(function(x){ return x.k===r.k; })[0]; if(o) { setMsg(""); setRows(rows.map(function(x){ return x.k===r.k ? o : x; })); } };
-  var COR_ST = {"Confirmado":"var(--positivo)", "Confirmado Setor Link":"var(--positivo)", "Conferência":"#E879F9", "Direcionado":"#60A5FA", "Já pago":"var(--positivo)", "Novo":"#f5c14b"};
+  var COR_ST = {"Confirmado":"var(--positivo)", "Sem comprovante":"#f5c14b", "Conferência":"#E879F9", "Direcionado":"#60A5FA", "Já pago":"var(--positivo)", "Novo":"#f5c14b"};
   var celConta = function(r){ var txt = curta(r.conta ? r.conta.rot : r.contaTxt), m = modM(r, "conta");
     if(r.fixa) return txt || "—";
     if(r.forma==="dinheiro") return "—";
@@ -155,7 +155,7 @@ export function EditorAcerto(p){
       ["", "Pagamento", "Modo", "Conta", "Valor", "Parcelas", "Data", "Comprovante", "Status", "Ações"].map(function(t, i){ return e("div",{key:"h"+i, className:cab+(i===0 ? " !px-0" : "")+(i===9 ? " right-0 z-10" : "")}, t); }),
       rows.map(function(r){
         var x = !!excl[r.k], f = r.fixa || x, maq = ehMaq(r.forma), vivosA = r.arqs.filter(function(c){ return !r.tira[c.url]; }).concat(r.novos), tirou = Object.keys(r.tira).length>0;
-        var st = x ? "Será excluído" : f ? "Confirmado" : r.forma==="link" && p.linkSetor && p.linkSetor(cent(r.valor)/100) ? "Confirmado Setor Link" : !r.fora && !r.de.length && !r.sep ? "Novo" : r.st || "Direcionado";
+        var st = x ? "Será excluído" : f ? "Confirmado" : r.forma==="link" && p.linkSetor && p.linkSetor(cent(r.valor)/100) ? (vivosA.length ? "Confirmado" : "Sem comprovante") : !r.fora && !r.de.length && !r.sep ? "Novo" : r.st || "Direcionado";
         return e(Fragment,{key:r.k},
           e("div",{className:cel+" !px-0"}, f || r.fora ? null : e("input",{type:"checkbox", "aria-label":"Selecionar pagamento de "+BKC(numBR(r.valor)), checked:!!r.sel, onChange:function(ev){ muda(r.k, {sel:ev.target.checked}); }})),
           e("div",{className:cel}, f ? (r.forma==="pix" ? "Pix" : r.forma==="link" ? "Link" : r.forma==="dinheiro" ? "Dinheiro" : "Maquininha") :e("select",{value:maq ? "maq" : r.forma, "aria-label":"Pagamento", onChange:function(ev){ trocaPag(r, ev.target.value); }, className:CP2+brd(modM(r, "forma") && (maq!==ehMaq(r.o0.forma) || !maq))}, e("option",{value:"pix"}, "Pix"), e("option",{value:"maq"}, "Maquininha"), e("option",{value:"link"}, "Link"), e("option",{value:"dinheiro"}, "Dinheiro"))),
@@ -169,7 +169,7 @@ export function EditorAcerto(p){
             f ? null : e("button",{type:"button", onClick:function(){ anexar(r.k); }, title:"Anexa um comprovante a este pagamento", className:BV}, "Anexar"),
             (r.hist && r.hist.length) || r.compEsc ? e("button",{type:"button", onClick:function(){ setHistAb({itens:(r.hist || []).concat(r.compEsc ? [{ts:Date.now(), por:"Marcus", acao:"principal", de:null, para:r.compEsc, motivo:"Escolhido ao juntar: "+r.compEscRot}] : [])}); }, title:r.compEsc ? "Escolhido ao juntar: "+r.compEscRot+". Abre o histórico" : "Abre o histórico dos comprovantes", className:BV}, "Histórico") : null,
             f || !(vivosA.length || tirou) ? null : e("button",{type:"button", onClick:function(){ if(tirou) muda(r.k, {tira:{}}); else tiraComp(r); }, title:tirou ? "Põe de volta o comprovante retirado" : "Retira o comprovante deste pagamento. O histórico fica guardado", className:BV}, tirou ? "Repor" : "Retirar")),
-          e("div",{className:cel, style:{color:x ? "var(--negativo)" : COR_ST[st]}}, st),
+          e("div",{className:cel+" whitespace-nowrap", title:st==="Confirmado" && r.forma==="link" ? "Confirmado pelo setor de links" : st==="Sem comprovante" ? "O setor de links registrou o pagamento, mas falta o comprovante" : undefined, style:{color:x ? "var(--negativo)" : COR_ST[st]}}, st),
           e("div",{className:cel+" right-0 z-10 flex-nowrap border-l border-border"}, x ? e("button",{type:"button", onClick:function(){ marcaExcl(r.k, false); }, title:"Mantém este pagamento", className:BV}, "Desfazer") : null, !r.fixa && !x ? e("button",{type:"button", onClick:function(){ excluir(r); }, title:"Exclui só este pagamento do acerto. Vale ao Salvar; o histórico fica guardado", className:BV}, "Excluir") : null, !f && r.o0 && (r.k.charAt(0)==="o" || r.fora) && sujo(r) ? e("button",{type:"button", onClick:function(){ desfazer(r); }, title:"Volta este pagamento como estava", className:BV}, "Desfazer") : null, p.acoes && !f && !r.fora ? (function(){ var ac = p.acoes(); return ac && (ac.itens.length || ac.perigo.length) ? e(MenuAcoesLinha,{itens:ac.itens, perigo:ac.perigo}) : null; })() : null, r.fixa ? "—" : null));
       })));
 }

@@ -21,7 +21,8 @@ import { travarCobrancaFunc, travarPedidoInterno } from "./numero-acerto.js";
 import { carimbarBrindeAParte, manterMarcaGuardada, internosComBrindeMudado, marcarBrindeNoAcerto } from "./brinde-a-parte.js";   // 07/12/2026: diferença do brinde do atendimento interno paga ou isenta à parte não vira dívida falsa
 import { protegerIdentidadeAcerto, tirarPartesRepetidas, protegerAbatimentoUnico, protegerConfirmados, tirarSemVinculo, ORIGEM_FF } from "./identidade-acerto.js";   // 06/12/2026: um acerto, uma identidade (o kit); parte e abatimento nunca em dobro; confirmado não volta sozinho; pagamento sem vínculo não entra
 import { travarEtapaEIsencao } from "./trava-etapa-isencao.js";
-import { travarConfirmacaoSoMarcus } from "./trava-confirmar-marcus.js";   // 08/12/2026: Conferência → Confirmados só na conta do Marcus   // 08/12/2026: etapa manual só do Marcus; isenção só na diferença do brinde
+import { travarConfirmacaoSoMarcus } from "./trava-confirmar-marcus.js";
+import { travarConfirmacaoSemComprovante } from "./trava-confirmar-sem-comprovante.js";   // 20/12/2026: Pix, cartão e link só confirmam com comprovante   // 08/12/2026: Conferência → Confirmados só na conta do Marcus   // 08/12/2026: etapa manual só do Marcus; isenção só na diferença do brinde
 
 let pronta = null;
 export function garantirTabelas() {
@@ -156,6 +157,7 @@ export async function gravarComCliente(c, modulo, chegou, modo, por, ajustar, sa
           if (velhas.length) console.warn("[confirmado não volta] gravação de " + por + " vinha de cópia velha: " + velhas.map((x) => x.chave + " (" + x.motivo + ")").join("; "));
           if (saida) conf.forEach((x) => { (saida.devolver = saida.devolver || {})[x.chave] = novo[x.chave]; });
         }
+        if (modulo === "pag") { const sc = travarConfirmacaoSemComprovante(guardado, novo, chaves); if (sc.length) { console.warn("[confirmar exige comprovante] gravação de " + por + " confirmava Pix, cartão ou link sem comprovante: " + sc.map((x) => x.chave).join("; ") + "; devolvido"); if (saida) sc.forEach((x) => { (saida.devolver = saida.devolver || {})[x.chave] = novo[x.chave]; }); } }   // 20/12/2026 (Marcus, caso Bruna): vale para tela, robô, script e lote
         const rep = modulo === "pag" ? tirarPartesRepetidas(guardado, novo, chaves) : modulo === "ff" ? protegerAbatimentoUnico(guardado, novo, ORIGEM_FF) : protegerAbatimentoUnico(guardado, novo);
         if (rep.length) {
           console.warn("[pagamento único] gravação de " + por + " repetia " + (modulo === "pag" ? "parte de pagamento" : modulo === "ff" ? "Pix do Direcionar na Família" : "abatimento do Direcionar") + ": " + rep.map((x) => x.chave + (x.origem ? " " + x.origem : "")).join("; "));

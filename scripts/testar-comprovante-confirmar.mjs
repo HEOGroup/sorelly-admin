@@ -1,0 +1,20 @@
+// Teste: confirmar só com comprovante válido (Marcus, 19/12/2026). Peça pura; dados inventados.
+import { createJiti } from "jiti"; import path from "node:path";
+const raiz = process.cwd(); const jiti = createJiti(path.join(raiz, "x.js"), { alias: { "@": path.join(raiz, "src") }, interopDefault: true });
+const { formaExigeComprovante, partesSemComprovante, compValido } = await jiti.import("@/apps/montagem/domain/comprovante-vinculo");
+let ok = 0, f = 0; const t = (n, c) => { if(c){ ok++; console.log("  OK   "+n); } else { f++; console.log("  FALHA "+n); } };
+const C = { url:"/api/arquivo/x.jpg", nome:"x.jpg" };
+const L = (forma, comp, extra) => Object.assign({ tipo:"pagamento", forma, valor:100, partes:[{ ok:false, valor:100, comprovante:comp }] }, extra);
+t("Pix sem comprovante bloqueia", partesSemComprovante(L("pix", null)).length===1);
+t("Pix com comprovante passa", partesSemComprovante(L("pix", C)).length===0);
+t("comprovante removido ({nome:''}) bloqueia", partesSemComprovante(L("pix", { nome:"" })).length===1);
+t("arquivo marcado como incorreto bloqueia", partesSemComprovante(L("pix", C), "x.jpg").length===1);
+for(const fm of ["credito", "debito", "getnet", "maquininha"]) t("maquininha ("+fm+") sem comprovante bloqueia", partesSemComprovante(L(fm, null)).length===1);
+t("link sem comprovante bloqueia mesmo com setor de links", partesSemComprovante(L("link", null, { setor:{ por:"Helen" } })).length===1);
+t("link com comprovante passa", partesSemComprovante(L("link", C)).length===0);
+t("dinheiro passa sem comprovante", partesSemComprovante(L("dinheiro", null)).length===0);
+t("linha isenta passa", partesSemComprovante(L("pix", null, { isento:true })).length===0);
+t("parte já confirmada não bloqueia", partesSemComprovante({ forma:"pix", partes:[{ ok:true, comprovante:null }] }).length===0);
+t("duas partes, uma sem comprovante: só ela bloqueia", partesSemComprovante({ forma:"pix", partes:[{ ok:false, comprovante:C }, { ok:false, comprovante:null }] }).length===1);
+t("formaExigeComprovante: dinheiro não, pix sim", !formaExigeComprovante("dinheiro") && formaExigeComprovante("pix") && formaExigeComprovante("link"));
+console.log(f ? "FALHOU "+f : "COMPROVANTE OK: "+ok+" verificações, 0 falhas"); process.exit(f ? 1 : 0);
