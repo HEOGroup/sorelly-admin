@@ -17,7 +17,7 @@ import { aplicarSaldosPr } from "../apps/montagem/domain/saldo-externa.js";
 // mav (10/12/2026): montagens avulsas de teste na 3110, em arquivo À PARTE (ARQ_MAV): não entram no registro do lote que vai para a 3000.
 const ARQ_MAV = () => process.env.MAV_3110_ARQUIVO || "C:/Sorelly/lote-comprovantes/mav-3110.json";
 const lerMav = () => { try { return JSON.parse(fs.readFileSync(ARQ_MAV(), "utf8")) || {}; } catch { return {}; } };
-const MODULOS = ["mav", "pag", "rpf", "dpc", "nac", "pf", "pfx"];   // pfx (08/12/2026): link externo da negociação (links e respostas do fornecedor), overlay por chave como o pag   // pf (08/12/2026): Negociações não tem overlay por chave; a decisão vira lote local (ARQ_PF_DEC), ver registrarPf   // nac (07/12/2026): número do acerto (src/server/numero-acerto.js); na 3110 o contador fica só aqui   // dpc (07/12/2026): só a chave ca2 (configuração das Contas Automáticas 2.0 em homologação), num arquivo À PARTE (ARQ_CA2): não entra no overlay nem no registro do lote   // rpf (05/12/2026): só as chaves ax_ (acerto da representante ajustado pelo admin, ex.: exceção histórica autorizada); ver PREFIXO_RPF   // chaves por item (lf_, dp_...): pequenas e sem conflito com o que a produção grava em outras chaves
+const MODULOS = ["mav", "pag", "rpf", "dpc", "nac", "pf", "pfx", "pk"];   // pk (19/12/2026): formulário de preferências do app, versão enxuta só em arquivo À PARTE (ARQ_PK), lido por cima do banco   // pfx (08/12/2026): link externo da negociação (links e respostas do fornecedor), overlay por chave como o pag   // pf (08/12/2026): Negociações não tem overlay por chave; a decisão vira lote local (ARQ_PF_DEC), ver registrarPf   // nac (07/12/2026): número do acerto (src/server/numero-acerto.js); na 3110 o contador fica só aqui   // dpc (07/12/2026): só a chave ca2 (configuração das Contas Automáticas 2.0 em homologação), num arquivo À PARTE (ARQ_CA2): não entra no overlay nem no registro do lote   // rpf (05/12/2026): só as chaves ax_ (acerto da representante ajustado pelo admin, ex.: exceção histórica autorizada); ver PREFIXO_RPF   // chaves por item (lf_, dp_...): pequenas e sem conflito com o que a produção grava em outras chaves
 const ARQUIVO = () => process.env.DECISOES_3110_ARQUIVO || "C:/Sorelly/lote-comprovantes/decisoes-3110.json";
 export const ativo = (modulo) => String(process.env.SIMULACAO_ACERTOS || "").trim() === "1" && (!modulo || MODULOS.includes(modulo));
 
@@ -34,7 +34,10 @@ const PREFIXO_RPF = "ax_";
 // CONFIGURAÇÃO DAS CONTAS AUTOMÁTICAS 2.0 NA 3110 (07/12/2026): fica só neste arquivo local, fora do banco, fora do Git e fora do lote que vai para a 3000.
 const ARQ_CA2 = () => process.env.CA2_3110_ARQUIVO || "C:/Sorelly/lote-comprovantes/ca2-3110.json";
 function lerCa2() { try { const d = JSON.parse(fs.readFileSync(ARQ_CA2(), "utf8")); return d && d.ca2 ? { ca2: d.ca2 } : {}; } catch { return {}; } }
-export const overlayDe = (modulo) => (!ativo(modulo) || modulo === "pf" ? {} : modulo === "mav" ? lerMav() :modulo === "dpc" ? lerCa2() : ler().overlay[modulo] || {});
+// FORMULÁRIO DE PREFERÊNCIAS NA 3110 (19/12/2026, Marcus: "Aplicar na 3110"): versão enxuta dos blocos fica só neste arquivo local, fora do banco, fora do Git. Apagar o arquivo volta ao oficial.
+const ARQ_PK = () => process.env.PK_3110_ARQUIVO || "C:/Sorelly/lote-comprovantes/pk-3110.json";
+function lerPk() { try { const d = JSON.parse(fs.readFileSync(ARQ_PK(), "utf8")); return d && Array.isArray(d.blocos) ? { blocos: d.blocos } : {}; } catch { return {}; } }
+export const overlayDe = (modulo) => (!ativo(modulo) || modulo === "pf" ? {} : modulo === "mav" ? lerMav() :modulo === "dpc" ? lerCa2() : modulo === "pk" ? lerPk() : ler().overlay[modulo] || {});
 // OFICIAL MAIS NOVO VENCE (Marcus, 10/12/2026): a cada leitura oficial do pag, cada decisão local é comparada com a BASE (o oficial quando ela foi tomada).
 // Oficial mudou depois → sai a parte velha da decisão (mesclar-3110.js). O que era igual ao oficial sai da sobreposição, para não voltar a cobrir uma mudança futura.
 // `oficial` = valores CRUS do banco (todas as chaves ou só algumas: chave que não veio não é julgada). O histórico (registro) não é tocado; o que saiu fica em d.liberadas.
@@ -214,7 +217,7 @@ function acaoDe(chave, antes, depois) {
 
 // `mudou` = chaves que a gravação mudaria; `guardado` = valores que estavam no banco para essas chaves. Chamado dentro de gravarModulo, antes do COMMIT que vira ROLLBACK.
 export function registrar(modulo, mudou, guardado, por, chegou, oficial) {
-  if (!ativo(modulo)) return;
+  if (!ativo(modulo) || modulo === "pk") return;   // pk: o que se mexe na tela não vira registro; a versão enxuta é só o arquivo ARQ_PK
   if (modulo === "pf") { registrarPf(mudou, guardado, por, chegou); return; }
   if (modulo === "mav") { const f = ARQ_MAV(); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + ".tmp", JSON.stringify({ ...lerMav(), ...mudou })); fs.renameSync(f + ".tmp", f); return; }
   if (modulo === "dpc") { if ("ca2" in mudou) { const f = ARQ_CA2(); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + ".tmp", JSON.stringify({ ca2: mudou.ca2, em: new Date().toISOString(), por: por || "" })); fs.renameSync(f + ".tmp", f); } return; }

@@ -12,6 +12,7 @@ import { FILTRO_PADRAO, FORMAS, FORN_CATS, addDias, addMeses, F_PER, F_SIT, F_TI
   origemSaldoTxt, pixVale, ehProdPecas, SUF_PROD_PECAS, relacaoPorMes, resumoAlertas, resumoNegociacao, saldoParcela, tabelaJanelas, temOverride, ultDia, viewMatriz, viewTempo } from "@/apps/montagem/domain/pf";
 import { INPUT, MONO } from "@/apps/montagem/ui/input";
 import { Dinheiro } from "@/apps/montagem/components/padrao";
+import { consolidarProducaoPf, linhasProducaoPf } from "@/apps/montagem/domain/pf-mes";
 import { Segmentado } from "@/apps/montagem/components/padrao-fin";
 import { abrirAnexo, enviarAnexo, lerArquivo as lerAnexo } from "@/apps/montagem/lib/anexo";
 import { abrirVisorAnexo } from "@/apps/montagem/components/visor-comprovante";   // comprovante abre num bloco com X (08/12/2026)
@@ -170,6 +171,7 @@ function AbaPfNeg(props){
   var spc = useState(null), parc = spc[0], setParc = spc[1];  // janela "Lançar parcela"
   var sd = useState(null), detId = sd[0], setDetId = sd[1];   // janela "detalhe do pedido"
   var sac = useState(null), ac = sac[0], setAc = sac[1];      // janela "Datas limite"
+  var scc = useState(""), casaAb = scc[0], setCasaAb = scc[1];   // obrigação da Produção Casa aberta no detalhe (20/12/2026)
   var sfb = useState(""), fBusca = sfb[0], setFBusca = sfb[1], sft = useState("todos"), fTipo = sft[0], setFTipo = sft[1], sfs = useState("aberto"), fSit = sfs[0], setFSit = sfs[1];   // filtros do resumo de fornecedores
   var sps = useState(null), selPed = sps[0], setSelPed = sps[1];   // pedido escolhido na tabela de pedidos: as parcelas mostram só ele
   var slc = useState(false), todosLanc = slc[0], setTodosLanc = slc[1];   // lista "Pedidos lançados": 30 mais novos ou todos
@@ -244,7 +246,7 @@ function AbaPfNeg(props){
 
   // ---------- tabelas no padrão do Lançamento de pagamentos (Marcus, 20/11/2026): TabelaPlanilha, letra fina, filtro em cada coluna ----------
   // ---------- painel de endividamento ----------
-  var abas = [["tempo","Linha do tempo"],["janela","Janelas de pagamento"],["matriz","Fornecedor × mês"]];
+  var abas = [["tempo","Linha do tempo"],["janela","Janelas de pagamento"],["casa","Produção Casa"],["matriz","Fornecedor × mês"]];
   var tabJan = function(lista, comMes){
     var T = tabelaJanelas(pf, lista), linhasJ = [];
     T.grupos.forEach(function(g){ g.janelas.forEach(function(j, i){ linhasJ.push({id:g.fornId+"-"+i+"-"+j.limite, fornId:j.fornId, forn:g.nome, ciclo:g.ciclo, mes:mesLabel(j.mes+"-01"), limite:dbr(j.limite), fecha:dbr(j.fim), sit:j.nParcelas+" parc · "+j.nota, cor:j.cor, total:j.total, pago:j.pago, aberto:j.aberto, comNF:j.comNF, divida:j.divida}); }); });
@@ -264,6 +266,19 @@ function AbaPfNeg(props){
         totalRodape:function(){ return ["Total", "", String(V.totais.nJanelas), brl(V.totais.semAberto), brl(V.totais.comTotal), brl(V.totais.divida)]; }}),
       M && e("div",{className:"border-t-2 border-[var(--bloco-titulo)]"}, tabJan([M], false)));
   };
+  // PRODUÇÃO CASA POR CICLO (Marcus, 20/12/2026): uma linha por produtora e ciclo (Dávila · Dezembro/2026 · vence 29/12), mesmo que o dinheiro esteja em vários pedidos e janelas. Clicar mostra os pedidos e parcelas de origem; nada é fundido nem apagado.
+  var vCasa = function(){
+    var todas = consolidarProducaoPf(linhasProducaoPf(pf, null)).filter(function(g){ return g.ciclo && (!fo || g.fornId===fo.id); });
+    if(!todas.length) return Vazio("Sem produção em casa no filtro.");
+    var linhasC = todas.map(function(g){ return {id:g.id, pessoa:g.pessoa, ciclo:mesLabel(g.ciclo+"-01"), limite:dbr(g.ate), registros:g.registros, aPagar:g.aPagar, pago:g.pago, saldo:g.saldo, sit:g.saldo<=0.005 ? "Quitada" : g.pago>0.005 ? "Parcial" : "Em aberto"}; });
+    var cc = [{k:"pessoa", t:"Produtora"}, {k:"ciclo", t:"Ciclo"}, {k:"limite", t:"Vencimento"}, {k:"registros", t:"Pedidos"}, {k:"aPagar", t:"Produzido", fmt:brl}, {k:"pago", t:"Pago", fmt:brl, cor:verde}, {k:"saldo", t:"Saldo", fmt:brl, cor:function(l){ return l.saldo>0.005 ? "text-warning" : "text-success"; }}, {k:"sit", t:"Situação"}];
+    var ab = casaAb ? todas.find(function(g){ return g.id===casaAb; }) : null;
+    var ci = [{k:"numero", t:"Pedido"}, {k:"parcela", t:"Parcela"}, {k:"venc", t:"Venc. gravado", fmt:dbr}, {k:"valor", t:"Valor", fmt:brl}, {k:"pago", t:"Pago", fmt:brl, cor:verde}, {k:"saldo", t:"Saldo", fmt:brl}];
+    return e("div",{className:"flex flex-col gap-0"},
+      tab({cols:cc, linhas:linhasC, chave:"id", aoClicar:function(l){ setCasaAb(casaAb===l.id ? "" : l.id); }, linhaCls:function(l){ return l.id===casaAb ? "!bg-[#26385c]" : ""; }, vazio:"Sem produção em casa no filtro.",
+        totalRodape:function(){ var t = function(k){ return brl(todas.reduce(function(a, g){ return a+g[k]; }, 0)); }; return ["Total", "", "", "", t("aPagar"), t("pago"), t("saldo"), ""]; }}),
+      ab && e("div",{className:"border-t-2 border-[var(--bloco-titulo)]"}, tab({cols:ci, chave:"id", vazio:"Sem registros.", linhas:ab.itens.map(function(i){ return {id:i.id, numero:i.numero+(i.complemento ? " (complemento)" : ""), parcela:String(i.parcela+1), venc:i.ate, valor:i.aPagar, pago:i.pago, saldo:i.saldo}; }) })));
+  };
   var vMatriz = function(){
     var X = viewMatriz(pf, ags);
     if(!X.fornecedores.length) return Vazio("Sem dados no filtro.");
@@ -273,7 +288,7 @@ function AbaPfNeg(props){
   };
   var painel = e(BlocoBarra,{t:"Painel de endividamento", dir:(fo ? fo.nome+" · "+cicloLabel(fo) : "Todos os fornecedores")},
     e("div",{className:"flex justify-center border-b border-border py-1"}, e(Segmentado,{opcoes:abas, atual:aba, onMudar:setAba})),
-    !ags.length ? Vazio("Nenhuma parcela no filtro atual.") : aba==="tempo" ? vTempo() : aba==="janela" ? tabJan(ags, true) : vMatriz());
+    !ags.length ? Vazio("Nenhuma parcela no filtro atual.") : aba==="tempo" ? vTempo() : aba==="janela" ? tabJan(ags, true) : aba==="casa" ? vCasa() : vMatriz());
 
   // ---------- resumo da negociação ----------
   var RN = resumoNegociacao(pf, null), resumo = null;

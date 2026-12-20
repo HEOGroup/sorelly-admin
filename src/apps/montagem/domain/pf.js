@@ -9,6 +9,7 @@ import { globLocal } from "@/lib/glob-local";
 import { impactoPedido, motivoImpacto, pendenteReal } from "@/apps/montagem/domain/pf-limite";
 import { temAutorizacao } from "@/apps/montagem/domain/autorizacoes";
 import { ehArquivo } from "@/apps/montagem/lib/arquivo";
+import { cicloMensal } from "@/apps/montagem/domain/producao-ciclo";
 
 // pagamentos novos que estão na planilha "Pag. Fornecedores Nova 2026" e ainda não estavam no sistema (arquivo local gitignored)
 var ATU_PF = (function(){ try { var m = globLocal("apps/montagem/domain/pf-atualizacao.local.js"); var k = Object.keys(m)[0]; return k ? m[k].default : null; } catch(e){ return null; } })();
@@ -431,6 +432,41 @@ function janelaPorChave(pf, chave){
   var fid = parseInt((chave||"").split("|")[0]);
   return fid ? janelasDoForn(pf, fid).find(function(x){ return x.chave===chave; }) : null;
 }
+// ---------- PRODUÇÃO CASA: UMA obrigação por pessoa e ciclo (Marcus, 20/12/2026) ----------
+// A obrigação é o conjunto dos pedidos/parcelas da pessoa no ciclo de produção (entrega do dia 21 ao dia 20), qualquer que seja o vencimento gravado em cada parcela.
+// Pedido do ciclo = (a) pedido criado pelo reconhecimento automático (pd.prodCasa.ciclo) ou (b) pedido lançado à mão "Produção externa · … · levou …", cujo ciclo vem da MAIOR data de entrega citada na descrição.
+// Nada aqui muda dado: são leituras. A chave da janela de cada parcela continua a de sempre (fornId|limite), então nenhum pagamento já feito perde o vínculo.
+var RE_PROD_CASA = /^Produção (externa|em casa)\s*·/;
+function ehPedidoProdCasa(pd){ return !!(pd && (pd.prodCasa || RE_PROD_CASA.test(String(pd.numero||"")))); }
+/** Datas de entrega citadas na descrição do pedido manual ("entregou em 01/12, 02/12"), em ISO e em ordem; o ano segue o "Levou … em DD/MM/AAAA" (vira o ano quando o mês volta). */
+function datasEntregaDoPedido(pd){
+  var d = String(pd && pd.descricao || ""), m = /entregou em ([^·]+?)(?:\s*·|$)/.exec(d); if(!m) return [];
+  var lv = /Levou as peças em (\d{2})\/(\d{2})\/(\d{4})/.exec(d), ano = lv ? Number(lv[3]) : Number(String(pd.data||"").slice(0, 4)), mesLv = lv ? Number(lv[2]) : 0;
+  return m[1].split(",").map(function(t){ var x = /(\d{2})\/(\d{2})/.exec(t); if(!x) return ""; var a2 = mesLv && Number(x[2])<mesLv ? ano+1 : ano; return a2+"-"+x[2]+"-"+x[1]; }).filter(Boolean).sort();
+}
+/** Ciclo ("AAAA-MM", o mês do vencimento da regra) do pedido; "" quando não é Produção Casa de ciclo mensal (pedido antigo semanal, outra modalidade). */
+function cicloDoPedido(pd){
+  if(!pd) return "";
+  if(pd.prodCasa && pd.prodCasa.ciclo) return pd.prodCasa.ciclo;
+  if(!RE_PROD_CASA.test(String(pd.numero||""))) return "";
+  var ds = datasEntregaDoPedido(pd); if(!ds.length) return "";
+  var c = cicloMensal(ds[ds.length-1]); return c ? c.mes : "";
+}
+/** Janelas do fornecedor que têm parcelas do ciclo, com o valor do ciclo em cada uma. [{j, itens, valor}] da mais antiga para a mais nova. */
+function janelasDoCiclo(pf, fornId, ciclo){
+  return janelasDoForn(pf, fornId).map(function(j){ var it = j.itens.filter(function(l){ return cicloDoPedido(l.pd)===ciclo; }); return it.length ? {j:j, itens:it, valor:r2(soma(it, function(l){ return l.p.valor; }))} : null; })
+    .filter(Boolean).sort(function(a, b){ return a.j.limite.localeCompare(b.j.limite); });
+}
+/** Reparte um pagamento da obrigação do ciclo pelas janelas reais dela, da mais antiga para a mais nova, sem passar do que falta em cada uma. A sobra (pagamento maior que o saldo) fica na última. */
+function alocarNoCiclo(pf, fornId, ciclo, valor){
+  var resto = r2(valor), out = [], js = janelasDoCiclo(pf, fornId, ciclo);
+  js.forEach(function(x){ if(resto<=0.004) return; var aberto = r2(Math.max(0, x.j.total-pagoJanela(pf, x.j.chave))), cap = Math.min(aberto, x.valor), v = Math.min(resto, cap); if(v>0.004){ out.push({j:x.j, valor:r2(v)}); resto = r2(resto-v); } });
+  if(resto>0.004){ if(out.length) out[out.length-1].valor = r2(out[out.length-1].valor+resto); else if(js.length) out.push({j:js[js.length-1].j, valor:resto}); }
+  return out;
+}
+/** Chave "virtual" da obrigação do ciclo, usada no Direcionar: pc|<fornId>|<AAAA-MM>. */
+function chaveDoCiclo(fornId, ciclo){ return "pc|"+fornId+"|"+ciclo; }
+function leChaveDoCiclo(chave){ var m = /^pc\|(\d+)\|(\d{4}-\d{2})$/.exec(String(chave||"")); return m ? {fornId:Number(m[1]), ciclo:m[2]} : null; }
 function sincronizarJanela(pf, j){   // muda o pf: marca/desmarca as parcelas da janela conforme o total lançado, por ordem de vencimento
   var saldo = pagoJanela(pf, j.chave);
   j.itens.slice().sort(function(a,b){ return (a.p.valor<0)!==(b.p.valor<0) ? (a.p.valor<0 ? -1 : 1) : a.p.venc.localeCompare(b.p.venc); }).forEach(function(l){
@@ -1315,12 +1351,20 @@ function pfReduz(s, a){
     case "pix_dir": { var nNovos = 0;
       (a.itens||[]).forEach(function(it){
         var jaP = it.origemPix ? pf.lancamentos.find(function(x){ return x.origemPix===it.origemPix; }) : null;
+        if(jaP && jaP.retirado && jaP.retiradoMotivo==="reabertura" && leChaveDoCiclo(it.chave)){ pf.lancamentos.forEach(function(x){ if(x.origemPix && (x.origemPix===it.origemPix || x.origemPix.indexOf(it.origemPix+"~")===0) && x.retirado && x.retiradoMotivo==="reabertura"){ delete x.retirado; (x.hist = x.hist||[]).push({em:hojeIso(), por:it.por||"", antes:"Pix confirmado de novo no Direcionar: o mesmo lançamento volta a abater (nunca em dobro)"}); } }); nNovos++; return; }
         if(jaP && jaP.retirado && jaP.retiradoMotivo==="reabertura"){ delete jaP.retirado; (jaP.hist = jaP.hist||[]).push({em:hojeIso(), por:it.por||"", antes:"Pix confirmado de novo no Direcionar: o mesmo lançamento volta a abater (nunca em dobro)"}); nNovos++; return; }   // 05/12/2026: reabertura e nova confirmação não duplicam o abatimento
         if(!it.origemPix || !(it.valor>0) || jaP) return;
         var primD = function(t){ return normBusca(t).split(" ")[0]; }, diasD = function(a, b){ return Math.abs((Date.parse(a+"T12:00:00")-Date.parse(b+"T12:00:00"))/864e5); };
         if(pf.lancamentos.some(function(x){ return !x.origemPix && x.fornId===it.fornId && Math.abs(x.valor-it.valor)<0.01 && diasD(x.data, it.data||hojeIso())<=5 && primD(x.revendedora)===primD(it.revendedora); })) return;   // já lançado à mão: vale o manual (Lucas, 26/11/2026)
         // Pix de representante já usado pela parte do acerto (origemPix "LF:…", domain/rep-creditos): a confirmação no Direcionar não repete (10/12/2026)
         if(it.lf && it.lf.pid && pf.lancamentos.some(function(x){ return /^LF:/.test(x.origemPix||"") && !x.retirado && x.fornId===it.fornId && Math.abs(x.valor-it.valor)<0.01 && x.lf && x.lf.pid===it.lf.pid; })) return;
+        var kc = leChaveDoCiclo(it.chave);
+        if(kc && kc.fornId===it.fornId){   // obrigação do ciclo (Produção Casa): o Pix é repartido pelas janelas reais, da mais antiga para a mais nova; cada fatia guarda a origem + "~n"
+          invalidar(pf); var partesC = alocarNoCiclo(pf, kc.fornId, kc.ciclo, it.valor); if(!partesC.length) return;
+          partesC.forEach(function(pt, k){ pf.lancamentos.push({id:pf.seq.L++, chave:pt.j.chave, fornId:it.fornId, mes:pt.j.mes, limite:pt.j.limite, data:it.data||hojeIso(), revendedora:String(it.revendedora||"").trim()||"Pix do Direcionar", valor:pt.valor, conta:String(it.conta||"").trim()||"—", lf:it.lf||null,
+            arqNome:it.arqNome||"", arqTipo:"", arqData:it.arqData||"", chavePix:"", conferido:false, conferidoEm:"", origemPix:it.origemPix+(k ? "~"+(k+1) : ""), aguardaComp:!(it.arqData||it.arqNome), direcionadoPor:it.por||"", ciclo:kc.ciclo});
+            if(it.hist) pf.lancamentos[pf.lancamentos.length-1].hist = [{em:hojeIso(), por:it.por||"", antes:it.hist+" · "+brl(pt.valor)}]; });
+          nNovos++; invalidar(pf); return; }
         invalidar(pf); var jEsc = it.chave ? janelaPorChave(pf, it.chave) : null, jn2 = jEsc && jEsc.fornId===it.fornId ? jEsc : janelaMaisAntigaAberta(pf, it.fornId); if(!jn2) return;   // adiantamento: cai na data escolhida no Direcionar (30/11/2026)
         pf.lancamentos.push({id:pf.seq.L++, chave:jn2.chave, fornId:it.fornId, mes:jn2.mes, limite:jn2.limite, data:it.data||hojeIso(), revendedora:String(it.revendedora||"").trim()||"Pix do Direcionar", valor:r2(it.valor), conta:String(it.conta||"").trim()||"—", lf:it.lf||null,
           arqNome:it.arqNome||"", arqTipo:"", arqData:it.arqData||"", chavePix:"", conferido:false, conferidoEm:"", origemPix:it.origemPix, aguardaComp:!(it.arqData||it.arqNome), direcionadoPor:it.por||""});
@@ -1597,6 +1641,20 @@ function pfReduz(s, a){
     case "pedido_aprovar": { var pda = ped(a.id); if(!pda) return recusa("Pedido não encontrado."); if(!temAutorizacao("pf_limite_aprova", s.usuario)) return recusa("Só quem tem a autorização de aprovar o limite pode aprovar."); pda.aprov = "aprovado"; pda.aprovPor = a.por||""; pda.aprovEm = hojeIso(); return ok("Pedido aprovado e lançado — "+brl(pda.total)); }
     case "limite_set": { if(!temAutorizacao("pf_limite_aprova", s.usuario)) return recusa("Só quem tem a autorização de aprovar o limite pode mudar o limite."); var lim = pf.limite = pf.limite || {}, pa = a.patch||{}; if(pa.teto!==undefined) lim.teto = num(pa.teto); if(pa.cat) lim.cat = Object.assign({}, lim.cat||{}, pa.cat); if(pa.classe) lim.classe = Object.assign({}, lim.classe||{}, pa.classe); return ok("Limite salvo"); }
     case "pedido_del": { if(!ped(a.id)) return recusa("Pedido não encontrado."); pf.pedidos = pf.pedidos.filter(function(p){ return p.id!==a.id; }); return ok("Pedido excluído — conta recalculada"); }
+    // RECONHECIMENTO DA PRODUÇÃO CASA (Marcus, 20/12/2026): cada entrega lançada entra UMA vez na obrigação da pessoa no ciclo. Cria o pedido do ciclo na primeira entrega e acrescenta uma parcela nas seguintes (nunca um pedido por dia).
+    // Idempotente: a origem de cada entrega (casa|pessoa|dia) fica gravada na parcela; origem já gravada em qualquer pedido do fornecedor não entra de novo (duas execuções ao mesmo tempo acrescentam zero na segunda).
+    case "prod_casa_reconhecer": {
+      var fidC = parseInt(a.fornId), fC = F(fidC); if(!fC) return recusa("Fornecedor não encontrado.");
+      if(!/^\d{4}-\d{2}$/.test(a.ciclo||"") || !DATA_OK.test(a.venc||"")) return recusa("Ciclo ou vencimento inválido.");
+      var jaOrig = {}; pf.pedidos.forEach(function(pdz){ if(pdz.fornId!==fidC) return; (pdz.parcelas||[]).forEach(function(pz){ (pz.orig||[]).forEach(function(o){ jaOrig[o.k] = 1; }); }); });
+      var novasO = (a.origens||[]).filter(function(o){ return o && o.k && num(o.valor)>0.004 && !jaOrig[o.k]; }), vistoO = {}; novasO = novasO.filter(function(o){ if(vistoO[o.k]) return false; vistoO[o.k] = 1; return true; });
+      if(!novasO.length) return recusa("");
+      var totC = r2(soma(novasO, function(o){ return num(o.valor); })), pdC = pf.pedidos.filter(function(pdz){ return pdz.fornId===fidC && pdz.prodCasa && pdz.prodCasa.ciclo===a.ciclo; }).sort(function(x, y){ return x.id-y.id; })[0];
+      var parcC = {forma:"pix_revendedora", venc:a.venc, valor:totC, conta:"Pix revendedora", status:"Pendente", orig:novasO.map(function(o){ return {k:o.k, dia:o.dia||"", qtd:num(o.qtd), valor:r2(num(o.valor))}; })};
+      if(pdC){ pdC.parcelas.push(parcC); pdC.total = r2(pdC.total+totC); pdC.semNF = r2(num(pdC.semNF)+totC); pdC.pixMin = pdC.total; pdC.limite = pdC.limite && pdC.limite>a.venc ? pdC.limite : a.venc; }
+      else { pf.pedidos.push({id:pf.seq.P++, fornId:fidC, numero:"Produção externa · "+(a.pessoa||fC.nome)+" · ciclo "+a.ciclo.slice(5)+"/"+a.ciclo.slice(0, 4), ref:"", fornBruto:"", notaForn:"", nfArq:null, cpcId:"", data:a.data||hojeIso(), total:totC, nfTipo:"sem", comNF:0, semNF:totC, cnpj:"Sem NF", nfNum:"", parcelas:[parcC], limite:a.venc, pixMin:totC,
+        descricao:"Produção Casa · reconhecida pelas entregas lançadas na Produção (uma parcela por reconhecimento)", prodCasa:{ciclo:a.ciclo, pessoaId:a.pessoaId||"", pessoa:a.pessoa||fC.nome, vencimento:a.venc, criadoPor:a.por||""}}); }
+      return ok("Produção Casa reconhecida — "+brl(totC)+" em "+fC.nome); }
     case "parcela_add": {
       var pd2 = ped(a.pedId); if(!pd2) return recusa("Pedido não encontrado.");
       var forma = a.forma, Fm = FORMAS[forma]; if(!Fm) return recusa("Escolha a forma de pagamento.");
@@ -1858,6 +1916,7 @@ function revDe(l){ var r = l && (l.revisao || (l.rev && typeof l.rev==="object" 
 var EXTRATO_MQ = {localizado:"Extrato localizado", sem:"Sem extrato", aguardando:"Aguardando conciliação", divergencia:"Divergência"};
 function extratoMq(x){ return EXTRATO_MQ[x && x.extrato && x.extrato.st] || EXTRATO_MQ.sem; }
 export { REV_MOTIVOS, revDe, extratoMq };
+export { ehPedidoProdCasa, datasEntregaDoPedido, cicloDoPedido, janelasDoCiclo, alocarNoCiclo, chaveDoCiclo, leChaveDoCiclo };
 export { creditoExterna };
 export { pagamentosPorMes };
 export {

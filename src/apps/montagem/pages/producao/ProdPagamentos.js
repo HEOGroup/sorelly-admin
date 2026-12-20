@@ -8,6 +8,7 @@ import { Botao } from "@/apps/montagem/components/padrao-fin";
 import { Dinheiro, Janela } from "@/apps/montagem/components/padrao";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { pagoPix, pfReduz } from "@/apps/montagem/domain/pf";
+import { situacaoDoReconhecimento } from "@/apps/montagem/domain/producao-obrigacao";
 import { NUMERARIO_PRODUCAO } from "@/apps/montagem/lib/numerarios";   // Pix Produção de Peças (Marcus, 26/11/2026)
 import { LIMITE_EXCEDENTE, diaDaSemana, eCasa, formatarDia, formatarInteiro, formatarReais, hojeSP, pagamentosDaProducao, periodoCasa, pessoaDaProducao, somaDias, valorDiaCasa } from "@/apps/montagem/domain/producao";
 import { Painel } from "@/apps/montagem/pages/compras/visualCompras";
@@ -37,7 +38,18 @@ function AbaProdPagamentos(props){
   // (1) fechou o ciclo (terça depois da segunda) ou o mês das internas: cria o pedido da prestadora, a conta a pagar e o destino no Direcionar; (2) o valor mudou e nada foi pago: refaz o envio; (3) o Direcionar pagou a parcela: dá a baixa na conta e marca pago aqui.
   useEffect(function(){
     if(!(props && props.auto) || !x.admin || !cf.pf || !(cf.s.cpe && cf.s.cpe.lanc) || typeof lista==="undefined") return;
+    // PRODUÇÃO CASA (Marcus, 20/12/2026): a entrega lançada já é obrigação disponível. Sem esperar fechamento, conferência ou liberação, cada entrega ainda não reconhecida entra UMA vez na obrigação da pessoa no ciclo
+    // (pedido do ciclo no Financeiro; parcela nova a cada reconhecimento). A origem de cada entrega fica na parcela: rodar de novo não acrescenta nada. A marca de pago de pr.diasPagos não decide mais isso.
+    if(x.pr && cf.pf){
+      var sit = situacaoDoReconhecimento(x.pr, cf.pf, {fornDe:function(func){ var fo0 = prestadorDe(func); return fo0 ? fo0.id : null; }});
+      sit.acoes.forEach(function(ac){
+        var chaveRec = "rec|"+ac.fornId+"|"+ac.ciclo+"|"+ac.origens.map(function(o){ return o.k+":"+o.valor; }).join(","); if(TENTOU[chaveRec]) return; TENTOU[chaveRec] = 1;
+        var fo1 = ((cf.pf && cf.pf.fornecedores) || []).filter(function(g){ return g.id===ac.fornId; })[0]; if(!fo1) return;
+        var a1 = {type:"PF", op:"prod_casa_reconhecer", por:cf.por, fornId:ac.fornId, ciclo:ac.ciclo, venc:ac.venc, origens:ac.origens, pessoa:ac.pessoa, pessoaId:ac.pessoaId, data:hoje}, r1 = pfReduz(cf.s, a1);
+        if(!(r1.patch && r1.patch.pf)) return; cf.d(a1); garantirDestino(fo1); });
+    }
     lista.forEach(function(p){
+      if(!ehInt(p)) return;   // a domiciliar (externa) não passa mais pelo envio por pagamento: vale o reconhecimento por entrega acima
       if(p.pago || !(p.valor>0)) return;
       var chave = p.id+"|"+p.valor+"|"+(p.envio ? "e" : "n"); if(TENTOU[chave]) return;
       if(p.envio){
@@ -131,7 +143,7 @@ function AbaProdPagamentos(props){
     return formatarDia(ini).slice(0, 5)+" a "+formatarDia(somaDias(ini, 6)).slice(0, 5); };
   var varias = lista.some(function(p){ return ehSerenity(p); }) || lista.some(function(p){ return p.func!==lista[0].func; });   // com a pessoa escolhida só sobram as linhas dela
   var linhas = lista.map(function(p){
-    var situ = p.pago ? "Pago" : p.envio2 && Math.abs(p.envio2.valor-p.valor)<0.005 ? "Complemento enviado" : p.envio ? (Math.abs(p.envio.valor-p.valor)>0.005 ? "Valor mudou" : "Enviado ao Financeiro") : p.data<hoje ? "Atrasado" : "Envio automático";
+    var situ = p.tipo==="Produção externa" && !p.pago ? "Disponível no Financeiro" : p.pago ? "Pago" : p.envio2 && Math.abs(p.envio2.valor-p.valor)<0.005 ? "Complemento enviado" : p.envio ? (Math.abs(p.envio.valor-p.valor)>0.005 ? "Valor mudou" : "Enviado ao Financeiro") : p.data<hoje ? "Atrasado" : "Envio automático";
     var jaPago = p.pago ? p.pago.valor : Math.max(0, Math.round((p.total-p.bruto)*100)/100);
     return {id:p.id, p:p, quem:p.func, semana:semanaDe(p), forma:p.forma || "Pix revendedora", pagarEm:formatarDia(p.data), pecas:pecasDe(p), semanaValor:p.total, jaPago:jaPago, falta:p.pago ? 0 : p.valor, situ:situ};
   });
@@ -143,7 +155,7 @@ function AbaProdPagamentos(props){
   cols.push({k:"ac", t:"Envio", render:function(v, r){
     var p = r.p;
     return e("span",{className:"inline-flex flex-wrap items-center justify-center gap-3"},
-      e("span",{className:"text-[11px] font-semibold"}, p.pago ? "Pago" : p.envio ? "No Direcionar" : p.aberto ? "Envia quando o mês fechar" : "Envia sozinho"),
+      e("span",{className:"text-[11px] font-semibold"}, p.pago ? "Pago" : p.tipo==="Produção externa" ? "Já no Financeiro" : p.envio ? "No Direcionar" : p.aberto ? "Envia quando o mês fechar" : "Envia sozinho"),
       p.dias.length>0 && e("button",{type:"button", onClick:function(){ sDias[1](p.id); }, className:LINK}, "Dias")); }});
   var totalRodape = function(ls){
     var soma = function(k){ return ls.reduce(function(t, r){ return t+(r[k]||0); }, 0); };

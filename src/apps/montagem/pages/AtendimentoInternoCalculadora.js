@@ -664,7 +664,13 @@ function AtendimentoInterno(){
             ck && e("span",{className:"inline-flex max-w-full items-center gap-2 overflow-hidden rounded-md border border-primary/25 bg-primary/[0.14] pl-2.5"}, e("span",{className:"break-all font-bold "+MONO, "aria-label":"Chave Pix da conta"}, ck.chave), e(CopiarChave,{texto:ck.chave, dados:ck.dados, padrao:{numerario:ck.numerario, valor:ck.valor, favorecido:ck.favorecido, tipo:ck.tipo, chave:ck.chave}})),
             ck && e("span",{className:"text-[11px] font-semibold "+(ck.numerario ? "" : "text-warning")}, ck.numerario ? "Escrever na folha/Sistema: "+ck.numerario : "Numerário não ligado a esta conta: avise o financeiro")); };   // 26/11/2026 (Marcus): a mesma mensagem padrão do app da representante (comprovante, folha, valor, chave)
         var marca = e("span",{className:"justify-self-center rounded-md px-2 py-0.5 text-[11px] font-bold", style:{background:st[1]+"26", color:st[1]}}, st[0]);
-        if(!partes.length){ acc.push(linha(i+"-s", contaNo("—", null), l.valor, marca)); return acc; }
+        if(!partes.length){
+          // 19/12/2026 (Marcus): a representante pode já ter pago pela conta recebida no WhatsApp. O comprovante pode ser anexado ANTES de o financeiro definir a conta: o pagamento vai para a Conferência e o financeiro identifica a conta lá.
+          var pe = (l.partes||[])[0], anexaAntes = sk==="aguardando" && !lancFin.finalizado && !l.isento && !l.desconto && (l.tipo==="brinde" || (l.tipo==="pagamento" && vaiAoDirecionar(l))) && (l.partes||[]).length===1 && !!pe;
+          acc.push(linha(i+"-s", contaNo("—", null), l.valor, anexaAntes ? e("span",{className:"flex flex-wrap items-center justify-center gap-1.5"}, marca,
+            pe.comprovante && e("span",{className:"font-semibold text-primary"}, "Comprovante anexado: o financeiro identifica a conta"),
+            e("label",{className:"inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md bg-white/10 px-2 text-[13px] font-semibold hover:bg-white/15", title:"Se a revendedora já pagou pela conta recebida no WhatsApp, anexe o comprovante agora"}, pe.comprovante ? "✓ Trocar comprovante" : "Anexar comprovante",
+              e("input",{type:"file", accept:"image/*,application/pdf", className:"sr-only", "aria-label":"Anexar comprovante", onChange:function(ev){ lerComprovante(ev.target.files[0], function(cmp){ trocaParte(i, 0, {comprovante:cmp}); }); ev.target.value = ""; }}))) : marca)); return acc; }
         partes.forEach(function(p,j){
           var ckP = p.ok ? null : chaveDaParte(s, p.descricao, p);   // chave Pix da conta direcionada, para passar à revendedora: fica visível até o financeiro conferir (19/11/2026)
           acc.push(linha(i+"-"+j, contaNo(p.descricao||"—", ckP, p.valor), p.valor, e("span",{className:"flex flex-wrap items-center justify-center gap-1.5"},

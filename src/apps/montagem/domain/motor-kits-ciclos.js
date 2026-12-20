@@ -8,7 +8,7 @@ import { classificarItem } from "@/apps/montagem/domain/composicao-kit";
 // CLASSIFICAÇÃO = grupo do produto na DevMaster (dmaad). Trio de argolas não tem grupo: sai da descrição. Grupo sem tipo usa a descrição.
 const GRUPO = {"01":"aneis","15":"aneis","42":"aneis","02":"brincos","28":"brincos","30":"brincos","66":"brincos","65":"brincos","19":"select","40":"select","06":"pulseiras","43":"pulseiras","45":"pulseiras","63":"pulseiras","03":"conjuntos","61":"conjuntos","04":"colares","41":"colares","34":"colares","64":"colares","05":"infantil","60":"infantil","07":"tornozeleiras","62":"tornozeleiras","10":"masculino","13":"pingentes"};
 const APOIO = ["08", "14", "27", "31", "35", "37", "32", "44"];   // maleta, flanela, panfleto: não é peça de venda
-const TES = {S001:"venda",S002:"venda",S008:"venda",S501:"venda",S502:"venda",S009:"brinde",S503:"brinde",S006:"troca",S504:"troca",S007:"indicacao",S505:"indicacao",S011:"premiacao"};
+export const TES = {S001:"venda",S002:"venda",S008:"venda",S501:"venda",S502:"venda",S009:"brinde",S503:"brinde",S006:"troca",S504:"troca",S007:"indicacao",S505:"indicacao",S011:"premiacao"};
 export const LIMITES_CICLO = {diasMin:15, diasMax:75, pecasMin:30, juntaDias:3, reemissaoDias:10, reemissaoIgual:0.6};
 
 const r2 = (n) => Math.round(n * 100) / 100;

@@ -14,19 +14,20 @@ const direcionar = (pr, hoje) => lista(pr, hoje).filter((q) => q.noFinanceiro &&
 console.log("1. Fechamento do ciclo mensal (21 a 20)");
 let pr = base(); lanc(pr, "2026-12-05", "Teste Ana", 100); lanc(pr, "2026-12-10", "Teste Ana", 50); lanc(pr, "2026-12-18", "Teste Ana", 20);
 t("um único pagamento por pessoa e ciclo (3 dias lançados)", da(pr, "2026-12-10", "Teste Ana").length === 1 && da(pr, "2026-12-10", "Teste Ana")[0].dias.length === 3);
-t("ciclo aberto no dia 20: nada vai ao Financeiro", da(pr, "2026-12-20", "Teste Ana")[0].cicloFechado === false && da(pr, "2026-12-20", "Teste Ana")[0].noFinanceiro === false);
+// SUBSTITUÍDO em 20/12/2026 (Marcus): a entrega lançada fica disponível na hora; o dia 20 só encerra a competência
+t("ciclo aberto no dia 20: a competência ainda não encerrou, mas o valor JÁ está disponível no Financeiro", da(pr, "2026-12-20", "Teste Ana")[0].cicloFechado === false && da(pr, "2026-12-20", "Teste Ana")[0].noFinanceiro === true);
 t("no dia 21 o ciclo fechou: vai ao Financeiro", da(pr, "2026-12-21", "Teste Ana")[0].cicloFechado === true && da(pr, "2026-12-21", "Teste Ana")[0].noFinanceiro === true);
 t("fim do ciclo é o dia 20", da(pr, "2026-12-21", "Teste Ana")[0].cicloFim === "2026-12-20");
 t("sem nenhuma liberação do RH, ciclo fechado vai ao Financeiro", da(pr, "2026-12-22", "Teste Ana")[0].liberado === null && da(pr, "2026-12-22", "Teste Ana")[0].noFinanceiro === true);
 t("valor apurado = peças × valor vigente (170 × R$ 0,30 = R$ 51,00), fechar não muda o valor", Math.abs(da(pr, "2026-12-22", "Teste Ana")[0].valor - 51) < 0.005, "valor=" + da(pr, "2026-12-22", "Teste Ana")[0].valor);
 t("aparece no Direcionar uma vez, com o valor certo", direcionar(pr, "2026-12-22").length === 1 && Math.abs(direcionar(pr, "2026-12-22")[0].valor - 51) < 0.005);
-t("com ciclo aberto o Direcionar não mostra", direcionar(pr, "2026-12-15").length === 0);
+t("com ciclo aberto o Direcionar JÁ mostra a entrega lançada (decisão de 20/12/2026)", direcionar(pr, "2026-12-15").length > 0);
 
 console.log("2. A liberação do RH não condiciona mais nada");
 const id = da(pr, "2026-12-10", "Teste Ana")[0].id;
 let r = p.prReduz({ pr }, { op: "pag_liberar", id, por: "RH" }); const prLib = r.patch && r.patch.pr;
 t("a operação antiga continua gravando (histórico preservado)", !!prLib && !!prLib.liberados[id]);
-t("liberar com ciclo ABERTO não abre o Financeiro", da(prLib, "2026-12-10", "Teste Ana")[0].noFinanceiro === false);
+t("liberar nunca foi condição: com ciclo aberto o valor já está no Financeiro (20/12/2026)", da(prLib, "2026-12-10", "Teste Ana")[0].noFinanceiro === true);
 t("liberar não muda o valor", Math.abs(da(prLib, "2026-12-10", "Teste Ana")[0].valor - 51) < 0.005);
 t("histórico: pr.liberados continua sendo lido (quem liberou aparece)", da(prLib, "2026-12-22", "Teste Ana")[0].liberado && da(prLib, "2026-12-22", "Teste Ana")[0].liberado.por === "RH");
 
@@ -70,7 +71,7 @@ t("valor do ciclo antigo preserva R$ 0,45 por peça (200 × 0,45 = R$ 90,00)", M
 console.log("7. Vigência das regras individuais");
 t("até 30/11/2026 R$ 0,45 para todas", p.precoPecaCasa("Teste Ana", "2026-11-30") === 0.45);
 t("desde 01/12/2026 R$ 0,30", p.precoPecaCasa("Teste Ana", "2026-12-01") === 0.3);
-t("exceção individual: Dávila, Leci e Lígia seguem R$ 0,45", ["Davila Aline", "Leci Rosa", "Ligia (Didi)"].every((n) => p.precoPecaCasa(n, "2026-12-01") === 0.45));
+t("exceção individual (decisão de 20/12/2026): só Dávila e Ligia (Didi) seguem R$ 0,45; a Leci vale R$ 0,30", ["Davila Aline", "Ligia (Didi)"].every((n) => p.precoPecaCasa(n, "2026-12-01") === 0.45) && p.precoPecaCasa("Leci Rosa", "2026-12-01") === 0.3);
 t("Amanda de Oliveira e Amanda de Miranda continuam duas pessoas", p.pessoaDaProducao("Amanda de Oliveira") === "Amanda de Oliveira" && p.pessoaDaProducao("Amanda Gonçalves") === "Amanda de Miranda");
 
 console.log("8. Bônus da Serenity não muda");
@@ -83,6 +84,7 @@ const fonte = fs.readFileSync(path.join(raiz, "src/apps/montagem/pages/producao/
 const linhaFechou = fonte.split("\n").find((l) => l.includes("var fechou = ")) || "";
 t("o efeito automático decide por cicloFechado", linhaFechou.includes("p.cicloFechado") && !/\.liberado/.test(linhaFechou.split("//")[0]));
 const dir = fs.readFileSync(path.join(raiz, "src/apps/montagem/pages/DirecionarPix.js"), "utf8");
-t("o Direcionar só usa noFinanceiro (derivado do ciclo), nunca liberado", dir.includes("q.noFinanceiro") && !/q\.liberado/.test(dir));
+// SUBSTITUÍDO em 20/12/2026 (Marcus): o Direcionar não lê mais o pagamento antigo da externa; só a entrega ainda NÃO reconhecida (producao-obrigacao) entra na lista, e liberação nunca é condição
+t("o Direcionar usa o reconhecimento da obrigação (nunca liberado, nunca marca de dia pago)", dir.includes("situacaoDoReconhecimento(s.pr, s.pf)") && !/q\.liberado/.test(dir) && !/diasPagos/.test(dir));
 
 console.log("\n" + ok + " ok, " + falha + " falha(s)"); process.exit(falha ? 1 : 0);

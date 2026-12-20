@@ -1,7 +1,9 @@
 // Sorelly Admin · montagem — domain/producao-ciclo.js (30/11/2026)
 // CICLO MENSAL DA PRODUÇÃO EXTERNA (regra permanente do Marcus, 30/11/2026), sem configurar mês a mês:
-//   entrega do dia 21 do mês anterior ao dia 20 do mês do ciclo · conferência financeira do dia 21 ao 25 · pagamento até o dia 30
-//   (mês sem dia 30 = último dia do mês) · vencimento em sábado, domingo ou feriado ANTECIPA para o dia útil anterior.
+//   entrega do dia 21 do mês anterior ao dia 20 do mês do ciclo · vencimento no dia 29 do mês do ciclo
+//   (mês sem dia 29 = último dia do mês) · vencimento em sábado, domingo ou feriado ANTECIPA para o dia útil anterior.
+// 20/12/2026 (Marcus, DECISÃO FINAL): vencimento permanente = DIA 29 (antes 30). Sem etapa de conferência ou liberação da Produção: o lançamento da entrega já gera o direito de receber (o valor fica disponível na hora, sem esperar o dia 20).
+//   Os campos confereDe/confereAte ficam só por compatibilidade histórica e NÃO condicionam nada.
 // Exceção de dezembro/2026: o ciclo começa em 01/12 (o que foi entregue até 30/11 segue o ciclo antigo e paga em 08/12/2026).
 // Vale a DATA DA ENTREGA da peça, nunca a data de envio ou de lançamento. Sem importar nada além dos feriados: dá para testar direto (scripts/testar-ciclo-producao.mjs).
 import { feriadosDe } from "./feriados";
@@ -19,8 +21,10 @@ var PAGAMENTO_ADIADO = {"2026-12-03":"2026-12-08"};
 function ultimoDiaDoMesDe(ano, mes){ return new Date(Date.UTC(ano, mes, 0)).getUTCDate(); }
 /** Dia útil ANTERIOR (ou o próprio dia, se já for útil): pula sábado, domingo e feriado. */
 function diaUtilAnterior(dia){ for(var g = 0; g<14; g++){ var dow = new Date(utcDe(dia)).getUTCDay(); if(dow!==0 && dow!==6 && !feriadosDe(dia.slice(0, 4))[dia]) return dia; dia = somaD(dia, -1); } return dia; }
-/** Data de pagamento do ciclo que fecha em ano/mes: dia 30 (ou o último dia do mês, em fevereiro), antecipada para o dia útil anterior. */
-function pagamentoDoCiclo(ano, mes){ return diaUtilAnterior(ano+"-"+p2(mes)+"-"+p2(Math.min(30, ultimoDiaDoMesDe(ano, mes)))); }
+/** Dia do vencimento permanente da Produção Casa (Marcus, 20/12/2026). */
+var DIA_VENCIMENTO_CASA = 29;
+/** Data de pagamento do ciclo que fecha em ano/mes: dia 29 (ou o último dia do mês, quando não existe dia 29), antecipada para o dia útil anterior. */
+function pagamentoDoCiclo(ano, mes){ return diaUtilAnterior(ano+"-"+p2(mes)+"-"+p2(Math.min(DIA_VENCIMENTO_CASA, ultimoDiaDoMesDe(ano, mes)))); }
 /** Ciclo mensal que contém a entrega `dia` (YYYY-MM-DD), ou null se for anterior a 01/12/2026. → {de, ate, confereDe, confereAte, paga, mes} */
 function cicloMensal(dia){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(String(dia||"")) || dia<CICLO_MENSAL_DESDE) return null;
@@ -33,4 +37,4 @@ function cicloMensal(dia){
 /** Data de pagamento já com o adiamento de 30/11/2026 (03/12 → 08/12). */
 function pagamentoFinal(data){ return PAGAMENTO_ADIADO[data] || data; }
 
-export { CICLO_MENSAL_DESDE, PAGAMENTO_ADIADO, ultimoDiaDoMesDe, diaUtilAnterior, pagamentoDoCiclo, cicloMensal, pagamentoFinal };
+export { DIA_VENCIMENTO_CASA, CICLO_MENSAL_DESDE, PAGAMENTO_ADIADO, ultimoDiaDoMesDe, diaUtilAnterior, pagamentoDoCiclo, cicloMensal, pagamentoFinal };

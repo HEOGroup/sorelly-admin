@@ -63,7 +63,7 @@ export const GET = rota(async (req, { eu, params, url }) => {
   if (ehModuloItens(modulo)) return getItens(modulo, desde);
   const v = await consulta("select versao from sorelly.estado_modulo where modulo = $1", [modulo]);
   const versao = v.rows[0] ? v.rows[0].versao : 0;
-  if (desde !== undefined && versao > 0 && versao === desde) return json({ modulo, versao, igual: true });
+  if (desde !== undefined && versao > 0 && versao === desde && !(modulo === "pk" && ativo3110(modulo) && Object.keys(overlayDe(modulo)).length)) return json({ modulo, versao, igual: true });   // 3110 (19/12/2026): com a versão enxuta do formulário (pk) em arquivo, a resposta "igual" não vale: a cópia velha do navegador seria mantida
   const dif = desde > 0 ? await diferencaModulo(modulo, desde, versao) : null;   // 30/11/2026: só as chaves que mudaram depois de `desde`
   if (dif) return json({ modulo, ...dif, conteudo: comCadastro(modulo, sobreporOficial(modulo, dif.conteudo), false) });   // 3110: decisões locais por cima; depois os ajustes de cadastro (cadastro-3110.js, 11/12/2026)
   const r = await consulta("select conteudo, versao, atualizado_em from sorelly.estado_modulo where modulo = $1", [modulo]);

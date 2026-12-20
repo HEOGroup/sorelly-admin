@@ -9,17 +9,17 @@ pr.lancamentos["2026-12-05"] = [{ func: "Rayssa", codigo: "B1", qtd: 100, valor:
 pr.envios["casa|Leci Rosa|" + p.pagamentosDaProducao(pr, "2026-12-06").find((x) => x.func === "Leci Rosa").id.split("|")[2]] = { numero: "Produção externa · X", valor: 45 };   // pedido criado antes da regra
 const lista = () => p.pagamentosDaProducao(pr, "2026-12-06");
 const ray = () => lista().find((x) => x.func === "Rayssa"), leci = () => lista().find((x) => x.func === "Leci Rosa");
-t("ciclo aberto e sem liberação: não vai ao Financeiro", ray().noFinanceiro === false && !ray().liberado);
-t("ciclo aberto: pedido antigo também só segue quando o ciclo fecha", leci().noFinanceiro === false && !leci().cicloFechado);
+t("ciclo aberto e sem liberação: já está disponível no Financeiro (decisão de 20/12/2026: não existe liberação)", ray().noFinanceiro === true && !ray().liberado);
+t("ciclo aberto: o pedido antigo também fica disponível na hora (20/12/2026)", leci().noFinanceiro === true && !leci().cicloFechado);
 t("Amanda de Oliveira e Amanda de Miranda são DUAS pessoas (02/12/2026); Amanda Gonçalves = Amanda de Miranda", p.pessoaDaProducao("Amanda de Oliveira") === "Amanda de Oliveira" && p.pessoaDaProducao("Amanda Gonçalves") === "Amanda de Miranda" && p.pessoaDaProducao("Amanda de Miranda") === "Amanda de Miranda" && p.pessoaDaProducao("Rayssa") === "Rayssa");
 let r = p.prReduz({ pr }, { op: "pag_liberar", id: ray().id, por: "Maria Claudia", admin: false }); t("RH libera", !!(r.patch && r.patch.pr), r.msg); pr = r.patch.pr;
-t("liberar só registra quem liberou; NÃO abre o Financeiro (02/12/2026)", ray().noFinanceiro === false && ray().liberado.por === "Maria Claudia");
+t("liberar só registra quem liberou; o Financeiro já estava aberto (20/12/2026)", ray().noFinanceiro === true && ray().liberado.por === "Maria Claudia");
 t("valor da obrigação não muda", Math.abs(ray().valor - 30) < 0.005, "valor=" + ray().valor);
 t("liberar de novo é recusado", !p.prReduz({ pr }, { op: "pag_liberar", id: ray().id, por: "Outra", admin: false }).patch.pr);
 t("liberar sem dizer quem é recusado", !p.prReduz({ pr: base() }, { op: "pag_liberar", id: "casa|Rayssa|2026-12-08", por: "" }).patch.pr);
 t("id inexistente é recusado", !p.prReduz({ pr }, { op: "pag_liberar", id: "casa|Ninguem|2026-12-08", por: "RH" }).patch.pr);
 r = p.prReduz({ pr }, { op: "pag_retirar", id: ray().id }); t("retira a liberação enquanto não há pedido", !!(r.patch && r.patch.pr), r.msg); pr = r.patch.pr;
-t("depois de retirar nada muda no envio (ciclo aberto)", ray().noFinanceiro === false && !ray().liberado);
+t("depois de retirar nada muda no envio (a disponibilidade não depende da liberação)", ray().noFinanceiro === true && !ray().liberado);
 r = p.prReduz({ pr }, { op: "pag_liberar", id: ray().id, por: "Maria Claudia" }); pr = r.patch.pr; pr.envios[ray().id] = { numero: "Produção externa · Y", valor: 30 };
 t("retirar a liberação continua gravando, mesmo com pedido criado", !!p.prReduz({ pr }, { op: "pag_retirar", id: ray().id }).patch.pr);
 // permissões

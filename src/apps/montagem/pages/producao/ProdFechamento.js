@@ -6,7 +6,8 @@ import { BlocoPainel } from "@/apps/montagem/components/bloco-painel";
 import { BarraTabela } from "@/apps/montagem/components/planilha-cheia";
 import { SelConsolidado, TAB_PAL, celulaBarra, Rodape } from "@/apps/montagem/components/visual-consolidado";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
-import { formatarDia, formatarInteiro, formatarReais, hojeSP, nomeMes, pagamentosDaProducao, pessoaDaProducao } from "@/apps/montagem/domain/producao";
+import { formatarDia, formatarInteiro, formatarReais, hojeSP, nomeMes, pagamentosDaProducao, pessoaCasa, pessoaDaProducao } from "@/apps/montagem/domain/producao";
+import { consolidarProducaoPf, linhasProducaoPf } from "@/apps/montagem/domain/pf-mes";
 import { fechamentoDoMes } from "@/apps/montagem/domain/producao-fechamento";
 import { temAutorizacao } from "@/apps/montagem/domain/autorizacoes";
 import { AbaProdPagamentos } from "@/apps/montagem/pages/producao/ProdPagamentos"; // performance-ok: os pagamentos por ciclo (envio ao Financeiro) já existiam na tela Pagamento por produção; agora ficam no Fechamento por pessoa
@@ -69,12 +70,18 @@ function AbaProdFechamentoPessoa(props){
   if(!x.admin && !x.leitura && !x.confere) return e(Raiz,null, e(BlocoPainel,{titulo:"Fechamento", compacto:true}, e(Aviso,null, "Somente a diretoria e quem confere acessam.")));
   var pessoaSel = props && props.pessoa!==undefined ? props.pessoa : sPl[0], setPessoa = (props && props.setPessoa) || sPl[1];
   var pr = x.pr, ym = sM[0].split("-").map(Number), hojeRef = hoje;
-  var f = fechamentoDoMes(pr, ym[0], ym[1], hojeRef), grupos = juntaPessoas(f.pessoas), nomes = grupos.map(function(p){ return p.nome; });
+  var f = fechamentoDoMes(pr, ym[0], ym[1], hojeRef), grupos = juntaPessoas(f.pessoas);
+  // PRODUÇÃO CASA (Marcus, 20/12/2026): o PAGO e o SALDO da frente externa vêm da obrigação do ciclo no Financeiro (uma por produtora e ciclo), não da marca antiga de "dia pago" da Produção. Sem vínculo com o Financeiro, fica como estava.
+  var cicloCasa = consolidarProducaoPf(linhasProducaoPf(cf.pf || {fornecedores:[], pedidos:[], lancamentos:[]}, null)).filter(function(g){ return g.ciclo===sM[0]; }), casaDe = function(nome){ var pc = pessoaCasa(pr, nome); return pc && pc.fornId!=null ? cicloCasa.filter(function(g){ return g.fornId===pc.fornId; })[0] || null : null; };
+  grupos = grupos.map(function(p){ var g = casaDe(p.nome), ex = p.frentes.filter(function(fr){ return fr.tipo==="externa"; }); if(!g || !ex.length) return p;
+    var antes = Math.round(ex.reduce(function(t, fr){ return t+(fr.pago||0); }, 0)*100)/100, pg = Math.round((p.pago-antes+g.pago)*100)/100;
+    return Object.assign({}, p, {pago:pg, saldo:Math.max(0, Math.round((p.devido-pg)*100)/100), venceCasa:g.ate}); });
+  var nomes = grupos.map(function(p){ return p.nome; });
   var escolhida = modo==="geral" ? "todas" : nomes.indexOf(pessoaSel)>=0 ? pessoaSel : ((grupos.filter(function(p){ return p.devido>0.004; })[0] || grupos[0] || {nome:"todas"}).nome);
   // CONFERÊNCIA COM O FINANCEIRO: dia marcado como pago na Produção, mas o pedido do Financeiro ainda tem parcela pendente (caso do complemento da Amanda: R$ 273,15). Só aponta; não muda nada.
   var pedidosPf = (cf.pf && cf.pf.pedidos) || [], todosPag = pagamentosDaProducao(pr, hojeRef), noMes = function(q){ return (q.dias && q.dias.length && q.dias[0].slice(0, 7)===sM[0]) || (!q.dias.length && String(q.id).slice(-7)===sM[0]); };
-  var pendFin = []; todosPag.filter(function(q){ return q.pago && q.tipo==="Produção externa" && noMes(q); }).forEach(function(q){ [q.envio, q.envio2].forEach(function(env){ var ped = env && pedidosPf.filter(function(z){ return z.numero===env.numero; })[0], pend = ped ? (ped.parcelas||[]).filter(function(z){ return z.status!=="Pago"; }) : []; if(pend.length) pendFin.push({pessoa:q.pessoa, valor:Math.round(pend.reduce(function(t, z){ return t+(Number(z.valor)||0); }, 0)*100)/100, venc:pend[0].venc, numero:env.numero}); }); });
-  var abertos = todosPag.filter(function(q){ return !q.pago && q.valor>0.004 && noMes(q); });   // pagamentos em aberto do mês (os mesmos do Direcionar)
+  var pendFin = []; /* 20/12/2026: a marca antiga de "dia pago" da Produção externa não decide mais nada; o pago vem do Financeiro (obrigação do ciclo) */ todosPag.filter(function(q){ return false && q.pago && q.tipo==="Produção externa" && noMes(q); }).forEach(function(q){ [q.envio, q.envio2].forEach(function(env){ var ped = env && pedidosPf.filter(function(z){ return z.numero===env.numero; })[0], pend = ped ? (ped.parcelas||[]).filter(function(z){ return z.status!=="Pago"; }) : []; if(pend.length) pendFin.push({pessoa:q.pessoa, valor:Math.round(pend.reduce(function(t, z){ return t+(Number(z.valor)||0); }, 0)*100)/100, venc:pend[0].venc, numero:env.numero}); }); });
+  var abertos = todosPag.filter(function(q){ return q.tipo!=="Produção externa" && !q.pago && q.valor>0.004 && noMes(q); });   // pagamentos em aberto do mês (os mesmos do Direcionar)
   var meses = [], my = Number(hoje.slice(0, 4)), mm = Number(hoje.slice(5, 7));
   for(var im=0; im<12; im++){ meses.push([my+"-"+(mm<10 ? "0" : "")+mm, cap(nomeMes(my, mm))]); mm--; if(mm<1){ mm = 12; my--; } }
   var r2 = function(n){ return Math.round(n*100)/100; };
@@ -121,11 +128,12 @@ function AbaProdFechamentoPessoa(props){
   // bloco Pagamentos (igual nas duas faixas): uma linha por vencimento; rodapé = total pendente
   var blocoPag = function(L, ch){
     var m = {}, nova = function(d){ return m[d] || (m[d] = {id:d, data:formatarDia(d), qtd:0, valor:0, pend:0, pagos:0, pf:0, q0:null}); };
-    todosPag.filter(function(q){ return doGrupo(L, q) && (noMes(q) || (!q.pago && q.valor>0.004)); }).forEach(function(q){ var a = nova(q.data); if(!a.q0) a.q0 = q; a.qtd++; a.valor = r2(a.valor+vlr(q)); if(q.pago) a.pagos++; else a.pend = r2(a.pend+q.valor); });
+    todosPag.filter(function(q){ return q.tipo!=="Produção externa" && doGrupo(L, q) && (noMes(q) || (!q.pago && q.valor>0.004)); }).forEach(function(q){ var a = nova(q.data); if(!a.q0) a.q0 = q; a.qtd++; a.valor = r2(a.valor+vlr(q)); if(q.pago) a.pagos++; else a.pend = r2(a.pend+q.valor); });
+    cicloCasa.filter(function(g){ return L.some(function(p){ var c = casaDe(p.nome); return c && c.id===g.id; }); }).forEach(function(g){ var a = nova(g.ate); a.qtd++; a.valor = r2(a.valor+g.aPagar); a.pend = r2(a.pend+g.saldo); if(g.saldo<=0.005) a.pagos++; else if(g.pago>0.005) a.parcial = true; a.casa = true; });
     pendFin.filter(function(z){ return doGrupo(L, z); }).forEach(function(z){ var a = nova(z.venc); a.pf = r2(a.pf+z.valor); a.valor = r2(a.valor+z.valor); a.pend = r2(a.pend+z.valor); });
-    var linhas = Object.keys(m).sort().map(function(k){ var a = m[k]; a.sit = a.pf>0 ? "Divergência" : (a.qtd>0 && a.pagos===a.qtd) ? "Pago" : a.pagos>0 ? "Parcial" : a.q0 ? sitDe(a.q0)[0] : "Pendente"; a.corSit = a.pf>0 ? vermelho : a.sit==="Pago" ? verde : laranja; return a; });
+    var linhas = Object.keys(m).sort().map(function(k){ var a = m[k]; a.sit = a.pf>0 ? "Divergência" : (a.qtd>0 && a.pagos===a.qtd) ? "Pago" : (a.pagos>0 || a.parcial) ? "Parcial" : a.q0 ? sitDe(a.q0)[0] : a.casa ? "Em aberto" : "Pendente"; a.corSit = a.pf>0 ? vermelho : a.sit==="Pago" ? verde : laranja; return a; });
     var pend = r2(linhas.reduce(function(t, a){ return t+a.pend; }, 0));
-    return e(BlocoPainel,{key:ch, titulo:"Pagamentos", compacto:true},
+    return e(BlocoPainel,{key:ch+"-pag", titulo:"Pagamentos", compacto:true},   /* 20/12/2026: a chave "pp" repetia a do bloco de indicadores (ch "p" + "p") e o React avisava de duas chaves iguais */
       e(TabelaPlanilha,{key:ch+sM[0]+escolhida, fina:true, grade:true, semContagem:true, semLimpar:true, semFiltro:true, semMao:!(ch==="pp" && veValores), chave:"id", vazio:"Nenhum pagamento neste mês.",
         cols:[{k:"data", t:"Vencimento"}, {k:"qtd", t:"Pagamentos", fmt:formatarInteiro}, {k:"valor", t:"Valor", fmt:formatarReais}, {k:"sit", t:"Situação", cor:function(r){ return r.corSit; }}],
         linhas:linhas, aoClicar:ch==="pp" && veValores ? function(r){ if(r.q0) sDet[1](sDet[0]===r.q0.id ? "" : r.q0.id); } : undefined}),

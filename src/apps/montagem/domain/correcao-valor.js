@@ -29,6 +29,7 @@ export function linhasTooltip(r){
   var u = r.ultima, o = [r.titulo];
   o.push("Valor informado: "+fmt(r.orig));
   if(r.teveIA && !r.porIA){ var h = r.hist.filter(function(x){ return x.origem==="ia"; })[0]; o.push("Corrigido pela IA para: "+fmt(h.para)); }
+  var hl = r.hist.filter(function(x){ return x.origem==="ia" && x.lido!=null; })[0]; if(hl) o.push("Valor identificado pela IA: "+fmt(hl.lido));
   o.push("Valor corrigido: "+fmt(r.atual));
   o.push("Diferença: "+fmtDif(r.dif));
   if(r.informadoPor) o.push("Informado por: "+r.informadoPor);

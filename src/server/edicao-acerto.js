@@ -10,6 +10,7 @@ import { pfDaEdicao } from "@/apps/montagem/domain/edicao-pf";
 import { ehMarcus, NOME_MARCUS } from "@/apps/montagem/domain/correcao-valor";
 import { aplicarEdicaoAcerto, trocarContaParte, aplicarEdicaoFora, aplicarExclusoes, foraDoLancamento, semLancamento } from "@/apps/montagem/domain/edicao-acerto";
 import { rotuloDestino } from "@/apps/montagem/lib/nome-conta";
+import { podeEditarAcerto, nomeDoEditor } from "@/apps/montagem/domain/permissao-editar-acerto";
 
 const falha = (msg, statusCode) => Object.assign(new Error(msg), { statusCode });
 const URL_OK = /^(data:(image\/(jpeg|png|webp)|application\/pdf);base64,[A-Za-z0-9+/=]+|\/api\/arquivo\/ar_[a-f0-9]{32}\.(jpg|png|webp|gif|pdf))$/;
@@ -71,7 +72,8 @@ export async function sincNegociacoes(antesPorPid, depoisPorPid, ts, extraOuQuem
 }
 
 export async function editarAcerto(eu, b) {
-  if (!ehMarcus(eu)) throw falha("Só a conta do Marcus Hess edita os pagamentos de um acerto.", 403);
+  if (!podeEditarAcerto(eu)) throw falha("Sua conta não tem permissão para editar os pagamentos de um acerto.", 403);   // 19/12/2026 (Marcus): lista central de contas (domain/permissao-editar-acerto.js), por id oficial; vale só para este botão
+  const NOME_EDITOR = nomeDoEditor(eu);   // o histórico mostra quem editou de verdade (antes era sempre o nome do Marcus)
   const id = String((b && b.lfId) || ""), dpId = String((b && b.dpId) || ""), semLf = !id;   // 11/12/2026: acerto sem lançamento vem pelo pedido (dpId)
   if (!/^[A-Za-z0-9_-]{2,60}$/.test(semLf ? dpId : id)) throw falha("Lançamento inválido.", 400);
   const linhas = b && Array.isArray(b.linhas) ? b.linhas : null; if (!linhas || linhas.length > 60) throw falha("Edição inválida.", 400);
@@ -91,15 +93,15 @@ export async function editarAcerto(eu, b) {
   const ac = await doAcerto(c.lf); if (semLf) ac.todos[dpKey] = dpBase;
   const itensFora = foraDoLancamento(c.lf, Object.values(ac.todos), ac.outrosLf), escolhidos = itensFora.filter((x) => fora.includes(x.chave));
   if (escolhidos.length !== new Set(fora).size) throw falha("O pagamento mudou enquanto a edição era feita. Atualize a tela e tente de novo.", 409);
-  const r = semLf ? { ok: true, igual: true, lf: c.lf, dps: {}, auds: {}, resumo: [] } : aplicarEdicaoAcerto(c.lf, c.dps, { linhas }, { por: NOME_MARCUS, ts, outros: itensFora.length - escolhidos.length });
+  const r = semLf ? { ok: true, igual: true, lf: c.lf, dps: {}, auds: {}, resumo: [] } : aplicarEdicaoAcerto(c.lf, c.dps, { linhas }, { por: NOME_EDITOR, ts, outros: itensFora.length - escolhidos.length });
   if (!r.ok) throw falha(r.erro, 422);
   if (semLf && escolhidos.length && escolhidos.length >= itensFora.length) throw falha("O acerto não pode ficar sem nenhum pagamento. Use o Cancelar do pedido se for o caso.", 422);
   const editados = foraEd.filter((e) => e && !fora.includes(String(e.chave)));
   if (r.igual && !escolhidos.length && !editados.length) return { ok: true, igual: true };
   const depois = {}; Object.keys(r.dps).forEach((pid) => { depois[c.chaves[pid] || "dp_r" + pid] = r.dps[pid]; });
-  const excluidas = r.excluidas || [], x = aplicarExclusoes(r.lf, { ...ac.todos, ...depois }, { por: NOME_MARCUS, ts, excluidas, mapa: r.mapa || {}, itens: escolhidos });
+  const excluidas = r.excluidas || [], x = aplicarExclusoes(r.lf, { ...ac.todos, ...depois }, { por: NOME_EDITOR, ts, excluidas, mapa: r.mapa || {}, itens: escolhidos });
   Object.assign(depois, x.dps);
-  const f = aplicarEdicaoFora({ ...ac.todos, ...depois }, itensFora, editados, { por: NOME_MARCUS, ts });
+  const f = aplicarEdicaoFora({ ...ac.todos, ...depois }, itensFora, editados, { por: NOME_EDITOR, ts });
   if (!f.ok) throw falha(f.erro, 422);
   Object.assign(depois, f.dps);
   const chegou = semLf ? { ...depois } : { [key]: x.lf, ...depois };

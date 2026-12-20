@@ -3,7 +3,8 @@
 // Dados reais ficam em domain/pf-mes.local.js (fora do GitHub). Usado pela faixa "Fornecedores em aberto" do Direcionar Pix (24/10/2026).
 // Regras do Marcus (REGRAS-DE-PIX.md, 11 a 13): Pix do dia quita a parcela aberta mais antiga da Pontual; o que passa no cartão quita o 1 a 10 do mês seguinte, com desconto estimado pela média dos últimos meses.
 import { globLocal } from "@/lib/glob-local";
-import { addDias, blocosDoMes, ehPrestador, ehProdPecas, ehRepresentante, hojeIso, SUF_PROD_PECAS, janelasDoForn, mesAtual, mesMais, pagoJanela } from "@/apps/montagem/domain/pf";
+import { addDias, blocosDoMes, ehPrestador, ehProdPecas, ehRepresentante, hojeIso, SUF_PROD_PECAS, janelasDoForn, mesAtual, mesMais, pagoJanela, cicloDoPedido, chaveDoCiclo } from "@/apps/montagem/domain/pf";
+import { pagamentoDoCiclo } from "@/apps/montagem/domain/producao-ciclo";
 
 // nome do fornecedor com o período junto, igual em Resumo, Direcionar e Lançamento de pagamentos (Marcus, 21/11/2026): "Pontual 11/11 à 20/11"; fornecedor com uma data só no mês fica só com o nome
 // js = janelas do fornecedor NO MÊS, em ordem de data; j = a janela do nome
@@ -106,22 +107,43 @@ function destinosDoNome(cp, nome, tipo){
   return cp && cp.destinos ? cp.destinos.filter(function(z){ if(!z.ativo || z.tipo!==tipo) return false; var m = partes(z.nome); return m.length && n.length && m[0]===n[0] && (dentro(m.slice(1), n.slice(1)) || dentro(n.slice(1), m.slice(1))); }) : [];
 }
 function destinoDoPrestador(cp, nome){ return destinosDoNome(cp, nome, "PRESTADOR")[0] || null; }
-function prestadoresProducaoPf(pf, cp, todos){
-  if(!pf || !pf.fornecedores || !pf.pedidos) return [];
-  var atual = mesAtual(), out = [];
+// Linhas de produção em casa/externa por PARCELA, com o quanto já foi pago (as baixas e os Pix já direcionados, pagoJanela, são distribuídos pelas parcelas da janela, da mais antiga para a mais nova).
+// Cada linha leva o ciclo de produção do pedido (cicloDoPedido); pedido antigo semanal ou de outra modalidade fica sem ciclo e continua uma linha por parcela.
+function linhasProducaoPf(pf, cp){
+  var out = [];
   pf.fornecedores.forEach(function(f){
     if(!ehPrestador(f) || !ehProdPecas(f)) return;
     janelasDoForn(pf, f.id).forEach(function(j){
       var left = Math.min(pagoJanela(pf, j.chave), j.total);
       j.itens.slice().sort(function(a, b){ return String(a.p.venc).localeCompare(String(b.p.venc)) || (a.pd.id-b.pd.id) || (a.idx-b.idx); }).forEach(function(l){
         var v = l.p.valor, pg = Math.min(left, v), falta = Math.round((v-pg)*100)/100; left = Math.round((left-pg)*100)/100;
-        if(!(falta>0.005) && !(todos && String(l.p.venc).slice(0, 7)===atual)) return;
-        var m = /Produ[çc][ãa]o externa\s*·\s*(.+?)\s*·\s*\d{2}\/\d{2}\/\d{4}/.exec(l.pd.numero||""), pessoa = m ? m[1] : f.nome, d = destinoDoPrestador(cp, pessoa);
-        out.push({id:"pp"+l.pd.id+"-"+l.idx, nome:pessoa+SUF_PROD_PECAS+(/complemento/i.test(l.pd.numero||"") ? " (comp)" : ""), aPagar:v, pago:Math.round(pg*100)/100, saldo:falta, ate:l.p.venc, obs:"", destinoId:d ? d.id : "", pontual:false});
+        var m = /Produ[çc][ãa]o externa\s*·\s*(.+?)\s*·\s*\d{2}\/\d{2}\/\d{4}/.exec(l.pd.numero||""), pessoa = (l.pd.prodCasa && l.pd.prodCasa.pessoa) || (m ? m[1] : f.nome), d = destinoDoPrestador(cp, pessoa), comp = /complemento/i.test(l.pd.numero||"");
+        out.push({id:"pp"+l.pd.id+"-"+l.idx, nome:pessoa+SUF_PROD_PECAS+(comp ? " (comp)" : ""), aPagar:v, pago:Math.round(pg*100)/100, saldo:falta, ate:l.p.venc, obs:"", destinoId:d ? d.id : "", pontual:false,
+          fornId:f.id, pessoa:pessoa, janela:j.chave, pedidoId:l.pd.id, parcela:l.idx, numero:l.pd.numero||"", complemento:comp, ciclo:cicloDoPedido(l.pd), orig:(l.p.orig||[]).length});
       });
     });
   });
-  return out.sort(function(a, b){ return (a.ate||"9999").localeCompare(b.ate||"9999") || b.saldo-a.saldo; });
+  return out;
+}
+// UMA produtora, UM ciclo, UM valor (Marcus, 20/12/2026): as linhas por parcela do mesmo fornecedor e do mesmo CICLO de produção viram UMA obrigação, qualquer que seja o vencimento gravado em cada pedido (29, 30 ou 31).
+// Só LÊ: não cria, não apaga nem funde pedido; cada pedido e parcela original continua em itens[]. A soma do grupo é sempre a soma dos itens. Complemento do mesmo ciclo entra no total e fica identificado no detalhe.
+// O vencimento mostrado é o da regra da Produção Casa (pagamentoDoCiclo); o vencimento gravado em cada parcela fica no detalhe. Linha sem fornecedor ou sem ciclo não é fundida.
+// O Pix da obrigação usa a chave pc|fornId|ciclo e o reducer reparte pelas janelas reais (domain/pf.js, pix_dir): nenhum pagamento antigo perde o vínculo e o valor entra uma só vez.
+function consolidarProducaoPf(linhas){
+  var r2 = function(n){ return Math.round(n*100)/100; }, ordem = [], porChave = {};
+  (linhas || []).forEach(function(l){
+    if(l.fornId==null || !l.ciclo){ ordem.push({id:"pc-"+l.id, nome:l.nome, aPagar:l.aPagar, pago:l.pago, saldo:l.saldo, ate:l.ate, destinoId:l.destinoId, obs:l.obs||"", pontual:false, registros:1, itens:[l]}); return; }
+    var k = l.fornId+"|"+l.ciclo, g = porChave[k];
+    if(!g){ var ano = Number(l.ciclo.slice(0, 4)), mes = Number(l.ciclo.slice(5, 7));
+      g = porChave[k] = {id:chaveDoCiclo(l.fornId, l.ciclo), nome:l.pessoa+SUF_PROD_PECAS, rotuloPainel:l.pessoa+" · Produção Casa "+l.ciclo.slice(5)+"/"+l.ciclo.slice(0, 4), aPagar:0, pago:0, saldo:0, ate:pagamentoDoCiclo(ano, mes), obs:"", destinoId:l.destinoId, pontual:false, fornId:l.fornId, pessoa:l.pessoa, ciclo:l.ciclo, janela:chaveDoCiclo(l.fornId, l.ciclo), registros:0, itens:[]}; ordem.push(g); }
+    g.aPagar = r2(g.aPagar+l.aPagar); g.pago = r2(g.pago+l.pago); g.saldo = r2(g.saldo+l.saldo); g.registros++; g.itens.push(l); if(!g.destinoId && l.destinoId) g.destinoId = l.destinoId; });
+  return ordem.sort(function(a, b){ return (a.ate||"9999").localeCompare(b.ate||"9999") || b.saldo-a.saldo; });
+}
+function prestadoresProducaoPf(pf, cp, todos){
+  if(!pf || !pf.fornecedores || !pf.pedidos) return [];
+  var atual = mesAtual();
+  return consolidarProducaoPf(linhasProducaoPf(pf, cp)).filter(function(g){ return g.saldo>0.005 || (todos && String(g.ate).slice(0, 7)===atual); })
+    .sort(function(a, b){ return (a.ate||"9999").localeCompare(b.ate||"9999") || b.saldo-a.saldo; });
 }
 // PRESTADORES DE SERVIÇO NA ABA PAGAMENTOS DO DIRECIONAR (Lucas, 01/12/2026: "não aparece todos com conta em aberto para dezembro"): os prestadores que NÃO são da Produção externa
 // (segurança, serviço pontual, outros) entram com uma linha por data de pagamento (janela), com o que falta. Mesmo período dos fornecedores: mês atual e 3 meses antes.
@@ -180,4 +202,4 @@ function limiteFornecedor(hoje){
   var h = hoje || hojeSP(), a = h.split("-").map(Number), fim = a[0]+"-"+String(a[1]).padStart(2, "0")+"-"+String(new Date(a[0], a[1], 0).getDate()).padStart(2, "0"), mais = addDias(h, DIAS_FORN);
   return mais>fim ? mais : fim;
 }
-export { adiantaveisPf, DIAS_FORN, hojeSP, limiteFornecedor, nomeJanela, prestadoresProducaoPf, prestadoresServicoPf, definirPfMes, devedoresDoMes, fornecedoresDoMes, fornecedoresDoMesPf, prestadoresAbertosPf, descontoCartao, mesDosDados, geradoEm };
+export { adiantaveisPf, DIAS_FORN, hojeSP, limiteFornecedor, nomeJanela, prestadoresProducaoPf, consolidarProducaoPf, linhasProducaoPf, prestadoresServicoPf, definirPfMes, devedoresDoMes, fornecedoresDoMes, fornecedoresDoMesPf, prestadoresAbertosPf, descontoCartao, mesDosDados, geradoEm };

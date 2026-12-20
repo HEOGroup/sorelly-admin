@@ -10,7 +10,7 @@ t("R$ 0,45 a partir de 01/12 (Lígia/Didi mantém)", p.precoPecaCasa(N, "2026-12
 t("Didi antigo segue em R$ 0,45", p.precoPecaCasa("Didi", "2026-12-05") === 0.45);
 t("outra pessoa cai para R$ 0,30 em 01/12", p.precoPecaCasa("Rayssa", "2026-12-05") === 0.30);
 // regra DEFINITIVA (Marcus, 01/12/2026): Dávila, Leci e Lígia (Didi) R$ 0,45; todas as demais R$ 0,30 a partir de 01/12
-t("Dávila e Leci seguem em R$ 0,45 em dezembro", p.precoPecaCasa("Davila Aline", "2026-12-10") === 0.45 && p.precoPecaCasa("Leci Rosa", "2026-12-10") === 0.45);
+t("Dávila segue em R$ 0,45 em dezembro; Leci vale R$ 0,30 (decisão de 20/12/2026)", p.precoPecaCasa("Davila Aline", "2026-12-10") === 0.45 && p.precoPecaCasa("Leci Rosa", "2026-12-10") === 0.3);
 t("Crisbele, Michele e Amanda caem para R$ 0,30 em dezembro", ["Crisbele Silva", "Michele Brito", "Amanda de Miranda", "Deysiane", "Agatha"].every((n) => p.precoPecaCasa(n, "2026-12-10") === 0.30));
 t("até 30/11 todas em R$ 0,45 (valores anteriores preservados)", ["Crisbele Silva", "Rayssa", "Leci Rosa"].every((n) => p.precoPecaCasa(n, "2026-11-30") === 0.45));
 // lista e bônus
