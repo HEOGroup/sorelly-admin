@@ -13,6 +13,7 @@ globalThis.localStorage = { getItem(){ return null; }, setItem(){}, removeItem()
 globalThis.window = globalThis.window || { localStorage: globalThis.localStorage, addEventListener(){}, removeEventListener(){}, location:{ search:"" } };
 const jiti = createJiti(path.join(raiz, "x.js"), { alias: { "@": path.join(raiz, "src") }, interopDefault: true });
 const { reducer } = await jiti.import("@/apps/montagem/state/reducer");
+const { PIX_PEQUENO_ATIVO } = await jiti.import("@/apps/montagem/domain/direcionar-pix");   // regra 22 (Pix abaixo de R$ 200,00) desligada em 21/12/2026
 const dm = await jiti.import("@/apps/montagem/domain/direcionar-modulos");
 let peca = {}; try { peca = await jiti.import("@/apps/montagem/domain/direcionar-confirmar"); } catch(e){ peca = {}; }
 const recusaAoDirecionar = peca.recusaAoDirecionar || (() => null);
@@ -93,11 +94,17 @@ titulo("5) O pior caso: destinos novos recusados e destinos ANTIGOS guardados no
   const s0 = DP(pedir(base()), {op:"divisao", id:"rp1", divisoes:OUTRA});
   t("preparo: o pedido está na fila com os destinos antigos guardados (Banco Um)", pix(s0, "rp1").status==="fila" && pix(s0, "rp1").divisoes[0].conta==="Banco Um");
   const novo = [{destinoId:"D34", valor:400, via:"pix", conta:"Banco Teste"}, {destinoId:"DF", valor:100, via:"pix", conta:""}];
+  if(!PIX_PEQUENO_ATIVO){   // 21/12/2026 (Lucas): sem o limite de R$ 200,00 a divisão nova é aceita; R$ 100,00 vai para o fornecedor escolhido
+    const r = telaNova(s0, "rp1", novo);
+    t("regra de R$ 200,00 desligada: a tela não recebe recusa", !r.recusa, r.recusa);
+    t("regra de R$ 200,00 desligada: R$ 100,00 fica no fornecedor escolhido, sem ir para o Itaú Marco PJ", pix(r.s, "rp1").divisoes.some((d) => d.destinoId==="DF" && d.valor===100 && !d.redirecionadoDe), pix(r.s, "rp1").divisoes);
+  } else {
   const ant = telaAntiga(s0, "rp1", novo);
   t("ANTES (defeito): a tela despachava assim mesmo e o pedido saía direcionado para a conta ANTIGA, que não era a da tela", pix(ant, "rp1").status==="direcionado" && pix(ant, "rp1").divisoes.length===1 && pix(ant, "rp1").divisoes[0].conta==="Banco Um", pix(ant, "rp1"));
   const r = telaNova(s0, "rp1", novo);
   t("AGORA: a tela recebe o motivo antes e não despacha", /Itaú Marco PJ indisponível/.test(r.recusa), r.recusa);
   t("AGORA: o pedido continua na fila, sem direcionamento para conta que ninguém escolheu", pix(r.s, "rp1").status==="fila" && r.s===s0);
+  }
 }
 
 titulo("6) Propriedade (300 escolhas sorteadas, semente fixa): a tela só segue quando o reducer aceita");

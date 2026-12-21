@@ -11,7 +11,7 @@ import { Pagina } from "@/apps/montagem/components/padrao";
 import { AvisoMini, BarraTabela, CelulaBarra, CLS_FINA_ESPACO, PAGINA_CHEIA } from "@/apps/montagem/components/planilha-cheia";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { SeletorConta } from "@/apps/montagem/components/seletor-conta";
-import { LIMITE_ISENCAO_AUTO, LIMITE_PIX_PEQUENO, dpAutoCfg } from "@/apps/montagem/domain/direcionar-pix";
+import { LIMITE_ISENCAO_AUTO, LIMITE_PIX_PEQUENO, PIX_PEQUENO_ATIVO, dpAutoCfg } from "@/apps/montagem/domain/direcionar-pix";
 import { CNPJS_EMPRESA, CONTINGENCIA_MIN, ENTRADA_TITULO, FAIXA_LIMITE, MARGEM_TITULO, MAX_CONTAS_ACERTO, ca2Agrupar, ca2Cfg, ca2Relatorio, campoSP, cfgFaixa, contasEmpresa, diaSP, estadoDaFaixa, janelaAtalho, motivoTitulo, msDoCampo, quandoSP, vigenciaAtiva } from "@/apps/montagem/domain/contas-automaticas";
 import { useContasRep } from "@/apps/montagem/pages/DirecionarPix"; // performance-ok: mesma leitura das contas das representantes do Direcionar; mesmo setor
 import { nomeDe, podeConferirPag, podeFinanceiro } from "@/apps/montagem/domain/equipe";
@@ -201,7 +201,7 @@ function AbaPagamentosAutomaticos(){
     {regra:"Divisão do Pix", quando:"Pix maior que o saldo disponível do título", faz:"No máximo dois Pix por solicitação e "+MAX_CONTAS_ACERTO+" contas por acerto; a sobra vai para outro título ou para o Itaú Marco PJ", st:st2},
     {regra:"Fornecedor na conta da faixa", quando:"Faixa configurada com fornecedor", faz:"O automático não escolhe fornecedor: o pedido fica com o Financeiro", st:st2},
     {regra:"Comprovante", quando:"Comprovante anexado pela representante", faz:"A leitura automática ajuda a conferir; só uma pessoa confirma o pagamento", st:"Ativa"},
-    {regra:"Pix pequeno com terceiros", quando:"Pix abaixo de "+BKC(LIMITE_PIX_PEQUENO)+" que iria para prestador", faz:"Vai para o Itaú Marco PJ", st:"Ativa"},
+    {regra:"Pix pequeno com terceiros", quando:"Pix abaixo de "+BKC(LIMITE_PIX_PEQUENO)+" que iria para prestador", faz:"Vai para o Itaú Marco PJ", st:PIX_PEQUENO_ATIVO ? "Ativa" : "Desligada"},
     {regra:"Pedido repetido", quando:"Pedido que passa do total a pagar do acerto", faz:"Não entra de novo na fila", st:"Ativa"},
     {regra:"Pix para Rotativo", quando:"Conta do tipo Rotativo", faz:"Nunca recebe Pix pelo direcionamento automático", st:"Ativa"},
     {regra:"Pix para Garantida", quando:"Conta do tipo Garantida", faz:"Nunca recebe Pix pelo direcionamento automático", st:"Ativa"},

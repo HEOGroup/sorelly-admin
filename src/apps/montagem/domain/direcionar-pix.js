@@ -20,7 +20,7 @@ var REGRAS0 = [
   {id:"r5", n:5, se:"Cartão Getnet na empresa e Pix acima de R$ 750", entao:"Pontual", ativa:true},
   {id:"r6", n:6, se:"Valor abaixo de R$ 750", entao:"Prestadores menores (Higor, Camilly)", ativa:true},
   {id:"r7", n:7, se:"Todo o resto", entao:"CNPJ mais perto do limite do cheque especial, com mais contas para pagar hoje e amanhã", ativa:true},
-  {id:"r9", n:22, se:"Pix abaixo de R$ 200,00 para prestador, fornecedor, representante ou outro terceiro, ou em acerto com Getnet de terceiros (decisão da direção, 06/12/2026; antes R$ 50,00)", entao:"Vai para o Itaú Marco PJ, com prioridade sobre as outras regras; só em parte ainda não paga; nunca para maquininha; sem Itaú Marco PJ disponível fica pendente", ativa:true},
+  {id:"r9", n:22, se:"Pix abaixo de R$ 200,00 para prestador, fornecedor, representante ou outro terceiro, ou em acerto com Getnet de terceiros (decisão da direção, 06/12/2026; antes R$ 50,00)", entao:"DESLIGADA em 21/12/2026 (Lucas): o Pix segue as regras normais. Antes: ia para o Itaú Marco PJ", ativa:false},
   {id:"r8", n:8, se:"Qualquer valor (inclusive abaixo de R$ 500)", entao:"A sugestão é sempre UMA conta só, com o valor inteiro (a conta que mais receberia na sugestão). Dividir em mais de uma conta é escolha do Lucas, nunca da sugestão", ativa:true}];
 
 // partes (opcional): como ela vai pagar o que falta, por forma: [{forma:"maquininha"|"link"|"pix", valor}] (soma = valor). Sem partes vale uma parte só, a forma do pedido.
@@ -159,13 +159,13 @@ function sugerir(pix, ctx){
     }
     else if(r.n===4 && pix.valor>3000){ add(dest("Pontual"), "Pix acima de R$ 3.000 vai para Pontual ou Point."+detPontual(pix, ctx.pontual), null, 4); add(dest("Point"), "Alternativa para Pix acima de R$ 3.000.", null, 4); if(opcoes.length>antes) estado = "usada"; }
     else if(r.n===5 && temGetnet && pix.valor>750){ add(dest("Pontual"), "Cartão Getnet na empresa e Pix acima de R$ 750: mesmo fornecedor da maquininha."+detPontual(pix, ctx.pontual), null, 5); if(opcoes.length>antes) estado = "usada"; }
-    else if(r.n===6 && pix.valor<750 && pix.valor>=LIMITE_PIX_PEQUENO){ porTipo("PRESTADOR").filter(function(d){ return !d.prestFamId; }).forEach(function(d){ add(d, "Pix abaixo de R$ 750: prestador menor.", null, 6); }); if(opcoes.length>antes) estado = "usada"; }
+    else if(r.n===6 && pix.valor<750 && (!PIX_PEQUENO_ATIVO || pix.valor>=LIMITE_PIX_PEQUENO)){ porTipo("PRESTADOR").filter(function(d){ return !d.prestFamId; }).forEach(function(d){ add(d, "Pix abaixo de R$ 750: prestador menor.", null, 6); }); if(opcoes.length>antes) estado = "usada"; }
     else if(r.n===7 && urg.length){ var c = urg[0], d7 = dest("CNPJ "+c.id); var fr = function(x){ return "CNPJ "+x.id+": "+((x.hoje+x.amanha)>0 ? "vencem "+brl(x.hoje+x.amanha)+" hoje e amanhã" : "nada vence hoje e amanhã")+"; disponível "+(x.disp<0 ? "−"+brl(-x.disp) : brl(x.disp))+"."; };
       add(d7, fr(c), null, 7); if(urg[1]) add(dest("CNPJ "+urg[1].id), fr(urg[1]), null, 7); if(opcoes.length>antes) estado = "usada"; }
     resumo.push({n:r.n, texto:txt, estado:estado});
   });
   // REGRA 22 (direção, 06/12/2026; limite subiu de R$ 50,00 para R$ 200,00): Pix pequeno não vai para prestador, fornecedor, representante nem acompanha a Getnet de terceiros: vai para o Itaú Marco PJ. Tem prioridade sobre as outras regras. Olha o acerto inteiro (opções, divisões já feitas e os outros pagamentos).
-  if(pix.valor>0.004 && pix.valor<LIMITE_PIX_PEQUENO-0.004 && (pix.forma||"pix")==="pix"){
+  if(PIX_PEQUENO_ATIVO && pix.valor>0.004 && pix.valor<LIMITE_PIX_PEQUENO-0.004 && (pix.forma||"pix")==="pix"){   // desligada em 21/12/2026
     var extId = function(id){ return ehContaExterna(cp.destinos.find(function(d){ return d.id===id; })); }, nomesExt = cp.destinos.filter(ehContaExterna).map(function(d){ return semAcento(d.nome).split(/[^a-z0-9]+/)[0]; }).filter(function(w){ return w.length>=4; });
     var pagoExt = (pix.pagos||[]).some(function(p){ var o = semAcento(p.obs||p.conta||""); return p.forma==="getnet" || nomesExt.some(function(w){ return o.indexOf(w)>=0; }); });
     if(pagoExt || temGetnet || opcoes.some(function(o){ return extId(o.destinoId); }) || (pix.divisoes||[]).some(function(d){ return extId(d.destinoId); })){
@@ -253,6 +253,9 @@ function autoIsenta(p, por){
 }
 function dpPreviaAuto(p){ if(!p || p.status!=="fila") return p; var c = JSON.parse(JSON.stringify(p)); autoIsenta(c, "Automático"); return c; }   // performance-ok: copia UM pedido só (prévia da isenção automática; autoIsenta muda a cópia, nunca o estado)
 // REGRA DA DIREÇÃO (06/12/2026; no mesmo dia o limite subiu de R$ 50,00 para R$ 200,00): Pix abaixo de R$ 200,00 NUNCA vai para prestador, fornecedor, representante ou outro terceiro: vai para o Itaú Marco PJ. Vale só para parte ainda não paga (pedido na fila); não mexe no histórico nem em conta já informada ao cliente. R$ 199,99 redireciona; R$ 200,00 segue as regras normais.
+// 21/12/2026 (Lucas, diretoria): REGRA DESLIGADA para o futuro. Pix abaixo de R$ 200,00 segue as regras normais (pode ir para prestador, fornecedor ou representante).
+// O que já foi redirecionado antes fica como está (divisões gravadas com regra 22 não mudam). Para religar: PIX_PEQUENO_ATIVO = true.
+var PIX_PEQUENO_ATIVO = false;
 var LIMITE_PIX_PEQUENO = 200, REGRA_PIX_PEQUENO = 22;
 var semAcento = function(x){ return String(x||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); };
 function destinoItauMarcoPJ(cp){ return ((cp && cp.destinos) || []).find(function(d){ var n = semAcento(d.nome); return d.ativo!==false && n.indexOf("itau")>=0 && n.indexOf("marco")>=0 && n.indexOf("pj")>=0; }) || null; }
@@ -262,6 +265,7 @@ function ehContaExterna(d){ return !!d && (d.tipo==="PRESTADOR" || d.tipo==="FOR
 // parte Pix de conta externa com valor abaixo de R$ 200,00 vira Itaú Marco PJ (soma do pedido intacta). cobra(d) = false pula a parte que a isenção automática de brinde vai zerar. Devolve {divisoes, trocadas} ou {erro} quando o Itaú Marco PJ não está disponível (a parte fica pendente, nunca vai ao terceiro)
 function aplicaPixPequeno(cp, divisoes, cobra){
   var out = [], trocadas = [], itau = null;
+  if(!PIX_PEQUENO_ATIVO) return {divisoes:(divisoes||[]).slice(), trocadas:trocadas};   // regra desligada (21/12/2026): nada é redirecionado
   for(var i=0; i<(divisoes||[]).length; i++){ var d = divisoes[i], dest = ((cp && cp.destinos)||[]).find(function(x){ return x.id===d.destinoId; });
     if(ehContaExterna(dest) && (!cobra || cobra(d)) && (d.via||"pix")==="pix" && d.valor>0.004 && d.valor<LIMITE_PIX_PEQUENO-0.004){
       itau = itau || destinoItauMarcoPJ(cp); if(!itau) return {erro:"Itaú Marco PJ indisponível: o Pix de "+brl(d.valor)+" abaixo de R$ 200,00 não pode ir para conta de terceiro. Fica pendente para decisão."};
@@ -571,4 +575,4 @@ var LIMITE_ALTO_PADRAO = 3000;
 // Peça pura para quem monta o texto da parte (state/reducer.js, DP confirma) usar no lugar da soma direta dos dois textos.
 // 20/12/2026: uma função só para o projeto. A regra mora em domain/rep-rotulo-conta.js (descricaoDaConta, peça pura, sem import); aqui fica o nome antigo, para quem já importava daqui.
 var rotuloDestinoConta = descricaoDaConta;
-export {rotuloDestinoConta, aplicaPixPequeno, ehContaExterna, LIMITE_PIX_PEQUENO, LIMITE_ALTO_PADRAO, LIMITE_ISENCAO_AUTO, autoIsenta, dpPreviaAuto, saldoPedido, vivos, duplicadosNaFila,  REGRAS0, dpDemo, dpReduz, sugerir, dpAplicarMaquininhas, dpAutoCfg, dpMaqsDaRep, dpPlanoMaqUnica, destinoItauMarcoPJ };
+export {rotuloDestinoConta, aplicaPixPequeno, ehContaExterna, LIMITE_PIX_PEQUENO, PIX_PEQUENO_ATIVO, LIMITE_ALTO_PADRAO, LIMITE_ISENCAO_AUTO, autoIsenta, dpPreviaAuto, saldoPedido, vivos, duplicadosNaFila,  REGRAS0, dpDemo, dpReduz, sugerir, dpAplicarMaquininhas, dpAutoCfg, dpMaqsDaRep, dpPlanoMaqUnica, destinoItauMarcoPJ };

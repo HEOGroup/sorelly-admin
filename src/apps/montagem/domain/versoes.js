@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.643", data:"2026-12-21", titulo:"Direcionar: sai o limite de R$ 200,00 do Pix", itens:[
+  {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"A regra 22 (Pix abaixo de R$ 200,00 não vai para prestador, fornecedor nem representante e vai para o Itaú Marco PJ) foi desligada. Nos próximos acertos o Pix pequeno segue as regras normais. O que já foi redirecionado antes fica como está (Lucas)."}]},
  {v:"0.21.642", data:"2026-12-21", titulo:"Fornecedores: quinzena quitada com desconto não reabre", itens:[
   {tipo:"correção", area:"Financeiro › Conferência de pagamentos", txt:"Quando uma data estava quitada com o desconto do que foi pago a mais no mês anterior, um Pix novo na data seguinte reabria a data quitada e era repartido (Office Graf: a quinzena de 01/12 a 15/12 tirou R$ 90,50 do Pix de R$ 504,00 da quinzena seguinte). Agora a conta do mês considera o desconto: a data quitada fica quitada e o Pix novo fica inteiro. O total a pagar do fornecedor não muda (Lucas)."}]},
  {v:"0.21.641", data:"2026-12-21", titulo:"Pix dividido: cada pagamento com o seu comprovante", itens:[

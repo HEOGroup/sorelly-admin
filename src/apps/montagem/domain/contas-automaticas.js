@@ -6,7 +6,7 @@
 // · 3 maquininha ou link do acerto · 4 configuração da representante na faixa do Pix · 5 destino alternativo previsto. Sem regra válida o pedido fica na fila do Direcionar.
 // Direcionar NÃO é confirmar: o motor nunca confirma recebimento, nunca mexe em pedido direcionado ou pago e nunca altera venda, acerto ou comissão.
 import { REGRAS_CNPJ, contasDoCnpj, equipamentosDoAcerto, cfgDaRep, destinoGetnet, dpPlanoPixRep, mesmaRep, partesPix } from "@/apps/montagem/domain/direcionamento-cnpj";
-import { dpAutoCfg, duplicadosNaFila, destinoItauMarcoPJ, vivos, LIMITE_PIX_PEQUENO } from "@/apps/montagem/domain/direcionar-pix";
+import { dpAutoCfg, duplicadosNaFila, destinoItauMarcoPJ, vivos, LIMITE_PIX_PEQUENO, PIX_PEQUENO_ATIVO } from "@/apps/montagem/domain/direcionar-pix";
 import { contaDoDestino, fornDoDestino, ehPrestador, ehRepresentante, janelasDoForn, lancDaJanela, pagoJanela, pixVale } from "@/apps/montagem/domain/pf";
 import { chaveValida, chavesDoDestino } from "@/apps/montagem/lib/chave-do-destino";
 import { chaveAdminDaConta, contaDaCaixa } from "@/apps/montagem/domain/pix-regras";
@@ -249,7 +249,7 @@ function ca2Plano(s, id, hojeIso, agoraMs){
       if(!titulos){ titulos = titulosPrestadores(s, hojeIso); var kp = Object.keys(s.ca2p || {}).filter(function(k){ return mesmaRep(k, p.repOrigem); })[0];
         cx = {titulos:titulos, pref:kp ? s.ca2p[kp] : null, uso:{}, podeDividir:partes.length===1, itau:destinoItauMarcoPJ(s.cp)}; }
       cx.fixoId = dt.tipo==="prestador" ? dt.destinoId : ""; cx.fixoChave = dt.tipo==="prestador" ? dt.titulo || "" : "";
-      if(v<LIMITE_PIX_PEQUENO-0.004){   // regra preservada: Pix abaixo de R$ 200,00 não vai para terceiro, vai para o Itaú Marco PJ
+      if(PIX_PEQUENO_ATIVO && v<LIMITE_PIX_PEQUENO-0.004){   // DESLIGADA em 21/12/2026 (Lucas). Regra antiga: Pix abaixo de R$ 200,00 não vai para terceiro, vai para o Itaú Marco PJ
         if(!cx.itau) return nao("Itaú Marco PJ indisponível: Pix abaixo de "+brl(LIMITE_PIX_PEQUENO)+" não vai para prestador"); poe(z, i2, cx.itau, "", v, "fixa", 22); textos.push("Pix abaixo de "+brl(LIMITE_PIX_PEQUENO)+" não vai para prestador: "+cx.itau.nome); continue; }
       var esc = escolherTitulo(cx, v);
       if(!esc){   // nenhum prestador elegível e pedido ainda não dividido: conta de menor saldo entre os quatro CNPJs

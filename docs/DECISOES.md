@@ -6456,3 +6456,9 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 - **Regra:** a conta do mês usa o total já com o desconto. O desconto fica na data que estava em aberto antes de mover Pix dentro do mês, até o que falta no mês inteiro; o resto vai para o mês seguinte. Continua valendo: o Pix quita primeiro a data mais antiga EM ABERTO do mês.
 - **Conferência:** 68 fornecedores e prestadores com os dados reais: nenhum valor muda; 51 Pix simulados: a falta total é igual nas duas regras e nenhuma data quitada é mexida. Teste: `scripts/testar-desconto-quinzena.mjs` (roda no CI).
 - **Dado:** o Pix da Paulla (lançamento 2215) ficou fixo em 16 a 31/12 (`fixaData`), a pedido do Lucas.
+
+## 21/12/2026 · Direcionar: sai o limite de R$ 200,00 do Pix (Lucas, v0.21.643)
+- **Pedido do Lucas:** "Tire apenas esse limite, o que foi bloqueado deixa como está. Apenas remova a regra para o futuro."
+- **Casos:** Luana Marinelo Stempim (acerto 1252) e Alanis Dias Rodrigues (acerto 1247). A divisão do Pix cortou uma parte pequena (R$ 165,34 e R$ 169,52) para a conta do dia da representante. A regra 22 mandou essa parte para o Itaú Marco PJ, e o pagamento ficou com 2 contas e 1 comprovante. Os dois acertos foram corrigidos à mão (uma linha só no Itaú Marco PJ).
+- **Regra nova:** a regra 22 está desligada (`PIX_PEQUENO_ATIVO = false` em `domain/direcionar-pix.js`). Pix abaixo de R$ 200,00 segue as regras normais na sugestão, em `aplicaPixPequeno` e nas contas automáticas (`domain/contas-automaticas.js`). Em Pagamentos automáticos a regra aparece como "Desligada".
+- **Fica como está:** as divisões já gravadas com regra 22 não mudam. A divisão pela conta do dia continua igual. Para religar a regra: `PIX_PEQUENO_ATIVO = true`.
