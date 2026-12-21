@@ -104,6 +104,9 @@ export function planejarEnvioApp(sols, pedidos, so) {
       const alvo = minhas.find(foiPago) || minhas[minhas.length - 1];
       const link = linkOk(alvo.linkUrl) ? String(alvo.linkUrl).trim() : (minhas.slice().reverse().find((y) => linkOk(y.linkUrl)) || {}).linkUrl || "";
       const linkApp = String(p.link || "").trim(), operador = ultimoPor(alvo).slice(0, 80), passos = [];
+      // link que o admin não conhece (colado na Kommo): o admin não troca nem cancela por cima; fica pendente para a equipe ver
+      const deFora = !!linkApp && !minhas.some((y) => String(y.linkUrl || "").trim() === linkApp || (y.appLinks || []).includes(linkApp));   // appLinks = links que o próprio admin já mandou
+      if (deFora && !foiPago(alvo)) { if (alvo.status === "gerado" || CANCELA_APP[alvo.status]) pendentes.push({ appId, solId: alvo.id, motivo: "o app já tem um link que não está no admin" }); return; }
       if (foiPago(alvo)) {
         if (p.status === "em_analise") { if (!link) { pendentes.push({ appId, solId: alvo.id, motivo: "pago sem endereço do link" }); return; } passos.push({ status: "aguardando_pagamento", paymentLink: String(link).trim() }); }
         passos.push({ status: "pago" });
@@ -146,7 +149,7 @@ export async function enviarLinksApp({ so = null, pedidos = null, ensaio = false
     for (const passo of v.passos) {
       let erro; try { erro = await mandarApp(v.appId, passo, v.operador); } catch (e) { erro = "O app não respondeu: " + ((e && e.message) || e); }
       if (erro) { resumo.erros.push({ appId: v.appId, solId: v.solId, erro }); notas.push({ solId: v.solId, erro }); console.warn("[links-app envio] pedido " + v.appId + " (" + passo.status + "): " + erro); break; }
-      resumo.enviados++; notas.push({ solId: v.solId, nota: ROT_PASSO[passo.status] + " (pedido " + v.appId + " no app)" });
+      resumo.enviados++; notas.push({ solId: v.solId, nota: ROT_PASSO[passo.status] + " (pedido " + v.appId + " no app)", link: passo.paymentLink });
     }
   }
   // anota na própria solicitação: envio feito vai para o histórico; erro fica em appErro (só grava se a mensagem mudou)
@@ -157,6 +160,7 @@ export async function enviarLinksApp({ so = null, pedidos = null, ensaio = false
       const x = (c.solicitacoes || []).find((y) => y.id === n.solId); if (!x) continue;
       if (n.erro) { if (x.appErro !== n.erro) { x.appErro = n.erro; (x.historico = x.historico || []).push({ em: agora, por: "App da revendedora", de: x.status, para: x.status, nota: "Não chegou ao app da revendedora: " + n.erro }); mudou = true; } continue; }
       if (x.appErro) delete x.appErro;
+      if (n.link && !(x.appLinks || []).includes(n.link)) x.appLinks = (x.appLinks || []).concat(n.link).slice(-5);
       (x.historico = x.historico || []).push({ em: agora, por: "App da revendedora", de: x.status, para: x.status, nota: n.nota }); mudou = true;
     }
     return mudou ? c : atual;

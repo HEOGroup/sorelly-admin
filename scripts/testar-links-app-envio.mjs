@@ -16,7 +16,7 @@ const passos = (r, appId) => ((r.envios.find((v) => v.appId === appId) || {}).pa
 // 2. já está no app com o mesmo link: nada
 { const r = plano([sol("S1", { appId: "10", status: "gerado", linkUrl: L1 })], [ped(10, "aguardando_pagamento", L1)]); certo("mesmo link: nada a mandar", r.envios.length === 0, r); }
 // 3. link trocado no admin: manda o novo
-{ const r = plano([sol("S1", { appId: "10", status: "gerado", linkUrl: L2 })], [ped(10, "aguardando_pagamento", L1)]); certo("link trocado: manda o novo", passos(r, "10")[0].paymentLink === L2, r); }
+{ const r = plano([sol("S1", { appId: "10", status: "gerado", linkUrl: L2, appLinks: [L1] })], [ped(10, "aguardando_pagamento", L1)]); certo("link trocado: manda o novo", passos(r, "10")[0].paymentLink === L2, r); }
 // 4. gerado sem endereço: não manda, fica pendente
 { const r = plano([sol("S1", { appId: "10", status: "gerado", linkUrl: "colar depois" })], [ped(10, "em_analise")]); certo("sem endereço: pendente", r.envios.length === 0 && r.pendentes.length === 1, r); }
 // 5. pago com o app em análise: manda o link e depois o pago
@@ -24,7 +24,7 @@ const passos = (r, appId) => ((r.envios.find((v) => v.appId === appId) || {}).pa
 // 6. pago com o app aguardando: só o pago
 { const r = plano([sol("S1", { appId: "10", status: "comprovante", linkUrl: L1 })], [ped(10, "gerado", L1)]); certo("pago com app aguardando: só pago", passos(r, "10").map((p) => p.status).join(",") === "pago", r); }
 // 7. cancelado: manda cancelado com o motivo; motivo curto vira o padrão
-{ const r = plano([sol("S1", { appId: "10", status: "cancelado", motivo: "Cliente desistiu" }), sol("S2", { appId: "11", status: "recusado", motivo: "x", criadoEm: "2026-12-20T11:00:00", valor: 50 })], [ped(10, "em_analise"), ped(11, "aguardando_pagamento", L1)]);
+{ const r = plano([sol("S1", { appId: "10", status: "cancelado", motivo: "Cliente desistiu" }), sol("S2", { appId: "11", status: "recusado", motivo: "x", criadoEm: "2026-12-20T11:00:00", valor: 50 })], [ped(10, "em_analise"), ped(11, "em_analise")]);
   certo("cancelado com motivo", passos(r, "10")[0].status === "cancelado" && passos(r, "10")[0].motivo === "Cliente desistiu", r);
   certo("recusado com motivo curto", passos(r, "11")[0].motivo === "Pedido cancelado pela Sorelly.", r); }
 // 8. negada ou expirado: nada (o app continua como está)
@@ -43,6 +43,9 @@ const passos = (r, appId) => ((r.envios.find((v) => v.appId === appId) || {}).pa
 { const r = plano([sol("S1", { appId: "10", status: "gerado", linkUrl: L1 }), sol("S2", { appId: "11", status: "gerado", linkUrl: L2, valor: 70 })], [ped(10, "em_analise"), ped(11, "em_analise")], ["11"]); certo("filtro so", r.envios.length === 1 && r.envios[0].appId === "11", r); }
 // 14. solicitado (ainda sem link): nada
 { const r = plano([sol("S1", { appId: "10", status: "solicitado" })], [ped(10, "em_analise")]); certo("solicitado: nada", r.envios.length === 0 && r.pendentes.length === 0, r); }
+// 15. o app já tem um link que o admin não conhece (veio da Kommo): não troca nem cancela; pago passa
+{ const r = plano([sol("S1", { appId: "10", status: "cancelado", motivo: "Sem bandeira" }), sol("S2", { appId: "11", status: "gerado", linkUrl: L1, valor: 50 }), sol("S3", { appId: "12", status: "pago", linkUrl: L1, valor: 70 })], [ped(10, "aguardando_pagamento", L2), ped(11, "aguardando_pagamento", L2), ped(12, "aguardando_pagamento", L2)]);
+  certo("link de fora: não cancela nem troca", !passos(r, "10").length && !passos(r, "11").length && r.pendentes.length === 2, r); certo("link de fora: pago passa", passos(r, "12").map((p) => p.status).join(",") === "pago", r); }
 
 console.log(ruim ? ruim + " FALHA(S), " + ok + " certo(s)" : "OK: " + ok + " conferências");
 process.exit(ruim ? 1 : 0);
