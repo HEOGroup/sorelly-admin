@@ -99,6 +99,13 @@ function semanaAtual(){   // segunda a domingo da semana de hoje (HTML renderAle
 var CACHES = new WeakMap();
 function cache(pf){ var c = CACHES.get(pf); if(!c){ c = {jan:{}, mq:null}; CACHES.set(pf, c); } return c; }
 function invalidar(pf){ CACHES.delete(pf); }
+// 20/12/2026: número da próxima passada de maquininha SEMPRE acima do maior já usado. Em 14/12/2026 uma tela atrasada gravou o contador para trás e 13 passadas
+// nasceram com número repetido (a lista deixou de ser gravada item a item). O contador gravado pode estar atrasado; o maior número da lista manda.
+function proxIdPassada(pf){
+  var mx = (pf.mqPassadas||[]).reduce(function(m, p){ return typeof p.id==="number" && p.id>m ? p.id : m; }, 0);
+  if(!(pf.seq.mqP>mx)) pf.seq.mqP = mx+1;
+  return pf.seq.mqP++;
+}
 
 // ---------- estado ----------
 function pfVazio(){
@@ -433,7 +440,7 @@ function janelaPorChave(pf, chave){
   return fid ? janelasDoForn(pf, fid).find(function(x){ return x.chave===chave; }) : null;
 }
 // ---------- PRODUÇÃO CASA: UMA obrigação por pessoa e ciclo (Marcus, 20/12/2026) ----------
-// A obrigação é o conjunto dos pedidos/parcelas da pessoa no ciclo de produção (entrega do dia 21 ao dia 20), qualquer que seja o vencimento gravado em cada parcela.
+// A obrigação é o conjunto dos pedidos/parcelas da pessoa no ciclo de produção (entrega do dia 22 ao dia 21; o primeiro ciclo, de 01/12 a 21/12/2026: regra de 20/12/2026 em domain/producao-ciclo.js), qualquer que seja o vencimento gravado em cada parcela.
 // Pedido do ciclo = (a) pedido criado pelo reconhecimento automático (pd.prodCasa.ciclo) ou (b) pedido lançado à mão "Produção externa · … · levou …", cujo ciclo vem da MAIOR data de entrega citada na descrição.
 // Nada aqui muda dado: são leituras. A chave da janela de cada parcela continua a de sempre (fornId|limite), então nenhum pagamento já feito perde o vínculo.
 var RE_PROD_CASA = /^Produção (externa|em casa)\s*·/;
@@ -1350,12 +1357,17 @@ function pfReduz(s, a){
     // Pix confirmado no Direcionar vira pagamento do fornecedor (17/11/2026). a.itens = [{origemPix (id#n, evita duplicar), fornId, valor, data, revendedora, conta, por}]
     case "pix_dir": { var nNovos = 0;
       (a.itens||[]).forEach(function(it){
-        var jaP = it.origemPix ? pf.lancamentos.find(function(x){ return x.origemPix===it.origemPix; }) : null;
-        if(jaP && jaP.retirado && jaP.retiradoMotivo==="reabertura" && leChaveDoCiclo(it.chave)){ pf.lancamentos.forEach(function(x){ if(x.origemPix && (x.origemPix===it.origemPix || x.origemPix.indexOf(it.origemPix+"~")===0) && x.retirado && x.retiradoMotivo==="reabertura"){ delete x.retirado; (x.hist = x.hist||[]).push({em:hojeIso(), por:it.por||"", antes:"Pix confirmado de novo no Direcionar: o mesmo lançamento volta a abater (nunca em dobro)"}); } }); nNovos++; return; }
+        var mesmoF = function(x){ return String(x.fornId)===String(it.fornId); };
+        var jaP = it.origemPix ? (pf.lancamentos.find(function(x){ return x.origemPix===it.origemPix && mesmoF(x); }) || pf.lancamentos.find(function(x){ return x.origemPix===it.origemPix; })) : null;
+        // DESTINO TROCADO DEPOIS DO PAGAMENTO (20/12/2026, beneficiários Pix): o lançamento que este Pix já gerou é de OUTRO fornecedor. Ele nunca volta a abater por uma confirmação nova
+        // (antes a reabertura + nova confirmação devolvia o abatimento ao fornecedor antigo, com o valor antigo, e o novo ficava sem nada). Se o antigo ainda abate, não entra um segundo (nunca em dobro):
+        // quem corrige o antigo é a direção (lanc_destino) ou a edição do acerto. Se o antigo já está retirado, ele fica retirado e o Pix entra para o fornecedor de agora.
+        if(jaP && !mesmoF(jaP)){ if(!jaP.retirado) return; it = Object.assign({}, it, {hist:it.hist || "Destino trocado depois do pagamento: o lançamento nº "+jaP.id+" continua retirado e o Pix entra para este cadastro"}); jaP = null; }
+        if(jaP && jaP.retirado && jaP.retiradoMotivo==="reabertura" && leChaveDoCiclo(it.chave)){ pf.lancamentos.forEach(function(x){ if(x.origemPix && mesmoF(x) && (x.origemPix===it.origemPix || x.origemPix.indexOf(it.origemPix+"~")===0) && x.retirado && x.retiradoMotivo==="reabertura"){ delete x.retirado; (x.hist = x.hist||[]).push({em:hojeIso(), por:it.por||"", antes:"Pix confirmado de novo no Direcionar: o mesmo lançamento volta a abater (nunca em dobro)"}); } }); nNovos++; return; }
         if(jaP && jaP.retirado && jaP.retiradoMotivo==="reabertura"){ delete jaP.retirado; (jaP.hist = jaP.hist||[]).push({em:hojeIso(), por:it.por||"", antes:"Pix confirmado de novo no Direcionar: o mesmo lançamento volta a abater (nunca em dobro)"}); nNovos++; return; }   // 05/12/2026: reabertura e nova confirmação não duplicam o abatimento
         if(!it.origemPix || !(it.valor>0) || jaP) return;
         var primD = function(t){ return normBusca(t).split(" ")[0]; }, diasD = function(a, b){ return Math.abs((Date.parse(a+"T12:00:00")-Date.parse(b+"T12:00:00"))/864e5); };
-        if(pf.lancamentos.some(function(x){ return !x.origemPix && x.fornId===it.fornId && Math.abs(x.valor-it.valor)<0.01 && diasD(x.data, it.data||hojeIso())<=5 && primD(x.revendedora)===primD(it.revendedora); })) return;   // já lançado à mão: vale o manual (Lucas, 26/11/2026)
+        if(pf.lancamentos.some(function(x){ return !x.origemPix && x.fornId===it.fornId && Math.round(x.valor*100)===Math.round(it.valor*100) && diasD(x.data, it.data||hojeIso())<=5 && primD(x.revendedora)===primD(it.revendedora); })) return;   // já lançado à mão: vale o manual (Lucas, 26/11/2026)
         // Pix de representante já usado pela parte do acerto (origemPix "LF:…", domain/rep-creditos): a confirmação no Direcionar não repete (10/12/2026)
         if(it.lf && it.lf.pid && pf.lancamentos.some(function(x){ return /^LF:/.test(x.origemPix||"") && !x.retirado && x.fornId===it.fornId && Math.abs(x.valor-it.valor)<0.01 && x.lf && x.lf.pid===it.lf.pid; })) return;
         var kc = leChaveDoCiclo(it.chave);
@@ -1373,7 +1385,7 @@ function pfReduz(s, a){
       // cartão ou link direcionado ao fornecedor da maquininha (23/11/2026, Lucas): vira passada na Maquininha Banho; bandeira e parcela ficam "A informar" para o financeiro completar
       var nMq = 0; (a.mq||[]).forEach(function(it){ if(!it.origemPix || !(it.valor>0) || !DATA_OK.test(it.data||"") || pf.mqPassadas.some(function(x){ return x.origemPix===it.origemPix; })) return;
         var tx = String(it.conta||"").toLowerCase(), marca = tx.indexOf("cielo")>=0 ? "Cielo" : "Getnet", mesMq = it.data.slice(0,7), antesMq = mqSomaPassadas(pf, mesMq);
-        pf.mqPassadas.push({id:pf.seq.mqP++, data:it.data, rev:String(it.rev||"").trim()||"Direcionar", valor:r2(it.valor), band:it.band||"A informar", parc:it.parc||"A informar", maq:it.via==="link" ? "Link de pagamento "+marca : marca, origemPix:it.origemPix, lf:it.lf||null});
+        pf.mqPassadas.push({id:proxIdPassada(pf), data:it.data, rev:String(it.rev||"").trim()||"Direcionar", valor:r2(it.valor), band:it.band||"A informar", parc:it.parc||"A informar", maq:it.via==="link" ? "Link de pagamento "+marca : marca, origemPix:it.origemPix, lf:it.lf||null});
         mqSincronizarBruto(pf, mesMq, antesMq); nMq++; });
       if(!nNovos && !nMq) return recusa("");
       return ok([nNovos ? nNovos+" Pix confirmado(s) · já abate(m) o saldo; o comprovante pode vir depois" : "", nMq ? nMq+" cartão(ões) lançado(s) na Maquininha Banho" : ""].filter(Boolean).join(" · ")); }
@@ -1387,6 +1399,10 @@ function pfReduz(s, a){
     // comprovante anexado: o pagamento passa a contar como pago
     case "lanc_comp": { var l3 = pf.lancamentos.find(function(x){ return x.id===a.id; }); if(!l3) return recusa("Pagamento não encontrado.");
       l3.arqNome = a.arqNome||""; l3.arqTipo = a.arqTipo||""; l3.arqKey = a.arqKey||""; l3.arqData = a.arqData || hojeIso(); if(l3.aguardaComp) l3.aguardaComp = false;
+      // 20/12/2026 (beneficiários Pix): só a retirada por FALTA de comprovante (lanc_retirar, sem motivo) volta com o comprovante. Retirado por destino corrigido, edição do acerto, reabertura ou
+      // duplicidade continua retirado: o comprovante fica guardado, mas não devolve o abatimento ao fornecedor de quem o Pix saiu (antes voltava a abater sozinho quando o comprovante chegava).
+      var motR = l3.retirado ? (l3.retiradoMotivo || (l3.dupDe || (l3.rev && l3.rev.motivo==="duplicidade") ? "duplicidade" : "")) : "";
+      if(motR){ (l3.hist = l3.hist||[]).push({em:hojeIso(), por:"comprovante", antes:"Comprovante chegou; o lançamento continua retirado ("+motR+")"}); return ok("Comprovante anexado — o pagamento continua retirado ("+motR+")"); }
       if(l3.retirado){ delete l3.retirado; (l3.hist = l3.hist||[]).push({em:hojeIso(), por:"comprovante", antes:"Confirmação retirada; comprovante chegou"}); }   // volta a abater, o mesmo lançamento (nunca em dobro)
       return ok("Comprovante anexado — pagamento de "+brl(l3.valor)+" agora conta como pago"); }
     // Revisão do Financeiro (30/11/2026): constatou que o Pix ficou sem comprovante → retira a confirmação e devolve SÓ o valor dele ao saldo. Guarda o histórico; repetir não faz nada.
@@ -1649,6 +1665,17 @@ function pfReduz(s, a){
       var jaOrig = {}; pf.pedidos.forEach(function(pdz){ if(pdz.fornId!==fidC) return; (pdz.parcelas||[]).forEach(function(pz){ (pz.orig||[]).forEach(function(o){ jaOrig[o.k] = 1; }); }); });
       var novasO = (a.origens||[]).filter(function(o){ return o && o.k && num(o.valor)>0.004 && !jaOrig[o.k]; }), vistoO = {}; novasO = novasO.filter(function(o){ if(vistoO[o.k]) return false; vistoO[o.k] = 1; return true; });
       if(!novasO.length) return recusa("");
+      // 20/12/2026 (revisão): a entrega pertence ao ciclo da SUA data (regra do dia 21). (1) Complemento de quantidade ("origem+n") de uma entrega já gravada entra no MESMO pedido dela,
+      // mesmo que uma tela antiga a tenha gravado em outro ciclo: a entrega nunca fica dividida em dois vencimentos. (2) Entrega nova com data de outro ciclo é recusada com o motivo.
+      var pedDaOrig = {}; pf.pedidos.forEach(function(pdz){ if(pdz.fornId!==fidC || !pdz.prodCasa) return; (pdz.parcelas||[]).forEach(function(pz){ (pz.orig||[]).forEach(function(o){ if(!pedDaOrig[o.k]) pedDaOrig[o.k] = pdz; }); }); });
+      var compl = [], foraC = ""; novasO = novasO.filter(function(o){ var b = String(o.k).split("+")[0], pb = b!==o.k ? pedDaOrig[b] : null;
+        if(pb && pb.prodCasa.ciclo!==a.ciclo){ compl.push({o:o, pd:pb}); return false; }
+        var cz = !pb && DATA_OK.test(o.dia||"") ? cicloMensal(o.dia) : null; if(cz && cz.mes!==a.ciclo && !foraC) foraC = "Entrega de "+String(o.dia).split("-").reverse().join("/")+" pertence ao ciclo "+cz.mes.slice(5)+"/"+cz.mes.slice(0, 4)+", não ao "+a.ciclo.slice(5)+"/"+a.ciclo.slice(0, 4)+". Atualize a tela.";
+        return true; });
+      if(foraC) return recusa(foraC);
+      var totCompl = 0; compl.forEach(function(x){ var vz = r2(num(x.o.valor)), vn = x.pd.prodCasa.vencimento || x.pd.limite; totCompl = r2(totCompl+vz);
+        x.pd.parcelas.push({forma:"pix_revendedora", venc:vn, valor:vz, conta:"Pix revendedora", status:"Pendente", orig:[{k:x.o.k, dia:x.o.dia||"", qtd:num(x.o.qtd), valor:vz}]}); x.pd.total = r2(x.pd.total+vz); x.pd.semNF = r2(num(x.pd.semNF)+vz); x.pd.pixMin = x.pd.total; });
+      if(!novasO.length) return ok("Produção Casa reconhecida — "+brl(totCompl)+" em "+fC.nome);
       var totC = r2(soma(novasO, function(o){ return num(o.valor); })), pdC = pf.pedidos.filter(function(pdz){ return pdz.fornId===fidC && pdz.prodCasa && pdz.prodCasa.ciclo===a.ciclo; }).sort(function(x, y){ return x.id-y.id; })[0];
       var parcC = {forma:"pix_revendedora", venc:a.venc, valor:totC, conta:"Pix revendedora", status:"Pendente", orig:novasO.map(function(o){ return {k:o.k, dia:o.dia||"", qtd:num(o.qtd), valor:r2(num(o.valor))}; })};
       if(pdC){ pdC.parcelas.push(parcC); pdC.total = r2(pdC.total+totC); pdC.semNF = r2(num(pdC.semNF)+totC); pdC.pixMin = pdC.total; pdC.limite = pdC.limite && pdC.limite>a.venc ? pdC.limite : a.venc; }
@@ -1722,7 +1749,7 @@ function pfReduz(s, a){
       if(!dados.rev) return recusa("Informe o nome da revendedora.");
       if(!(dados.valor>0)) return recusa("Informe o valor passado.");
       var mes = dados.data.slice(0,7), antes = mqSomaPassadas(pf, mes);
-      if(edit) Object.assign(atual, dados); else pf.mqPassadas.push(Object.assign({id:pf.seq.mqP++}, dados));
+      if(edit) Object.assign(atual, dados); else pf.mqPassadas.push(Object.assign({id:proxIdPassada(pf)}, dados));
       mqSincronizarBruto(pf, mes, antes);
       return ok(edit ? "Passada atualizada" : "Passada lançada — "+brl(dados.valor)+" · "+dados.rev);
     }

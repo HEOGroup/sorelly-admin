@@ -10,6 +10,8 @@ import { garantirNumeros } from "./numero-acerto.js";
 import { nomeDaRep } from "./rep-filtro.js";
 import { vivo } from "../apps/montagem/domain/app-rep.js";
 import { aceitaTroca, comExtrasRep, comprovantePrincipal, extrasRepDaLinha, maisTroca, mesmoArq, trocarPrincipal } from "../apps/montagem/domain/comprovantes-rep.js";
+import { levarAnexosAoLancamento, pagamentosDaOrigem } from "../apps/montagem/domain/anexo-rep-lancamento.js";
+import { ondeJaEsta } from "../apps/montagem/domain/rep-integridade.js";
 import { destinoMaqRep } from "../apps/montagem/domain/maquininha-rep.js";
 import { instrucaoVencida } from "../apps/montagem/lib/conta-identidade.js";
 import { diff } from "../apps/montagem/lib/estado-patch.js";
@@ -48,7 +50,10 @@ async function pidsDoAcerto(kitId) {
 }
 const AVISO_SEM_ACERTO = "Grave as vendas do acerto antes de pedir o pagamento. Nada foi enviado ao financeiro.";
 const AVISO_SEM_TROCA = "O comprovante não foi trocado: o financeiro já confirmou este pagamento ou já trocou o arquivo.";
-const AVISO_SEM_NUMERO = "O número do acerto não saiu e o pagamento não foi enviado. Confira a internet e envie de novo.";
+const CANC_EXCLUIDO = "Automático · pagamento excluído";
+const AVISO_MESMO_ARQUIVO = "O mesmo comprovante está em dois pagamentos deste acerto. Se foi um pagamento só para os dois valores, está certo. Se não, troque o arquivo.";
+const AVISO_ARQUIVO_OUTRO = "Este comprovante já está em outro acerto. Confira se é o arquivo certo. O financeiro vai conferir.";
+const AVISO_SEM_NUMERO ="O número do acerto não saiu e o pagamento não foi enviado. Confira a internet e envie de novo.";
 // 07/12/2026 (Marcus): acerto válido e gravado = rascunho da representante com as vendas (dados comerciais) ou acerto já finalizado (rpf). Sem isso, nenhum pedido de pagamento nasce.
 export async function acertoGravado(kitId) {
   const r = await consulta("select 1 from sorelly.rascunho_rep where kit_id = $1 and (dados->'acertoForm'->>'vendaBruta') ~ '^[0-9]+([.][0-9]+)?$' and (dados->'acertoForm'->>'vendaBruta')::numeric > 0 limit 1", [kitId]);
@@ -240,13 +245,41 @@ async function gravarPagRepUmaVez(chaves, eu, opc) {
     const q = await consulta("select (select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) from jsonb_each(conteudo) e where left(e.key, 3) = 'dp_' and jsonb_typeof(e.value) = 'object' and e.value->>'kitId' = any($1::text[])) as c from sorelly.estado_modulo where modulo = 'pag'", [kitsLf]);
     const dps = (q.rows[0] && q.rows[0].c) || {};
     { const ov = overlayDe("pag"); Object.keys(ov).forEach((k) => { if (!k.startsWith("dp_")) return; if (obj(ov[k]) && kitsLf.includes(String(ov[k].kitId || ""))) dps[k] = ov[k]; else if (k in dps) delete dps[k]; }); }   // 3110: vale a decisão local
-    for (const [k, d] of Object.entries(dps)) {
-      if (k in chaves || k in gravar || !obj(d) || d.origem !== "rep" || !d.pid || d.id !== "r" + d.pid || (d.status !== "fila" && d.status !== "direcionado")) continue;   // só pedido feito pela tela dela (id "r"+pid); os antigos (Silmara, Leticia Cruz) esperam a decisão da direção
-      if (d.comprovante && d.comprovante.nome) continue;
+    // 20/12/2026 (rodada do Direcionar, P5 e P7): a mesma regra do rep_remover da tela (domain/direcionar-pix.js). Pagamento excluído pela representante NUNCA apaga o pedido:
+    //   sem comprovante = cancelado com histórico; com comprovante = continua ativo e fica marcado (pagamentoExcluido), para o Financeiro conferir.
+    // Vale também quando a tela dela manda o pedido junto (antes a chave enviada ficava fora desta conferência e o pedido seguia ativo sem linha no acerto).
+    // P7: o MESMO código de pagamento voltou ao acerto (ela lançou de novo, rascunho aberto em outro aparelho): o pedido cancelado AQUI por "pagamento excluído" é reaberto.
+    // É o mesmo pedido, com histórico; nunca um segundo. Pedido cancelado pelo Financeiro continua cancelado.
+    for (const [k, d0] of Object.entries(dps)) {
+      if (k in gravar && gravar[k] === null) continue;   // apagado neste envio (pedido que o Financeiro ainda não tinha resolvido)
+      const d = k in gravar ? gravar[k] : d0;
+      if (!obj(d) || d.origem !== "rep" || !d.pid || d.id !== "r" + d.pid) continue;   // só pedido feito pela tela dela (id "r"+pid); os antigos (Silmara, Leticia Cruz) esperam a decisão da direção
       const kL = "lf_LFR_P" + d.kitId, lf = kL in gravar ? gravar[kL] : at[kL];   // linhas finais do acerto: as gravadas agora ou as que já estavam
-      if (lf && (lf.linhas || []).some((l) => l && l.pid === d.pid)) continue;
-      const ts = Date.now(), mot = "Pagamento excluído do acerto pela representante " + nome;
-      gravar[k] = Object.assign({}, d, { status: "cancelado", canceladoEm: ts, canceladoPor: "Automático · pagamento excluído", motivoCancelamento: mot, divisoes: [],
+      if (k in chaves && !(kL in gravar && obj(gravar[kL]))) continue;   // pedido que veio neste envio só é julgado quando o lançamento dele também veio e foi aceito (pedido novo que chega antes das linhas não é cancelado)
+      const linha = lf ? (lf.linhas || []).find((l) => l && l.pid === d.pid) : null;
+      const veioAgora =obj(chaves[kL]) && Array.isArray(chaves[kL].linhas) && chaves[kL].linhas.some((l) => obj(l) && l.pid === d.pid);   // ela tem este pagamento na tela agora
+      const ts = Date.now();
+      if (d.status === "cancelado") {
+        if (!linha || !veioAgora || d.canceladoPor !== CANC_EXCLUIDO) continue;
+        const comp = comprovantePrincipal(linha), maqV = d.forma === "maquininha", pixV = (d.forma || "pix") === "pix" && !!comp;
+        const volta = Object.assign({}, d, { status: maqV || pixV ? "direcionado" : "fila", valor: Number(linha.valor) || d.valor, divisoes: [], comprovante: comp ? { nome: comp.nome } : null, reabertoEm: ts, reabertoPor: "Automático · pagamento lançado de novo",
+          historico: (d.historico || []).concat([{ ts, por: "Automático", acao: "reabriu", motivo: "O pagamento voltou ao acerto com o mesmo código (representante " + nome + ")", canceladoEm: d.canceladoEm || null }]) },
+          maqV ? { semDirecionamento: true, confirmadoPor: "Automático · maquininha já paga", confirmadoEm: ts } : pixV ? { semDirecionamento: true, confirmadoPor: "Automático · Pix já pago (comprovante enviado)", confirmadoEm: ts, comprovanteEm: ts } : {});
+        // a gravação junta os campos e nunca apaga um campo que falta: o que deixa de valer vai como nulo (o que valia fica no histórico)
+        Object.assign(volta, { canceladoEm: null, canceladoPor: null, motivoCancelamento: null }, maqV || pixV ? {} : { semDirecionamento: false, confirmadoPor: null, confirmadoEm: null });
+        gravar[k] = volta; continue;
+      }
+      if (d.status !== "fila" && d.status !== "direcionado") continue;
+      if (linha) {   // o pagamento está no acerto: a marca de excluído (se havia) sai, com histórico
+        if (d.pagamentoExcluido && veioAgora) { const semMarca = Object.assign({}, d, { historico: (d.historico || []).concat([{ ts, por: nome, acao: "pagamento voltou ao acerto", excluidoEm: d.pagamentoExcluido.ts || null }]) }); semMarca.pagamentoExcluido = null; gravar[k] = semMarca; }   // nulo: a gravação não apaga campo que falta
+        continue;
+      }
+      if (d.comprovante && d.comprovante.nome) {   // houve dinheiro: continua ativo, marcado uma vez só
+        if (!d.pagamentoExcluido) gravar[k] = Object.assign({}, d, { pagamentoExcluido: { ts, por: nome }, historico: (d.historico || []).concat([{ ts, por: nome, acao: "pagamento excluído do acerto", motivo: "O pedido tem comprovante: continua ativo para o Financeiro conferir" }]) });
+        continue;
+      }
+      const mot = "Pagamento excluído do acerto pela representante " + nome;
+      gravar[k] = Object.assign({}, d, { status: "cancelado", canceladoEm: ts, canceladoPor: CANC_EXCLUIDO, motivoCancelamento: mot, divisoes: [],
         historico: (d.historico || []).concat([{ ts, por: "Automático", acao: "cancelou", motivo: mot, contaAntes: (d.divisoes || []).map((x) => x.conta).join(", ") }]) });
       if (d.status !== "fila") desfazer.push(d.id);
     }
@@ -285,6 +318,86 @@ async function gravarPagRepUmaVez(chaves, eu, opc) {
       if (opc && opc.dpc) opc.rodada = rd;   // homologação: devolve o resumo da rodada (motivos de quem ficou na fila)
     } catch (e) { console.warn("[direcionamento automático] não rodou para " + kitsFila.join(", ") + ": " + ((e && e.message) || e)); }
   }
+  // 20/12/2026 (rodada do Direcionar, defeito D): o arquivo que chegou AGORA já está em outro pagamento? Só avisa (nunca recusa): o rateio de um pagamento em duas obrigações do mesmo acerto é legítimo.
+  // Quem decide é o Financeiro, com a lista de domain/rep-integridade.js (repeticoesDeComprovante). Falha aqui nunca derruba o envio dela.
+  let sinais = [];
+  try { sinais = await sinaisDeArquivoRepetido(gravar, at); sinais.forEach((x) => { const t = x.mesmoAcerto ? AVISO_MESMO_ARQUIVO : AVISO_ARQUIVO_OUTRO; if (!avisos.includes(t)) avisos.push(t); }); }
+  catch (e) { console.warn("[arquivo repetido] conferência não rodou: " + ((e && e.message) || e)); }
+  if (sinais.length) console.warn("[arquivo repetido] rep:" + cod + " enviou comprovante que já está em outro pagamento: " + sinais.map((x) => x.lf + " " + x.pid + " = " + x.onde.map((y) => y.lf + " " + y.pid).join(", ")).join("; "));
+  // 20/12/2026 (rodada do Direcionar, defeito A): ANEXO QUE FICOU NA ORIGEM. O comprovante que ela anexou está no acerto gravado e não chegou ao lançamento (envio perdido): entra agora.
+  // Aqui vale só o ACERTO GRAVADO (o rascunho pode estar atrás da tela: um arquivo que ela acabou de tirar não volta). Falha nunca derruba o envio dela.
+  const kitsOrig = [...new Set(Object.keys(chaves).map((k) => kitDaChave(k, obj(chaves[k]) ? chaves[k] : at[k])).filter((id) => KIT.test(id) && kits[id]))];
+  if (kitsOrig.length) {
+    try {
+      const ao = await levarAnexosDaOrigem(kitsOrig, { cod, nome });
+      Object.entries(ao.chaves).forEach(([k, v]) => { if (ehDela(k, v, kits)) devolver[k] = v; });
+      if (ao.versao) versao = ao.versao;
+    } catch (e) { console.warn("[anexo da origem] não conferiu " + kitsOrig.join(", ") + ": " + ((e && e.message) || e)); }
+  }
   Object.keys(devolver).forEach((k) => { devolver[k] = semInterno(devolver[k]); });
-  return { versao, aceitas: Object.keys(gravar), devolver, avisos };
+  return Object.assign({ versao, aceitas: Object.keys(gravar), devolver, avisos }, sinais.length ? { sinais: sinais.map((x) => ({ pid: x.pid, mesmoAcerto: x.mesmoAcerto })) } : {});
+}
+
+// arquivos que entraram neste envio (não estavam no mesmo pagamento) e já estão em outro pagamento. Devolve [{lf, pid, mesmoAcerto, onde}].
+const arqId = (c) => { const m = /\/api\/arquivo\/(ar_[a-f0-9]{32})\./.exec(String((c && c.url) || "")); return m ? m[1] : ""; };
+const arquivosDaLinha = (l) => { const o = []; ((l && l.partes) || []).forEach((q) => { [q && q.comprovante].concat((q && q.extras) || []).forEach((c) => { if (arqId(c) && !o.some((y) => y.url === c.url)) o.push(c); }); }); return o; };
+async function sinaisDeArquivoRepetido(gravar, at) {
+  const novos = [];
+  Object.keys(gravar).forEach((k) => { const v = gravar[k]; if (!k.startsWith("lf_LFR_P") || !obj(v)) return;
+    (v.linhas || []).forEach((l) => { if (!obj(l) || !l.pid) return; const a = ((at[k] && at[k].linhas) || []).find((x) => x && x.pid === l.pid), tinha = arquivosDaLinha(a).map((c) => c.url);
+      arquivosDaLinha(l).forEach((c) => { if (!tinha.includes(c.url)) novos.push({ lf: k, pid: l.pid, comp: c }); }); }); });
+  if (!novos.length) return [];
+  const r = await consulta("select (select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) from jsonb_each(conteudo) e where left(e.key, 3) = 'lf_' and e.value::text like any($1::text[])) as achados from sorelly.estado_modulo where modulo = 'pag'", [[...new Set(novos.map((x) => "%" + arqId(x.comp) + "%"))]]);
+  const pag = Object.assign({}, (r.rows[0] && r.rows[0].achados) || {});
+  Object.keys(gravar).forEach((k) => { if (k.startsWith("lf_")) { if (obj(gravar[k])) pag[k] = gravar[k]; else delete pag[k]; } });   // o que vale agora é o que este envio gravou
+  const out = [];
+  novos.forEach((x) => { const onde = ondeJaEsta(pag, { lf: x.lf, pid: x.pid }, x.comp); if (onde.length && !out.some((y) => y.lf === x.lf && y.pid === x.pid)) out.push({ lf: x.lf, pid: x.pid, mesmoAcerto: onde.every((y) => y.mesmoAcerto), onde }); });
+  return out;
+}
+
+// ANEXO QUE FICOU NA ORIGEM (20/12/2026, rodada do Direcionar, defeito A). Casos reais: o pedido nasceu, o comprovante entrou minutos depois no acerto e o lançamento nunca recebeu;
+// o acerto foi gravado com o comprovante e o Financeiro seguiu esperando o arquivo. A regra é de domain/anexo-rep-lancamento.js (peça pura): completa a parte sem arquivo
+// e, a partir do acerto gravado, troca o arquivo enquanto o pagamento ainda pode trocar. Nunca cria pedido, nunca muda valor, conta, divisão ou confirmação; pedido cancelado não é tocado.
+//   kitIds = kits a conferir | quem = {cod, nome} da representante (carimbo) | opc.rascunho = {kitId: dados do rascunho que ACABOU de ser gravado} (só a rota do rascunho passa)
+// Origem: o acerto gravado (rpf, não cancelado); sem ele, o rascunho entregue em opc.rascunho. Devolve {versao, chaves:{chave: valor gravado}, feitos, pulados}.
+export async function levarAnexosDaOrigem(kitIds, quem, opc) {
+  const kits = [...new Set([].concat(kitIds || []).map(String).filter((id) => KIT.test(id)))];
+  if (!kits.length) return { versao: 0, chaves: {}, feitos: [], pulados: [] };
+  for (let n = 1; ; n++) {
+    try { return await levarAnexosUmaVez(kits, quem || {}, opc || {}); }
+    catch (e) { if (!e || !e.copiaVelha || n >= 3) throw e; }
+  }
+}
+async function levarAnexosUmaVez(kits, quem, opc) {
+  const origem = {};
+  const ra = await consulta("select jsonb_build_object('kitId', valor->'kitId', 'pagamentos', valor->'pagamentos') as valor from sorelly.estado_item where modulo = 'rpf' and valor->>'kitId' = any($1::text[]) and valor->>'tipo' = 'acerto' and coalesce(valor->>'_apagado', '') <> 'true' and (valor->'cancelado' is null or jsonb_typeof(valor->'cancelado') = 'null')", [kits]);
+  const repetido = {};   // kit com mais de um acerto valendo: não dá para saber qual é a origem; fica de fora (a trava dos acertos repetidos cuida dele)
+  ra.rows.forEach((x) => { const v = x.valor; if (!obj(v) || !kits.includes(String(v.kitId || ""))) return; if (origem[v.kitId]) repetido[v.kitId] = 1; origem[v.kitId] = pagamentosDaOrigem(v, null); });
+  Object.keys(repetido).forEach((id) => { origem[id] = { de: "", lista: [] }; });
+  kits.forEach((id) => { if (!origem[id] && opc.rascunho && obj(opc.rascunho[id])) origem[id] = pagamentosDaOrigem(null, opc.rascunho[id]); });
+  const comAnexo = kits.filter((id) => origem[id] && origem[id].lista.some((p) => obj(p.anexo) && p.anexo.nome && (p.anexo.dados || p.anexo.url)));
+  if (!comAnexo.length) return { versao: 0, chaves: {}, feitos: [], pulados: [] };
+  const pedir = []; comAnexo.forEach((id) => { pedir.push("lf_LFR_P" + id); origem[id].lista.forEach((p) => pedir.push("dp_r" + String(p.pid))); });
+  const r = await consulta("select (select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) from jsonb_each(conteudo) e where e.key = any($1::text[])) as conteudo, versao from sorelly.estado_modulo where modulo = 'pag'", [pedir]);
+  const at = (r.rows[0] && r.rows[0].conteudo) || {};
+  const lido = {}; pedir.forEach((k) => { lido[k] = at[k] === undefined ? null : at[k]; });
+  { const ov = overlayDe("pag"); Object.keys(ov).forEach((k) => { if (pedir.includes(k)) at[k] = ov[k]; }); }   // 3110 (simulação): a base é a decisão local
+  const gravar = {}, feitos = [], pulados = [], ts = Date.now();
+  comAnexo.forEach((id) => {
+    const kL = "lf_LFR_P" + id, lf = at[kL]; if (!obj(lf) || lf.origem !== "rep") return;
+    const dps = {}; origem[id].lista.forEach((p) => { const d = at["dp_r" + p.pid]; if (obj(d) && d.origem === "rep" && String(d.kitId || "") === id) dps[p.pid] = d; });
+    const x = levarAnexosAoLancamento(lf, origem[id].lista, { de: origem[id].de, dps, ts, por: quem.nome || "" });
+    x.pulados.forEach((p) => pulados.push(Object.assign({ kitId: id }, p)));
+    if (!x.feitos.length) return;
+    x.feitos.forEach((f) => feitos.push(Object.assign({ kitId: id }, f)));
+    gravar[kL] = x.lf; Object.keys(x.dps).forEach((pid) => { gravar["dp_r" + pid] = x.dps[pid]; });
+  });
+  if (!Object.keys(gravar).length) return { versao: 0, chaves: {}, feitos, pulados };
+  const versao = await gravarModulo("pag", gravar, "chaves", "rep:" + (quem.cod || "") + " (anexo da origem)", undefined, undefined, async (sql) => {
+    const mexe = Object.keys(gravar);
+    const q = await sql("select (select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) from jsonb_each(conteudo) e where e.key = any($1::text[])) as conteudo from sorelly.estado_modulo where modulo = 'pag'", [mexe]);
+    if (mudouDesdeALeitura(lido, q.rows[0] && q.rows[0].conteudo, mexe)) throw Object.assign(new Error("O pagamento mudou enquanto o anexo era levado. Tente de novo."), { copiaVelha: true, statusCode: 409 });
+  });
+  console.warn("[anexo da origem] rep:" + (quem.cod || "") + " · " + feitos.map((f) => f.kitId + " " + f.pid + " (" + f.tipo + ")").join("; "));
+  return { versao, chaves: gravar, feitos, pulados };
 }

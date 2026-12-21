@@ -9,6 +9,7 @@ import { contasDefinidas, contasEnviadas } from "@/apps/montagem/domain/atendime
 import { bancoDaConta } from "@/apps/montagem/lib/mensagem-pix";
 import { contaPublica } from "@/apps/montagem/lib/pagamento-publico";   // 17/12/2026: o nome da conta que a representante vê (conta = o texto interno, que o Consolidado usa)
 import { mesmaConta } from "@/apps/montagem/lib/nome-conta";
+import { descricaoDaConta } from "@/apps/montagem/domain/rep-rotulo-conta";   // 20/12/2026: a função única do texto "destino · conta" (sem repetir o nome)
 
 var FORMAS_PEDEM_CONTA = ["pix", "link", "credito", "debito"];
 var pedeConta = function(forma){ return FORMAS_PEDEM_CONTA.indexOf(forma)>=0; };
@@ -143,15 +144,17 @@ var novoPidPag = function(){ return "p"+Date.now().toString(36)+Math.floor(Math.
 // Antes ia tudo numa parte só, com os nomes das contas juntos e sem valor, e a representante via duas contas sem saber quanto mandar em cada uma.
 // 11/12/2026 (rodada 1 dos cadastros): `extra(descricao, divisao)` (opcional) devolve os campos que a parte nova guarda a mais: a identidade da conta e a instrução definida
 // (lib/chave-da-parte.js › identidadeEInstrucao). Só entra quando a parte é de UMA conta; parte com contas juntas ("A + B") fica como antes.
+// 20/12/2026 (rodada do Direcionar, defeito "Conta · Conta"): o TEXTO da parte sai de descricaoDaConta (domain/rep-rotulo-conta.js): destino e conta com o mesmo nome aparecem uma vez só.
+// Só o texto muda. As divisões continuam sendo juntadas pelo texto completo de antes ("destino · conta"), e `extra` continua recebendo esse texto completo (a identidade e a instrução do Pix são lidas como sempre).
 function partesDasDivisoes(divisoes, valor, comp, nomeDestino, extra){
-  var ps = [], origem = {}, r2 = function(x){ return Math.round(x*100)/100; };
-  (divisoes||[]).forEach(function(d){ var desc = (nomeDestino(d.destinoId)||"")+(d.conta ? " · "+d.conta : ""), j = ps.findIndex(function(q){ return q.descricao===desc; });
-    if(j>=0) ps[j].valor = r2(ps[j].valor+(Number(d.valor)||0)); else { ps.push({descricao:desc, valor:r2(Number(d.valor)||0), comprovante:comp||null, ok:false}); origem[desc] = d; } });
+  var ps = [], cheios = [], origem = [], r2 = function(x){ return Math.round(x*100)/100; };
+  (divisoes||[]).forEach(function(d){ var nd = nomeDestino(d.destinoId)||"", cheio = nd+(d.conta ? " · "+d.conta : ""), j = cheios.indexOf(cheio);
+    if(j>=0) ps[j].valor = r2(ps[j].valor+(Number(d.valor)||0)); else { ps.push({descricao:d.conta ? descricaoDaConta(nd, d.conta) : nd, valor:r2(Number(d.valor)||0), comprovante:comp||null, ok:false}); cheios.push(cheio); origem.push(d); } });
   var soma = r2(ps.reduce(function(t, q){ return t+q.valor; }, 0));
-  var comExtra = function(q){ return extra && origem[q.descricao] ? Object.assign(q, extra(q.descricao, origem[q.descricao])) : q; };
+  var comExtra = function(q, i){ return extra && cheios[i] ? Object.assign(q, extra(cheios[i], origem[i])) : q; };
   if(ps.length>1 && ps.every(function(q){ return q.descricao && q.valor>0; }) && Math.abs(soma-valor)<0.01) return ps.map(comExtra);
-  var unica = {descricao:ps.map(function(q){ return q.descricao; }).filter(Boolean).join(" + ") || "Conta definida", valor:valor, comprovante:comp||null, ok:false};   // uma conta só (ou soma diferente do valor, ex.: isenção parcial): como antes
-  return [ps.length===1 ? comExtra(unica) : unica];
+  var unica = {descricao:ps.map(function(q){ return q.descricao; }).filter(function(z, i, a){ return z && a.indexOf(z)===i; }).join(" + ") || "Conta definida", valor:valor, comprovante:comp||null, ok:false};   // uma conta só (ou soma diferente do valor, ex.: isenção parcial): como antes
+  return [ps.length===1 ? comExtra(unica, 0) : unica];
 }
 // COMISSÃO EFETIVA (08/12/2026, Marcus): a comissão do contrato não muda; quando o pago difere do devido, o resultado efetivo do acerto muda.
 // saldo = devido − pago (positivo = faltou; negativo = pagou a mais). Efetiva = contratual + saldo. Sem diferença ou sem venda = null (vale a contratual).

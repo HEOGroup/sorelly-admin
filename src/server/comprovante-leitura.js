@@ -12,8 +12,12 @@ import { chaveAnexoValida } from "./anexos.js";
 
 export const garantirTabelaLeitura = () => garantirTabela();
 export const VERSAO_LEITURA = 1;   // subir quando o texto do pedido ou o formato mudar: as leituras antigas deixam de valer
+// 20/12/2026 (rodada 3): o pedido passou a trazer a CHAVE PIX DE DESTINO, o tipo, a agência e a conta de quem recebeu. São campos A MAIS e opcionais: a versão NÃO subiu de propósito
+// (subir invalidaria o estoque inteiro e mandaria reler tudo). Leitura antiga continua valendo; quem precisa da chave relê só aquele comprovante (lerComprovante com reler:"chave").
 const MODELO = "claude-sonnet-5-5";
 const MEMORIA = new Map();   // id -> leitura
+export const MODELO_LEITOR = MODELO;   // só leitura (o robô e os testes conferem que o modelo do leitor não mudou)
+export const esquecerMemoriaDeLeitura = () => MEMORIA.clear();   // testes: simula outro processo (função fria), que só enxerga o que está gravado no banco
 let pronta = null;
 function garantirTabela() {
   if (!pronta) pronta = consulta(`create table if not exists sorelly.comprovante_leitura (   -- performance-ok: create table if not exists, uma vez por processo; a migração está em banco/migracoes/2026-12-06-comprovante-leitura.sql
@@ -21,12 +25,23 @@ function garantirTabela() {
   return pronta;
 }
 
+// A chave Pix de destino distingue duas contas do mesmo titular no mesmo banco (nome, documento e banco são iguais): tem de vir como está impressa, com a máscara.
+const REGRA_CHAVE = "beneficiario.chave = a chave Pix de QUEM RECEBEU (rótulos: Chave Pix, Chave, Chave do recebedor, Chave de destino), EXATAMENTE como impressa, inclusive asteriscos, pontos, parênteses e +55. Nunca use chave, telefone ou documento de quem PAGOU. Não copie o CPF ou o CNPJ do recebedor para a chave quando o comprovante não diz que ele é a chave. Sem chave impressa = null. beneficiario.chave_tipo = o tipo que o comprovante informa (cpf, cnpj, telefone, email ou aleatoria); se o comprovante não informa e o desenho não deixa claro, null.";
+// RELEITURA SÓ DA CHAVE (20/12/2026, rodada 3): pedido curto para o comprovante que já tem leitura guardada. Devolve só os campos de destino; o resto da leitura antiga não muda (juntarChaveNaLeitura).
+export const PEDIDO_CHAVE = [
+  "Você lê comprovantes de pagamento brasileiros para o Financeiro de uma empresa. Leia SOMENTE o que está escrito. Não deduza, não corrija e não complete. Campo que não aparece = null.",
+  REGRA_CHAVE,
+  "beneficiario.agencia e beneficiario.conta = agência e conta de QUEM RECEBEU, com dígito, como impressas; sem elas, null.",
+  'Responda SÓ com um JSON, sem texto fora dele: {"legivel":true,"beneficiario":{"chave":null,"chave_tipo":null,"agencia":null,"conta":null}}. Se a imagem não for um comprovante ou estiver ilegível: {"legivel":false}.',
+].join("\n");
+
 const PEDIDO = [
   "Você lê comprovantes de pagamento brasileiros (Pix, TED, cartão de maquininha, link de pagamento) para o Financeiro de uma empresa.",
   "Leia SOMENTE o que está escrito no documento. Não deduza, não corrija e não complete. Campo que não aparece = null.",
   "Responda SÓ com um JSON, sem texto fora dele, neste formato:",
-  '{"legivel":true,"valor":1234.56,"data":"2026-12-04","modalidade":"pix|credito|debito|boleto|ted|link","parcelas":1,"banco_origem":"banco ou app de quem pagou","beneficiario":{"nome":"quem recebeu","doc":"CNPJ ou CPF só com os dígitos que aparecem","banco":"banco ou instituição de quem recebeu"},"adquirente":"maquininha ou gateway (Safrapay, Cielo, Laranjinha, e-SiTef, InfinitePay...) ou null","txid":"identificador da transação, ID Pix, NSU ou autorização","situacao":"aprovado|pendente|recusado"}',
+  '{"legivel":true,"valor":1234.56,"data":"2026-12-04","modalidade":"pix|credito|debito|boleto|ted|link","parcelas":1,"banco_origem":"banco ou app de quem pagou","beneficiario":{"nome":"quem recebeu","doc":"CNPJ ou CPF só com os dígitos que aparecem","banco":"banco ou instituição de quem recebeu","agencia":"agência de quem recebeu ou null","conta":"conta de quem recebeu ou null","chave":"chave Pix de quem recebeu, como impressa, ou null","chave_tipo":"cpf|cnpj|telefone|email|aleatoria ou null"},"adquirente":"maquininha ou gateway (Safrapay, Cielo, Laranjinha, e-SiTef, InfinitePay...) ou null","txid":"identificador da transação, ID Pix, NSU ou autorização","situacao":"aprovado|pendente|recusado"}',
   "valor = o valor pago, em reais, número. Se houver mais de um valor, use o total pago. parcelas = 1 se for à vista ou Pix.",
+  REGRA_CHAVE,
   "situacao: aprovado se o comprovante mostra o pagamento efetivado; pendente se for agendado ou em processamento; recusado se negado, cancelado ou estornado.",
   "Se a imagem não for um comprovante ou estiver ilegível, responda {\"legivel\":false}.",
 ].join("\n");
@@ -102,7 +117,8 @@ export async function lerBytesComIa(bytes, mime, pedido) {
   const r = await clienteIa().messages.create({ model: MODELO, max_tokens: 1500, messages: [{ role: "user", content: [bloco, { type: "text", text: pedido || PEDIDO }] }] });
   const texto = (r.content || []).filter((x) => x.type === "text").map((x) => x.text).join("");
   let obj = null; try { obj = JSON.parse(texto.slice(texto.indexOf("{"), texto.lastIndexOf("}") + 1)); } catch (x) { /* fora do formato */ }
-  if (!obj || typeof obj !== "object") throw Object.assign(new Error("A IA respondeu fora do formato."), { statusCode: 503 });
+  const usoR = r.usage ? { entrada: r.usage.input_tokens, saida: r.usage.output_tokens } : null;
+  if (!obj || typeof obj !== "object") throw Object.assign(new Error("A IA respondeu fora do formato."), { statusCode: 503, uso: usoR });   // a resposta fora do formato também foi cobrada: o uso segue no erro para entrar no teto do mês
   return { obj, uso: r.usage ? { entrada: r.usage.input_tokens, saida: r.usage.output_tokens } : null };
 }
 
@@ -114,31 +130,47 @@ export const PEDIDO_BENEFICIARIO = [
   "1) beneficiario = quem RECEBEU (campos: Favorecido, Destinatário, Recebedor, Para, Nome do estabelecimento). Nunca use quem PAGOU (Pagador, De, Origem, Conta debitada) como beneficiário.",
   "2) beneficiario.doc = CPF ou CNPJ do recebedor EXATAMENTE como impresso, inclusive asteriscos e pontos (ex.: ***.792.189-**). Em doc_digitos coloque só os dígitos visíveis. Não complete dígitos escondidos.",
   "3) beneficiario.banco = o banco ou instituição do RECEBEDOR por extenso, como impresso (ex.: ITAU UNIBANCO S.A., COOPERATIVA DE CREDITO..., Sicredi). banco_origem = o banco de quem PAGOU. Nunca troque um pelo outro.",
-  "4) beneficiario.agencia e beneficiario.conta = agência e conta do recebedor, se aparecerem (com dígito, como impresso). Chave Pix do recebedor, se aparecer, em beneficiario.chave.",
+  "4) beneficiario.agencia e beneficiario.conta = agência e conta do recebedor, se aparecerem (com dígito, como impresso). Chave Pix do recebedor, se aparecer, em beneficiario.chave, EXATAMENTE como impressa (com máscara); o tipo dela (cpf, cnpj, telefone, email ou aleatoria) em beneficiario.chave_tipo. Nunca a chave de quem pagou.",
   "5) Maquininha, link ou cartão: adquirente = nome da maquininha ou gateway (Safrapay, Cielo, Laranjinha, e-SiTef, InfinitePay, Getnet, Sicredi...). estabelecimento = nome e CNPJ do estabelecimento como impresso. bandeira e parcelas, se aparecerem. Se for cartão, o beneficiário é o estabelecimento.",
   "6) Se houver dois nomes que poderiam ser o recebedor, escreva os dois em observacao e use em beneficiario só o que está sob o rótulo de quem recebe.",
-  'Formato: {"legivel":true,"valor":1234.56,"data":"2026-12-04","modalidade":"pix|credito|debito|boleto|ted|link","parcelas":1,"banco_origem":"...","beneficiario":{"nome":"...","doc":"como impresso","doc_digitos":"só dígitos","banco":"...","agencia":null,"conta":null,"chave":null},"adquirente":null,"estabelecimento":null,"bandeira":null,"txid":"...","situacao":"aprovado|pendente|recusado","observacao":null}',
+  'Formato: {"legivel":true,"valor":1234.56,"data":"2026-12-04","modalidade":"pix|credito|debito|boleto|ted|link","parcelas":1,"banco_origem":"...","beneficiario":{"nome":"...","doc":"como impresso","doc_digitos":"só dígitos","banco":"...","agencia":null,"conta":null,"chave":null,"chave_tipo":null},"adquirente":null,"estabelecimento":null,"bandeira":null,"txid":"...","situacao":"aprovado|pendente|recusado","observacao":null}',
   "valor = valor pago em reais (número). situacao: aprovado se efetivado; pendente se agendado; recusado se negado, cancelado ou estornado. Se não for comprovante ou estiver ilegível: {\"legivel\":false}.",
 ].join("\n");
 
 // lê UM comprovante com a IA (e guarda). Só com a IA ligada E autorizada no pedido.
-export async function lerComprovante(arquivo, { confirmo, por } = {}) {
+// reler:"chave" (20/12/2026, rodada 3): comprovante que já tem leitura SEM a chave Pix de destino é lido de novo só para a chave, a agência e a conta; valor, data, nome, documento e banco ficam os da leitura guardada.
+// Relê uma vez só (a leitura fica marcada em releitura). Nenhuma rota passa "reler": a releitura é escolhida comprovante a comprovante, com autorização de custo.
+// deps (rodada DIR-20261220) = {lerIa(bytes, mime, pedido), bytes(arquivo)}: leitor e arquivo SIMULADOS, só para os testes do ciclo (scripts/testar-robo-ciclo.mjs). Nenhuma rota, gancho nem agendador passa deps:
+// em produção o leitor é sempre lerBytesComIa (modelo fixo) atrás de iaLigada() e da confirmação de custo.
+// A leitura é guardada pelo IDENTIFICADOR DO ARQUIVO (ar_<hash do conteúdo>): comprovante trocado é OUTRO arquivo, com outra linha. Resultado de leitura antiga nunca cai em cima do arquivo novo.
+// guardou:false = a IA respondeu, mas a leitura não foi gravada no banco (fica só na memória deste processo, marcada para gravar de novo): quem chama NÃO tira o arquivo da fila.
+const gravarLeitura = (arquivo, obj, uso) => garantirTabela().then(() => consulta(`insert into sorelly.comprovante_leitura (arquivo, versao, leitura, modelo, entrada, saida) values ($1, $2, $3, $4, $5, $6)
+      on conflict (arquivo) do update set versao = excluded.versao, leitura = excluded.leitura, modelo = excluded.modelo, entrada = excluded.entrada, saida = excluded.saida, criado_em = now()`,
+[arquivo, VERSAO_LEITURA, JSON.stringify(obj), MODELO, uso ? uso.entrada : null, uso ? uso.saida : null]));
+export async function lerComprovante(arquivo, { confirmo, por, reler, deps } = {}) {
   const i = idValido(arquivo); if (!i) throw Object.assign(new Error("Arquivo inválido."), { statusCode: 400 });
-  const g = await leiturasGuardadas([arquivo]); if (g[arquivo]) return { ...g[arquivo], deCache: true };
-  if (!iaLigada()) throw Object.assign(new Error("A leitura por IA está desligada (precisa da autorização do Marcus e de COMPROVANTES_IA=1)."), { statusCode: 503 });
+  const d = deps || {};
+  const g = await leiturasGuardadas([arquivo]), antiga = g[arquivo] || null, lt = antiga && antiga.leitura;
+  const falta = !!lt && reler === "chave" && lt.legivel !== false && !lt.releitura && !(lt.beneficiario && lt.beneficiario.chave);
+  if (antiga && antiga.semGravar && !falta) {   // lida antes, sem conseguir gravar: tenta gravar de novo, sem chamar a IA
+    try { await gravarLeitura(arquivo, antiga.leitura, antiga.semGravar.uso); const limpa = { ...antiga }; delete limpa.semGravar; MEMORIA.set(arquivo, limpa); return { ...limpa, deCache: true, guardou: true }; }
+    catch (e) { return { ...antiga, deCache: true, guardou: false }; }
+  }
+  if (antiga && !falta) return { ...antiga, deCache: true };
+  if (!d.lerIa && !iaLigada()) throw Object.assign(new Error("A leitura por IA está desligada (precisa da autorização do Marcus e de COMPROVANTES_IA=1)."), { statusCode: 503 });
   if (!confirmo) throw Object.assign(new Error("Falta a confirmação de custo no pedido."), { statusCode: 400 });
-  const a = i.anexo ? await bytesDoAnexo(arquivo) : await bytesDoArquivo("/api/arquivo/" + arquivo); if (!a) throw Object.assign(new Error("Arquivo não encontrado."), { statusCode: 400 });
-  const { obj, uso } = await lerBytesComIa(a.bytes, i.mime || a.mime);
+  const a = d.bytes ? await d.bytes(arquivo) : i.anexo ? await bytesDoAnexo(arquivo) : await bytesDoArquivo("/api/arquivo/" + arquivo); if (!a) throw Object.assign(new Error("Arquivo não encontrado."), { statusCode: 400 });
+  const lida = await (d.lerIa || lerBytesComIa)(a.bytes, i.mime || a.mime, falta ? PEDIDO_CHAVE : undefined), uso = (lida && lida.uso) || null;
+  if (!lida || !lida.obj || typeof lida.obj !== "object" || Array.isArray(lida.obj)) throw Object.assign(new Error("A IA respondeu fora do formato."), { statusCode: 503, uso });
+  const obj = falta ? (await import("@/apps/montagem/domain/comprovante-conferir")).juntarChaveNaLeitura(lt, lida.obj) : lida.obj;   // importado só na releitura: este arquivo continua abrindo sozinho nos scripts de lote
+  if (falta) Object.assign(obj.releitura, { em: new Date().toISOString(), modelo: MODELO });
   const r = { usage: uso ? { input_tokens: uso.entrada, output_tokens: uso.saida } : null };
   const v = { versao: VERSAO_LEITURA, leitura: obj, modelo: MODELO, em: new Date().toISOString() };
   MEMORIA.set(arquivo, v);
-  try {
-    await garantirTabela();
-    await consulta(`insert into sorelly.comprovante_leitura (arquivo, versao, leitura, modelo, entrada, saida) values ($1, $2, $3, $4, $5, $6)
-      on conflict (arquivo) do update set versao = excluded.versao, leitura = excluded.leitura, modelo = excluded.modelo, entrada = excluded.entrada, saida = excluded.saida, criado_em = now()`,
-    [arquivo, VERSAO_LEITURA, JSON.stringify(obj), MODELO, r.usage ? r.usage.input_tokens : null, r.usage ? r.usage.output_tokens : null]);
-  } catch (e) { console.error("[comprovante-leitura] gravar:", e && e.message); }
-  return { ...v, deCache: false, uso: r.usage ? { entrada: r.usage.input_tokens, saida: r.usage.output_tokens } : null };
+  let guardou = true;
+  try { await gravarLeitura(arquivo, obj, uso); }
+  catch (e) { guardou = false; MEMORIA.set(arquivo, { ...v, semGravar: { uso } }); console.error("[comprovante-leitura] gravar:", e && e.message); }
+  return { ...v, deCache: false, guardou, uso: r.usage ? { entrada: r.usage.input_tokens, saida: r.usage.output_tokens } : null };
 }
 
 // LOTE (05/12/2026): lista os comprovantes dos acertos ainda NÃO conferidos que ainda não foram lidos. Só leitura do banco e do cache: não chama a IA.

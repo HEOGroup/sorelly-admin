@@ -1,7 +1,7 @@
 // Sorelly Admin · montagem — domain/producao-obrigacao.js (20/12/2026)
 // PRODUÇÃO CASA: ENTREGA LANÇADA = OBRIGAÇÃO DISPONÍVEL (decisão do Marcus, 20/12/2026).
 // Não existe conferência nem liberação para gerar o direito de receber: o lançamento válido da entrega já é produção confirmada.
-// Cada pessoa tem UMA obrigação por ciclo (entrega do dia 21 ao dia 20, vencimento dia 29). Ela cresce a cada entrega, recebe pagamentos o ciclo todo e o dia 20 só encerra a competência.
+// Cada pessoa tem UMA obrigação por ciclo (entrega do dia 22 ao dia 21; o primeiro ciclo, de 01/12 a 21/12/2026; vencimento dia 29). Ela cresce a cada entrega, recebe pagamentos o ciclo todo e o dia 21 só encerra a competência.
 //
 // QUATRO FATOS SEPARADOS (nunca misturados):
 //   entregue    = a peça saiu da produtora e foi lançada na Produção (pr.lancamentos, unidade CASA). Peça levada para casa NÃO é obrigação.

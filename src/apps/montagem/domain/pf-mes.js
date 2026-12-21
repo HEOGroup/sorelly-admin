@@ -16,11 +16,21 @@ function nomeJanela(base, js, j){
 }
 
 // 01/12/2026 (Marcus): painel Pagamentos para fornecedores, uma linha por obrigação: "Nome - 01/12 a 10/12" (ciclo com mais de um fechamento no mês) ou "Nome - Mensal" (um fechamento por mês)
-function rotuloObrigacao(pf, fid, base, j){
+function tipoObrigacao(pf, fid, j){
   var bl = blocosDoMes(pf, fid, j.mes).slice().sort(function(a, b){ return String(a.fim).localeCompare(String(b.fim)); }), k = bl.findIndex(function(b){ return b.fim===j.fim; });
-  if(bl.length<2 || k<0) return base+" - Mensal";
+  if(bl.length<2 || k<0) return "Mensal";
   var dm = function(iso){ return iso.slice(8, 10)+"/"+iso.slice(5, 7); };
-  return base+" - "+dm(k===0 ? j.mes+"-01" : addDias(bl[k-1].fim, 1))+" a "+dm(j.fim);
+  return dm(k===0 ? j.mes+"-01" : addDias(bl[k-1].fim, 1))+" a "+dm(j.fim);
+}
+function rotuloObrigacao(pf, fid, base, j){ return base+" - "+tipoObrigacao(pf, fid, j); }
+// 20/12/2026 (Marcus): a coluna Fornecedor do Direcionar leva SÓ o nome; categoria, ciclo e período vão na coluna Tipo / período. A abreviação é só visual (o nome completo fica no title).
+// Pessoa: no máximo três componentes relevantes, sem preposição (de, da, do, das, dos, e). Nome comercial de empresa não é cortado.
+var PREPOSICOES = /^(de|da|do|das|dos|e)$/i;
+var NOME_DE_EMPRESA = /(^|\s)(ltda|eireli|epp|mei|me|s\.?\/?a|cia|companhia|empresa|servi[cç]os|com[eé]rcio|ind[uú]stria)\.?(\s|$)/i;
+function nomeCurtoPessoa(nome){
+  if(NOME_DE_EMPRESA.test(String(nome||""))) return String(nome||"").replace(/\s+/g, " ").trim();   // nome comercial de empresa nunca é cortado
+  var t =String(nome||"").replace(/\s+/g, " ").trim().split(" ").filter(Boolean), rel = t.filter(function(w){ return !PREPOSICOES.test(w); });
+  return (rel.length>3 ? rel.slice(0, 3) : rel.length ? rel : t).join(" ");
 }
 
 var SERV = null;   // resumo vindo do servidor (módulo pfmes): vale no lugar do arquivo local, que só existe no computador do Marcus
@@ -60,7 +70,7 @@ function fornecedoresDoMesPf(pf, cp, todos, ateDias){
       var pago = Math.min(pagoJanela(pf, j.chave), j.total), falta = Math.max(0, j.total-pago), doMes = j.mes===atual;
       if(!(falta>0.005) && !(todos && doMes && !porData)) return;
       var doMesJs = (porData ? janelasDoForn(pf, f.id) : js).filter(function(x){ return x.mes===j.mes; });
-      out.push({id:"fp"+f.id+"-"+j.limite, nome:nomeJanela(base, doMesJs, j), rotuloPainel:rotuloObrigacao(pf, f.id, base, j), aPagar:j.total, pago:pago, saldo:falta, ate:j.limite, obs:"", destinoId:dest ? dest.id : "", pontual:/pontual/i.test(f.nome)});
+      out.push({id:"fp"+f.id+"-"+j.limite, nome:nomeJanela(base, doMesJs, j), rotuloPainel:rotuloObrigacao(pf, f.id, base, j), nomePainel:base, nomeCompleto:f.nome, tipoPainel:tipoObrigacao(pf, f.id, j), aPagar:j.total, pago:pago, saldo:falta, ate:j.limite, obs:"", destinoId:dest ? dest.id : "", pontual:/pontual/i.test(f.nome)});
     });
   });
   return out.sort(function(a, b){ return (a.ate||"9999").localeCompare(b.ate||"9999") || b.saldo-a.saldo; });
@@ -132,10 +142,10 @@ function linhasProducaoPf(pf, cp){
 function consolidarProducaoPf(linhas){
   var r2 = function(n){ return Math.round(n*100)/100; }, ordem = [], porChave = {};
   (linhas || []).forEach(function(l){
-    if(l.fornId==null || !l.ciclo){ ordem.push({id:"pc-"+l.id, nome:l.nome, aPagar:l.aPagar, pago:l.pago, saldo:l.saldo, ate:l.ate, destinoId:l.destinoId, obs:l.obs||"", pontual:false, registros:1, itens:[l]}); return; }
+    if(l.fornId==null || !l.ciclo){ ordem.push({id:"pc-"+l.id, nome:l.nome, nomePainel:nomeCurtoPessoa(l.pessoa || String(l.nome||"").replace(SUF_PROD_PECAS, "")), nomeCompleto:l.pessoa || String(l.nome||"").replace(SUF_PROD_PECAS, ""), tipoPainel:"Produção Casa", aPagar:l.aPagar, pago:l.pago, saldo:l.saldo, ate:l.ate, destinoId:l.destinoId, obs:l.obs||"", pontual:false, registros:1, itens:[l]}); return; }
     var k = l.fornId+"|"+l.ciclo, g = porChave[k];
     if(!g){ var ano = Number(l.ciclo.slice(0, 4)), mes = Number(l.ciclo.slice(5, 7));
-      g = porChave[k] = {id:chaveDoCiclo(l.fornId, l.ciclo), nome:l.pessoa+SUF_PROD_PECAS, rotuloPainel:l.pessoa+" · Produção Casa "+l.ciclo.slice(5)+"/"+l.ciclo.slice(0, 4), aPagar:0, pago:0, saldo:0, ate:pagamentoDoCiclo(ano, mes), obs:"", destinoId:l.destinoId, pontual:false, fornId:l.fornId, pessoa:l.pessoa, ciclo:l.ciclo, janela:chaveDoCiclo(l.fornId, l.ciclo), registros:0, itens:[]}; ordem.push(g); }
+      g = porChave[k] = {id:chaveDoCiclo(l.fornId, l.ciclo), nome:l.pessoa+SUF_PROD_PECAS, rotuloPainel:l.pessoa+" · Produção Casa "+l.ciclo.slice(5)+"/"+l.ciclo.slice(0, 4), nomePainel:nomeCurtoPessoa(l.pessoa), nomeCompleto:l.pessoa, tipoPainel:"Produção Casa", aPagar:0, pago:0, saldo:0, ate:pagamentoDoCiclo(ano, mes), obs:"", destinoId:l.destinoId, pontual:false, fornId:l.fornId, pessoa:l.pessoa, ciclo:l.ciclo, janela:chaveDoCiclo(l.fornId, l.ciclo), registros:0, itens:[]}; ordem.push(g); }
     g.aPagar = r2(g.aPagar+l.aPagar); g.pago = r2(g.pago+l.pago); g.saldo = r2(g.saldo+l.saldo); g.registros++; g.itens.push(l); if(!g.destinoId && l.destinoId) g.destinoId = l.destinoId; });
   return ordem.sort(function(a, b){ return (a.ate||"9999").localeCompare(b.ate||"9999") || b.saldo-a.saldo; });
 }
@@ -158,7 +168,7 @@ function prestadoresServicoPf(pf, cp, todos){
       if(j.mes>atual || j.mes<desde) return;
       var pago = Math.min(pagoJanela(pf, j.chave), j.total), falta = Math.round(Math.max(0, j.total-pago)*100)/100;
       if(!(falta>0.005) && !(todos && j.mes===atual)) return;
-      out.push({id:"ps"+f.id+"-"+j.limite, nome:f.nome, aPagar:j.total, pago:pago, saldo:falta, ate:j.limite, obs:"", destinoId:d ? d.id : "", pontual:false, janela:j.chave, prestador:true, representante:ehRepresentante(f)});   // representante: bloco próprio no seletor (Lucas, 02/12/2026)
+      out.push({id:"ps"+f.id+"-"+j.limite, nome:f.nome, nomePainel:nomeCurtoPessoa(f.nome), nomeCompleto:f.nome, tipoPainel:tipoObrigacao(pf, f.id, j), aPagar:j.total, pago:pago, saldo:falta, ate:j.limite, obs:"", destinoId:d ? d.id : "", pontual:false, janela:j.chave, prestador:true, representante:ehRepresentante(f)});   // representante: bloco próprio no seletor (Lucas, 02/12/2026)
     });
   });
   return out.sort(function(a, b){ return (a.ate||"9999").localeCompare(b.ate||"9999") || b.saldo-a.saldo; });
@@ -202,4 +212,4 @@ function limiteFornecedor(hoje){
   var h = hoje || hojeSP(), a = h.split("-").map(Number), fim = a[0]+"-"+String(a[1]).padStart(2, "0")+"-"+String(new Date(a[0], a[1], 0).getDate()).padStart(2, "0"), mais = addDias(h, DIAS_FORN);
   return mais>fim ? mais : fim;
 }
-export { adiantaveisPf, DIAS_FORN, hojeSP, limiteFornecedor, nomeJanela, prestadoresProducaoPf, consolidarProducaoPf, linhasProducaoPf, prestadoresServicoPf, definirPfMes, devedoresDoMes, fornecedoresDoMes, fornecedoresDoMesPf, prestadoresAbertosPf, descontoCartao, mesDosDados, geradoEm };
+export { nomeCurtoPessoa, adiantaveisPf, DIAS_FORN, hojeSP, limiteFornecedor, nomeJanela, prestadoresProducaoPf, consolidarProducaoPf, linhasProducaoPf, prestadoresServicoPf, definirPfMes, devedoresDoMes, fornecedoresDoMes, fornecedoresDoMesPf, prestadoresAbertosPf, descontoCartao, mesDosDados, geradoEm };

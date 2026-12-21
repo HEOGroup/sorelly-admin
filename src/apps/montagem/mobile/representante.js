@@ -12,7 +12,8 @@ import { mensagemEntrega, abrirPdfAcerto } from "@/apps/montagem/domain/mensagem
 import { condicionaisConf, condicionaisDoKit, itensDe, reinicioDe, resumoSemMaterialNaVenda, totaisDe, totaisKit } from "@/apps/montagem/domain/conferencia-pecas";
 import { NumeroAcerto } from "@/apps/montagem/lib/numero-acerto";
 import { resumoDoRegistro, tabelasDoResumo, textoResumo } from "@/apps/montagem/domain/resumo-acerto";
-import { confirmarNoBanco, recarregarModulos } from "@/apps/montagem/lib/sync-modulos";
+import { confirmarNoBanco, recarregarModulos, vigiarPagamentos } from "@/apps/montagem/lib/sync-modulos";
+import { anexosParaReenviar } from "@/apps/montagem/domain/anexo-nao-enviado";
 import { CarregaConds } from "@/apps/montagem/mobile/conds-reais";
 import { multaPendenteVale, atrasoAcerto, linhasAtraso, textoNegociacao, vezCobravel, versaoDoKit, versaoVigente, PARCELAS_CARTAO,
   AVISO_BB, NOVAS_PADRAO, MEDIA_N, codigoBrindeValido, materialNaoBrinde, AVISO_MATERIAL_BRINDE, normalizarCodigo, limitarCodigo, codigoPecaValido, formasPagamentoPadrao, textoRegras, textoRegrasPrata, versaoEfetiva, comissaoEspecialDe, modalidadeDe, MODALIDADE_LB, hojeIso } from "@/apps/montagem/domain/consignado";
@@ -717,8 +718,22 @@ function AppRepresentante(p){
   // Antes a conta direcionada pelo Financeiro só chegava quando ela saía do app e voltava (leitura só ao abrir e ao voltar para a aba, 30/11/2026).
   var esperaConta = tela==="calcacerto" && !!kitSel && !jaAcertado && (acertoForm.pagamentos||[]).some(function(p){ if(!p || !p.pid || p.juntadoA || !((Number(p.valor)||0)>0)) return false; var es = estPag(p); return !es || es.aguardando; });
   // 19/12/2026 (Marcus, URGENTE): a conta enviada pelo Financeiro chega em até 2 s (antes 5 s); ao voltar para o app, lê na hora
-  useEffect(function(){ if(!esperaConta) return undefined; var ler = function(){ if(document.visibilityState==="visible") recarregarModulos(["pag"]); };
-    var t = setInterval(ler, 2000); document.addEventListener("visibilitychange", ler); return function(){ clearInterval(t); document.removeEventListener("visibilitychange", ler); }; }, [esperaConta]);   // performance-ok: só enquanto há pagamento esperando a conta, aba visível, lê só a diferença do pag (0,3 s no ar)
+  // 20/12/2026 (tempo real): o relógio próprio de 2 s saiu daqui. Enquanto há pagamento esperando a conta, a tela pede o canal do pagamento de lib/sync-modulos.js (vigiarPagamentos):
+  // lê só a versão a cada 1 s (0,5 s logo depois de um envio), para com o app em segundo plano, lê na hora ao voltar e repete sozinho o pedido que não saiu por falta de sinal.
+  // Também acompanha enquanto um pagamento deste acerto (Pix, link, cartão) ainda não foi confirmado pelo Financeiro: a troca de conta, a correção e a confirmação chegam sem ela sair da tela.
+  // Antes a leitura parava assim que a conta chegava e o resto só vinha ao reabrir o admin das representantes.
+  var esperaConfirmar = tela==="calcacerto" && !!kitSel && !jaAcertado && (acertoForm.pagamentos||[]).some(function(p){ if(!p || !p.pid || p.juntadoA || !((Number(p.valor)||0)>0)) return false; var es = estPag(p); return !!es && !es.aguardando && !es.pago; });
+  useEffect(function(){ return (esperaConta || esperaConfirmar) ? vigiarPagamentos(1000) : undefined; }, [esperaConta, esperaConfirmar]);
+  // 20/12/2026 (rodada do Direcionar, "anexo preso na origem"): o comprovante que está no formulário do acerto e não está no lançamento do Financeiro é reenviado QUANDO ACONTECE
+  // (a conta chegou, o acerto foi aberto de novo, a leitura trouxe o pagamento sem o arquivo), e não só no Finalizar. É a mesma ação de anexar: não cria pedido nem pede novo pagamento,
+  // e a tela mostra "Comprovante enviado ao financeiro". Um reenvio automático por arquivo (domain/anexo-nao-enviado.js): arquivo recusado pelo servidor não entra em laço.
+  var compReenviado = useRef({});
+  useEffect(function(){
+    if(tela!=="calcacerto" || !kitSel || EXEMPLO) return;
+    anexosParaReenviar(acertoForm.pagamentos, estPag, compReenviado.current, kitSel.id, {lf:(s.lancFin||[]).find(function(x){ return x && x.id===idPedidoRep(kitSel.id); }), dpDe:function(pid){ return ((s.dp && s.dp.pix) || []).find(function(x){ return x.pid===pid; }); }}).forEach(function(x){
+      compReenviado.current[x.pid] = x.marca;
+      d({type:"REP_PAG", op:"comprovante", kitId:kitSel.id, pid:x.pid, anexo:x.anexo}); });
+  }, [s.lancFin, acertoForm.pagamentos, tela, kitSel && kitSel.id]);
   var multaKitTxt = JSON.stringify((kitSel && kitSel.multaEdit) || null);
   useEffect(function(){ if(tela!=="calcacerto" || !kitSel || jaAcertado) return; if(JSON.stringify(acertoForm.multaEdit || null)!==multaKitTxt) setAcertoForm(function(f0){ return Object.assign({}, f0, {multaEdit:JSON.parse(multaKitTxt)}); }); }, [tela, multaKitTxt, acertoForm.multaEdit, selId]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(function(){ if(!avisoConta) return; var tm = setTimeout(function(){ setAvisoConta(null); }, 12000); return function(){ clearTimeout(tm); }; }, [avisoConta]);
@@ -1173,7 +1188,7 @@ function AppRepresentante(p){
   var vendaBaixa = vendaMotivo!=null && vendaMotivo < minVendaGeral;
   // 10/12/2026 (caso Jessica Castro, Patricia): Pix juntado a outro (juntadoA, "Mesmo comprovante") não pede arquivo próprio: o comprovante é o do Pix único, que segue contado aqui. Antes a linha juntada travava o Finalizar.
   var aguardaContaN = acertoForm.pagamentos.filter(function(p){ var es = p.pid && estPag(p); return (p.valor||0)>0 && !p.juntadoA && es && es.aguardando && !p.anexo; }).length, semCompN = acertoForm.pagamentos.filter(function(p){ var es = p.pid && estPag(p); return (p.valor||0)>0 && p.pid && !p.juntadoA && !(es && es.aguardando) && !p.anexo; }).length;   // 25/11/2026 (Lucas): antes só contava quando o pedido já estava no celular; agora todo pagamento com conta pedida precisa do comprovante
-  var compSoNoCelular = acertoForm.pagamentos.filter(function(p){ var es = p.pid && estPag(p); return p.pid && p.anexo && es && !es.aguardando && !es.comp; });   // anexou, mas o comprovante não chegou ao financeiro: reenvia ao confirmar
+  var compSoNoCelular = acertoForm.pagamentos.filter(function(p){ var es = p.pid && estPag(p); return p.pid && p.anexo && es && !es.comp; });   // anexou, mas o comprovante não chegou ao financeiro: reenvia ao confirmar (20/12/2026: também com a conta ainda por chegar; antes o anexo de quem esperava a conta ficava só no acerto)
   var reenviarComp = function(){ if(kitSel) compSoNoCelular.forEach(function(p){ d({type:"REP_PAG", op:"comprovante", kitId:kitSel.id, pid:p.pid, anexo:p.anexo}); }); };   // Pix, link e cartão: conta do financeiro + comprovante antes de fechar
   var faltaMotivoVB = vendaBaixa && (!acertoForm.motivoVendaBaixa || (acertoForm.motivoVendaBaixa==="Outro" && !(acertoForm.motivoVendaBaixaTexto||"").trim()));
   var motivoVB = !vendaBaixa ? "" : acertoForm.motivoVendaBaixa==="Outro" ? (acertoForm.motivoVendaBaixaTexto||"").trim() : (acertoForm.motivoVendaBaixa||"");

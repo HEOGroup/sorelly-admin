@@ -3,7 +3,8 @@
 // O leitor de IA é o que já existe (server/comprovante-leitura.js); a comparação é a do motor de conferência (domain/comprovante-conferir.js);
 // a correção de valor é a de domain/correcao-valor.js (este arquivo NÃO amplia essa regra). O robô só ajuda a levar o pagamento até a Conferência:
 // nunca confirma, nunca dá baixa, nunca mexe em decisão manual. NÃO é o robô noturno de direcionamento (domain/robo-noturno.js).
-import { conferir } from "@/apps/montagem/domain/comprovante-conferir";
+import { conferir, ORDEM_ESTADO } from "@/apps/montagem/domain/comprovante-conferir";
+import { opcoesConferir } from "@/apps/montagem/domain/beneficiarios-pix";
 import { numerarioDaConta } from "@/apps/montagem/domain/conciliar-devmaster";
 
 export const NOME_ROBO = "Robô de comprovantes";
@@ -22,6 +23,7 @@ export const CFG_PADRAO = {
   precoEntradaUsd: 3,          // US$ por milhão de tokens de entrada (referência; conferir no painel da Anthropic)
   precoSaidaUsd: 15,           // US$ por milhão de tokens de saída (referência)
   gravarOficial: false,        // o robô lê e classifica; não grava conta nem valor em lançamento até decisão do Marcus. Nunca confirma pagamento.
+  resolver: false,             // RESOLUÇÃO (domain/robo-resolucao.js: corrigir valor, confirmar e finalizar): desligada. Hoje só existe o ENSAIO; o servidor não grava por ela até o teste integrado com Negociações terminar (20/12/2026)
 };
 const num = (v, pad, mi, ma) => { const n = Number(v); return Number.isFinite(n) && v !== null && v !== "" && v !== undefined ? Math.max(mi, Math.min(n, ma)) : pad; };
 const HORA = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -37,6 +39,7 @@ export function cfgDe(raw) {
     preencherConta: r.preencherConta !== false,
     corrigirValor: r.corrigirValor === true,
     gravarOficial: r.gravarOficial === true,
+    resolver: r.resolver === true,
     lerAtrasados: r.lerAtrasados === true, limiteTick: num(r.limiteTick, CFG_PADRAO.limiteTick, 1, 60), limiteManual: num(r.limiteManual, CFG_PADRAO.limiteManual, 0, 100),
     orcamentoMensal: num(r.orcamentoMensal, CFG_PADRAO.orcamentoMensal, 0, 10000), usdBrl: num(r.usdBrl, CFG_PADRAO.usdBrl, 1, 20),
     precoEntradaUsd: num(r.precoEntradaUsd, CFG_PADRAO.precoEntradaUsd, 0, 100), precoSaidaUsd: num(r.precoSaidaUsd, CFG_PADRAO.precoSaidaUsd, 0, 500),
@@ -82,8 +85,10 @@ export function rotulosOficiais(lfs) {
  * Para cada parte Pix com comprovante lido e SEM conta, define a conta quando só UMA conta da empresa combina (motor de conferência).
  * Com conta já escolhida por pessoa: nunca troca; se divergir, só sinaliza. Parte confirmada, lançamento conferido, comprovante compartilhado: pula.
  * Devolve {acoes:[{tipo:"conta"|"aviso", lfKey, lfId, linha, parte, arq, ...}], pendentes:{semLeitura, compartilhado, ambigua, semRotulo, externo}}.
+ * cp = módulo cp (20/12/2026): o cadastro único de beneficiários Pix e os destinos entram na conferência, a MESMA regra da tela (beneficiarios-pix.opcoesConferir). Sem cp vale só o legado.
  */
-export function planejarContas({ lfs, leituras, rotulos, agora }) {
+export function planejarContas({ lfs, leituras, rotulos, agora, cp }) {
+  const opc = opcoesConferir(cp);
   const itens = Object.keys(lfs || {}).map((k) => ({ k, lf: lfs[k] })).filter((x) => x.lf && Array.isArray(x.lf.linhas) && !x.lf.conferido);
   const usos = {}; const vistos = {};
   itens.forEach(({ lf }) => lf.linhas.forEach((l) => (l.partes || []).forEach((p) => { const a = arqDoComprovante(p && p.comprovante); if (a) usos[a] = (usos[a] || 0) + 1; })));
@@ -97,7 +102,7 @@ export function planejarContas({ lfs, leituras, rotulos, agora }) {
       const L = leituras && leituras[arq] && leituras[arq].leitura; if (!L) { pend.semLeitura++; return; }
       if (usos[arq] > 1) { pend.compartilhado++; return; }
       const sem = !String(p.descricao || "").trim();
-      const r = conferir({ id: k + ":" + li + ":" + pj, valorCent: cent(p.valor), forma: "pix", descricao: String(p.descricao || ""), arq }, L, null, vistos);
+      const r = conferir({ id: k + ":" + li + ":" + pj, valorCent: cent(p.valor), forma: "pix", descricao: String(p.descricao || ""), destinoId: p.destinoId || "", data: String(p.dataPagamento || l.data || "").slice(0, 10), arq }, L, null, vistos, opc);
       const ach = r.achados || [], duplic = r.estado === "duplicidade";
       if (!sem) {
         if (r.estado === "conta_divergente") {
@@ -119,24 +124,28 @@ export function planejarContas({ lfs, leituras, rotulos, agora }) {
 export function aplicarAcoes(lf, acoes, { agora, por }) {
   const novo = JSON.parse(JSON.stringify(lf)),   // performance-ok: servidor, um lançamento por vez
     feitas = [], puladas = [];
+  // AUTORIA (21/12/2026): o que o robô preenche é sempre do robô (por = NOME_ROBO, origem "ia"). Quem clicou em "Executar agora" fica só em acionadoPor: nunca vira o autor da conta nem do aviso.
+  const quem = String(por || "").trim(), marca = (extra) => Object.assign({ em: agora, por: NOME_ROBO, origem: "ia" }, quem && quem !== NOME_ROBO ? { acionadoPor: quem } : {}, extra);
   acoes.forEach((a) => {
     const l = novo.linhas[a.linha], p = l && l.partes && l.partes[a.parte];
     if (!p || arqDoComprovante(p.comprovante) !== a.arq || p.ok || novo.conferido) { puladas.push({ ...a, motivo: "Pagamento mudou" }); return; }
     if (a.tipo === "conta") {
       if (String(p.descricao || "").trim()) { puladas.push({ ...a, motivo: "Conta já escolhida" }); return; }
-      p.descricao = a.rotulo; p.iaConta = { em: agora, por, n: a.n, arq: a.arq }; feitas.push(a);
-    } else { p.iaAviso = { em: agora, por, texto: a.texto, arq: a.arq }; feitas.push(a); }
+      p.descricao = a.rotulo; p.iaConta = marca({ n: a.n, arq: a.arq, motivo: "Conta da empresa identificada pelo comprovante" + (a.estado ? " (" + a.estado + ")" : "") }); feitas.push(a);
+    } else { p.iaAviso = marca({ texto: a.texto, arq: a.arq }); feitas.push(a); }
   });
   return { lf: novo, feitas, puladas };
 }
 
 /**
  * CLASSIFICAÇÃO (20/12/2026): para cada pagamento ainda não confirmado, de acerto não conferido, com comprovante lido, diz o que o motor de conferência achou.
- * Não grava nada. estados: compativel | conta_sugerida | conta_divergente | valor_divergente | parcelas_divergente | duplicidade | revisao | semLeitura.
+ * Não grava nada. estados: compativel | conta_sugerida | conta_divergente | valor_divergente | parcelas_divergente | duplicidade | beneficiario_nao_cadastrado | revisao | semLeitura.
+ * cp = módulo cp: beneficiários e destinos do cadastro (a mesma regra da tela). Cada item leva o rótulo e, quando o beneficiário não está no cadastro, o que a vinculação precisa (pendente).
  * Devolve {total, porEstado:{}, itens:[{lf, nome, estado, achados:[texto], valor, arq}]} (itens só dos que NÃO são compatíveis, os piores primeiro).
  */
-const ORDEM = ["duplicidade", "valor_divergente", "conta_divergente", "parcelas_divergente", "revisao", "conta_sugerida", "compativel"];
-export function classificarPendentes({ lfs, leituras }) {
+const ORDEM = ORDEM_ESTADO;   // a mesma ordem do motor (do pior para o melhor)
+export function classificarPendentes({ lfs, leituras, cp }) {
+  const opc = opcoesConferir(cp);
   const itens = Object.keys(lfs || {}).map((k) => ({ k, lf: lfs[k] })).filter((x) => x.lf && Array.isArray(x.lf.linhas) && !x.lf.conferido);
   const grupos = {}, vistos = {}, cand = [];
   itens.forEach(({ k, lf }) => lf.linhas.forEach((l, li) => {
@@ -155,9 +164,9 @@ export function classificarPendentes({ lfs, leituras }) {
     const L = leituras && leituras[c.arq] && leituras[c.arq].leitura;
     if (!L) { porEstado.semLeitura++; return; }
     const parcelas = Number(c.p.parcelas || c.l.parcelas) || 0;
-    const r = conferir({ id: c.id, valorCent: cent(c.p.valor), forma: c.l.forma, descricao: String(c.p.descricao || ""), parcelas, arq: c.arq }, L, grupos[c.arq], vistos);
+    const r = conferir({ id: c.id, valorCent: cent(c.p.valor), forma: c.l.forma, descricao: String(c.p.descricao || ""), destinoId: c.p.destinoId || "", data: String(c.p.dataPagamento || c.l.data || "").slice(0, 10), parcelas, arq: c.arq }, L, grupos[c.arq], vistos, opc);
     porEstado[r.estado] = (porEstado[r.estado] || 0) + 1;
-    if (r.estado !== "compativel") lista.push({ lf: c.lf.id, nome: c.lf.nome || "", estado: r.estado, valor: Number(c.p.valor) || 0, arq: c.arq, achados: (r.achados || []).filter((a) => a.k !== "valor" || r.estado === "valor_divergente").map((a) => a.t).slice(0, 3) });
+    if (r.estado !== "compativel") lista.push({ lf: c.lf.id, nome: c.lf.nome || "", estado: r.estado, rotulo: r.rotulo, ...(r.pendente ? { pendente: { nome: r.pendente.nome, banco: r.pendente.banco, data: r.pendente.data, dono: (r.pendente.donoSugerido || {}).nome || "" } } : {}), valor: Number(c.p.valor) || 0, arq: c.arq, achados: (r.achados || []).filter((a) => a.k !== "valor" || r.estado === "valor_divergente").map((a) => a.t).slice(0, 3) });
   });
   lista.sort((a, b) => ORDEM.indexOf(a.estado) - ORDEM.indexOf(b.estado));
   return { total: cand.length, porEstado, itens: lista };

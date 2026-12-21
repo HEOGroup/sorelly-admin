@@ -75,14 +75,15 @@ t("6g. reabrir o Pix (pix_dir_desfaz) retira as duas fatias e volta o saldo; con
   roda({ op: "pix_dir", mq: [], itens: [{ origemPix: "dp_t" + seqPix + "#0", fornId: F_DAV, chave: chaveDoCiclo(F_DAV, "2026-12"), valor: 500, data: "2026-12-20", revendedora: "Teste", conta: "c" }] });
   return ok1 && obrig(F_DAV, "2026-12").saldo === 130 && pf.lancamentos.filter((x) => (x.origemPix || "").indexOf("dp_t" + seqPix + "#0") === 0 && !x.retirado).length === 2; })());
 
-console.log("\n7 e 9 · virada 20→21 e dois ciclos abertos");
-lanca("2026-12-20", "Produtora Teste", 100); lanca("2026-12-21", "Produtora Teste", 200); lanca("2027-01-20", "Produtora Teste", 100);
+// SUBSTITUÍDO em 20/12/2026 (Marcus): o ciclo fecha no dia 21, inclusive (primeiro ciclo de 01/12 a 21/12; depois 22 a 21). Antes a virada era 20→21 e as entregas do teste eram 20/12, 21/12 e 20/01.
+console.log("\n7 e 9 · virada 21→22 e dois ciclos abertos");
+lanca("2026-12-21", "Produtora Teste", 100); lanca("2026-12-22", "Produtora Teste", 200); lanca("2027-01-21", "Produtora Teste", 100);
 reconhecer();
 const dez = obrig(F_TESTE, "2026-12"), jan = obrig(F_TESTE, "2027-01");
-t("7a. entrega de 20/12 fica em dezembro (R$ 270,00 com as anteriores) e a de 21/12 abre janeiro", dez.aPagar === 270 && jan.aPagar === 90);
+t("7a. entrega de 21/12 fica em dezembro (R$ 270,00 com as anteriores); a de 22/12 abre janeiro e a de 21/01 ainda é janeiro", dez.aPagar === 270 && jan.aPagar === 90);
 t("9. dois ciclos em aberto ao mesmo tempo, cada um com sua data (29/12/2026 e 29/01/2027) e identidade", dez.ate === "2026-12-29" && jan.ate === "2027-01-29" && dez.id !== jan.id && dez.saldo === 180 && jan.saldo === 90);
 t("7b. depois da virada o ciclo anterior continua recebendo pagamento enquanto houver saldo, sem mexer no novo", pagar(F_TESTE, "2026-12", 100) && obrig(F_TESTE, "2026-12").saldo === 80 && obrig(F_TESTE, "2027-01").saldo === 90);
-t("7c. fechar o dia 20 não cria nem duplica nada (reconhecer de novo = 0)", reconhecer() === 0);
+t("7c. fechar o dia 21 não cria nem duplica nada (reconhecer de novo = 0)", reconhecer() === 0);
 
 console.log("\n10 a 12 · pedido manual anterior, entrega nova e cobertura parcial");
 // Leci: pedido manual cobre 02/12 e 03/12 com 474 peças; produção lança os mesmos dois dias

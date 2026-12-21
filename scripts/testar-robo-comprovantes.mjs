@@ -65,6 +65,10 @@ const pa = r.lf.linhas[0].partes[0];
 t("aplica a conta oficial e marca IA", pa.descricao === ROT.PIX && pa.iaConta && pa.iaConta.por === D.NOME_ROBO && pa.iaConta.n === "PIX" && r.feitas.length === 1, pa);
 t("não altera o original", lfs.lf_A.linhas[0].partes[0].descricao === "");
 const manual = JSON.parse(JSON.stringify(lfs.lf_A)); manual.linhas[0].partes[0].descricao = "Safra 34 (escolhida por pessoa)";
+{ const rp = D.aplicarAcoes(lfs.lf_A, de("A"), { agora: 9, por: "Robô de comprovantes (Pessoa Teste)" }), m = rp.lf.linhas[0].partes[0].iaConta;   // 21/12/2026: autoria
+  t("conta preenchida pelo robô: autor é sempre o robô, com origem IA e motivo; quem acionou fica à parte", m.por === D.NOME_ROBO && m.origem === "ia" && m.acionadoPor === "Robô de comprovantes (Pessoa Teste)" && /identificada pelo comprovante/.test(m.motivo) && m.em === 9, m);
+  const rq = D.aplicarAcoes(lfs.lf_A, de("A"), { agora: 9, por: "Pessoa Teste" }).lf.linhas[0].partes[0].iaConta; t("nome de pessoa passado como autor nunca vira o autor da conta", rq.por === D.NOME_ROBO && rq.acionadoPor === "Pessoa Teste", rq);
+  t("execução agendada: sem acionadoPor", pa.iaConta.acionadoPor === undefined && pa.iaConta.origem === "ia", pa.iaConta); }
 const r2 = D.aplicarAcoes(manual, de("A"), { agora: 123, por: D.NOME_ROBO });
 t("pessoa escolheu a conta no meio: robô não sobrescreve", r2.lf.linhas[0].partes[0].descricao === "Safra 34 (escolhida por pessoa)" && r2.puladas.length === 1 && r2.feitas.length === 0, r2);
 const r3 = D.aplicarAcoes(lfs.lf_B, de("B"), { agora: 5, por: D.NOME_ROBO });

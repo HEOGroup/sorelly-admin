@@ -32,7 +32,8 @@ import { p45Reduz } from "@/apps/montagem/domain/plano45-60";
 import { rhReduz } from "@/apps/montagem/domain/rh";
 import { metasReduz } from "@/apps/montagem/domain/metas-setor";
 import { cpReduz } from "@/apps/montagem/domain/controle-pagamentos";
-import { dpReduz, dpDemo, dpPlanoMaqUnica } from "@/apps/montagem/domain/direcionar-pix";
+import { dpReduz, dpDemo, dpPlanoMaqUnica, rotuloDestinoConta } from "@/apps/montagem/domain/direcionar-pix";
+import { destinoVaiParaNegociacoes, divisaoViraRepasseFamilia, divisaoViraPixFamilia, faltaCarregar } from "@/apps/montagem/domain/direcionar-modulos";   // 20/12/2026: o que o Pix confirmado precisa ter carregado
 import { repLigada } from "@/apps/montagem/domain/direcionamento-cnpj";
 import { ca2Ativa, ca2DestinoValido, cfgFaixa, diaSP, planoPixRep } from "@/apps/montagem/domain/contas-automaticas";
 import { hojeIsoCp } from "@/apps/montagem/domain/controle-pagamentos";
@@ -260,6 +261,30 @@ function autoMaqRep(s, id){
   var p = ((s2.dp && s2.dp.pix) || []).find(function(x){ return x.id===id; });
   if(!p || p.status!=="direcionado") return s;
   return Object.assign({}, s2, {aviso:s.aviso}); }
+// TRAVA DOS MÓDULOS DO DIRECIONAR (20/12/2026, falha de integridade): confirmar criava o lançamento em Negociações (pf) e o Pix ou repasse da Família (ff) só se o módulo estivesse no estado;
+// com o módulo ainda sem ler do servidor, o Pix ficava "direcionado" e nenhum lançamento nascia, sem aviso (ou nascia só na memória da tela e a leitura do servidor passava por cima).
+// Agora a operação inteira é recusada ANTES de mudar qualquer coisa, com aviso. Vale para Confirmar, para as operações que fecham o pedido pelo saldo (confirmam por dentro) e para Reabrir
+// (senão o Pix voltava para a fila e o lançamento ficava órfão). Devolve o texto do aviso ou "". rDp = resultado do dpReduz (ainda não aplicado). Critérios: domain/direcionar-modulos.js.
+var DP_FECHA_PELO_SALDO = ["realizado", "isentar", "isenta_brinde_auto", "efetiva_isencao", "concluir_saldo"];
+function faltaModuloDp(s, a, rDp){
+  var depois = rDp.patch && rDp.patch.dp ? rDp.patch.dp.pix : null; if(!depois) return "";   // o Direcionar já recusou: nada seria gravado
+  var dest = (s.cp && s.cp.destinos) || [], f = null, de = function(lista, id){ return (lista || []).find(function(x){ return x.id===id; }); };
+  if(a.op==="reabre"){ var pA = de(s.dp && s.dp.pix, a.id); if(pA && pA.status==="direcionado") f = faltaCarregar(pA, dest, "reabra"); }   // as divisões de ANTES de reabrir dizem o que foi lançado
+  else if(a.op==="confirma"){ var pC = de(depois, a.id); if(pC && pC.status==="direcionado") f = faltaCarregar(pC, dest); }
+  else if(DP_FECHA_PELO_SALDO.indexOf(a.op)>=0) ((a.ids && a.ids.length) ? a.ids : [a.id]).forEach(function(idz){ var pZ = f ? null : de(depois, idz); if(pZ && pZ.status==="direcionado" && pZ.fechadoPorSaldo) f = faltaCarregar(pZ, dest); });
+  return f ? f.msg : "";
+}
+// RÓTULO SEM REPETIR (20/12/2026, rodada DIRECIONAR): a parte que o Direcionar grava usa rotuloDestinoConta (domain/direcionar-pix.js): destino e conta com o mesmo nome saem uma vez só ("X", nunca "X · X").
+// Só o TEXTO muda: as partes nascem como antes (mesma divisão por conta, mesmo valor, mesma identidade e mesma instrução do Pix, lidas com o texto completo) e só então o texto é trocado.
+var textoDestinoConta = function(nome, d){ return (nome||"")+(d.conta ? " · "+d.conta : ""); };
+function partesDoDirecionar(s, divisoes, valor, comp, nomeFn){
+  var novo = {}, ordem = [], tem = function(k){ return Object.prototype.hasOwnProperty.call(novo, k); };
+  (divisoes||[]).forEach(function(d){ var n = nomeFn(d.destinoId)||"", antigo = textoDestinoConta(n, d); if(!tem(antigo)){ novo[antigo] = d.conta ? rotuloDestinoConta(n, d.conta) : n; ordem.push(antigo); } });
+  var junto = ordem.filter(Boolean).join(" + "), juntoNovo = ordem.filter(Boolean).map(function(k){ return novo[k]; }).filter(function(z, i, a){ return z && a.indexOf(z)===i; }).join(" + ");   // contas juntas numa parte só ("A + B")
+  return partesDasDivisoes(divisoes, valor, comp, nomeFn, function(desc, d){ return identidadeEInstrucao(s, desc, d); }).map(function(q){
+    var t = tem(q.descricao) ? novo[q.descricao] : (junto && q.descricao===junto ? juntoNovo : q.descricao);
+    return t===q.descricao ? q : Object.assign({}, q, {descricao:t}); });
+}
 function reducer(s, a){
   var k, agora = Date.now();
   switch(a.type){
@@ -583,7 +608,8 @@ function reducer(s, a){
     case "DP": {
       // 07/12/2026: Contas Automáticas 2.0 só grava ou ativa destino elegível AGORA (mesmas funções do motor); lista velha na tela não passa
       if(a.op==="ca2_faixa" && a.patch && (a.patch.destino || a.patch.ativa===true)){ var dtC = a.patch.destino || ((cfgFaixa(s.dp, a.rep, a.faixa) || {}).destino), mC = ca2DestinoValido(s, dtC, diaSP(Date.now()), a.faixa); if(mC) return com(s, {}, mC, "atencao"); }
-      var rDp = dpReduz(s, a), sDp = com(s, rDp.patch, rDp.msg);
+      var rDp = dpReduz(s, a), mFalta = faltaModuloDp(s, a, rDp); if(mFalta) return com(s, {}, mFalta, "atencao");   // 20/12/2026: módulo ainda sem ler do servidor = nada é gravado (nem confirmação pela metade)
+      var sDp = com(s, rDp.patch, rDp.msg);
       // 05/12/2026 (Marcus, P0): pagamento já realizado e isenção. Fechou pelo saldo = segue o MESMO caminho do "confirma" (a conta volta ao acerto e ao atendimento; Financeiro, Família e fornecedor lançam sozinhos). A data do pagamento é a real (manter).
       if(a.op==="efetiva_isencao" && rDp.patch.dp){ var pEf = rDp.patch.dp.pix.find(function(x){ return x.id===a.id; }); if(pEf && pEf.status==="fila") return efetivaIsencaoNasLinhas(sDp, pEf, a.por); }   // 19/12/2026: confirmar sem direcionar leva a isenção do brinde para a linha do lançamento
       if((a.op==="realizado" || a.op==="isentar" || a.op==="isenta_brinde_auto" || a.op==="efetiva_isencao" || a.op==="concluir_saldo") && rDp.patch.dp){ var sRz = sDp;   // a.ids: vários pedidos do mesmo acerto dividem um pagamento só
@@ -596,7 +622,7 @@ function reducer(s, a){
       if(a.op==="limpar_fila"){ var lfL = sDp.lancFin||[]; ((s.dp && s.dp.pix)||[]).filter(function(x){ return x.status==="fila" && x.pid && x.kitId; }).forEach(function(x){ lfL = repRemoverPedido(lfL, x.kitId, x.pid); }); return Object.assign({}, sDp, {lancFin:lfL}); }
       if(a.op==="juntar_pedidos" && rDp.patch.dp){ var pPr = rDp.patch.dp.pix.find(function(x){ return x.id===a.id; });   // 05/12/2026: dois Pix viram um também na linha do acerto da representante (as linhas somem para o histórico, a principal soma)
         if(pPr && pPr.kitId && pPr.pid){ var lfJ = sDp.lancFin; rDp.patch.dp.pix.filter(function(x){ return x.juntadoA===a.id && x.pid; }).forEach(function(o){ lfJ = repCancelarPedido(lfJ, o.kitId, o.pid, "", o.motivoCancelamento, a.por); });
-          lfJ = (lfJ||[]).map(function(x){ return x.id!==idPedidoRep(pPr.kitId) ? x : Object.assign({}, x, {linhas:x.linhas.map(function(l){ return l.pid===pPr.pid ? Object.assign({}, l, {valor:pPr.valor}, pPr.status==="direcionado" ? {partes:partesDasDivisoes(pPr.divisoes, pPr.valor, ((l.partes||[])[0] || {}).comprovante || pPr.comprovante || null, function(id){ var dz = ((s.cp && s.cp.destinos) || []).find(function(z){ return z.id===id; }); return dz ? dz.nome : ""; }, function(desc, d){ return identidadeEInstrucao(s, desc, d); })} : {partes:[]}) : l; })}); });   // conta já enviada: a representante continua vendo a conta, agora com o valor somado (05/12/2026)
+          lfJ = (lfJ||[]).map(function(x){ return x.id!==idPedidoRep(pPr.kitId) ? x : Object.assign({}, x, {linhas:x.linhas.map(function(l){ return l.pid===pPr.pid ? Object.assign({}, l, {valor:pPr.valor}, pPr.status==="direcionado" ? {partes:partesDoDirecionar(s, pPr.divisoes, pPr.valor, ((l.partes||[])[0] || {}).comprovante || pPr.comprovante || null, function(id){ var dz = ((s.cp && s.cp.destinos) || []).find(function(z){ return z.id===id; }); return dz ? dz.nome : ""; })} : {partes:[]}) : l; })}); });   // conta já enviada: a representante continua vendo a conta, agora com o valor somado (05/12/2026)
           var pidsJ = rDp.patch.dp.pix.filter(function(x){ return x.juntadoA===a.id && x.pid; }).map(function(x){ return x.pid; });
           // 05/12/2026 (Marcus): a junção NÃO apaga a composição. O registro do acerto mantém uma linha para cada componente ("Pix - Acerto", "Pix - Diferença do brinde"), com o mesmo grupo e o mesmo comprovante; o valor transferido é um só.
           var lfAntes = (sDp.lancFin||[]).filter(function(x){ return x.id===idPedidoRep(pPr.kitId); })[0], lnAntes = function(pid){ return lfAntes ? (lfAntes.linhas||[]).filter(function(l){ return l.pid===pid; })[0] : null; };
@@ -614,13 +640,13 @@ function reducer(s, a){
       // Pix pedido pelo app da representante: ao direcionar aqui, o nome da conta vai para o pagamento do acerto (e o app avisa "Conta recebida")
       if(a.op==="confirma" && rDp.patch.dp){ var pDp = rDp.patch.dp.pix.find(function(x){ return x.id===a.id; });
         if(pDp && pDp.pid && pDp.kitId && pDp.status==="direcionado"){ var nomeD = function(id){ var d = ((s.cp && s.cp.destinos) || []).find(function(z){ return z.id===id; }); return d ? d.nome : ""; };
-          var descD = (pDp.divisoes||[]).map(function(d){ return nomeD(d.destinoId)+(d.conta ? " · "+d.conta : ""); }).join(" + ") || "Conta definida";
+          var descD = (pDp.divisoes||[]).map(function(d){ return rotuloDestinoConta(nomeD(d.destinoId), d.conta); }).join(" + ") || "Conta definida";
           var lfD = (sDp.lancFin||[]).map(function(x){ if(x.id!==idPedidoRep(pDp.kitId)) return x;
             return Object.assign({}, x, {linhas:x.linhas.map(function(l){ if(l.pid!==pDp.pid) return l; var q0 = (l.partes||[])[0] || {};
             var descRp = Math.round((pDp.partes||[]).reduce(function(t0, z){ return t0+(z.forma==="desconto" ? z.valor : 0); }, 0)*100)/100;   // 05/12/2026: isenção em QUALQUER parte do pedido da representante (antes só valia na primeira)
             if((pDp.partes||[]).length && (pDp.partes||[]).every(function(z){ return z.forma==="desconto"; })) return Object.assign({}, l, {isento:true, desconto:true, isencaoPedido:true, enviada:true, partes:[], auto:"Isenção · "+(pDp.confirmadoPor||"")});   // 05/12/2026: isenção total: a linha do acerto fica isenta, sem conta e sem comprovante
             var efRp = Math.round((pDp.valor-descRp)*100)/100, vRp = (pDp.valorOriginal!=null || descRp>0) && Math.abs(efRp-l.valor)>0.009 ? efRp : l.valor, ajRp = vRp!==l.valor ? {valorOriginal:l.valorOriginal!=null ? l.valorOriginal : l.valor, valor:vRp, isencaoPedido:true} : {};   // isenção parcial: a linha passa a valer só o que será recebido (o valor original fica guardado)
-            return Object.assign({}, l, ajRp, {enviada:true, partes:partesDasDivisoes(pDp.divisoes, vRp, q0.comprovante || ((pDp.recebimentos||[]).filter(function(z){ return z.comprovante && !z.estornadoEm; })[0] || {}).comprovante || null, nomeD, function(desc, d){ return identidadeEInstrucao(s, desc, d); })}); })}); });   // 07/12/2026: uma parte por conta, com o seu valor   // 11/12/2026: a parte nova guarda a identidade da conta e a instrução definida
+            return Object.assign({}, l, ajRp, {enviada:true, partes:partesDoDirecionar(s, pDp.divisoes, vRp, q0.comprovante || ((pDp.recebimentos||[]).filter(function(z){ return z.comprovante && !z.estornadoEm; })[0] || {}).comprovante || null, nomeD)}); })}); });   // 07/12/2026: uma parte por conta, com o seu valor   // 11/12/2026: a parte nova guarda a identidade da conta e a instrução definida
           sDp = sincContasRep(Object.assign({}, sDp, {lancFin:lfD})); }
         // pedido do atendimento interno (09/11/2026): cada parte (forma#n) é uma linha do lançamento; a conta escolhida volta para a Atendimento Sorelly
         // 23/11/2026 (Lucas): cartão ou link para o fornecedor da Maquininha Banho: a funcionária informa bandeira e parcelas ao anexar o comprovante
@@ -629,14 +655,14 @@ function reducer(s, a){
           var porLinha = {}, valLinha = {}, isentaLinha = {}, ajVal = function(l, i){ var nv = valLinha[i]; return pDp.valorOriginal!=null && nv!=null && Math.abs(nv-l.valor)>0.009 ? {valorOriginal:l.valorOriginal!=null ? l.valorOriginal : l.valor, valor:nv, isencaoPedido:true} : null; };   // 05/12/2026: isenção parcial: a linha vale o que será recebido
           (pDp.partes||[]).forEach(function(pt, n){ var li = (pDp.linhas||[])[n]; if(li==null) return; valLinha[li] = pt.valor; var ds = (pDp.divisoes||[]).filter(function(d){ return d.parte===(pt.forma||"pix")+"#"+n; });
             if(pt.forma==="desconto"){ porLinha[li] = "desconto"; if(pt.isenta) isentaLinha[li] = true; return; }   // 01/12/2026 (Lucas): diferença do brinde em desconto = linha isenta, sem conta e sem comprovante
-            if(ds.length) porLinha[li] = ds.map(function(d){ var rcI = d.recId ? (pDp.recebimentos||[]).filter(function(z){ return z.id===d.recId; })[0] : null, pt0 = {descricao:nomeI(d.destinoId)+(d.conta ? " · "+d.conta : ""), valor:d.valor, comprovante:rcI && rcI.comprovante ? rcI.comprovante : null, ok:false}; /* 05/12/2026: o comprovante do pagamento já realizado segue para a linha do atendimento */ if(ehMqBanho(d)) pt0.mqBanho = true; Object.assign(pt0, identidadeEInstrucao(s, pt0.descricao, d)); /* 11/12/2026: a parte nova guarda a identidade da conta e a instrução definida (lib/chave-da-parte.js) */ return pt0; }); });
+            if(ds.length) porLinha[li] = ds.map(function(d){ var rcI = d.recId ? (pDp.recebimentos||[]).filter(function(z){ return z.id===d.recId; })[0] : null, pt0 = {descricao:rotuloDestinoConta(nomeI(d.destinoId), d.conta), valor:d.valor, comprovante:rcI && rcI.comprovante ? rcI.comprovante : null, ok:false}; /* 05/12/2026: o comprovante do pagamento já realizado segue para a linha do atendimento */ if(ehMqBanho(d)) pt0.mqBanho = true; Object.assign(pt0, identidadeEInstrucao(s, textoDestinoConta(nomeI(d.destinoId), d), d)); /* 11/12/2026: a parte nova guarda a identidade da conta e a instrução definida (lib/chave-da-parte.js) */ return pt0; }); });
           sDp = Object.assign({}, sDp, {lancFin:(sDp.lancFin||[]).map(function(x){ if(x.internoId!==pDp.internoId) return x;
             return Object.assign({}, x, {linhas:x.linhas.map(function(l, i){ if(porLinha[i]==="desconto") return Object.assign({}, l, {isento:true, desconto:true, enviada:true, partes:[], auto:(isentaLinha[i] ? "Isenção · " : "Desconto · ")+(pDp.confirmadoPor||"")}, isentaLinha[i] ? {isencaoPedido:true} : null);
               return porLinha[i] ? Object.assign({}, l, ajVal(l, i), {partes:porLinha[i].map(function(q){ return q.mqBanho && !q.band && bandMqDe(l) ? Object.assign({}, q, {band:bandMqDe(l), parc:parcMqDe(l) || q.parc}) : q; }), enviada:true, auto:"Direcionar · "+(pDp.confirmadoPor||"")}) : l; })}); })}); } }
       // 17/11/2026 (Marcus): Pix confirmado com destino FORNECEDOR vira pagamento do fornecedor sozinho (parcela mais antiga em aberto; só conta como pago com o comprovante). Reabrir retira o que ainda não tem comprovante.
       if(a.op==="confirma" && rDp.patch.dp){ var pFo = rDp.patch.dp.pix.find(function(x){ return x.id===a.id; });
         if(pFo && pFo.status==="direcionado" && sDp.pf){
-          var itFo = [], itMq = []; (pFo.divisoes||[]).forEach(function(d, n){ var dest = ((s.cp && s.cp.destinos) || []).find(function(z){ return z.id===d.destinoId; }); if(!dest || (dest.tipo!=="FORNECEDOR" && dest.tipo!=="REPRESENTANTE" && !(dest.tipo==="PRESTADOR" && !dest.prestFamId))) return;   // fornecedor ou prestador da empresa (Lucas, 26/11/2026)
+          var itFo = [], itMq = []; (pFo.divisoes||[]).forEach(function(d, n){ var dest = ((s.cp && s.cp.destinos) || []).find(function(z){ return z.id===d.destinoId; }); if(!destinoVaiParaNegociacoes(dest)) return;   // fornecedor, representante ou prestador da empresa (Lucas, 26/11/2026); o mesmo critério da trava dos módulos (domain/direcionar-modulos.js)
             var fo = dest.tipo==="FORNECEDOR" ? fornDoDestino(sDp.pf, dest.nome, dest.fornId) : contaDoDestino(sDp.pf, dest.nome, dest.fornId); if(!fo || (dest.tipo==="REPRESENTANTE" && !ehRepresentante(fo))) return;   // 05/12/2026: Pix direto para representante MEI abate a dívida dela em Negociações (mesma ponte do prestador); destino REPRESENTANTE só liga a cadastro de representante
             var lfFo = null; if(pFo.pid && pFo.kitId) lfFo = {repId:idPedidoRep(pFo.kitId), pid:pFo.pid};   // representante: o comprovante vem da calculadora de acerto (lancFin do acerto, linha do pagamento)
             if(pFo.internoId && d.parte){ var nP = parseInt(String(d.parte).split("#")[1]), liP = (pFo.linhas||[])[nP], kP = (pFo.divisoes||[]).filter(function(z){ return z.parte===d.parte; }).indexOf(d); if(liP!=null && kP>=0) lfFo = {internoId:pFo.internoId, li:liP, k:kP}; }   // onde o comprovante do atendimento interno vai aparecer
@@ -647,11 +673,11 @@ function reducer(s, a){
       if(a.op==="reabre" && sDp.pf){ var rPx3 = pfReduz(sDp, {op:"pix_dir_desfaz", id:a.id, por:a.por}); if(rPx3.patch && rPx3.patch.pf) sDp = Object.assign({}, sDp, {pf:rPx3.patch.pf}); }
       // 18/11/2026 (Marcus): Pix confirmado para um PRESTADOR DA FAMÍLIA vira repasse no Financeiro familiar sozinho e abate a dívida dele (conta corrente). Reabrir retira.
       if(a.op==="confirma" && rDp.patch.dp && sDp.ff){ var pFa = rDp.patch.dp.pix.find(function(x){ return x.id===a.id; });
-        if(pFa && pFa.status==="direcionado"){ (pFa.divisoes||[]).forEach(function(d, n){ var dst = ((s.cp && s.cp.destinos) || []).find(function(z){ return z.id===d.destinoId; }); if(!dst || !dst.prestFamId || (d.via && d.via!=="pix")) return;   // só Pix abate a dívida: link e maquininha não
+        if(pFa && pFa.status==="direcionado"){ (pFa.divisoes||[]).forEach(function(d, n){ var dst = ((s.cp && s.cp.destinos) || []).find(function(z){ return z.id===d.destinoId; }); if(!divisaoViraRepasseFamilia(dst, d)) return;   // só Pix abate a dívida: link e maquininha não (critério em domain/direcionar-modulos.js)
           var rF = ffReduz(sDp, {op:"repasse_dir", origemDirecionar:pFa.id+"#"+n, prestId:dst.prestFamId, valor:d.valor, data:dataLocalDe(pFa.confirmadoEm), origem:pFa.revendedora||pFa.quem||pFa.repOrigem||"PIX revendedora", contaTxt:dst.nome}); if(rF.patch && rF.patch.ff) sDp = Object.assign({}, sDp, {ff:rF.patch.ff}); }); } }
       // 23/11/2026 (Marcus: "Direcionar precisa lançar"): Pix confirmado para a conta de um SÓCIO vira Pix da Família, com a casa escolhida. Reabrir retira.
       if(a.op==="confirma" && rDp.patch.dp && sDp.ff){ var pFs = rDp.patch.dp.pix.find(function(x){ return x.id===a.id; });
-        if(pFs && pFs.status==="direcionado" && !pFs.demo){ (pFs.divisoes||[]).forEach(function(d, n){ var ds = ((s.cp && s.cp.destinos) || []).find(function(z){ return z.id===d.destinoId; }); if(!ds || ds.tipo!=="FAMILIA" || !ds.personaId || ds.prestFamId || (d.via && d.via!=="pix")) return;
+        if(pFs && pFs.status==="direcionado" && !pFs.demo){ (pFs.divisoes||[]).forEach(function(d, n){ var ds = ((s.cp && s.cp.destinos) || []).find(function(z){ return z.id===d.destinoId; }); if(!divisaoViraPixFamilia(ds, d)) return;   // critério em domain/direcionar-modulos.js
           var cbS = contaDePrestador(sDp.ff, ds.personaId, d.conta) ? contaPrestadorDe(sDp.ff, ds.personaId, d.conta) : null;   // conta de prestador do sócio: vira Pix do sócio COM a conta do prestador (e o repasse sai sozinho) (Lucas, 25/11/2026)
           // 15/12/2026 (Lucas): a conta do sócio escolhida no Direcionar (contaOrigem "ff.cb") vai junto, para PIX revendedoras mostrar banco, conta e favorecido. Conta de prestador continua pelo cbS (repasse).
           var rS = ffReduz(sDp, {op:"pix_dir", origemDirecionar:pFs.id+"#"+n, personaId:ds.personaId, valor:d.valor, data:dataLocalDe(pFs.confirmadoEm), origem:pFs.revendedora||pFs.repOrigem||pFs.quem||"PIX revendedora", casa:cbS ? "" : d.casa, contaId:cbS ? cbS.id : contaDoSocioDir(sDp.ff, d, ds.personaId)}); if(rS.patch && rS.patch.ff) sDp = Object.assign({}, sDp, {ff:rS.patch.ff}); }); } }
@@ -1790,7 +1816,7 @@ function reducer(s, a){
     case "FIN_FILA": {
       var lfQ = (s.lancFin||[]).find(function(x){ return x.internoId===a.internoId; });
       if(!lfQ || lfQ.conferido || lfQ.cancelado) return s;
-      var cobertas = []; ((s.dp && s.dp.pix) || []).forEach(function(x){ if(x.internoId===a.internoId && x.status==="fila") cobertas = cobertas.concat(x.linhas||[]); });   // linhas do lançamento que já estão numa fila
+      var cobertas = []; ((s.dp && s.dp.pix) || []).forEach(function(x){ if(x.internoId===a.internoId && x.status!=="cancelado" && !x._apagado) cobertas = cobertas.concat(x.linhas||[]); });   // 20/12/2026: conta todo pedido que vale (não só o que está na fila); pedido já direcionado + este conserto criava um segundo pedido para a mesma linha   // linhas do lançamento que já estão numa fila
       var abQ = []; lfQ.linhas.forEach(function(l, i){ if(l.tipo==="brinde" && !l.isento && !contasDefinidas(l) && cobertas.indexOf(i)<0) abQ.push({forma:l.forma==="link" ? "link" : (l.forma==="credito" || l.forma==="debito") ? "maquininha" : "pix", valor:l.valor, linha:i, brinde:true}); });
       if(!abQ.length) return s;
       var rsQ = lfQ.resumo || {};

@@ -8,6 +8,7 @@ import { nomeRepPadrao } from "@/apps/montagem/lib/nome-conta";
 import { identidadeDaConta } from "@/apps/montagem/lib/conta-identidade";
 import { divisaoPixElegivel } from "@/apps/montagem/domain/elegibilidade-pix";
 import { contaTempVenceu, resolverContaRep, rotuloVence } from "@/apps/montagem/domain/validade-conta";
+import { descricaoDaConta } from "@/apps/montagem/domain/rep-rotulo-conta";
 var r2 = function(n){ return Math.round((n||0)*100)/100; };
 var uid = function(p){ return p+Date.now().toString(36)+Math.floor(Math.random()*46656).toString(36); };
 
@@ -331,7 +332,15 @@ function dpReduz(s, a){
       if(Array.isArray(a.divisoes) && a.divisoes.length===1 && a.divisoes[0] && a.divisoes[0].destinoId){ var dv0 = a.divisoes[0]; pEp.edPag.hist[pEp.edPag.hist.length-1].de.divisoes = pEp.divisoes || []; pEp.divisoes = [{destinoId:String(dv0.destinoId), valor:r2(Number(pEp.valor)||0), regra:0, conta:String(dv0.conta||""), via:["pix", "maquininha", "link"].indexOf(dv0.via)>=0 ? dv0.via : "pix"}]; }
       pEp.forma = paraEp.forma; pEp.modo = paraEp.modo; pEp.parcelas = paraEp.parcelas; return ok("Pagamento corrigido"); }
     case "rep_comp": { dp.pix.forEach(function(x){ if(x.pid===a.pid) x.comprovante = a.nome ? {nome:a.nome} : null; }); return ok(); }   // 04/12/2026 (Anne/Viviane): comprovante removido ficava {nome:""} e o pedido parecia ter comprovante: não saía mais do acerto   // a representante pagou na conta e anexou o comprovante
-    case "rep_remover": { dp.pix = dp.pix.filter(function(x){ return !(x.pid===a.pid && !(x.comprovante && x.comprovante.nome)); }); return ok(); }   // um pedido por pagamento (Lucas, 26/11/2026): trocou, o antigo some, mesmo já direcionado, se ainda não tem comprovante
+    // um pedido por pagamento (Lucas, 26/11/2026): trocou, o antigo sai. 20/12/2026 (rodada DIRECIONAR): o antigo NUNCA é apagado. Sem comprovante vira "cancelado" com histórico, igual ao servidor (src/server/rep-pag.js, 07/12/2026);
+    // com comprovante continua ativo (pode ser dinheiro pago) e fica marcado "pagamentoExcluido": é o histórico de substituição que domain/pedidos-substituidos.js lê. Antes o pedido sumia sem registro, ou ficava ativo sem linha no lançamento e voltava para a fila.
+    case "rep_remover": { var tsRr = Date.now();
+      dp.pix.forEach(function(x){ if(x.pid!==a.pid || x.status==="cancelado") return;
+        if(x.comprovante && x.comprovante.nome){ if(!x.pagamentoExcluido){ x.pagamentoExcluido = {ts:tsRr, por:x.repOrigem||por}; x.historico = (x.historico||[]).concat([{ts:tsRr, por:x.repOrigem||por, acao:"pagamento excluído do acerto", motivo:"O pedido tem comprovante: continua ativo para o Financeiro conferir"}]); } return; }
+        var motRr = "Pagamento excluído do acerto pela representante "+(x.repOrigem||"");
+        x.historico = (x.historico||[]).concat([{ts:tsRr, por:"Automático", acao:"cancelou", motivo:motRr, antes:{valor:x.valor, status:x.status, divisoes:x.divisoes||[]}}]);
+        x.status = "cancelado"; x.canceladoEm = tsRr; x.canceladoPor = "Automático · pagamento excluído"; x.motivoCancelamento = motRr; x.divisoes = []; });
+      return ok(); }
     // forma da DIFERENÇA DO BRINDE (Lucas, 19/11/2026): entra como Pix, mas a revendedora pode pagar no cartão ou no link. Troca só enquanto está na fila.
     // a.n = posição da parte no pedido, a.forma = "pix" | "maquininha" | "link". As contas já escolhidas para a forma antiga saem.
     // 02/12/2026 (Lucas: "libere para quem responde sempre a opção de todas as formas de pagamento"): QUALQUER parte do pedido troca entre Pix, cartão e link; Desconto continua só na diferença do brinde.
@@ -558,4 +567,8 @@ function duplicadosNaFila(dp){
 }
 // Pix a partir deste valor é "fora do normal": não usa a conta fixa e sobe para a fila do Direcionar (Marcus, 12/11/2026: R$ 3.000,00; antes R$ 7.000,00).
 var LIMITE_ALTO_PADRAO = 3000;
-export {aplicaPixPequeno, ehContaExterna, LIMITE_PIX_PEQUENO, LIMITE_ALTO_PADRAO, LIMITE_ISENCAO_AUTO, autoIsenta, dpPreviaAuto, saldoPedido, vivos, duplicadosNaFila,  REGRAS0, dpDemo, dpReduz, sugerir, dpAplicarMaquininhas, dpAutoCfg, dpMaqsDaRep, dpPlanoMaqUnica, destinoItauMarcoPJ };
+// RÓTULO "destino · conta" SEM REPETIR (20/12/2026): quando o nome do destino e o da conta são o mesmo texto, sai uma vez só. Antes a linha repetia o mesmo nome dos dois lados do ponto ("X · X").
+// Peça pura para quem monta o texto da parte (state/reducer.js, DP confirma) usar no lugar da soma direta dos dois textos.
+// 20/12/2026: uma função só para o projeto. A regra mora em domain/rep-rotulo-conta.js (descricaoDaConta, peça pura, sem import); aqui fica o nome antigo, para quem já importava daqui.
+var rotuloDestinoConta = descricaoDaConta;
+export {rotuloDestinoConta, aplicaPixPequeno, ehContaExterna, LIMITE_PIX_PEQUENO, LIMITE_ALTO_PADRAO, LIMITE_ISENCAO_AUTO, autoIsenta, dpPreviaAuto, saldoPedido, vivos, duplicadosNaFila,  REGRAS0, dpDemo, dpReduz, sugerir, dpAplicarMaquininhas, dpAutoCfg, dpMaqsDaRep, dpPlanoMaqUnica, destinoItauMarcoPJ };

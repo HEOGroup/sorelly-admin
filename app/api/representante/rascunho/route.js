@@ -9,6 +9,7 @@ export const runtime = "nodejs";
 import { consulta } from "@/server/db";
 import { erro, invalido, json, corpo, rota } from "@/server/http";
 import { CORTE_TELA, donosDosPagamentos, limparRascunho, pidsDeOutroAtendimento } from "@/server/isolamento-atendimento";
+import { arquivoDe } from "@/apps/montagem/domain/anexo-rep-lancamento";
 
 // 07/12/2026 (Marcus, P0 integridade dos acertos): o rascunho de um atendimento nunca leva nem devolve pagamento de OUTRA revendedora (caso Manuelly x Sara, 03 e 04/12/2026).
 // Confere pelo pedido do Direcionar de cada pagamento. Falha na consulta nunca derruba o rascunho: ele segue como chegou.
@@ -56,6 +57,29 @@ function pontos(d) {
 }
 const chaveRep = (eu, v) => String((eu.repCod ? eu.repCod : v) || "").trim().slice(0, 60);
 
+// ANEXO QUE SÓ EXISTE NO RASCUNHO (20/12/2026, rodada do Direcionar): ela anexou o comprovante, o envio do pagamento se perdeu e o acerto ainda não foi gravado.
+// O arquivo está só aqui. Depois de gravar o rascunho, o servidor leva o arquivo à parte do lançamento que ainda não tem nenhum (regra de domain/anexo-rep-lancamento.js,
+// a mesma do envio dela: nunca cria pedido, nunca muda valor, conta ou confirmação, nunca troca arquivo que o lançamento já tem, pedido cancelado e arquivo já tirado não voltam).
+// Só entra: conta de representante, kit DELA, pagamento com código (pid) e arquivo JÁ guardado no servidor (link /api/arquivo/...). Falha nunca derruba o rascunho.
+// O rascunho é gravado a cada mudança da tela: o mesmo conjunto de arquivos do mesmo kit só é conferido de novo depois de 30 s.
+const ESPERA_ANEXO = 30000;
+const anexosDoRascunho = (d) => pidsDoForm(d).length ? d.acertoForm.pagamentos.filter((p) => p && p.pid && p.anexo && typeof p.anexo === "object" && p.anexo.nome && arquivoDe(p.anexo)).map((p) => ({ pid: String(p.pid), anexo: { nome: String(p.anexo.nome), dados: String(p.anexo.dados || p.anexo.url) } })) : [];
+async function levarAnexosDoRascunho(eu, kitId, dados) {
+  if (!eu.repCod) return;   // Diretoria atuando como representante: o lançamento não é tocado por este caminho
+  const lista = anexosDoRascunho(dados);
+  if (!lista.length) return;
+  const vistos = (globalThis.__sorellyRascAnexo = globalThis.__sorellyRascAnexo || new Map()), ck = String(eu.repCod) + "|" + kitId, marca = lista.map((p) => p.pid + ":" + arquivoDe(p.anexo)).sort().join(","), v = vistos.get(ck), agora = Date.now();
+  if (v && v.marca === marca && agora >= v.em && agora - v.em < ESPERA_ANEXO) return;
+  try {
+    const { kitsDaRep, levarAnexosDaOrigem } = await import("@/server/rep-pag");
+    const kits = await kitsDaRep(eu.repCods && eu.repCods.length ? eu.repCods : eu.repCod);
+    if (!kits[kitId]) return;   // kit de outra representante: nada
+    await levarAnexosDaOrigem([kitId], { cod: String(eu.repCod), nome: String(eu.nome || "") }, { rascunho: { [kitId]: { acertoForm: { pagamentos: lista } } } });
+    if (vistos.size > 500) vistos.clear();
+    vistos.set(ck, { marca, em: agora });
+  } catch (e) { vistos.delete(ck); console.warn("[anexo da origem] rascunho do kit " + kitId + ": " + ((e && e.message) || e)); }
+}
+
 export const GET = rota(async (req, { eu, url }) => {
   const rep = chaveRep(eu, url.searchParams.get("rep")), kitQ = String(url.searchParams.get("kitId") || "");
   if (!rep) return erro("Diga a representante (?rep=).", 400);
@@ -89,6 +113,7 @@ export const PUT = rota(async (req, { eu }) => {
     on conflict (rep, kit_id) do update set rev = excluded.rev, dados = excluded.dados, por = excluded.por, atualizado_em = excluded.atualizado_em, encerrado_em = null
     where sorelly.rascunho_rep.atualizado_em <= excluded.atualizado_em returning atualizado_em`,
   [rep, kitId, String(b.rev || "").slice(0, 120), JSON.stringify(b.dados), String(eu.nome || ""), em]);
+  if (r.rowCount > 0) await levarAnexosDoRascunho(eu, kitId, b.dados);   // 20/12/2026: só o rascunho que valeu (o mais novo) leva anexo; falha fica no registro e o rascunho segue
   // a versão mais completa: só troca quando a nova tem tanto ou mais do acerto feito
   // 04/12/2026 (P0, Reiniciar bipagem): rascunho com reinício da bipagem MAIS NOVO que o do "melhor" substitui o melhor mesmo com menos pontos; senão as peças bipadas antes do reinício voltavam
   const reinicio = Math.floor(Number((((b.dados.acertoForm || {}).devolucaoBip) || {}).reinicio)) || 0;

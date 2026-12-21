@@ -191,6 +191,16 @@ export async function gravarItensRep(modulo, chaves, eu) {
     return { versao, aceitas: Object.keys(gravar), devolver, avisos };
   });
   for (const c of creditos) await usarCreditos(c.ids, c.acertoId, c.kitId, c.valorUsado).catch((e) => console.error("[rep-gravar] créditos de garantia", e));
+  // 20/12/2026 (rodada do Direcionar, defeito A): ANEXO QUE FICOU NA ORIGEM. O acerto gravado agora traz o comprovante de um pagamento e o lançamento do Financeiro pode não ter recebido
+  // (envio do pagamento perdido no aparelho). Depois de gravar, o servidor leva o arquivo do acerto para a parte que está sem ele (src/server/rep-pag.js › levarAnexosDaOrigem).
+  // Não cria pedido, não muda valor, conta nem confirmação. Falha aqui nunca desfaz nem recusa o acerto.
+  if (modulo === "rpf") {
+    const kitsAnexo = [...new Set(r.aceitas.filter((k) => prefixo(k) === "a").map((k) => chaves[k]).filter((v) => obj(v) && v.tipo === "acerto" && v.kitId && !v.cancelado && Array.isArray(v.pagamentos) && v.pagamentos.some((p) => obj(p) && p.pid && obj(p.anexo) && p.anexo.nome && (p.anexo.dados || p.anexo.url))).map((v) => String(v.kitId)))];
+    if (kitsAnexo.length) {
+      try { const { levarAnexosDaOrigem, kitsDaRep } = await import("./rep-pag.js"); const meus = await kitsDaRep(cods); await levarAnexosDaOrigem(kitsAnexo.filter((id) => meus[id]), { cod, nome }); }   // só kit dela
+      catch (e) { console.warn("[anexo da origem] acerto gravado, anexo não conferido (" + kitsAnexo.join(", ") + "): " + ((e && e.message) || e)); }
+    }
+  }
   if (r.versao == null) r.versao = await versaoItens(modulo);
   if (fora.length) r.ignoradas = fora.length;
   return r;

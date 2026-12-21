@@ -18,7 +18,9 @@ const dono = (eu) => ({ uid: String((eu && (eu.id || eu.login || eu.email)) || "
 export const travaViva = (t, agora) => !!t && !!t.uid && Number(agora) - Number(t.em) < TRAVA_MS;
 
 // {ok:true, por} = é sua agora · {ok:false, por, em} = outra pessoa está direcionando
-export async function pegarTrava(id, eu, agora = Date.now()) {
+// VÁRIAS INSTÂNCIAS (20/12/2026): a vez mora no banco e é decidida por UM comando (insert ... on conflict ... where), com o relógio do banco: duas instâncias do servidor
+// nunca dão a vez a duas pessoas (scripts/testar-vez-acerto.mjs). `q` (opcional) = consulta de uma transação já aberta: o Editar acerto renova a vez DENTRO da gravação.
+export async function pegarTrava(id, eu, agora = Date.now(), q = consulta) {
   if (!idOk(id)) throw Object.assign(new Error("Acerto inválido."), { statusCode: 400 });
   const d = dono(eu);
   if (!d.uid) throw Object.assign(new Error("Conta sem identificação."), { statusCode: 403 });
@@ -29,12 +31,12 @@ export async function pegarTrava(id, eu, agora = Date.now()) {
     return { ok: true, por: d.por };
   }
   // uma consulta só (sem corrida entre dois computadores): grava se não existe, se é do mesmo dono ou se venceu
-  const r = await consulta(`insert into sorelly.cache_servidor (chave, valor, em) values ($1, $2::jsonb, now())
+  const r = await q(`insert into sorelly.cache_servidor (chave, valor, em) values ($1, $2::jsonb, now())
     on conflict (chave) do update set valor = excluded.valor, em = now()
     where sorelly.cache_servidor.valor->>'uid' = $3 or sorelly.cache_servidor.em < now() - make_interval(secs => $4::double precision / 1000)
     returning chave`, [PREFIXO + id, JSON.stringify({ uid: d.uid, por: d.por }), d.uid, TRAVA_MS]);
   if (r.rowCount > 0) return { ok: true, por: d.por };
-  const x = await consulta("select valor->>'por' por, (extract(epoch from em) * 1000)::bigint em from sorelly.cache_servidor where chave = $1", [PREFIXO + id]);
+  const x = await q("select valor->>'por' por, (extract(epoch from em) * 1000)::bigint em from sorelly.cache_servidor where chave = $1", [PREFIXO + id]);
   const l = x.rows[0] || {};
   return { ok: false, por: l.por || "Outro funcionário", em: Number(l.em) || 0 };
 }
@@ -51,11 +53,11 @@ export async function soltarTrava(id, eu) {
 }
 
 // {id: {por, minha}} só das travas vivas
-export async function lerTravas(ids, eu, agora = Date.now()) {
+export async function lerTravas(ids, eu, agora = Date.now(), q = consulta) {
   const lista = [...new Set((Array.isArray(ids) ? ids : []).filter(idOk))].slice(0, 200), d = dono(eu), out = {};
   if (!lista.length) return out;
   if (SIMULA()) { const m = MEM(); lista.forEach((id) => { const t = m.get(id); if (travaViva(t, agora)) out[id] = { por: t.por, minha: t.uid === d.uid }; }); return out; }
-  const r = await consulta(`select chave, valor->>'uid' uid, valor->>'por' por from sorelly.cache_servidor
+  const r = await q(`select chave, valor->>'uid' uid, valor->>'por' por from sorelly.cache_servidor
     where chave = any($1::text[]) and em >= now() - make_interval(secs => $2::double precision / 1000)`, [lista.map((id) => PREFIXO + id), TRAVA_MS]);
   r.rows.forEach((l) => { out[l.chave.slice(PREFIXO.length)] = { por: l.por || "Outro funcionário", minha: l.uid === d.uid }; });
   return out;

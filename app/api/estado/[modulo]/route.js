@@ -28,6 +28,7 @@ import { gravarItensRep } from "@/server/rep-gravar";
 import { gravarPagRep, respostaPagRep } from "@/server/rep-pag";
 import { respostaKnRep } from "@/server/app-rep/kits-novos-rep";
 import { entregarAvisos } from "@/server/compras-chat";
+import { nomeDeQuemGrava, protegerBeneficiarios, tirarBenefSemPermissao } from "@/server/trava-beneficiarios";
 
 const MODULO = /^[a-z][a-zA-Z0-9_]{0,29}$/;
 const nega = () => erro("Você não tem acesso a este módulo.", 403);
@@ -117,6 +118,9 @@ export const PUT = rota(async (req, { eu, params }) => {
     ["blocos", "obs", "config"].forEach((k) => { if (k in pedido) { delete pedido[k]; console.warn("[pk] " + eu.id + " tentou mudar o formulário do app (" + k + "); descartado"); } });
     if (!Object.keys(pedido).length) return erro("Só a Diretoria edita o formulário do app.", 403);
   }
+  // BENEFICIÁRIOS PIX (20/12/2026): quem não é do Financeiro nem da Diretoria não muda cp.benef, mesmo com acesso ao módulo. O resto do pedido grava normalmente.
+  const pedidoCp = modulo === "cp" ? (b.patches || b.chaves) : null;
+  if (pedidoCp) { const tb = tirarBenefSemPermissao(eu, pedidoCp); if (tb.tirou) console.warn("[beneficiários pix] " + eu.id + " tentou alterar beneficiários sem ser do Financeiro; descartado"); if (tb.vazio) return erro("Só a equipe do Financeiro altera os beneficiários Pix.", 403); }
   // KITS NOVOS · CADASTRADA (25/11/2026): uma tela aberta antes desta versão não conhece a etapa Cadastrada e a troca por Liberado sem avançar
   // (sem data de liberação e sem linha nova no histórico). O servidor devolve a etapa guardada nesses casos. Pode sair quando todas as telas forem atualizadas.
   if (modulo === "kndados" && b.chaves) {
@@ -142,7 +146,9 @@ export const PUT = rota(async (req, { eu, params }) => {
   const ajustarMav = modulo === "mav" ? (guardado, novo) => { const c = protegerAvulsas(guardado, novo, { supervisao: veValoresMontagem(eu), pessoaId: eu.pessoaId != null ? eu.pessoaId : null }); if (c.length) { console.warn("[trava mav] gravação de " + eu.id + " corrigida em " + c.join(", ")); c.forEach((k) => { if (novo[k]) (saida.devolver = saida.devolver || {})[k] = novo[k]; }); } return novo; } : undefined;
   // ficha repetida na agenda interna (18/12/2026, src/server/trava-revint.js): ficha nova com código DevMaster que já está na lista não entra; a tela recebe a lista que vale
   const ajustarRi = modulo === "ri" && (b.patches || b.chaves || {}).revInternas ? (guardado, novo) => { const rr = protegerFichasRepetidas(guardado, novo); if (rr.length) { console.warn("[trava ri] gravação de " + eu.id + " criava ficha repetida: " + rr.map((x) => x.id + " (já existe " + x.ficou + ")").join("; ")); (saida.devolver = saida.devolver || {}).revInternas = novo.revInternas; const av = rr.filter((x) => x.avulsa); if (av.length) saida.avisos = (saida.avisos || []).concat(av.map((x) => (x.nome || "Esta revendedora") + " já está na lista de revendedoras internas. A ficha nova não foi criada; use a que já existe.")); } return novo; } : undefined;
-  const ajustar2 = ajustar || ajustarCe || ajustarLst || ajustarDpc || ajustarMav || ajustarRi;
+  // Beneficiários Pix (20/12/2026, src/server/trava-beneficiarios.js): cp.benef só muda pela equipe do Financeiro e pela Diretoria; nada some e o histórico é escrito aqui, com a conta autenticada
+  const ajustarCp = pedidoCp && "benef" in pedidoCp ? (guardado, novo) => { const nb = protegerBeneficiarios(guardado, novo, { por: nomeDeQuemGrava(eu), agora: Date.now(), direcao: eu.perfil === "ADMIN" }); if (nb.length) console.warn("[beneficiários pix] gravação de " + eu.id + " corrigida em: " + nb.join("; ")); (saida.devolver = saida.devolver || {}).benef = novo.benef; return novo; } : undefined;
+  const ajustar2 = ajustar || ajustarCe || ajustarLst || ajustarDpc || ajustarMav || ajustarRi || ajustarCp;
   // Trava dos acertos repetidos (05/12/2026, src/server/trava-acertos.js): o mesmo atendimento interno não ganha um segundo registro de acerto. Não apaga nem muda o que já está guardado.
   // ATÔMICA (05/12/2026): a conferência roda DENTRO da transação da gravação, com o módulo travado (`antes` de gravarModulo). Duas gravações no mesmo instante passam uma de cada vez.
   let acertosRepetidos = [];

@@ -12,7 +12,7 @@ var r2 = function(v){ return Math.round((Number(v)||0)*100)/100; };
 export var MOTIVO_EDICAO_PF = "edição do acerto";
 
 // destinos de Negociações de um pedido: {n: {fornId, valor, conta}} (a mesma escolha da confirmação no reducer, case "DP" op "confirma")
-function alvosPf(pf, cp, dp){
+export function alvosPf(pf, cp, dp){
   var out = {}; if(!dp || dp.status==="cancelado" || dp.status==="fila") return out;
   (dp.divisoes||[]).forEach(function(d, n){
     var dest = ((cp && cp.destinos) || []).find(function(z){ return z.id===d.destinoId; });

@@ -7,6 +7,7 @@ import { PADRAO_BLOCOS } from "@/apps/montagem/components/bloco-painel";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { formatarDoc } from "@/apps/montagem/domain/cadastro-central";
 import { UM, abertos, contatosDaFicha, historicoDaFicha, negociacoesDaFicha } from "@/apps/montagem/domain/cadastro-ficha";
+import { ROTULO_CAMPO, TIPOS_CHAVE, acaoBeneficiario, donoDaFicha, formDoBeneficiario, gravarBeneficiario, hojeBeneficiario, jaFoiAtiva, linhasDaFicha, mostrarDoc, mudaConta, novoIdBeneficiario, patchDoForm, situacaoBeneficiario, sugestoesDaFicha } from "@/apps/montagem/domain/beneficiarios-pix-cadastro";
 import { colaboradoresRh } from "@/apps/montagem/domain/rh";
 import { chaveValida } from "@/apps/montagem/lib/chave-do-destino";
 import { e, useEffect, useMemo, useRef, useState } from "@/shared/react";
@@ -54,7 +55,7 @@ function Secao(p){
         : e("h3",{className:"flex-1 text-[11px] font-bold"}, p.titulo), p.dir || null),
     on ? p.children : null);
 }
-function Tabela(p){
+export function Tabela(p){   // tabela das janelas (ficha e vincular beneficiário): a TabelaPlanilha nas medidas da ficha
   return e("div",{className:CLS_TAB+(p.cls ? " "+p.cls : "")},
     e(TabelaPlanilha,{cols:p.cols, linhas:p.linhas, chave:"id", linhaCls:p.linhaCls || linhaFraca, vazio:p.vazio, fina:true, grade:true, semCaixaAlta:true, semContagem:true, semLimpar:true, semMao:true, semFiltro:true}));
 }
@@ -132,11 +133,92 @@ function AbaHistorico(p){
     e(Secao,{titulo:qt("Apontamentos do sistema", h.pendencias), recolhe:true, fechada:true}, e(Tabela,{vazio:"Nenhum apontamento.", cols:[{k:"g", t:"Tipo", w:"22%"}, {k:"texto", t:"Apontamento", w:"40%"}, {k:"ev", t:"Evidência", w:"38%"}], linhas:h.pendencias.map(function(x, i){ return {id:i, g:GRUPO_PEND[x.grupo] || x.grupo, texto:x.texto, ev:x.evidencia || "—"}; })})));
 }
 
+// ── BENEFICIÁRIOS PIX (20/12/2026, Marcus): quem recebe o Pix em nome deste cadastro. Dado em cp.benef (domain/beneficiarios-pix.js); escrita em domain/beneficiarios-pix-cadastro.js.
+// Fichas que mostram a seção: fornecedor, prestador, empresa e familiar (e qualquer ficha que já tenha beneficiário).
+var CATEGORIAS_BENEF = {"Fornecedores":1, "Prestadores de serviço":1, "Produção Casa":1, "Prestadores familiares":1, "Empresas do grupo":1, "Sócios e familiares":1};
+export var fichaTemBeneficiarios = function(f){ return (f.categorias || []).some(function(c){ return CATEGORIAS_BENEF[c]; }); };
+var SIM_NAO = [["1", "Sim"], ["", "Não"]], OPS_CORRIGIR = [["", "Cadastrar conta nova e manter a anterior"], ["1", "Corrigir este cadastro"]];
+var dois = function(a, b){ return e("span",null, a, b ? e("span",{className:"block text-white/80"}, b) : null); };
+function CampoForm(p){   // rótulo e controle, na mesma grade do bloco de dados da ficha
+  return e("label",{className:"flex min-h-[22px] items-stretch border-b border-r border-border text-[10px] leading-[1.3]"},
+    e("span",{className:"flex w-32 shrink-0 items-center bg-[#1a2540] px-2 font-medium text-white/80"}, p.rotulo), e("span",{className:"flex min-w-0 flex-1 items-center px-1 py-[2px]"}, p.children));
+}
+/** Formulário do beneficiário. p.v = valores (texto) · p.muda(patch) · p.donos + p.v.donoIx = escolha do cadastro (janela de vincular) ou p.donoNome fixo (ficha) · p.troca = a edição muda a conta */
+export function FormBeneficiario(p){
+  var v = p.v, muda = function(k){ return function(ev){ var o = {}; o[k] = ev.target.value; p.muda(o); }; };
+  var tx = function(k, extra){ return e("input",Object.assign({type:"text", autoComplete:"off", value:v[k] || "", "aria-label":ROTULO_CAMPO[k], className:CAMPO, onChange:muda(k)}, extra)); };
+  var sel = function(k, ops, rot){ return e("select",{value:v[k] || "", "aria-label":rot, className:CAMPO, onChange:muda(k)}, ops.map(function(o){ return e("option",{key:o[0], value:o[0], className:"bg-card"}, o[1]); })); };
+  return e("form",{className:"flex flex-col gap-1 p-2", onSubmit:function(ev){ ev.preventDefault(); p.aoSalvar(); }},
+    e("div",{className:"grid grid-cols-1 border-l border-t border-border md:grid-cols-2"},
+      e(CampoForm,{rotulo:"Nome do beneficiário"}, tx("nome", {autoFocus:true})), e(CampoForm,{rotulo:"CPF ou CNPJ"}, tx("doc")),
+      e(CampoForm,{rotulo:"Vinculado a"}, p.donos ? sel("donoIx", [["", "Escolher o cadastro"]].concat(p.donos.map(function(d, i){ return [String(i), d.nome+(d.categoria ? " · "+d.categoria : "")]; })), "Vinculado a") : e("span",{className:"px-1 font-medium"}, p.donoNome)),
+      e(CampoForm,{rotulo:"Outros nomes"}, tx("outrosNomes")),
+      e(CampoForm,{rotulo:"Banco"}, tx("banco")), e(CampoForm,{rotulo:"Agência e conta"}, e("span",{className:"flex w-full gap-1"}, tx("agencia", {placeholder:"Agência"}), tx("conta", {placeholder:"Conta"}))),
+      e(CampoForm,{rotulo:"Tipo de chave Pix"}, sel("chaveTipo", [["", "Não informado"]].concat(TIPOS_CHAVE), "Tipo de chave Pix")), e(CampoForm,{rotulo:"Chave Pix"}, tx("chave")),
+      e(CampoForm,{rotulo:"Início de uso"}, tx("de", {type:"date"})), e(CampoForm,{rotulo:"Fim de uso"}, tx("ate", {type:"date"})),
+      e(CampoForm,{rotulo:"Novos direcionamentos"}, sel("direcionar", SIM_NAO, "Autorizado para novos direcionamentos")), e(CampoForm,{rotulo:"Conferir pagamentos"}, sel("conferir", SIM_NAO, "Reconhecido na conferência de pagamentos")),
+      e(CampoForm,{rotulo:"Conta principal"}, sel("principal", SIM_NAO, "Conta principal")), e(CampoForm,{rotulo:"Observações"}, tx("obs")),
+      p.troca ? e(CampoForm,{rotulo:"Banco ou conta mudou"}, sel("corrigir", OPS_CORRIGIR, "O que fazer com a conta anterior")) : null),
+    e("div",{className:"flex flex-wrap items-center gap-2"}, e("button",{type:"submit", className:BOTAO_MINI}, p.rotuloSalvar || "Salvar"), e("button",{type:"button", className:BOTAO_MINI, onClick:p.aoDesistir}, "Desistir"),
+      p.erro ? e("span",{role:"alert", className:"text-[11px] font-semibold text-warning"}, p.erro) : null));
+}
+/** Histórico de um beneficiário: data, responsável, informação anterior e nova. */
+export function HistoricoBeneficiario(p){
+  var val = function(h, v){ return h.campo==="doc" && v ? mostrarDoc(v) : v || "—"; };
+  return e(Tabela,{vazio:"Nenhuma alteração registrada.", cols:[{k:"em", t:"Quando", w:"18%"}, {k:"por", t:"Quem", w:"18%"}, {k:"campo", t:"O que mudou", w:"20%"}, {k:"de", t:"Antes", w:"22%"}, {k:"para", t:"Depois", w:"22%"}],
+    linhas:(p.b.hist || []).slice().reverse().map(function(h, i){ return {id:i, em:quando(h.ts), por:h.por || "—", campo:ROTULO_CAMPO[h.campo] || h.campo, de:val(h, h.de), para:val(h, h.para)}; })});
+}
+function SecaoBeneficiarios(p){
+  var l = p.l, f = l.f, cp = (p.ix.s || {}).cp || {}, hoje = hojeBeneficiario(), dono = useMemo(function(){ return donoDaFicha(f); }, [f]);
+  var sf = useState(null), form = sf[0], sh = useState(""), histId = sh[0], sm = useState(""), msg = sm[0], se = useState(""), erro = se[0];
+  var sujar = p.aoSujo, abrirForm = function(v){ se[1](""); sm[1](""); sf[1](v); sujar(!!v); };
+  var linhas = useMemo(function(){ return linhasDaFicha(cp, dono, sugestoesDaFicha(l, p.ix), hoje).map(function(b){ var s = situacaoBeneficiario(b, hoje), vig = [b.de ? "de "+dia(b.de) : "", b.ate ? "até "+dia(b.ate) : ""].filter(Boolean).join(" ");
+    return {id:b.id, b:b, nome:b.nome, doc:b.doc ? mostrarDoc(b.doc) : "", banco:b.banco || "—", contaTx:[b.agencia ? "agência "+b.agencia : "", b.conta ? "conta "+b.conta : ""].filter(Boolean).join(" · "), chave:b.chave || "—", tipo:(TIPOS_CHAVE.filter(function(t){ return t[0]===b.chaveTipo; })[0] || [])[1] || b.chaveTipo || "",
+      situacao:s, vig:b.sugestao ? b.origemTexto || "" : vig, direcionar:b.sugestao ? "—" : b.direcionar ? "Sim" : "Não", conferir:b.sugestao ? "—" : b.conferir===false ? "Não" : "Sim"}; }); }, [cp.benef, dono, l, p.ix, hoje]);   // eslint-disable-line react-hooks/exhaustive-deps
+  var guardado = function(b){ return (cp.benef || {})[b.id] ? undefined : Object.assign({}, b, {dono:dono}); };   // vínculo de origem antiga: o cadastro assume na primeira alteração, com o mesmo id e já ligado a esta ficha
+  var executar = function(acao, base){
+    var agora = Date.now(), a = Object.assign({por:p.eu, agora:agora, base:base}, acao), r = acao.op==="benef_acao" ? acaoBeneficiario(cp.benef, a) : gravarBeneficiario(cp.benef, a);
+    if(r.erro){ se[1](r.erro); return false; }
+    se[1](""); if(!r.igual) p.aoBenef(Object.assign({em:agora, base:base}, acao)); sm[1](r.igual ? "" : r.msg || ""); return true;
+  };
+  var escolher = function(lin, q){
+    var b = lin.b; if(!q) return; sh[1]("");
+    if(q==="historico"){ sh[1](b.id); return; }
+    if(q==="cadastrar"){ abrirForm(Object.assign(formDoBeneficiario(b), {id:"", direcionar:b.inativa || b.anterior ? "" : "1", conferir:"1", principal:""})); return; }
+    if(q==="editar"){ abrirForm(formDoBeneficiario(b)); return; }
+    executar({op:"benef_acao", id:b.id, acao:q}, guardado(b));
+  };
+  var opcoes = function(lin){
+    var b = lin.b, s = lin.situacao; if(b.sugestao) return p.pode ? [["cadastrar", "Cadastrar como beneficiário"]] : [];
+    if(!p.pode) return [["historico", "Consultar histórico"]];
+    var o = [["editar", "Editar"]]; if(s!=="Principal") o.push(["principal", "Definir conta principal"]);
+    if(b.direcionar && s!=="Encerrada") o.push(["desativar", "Desativar para novos pagamentos"]); else o.push(jaFoiAtiva(b, hoje) ? ["reativar", "Reativar conta anterior"] : ["ativar", "Ativar para direcionamento"]);
+    o.push(["historico", "Consultar histórico"]); return o;
+  };
+  var original = form && form.id ? linhas.filter(function(x){ return x.id===form.id; }).map(function(x){ return x.b; })[0] : null;
+  var troca = !!original && mudaConta(original, Object.assign({}, original, {nome:form.nome, doc:form.doc, banco:form.banco, agencia:form.agencia, conta:form.conta}));
+  var salvar = function(){
+    var ok = executar({op:"benef_set", id:form.id || novoIdBeneficiario(), patch:patchDoForm(form, dono), corrigir:form.corrigir==="1"}, original ? guardado(original) : undefined);
+    if(ok){ sf[1](null); sujar(false); }
+  };
+  var cols = [{k:"nome", t:"Beneficiário", w:"22%", render:function(v, x){ return dois(v, x.doc); }}, {k:"banco", t:"Banco", w:"17%", render:function(v, x){ return dois(v, x.contaTx); }}, {k:"chave", t:"Chave Pix", w:"19%", render:function(v, x){ return dois(v, x.tipo); }},
+    {k:"situacao", t:"Situação", w:"14%", cor:function(x){ return /Sugerida|sugerida|validar/.test(x.situacao) ? "text-warning" : ""; }, render:function(v, x){ return dois(v, x.vig); }}, {k:"direcionar", t:"Direcionar", w:"7%"}, {k:"conferir", t:"Conferir", w:"7%"},
+    {k:"acao", t:"Ações", w:"14%", render:function(v, x){ var ops = opcoes(x); return ops.length ? e("select",{value:"", disabled:!!form, "aria-label":"Ações de "+x.nome, className:CAMPO, onChange:function(ev){ escolher(x, ev.target.value); }}, [["", "Escolher a ação"]].concat(ops).map(function(o){ return e("option",{key:o[0], value:o[0], className:"bg-card"}, o[1]); })) : "—"; }}];
+  var noHist = histId ? linhas.filter(function(x){ return x.id===histId; })[0] : null;
+  return e(Secao,{titulo:"Beneficiários Pix", dir:p.pode ? e("button",{type:"button", className:BOTAO_MINI, disabled:!!form, onClick:function(){ sh[1](""); abrirForm(Object.assign(formDoBeneficiario(null), {direcionar:"1", principal:linhas.some(function(x){ return x.situacao==="Principal"; }) ? "" : "1"})); }}, "Adicionar beneficiário") : null},
+    e("div",{className:"flex flex-col gap-2 p-2"},
+      msg && !form ? e("p",{role:"status", className:"text-[11px] font-semibold"}, msg) : null, erro && !form ? e("p",{role:"alert", className:"text-[11px] font-semibold text-warning"}, erro) : null,
+      form ? e("div",{className:"border border-border"}, e(FormBeneficiario,{v:form, muda:function(x){ sf[1](Object.assign({}, form, x)); }, donoNome:dono.nome, troca:troca, erro:erro, rotuloSalvar:form.id ? "Salvar alteração" : "Salvar beneficiário", aoSalvar:salvar, aoDesistir:function(){ abrirForm(null); }})) : null,
+      e(Tabela,{cls:"[&_table]:!min-w-[820px]", vazio:"Nenhum beneficiário cadastrado.", cols:cols, linhas:linhas, linhaCls:function(x){ return form && form.id===x.id ? "[&>td]:!bg-[#26385c]" : /^(Encerrada|Só histórico|Desligada)/.test(x.situacao) ? "[&>td]:!text-white/60" : ""; }}),
+      noHist ? e(Secao,{titulo:"Histórico de "+noHist.nome, dir:e("button",{type:"button", className:BOTAO_MINI, onClick:function(){ sh[1](""); }}, "Fechar histórico")}, e(HistoricoBeneficiario,{b:noHist.b})) : null));
+}
+
 var ABAS = [["cadastro", "Cadastro"], ["historico", "Histórico"]];   // Cadastro = dados, contas e vínculos · Histórico = negociações, alterações e origem
 /** p.l = ficha projetada (domain/cadastro-ficha.js) · p.ix = índice do estado · p.aoSalvar(alvo, tipo, chave) grava · p.veAba(aba) = a conta abre aquela tela */
 export function FichaCadastro(p){
   var l = p.l, f = l.f, sa = useState("cadastro"), aba = sa[0], se = useState(null), ed = se[0], sq = useState(null), sair = sq[0], sm = useState(""), msg = sm[0];
-  var sujo = !!ed && !!ed.valor.trim(), tenta = function(fn){ if(sujo) sq[1](function(){ return fn; }); else { se[1](null); fn(); } };
+  var sbf = useState(false), benefSujo = sbf[0], cpF = (p.ix.s || {}).cp, comBenef = fichaTemBeneficiarios(f) || linhasDaFicha(cpF, donoDaFicha(f), [], "").length>0;   // beneficiários Pix: formulário aberto conta como dado não salvo
+  var sujo = (!!ed && !!ed.valor.trim()) || benefSujo, tenta = function(fn){ if(sujo) sq[1](function(){ return fn; }); else { se[1](null); fn(); } };
   var grupos = useMemo(function(){ return negociacoesDaFicha(f, p.ix); }, [f, p.ix]), hist = useMemo(function(){ return historicoDaFicha(f, p.ix); }, [f, p.ix]);
   var contatos = useMemo(function(){ return contatosDaFicha(f, p.ix, p.verDoc ? colaboradoresRh(p.ix.s) : []); }, [f, p.ix, p.verDoc]);
   var salvar = function(x){ if(!ed || !chaveValida(ed.valor)) return; p.aoSalvar(x.editar, ed.tipo, ed.valor.trim()); se[1](null); sq[1](null); sm[1]("Chave gravada em "+(x.editar.onde || "cadastro de origem")+"."); };
@@ -145,11 +227,12 @@ export function FichaCadastro(p){
     sub:e("span",null, [UM[f.categorias[0]] || p.rotulo(f.categorias[0]), doc, l.situacao].filter(Boolean).join(" · "), l.pendencias.length ? e("span",{className:"font-semibold text-warning"}, " · "+l.pendencias.length+(l.pendencias.length===1 ? " pendência" : " pendências")) : null)},
     e("div",{role:"tablist", "aria-label":"Partes do cadastro", className:"flex shrink-0 flex-wrap gap-1 border-b border-border bg-[#1F3358] px-2 py-1"}, ABAS.map(function(a){ var on = a[0]===aba;
       return e("button",{key:a[0], type:"button", role:"tab", "aria-selected":on, onClick:function(){ if(!on) tenta(function(){ sm[1](""); sa[1](a[0]); }); }, className:"h-[22px] cursor-pointer rounded border px-3 text-[11px] font-semibold leading-none "+(on ? "border-white/60 bg-white/30" : "border-white/25 bg-white/10 hover:bg-white/20")}, a[1]); })),
-    sair ? e("div",{role:"alert", className:"flex shrink-0 flex-wrap items-center gap-2 border-b border-border bg-[#26385c] px-3 py-1 text-[11px] font-semibold"}, e("span",{className:"text-warning"}, "A chave digitada não foi salva."),
-      e("button",{type:"button", className:BOTAO_MINI, onClick:function(){ sq[1](null); }}, "Continuar editando"), e("button",{type:"button", className:BOTAO_MINI, onClick:function(){ var fn = sair; sq[1](null); se[1](null); fn(); }}, "Descartar")) : null,
+    sair ? e("div",{role:"alert", className:"flex shrink-0 flex-wrap items-center gap-2 border-b border-border bg-[#26385c] px-3 py-1 text-[11px] font-semibold"}, e("span",{className:"text-warning"}, benefSujo ? "O beneficiário digitado não foi salvo." : "A chave digitada não foi salva."),
+      e("button",{type:"button", className:BOTAO_MINI, onClick:function(){ sq[1](null); }}, "Continuar editando"), e("button",{type:"button", className:BOTAO_MINI, onClick:function(){ var fn = sair; sq[1](null); se[1](null); sbf[1](false); fn(); }}, "Descartar")) : null,
     e("div",{key:aba, role:"tabpanel", className:"min-h-0 flex-1 overflow-auto"},
       aba==="cadastro" ? e("div",null, e(AbaDados,{l:l, contatos:contatos, rotulo:p.rotulo}),
           e(Secao,{titulo:"Contas e Pix"}, e(AbaContas,{l:l, ed:{v:ed, set:se[1]}, salvar:salvar, podeEditar:p.podeEditar, msg:msg, limpar:function(){ sm[1](""); }})),
+          comBenef ? e(SecaoBeneficiarios,{l:l, ix:p.ix, pode:!!p.podeBenef && !!p.aoBenef, eu:p.eu || "", aoBenef:p.aoBenef, aoSujo:sbf[1]}) : null,
           e(Secao,{titulo:"Vínculos"}, e(AbaVinculos,{l:l})))
         : e("div",null, e(Secao,{titulo:"Negociações"}, e(AbaNegociacoes,{grupos:grupos, ve:p.veAba, irPara:p.irPara})), e(AbaHistorico,{h:hist}))));
 }

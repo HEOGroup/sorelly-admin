@@ -1,4 +1,12 @@
 ﻿
+## 20/12/2026 (Produção Casa: o ciclo fecha no dia 21, v0.21.633)
+- Regra do Marcus: primeiro ciclo de 01/12/2026 a 21/12/2026; depois, do dia 22 ao dia 21. Antes o corte era no dia 20.
+- Pagamento até o dia 29; sem dia 29 no mês, último dia; se não for dia útil, o dia útil anterior.
+- O identificador do ciclo não mudou ("AAAA-MM" do fechamento). Só a entrega do dia 21 muda de ciclo: agora fecha o mês corrente.
+- Parcela já gravada não é movida pelo código. Navegador com a versão antiga lança o dia 21 no ciclo seguinte: atualizar a tela depois de publicar.
+- A entrega nunca fica dividida em dois vencimentos: entrega nova com data de outro ciclo é recusada com o motivo; o complemento de quantidade entra no mesmo pedido da entrega já gravada (`prod_casa_reconhecer` em `domain/pf.js`).
+- Onde: `domain/producao-ciclo.js` (`DIA_FECHAMENTO_CASA`), `domain/producao.js`, `domain/pf.js`, `pages/producao/ProdRegras.js`. Teste: `node --import ./scripts/lib/alias-src.mjs scripts/testar-producao-ciclo-21.mjs` (75).
+
 ## 02/12/2026 (Domiciliar vai sozinha ao Financeiro ao fechar o ciclo, v0.21.353)
 - Regra da Diretoria: sem liberaÃ§Ã£o do RH. Fechou o ciclo, o valor apurado vira pedido no Financeiro (NegociaÃ§Ãµes, conta a pagar, destino no Direcionar). Enviar nÃ£o Ã© pagar.
 - Um pedido principal por pessoa e ciclo; parcial e complemento como antes; idempotente; sem retroativo (vencimento a partir de 01/12/2026).

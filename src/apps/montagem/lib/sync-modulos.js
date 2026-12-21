@@ -2,8 +2,9 @@
 // Mantém os módulos escolhidos iguais no servidor (tabela estado_modulo): a cada 20 s busca o que mudou e, 1 s depois de mexer, envia só as chaves que mudaram.
 // Só funciona com servidor ligado e pessoa logada (lib/api.js). Módulo ainda vazio no servidor: o que está no navegador de quem abrir primeiro sobe como ponto de partida.
 // Quais módulos: variável VITE_MODULOS_SERVIDOR (ex.: "rh,cf") ou, para testar, localStorage "sorelly_modulos". Por padrão todos (cada pessoa só recebe os que o servidor libera para o setor dela).
-import { apiAtiva, chamar, token } from "@/apps/montagem/lib/api";
+import { apiAtiva, chamar, token, repCodDaConta } from "@/apps/montagem/lib/api";
 import { inadFatia } from "@/apps/montagem/domain/inadimplencia";
+import { manterAnexoNaoEnviado } from "@/apps/montagem/domain/anexo-nao-enviado";
 import { useEffect, useRef } from "@/shared/react";
 import { diff, aplicar } from "@/apps/montagem/lib/estado-patch";
 import { abaVisivel, aoVoltarParaAba } from "@/apps/montagem/lib/aba-visivel";
@@ -84,6 +85,10 @@ var json =function(v){ try { return JSON.stringify(v===undefined ? null : v); } 
 var FICAM_NO_NAVEGADOR = ["kn", "agend", "cl", "ri"];
 var CHAVE_NO_SERVIDOR = "sorelly_modulos_no_servidor", noServidor = {};
 var chaveSessao = function(){ return String(token() || "").slice(-16); };
+// CONTA DO LOGIN (20/12/2026, outra conta na mesma aba): o número da conta que vem escrito no meio do token (o navegador consegue ler; não é segredo e não serve de permissão: quem manda é o servidor).
+// Serve só para saber se a CONTA mudou. Login novo da mesma conta (ela saiu e entrou de novo) tem token diferente e a mesma conta.
+var contaDoToken = function(){ try { var p = String(token() || "").split(".")[1]; if(!p) return ""; var o = JSON.parse(atob(p.replace(/-/g, "+").replace(/_/g, "/"))); return o && o.id!=null ? String(o.id) : ""; } catch(x){ return ""; } };
+function recarregarPagina(){ try { if(typeof window!=="undefined" && window.location && typeof window.location.reload==="function"){ window.location.reload(); return true; } } catch(x){} return false; }
 function lembraModulo(c){ if(noServidor[c]) return; noServidor[c] = 1; try { localStorage.setItem(CHAVE_NO_SERVIDOR, chaveSessao()+"|"+Object.keys(noServidor).join(",")); } catch(x){} }
 function esqueceModulos(){ noServidor = {}; try { localStorage.removeItem(CHAVE_NO_SERVIDOR); } catch(x){} }
 // chaves do estado que o servidor já guarda (módulos confirmados, com o espelho de ri, sc e fd)
@@ -179,7 +184,7 @@ function assinaturaDe(s, c){ return fontesDe(c, s).map(function(k){ return k+"="
 function haPendencias(){
   var r = VIVO; if(!r) return false;
   if(r.sujos && Object.keys(r.sujos).length) return true;
-  return Object.keys(r.mods).some(function(c){ var m = r.mods[c]; return m && (m.enviando || m.deNovo); });
+  return Object.keys(r.mods).some(function(c){ var m = r.mods[c]; return m && (m.enviando || m.deNovo || m.tentativas); });   // 20/12/2026: envio que falhou e ainda vai ser repetido também é pendência
 }
 // ANTES DE ATUALIZAR A VERSÃO (08/12/2026, Thalita: tocou em "Nova atualização" no meio do acerto, com sinal fraco, e o kit criado no celular nunca tinha chegado ao servidor; recarregou e sumiu).
 // Lê de novo os módulos que ainda não leram o banco (sem leitura nada sobe), envia o que está pendente e espera o servidor confirmar os módulos do app da representante.
@@ -200,35 +205,82 @@ if(typeof window!=="undefined") window.__sorellyAntesDeAtualizar = antesDeAtuali
 function estadoModulo(c){
   if(!apiAtiva() || !token()) return {pronto:true, falhou:false};
   var m = VIVO && VIVO.mods ? VIVO.mods[c] : null; if(!m) return {pronto:false, falhou:false};
-  return {pronto:!!m.pronto || !!m.semAcesso, falhou:!!m.falhou && !m.pronto, em:m.em || null};   // em = hora da última gravação no servidor (07/12/2026)
+  // 20/12/2026: lidoOk = hora da última leitura que o servidor respondeu (a "última atualização" verdadeira, não o relógio da tela); pendente = há mudança desta tela que o servidor ainda não confirmou;
+  // tentativas e erroEnvio = envio que falhou e está sendo repetido (ou foi recusado de vez: erroEnvio.perm)
+  return {pronto:!!m.pronto || !!m.semAcesso, falhou:!!m.falhou && !m.pronto, em:m.em || null, lidoOk:m.lidoOk || null, pendente:!!(m.enviando || m.deNovo || m.tentativas || (VIVO.sujos && VIVO.sujos[c])), tentativas:m.tentativas || 0, erroEnvio:m.erroEnvio || null};   // em = hora da última gravação no servidor (07/12/2026)
 }
 var PESADOS = ["rpf", "rpo", "lst"];   // módulos grandes lidos num lote à parte na primeira leitura (puxarAoAbrir, 10/12/2026)
 var OUVINTES = [];   // telas que querem saber quando um módulo termina de carregar (sem relógio: só quando o servidor responde)
 function ouvirModulos(fn){ OUVINTES.push(fn); return function(){ OUVINTES = OUVINTES.filter(function(x){ return x!==fn; }); }; }
 function avisaOuvintes(){ OUVINTES.slice().forEach(function(f){ try { f(); } catch(x){} }); }
-function recarregarModulos(cs){ if(!VIVO || !VIVO.puxar) return; cs.forEach(function(c){ if(VIVO.mods[c]) VIVO.mods[c].falhou = false; }); return VIVO.puxar(cs); }
+// 20/12/2026: pedir pag aqui também liga o canal de tempo real por 6 s (o Direcionar chama a cada 2 s). Leitura de pag que acabou de sair (por outra tela ou pelo canal) não se repete:
+// a chamada recebe o resultado dela. "Tentar novamente" (módulo que ainda não carregou) sempre lê.
+function recarregarModulos(cs){ if(!VIVO || !VIVO.puxar) return; cs.forEach(function(c){ if(VIVO.mods[c]) VIVO.mods[c].falhou = false; }); if(cs.indexOf("pag")>=0) interessePag(); return VIVO.puxar(cs, {fresco:true}); }
 // VIGIA DOS PAGAMENTOS (08/12/2026, Leonardo: "tá demorando pra ir do admin da representante pro nosso"): o pedido chega ao servidor em segundos, mas a tela só lia ao abrir ou ao voltar para a aba.
 // Exceção aprovada à regra "sem relógio" (docs/PERFORMANCE.md), SÓ para o módulo pag: com a aba visível, quem confere pagamentos (alerta Nova venda) ou está no Direcionar pergunta a cada 10 s.
 // Sem mudança o servidor responde só a versão ({igual:true}, uma consulta pequena); com mudança, só as chaves que mudaram. Um relógio só, mesmo com várias telas pedindo.
 // 19/12/2026 (Marcus: fila lenta, representantes esperando): quem espera conta (Atendimento interno) pede o vigia de 2 s; os demais ficam em 10 s. Um relógio só, no menor tempo pedido.
 // Leitura feita há menos de 70% do tempo (por outra tela) não se repete; módulo sem resposta há 30 s não bloqueia.
-var VIGIA_T = null, VIGIA_MS = 10000, VIGIA_PEDIDOS = [];
-function vigiaTick(){
-  if(!abaVisivel() || !apiAtiva() || !token() || !VIVO || !VIVO.puxar) return;
-  var m = VIVO.mods.pag; if(!m || !m.pronto || m.enviando || m.semAcesso) return;
-  if(m.lendo && Date.now()-m.lendo < 30000) return;
-  if(Date.now()-(m.lidoEm || 0) < VIGIA_MS*0.7) return;
-  VIVO.puxar(["pag"]);
+// CANAL DO PAGAMENTO EM TEMPO REAL (20/12/2026, Marcus: pedido da representante e conta do Financeiro têm de aparecer sem atualizar a tela, a maioria em até 1 s).
+// Medido antes (scripts/medir-sincronizacao-pix.mjs): a espera vinha do relógio fixo de 2 s (até 2 s parado por sentido), do envio 0,3 s depois do toque, da leitura de pag presa
+// atrás do lote de todos os módulos ao voltar para a aba, e de envio que falhava e não era repetido. Agora há UM relógio só para o módulo pag, com ritmo que se ajusta:
+//   - quem pede: vigiarPagamentos (tela que espera conta) e qualquer recarregarModulos(["pag"]) (o Direcionar chama a cada 2 s; cada chamada vale como interesse por 6 s);
+//   - ritmo: 1 s com a aba visível; 0,5 s nos 5 s depois de uma mudança enviada ou recebida (sequência rápida; curto de propósito, para não dobrar as requisições); parado com a aba escondida; volta na hora ao voltar para a aba, ao foco e quando a internet volta;
+//   - uma leitura em voo por vez; pedido que chega no meio vira uma nova leitura ao terminar; a pergunta é só a versão (resposta mínima sem mudança);
+//   - falha: espera que dobra a cada erro (até 15 s), com variação aleatória; leitura pendurada é cortada (8 s, depois 25 s, depois 60 s).
+// Continua sendo a exceção aprovada à regra "sem relógio" (docs/PERFORMANCE.md), só para o módulo pag.
+var RITMO = {ativo:1000, quente:500, quenteMs:5000, interesseMs:6000, limites:[8000, 25000, 60000], esperaMax:15000, reenvioMax:6};
+var CANAL = {t:null, em:0, pedidos:[], interesseAte:0, quenteAte:0, falhas:0, esperarAte:0, servidorAte:0};   // servidorAte: espera que o SERVIDOR pediu (Retry-After); voltar para a aba não a encurta
+var SEQ = 0, EPOCA = 0;   // SEQ: ordem dos pedidos e das notícias de versão; EPOCA: muda quando troca o login (resposta de outro login é descartada)
+function variar(ms){ return Math.round(ms*(0.75+Math.random()*0.5)); }
+function esperaDaFalha(n, baseMs){ return variar(Math.min(RITMO.esperaMax, (baseMs || 1000)*Math.pow(2, Math.max(0, n-1)))); }
+// tempo entre duas leituras de pag agora (0 = ninguém pediu)
+function periodoPag(){
+  var agora = Date.now(), pedidos = CANAL.pedidos.slice(); if(CANAL.interesseAte>agora) pedidos.push(RITMO.ativo);
+  if(!pedidos.length) return 0;
+  var p = Math.min.apply(null, pedidos); if(p<=2000) p = RITMO.ativo;   // quem pedia 2 s (tela esperando conta) recebe o ritmo de tempo real; quem pede 10 s (alerta Nova venda) continua em 10 s
+  return CANAL.quenteAte>agora ? Math.min(p, RITMO.quente) : p;
 }
-function religaVigia(){
-  if(VIGIA_T){ clearInterval(VIGIA_T); VIGIA_T = null; }
-  if(!VIGIA_PEDIDOS.length) return;
-  VIGIA_MS = Math.min.apply(null, VIGIA_PEDIDOS);
-  VIGIA_T = setInterval(vigiaTick, VIGIA_MS);   // performance-ok: exceção aprovada pelo Leonardo em 08/12/2026 e ampliada pelo Marcus em 19/12/2026, só módulo pag, só com aba visível, resposta mínima sem mudança
+function esquentarPag(){ CANAL.quenteAte = Date.now()+RITMO.quenteMs; if(CANAL.t) agendarPag(null, true); }
+function lendoAgora(m){ return !!(m && m.lendo && Date.now()-m.lendo < (m.limiteLendo || 30000)); }
+function pararPag(){ if(CANAL.t){ clearTimeout(CANAL.t); CANAL.t = null; } }
+// marca a próxima leitura; `ja` = recalcula mesmo com uma marcada (ritmo mudou, aba voltou)
+function agendarPag(esperaMs, ja){
+  if(CANAL.t && !ja) return;
+  pararPag();
+  var per = periodoPag(); if(!per || !abaVisivel() || !apiAtiva() || !token()) return;
+  var agora = Date.now(), m = VIVO && VIVO.mods ? VIVO.mods.pag : null;
+  var quando = esperaMs!=null ? agora+esperaMs : Math.max(agora, ((m && m.lidoEm) || 0)+per);
+  if(CANAL.esperarAte>quando) quando = CANAL.esperarAte;
+  CANAL.em = quando;
+  CANAL.t = setTimeout(function(){ CANAL.t = null; tickPag(); }, Math.max(0, quando-agora));   // performance-ok: exceção aprovada (Leonardo 08/12/2026, Marcus 19 e 20/12/2026): só o módulo pag, só com interesse de uma tela e a aba visível, uma leitura por vez, resposta mínima sem mudança
 }
+function tickPag(){
+  var per = periodoPag(); if(!per || !abaVisivel() || !apiAtiva() || !token() || !VIVO || !VIVO.puxar) return;
+  var m = VIVO.mods.pag;
+  if(m && m.semAcesso) return;
+  if(!m || !m.pronto){ agendarPag(per); return; }   // a primeira leitura é a da abertura
+  if(lendoAgora(m)){ agendarPag(Math.max(250, m.lendo+(m.limiteLendo || 30000)-Date.now())); return; }   // leitura em voo: quem marca a próxima é o fim dela; aqui fica só a rede de segurança para leitura que nunca responde
+  if(Date.now()-(m.lidoEm || 0) < per*0.7){ agendarPag(); return; }   // acabou de ler (outra tela pediu)
+  VIVO.puxar(["pag"], {canal:true});
+}
+// fim de uma leitura de pag (certa ou não): marca a próxima
+function fimLeituraPag(ok, erro){
+  if(ok){ CANAL.falhas = 0; CANAL.esperarAte = 0; }
+  else { CANAL.falhas++; var esp = esperaDaFalha(CANAL.falhas, periodoPag() || RITMO.ativo); if(erro && erro.esperar){ var pedida = Math.min(60000, erro.esperar*1000); esp = Math.max(esp, pedida); CANAL.servidorAte = Date.now()+pedida; } CANAL.esperarAte = Date.now()+esp; }
+  agendarPag(null, true);
+}
+// a aba voltou, a janela ganhou foco ou a internet voltou: lê na hora e tenta de novo o que não foi enviado
+function retomarPag(){
+  CANAL.falhas = 0; CANAL.esperarAte = CANAL.servidorAte>Date.now() ? CANAL.servidorAte : 0;
+  if(!VIVO) return;
+  if(VIVO.reenviar) VIVO.reenviar();
+  if(periodoPag()) agendarPag(0, true);
+}
+function interessePag(){ CANAL.interesseAte = Date.now()+RITMO.interesseMs; agendarPag(); }
 function vigiarPagamentos(ms){
-  var p = Math.max(1000, Number(ms) || 10000); VIGIA_PEDIDOS.push(p); religaVigia();
-  return function(){ var i = VIGIA_PEDIDOS.indexOf(p); if(i>=0) VIGIA_PEDIDOS.splice(i, 1); religaVigia(); };
+  var p = Math.max(1000, Number(ms) || 10000); CANAL.pedidos.push(p); agendarPag(null, true);
+  return function(){ var i = CANAL.pedidos.indexOf(p); if(i>=0) CANAL.pedidos.splice(i, 1); if(!periodoPag()) pararPag(); };
 }
 // s = estado; d = dispatch (a ação SYNC_MODULO troca as chaves vindas do servidor)
 function useSyncModulos(s, d){
@@ -238,18 +290,58 @@ function useSyncModulos(s, d){
   var ativo = !!modo && s.logado!==false;
   var ref = useRef({mods:{}, s:s});   // por módulo: {versao, snaps:{chave: json}, pronto}
   ref.current.s = s; VIVO = ref.current;
+  // TROCA DE LOGIN NA MESMA ABA (20/12/2026): sair e entrar com outra conta não recarrega a página. O que a sincronização sabia (versões, o que o banco confirmou, leitura em voo, envio pendente)
+  // era da conta anterior: tudo é esquecido, a resposta que ainda estava voltando é descartada (EPOCA) e a conta nova lê do zero. Os pagamentos que ficaram na memória da tela e que o servidor
+  // não entrega à conta nova saem da tela na primeira leitura (herdado) e nunca são enviados com o login dela.
+  var ks = apiAtiva() ? chaveSessao() : "";
+  if(ref.current.sessao!==undefined && ref.current.sessao!==ks){
+    EPOCA++;
+    Object.keys(ref.current.mods).forEach(function(c){ var m0 = ref.current.mods[c]; if(m0.tReenvio) clearTimeout(m0.tReenvio); delete SNAPS[c]; });
+    ref.current.mods = {}; ref.current.marcas = {}; ref.current.sujos = {};
+    if(ks && ref.current.sessaoAnt && ref.current.sessaoAnt!==ks) ref.current.herdado = {pag:1};
+    pararPag(); CANAL.falhas = 0; CANAL.esperarAte = 0; CANAL.servidorAte = 0; CANAL.quenteAte = 0; CANAL.interesseAte = 0;
+  }
+  ref.current.sessao = ks; if(ks) ref.current.sessaoAnt = ks;
+  // OUTRA CONTA NA MESMA ABA (20/12/2026): a limpeza acima cuida dos pagamentos; os OUTROS módulos da conta anterior continuavam na memória da tela até a leitura trocar (e módulo sem acesso nunca trocava).
+  // Mínimo seguro: quando a conta muda (não o login da mesma conta), a página é recarregada e a memória começa do zero, em todos os módulos. Até recarregar, nada é enviado.
+  // Vale para o login feito nesta aba e para o login trocado em outra aba do mesmo navegador (evento "storage"). A mesma conta que sai e entra de novo não recarrega: o que ela não enviou continua.
+  var ct = ks ? contaDoToken() : "";
+  if(ct && ref.current.contaAnt && ref.current.contaAnt!==ct) ref.current.outraConta = true;
+  if(ct) ref.current.contaAnt = ct;
+  useEffect(function(){ if(ref.current.outraConta){ ref.current.outraConta = false; if(recarregarPagina()) ref.current.recarregando = true; } }, [ct]);
+  useEffect(function(){
+    var f = function(ev){ if(ev && ev.key && ev.key!=="sorelly_token") return; var c2 = apiAtiva() ? contaDoToken() : "";
+      if(!c2 || !ref.current.contaAnt || c2===ref.current.contaAnt || ref.current.recarregando) return;
+      ref.current.contaAnt = c2; EPOCA++; if(recarregarPagina()) ref.current.recarregando = true; };
+    window.addEventListener("storage", f); return function(){ window.removeEventListener("storage", f); }; }, []);
   var lista = modulosLigados();
   var mod = function(c){ if(!ref.current.mods[c]){ ref.current.mods[c] = {versao:0, snaps:{}, pronto:false}; SNAPS[c] = ref.current.mods[c].snaps; } return ref.current.mods[c]; };   // SNAPS: o que o banco confirmou (navegador leve)
   // trata a resposta de UM módulo (vinda da leitura em lote)
-  var receber = function(chave, r){
+  // L = a leitura que trouxe a resposta (ordem do pedido e login de quem pediu)
+  var receber = function(chave, r, L){
     var m = mod(chave); if(r.em) m.em = r.em;
+    // RESPOSTA ANTIGA NÃO COBRE VERSÃO NOVA (20/12/2026). m.topo = a maior versão que esta tela sabe que existe no servidor (veio de uma leitura ou da resposta de um envio).
+    // Resposta com versão menor, de leitura pedida ANTES de a tela saber da versão nova = resposta atrasada: não entra e a tela lê de novo. Antes ela entrava (módulo lido por diferença)
+    // e a tela voltava ao valor antigo até a leitura seguinte. Leitura pedida DEPOIS e ainda assim com versão menor = o servidor está mesmo atrás (simulação da 3110, que não grava; banco restaurado):
+    // vale o servidor e a tela volta a acompanhar. Antes, na 3110, depois do primeiro envio a tela baixava o módulo inteiro a cada leitura e ignorava tudo até recarregar a página.
+    var porItem = chave==="rpo" || chave==="rpf", regresso = false;
+    if(!porItem && typeof r.versao==="number"){
+      if(r.versao < (m.topo || 0)){
+        if(L && L.seq < (m.topoSeq || 0)){ m.lerDeNovo = true; return; }
+        regresso = true; m.topo = r.versao; m.topoSeq = ++SEQ;
+      } else if(r.versao > (m.topo || 0)){ m.topo = r.versao; m.topoSeq = ++SEQ; }
+    }
     if(r.igual){ m.pronto = true; return; }   // nada novo no servidor
-    var trouxe = false;
+    var trouxe = false, conflito = false;
     // r.parcial = módulo por item (rpo/rpf): veio só o que mudou, inclusive gravação atrasada com versão menor; sempre processa (compara pelo conteúdo)
-    if(r.versao>m.versao || !m.pronto || r.parcial){
+    if(r.versao>m.versao || !m.pronto || r.parcial || regresso){
       var novas = {}, local = fatia(ref.current.s, chave) || {}, porDif = ehPorDiferenca(chave);
       Object.keys(r.conteudo||{}).forEach(function(k){
         var v = r.conteudo[k], j = json(v), base = m.snaps[k], lj = json(local[k]);
+        // CHAVE EM ENVIO (20/12/2026): esta tela está enviando esta chave agora e a leitura trouxe outro valor (outra pessoa gravou a mesma chave, ou a leitura saiu antes da gravação).
+        // Não entra agora: antes, o valor lido trocava o da tela e, ao terminar o envio, a tela mandava o valor LIDO por cima do que ela mesma tinha acabado de gravar. Ao terminar o envio a tela lê de novo e fica com o que o servidor decidiu.
+        // Só nos módulos gravados por chave inteira (pag, int, aci...); os gravados por diferença já reaplicam a mudança local logo abaixo.
+        if(!porDif && m.emVoo && m.emVoo[k]!==undefined && j!==m.emVoo[k] && !mesmaOrdemLivre(j, m.emVoo[k])){ (m.adiadas = m.adiadas || {})[k] = 1; return; }
         m.snaps[k] = j;
         if(chave==="nav" && !m.pronto && TEM_COPIA) v = juntaPrimeira(v, local[k]);   // módulo nav: na 1ª leitura, item que só existe aqui fica e sobe
         if(lj===j || (lj!==undefined && lj.length===j.length && mesmaOrdemLivre(lj, j))){ if(lj!==undefined && lj!==j) m.snaps[k] = lj; return; }   // mesmo conteúdo, outra ordem dos campos: nada muda
@@ -259,31 +351,83 @@ function useSyncModulos(s, d){
           try { v = aplicar(v, diff(JSON.parse(base), JSON.parse(lj))); } catch(x){}
           if(json(v)===lj) return;
         }
+        // MUDANÇA DESTA TELA AINDA NÃO ENVIADA × MUDANÇA DE OUTRA PESSOA NO MESMO PAGAMENTO (20/12/2026). A tela mexeu nesta chave (clique que ainda vai sair, ou envio que falhou e será repetido)
+        // e o servidor já tem outro valor. Vale o servidor: a tela nunca grava um pagamento inteiro por cima do que outra pessoa acabou de mudar. Antes a alteração da pessoa sumia em silêncio;
+        // agora ela é avisada, mas só quando o que ela fez NÃO está no que veio (se a diferença dela já está no valor do servidor, era o próprio envio dela voltando: não há aviso).
+        // COMPROVANTE DA REPRESENTANTE AINDA NÃO ENVIADO (20/12/2026, causa do "anexo preso na origem"): na conta dela, o arquivo que ela anexou e que ainda não saiu do aparelho é reaplicado
+        // em cima do que veio (domain/anexo-nao-enviado.js): conta, valor, divisão e confirmação ficam os do servidor; o arquivo dela fica na tela e segue no próximo envio (a chave continua
+        // diferente da cópia confirmada). Antes o arquivo saía da tela e nunca chegava ao Financeiro. Vale também para a chave que o servidor ainda não tinha confirmado (base indefinida).
+        // Se o anexo não pode entrar (pagamento já confirmado, arquivo já trocado no servidor) ou ela mudou mais alguma coisa, o aviso continua.
+        if(chave==="pag" && m.pronto && lj!==undefined && lj!==base && m.aguarda!==ref.current.s){
+          var jaEsta = false, soAnexo = false;
+          if(base!==undefined){ try { var dLocal = diff(JSON.parse(base), JSON.parse(lj)); jaEsta = !dLocal || json(aplicar(JSON.parse(j), dLocal))===j; } catch(x){} }
+          if(!jaEsta && repCodDaConta()){
+            try { var ra = manterAnexoNaoEnviado(k, base!==undefined ? JSON.parse(base) : null, local[k], v, {dpDe:function(pid){ var kd = "dp_r"+pid; return (r.conteudo && r.conteudo[kd]!==undefined) ? r.conteudo[kd] : local[kd]; }});
+              if(ra){ v = ra.valor; soAnexo = ra.soAnexo && !ra.faltou; } } catch(x){}
+          }
+          if(base!==undefined && !jaEsta && !soAnexo) conflito = true;
+        }
         novas[k] = v;
       });
-      if(Object.keys(novas).length){ d({type:"SYNC_MODULO", chave:chave, conteudo:novas}); m.aguarda = ref.current.s; trouxe = true; }
+      // troca de login na mesma aba: pagamento que ficou na memória da tela e que o servidor não entregou a esta conta sai da tela (e não é enviado: sem cópia confirmada, sairia como pedido novo)
+      if(chave==="pag" && ref.current.herdado && ref.current.herdado.pag && !r.parcial){ delete ref.current.herdado.pag; Object.keys(local).forEach(function(k){ if(!(k in (r.conteudo || {}))) novas[k] = null; }); }
+      if(Object.keys(novas).length){ d({type:"SYNC_MODULO", chave:chave, conteudo:novas}); m.aguarda = ref.current.s; trouxe = true; if(chave==="pag" && m.pronto) esquentarPag(); }
       else if(!m.pronto && (chave==="rpo" || chave==="rpf") && !ref.current.s[chave==="rpo" ? "_rpoPronto" : "_rpfPronto"]){ d({type:"SYNC_MODULO", chave:chave, conteudo:{}}); m.aguarda = ref.current.s; trouxe = true; }   // 10/12/2026: app da representante sem nenhum item no servidor também fica "pronto" (senão o que ela faz nunca vira chave do app)
       m.versao = r.versao; if(r.versao>0) m.bloqueado = false;
+      if(conflito) d({type:"AVISO", txt:"Este pagamento mudou no servidor antes de a sua alteração ser enviada. Confira o pagamento e, se precisar, refaça a alteração.", tom:"alerta"});
     }
     m.pronto = true; if(m.versao>0 && !m.semAcesso) lembraModulo(chave);
     // se trouxe dados novos, o envio fica para depois que a tela atualizar (senão o valor antigo do navegador voltaria por cima); servidor vazio: sobe o que está aqui
     if(!trouxe) empurrar(chave);
   };
   // LEITURA EM LOTE (11/11/2026): uma chamada para todos os módulos (antes, uma por módulo: ~40 chamadas a cada 20 s por aba aberta, cobradas pela Vercel)
-  var puxar = function(chaves){
+  // opc (20/12/2026): {fresco:true} = chamada periódica de uma tela (leitura de pag que acabou de sair vale para ela); {canal:true} = o relógio do pagamento; {forcar:true} = tem de ler depois do que já está em voo
+  var puxar = function(chaves, opc){
+    opc = opc || {};
+    if(!apiAtiva() || !token()) return Promise.resolve(false);   // sem login não há o que ler (tela que ficou aberta depois de a sessão cair não fica perguntando)
     // 19/12/2026: "lendo" guarda a hora em que a leitura começou; uma leitura sem resposta há 30 s deixa de bloquear a próxima (antes a fila parava até recarregar a página)
-    var pedir = chaves.filter(function(c){ var m = mod(c); return !m.semAcesso && !(m.lendo && Date.now()-m.lendo < 30000); });
-    if(!pedir.length) return Promise.resolve();
-    pedir.forEach(function(c){ mod(c).lendo = Date.now(); mod(c).lidoEm = Date.now(); });
+    // 20/12/2026: UMA leitura em voo por módulo. Pedido que chega no meio não se perde mais: vira uma nova leitura assim que a atual termina (antes era descartado, e a mudança de outra pessoa só chegava no relógio seguinte).
+    var agora = Date.now(), emVooP = [], emEspera = false, perPag = periodoPag() || RITMO.ativo;
+    var pedir = chaves.filter(function(c){ var m = mod(c); if(m.semAcesso) return false;
+      if(lendoAgora(m)){
+        if(opc.forcar && m.leitura) emVooP.push(m.leitura.p.then(function(){ return puxar([c], {forcar:true}); }));
+        else { if(!opc.fresco && !opc.canal) m.lerDeNovo = true; if(m.leitura) emVooP.push(m.leitura.p); }
+        return false; }
+      if(opc.fresco && m.pronto && CANAL.esperarAte>agora){ emEspera = true; return false; }   // leitura falhou há pouco (ou o servidor pediu para esperar): a repetição segue a espera que dobra, não cada chamada da tela; vale também para os saldos que o Direcionar lê junto
+      if(opc.fresco && c==="pag" && m.pronto){
+        if(agora-(m.lidoEm || 0) < perPag*0.7) return false; }   // acabou de ler
+      return true; });
+    if(!pedir.length){
+      if(emVooP.length) return Promise.all(emVooP).then(function(l){ return l.every(function(x){ return x!==false; }); });
+      return Promise.resolve(emEspera ? false : chaves.some(function(c){ var m = mod(c); return !m.semAcesso && m.ultOk; }) ? true : undefined); }
+    // leitura pequena (só pag e saldos, já carregados, só a diferença) tem corte por tempo: 8 s; se cortar, a seguinte espera 25 s e depois 60 s (rede lenta não fica cortando para sempre). As outras não têm corte, como antes.
+    var leve = pedir.every(function(c){ var m = mod(c); return (c==="pag" || c==="sc") && m.pronto && m.versao>0; });
+    var cortes = Math.max.apply(null, pedir.map(function(c){ return mod(c).cortes || 0; })), limite = leve ? RITMO.limites[Math.min(cortes, RITMO.limites.length-1)] : 0;
+    var L = {seq:++SEQ, epoca:EPOCA, p:null}, temPag = pedir.indexOf("pag")>=0;
+    pedir.forEach(function(c){ var m = mod(c); m.lendo = agora; m.lidoEm = agora; m.leitura = L; m.limiteLendo = (limite || 29000)+1000; });
     // 17/12/2026 (celular quente no Direcionar): as telas que ouvem (ouvirModulos) só são avisadas quando algo mudou (carregou, falhou, versão nova). Antes, toda leitura sem novidade redesenhava a tela.
     var sig = function(){ return pedir.map(function(c){ var m = mod(c); return c+(m.pronto ? 1 : 0)+(m.falhou ? 1 : 0)+(m.semAcesso ? 1 : 0)+":"+m.versao+":"+(m.em || ""); }).join("|"); }, antes = sig();
     var avisa = function(){ if(sig()!==antes) avisaOuvintes(); };
+    var solta = function(){ pedir.forEach(function(c){ var m = mod(c); if(m.leitura===L){ m.lendo = false; m.leitura = null; } }); };
+    var depois = function(ok, erro){
+      var de = pedir.filter(function(c){ var m = mod(c); if(m.lerDeNovo && !lendoAgora(m)){ m.lerDeNovo = false; return true; } return false; });
+      if(temPag) fimLeituraPag(ok, erro);
+      if(ok && de.length) puxar(de);   // houve pedido (ou resposta atrasada) durante esta leitura: lê de novo já
+    };
     var q = pedir.map(function(c){ var m = mod(c); return c+"."+(m.pronto && m.versao>0 ? m.versao : 0); }).join(",");
-    return chamar("GET", "/estado?m="+q).then(function(r){
-      (r.semAcesso||[]).forEach(function(c){ mod(c).semAcesso = true; });
-      pedir.forEach(function(c){ mod(c).lendo = false; mod(c).falhou = false; var x = (r.modulos||{})[c]; if(x) receber(c, x); });
-      avisa(); return true;
-    }).catch(function(){ pedir.forEach(function(c){ mod(c).lendo = false; if(!mod(c).pronto) mod(c).falhou = true; }); avisa(); return false; });   // true/false: a leitura deu certo (o Direcionar mostra a hora da última)   // 01/12/2026: a tela do Direcionar mostra "Tentar novamente" quando a leitura falha
+    L.p = chamar("GET", "/estado?m="+q, undefined, {limiteMs:limite}).then(function(r){
+      if(L.epoca!==EPOCA) return false;   // o login trocou enquanto a resposta voltava: ela é de outra conta e não entra
+      (r.semAcesso||[]).forEach(function(c){ mod(c).semAcesso = true;
+        if(c==="pag" && ref.current.herdado && ref.current.herdado.pag){ delete ref.current.herdado.pag; var sobra = {}; Object.keys(fatia(ref.current.s, "pag") || {}).forEach(function(k){ sobra[k] = null; }); if(Object.keys(sobra).length) d({type:"SYNC_MODULO", chave:"pag", conteudo:sobra}); } });   // conta nova sem acesso aos pagamentos: os da conta anterior saem da tela
+      solta();
+      pedir.forEach(function(c){ var m = mod(c); m.falhou = false; m.cortes = 0; m.ultOk = true; m.lidoOk = Date.now(); var x = (r.modulos||{})[c]; if(x) receber(c, x, L); });
+      avisa(); depois(true); return true;
+    }).catch(function(x){
+      if(L.epoca!==EPOCA) return false;
+      solta();
+      pedir.forEach(function(c){ var m = mod(c); m.ultOk = false; if(x && x.tempo) m.cortes = (m.cortes || 0)+1; if(!m.pronto) m.falhou = true; });
+      avisa(); depois(false, x); return false; });   // true/false: a leitura deu certo (o Direcionar mostra a hora da última)   // 01/12/2026: a tela do Direcionar mostra "Tentar novamente" quando a leitura falha
+    return L.p;
   };
   ref.current.puxar = puxar;
   // PRIMEIRA LEITURA EM DOIS LOTES (10/12/2026, Leonardo: "Solicitações de link fica em Nenhuma solicitação e depois de um tempo carrega"): o lote único levava ~15 s porque
@@ -291,11 +435,14 @@ function useSyncModulos(s, d){
   // e as outras telas não esperam por eles. Depois da primeira leitura volta a ser um lote só (só o que mudou desde a versão).
   var puxarAoAbrir = function(cs){
     var pesado = function(c){ var m = mod(c); return PESADOS.indexOf(c)>=0 && !m.pronto; };
-    var resto = cs.filter(function(c){ return !pesado(c); }), pes = cs.filter(pesado);
-    return Promise.all([resto.length ? puxar(resto) : null].concat(pes.map(function(c){ return puxar([c]); })));   // um pedido para cada pesado: juntos levavam ~24 s; separados, ~6 s (rpo, lst) e ~11 s (rpf)
+    // 20/12/2026: depois de carregados, pagamentos e saldos (pag, sc) vão num pedido à parte. No lote de todos os módulos (ao voltar para a aba) a leitura de pag ficava presa até o lote inteiro responder
+    // e o relógio do Direcionar não lia nada nesse tempo. Na primeira leitura continuam no lote (pag é aplicado depois do cadastro, como sempre foi).
+    var rapido = function(c){ return (c==="pag" || c==="sc") && mod(c).pronto; };
+    var resto = cs.filter(function(c){ return !pesado(c) && !rapido(c); }), pes = cs.filter(pesado), rap = cs.filter(rapido);
+    return Promise.all([resto.length ? puxar(resto) : null, rap.length ? puxar(rap) : null].concat(pes.map(function(c){ return puxar([c]); })));   // um pedido para cada pesado: juntos levavam ~24 s; separados, ~6 s (rpo, lst) e ~11 s (rpf)
   };
   var empurrar = function(chave){
-    var m = ref.current.mods[chave]; if(!m || !m.pronto || m.bloqueado || m.semAcesso) return Promise.resolve();
+    var m = ref.current.mods[chave]; if(!m || !m.pronto || m.bloqueado || m.semAcesso || ref.current.recarregando) return Promise.resolve();   // recarregando: a conta mudou e a página vai recarregar; o que está na memória era da conta anterior
     if(m.aguarda){ if(m.aguarda===ref.current.s) return Promise.resolve(); m.aguarda = null; }   // o que veio do servidor ainda não entrou na tela: espera (senão o valor antigo voltaria)
     if(m.enviando){ m.deNovo = true; return Promise.resolve(); }   // um envio por vez por módulo
     if(chave==="fc" && m.ultFc===ref.current.s.fc) return Promise.resolve();   // nada mudou no s.fc desde a última conferência (evita refazer 17 mil comparações)
@@ -312,31 +459,79 @@ function useSyncModulos(s, d){
     if(chave==="pag") Object.keys(m.snaps).forEach(function(k){ if(!(k in atual) && m.snaps[k]!=="null"){ mudou[k] = null; n++; } });
     if(chave==="int"){ var idsI = {}; (ref.current.s.internos||[]).forEach(function(x){ idsI[x.id] = 1; }); Object.keys(m.snaps).forEach(function(k){ if(!(k in atual) && m.snaps[k]!=="null" && !idsI[k.slice(2)]){ mudou[k] = null; n++; } }); }   // pedido apagado aqui: apaga para todos
     if(porDif && n && !Object.keys(patches).length){ Object.keys(mudou).forEach(function(k){ m.snaps[k] = json(mudou[k]); }); n = 0; }   // só mudou a ordem de uma lista: nada a gravar
-    if(!n){ if(chave==="fc") m.ultFc = fcAgora; if(chave==="inad") m.ultInad = inAgora; return Promise.resolve(); }
+    if(!n){ if(chave==="fc") m.ultFc = fcAgora; if(chave==="inad") m.ultInad = inAgora;
+      if(m.tentativas || m.erroEnvio){ m.tentativas = 0; m.erroEnvio = null; m.naoEnviadas = null; if(m.tReenvio){ clearTimeout(m.tReenvio); m.tReenvio = null; } }   // nada a enviar: o envio que tinha falhado já está no servidor (a leitura trouxe) ou a pessoa desfez
+      return Promise.resolve(); }
     m.enviando = true;
-    var vAntes = m.versao, outraPessoaGravou = false;
-    return chamar("PUT", "/estado/"+chave, porDif ? {patches:patches} : {chaves:mudou}).then(function(r){
-      Object.keys(mudou).forEach(function(k){ m.snaps[k] = json(mudou[k]); });
+    // 20/12/2026: emVoo = o que está sendo enviado agora, chave por chave (a leitura que chega no meio não troca estas chaves; ver receber)
+    var emVoo = {}; Object.keys(mudou).forEach(function(k){ emVoo[k] = json(mudou[k]); }); m.emVoo = emVoo;
+    if(chave==="pag"){ m.enviouEm = Date.now(); esquentarPag(); }
+    var vAntes = m.versao, outraPessoaGravou = false, falha = null, ep = EPOCA;
+    // envio de pagamento que não responde é cortado (30 s; 2 min quando leva arquivo grande) e entra na repetição abaixo. Antes ficava pendurado e nenhum outro pagamento saía deste aparelho até recarregar a página.
+    var pesoPag = 0; if(chave==="pag") Object.keys(emVoo).forEach(function(k){ pesoPag += emVoo[k].length; });
+    return chamar("PUT", "/estado/"+chave, porDif ? {patches:patches} : {chaves:mudou}, chave==="pag" ? {limiteMs:pesoPag>200000 ? 120000 : 30000} : undefined).then(function(r){
+      if(ep!==EPOCA) return;   // o login trocou: a resposta é da conta anterior
+      var snapAntes = {}; Object.keys(r.devolver || {}).forEach(function(k){ snapAntes[k] = m.snaps[k]; });
+      Object.keys(mudou).forEach(function(k){ m.snaps[k] = emVoo[k]; });
       // conta de representante (rpo/rpf): o servidor devolve o que recusou ou carimbou; a tela fica igual ao que vale lá (23/11/2026)
       // 30/11/2026: nos outros módulos o servidor devolve as chaves em que trocou arquivo (data URL) por link /api/arquivo/... (src/server/arquivos-modulo.js).
       // Só entra na tela a chave que a pessoa não mexeu desde o envio; a que mudou no meio fica com o que a pessoa fez e segue no próximo envio (o servidor troca o arquivo de novo, mesmo link).
       if(r.devolver && Object.keys(r.devolver).length){
         // 17/12/2026: o PUT da equipe em rpo/rpf também devolve (foto virou link). Só a conta da representante (resposta com "aceitas") aplica sem conferir.
         var porItemRep = (chave==="rpo" || chave==="rpf") && r.aceitas!==undefined, agora2 = porItemRep ? null : (fatia(ref.current.s, chave) || {}), aplica = {};
-        Object.keys(r.devolver).forEach(function(k){ m.snaps[k] = json(r.devolver[k]); if(porItemRep || agora2[k]===atual[k]) aplica[k] = r.devolver[k]; });
+        // 20/12/2026: o que o servidor devolveu (recusa de uma trava, arquivo que virou link, regra aplicada na chegada) entra na tela se a pessoa não mexeu na chave desde o envio.
+        // A conferência é pelo CONTEÚDO (igual ao que foi enviado, ou ao que o banco já tinha confirmado). Antes era pela identidade do objeto: toda ação do Direcionar recria os pedidos na memória,
+        // então a recusa não entrava, a tela reenviava o valor recusado e o aviso se repetia a cada envio.
+        Object.keys(r.devolver).forEach(function(k){ m.snaps[k] = json(r.devolver[k]); var jA = porItemRep ? "" : json(agora2[k]);
+          if(porItemRep || agora2[k]===atual[k] || jA===emVoo[k] || (snapAntes[k]!==undefined && jA===snapAntes[k])) aplica[k] = r.devolver[k]; });
         if(Object.keys(aplica).length){ d({type:"SYNC_MODULO", chave:chave, conteudo:aplica}); m.aguarda = ref.current.s; }
       }
       if(r.avisos && r.avisos.length) d({type:"AVISO", txt:r.avisos.join(" "), tom:"alerta"});
       // Só avança a versão se ninguém mais gravou no meio (versao+1) ou se nada mudou no servidor (mesma versão).
       // Se outra pessoa gravou no meio, lê na hora só o que mudou desde a versão que a tela tinha (30/11/2026: sem consulta a cada 20 s, é assim que o trabalho dos outros chega).
       // Módulos por item do app (rpo/rpf) seguem a regra deles: a versão é o seq da tabela estado_item.
-      if(chave==="rpo" || chave==="rpf" || r.versao===vAntes+1 || r.versao===vAntes) m.versao = r.versao;
-      else if(r.versao>vAntes) outraPessoaGravou = true;
+      // 20/12/2026: a conta parte da versão que a tela tem AGORA (uma leitura pode ter avançado durante o envio) e a versão nunca anda para trás; a versão que o envio revelou fica em m.topo (ver receber).
+      var porItemMod = chave==="rpo" || chave==="rpf", vBase = Math.max(vAntes, m.versao);
+      if(!porItemMod && typeof r.versao==="number" && r.versao > (m.topo || 0)){ m.topo = r.versao; m.topoSeq = ++SEQ; }
+      if(porItemMod) m.versao = r.versao;
+      else if(r.versao===vBase+1 || r.versao<=vBase){ if(r.versao>m.versao) m.versao = r.versao; }
+      else if(r.versao>vBase) outraPessoaGravou = true;
       if(chave==="fc") m.ultFc = fcAgora; if(chave==="inad") m.ultInad = inAgora;
-    }).catch(function(x){ if(/carga inicial/.test(x.message||"")) m.bloqueado = true; })   // módulo ainda sem carga inicial: só a Diretoria sobe; para de tentar até chegar dados do servidor
-      .then(function(){ m.enviando = false; if(m.deNovo){ m.deNovo = false; empurrar(chave); } if(outraPessoaGravou) puxar([chave]); });
+    }).catch(function(x){ if(ep!==EPOCA) return; if(/carga inicial/.test((x && x.message) || "")) m.bloqueado = true; else falha = x || {}; })   // módulo ainda sem carga inicial: só a Diretoria sobe; para de tentar até chegar dados do servidor
+      .then(function(){
+        if(ep!==EPOCA) return;
+        var adiadas = m.adiadas; m.enviando = false; m.emVoo = null; m.adiadas = null;
+        // ENVIO QUE FALHOU É REPETIDO (20/12/2026). Antes a falha era engolida: a mudança ficava só neste aparelho até a pessoa mexer em outra coisa (pedido da representante com sinal fraco não chegava ao Financeiro).
+        // Erro passageiro (sem conexão, corte por tempo, 5xx, 409, 429): repete com espera que dobra (1 s, 2 s, 4 s... até 15 s, com variação) e na hora quando a internet ou a aba voltam.
+        // Recusa definitiva (400, 403, 404, 413): não repete sozinho; o erro fica em estadoModulo(c).erroEnvio.
+        if(falha){
+          var st = Number(falha.status) || 0, perm = st>=400 && st<500 && [401, 408, 409, 425, 429].indexOf(st)<0;
+          m.erroEnvio = {em:Date.now(), status:st, msg:String(falha.message || ""), perm:perm};
+          m.naoEnviadas = Object.assign(m.naoEnviadas || {}, emVoo);
+          if(perm){ m.tentativas = 0; if(m.tReenvio){ clearTimeout(m.tReenvio); m.tReenvio = null; } } else { m.tentativas = (m.tentativas || 0)+1; agendarReenvio(chave, falha); }
+        } else { m.tentativas = 0; m.erroEnvio = null; m.naoEnviadas = null; if(m.tReenvio){ clearTimeout(m.tReenvio); m.tReenvio = null; } }
+        if(adiadas && m.versao>vAntes) m.versao = vAntes;   // uma leitura no meio do envio deixou de fora as chaves em envio: relê desde a versão de antes para não perder a mudança da outra pessoa
+        if(m.deNovo){ m.deNovo = false; if(!falha || m.erroEnvio.perm) empurrar(chave); }
+        if(outraPessoaGravou || adiadas) puxar([chave], {forcar:true});
+      });
   };
   ref.current.empurrar = empurrar;   // confirmarNoBanco empurra sem esperar o 1 s
+  // repetição de um envio que falhou: LÊ antes de repetir. Se o envio anterior chegou ao servidor e só a resposta se perdeu, a leitura traz a gravação, a tela fica igual ao banco e nada é enviado de novo
+  // (repetição sem duplicar, também nos módulos gravados por diferença). Depois de 6 tentativas seguidas espera um sinal: internet de volta, aba de volta ou nova mudança na tela.
+  var agendarReenvio = function(chave, falha){
+    var m = mod(chave); if(m.tReenvio){ clearTimeout(m.tReenvio); m.tReenvio = null; }
+    if(m.tentativas > RITMO.reenvioMax) return;
+    var esp = esperaDaFalha(m.tentativas, 1000); if(falha && falha.esperar) esp = Math.max(esp, Math.min(60000, falha.esperar*1000));
+    m.tReenvio = setTimeout(function(){ m.tReenvio = null; reenviarUm(chave); }, esp);
+  };
+  var reenviarUm = function(chave){
+    var m = ref.current.mods[chave], ep = EPOCA; if(!m || !m.tentativas || m.enviando) return;
+    puxar([chave], {forcar:true}).then(function(ok){
+      var m2 = ref.current.mods[chave]; if(ep!==EPOCA || !m2 || !m2.tentativas) return;
+      if(ok===false){ m2.tentativas++; agendarReenvio(chave); return; }   // nem a leitura passou: segue esperando
+      if(ref.current.empurrar) ref.current.empurrar(chave); });
+  };
+  ref.current.reenviar = function(){ Object.keys(ref.current.mods).forEach(function(c){ var m = ref.current.mods[c]; if(!m || !m.tentativas) return; m.tentativas = 1; if(m.tReenvio){ clearTimeout(m.tReenvio); m.tReenvio = null; } reenviarUm(c); }); };
   // ATUALIZAÇÃO SEM RELÓGIO (30/11/2026, Leonardo; docs/PERFORMANCE.md): lê ao abrir e quando a pessoa volta para a aba (no máximo 1 vez a cada 30 s).
   // Recarregar a página traz tudo. Antes: todos os módulos a cada 20 s e int/pag a cada 5 s em cada aba aberta (cerca de 37 chamadas por minuto por aba).
   useEffect(function(){
@@ -360,8 +555,25 @@ function useSyncModulos(s, d){
   useEffect(function(){
     if(!ativo) return undefined;
     // 19/12/2026: pagamento (pag) sobe 0,3 s depois da última mudança (pedido da representante e conta enviada pelo Financeiro); os demais módulos seguem em 1 s
-    var t = setTimeout(function(){ var l = Object.keys(ref.current.sujos); ref.current.sujos = {}; l.forEach(empurrar); }, ref.current.sujos.pag ? 300 : 1000); return function(){ clearTimeout(t); };
+    // 20/12/2026 (envio prioritário): a PRIMEIRA mudança de pag depois de 1 s sem envio (um toque: pedir conta, direcionar, anexar, confirmar) sai em 0,03 s, e só o módulo pag.
+    // Mudanças em sequência (digitação) continuam juntas em 0,3 s, e sempre um envio por vez. Os outros módulos seguem em 1 s.
+    var mp = ref.current.mods.pag, pagSujo = !!ref.current.sujos.pag, ja = pagSujo && !!mp && !mp.enviando && Date.now()-(mp.enviouEm || 0) > 1000;
+    var soltar = function(){ var l = Object.keys(ref.current.sujos); ref.current.sujos = {}; l.forEach(empurrar); }, t2 = null;
+    var t = setTimeout(function(){
+      if(!ja){ soltar(); return; }
+      delete ref.current.sujos.pag; empurrar("pag");
+      if(Object.keys(ref.current.sujos).length) t2 = setTimeout(soltar, 970);
+    }, ja ? 30 : pagSujo ? 300 : 1000);
+    return function(){ clearTimeout(t); if(t2) clearTimeout(t2); };
   }, [ativo, gatilho.current]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // 20/12/2026: a aba voltou, a janela ganhou foco ou a internet voltou = o pagamento é lido na hora e o envio que tinha falhado é repetido (sem esperar o relógio e sem recarregar a página).
+  // Aba escondida = o relógio do pagamento para.
+  useEffect(function(){
+    if(!ativo) return undefined;
+    var volta = function(){ if(abaVisivel()) retomarPag(); else pararPag(); }, sinal = function(){ if(abaVisivel()) retomarPag(); };
+    document.addEventListener("visibilitychange", volta); window.addEventListener("focus", sinal); window.addEventListener("online", sinal); window.addEventListener("pageshow", sinal);
+    return function(){ document.removeEventListener("visibilitychange", volta); window.removeEventListener("focus", sinal); window.removeEventListener("online", sinal); window.removeEventListener("pageshow", sinal); pararPag(); };
+  }, [ativo]);
   return modo;
 }
 export { estadoModulo, ouvirModulos, recarregarModulos, vigiarPagamentos, semDoServidor, CHAVES_SINCRONIZADAS, useSyncModulos, modulosLigados, fatia as fatiaDoModulo, CHAVES_DPC, soNaoConfirmados, FORA_DO_NAV, TELA as TELA_DO_ESTADO, soBanco, tudoNoBanco, confirmarNoBanco, pendentesNoBanco, haPendencias };

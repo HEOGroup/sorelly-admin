@@ -71,7 +71,8 @@ export function montarAuditoria(lf, dp, pid){
     original:corr.orig, lido:lidos.length ? lidos[lidos.length-1].lido : null, comp:u.comp||"", anterior:u.de, atual:corr.atual, dif:corr.atual-corr.orig, origem:u.origem, por:u.por, motivo:u.motivo||"", atualizadoEm:u.ts, hist:hist};
 }
 
-// Avalia se a IA pode corrigir SOZINHA. ctx = {lf, pid, dp, leitura (JSON bruto da IA), arq, grupoQtd (partes de qualquer acerto que usam o mesmo arquivo), vistos (txid -> arquivos)}.
+// Avalia se a IA pode corrigir SOZINHA. ctx = {lf, pid, dp, leitura (JSON bruto da IA), arq, grupoQtd (partes de qualquer acerto que usam o mesmo arquivo), vistos (txid -> arquivos), opc}.
+// opc (20/12/2026) = beneficiarios-pix.opcoesConferir(cp): o cadastro único de beneficiários Pix e os destinos, a MESMA regra de conferência da tela e do robô. Sem opc vale só o legado.
 // Regra: só o valor diverge. A prova é simples: com o valor lido no lugar do informado o motor tem de dizer "compatível" (conta, parcelas, situação, duplicidade e legibilidade ok).
 export function avaliarAuto(ctx){
   var no = function(m){ return {ok:false, motivo:m}; };
@@ -86,14 +87,14 @@ export function avaliarAuto(ctx){
   var prev = linha.corr && linha.corr.hist && linha.corr.hist.length ? linha.corr : null, ult = prev ? prev.hist[prev.hist.length-1] : null;
   if(prev && prev.manual) return no("Valor já revisado pela direção: a IA só sinaliza, não altera.");
   var de = cent(linha.valor);
-  var adm = {id:lf.id+"|"+ix, arq:ctx.arq, valorCent:de, forma:linha.forma, descricao:ps[0].descricao||"", parcelas:Number(linha.parcelas)||0};
+  var adm = {id:lf.id+"|"+ix, arq:ctx.arq, valorCent:de, forma:linha.forma, descricao:ps[0].descricao||"", destinoId:ps[0].destinoId||"", data:String(ps[0].dataPagamento || linha.data || "").slice(0, 10), parcelas:Number(linha.parcelas)||0};
   var grupo = [];
   if(ctx.grupoQtd>1) return no("O mesmo comprovante aparece em outro pagamento (agrupado ou repetido).");
-  var r = conferir(adm, ctx.leitura, grupo, ctx.vistos || {});
+  var r = conferir(adm, ctx.leitura, grupo, ctx.vistos || {}, ctx.opc);
   var lido = r.leitura && r.leitura.valorCent;
   if(!r.leitura || !r.leitura.legivel || !(lido>0)) return no("Comprovante ilegível ou sem valor.");
   if(r.estado!=="valor_divergente") return no(r.estado==="compativel" ? "Valor já confere." : "Há outra divergência além do valor ("+r.estado.replace(/_/g, " ")+").");
-  var h = conferir(Object.assign({}, adm, {valorCent:lido}), ctx.leitura, grupo, ctx.vistos || {});
+  var h = conferir(Object.assign({}, adm, {valorCent:lido}), ctx.leitura, grupo, ctx.vistos || {}, ctx.opc);
   if(h.estado!=="compativel") return no("Só o valor não explica: "+(h.achados[0] ? h.achados[0].t : h.estado));
   var dif = lido-de;
   if(Math.abs(dif)>LIMITE_AUTO_CENT || Math.abs(dif)/de>LIMITE_AUTO_PCT) return no("Diferença grande ("+fmtDif(dif)+"): pode ser outro componente do acerto; a direção decide.");

@@ -59,6 +59,7 @@ export var MOTIVOS_EDITAR = {
   foraConferencia:"A equipe do Financeiro edita só o acerto que está na etapa Conferência. Este acerto ainda não chegou lá.",
   confirmado:"Este acerto já está confirmado. Pagamento confirmado não se edita: a direção reabre a conferência antes.",
   semVez:"Clique em Assumir neste acerto antes de editar. Só quem assumiu edita.",
+  mudou:"O acerto mudou depois que esta tela foi aberta. Atualize a tela e faça a edição de novo: nada foi alterado.",
   outro:function(nome){ return (nome || "Outra pessoa")+" está com este acerto agora. Só uma pessoa edita por vez."; }};
 export function guardaEditarAcerto(eu, etapa, vez){
   var p = permissaoEditarAcerto(eu), nega = function(status, erro){ return {ok:false, status:status, erro:erro}; };
@@ -68,6 +69,22 @@ export function guardaEditarAcerto(eu, etapa, vez){
   if(etapa!=="conferencia") return nega(403, etapa==="confirmado" ? MOTIVOS_EDITAR.confirmado : MOTIVOS_EDITAR.foraConferencia);
   if(!(vez && vez.minha)) return nega(409, MOTIVOS_EDITAR.semVez);
   return {ok:true};
+}
+
+// MARCA DO ACERTO (20/12/2026): texto curto que muda quando os pagamentos do lançamento mudam (linhas, partes, valores em centavos, conta, forma, parcelas, confirmação).
+// A tela guarda a marca ao ABRIR o editor e manda no Salvar (campo `base`). O servidor compara com o que está gravado: marca diferente = a tela está parada
+// (outra pessoa, o robô ou a representante mexeram depois) e a edição é recusada com MOTIVOS_EDITAR.mudou. Sem isso, a edição de uma tela parada aponta para a linha errada
+// (o pedido diz "linha i, parte j") ou retira o pagamento que a outra pessoa acabou de criar. Pura, sem depender da ordem das chaves; arquivo anexado não muda a marca.
+export function marcaDoAcerto(lf){
+  var c = function(v){ return Math.round((Number(v)||0)*100); }, txt = [];
+  ((lf && lf.linhas) || []).forEach(function(q){
+    if(!q){ txt.push("-"); return; }
+    txt.push([String(q.tipo||""), String(q.forma||""), c(q.valor), Number(q.parcelas)||1, String(q.pid||""), q.isento ? 1 : 0].join("~"));
+    (Array.isArray(q.partes) ? q.partes : []).forEach(function(p){ txt.push(p ? [c(p.valor), String(p.descricao||""), p.ok ? 1 : 0].join("~") : "-"); });
+    txt.push("/"); });
+  var s = txt.join("|"), h1 = 0x811c9dc5, h2 = 0x01000193, i, ch;
+  for(i=0; i<s.length; i++){ ch = s.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 0x01000193) >>> 0; h2 = Math.imul(h2 + ch, 0x5bd1e995) >>> 0; h2 = (h2 ^ (h2 >>> 13)) >>> 0; }
+  return ("0000000"+h1.toString(16)).slice(-8)+("0000000"+h2.toString(16)).slice(-8)+"-"+s.length.toString(36);
 }
 
 // MOTIVO DA LINHA TRAVADA no Editar acerto (a tela mostra na própria linha). "" = a linha pode ser editada.

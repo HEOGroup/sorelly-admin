@@ -1,5 +1,6 @@
 import { globLocal } from "@/lib/glob-local";
 import { entradaParaGravar } from "@/apps/montagem/lib/func-do-colab";
+import { acaoBeneficiario, gravarBeneficiario } from "@/apps/montagem/domain/beneficiarios-pix-cadastro";
 // Sorelly Admin · montagem — domain/controle-pagamentos.js
 // Controle de pagamentos (Financeiro, primeira aba): para onde vai o Pix das revendedoras. O Financeiro (Nayale) cria ORIENTAÇÕES ("direcionar R$ X para tal conta até tal data"),
 // o sistema acompanha quanto falta e SUGERE o destino de cada Pix que chega; quem direciona (Lucas) confirma ou troca. Contexto completo em docs/negocio/FLUXO-DE-PAGAMENTOS.md.
@@ -81,6 +82,9 @@ function cpReduz(s, a){
     case "func_set": { var nmf = String(a.nome||"").trim(); if(!nmf) return recusa("Informe o nome."); cp.func = cp.func||{}; var alvoF = a.colabId ? entradaParaGravar(cp, a.colabId, nmf) : nmf;
       cp.func[alvoF] = Object.assign({chave:"", vinculo:""}, cp.func[alvoF], a.patch||{}, a.colabId ? {colabId:String(a.colabId)} : null, a.colabId && alvoF!==nmf ? {nomeAtual:nmf} : null); return ok(a.novo ? "Prestador cadastrado" : undefined); }
     case "chave_set": { var idc = String(a.id||""); if(!idc) return recusa("Chave sem identificação."); cp.chaves = cp.chaves||{}; cp.chaves[idc] = Object.assign({}, cp.chaves[idc], a.base||{}, a.patch||{}); return ok(); }
+    // BENEFICIÁRIOS PIX (20/12/2026, domain/beneficiarios-pix-cadastro.js): cp.benef[id]. Cria, edita ou aplica uma ação (principal, ativar, desativar, reativar, encerrar), sempre com histórico. Nunca apaga.
+    case "benef_set": { var rB = gravarBeneficiario(cp.benef, {id:a.id, patch:a.patch, por:por, agora:a.em, corrigir:a.corrigir, base:a.base}); if(rB.erro) return recusa(rB.erro); if(rB.igual) return recusa(""); cp.benef = rB.benef; return ok(rB.msg); }
+    case "benef_acao": { var rA = acaoBeneficiario(cp.benef, {id:a.id, acao:a.acao, ate:a.ate, por:por, agora:a.em, base:a.base}); if(rA.erro) return recusa(rA.erro); if(rA.igual) return recusa(""); cp.benef = rA.benef; return ok(); }
     case "func_del": { if(cp.func && cp.func[a.nome] && cp.func[a.nome].extra) delete cp.func[a.nome]; return ok("Removido"); }
     case "destino_set": { var ds = cp.destinos.find(function(x){ return x.id===a.id; }); if(!ds) return recusa("Destino não encontrado."); Object.assign(ds, a.patch); return ok(); }
     case "destino_del": { if(cp.orientacoes.some(function(o){ return o.destinoId===a.id; })) return recusa("Há orientações para este destino. Desative em vez de excluir."); cp.destinos = cp.destinos.filter(function(x){ return x.id!==a.id; }); return ok("Destino excluído"); }

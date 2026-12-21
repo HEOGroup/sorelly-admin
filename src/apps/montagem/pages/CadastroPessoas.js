@@ -10,6 +10,9 @@ import { PAGINA_CHEIA, CLS_FINA_ESPACO, BarraTabela, CelulaBarra, CampoMini, Bus
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { MenuMulti } from "@/apps/montagem/components/padrao-fin";
 import { BOTAO_MINI, FichaCadastro, JanelaCentral } from "@/apps/montagem/components/ficha-cadastro";
+import { JanelaVincularBeneficiario, donosDasFichas } from "@/apps/montagem/components/beneficiario-vincular";
+import { beneficiariosPendentes, donoSugerido, mostrarDoc } from "@/apps/montagem/domain/beneficiarios-pix-cadastro";
+import { BKC } from "@/apps/montagem/lib/format";
 import { montarCentral, filtrarFichas, formatarDoc } from "@/apps/montagem/domain/cadastro-central";
 import { indiceDoEstado, projetarFicha } from "@/apps/montagem/domain/cadastro-ficha";
 import { fontesDoEstado, CATEGORIAS } from "@/apps/montagem/domain/cadastro-fontes";
@@ -18,7 +21,7 @@ import { DIRETORIA, nomeDe } from "@/apps/montagem/domain/equipe";
 import { pessoaCasa } from "@/apps/montagem/domain/producao";
 import { NUMERARIO_PRODUCAO } from "@/apps/montagem/lib/numerarios";
 import { estadoModulo, ouvirModulos, recarregarModulos } from "@/apps/montagem/lib/sync-modulos";
-import { abasDaConta, apiAtiva, chamar, ehAdmin } from "@/apps/montagem/lib/api";
+import { abasDaConta, apiAtiva, chamar, ehAdmin, repCodDaConta } from "@/apps/montagem/lib/api";
 import { use } from "@/apps/montagem/state/context";
 import { e, useCallback, useEffect, useMemo, useRef, useState } from "@/shared/react";
 
@@ -65,6 +68,9 @@ export function acoesDaChave(alvo, tipo, valor, eu){
   return [];
 }
 
+var LEITURAS = null;   // leituras de comprovante já feitas (GET /comprovantes/leitura?todas=1, sem custo): só para a visão Beneficiários pendentes
+var OPS_VISAO = [["cadastros", "Cadastros"], ["pendentes", "Beneficiários pendentes"]];
+var diaBr = function(t){ var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(t || "")); return m ? m[3]+"/"+m[2]+"/"+m[1] : ""; };
 var CATALOGO = null;   // cópia dos numerários já guardada no servidor (leitura pura, ?copia=1)
 var OPS_SITUACAO = [["ativo", "Ativos"], ["inativo", "Inativos"], ["naoinformada", "Não informados"], ["", "Todas"]];
 var OPS_PENDENCIA = [["", "Todas"], ["com", "Com pendência"], ["chave", "Chave Pix pendente"], ["dados", "Dado ausente"], ["conferir", "Conferir"], ["sem", "Sem pendência"]];
@@ -90,6 +96,15 @@ export function AbaCadastroPessoas(){
     cx.dispatch({type:"PR", op:"casa_pessoa_set", id:casaId, nome:nm, tipo:"externo", destinoId:destinoId, por:eu});
     sx[1](""); sxm[1]("Cadastrada: "+nm+". Chave Pix pendente.");
   };
+  // BENEFICIÁRIOS PIX (20/12/2026): toda a equipe do Financeiro cadastra e altera (o servidor confere: src/server/trava-beneficiarios.js). O módulo cp só chega para o Financeiro e a Diretoria.
+  var svs = useState("cadastros"), visao = svs[0], slt = useState(LEITURAS), leituras = slt[0], setLeituras = slt[1], slf = useState(false), leitFalhou = slf[0], svi = useState(null), vincular = svi[0];
+  var podeBenef = !repCodDaConta() && (!servidor || ehAdmin() || !!estadoModulo("cp").em);
+  useEffect(function(){
+    if(visao!=="pendentes" || leituras || !servidor) return undefined;
+    var vivo = true; slf[1](false);
+    chamar("GET", "/comprovantes/leitura?todas=1").then(function(r){ LEITURAS = (r && r.leituras) || {}; if(vivo) setLeituras(LEITURAS); }).catch(function(){ if(vivo) slf[1](true); });
+    return function(){ vivo = false; };
+  }, [visao, leituras, servidor, setLeituras]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(function(){ return ouvirModulos(function(){ setTick(function(n){ return n+1; }); }); }, [setTick]);
   useEffect(function(){
     if(CATALOGO || !servidor) return undefined;
@@ -122,10 +137,25 @@ export function AbaCadastroPessoas(){
   // mede a altura uma vez por caixa: abrir a ficha não mexe na rolagem da lista
   var refLista = useRef(null), caixa = useCallback(function(el){ if(!el){ refLista.current = null; return; } if(refLista.current!==el){ refLista.current = el; refCheia({"Situação":"Ativo ou inativo conforme a origem. Conferir = possível duplicidade, divergência ou vínculo incompleto"})(el); } }, []);
   var aberta = abertaId ? projetadas[abertaId] : null;
+  // ── Beneficiários pendentes: quem recebeu Pix (leitura do comprovante) sem vínculo reconhecido. Uma linha por beneficiário; vincular resolve todos os pagamentos dele.
+  var donos = useMemo(function(){ return visao==="pendentes" ? donosDasFichas(fichas) : []; }, [visao, fichas]);
+  var pendentes = useMemo(function(){
+    if(visao!=="pendentes" || !pronto) return [];
+    return beneficiariosPendentes(s.lancFin, leituras || {}, s.cp).map(function(g){ var d = donoSugerido(donos, g.destino, g.donoSugerido), dg = String(g.doc || "");
+      return {id:g.id, g:g, dono:d, nome:g.nome, doc:!dg ? "—" : dg.length===11 ? (verCpf ? mostrarDoc(dg) : "•••."+dg.slice(3, 6)+"."+dg.slice(6, 9)+"-••") : dg.length===14 ? mostrarDoc(dg) : "•••"+dg+"••• (mascarado)", banco:g.bancos.join(" · ") || "—", qtd:g.qtd, total:g.total, periodo:g.de===g.ate ? diaBr(g.de) || "—" : diaBr(g.de)+" a "+diaBr(g.ate),
+        destino:(g.destino || "—")+(g.destinos.length>1 ? " e mais "+(g.destinos.length-1)+(g.destinos.length===2 ? " destino" : " destinos") : ""), sugerido:d ? d.nome : "Sem sugestão", obs:g.motivo || "Sem vínculo"}; });
+  }, [visao, pronto, s.lancFin, leituras, s.cp, donos, verCpf]);
+  var colsPend = useMemo(function(){ return [{k:"nome", t:"Beneficiário", cor:ESQ}, {k:"doc", t:"CPF/CNPJ"}, {k:"qtd", t:"Pagamentos"}, {k:"total", t:"Total", fmt:BKC}, {k:"periodo", t:"Período"}, {k:"destino", t:"Destino no Admin", cor:ESQ},
+    {k:"sugerido", t:"Cadastro sugerido", cor:function(l){ return "!text-left"+(l.dono ? "" : " text-warning"); }},
+    {k:"acao", t:"Ação", semFiltro:true, render:function(v, l){ return podeBenef ? e("button",{type:"button", className:BOTAO_MINI, title:"Vincular "+l.nome+" a um cadastro"}, "Vincular") : "—"; }},
+    {k:"banco", t:"Banco", cor:ESQ}, {k:"obs", t:"Situação", cor:function(){ return "!text-left text-warning"; }}]; }, [podeBenef]);   // banco e situação por último: são os textos longos, e a decisão (cadastro sugerido e Vincular) fica à vista sem rolar
+  var rodapePend = function(ls){ return colsPend.map(function(c){ return c.k==="nome" ? ls.length+(ls.length===1 ? " beneficiário" : " beneficiários") : c.k==="qtd" ? ls.reduce(function(t, l){ return t+l.qtd; }, 0) : c.k==="total" ? BKC(ls.reduce(function(t, l){ return t+l.total; }, 0)) : ""; }); };
+  var abrirVinculo = function(l){ if(!podeBenef) return; svi[1]({sugestao:{nome:l.g.nome, doc:l.g.doc, banco:l.g.banco, data:""}, dono:l.dono, exemplos:l.g.exemplos}); };
 
   return e(Pagina,{className:PAGINA_CHEIA, "data-tick":tick},
     e(BlocoPainel,{titulo:"Pessoas e empresas", compacto:true},
-      e(BarraTabela,null,
+      visao==="pendentes" ? e(BarraTabela,null, e(CelulaBarra,{rotulo:"Visão"}, e(CampoMini,{valor:visao, aoMudar:svs[1], rotulo:"Visão", ops:OPS_VISAO}))) : e(BarraTabela,null,
+        e(CelulaBarra,{rotulo:"Visão"}, e(CampoMini,{valor:visao, aoMudar:svs[1], rotulo:"Visão", ops:OPS_VISAO})),
         e(CelulaBarra,{rotulo:"Buscar"}, e(BuscaMini,{valor:busca, aoMudar:sb[1], adiar:250, ph:"Nome, CPF/CNPJ, banco, chave", rotulo:"Buscar nos cadastros"})),
         e(CelulaBarra,{rotulo:"Categoria"}, e(CampoMini,{valor:cat, aoMudar:sc[1], rotulo:"Categoria", ops:[["", "Todas"]].concat(CATEGORIAS.filter(function(c){ return c!=="Sem categoria"; }).map(function(c){ return [c, rotuloCategoria(c)]; }))})),
         e(CelulaBarra,{rotulo:"Situação"}, e(CampoMini,{valor:sit, aoMudar:ss[1], rotulo:"Situação", ops:OPS_SITUACAO})),
@@ -136,13 +166,19 @@ export function AbaCadastroPessoas(){
       falhou.length ? e("div",{className:"flex items-center justify-center gap-2 py-1 text-center text-[11px] text-warning"}, "Não consegui ler: "+falhou.map(function(y){ return NOMES_FONTE[y.m]; }).join(", ")+".",
         e("button",{type:"button", className:BOTAO_MINI, onClick:function(){ recarregarModulos(falhou.map(function(y){ return y.m; })); }}, "Tentar novamente")) : null,
       semFonte.length ? e("div",{className:"py-0.5 text-center text-[11px] text-warning"}, "Fora desta lista (sem acesso ou sem dados): "+semFonte.map(function(m){ return NOMES_FONTE[m]; }).join(", ")+".") : null,
+      visao==="pendentes" && leitFalhou ? e("div",{className:"py-0.5 text-center text-[11px] text-warning"}, "Não consegui ler os comprovantes já lidos.") : null,
       !pronto ? e("p",{className:"py-4 text-center text-[13px]"}, "Carregando os cadastros.")
+        : visao==="pendentes" ? e("div",{key:"pend", ref:refCheia(), className:CLS_LISTA},
+          e(TabelaPlanilha,{fina:true, cols:colsPend, linhas:pendentes, chave:"id", grade:true, semCaixaAlta:true, semContagem:true, semLimpar:true, semMao:true, alturaMax:"calc(100vh - 6.6rem)", totalRodape:rodapePend,
+            vazio:servidor && !leituras && !leitFalhou ? "Carregando os comprovantes lidos." : "Nenhum beneficiário pendente.", aoClicar:podeBenef ? abrirVinculo : undefined}))
         : e("div",{ref:caixa, className:CLS_LISTA},
           e(TabelaPlanilha,{fina:true, cols:cols, linhas:linhas, chave:"id", grade:true, semCaixaAlta:true, semContagem:true, semLimpar:true, semMao:true, alturaMax:"calc(100vh - 6.6rem)", totalRodape:rodape, vazio:"Nenhum cadastro neste filtro.",
             aoClicar:function(l){ abrir(l.id); }, linhaCls:function(l){ return (l.id===abertaId ? "[&>td]:!bg-[#26385c] " : "")+(l.l.situacao==="Ativo" ? "" : "[&>td]:!text-white/60"); },
             agrupar:"catBloco", clsGrupo:CLS_GRUPO, grupoAberto:function(v){ return !fechados[v]; }, aoGrupo:function(v){ setFechados(Object.assign({}, fechados, {[v]:!fechados[v]})); },
             linhaGrupo:function(v, ls){ return {span:cols.length, rotulo:e("span",{className:"text-[11px] font-bold"}, (fechados[v] ? "▸ " : "▾ ")+nomeBloco(v)+" · "+ls.length), resto:[]}; }}))),
+    vincular ? e(JanelaVincularBeneficiario,{sugestao:vincular.sugestao, donoSugerido:vincular.dono, donos:donos, exemplos:vincular.exemplos, origem:"beneficiários pendentes", aoFechar:function(){ svi[1](null); }}) : null,
     aberta ? e(FichaCadastro,{key:abertaId, l:aberta, ix:ix, verDoc:verCpf, podeEditar:podeEditar, rotulo:rotuloCategoria, veAba:veAba, fechar:function(){ abrir(""); }, irPara:function(aba){ cx.dispatch({type:"ABA", aba:aba}); },
+      eu:eu, podeBenef:podeBenef, aoBenef:function(a){ cx.dispatch(Object.assign({type:"CP", por:eu}, a)); },
       aoSalvar:function(alvo, tipo, valor){ acoesDaChave(alvo, tipo, valor, eu).forEach(function(a){ cx.dispatch(a); }); }}) : null,
     janelaNova ? e(JanelaCentral,{rotulo:"Nova produtora externa", titulo:"Nova produtora externa", larg:420, fechar:function(){ sjn[1](false); }},
       e("form",{className:"flex flex-col gap-2 p-3", onSubmit:function(ev){ ev.preventDefault(); novaExterna(); }},

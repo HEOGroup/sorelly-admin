@@ -10,8 +10,7 @@ import { CONTAS } from "@/apps/montagem/domain/comprovante-conferir";   // conta
 import { contaOficial } from "@/apps/montagem/domain/conta-oficial";
 import { etapaParte, lfIdDoPedido } from "@/apps/montagem/domain/rep-creditos";   // mesma leitura de acerto conferido do Direcionar (10/12/2026)
 import { contaRecebePix, nomeContaEmpresa, nomeMaquininha } from "@/apps/montagem/lib/nome-conta";
-import { linhasPixCiclo } from "@/apps/montagem/domain/pf-negociacao";
-import { ehArquivo } from "@/apps/montagem/lib/arquivo";
+import { partesDe, etapasDirecionar, etapaLanc, avisosLanc, etapaLinha, etapasDoCiclo } from "@/apps/montagem/domain/etapas-direcionar";
 
 var NOMES = {lucas:"Lucas Oliveira"};   // nome de exibição (o cadastro do Financeiro familiar segue "Lucas")
 // SÓ NESTA TELA (Marcus, 08/12/2026, 1ª remessa): prestadores que não aparecem no Resumo de pagamentos, pelo id oficial (nada é apagado no Financeiro familiar)
@@ -145,44 +144,7 @@ var ETAPAS = ["", "Direcionado", "Conferência", "Confirmado"], KET = ["", "vDir
 var bancoMaq = function(m){ var n = nomeMaquininha(m); return n ? n.replace(/ Empresa\b/, "").replace(/ (34|46|59|67)$/, "") : ""; };
 // acerto conferido e etapa da parte (lfConferido, etapaParte): domain/rep-creditos.js, para a tela e o domínio lerem igual (10/12/2026)
 var diaPt = function(pt, q, lf){ return String(pt.dataPagamento || q.data || (lf.enviadoTs ? diaDe(lf.enviadoTs) : "") || "").slice(0, 10); };
-// partes do lançamento ligadas ao pedido: as linhas do pedido interno (p.linhas) ou as do pedido da representante (pid); senão todas
-var partesDe = function(p, lf){ if(!lf || !Array.isArray(lf.linhas)) return [];
-  var ls = lf.linhas.map(function(q, li){ return {q:q, li:li}; }).filter(function(x){ return x.q && !x.q.isento; });
-  if(p.internoId && Array.isArray(p.linhas)) ls = ls.filter(function(x){ return p.linhas.indexOf(x.li)>=0; });
-  else if(p.pid && ls.some(function(x){ return x.q.pid===p.pid; })) ls = ls.filter(function(x){ return x.q.pid===p.pid; });
-  return [].concat.apply([], ls.map(function(x){ return (x.q.partes || []).map(function(pt, pj){ return {pt:pt, q:x.q, k:lf.id+"|"+x.li+"."+pj}; }); })); };
-// ETAPAS NA EMPRESA E NOS SÓCIOS (10/12/2026, Marcus): Direcionado → Conferência → Confirmados, com a MESMA regra da visão CNPJ (etapaParte). Só leitura; nada é gravado.
-// pedido#divisão → {et, mao} (mao = etapa movida à mão no Direcionar)
-function etapasDirecionar(ctx){
-  var lfRep = {}, lfId = {}, out = {}, usadas = {};
-  ((ctx && ctx.lancFin) || []).forEach(function(l){ if(!l || l.cancelado || l.demo) return; lfId[l.id] = l; if(l.pedidoRep) lfRep[l.pedidoRep] = l; });
-  ((ctx && ctx.dp) || []).forEach(function(p){ if(!p || (p.status!=="direcionado" && p.status!=="agendamento")) return;
-    var lf = (p.kitId && lfRep[p.kitId]) || lfId[lfIdDoPedido(p.id)], partes = partesDe(p, lf);
-    (p.divisoes || []).forEach(function(d, k){ var v = Number(d.valor) || 0, livre = partes.filter(function(x){ return !usadas[x.k] && Math.abs((Number(x.pt.valor) || 0)-v)<0.01; });
-      var mp = livre.filter(function(x){ return !d.conta || String(x.pt.descricao || "").indexOf(d.conta)>=0; })[0] || livre[0]; if(mp) usadas[mp.k] = true;
-      out[p.id+"#"+k] = {et:etapaParte(mp ? mp.pt : null, lf, p), mao:!!(p.etapaManual && p.etapaManual.et>=0)}; }); });
-  // Pix de representante lançado pela própria parte do acerto (origemPix "LF:acerto|linha.parte", 10/12/2026): a etapa é a da parte
-  ((ctx && ctx.lancFin) || []).forEach(function(lf){ if(!lf || lf.cancelado || lf.demo || !Array.isArray(lf.linhas)) return;
-    lf.linhas.forEach(function(q, li){ (q && !q.isento ? q.partes || [] : []).forEach(function(pt, pj){ out["LF:"+lf.id+"|"+li+"."+pj] = {et:etapaParte(pt, lf, null), mao:false}; }); }); });
-  return out;
-}
-// pagamento da negociação (pf.lancamentos). Antes de novembro não havia passo de conferência: o manual sem comprovante segue contando como confirmado.
-var SEM_CONFERENCIA_ANTES_DE = "2026-11-01";
-function etapaLanc(l, etDir){
-  if(!l || l.auto || l.conferido) return 3;
-  var comp = !!(l.arqKey || l.arqId || l.arqNome || ehArquivo(l.arqData)), d = l.origemPix ? etDir[l.origemPix] : null;
-  if(d) return d.mao || d.et===3 ? d.et : Math.max(d.et, comp ? 2 : 1);
-  if(l.origemPix || l.aguardaComp) return comp ? 2 : 1;
-  return !comp && String(l.data) < SEM_CONFERENCIA_ANTES_DE ? 3 : 2;
-}
-// linha que junta mais de um lançamento (Pix único): fica na etapa mais atrasada deles
-var etapaLinha = function(x, etDir){ return Math.min.apply(null, (x.uniLancs || [x.l]).map(function(l){ return etapaLanc(l, etDir); })); };
-// uma data de pagamento dividida nas três etapas, pelas MESMAS linhas que o detalhe mostra
-function etapasDoCiclo(pf, cd, pixDp, etDir){
-  var s = [0, 0, 0, 0];
-  linhasPixCiclo(pf, cd, pixDp).forEach(function(x){ if(!(x.l && x.l.retirado)) s[etapaLinha(x, etDir)] += Number(x.valor) || 0; });
-  return {vDir:r2(s[1]), vConf:r2(s[2]), vOk:r2(s[3])};
-}
+// etapasDirecionar, etapaLanc, avisosLanc, etapaLinha e etapasDoCiclo vivem em domain/etapas-direcionar.js (20/12/2026: o servidor usa a mesma conta); aqui só se reexportam
 function linhasCnpj(ctx, mes){
   ctx = ctx || {};
   var des = {}, lfRep = {}, lfId = {}, top = {}, ordTop = [], eqs = {}, usadas = {};
@@ -379,4 +341,4 @@ function TabelaCnpj(p){
     aoSemDetalhe:function(l){ if(l.eqs){ var n = Object.assign({}, etSel); delete n[l.id]; setEtSel(n); setGrp(grp===l.id ? "" : l.id); } },
     detalhe:function(l){ if(l.eqs) return null; return e("div",{className:"w-0 min-w-full overflow-x-auto bg-[#0f1729]", "data-sem-arrastar":"", onClick:function(ev){ ev.stopPropagation(); }}, e(PagamentosCnpj,{pags:l.pags, et:l.etSel || l.etDef || 0, abrir:p.abrirComp})); }}));
 }
-export { linhasSocios, colsSocios, grupoSocio, rodapeSocios, PagamentosSocio, linhasCnpj, colsCnpj, grupoCnpj, rodapeCnpj, TabelaCnpj, etapasDirecionar, etapaLanc, etapaLinha, etapasDoCiclo, COR_ET, FUNDO_ET, maquininhasPontual };
+export { avisosLanc, linhasSocios, colsSocios, grupoSocio, rodapeSocios, PagamentosSocio, linhasCnpj, colsCnpj, grupoCnpj, rodapeCnpj, TabelaCnpj, etapasDirecionar, etapaLanc, etapaLinha, etapasDoCiclo, COR_ET, FUNDO_ET, maquininhasPontual };

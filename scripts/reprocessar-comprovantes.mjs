@@ -5,11 +5,14 @@ import fs from "node:fs";
 const raiz = process.cwd(), pasta = "C:/Sorelly/lote-comprovantes";
 const jiti = createJiti(path.join(raiz, "x.js"), { alias: { "@": path.join(raiz, "src") }, interopDefault: true, fsCache: false, moduleCache: false });
 const { conferir, ROTULO } = await jiti.import("@/apps/montagem/domain/comprovante-conferir");
+// 20/12/2026: cadastro único de beneficiários Pix. Com cp.json na pasta do lote (módulo cp exportado da 3110), vale a mesma regra da tela e do robô; sem ele, só o legado.
+const { opcoesConferir } = await jiti.import("@/apps/montagem/domain/beneficiarios-pix");
+const opcBenef = opcoesConferir(fs.existsSync(path.join(pasta, "cp.json")) ? JSON.parse(fs.readFileSync(path.join(pasta, "cp.json"), "utf8")) : null);
 const plano = JSON.parse(fs.readFileSync(path.join(pasta, "plano.json"), "utf8")), cache = JSON.parse(fs.readFileSync(path.join(pasta, "leituras.json"), "utf8"));
 const vistos = {}; Object.keys(cache).forEach((a) => { const x = cache[a] && cache[a].txid; if (x) { const k = String(x).replace(/\s/g, ""); (vistos[k] = vistos[k] || []).push(a); } });
 const res = [];
 plano.partes.forEach((p) => { const L = cache[p.arq]; if (!L) return;
-  const an = conferir({ id: p.lf + "|" + p.parte, arq: p.arq, valorCent: Math.round(p.valor * 100), forma: p.forma, descricao: p.desc, parcelas: p.parcelas }, L, plano.grupos[p.arq] || [], vistos);
+  const an = conferir({ id: p.lf + "|" + p.parte, arq: p.arq, valorCent: Math.round(p.valor * 100), forma: p.forma, descricao: p.desc, parcelas: p.parcelas }, L, plano.grupos[p.arq] || [], vistos, opcBenef);
   res.push({ lf: p.lf, rev: p.rev, parte: p.parte, valor: p.valor, forma: p.forma, desc: p.desc, arq: p.arq, estado: an.estado, canal: an.canal, contaSug: an.contaSug || "", lido: { valor: L.valor, modalidade: L.modalidade, parcelas: L.parcelas, benef: L.beneficiario, adq: L.adquirente, situacao: L.situacao }, achados: an.achados.map((x) => x.t) }); });
 fs.writeFileSync(path.join(pasta, "resultado.json"), JSON.stringify(res, null, 1));
 const nao = plano.partes.filter((p) => !cache[p.arq]).length;

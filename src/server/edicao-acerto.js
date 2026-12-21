@@ -10,10 +10,30 @@ import { pfDaEdicao } from "@/apps/montagem/domain/edicao-pf";
 import { ehMarcus, NOME_MARCUS } from "@/apps/montagem/domain/correcao-valor";
 import { aplicarEdicaoAcerto, trocarContaParte, aplicarEdicaoFora, aplicarExclusoes, foraDoLancamento, semLancamento } from "@/apps/montagem/domain/edicao-acerto";
 import { rotuloDestino } from "@/apps/montagem/lib/nome-conta";
-import { permissaoEditarAcerto, nomeDoEditor, etapaServidor, guardaEditarAcerto, MOTIVOS_EDITAR } from "@/apps/montagem/domain/permissao-editar-acerto";
-import { lerTravas } from "@/server/direcionador";
+import { permissaoEditarAcerto, nomeDoEditor, etapaServidor, guardaEditarAcerto, marcaDoAcerto, MOTIVOS_EDITAR } from "@/apps/montagem/domain/permissao-editar-acerto";
+import { lerTravas, pegarTrava } from "@/server/direcionador";
+import { createHash } from "node:crypto";
+import { juntarSemApagar } from "@/apps/montagem/lib/estado-patch";
+import { extrairArquivos } from "@/server/arquivos-modulo";
+import { travarPixInelegivel } from "@/server/trava-elegibilidade-pix";
 
 const falha = (msg, statusCode) => Object.assign(new Error(msg), { statusCode });
+// texto igual para o mesmo conteúdo, qualquer que seja a ordem das chaves (o jsonb do banco reordena as chaves: JSON.stringify direto não serve para comparar o que foi com o que voltou)
+const canon = (v) => (Array.isArray(v) ? "[" + v.map(canon).join(",") + "]" : v && typeof v === "object" ? "{" + Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => JSON.stringify(k) + ":" + canon(v[k])).join(",") + "}" : JSON.stringify(v === undefined ? null : v));
+const resumoDe = (v) => createHash("sha256").update(canon(v)).digest("hex").slice(0, 32);
+const VIVO_DP = { direcionado: 1, agendamento: 1 };
+// EXCEÇÃO DE SALDO NÃO SE HERDA NA EDIÇÃO (20/12/2026). A marca acimaDoSaldo de uma divisão é a autorização da direção para AQUELE valor. Quem edita sem ser a conta da direção
+// e SOBE o Pix para o mesmo fornecedor ou prestador perde a marca: a trava de saldo (trava-saldo-fornecedor.js) confere o valor novo contra o disponível, como em qualquer Pix novo.
+// Baixar ou manter o valor não mexe na marca. A conta da direção continua como era (a autorização dela vale).
+function semExcecaoHerdada(antes, depois, direcao) {
+  if (direcao) return;
+  const soma = (d, dest) => (d && VIVO_DP[d.status] ? (d.divisoes || []).reduce((t, x) => t + (x && x.destinoId === dest ? Math.round((Number(x.valor) || 0) * 100) : 0), 0) : 0);
+  Object.keys(depois).forEach((k) => {
+    const d = depois[k]; if (!d || !Array.isArray(d.divisoes) || !d.divisoes.some((x) => x && x.acimaDoSaldo)) return;
+    const sobe = {}; d.divisoes.forEach((x) => { if (x && x.acimaDoSaldo && x.destinoId && soma(d, x.destinoId) > soma(antes[k], x.destinoId)) sobe[x.destinoId] = 1; });
+    if (Object.keys(sobe).length) depois[k] = { ...d, divisoes: d.divisoes.map((x) => { if (!x || !x.acimaDoSaldo || !sobe[x.destinoId]) return x; const y = { ...x }; delete y.acimaDoSaldo; return y; }) };
+  });
+}
 const URL_OK = /^(data:(image\/(jpeg|png|webp)|application\/pdf);base64,[A-Za-z0-9+/=]+|\/api\/arquivo\/ar_[a-f0-9]{32}\.(jpg|png|webp|gif|pdf))$/;
 const marca = (lf) => JSON.stringify((lf && lf.linhas) || null);
 const TIPOS_TROCA = ["CNPJ", "FAMILIA", "FORNECEDOR", "REPRESENTANTE", "PRESTADOR"];   // tipos do cadastro de destinos (TIPOS_DESTINO em domain/controle-pagamentos.js)
@@ -84,12 +104,21 @@ async function vezDoAcerto(eu, b, lf, pedidos, dpId) {
   const vez = String((b && b.vez) || ""), kit = /^K./.test(vez) ? vez.slice(1) : "";
   if (kit && (lf.repAcertoId || lf.id === "LFR_P" + kit || lf.id === "LFR_" + kit)) poe(vez);
   const tr = await lerTravas([...chaves], eu);
-  let minha = false, outro = "";
-  Object.values(tr).forEach((x) => { if (x.minha) minha = true; else outro = outro || x.por || "Outra pessoa"; });
-  return { minha, outro };
+  let minha = false, outro = ""; const minhas = [];
+  Object.keys(tr).forEach((k) => { const x = tr[k]; if (x.minha) { minha = true; minhas.push(k); } else outro = outro || x.por || "Outra pessoa"; });
+  return { minha, outro, chaves: [...chaves], minhas };
+}
+// A VEZ CONFERIDA DE NOVO DENTRO DA GRAVAÇÃO (20/12/2026). Entre a conferência acima e a gravação a vez pode vencer (45 s sem renovar) e outra pessoa assumir.
+// Com a linha do módulo pag já travada pela transação: outra pessoa com o acerto = 409 e nada é gravado; a vez de quem salva é RENOVADA pelo mesmo comando atômico do Assumir
+// (ninguém assume no meio da gravação). Vale igual com várias instâncias do servidor: a decisão é do banco. `q` = consulta da própria transação.
+async function confirmarVezNaGravacao(q, eu, vez) {
+  const tr = await lerTravas(vez.chaves, eu, undefined, q);
+  const outro = Object.values(tr).find((x) => !x.minha);
+  if (outro) throw falha(MOTIVOS_EDITAR.outro(outro.por || "Outra pessoa"), 409);
+  for (const k of vez.minhas) { const r = await pegarTrava(k, eu, undefined, q); if (!r.ok) throw falha(MOTIVOS_EDITAR.outro(r.por || "Outra pessoa"), 409); }
 }
 
-export async function editarAcerto(eu, b) {
+export async function editarAcerto(eu, b, segundaLeitura) {
   if (!permissaoEditarAcerto(eu).conferencia) throw falha(MOTIVOS_EDITAR.semPermissao, 403);   // 19/12/2026 (Marcus): lista central de contas, por id oficial. 20/12/2026: mais a equipe do setor Financeiro (só na Conferência; etapa e vez conferidas abaixo, com o acerto lido)
   const NOME_EDITOR = nomeDoEditor(eu);   // o histórico mostra quem editou de verdade (antes era sempre o nome do Marcus)
   const id = String((b && b.lfId) || ""), dpId = String((b && b.dpId) || ""), semLf = !id;   // 11/12/2026: acerto sem lançamento vem pelo pedido (dpId)
@@ -111,8 +140,24 @@ export async function editarAcerto(eu, b) {
   const ac = await doAcerto(c.lf); if (semLf) ac.todos[dpKey] = dpBase;
   // 20/12/2026 (Marcus): etapa e vez conferidas AQUI, com o que está gravado. Equipe do Financeiro: só na Conferência e com o Assumir. Ninguém edita o acerto que está com outra pessoa.
   const pedidosAc = { ...ac.todos }; Object.keys(c.dps).forEach((pid) => { pedidosAc[c.chaves[pid] || "dp_r" + pid] = c.dps[pid]; });
-  const guarda = guardaEditarAcerto(eu, etapaServidor(c.lf, Object.values(pedidosAc)), await vezDoAcerto(eu, b, c.lf, pedidosAc, dpId));
+  // REENVIO DO MESMO PEDIDO (20/12/2026): clique duplo, novo envio depois de timeout ou resposta perdida depois de gravar. O lançamento guarda o resumo da última edição aplicada
+  // (edAcerto.op: pedido, conta e resultado). Mesmo pedido, mesma conta e lançamento ainda igual ao resultado = já foi aplicado: responde com o estado atual e NÃO aplica de novo
+  // (antes, o reenvio retirava o pagamento recém-criado e criava outro: pedido cancelado a mais, histórico em dobro e, com anexo novo, o arquivo duas vezes).
+  // Só Negociações é conferida de novo (os pedidos daquela edição, sem "antes": o caminho compara cada pedido com os lançamentos que ele já gerou e nunca abate em dobro): se ela falhou depois da gravação, o reenvio completa.
+  const opH = semLf ? "" : resumoDe([id, linhas, foraEd, fora]), opAnt = (!semLf && c.lf.edAcerto && c.lf.edAcerto.op) || null;
+  if (opAnt && opAnt.h === opH && opAnt.por === String(eu.id) && opAnt.res === resumoDe(c.lf.linhas || [])) {
+    const itens = { [key]: c.lf }, tocados = {}; Object.keys(pedidosAc).forEach((k) => { itens[k] = pedidosAc[k]; if ((opAnt.dps || []).includes(k)) tocados[k] = pedidosAc[k]; });
+    let neg = [];
+    try { neg = await sincNegociacoes({}, tocados, ts, { lfId: id, internoId: c.lf.internoId || "", excluidas: [], mapa: {}, por: NOME_EDITOR }); }
+    catch (e) { console.warn("[edição → Negociações] " + id + ": " + ((e && e.message) || e)); neg = ["Negociações NÃO foi atualizada (" + ((e && e.message) || e) + "): avise o financeiro."]; }
+    let versaoAtual; try { versaoAtual = ((await consulta("select versao from sorelly.estado_modulo where modulo = 'pag'")).rows[0] || {}).versao; } catch (e) { /* a resposta segue sem a versão */ }
+    return { ok: true, repetida: true, resumo: neg, itens, negociacoes: neg, versao: versaoAtual };
+  }
+  const vez = await vezDoAcerto(eu, b, c.lf, pedidosAc, dpId);
+  const guarda = guardaEditarAcerto(eu, etapaServidor(c.lf, Object.values(pedidosAc)), vez);
   if (!guarda.ok) throw falha(guarda.erro, guarda.status);
+  // TELA PARADA (20/12/2026): a tela manda a marca do lançamento que ela abriu (domain/permissao-editar-acerto.js › marcaDoAcerto). Marca diferente = o acerto mudou depois: nada é aplicado.
+  if (!semLf && typeof b.base === "string" && b.base && b.base !== marcaDoAcerto(c.lf)) throw falha(MOTIVOS_EDITAR.mudou, 409);
   const itensFora = foraDoLancamento(c.lf, Object.values(ac.todos), ac.outrosLf), escolhidos = itensFora.filter((x) => fora.includes(x.chave));
   if (escolhidos.length !== new Set(fora).size) throw falha("O pagamento mudou enquanto a edição era feita. Atualize a tela e tente de novo.", 409);
   const r = semLf ? { ok: true, igual: true, lf: c.lf, dps: {}, auds: {}, resumo: [] } : aplicarEdicaoAcerto(c.lf, c.dps, { linhas }, { por: NOME_EDITOR, ts, outros: itensFora.length - escolhidos.length });
@@ -126,23 +171,46 @@ export async function editarAcerto(eu, b) {
   const f = aplicarEdicaoFora({ ...ac.todos, ...depois }, itensFora, editados, { por: NOME_EDITOR, ts });
   if (!f.ok) throw falha(f.erro, 422);
   Object.assign(depois, f.dps);
-  const chegou = semLf ? { ...depois } : { [key]: x.lf, ...depois };
+  const dpsAntes = { ...ac.todos }; Object.keys(c.dps).forEach((pid) => { dpsAntes[c.chaves[pid]] = c.dps[pid]; });
+  semExcecaoHerdada(dpsAntes, depois, ehMarcus(eu));   // autorizar Pix acima do disponível continua sendo da direção: editar não herda a exceção para um valor maior
+  // o resumo desta edição fica no próprio lançamento, na MESMA gravação (reenvio do mesmo pedido não é aplicado de novo: ver acima). res = como as linhas ficam depois de os arquivos novos virarem link
+  const lfNovo = semLf ? null : { ...x.lf, edAcerto: { ...(x.lf.edAcerto || {}), op: { h: opH, por: String(eu.id), ts, res: resumoDe(extrairArquivos(x.lf.linhas || [], new Map())), dps: Object.keys(depois).filter((k) => { const a = dpsAntes[k], d = depois[k]; return !(a && d && JSON.stringify(a.divisoes || []) === JSON.stringify(d.divisoes || []) && a.status === d.status); }) } } };   // dps = os pedidos em que a edição mexeu na conta, no valor ou no estado (os únicos que Negociações confere)
+  const chegou = semLf ? { ...depois } : { [key]: lfNovo, ...depois };
   Object.keys(r.auds).forEach((pid) => { chegou["ac_" + pid] = r.auds[pid]; });
   // alteração concorrente: se o lançamento (ou, sem lançamento, o pedido) mudou entre a leitura e a gravação, nada é gravado
   const marcaDp = (d) => JSON.stringify(d ? [d.status, d.valor, d.pagos || null] : null);
+  const saida = { correcaoServidor: true, comprovanteServidor: true, edicaoAcerto: true };
   const ajustar = (guardado, novo) => {
     const mudou = semLf ? !!guardado[dpKey] && !(dpKey in overlayDe("pag")) && marcaDp(guardado[dpKey]) !== marcaDp(dpBase) : marca(guardado[key]) !== antes;
-    if (mudou) throw falha("O acerto mudou enquanto a edição era feita. Atualize a tela e tente de novo.", 409);
+    if (mudou) {
+      // clique duplo: os dois envios leram o acerto antes de qualquer um gravar. Se o que mudou foi ESTE MESMO pedido, da mesma conta, já aplicado, não é conflito: é reenvio.
+      const o = !semLf && !segundaLeitura && guardado[key] && guardado[key].edAcerto && guardado[key].edAcerto.op;
+      if (o && o.h === opH && o.por === String(eu.id) && o.res === resumoDe(guardado[key].linhas || [])) throw Object.assign(falha("reenvio", 409), { reenvio: true });
+      throw falha("O acerto mudou enquanto a edição era feita. Atualize a tela e tente de novo.", 409);
+    }
+    // NADA PELA METADE (20/12/2026). As travas do módulo pag (Pix só em conta elegível, saldo do fornecedor, etapa, confirmação...) devolvem ao guardado a chave que recusam
+    // e deixam o resto seguir. Numa edição isso gravava o lançamento com a conta nova e o pedido com a conta antiga, e Negociações abatia um Pix recusado.
+    // Aqui, já depois de todas as travas: se QUALQUER chave da edição não ficou como a edição pediu, a transação inteira é desfeita.
+    const recusadas = Object.keys(chegou).filter((k) => canon(novo[k]) !== canon(juntarSemApagar(guardado[k], chegou[k])));
+    if (recusadas.length) throw Object.assign(falha("recusada", 422), { recusadas, avisos: (saida.avisos || []).slice() });
     return novo;
   };
-  const saida = { correcaoServidor: true, comprovanteServidor: true, edicaoAcerto: true };
-  await gravarModulo("pag", chegou, "chaves", String(eu.id), ajustar, saida);
+  let versao;   // versão do módulo pag depois DESTA gravação: só cresce (linha do módulo travada). A tela usa para nunca aplicar uma resposta antiga por cima de uma nova
+  try { versao = await gravarModulo("pag", chegou, "chaves", String(eu.id), ajustar, saida, (q) => confirmarVezNaGravacao(q, eu, vez)); }
+  catch (e) {
+    if (e && e.reenvio) return editarAcerto(eu, b, true);   // lê de novo, já com a primeira gravação feita: responde "já aplicado" (uma vez só; se mudar de novo, é conflito)
+    if (!(e && e.recusadas)) throw e;
+    // o motivo escrito: o aviso da trava de saldo já vem pronto; o da conta inelegível é lido de novo, sem gravar (cópias)
+    let motivo = (e.avisos || []).map((a) => String(a).replace(/\s*O pedido voltou ao que estava\.\s*$/, "").replace(/[.\s]+$/, "")).join("; ");
+    if (!motivo) { try { const el = await travarPixInelegivel({ query: (s, p) => consulta(s, p) }, { [key]: c.lf, ...pedidosAc }, { ...chegou }, Object.keys(chegou)); motivo = [...new Set(el.map((z) => z.motivo).filter(Boolean))].map((m) => "a conta escolhida não pode receber Pix novo (" + m + ")").join("; "); } catch (e2) { /* fica o motivo geral */ } }
+    console.warn("[edição do acerto] " + (id || dpId) + ": edição de " + eu.id + " recusada inteira; travas devolveram " + e.recusadas.join(", "));
+    throw falha("A edição NÃO foi gravada: " + (motivo || "uma regra de proteção do Direcionar recusou parte da alteração") + ". Nada do acerto foi alterado.", 422);
+  }
   const itens = {}; Object.keys(chegou).forEach((k) => { if (!k.startsWith("ac_")) itens[k] = (saida.devolver && k in saida.devolver) ? saida.devolver[k] : chegou[k]; });   // arquivo novo vira link /api/arquivo ao gravar
   let negociacoes = [];
-  const dpsAntes = { ...ac.todos }; Object.keys(c.dps).forEach((pid) => { dpsAntes[c.chaves[pid]] = c.dps[pid]; });
   try { negociacoes = await sincNegociacoes(dpsAntes, depois, ts, { lfId: id, internoId: c.lf.internoId || "", excluidas, mapa: r.mapa || {}, por: NOME_EDITOR }); }   // 20/12/2026: Negociações registra quem editou de verdade
   catch (e) { console.warn("[edição → Negociações] " + id + ": " + ((e && e.message) || e)); negociacoes = ["Negociações NÃO foi atualizada (" + ((e && e.message) || e) + "): avise o financeiro."]; }
-  return { ok: true, resumo: r.resumo.concat(x.resumo, f.resumo, negociacoes), itens, negociacoes };
+  return { ok: true, resumo: r.resumo.concat(x.resumo, f.resumo, negociacoes), itens, negociacoes, versao };
 }
 
 // TROCAR A CONTA DO PAGAMENTO (Financeiro, 09/12/2026). Regra em domain/edicao-acerto.js › trocarContaParte (teste: scripts/testar-edicao-acerto.mjs).

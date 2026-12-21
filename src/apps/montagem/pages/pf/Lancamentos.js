@@ -28,7 +28,9 @@ import { dataDaCasa, pedidoDaCasa } from "@/apps/montagem/domain/producao";
 import { confDe, fpLinha, fxLiberado, linhasPixCiclo, respAtual, TIPOS_DIV } from "@/apps/montagem/domain/pf-negociacao";
 import { useAoAbrirEVoltar } from "@/apps/montagem/lib/aba-visivel";
 import { ACESSO_FF } from "@/apps/montagem/domain/financeiro-familiar";
-import { colsSocios, grupoSocio, linhasSocios, PagamentosSocio, rodapeSocios, TabelaCnpj, etapasDirecionar, etapaLinha, etapasDoCiclo, COR_ET, FUNDO_ET, maquininhasPontual } from "@/apps/montagem/pages/pf/ConferenciaSocios";   // performance-ok: as duas visões são a mesma tela (Conferência de pagamentos)   // visão Sócios (08/12/2026), só consulta do Financeiro familiar
+import { colsSocios, grupoSocio, linhasSocios, PagamentosSocio, rodapeSocios, TabelaCnpj, etapasDirecionar, avisosLanc, etapaLinha, etapasDoCiclo, COR_ET, FUNDO_ET, maquininhasPontual } from "@/apps/montagem/pages/pf/ConferenciaSocios";   // performance-ok: as duas visões são a mesma tela (Conferência de pagamentos)   // visão Sócios (08/12/2026), só consulta do Financeiro familiar
+import { listaBeneficiarios, reconhecerBeneficiario, destinoEhDoDono } from "@/apps/montagem/domain/beneficiarios-pix";   // cadastro ÚNICO de beneficiários (20/12/2026): o comprovante é conferido pelo mesmo reconhecimento do Direcionar e do robô
+import { normalizar } from "@/apps/montagem/domain/comprovante-conferir";
 import { nomeProprio } from "@/apps/montagem/domain/agendamento";   // nomes das revendedoras em escrita normal, só na tela (Marcus, 08/12/2026: "SIRLEI" = "Sirlei")
 import { BlocoPedidos, EscopoRelatorio, IdentPedidos, MarcaPedidos, ModalIdent, paraAcao } from "@/apps/montagem/pages/pf/PorPedido";   // controle por pedido (19/11/2026), só fornecedor com a opção ligada
 
@@ -146,8 +148,13 @@ function origemDe(l){ return (l.origemPix || l.auto) ? "Automático" : "Manual";
 function sitDe(l){ var rv = revDe(l); if(rv) return rv.txt; return l.retirado ? "Confirmação retirada" : conferidoDe(l) ? "Conferido"+(l.conferidoEm ? " "+dbr(l.conferidoEm) : "") : temComprovante(l) ? "Pago · aguardando conferência" : l.aguardaComp ? "Confirmado · sem comprovante" : "Falta o comprovante"; }
 // Situação do detalhe da Conferência (08/12/2026, Marcus): só "Conferido" (verde) ou "Conferir" (amarelo, clicável). Usa a mesma operação lanc_conferido,
 // sempre com conferido:true (clicar duas vezes não desfaz nem duplica); a data e quem conferiu seguem gravados pelo motor.
+var CP_ATUAL = null, PF_ATUAL = null;   // cadastro (cp.benef) e pf da renderização em curso: o beneficiário do comprovante é reconhecido pelo cadastro único
+var ETDIR_ATUAL = {};   // etapas do Direcionar da renderização em curso (20/12/2026): serve só para sinalizar divergência de valor ou conta no detalhe
 function SitConf(p){
-  var l = p.l, c = p.c;
+  var l = p.l, c = p.c, bn = benefDoLanc(l), av = avisosLanc(l, ETDIR_ATUAL, bn && bn.reconhecido && !bn.dono ? [{tipo:"beneficiario", txt:"Beneficiário do comprovante ("+bn.rec.benef.nome+") pertence a "+((bn.rec.benef.dono && bn.rec.benef.dono.nome) || "outro cadastro")}] : []);
+  if(av.length){ var txtAv = av.map(function(a){ return a.txt; }).join(" · "), podeAv = !conferidoDe(l) && !l.auto && c.edita;
+    return e("span",{role:podeAv ? "button" : undefined, tabIndex:podeAv ? 0 : undefined, className:"text-warning"+(podeAv ? " cursor-pointer underline-offset-2 hover:underline" : ""), title:txtAv+". Confira antes de confirmar; nada foi alterado.",
+      onClick:podeAv ? function(ev){ ev.stopPropagation(); if(window.confirm("Divergência: "+txtAv+".\n\nConferir este pagamento mesmo assim?")) op(c, "lanc_conferido", {id:l.id, conferido:true}); } : undefined}, (conferidoDe(l) ? "Conferido" : "Conferir")+" · revisar"); }
   if(conferidoDe(l)) return e("span",{className:"text-success"}, "Conferido");
   if(l.auto || !c.edita) return e("span",{className:"text-warning"}, "Conferir");
   var conf = function(ev){ ev.stopPropagation(); if(conferidoDe(l)) return; op(c, "lanc_conferido", {id:l.id, conferido:true}); };
@@ -182,6 +189,15 @@ var docLido = function(b){ return String(b && (b.doc_digitos || b.doc) || "").re
 // nome escondido no comprovante (ex.: NI*I* J. L.): o nome inteiro vem de outra leitura com o mesmo CNPJ
 var nomePorDoc = function(doc){ var n = ""; if(doc.length===14) Object.keys(LEIT).forEach(function(k){ var b = LEIT[k] && LEIT[k].beneficiario; if(b && b.nome && docLido(b)===doc && b.nome.indexOf("*")<0 && b.nome.length>n.length) n = b.nome; }); return n; };
 var nomeLido = function(t){ return String(t||"").toLowerCase().replace(/\s+/g, " ").trim().split(" ").map(function(w, i){ return i && /^(de|da|do|das|dos|e)$/.test(w) ? w : w.charAt(0).toUpperCase()+w.slice(1); }).join(" "); };
+// O beneficiário lido no comprovante é de quem o lançamento diz? Usa o cadastro único (reconhecerBeneficiario + destinoEhDoDono), sem lista própria.
+// null = sem leitura ou beneficiário ainda não cadastrado (nada a afirmar). {reconhecido, dono, ok}: ok = é do dono, vigente, sem ambiguidade e com força suficiente.
+function benefDoLanc(l){
+  var arq = arqLeitura(l), r = arq ? LEIT[arq] : null; if(!CP_ATUAL || !r || r.legivel===false || !r.beneficiario) return null;
+  var rec = reconhecerBeneficiario(listaBeneficiarios(CP_ATUAL), normalizar(r), {data:l.data}); if(!rec) return null;
+  var f = PF_ATUAL && (PF_ATUAL.fornecedores||[]).find(function(x){ return x.id===l.fornId; }), conta = l.conta && l.conta!=="—" ? l.conta : "";
+  var dono = destinoEhDoDono(rec.benef, {fornId:l.fornId, descricao:[f && f.nome, conta].filter(Boolean).join(" · ")});
+  return {rec:rec, reconhecido:true, dono:dono, ok:dono && !rec.ambiguo && rec.vigente && rec.suficiente};
+}
 function auditaConta(l){
   var conta = l.conta && l.conta!=="—" && l.conta!=="Não identificado" ? l.conta : "", arq = arqLeitura(l), r = arq ? LEIT[arq] : null, b = r && r.legivel!==false && r.beneficiario;
   var cad = "Cadastro: "+(conta || "vazio");
@@ -191,6 +207,8 @@ function auditaConta(l){
   var doc = docLido(b), nome = nomePorDoc(doc) || b.nome, achou = nomeLido(b.nome)+(doc.length===14 ? " · CNPJ "+doc.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5") : "");
   var x = palavrasConta(conta), bate = bateNome(x, palavrasConta(b.nome)) || bateNome(x, palavrasConta(nome));
   if(bate) return {tx:conta, cls:"", tip:cad+" · Comprovante: "+achou};
+  var bn = benefDoLanc(l);   // 20/12/2026: beneficiário cadastrado do fornecedor (ex.: conta atual da Pontual) não é "conta divergente"
+  if(bn && bn.ok) return {tx:conta || (bn.rec.benef.dono && bn.rec.benef.dono.nome) || nomeLido(nome), cls:"", tip:cad+" · Comprovante: "+achou+" · Beneficiário cadastrado de "+((bn.rec.benef.dono && bn.rec.benef.dono.nome) || "este fornecedor")};
   return {tx:nomeLido(nome), cls:"text-destructive", tip:cad+" · Comprovante: "+achou+(conta ? " (conta divergente)" : " (sugestão de preenchimento)")};
 }
 // AUDITORIA DE VALORES POR IA (08/12/2026, Marcus): SÓ VISUAL, só fornecedores. Compara o valor lançado com o valor lido no comprovante (leituras guardadas).
@@ -236,13 +254,13 @@ function ModalFx(p){
 }
 function ListaPagamentos(p){
   // 08/12/2026 (Marcus): p.cds = vários ciclos do mesmo fornecedor numa tabela só, com a coluna Ciclo (p.rotulo(cd)); p.cd = um ciclo, como antes
-  var c = p.c, pf = c.pf, cds = p.cds || [p.cd], multi = !!p.cds, linhas = [];
+  var c = p.c, pf = c.pf, cds = p.cds || [p.cd], multi = !!p.cds, linhas = []; CP_ATUAL = (c.s && c.s.cp) || null; PF_ATUAL = pf;
   useLeituras(p.enxuto ? cds.reduce(function(t, cd){ return t.concat(cd.lancs||[]); }, []) : []);   // auditoria de contas (só no detalhe da Conferência)
   cds.forEach(function(cd){ var ini = linhas.length;
   var base = function(l){ return {l:l, data:dbr(l.data), rev:nomeProprio(l.revendedora)||"—", conta:l.conta||"—", chave:l.chavePix||"—", por:nomeProprio(p.enxuto ? (l.pagoPor || l.revendedora) : l.pagoPor) || "---", origem:origemDe(l),   // enxuto (08/12/2026): Pago por = a revendedora do acerto
     sit:sitDe(l), comp:l.arqKey || l.arqId || l.arqNome || l.aguardaComp ? "com" : "sem"}; };
   // "nome · R$ 1.000,00 · 1/2": o Pix inteiro junto do nome e a parte no fim; a coluna Valor traz só o que fecha esta data
-  var nomeParte = function(l, k, n){ return (nomeProprio(l.revendedora)||"—")+(n>=2 ? " · "+brl(l.valor)+" · "+k+"/"+n : ""); };
+  var nomeParte = function(l, k, n){ return (nomeProprio(l.revendedora)||"—")+(n>=2 ? " — "+brl(l.valor)+" ("+k+"/"+n+")" : ""); };   // 20/12/2026 (Marcus): "Nome — valor original (1/2)"; a coluna Valor mostra a fatia desta janela
   linhasPixCiclo(pf, cd, ((c.s && c.s.dp) || {}).pix).forEach(function(x){ linhas.push(Object.assign({id:x.id}, base(x.l), {valor:x.valor}, x.n ? {rev:nomeParte(x.l, x.k, x.n)} : {}, x.parte ? {parte:true} : {}, x.uniLancs ? {uniLancs:x.uniLancs} : {}, {fxChave:cd.chave, fxId:x.id, fxFp:fpLinha(x), et:p.etDir ? etapaLinha(x, p.etDir) : 0})); });   // mesma conta da página externa (domain/pf-negociacao.js)
   // desconto da Maquininha Banho: abatido direto na conta, entra como uma linha da lista
   if(cd.mq>0.005) linhas.push({id:"mq", l:null, data:"Desc.", rev:"Maquininha Banho · "+cd.mqRef, conta:"Abatido direto na conta", chave:"—", por:"---", origem:"Automático", valor:cd.mq, sit:"—", comp:"—",
@@ -453,8 +471,8 @@ function AbaPfLanc(){
   var ctxDir = {vinc:vincDir, dp:(c.s.dp && c.s.dp.pix) || [], destinos:(c.s.cp && c.s.cp.destinos) || [], lancFin:c.s.lancFin || [], meios:(c.s.lp && c.s.lp.meios) || [], contas:(c.s.saldosContas && c.s.saldosContas.contas) || [], mq:(c.pf && c.pf.mqPassadas) || []};   // Direcionar: pedidos, destinos e conferência (só leitura)
   ctxDir.repDe = function(nome){ return repDe(pf, ctxDir.destinos, nome); };
   // ETAPAS (10/12/2026, Marcus): Pago = só confirmados. Falta = A pagar − desconto da maquininha − confirmados. Direcionado e em conferência não abatem.
-  var etDir = etapasDirecionar(ctxDir), pixDp = (c.s.dp && c.s.dp.pix) || [], porCiclo = {};
-  var valCiclo = function(cd){ return porCiclo[cd.chave] || (porCiclo[cd.chave] = etapasDoCiclo(pf, cd, pixDp, etDir)); };
+  var etDir = etapasDirecionar(ctxDir); ETDIR_ATUAL = etDir; var pixDp = (c.s.dp && c.s.dp.pix) || [], porCiclo = {};
+  var valCiclo = function(cd){ return porCiclo[cd.chave] || (porCiclo[cd.chave] = etapasDoCiclo(pf, cd, pixDp, etDir, true)); };   // 20/12/2026: Pix direcionado a esta janela que ainda não virou lançamento aparece em Direcionado ou Conferência (nunca em Confirmado; o saldo não muda)
   var credDe = function(cd){ var ds = (cd.descSaiu||[]).reduce(function(t, x){ return t+x.valor; }, 0), aj = Math.max(0, (cd.ajuste||0)-ds); return {aj:aj}; };
   var faltaDe = function(cd){ return Math.round((cd.total-credDe(cd).aj-cd.mq-valCiclo(cd).vOk)*100)/100; };   // negativo = crédito (confirmado a mais)
   var vis = "aberto";   // 08/12/2026 (Marcus): sempre uma linha por negociação; o filtro Visualização saiu

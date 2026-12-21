@@ -11,6 +11,9 @@ if (!fs.existsSync(path.join(pasta, "plano.json"))) sai("Falta plano.json: a exp
 const jiti = createJiti(path.join(raiz, "x.js"), { alias: { "@": path.join(raiz, "src") }, interopDefault: true, fsCache: false, moduleCache: false });
 const { lerBytesComIa, testarIa } = await jiti.import("@/../src/server/comprovante-leitura");
 const { conferir } = await jiti.import("@/apps/montagem/domain/comprovante-conferir");
+// 20/12/2026: cadastro único de beneficiários Pix. Com cp.json na pasta do lote (módulo cp exportado da 3110), vale a mesma regra da tela e do robô; sem ele, só o legado.
+const { opcoesConferir } = await jiti.import("@/apps/montagem/domain/beneficiarios-pix");
+const opcBenef = opcoesConferir(fs.existsSync(path.join(pasta, "cp.json")) ? JSON.parse(fs.readFileSync(path.join(pasta, "cp.json"), "utf8")) : null);
 // 1) teste mínimo
 console.log("1) Testando a API (chamada mínima)...");
 const t = await testarIa(); fs.writeFileSync(path.join(pasta, "teste-api.json"), JSON.stringify(t, null, 1));
@@ -50,7 +53,7 @@ console.log("   tokens (entrada/saída) nesta execução:", ent, saiTok, "| erro
 const vistos = {}; Object.keys(cache).forEach((a) => { const x = cache[a] && cache[a].txid; if (x) { const k = String(x).replace(/\s/g, ""); (vistos[k] = vistos[k] || []).push(a); } });
 const res = [];
 plano.partes.forEach((p) => { const L = cache[p.arq]; if (!L) return;
-  const an = conferir({ id: p.lf + "|" + p.parte, arq: p.arq, valorCent: Math.round(p.valor * 100), forma: p.forma, descricao: p.desc, parcelas: p.parcelas }, L, plano.grupos[p.arq] || [], vistos);
+  const an = conferir({ id: p.lf + "|" + p.parte, arq: p.arq, valorCent: Math.round(p.valor * 100), forma: p.forma, descricao: p.desc, parcelas: p.parcelas }, L, plano.grupos[p.arq] || [], vistos, opcBenef);
   res.push({ lf: p.lf, rev: p.rev, parte: p.parte, valor: p.valor, forma: p.forma, desc: p.desc, arq: p.arq, estado: an.estado, contaSug: an.contaSug || null, lido: { valor: L.valor, modalidade: L.modalidade, parcelas: L.parcelas, benef: L.beneficiario, adq: L.adquirente, situacao: L.situacao }, achados: an.achados.map((x) => x.t) }); });
 fs.writeFileSync(path.join(pasta, "resultado.json"), JSON.stringify(res, null, 1));
 const cont = {}, soma = {}; res.forEach((x) => { cont[x.estado] = (cont[x.estado] || 0) + 1; soma[x.estado] = (soma[x.estado] || 0) + Math.round(x.valor * 100); });

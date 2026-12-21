@@ -3,6 +3,28 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 21/12/2026 · Direcionar: tempo real, anexos, confirmações e recusas (v0.21.634; rodada DIRECIONAR, Marcus autorizou a publicação)
+
+- **Tempo real do Pagamentos (21/12/2026).** O módulo `pag` é lido a cada 1 s com a aba visível (0,5 s por 5 s depois de uma mudança) e enviado 30 ms depois da alteração. Resposta "igual" não traz conteúdo. Freio: `RITMO.ativo` e `RITMO.quente` em `lib/sync-modulos.js`. Medido em arnês (não é Vercel): no sentido representante → Financeiro, 57,3% chegam em até 1 s (antes 16,5%) e o p95 caiu de 2.532 para 1.347 ms.
+- **Anexo que não saiu do aparelho vale mais que a leitura (21/12/2026).** A tela guarda o comprovante recém-anexado até o servidor confirmar; a leitura não o troca. Parte já confirmada pelo Financeiro nunca troca de arquivo: a troca é recusada e a representante é avisada.
+- **Confirmar exige o arquivo (21/12/2026).** `trava-confirmar-anexo.js` recusa a confirmação de parte cujo arquivo não existe. Consulta que falha libera a confirmação e registra aviso (decisão de disponibilidade; mudar para "fecha" é uma linha).
+- **Confirmar só as linhas do pedido (21/12/2026).** `linhasAConfirmar` devolve só as linhas do pedido; item automático usa as linhas que a tela separou para ele; brinde sem pedido dono entra só no item automático.
+- **Recusa nunca apaga o trabalho (21/12/2026).** A tela pergunta `recusaAoDirecionar` antes de despachar; recusa mantém rascunho e pedido. No servidor, o pedido recusado pelas travas devolve também a linha do lançamento (`devolver-lf-recusado.js`, passo único depois das duas travas).
+- **Tela parada (21/12/2026).** O editor do acerto manda a marca do lançamento que abriu (`base`); marca diferente = 409 "mudou". A marca usa só tipo, forma, valor, parcelas, pid, isento e, por parte, valor, conta e confirmação; arquivo anexado não muda a marca.
+- **Rótulo único da conta (21/12/2026).** `descricaoDaConta` / `rotuloDestinoConta`: "destino · conta" sem repetir. Partes antigas gravadas "X · X" só mudam na tela; o dado não é regravado.
+
+## 20/12/2026 · Fornecedores e prestadores: saldo por etapa, trava no servidor e contador que não volta (Marcus; v0.21.633)
+- **Conta única:** dívida = negociado − ajustes − maquininha. Saldo devedor = dívida − confirmados. Disponível = saldo devedor − conferência − direcionados, nunca menor que zero. Só o confirmado abate. Direcionar, Negociações e servidor usam as mesmas funções.
+- **Trava no servidor:** Pix novo, ou valor que sobe, para fornecedor ou prestador não passa do disponível; a conferência roda dentro da transação; sem conseguir conferir, não entra. Acima do disponível só com "mesmo assim" na divisão E a conta da direção.
+- **Trava por cadastro:** o limite é do cadastro, não da conta de destino; dois destinos do mesmo cadastro dividem o disponível. "Adiantar próximo mês" vale, com limite próprio por data. Prestador da família fica fora (Financeiro familiar). "Pagamento já realizado" reserva. Pix confirmado desde 20/12/2026 sem lançamento continua contando como pago. Erro de leitura na trava recusa só o aumento.
+- **Pix repartido em duas datas do ciclo:** as fatias valem a mesma divisão; sem aviso falso de valor.
+- **Pedido sem linha no acerto:** não herda o Confirmado do acerto nem usa a parte de outro pedido; Resumo e Negociações passam a mostrar a mesma etapa do Direcionar.
+- **Furos fechados:** dívida toda coberta por reserva; destino com nome diferente do cadastro ou inativo; Negociações vazia.
+- **Valor divergente nunca troca sozinho:** a tela mostra "revisar"; o lançamento não muda.
+- **Contador de números:** só sobe; número novo acima do maior usado; origem repetida recusada mesmo com número repetido. O que já está em dobro depende de decisão da direção.
+- **Não entrou:** tela "DevMaster · Pendente de conciliação" e qualquer correção histórica no oficial.
+- Texto completo: `docs/DECISOES.md`, entrada de 20/12/2026 (v0.21.633).
+
 ## 20/12/2026 · Direcionar: Editar acerto para a equipe do Financeiro na Conferência (Marcus; v0.21.630)
 
 - **Causa:** a tela calculava a lista de contas liberadas, mas o botão ainda exigia a conta do dono. O servidor já aceitava a lista. A conta só para visualizar, com alteração liberada no Financeiro, era barrada nas rotas de Assumir e de Editar acerto.

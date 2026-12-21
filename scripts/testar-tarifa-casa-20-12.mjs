@@ -12,7 +12,7 @@ console.log("\n1 a 6 · data efetiva da entrega");
 t("1. entrega em 30/11/2026: R$ 0,45 para todas (histórico)", ["Davila Aline", "Leci Rosa", "Teste Nova"].every((n) => p(n, "2026-11-30") === 0.45));
 t("2. entrega em 01/12/2026: padrão R$ 0,30, Dávila R$ 0,45", p("Teste Nova", "2026-12-01") === 0.3 && p("Davila Aline", "2026-12-01") === 0.45);
 t("3. entrega em 20/12/2026: mesma regra de dezembro", p("Teste Nova", "2026-12-20") === 0.3 && p("Davila Aline", "2026-12-20") === 0.45);
-t("4. entrega em 21/12/2026 (ciclo seguinte): mesma tarifa", p("Teste Nova", "2026-12-21") === 0.3 && p("Ligia (Didi)", "2026-12-21") === 0.45);
+t("4. entrega em 22/12/2026 (ciclo seguinte): mesma tarifa", p("Teste Nova", "2026-12-22") === 0.3 && p("Ligia (Didi)", "2026-12-22") === 0.45);
 // 5 e 6: o preço olha SÓ a data da entrega; a data em que levou nunca entra (a função nem recebe essa data)
 t("5. levou em novembro e entregou em dezembro: vale a data da entrega (R$ 0,30)", p("Teste Nova", "2026-12-02") === 0.3);
 t("6. levou antes do fechamento e entregou depois: vale a data da entrega", p("Teste Nova", "2026-12-22") === 0.3 && p("Teste Nova", "2026-11-29") === 0.45);
@@ -43,11 +43,11 @@ const lanca = (d, f, q) => { (prC.lancamentos[d] = prC.lancamentos[d] || []).pus
 lanca("2026-12-04", "Produtora Teste", 100); lanca("2026-12-10", "Produtora Teste", 200); lanca("2026-12-18", "Produtora Teste", 50);   // 3 dias no MESMO ciclo
 lanca("2026-12-22", "Produtora Teste", 80);   // ciclo seguinte
 const ls = (hoje) => P.pagamentosDaProducao(prC, hoje).filter((x) => x.tipo === "Produção externa" && x.func === "Produtora Teste");
-const l20 = ls("2026-12-20"), l21 = ls("2026-12-21");
+const l20 = ls("2026-12-20"), l21 = ls("2026-12-21"), l22 = ls("2026-12-22");
 t("15. vários dias da mesma pessoa no mesmo ciclo viram UM pagamento (R$ 105,00 = 350 × 0,30)", l21.filter((x) => x.data === "2026-12-29").length === 1 && l21.filter((x) => x.data === "2026-12-29")[0].total === 105 && l21.filter((x) => x.data === "2026-12-29")[0].dias.length === 3);
 t("16. ciclos diferentes da mesma pessoa ficam separados (29/12 e 29/01)", l21.length === 2 && l21.map((x) => x.data).sort().join() === "2026-12-29,2027-01-29");
 t("21a. dia 20/12: a competência ainda não encerrou, mas o valor JÁ está disponível no Financeiro (decisão de 20/12/2026)", l20.filter((x) => x.data === "2026-12-29").every((x) => !x.cicloFechado && x.noFinanceiro === true));
-t("21b. dia 21/12: o ciclo de dezembro fecha; o de janeiro continua aberto", l21.filter((x) => x.data === "2026-12-29")[0].cicloFechado === true && l21.filter((x) => x.data === "2027-01-29")[0].cicloFechado === false);
+t("21b. dia 21/12 ainda é competência de dezembro (fecha no dia 21, inclusive); em 22/12 o ciclo de dezembro está fechado e o de janeiro continua aberto", l21.filter((x) => x.data === "2026-12-29")[0].cicloFechado === false && l22.filter((x) => x.data === "2026-12-29")[0].cicloFechado === true && l22.filter((x) => x.data === "2027-01-29")[0].cicloFechado === false);
 t("19. reexecutar o cálculo dá exatamente o mesmo resultado (idempotente)", JSON.stringify(ls("2026-12-21")) === JSON.stringify(ls("2026-12-21")));
 // 20 e 17/18: já encaminhado e pago
 prC.envios["casa|Produtora Teste|2026-12-29"] = { em: "2026-12-21", por: "t", valor: 105, pedId: 999, numero: "Produção externa · Produtora Teste · 30/12/2026" };
@@ -61,10 +61,10 @@ const lPg = ls("2026-12-21").filter((x) => x.data === "2026-12-29")[0];
 t("18. pagamento integral: nada em aberto e marcado como pago", lPg.valor === 0 && !!lPg.pago && lPg.pago.valor === 105);
 
 console.log("\n22 e 23 · mês curto, mudança de ano, fim de semana e feriado");
-t("22a. entrega 20/12/2026 = ciclo de dezembro (01/12 a 20/12), paga 29/12/2026 (dia 29, decisão de 20/12/2026)", C.cicloMensal("2026-12-20").mes === "2026-12" && C.cicloMensal("2026-12-20").de === "2026-12-01" && C.cicloMensal("2026-12-20").paga === "2026-12-29");
-t("22b. entrega 21/12/2026 = ciclo de janeiro de 2027 (21/12 a 20/01), paga 29/01/2027 (30/01 é sábado)", C.cicloMensal("2026-12-21").mes === "2027-01" && C.cicloMensal("2026-12-21").de === "2026-12-21" && C.cicloMensal("2026-12-21").ate === "2027-01-20" && C.cicloMensal("2026-12-21").paga === "2027-01-29");
-t("22c. fevereiro (mês curto): 21/01 a 20/02/2027, paga no último dia útil antes do dia 28 (26/02)", C.cicloMensal("2027-01-21").ate === "2027-02-20" && C.cicloMensal("2027-01-21").paga === "2027-02-26");
-t("22d. mudança de ano: 21/12/2026 entra no ciclo de 2027", C.cicloMensal("2026-12-31").mes === "2027-01");
+t("22a. entregas de 20/12 e 21/12/2026 = ciclo de dezembro (01/12 a 21/12, regra de 20/12/2026), paga 29/12/2026", C.cicloMensal("2026-12-20").mes === "2026-12" && C.cicloMensal("2026-12-21").mes === "2026-12" && C.cicloMensal("2026-12-21").de === "2026-12-01" && C.cicloMensal("2026-12-21").ate === "2026-12-21" && C.cicloMensal("2026-12-21").paga === "2026-12-29");
+t("22b. entrega 22/12/2026 = ciclo de janeiro de 2027 (22/12 a 21/01), paga 29/01/2027", C.cicloMensal("2026-12-22").mes === "2027-01" && C.cicloMensal("2026-12-22").de === "2026-12-22" && C.cicloMensal("2026-12-22").ate === "2027-01-21" && C.cicloMensal("2026-12-22").paga === "2027-01-29");
+t("22c. fevereiro (mês curto): 22/01 a 21/02/2027, paga no último dia útil antes do dia 28 (26/02)", C.cicloMensal("2027-01-22").ate === "2027-02-21" && C.cicloMensal("2027-01-22").paga === "2027-02-26");
+t("22d. mudança de ano: 22/12/2026 em diante entra no ciclo de 2027", C.cicloMensal("2026-12-22").mes === "2027-01" && C.cicloMensal("2026-12-31").mes === "2027-01");
 t("23a. fim de semana antecipa para o dia útil anterior (sábado 30/01/2027 → sexta 29/01)", C.diaUtilAnterior("2027-01-30") === "2027-01-29" && C.diaUtilAnterior("2027-02-28") === "2027-02-26");
 t("23b. feriado antecipa (aniversário de Curitiba, 29/03/2027)", C.diaUtilAnterior("2027-03-29") !== "2027-03-29");
 t("23c. entrega até 30/11/2026 não pertence ao ciclo mensal", C.cicloMensal("2026-11-30") === null);

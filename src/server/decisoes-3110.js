@@ -17,7 +17,7 @@ import { aplicarSaldosPr } from "../apps/montagem/domain/saldo-externa.js";
 // mav (10/12/2026): montagens avulsas de teste na 3110, em arquivo À PARTE (ARQ_MAV): não entram no registro do lote que vai para a 3000.
 const ARQ_MAV = () => process.env.MAV_3110_ARQUIVO || "C:/Sorelly/lote-comprovantes/mav-3110.json";
 const lerMav = () => { try { return JSON.parse(fs.readFileSync(ARQ_MAV(), "utf8")) || {}; } catch { return {}; } };
-const MODULOS = ["mav", "pag", "rpf", "dpc", "nac", "pf", "pfx", "pk"];   // pk (19/12/2026): formulário de preferências do app, versão enxuta só em arquivo À PARTE (ARQ_PK), lido por cima do banco   // pfx (08/12/2026): link externo da negociação (links e respostas do fornecedor), overlay por chave como o pag   // pf (08/12/2026): Negociações não tem overlay por chave; a decisão vira lote local (ARQ_PF_DEC), ver registrarPf   // nac (07/12/2026): número do acerto (src/server/numero-acerto.js); na 3110 o contador fica só aqui   // dpc (07/12/2026): só a chave ca2 (configuração das Contas Automáticas 2.0 em homologação), num arquivo À PARTE (ARQ_CA2): não entra no overlay nem no registro do lote   // rpf (05/12/2026): só as chaves ax_ (acerto da representante ajustado pelo admin, ex.: exceção histórica autorizada); ver PREFIXO_RPF   // chaves por item (lf_, dp_...): pequenas e sem conflito com o que a produção grava em outras chaves
+const MODULOS = ["mav", "pag", "rpf", "dpc", "nac", "pf", "pfx", "pk", "cp"];   // cp (20/12/2026): SÓ a chave benef (beneficiários Pix), em arquivo À PARTE (ARQ_CP_BENEF), lida por cima do banco; as outras chaves do cp seguem como antes (cadastro-3110.js)   // pk (19/12/2026): formulário de preferências do app, versão enxuta só em arquivo À PARTE (ARQ_PK), lido por cima do banco   // pfx (08/12/2026): link externo da negociação (links e respostas do fornecedor), overlay por chave como o pag   // pf (08/12/2026): Negociações não tem overlay por chave; a decisão vira lote local (ARQ_PF_DEC), ver registrarPf   // nac (07/12/2026): número do acerto (src/server/numero-acerto.js); na 3110 o contador fica só aqui   // dpc (07/12/2026): só a chave ca2 (configuração das Contas Automáticas 2.0 em homologação), num arquivo À PARTE (ARQ_CA2): não entra no overlay nem no registro do lote   // rpf (05/12/2026): só as chaves ax_ (acerto da representante ajustado pelo admin, ex.: exceção histórica autorizada); ver PREFIXO_RPF   // chaves por item (lf_, dp_...): pequenas e sem conflito com o que a produção grava em outras chaves
 const ARQUIVO = () => process.env.DECISOES_3110_ARQUIVO || "C:/Sorelly/lote-comprovantes/decisoes-3110.json";
 export const ativo = (modulo) => String(process.env.SIMULACAO_ACERTOS || "").trim() === "1" && (!modulo || MODULOS.includes(modulo));
 
@@ -37,7 +37,19 @@ function lerCa2() { try { const d = JSON.parse(fs.readFileSync(ARQ_CA2(), "utf8"
 // FORMULÁRIO DE PREFERÊNCIAS NA 3110 (19/12/2026, Marcus: "Aplicar na 3110"): versão enxuta dos blocos fica só neste arquivo local, fora do banco, fora do Git. Apagar o arquivo volta ao oficial.
 const ARQ_PK = () => process.env.PK_3110_ARQUIVO || "C:/Sorelly/lote-comprovantes/pk-3110.json";
 function lerPk() { try { const d = JSON.parse(fs.readFileSync(ARQ_PK(), "utf8")); return d && Array.isArray(d.blocos) ? { blocos: d.blocos } : {}; } catch { return {}; } }
-export const overlayDe = (modulo) => (!ativo(modulo) || modulo === "pf" ? {} : modulo === "mav" ? lerMav() :modulo === "dpc" ? lerCa2() : modulo === "pk" ? lerPk() : ler().overlay[modulo] || {});
+// BENEFICIÁRIOS PIX NA 3110 (20/12/2026, Marcus): a chave `benef` do módulo cp (domain/beneficiarios-pix.js) fica só neste arquivo local, fora do banco e fora do Git.
+// Arquivo = {versao, em, por, benef:{id: vínculo}}. Guarda só o vínculo que é novo ou diferente do oficial; na leitura entra por cima do oficial, vínculo a vínculo. Apagar o arquivo volta ao oficial.
+const ARQ_CP_BENEF = () => process.env.CP_BENEF_3110_ARQUIVO || "C:/Sorelly/lote-comprovantes/cp-benef-3110.json";
+const ehMapa = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+function lerCpBenef() { try { const d = JSON.parse(fs.readFileSync(ARQ_CP_BENEF(), "utf8")); return d && ehMapa(d.benef) ? d.benef : {}; } catch { return {}; } }
+function gravarCpBenef(mapa, oficial, por) {
+  const of = ehMapa(oficial) ? oficial : {}, benef = {};
+  Object.keys(mapa).forEach((id) => { if (ehMapa(mapa[id]) && canonE(mapa[id]) !== canonE(of[id])) benef[id] = mapa[id]; });
+  const f = ARQ_CP_BENEF(); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + ".tmp", JSON.stringify({ versao: 1, em: new Date().toISOString(), por: String(por || ""), benef }, null, 1)); fs.renameSync(f + ".tmp", f);
+}
+/** base de uma chave na gravação da 3110: o que está no arquivo local por cima do oficial. Em cp.benef junta vínculo a vínculo (o oficial que o arquivo não tem continua na base); nos outros módulos vale o local inteiro, como sempre. */
+export const baseDaGravacao = (modulo, chave, guardado, local) => (modulo === "cp" && chave === "benef" ? { ...(ehMapa(guardado) ? guardado : {}), ...(ehMapa(local) ? local : {}) } : local);
+export const overlayDe = (modulo) => (!ativo(modulo) || modulo === "pf" ? {} : modulo === "mav" ? lerMav() :modulo === "dpc" ? lerCa2() : modulo === "pk" ? lerPk() : modulo === "cp" ? (Object.keys(lerCpBenef()).length ? { benef: lerCpBenef() } : {}) : ler().overlay[modulo] || {});
 // OFICIAL MAIS NOVO VENCE (Marcus, 10/12/2026): a cada leitura oficial do pag, cada decisão local é comparada com a BASE (o oficial quando ela foi tomada).
 // Oficial mudou depois → sai a parte velha da decisão (mesclar-3110.js). O que era igual ao oficial sai da sobreposição, para não voltar a cobrir uma mudança futura.
 // `oficial` = valores CRUS do banco (todas as chaves ou só algumas: chave que não veio não é julgada). O histórico (registro) não é tocado; o que saiu fica em d.liberadas.
@@ -196,6 +208,7 @@ export function sobrepor(modulo, conteudo) {
   if (modulo === "ff") return comLoteFf(conteudo);
   if (modulo === "pr") return comLotePr(conteudo);
   if (!ativo(modulo)) return conteudo;
+  if (modulo === "cp") { const bf = lerCpBenef(); return Object.keys(bf).length && ehMapa(conteudo) ? { ...conteudo, benef: { ...(ehMapa(conteudo.benef) ? conteudo.benef : {}), ...bf } } : conteudo; }   // beneficiários Pix: o arquivo local por cima do oficial, vínculo a vínculo
   const o = overlayDe(modulo);
   return Object.keys(o).length ? { ...(conteudo || {}), ...o } : conteudo;
 }
@@ -219,6 +232,7 @@ function acaoDe(chave, antes, depois) {
 export function registrar(modulo, mudou, guardado, por, chegou, oficial) {
   if (!ativo(modulo) || modulo === "pk") return;   // pk: o que se mexe na tela não vira registro; a versão enxuta é só o arquivo ARQ_PK
   if (modulo === "pf") { registrarPf(mudou, guardado, por, chegou); return; }
+  if (modulo === "cp") { if (mudou && ehMapa(mudou.benef)) gravarCpBenef(mudou.benef, oficial && oficial.benef, por); return; }   // cp: só os beneficiários Pix ficam aqui; nada entra no overlay nem no registro do lote
   if (modulo === "mav") { const f = ARQ_MAV(); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + ".tmp", JSON.stringify({ ...lerMav(), ...mudou })); fs.renameSync(f + ".tmp", f); return; }
   if (modulo === "dpc") { if ("ca2" in mudou) { const f = ARQ_CA2(); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + ".tmp", JSON.stringify({ ca2: mudou.ca2, em: new Date().toISOString(), por: por || "" })); fs.renameSync(f + ".tmp", f); } return; }
   const d = ler(), ov = (d.overlay[modulo] = d.overlay[modulo] || {}), ts = new Date().toISOString();

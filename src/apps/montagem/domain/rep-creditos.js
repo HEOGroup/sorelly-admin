@@ -3,6 +3,7 @@
 // Sem conta: nada é criado (nem dívida, nem comissão). Com conta: o confirmado entra como lançamento ligado ao comprovante; o que sobrar segue para a próxima conta pela regra de sempre (ajustarExcessos).
 import { pfReduz, contaDoDestino, ehRepresentante, janelasDoForn, pagoJanela } from "@/apps/montagem/domain/pf";
 import { lancamentoConferido } from "@/apps/montagem/domain/atendimento-interno";   // mesma leitura de acerto conferido do Direcionar
+import { pedidoSemLinhaNoLancamento } from "@/apps/montagem/domain/comprovante-vinculo";
 
 var DESDE = "2026-11-01";   // o sistema começou a ser usado em novembro/2026
 var USADO = "Pix confirmado para a representante, usado nesta conta";
@@ -16,8 +17,17 @@ var lfConferido = function(l){ return !!l.conferido || (Array.isArray(l.linhas) 
 // lançamento do pedido do Direcionar: PI… → LF…; o segundo pedido do mesmo atendimento (final "~2", diferença do brinde) é do MESMO lançamento (10/12/2026)
 export var lfIdDoPedido = function(id){ return String(id).replace(/^PI/, "LF").replace(/~\d+$/, ""); };
 // etapa de uma parte do acerto: 1 Direcionado, 2 Conferência, 3 Confirmado (a mesma regra da visão CNPJ)
+// PEDIDO SEM LINHA (20/12/2026, achado da sessão DIRECIONAR; mesma regra da tela do Direcionar desde o caso Bruna): o pedido ativo cujo pagamento não está no lançamento do acerto
+// NÃO herda o Confirmado do acerto nem a parte de outro pedido. Representante: o lançamento tem linhas com código e nenhuma é a deste pedido. Atendimento interno: as posições
+// guardadas no pedido não existem mais no lançamento. No oficial de 20/12: 3 casos pequenos.
+export var pedidoSemLinha = function(ped, lf){
+  if(!ped || ped.status==="cancelado" || !lf || !Array.isArray(lf.linhas)) return false;
+  if(ped.origem==="rep" && ped.pid) return pedidoSemLinhaNoLancamento(ped, lf);
+  if(ped.internoId && Array.isArray(ped.linhas) && ped.linhas.length) return ped.linhas.every(function(i){ return !lf.linhas[i]; });
+  return false; };
 var etapaParte = function(pt, lf, ped){
-  if((pt && pt.ok) || (lf && lfConferido(lf))) return 3;
+  if(pedidoSemLinha(ped, lf)){ var ms = ped.etapaManual; return ms && ms.et>=0 && ms.et<=2 ? Math.max(1, ms.et) : 1; }
+  if((pt && pt.ok) || (lf && lfConferido(lf) && !(pt && pt.ok===false && lf.conferido))) return 3;   // 20/12/2026 (guarda): a marca do acerto inteiro não esconde a parte marcada pendente (ok:false); no oficial de 20/12 não há nenhum caso
   var m = ped && ped.etapaManual; if(m && m.et>=0 && m.et<=2) return Math.max(1, m.et);
   var leg = !!(lf && lf.etapaComprovantes && lf.finalizado && !lf.viaConfere);
   return pt && (pt.comprovante || leg) ? 2 : 1; };

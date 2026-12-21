@@ -8,7 +8,7 @@
 //   3. sorelly.estado_modulo_log: TODA gravação fica registrada (quem, quando, o que mudou), por 45 dias. Dá para refazer qualquer módulo.
 //   4. sorelly.estado_modulo_copia: cópia de todos os módulos uma vez por dia (chamada pela rotina diária), por 30 dias.
 import { consulta, pool } from "./db.js";
-import { ativo as decisoesAtivo, overlayDe, registrar as registrarDecisao, reconciliar } from "./decisoes-3110.js";
+import { ativo as decisoesAtivo, baseDaGravacao, overlayDe, registrar as registrarDecisao, reconciliar } from "./decisoes-3110.js";
 import { cadastroAtivo, cadastroNaGravacao, registrarCadastro } from "./cadastro-3110.js";
 import { aplicar, juntarSemApagar, seqNuncaVolta } from "../apps/montagem/lib/estado-patch.js";
 import { protegerCorrecoes } from "@/apps/montagem/domain/correcao-valor";
@@ -17,6 +17,7 @@ import { protegerComprovantes, protegerComprovanteRecebido } from "@/apps/montag
 import { MODULOS_ARQUIVO_FORA, extrairArquivos, gravarArquivos } from "./arquivos-modulo.js";
 import { protegerDirecionamentoAuto } from "./trava-direcionamento.js";
 import { travarPixInelegivel } from "./trava-elegibilidade-pix.js";
+import { travarSaldoFornecedor, textoAviso } from "./trava-saldo-fornecedor.js";   // 20/12/2026: Pix novo de fornecedor/prestador não passa do disponível
 import { travarCobrancaFunc, travarPedidoInterno } from "./numero-acerto.js";
 import { carimbarBrindeAParte, manterMarcaGuardada, internosComBrindeMudado, marcarBrindeNoAcerto } from "./brinde-a-parte.js";   // 07/12/2026: diferença do brinde do atendimento interno paga ou isenta à parte não vira dívida falsa
 import { protegerIdentidadeAcerto, tirarPartesRepetidas, protegerAbatimentoUnico, protegerConfirmados, tirarSemVinculo, ORIGEM_FF } from "./identidade-acerto.js";   // 06/12/2026: um acerto, uma identidade (o kit); parte e abatimento nunca em dobro; confirmado não volta sozinho; pagamento sem vínculo não entra
@@ -24,6 +25,8 @@ import { travarEtapaEIsencao } from "./trava-etapa-isencao.js";
 import { travarConfirmacaoSoMarcus } from "./trava-confirmar-marcus.js";
 import { arqsNovosDe, agendarLeituraImediata } from "./robo-comprovantes-gancho.js";   // 20/12/2026: comprovante anexado ou trocado é lido na hora (em segundo plano)
 import { travarConfirmacaoSemComprovante } from "./trava-confirmar-sem-comprovante.js";   // 20/12/2026: Pix, cartão e link só confirmam com comprovante   // 08/12/2026: Conferência → Confirmados só na conta do Marcus   // 08/12/2026: etapa manual só do Marcus; isenção só na diferença do brinde
+import { travarConfirmacaoAnexoInexistente } from "./trava-confirmar-anexo.js";   // 20/12/2026: confirmar exige que o arquivo do comprovante exista
+import { devolverLfDosRecusados } from "./devolver-lf-recusado.js";   // 20/12/2026: pedido recusado pelas travas = a linha do lançamento volta sem a conta recusada
 
 let pronta = null;
 export function garantirTabelas() {
@@ -117,7 +120,7 @@ export async function gravarComCliente(c, modulo, chegou, modo, por, ajustar, sa
       : await c.query("select (select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) from jsonb_each(conteudo) e where e.key = any($2::text[])) as parte, versao from sorelly.estado_modulo where modulo = $1 for update", [modulo, chaves]);
     const guardado = (at.rows[0] && at.rows[0].parte) || {};
     const oficialCru = decisoesAtivo(modulo) ? { ...guardado } : null;   // 3110: o banco como está, antes das decisões locais
-    if (decisoesAtivo(modulo)) { reconciliar(modulo, oficialCru); const ov = overlayDe(modulo); Object.keys(ov).forEach((k) => { if (ajustar || chaves.includes(k)) guardado[k] = ov[k]; }); }   // 3110: a base é o que o Marcus já decidiu
+    if (decisoesAtivo(modulo)) { reconciliar(modulo, oficialCru); const ov = overlayDe(modulo); Object.keys(ov).forEach((k) => { if (ajustar || chaves.includes(k)) guardado[k] = baseDaGravacao(modulo, k, guardado[k], ov[k]); }); }   // 3110: a base é o que o Marcus já decidiu
     const cadCru = cadastroAtivo(modulo) ? { ...guardado } : null;   // 3110 · cadastro (11/12/2026, cadastro-3110.js): o oficial cru das coleções de cadastro; a base da gravação é o oficial com os ajustes locais
     if (cadCru) Object.assign(guardado, cadastroNaGravacao(modulo, guardado, chaves, !!ajustar));
     let novo = juntar(guardado, chegou, modo);
@@ -128,7 +131,10 @@ export async function gravarComCliente(c, modulo, chegou, modo, por, ajustar, sa
     if (modulo === "pag") { const n = protegerComprovanteRecebido(guardado, novo, !!(saida && saida.comprovanteServidor) || String(por || "").startsWith("rep:")); if (n) console.warn("[comprovante recebido] gravação de " + por + " apagava comprovante já enviado (representante ou atendimento interno) em " + n + " item(ns); mantido(s)"); }   // 07/12/2026 (Marcus, P0): tela com cópia antiga não apaga comprovante que acabou de chegar
     if (modulo === "pag") { const rec = await protegerIdentidadeAcerto(c, guardado, novo, chaves, { correcaoServidor: !!(saida && saida.correcaoServidor) }); if (rec.length) console.warn("[identidade do acerto] gravação de " + por + " criava acerto repetido ou de demonstração: " + rec.join("; ")); }
     if (modulo === "pag" && !(saida && saida.motorCa2)) { const dv = protegerDirecionamentoAuto(guardado, novo, chegou, modo); if (dv.length) { console.warn("[um destino só] gravação de " + por + " chegou depois do direcionamento automático em " + dv.join(", ") + ": vale o que já estava gravado"); if (saida) dv.forEach((k) => { (saida.devolver = saida.devolver || {})[k] = novo[k]; }); } }   // 07/12/2026 (Contas Automáticas 2.0)
+    const devolvidasAntes = modulo === "pag" && saida && saida.devolver ? Object.keys(saida.devolver) : [];   // 20/12/2026: o que já tinha sido devolvido ANTES das duas travas abaixo (só leitura; serve ao passo "devolver lf do recusado")
     if (modulo === "pag") { { const el = await travarPixInelegivel(c, guardado, novo, chaves); if (el.length) { console.warn("[pix só em conta elegível] gravação de " + por + " recusada em: " + el.map((x) => x.k + " (" + x.motivo + ")").join("; ")); if (saida) el.forEach((x) => { (saida.devolver = saida.devolver || {})[x.k] = novo[x.k]; }); } } }   // 18/12/2026 (rodada 9): falha fechada: sem conseguir conferir, o Pix novo não passa (trava-elegibilidade-pix.js)
+    if (modulo === "pag") { const sf = await travarSaldoFornecedor(c, guardado, novo, chaves, { direcao: !!saida && !saida.naoMarcus }); if (sf.length) { console.warn("[saldo do fornecedor] gravação de " + por + " recusada em: " + sf.map((x) => x.pedidos.join(",") + " (" + x.motivo + ")").join("; ")); if (saida) { sf.forEach((x) => x.pedidos.forEach((k) => { (saida.devolver = saida.devolver || {})[k] = novo[k]; })); saida.avisos = (saida.avisos || []).concat(sf.map(textoAviso)); } } }   // 20/12/2026 (Marcus): Pix novo de fornecedor/prestador não passa do disponível; a MESMA conta da tela, dentro da transação (trava-saldo-fornecedor.js)
+    if (modulo === "pag" && saida && saida.devolver) { try { const dpRec = Object.keys(saida.devolver).filter((k) => k.startsWith("dp_") && !devolvidasAntes.includes(k)); const lfAj = dpRec.length ? devolverLfDosRecusados(guardado, novo, dpRec) : []; if (lfAj.length) { console.warn("[devolver lf do recusado] gravação de " + por + ": a linha do lançamento voltou sem a conta recusada em " + lfAj.join("; ")); lfAj.forEach((k) => { saida.devolver[k] = novo[k]; }); } } catch (e) { console.warn("[devolver lf do recusado] não rodou: " + ((e && e.message) || e)); } }   // 20/12/2026 (integridade): pedido recusado pelas DUAS travas acima = a linha do lançamento que veio na mesma gravação não fica com a conta recusada; tela e representante recebem o lançamento de volta (devolver-lf-recusado.js)
     if (modulo === "pag") { const te = travarEtapaEIsencao(guardado, novo, chaves, { naoMarcus: !!(saida && saida.naoMarcus) }); if (te.length) { console.warn("[trava etapa/isenção] gravação de " + por + " devolvida em: " + te.join("; ")); if (saida) te.forEach((x) => { const k = x.split(" ")[0]; (saida.devolver = saida.devolver || {})[k] = novo[k] === undefined ? null : novo[k]; }); } }   // 08/12/2026 (Marcus): etapa manual só do Marcus; isenção só na diferença do brinde
     // 06/12/2026 (Pagamentos 2.0): parte repetida na mesma linha (pag) e abatimento repetido do Direcionar em Negociações (pf) não entram.
     // A tela recebe de volta o que ficou valendo (saida.devolver). Falha nesta conferência nunca derruba a gravação.
@@ -160,6 +166,7 @@ export async function gravarComCliente(c, modulo, chegou, modo, por, ajustar, sa
           if (saida) conf.forEach((x) => { (saida.devolver = saida.devolver || {})[x.chave] = novo[x.chave]; });
         }
         if (modulo === "pag") { const sc = travarConfirmacaoSemComprovante(guardado, novo, chaves); if (sc.length) { console.warn("[confirmar exige comprovante] gravação de " + por + " confirmava Pix, cartão ou link sem comprovante: " + sc.map((x) => x.chave).join("; ") + "; devolvido"); if (saida) sc.forEach((x) => { (saida.devolver = saida.devolver || {})[x.chave] = novo[x.chave]; }); } }   // 20/12/2026 (Marcus, caso Bruna): vale para tela, robô, script e lote
+        if (modulo === "pag") { const sa = await travarConfirmacaoAnexoInexistente((t, p) => c.query(t, p), guardado, novo, chaves); if (sa.length) { console.warn("[confirmar exige o arquivo] gravação de " + por + " confirmava pagamento com arquivo que não existe: " + sa.map((x) => x.chave).join("; ") + "; devolvido"); if (saida) sa.forEach((x) => { (saida.devolver = saida.devolver || {})[x.chave] = novo[x.chave]; }); } }   // 20/12/2026 (rodada do Direcionar, defeito C): o arquivo apontado tem de existir; se a consulta falhar, a confirmação passa e o registro avisa (trava-confirmar-anexo.js)
         const rep = modulo === "pag" ? tirarPartesRepetidas(guardado, novo, chaves) : modulo === "ff" ? protegerAbatimentoUnico(guardado, novo, ORIGEM_FF) : protegerAbatimentoUnico(guardado, novo);
         if (rep.length) {
           console.warn("[pagamento único] gravação de " + por + " repetia " + (modulo === "pag" ? "parte de pagamento" : modulo === "ff" ? "Pix do Direcionar na Família" : "abatimento do Direcionar") + ": " + rep.map((x) => x.chave + (x.origem ? " " + x.origem : "")).join("; "));

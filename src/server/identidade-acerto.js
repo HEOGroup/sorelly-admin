@@ -109,10 +109,18 @@ export function protegerAbatimentoUnico(guardado, novo, opc) {
     const depois = novo && novo[lista];
     if (!Array.isArray(depois)) return;
     const antes = guardado && Array.isArray(guardado[lista]) ? guardado[lista] : [];
-    const tinha = new Set(antes.filter((x) => objeto(x) && x.id !== undefined).map(marcaDoId)), dono = new Map();
-    depois.forEach((x) => { if (comOrigem(x) && tinha.has(marcaDoId(x)) && !x.retirado && !dono.has(x[campo])) dono.set(x[campo], x.id); });
+    // 20/12/2026: "já estava guardado" = mesmo número E mesma origem (ou guardado sem origem). Antes bastava o número: uma tela com o contador atrasado criava
+    // um item novo com número já usado por OUTRO item e a origem repetida passava sem conferência (passadas de maquininha de 07/12 e 14/12/2026 em dobro).
+    const guard = new Map();
+    antes.forEach((x) => { if (!objeto(x) || x.id === undefined) return; const k = marcaDoId(x); if (!guard.has(k)) guard.set(k, new Set()); guard.get(k).add(typeof x[campo] === "string" ? x[campo] : ""); });
+    const jaGuardado = (x) => { const g = guard.get(marcaDoId(x)); return !!g && (g.has(x[campo]) || g.has("")); };
+    // LIMITE CONHECIDO (revisão de 20/12/2026, não corrigido aqui): item NOVO com o número de um item guardado de OUTRA origem entra no lugar dele na junção por número
+    // (a perda já existia). Não dá para devolver o guardado só pela forma do dado: a edição do acerto (domain/edicao-pf.js) troca a origem de um lançamento mantendo o número,
+    // e é legítima. A correção certa é o servidor dar o número do item novo; até lá, o contador que só sobe (lib/estado-patch.js) e o número acima do maior (pf.js) fecham a causa vista.
+    const dono = new Map();
+    depois.forEach((x) => { if (comOrigem(x) && jaGuardado(x) && !x.retirado && !dono.has(x[campo])) dono.set(x[campo], x.id); });
     const fica = depois.filter((x) => {
-      if (!comOrigem(x) || tinha.has(marcaDoId(x))) return true;
+      if (!comOrigem(x) || jaGuardado(x)) return true;
       if (!dono.has(x[campo])) { dono.set(x[campo], x.id); return true; }
       recusados.push({ chave: lista, id: x.id, origem: x[campo], ja: dono.get(x[campo]) });
       return false;

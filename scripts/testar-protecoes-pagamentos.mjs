@@ -65,6 +65,10 @@ function bancoDeMentira(ini){
     if(q.startsWith("select versao from sorelly.estado_modulo")) return {rows:[{versao:b.versao[p[0]]}]};
     if(q.startsWith("select conteudo as parte")) return {rows:[{parte:copia(b.mod[p[0]]), versao:b.versao[p[0]]}]};
     if(q.startsWith("select (select coalesce(jsonb_object_agg")){ const parte = {}; p[1].forEach((k) => { if(k in b.mod[p[0]]) parte[k] = copia(b.mod[p[0]][k]); }); return {rows:[{parte, versao:b.versao[p[0]]}]}; }
+    // 20/12/2026: o cadastro que as travas do Pix leem na mesma transação (trava-elegibilidade-pix.js e trava-saldo-fornecedor.js). Banco sem cadastro devolve vazio e a trava fecha, como no servidor sem cadastro.
+    if(q.startsWith("savepoint") || q.startsWith("release savepoint") || q.startsWith("rollback to savepoint")) return {rows:[]};   // ponto de retorno da trava de saldo (uma leitura que falha não derruba a gravação)
+    if(q.startsWith("select modulo, conteudo from sorelly.estado_modulo where modulo = any")) return {rows:p[0].filter((m) => m in b.mod).map((m) => ({modulo:m, conteudo:copia(b.mod[m])}))};
+    if(q.startsWith("select e.key as k, e.value as v from sorelly.estado_modulo m, jsonb_each(m.conteudo) e where m.modulo = 'pag'")) return {rows:Object.keys(b.mod.pag || {}).filter((k) => /^(dp|lf)_/.test(k)).map((k) => ({k, v:copia(b.mod.pag[k])}))};
     if(q.includes("from sorelly.estado_item where modulo = 'rpf' and chave like")) return {rows:Object.keys(b.rpf).filter((k) => k.indexOf("a_")===0 && p[0].includes(b.rpf[k].kitId) && !b.rpf[k]._apagado && !b.rpf[k].demo && !b.rpf[k].cancelado).map((k) => ({chave:k, kit:b.rpf[k].kitId}))};   // os acertos vivos de um kit (um lançamento por kit)
     if(q.includes("from sorelly.estado_item where modulo = 'rpf'")) return {rows:p[0].filter((k) => b.rpf[k]).map((k) => ({chave:k, kit:b.rpf[k].kitId || null, apagado:b.rpf[k]._apagado ? "true" : null, demo:b.rpf[k].demo ? "true" : null, cancelado:b.rpf[k].cancelado ? JSON.stringify(b.rpf[k].cancelado) : null}))};
     if(q.includes("where m.modulo = 'pag' and e.key = any")) return {rows:p[0].filter((k) => b.mod.pag && b.mod.pag[k] && b.mod.pag[k]._apagado!==true && b.mod.pag[k].cancelado!==true).map((k) => ({chave:k}))};
@@ -529,7 +533,10 @@ try {
     const ligar = (bx) => async (st, por) => { const sd = {}; await bx.gravar("pag", fatiaDoModulo(st, "pag"), "chaves", sd, por || "Marcus"); return sd.devolver ? reducer(st, {type:"SYNC_MODULO", chave:"pag", conteudo:sd.devolver}) : st; };
     const desfazTela = (st, id, i) => reducer(st, {type:"FIN_LINHA", id, i, patch:{partes:lfDe(st, id).linhas[i].partes.map((p) => Object.assign({}, p, {ok:false}))}, por:"Marcus"});
     // representante
-    const bT = bancoDeMentira({mod:{pag:{}}}), sobe = ligar(bT);
+    // 20/12/2026: o servidor de mentira tem o MESMO cadastro da tela do teste (destinos de base(); nenhuma conta bancária cadastrada), para a trava do Pix decidir de verdade em vez de fechar por falta de cadastro.
+    // Sem isto o direcionamento era recusado ("cadastro ausente") e, desde 20/12/2026, a linha do lançamento volta junto com o pedido recusado: as conferências abaixo mediam a recusa, não a proteção.
+    const cad16 = () => ({pag:{}, cp:{destinos:copia(DEST), orientacoes:[], lanc:[]}, sc:{saldosContas:{blocos:[], contas:[]}}});
+    const bT = bancoDeMentira({mod:cad16()}), sobe = ligar(bT);
     const srvLf = () => bT.mod.pag.lf_LFR_PK1, srvPt = () => srvLf().linhas[0].partes[0], srvDp = () => bT.mod.pag.dp_rp1;
     let e = await sobe(pedir(base()));
     const telaVelha = e;
@@ -550,7 +557,7 @@ try {
     // a tela de hoje não zera lf.conferido ao redirecionar pedido de representante (o servidor guarda o que a tela mandou): é a lacuna L2 (resto)
     if(srvLf().conferido===true && srvPt().ok===false) nota("redirecionar pedido de representante já conferido: a TELA mantém lf.conferido verdadeiro com a parte nova sem ok (domain/direcionar-pix.js, confirma). O servidor não recalcula: ver L2 (resto).");
     // atendimento interno, Pix dividido em duas contas
-    const bN = bancoDeMentira({mod:{pag:{}}}), sobeN = ligar(bN);
+    const bN = bancoDeMentira({mod:cad16()}), sobeN = ligar(bN);
     const intLf = () => bN.mod.pag.lf_LFI1, intDp = () => bN.mod.pag.dp_PII1;
     const pedeInt = (st) => DP(st, {op:"int_pedir", internoId:"I1", nome:"Cliente Interna", atendente:"Amanda", vendas:3000, aPagar:1000, abertas:[{forma:"pix", valor:1000, linha:0}], pagos:[]});
     let n16 = Object.assign(base(), {internos:[{id:"I1", nome:"Cliente Interna"}], lancFin:[{id:"LFI1", internoId:"I1", nome:"Cliente Interna", finalizado:false, conferido:false, linhas:[{tipo:"pagamento", forma:"pix", valor:1000, isento:false, partes:[{descricao:"", valor:1000, comprovante:null, ok:false}]}]}]});
@@ -564,7 +571,7 @@ try {
     n16 = await sobeN(DP(n16, {op:"reabre", id:"PII1"}));
     t("atendimento: Reabrir pela tela em dia passa inteiro (pedido na fila, linha sem conta, acerto volta a pendente)", intDp().status==="fila" && intLf().finalizado===false && intLf().conferido===false && intLf().linhas[0].partes.length===1 && intLf().linhas[0].partes[0].ok===false, {status:intDp().status, partes:intLf().linhas[0].partes});
     // Lucas, 09/12/2026: Pix + dinheiro. O Financeiro direciona o Pix; a tela da atendente (aberta antes) anexa o comprovante do dinheiro e manda a linha do Pix ainda sem conta
-    const bW = bancoDeMentira({mod:{pag:{}}}), sobeW = ligar(bW);
+    const bW = bancoDeMentira({mod:cad16()}), sobeW = ligar(bW);
     const wLf = () => bW.mod.pag.lf_LFI2, wDp = () => bW.mod.pag.dp_PII2, wP = () => wLf().linhas[0];
     const pedeW = (st) => DP(st, {op:"int_pedir", internoId:"I2", nome:"Cliente Dois", atendente:"Amanda", vendas:3000, aPagar:1500, abertas:[{forma:"pix", valor:1000, linha:0}], pagos:[]});
     let w = Object.assign(base(), {internos:[{id:"I2", nome:"Cliente Dois"}], lancFin:[{id:"LFI2", internoId:"I2", nome:"Cliente Dois", finalizado:false, conferido:false, linhas:[{tipo:"pagamento", forma:"pix", valor:1000, isento:false, partes:[{descricao:"", valor:1000, comprovante:null, ok:false}]}, {tipo:"pagamento", forma:"dinheiro", valor:500, isento:false, partes:[{descricao:"", valor:500, comprovante:null, ok:false}]}]}]});

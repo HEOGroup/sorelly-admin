@@ -299,10 +299,10 @@ export function protegerEdicaoAcerto(guardado, novo, permitir){
     if(g.edAcerto.semPid && g.internoId && v.linhas.length>g.linhas.length){ novo[k] = Object.assign({}, v, {linhas:g.linhas, edAcerto:g.edAcerto}); n++; return; }   // interno: linha excluída não volta
     var ret = g.edAcerto.retirados || {}, mexeu = false, linhas = v.linhas.filter(function(l){ if(l && l.pid && ret[String(l.pid)] && !g.linhas.some(function(a){ return a && a.pid===l.pid; })){ mexeu = true; return false; } return true; });
     linhas = linhas.map(function(l){ if(!l || !l.pid) return l; var a = g.linhas.filter(function(x){ return x && x.edAc && String(x.pid)===String(l.pid); })[0]; if(!a) return l;
-      var igual = String(l.forma)===String(a.forma) && Number(l.parcelas||1)===Number(a.parcelas||1) && cent(l.valor)===cent(a.valor) && Array.isArray(l.partes) && l.partes.length===a.partes.length && l.partes.every(function(p, j){ return p && cent(p.valor)===cent(a.partes[j].valor); });
+      var igual = String(l.forma)===String(a.forma) && Number(l.parcelas||1)===Number(a.parcelas||1) && cent(l.valor)===cent(a.valor) && Array.isArray(l.partes) && l.partes.length===a.partes.length && l.partes.every(function(p, j){ return p && cent(p.valor)===cent(a.partes[j].valor) && String(p.descricao||"")===String(a.partes[j].descricao||""); });   // 20/12/2026: mesma ordem de contas, não só os mesmos valores (edição que reordena partes)
       if(igual && l.edAc===a.edAc) return l;
       mexeu = true;
-      if(igual) return Object.assign({}, l, {edAc:a.edAc});
+      if(igual && !l.partes.some(function(p, j){ return p.ok===true && a.partes[j].ok!==true; })) return Object.assign({}, l, {edAc:a.edAc});   // 20/12/2026: tela que ainda não viu a edição não confirma parte da linha editada
       return a; });
     g.linhas.forEach(function(a){ if(a && a.edAc && a.pid && !linhas.some(function(l){ return l && l.pid===a.pid; })){ linhas.push(a); mexeu = true; } });
     if(JSON.stringify(v.edAcerto||null)!==JSON.stringify(g.edAcerto)) mexeu = true;

@@ -5,7 +5,7 @@ const perfis = await jiti.import("@/apps/montagem/navigation/perfis"); const sl 
 let ok = 0, falha = 0; const t = (nome, cond, extra) => { if (cond) { ok++; console.log("  OK   " + nome); } else { falha++; console.log("  FALHA " + nome + (extra ? " · " + extra : "")); } };
 const ids = ab.ABAS.map((a) => a[0]);
 const setor = st.SETORES.find((s) => s.id === "producao"); const telas = setor.areas.flatMap((a) => a.telas.map((x) => x.aba));
-t("o setor tem só três telas", telas.join(",") === "producao,prodestoque,prodfechamento", telas.join(","));
+t("o setor tem as três telas e a aba Regras (20/12/2026: a aba Regras entrou na v0.21.629)", telas.join(",") === "producao,prodestoque,prodfechamento,prodregras", telas.join(","));
 t("as seis telas antigas saíram das abas, as três existem", ["prodcasa", "prodpagproducao", "prodnotas", "prodfunc", "prodcod", "prodpag"].every((k) => !ids.includes(k)) && ["producao", "prodestoque", "prodfechamento"].every((k) => ids.includes(k)));
 t("endereços novos", sl.ENDERECO_DA_ABA.producao === "producao/resumo" && sl.ENDERECO_DA_ABA.prodestoque === "producao/estoque" && sl.ENDERECO_DA_ABA.prodfechamento === "producao/fechamento");
 t("link antigo de Produção externa abre o Estoque", sl.caminhoNovoDoAntigo("/producao-casa") === "/producao/estoque");

@@ -34,7 +34,7 @@ t("Por pessoa: três blocos (produção, financeiro, pagamentos) e produção de
 t("Por pessoa: produção detalhada com as colunas pedidas e sem a coluna Nota", ["Sorelly", "Serenity", "Domiciliar", "Total"].every((c) => tem(pes, c)) && tem(pes, "Produção diária") && !tem(pes, ">Nota<") && !tem(pes, ">Conferência<"));
 t("Por pessoa (Diretoria): linhas de pagamento abrem os detalhes", tem(pes, "cursor-pointer"));
 t("Por pessoa (quem só confere): abre sem erro e sem botão de conferência", !pesConf.startsWith("ERRO") && tem(pesConf, "Resultado da produção") && !tem(pesConf, "Conferir pendentes"));
-t("Aba Regras: Sorelly, Serenity e Externa com R$ 0,30, 08/12, faixas e ciclo 21 a 20; sem quinta nem terça a segunda", (() => { const rg = ver(AbaProdRegras, 16); return !rg.startsWith("ERRO") && ["Sorelly", "Serenity", "Externa", "R$ 0,30", "R$ 0,45", "R$ 25,00", "Fecha no dia 20", "sozinho ao Financeiro", "08/12/2026", "Crisbele"].every((c) => tem(rg, c)) && !tem(rg, "quinta") && !tem(rg, "terça a segunda"); })());
+t("Aba Regras: Sorelly, Serenity e Externa com R$ 0,30, 08/12, faixas e ciclo 22 a 21; sem quinta nem terça a segunda", (() => { const rg = ver(AbaProdRegras, 16); return !rg.startsWith("ERRO") && ["Sorelly", "Serenity", "Externa", "R$ 0,30", "R$ 0,45", "R$ 25,00", "Entrega do dia 22 ao dia 21", "Dia 21 encerra a competência", "08/12/2026", "Crisbele"].every((c) => tem(rg, c)) && !tem(rg, "quinta") && !tem(rg, "terça a segunda"); })());
 t("Fechamento: sem Exemplo, sem tabela ITEM e VALOR", !tem(cons, "Refazer o exemplo") && !tem(cons, ">Item<") && !tem(pes, ">Item<"));
 
 // REGRESSÃO (02/12/2026): o menu do setor Produção tem SÓ três telas (Produção, Estoque, Fechamento); as seis antigas não voltam

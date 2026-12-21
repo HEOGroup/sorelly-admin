@@ -16,11 +16,14 @@ const base = () => ({
   cp: { destinos: [{ id: "D34", nome: "CNPJ 34 · Atacadista", tipo: "CNPJ", cnpjId: "34", ativo: true }, { id: "D59", nome: "CNPJ 59 · Serenity", tipo: "CNPJ", cnpjId: "59", ativo: true }], orientacoes: [] },
   lp: { meios: [{ id: "M1", tipo: "MAQUININHA", nome: "Getnet Ana", cnpjId: "34", ativo: true }, { id: "L59", tipo: "LINK", nome: "Link 59", cnpjId: "59", ativo: true }, { id: "L34", tipo: "LINK", nome: "Link 34", cnpjId: "34", ativo: true }],
     vinculos: [{ id: "V1", representante: "Ana Souza", maquininhaId: "M1" }], revendedoras: [], solicitacoes: [] },
-  saldosContas: { blocos: [{ id: "59", nome: "CNPJ 59" }], contas: [{ id: "c1", nome: "Itaú 59", bloco: "59", tipo: "CC", limite: 0, bloqueada: false }, { id: "c2", nome: "Sicredi 59", bloco: "59", tipo: "CC", limite: 0, bloqueada: false }], saldos: { [DIA]: { c1: -500, c2: -3000 } } } });
+  saldosContas: { blocos: [{ id: "59", nome: "CNPJ 59" }], contas: [{ id: "c1", nome: "Itaú 59", bloco: "59", tipo: "CC", limite: 0, bloqueada: false, numerario: "PIS" }, { id: "c2", nome: "Sicredi 59", bloco: "59", tipo: "CC", limite: 0, bloqueada: false, numerario: "PSS" }], saldos: { [DIA]: { c1: -500, c2: -3000 } } } });
 // desliga a maquininha única na criação para o pedido ficar na FILA (o robô é quem decide depois)
 const semAuto = (s) => reducer(s, { type: "DP", op: "auto_cfg", chave: "maqUnica", valor: false, por: "Teste" });
 const ligaAuto = (s) => reducer(s, { type: "DP", op: "auto_cfg", chave: "maqUnica", valor: true, por: "Teste" });
-const pedir = (s, o) => reducer(s, Object.assign({ type: "REP_PAG", op: "pedir", kitId: "K1", pid: "p1", rev: "Fulana", rep: "Ana Souza", forma: "credito", valor: 500, ctx: { aPagar: 500 } }, o));
+const pedirJa = (s, o) => reducer(s, Object.assign({ type: "REP_PAG", op: "pedir", kitId: "K1", pid: "p1", rev: "Fulana", rep: "Ana Souza", forma: "credito", valor: 500, ctx: { aPagar: 500 } }, o));
+// 07/12/2026 (Marcus): cartão pago na maquininha nasce DIRECIONADO, sem fila ("Automático · maquininha já paga", domain/direcionar-pix.js, rep_pedir). A regra da maquininha única do robô continua valendo
+// para o cartão que ESTÁ na fila (pedido antigo, ou devolvido à fila). Por isso o cenário monta esse estado à mão: o pedido volta à fila sem as marcas do caminho novo. O Pix continua nascendo na fila.
+const pedir = (s, o) => { const x = JSON.parse(JSON.stringify(pedirJa(s, o))), p = x.dp.pix.find((q) => q.pid === ((o && o.pid) || "p1")); if (p && p.semDirecionamento) { p.status = "fila"; delete p.semDirecionamento; delete p.confirmadoPor; delete p.confirmadoEm; } return x; };
 const ped = (s, pid) => s.dp.pix.find(x => x.pid === (pid || "p1"));
 const roda = (s, o) => R.rodarRobo(s, Object.assign({ agora: AGORA, reducer, por: "Automático (noturno)" }, o));
 
@@ -33,6 +36,9 @@ t("valor ruim volta ao padrão", R.roboCfg({ auto: { noite: { inicio: 99, fim: "
 t("dia do robô: 3h da manhã vale o dia que fechou (UTC-3)", R.diaDoRobo(Date.UTC(2026, 11, 6, 6, 0), { fim: 6 }) === "2026-12-05" && R.diaDoRobo(Date.UTC(2026, 11, 6, 2, 0), { fim: 6 }) === "2026-12-05" && R.diaDoRobo(Date.UTC(2026, 11, 6, 10, 0), { fim: 6 }) === "2026-12-06");
 
 console.log("2. maquininha única: cartão na fila sai sozinho");
+const nasce = pedirJa(semAuto(base()), {});
+t("cartão pago na maquininha nasce direcionado, sem fila (regra de 07/12/2026)", ped(nasce).status === "direcionado" && ped(nasce).semDirecionamento === true && /maquininha já paga/.test(ped(nasce).confirmadoPor));
+t("o robô não mexe no cartão que nasceu direcionado", (() => { const rr = roda(ligaAuto(nasce)); return rr.itens.length === 0 && rr.fila.length === 0 && JSON.stringify(rr.s.dp.pix) === JSON.stringify(ligaAuto(nasce).dp.pix); })());
 let s = pedir(semAuto(base()), {});
 t("antes: cartão na fila", ped(s).status === "fila");
 s = ligaAuto(s);
@@ -80,6 +86,8 @@ t("registra regra, conta e saldo considerado", /link-cnpj-59/.test((ped(r.s).aut
 const velho = com59(); velho.saldosContas.saldos = { "2026-11-30": { c1: -500, c2: -3000 } };
 r = roda(velho);
 t("saldo que não é do dia: o Pix fica na fila e o robô avisa", r.saldoOk === false && r.itens.length === 0 && r.fila.length === 1, JSON.stringify({ ok: r.saldoOk, f: r.fila }));
+const semNum = com59(); semNum.saldosContas.contas.forEach((c) => { delete c.numerario; });
+t("conta sem numerário da DevMaster não recebe Pix automático (elegibilidade de 17/12/2026): fica na fila", roda(semNum).itens.length === 0 && roda(semNum).fila.length === 1 && /Sem conta elegível do CNPJ 59/.test(roda(semNum).fila[0].motivo), JSON.stringify(roda(semNum).fila));
 const semSaldo = com59(); delete semSaldo.saldosContas;
 t("sem saldo nenhum: fica na fila", roda(semSaldo).itens.length === 0 && roda(semSaldo).fila.length === 1);
 const dois = com59(); dois.lp.solicitacoes.push({ id: "S2", status: "pago", revendedora: "Fulana", acertoId: "K1", meioId: "L34", valor: 200 });

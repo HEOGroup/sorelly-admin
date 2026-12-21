@@ -11,7 +11,7 @@ import { globLocal } from "@/lib/glob-local";
 import { hojeSP, somaDias, ultimoDiaDoMes } from "./cadastro-leads";
 import { feriadosDe } from "./feriados";
 import { padronizarNome } from "./producao-nomes";
-import { cicloMensal } from "./producao-ciclo";
+import { CICLO_MENSAL_DESDE, cicloMensal, pagamentoDoCiclo } from "./producao-ciclo";
 import { DESDE as CASA_CONTROLE_DESDE, situacaoPorCodigo, validarEnvio } from "./producao-casa";
 
 var LOCAL = (function(){ try { var m = globLocal("apps/montagem/domain/producao.local.js"); var k = Object.keys(m)[0]; return k ? m[k].default : null; } catch(e){ return null; } })();
@@ -75,15 +75,38 @@ var CASA_PECA_NOVO_DESDE = "2026-12-01";
 var CASA_EXCECOES_045 = [
   {pessoaId:"pc-davila", fornId:26, valor:0.45, desde:"2026-12-01", nome:"Dávila", aliases:["davila", "davila aline", "davila aline freire de araujo", "davila exemplo"]},
   {pessoaId:"pc-didi", fornId:38, valor:0.45, desde:"2026-12-01", nome:NOME_LIGIA_DIDI, aliases:["ligia didi", "ligia", "didi", "ligia aparecida hess keppen"]}];
-// CICLO MENSAL PERMANENTE (Marcus, 30/11/2026; substitui o período fechado de 01/12 a 20/12 pago em 29/12): de 01/12/2026 em diante, entrega do dia 21 ao dia 20, vencimento no dia 29 do mês do ciclo (decisão final de 20/12/2026; antes dia 30)
+// CICLO DA PRODUÇÃO CASA · REGRA VIGENTE (Marcus, 20/12/2026; SUBSTITUI o corte do dia 20 e a linha de 30/11/2026 "entrega do dia 21 ao dia 20"): o PRIMEIRO ciclo vai de 01/12/2026 a 21/12/2026 (inclusive);
+// os seguintes vão do dia 22 ao dia 21. Vale a data EFETIVA da entrega. Vencimento no dia 29 do mês do fechamento
 // (último dia em mês sem dia 29; sábado, domingo e feriado antecipam para o dia útil anterior). Regra e testes em domain/producao-ciclo.js e scripts/testar-ciclo-producao.mjs. Até 30/11/2026 vale o ciclo antigo (terça a segunda).
 // VENCIMENTO AJUSTADO (Marcus, 30/11/2026): a produção externa entregue até 30/11/2026, que venceria na quinta 03/12/2026, vence em terça 08/12/2026 (Produção, Contas a pagar e Direcionar leem esta data). Preço por peça não muda.
 var VENCIMENTO_AJUSTADO = {"2026-12-03":"2026-12-08"};
 function periodoCasa(dia){ return cicloMensal(dia); }   // {de, ate, confereDe, confereAte, paga, mes} ou null (entrega até 30/11/2026)
+// AS TRÊS PERGUNTAS DO CICLO, com nome próprio e PURAS (não leem estado, tela nem a data de hoje): servem para qualquer rotina e para teste direto (scripts/testar-producao-ciclo-21.mjs).
+// A conta é UMA só e mora em domain/producao-ciclo.js (cicloMensal e pagamentoDoCiclo); aqui não existe segunda cópia da regra. O identificador do ciclo continua "AAAA-MM" = mês do FECHAMENTO (chave pc|fornId|AAAA-MM).
+/** Ciclo da Produção Casa de UMA entrega (data efetiva, YYYY-MM-DD) → {ciclo:"AAAA-MM", de, ate, paga}; null para entrega até 30/11/2026 (ciclo antigo, histórico intocado) ou data inválida. */
+function cicloCasaDaEntrega(dia){ var c = cicloMensal(dia); return c ? {ciclo:c.mes, de:c.de, ate:c.ate, paga:c.paga} : null; }
+/** Último dia (inclusive) do ciclo de uma entrega: 21/12/2026 no primeiro ciclo e, depois, sempre o dia 21. "" quando a entrega não tem ciclo mensal. */
+function fimDoCicloCasaDaEntrega(dia){ var c = cicloMensal(dia); return c ? c.ate : ""; }
+/** Data de pagamento do ciclo "AAAA-MM": dia 29; mês sem dia 29 = último dia do mês; sábado, domingo ou feriado (domain/feriados.js) ANTECIPA para o dia útil anterior. "" para ciclo inválido ou anterior a dezembro/2026. */
+function pagamentoDoCicloCasa(ciclo){ var m = /^(\d{4})-(\d{2})$/.exec(String(ciclo||"")); if(!m || Number(m[2])<1 || Number(m[2])>12 || ciclo<CICLO_MENSAL_DESDE.slice(0, 7)) return ""; return pagamentoDoCiclo(Number(m[1]), Number(m[2])); }
+/** DIVERGÊNCIA DE COMPETÊNCIA (só leitura; nunca corrige, reabre nem move nada sozinha): origens de entrega gravadas num pedido da Produção Casa cujo ciclo gravado (pd.prodCasa.ciclo) NÃO é o ciclo da regra para a data efetiva da entrega.
+ *  Caso previsto: entrega do dia 21 reconhecida por um navegador ainda com a regra antiga (corte no dia 20), que a grava no mês seguinte. O pedido, a parcela e o pagamento ficam como estão; a lista serve para a revisão manual.
+ *  pf = módulo de Negociações (só é lido). → [{pedId, fornId, parcela, origem, dia, cicloGravado, cicloDaRegra, vencGravado, vencDaRegra, valor, status}] */
+function entregasForaDoCicloGravado(pf){
+  var out = [];
+  ((pf && pf.pedidos) || []).forEach(function(pd){
+    var cg = pd && pd.prodCasa && pd.prodCasa.ciclo; if(!cg) return;
+    (pd.parcelas || []).forEach(function(p, idx){ (p.orig || []).forEach(function(o){
+      var c = o && o.dia ? cicloMensal(o.dia) : null; if(!c || c.mes===cg) return;
+      out.push({pedId:pd.id, fornId:pd.fornId, parcela:idx, origem:o.k, dia:o.dia, cicloGravado:cg, cicloDaRegra:c.mes, vencGravado:p.venc, vencDaRegra:c.paga, valor:r2(num(o.valor)), status:p.status||""}); }); });
+  });
+  return out;
+}
 var nomeChaveCasa = function(t){ return String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[()]/g, " ").replace(/\s+/g, " ").trim(); };
-/** Exceção de tarifa da pessoa (ou null). `quem` = nome (registro antigo) OU {pessoaId, fornId, nome}. Identificador vale primeiro; nome só por alias exato. */
+/** Exceção de tarifa da pessoa (ou null). `quem` = nome (registro antigo) OU {pessoaId, fornId, nome}. Identificador vale primeiro; nome só por alias exato.
+ *  20/12/2026: quando a identidade É conhecida (pessoaId ou fornId informado) e não é a da exceção, o nome NÃO decide: homônima de outra identidade fica na tarifa padrão. O alias exato só vale para registro que tem apenas o nome. */
 function excecaoTarifaCasa(quem, dia){
-  var o = quem && typeof quem==="object" ? quem : {nome:quem}, k = nomeChaveCasa(o.nome);
+  var o = quem && typeof quem==="object" ? quem : {nome:quem}, temId = !!o.pessoaId || (o.fornId!=null && o.fornId!==""), k = temId ? "" : nomeChaveCasa(o.nome);
   return CASA_EXCECOES_045.filter(function(x){
     if(dia<x.desde) return false;
     if(o.pessoaId && o.pessoaId===x.pessoaId) return true;
@@ -301,7 +324,8 @@ function premiacaoDoMes(pr, ano, mes){
 function valorDiaCasa(pr, func, dia){
   if(dia<CASA_PECA_DESDE){ var gP = (pr.diasPagos||{})[func+"|"+dia]; return gP && gP.valor!==undefined ? r2(num(gP.valor)) : CASA_DIARIA; }   // dia da diária: vale o que foi pago de verdade (o dia pode ter valor 0: Marcus, 24/11/2026, a Dávila recebeu exatamente R$ 520,00)
   var q = ((pr.lancamentos||{})[dia]||[]).filter(function(l){ return l.func===func && eCasa(l); }).reduce(function(t2, l){ return t2+num(l.qtd); }, 0);
-  return r2(q*precoPecaCasa(func, dia));
+  var pC = pessoaCasa(pr, func);   // 20/12/2026: a tarifa vale pela IDENTIDADE (pr.pessoasCasa); sem ligação gravada, continua o alias exato do nome
+  return r2(q*precoPecaCasa(pC ? {pessoaId:pC.id, fornId:pC.fornId, nome:func} : func, dia));
 }
 // ---------- média por pessoa e comparativo Casa × funcionárias (Marcus, 16/11/2026) ----------
 // por pessoa no mês: dias com peça lançada, peças, média por dia e melhor dia
@@ -371,7 +395,7 @@ function diaUtilPagamento(dia){ for(var g = 0; g<14; g++){ var dow = new Date(ut
 function quartaDaSemana(dia){ var pe = periodoCasa(dia); if(pe) return pe.paga; var dow = new Date(utcDe(dia)).getUTCDay(); return diaUtilPagamento(somaDias(dia, ((1-dow+7)%7)+3)); }
 /** Primeiro vencimento que o encaminhamento automático ao Financeiro cobre (02/12/2026). Vencimento anterior nunca gera pedido sozinho. */
 var ENVIO_AUTO_DESDE = "2026-12-01";
-/** Último dia do ciclo de um pagamento da domiciliar: ciclo mensal (21 a 20) pela data de entrega; ciclo antigo (terça a segunda) = a segunda em que ele fecha. dias = datas de entrega, em ordem. */
+/** Último dia do ciclo de um pagamento da domiciliar: ciclo mensal (22 a 21; o primeiro, 01/12 a 21/12/2026) pela data de entrega; ciclo antigo (terça a segunda) = a segunda em que ele fecha. dias = datas de entrega, em ordem. */
 function fimDoCicloCasa(dias){
   var u = dias && dias.length ? dias[dias.length-1] : ""; if(!u) return "";
   var pe = cicloMensal(u); if(pe) return pe.ate;
@@ -744,7 +768,7 @@ function prReduz(s, a){
   }
 }
 
-export { pessoaCasa, pessoaCasaPorId, ehExternaCasa, pedidoDaCasa, dataDaCasa, ENVIO_AUTO_DESDE, fimDoCicloCasa,pessoaDaProducao, precoPecaCasa, tarifaCasa, excecaoTarifaCasa, CASA_EXCECOES_045, CASA_POR_PECA_NOVO, CASA_PECA_NOVO_DESDE, periodoCasa, SUPERVISORAS, descontoMeta, ehSupervisora, faixasDe, metaDoDia, dataPagBonus, situacaoCasa, CASA_CONTROLE_DESDE, prDemo, prMigrar, prReduz, hojeSP, somaDias, quartaApos, quartaDaSemana, LIMITE_EXCEDENTE, controleDaCasa, valorDiaCasa, CASA_POR_PECA, CASA_PECA_DESDE, estatisticasDoMes, comparativoCasa, CUSTO_DIA_INTERNA, pagamentosDaProducao, CASA_DIARIA,
+export { pessoaCasa, pessoaCasaPorId, ehExternaCasa, pedidoDaCasa, dataDaCasa, ENVIO_AUTO_DESDE, fimDoCicloCasa, cicloCasaDaEntrega, fimDoCicloCasaDaEntrega, pagamentoDoCicloCasa, entregasForaDoCicloGravado, pessoaDaProducao, precoPecaCasa, tarifaCasa, excecaoTarifaCasa, CASA_EXCECOES_045, CASA_POR_PECA_NOVO, CASA_PECA_NOVO_DESDE, periodoCasa, SUPERVISORAS, descontoMeta, ehSupervisora, faixasDe, metaDoDia, dataPagBonus, situacaoCasa, CASA_CONTROLE_DESDE, prDemo, prMigrar, prReduz, hojeSP, somaDias, quartaApos, quartaDaSemana, LIMITE_EXCEDENTE, controleDaCasa, valorDiaCasa, CASA_POR_PECA, CASA_PECA_DESDE, estatisticasDoMes, comparativoCasa, CUSTO_DIA_INTERNA, pagamentosDaProducao, CASA_DIARIA,
   UNIDADES, ROTULO_UNIDADE, PERIODOS, ROTULO_PERIODO, FAIXAS_BONUS, META_DIA_PADRAO, DIA_MINIMO, CODIGOS_PADRAO, DIAS_SEMANA,
   formatarReais, formatarInteiro, formatarDia, diaDaSemana, nomeMes,
   valorLinha, limparLinha, limparLinhas, montarMapa, categoriaDe, agregar, tendencia, ranking,

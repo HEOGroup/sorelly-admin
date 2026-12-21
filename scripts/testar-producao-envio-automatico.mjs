@@ -11,13 +11,15 @@ const da = (pr, hoje, func) => lista(pr, hoje).filter((x) => x.func === func);
 // o que o Direcionar mostra sozinho (mesmo filtro de pages/DirecionarPix.js)
 const direcionar = (pr, hoje) => lista(pr, hoje).filter((q) => q.noFinanceiro && !q.pago && q.valor > 0.004 && !q.envio && !q.envio2);
 
-console.log("1. Fechamento do ciclo mensal (21 a 20)");
+console.log("1. Fechamento do ciclo mensal (22 a 21; primeiro ciclo de 01/12 a 21/12/2026: regra de 20/12/2026, que substitui o corte do dia 20)");
 let pr = base(); lanc(pr, "2026-12-05", "Teste Ana", 100); lanc(pr, "2026-12-10", "Teste Ana", 50); lanc(pr, "2026-12-18", "Teste Ana", 20);
 t("um único pagamento por pessoa e ciclo (3 dias lançados)", da(pr, "2026-12-10", "Teste Ana").length === 1 && da(pr, "2026-12-10", "Teste Ana")[0].dias.length === 3);
 // SUBSTITUÍDO em 20/12/2026 (Marcus): a entrega lançada fica disponível na hora; o dia 20 só encerra a competência
 t("ciclo aberto no dia 20: a competência ainda não encerrou, mas o valor JÁ está disponível no Financeiro", da(pr, "2026-12-20", "Teste Ana")[0].cicloFechado === false && da(pr, "2026-12-20", "Teste Ana")[0].noFinanceiro === true);
-t("no dia 21 o ciclo fechou: vai ao Financeiro", da(pr, "2026-12-21", "Teste Ana")[0].cicloFechado === true && da(pr, "2026-12-21", "Teste Ana")[0].noFinanceiro === true);
-t("fim do ciclo é o dia 20", da(pr, "2026-12-21", "Teste Ana")[0].cicloFim === "2026-12-20");
+// SUBSTITUÍDO em 20/12/2026 (Marcus): o ciclo fecha no dia 21, inclusive (antes: "no dia 21 o ciclo fechou" e "fim do ciclo é o dia 20")
+t("no dia 21 a competência ainda está aberta (o dia 21 entra no ciclo) e o valor segue disponível", da(pr, "2026-12-21", "Teste Ana")[0].cicloFechado === false && da(pr, "2026-12-21", "Teste Ana")[0].noFinanceiro === true);
+t("no dia 22 o ciclo fechou: continua no Financeiro", da(pr, "2026-12-22", "Teste Ana")[0].cicloFechado === true && da(pr, "2026-12-22", "Teste Ana")[0].noFinanceiro === true);
+t("fim do ciclo é o dia 21", da(pr, "2026-12-22", "Teste Ana")[0].cicloFim === "2026-12-21");
 t("sem nenhuma liberação do RH, ciclo fechado vai ao Financeiro", da(pr, "2026-12-22", "Teste Ana")[0].liberado === null && da(pr, "2026-12-22", "Teste Ana")[0].noFinanceiro === true);
 t("valor apurado = peças × valor vigente (170 × R$ 0,30 = R$ 51,00), fechar não muda o valor", Math.abs(da(pr, "2026-12-22", "Teste Ana")[0].valor - 51) < 0.005, "valor=" + da(pr, "2026-12-22", "Teste Ana")[0].valor);
 t("aparece no Direcionar uma vez, com o valor certo", direcionar(pr, "2026-12-22").length === 1 && Math.abs(direcionar(pr, "2026-12-22")[0].valor - 51) < 0.005);
@@ -52,10 +54,11 @@ let pr5 = JSON.parse(JSON.stringify(pr2)); ["2026-12-05", "2026-12-10", "2026-12
 t("tudo pago: aparece como pago e não vai ao Direcionar", !!da(pr5, "2026-12-31", "Teste Ana")[0].pago && direcionar(pr5, "2026-12-31").length === 0);
 
 console.log("5. Vários ciclos e várias pessoas");
-let pr6 = base(); lanc(pr6, "2026-12-18", "Teste Ana", 10); lanc(pr6, "2026-12-21", "Teste Ana", 10); lanc(pr6, "2026-12-05", "Teste Bia", 10);
-t("dia 18 e dia 21 são ciclos diferentes (dois pagamentos da mesma pessoa)", da(pr6, "2026-12-22", "Teste Ana").length === 2);
-const c1 = da(pr6, "2026-12-22", "Teste Ana").find((x) => x.dias.includes("2026-12-18")), c2 = da(pr6, "2026-12-22", "Teste Ana").find((x) => x.dias.includes("2026-12-21"));
-t("o ciclo do dia 18 fechou; o do dia 21 ainda está aberto (fecha em 20/01)", c1.cicloFechado === true && c2.cicloFechado === false && c2.cicloFim === "2027-01-20", c2 && c2.cicloFim);
+// SUBSTITUÍDO em 20/12/2026 (Marcus): o dia 21 pertence ao MESMO ciclo do dia 18 (fecha no dia 21); o ciclo seguinte começa no dia 22 e fecha em 21/01. Antes o teste usava 21/12 como primeiro dia do ciclo seguinte.
+let pr6 = base(); lanc(pr6, "2026-12-18", "Teste Ana", 10); lanc(pr6, "2026-12-21", "Teste Ana", 10); lanc(pr6, "2026-12-22", "Teste Ana", 10); lanc(pr6, "2026-12-05", "Teste Bia", 10);
+t("dia 18 e dia 21 são o mesmo ciclo; o dia 22 é outro (dois pagamentos da mesma pessoa, não três)", da(pr6, "2026-12-22", "Teste Ana").length === 2 && da(pr6, "2026-12-22", "Teste Ana").find((x) => x.dias.includes("2026-12-18")).dias.includes("2026-12-21"));
+const c1 = da(pr6, "2026-12-22", "Teste Ana").find((x) => x.dias.includes("2026-12-18")), c2 = da(pr6, "2026-12-22", "Teste Ana").find((x) => x.dias.includes("2026-12-22"));
+t("o ciclo dos dias 18 e 21 fechou; o do dia 22 ainda está aberto (fecha em 21/01)", c1.cicloFechado === true && c2.cicloFechado === false && c2.cicloFim === "2027-01-21", c2 && c2.cicloFim);
 t("pessoas diferentes ficam em pagamentos diferentes", lista(pr6, "2026-12-22").some((x) => x.func === "Teste Bia"));
 
 console.log("6. Sem geração retroativa e ciclo antigo");

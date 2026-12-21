@@ -97,8 +97,17 @@ function juntarSemApagar(guardado, chegou){
 }
 
 // contador de ids (seq) nunca volta: uma tela atrasada que grava um seq menor faria o próximo item repetir um id já usado
+// 20/12/2026: o contador também pode ser um OBJETO com um número por lista (Negociações: seq = {L, F, P, Pg, mqP, mqB}). Antes só o número solto era protegido:
+// a tela atrasada gravava um contador menor dentro do objeto e o próximo item repetia um id já usado (13 passadas de maquininha com o mesmo número em dezembro/2026).
+// Agora vale campo a campo: cada número só sobe; campo que a gravação não trouxe continua como estava.
 function seqNuncaVolta(guardado, novo){
   if(typeof guardado==="number" && typeof novo==="number" && novo < guardado) return guardado;
+  if(ehObj(guardado) && ehObj(novo)){
+    var o = Object.assign({}, novo), mudou = false;
+    Object.keys(guardado).forEach(function(k){ var g = guardado[k], n = novo[k];
+      if(typeof g==="number" && (n===undefined || (typeof n==="number" && n < g))){ o[k] = g; mudou = true; } });
+    return mudou ? o : novo;
+  }
   return novo;
 }
 

@@ -7,6 +7,7 @@ import { consulta } from "@/server/db";
 import { gravarModulo } from "@/server/estado-modulo";
 import { ativo as simulacao, overlayDe } from "@/server/decisoes-3110";
 import { leiturasGuardadas, todasLeituras } from "@/server/comprovante-leitura";
+import { opcoesConferirDoServidor } from "@/server/beneficiarios-pix";
 import { aplicarCorrecao, avaliarAuto, achaLinha, cent, ehMarcus, montarAuditoria, NOME_MARCUS, NOME_IA } from "@/apps/montagem/domain/correcao-valor";
 
 const falha = (msg, statusCode) => Object.assign(new Error(msg), { statusCode });
@@ -74,12 +75,13 @@ export async function corrigirAuto(eu, b) {
   const todas = await todasLeituras(), vistos = {};
   Object.keys(todas.leituras).forEach((a) => { const t = todas.leituras[a] && todas.leituras[a].leitura && todas.leituras[a].leitura.txid; if (t) { const k = String(t).replace(/\s/g, ""); (vistos[k] = vistos[k] || []).push(a); } });
   const feitas = [], puladas = [];
+  const opc = await opcoesConferirDoServidor().catch(() => undefined);   // 20/12/2026: beneficiários Pix e destinos do cadastro (a mesma regra da tela e do robô); sem leitura do cadastro vale só o legado
   for (const pid of pids) {
     try {
       const c = await localizar(pid); if (!c.lf) { puladas.push({ pid, motivo: "Pagamento não encontrado." }); continue; }
       const ix = achaLinha(c.lf, pid), p0 = (c.lf.linhas[ix].partes || [])[0], arq = arqDe(p0), url = p0 && p0.comprovante && p0.comprovante.url;
       const L = arq ? todas.leituras[arq] : null;
-      const av = avaliarAuto({ lf: c.lf, pid, dp: c.dp, leitura: L && L.leitura, arq, grupoQtd: await usosDoArquivo(url), vistos });
+      const av = avaliarAuto({ lf: c.lf, pid, dp: c.dp, leitura: L && L.leitura, arq, grupoQtd: await usosDoArquivo(url), vistos, opc });
       if (!av.ok) { puladas.push({ pid, motivo: av.motivo }); continue; }
       const r = aplicarCorrecao(c.lf, c.dp, { pid, paraCent: av.paraCent, origem: "ia", por: NOME_IA, motivo: "Valor do comprovante diferente do informado; só o valor divergia.", lidoCent: av.lidoCent, comp: arq });
       if (!r.ok) { puladas.push({ pid, motivo: r.erro }); continue; }

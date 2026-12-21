@@ -55,6 +55,7 @@ export const GET = rota(async (req, { eu, url }) => {
   if (!eu.repCod && modulos.mav && modulos.mav.conteudo) modulos.mav.conteudo = sobrepor("mav", modulos.mav.conteudo);   // 3110: montagens avulsas de teste ficam em arquivo local
   if (!eu.repCod && modulos.pag && modulos.pag.conteudo) modulos.pag.conteudo = sobreporOficial("pag", modulos.pag.conteudo);
   if (!eu.repCod && modulos.dpc && modulos.dpc.conteudo) modulos.dpc.conteudo = sobrepor("dpc", modulos.dpc.conteudo);   // 3110: configuração das Contas Automáticas 2.0 (chave ca2) fica fora do banco
+  if (!eu.repCod && modulos.cp && modulos.cp.conteudo) modulos.cp.conteudo = sobrepor("cp", modulos.cp.conteudo);   // 3110: beneficiários Pix (cp.benef) ficam em arquivo local (só com SIMULACAO_ACERTOS=1)
   if (!eu.repCod && modulos.pf && modulos.pf.conteudo) modulos.pf.conteudo = sobrepor("pf", modulos.pf.conteudo);
   if (!eu.repCod && modulos.ff && modulos.ff.conteudo) modulos.ff.conteudo = sobrepor("ff", modulos.ff.conteudo);   // 3110: baixas manuais preparadas do Financeiro familiar (só com SIMULACAO_ACERTOS=1)   // 3110: lote de Negociações por cima da leitura (só com SIMULACAO_ACERTOS=1)   // 3110: decisões locais por cima (só com SIMULACAO_ACERTOS=1)
   if (!eu.repCod) ["cp", "ff", "pr", "pf", "rh"].forEach((m) => { const x = modulos[m]; if (x && x.conteudo) x.conteudo = comCadastro(m, x.conteudo, !x.parcial); });   // 3110 · cadastro (11/12/2026, cadastro-3110.js): ajustes de chave, conta, destino e vínculo por cima da leitura (só com SIMULACAO_ACERTOS=1)
@@ -62,5 +63,9 @@ export const GET = rota(async (req, { eu, url }) => {
   if (eu.repCod && normais.includes("comis")) modulos.comis = await respostaComisRep(desde.comis > 0 ? desde.comis : undefined, eu.repCods);   // conta de representante: só a comissão dela
   if (eu.repCod && normais.includes("kn")) modulos.kn = await respostaKnRep(desde.kn > 0 ? desde.kn : undefined, eu.repCods);   // conta de representante: só os kits novos dela (03/12/2026)
   for (const m of itens) modulos[m] = eu.repCod ? await respostaItensRep(m, desde[m] > 0 ? desde[m] : undefined, eu.repCods) : await respostaItens(m, desde[m] > 0 ? desde[m] : undefined);   // conta de representante: só o que é dela
-  return json({ modulos, semAcesso });
+  // 20/12/2026 (tempo real do Direcionar): a mesma pergunta ("pag.<versão>") muda de resposta quando alguém grava e a resposta é da conta que perguntou.
+  // Nenhuma cópia intermediária (navegador, rede da empresa, CDN) pode guardar nem reaproveitar esta resposta.
+  const resposta = json({ modulos, semAcesso });
+  resposta.headers.set("cache-control", "private, no-store");
+  return resposta;
 });

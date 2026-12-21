@@ -19,22 +19,28 @@ function sessaoValida(){ if(!conferindo){ conferindo = fetch(base()+"/auth/eu", 
 // SEM CONEXÃO (25/11/2026): nada fica guardado no navegador, então sem conexão com o banco a tela é bloqueada (App.js) até voltar
 var conectado = true;
 function avisaConexao(ok){ if(ok===conectado) return; conectado = ok; try { window.dispatchEvent(new CustomEvent("sorelly-conexao", {detail:ok})); } catch(x){} }
-async function chamar(metodo, caminho, corpo){
-  var h = {"content-type":"application/json", "x-sorelly-build":"2026-11-09"}; if(token()) h.authorization = "Bearer "+token();   // x-sorelly-build: o servidor reconhece a tela nova e protege dados de telas antigas ainda abertas (ver app/api/estado/[modulo]/route.js)
+// 20/12/2026 (tempo real do Direcionar): `opc` é opcional e só a sincronização usa. opc.limiteMs = corte por tempo escolhido por quem chama (0 = sem corte); sem opc vale a regra antiga (25 s nas leituras leves de pag/sc).
+// O erro leva a causa para quem chama decidir se repete: x.status (resposta do servidor), x.esperar (segundos do cabeçalho Retry-After), x.tempo (corte por tempo) ou x.rede (sem conexão).
+async function chamar(metodo, caminho, corpo, opc){
+  var tkIni = token(), h = {"content-type":"application/json", "x-sorelly-build":"2026-11-09"}; if(tkIni) h.authorization = "Bearer "+tkIni;   // x-sorelly-build: o servidor reconhece a tela nova e protege dados de telas antigas ainda abertas (ver app/api/estado/[modulo]/route.js)
   var r;
   // 19/12/2026 (fila do Direcionar lenta): leitura leve de pag/sc que não responde em 25 s é cortada e refeita. Antes, uma resposta pendurada deixava o módulo "lendo" para sempre e a fila só voltava a atualizar com F5.
   // Só estas leituras pequenas têm limite (as pesadas de rpf/rpo levam mais de 10 s de verdade). Corte por tempo não conta como "sem conexão".
-  var ctl = null, tm = null;
-  if(metodo==="GET" && /^\/estado\?m=(pag|sc)(\.\d+)?(,(pag|sc)(\.\d+)?)*$/.test(caminho) && typeof AbortController!=="undefined"){ ctl = new AbortController(); tm = setTimeout(function(){ ctl.abort(); }, 25000); }
-  try { r = await fetch(base()+caminho, {method:metodo, headers:h, body:corpo!==undefined ? JSON.stringify(corpo) : undefined, signal:ctl ? ctl.signal : undefined}); }
-  catch(x){ if(tm) clearTimeout(tm); if(ctl && ctl.signal.aborted) throw new Error("A leitura demorou."); avisaConexao(false); throw new Error("Sem conexão com o servidor."); }
+  var ctl = null, tm = null, estado = metodo==="GET" && caminho.indexOf("/estado")===0;
+  var limite = opc && opc.limiteMs!==undefined ? Number(opc.limiteMs) || 0 : (metodo==="GET" && /^\/estado\?m=(pag|sc)(\.\d+)?(,(pag|sc)(\.\d+)?)*$/.test(caminho) ? 25000 : 0);
+  if(limite>0 && typeof AbortController!=="undefined"){ ctl = new AbortController(); tm = setTimeout(function(){ ctl.abort(); }, limite); }
+  var pedido = {method:metodo, headers:h, body:corpo!==undefined ? JSON.stringify(corpo) : undefined, signal:ctl ? ctl.signal : undefined};
+  if(estado) pedido.cache = "no-store";   // leitura do estado nunca sai de cópia guardada pelo navegador (a mesma pergunta "pag.<versão>" muda de resposta quando alguém grava)
+  try { r = await fetch(base()+caminho, pedido); }
+  catch(x){ if(tm) clearTimeout(tm); if(ctl && ctl.signal.aborted) throw Object.assign(new Error("A leitura demorou."), {tempo:true}); avisaConexao(false); throw Object.assign(new Error("Sem conexão com o servidor."), {rede:true}); }
   avisaConexao(true);
   conferirVersao(r.headers.get("x-sorelly-versao"));   // versão nova no ar: aviso "Nova atualização" (sem consulta extra; lib/aviso-versao.js)
   var corte = false, j = await r.json().catch(function(){ corte = !!(ctl && ctl.signal.aborted); return {}; });
   if(tm) clearTimeout(tm);
-  if(corte) throw new Error("A leitura demorou.");
-  if(r.status===401 && caminho!=="/auth/login"){ var vale = caminho==="/auth/eu" ? false : await sessaoValida(); if(!vale){ guardaToken(""); window.dispatchEvent(new Event("sorelly-saiu")); } }
-  if(!r.ok) throw new Error(j.erro || ("Erro "+r.status));
+  if(corte) throw Object.assign(new Error("A leitura demorou."), {tempo:true});
+  // a sessão que fez o pedido é a que responde por ele: resposta 401 de um pedido feito com o login ANTERIOR não derruba o login de agora
+  if(r.status===401 && caminho!=="/auth/login" && tkIni===token()){ var vale = caminho==="/auth/eu" ? false : await sessaoValida(); if(!vale){ guardaToken(""); window.dispatchEvent(new Event("sorelly-saiu")); } }
+  if(!r.ok){ var esp = Number(r.headers.get("retry-after")); throw Object.assign(new Error(j.erro || ("Erro "+r.status)), {status:r.status, esperar:esp>0 ? esp : 0}); }
   return j;
 }
 // Perfil da conta que entrou (ADMIN = Diretoria). Só serve para a tela decidir se mostra a troca de pessoa; quem manda de verdade é o servidor.

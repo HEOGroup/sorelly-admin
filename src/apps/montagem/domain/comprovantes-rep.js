@@ -45,6 +45,18 @@ export function comExtrasRep(l, lista){
 export function chaveArq(c){ return !c ? "" : c.url && !/^data:/i.test(c.url) ? String(c.url) : c.nome ? "nome:"+c.nome : ""; }
 export function mesmoArq(a, b){ return !!a && !!b && (a.url || b.url ? a.url===b.url : a.nome===b.nome); }
 var limpo = function(c){ return {nome:c.nome, url:c.url || null}; };
+// LEITURA DO ARQUIVO ANTIGO (20/12/2026, rodada DIRECIONAR): quando a parte muda de arquivo, as marcas da leitura do robô que são de OUTRO arquivo (ia, iaConta e iaAviso com `arq` diferente do novo)
+// saem SÓ dessa parte e ficam guardadas nela, em leituraVelha (até 10): [{ts, motivo, campos}]. Antes, a conta lida do arquivo antigo continuava na parte como se fosse a leitura do arquivo novo.
+// Marca sem nome de arquivo não sai (não dá para saber de qual arquivo é). Conta, valor, confirmação e iaHist não mudam. Mesmo formato de domain/anexo-rep-lancamento.js (semLeituraVelha).
+var CAMPOS_LEITURA = ["ia", "iaConta", "iaAviso"];
+var arqGuardado = function(c){ var m = /\/api\/arquivo\/([A-Za-z0-9_-]+(?:\.[A-Za-z0-9]+)?)$/.exec(String((c && c.url) || "")); return m ? m[1] : ""; };
+var semLeituraDeOutroArquivo = function(q, novo, ts){
+  if(!q) return q; var arq = arqGuardado(novo), sai = {}, n = 0;
+  CAMPOS_LEITURA.forEach(function(f){ if(q[f] && typeof q[f]==="object" && q[f].arq && q[f].arq!==arq){ sai[f] = q[f]; n++; } });
+  if(!n) return q;
+  var o = Object.assign({}, q); Object.keys(sai).forEach(function(f){ delete o[f]; });
+  o.leituraVelha = (q.leituraVelha || []).concat([{ts:ts || Date.now(), motivo:"comprovante trocado", campos:sai}]).slice(-10);
+  return o; };
 export function linhaDefinida(l){ return !!(l && (l.edAc || (l.partes || []).some(function(q){ return q && (q.descricao || q.ok); }))); }
 export function comprovantePrincipal(l){ var q = ((l && l.partes) || []).find(function(x){ return x && x.comprovante && x.comprovante.nome; }); return q ? q.comprovante : null; }
 export function podeTrocarComprovante(l, dp){
@@ -67,9 +79,9 @@ export function trocarPrincipal(l, novo, o){
   var poe = o.servidor ? limpo(novo) : troca ? comTrocaDe(atual, novo) : limpo(novo), mudou = false;
   var partes = l.partes.map(function(q){
     if(!q || q.ok) return q;
-    if(!q.comprovante){ mudou = true; return Object.assign({}, q, {comprovante:poe}); }
+    if(!q.comprovante){ mudou = true; return semLeituraDeOutroArquivo(Object.assign({}, q, {comprovante:poe}), poe, o.ts); }
     if(!troca || !mesmoArq(q.comprovante, atual)) return q;
-    mudou = true; return Object.assign({}, q, {comprovante:poe}, o.servidor ? {compTrocas:maisTroca(q.compTrocas, atual, novo, o)} : {});
+    mudou = true; return semLeituraDeOutroArquivo(Object.assign({}, q, {comprovante:poe}, o.servidor ? {compTrocas:maisTroca(q.compTrocas, atual, novo, o)} : {}), poe, o.ts);   // 20/12/2026: a leitura do arquivo antigo sai só desta parte
   });
   return {l:mudou ? Object.assign({}, l, {partes:partes}) : l, de:troca ? limpo(atual) : null};
 }
@@ -87,7 +99,7 @@ export function repComprovante(lancFin, kitId, pid, anexo, dp){
         return comExtrasRep(r.l, extrasRepDaLinha(l));
       }
       var q0 = (l.partes || [])[0] || {};
-      return comExtrasRep(Object.assign({}, l, {partes:[Object.assign({}, q0, {comprovante:novo ? comTrocaDe(q0.comprovante, novo) : null})]}), extrasRepDaLinha(l));
+      return comExtrasRep(Object.assign({}, l, {partes:[semLeituraDeOutroArquivo(Object.assign({}, q0, {comprovante:novo ? comTrocaDe(q0.comprovante, novo) : null}), novo)]}), extrasRepDaLinha(l));   // 20/12/2026: arquivo trocado ou tirado antes da conta: a leitura do arquivo antigo também sai
     })});
   });
   return {lancFin:lista, ok:ok};
