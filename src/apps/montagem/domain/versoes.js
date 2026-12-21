@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.642", data:"2026-12-21", titulo:"Fornecedores: quinzena quitada com desconto não reabre", itens:[
+  {tipo:"correção", area:"Financeiro › Conferência de pagamentos", txt:"Quando uma data estava quitada com o desconto do que foi pago a mais no mês anterior, um Pix novo na data seguinte reabria a data quitada e era repartido (Office Graf: a quinzena de 01/12 a 15/12 tirou R$ 90,50 do Pix de R$ 504,00 da quinzena seguinte). Agora a conta do mês considera o desconto: a data quitada fica quitada e o Pix novo fica inteiro. O total a pagar do fornecedor não muda (Lucas)."}]},
  {v:"0.21.641", data:"2026-12-21", titulo:"Pix dividido: cada pagamento com o seu comprovante", itens:[
   {tipo:"correção", area:"Financeiro › Conferência de pagamentos", txt:"Quando um pagamento da representante era dividido em dois Pix, os dois lançamentos recebiam o comprovante do primeiro (acerto 1238: o Pix de R$ 1.000,00 ficou com o comprovante de R$ 195,20). Agora cada lançamento recebe o comprovante da sua parte. Se a parte ainda não tem comprovante, o lançamento segue sem comprovante e nunca usa o de outro Pix (Lucas)."}]},
  {v:"0.21.640", data:"2026-12-21", titulo:"Amanda de Miranda passa a ver o Financeiro da família", itens:[

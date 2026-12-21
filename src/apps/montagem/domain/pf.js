@@ -687,6 +687,7 @@ function ajustarExcessos(pf){
   pf.pedidos = pf.pedidos.filter(function(pd){ return !pd.ajusteChave; }); invalidar(pf);
   var novos = [], pares = [];
   pf.fornecedores.forEach(function(f){
+    var paresMes = {};
     if(f.id===PT_FORN) return;
     var js = janelasDoForn(pf, f.id), desc = {}, entra = {}, sai = {};   // desc = desconto de ajuste; entra/sai = pago passado entre datas do MESMO mês
     var totalDe = function(j){ return r2(j.total-(desc[j.chave]||0)); }, pagoDe = function(j){ return r2(pagoJanela(pf, j.chave)+(entra[j.chave]||0)-(sai[j.chave]||0)); };
@@ -694,18 +695,26 @@ function ajustarExcessos(pf){
     // 2) o MÊS manda (Lucas, 19/11/2026: "se coloquei 2.000 em novembro, vai ser 2.000 em novembro"): tudo o que foi pago no mês quita primeiro a data MAIS ANTIGA
     //    do mês (regra da casa: o Pix quita a parcela aberta mais antiga), sem mudar nenhum valor cadastrado. O que sobra do mês fica na última data e vira o passo 3.
     var porMes = {}; js.forEach(function(j){ if(ajustaExcesso(pf, j.chave)) (porMes[j.mes] = porMes[j.mes]||[]).push(j); });
-    Object.keys(porMes).forEach(function(mes){
+    // 21/12/2026 (Lucas, Office Graf): a conta do mês usa o total JÁ COM o desconto da data (totalDe). Antes usava o total cheio: uma data quitada com desconto reabria quando entrava Pix na data seguinte,
+    // tomava parte desse Pix e o desconto pulava para a data nova. Quando um mês recebe desconto (passo 3), a conta dele é refeita.
+    var fechaMes = function(mes){
+      paresMes[mes] = []; porMes[mes].forEach(function(j){ delete entra[j.chave]; delete sai[j.chave]; });
       // Pix com fixaData (Lucas, 18/12/2026, caso Allany Galdino 1931,20 em 31/12): fica inteiro na data dele e não entra nessa conta do mês
       var fixo = function(j){ return r2(lancDaJanela(pf, j.chave).filter(function(l){ return l.fixaData && pixVale(l); }).reduce(function(t, l){ return t+l.valor; }, 0)); };
       var movel = function(j){ return r2(pagoJanela(pf, j.chave)-fixo(j)); };
       var g = porMes[mes].slice().sort(function(a, b){ return a.limite.localeCompare(b.limite); }), resto = r2(g.reduce(function(t, j){ return t+movel(j); }, 0));
-      var dif = g.map(function(j, i){ var alvo = i===g.length-1 ? resto : r2(Math.min(resto, Math.max(0, j.total-fixo(j)))); resto = r2(resto-alvo); return {j:j, d:r2(alvo-movel(j))}; });
+      var dif = g.map(function(j, i){ var alvo = i===g.length-1 ? resto : r2(Math.min(resto, Math.max(0, totalDe(j)-fixo(j)))); resto = r2(resto-alvo); return {j:j, d:r2(alvo-movel(j))}; });
       var sobra = dif.filter(function(x){ return x.d<-0.005; }), falta = dif.filter(function(x){ return x.d>0.005; });
       falta.forEach(function(fx){ sobra.forEach(function(sx){
         var v = r2(Math.min(fx.d, -sx.d)); if(v<=0.005) return;
-        sai[sx.j.chave] = r2((sai[sx.j.chave]||0)+v); entra[fx.j.chave] = r2((entra[fx.j.chave]||0)+v); fx.d = r2(fx.d-v); sx.d = r2(sx.d+v); pares.push({de:sx.j, para:fx.j, valor:v, fid:f.id});
+        sai[sx.j.chave] = r2((sai[sx.j.chave]||0)+v); entra[fx.j.chave] = r2((entra[fx.j.chave]||0)+v); fx.d = r2(fx.d-v); sx.d = r2(sx.d+v); paresMes[mes].push({de:sx.j, para:fx.j, valor:v, fid:f.id});
       }); });
-    });
+    };
+    Object.keys(porMes).forEach(fechaMes);
+    // quanto a data k aceita de desconto vindo de outro mês: o que estava em aberto nela ANTES de mover Pix dentro do mês, até o que falta no mês inteiro (o mês nunca fica pago a mais por causa do desconto)
+    var doMes = function(k){ return (porMes[k.mes]||[]).indexOf(k)>=0; };
+    var aceita = function(j, k){ if(k.mes===j.mes || !doMes(k)) return abertoDe(k);
+      return r2(Math.min(Math.max(0, totalDe(k)-pagoJanela(pf, k.chave)), porMes[k.mes].reduce(function(t, x){ return t+abertoDe(x); }, 0))); };
     js.forEach(function(j){
       if(!ajustaExcesso(pf, j.chave)) return;
       var exc = r2(pagoDe(j)-totalDe(j));
@@ -713,17 +722,17 @@ function ajustarExcessos(pf){
       // 3) o mês inteiro pago e ainda sobra: a dívida da data sobe (ajuste "Diferença enviada a mais") e o mesmo valor sai das próximas datas em aberto
       var parcelas = [{forma:"pix_revendedora", venc:vencDe(j), valor:exc, conta:"—", status:"Pendente"}], resto = exc, para = [];
       var tira = function(k, v){ parcelas.push({forma:"pix_revendedora", venc:vencDe(k), valor:-v, conta:"—", status:"Pendente"});
-        desc[k.chave] = r2((desc[k.chave]||0)+v); resto = r2(resto-v); para.push(brl(v)+" descontado em "+dbr(k.limite)); };
+        desc[k.chave] = r2((desc[k.chave]||0)+v); resto = r2(resto-v); para.push(brl(v)+" descontado em "+dbr(k.limite)); if(k.mes!==j.mes && doMes(k)) fechaMes(k.mes); };
       // 3a) primeiro desconta na data que RECEBEU o saldo desta (parcela "passou de"), mesmo com Maquininha nela (08/12/2026, Pontual 30/11 → 10/12)
       var veio = {}; saldoSaiu(pf, j).forEach(function(s){ veio[s.chave] = s.valor; });
       js.forEach(function(k){
         if(resto<=0.005 || k.limite<=j.limite || !veio[k.chave]) return;
-        var v = r2(Math.min(resto, veio[k.chave], abertoDe(k))); if(v>0.005) tira(k, v);
+        var v = r2(Math.min(resto, veio[k.chave], aceita(j, k))); if(v>0.005) tira(k, v);
       });
       // 3b) o que sobrar: próximas datas em aberto sem Maquininha (regra de antes)
       js.forEach(function(k){
         if(resto<=0.005 || k.limite<=j.limite || !semMq(k)) return;
-        var v = r2(Math.min(resto, abertoDe(k))); if(v>0.005) tira(k, v);
+        var v = r2(Math.min(resto, aceita(j, k))); if(v>0.005) tira(k, v);
       });
       var pd = velhos[j.chave] || {id:pf.seq.P++};
       Object.assign(pd, {fornId:f.id, numero:AJUSTE_NOME, data:parcelas[0].venc, total:resto, nfTipo:"sem", comNF:0, semNF:resto, cnpj:"Sem NF", nfNum:"",
@@ -731,6 +740,7 @@ function ajustarExcessos(pf){
         limite:j.limite, pixMin:0, ajusteChave:j.chave, auto:true, parcelas:parcelas});
       novos.push(pd);
     });
+    Object.keys(porMes).forEach(function(mes){ pares = pares.concat(paresMes[mes]); });
   });
   // pares do mesmo mês: −X na data que passou e +X na data que recebeu ("Crédito", conferido, automático). Igual ao que já existia = volta o mesmo
   var hoje = hojeIso();

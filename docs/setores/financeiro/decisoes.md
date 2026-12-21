@@ -1139,3 +1139,10 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 - **Causa:** `sincCompFornecedor` (reducer) usava sempre a primeira parte da linha da representante.
 - **Regra:** o lançamento usa a parte da mesma posição da origem (`<pedido>#n`) e, se a posição não bate, a única parte com o mesmo valor. Sem parte certa, fica "sem comprovante" para alguém anexar; nunca o arquivo de outro Pix. Peça: `parteDoLancamento` em `domain/comprovantes-rep.js`. Teste: `scripts/testar-comprovante-pix-dividido.mjs` (roda no CI).
 - **Pendente (pedido do Lucas, não feito):** botão "Dividir pagamento" no admin das representantes, com valor e comprovante de cada Pix e soma igual ao pagamento.
+
+## 21/12/2026 · Desconto do mês anterior não reabre data quitada (Lucas, v0.21.642)
+- **Caso:** Office Graf. Novembro foi pago R$ 90,50 a mais e o desconto caiu na quinzena de 01 a 15/12, quitada em R$ 6.392,70. O Pix de R$ 504,00 (Paulla, 16 a 31/12) reabriu essa quinzena, perdeu R$ 90,50 para ela e o desconto pulou para 31/12.
+- **Causa:** `ajustarExcessos` (domain/pf.js) completava a data mais antiga do mês pelo total cheio, antes de aplicar o desconto.
+- **Regra:** a conta do mês usa o total já com o desconto. O desconto fica na data que estava em aberto antes de mover Pix dentro do mês, até o que falta no mês inteiro; o resto vai para o mês seguinte. Continua valendo: o Pix quita primeiro a data mais antiga EM ABERTO do mês.
+- **Conferência:** 68 fornecedores e prestadores com os dados reais: nenhum valor muda; 51 Pix simulados: a falta total é igual nas duas regras e nenhuma data quitada é mexida. Teste: `scripts/testar-desconto-quinzena.mjs` (roda no CI).
+- **Dado:** o Pix da Paulla (lançamento 2215) ficou fixo em 16 a 31/12 (`fixaData`), a pedido do Lucas.
