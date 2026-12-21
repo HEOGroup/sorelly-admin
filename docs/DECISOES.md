@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 21/12/2026 · Calculadora de acertos: Lançar pagamento com dívida anterior (Leonardo; v0.21.636)
+
+- **Problema.** Revendedora com dívida anterior (ex.: Gabriele Vieira de Jesus): ao abrir Lançar pagamento, a linha "Parte para a dívida anterior" (`basis-full`) ficava na mesma linha sem quebra, esmagava o campo do valor e empurrava o botão Lançar pagamento para fora da tela. Existia desde 30/11/2026.
+- **Correção.** A linha do formulário quebra (`flex-wrap`) e a parte da dívida vai para baixo (`order-last`): valor e botão na primeira linha, dívida na segunda. Nada muda na conta. Arquivo: `src/apps/montagem/mobile/representante.js`.
+
 ## 21/12/2026 · Link de pagamento: o admin manda o link ao app da revendedora, sem Kommo (Leonardo; v0.21.635)
 
 - **Problema.** O link gerado em Link de pagamento › Solicitações para um pedido do app (`appId`) nunca chegava à revendedora: `src/server/links-app.js` só LIA o app. O link só aparecia quando a equipe colava o mesmo link na Kommo (o webhook da Kommo grava no app). Em 21/12 havia 6 pedidos parados em "em análise" no app com o link já gerado no admin (2790, 2791, 2792, 2798, 2800) ou cancelado (2794).

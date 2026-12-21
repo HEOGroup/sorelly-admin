@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+{v:"0.21.636", data:"2026-12-21", titulo:"Calculadora de acertos: botão Lançar pagamento volta a aparecer quando há dívida anterior", itens:[
+  {tipo:"correção", area:"Admin das representantes › Calculadora de acertos", txt:"Com dívida anterior, a linha \"Parte para a dívida anterior\" ocupava a linha do valor: o campo do valor sumia e o botão Lançar pagamento saía da tela. Agora o valor e o botão ficam na primeira linha e a parte da dívida fica embaixo."}]},
 {v:"0.21.635", data:"2026-12-21", titulo:"Link de pagamento: o link gerado no admin chega ao app da revendedora, sem Kommo", itens:[
   {tipo:"correção", area:"Link de pagamento › Solicitações", txt:"O link gerado aqui para um pedido do app não chegava à revendedora: só chegava quando a equipe colava o mesmo link na Kommo. Agora o admin manda ao app, na hora em que se salva (e a cada 10 minutos, de novo, o que faltou): Link gerado vai com o link, Pago marca o pedido como pago e Cancelado ou Recusado cancela com o motivo. Nova tentativa da mesma compra manda o link novo para o mesmo pedido do app (Leonardo)."},
   {tipo:"melhoria", area:"Link de pagamento › Solicitações", txt:"Pedido do app só passa para Link gerado com o endereço do link colado na solicitação. O histórico da solicitação mostra quando o link, o pagamento ou o cancelamento foi enviado ao app, ou por que não chegou."}]},
