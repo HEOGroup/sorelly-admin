@@ -2,7 +2,8 @@
 // O app grava o pedido na tabela payment_requests e manda para a Kommo. O Leonardo criou a rota de leitura GET {MOBILE_API_URL}/admin/links-pagamento
 // (devolve {data:[{id, groupId, status, valor, parcelas, bandeira, cliente, link, motivo, solicitadoEm, kommoLeadId, revendedora:{id, nome, telefone}}], dias}).
 // Regras:
-//   - SÓ LEITURA no app (GET). Nunca grava no app.
+//   - 21/12/2026 (Leonardo: "tem que passar pelo admin, não queremos mais acessar a Kommo"): o admin agora DEVOLVE ao app o que a equipe fez (enviarLinksApp, abaixo),
+//     pela rota PATCH {MOBILE_API_URL}/admin/links-pagamento/:id. Antes o link só chegava à revendedora se a equipe colasse também na Kommo.
 //   - Entra só o pedido "em_analise" (a revendedora ainda espera o link). Os outros já foram atendidos e chegam pelo e-SiTef.
 //   - Cada pedido do app vira UMA solicitação (canal "app", status "solicitado"), com appId = id do pedido no app: nunca entra duas vezes.
 //   - Pedido do app que já tem solicitação parecida (mesma revendedora, mesmo valor, do mesmo dia em diante) não entra: a equipe já lançou à mão ou pelo e-SiTef.
@@ -10,7 +11,7 @@
 // Chamado pelo agendador da Vercel (/api/automatico/links-app, a cada 10 minutos) e pela equipe do Link de pagamento.
 import { consulta } from "@/server/db";
 import { gravarModulo } from "@/server/estado-modulo";
-import { agoraSP, nomeParecido, nomeProprio, repDaRevendedora } from "@/apps/montagem/domain/link-pagamento";
+import { agoraSP, agruparTentativas, foiPago, nomeParecido, nomeProprio, repDaRevendedora } from "@/apps/montagem/domain/link-pagamento";
 
 const DESDE = "2026-12-01";   // pedidos antigos do app ficam de fora (já foram tratados à mão)
 const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -23,10 +24,16 @@ function isoSP(iso) {
   return new Date(t - 3 * 3600e3).toISOString().slice(0, 19);
 }
 
-export async function lerPedidosApp() {
+function apiApp() {
   const base = String(process.env.MOBILE_API_URL || "").replace(/\/+$/, ""), chave = process.env.MOBILE_API_KEY || "";
   if (!base || !chave) throw Object.assign(new Error("Falta MOBILE_API_URL ou MOBILE_API_KEY no servidor."), { statusCode: 503 });
-  const r = await fetch(base + "/admin/links-pagamento", { headers: { Authorization: "Bearer " + chave, "X-App-Version": "3.5.0", Accept: "application/json" }, signal: AbortSignal.timeout(30000) });
+  return { base, chave };
+}
+
+// dias = quantos dias de pedidos já fechados (pago/cancelado) vêm junto; os abertos vêm sempre
+export async function lerPedidosApp(dias = 30) {
+  const { base, chave } = apiApp();
+  const r = await fetch(base + "/admin/links-pagamento?dias=" + Math.min(90, Math.max(1, Math.round(Number(dias) || 30))), { headers: { Authorization: "Bearer " + chave, "X-App-Version": "3.5.0", Accept: "application/json" }, signal: AbortSignal.timeout(30000) });
   if (!r.ok) throw Object.assign(new Error("O app recusou a leitura dos pedidos de link (" + r.status + ")."), { statusCode: 502 });
   const j = await r.json();
   return Array.isArray(j && j.data) ? j.data : [];
@@ -71,15 +78,104 @@ function aplicar(lp, novos, agora) {
   return c;
 }
 
-// Lê o app e grava as solicitações novas. ensaio = true só mostra o plano.
+// ---------- ADMIN → APP (21/12/2026, Leonardo) ----------
+// O que a equipe faz em Link de pagamento › Solicitações chega ao pedido do app (payment_requests), sem Kommo:
+//   Link gerado (com o endereço colado)  → "aguardando_pagamento" com o link (a revendedora vê o link no app e recebe aviso)
+//   Pago                                 → "pago" (o app finaliza o pedido e as garantias)
+//   Cancelado, recusado ou desistiu      → "cancelado" com o motivo
+//   Negada, expirado, bloqueada...       → nada (o app continua com o link antigo); se a equipe gerar uma NOVA TENTATIVA da mesma compra, o link novo vai para o mesmo pedido do app.
+// Sempre compara com a situação REAL do app (lida na hora): repetir não manda nada duas vezes, e uma tela velha que regravar a solicitação não desfaz o envio.
+const ABERTO_APP = { em_analise: 1, gerado: 1, aguardando_pagamento: 1 };
+const CANCELA_APP = { cancelado: 1, recusado: 1, desistiu: 1 };
+const linkOk = (u) => /^https?:\/\/\S+$/i.test(String(u || "").trim());
+const ultimoPor = (x) => { const h = (x && x.historico) || []; for (let i = h.length - 1; i >= 0; i--) if (h[i] && h[i].por && h[i].por !== "App da revendedora") return String(h[i].por); return String((x && x.geradoPor) || "Admin"); };
+
+// Plano puro: o que mandar a cada pedido do app. Não grava nada. sols = solicitações do lp; pedidos = lista do app (GET).
+// Devolve [{appId, solId, passos:[{status, paymentLink?, motivo?}], operador}] e, em `pendentes`, os que não dá para mandar (ex.: link gerado sem endereço).
+export function planejarEnvioApp(sols, pedidos, so) {
+  const porId = new Map((pedidos || []).map((p) => [String(p && p.id || ""), p])), envios = [], pendentes = [];
+  const grupos = agruparTentativas(sols || []), filtro = so && so.length ? new Set(so.map(String)) : null;
+  for (const g of grupos) {
+    g.itens.forEach((x, i) => {
+      const appId = String(x.appId || ""); if (!appId || (filtro && !filtro.has(appId))) return;
+      const p = porId.get(appId); if (!p || !ABERTO_APP[p.status]) return;   // pedido final no app (pago/cancelado) ou fora da lista: nada a fazer
+      // as tentativas desta compra a partir deste pedido, até outro pedido do app começar
+      const minhas = [x]; for (let j = i + 1; j < g.itens.length && !g.itens[j].appId; j++) minhas.push(g.itens[j]);
+      const alvo = minhas.find(foiPago) || minhas[minhas.length - 1];
+      const link = linkOk(alvo.linkUrl) ? String(alvo.linkUrl).trim() : (minhas.slice().reverse().find((y) => linkOk(y.linkUrl)) || {}).linkUrl || "";
+      const linkApp = String(p.link || "").trim(), operador = ultimoPor(alvo).slice(0, 80), passos = [];
+      if (foiPago(alvo)) {
+        if (p.status === "em_analise") { if (!link) { pendentes.push({ appId, solId: alvo.id, motivo: "pago sem endereço do link" }); return; } passos.push({ status: "aguardando_pagamento", paymentLink: String(link).trim() }); }
+        passos.push({ status: "pago" });
+      } else if (alvo.status === "gerado") {
+        if (!link) { pendentes.push({ appId, solId: alvo.id, motivo: "link gerado sem endereço" }); return; }
+        if (p.status === "em_analise" || linkApp !== String(link).trim()) passos.push({ status: "aguardando_pagamento", paymentLink: String(link).trim() });
+      } else if (CANCELA_APP[alvo.status]) {
+        const m = String(alvo.motivo || "").trim();
+        passos.push({ status: "cancelado", motivo: m.length >= 3 ? m.slice(0, 300) : "Pedido cancelado pela Sorelly." });
+      }
+      if (passos.length) envios.push({ appId, solId: alvo.id, origemId: x.id, passos, operador });
+    });
+  }
+  return { envios, pendentes };
+}
+
+async function mandarApp(appId, passo, operador) {
+  const { base, chave } = apiApp();
+  const r = await fetch(base + "/admin/links-pagamento/" + encodeURIComponent(appId), { method: "PATCH", signal: AbortSignal.timeout(10000),
+    headers: { Authorization: "Bearer " + chave, "X-App-Version": "3.5.0", Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify({ ...passo, operador }) });
+  if (r.ok) return null;
+  let msg = ""; try { const j = await r.json(); msg = (j && (j.message || j.error)) || ""; } catch { /* corpo sem JSON */ }
+  return "O app recusou (" + r.status + ")" + (msg ? ": " + String(msg).slice(0, 200) : "");
+}
+
+const ROT_PASSO = { aguardando_pagamento: "Link enviado ao app da revendedora", pago: "Pagamento enviado ao app da revendedora", cancelado: "Cancelamento enviado ao app da revendedora" };
+
+// Manda ao app o que mudou. so = lista de appIds (só esses); pedidos = lista do app já lida (o agendador reaproveita a leitura).
+export async function enviarLinksApp({ so = null, pedidos = null, ensaio = false } = {}) {
+  const r0 = await consulta("select jsonb_path_query_array(conteudo->'solicitacoes', '$[*] ? (exists(@.appId))') as s from sorelly.estado_modulo where modulo = 'lp'");
+  const sols = (r0.rows[0] && r0.rows[0].s) || [];
+  if (!sols.length) return { envios: 0, enviados: 0, erros: [] };
+  const lista = pedidos || await lerPedidosApp(30);
+  const { envios, pendentes } = planejarEnvioApp(sols, lista, so);
+  const resumo = { envios: envios.length, enviados: 0, erros: [], pendentes, itens: envios.map((v) => ({ appId: v.appId, solId: v.solId, passos: v.passos.map((s) => s.status) })) };
+  if (ensaio || !envios.length) return resumo;
+  const notas = [];   // {solId, nota, erro}
+  for (const v of envios) {   // performance-ok: um pedido por vez de propósito (poucos por rodada; a rota do app trava cada pedido e manda aviso à revendedora)
+    for (const passo of v.passos) {
+      let erro; try { erro = await mandarApp(v.appId, passo, v.operador); } catch (e) { erro = "O app não respondeu: " + ((e && e.message) || e); }
+      if (erro) { resumo.erros.push({ appId: v.appId, solId: v.solId, erro }); notas.push({ solId: v.solId, erro }); console.warn("[links-app envio] pedido " + v.appId + " (" + passo.status + "): " + erro); break; }
+      resumo.enviados++; notas.push({ solId: v.solId, nota: ROT_PASSO[passo.status] + " (pedido " + v.appId + " no app)" });
+    }
+  }
+  // anota na própria solicitação: envio feito vai para o histórico; erro fica em appErro (só grava se a mensagem mudou)
+  const agora = agoraSP();
+  resumo.versao = await gravarModulo("lp", {}, "chaves", "App da revendedora", (atual) => {
+    const c = JSON.parse(JSON.stringify(atual)); let mudou = false;
+    for (const n of notas) {
+      const x = (c.solicitacoes || []).find((y) => y.id === n.solId); if (!x) continue;
+      if (n.erro) { if (x.appErro !== n.erro) { x.appErro = n.erro; (x.historico = x.historico || []).push({ em: agora, por: "App da revendedora", de: x.status, para: x.status, nota: "Não chegou ao app da revendedora: " + n.erro }); mudou = true; } continue; }
+      if (x.appErro) delete x.appErro;
+      (x.historico = x.historico || []).push({ em: agora, por: "App da revendedora", de: x.status, para: x.status, nota: n.nota }); mudou = true;
+    }
+    return mudou ? c : atual;
+  });
+  return resumo;
+}
+
+// Lê o app, grava as solicitações novas e devolve ao app o que a equipe já fez. ensaio = true só mostra o plano.
 export async function sincronizarLinksApp({ ensaio = false } = {}) {
-  const [pedidos, reps, r0] = await Promise.all([lerPedidosApp(), repsDaBase(), consulta("select conteudo from sorelly.estado_modulo where modulo = 'lp'")]);
+  const [pedidos, reps, r0] = await Promise.all([lerPedidosApp(30), repsDaBase(), consulta("select conteudo from sorelly.estado_modulo where modulo = 'lp'")]);
   const lp0 = r0.rows[0] && r0.rows[0].conteudo; if (!lp0) return { lidos: pedidos.length, novos: 0, itens: [] };
   const plano = planejarLinksApp(lp0, pedidos, reps);
   const resumo = { lidos: pedidos.length, emAnalise: pedidos.filter((p) => p.status === "em_analise").length, novos: plano.length, itens: plano.map((n) => ({ appId: n.appId, valor: n.valor, quando: n.quando })) };
-  if (ensaio || !plano.length) return resumo;
-  const agora = agoraSP();
-  // dentro da trava do módulo: refaz o plano com o lp do momento (a equipe pode ter lançado à mão no meio tempo)
-  resumo.versao = await gravarModulo("lp", {}, "chaves", "App da revendedora", (atual) => aplicar(atual, planejarLinksApp(atual, pedidos, reps), agora));
+  if (!ensaio && plano.length) {
+    const agora = agoraSP();
+    // dentro da trava do módulo: refaz o plano com o lp do momento (a equipe pode ter lançado à mão no meio tempo)
+    resumo.versao = await gravarModulo("lp", {}, "chaves", "App da revendedora", (atual) => aplicar(atual, planejarLinksApp(atual, pedidos, reps), agora));
+  }
+  try { resumo.envio = await enviarLinksApp({ pedidos, ensaio }); }
+  catch (e) { resumo.envio = { erro: (e && e.message) || String(e) }; console.warn("[links-app envio] " + resumo.envio.erro); }
   return resumo;
 }

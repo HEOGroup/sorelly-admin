@@ -833,6 +833,7 @@ function lpReduz(s, a){
       if(para==="gerado"){
         var rr = resolverMeio(sx, x.revendedora, x.meioId, x.representante); if(rr.erro) return recusa(rr.erro);
         if(x.dataAcerto===hoje && x.emissor!=="representante") return recusa("No dia do acerto somente a representante pode emitir o link.");
+        if(x.appId && !/^https?:\/\/\S+$/i.test(trim(x.linkUrl))) return recusa("Cole o endereço do link antes (abra a solicitação, campo \"Endereço do link\", e salve): é ele que aparece no app da revendedora.");   // 21/12/2026 (Leonardo): o admin manda o link ao app (src/server/links-app.js); sem endereço a revendedora ficava esperando
         x.geradoPor = por; x.geradoEm = agora; x.expiraEm = isoDeMinutos(minutosDe(agora)+Math.round(cfg.validadeHoras*60));
       }
       if(para==="pago"){

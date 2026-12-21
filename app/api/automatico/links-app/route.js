@@ -1,7 +1,7 @@
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 export const maxDuration = 60;
-// Pedidos de link feitos no app da revendedora entram em Link de pagamento › Solicitações (ver src/server/links-app.js). Só lê o app. Idempotente.
+// Pedidos de link feitos no app da revendedora entram em Link de pagamento › Solicitações e, desde 21/12/2026, o link, o pagamento e o cancelamento feitos aqui voltam ao app (ver src/server/links-app.js). Idempotente.
 // Quem pode chamar: o agendador da Vercel (Authorization: Bearer CRON_SECRET) ou quem abre o Link de pagamento. ?ensaio=1 mostra o plano sem gravar.
 import { erro, json, rota, usuarioDe } from "@/server/http";
 import { podeModulo } from "@/server/permissoes";

@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+{v:"0.21.635", data:"2026-12-21", titulo:"Link de pagamento: o link gerado no admin chega ao app da revendedora, sem Kommo", itens:[
+  {tipo:"correção", area:"Link de pagamento › Solicitações", txt:"O link gerado aqui para um pedido do app não chegava à revendedora: só chegava quando a equipe colava o mesmo link na Kommo. Agora o admin manda ao app, na hora em que se salva (e a cada 10 minutos, de novo, o que faltou): Link gerado vai com o link, Pago marca o pedido como pago e Cancelado ou Recusado cancela com o motivo. Nova tentativa da mesma compra manda o link novo para o mesmo pedido do app (Leonardo)."},
+  {tipo:"melhoria", area:"Link de pagamento › Solicitações", txt:"Pedido do app só passa para Link gerado com o endereço do link colado na solicitação. O histórico da solicitação mostra quando o link, o pagamento ou o cancelamento foi enviado ao app, ou por que não chegou."}]},
 {v:"0.21.634", data:"2026-12-21", titulo:"Direcionar: pagamento em tempo quase real, anexos que não se perdem e confirmações mais seguras", itens:[
   {tipo:"novo", area:"Financeiro › Pagamentos › Direcionar", txt:"A representante e o Financeiro se veem quase em tempo real, nos dois sentidos: pedido de Pix, conta enviada, comprovante e confirmação aparecem na outra tela sem atualizar a página. A tela do Financeiro mostra a hora da última atualização e avisa quando a leitura falha."},
   {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Envio que falha é repetido sozinho, envio pendurado não trava os seguintes, resposta antiga não cobre valor novo, e o que a pessoa acabou de fazer não é trocado pela leitura que volta no meio."},

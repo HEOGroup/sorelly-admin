@@ -174,6 +174,17 @@ export const PUT = rota(async (req, { eu, params }) => {
   if (modulo === "ce" && ((b.patches && b.patches.pedidos) || (b.chaves && b.chaves.pedidos))) {
     try { await entregarAvisos(null); } catch (e) { console.warn("[compras-chat] " + (e && e.message)); }
   }
+  // LINK DE PAGAMENTO → APP DA REVENDEDORA (21/12/2026, Leonardo: "tem que passar pelo admin, não queremos mais acessar a Kommo", src/server/links-app.js):
+  // solicitação que veio do app (appId) e foi mexida aqui manda na hora o link, o pagamento ou o cancelamento ao pedido do app. Falha aqui NUNCA desfaz a gravação: o agendador de 10 minutos tenta de novo.
+  const solsLp = modulo === "lp" ? (b.patches || b.chaves || {}).solicitacoes : null;
+  if (solsLp) {
+    const itensLp = solsLp.$a ? solsLp.$a.u : Array.isArray(solsLp) ? solsLp : [];
+    const appIds = [...new Set((itensLp || []).map((x) => x && x.appId && String(x.appId)).filter(Boolean))];
+    if (appIds.length || !solsLp.$a) {
+      try { const { enviarLinksApp } = await import("@/server/links-app"); await enviarLinksApp({ so: solsLp.$a ? appIds : null }); }
+      catch (e) { console.warn("[links-app envio] " + ((e && e.message) || e)); }
+    }
+  }
   // REGRAS NA CHEGADA, 1ª ETAPA (07/12/2026, src/server/robo-noturno.js): pedido NOVO do atendimento interno (chave dp_PI<atendimento>) gravado aqui recebe na hora a conta do CNPJ do link ou da maquininha
   // e a isenção do brinde até R$ 10,00, se ainda estiver na fila. O que a regra decidir volta em `devolver`. Qualquer falha aqui NUNCA desfaz a gravação: o pedido só continua na fila.
   if (modulo === "pag" && novosPI.length && saida.devolver) novosPI = novosPI.filter((k) => saida.devolver[k] !== null);   // 07/12/2026: pedido recusado na gravação não existe; as regras de chegada não rodam para ele (antes liam 4 módulos à toa)

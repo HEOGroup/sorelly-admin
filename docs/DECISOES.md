@@ -3,6 +3,16 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 21/12/2026 · Link de pagamento: o admin manda o link ao app da revendedora, sem Kommo (Leonardo; v0.21.635)
+
+- **Problema.** O link gerado em Link de pagamento › Solicitações para um pedido do app (`appId`) nunca chegava à revendedora: `src/server/links-app.js` só LIA o app. O link só aparecia quando a equipe colava o mesmo link na Kommo (o webhook da Kommo grava no app). Em 21/12 havia 6 pedidos parados em "em análise" no app com o link já gerado no admin (2790, 2791, 2792, 2798, 2800) ou cancelado (2794).
+- **Decisão (Leonardo: "tem que passar pelo admin, não queremos mais acessar a Kommo").** O admin grava no app pela rota `PATCH {MOBILE_API_URL}/admin/links-pagamento/:id` (backend do app, já no ar). Isto SUBSTITUI, só para esta rota, a regra "API do app: só GET".
+- **Mapa.** Link gerado (com endereço) → `aguardando_pagamento` + link · Pago/Comprovante → `pago` (se o app ainda está em análise, manda o link antes) · Cancelado, Recusado, Desistiu → `cancelado` com o motivo (motivo com menos de 3 letras vira "Pedido cancelado pela Sorelly.") · Negada, Expirado, Bloqueada etc. → nada. Nova tentativa da mesma compra (`agruparTentativas`) manda o link novo, ou o pago, para o mesmo pedido do app.
+- **Quando.** Na hora, depois de gravar o módulo `lp` (rota `app/api/estado/[modulo]`, só para solicitações com `appId`; falha nunca desfaz a gravação) e a cada 10 minutos no agendador `/api/automatico/links-app`. Sempre compara com a situação REAL do app: nunca manda duas vezes e tela velha não desfaz o envio.
+- **Registro.** Envio feito vira linha no histórico da solicitação ("Link enviado ao app da revendedora"); erro fica em `appErro` e no histórico, só quando muda.
+- **Trava.** Pedido do app só passa para "Link gerado" com o endereço `http(s)://` colado (`sol_mover` em `domain/link-pagamento.js`).
+- Teste: `node scripts/testar-links-app-envio.mjs` (dados inventados). Ensaio com os dados reais de 21/12: manda o link aos 5 pedidos parados e cancela o 2794; o 2799 (S560) fica pendente por não ter endereço do link.
+
 ## 21/12/2026 · Direcionar: tempo real, anexos, confirmações e recusas (v0.21.634; rodada DIRECIONAR, Marcus autorizou a publicação)
 
 - **Tempo real do Pagamentos (21/12/2026).** O módulo `pag` é lido a cada 1 s com a aba visível (0,5 s por 5 s depois de uma mudança) e enviado 30 ms depois da alteração. Resposta "igual" não traz conteúdo. Freio: `RITMO.ativo` e `RITMO.quente` em `lib/sync-modulos.js`. Medido em arnês (não é Vercel): no sentido representante → Financeiro, 57,3% chegam em até 1 s (antes 16,5%) e o p95 caiu de 2.532 para 1.347 ms.
