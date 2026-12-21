@@ -50,6 +50,7 @@ jobs:
           node scripts/testar-varios-comprovantes-rep.mjs
           node scripts/testar-anexo-comprovante-rep.mjs
           node scripts/testar-troca-comprovante-rep.mjs
+          node scripts/testar-comprovante-pix-dividido.mjs
 
       - name: Pedido da representante acima do total (o OK da tela chega ao financeiro)   # 16/12/2026: a mesma junção apagou este trecho
         run: node scripts/testar-pedido-acima-do-total.mjs

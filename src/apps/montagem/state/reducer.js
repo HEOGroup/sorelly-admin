@@ -40,7 +40,7 @@ import { hojeIsoCp } from "@/apps/montagem/domain/controle-pagamentos";
 import { pxAplicar, pxReduz } from "@/apps/montagem/domain/pix-regras";
 import { nomePropio } from "@/apps/montagem/lib/nome-conta";   // 06/12/2026: o nome do lançamento nasce no padrão (o cadastro da DevMaster vem em caixa alta)
 import { identidadeEInstrucao } from "@/apps/montagem/lib/chave-da-parte";   // 11/12/2026: a conta escolhida determina a chave
-import { repComprovante, repExtraComprovante } from "@/apps/montagem/domain/comprovantes-rep";
+import { parteDoLancamento, repComprovante, repExtraComprovante } from "@/apps/montagem/domain/comprovantes-rep";
 import { idPedidoRep, partesDasDivisoes, pedeConta, pidEmOutroKit, repPedirConta, repRemoverPedido, repCancelarPedido, sincContasRep, conflitosDeAtendimento } from "@/apps/montagem/domain/pagamento-rep";
 import { garantirCharmeLinda } from "@/apps/montagem/domain/charme-linda";
 import { pfReduz, fornDoDestino, contaDoDestino, ehRepresentante, precisaCorrigirParcelas, corrigirParcelasAlteradas } from "@/apps/montagem/domain/pf";
@@ -174,7 +174,7 @@ function sincCompFornecedor(s){
   var sx = s;
   s.pf.lancamentos.filter(function(l){ return l.aguardaComp && l.lf; }).forEach(function(l){
     var x, li, pt;
-    if(l.lf.repId){ x = (s.lancFin||[]).find(function(z){ return z.id===l.lf.repId; }); li = x && (x.linhas||[]).find(function(z){ return z.pid===l.lf.pid; }); pt = li && (li.partes||[])[0]; }   // representante (calculadora de acerto)
+    if(l.lf.repId){ x = (s.lancFin||[]).find(function(z){ return z.id===l.lf.repId; }); li = x && (x.linhas||[]).find(function(z){ return z.pid===l.lf.pid; }); var pxL = ((s.dp && s.dp.pix) || []).find(function(z){ return z.id===String(l.origemPix||"").split("#")[0]; }); pt = parteDoLancamento(l, li, pxL && (pxL.divisoes||[]).length); }   // representante (calculadora de acerto). Pix dividido: a parte DESTE lançamento, não a primeira (21/12/2026)
     else { x = (s.lancFin||[]).find(function(z){ return z.internoId===l.lf.internoId; }); li = x && (x.linhas||[])[l.lf.li]; pt = li && (li.partes||[])[l.lf.k]; }   // funcionária (atendimento interno)
     var cmp = pt && pt.comprovante;
     if(!cmp) return;

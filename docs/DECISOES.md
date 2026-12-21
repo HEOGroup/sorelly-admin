@@ -6443,3 +6443,9 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 - Causa: a ficha tinha a remarcação duas vezes: a do sistema (21/12 13:30, isenta) e a linha da DevMaster (21/12 12:30, sem autorização escrita). A hora mudou depois, então a regra de 12/11 (mesmo dia, tipo, data e hora) não as juntava, e a da DevMaster cobrava a multa.
 - Decisão: em `remarcacoesDoCiclo` (`domain/revendedoras-internas.js`), linha da DevMaster com o mesmo dia de registro e o mesmo tipo de uma linha do sistema é a mesma ocorrência: vale a do sistema, isenta se uma das duas for. Linha só da DevMaster continua cobrando. Teste: `node scripts/testar-multa-atendimento-interno.mjs` (12 ok).
 - Fica de fora: o atraso de 1 dia útil (prazo contado do primeiro dia marcado, 12/12) não muda com a remarcação isenta.
+
+## 21/12/2026 · Pix dividido: cada lançamento com o comprovante da sua parte (Lucas, v0.21.641)
+- **Caso:** acerto 1238, um pagamento de R$ 1.195,20 pago em dois Pix (R$ 1.000,00 e R$ 195,20). Depois de separar no Editar acerto, o lançamento de R$ 1.000,00 recebeu o comprovante de R$ 195,20.
+- **Causa:** `sincCompFornecedor` (reducer) usava sempre a primeira parte da linha da representante.
+- **Regra:** o lançamento usa a parte da mesma posição da origem (`<pedido>#n`) e, se a posição não bate, a única parte com o mesmo valor. Sem parte certa, fica "sem comprovante" para alguém anexar; nunca o arquivo de outro Pix. Peça: `parteDoLancamento` em `domain/comprovantes-rep.js`. Teste: `scripts/testar-comprovante-pix-dividido.mjs` (roda no CI).
+- **Pendente (pedido do Lucas, não feito):** botão "Dividir pagamento" no admin das representantes, com valor e comprovante de cada Pix e soma igual ao pagamento.

@@ -118,3 +118,14 @@ export function repExtraComprovante(lancFin, kitId, pid, a){
     })});
   });
 }
+// COMPROVANTE CERTO DO PIX DIVIDIDO (Lucas, 21/12/2026, acerto 1238): de qual parte da linha é o comprovante de um lançamento de Negociações.
+// Antes valia sempre a primeira parte: o Pix de R$ 1.000,00 recebia o comprovante do Pix de R$ 195,20. l = lançamento; li = linha do acerto; nDiv = quantas divisões o pedido do Direcionar tem.
+// Uma parte só: é ela. Dividido: a parte da mesma posição da origem ("<pedido>#n" ou "LF:<acerto>|linha.n"), se o valor bate ou se há uma parte por divisão; senão, a única parte com o mesmo valor.
+// Sem parte certa devolve null: o lançamento segue "sem comprovante" para alguém anexar (nunca o arquivo de outro Pix).
+export function parteDoLancamento(l, li, nDiv){
+  var ps = (li && li.partes) || []; if(ps.length<2) return ps[0] || null;
+  var og = String((l && l.origemPix) || ""), m = /^LF:.+\|\d+\.(\d+)$/.exec(og) || /#(\d+)(?:~\d+)?$/.exec(og), igual = function(p){ return !!p && Math.abs((Number(p.valor)||0)-(Number(l && l.valor)||0))<0.01; };
+  var p = m ? ps[Number(m[1])] : null;
+  if(p && (igual(p) || /^LF:/.test(og) || nDiv===ps.length)) return p;
+  var iguais = ps.filter(igual); return iguais.length===1 ? iguais[0] : null;
+}

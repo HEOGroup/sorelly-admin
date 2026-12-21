@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.641", data:"2026-12-21", titulo:"Pix dividido: cada pagamento com o seu comprovante", itens:[
+  {tipo:"correção", area:"Financeiro › Conferência de pagamentos", txt:"Quando um pagamento da representante era dividido em dois Pix, os dois lançamentos recebiam o comprovante do primeiro (acerto 1238: o Pix de R$ 1.000,00 ficou com o comprovante de R$ 195,20). Agora cada lançamento recebe o comprovante da sua parte. Se a parte ainda não tem comprovante, o lançamento segue sem comprovante e nunca usa o de outro Pix (Lucas)."}]},
  {v:"0.21.640", data:"2026-12-21", titulo:"Amanda de Miranda passa a ver o Financeiro da família", itens:[
   {tipo:"melhoria", area:"Financeiro › Família", txt:"A Amanda de Miranda (jurídico e cobrança) abria a tela Sócios e via \"Esta tela é só dos sócios\". Agora ela tem a autorização Ver o Financeiro da família e abre as telas da Família, como a Bruna e a Nayale (Leonardo)."}]},
  {v:"0.21.639", data:"2026-12-21", titulo:"Atendimento interno: remarcação isenta não volta com multa pela linha da DevMaster", itens:[

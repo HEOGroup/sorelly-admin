@@ -1133,3 +1133,9 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 
 - **16/12/2026 (v0.21.573):** Pontual: parcela não muda mais de valor ao passar saldo; saldo passado e desconto viram linha própria. Correção de 30/11 (Fatura 12777 + NF 11595 − desconto especial do Valdir − saldo), 10/12 e 26/11. Detalhes em `docs/DECISOES.md`.
 - **18/12/2026 (v0.21.610):** editar um Pix de conta de prestador atualiza o repasse no lugar e preserva a dívida ligada (`divId`), a observação e a origem; troca de prestador ou de responsável gera repasse `semDestino` com vínculo anterior guardado e aviso; `semDestino` não abate dívida. Detalhes em `docs/DECISOES.md`.
+
+## 21/12/2026 · Pix dividido: cada lançamento com o comprovante da sua parte (Lucas, v0.21.641)
+- **Caso:** acerto 1238, um pagamento de R$ 1.195,20 pago em dois Pix (R$ 1.000,00 e R$ 195,20). Depois de separar no Editar acerto, o lançamento de R$ 1.000,00 recebeu o comprovante de R$ 195,20.
+- **Causa:** `sincCompFornecedor` (reducer) usava sempre a primeira parte da linha da representante.
+- **Regra:** o lançamento usa a parte da mesma posição da origem (`<pedido>#n`) e, se a posição não bate, a única parte com o mesmo valor. Sem parte certa, fica "sem comprovante" para alguém anexar; nunca o arquivo de outro Pix. Peça: `parteDoLancamento` em `domain/comprovantes-rep.js`. Teste: `scripts/testar-comprovante-pix-dividido.mjs` (roda no CI).
+- **Pendente (pedido do Lucas, não feito):** botão "Dividir pagamento" no admin das representantes, com valor e comprovante de cada Pix e soma igual ao pagamento.
