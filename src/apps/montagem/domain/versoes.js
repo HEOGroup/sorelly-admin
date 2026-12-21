@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.640", data:"2026-12-21", titulo:"Amanda de Miranda passa a ver o Financeiro da família", itens:[
+  {tipo:"melhoria", area:"Financeiro › Família", txt:"A Amanda de Miranda (jurídico e cobrança) abria a tela Sócios e via \"Esta tela é só dos sócios\". Agora ela tem a autorização Ver o Financeiro da família e abre as telas da Família, como a Bruna e a Nayale (Leonardo)."}]},
  {v:"0.21.639", data:"2026-12-21", titulo:"Atendimento interno: remarcação isenta não volta com multa pela linha da DevMaster", itens:[
   {tipo:"correção", area:"Atendimento interno › Atendimento Sorelly e Revendedoras internas", txt:"A remarcação isentada no sistema e a mesma remarcação escrita na DevMaster (com a hora trocada depois) contavam como duas, e a da DevMaster cobrava −5% da comissão e −15% do brinde. Agora a linha da DevMaster do mesmo dia e tipo é a mesma remarcação: vale a do sistema, e fica isenta se uma das duas for (caso Eduarda Portella, Leonardo)."}]},
  {v:"0.21.638", data:"2026-12-21", titulo:"Link de pagamento: pedido do app chega ao admin em até 2 minutos", itens:[
