@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.638", data:"2026-12-21", titulo:"Link de pagamento: pedido do app chega ao admin em até 2 minutos", itens:[
+  {tipo:"melhoria", area:"Link de pagamento › Solicitações", txt:"O pedido de link feito no app da revendedora aparecia em Solicitado só a cada 10 minutos (chegava antes na Kommo). Agora o admin busca no app a cada 2 minutos, e o link, o pagamento e o cancelamento que faltaram também vão ao app nesse intervalo (Leonardo)."}]},
  {v:"0.21.637", data:"2026-12-21", titulo:"Pix já pago em conta de sócio entra na Família", itens:[
   {tipo:"correção", area:"Financeiro › Direcionar e Família › PIX revendedoras", txt:"O Pix que a representante manda já pago (com comprovante) e o Financeiro confirma numa conta de sócio (ex.: PF · Marcus · Caixa) agora entra sozinho em PIX revendedoras, como Aguardando. Antes só entrava o Pix que passava pelo Direcionar. Não repete o que já foi lançado à mão. Corrigidos à mão os 3 que faltavam: Joana (acerto 867), Evelyn (862) e Yasmin (1184)."}]},
 {v:"0.21.636", data:"2026-12-21", titulo:"Calculadora de acertos: botão Lançar pagamento volta a aparecer quando há dívida anterior", itens:[

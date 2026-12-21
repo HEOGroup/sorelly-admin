@@ -3,7 +3,7 @@
   "crons": [
     {
       "path": "/api/automatico/links-app",
-      "schedule": "*/10 * * * *"
+      "schedule": "*/2 * * * *"
     },
     {
       "path": "/api/automatico/dia",

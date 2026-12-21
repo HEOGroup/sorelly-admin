@@ -8,7 +8,7 @@
 //   - Cada pedido do app vira UMA solicitação (canal "app", status "solicitado"), com appId = id do pedido no app: nunca entra duas vezes.
 //   - Pedido do app que já tem solicitação parecida (mesma revendedora, mesmo valor, do mesmo dia em diante) não entra: a equipe já lançou à mão ou pelo e-SiTef.
 //   - Depois de entrar, a situação muda só no Admin (gerar link, e-SiTef confirma o pagamento). O e-SiTef acha a solicitação pelo nome, valor e dia (esitefPlanejar).
-// Chamado pelo agendador da Vercel (/api/automatico/links-app, a cada 10 minutos) e pela equipe do Link de pagamento.
+// Chamado pelo agendador da Vercel (/api/automatico/links-app, a cada 2 minutos) e pela equipe do Link de pagamento.
 import { consulta } from "@/server/db";
 import { gravarModulo } from "@/server/estado-modulo";
 import { agoraSP, agruparTentativas, foiPago, nomeParecido, nomeProprio, repDaRevendedora } from "@/apps/montagem/domain/link-pagamento";

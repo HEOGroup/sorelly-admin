@@ -8,6 +8,11 @@ Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela t
 - **Problema.** Revendedora com dívida anterior (ex.: Gabriele Vieira de Jesus): ao abrir Lançar pagamento, a linha "Parte para a dívida anterior" (`basis-full`) ficava na mesma linha sem quebra, esmagava o campo do valor e empurrava o botão Lançar pagamento para fora da tela. Existia desde 30/11/2026.
 - **Correção.** A linha do formulário quebra (`flex-wrap`) e a parte da dívida vai para baixo (`order-last`): valor e botão na primeira linha, dívida na segunda. Nada muda na conta. Arquivo: `src/apps/montagem/mobile/representante.js`.
 
+## 21/12/2026 · Link de pagamento: pedido do app chega ao admin em até 2 minutos (Leonardo; v0.21.638)
+- **Problema.** O pedido de link feito no app (ex.: Manuella, pedido 2811, 10:26) aparecia na Kommo na hora e no admin só na rodada seguinte do agendador, de 10 em 10 minutos (entrou às 10:30:30). A equipe atualizava a tela e não via nada em Solicitado.
+- **Decisão.** O agendador `/api/automatico/links-app` passa a rodar a cada 2 minutos (`vercel.json`). A mesma rodada também reenvia ao app o que faltou (link, pago, cancelado). A regra de envio da v0.21.635 não muda. A cada 2 minutos, e não a cada minuto, porque cada rodada lê 30 dias de pedidos do app.
+- **Pedido respondido só pela Kommo antes da rodada não entra no admin** (regra antiga: só entra pedido em análise). Ex.: pedido 2809 (Carolina, R$ 218,00), respondido pela Kommo às ~10:15. Por isso a equipe deve responder só pelo admin.
+
 ## 21/12/2026 · Link de pagamento: o admin manda o link ao app da revendedora, sem Kommo (Leonardo; v0.21.635)
 
 - **Problema.** O link gerado em Link de pagamento › Solicitações para um pedido do app (`appId`) nunca chegava à revendedora: `src/server/links-app.js` só LIA o app. O link só aparecia quando a equipe colava o mesmo link na Kommo (o webhook da Kommo grava no app). Em 21/12 havia 6 pedidos parados em "em análise" no app com o link já gerado no admin (2790, 2791, 2792, 2798, 2800) ou cancelado (2794).
