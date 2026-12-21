@@ -75,6 +75,7 @@ import { prReduz } from "@/apps/montagem/domain/producao";
 import { cpcDoServidor, cpcReduz } from "@/apps/montagem/domain/cadastro-pecas";
 import { ppReduz } from "@/apps/montagem/domain/pedidos-pecas";
 import { contaDePrestador, contaPrestadorDe, ffReduz } from "@/apps/montagem/domain/financeiro-familiar";
+import { pixJaPagoParaFamilia } from "@/apps/montagem/domain/pix-ja-pago-familia";   // 21/12/2026: Pix já pago em conta de sócio vai para a Família
 import { MODELO_PADRAO } from "@/apps/montagem/domain/condicional-modelo";
 import { CHAVE, ajustaDiv, com, kitDe, mapKit, novo, registroListagem } from "@/apps/montagem/state/store";
 import { ajustarRegistroMulta } from "@/apps/montagem/domain/multas-livres";
@@ -158,6 +159,14 @@ function sincMaqUnica(s){
   if(!itens.length) return s;
   var r = pfReduz(s, {op:"pix_dir", itens:[], mq:itens});
   return r.patch && r.patch.pf ? Object.assign({}, s, {pf:r.patch.pf}) : s;
+}
+// PIX JÁ PAGO EM CONTA DE SÓCIO (21/12/2026, Lucas, acerto 867): confirmado sem Direcionar, entra em Família › PIX revendedoras pelo mesmo caminho da confirmação (ffReduz "pix_dir": não repete).
+// Critério e chave em domain/pix-ja-pago-familia.js. Sem a Família ou as Contas carregadas, não faz nada: roda de novo na próxima mudança.
+function sincPixJaPagoFamilia(s){
+  if(!s || !s.ff || !Array.isArray(s.ff.pix) || !s.cp || !s.dp) return s;
+  var itens = pixJaPagoParaFamilia(s); if(!itens.length) return s;
+  var sx = s; itens.forEach(function(it){ var r = ffReduz(sx, Object.assign({op:"pix_dir", por:"Automático · Pix já pago"}, it)); if(r.patch && r.patch.ff) sx = Object.assign({}, sx, {ff:r.patch.ff}); });
+  return sx;
 }
 function sincCompFornecedor(s){
   s = sincMqBanho(s);
@@ -2225,7 +2234,10 @@ function ajustaAcertoDaMulta(s1, a, multaEdit, evento){
   var nova = regs.slice(); nova[ix] = out.reg;
   return com(s1, {acertosConsignado:nova}, "Multa ajustada no acerto de "+k.rev+(out.semRecalculo ? " (acerto antigo: valor não recalculado)" : ": devido de "+BK(out.ajuste.de.devido)+" para "+BK(out.ajuste.para.devido)), "atencao");
 }
+var SINC_PIX_FAMILIA = {FIN_LINHA:1, FIN_ETAPA:1, DP:1};
 function reducerComSinc(s, a){ var n = reducer(s, a); if(n && s && n!==s && EVENTO_MULTA[a.type]){ var nm = ajustaAcertoDaMulta(n, a); if(nm) n = nm; }
   if(n && s && n!==s && (n.pf!==s.pf || n.cpe!==s.cpe)) n = garantirCharmeLinda(n);   // Charme e Linda (25/11/2026): o servidor pode devolver a lista antiga; o que faltar volta
+  // 21/12/2026: Pix já pago em conta de sócio → Família. Só na ação de quem confirma ou mexe no pagamento (não na chegada de dados do servidor): dois navegadores abertos não lançam o mesmo Pix duas vezes.
+  if(n && s && n!==s && n.ff && SINC_PIX_FAMILIA[a && a.type] && (n.lancFin!==s.lancFin || n.dp!==s.dp)) n = sincPixJaPagoFamilia(n);
   return n && s && n!==s && n.lancFin!==s.lancFin && n.pf ? sincMaqUnica(n) : n; }
-export { reducerComSinc as reducer, sincMaqUnica };
+export { reducerComSinc as reducer, sincMaqUnica, sincPixJaPagoFamilia };

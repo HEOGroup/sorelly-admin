@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.637", data:"2026-12-21", titulo:"Pix já pago em conta de sócio entra na Família", itens:[
+  {tipo:"correção", area:"Financeiro › Direcionar e Família › PIX revendedoras", txt:"O Pix que a representante manda já pago (com comprovante) e o Financeiro confirma numa conta de sócio (ex.: PF · Marcus · Caixa) agora entra sozinho em PIX revendedoras, como Aguardando. Antes só entrava o Pix que passava pelo Direcionar. Não repete o que já foi lançado à mão. Corrigidos à mão os 3 que faltavam: Joana (acerto 867), Evelyn (862) e Yasmin (1184)."}]},
 {v:"0.21.636", data:"2026-12-21", titulo:"Calculadora de acertos: botão Lançar pagamento volta a aparecer quando há dívida anterior", itens:[
   {tipo:"correção", area:"Admin das representantes › Calculadora de acertos", txt:"Com dívida anterior, a linha \"Parte para a dívida anterior\" ocupava a linha do valor: o campo do valor sumia e o botão Lançar pagamento saía da tela. Agora o valor e o botão ficam na primeira linha e a parte da dívida fica embaixo."}]},
 {v:"0.21.635", data:"2026-12-21", titulo:"Link de pagamento: o link gerado no admin chega ao app da revendedora, sem Kommo", itens:[
