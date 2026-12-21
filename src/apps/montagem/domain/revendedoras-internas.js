@@ -185,8 +185,14 @@ function remarcacoesDoCiclo(registro, desdeIso, hojeIso){
   var corte = desdeIso || somaDias(hojeIso || isoDe(new Date()), -60);
   // A MESMA ocorrência gravada duas vezes (mesmo dia, tipo, nova data e hora) conta UMA vez só: caso da Carolina, 12/11/2026, em que o "desmarcado" de 10/11 foi cobrado como 1ª e 2ª vez (−8% e −50% em vez de −5% e −15%).
   var visto = {};
-  return (registro||[]).filter(function(c){ if(!(TIPOS_MULTA[c.tipo] && (c.data||"") >= corte)) return false;
+  var l = (registro||[]).filter(function(c){ if(!(TIPOS_MULTA[c.tipo] && (c.data||"") >= corte)) return false;
     var k = [c.data, c.tipo, c.dia||"", c.hora||""].join("|"); if(visto[k]) return false; visto[k] = true; return true; });
+  // 21/12/2026 (caso Eduarda Portella): a linha da DevMaster e a do sistema do MESMO dia e tipo são a mesma ocorrência, mesmo com a hora mudada depois
+  // (sistema 21/12 13:30 isenta x DevMaster 21/12 12:30 com multa = cobrava −5% e −15% de uma remarcação autorizada). Vale a do sistema; isenta se uma das duas for.
+  var chave = function(c){ return (c.data||"")+"|"+c.tipo; }, doSistema = {}, dmIsenta = {};
+  l.forEach(function(c){ if(c.origem==="devmaster"){ if(c.isenta) dmIsenta[chave(c)] = 1; } else doSistema[chave(c)] = 1; });
+  return l.filter(function(c){ return !(c.origem==="devmaster" && doSistema[chave(c)]); })
+    .map(function(c){ return c.origem!=="devmaster" && !c.isenta && dmIsenta[chave(c)] ? Object.assign({}, c, {isenta:true}) : c; });
 }
 // Escada da regra do sistema (domain/consignado.js, REMARCACAO; Marcus confirmou em 28/10/2026): 1ª −5 pontos de comissão e −15% de brinde; 2ª −8 e −50%; 3ª ou mais −15 e −100%. Isenta não conta nem sobe a escada.
 var ESCADA = [{comissaoPct:5, brindePct:15}, {comissaoPct:8, brindePct:50}, {comissaoPct:15, brindePct:100}];

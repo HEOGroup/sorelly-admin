@@ -35,6 +35,16 @@ conf("remarcação do ciclo anterior não conta", remarcacoesDoAtendimento(it, [
 // a mesma ocorrência gravada duas vezes conta uma vez
 const rev4 = Object.assign({}, rev, { registro:registro.concat([Object.assign({}, registro[0], { origem:"sistema", ts:2 })]) });
 conf("ocorrência repetida conta uma vez", vezCobravel(remarcacoesDoAtendimento(it, [rev4])) === 1);
+// 21/12/2026 (caso Eduarda Portella): remarcação isenta no sistema e a mesma linha na DevMaster com a hora trocada depois (13:30 x 12:30)
+const isentaSis = { data:"2026-12-08", tipo:"remarcado", dia:"2026-12-10", hora:"13:30", isenta:true, motivo:"Saúde", autorizado:"Ana Maria", origem:"sistema", ts:3 };
+const rev5 = Object.assign({}, rev, { registro:[isentaSis, registro[0]] });
+const l5 = remarcacoesDoAtendimento(it, [rev5]);
+conf("DevMaster com hora trocada não duplica a isenta do sistema", l5.length === 1 && vezCobravel(l5) === 0);
+// autorização escrita só na DevMaster também isenta a linha do sistema do mesmo dia
+const rev6 = Object.assign({}, rev, { registro:[Object.assign({}, isentaSis, { isenta:false, autorizado:"" }), Object.assign({}, registro[0], { isenta:true })] });
+conf("isenta na DevMaster vale para a do sistema", vezCobravel(remarcacoesDoAtendimento(it, [rev6])) === 0);
+// sem linha do sistema, a da DevMaster continua cobrando
+conf("só DevMaster com multa continua cobrando", vezCobravel(remarcacoesDoAtendimento(it, [Object.assign({}, rev, { registro:[registro[0]] })])) === 1);
 
 console.log(ok + " ok" + (falhou ? ", " + falhou + " falharam" : ""));
 process.exit(falhou ? 1 : 0);

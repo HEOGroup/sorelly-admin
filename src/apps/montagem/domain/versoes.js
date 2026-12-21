@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.639", data:"2026-12-21", titulo:"Atendimento interno: remarcação isenta não volta com multa pela linha da DevMaster", itens:[
+  {tipo:"correção", area:"Atendimento interno › Atendimento Sorelly e Revendedoras internas", txt:"A remarcação isentada no sistema e a mesma remarcação escrita na DevMaster (com a hora trocada depois) contavam como duas, e a da DevMaster cobrava −5% da comissão e −15% do brinde. Agora a linha da DevMaster do mesmo dia e tipo é a mesma remarcação: vale a do sistema, e fica isenta se uma das duas for (caso Eduarda Portella, Leonardo)."}]},
  {v:"0.21.638", data:"2026-12-21", titulo:"Link de pagamento: pedido do app chega ao admin em até 2 minutos", itens:[
   {tipo:"melhoria", area:"Link de pagamento › Solicitações", txt:"O pedido de link feito no app da revendedora aparecia em Solicitado só a cada 10 minutos (chegava antes na Kommo). Agora o admin busca no app a cada 2 minutos, e o link, o pagamento e o cancelamento que faltaram também vão ao app nesse intervalo (Leonardo)."}]},
  {v:"0.21.637", data:"2026-12-21", titulo:"Pix já pago em conta de sócio entra na Família", itens:[
