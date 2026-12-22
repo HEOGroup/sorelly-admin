@@ -3,6 +3,14 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 22/12/2026 · Negociações: lançamento retirado não volta (Lucas, v0.21.646)
+- **Caso:** acerto 1260. Os lançamentos errados na Marciane e na Thalita saíram às 08:50. Às 08:56 outra tela, com a lista antiga, completou o comprovante deles e gravou os dois de volta. O da Thalita (R$ 55,48) ficou.
+- **Causa:** a tela manda só os itens que mudou, e o servidor não sabia separar item criado de item alterado. Item alterado que não estava mais guardado entrava como novo.
+- **Regra:** a tela marca o que ela criou (`$a.n`, `lib/estado-patch.js`). Item alterado que não existe mais no banco foi retirado: não volta (`retiradoNaoVolta`, em `src/server/estado-modulo.js`) e sai da tela que o enviou. O resto da mesma gravação vale.
+- **Alcance:** módulo `pf`, listas de lançamentos, pedidos e passadas da Maquininha Banho. Tela que ainda não foi atualizada não manda a marca e segue como antes: atualizar a página.
+- **Dado corrigido:** saíram o lançamento 2231 e o ajuste automático de R$ 16,15. A Thalita voltou a ter R$ 39,33 a receber.
+- **Testes:** `scripts/testar-retirado-nao-volta.mjs` e `scripts/testar-retirado-nao-volta-telas.mjs` (rodam no CI).
+
 ## 22/12/2026 · Direcionar: escolha nova limpa a sobra da anterior (Lucas, v0.21.645)
 - **Caso:** acerto 1260, Pix de R$ 225,00. A 1ª escolha foi recusada pelo saldo e deixou dois lançamentos. A 2ª ficou no Direcionar, mas Negociações continuou com as pessoas da 1ª. O dado foi corrigido à mão.
 - **Completa a v0.21.644**, que avisa antes e desfaz a recusa na tela que enviou. Faltava a sobra que já estava gravada, ou a recusa que não chegou à tela (aba fechada): `pix_dir` ignorava a escolha nova porque a origem `<pedido>#n` já existia.

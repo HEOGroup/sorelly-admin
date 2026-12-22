@@ -8,7 +8,8 @@
 // Agora a tela manda só a DIFERENÇA entre o que ela recebeu do servidor (a base) e o que tem agora, e o servidor aplica essa diferença no que está guardado:
 //   {$set: valor}                                trocar o valor inteiro (número, texto, lista sem id...)
 //   {$o: {chave: op}, $d: [chaves]}              objeto: mexe só nas chaves que mudaram ($d = chaves apagadas de propósito)
-//   {$a: {u: [itens], r: [ids], p: [ids]}}       lista de itens com id: u = itens novos ou alterados, r = ids apagados de propósito, p = novos que vão no começo
+//   {$a: {u: [itens], r: [ids], p: [ids]}}       lista de itens com id: u = itens novos ou alterados, r = ids apagados de propósito, p = novos que vão no começo,
+//                                                n = ids que a tela CRIOU (os outros de u ela recebeu do servidor e alterou); ver retiradoNaoVolta
 // Uma tela desatualizada só consegue apagar o que ela mesma viu e tirou; o que ela nunca recebeu continua guardado.
 
 var ehObj = function(v){ return v!==null && typeof v==="object" && !Array.isArray(v); };
@@ -47,7 +48,7 @@ function diff(base, atual){
     if(primeiroVelho>0) atual.slice(0, primeiroVelho).forEach(function(x){ if(!(chaveId(x.id) in antes)) p.push(x.id); });
     var r2 = base.filter(function(x){ return !agora[chaveId(x.id)]; }).map(function(x){ return x.id; });
     if(!u.length && !r2.length) return null;   // só mudou a ordem: a ordem do servidor fica
-    var a = {u:u}; if(r2.length) a.r = r2; if(p.length) a.p = p; return {$a:a};
+    var a = {u:u, n:u.filter(function(x){ return !(chaveId(x.id) in antes); }).map(function(x){ return x.id; })}; if(r2.length) a.r = r2; if(p.length) a.p = p; return {$a:a};
   }
   if(jsc(base)===jsc(atual)) return null;   // só a ordem dos campos mudou
   return {$set:atual};
@@ -81,6 +82,19 @@ function aplicar(valor, op){
   return valor;
 }
 
+// RETIRADO NÃO VOLTA (22/12/2026, Lucas, acerto 1260): uma tela com a lista antiga alterava um item que outra pessoa já tinha retirado (o comprovante chegou e a tela completou os dois lançamentos)
+// e a junção punha o item de volta na lista. Item que a tela recebeu do servidor (não está em $a.n) e que não está mais guardado = foi retirado: a retirada vale.
+// Tela antiga não manda `n`: nada muda para ela. listas = nomes das listas conferidas. Muda `novo` (listas trocadas por cópias) e devolve [{lista, id}].
+function retiradoNaoVolta(guardado, novo, chegou, listas){
+  var fora = [];
+  (listas || []).forEach(function(l){ var a = chegou && ehObj(chegou[l]) && chegou[l].$a; if(!a || !Array.isArray(a.n) || !Array.isArray(novo[l])) return;
+    var criados = {}, tem = {}, tira = {}; a.n.forEach(function(id){ criados[chaveId(id)] = 1; });
+    (Array.isArray(guardado[l]) ? guardado[l] : []).forEach(function(x){ var id = idDe(x); if(id!==undefined) tem[chaveId(id)] = 1; });
+    (a.u || []).forEach(function(x){ var id = idDe(x); if(id===undefined) return; var k = chaveId(id); if(!criados[k] && !tem[k] && !tira[k]){ tira[k] = 1; fora.push({lista:l, id:id}); } });
+    if(Object.keys(tira).length) novo[l] = novo[l].filter(function(x){ var id = idDe(x); return id===undefined || !tira[chaveId(id)]; }); });
+  return fora;
+}
+
 // Gravação de TELA ANTIGA (manda a chave inteira, {chaves:{...}}), até todas as telas serem atualizadas:
 // junta sem apagar. Lista de itens com id: os itens que chegaram valem e os que só o servidor tem continuam. Objeto: junta chave a chave.
 function juntarSemApagar(guardado, chegou){
@@ -111,4 +125,4 @@ function seqNuncaVolta(guardado, novo){
   return novo;
 }
 
-export { diff, aplicar, juntarSemApagar, seqNuncaVolta, ehListaIds };
+export { diff, aplicar, juntarSemApagar, seqNuncaVolta, ehListaIds, retiradoNaoVolta };

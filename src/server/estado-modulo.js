@@ -10,7 +10,7 @@
 import { consulta, pool } from "./db.js";
 import { ativo as decisoesAtivo, baseDaGravacao, overlayDe, registrar as registrarDecisao, reconciliar } from "./decisoes-3110.js";
 import { cadastroAtivo, cadastroNaGravacao, registrarCadastro } from "./cadastro-3110.js";
-import { aplicar, juntarSemApagar, seqNuncaVolta } from "../apps/montagem/lib/estado-patch.js";
+import { aplicar, juntarSemApagar, seqNuncaVolta, retiradoNaoVolta } from "../apps/montagem/lib/estado-patch.js";
 import { protegerCorrecoes } from "@/apps/montagem/domain/correcao-valor";
 import { protegerEdicaoAcerto, protegerTrocaConta } from "@/apps/montagem/domain/edicao-acerto";
 import { protegerComprovantes, protegerComprovanteRecebido } from "@/apps/montagem/domain/comprovantes-direcao";   // 07/12/2026: comprovante tratado pela direção só muda pela rota do Marcus   // 05/12/2026: valor corrigido e histórico só mudam pela rota do servidor
@@ -124,6 +124,7 @@ export async function gravarComCliente(c, modulo, chegou, modo, por, ajustar, sa
     const cadCru = cadastroAtivo(modulo) ? { ...guardado } : null;   // 3110 · cadastro (11/12/2026, cadastro-3110.js): o oficial cru das coleções de cadastro; a base da gravação é o oficial com os ajustes locais
     if (cadCru) Object.assign(guardado, cadastroNaGravacao(modulo, guardado, chaves, !!ajustar));
     let novo = juntar(guardado, chegou, modo);
+    if (modulo === "pf" && modo === "patch") { const rv = retiradoNaoVolta(guardado, novo, chegou, ["lancamentos", "pedidos", "mqPassadas"]); if (rv.length) { console.warn("[retirado não volta] gravação de " + por + " trazia de volta em Negociações: " + rv.map((x) => x.lista + " " + x.id).join(", ")); if (saida) rv.forEach((x) => { (saida.devolver = saida.devolver || {})[x.lista] = novo[x.lista]; (saida.retirados = saida.retirados || {})[x.lista] = (saida.retirados[x.lista] || []).concat([x.id]); }); } }   // 22/12/2026 (Lucas, acerto 1260)
     if (modulo === "pag") { const n = protegerCorrecoes(guardado, novo, !!(saida && saida.correcaoServidor)); if (n) console.warn("[trava correção] gravação de " + por + " mexia em valor corrigido ou enviado em " + n + " item(ns); devolvido(s)"); }   // 05/12/2026: vale para tela, app da representante e qualquer chamada direta
     if (modulo === "pag") { const n = protegerEdicaoAcerto(guardado, novo, !!(saida && saida.edicaoAcerto)); if (n) console.warn("[trava edição do acerto] gravação de " + por + " desfazia a edição da direção em " + n + " lançamento(s); devolvido(s)"); }   // 08/12/2026
     if (modulo === "pag") { const n = protegerTrocaConta(guardado, novo, !!(saida && saida.trocaConta)); if (n) console.warn("[trava troca de conta] gravação de " + por + " voltava a conta trocada pelo Financeiro em " + n + " item(ns); devolvido(s)"); }   // 09/12/2026

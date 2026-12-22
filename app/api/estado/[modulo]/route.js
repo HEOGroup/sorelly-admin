@@ -200,5 +200,5 @@ export const PUT = rota(async (req, { eu, params }) => {
   }
   const avisos = saida.avisos && saida.avisos.length ? { avisos: saida.avisos } : {};   // 07/12/2026: recusa do servidor chega à tela como aviso (lib/sync-modulos.js mostra r.avisos)
   if (acertosRepetidos.length) return json({ ok: true, versao, ...(saida.devolver ? { devolver: saida.devolver } : {}), ...avisos, ignoradas: acertosRepetidos.map((x) => x.chave) });
-  return json(saida.devolver ? { ok: true, versao, devolver: saida.devolver, ...avisos } : { ok: true, versao, ...avisos });
+  return json(saida.devolver ? { ok: true, versao, devolver: saida.devolver, ...(saida.retirados ? { retirados: saida.retirados } : {}), ...avisos } : { ok: true, versao, ...avisos });
 });

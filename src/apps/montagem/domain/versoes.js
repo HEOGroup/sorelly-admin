@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.646", data:"2026-12-22", titulo:"Negociações: lançamento retirado não volta", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos › Conferência de pagamentos", txt:"Uma tela aberta com dados antigos trazia de volta um lançamento que outra pessoa já tinha retirado (acerto 1260: o Pix de R$ 55,48 da Juliane voltou para a Thalita). Agora a retirada vale: o lançamento não volta e some também da tela antiga. O resto que a pessoa fez nessa tela continua valendo. Vale para lançamentos, pedidos e passadas da Maquininha Banho (Lucas)."}]},
  {v:"0.21.645", data:"2026-12-22", titulo:"Direcionar: escolha nova limpa o que sobrou da anterior", itens:[
   {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"Completa a v0.21.644. Se um pedido da fila ainda tinha pagamento preso em Negociações, a escolha de outra pessoa era ignorada sem aviso (acerto 1260: o Pix da Veridiana ficou na Marciane e na Thalita). Agora a escolha nova retira a sobra e o Pix entra na pessoa certa. Pedido reaberto e direcionado para a mesma pessoa com outro valor passa a usar o valor novo. Pagamento já conferido não muda sozinho (Lucas)."}]},
  {v:"0.21.644", data:"2026-12-22", titulo:"Direcionar: Pix recusado não deixa lançamento preso", itens:[

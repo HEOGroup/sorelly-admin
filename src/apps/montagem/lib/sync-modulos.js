@@ -483,7 +483,9 @@ function useSyncModulos(s, d){
         // A conferência é pelo CONTEÚDO (igual ao que foi enviado, ou ao que o banco já tinha confirmado). Antes era pela identidade do objeto: toda ação do Direcionar recria os pedidos na memória,
         // então a recusa não entrava, a tela reenviava o valor recusado e o aviso se repetia a cada envio.
         Object.keys(r.devolver).forEach(function(k){ m.snaps[k] = json(r.devolver[k]); var jA = porItemRep ? "" : json(agora2[k]);
-          if(porItemRep || agora2[k]===atual[k] || jA===emVoo[k] || (snapAntes[k]!==undefined && jA===snapAntes[k])) aplica[k] = r.devolver[k]; });
+          if(porItemRep || agora2[k]===atual[k] || jA===emVoo[k] || (snapAntes[k]!==undefined && jA===snapAntes[k])) aplica[k] = r.devolver[k];
+          // 22/12/2026 (acerto 1260): a pessoa mexeu na lista no meio do envio: fica o que ela fez, mas o item que outra pessoa já tinha retirado sai (senão ele iria de novo, como se fosse novo)
+          else { var rt = r.retirados && r.retirados[k]; if(rt && rt.length && Array.isArray(agora2[k])) aplica[k] = agora2[k].filter(function(x){ return !x || rt.indexOf(x.id)<0; }); } });
         if(Object.keys(aplica).length){ d({type:"SYNC_MODULO", chave:chave, conteudo:aplica, devolvido:true}); m.aguarda = ref.current.s; }   // devolvido (22/12/2026): resposta do servidor a um envio DESTA tela; em pag, o pedido recusado desfaz o que ele tinha criado em Negociações e na Família
       }
       if(r.avisos && r.avisos.length) d({type:"AVISO", txt:r.avisos.join(" "), tom:"alerta"});
