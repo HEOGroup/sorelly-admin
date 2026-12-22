@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 22/12/2026 · Admin das representantes: voltar do comprovante e excluir pagamento (Leonardo, v0.21.647)
+- **Caso:** Fabila (acerto 1245, Pix de R$ 504,00). Com o comprovante aberto, o voltar do celular saiu da tela. Ela usou "Excluir lançamento" num Pix que já tinha conta e comprovante: saiu só da tela dela, ela lançou de novo e o Pix ficou em dobro no Direcionar.
+- **Regra:** o visor de comprovante cria um passo no histórico ao abrir; o voltar do celular e o botão "← Voltar" fecham só o visor (`components/visor-comprovante.js`).
+- **Regra:** pagamento com comprovante no Financeiro ou já confirmado não sai pelo "Excluir lançamento": a tela avisa. Antes da conta: "Remover" o comprovante e depois excluir. Depois da conta: arquivo errado = Trocar; pagamento errado = Financeiro. Os demais pedem confirmação. O servidor já recusava apagar esses pagamentos (`src/server/rep-pag.js`).
+
 ## 22/12/2026 · Negociações: lançamento retirado não volta (Lucas, v0.21.646)
 - **Caso:** acerto 1260. Os lançamentos errados na Marciane e na Thalita saíram às 08:50. Às 08:56 outra tela, com a lista antiga, completou o comprovante deles e gravou os dois de volta. O da Thalita (R$ 55,48) ficou.
 - **Causa:** a tela manda só os itens que mudou, e o servidor não sabia separar item criado de item alterado. Item alterado que não estava mais guardado entrava como novo.

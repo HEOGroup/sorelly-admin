@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.647", data:"2026-12-22", titulo:"Admin das representantes: voltar do comprovante e excluir pagamento", itens:[
+  {tipo:"correção", area:"Admin das representantes › Acerto › Pagamentos", txt:"Com o comprovante aberto, o voltar do celular saía da tela do acerto (ou do admin instalado). Agora o voltar do celular e o botão novo \"← Voltar\" fecham só o comprovante (Fabila, Lucas)."},
+  {tipo:"correção", area:"Admin das representantes › Acerto › Pagamentos", txt:"\"Excluir lançamento\" tirava da tela um pagamento que já tinha comprovante no Financeiro, mas ele continuava lá; a representante lançava de novo e o Pix ficava em dobro no Direcionar (acerto 1245). Agora a tela avisa e não exclui: arquivo errado se corrige no Trocar; pagamento errado, com o Financeiro. Os outros pedem confirmação antes de excluir."}]},
  {v:"0.21.646", data:"2026-12-22", titulo:"Negociações: lançamento retirado não volta", itens:[
   {tipo:"correção", area:"Financeiro › Pagamentos › Conferência de pagamentos", txt:"Uma tela aberta com dados antigos trazia de volta um lançamento que outra pessoa já tinha retirado (acerto 1260: o Pix de R$ 55,48 da Juliane voltou para a Thalita). Agora a retirada vale: o lançamento não volta e some também da tela antiga. O resto que a pessoa fez nessa tela continua valendo. Vale para lançamentos, pedidos e passadas da Maquininha Banho (Lucas)."}]},
  {v:"0.21.645", data:"2026-12-22", titulo:"Direcionar: escolha nova limpa o que sobrou da anterior", itens:[

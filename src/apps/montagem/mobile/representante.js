@@ -1347,7 +1347,14 @@ function AppRepresentante(p){
                     !p.pid && lin2("Comprovante", p.anexo ? "✓ Anexado" : "Não exigido"),
                     faltaComp && lin2("Comprovante", e("span",{className:"font-semibold text-[#B91C1C]"}, "Falta anexar")),
                     p.pid && (p.juntadoA ? lin2("Comprovante", "Mesmo comprovante · Pix único de "+BK(p.transferido||0)) : cartaoPag(p)),
-                    p.jaPagoLink ? null : e("button",{type:"button", onClick:function(){ if(p.pid && kitSel) d({type:"REP_PAG", op:"remover", kitId:kitSel.id, pid:p.pid, ctx:ctxPed(acertoForm.pagamentos.filter(function(x,j){return j!==i;}))});
+                    p.jaPagoLink ? null : e("button",{type:"button", onClick:function(){
+                        // 22/12/2026 (caso Fabila, acerto 1245): pagamento com comprovante ou confirmado no Financeiro o servidor não apaga. Antes a linha saía só da tela dela,
+                        // ela lançava de novo e o acerto ficava com o Pix em dobro no Direcionar. Agora a tela avisa e não exclui; arquivo errado se corrige no Trocar.
+                        var esX = p.pid && estPag(p);
+                        if(esX && esX.pago){ window.alert("Este pagamento já foi confirmado pelo Financeiro e não pode ser excluído. Se estiver errado, fale com o Financeiro."); return; }
+                        if(esX && esX.comp){ window.alert(esX.aguardando ? "Este pagamento já tem comprovante. Para excluir, toque primeiro em Remover, no comprovante, e depois em Excluir lançamento." : "Este pagamento já tem comprovante no Financeiro e não pode ser excluído.\n\nArquivo errado: toque em Trocar e escolha o certo.\nPagamento errado: fale com o Financeiro."); return; }
+                        if(!window.confirm("Excluir o pagamento de "+BK(vP)+"?")) return;
+                        if(p.pid && kitSel) d({type:"REP_PAG", op:"remover", kitId:kitSel.id, pid:p.pid, ctx:ctxPed(acertoForm.pagamentos.filter(function(x,j){return j!==i;}))});
                         setPagAberto(""); setAcertoForm(Object.assign({}, acertoForm, {pagamentos:acertoForm.pagamentos.filter(function(x,j){return j!==i;}), pagExcluidos:(acertoForm.pagExcluidos||[]).concat([p.pid || "i"+i])})); },   // pagExcluidos: a cópia salva continua "tão completa" e o lançamento excluído não volta ao reabrir o acerto
                       className:"h-8 w-full cursor-pointer px-2 text-right text-[11px] font-semibold text-[#B91C1C] underline"}, "Excluir lançamento"))))); };
             var CAIXA = "flex flex-col overflow-hidden rounded-lg border border-[#C9A13B]/60 bg-white text-[#111827]", BDRX = "border-t border-[#C9A13B]/40";
