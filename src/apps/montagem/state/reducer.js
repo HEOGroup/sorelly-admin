@@ -183,8 +183,20 @@ function sincPixJaPagoFornecedor(antes, s, a){
   var falta = faltaParaPixJaPago(s.dp.pix, lf, s.cp.destinos||[]); if(falta) return com(antes, {}, falta, "atencao");
   var r = acertarPixJaPago(s.pf, s.cp, s.dp.pix, lf, {por:a.por||"", data:dataLocalDe()}); return r.mud.length ? Object.assign({}, s, {pf:r.pf}) : s;
 }
+// COMPROVANTE QUE PASSOU PARA O PIX CERTO (Lucas, 22/12/2026, acerto 1294): pagamento dividido em que o acerto agora tem outro arquivo na parte deste lançamento. O lançamento acompanha.
+// Só quando o arquivo dele é o comprovante de OUTRA parte da mesma linha e ele ainda não foi conferido; arquivo anexado direto em Negociações não muda.
+function sincCompTrocado(s){
+  if(!s.pf || !(s.lancFin||[]).length) return s;
+  var troca = {}, n = 0;
+  (s.pf.lancamentos||[]).forEach(function(l){ if(!l.arqData || l.arqKey || l.conferido || l.retirado || !l.lf || !l.lf.repId) return;
+    var x = s.lancFin.find(function(z){ return z.id===l.lf.repId; }), li = x && (x.linhas||[]).find(function(z){ return z.pid===l.lf.pid; }); if(!li || (li.partes||[]).length<2) return;
+    var pxL = ((s.dp && s.dp.pix) || []).find(function(z){ return z.id===String(l.origemPix||"").split("#")[0]; }), pt = parteDoLancamento(l, li, pxL && (pxL.divisoes||[]).length), cmp = pt && pt.comprovante;
+    if(!cmp || !ehArquivo(cmp.url) || cmp.url===l.arqData || !li.partes.some(function(q){ return q!==pt && q && q.comprovante && q.comprovante.url===l.arqData; })) return;
+    troca[l.id] = cmp; n++; });
+  return n ? Object.assign({}, s, {pf:Object.assign({}, s.pf, {lancamentos:s.pf.lancamentos.map(function(l){ var k = troca[l.id]; return k ? Object.assign({}, l, {arqData:k.url, arqNome:k.nome||"comprovante", arqTipo:""}) : l; })})}) : s;
+}
 function sincCompFornecedor(s){
-  s = sincMqBanho(s);
+  s = sincCompTrocado(sincMqBanho(s));
   if(!s.pf || !(s.pf.lancamentos||[]).some(function(l){ return l.aguardaComp && l.lf; })) return s;
   var sx = s;
   s.pf.lancamentos.filter(function(l){ return l.aguardaComp && l.lf; }).forEach(function(l){

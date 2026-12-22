@@ -220,6 +220,9 @@ function auditaValor(pf, l){
   // um comprovante pode pagar mais de um lançamento (ex.: Pix de R$ 1.426,40 lançado como R$ 1.424,40 + diferença de R$ 2,00): compara a SOMA dos lançamentos do mesmo comprovante
   var irmaos = (pf.lancamentos||[]).filter(function(x){ return !x.retirado && !x.auto && arqLeitura(x)===arq; }), lanc = Math.round(irmaos.reduce(function(t, x){ return t+(Number(x.valor)||0); }, 0)*100)/100;
   var dif = Math.round((lido-lanc)*100)/100; if(Math.abs(dif)<=0.01) return null;
+  // 22/12/2026 (Lucas, acerto 1294): pagamento dividido com o mesmo arquivo em dois Pix. O comprovante é do Pix que tem o valor dele: nada de descontar o outro (R$ 217,37 aparecia como R$ 178,04)
+  var doPag = l.lf && l.lf.pid && irmaos.length>1 && irmaos.every(function(x){ return x.lf && x.lf.pid===l.lf.pid; }) ? irmaos.filter(function(x){ return Math.abs(Number(x.valor)-lido)<=0.01; }) : [];
+  if(doPag.length===1) return doPag[0].id===l.id ? null : {pend:true, tip:"Valor lançado: "+brl(l.valor)+" · O comprovante é do outro Pix deste pagamento ("+brl(lido)+")"};
   var mostra = Math.round((l.valor+dif)*100)/100;   // o valor desta linha que fecharia com o comprovante
   return {div:true, lido:mostra, tip:"Valor lançado: "+brl(l.valor)+(irmaos.length>1 ? " (comprovante de "+irmaos.length+" lançamentos, soma "+brl(lanc)+")" : "")+" · Valor no comprovante: "+brl(lido)+" · Diferença: "+brl(Math.abs(dif))+(dif<0 ? " a menos" : " a mais")};
 }
@@ -289,7 +292,7 @@ function ListaPagamentos(p){
   var colEt = function(et, k, t){ return {k:k, t:t, corFundo:FUNDO_ET[et], cor:function(l){ return l.l && l.et===et ? (!pixVale(l.l) ? "text-destructive line-through" : Number(l.valor)<0 ? "text-destructive" : COR_ET[et]) : ""; },
     render:function(v, l){ if(!l.l || l.et!==et) return "";
       var av = !l.l.auto && !l.parte ? auditaValor(pf, l.l) : null, tx = brl(av && av.div ? av.lido : l.valor), abrir = abrirCompDe(c, l.l);   // valor lido no comprovante (IA) só quando diverge, com a explicação na dica
-      var el = abrir ? e("span",{role:"button", className:"cursor-pointer underline underline-offset-2", title:av && av.div ? av.tip : "Abrir o comprovante", onClick:function(ev){ ev.stopPropagation(); abrir(); }}, tx) : e("span",{title:av && av.div ? av.tip : undefined}, tx);
+      var el = abrir ? e("span",{role:"button", className:"cursor-pointer underline underline-offset-2", title:av && (av.div || /outro Pix/.test(av.tip)) ? av.tip : "Abrir o comprovante", onClick:function(ev){ ev.stopPropagation(); abrir(); }}, tx) : e("span",{title:av && av.div ? av.tip : undefined}, tx);
       return av && av.div ? e("span",{className:"text-info"}, el) : el; }}; };
   var sitEtapa = {k:"sit", t:"Situação", render:function(v, l){
     if(!l.l) return e("span",null, (l.id==="mq" || /#mq$/.test(l.id) ? "Abatido " : "")+brl(l.valor));   // abatimento ou saldo: não é pagamento, fica fora das três etapas

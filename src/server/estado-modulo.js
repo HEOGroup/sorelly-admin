@@ -26,6 +26,7 @@ import { travarConfirmacaoSoMarcus } from "./trava-confirmar-marcus.js";
 import { arqsNovosDe, agendarLeituraImediata } from "./robo-comprovantes-gancho.js";   // 20/12/2026: comprovante anexado ou trocado é lido na hora (em segundo plano)
 import { travarConfirmacaoSemComprovante } from "./trava-confirmar-sem-comprovante.js";   // 20/12/2026: Pix, cartão e link só confirmam com comprovante   // 08/12/2026: Conferência → Confirmados só na conta do Marcus   // 08/12/2026: etapa manual só do Marcus; isenção só na diferença do brinde
 import { travarConfirmacaoAnexoInexistente } from "./trava-confirmar-anexo.js";   // 20/12/2026: confirmar exige que o arquivo do comprovante exista
+import { comprovantePorValor } from "./comprovante-por-valor.js";   // 22/12/2026: cada comprovante no Pix do seu valor
 import { devolverLfDosRecusados } from "./devolver-lf-recusado.js";   // 20/12/2026: pedido recusado pelas travas = a linha do lançamento volta sem a conta recusada
 
 let pronta = null;
@@ -176,6 +177,7 @@ export async function gravarComCliente(c, modulo, chegou, modo, por, ajustar, sa
       } catch (e) { console.warn("[pagamento único] conferência não rodou: " + ((e && e.message) || e)); }
     }
     if (ajustar) novo = ajustar(guardado, novo);
+    if (modulo === "pag") { const cv = await comprovantePorValor((t, p) => c.query(t, p), guardado, novo, chaves); if (cv.length && saida) cv.forEach((k) => { (saida.devolver = saida.devolver || {})[k] = novo[k]; }); }   // 22/12/2026 (Lucas, acerto 1294): pagamento dividido: cada comprovante no Pix do seu valor
     // 07/12/2026 (auditoria financeira, src/server/brinde-a-parte.js): a marca do brinde pago ou isento à parte no acerto interno é do SERVIDOR e vem do lançamento gravado em pag.
     // Dentro de um ponto de retorno: se a leitura falhar, a transação continua valendo e a marca fica como estava guardada.
     if (modulo === "aci" && chaves.some((k) => /^a_/.test(k))) {
