@@ -3,6 +3,13 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 22/12/2026 · Resumo geral: total do filtro e coluna Devmaster (Lucas, v0.21.659)
+- **Pedido:** "em qualquer uma das colunas ao filtrar, precisa mostrar o total filtrado" e "uma coluna chamada Devmaster, um quadrado para marcar caso já tenha sido conferido no admin e lançado na devmaster. Quando selecionado conferido, não pode abrir sem desmarcar essa opção".
+- **Causa do total errado:** a tabela filtrava as linhas, mas o rodapé somava a lista inteira. Agora o rodapé, o bloco Sorelly + Família e a linha de total do fornecedor (vista Com total) somam só o que ficou no filtro.
+- **Devmaster:** caixa em cada linha das duas tabelas, depois de Saldo. Marca em `pf.devmaster["mês|linha"]` = {por, em, total, pago}. Vale por mês. Regra em `domain/pf-devmaster.js`.
+- **Vista "Só total":** a linha junta várias contas; marcar vale para todas. Se só parte está marcada, a caixa mostra um traço e a linha também não abre.
+- **Limite:** a trava é só desta tela. Pix lançado por outra tela em uma conta marcada continua entrando e a marca fica.
+- Teste: `scripts/testar-resumo-devmaster.mjs` (também no CI).
 ## 22/12/2026 · Produção de peças: Pix a mais desconta na próxima parcela (Lucas, v0.21.658)
 - **Pedido:** "ao fazer o pagamento a mais, preciso que o saldo a mais já caia na próxima parcela. Todos os outros fornecedores estão com a regra já feita" e "Não mexe nos de novembro, casos a partir de dezembro".
 - **Causa:** a Produção de peças estava fora da regra "Diferença enviada a mais" (decisão de 26/11/2026: a sobra ia para o saldo da Produção, `pr.saldoExterna`). Desde 20/12/2026 a entrega vira conta direto no Financeiro e não lê esse saldo: a sobra ficava sem desconto.

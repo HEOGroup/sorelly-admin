@@ -20,7 +20,7 @@ import { limiteDe, usoMes } from "@/apps/montagem/domain/pf-limite";
 import { LINHA, Tab, Td } from "@/apps/montagem/components/padrao";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { BarraTabela, BuscaMini, CampoMini, CelulaBarra, CLS_FINA_ESPACO, PAGINA_CHEIA } from "@/apps/montagem/components/planilha-cheia";
-import { COR, Chip, Etiqueta, Sel, aviso, corForn, TD, Tile, brl, dbr, op, th, usePf } from "@/apps/montagem/pages/pf/ui";
+import { COR, Chip, Etiqueta, Sel, aviso, corForn, TD, Tile, brl, dbr, mut, op, th, usePf } from "@/apps/montagem/pages/pf/ui";
 import { PageHead } from "@/apps/montagem/ui/page";
 import { JanelaPedido, pedidoNovo } from "@/apps/montagem/pages/pf/Negociacoes";
 import { ModalForn } from "@/apps/montagem/pages/pf/Fornecedores";
@@ -30,6 +30,7 @@ import { AcoesLanc, BotaoMini, COMPACTA } from "./Lancamentos";
 import { JanelaLancarPag } from "./JanelaLancarPag";
 import { BlocoPixConferencia } from "./PixConferenciaBloco";
 import { bonito, fmtPed, parcelasDaJanela } from "@/apps/montagem/domain/pf-negociacao";
+import { marcarDev, situacaoDev, soFiltradas, somaLinhas, textoDev } from "@/apps/montagem/domain/pf-devmaster";
 
 var COMP_SOBE = {};   // comprovantes já tentados nesta sessão (não repete)
 var tdn = TD+" text-right font-mono whitespace-nowrap";
@@ -487,6 +488,7 @@ var ddmm = function(iso){ return iso ? iso.slice(8, 10)+"/"+iso.slice(5, 7) : ""
 var ORD_FORN = [/pontual/i, /office|edson/i, /^point/i, /dev ?master/i, /mega ?sul/i, /ellos?/i, /art ello/i], ORD_PREST = [/lucas castilho/i, /priscil/i, /madeira/i, /higor/i];
 function ResumoGeral(){
   var c = usePf(), pf = c.pf, hoje = hojeIso(), sm = useState(mesAtual()), mes = sm[0], setMes = sm[1], sdt = useState(null), detId = sdt[0], setDetId = sdt[1], refRaiz = useRef(null), sv = useState("sep"), vista = sv[0], setVista = sv[1], sbu = useState(""), buscaTxt = sbu[0], setBuscaTxt = sbu[1], sti = useState(""), tipoSel = sti[0], setTipoSel = sti[1], ssi = useState(""), sitSel = ssi[0], setSitSel = ssi[1], sed = useState(""), editando = sed[0], setEditando = sed[1], svc = useState(null), verComp = svc[0], setVerComp = svc[1], szm = useState(0), zoomComp = szm[0], setZoomComp = szm[1], sla = useState(null), lancando = sla[0], setLancando = sla[1];   // lancando = chave da data ("novo" = escolher fornecedor e data) da janela Lançar pagamento
+  var sfl = useState({}), filtr = sfl[0], setFiltr = sfl[1];   // {bloco: {mes, ids}} = contas que passaram no filtro das colunas, para os totais (Lucas, 22/12/2026)
   // CARD DO DETALHE (Marcus, 20/11/2026): clicar numa linha abre um card grande no meio da tela, com botão Fechar (Esc também fecha); só um por vez.
   useEffect(function(){ if(!detId && !verComp) return undefined; var f = function(ev){ if(ev.key!=="Escape") return; if(verComp){ if(verComp.url && !verComp.servidor) URL.revokeObjectURL(verComp.url); setVerComp(null); setZoomComp(0); } else setDetId(null); }; window.addEventListener("keydown", f); return function(){ window.removeEventListener("keydown", f); }; }, [detId, verComp]);   // eslint-disable-line react-hooks/exhaustive-deps
   // COMPROVANTE EM QUALQUER COMPUTADOR (Marcus, 24/11/2026: "não pode ter anexado em outro computador"): o que ficou guardado só neste navegador sobe para o servidor, um por vez, uma vez por sessão
@@ -576,12 +578,14 @@ function ResumoGeral(){
     var g = Object.assign({}, g0, {linhas:ls});
     if(vista==="tot" && !g.socios && g0.linhas.length>1){
       var comAb = g.linhas.filter(function(l){ return l.aberto>0.005; }), datas = g.linhas.map(function(l){ return l.data; }).sort(), inf = g.linhas.filter(function(l){ return l.info; }).map(function(l){ return l.info; });
-      todas.push({id:"tot|"+g.nome, chvs:g.linhas.map(function(l){ return l.chv; }), fid:g.linhas[0].fid, data:datas[datas.length-1], nome:g.nome, tipo:g.tipo, total:soma(g.linhas, "total"), pago:soma(g.linhas, "pago"), aberto:soma(g.linhas, "aberto"), info:inf.join(" ")});
+      todas.push({id:"tot|"+g.nome, ids:g.linhas.map(function(l){ return l.id; }), contas:g.linhas, chvs:g.linhas.map(function(l){ return l.chv; }), fid:g.linhas[0].fid, data:datas[datas.length-1], nome:g.nome, tipo:g.tipo, total:soma(g.linhas, "total"), pago:soma(g.linhas, "pago"), aberto:soma(g.linhas, "aberto"), info:inf.join(" ")});
       return;
     }
     g.linhas.forEach(function(l){ todas.push(l); });
-    if(vista==="com" && g.linhas.length>1) todas.push({id:"sub|"+g.nome, sub:true, nome:g.socios ? "Total sócios" : g.nome+" total", tipo:g.tipo, data:g.linhas.map(function(l){ return l.data; }).sort().pop(), total:soma(g.linhas, "total"), pago:soma(g.linhas, "pago"), aberto:soma(g.linhas, "aberto"), info:""});
+    if(vista==="com" && g.linhas.length>1) todas.push({id:"sub|"+g.nome, sub:true, filhas:g.linhas, nome:g.socios ? "Total sócios" : g.nome+" total", tipo:g.tipo, data:g.linhas.map(function(l){ return l.data; }).sort().pop(), total:soma(g.linhas, "total"), pago:soma(g.linhas, "pago"), aberto:soma(g.linhas, "aberto"), info:""});
   });
+  // DEVMASTER (Lucas, 22/12/2026): caixa de marcar em cada linha = já conferida no admin e lançada na DevMaster. Marcada, a linha não abre; para abrir, desmarca.
+  todas.forEach(function(l){ l.sitDev = situacaoDev(pf, mes, l); l.dev = l.sub ? "" : textoDev(l.sitDev); });
   // DOIS BLOCOS (Marcus, 20/11/2026): em cima os fornecedores da Sorelly; embaixo os prestadores da família (prestadores de serviço e sócios). O filtro fica no cabeçalho das colunas.
   var ehFamTipo = function(t){ return t!=="Fornecedor" && t!=="Prestador" && t!==CAT_PROD_PECAS && t!=="Representante" && t!=="Sócio"; };
   var ehSorellyT = function(t){ return t==="Fornecedor" || t==="Prestador" || t===CAT_PROD_PECAS || t==="Representante"; };   // Representante é da Sorelly (Lucas, 02/12/2026)
@@ -606,7 +610,16 @@ function ResumoGeral(){
     e("span",{tabIndex:0, role:"img", "aria-label":l.info, className:"group relative inline-flex size-4 shrink-0 cursor-help items-center justify-center text-warning outline-none focus-visible:ring-2 focus-visible:ring-primary"},
       e("svg",{viewBox:"0 0 24 24", width:16, height:16, fill:"none", stroke:"currentColor", strokeWidth:2, strokeLinecap:"round", strokeLinejoin:"round", "aria-hidden":"true"}, e("circle",{cx:12, cy:12, r:9.5}), e("path",{d:"M12 11v5.5"}), e("circle",{cx:12, cy:7.6, r:0.9, fill:"currentColor", stroke:"none"})),
       e("span",{role:"tooltip", className:"pointer-events-none absolute left-full top-1/2 z-30 ml-2 hidden w-max max-w-[20rem] -translate-y-1/2 whitespace-normal rounded-md border border-border bg-card px-3 py-2 text-left text-[13px] font-normal text-foreground shadow-lg group-hover:block group-focus-visible:block"}, l.info))); };
-  var mkCols = function(comTipo, fam){ return (comTipo ? [fam ? {k:"donoNome", t:"Sócio", w:"7.5rem"} : {k:"tipo", t:"Tipo", w:"6.5rem"}] : []).concat([{k:"nome", t:"Nome", w:"15rem", render:celulaNome}, {k:"total", t:"A pagar", w:"8rem", fmt:brl}, {k:"pago", t:"Pago", w:"8rem", fmt:brl, cor:function(l){ return l.pago>0.005 ? "text-emerald-400" : ""; }}, {k:"aberto", t:"Saldo", w:"8rem", fmt:brl, render:function(v, l){ return l && l.sobra>0.005 ? brl(l.sobra) : brl(v); }, cor:function(l){ return l.sobra>0.005 ? "text-emerald-400" : l.aberto>0.005 ? "text-red-400" : "text-emerald-400"; }}, {k:"data", t:"Data", w:"4.5rem", fmt:ddmm, cor:function(l){ return l.data && l.data<hoje && l.aberto>0.005 ? "text-warning" : ""; }}]); };   // sem a coluna Observações (Marcus, 20/11/2026); o que já foi escrito continua guardado em pf.obsResumo
+  var mudaDev = function(l, marcado){ var em = new Date().toISOString(), contas = (l.contas || [l]).map(function(x){ return {id:x.id, total:x.total, pago:x.pago}; }); mut(c, function(p0){ return marcarDev(p0, mes, contas, marcado, c.por, em); }); };
+  var celulaDev = function(v, l){
+    if(!l.sitDev || l.sub) return "";
+    var st = l.sitDev, m = st.marca, quando = m && m.em ? new Date(m.em) : null;
+    return e("label",{onClick:function(ev){ ev.stopPropagation(); }, title:m ? "Conferido por "+(m.por || "—")+(quando ? " em "+quando.toLocaleString("pt-BR", {day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit"}) : "") : "Marcar como conferido e lançado na DevMaster", className:"flex w-full items-center justify-center "+(c.edita ? "cursor-pointer" : "cursor-default")},
+      e("input",{type:"checkbox", checked:st.todas, disabled:!c.edita, ref:function(el){ if(el) el.indeterminate = st.trava && !st.todas; }, "aria-label":"Devmaster: "+l.nome, onChange:function(ev){ mudaDev(l, ev.target.checked); }, className:"size-3 cursor-[inherit] accent-[#E8B84B] focus-visible:ring-2 focus-visible:ring-primary"}));
+  };
+  var idsDoBloco = function(b){ return filtr[b] && filtr[b].mes===mes ? filtr[b].ids : null; };
+  var valorCol = function(k, b){ return function(v, l){ if(l.sub) return brl(somaLinhas(soFiltradas(l.filhas || [], idsDoBloco(b)))[k]); return k==="aberto" && l.sobra>0.005 ? brl(l.sobra) : brl(v); }; };   // linha de total do fornecedor (vista "Com total") soma só o que ficou no filtro
+  var mkCols = function(comTipo, fam, bloco){ return (comTipo ? [fam ? {k:"donoNome", t:"Sócio", w:"7.5rem"} : {k:"tipo", t:"Tipo", w:"6.5rem"}] : []).concat([{k:"nome", t:"Nome", w:"15rem", render:celulaNome}, {k:"total", t:"A pagar", w:"8rem", fmt:brl, render:valorCol("total", bloco)}, {k:"pago", t:"Pago", w:"8rem", fmt:brl, render:valorCol("pago", bloco), cor:function(l){ return l.pago>0.005 ? "text-emerald-400" : ""; }}, {k:"aberto", t:"Saldo", w:"8rem", fmt:brl, render:valorCol("aberto", bloco), cor:function(l){ return l.sobra>0.005 ? "text-emerald-400" : l.aberto>0.005 ? "text-red-400" : "text-emerald-400"; }}, {k:"dev", t:"Devmaster", w:"6rem", render:celulaDev}, {k:"data", t:"Data", w:"4.5rem", fmt:ddmm, cor:function(l){ return l.data && l.data<hoje && l.aberto>0.005 ? "text-warning" : ""; }}]); };   // sem a coluna Observações (Marcus, 20/11/2026); o que já foi escrito continua guardado em pf.obsResumo
   // contas do mesmo fornecedor: o nome cortado ("Maiara Paola Confferi") vira o completo ("Maiara Paola Confferi Dal Sant")
   var contaFinal = function(c0){ var base = contaPadrao(c0), nb = norm(base), melhor = base; if(base==="—") return base; (pf.lancamentos || []).forEach(function(x){ var o = contaPadrao(x.conta), no = norm(o); if(o.length>melhor.length && no.indexOf(nb+" ")===0) melhor = o; }); return melhor; };
   var detalhe = function(l){
@@ -648,15 +661,18 @@ function ResumoGeral(){
   };
   var meses = []; for(var mm = 1; mm<=12; mm++) meses.push(ANO+"-"+String(mm).padStart(2, "0"));
   var tabela = function(chaveBloco, lista, comTipo, rotuloTotal, fam){
-    var dados = lista.filter(function(l){ return !l.sub; });
-    var rodape = function(){ return (comTipo ? [""] : []).concat([rotuloTotal, brl(soma(dados, "total")), brl(soma(dados, "pago")), brl(soma(dados, "aberto")), ""]); };
-    return e(TabelaPlanilha,{key:chaveBloco+mes, cols:mkCols(comTipo, fam), linhas:lista, chave:"id", grade:true, semCaixaAlta:true, semContagem:true, semLimpar:true, semMao:true, aoClicar:function(l){ if(!l.sub) setDetId(l.id); }, linhaCls:function(l){ return (l.sub ? "rg-sub font-bold" : l.id===detId ? "rg-sel font-semibold !cursor-pointer" : "!cursor-pointer")+(l.novoDono ? " rg-dono" : ""); }, totalRodape:rodape, vazio:"Nada a pagar neste mês."});
+    // TOTAL DO FILTRO (Lucas, 22/12/2026): o rodapé recebe da tabela só as linhas que passaram no filtro de qualquer coluna; o bloco Sorelly + Família usa as mesmas linhas
+    var rodape = function(ls){ var t0 = somaLinhas(soFiltradas(ls, null)); return (comTipo ? [""] : []).concat([rotuloTotal, brl(t0.total), brl(t0.pago), brl(t0.aberto), "", ""]); };
+    var guardaFiltro = function(ls){ var ids = soFiltradas(ls, null).map(function(l){ return l.id; }), ch = ids.slice().sort().join("¦"); setFiltr(function(a){ var o = a[chaveBloco]; if(o && o.mes===mes && o.ch===ch) return a; var n = Object.assign({}, a); n[chaveBloco] = {mes:mes, ids:ids, ch:ch}; return n; }); };
+    var semFilhas = function(l){ return l.sub && !soFiltradas(l.filhas || [], idsDoBloco(chaveBloco)).length; };   // nenhuma conta do fornecedor passou no filtro: a linha de total dele some
+    var abreLinha = function(l){ if(l.sub) return; if(l.sitDev.trava){ aviso(c, "Já conferido e lançado na DevMaster. Desmarque a caixa Devmaster para abrir.", "alerta"); return; } setDetId(l.id); };
+    return e(TabelaPlanilha,{key:chaveBloco+mes, cols:mkCols(comTipo, fam, chaveBloco), linhas:lista, onFiltradas:guardaFiltro, chave:"id", grade:true, semCaixaAlta:true, semContagem:true, semLimpar:true, semMao:true, aoClicar:abreLinha, linhaCls:function(l){ return (semFilhas(l) ? "hidden" : l.sub ? "rg-sub font-bold" : l.sitDev.trava ? "!cursor-not-allowed" : l.id===detId ? "rg-sel font-semibold !cursor-pointer" : "!cursor-pointer")+(l.novoDono ? " rg-dono" : ""); }, totalRodape:rodape, vazio:"Nada a pagar neste mês."});
   };
   // BLOCO DE SOMA (Marcus, 20/11/2026): embaixo das duas tabelas, a soma de cada bloco e o total geral (já com os filtros da barra)
-  var somaLinha = function(id, tipo, nome, lista){ var d = lista.filter(function(l){ return !l.sub; }); return {id:id, tipo:tipo, nome:nome, total:soma(d, "total"), pago:soma(d, "pago"), aberto:soma(d, "aberto"), data:""}; };
-  var linhasSoma = [somaLinha("soma|sorelly", "Sorelly", "Fornecedores e prestadores de serviços", visF), somaLinha("soma|familia", "Família", "Prestadores de serviços e sócios", visP)];
-  var tabelaSoma = e(TabelaPlanilha,{key:"soma"+mes, cols:mkCols(true), linhas:linhasSoma, chave:"id", grade:true, semCaixaAlta:true, semContagem:true, semLimpar:true, semFiltro:true, semMao:true, totalRodape:function(){ return ["", "Total geral", brl(soma(linhasSoma, "total")), brl(soma(linhasSoma, "pago")), brl(soma(linhasSoma, "aberto")), ""]; }});
-  var linhaAberta = detId ? todas.find(function(l){ return l.id===detId && !l.sub; }) : null;
+  var somaLinha = function(id, tipo, nome, lista){ return Object.assign({id:id, tipo:tipo, nome:nome, dev:"", data:""}, somaLinhas(lista)); };
+  var linhasSoma = [somaLinha("soma|sorelly", "Sorelly", "Fornecedores e prestadores de serviços", soFiltradas(visF, idsDoBloco("f"))), somaLinha("soma|familia", "Família", "Prestadores de serviços e sócios", soFiltradas(visP, idsDoBloco("p")))];
+  var tabelaSoma = e(TabelaPlanilha,{key:"soma"+mes, cols:mkCols(true), linhas:linhasSoma, chave:"id", grade:true, semCaixaAlta:true, semContagem:true, semLimpar:true, semFiltro:true, semMao:true, totalRodape:function(){ return ["", "Total geral", brl(soma(linhasSoma, "total")), brl(soma(linhasSoma, "pago")), brl(soma(linhasSoma, "aberto")), "", ""]; }});
+  var linhaAberta = detId ? todas.find(function(l){ return l.id===detId && !l.sub && !l.sitDev.trava; }) : null;
   var fechaDet = function(){ if(verComp && verComp.url && !verComp.servidor) URL.revokeObjectURL(verComp.url); setVerComp(null); setZoomComp(0); setDetId(null); };
   var modalDet = linhaAberta ? e("div",{role:"dialog", "aria-modal":"true", "aria-label":"Detalhe de "+linhaAberta.nome, onMouseDown:function(ev){ if(ev.target===ev.currentTarget) fechaDet(); }, style:{left:(refRaiz.current ? Math.max(0, Math.round(refRaiz.current.getBoundingClientRect().left)) : 0)+"px", top:"54px"}, className:"fixed bottom-0 right-0 z-50 flex items-center justify-center bg-black/60 p-2"},   // o card fica centrado na área da aba (depois do menu lateral e das abas), não na janela inteira
     e(BlocoPainel,{titulo:linhaAberta.nome, compacto:true, cls:"max-h-full w-[min(96%,84rem)] !bg-[var(--bloco-colunas)] shadow-xl [&_table_th]:!h-[22px] [&_table_th_button]:!h-[22px] [&_table_th_button]:!py-0 [&_table_th_div]:!h-[22px]", dir:e("button",{type:"button", onClick:fechaDet, className:"h-5 cursor-pointer rounded border border-white/40 bg-white/10 px-2 text-[11px] font-semibold leading-none hover:bg-white/20"}, "Fechar")},

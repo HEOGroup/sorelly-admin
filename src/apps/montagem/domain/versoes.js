@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.659", data:"2026-12-22", titulo:"Resumo geral: total do filtro e coluna Devmaster", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos › Resumo geral", txt:"O total de cada tabela soma só as linhas que passaram no filtro, em qualquer coluna. O bloco Sorelly + Família e a linha de total de cada fornecedor (vista Com total) seguem o mesmo filtro (Lucas)."},
+  {tipo:"novo", area:"Financeiro › Pagamentos › Resumo geral", txt:"Coluna Devmaster ao lado de Saldo: caixa para marcar o que já foi conferido no admin e lançado na DevMaster. Linha marcada não abre; para abrir, desmarque. A coluna também filtra e guarda quem marcou e quando (Lucas)."}]},
  {v:"0.21.658", data:"2026-12-22", titulo:"Produção de peças: Pix a mais desconta na próxima parcela", itens:[
   {tipo:"correção", area:"Financeiro › Pagamentos", txt:"Quando o Pix para uma pessoa da Produção de peças passa do valor da conta, a diferença sai sozinha da próxima parcela, como já acontecia com os fornecedores. A data do Pix mostra o total enviado e a linha \"Diferença enviada a mais\" registra o desconto. Conta já paga não reabre. Vale para datas de dezembro/2026 em diante; novembro não muda (Lucas)."},
   {tipo:"correção", area:"Financeiro › Direcionar", txt:"O valor a pagar da Produção de peças já aparece com o desconto (ex.: Graziella, R$ 741,30 menos R$ 22,35 = R$ 718,95)."}]},
