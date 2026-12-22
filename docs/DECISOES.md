@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 22/12/2026 · Direcionar: link já confirmado não volta para Conferência (Lucas, v0.21.665)
+- **Achado:** ao abrir a página, os acertos das representantes e os lançamentos chegam em pedidos separados. Quando os acertos chegavam antes, a tela criava uma cópia sem confirmação de quase todos (`FIN_REP_SYNC`, `LFR_<acerto>`). Medido em 22/12: Conferência com 267 acertos no lugar de 209, e R$ 93.228,31 a mais.
+- **Regra:** a ligação dos acertos com os lançamentos só roda depois de os lançamentos (`pag`) chegarem (`quandoCarregar`, `lib/sync-modulos.js`, usado em `App.js`). A regra da ligação, os pagamentos e o banco não mudam. Conta sem acesso aos lançamentos, sem servidor ou sem login segue como antes.
+- Teste: `scripts/testar-ordem-de-chegada-acertos.mjs` (as duas ordens, leitura que falha e acerto novo com a tela aberta).
+
 ## 22/12/2026 · Ficha do atendimento: coluna Ação sempre visível (Lucas, v0.21.664)
 - **Achado (Camila de Franca Pires):** a equipe não via o botão Iniciar faturamento. Desde a v0.21.656 a linha da Bipagem vinda da DevMaster traz "Retorno concluído", o nome completo e "data · DevMaster"; as células não quebravam linha e a coluna Ação saía do bloco.
 - **Regra:** no Controle do atendimento o texto comprido passa para a linha de baixo (`CEL_QUEBRA`), nunca empurra o botão. A data fica sozinha; a origem DevMaster fica na dica e no botão Sincronizado.

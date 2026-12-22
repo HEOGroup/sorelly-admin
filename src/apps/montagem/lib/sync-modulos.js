@@ -213,6 +213,14 @@ var PESADOS = ["rpf", "rpo", "lst"];   // módulos grandes lidos num lote à par
 var OUVINTES = [];   // telas que querem saber quando um módulo termina de carregar (sem relógio: só quando o servidor responde)
 function ouvirModulos(fn){ OUVINTES.push(fn); return function(){ OUVINTES = OUVINTES.filter(function(x){ return x!==fn; }); }; }
 function avisaOuvintes(){ OUVINTES.slice().forEach(function(f){ try { f(); } catch(x){} }); }
+// ESPERAR UM MÓDULO (22/12/2026, Lucas: links já confirmados voltavam para Conferência no Direcionar). Roda fn na hora se o módulo já carregou; senão, uma vez só, quando a primeira leitura dele terminar.
+// Módulo que esta conta não lê (sem acesso ou desligado), sem servidor ou sem login: roda na hora, como sempre foi. Devolve a função que cancela a espera. Não faz leitura nem usa relógio.
+function quandoCarregar(c, fn){
+  var ja = function(){ return modulosLigados().indexOf(c)<0 || estadoModulo(c).pronto; };
+  if(ja()){ fn(); return undefined; }
+  var parar = ouvirModulos(function(){ if(!ja()) return; parar(); fn(); });
+  return parar;
+}
 // 20/12/2026: pedir pag aqui também liga o canal de tempo real por 6 s (o Direcionar chama a cada 2 s). Leitura de pag que acabou de sair (por outra tela ou pelo canal) não se repete:
 // a chamada recebe o resultado dela. "Tentar novamente" (módulo que ainda não carregou) sempre lê.
 function recarregarModulos(cs){ if(!VIVO || !VIVO.puxar) return; cs.forEach(function(c){ if(VIVO.mods[c]) VIVO.mods[c].falhou = false; }); if(cs.indexOf("pag")>=0) interessePag(); return VIVO.puxar(cs, {fresco:true}); }
@@ -578,4 +586,4 @@ function useSyncModulos(s, d){
   }, [ativo]);
   return modo;
 }
-export { estadoModulo, ouvirModulos, recarregarModulos, vigiarPagamentos, semDoServidor, CHAVES_SINCRONIZADAS, useSyncModulos, modulosLigados, fatia as fatiaDoModulo, CHAVES_DPC, soNaoConfirmados, FORA_DO_NAV, TELA as TELA_DO_ESTADO, soBanco, tudoNoBanco, confirmarNoBanco, pendentesNoBanco, haPendencias };
+export { estadoModulo, ouvirModulos, quandoCarregar, recarregarModulos, vigiarPagamentos, semDoServidor, CHAVES_SINCRONIZADAS, useSyncModulos, modulosLigados, fatia as fatiaDoModulo, CHAVES_DPC, soNaoConfirmados, FORA_DO_NAV, TELA as TELA_DO_ESTADO, soBanco, tudoNoBanco, confirmarNoBanco, pendentesNoBanco, haPendencias };

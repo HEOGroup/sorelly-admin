@@ -3,6 +3,11 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 22/12/2026 · Direcionar: link já confirmado não volta para Conferência (Lucas, v0.21.665)
+- **Achado:** ao abrir a página, os acertos das representantes e os lançamentos chegam em pedidos separados. Quando os acertos chegavam antes, a tela criava uma cópia sem confirmação de quase todos (`FIN_REP_SYNC`, `LFR_<acerto>`). Medido em 22/12: Conferência com 267 acertos no lugar de 209, e R$ 93.228,31 a mais.
+- **Regra:** a ligação dos acertos com os lançamentos só roda depois de os lançamentos (`pag`) chegarem (`quandoCarregar`, `lib/sync-modulos.js`, usado em `App.js`). A regra da ligação, os pagamentos e o banco não mudam. Conta sem acesso aos lançamentos, sem servidor ou sem login segue como antes.
+- Teste: `scripts/testar-ordem-de-chegada-acertos.mjs` (as duas ordens, leitura que falha e acerto novo com a tela aberta).
+
 ## 22/12/2026 · Editar acerto: maquininha da Pontual gravada com o nome certo (Lucas, v0.21.663)
 - **Achado ao corrigir o acerto 1312:** quem escolhia a Getnet no cartão via "Sorelly · Pontual", que é o Pix da Pontual. Nada foi salvo assim, e nenhum acerto gravado tinha esse erro.
 - **Regra:** cartão ou link na máquina da Pontual grava "Getnet · Pontual" (ou "Cielo · Pontual"), na tela e no servidor (`maquinaDaPontual`, `lib/nome-conta.js`). As outras máquinas não mudam.

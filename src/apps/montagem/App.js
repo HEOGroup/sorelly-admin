@@ -13,7 +13,7 @@ import { aoVoltarParaAba } from "@/apps/montagem/lib/aba-visivel";
 import { definirSetoresInicio, registrarVisita } from "@/apps/montagem/lib/inicio-setores";
 import { setoresLigados, urlAdminAntigo } from "@/apps/montagem/lib/fase";
 import { definirFeriadosAgenda } from "@/apps/montagem/domain/revendedoras-internas";
-import { semDoServidor, soBanco, tudoNoBanco, useSyncModulos, haPendencias } from "@/apps/montagem/lib/sync-modulos";
+import { semDoServidor, soBanco, tudoNoBanco, useSyncModulos, haPendencias, quandoCarregar } from "@/apps/montagem/lib/sync-modulos";
 import { ligarPonteViva } from "@/apps/montagem/lib/estado-comprimido";
 import { enviarAcaoInd, indAoVivo } from "@/apps/montagem/lib/indicacoes-servidor";
 import { useCondicionaisKits } from "@/apps/montagem/lib/condicionais-kits";
@@ -212,7 +212,7 @@ function App(){
   // Prazos da NR-1 (19/11/2026): Marcus e Maria recebem o alerta quando uma ação vence em até 3 dias ou está atrasada; confere a cada 10 minutos
   useEffect(function(){ if(!s.logado || !s.rh || PESSOAS_CLIMA.indexOf(Number(srv.pessoaDaConta()))<0) return; var t = function(){ nr1Alertas(s).forEach(function(al){ d(Object.assign({type:"ALERTA_ADD"}, al)); }); }; t(); var iv = setInterval(t, 600000); return function(){ clearInterval(iv); }; }, [s.rh, s.logado]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(function(){ var t = function(){ if(!s.logado || !s.p45) return; p45Alertas(s).forEach(function(al){ d(Object.assign({type:"ALERTA_ADD"}, al)); }); }; t(); var iv = setInterval(t, 600000); return function(){ clearInterval(iv); }; }, [s.p45, s.logado]);
-  useEffect(function(){ d({type:"FIN_REP_SYNC"}); }, [s.acertosConsignado]);   // pagamentos dos acertos das representantes → grupo Financeiro Representantes
+  useEffect(function(){ return quandoCarregar("pag", function(){ d({type:"FIN_REP_SYNC"}); }); }, [s.acertosConsignado]);   // pagamentos dos acertos das representantes → grupo Financeiro Representantes. 22/12/2026: só depois de os lançamentos (pag) chegarem; antes, acerto que chegava primeiro ganhava uma cópia sem confirmação
   useEffect(function(){ api.avisoAgenda(isoDia(new Date()), s.internos||[]); }, [s.internos]);   // aviso diário do grupo Agendamento (atendimentos do dia e cancelamentos)
   var loc = useLocation();
   // 02/11/2026 (Marcus): toda aba nova abre já no COMEÇO dela, logo abaixo da barra do topo (a barra é fixa), em vez de herdar a rolagem da aba anterior.
