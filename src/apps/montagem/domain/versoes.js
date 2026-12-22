@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.645", data:"2026-12-22", titulo:"Direcionar: escolha nova limpa o que sobrou da anterior", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"Completa a v0.21.644. Se um pedido da fila ainda tinha pagamento preso em Negociações, a escolha de outra pessoa era ignorada sem aviso (acerto 1260: o Pix da Veridiana ficou na Marciane e na Thalita). Agora a escolha nova retira a sobra e o Pix entra na pessoa certa. Pedido reaberto e direcionado para a mesma pessoa com outro valor passa a usar o valor novo. Pagamento já conferido não muda sozinho (Lucas)."}]},
  {v:"0.21.644", data:"2026-12-22", titulo:"Direcionar: Pix recusado não deixa lançamento preso", itens:[
   {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"Quando o Pix passava do que o fornecedor ou prestador podia receber, o servidor recusava o pedido, mas os lançamentos ficavam presos em Negociações e zeravam o disponível das contas (acerto 1261). Agora a tela avisa antes de enviar quem passou do limite, quanto pode receber e quanto foi mandado. Se o servidor recusar mesmo assim, os lançamentos saem sozinhos (Lucas)."}]},
  {v:"0.21.643", data:"2026-12-21", titulo:"Direcionar: sai o limite de R$ 200,00 do Pix", itens:[

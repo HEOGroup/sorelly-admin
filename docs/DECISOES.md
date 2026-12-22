@@ -3,6 +3,13 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 22/12/2026 · Direcionar: escolha nova limpa a sobra da anterior (Lucas, v0.21.645)
+- **Caso:** acerto 1260, Pix de R$ 225,00. A 1ª escolha foi recusada pelo saldo e deixou dois lançamentos. A 2ª ficou no Direcionar, mas Negociações continuou com as pessoas da 1ª. O dado foi corrigido à mão.
+- **Completa a v0.21.644**, que avisa antes e desfaz a recusa na tela que enviou. Faltava a sobra que já estava gravada, ou a recusa que não chegou à tela (aba fechada): `pix_dir` ignorava a escolha nova porque a origem `<pedido>#n` já existia.
+- **Regra:** ao confirmar um pedido que estava na fila, `tiraSobraDoDirecionar` (reducer) limpa antes o que sobrou dele. Sem comprovante, o lançamento sai; com comprovante, fica retirado, com histórico. Lançamento conferido, Pix da Família já auditado e Pix já pago (`#p`) não mudam.
+- **Junto:** pedido reaberto e direcionado para a mesma pessoa com outro valor volta com o valor novo (antes voltava com o antigo).
+- **Teste:** `scripts/testar-direcionar-recusa-negociacoes.mjs` (roda no CI).
+
 ## 22/12/2026 · Direcionar: Pix recusado não deixa lançamento preso (Lucas; v0.21.644)
 
 - **Problema (acerto 1261).** Um Pix de R$ 259,20 foi dividido em R$ 145,69 e R$ 113,51. A segunda prestadora só podia receber R$ 78,00. O servidor recusou o pedido (trava de saldo), mas os dois lançamentos e o ajuste "Diferença enviada a mais" ficaram gravados em Negociações, porque são de outro módulo. O disponível das duas ficou zerado e a tela pedia a conta de novo.

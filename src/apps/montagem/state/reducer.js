@@ -195,6 +195,15 @@ function desfazRecusados(antes, s, conteudo){
     if(s.pf){ var r1 = pfReduz(s, {op:"pix_dir_desfaz", id:id, por:"Recusado pelo servidor"}); if(r1.patch && r1.patch.pf) s = Object.assign({}, s, {pf:r1.patch.pf}); }
     ["pix_dir_desfaz", "repasse_dir_desfaz"].forEach(function(op){ if(!s.ff) return; var r2 = ffReduz(s, {op:op, id:id}); if(r2.patch && r2.patch.ff) s = Object.assign({}, s, {ff:r2.patch.ff}); }); });
   return s; }
+// SOBRA DE UMA ESCOLHA ANTERIOR (Lucas, 22/12/2026, acerto 1260): pedido que não está direcionado não tem lançamento valendo. Sobra gravada antes da v0.21.644, ou por recusa que não chegou à tela (aba fechada),
+// fazia a escolha nova ser ignorada em silêncio (pf.js, pix_dir: a origem já existia) e o Pix abatia a dívida da pessoa errada. O que o Financeiro já conferiu não muda.
+function tiraSobraDoDirecionar(s, id, por){
+  var tem = function(lista, campo){ return Array.isArray(lista) && lista.some(function(x){ return x && String(x[campo]||"").indexOf(id+"#")===0; }); };   // só refaz o módulo quando existe mesmo algo deste pedido (e nunca com o módulo incompleto)
+  if(s.pf && (tem(s.pf.lancamentos, "origemPix") || tem(s.pf.mqPassadas, "origemPix"))){ var rS = pfReduz(s, {op:"pix_dir_desfaz", id:id, por:por||"", sobra:true}); if(rS.patch && rS.patch.pf) s = Object.assign({}, s, {pf:rS.patch.pf}); }
+  if(s.ff) [["pix_dir_desfaz", "pix"], ["repasse_dir_desfaz", "repasses"]].forEach(function(o){ if(!tem(s.ff[o[1]], "origemDirecionar")) return; var op = o[0], rF = ffReduz(s, {op:op, id:id, sobra:true}); if(rF.patch && rF.patch.ff) s = Object.assign({}, s, {ff:rF.patch.ff}); });
+  return s;
+}
+var dpDaLista = function(s, id){ return ((s.dp && s.dp.pix) || []).find(function(x){ return x.id===id; }) || null; };
 function recuperaPonte(s){
   if(!s.pf || !s.dp || !Array.isArray(s.dp.pix) || !s.cp || !Array.isArray(s.cp.destinos)) return s;
   var falta = PONTE_ATRASADA.filter(function(o){ return !(s.pf.lancamentos||[]).some(function(l){ return l.origemPix===o; }); }); if(!falta.length) return s;
@@ -681,6 +690,8 @@ function reducer(s, a){
             return Object.assign({}, x, {linhas:x.linhas.map(function(l, i){ if(porLinha[i]==="desconto") return Object.assign({}, l, {isento:true, desconto:true, enviada:true, partes:[], auto:(isentaLinha[i] ? "Isenção · " : "Desconto · ")+(pDp.confirmadoPor||"")}, isentaLinha[i] ? {isencaoPedido:true} : null);
               return porLinha[i] ? Object.assign({}, l, ajVal(l, i), {partes:porLinha[i].map(function(q){ return q.mqBanho && !q.band && bandMqDe(l) ? Object.assign({}, q, {band:bandMqDe(l), parc:parcMqDe(l) || q.parc}) : q; }), enviada:true, auto:"Direcionar · "+(pDp.confirmadoPor||"")}) : l; })}); })}); } }
       // 17/11/2026 (Marcus): Pix confirmado com destino FORNECEDOR vira pagamento do fornecedor sozinho (parcela mais antiga em aberto; só conta como pago com o comprovante). Reabrir retira o que ainda não tem comprovante.
+      // 22/12/2026: direcionou um pedido que estava na fila: sai antes o que sobrou de uma escolha que não ficou gravada
+      if(a.op==="confirma" && rDp.patch.dp && (dpDaLista(s, a.id) || {}).status==="fila" && (dpDaLista(sDp, a.id) || {}).status==="direcionado") sDp = tiraSobraDoDirecionar(sDp, a.id, a.por);
       if(a.op==="confirma" && rDp.patch.dp){ var pFo = rDp.patch.dp.pix.find(function(x){ return x.id===a.id; });
         if(pFo && pFo.status==="direcionado" && sDp.pf){
           var itFo = [], itMq = []; (pFo.divisoes||[]).forEach(function(d, n){ var dest = ((s.cp && s.cp.destinos) || []).find(function(z){ return z.id===d.destinoId; }); if(!destinoVaiParaNegociacoes(dest)) return;   // fornecedor, representante ou prestador da empresa (Lucas, 26/11/2026); o mesmo critério da trava dos módulos (domain/direcionar-modulos.js)
