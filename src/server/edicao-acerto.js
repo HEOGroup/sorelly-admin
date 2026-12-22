@@ -86,7 +86,7 @@ export async function sincNegociacoes(antesPorPid, depoisPorPid, ts, extraOuQuem
     // SALDO CREDOR DA PRODUÇÃO EXTERNA (08/12/2026): só o efeito DESTA edição (excedente depois − antes) vai para pr.saldoExterna, a única origem
     saldos = (r.pf.fornecedores || []).filter((f) => ehProdPecas(f)).map((f) => ({ f, d: Math.round((creditoExterna(r.pf, f) - creditoExterna(base, f)) * 100) / 100 }))
       .filter((x) => Math.abs(x.d) >= 0.01).map((x) => ({ id: "edicao|" + ts + "|" + x.f.id, func: x.f.nome, valor: x.d, motivo: (x.d > 0 ? "Pix enviado a mais" : "Pix a mais desfeito") + " na edição do acerto (" + diaSP(ts) + ")", por, em: diaSP(ts) }));
-    return { ...novo, lancamentos: r.pf.lancamentos, pedidos: r.pf.pedidos, seq: r.pf.seq, ...(extra && extra.excluidas && extra.excluidas.length || Object.values(D).some((d) => d.status === "cancelado") ? { mqPassadas: r.pf.mqPassadas } : {}) };
+    return { ...novo, lancamentos: r.pf.lancamentos, pedidos: r.pf.pedidos, seq: r.pf.seq, ...(extra && extra.excluidas && extra.excluidas.length || Object.values(D).some((d) => d.status === "cancelado") || r.mq ? { mqPassadas: r.pf.mqPassadas } : {}), ...(r.mq && r.pf.mqFech ? { mqFech: r.pf.mqFech } : {}) };   // 22/12/2026: a diferença do brinde no cartão mexe na maquininha e no bruto do mês
   });
   if (saldos.length) {
     if (simulando()) registrarSaldoPr(saldos);   // 3110: a gravação volta; a decisão fica no lote local da Produção
@@ -173,12 +173,12 @@ export async function editarAcerto(eu, b, segundaLeitura) {
   const itensFora = foraDoLancamento(c.lf, Object.values(ac.todos), ac.outrosLf), escolhidos = itensFora.filter((x) => fora.includes(x.chave));
   if (escolhidos.length !== new Set(fora).size) throw falha("O pagamento mudou enquanto a edição era feita. Atualize a tela e tente de novo.", 409);
   const cadastro = linhas.concat(foraEd).some((l) => l && l.conta && l.conta.id) ? await lerCadastroContas() : null, daConta = cadastro ? (conta, forma) => contaDoCadastro(cadastro, conta, forma) : null;
-  const r = semLf ? { ok: true, igual: true, lf: c.lf, dps: {}, auds: {}, resumo: [] } : aplicarEdicaoAcerto(c.lf, c.dps, { linhas }, { por: NOME_EDITOR, ts, contaDoCadastro: daConta, outros: itensFora.length - escolhidos.length });
+  const r = semLf ? { ok: true, igual: true, lf: c.lf, dps: {}, auds: {}, resumo: [] } : aplicarEdicaoAcerto(c.lf, c.dps, { linhas }, { por: NOME_EDITOR, ts, contaDoCadastro: daConta, outros: itensFora.length - escolhidos.length, pedidosDoAcerto: ac.todos });
   if (!r.ok) throw falha(r.erro, 422);
   if (semLf && escolhidos.length && escolhidos.length >= itensFora.length) throw falha("O acerto não pode ficar sem nenhum pagamento. Use o Cancelar do pedido se for o caso.", 422);
   const editados = foraEd.filter((e) => e && !fora.includes(String(e.chave)));
   if (r.igual && !escolhidos.length && !editados.length) return { ok: true, igual: true };
-  const depois = {}; Object.keys(r.dps).forEach((pid) => { depois[c.chaves[pid] || "dp_r" + pid] = r.dps[pid]; });
+  const depois = {}; Object.keys(r.dps).forEach((pid) => { depois[c.chaves[pid] || "dp_r" + pid] = r.dps[pid]; }); Object.assign(depois, r.dpsChave || {});   // dpsChave: pedido do atendimento interno (sem código), da diferença do brinde
   const excluidas = r.excluidas || [], x = aplicarExclusoes(r.lf, { ...ac.todos, ...depois }, { por: NOME_EDITOR, ts, excluidas, mapa: r.mapa || {}, itens: escolhidos });
   Object.assign(depois, x.dps);
   const f = aplicarEdicaoFora({ ...ac.todos, ...depois }, itensFora, editados, { por: NOME_EDITOR, ts, contaDoCadastro: daConta });

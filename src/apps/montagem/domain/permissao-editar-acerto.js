@@ -91,7 +91,8 @@ export function marcaDoAcerto(lf){
 export function motivoParteTravada(q, p){
   if(!q || !p) return "";
   if(q.isento) return "Pagamento isento: não se edita aqui.";
-  if(q.tipo!=="pagamento") return "Esta linha não é um pagamento comum: não se edita aqui.";
+  if(q.tipo==="brinde" && !p.ok) return (q.partes||[]).length>1 ? "Diferença do brinde dividida em mais de uma conta: não se edita aqui." : !p.descricao ? "Diferença do brinde ainda sem conta: escolha a conta no Direcionar." : "";
+  if(q.tipo!=="pagamento" && q.tipo!=="brinde") return "Esta linha não é um pagamento comum: não se edita aqui.";
   if(p.ok) return (p.conc || p.extrato || p.lote || p.verificacaoBancaria ? "Pagamento conciliado com o banco" : "Pagamento confirmado")+": não se edita. A direção reabre a conferência antes.";
   return "";
 }

@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.661", data:"2026-12-22", titulo:"Editar acerto: diferença do brinde", itens:[
+  {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"O Editar acerto também corrige a diferença do brinde: forma, conta, valor, data e comprovante. O abatimento do fornecedor e a maquininha acompanham. Nada é confirmado."}]},
  {v:"0.21.660", data:"2026-12-22", titulo:"Contas pagas Sorelly: coluna Conta pagadora", itens:[
   {tipo:"melhoria", area:"Financeiro › Contas a pagar", txt:"Contas pagas mostram a conta pagadora, igual às Contas pagas da Família. Conta paga na DevMaster traz o nome da conta bancária de onde saiu o pagamento (antes aparecia —). A coluna Conta de saída passou a se chamar Conta pagadora (Nayale)."}]},
  {v:"0.21.659", data:"2026-12-22", titulo:"Resumo geral: total do filtro e coluna Devmaster", itens:[

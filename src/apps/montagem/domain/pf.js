@@ -1757,7 +1757,7 @@ function pfReduz(s, a){
 
     // ---- maquininha (salvarPassada / excluirPassada / salvarFechamento / limparFechamento / salvarDist / voltarAuto / salvarBaixa / estornarBaixa / setMqForn)
     case "mq_passada_add": case "mq_passada_set": {
-      var edit = a.op==="mq_passada_set", atual = edit ? pf.mqPassadas.find(function(x){ return x.id===a.id; }) : null;
+      var edit = a.op==="mq_passada_set", atual = edit ? pf.mqPassadas.find(function(x){ return x.id===a.id && (!a.origemPix || x.origemPix===a.origemPix); }) : null;   // 22/12/2026: há passadas antigas com o mesmo número; quem sabe a origem manda junto
       if(edit && !atual) return recusa("Passada não encontrada.");
       var src = Object.assign({}, atual||{}, edit ? (a.patch||{}) : a);
       var dados = {data:src.data, rev:String(src.rev||"").trim(), valor:num(src.valor), band:src.band||"MASTERCARD", parc:src.parc||"1x", maq:src.maq||MQ_MAQUINAS[0]};
@@ -1770,9 +1770,9 @@ function pfReduz(s, a){
       return ok(edit ? "Passada atualizada" : "Passada lançada — "+brl(dados.valor)+" · "+dados.rev);
     }
     case "mq_passada_del": {
-      var pp = pf.mqPassadas.find(function(x){ return x.id===a.id; }); if(!pp) return recusa("Passada não encontrada.");
+      var ehEsta = function(x){ return x.id===a.id && (!a.origemPix || x.origemPix===a.origemPix); }, pp = pf.mqPassadas.find(ehEsta); if(!pp) return recusa("Passada não encontrada.");
       var m3 = pp.data.slice(0,7), an = mqSomaPassadas(pf, m3);
-      pf.mqPassadas = pf.mqPassadas.filter(function(x){ return x.id!==a.id; }); mqSincronizarBruto(pf, m3, an);
+      pf.mqPassadas = pf.mqPassadas.filter(function(x){ return !ehEsta(x); }); mqSincronizarBruto(pf, m3, an);
       return ok("Passada excluída");
     }
     case "mq_fech_set": {

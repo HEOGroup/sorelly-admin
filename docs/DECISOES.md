@@ -3,6 +3,14 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 22/12/2026 · Editar acerto: a diferença do brinde também se edita (Lucas, v0.21.661)
+- **Pedido (acerto 1312):** "a parte dos 12 reais, na realidade são 34 reais e a conta é Getnet · Pontual". O Editar acerto só mostrava pagamento comum; a linha do brinde não tinha como ser corrigida por ninguém.
+- **Agora:** a diferença do brinde ainda não confirmada aparece no Editar acerto e troca forma, conta, valor, data e comprovante. Não se junta, não se separa e não se exclui ali (para não cobrar existe o Isentar). Não vira dinheiro. Trocar de Pix para cartão pede a conta.
+- **Efeitos:** o pedido do Direcionar acompanha; o Pix que abatia o fornecedor fica retirado, com histórico; no cartão ou link do fornecedor da Maquininha Banho, a passada nasce, muda de valor ou sai sozinha, sem repetir. Nada é confirmado.
+- **Proteção:** tela aberta antes e reenvio do atendimento não devolvem o valor velho. A marca da edição fica dentro da parte (`edB`), porque o servidor junta o pedido campo a campo.
+- **Passadas antigas com o mesmo número:** mudar ou tirar passada pela edição confere também a origem, para não atingir outra revendedora.
+- Teste: `scripts/testar-editar-brinde.mjs` (também no CI).
+
 ## 22/12/2026 · Contas pagas Sorelly: coluna Conta pagadora (Nayale, v0.21.660)
 - **Pedido:** "colocar a conta pagadora igual tem no contas da família", com o print das Contas pagas da Família como modelo.
 - **Causa do "—":** a coluna Conta de saída só mostrava a conta de pagamentos feitos no admin. Para contas pagas na DevMaster, o servidor (`src/server/contas-dm.js`) lia a conta bancária da baixa (dmabf + dmaap) só para achar o CNPJ e descartava o nome.

@@ -3,6 +3,14 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 22/12/2026 · Editar acerto: a diferença do brinde também se edita (Lucas, v0.21.661)
+- **Pedido (acerto 1312):** "a parte dos 12 reais, na realidade são 34 reais e a conta é Getnet · Pontual". O Editar acerto só mostrava pagamento comum; a linha do brinde não tinha como ser corrigida por ninguém.
+- **Agora:** a diferença do brinde ainda não confirmada aparece no Editar acerto e troca forma, conta, valor, data e comprovante. Não se junta, não se separa e não se exclui ali (para não cobrar existe o Isentar). Não vira dinheiro. Trocar de Pix para cartão pede a conta.
+- **Efeitos:** o pedido do Direcionar acompanha; o Pix que abatia o fornecedor fica retirado, com histórico; no cartão ou link do fornecedor da Maquininha Banho, a passada nasce, muda de valor ou sai sozinha, sem repetir. Nada é confirmado.
+- **Proteção:** tela aberta antes e reenvio do atendimento não devolvem o valor velho. A marca da edição fica dentro da parte (`edB`), porque o servidor junta o pedido campo a campo.
+- **Passadas antigas com o mesmo número:** mudar ou tirar passada pela edição confere também a origem, para não atingir outra revendedora.
+- Teste: `scripts/testar-editar-brinde.mjs` (também no CI).
+
 ## 22/12/2026 · Resumo geral: total do filtro e coluna Devmaster (Lucas, v0.21.659)
 - **Pedido:** "em qualquer uma das colunas ao filtrar, precisa mostrar o total filtrado" e "uma coluna chamada Devmaster, um quadrado para marcar caso já tenha sido conferido no admin e lançado na devmaster. Quando selecionado conferido, não pode abrir sem desmarcar essa opção".
 - **Causa do total errado:** a tabela filtrava as linhas, mas o rodapé somava a lista inteira. Agora o rodapé, o bloco Sorelly + Família e a linha de total do fornecedor (vista Com total) somam só o que ficou no filtro.
