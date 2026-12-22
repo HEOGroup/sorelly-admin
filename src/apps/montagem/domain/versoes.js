@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.655", data:"2026-12-22", titulo:"Cobrança de funcionárias: compras aparecem mesmo com muitos pagamentos", itens:[
+  {tipo:"correção", area:"Financeiro › Cobrança de funcionárias › Devendo / Quitados", txt:"Na janela Compras, com muitos pagamentos, a tabela de compras sumia e só a lista de pagamentos aparecia (ex.: Ana Maria Divino). Agora as compras aparecem sempre, e a lista de pagamentos começa fechada: o título mostra quantos são e o total, e o botão Mostrar pagamentos abre a lista (Marcus)."}]},
  {v:"0.21.654", data:"2026-12-22", titulo:"Contas a pagar: empresa e família separadas de vez", itens:[
   {tipo:"melhoria", area:"Financeiro › Contas › A pagar / Pagas e Família › A pagar / Pagas", txt:"Contas › A pagar / Pagas mostra só as contas da empresa (Sorelly) e Família › A pagar / Pagas só as da família. O seletor Contas (Empresa, Família, Junto) saiu das duas telas, e a busca procura só dentro da tela aberta (Nayale)."}]},
  {v:"0.21.653", data:"2026-12-22", titulo:"Contas a pagar: a busca não mistura mais empresa e família", itens:[

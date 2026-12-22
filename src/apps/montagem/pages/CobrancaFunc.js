@@ -37,7 +37,7 @@ function Txt(p){ return e("input",{value:p.value, type:p.type||"text", placehold
 function Tile(p){ return e(Indicador,{t:p.t, v:p.v, cor:p.cor, sub:p.sub}); }   // padrão único: components/padrao.js
 function Modal(p){
   return e("div",{className:"fixed inset-0 z-50 grid place-items-center bg-black/60 p-4", onClick:p.fechar},
-    e("div",{className:"flex max-h-[92vh] w-full "+(p.largo ? "max-w-4xl" : "max-w-2xl")+" flex-col gap-3 overflow-y-auto rounded-2xl bg-card p-5 ring-1 ring-[#EF4444]/50", onClick:function(ev){ ev.stopPropagation(); }},
+    e("div",{className:"flex max-h-[92vh] w-full "+(p.largo ? "max-w-4xl" : "max-w-2xl")+" flex-col gap-3 overflow-y-auto rounded-2xl bg-card p-5 ring-1 ring-[#EF4444]/50 [&>*]:shrink-0", onClick:function(ev){ ev.stopPropagation(); }},
       e("div",{className:"flex items-start justify-between gap-3"}, e("div",null, e("h2",{className:"font-heading text-xl font-bold"}, p.t), p.sub && e("p",{className:"text-[12.5px] text-muted-foreground"}, p.sub)), e("button",{onClick:p.fechar, "aria-label":"Fechar", className:"grid size-9 place-items-center rounded-lg bg-muted/50"}, e(Ph,{n:"x", s:16}))), p.children));
 }
 var chip = function(t, cor){ return e("span",{className:"inline-flex w-fit whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11.5px] font-bold", style:{background:cor+"26", color:cor, boxShadow:"inset 0 0 0 1px "+cor+"44"}}, t); };
@@ -88,7 +88,9 @@ function FormCompra(p){
 }
 // ── compras de uma funcionária
 function ModalCompras(p){
-  var c = p.c, s = situacaoDe(c.cf, p.funcId), ed = useState(null), editando = ed[0], setEd = ed[1];
+  var c = p.c, s = situacaoDe(c.cf, p.funcId), ed = useState(null), editando = ed[0], setEd = ed[1], vp = useState(false), verPag = vp[0], setVerPag = vp[1];
+  // 22/12/2026 (Marcus): a lista de pagamentos começa fechada; o título mostra quantos e o total, e o botão abre ou fecha a lista
+  var totalPag = s.pagamentos.reduce(function(t, g){ return t+(Number(g.valor)||0); }, 0);
   return e(Modal,{t:"Compras de "+s.f.nome, sub:"Comprado "+BK(s.comprado)+" · pago "+BK(s.pago)+" · saldo "+BK(s.saldo), largo:true, fechar:p.fechar},
     s.compras.length===0 ? e("p",{className:"text-[13.5px] text-muted-foreground"}, "Nenhuma compra.") : e("div",{className:"overflow-x-auto"}, e("table",{className:"w-full border-collapse"}, e("thead",null, e("tr",{className:"bg-sidebar"}, [th("Data"), th("Peças"), th("Original"), th("Desconto"), th("Cobrado"), th("Próx. cobrança"), th("Situação"), th("")])),
       e("tbody",null, s.compras.slice().reverse().map(function(x){ var cp = x.compra; return e("tr",{key:cp.id, className:"border-b border-border/60"}, e("td",{className:TD}, br(cp.data)), e("td",{className:TD+" text-[12.5px]"}, cp.codigos.join(", ")), e("td",{className:TD+" "+MONO}, BK(cp.valorOriginal)),
@@ -96,7 +98,7 @@ function ModalCompras(p){
         e("td",{className:TD}, x.paga ? chip("Paga", "#22C55E") : x.emAtraso ? chip("Em atraso", "#EF4444") : chip("Em aberto", "#F59E0B")),
         e("td",{className:TD}, e("div",{className:"flex gap-1.5"}, !x.paga && (x.multa ? e(Btn,{v:"ghost", sm:true, onClick:function(){ acao(c, "compra_multa", {id:cp.id, aplicar:false}); }}, "Tirar multa") : x.emAtraso && e(Btn,{v:"ghost", sm:true, onClick:function(){ if(window.confirm("Aplicar a multa de atraso nesta compra? Reduz o desconto em "+c.cf.config.penalidadeAtrasoPct+" pontos.")) acao(c, "compra_multa", {id:cp.id, aplicar:true}); }}, "Aplicar multa")),
           iconBtn("pencil-simple", "Editar compra", function(){ setEd(cp); }), iconBtn("trash", "Excluir compra", function(){ if(window.confirm("Excluir esta compra?")) acao(c, "compra_del", {id:cp.id}); }, true)))); })))),
-    s.pagamentos.length>0 && e("div",{className:"flex flex-col gap-1 rounded-xl bg-black/20 p-3"}, e("b",{className:"text-[13px]"}, "Pagamentos"), s.pagamentos.map(function(g){ return e("div",{key:g.id, className:"flex items-center justify-between gap-2 text-[13px]"}, e("span",null, br(g.data)+(contaDoPagamento(c.s.lancFin, g) ? " · "+contaDoPagamento(c.s.lancFin, g) : "")+(g.obs ? " · "+g.obs : "")+" · "+g.por),
+    s.pagamentos.length>0 && e("div",{className:"flex flex-col gap-1 rounded-xl bg-black/20 p-3"}, e("div",{className:"flex items-center justify-between gap-2"}, e("b",{className:"text-[13px]"}, "Pagamentos · "+s.pagamentos.length+" · "+BK(totalPag)), e(Btn,{v:"ghost", sm:true, onClick:function(){ setVerPag(!verPag); }}, verPag ? "Ocultar pagamentos" : "Mostrar pagamentos")), verPag && s.pagamentos.map(function(g){ return e("div",{key:g.id, className:"flex items-center justify-between gap-2 text-[13px]"}, e("span",null, br(g.data)+(contaDoPagamento(c.s.lancFin, g) ? " · "+contaDoPagamento(c.s.lancFin, g) : "")+(g.obs ? " · "+g.obs : "")+" · "+g.por),
       e("span",{className:"flex items-center gap-2"}, g.comp && e("button",{onClick:function(){ baixarArquivo(g.comp.id, g.comp.nome).catch(function(){ c.d({type:"AVISO", txt:"Esse comprovante não está neste computador.", tom:"alerta"}); }); }, className:"rounded-md bg-success/15 px-2 py-0.5 text-[12px] font-semibold text-success"}, "📎 comprovante"), e("b",{className:MONO}, BK(g.valor)), iconBtn("trash", "Excluir pagamento", function(){ if(window.confirm("Excluir este pagamento?")){ if(g.comp) apagarArquivo(g.comp.id); acao(c, "pag_del", {id:g.id}); } }, true))); })),
     editando && e(FormCompra,{key:editando.id, c:c, compra:editando, fechar:function(){ setEd(null); }}));
 }

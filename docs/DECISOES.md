@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 22/12/2026 · Cobrança de funcionárias: lista de pagamentos fechada na janela Compras (Marcus, v0.21.655)
+- **Pedido:** "Tem como ocultar esses pagamentos? ... Não consigo ver as compras dela ... Só aparece os pagamentos ... Quando é pouco dá pra ver".
+- **Causa:** a janela encolhia os blocos para caber na altura da tela; a tabela de compras (com rolagem lateral) encolhia até sumir quando havia muitos pagamentos.
+- **Regra:** os blocos da janela não encolhem mais (a janela rola). A lista de pagamentos começa fechada, com quantidade e total no título, e abre no botão "Mostrar pagamentos".
+
 ## 22/12/2026 · Consolidado: acerto só abre depois do Iniciar e bipagem só fecha com a condicional nova conferida (Marcus, v0.21.652)
 - **Pedido:** "tem que não poder fechar enquanto elas não colocarem o número da condicional e o sistema ver se bateu os valores" e "se não clicar em iniciar não pode olhar as informações do acerto (prévia mínima)". Em 22/12 havia 193 acertos com peças do próximo mês; 120 com condicional certa, 15 errada, 45 não gerada (R$ 18.430,00 em peças sem condicional, fora os acertos ainda sem retorno).
 - **Regra 1 (prévia mínima):** para o perfil Agendamento, acerto de representante ainda não iniciado (sem início de conferência, sem conferido, sem encerramento no DevMaster) mostra só representante, data e revendedora, com o botão Iniciar. Clicar na linha avisa "Clique em Iniciar para abrir o acerto". Supervisão, diretoria, bipadoras e financeiro veem tudo.
