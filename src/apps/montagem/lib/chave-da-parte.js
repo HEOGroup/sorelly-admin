@@ -8,7 +8,10 @@ import { dadosPixDaConta } from "@/apps/montagem/lib/mensagem-pix";
 import { pagamentoPublico } from "@/apps/montagem/lib/pagamento-publico";
 import { bancoBase, contaEscolhidaFamilia } from "@/apps/montagem/lib/conta-escolhida";
 import { instrucaoVencida } from "@/apps/montagem/lib/conta-identidade";
-import { numerarioDoContexto } from "@/apps/montagem/domain/elegibilidade-pix";
+import { numerarioDoContexto, rotuloPixPadrao } from "@/apps/montagem/domain/elegibilidade-pix";
+import { identidadeDaConta } from "@/apps/montagem/lib/conta-identidade";
+import { rotuloDestino } from "@/apps/montagem/lib/nome-conta";
+import { descricaoDaConta } from "@/apps/montagem/domain/rep-rotulo-conta";
 
 var semAc = function(x){ return String(x||"").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim(); };
 
@@ -66,6 +69,17 @@ export function identidadeEInstrucao(s, descricao, d){
   if(x && !x.semChave && x.chave) o.pix = {chave:x.chave, tipo:x.tipo || "", favorecido:x.empresa || "", banco:x.banco || "", numerario:x.numerario || "", empresa:!!x.ehEmpresa, nome:x.nome || "", em:Date.now()};
   if(o.pix){ var pub = pagamentoPublico(s, x, {destinoId:d.destinoId}); if(pub && pub.titulo) o.pix.publico = pub.titulo; }   // 17/12/2026: o nome que a revendedora pode ver (lib/pagamento-publico.js)
   return o;
+}
+
+// CONTA ESCOLHIDA NUMA EDIÇÃO → O QUE SE GRAVA (Lucas, 22/12/2026, acerto 1309). A tela mostra o nome organizado ("Itaú • Marco PJ"); o Editar acerto gravava esse nome na parte, sem identidade e sem chave,
+// e a representante via "ela não foi achada no cadastro". Aqui o SERVIDOR monta o mesmo que o Direcionar grava: o texto do cadastro, a identidade da conta e a instrução do Pix.
+// conta = {id (cp.destinos), cta (nome gravado da conta), rot (texto que a tela mostrou)}. Devolve {rot, guarda} ou null (destino fora do cadastro: fica o que veio).
+export function contaDoCadastro(s, conta, forma){
+  var d = conta && conta.id ? (((s && s.cp) || {}).destinos || []).filter(function(x){ return x && x.id===conta.id; })[0] : null; if(!d) return null;
+  var cta = String(conta.cta || "");
+  if(forma!=="pix"){ var pad = rotuloPixPadrao(s, d, cta), rot = String(conta.rot || ""); return {rot:pad ? rot.split(pad).join(rotuloDestino(d, cta)) : rot, guarda:null}; }   // link e maquininha: só o texto, nunca chave
+  var ident = identidadeDaConta(s, d, cta) || {}, dv = Object.assign({destinoId:d.id, conta:cta, via:"pix"}, ident);
+  return {rot:descricaoDaConta(d.nome, cta), guarda:Object.assign({destinoId:d.id}, identidadeEInstrucao(s, cta ? d.nome+" · "+cta : d.nome, dv))};
 }
 
 export function chaveDaParte(s, descricao, ref){

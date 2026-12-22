@@ -9,7 +9,7 @@
 //   manter = linha sem alteração (fica exatamente como está).
 import { cent, montarAuditoria } from "@/apps/montagem/domain/correcao-valor";
 import { contasDefinidas } from "@/apps/montagem/domain/atendimento-interno";
-import { semIdentidadeAntiga } from "@/apps/montagem/lib/conta-identidade";
+import { instrucaoVencida, semIdentidadeAntiga } from "@/apps/montagem/lib/conta-identidade";
 
 export var MOTIVO_EDICAO = "Editar acerto";
 var FORMAS = ["pix", "credito", "debito", "link", "dinheiro"];   // 11/12/2026 (Marcus: "preciso editar todos"): dinheiro também
@@ -19,6 +19,13 @@ var arquivos = function(p){ return [p && p.comprovante].concat((p && p.extras) |
 var formaDp = function(f){ return f==="credito" || f==="debito" ? "maquininha" : f==="link" ? "link" : f==="dinheiro" ? "dinheiro" : "pix"; };
 var parcDe = function(f, n){ n = Math.floor(Number(n)||0); return f==="debito" || f==="pix" || f==="dinheiro" ? 1 : n>=1 ? n : 1; };
 var semDados = function(x){ return JSON.parse(JSON.stringify(x, function(k, v){ return k==="url" && typeof v==="string" && v.indexOf("data:")===0 ? "" : v; })); };   // performance-ok: copia só UM lançamento para comparar antes e depois da edição, sem os arquivos
+
+// CONTA ESCOLHIDA NA EDIÇÃO (Lucas, 22/12/2026, acerto 1309): o servidor manda o.contaDoCadastro (lib/chave-da-parte.js), que troca o nome mostrado pelo texto do cadastro e traz a identidade
+// e a instrução do Pix, as mesmas que o Direcionar grava. A tela nunca manda chave: conta.guarda só nasce aqui. Sem a função (teste antigo) ou destino fora do cadastro = como antes.
+var contaGravada = function(conta, forma, o){ var c = conta && o && o.contaDoCadastro ? o.contaDoCadastro(conta, forma) : null; return c ? {id:conta.id, cta:conta.cta, rot:String(c.rot).slice(0, 160), guarda:c.guarda || null} : conta; };
+var comIdentidade = function(p, conta, ts){ var g = conta && conta.guarda; if(!g || (p.pix && !instrucaoVencida(p))) return p;   // mesma conta com a instrução já definida: não muda
+  return Object.assign({}, p, g, g.pix ? {pix:Object.assign({}, g.pix, {em:ts+1})} : null); };   // em depois da troca (contaHist.ts): a instrução nova vale
+var identidadeDaDivisao = function(conta){ var g = conta && conta.guarda; return g && g.contaId ? {contaId:g.contaId, contaOrigem:g.contaOrigem} : null; };
 
 // parte que a edição pode tocar: pagamento comum, não isento, não confirmado
 export function parteEditavel(lf, i, j){
@@ -48,6 +55,7 @@ export function aplicarEdicaoAcerto(lf, dps, pedido, o){
     var conta = r.conta && r.conta.rot ? {id:String(r.conta.id||""), cta:String(r.conta.cta||""), rot:String(r.conta.rot).slice(0, 160)} : null;
     var sep = r.sep && parteEditavel(lf, Number(r.sep.i), Number(r.sep.j)) ? {i:Number(r.sep.i), j:Number(r.sep.j)} : null;   // parte separada de outra: fica no mesmo pagamento e herda a conta (nunca o comprovante)
     if(forma==="dinheiro") conta = null;
+    conta = contaGravada(conta, forma, o);
     if(!de.length && !conta && !sep && forma!=="dinheiro") erro = erro || "Escolha a conta do pagamento novo.";
     if(!conta && forma!=="dinheiro" && de.some(function(d){ var x = lf.linhas[d.i] && lf.linhas[d.i].partes && lf.linhas[d.i].partes[d.j]; return !!x && x.descricao==="Dinheiro"; })) erro = erro || "Escolha a conta do pagamento que deixou de ser dinheiro.";
     var data = /^\d{4}-\d{2}-\d{2}$/.test(String(r.data||"")) ? String(r.data) : "";
@@ -76,11 +84,12 @@ export function aplicarEdicaoAcerto(lf, dps, pedido, o){
     if(r.conta && r.de.length && String(base.descricao||"") && String(base.descricao||"")!==r.conta.rot){   // 09/12/2026: conta trocada na edição também entra no registro da conta (contaHist), o mesmo da troca pelo Financeiro
       var hC = {ts:ts, por:por, de:String(base.descricao||""), para:r.conta.rot, onde:MOTIVO_EDICAO}; p = semIdentidadeAntiga(p, hC); p.contaHist = (base.contaHist || []).concat([hC]); if(!("contaOriginal" in base)) p.contaOriginal = String(base.descricao||"");
       resumo.push("Conta de "+String(base.descricao||"")+" para "+r.conta.rot); }
+    if(r.conta) p = comIdentidade(p, r.conta, ts);
     if(hist.length){ p.compHist = hist; if(!("compOriginal" in base)) p.compOriginal = arq(base.comprovante); }
     if(r.de.length>1) p.juntouDe = r.de.map(function(d){ var q = lf.linhas[d.i], x = q.partes[d.j]; return {pid:String(q.pid||""), valor:Number(x.valor)||0, descricao:String(x.descricao||"")}; });
     delete p.confPor; delete p.confEm;
     r.parte = p; r.casa = r.de.length ? r.de[0].i : r.sep ? r.sep.i : -1; r.mexeuComp = lista.length!==antesN || r.compNovo.length>0;
-    r.div = r.forma==="dinheiro" ? null : r.conta ? {destinoId:r.conta.id, valor:r.vc/100, regra:0, conta:r.conta.cta, via:formaDp(r.forma)} : (r.de.length || r.sep) ? (function(){ var d0 = r.de.length ? divAnt(r.de[0].i, r.de[0].j) : divAnt(r.sep.i, r.sep.j); return d0 ? Object.assign({}, d0, {valor:r.vc/100}) : null; })() : null;
+    r.div = r.forma==="dinheiro" ? null : r.conta ? Object.assign({destinoId:r.conta.id, valor:r.vc/100, regra:0, conta:r.conta.cta, via:formaDp(r.forma)}, identidadeDaDivisao(r.conta)) : (r.de.length || r.sep) ? (function(){ var d0 = r.de.length ? divAnt(r.de[0].i, r.de[0].j) : divAnt(r.sep.i, r.sep.j); return d0 ? Object.assign({}, d0, {valor:r.vc/100}) : null; })() : null;
   });
 
   // 3. monta as linhas do lançamento: cada linha antiga recebe as partes da sua casa com a mesma forma e as mesmas parcelas; o resto vira linha nova
@@ -186,7 +195,7 @@ export function aplicarEdicaoFora(dps, itens, edicoes, o){
     var forma = String(ed.forma||""), vc = Math.round(Number(ed.valorCent));
     if(FORMAS.indexOf(forma)<0) return falha("Forma de pagamento inválida.");
     if(!(vc>0)) return falha("Valor inválido em um dos pagamentos.");
-    var conta = forma!=="dinheiro" && ed.conta && ed.conta.rot ? {id:String(ed.conta.id||""), cta:String(ed.conta.cta||""), rot:String(ed.conta.rot).slice(0, 160)} : null;
+    var conta = forma!=="dinheiro" && ed.conta && ed.conta.rot ? {id:String(ed.conta.id||""), cta:String(ed.conta.cta||""), rot:String(ed.conta.rot).slice(0, 160)} : null; conta = contaGravada(conta, forma, o);
     var parc = parcDe(forma, ed.parcelas), modo = forma==="credito" || forma==="debito" ? forma : "";
     var data = /^\d{4}-\d{2}-\d{2}$/.test(String(ed.data||"")) ? String(ed.data) : "";
     var novos = (Array.isArray(ed.compNovo) ? ed.compNovo : []).map(arq).filter(Boolean), tirou = Array.isArray(ed.compTira) && ed.compTira.length>0;
@@ -199,7 +208,7 @@ export function aplicarEdicaoFora(dps, itens, edicoes, o){
       if(mudouValor && d.recebimentos && d.recebimentos.length) return falha("Pagamento com recebimento registrado: reabra pelo mecanismo oficial antes de mudar o valor.");
       var nd = Object.assign({}, d, {valor:vc/100, forma:formaDp(forma), modo:modo, parcelas:parc, edFora:ts});
       if(forma==="dinheiro") nd.divisoes = [];
-      else if(conta) nd.divisoes = [{destinoId:conta.id, valor:vc/100, regra:0, conta:conta.cta, via:formaDp(forma)}];
+      else if(conta) nd.divisoes = [Object.assign({destinoId:conta.id, valor:vc/100, regra:0, conta:conta.cta, via:formaDp(forma)}, identidadeDaDivisao(conta))];
       else if(mudouGrupo) nd.divisoes = [];
       else if(mudouValor){ if(ds.length>1) return falha("Pagamento dividido em mais de uma conta: escolha a conta para mudar o valor."); nd.divisoes = ds.map(function(x){ return Object.assign({}, x, {valor:vc/100}); }); }
       if(Array.isArray(d.partes) && d.partes.length===1) nd.partes = [Object.assign({}, d.partes[0], {forma:formaDp(forma), valor:vc/100})];
@@ -332,10 +341,11 @@ export function trocarContaParte(lf, dp, alvo, conta, o){
   if(de===conta.rot) return {ok:true, igual:true};
   var ts = (o && o.ts) || Date.now(), h = {ts:ts, por:String((o && o.por) || ""), porId:(o && o.porId!=null) ? String(o.porId) : "", de:de, para:String(conta.rot)};
   var np = Object.assign(semIdentidadeAntiga(p, h), {descricao:String(conta.rot), destinoId:String(conta.id), contaHist:(p.contaHist || []).concat([h])}); if(!("contaOriginal" in p)) np.contaOriginal = de;   // 17/12/2026: a chave e a identidade da conta anterior saem junto
+  np = comIdentidade(np, conta, ts);   // 22/12/2026: e entram as da conta nova
   var nq = Object.assign({}, q, {partes:q.partes.map(function(x, k){ return k===j ? np : x; })});
   var nlf = Object.assign({}, lf, {linhas:lf.linhas.map(function(x, k){ return k===i ? nq : x; })});
   var ndp = null;
-  if(dp){ var ds = Array.isArray(dp.divisoes) ? dp.divisoes : [], nova = {destinoId:String(conta.id), conta:String(conta.cta||"")}, nds;
+  if(dp){ var ds = Array.isArray(dp.divisoes) ? dp.divisoes : [], nova = Object.assign({destinoId:String(conta.id), conta:String(conta.cta||"")}, identidadeDaDivisao(conta)), nds;
     if(ds.length===q.partes.length) nds = ds.map(function(d, k){ return k===j ? Object.assign(semIdentidadeAntiga(d), nova) : d; });
     else if(q.partes.length===1) nds = [Object.assign({valor:Number(p.valor)||0, regra:0, via:"pix"}, semIdentidadeAntiga(ds[0] || {}), nova, {valor:Number(p.valor)||0})];
     else nds = ds;   // divisão diferente das partes (caso raro): o lançamento é a fonte; a divisão do pedido fica como está

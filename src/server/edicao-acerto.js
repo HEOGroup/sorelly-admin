@@ -10,7 +10,8 @@ import { pfDaEdicao } from "@/apps/montagem/domain/edicao-pf";
 import { acertarPixJaPago } from "@/apps/montagem/domain/pix-ja-pago-fornecedor";
 import { ehMarcus, NOME_MARCUS } from "@/apps/montagem/domain/correcao-valor";
 import { aplicarEdicaoAcerto, trocarContaParte, aplicarEdicaoFora, aplicarExclusoes, foraDoLancamento, semLancamento } from "@/apps/montagem/domain/edicao-acerto";
-import { rotuloDestino } from "@/apps/montagem/lib/nome-conta";
+import { contaDoCadastro } from "@/apps/montagem/lib/chave-da-parte";
+import { comCadastro } from "@/server/cadastro-3110";
 import { permissaoEditarAcerto, nomeDoEditor, etapaServidor, guardaEditarAcerto, marcaDoAcerto, MOTIVOS_EDITAR } from "@/apps/montagem/domain/permissao-editar-acerto";
 import { lerTravas, pegarTrava } from "@/server/direcionador";
 import { createHash } from "node:crypto";
@@ -95,6 +96,14 @@ export async function sincNegociacoes(antesPorPid, depoisPorPid, ts, extraOuQuem
   return mud;
 }
 
+// CADASTRO DAS CONTAS (22/12/2026): a conta escolhida na tela vira o texto do cadastro, a identidade e a chave Pix daquela conta (lib/chave-da-parte.js › contaDoCadastro).
+// Só é lido quando a edição troca ou escolhe uma conta.
+async function lerCadastroContas() {
+  const r = await consulta("select modulo, conteudo from sorelly.estado_modulo where modulo = any($1::text[])", [["cp", "sc", "px", "ff", "pf", "pr", "rh"]]), m = {};
+  r.rows.forEach((x) => { m[x.modulo] = comCadastro(x.modulo, x.conteudo || {}, true); });
+  return { saldosContas: (m.sc && m.sc.saldosContas) || {}, px: (m.px && (m.px.px || m.px)) || {}, cp: m.cp || {}, ff: m.ff || {}, pf: m.pf || {}, pr: m.pr || {}, rh: m.rh || {} };
+}
+
 // VEZ DO ACERTO (20/12/2026, Marcus): a mesma trava do botão Assumir (server/direcionador.js). O servidor monta as chaves deste acerto (as mesmas da tela: kit, atendimento ou pedido)
 // e lê quem está com ele. A chave que a tela manda (b.vez) só entra se for deste acerto; a do kit de um acerto de representante só a tela conhece (acertosConsignado).
 async function vezDoAcerto(eu, b, lf, pedidos, dpId) {
@@ -163,7 +172,8 @@ export async function editarAcerto(eu, b, segundaLeitura) {
   if (!semLf && typeof b.base === "string" && b.base && b.base !== marcaDoAcerto(c.lf)) throw falha(MOTIVOS_EDITAR.mudou, 409);
   const itensFora = foraDoLancamento(c.lf, Object.values(ac.todos), ac.outrosLf), escolhidos = itensFora.filter((x) => fora.includes(x.chave));
   if (escolhidos.length !== new Set(fora).size) throw falha("O pagamento mudou enquanto a edição era feita. Atualize a tela e tente de novo.", 409);
-  const r = semLf ? { ok: true, igual: true, lf: c.lf, dps: {}, auds: {}, resumo: [] } : aplicarEdicaoAcerto(c.lf, c.dps, { linhas }, { por: NOME_EDITOR, ts, outros: itensFora.length - escolhidos.length });
+  const cadastro = linhas.concat(foraEd).some((l) => l && l.conta && l.conta.id) ? await lerCadastroContas() : null, daConta = cadastro ? (conta, forma) => contaDoCadastro(cadastro, conta, forma) : null;
+  const r = semLf ? { ok: true, igual: true, lf: c.lf, dps: {}, auds: {}, resumo: [] } : aplicarEdicaoAcerto(c.lf, c.dps, { linhas }, { por: NOME_EDITOR, ts, contaDoCadastro: daConta, outros: itensFora.length - escolhidos.length });
   if (!r.ok) throw falha(r.erro, 422);
   if (semLf && escolhidos.length && escolhidos.length >= itensFora.length) throw falha("O acerto não pode ficar sem nenhum pagamento. Use o Cancelar do pedido se for o caso.", 422);
   const editados = foraEd.filter((e) => e && !fora.includes(String(e.chave)));
@@ -171,7 +181,7 @@ export async function editarAcerto(eu, b, segundaLeitura) {
   const depois = {}; Object.keys(r.dps).forEach((pid) => { depois[c.chaves[pid] || "dp_r" + pid] = r.dps[pid]; });
   const excluidas = r.excluidas || [], x = aplicarExclusoes(r.lf, { ...ac.todos, ...depois }, { por: NOME_EDITOR, ts, excluidas, mapa: r.mapa || {}, itens: escolhidos });
   Object.assign(depois, x.dps);
-  const f = aplicarEdicaoFora({ ...ac.todos, ...depois }, itensFora, editados, { por: NOME_EDITOR, ts });
+  const f = aplicarEdicaoFora({ ...ac.todos, ...depois }, itensFora, editados, { por: NOME_EDITOR, ts, contaDoCadastro: daConta });
   if (!f.ok) throw falha(f.erro, 422);
   Object.assign(depois, f.dps);
   const dpsAntes = { ...ac.todos }; Object.keys(c.dps).forEach((pid) => { dpsAntes[c.chaves[pid]] = c.dps[pid]; });
@@ -218,7 +228,7 @@ export async function editarAcerto(eu, b, segundaLeitura) {
 
 // TROCAR A CONTA DO PAGAMENTO (Financeiro, 09/12/2026). Regra em domain/edicao-acerto.js › trocarContaParte (teste: scripts/testar-edicao-acerto.mjs).
 // Quem: Diretoria (perfil ADMIN) ou conta com o setor Financeiro; nunca conta de representante. Só Pix, só pagamento NÃO confirmado, uma parte por vez.
-// A conta nova é montada AQUI, pelo cadastro de destinos (cp.destinos ativo, de qualquer tipo desde 10/12/2026) e pelo mesmo rótulo do Direcionar (rotuloDestino): a tela não escolhe o texto gravado.
+// A conta nova é montada AQUI, pelo cadastro de destinos (cp.destinos ativo, de qualquer tipo desde 10/12/2026) e pelo mesmo texto que o Direcionar grava (contaDoCadastro): a tela não escolhe o texto gravado.
 // UMA gravação: lançamento (lf_) e pedido do Direcionar (dp_) juntos. Registro: contaHist {ts, por, porId, de, para} na parte e no pedido; contaOriginal = o que a representante marcou.
 export function podeTrocarConta(eu) {
   if (!eu || eu.repCod) return false;
@@ -231,12 +241,12 @@ export async function trocarContaPagamento(eu, b) {
   const j = Math.floor(Number(b && b.j) || 0); if (j < 0 || j > 20) throw falha("Pagamento inválido.", 400);
   const destinoId = String((b && b.destinoId) || ""), cta = String((b && b.conta) || "").slice(0, 80);
   if (!destinoId) throw falha("Escolha a conta certa.", 400);
-  const cp = ((await consulta("select conteudo from sorelly.estado_modulo where modulo = 'cp'")).rows[0] || {}).conteudo || {};
+  const cadastro = await lerCadastroContas(), cp = cadastro.cp;
   // 10/12/2026 (Leonardo: "aqui tem que ter todas as contas"): qualquer destino ativo do cadastro (empresa, família, fornecedor, representante, prestador). Conta da empresa continua exigindo a conta bancária.
   const d = (cp.destinos || []).find((x) => x && String(x.id) === destinoId && x.ativo && TIPOS_TROCA.includes(x.tipo));
   if (!d) throw falha("Conta não encontrada no cadastro de contas.", 422);
   if (d.tipo === "CNPJ" && !cta) throw falha("Escolha a conta certa.", 400);
-  const conta = { id: d.id, cta, rot: rotuloDestino(d, cta) };
+  const conta = { id: d.id, cta, ...contaDoCadastro(cadastro, { id: d.id, cta }, "pix") };   // 22/12/2026: a mesma regra do Editar acerto e do Direcionar
   const key = "lf_" + id, c = await ler(key); if (!c.lf) throw falha("Lançamento não encontrado.", 404);
   const antes = marca(c.lf), ts = Date.now(), por = String(eu.nome || eu.id || "");
   const r = trocarContaParte(c.lf, c.dps[pid] || null, { pid, j }, conta, { por, porId: eu.id, ts });
@@ -244,7 +254,7 @@ export async function trocarContaPagamento(eu, b) {
   if (r.igual) return { ok: true, igual: true };
   const chegou = { [key]: r.lf }; if (r.dp) chegou[c.chaves[pid] || "dp_r" + pid] = r.dp;
   const ajustar = (guardado, novo) => { if (marca(guardado[key]) !== antes) throw falha("O acerto mudou enquanto a troca era feita. Atualize a tela e tente de novo.", 409); return novo; };
-  const saida = { correcaoServidor: true, trocaConta: true };
+  const saida = { correcaoServidor: true, trocaConta: true, edicaoAcerto: true };   // 22/12/2026 (acerto 1309): sem edicaoAcerto, a trava da edição devolvia a conta antiga de um acerto que já passou pelo Editar acerto, e a tela dizia "Conta trocada". A base é conferida em ajustar
   await gravarModulo("pag", chegou, "chaves", String(eu.id), ajustar, saida);
   const itens = {}; Object.keys(chegou).forEach((k) => { itens[k] = (saida.devolver && k in saida.devolver) ? saida.devolver[k] : chegou[k]; });
   // o Pix que abatia um fornecedor ou prestador acompanha a conta nova (mesmo caminho da edição do acerto); falha aqui não desfaz a troca

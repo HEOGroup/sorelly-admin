@@ -3,6 +3,15 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 22/12/2026 · Conta trocada no Editar acerto chega à representante com a chave Pix (Lucas, v0.21.656)
+- **Caso:** acerto 1309 (Sharon). O Pix de R$ 41,00 passou da Serenity para a Itaú Marco PJ pelo Editar acerto. A representante passou a ver "a conta não foi achada no cadastro".
+- **Causa:** o Editar acerto gravava o nome de exibição ("Itaú • Marco PJ") e retirava a identidade e a chave da conta antiga, sem pôr as da conta nova. Valia para as 19 contas da empresa oferecidas no editor.
+- **Regra:** o nome com "•" é só para mostrar. O servidor grava o texto do cadastro, a identidade da conta e a instrução do Pix, as mesmas do Direcionar. A tela nunca manda chave.
+- **Vale para:** conta trocada, pagamento novo ou separado, pagamento fora do lançamento e a troca de conta da ficha do Consolidado.
+- **Segundo defeito:** a troca de conta da ficha do Consolidado dizia "Conta trocada", mas a trava da edição devolvia a conta antiga quando o acerto já tinha passado pelo Editar acerto. A rota oficial da troca agora passa por essa trava. Gravação comum continua sem desfazer a edição.
+- **Sem mudança:** valor, comprovante, confirmação, link e maquininha.
+- **Código:** `contaDoCadastro` em `lib/chave-da-parte.js`, `domain/edicao-acerto.js`, `server/edicao-acerto.js`. Teste: `scripts/testar-conta-do-editar-acerto.mjs`.
+
 ## 22/12/2026 · Cobrança de funcionárias: lista de pagamentos fechada na janela Compras (Marcus, v0.21.655)
 - **Pedido:** "Tem como ocultar esses pagamentos? ... Não consigo ver as compras dela ... Só aparece os pagamentos ... Quando é pouco dá pra ver".
 - **Causa:** a janela encolhia os blocos para caber na altura da tela; a tabela de compras (com rolagem lateral) encolhia até sumir quando havia muitos pagamentos.
