@@ -6543,3 +6543,4 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 
 ## 22/12/2026 · Contas a pagar: empresa e família separadas de vez (Nayale e Leonardo, v0.21.654)
 - Decidido: Contas › A pagar / Pagas mostra só a empresa; Família › A pagar / Pagas mostra só a família. O seletor Contas (Empresa / Família / Junto) de 16/11/2026 saiu das duas telas. A visão das duas juntas continua em outras telas (ex.: Relatórios › Resumo do grupo). Código: `quem` em `pages/ContasPagarLista.js` vem só da tela (`props.quem`).
+- Foto de referência `tests/fotos/referencia/contas-a-pagar-linux.png` refeita no mesmo dia (workflow Fotos de referência, commit 33daf078): a foto antiga tinha o seletor Contas = Junto, que saiu.
