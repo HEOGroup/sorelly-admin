@@ -15,6 +15,7 @@ Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela t
 - **Pedido:** "colocar a conta pagadora igual tem no contas da família", com o print das Contas pagas da Família como modelo.
 - **Causa do "—":** a coluna Conta de saída só mostrava a conta de pagamentos feitos no admin. Para contas pagas na DevMaster, o servidor (`src/server/contas-dm.js`) lia a conta bancária da baixa (dmabf + dmaap) só para achar o CNPJ e descartava o nome.
 - **Feito:** a linha paga leva o nome da conta bancária (posição 11, também no histórico por ano) e a tela mostra esse nome na coluna, agora chamada Conta pagadora, como na Família. Pagamento feito pelo admin continua mostrando a conta escolhida na janela de pagamento.
+- **Foto de referência:** a foto de Contas a pagar (`tests/fotos`) mudou só pelo novo nome da coluna e foi aprovada de novo no mesmo dia.
 
 ## 22/12/2026 · Resumo geral: total do filtro e coluna Devmaster (Lucas, v0.21.659)
 - **Pedido:** "em qualquer uma das colunas ao filtrar, precisa mostrar o total filtrado" e "uma coluna chamada Devmaster, um quadrado para marcar caso já tenha sido conferido no admin e lançado na devmaster. Quando selecionado conferido, não pode abrir sem desmarcar essa opção".
