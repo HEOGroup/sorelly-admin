@@ -1525,9 +1525,21 @@ function reducer(s, a){
         if(r.id!==a.id) return r;
         var rcB = r.recebimento || {};
         if(!a.desfazer && rcB.bip) return r;
-        return Object.assign({}, r, {recebimento:Object.assign({}, rcB, {bip:a.desfazer ? null : {por:a.por, porId:a.porId||null, ts:agora}})});
+        // 22/12/2026: concluir limpa o "em andamento"; desfazer limpa a conclusão e o andamento
+        return Object.assign({}, r, {recebimento:Object.assign({}, rcB, {bip:a.desfazer ? null : {por:a.por, porId:a.porId||null, ts:agora}, bipIni:null})});
       })}, a.desfazer ? null : "Retorno bipado por "+a.por));
     }
+    // Início da bipagem (22/12/2026, Marcus): só registra quem começou e quando (recebimento.bipIni). Não conclui o retorno e não sai da fila. Um 2º clique não troca quem começou.
+    case "RETORNO_BIPAR_INICIAR": {
+      return aplicaFila(com(s, {acertosConsignado:(s.acertosConsignado||[]).map(function(r){
+        if(r.id!==a.id) return r;
+        var rcI = r.recebimento || {};
+        if(rcI.bip || rcI.bipIni) return r;
+        return Object.assign({}, r, {recebimento:Object.assign({}, rcI, {bipIni:{por:a.por, porId:a.porId||null, ts:agora}})});
+      })}, "Bipagem iniciada por "+a.por));
+    }
+    // Conciliação com a DevMaster carregada (22/12/2026): só avisa a tela e recalcula a fila e os alertas; o resultado fica na memória (domain/conciliacao-retornos.js).
+    case "CONCIL_DM_SET": return aplicaFila(Object.assign({}, s, {conciliacaoDmEm:a.em||null}));
     // Faturamento do atendimento (Controle do atendimento, 01/12/2026): só registra quem faturou e quando (recebimento.fat). Não mexe em valores, comissão nem conciliação do financeiro. Um 2º clique não troca o registro.
     case "RETORNO_FATURAR": {
       return com(s, {acertosConsignado:(s.acertosConsignado||[]).map(function(r){

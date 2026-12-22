@@ -3,6 +3,7 @@
 // (dinheiro e condicionais). Daí o kit entra na FILA PARA BIPAR; quem bipa dá o OK ali mesmo. Fila grande = alerta (20, 30, 40 e 50) e pede ajuda de outros setores.
 import { destinosDe } from "@/apps/montagem/domain/avisos";
 import { isoDia } from "@/apps/montagem/lib/format";
+import { conciliacaoDe, etapaOperacional } from "@/apps/montagem/domain/conciliacao-retornos";
 
 var NIVEIS = [20,30,40,50];                                    // a cada degrau passado, um novo alerta mais vermelho; no 50 é o vermelho máximo
 var COR_NIVEL = ["#FACC15","#F97316","#EF4444","#FF0033"];   // amarelo, laranja, vermelho, vermelho máximo
@@ -11,7 +12,8 @@ function corDaFila(qtd){ var n = nivelDe(qtd); return n<0 ? (qtd>0 ? "#4ADE80" :
 
 // acertos que chegaram (OK do agendamento) e ainda não tiveram o retorno bipado; atendimento interno não entra (a revendedora veio até a empresa)
 function filaRetornos(s){
-  return (s.acertosConsignado||[]).filter(function(r){ var rc = r.recebimento; return r.origem!=="interno" && rc && rc.ok && !rc.bip; });
+  // 22/12/2026: a fila usa a MESMA etapa da tela (bipado no Admin, retorno comprovado na DevMaster ou encerrado pela sincronização saem da fila)
+  return (s.acertosConsignado||[]).filter(function(r){ return r.recebimento && etapaOperacional(r, conciliacaoDe(r.id)).naFila; });
 }
 // quem bipa os retornos (marcado no Configurador geral)
 function quemBipa(s, ids){ var l = s.bipaRetorno; return (l ? l : ids).slice(); }

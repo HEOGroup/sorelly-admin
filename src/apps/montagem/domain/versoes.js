@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.656", data:"2026-12-22", titulo:"Consolidado: retorno e condicional nova conferidos sozinhos com a DevMaster", itens:[
+  {tipo:"melhoria", area:"Representantes › Consolidado", txt:"O retorno bipado na DevMaster aparece sozinho como concluído (com quem fez e a data) e sai da fila de bipagem; conferência, faturamento e Próximo mês continuam separados. A bipagem tem início, andamento e conclusão, e o motivo de qualquer bloqueio aparece escrito na ficha."},
+  {tipo:"melhoria", area:"Representantes › Consolidado", txt:"A condicional nova do próximo mês é procurada sozinha na DevMaster (mesma revendedora, peças, quantidades e valores em centavos, aberta ou fechada, emitida em qualquer dia depois do acerto). Número digitado é conferido no servidor e não grava sem comprovação. Sincronização no servidor a cada 15 minutos; nada é gravado no histórico sem autorização."}]},
  {v:"0.21.655", data:"2026-12-22", titulo:"Cobrança de funcionárias: compras aparecem mesmo com muitos pagamentos", itens:[
   {tipo:"correção", area:"Financeiro › Cobrança de funcionárias › Devendo / Quitados", txt:"Na janela Compras, com muitos pagamentos, a tabela de compras sumia e só a lista de pagamentos aparecia (ex.: Ana Maria Divino). Agora as compras aparecem sempre, e a lista de pagamentos começa fechada: o título mostra quantos são e o total, e o botão Mostrar pagamentos abre a lista (Marcus)."}]},
  {v:"0.21.654", data:"2026-12-22", titulo:"Contas a pagar: empresa e família separadas de vez", itens:[

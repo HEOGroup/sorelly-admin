@@ -9,7 +9,7 @@ export const maxDuration = 60;
 import { erro, json, rota } from "@/server/http";
 import { todasAsPaginas } from "@/server/devmaster2";
 
-const TTL = 6 * 60 * 60 * 1000;
+const TTL = 5 * 60 * 1000;   // 22/12/2026: era 6 h (podia mostrar condicional desatualizada); agora 5 min e ?fresh=1 ignora o cache
 const G = globalThis;
 const cache = (G.__pecasCondicionais = G.__pecasCondicionais || new Map());   // número → {em, itens}
 
@@ -18,7 +18,8 @@ export const GET = rota(async (req, { url }) => {
   if (!nums.length) return erro("Informe ?conds=número,número (só números).", 400);
   if (nums.length > 40) return erro("No máximo 40 condicionais por chamada.", 400);
   const agora = Date.now();
-  const faltam = nums.filter((n) => { const c = cache.get(n); return !c || agora - c.em > TTL; });
+  const fresh = url.searchParams.get("fresh") === "1";
+  const faltam = nums.filter((n) => { const c = cache.get(n); return fresh || !c || agora - c.em > TTL; });
   for (let i = 0; i < faltam.length; i += 20) {
     const lote = faltam.slice(i, i + 20);
     const linhas = await todasAsPaginas("dmafj", { filtro: { afj_condicional: { in: lote } }, campos: ["afj_condicional", "afj_produto", "afj_descricao", "afj_quantidade", "afj_valorun"] });
@@ -27,9 +28,9 @@ export const GET = rota(async (req, { url }) => {
       const num = String(l.afj_condicional || "").trim(), m = por.get(num);
       if (!m) return;
       const codigo = String(l.afj_produto || "").trim(), q = Number(l.afj_quantidade) || 0;
-      const igual = m.get(codigo.toUpperCase());
+      const chaveL = codigo.toUpperCase() + "|" + Math.round((Number(l.afj_valorun) || 0) * 100), igual = m.get(chaveL);   // 22/12/2026: mesmo código com preço diferente não junta (antes ficava só o primeiro preço)
       if (igual) igual.qtd += q;
-      else m.set(codigo.toUpperCase(), { codigo, desc: String(l.afj_descricao || "").trim(), valor: Number(l.afj_valorun) || 0, qtd: q });
+      else m.set(chaveL, { codigo, desc: String(l.afj_descricao || "").trim(), valor: Number(l.afj_valorun) || 0, qtd: q });
     });
     // 22/12/2026: condicional sem peças (recém-emitida ainda não vista) não fica guardada, para a conferência da condicional nova achar na hora
     lote.forEach((n) => { const itens = [...por.get(n).values()]; if (itens.length) cache.set(n, { em: agora, itens }); else cache.delete(n); });

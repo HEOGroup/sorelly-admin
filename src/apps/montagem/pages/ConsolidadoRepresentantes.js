@@ -14,7 +14,7 @@ import { conferirBrindes, multaPendenteVale } from "@/apps/montagem/domain/consi
 import { GRUPOS_CONTA, grupoDaConta } from "@/apps/montagem/domain/contas-grupos";
 import { AGENDAMENTO, BIPADORAS, BIPA_RETORNO_PADRAO, FINANCEIRO, SUPERVISORA, nomeDe, papelDe, grupoDe, ENCOMENDAS_IDS, podeAgendar, podeBipRetorno, podeFinanceiro, veTotais } from "@/apps/montagem/domain/equipe";
 import { corDaFila, podeBiparRetorno, qtdFila } from "@/apps/montagem/domain/retornos";
-import { conferirCondNova, bipagemLiberada } from "@/apps/montagem/domain/cond-nova";
+import { bipagemLiberada, conciliacaoDe, etapaOperacional, setConciliacao, textoProxMes } from "@/apps/montagem/domain/conciliacao-retornos";
 import { BKC as BK, isoDia } from "@/apps/montagem/lib/format";
 import { buscarAnexo } from "@/apps/montagem/lib/anexo";
 import { pedeConta, pedidoDe, comissaoEfetiva } from "@/apps/montagem/domain/pagamento-rep";
@@ -30,6 +30,7 @@ import { Icon } from "@/apps/montagem/ui/icon";
 import { MoneyInput } from "@/apps/montagem/ui/input";
 import { e, useEffect, useRef, useState } from "@/shared/react";
 import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
+import { useAoAbrirEVoltar } from "@/apps/montagem/lib/aba-visivel";
 import { BlocoEmAndamento } from "@/apps/montagem/components/consolidado-andamento";
 import { ValorCorrigido } from "@/apps/montagem/components/valor-corrigido";
 import { toleranciaDe, fmtDifTol } from "@/apps/montagem/domain/tolerancia-acerto";
@@ -94,12 +95,16 @@ function Relogio(p){
 // Etapa atual do atendimento, só com registros reais (Marcus, 27/11/2026): conferência (recebimento), bipagem (retorno) e faturamento (conciliação). "Com a representante" e "Em bipagem" ainda não têm registro próprio.
 function etapaDe(l){
   var rec = l.rec, fat = rec.fat || (l.r.fin && l.r.fin.k) || (l.an && l.an.linhas && l.an.linhas.some(function(x){ return x.fin; }));
-  if(rec.encDm) return {txt:"Finalizado", cor:"text-green-300", dica:"Encerrado no DevMaster"+(rec.encDm.fechamento ? " em "+fmtData(rec.encDm.fechamento) : "")+" (sincronização). Nenhuma etapa foi refeita pela equipe. Clique para abrir a ficha."};
-  if(fat) return {txt:"Faturado", cor:"text-green-300", dica:"Faturado: conciliação lançada. Clique para abrir a ficha."};
-  if(rec.bip) return {txt:"Aguardando faturamento", cor:"text-violet-200", dica:"Bipado por "+nome(rec.bip.por)+". Clique para abrir a ficha."};
-  if(rec.ok) return {txt:"Aguardando bipagem", cor:"text-sky-200", dica:"Conferido: falta bipar. Clique para abrir a ficha."};
-  if(rec.inicioTs) return {txt:"Em conferência", cor:"text-orange-200", dica:"Conferência em andamento desde "+hm(rec.inicioTs)+". Clique para abrir a ficha."};
-  return {txt:"Aguardando conferência", cor:"text-yellow-200", dica:"Falta a conferência da empresa. Clique para abrir a ficha."};
+  var conc = conciliacaoDe(l.r.id), x = etapaOperacional(Object.assign({}, l.r, {recebimento:rec}), conc), txt = x.etapa;   // 22/12/2026: UMA conta só (domain/conciliacao-retornos.js), a mesma da fila de bipagem
+  if(txt!=="Finalizado" && fat) txt = "Faturado";
+  var ret = x.retorno, por = ret.por ? nome(ret.por) : "";
+  if(txt==="Finalizado") return {txt:txt, cor:"text-green-300", dica:"Encerrado no DevMaster"+(rec.encDm && rec.encDm.fechamento ? " em "+fmtData(rec.encDm.fechamento) : "")+" (sincronização). Nenhuma etapa foi refeita pela equipe. Clique para abrir a ficha."};
+  if(txt==="Faturado") return {txt:txt, cor:"text-green-300", dica:"Faturado: conciliação lançada. Clique para abrir a ficha."};
+  if(txt==="Aguardando faturamento") return {txt:txt, cor:"text-violet-200", dica:(ret.origem==="devmaster" ? "Retorno concluído na DevMaster"+(ret.data ? " em "+fmtData(ret.data) : "")+(por ? " por "+por : "")+" (sincronizado)." : "Bipado por "+nome(rec.bip.por)+".")+" Clique para abrir a ficha."};
+  if(txt==="Bipagem em andamento") return {txt:txt, cor:"text-sky-200", dica:"Bipagem iniciada por "+nome(rec.bipIni.por)+" às "+hm(rec.bipIni.ts)+". Falta concluir. Clique para abrir a ficha."};
+  if(txt==="Aguardando bipagem") return {txt:txt, cor:"text-sky-200", dica:"Conferido: falta bipar. Clique para abrir a ficha."};
+  if(txt==="Em conferência") return {txt:txt, cor:"text-orange-200", dica:"Conferência em andamento desde "+hm(rec.inicioTs)+". Clique para abrir a ficha."+(ret.origem==="devmaster" ? " O retorno já está comprovado na DevMaster." : "")};
+  return {txt:txt, cor:"text-yellow-200", dica:"Falta a conferência da empresa. Clique para abrir a ficha."+(ret.origem==="devmaster" ? " O retorno já está comprovado na DevMaster." : "")};
 }
 
 // Condicional: número + menu (A conferir, Assinada, Não assinada). condEstado resume a revendedora inteira para a tabela e para a ficha.
@@ -425,16 +430,20 @@ function FichaConferencia(p){
   // BOTÕES DO CONTROLE (01/12/2026, Marcus): 10 px, peso 500, 20 px de altura, borda dourada fina, sem fundo forte, texto inteiro numa linha e largura do conteúdo; os três iguais.
   // 02/12/2026 (Marcus, "tela responsiva"): bloco estreito (menos de 400 px) mostra só o verbo ("Iniciar", "Terminar", "Desfazer"); a etapa já está na linha e o nome inteiro fica na dica.
   var btC = function(rot, o){ return e("div",{className:"flex w-full items-center justify-center"}, e("button",{type:"button", onClick:o.onClick, disabled:o.desab, title:o.dica || rot, "aria-label":rot, className:"inline-flex h-5 items-center justify-center whitespace-nowrap rounded-[3px] border px-1.5 text-[10px] font-medium leading-none "+(o.princ ? "border-[#C9A13B]/70 bg-[#C9A13B]/[.08] text-[#F0DFB7] hover:bg-[#C9A13B]/20" : "border-white/[.38] bg-transparent text-white/85 hover:bg-white/10")+(o.desab ? " opacity-50" : "")}, e("span",{className:"@min-[400px]:hidden"}, rot.split(" ")[0]), e("span",{className:"hidden @min-[400px]:inline"}, rot))); };
-  var bipLib = bipagemLiberada(r, rec);   // 22/12/2026: sem conferência e sem a condicional nova (quando há peças do próximo mês) a bipagem não fecha
+  var conc = p.conc || null, retDm = !!(conc && conc.ret && conc.ret.estado==="comprovado" && !rec.bip);
+  var bipLib = bipagemLiberada(r, rec, conc);   // 22/12/2026: início, andamento e conclusão separados; só CONCLUIR exige a condicional nova (o sistema a reconhece sozinho na DevMaster)
+  var bipMsg = rec.bip || retDm ? "" : !p.podeBip ? "Você não está na lista de quem bipa o retorno. Peça à supervisão para incluir você no Configurador geral." : !rec.ok ? "Para bipar: termine a conferência." : rec.bipIni && !bipLib.ok ? "Para concluir a bipagem: "+bipLib.motivo+"." : "";
   var linhasCt = [
     [etp("Conferência"), e("span",{className:ok ? "text-success" : "", title:rec.fimTs ? "Duração: "+tempoEntre(r, rec.fimTs) : ""}, ok ? "Conferido" : rodando ? "Em andamento" : "Não iniciada"), ok || rodando ? (rec.quem || Indis) : Nada, ok ? (dh(rec.fimTs) || Indis) : rodando ? (dh(rec.inicioTs) || Indis) : Nada,
       btC(ok ? "Desfazer conferência" : rodando ? "Terminar conferência" : "Iniciar conferência", {princ:!ok, desab:!agenda, onClick:p.onRelogio, dica:!agenda ? "Só o agendamento e a supervisão conferem" : ""})],
-    [etp("Bipagem"), e("span",{className:rec.bip ? "text-success" : ""}, rec.bip ? "Bipado" : "Não iniciada"), rec.bip ? (rec.bip.por ? nome(rec.bip.por) : Indis) : Nada, rec.bip ? (dh(rec.bip.ts) || Indis) : Nada,
-      btC(rec.bip ? "Desfazer bipagem" : "Iniciar bipagem", {princ:!rec.bip, desab:!p.podeBip || (!rec.bip && !bipLib.ok), onClick:p.onBipar, dica:!p.podeBip ? "Só quem bipa o retorno registra a bipagem" : !rec.bip && !bipLib.ok ? bipLib.motivo : ""})],
+    [etp("Bipagem"), e("span",{className:rec.bip || retDm ? "text-success" : ""}, rec.bip ? "Bipado" : retDm ? "Retorno concluído" : rec.bipIni ? "Em andamento" : "Não iniciada"),
+      rec.bip ? (rec.bip.por ? nome(rec.bip.por) : Indis) : retDm ? (conc.ret.por ? nome(conc.ret.por) : "DevMaster") : rec.bipIni ? (rec.bipIni.por ? nome(rec.bipIni.por) : Indis) : Nada,
+      rec.bip ? (dh(rec.bip.ts) || Indis) : retDm ? e("span",{title:"Retorno bipado e comprovado peça por peça na DevMaster. Sincronizado automaticamente."}, (conc.ret.data ? fmtData(conc.ret.data) : "")+" · DevMaster") : rec.bipIni ? (dh(rec.bipIni.ts) || Indis) : Nada,
+      retDm ? btC("Sincronizado", {desab:true, dica:"O retorno já foi bipado na DevMaster. Não precisa bipar de novo."}) : btC(rec.bip ? "Desfazer bipagem" : rec.bipIni ? "Concluir bipagem" : "Iniciar bipagem", {princ:!rec.bip, desab:!p.podeBip || (!rec.bip && !rec.bipIni && !rec.ok) || (!!rec.bipIni && !rec.bip && !bipLib.ok), onClick:p.onBipar, dica:!p.podeBip ? "Só quem bipa o retorno registra a bipagem" : bipMsg})],
     [etp("Faturamento"), e("span",{className:fatOk ? "text-success" : ""}, fatOk ? "Faturado" : "Não iniciado"), fatOk ? (fQuem ? nome(fQuem) : Indis) : Nada, fatOk ? (dh(fTs) || Indis) : Nada,
       btC(recFat ? "Desfazer faturamento" : "Iniciar faturamento", {princ:!fatOk, desab:!p.podeFat || fatSoFin, onClick:p.onFatura, dica:fatSoFin ? "Faturamento lançado pela conciliação do financeiro" : !p.podeFat ? "Só o financeiro e a supervisão registram o faturamento" : ""})]];
   var blocoConf = e(Bloco,{key:"conf", t:"Controle do atendimento"},
-    e("div",{className:"@container"}, e(GradeFicha,{cols:COLS_CT, junto:true, cab:["Etapa", "Status", "Responsável", "Data/hora", "Ação"], linhas:linhasCt})));
+    e("div",{className:"@container"}, e(GradeFicha,{cols:COLS_CT, junto:true, cab:["Etapa", "Status", "Responsável", "Data/hora", "Ação"], linhas:linhasCt}), bipMsg && e("div",{className:MSG+" font-semibold text-warning"}, bipMsg)));
   // CONDICIONAIS EM TABELA (Marcus, 26/11/2026): Número | Qtd. de peças | Conferência; o campo de nova condicional só abre depois de conferir as que já existem
   var todasOk = nums.length===0 || nums.every(function(n){ return assinadaDe(rec, n)===true; });
   var blocoCond = !(l.repos || r.tipoKit==="saiu") && e(Bloco,{key:"cond", t:"Condicionais"},
@@ -587,15 +596,15 @@ function PecasMini(p){
   var marca = function(cod){ if(!p.podeBip || !(rec.ok)) return; var o = Object.assign({}, ok); o[cod] = !o[cod]; p.receber(r.id, {pecasOk:o}); };
   // 22/12/2026 (Marcus): o número só vale depois que a DevMaster confirma as mesmas peças e o mesmo valor das peças do próximo mês
   var cv = useState(null), confCond = cv[0], setConfCond = cv[1];
+  var conc = p.conc || conciliacaoDe(r.id);   // conciliação com a DevMaster (Próximo mês)
   var salvaNova = function(){
     if(!numNova || (confCond && confCond.carregando)) return;
     if(!apiAtiva()){ setConfCond({erro:true, motivo:"Sem conexão com a DevMaster. Não dá para conferir agora."}); return; }
     setConfCond({carregando:true});
-    chamar("GET", "/consolidado/pecas-condicionais?conds="+numNova).then(function(x){
-      var itens = (x && x.conds && x.conds[numNova]) || [], res = conferirCondNova(prox, Array.isArray(r.pecasProxValores) ? r.pecasProxValores : null, itens);
-      if(!res.ok){ setConfCond({erro:true, motivo:res.motivo}); return; }
+    chamar("POST", "/consolidado/cond-nova", {id:r.id, numero:numNova}).then(function(res){   // 22/12/2026: conferência no SERVIDOR (cliente, peças e valores em centavos, sem cache)
+      if(!res || !res.ok){ setConfCond({erro:true, motivo:(res && res.motivo) || "A condicional não bate com as peças do próximo mês."}); return; }
       setConfCond(null);
-      p.receber(r.id, {condNova:{numero:numNova, por:p.usuario, em:new Date().toISOString(), conferida:{pecas:res.pecas, valor:res.valorDm}}});
+      p.receber(r.id, {condNova:{numero:numNova, por:p.usuario, em:new Date().toISOString(), conferida:{pecas:res.pecas, valor:(res.valor||0)/100}}});
     }).catch(function(){ setConfCond({erro:true, motivo:"Não consegui buscar a condicional na DevMaster. Tente de novo."}); });
   };
   var somaDe = function(itens){ return r2(itens.reduce(function(t2,i){ return t2+(i.valor||0); }, 0)); };
@@ -641,7 +650,11 @@ function PecasMini(p){
     e(Rodape,null, e(Par,{t:"Total de peças do próximo mês", v:prox.length+(totProx>0 ? " · "+BK(totProx) : ""), cor:"font-semibold"}), rod)); };
   var condNova = prox.length>0 && e("div",{key:"cn"},
     e("div",{className:"flex min-h-6 items-center justify-center border-y border-white/[.18] bg-[#25437A] text-[11px] font-medium"}, "Condicional nova"),
-    e(Par,{t:"Situação", v:rec.condNova ? "Gerada" : "Pendente", cor:rec.condNova ? "text-success" : ""}),
+    e(Par,{t:"Situação", v:textoProxMes(rec, conc), cor:rec.condNova || (conc && conc.prox && (conc.prox.estado==="localizada" || conc.prox.estado==="incerta")) ? "text-success" : (conc && conc.prox && (conc.prox.estado==="divergente" || conc.prox.estado==="duplicidade")) ? "text-destructive" : ""}),
+    !rec.condNova && conc && conc.prox && (conc.prox.estado==="localizada" || conc.prox.estado==="incerta") && e("div",{className:LIN}, e("b",{className:"tabular-nums text-success"}, "✓ "+conc.prox.numero), e("span",{className:"text-[11px]"}, "Localizada na DevMaster · "+conc.prox.pecas+" peças · "+BK((conc.prox.valor||0)/100))),
+    !rec.condNova && conc && conc.prox && ["divergente","duplicidade","distribuida"].indexOf(conc.prox.estado)>=0 && e("div",{className:MSG+" font-semibold text-destructive"}, (conc.prox.motivos||[]).join(" ")),
+    !rec.condNova && conc && conc.prox && conc.prox.estado==="pendente" && e("div",{className:MSG+" font-semibold text-warning"}, "Falta gerar a condicional nova na DevMaster com estas peças. O sistema reconhece sozinho quando ela aparecer."),
+    !rec.condNova && conc && conc.prox && conc.prox.estado==="sem-retorno" && e("div",{className:MSG+" font-semibold text-warning"}, "O retorno ainda não foi feito na DevMaster."),
     rec.condNova ? e("div",{className:LIN}, e("b",{className:"tabular-nums text-success"}, "✓ "+rec.condNova.numero), p.podeProx && e(Botao,{onClick:function(){ p.receber(r.id, {condNova:null}); }}, "Desfazer"))
       : p.podeProx ? e("div",{className:"grid grid-cols-[minmax(0,1fr)_auto] items-stretch "+LINHA},
           e("div",{className:"flex items-center border-r border-white/[.18] px-2"}, e("input",{value:numNova, placeholder:"Nº da condicional nova", title:"Faça a nova bipagem na DevMaster e coloque aqui o número da condicional nova", "aria-label":"Número da condicional nova", className:CAMPO, onChange:function(ev){ setNumNova(ev.target.value.replace(/[^0-9]/g,"")); }, onKeyDown:function(ev){ if(ev.key==="Enter") salvaNova(); }})),
@@ -728,6 +741,12 @@ function SelConsolidado(p){
 
 function AbaConsolidadoRep(){
   var cx = use(), s = cx.state, d = cx.dispatch;
+  // 22/12/2026 (Marcus): conciliação automática com a DevMaster. Carrega ao abrir e a cada 5 min (o servidor guarda o resultado 5 min e só uma consulta roda por vez).
+  var cdm = useState({carregando:true, aviso:"", em:""}), concSt = cdm[0], setConcSt = cdm[1];
+  useAoAbrirEVoltar(function(){ if(!apiAtiva()) return; var vivo = true;
+    var carrega = function(forcar){ chamar("GET", "/consolidado/conciliacao"+(forcar ? "?forcar=1" : "")).then(function(x){ if(!vivo || !x || !x.porAcerto) return; setConciliacao(x.porAcerto); setConcSt({carregando:false, aviso:x.aviso||"", em:x.geradoEm}); d({type:"CONCIL_DM_SET", em:x.geradoEm}); })
+      .catch(function(){ if(vivo) setConcSt(function(a){ return Object.assign({}, a, {carregando:false, aviso:"DevMaster indisponível agora. Mostrando a última consulta."}); }); }); };
+    carrega(false); setTimeout(function(){ vivo = false; }, 120000); }, []);
   var hoje = new Date();
   var mm = useState(hoje.getFullYear()+"-"+String(hoje.getMonth()+1).padStart(2,"0")), mes = mm[0], setMes = mm[1];
   var vista = "rep";                 // Atendimentos (uma linha por atendimento) ou Por representante (uma linha por representante)
@@ -841,7 +860,7 @@ function AbaConsolidadoRep(){
       bNormal:vc && ac ? (r.brindeNormal||0) : "", bSelect:vc && ac ? (r.brindeSelect||0) : "", rNormal:vc && ac && l.brindes.lancadoNormal>0 ? l.brindes.lancadoNormal : "", rSelect:vc && ac && l.brindes.lancadoSelect>0 ? l.brindes.lancadoSelect : "",
       exced2:vc && r.excedenteBrinde>0 ? r.excedenteBrinde : "",
       brindes:!ac || lanc.length+nTr<=0 ? "" : (lanc.length>0 && lanc.every(function(b2){ return okp[b2.codigo]; })) ? "Conferido" : "Conferir",
-      prox:!ac || prox.length===0 ? "" : rec.condNova ? "Condicional "+rec.condNova.numero : "Pendente"};
+      prox:!ac || prox.length===0 ? "" : textoProxMes(rec, conciliacaoDe(r.id))};
     estr.forEach(function(g){ g.contas.forEach(function(c2){ var v = somaConta(r, c2.k, c2.conta); o[c2.chave] = vc && v>0 ? v : ""; }); });
     fimCols.forEach(function(c2){ var v = somaConta(r, c2.k, null); o[c2.chave] = vc && v>0 ? v : ""; });
     if(trancado(l)) Object.keys(o).forEach(function(k){ if(["id","l","conf","data","dia","hora","rep","rev"].indexOf(k)<0) o[k] = k==="multaPartes" ? [] : ""; });   // prévia mínima até o Iniciar
@@ -984,7 +1003,8 @@ function AbaConsolidadoRep(){
         rot("Buscar representante", e(BuscaMini,{valor:buscaRep, aoMudar:setBuscaRep, rotulo:"Buscar representante", ph:"Buscar representante", larg:"w-56"})),
         rot("Dia", e(SelConsolidado,{valor:diaSel, aoMudar:setDiaSel, rotulo:"Dia", ops:diasOps})),
         rot("Agrupar", e(SelConsolidado,{valor:agrDia, aoMudar:setAgrDia, rotulo:"Agrupar", ops:[["dia", "Por dia"], ["", "Sem agrupar"]]})),
-        rot("Etapa", e(SelConsolidado,{valor:etapaSel, aoMudar:setEtapaSel, rotulo:"Etapa", ops:etapaOps}))),
+        rot("Etapa", e(SelConsolidado,{valor:etapaSel, aoMudar:setEtapaSel, rotulo:"Etapa", ops:etapaOps})),
+        rot("DevMaster", e("span",{className:"px-1 text-[11px] "+(concSt.aviso ? "font-semibold text-warning" : ""), title:"Retornos e condicionais do próximo mês conferidos automaticamente com a DevMaster"}, concSt.carregando ? "Consultando" : concSt.aviso || "Sincronizado às "+new Date(concSt.em).toLocaleTimeString("pt-BR",{hour:"2-digit", minute:"2-digit"})))),
       repTop!=="__geral__" && e("div",{className:CLS_FINA_ESPACO+TAB_PAL+" [&_.overflow-x-auto]:!max-h-[30vh]", style:{"--lh":"22px"}}, tabelaRep))),
     e(BlocoPainel,{titulo:"Atendimentos · "+(umaRep ? repIni : "geral"), compacto:true},
       e("div",{ref:refAj(), className:CLS_FINA_ESPACO+TAB_PAL, style:{"--lh":"22px"}}, tabelaLista))),
@@ -998,7 +1018,12 @@ function AbaConsolidadoRep(){
       onRelogio:function(){ relogio(lp); }, onSet:function(patch){ receber(lp.r.id, patch); },
       onDin:function(contado){ receber(lp.r.id, {din:{ok:true, contado:contado, ts:agora(), por:s.usuario}}); }, onDinDesfaz:function(){ receber(lp.r.id, {din:{ok:false}}); },
       kits:s.kits||[], usuarioNome:usuarioNome, onDif:function(item){ d({type:"RETORNO_DIF", id:lp.r.id, item:item}); }, onDifTira:function(id){ d({type:"RETORNO_DIF", id:lp.r.id, remover:id}); },
-      onBipar:function(){ if(!podeBip) return d({type:"AVISO", txt:"Só quem bipa o retorno registra a bipagem"}); if(lp.rec.bip) d({type:"RETORNO_BIPAR", id:lp.r.id, desfazer:true}); else if(!bipagemLiberada(lp.r, lp.rec).ok) d({type:"AVISO", txt:bipagemLiberada(lp.r, lp.rec).motivo, tom:"atencao"}); else d({type:"RETORNO_BIPAR", id:lp.r.id, por:nomeDe(s.usuario), porId:s.usuario}); },
+      conc:conciliacaoDe(lp.r.id),
+      onBipar:function(){ if(!podeBip) return d({type:"AVISO", txt:"Só quem bipa o retorno registra a bipagem"}); var cl = conciliacaoDe(lp.r.id);
+        if(lp.rec.bip) return d({type:"RETORNO_BIPAR", id:lp.r.id, desfazer:true});
+        if(!lp.rec.bipIni){ if(!lp.rec.ok) return d({type:"AVISO", txt:"Termine a conferência antes de bipar o retorno", tom:"atencao"}); return d({type:"RETORNO_BIPAR_INICIAR", id:lp.r.id, por:nomeDe(s.usuario), porId:s.usuario}); }
+        var lib = bipagemLiberada(lp.r, lp.rec, cl); if(!lib.ok) return d({type:"AVISO", txt:lib.motivo, tom:"atencao"});
+        d({type:"RETORNO_BIPAR", id:lp.r.id, por:nomeDe(s.usuario), porId:s.usuario}); },
       onSyncPag:function(itens){ d({type:"SYNC_MODULO", chave:"pag", conteudo:itens}); }, aviso:function(txt){ d({type:"AVISO", txt:txt}); },   // troca da conta do Pix (09/12/2026)
       podeFat:podeFat, onFatura:function(){ if(!podeFat) return d({type:"AVISO", txt:"Só o financeiro e a supervisão registram o faturamento"}); if(lp.rec.fat) d({type:"RETORNO_FATURAR", id:lp.r.id, desfazer:true}); else d({type:"RETORNO_FATURAR", id:lp.r.id, por:nomeDe(s.usuario), porId:s.usuario}); }}),
     ls && e(MotivoExcedente,{key:"sobra_"+ls.r.id, devido:ls.devido, pago:ls.pago, fechar:function(){ setSobraId(null); }, confirmar:function(info){ relogio(ls, info); }}));

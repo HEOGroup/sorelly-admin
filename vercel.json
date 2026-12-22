@@ -6,6 +6,10 @@
       "schedule": "*/2 * * * *"
     },
     {
+      "path": "/api/automatico/retornos-devmaster",
+      "schedule": "*/15 10-23 * * 1-6"
+    },
+    {
       "path": "/api/automatico/dia",
       "schedule": "0 13 * * *"
     },

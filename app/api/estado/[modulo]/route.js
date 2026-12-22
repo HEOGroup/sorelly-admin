@@ -25,6 +25,7 @@ import { ehMarcus } from "@/apps/montagem/domain/correcao-valor";
 import { dadosCa2, protegerCa2 } from "@/server/trava-ca2";
 import { respostaComisRep, respostaItensRep } from "@/server/rep-filtro";
 import { gravarItensRep } from "@/server/rep-gravar";
+import { validarCondNova } from "@/server/conciliacao-retornos";
 import { gravarPagRep, respostaPagRep } from "@/server/rep-pag";
 import { respostaKnRep } from "@/server/app-rep/kits-novos-rep";
 import { entregarAvisos } from "@/server/compras-chat";
@@ -41,15 +42,31 @@ async function getItens(modulo, desde) {
   if (ativo3110(modulo)) { const ov = overlayDe(modulo); if (Object.keys(ov).length) return json(resp.igual ? { modulo, versao: resp.versao, conteudo: ov, parcial: true } : { ...resp, conteudo: { ...(resp.conteudo || {}), ...ov } }); }   // 3110 (05/12/2026): decisões do admin (ax_) por cima; o banco da simulação desfaz a gravação
   return json(resp);
 }
+// compara o número gravado agora com o que já está no banco; número novo ou trocado passa pela conferência no servidor (sem cache). DevMaster fora do ar = não grava o número (a tela mostra o aviso e tenta de novo).
+async function barrarCondNovaInvalida(doAdmin) {
+  const barradas = [];
+  for (const [k, v] of Object.entries(doAdmin)) {
+    if (!k.startsWith("ax_") || !v || !v.recebimento || !v.recebimento.condNova) continue;
+    const num = String(v.recebimento.condNova.numero || "").trim(); if (!num) continue;
+    const atual = await consulta("select valor->'recebimento'->'condNova'->>'numero' as n from sorelly.estado_item where modulo = 'rpf' and chave = $1", [k]);
+    if (atual.rowCount && String(atual.rows[0].n || "") === num) continue;
+    let res; try { res = await validarCondNova(k.slice(3), num); } catch (e) { res = { ok: false, motivo: "Não deu para consultar a DevMaster agora. Tente de novo em instantes." }; }
+    if (!res.ok) { const rec = { ...v.recebimento }; delete rec.condNova; doAdmin[k] = { ...v, recebimento: rec }; barradas.push({ chave: k, numero: num, motivo: res.motivo }); }
+  }
+  return barradas;
+}
 async function putItens(modulo, chaves, eu) {
   const doAdmin = {}, ignoradas = [];
   Object.entries(chaves).forEach(([k, v]) => { if (donoDaChave(k) === "admin") doAdmin[k] = v; else ignoradas.push(k); });
+  // 22/12/2026 (Marcus): número de condicional nova só grava se a DevMaster comprovar (cliente, peças e valores em centavos). O que não passa perde só o condNova; o resto do acerto grava.
+  const barradas = modulo === "rpf" ? await barrarCondNovaInvalida(doAdmin) : [];
   const antes = { ...doAdmin };
   const versao = Object.keys(doAdmin).length ? await gravarItens(modulo, doAdmin, "admin", eu.id) : await versaoItens(modulo);
   if (ativo3110(modulo) && Object.keys(doAdmin).length) registrarDecisao(modulo, doAdmin, {}, String(eu.id));   // 3110: guarda a decisão (só ax_)
   // 17/12/2026: foto/assinatura que virou link no servidor volta para a tela já como link (a tela troca a cópia pesada pela leve)
   const devolver = {}; Object.keys(doAdmin).forEach((k) => { if (doAdmin[k] !== antes[k]) devolver[k] = doAdmin[k]; });
-  return json(Object.keys(devolver).length ? { ok: true, versao, ignoradas, devolver } : { ok: true, versao, ignoradas });
+  const extra = barradas.length ? { barradas } : {};
+  return json(Object.keys(devolver).length ? { ok: true, versao, ignoradas, devolver, ...extra } : { ok: true, versao, ignoradas, ...extra });
 }
 
 // ?desde=<versão que o navegador já tem>: se não mudou, responde só {igual:true} (poupa banda: a consulta roda a cada 20 s)
