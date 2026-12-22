@@ -3,6 +3,15 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 22/12/2026 · Pix já pago na conta de sócio entra na Família na hora (Lucas, v0.21.650)
+- **Caso:** acerto 1170. O Pix de R$ 161,00 tinha a conta do Marco Antonio, mas não aparecia na aba dele.
+- **Causa:** o Pix já pago só ia para a Família depois de confirmado no Direcionar. Em Conferência, ficava invisível para quem confere a aba do sócio.
+- **Regra:** a conta de sócio escolhida no pagamento lança na hora, como Aguardando. Confirmar não repete. Trocar a conta, mudar o valor ou reabrir acompanha enquanto está Aguardando. O que a Família já conferiu não muda sozinho.
+- **Sem dobro:** lançado à mão (mesma pessoa, mesmo valor, até 5 dias e nome igual ou começo igual, como "Nome (Boleto M2)") vale o manual.
+- **Sem retroativo:** só age no acerto em que a pessoa mexe. Os antigos em Conferência entram quando alguém mexer neles.
+- **Família sem carregar:** a tela avisa e não grava pela metade.
+- **Código:** `domain/pix-ja-pago-familia.js`, `financeiro-familiar.js` (op `pix_dir_ajusta`), `direcionar-modulos.js`, `state/reducer.js`. Teste: `scripts/testar-pix-ja-pago-familia.mjs`.
+
 ## 22/12/2026 · Contas pagas da Família: fim de semana e feriado não contam como atraso (Lucas, v0.21.649)
 - **Pedido:** vencimento no sábado, domingo ou feriado, pago no próximo dia útil, é pagamento no dia.
 - **Regra:** o vencimento em dia não útil vale até o próximo dia útil. Pago até lá = "No dia". Pago depois = o atraso conta a partir desse dia útil. Adiantado conta do vencimento escrito na conta.

@@ -6,7 +6,8 @@
 // Regra: a confirmação inteira é recusada ANTES de mudar qualquer coisa. Nada de confirmação pela metade. O mesmo vale para Reabrir (senão o lançamento ficava órfão).
 // Os critérios abaixo são os MESMOS que o reducer usa para criar cada lançamento (state/reducer.js, case "DP"): ele chama estas funções, então a trava e a ponte não divergem.
 import { estadoModulo } from "@/apps/montagem/lib/sync-modulos";
-import { destinosJaPagos } from "@/apps/montagem/domain/pix-ja-pago-fornecedor";
+import { destinoSocioDaParte } from "@/apps/montagem/domain/pix-ja-pago-familia";
+import { partesJaPagas, destinosJaPagos } from "@/apps/montagem/domain/pix-ja-pago-fornecedor";
 
 // ---------- critérios (puros) ----------
 /** destino que vira lançamento em Negociações (pf): fornecedor, representante ou prestador da EMPRESA (prestador da família tem caminho próprio). Vale para Pix, link e maquininha. */
@@ -54,6 +55,7 @@ function trocarLeitorDeModulos(fn){ leitor = typeof fn==="function" ? fn : null;
 function faltaCarregar(pix, destinos, acao){ return faltaParaDirecionar(pix, destinos, estadoDoModulo, acao); }
 /** PIX JÁ PAGO (22/12/2026): sem divisão, o destino está na parte do acerto. Mensagem se Negociações ainda não carregou e este Pix mexe nela; "" = pode seguir. */
 function faltaParaPixJaPago(dps, lf, destinos, acao){
+  if(estadoDoModulo("ff")==="carregando" && (dps || []).some(function(p){ return partesJaPagas(p, lf).some(function(x){ return !!destinoSocioDaParte(x.pt, destinos); }); })) return NOME.ff+". Espere a tela atualizar e "+(acao==="reabra" ? "reabra" : "faça")+" de novo.";   // 22/12/2026: conta de sócio lança na Família
   if(!destinosJaPagos(dps, lf, destinos).some(destinoVaiParaNegociacoes)) return "";
   var est = estadoDoModulo("pf"); return est==="carregando" ? NOME.pf+". Espere a tela atualizar e "+(acao==="reabra" ? "reabra" : "faça")+" de novo." : est==="sem_acesso" ? SEM_ACESSO.pf+". Este Pix precisa de quem abre. Nada foi gravado." : ""; }
 

@@ -332,6 +332,14 @@ function ffReduz(s, a){
       var cbD = a.contaId ? ff.contasBanc.find(function(z){ return z.id===a.contaId; }) : null; if(cbD) lpd.contaId = cbD.id;
       if(casaPixOk(a.casa)) lpd.casa = a.casa; ff.pix.push(lpd); syncRepasse(lpd);
       return ok("Pix do Direcionar lançado", "PIX revendedoras", "Pix do Direcionar", nomeP(a.personaId), money(vpd)); }
+    // Pix já pago (22/12/2026, Lucas, acerto 1170): a conta ou o valor mudou no acerto e o Pix ainda está Aguardando: acompanha no lugar (mesmo id, comprovante e casa). retirar = a conta não é mais de sócio.
+    case "pix_dir_ajusta": { var lja = ff.pix.find(function(x){ return x.id===a.id && x.origemDirecionar; }); if(!lja || (lja.auditoria||"PENDENTE")!=="PENDENTE" || (ff.pixUsados||{})[lja.id]) return recusa("");
+      var antesJa = nomeP(lja.personaId)+" · "+money(lja.valor);
+      if(a.retirar){ ff.pix = ff.pix.filter(function(x){ return x.id!==lja.id; }); ff.repasses = ff.repasses.filter(function(r){ return r.origemPixLancId!==lja.id; }); return ok("Pix retirado", "PIX revendedoras", "Retirou Pix (a conta mudou no acerto)", lja.origem||"sem nome", antesJa); }
+      if(a.personaId && ff.personas.some(function(x){ return x.id===a.personaId; })) lja.personaId = a.personaId;
+      if(a.contaId!==undefined) lja.contaId = a.contaId;
+      if(r2(a.valor)>0) lja.valor = r2(a.valor);
+      syncRepasse(lja); return ok("Pix atualizado", "PIX revendedoras", "Atualizou Pix (mudou no acerto)", lja.origem||"sem nome", "antes: "+antesJa); }
     case "pix_dir_desfaz": {   /* o repasse automático do Pix sai junto. a.sobra (22/12/2026): só o que veio de uma divisão ("#0", "#1") e ainda não foi auditado; o Pix já pago ("#p0.0") fica */ var antesX = ff.pix.length, saiX = {}; ff.pix.forEach(function(x){ if(x.origemDirecionar && x.origemDirecionar.indexOf(a.id+"#")===0 && (!a.sobra || (/#\d+$/.test(x.origemDirecionar) && (x.auditoria||"PENDENTE")==="PENDENTE"))) saiX[x.id] = 1; }); ff.pix = ff.pix.filter(function(x){ return !saiX[x.id]; }); ff.repasses = ff.repasses.filter(function(r){ return !(r.origemPixLancId && saiX[r.origemPixLancId]); }); if(ff.pix.length===antesX) return recusa(""); return ok("Pix do Direcionar retirado"); }
     case "repasse_dir_desfaz": { var antesR = ff.repasses.length; ff.repasses = ff.repasses.filter(function(x){ return !(x.origemDirecionar && x.origemDirecionar.indexOf(a.id+"#")===0); }); if(ff.repasses.length===antesR) return recusa(""); return ok("Repasse do Direcionar retirado"); }
     case "repasse_add": { var rv = r2(a.valor); if(!a.prestId || !a.data || !(rv>0)) return recusa("Informe prestador, data e valor."); if(!String(a.origem||"").trim()) return recusa("Informe quem pagou."); var pxr = ff.prest.find(function(x){ return x.id===a.prestId; });

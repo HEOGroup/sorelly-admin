@@ -56,6 +56,7 @@ jobs:
           node --import ./scripts/lib/alias-src.mjs scripts/testar-retirado-nao-volta.mjs
           node scripts/testar-retirado-nao-volta-telas.mjs
           node scripts/testar-pix-ja-pago-fornecedor.mjs
+          node scripts/testar-pix-ja-pago-familia.mjs
           node scripts/testar-prazo-pagamento.mjs
           node scripts/testar-desconto-quinzena.mjs
 

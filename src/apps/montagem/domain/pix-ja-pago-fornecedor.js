@@ -73,4 +73,4 @@ function acertarPixJaPago(pf, cp, dps, lf, o){
   return r.patch && r.patch.pf ? {pf:r.patch.pf, mud:mud} : nada;
 }
 
-export { ORIGEM_JA_PAGO, ehPixJaPago, partesJaPagas, destinosJaPagos, acertarPixJaPago };
+export { ORIGEM_JA_PAGO, ehPixJaPago, pedidoDoLf, partesJaPagas, destinosJaPagos, acertarPixJaPago };

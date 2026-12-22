@@ -75,7 +75,7 @@ import { prReduz } from "@/apps/montagem/domain/producao";
 import { cpcDoServidor, cpcReduz } from "@/apps/montagem/domain/cadastro-pecas";
 import { ppReduz } from "@/apps/montagem/domain/pedidos-pecas";
 import { contaDePrestador, contaPrestadorDe, ffReduz } from "@/apps/montagem/domain/financeiro-familiar";
-import { pixJaPagoParaFamilia } from "@/apps/montagem/domain/pix-ja-pago-familia";   // 21/12/2026: Pix já pago em conta de sócio vai para a Família
+import { ajustesPixJaPagoFamilia, pixJaPagoParaFamilia } from "@/apps/montagem/domain/pix-ja-pago-familia";   // 21/12/2026: Pix já pago em conta de sócio vai para a Família
 import { acertarPixJaPago } from "@/apps/montagem/domain/pix-ja-pago-fornecedor";   // 22/12/2026: Pix já pago em conta de fornecedor ou prestador vai para Negociações
 import { MODELO_PADRAO } from "@/apps/montagem/domain/condicional-modelo";
 import { CHAVE, ajustaDiv, com, kitDe, mapKit, novo, registroListagem } from "@/apps/montagem/state/store";
@@ -167,6 +167,12 @@ function sincPixJaPagoFamilia(s){
   if(!s || !s.ff || !Array.isArray(s.ff.pix) || !s.cp || !s.dp) return s;
   var itens = pixJaPagoParaFamilia(s); if(!itens.length) return s;
   var sx = s; itens.forEach(function(it){ var r = ffReduz(sx, Object.assign({op:"pix_dir", por:"Automático · Pix já pago"}, it)); if(r.patch && r.patch.ff) sx = Object.assign({}, sx, {ff:r.patch.ff}); });
+  return sx;
+}
+// 22/12/2026 (Lucas, acerto 1170): a conta de sócio escolhida no Pix já pago lança na hora na Família (Aguardando); trocar a conta ou o valor acompanha. Só o acerto em que a pessoa acabou de mexer.
+function ajustaPixJaPagoFamilia(antes, s, a){
+  var acha = function(z){ return (z.lancFin||[]).find(function(x){ return x && x.id===a.id; }); }, sx = s;
+  ajustesPixJaPagoFamilia(s, acha(s), acha(antes)).forEach(function(it){ var r = ffReduz(sx, Object.assign({por:a.por || "Automático · Pix já pago"}, it)); if(r.patch && r.patch.ff) sx = Object.assign({}, sx, {ff:r.patch.ff}); });
   return sx;
 }
 // PIX JÁ PAGO EM CONTA DE FORNECEDOR OU PRESTADOR (22/12/2026, Lucas, acerto 1168): a conta escolhida na parte cria, muda ou retira o lançamento de Negociações. Só o lançamento do acerto que a pessoa
@@ -2272,6 +2278,6 @@ function reducerComSinc(s, a){ var n = reducer(s, a); if(n && s && n!==s && EVEN
   if(n && s && n!==s && (n.pf!==s.pf || n.cpe!==s.cpe)) n = garantirCharmeLinda(n);   // Charme e Linda (25/11/2026): o servidor pode devolver a lista antiga; o que faltar volta
   // 21/12/2026: Pix já pago em conta de sócio → Família. Só na ação de quem confirma ou mexe no pagamento (não na chegada de dados do servidor): dois navegadores abertos não lançam o mesmo Pix duas vezes.
   if(n && s && n!==s && n.ff && SINC_PIX_FAMILIA[a && a.type] && (n.lancFin!==s.lancFin || n.dp!==s.dp)) n = sincPixJaPagoFamilia(n);
-  if(n && s && n!==s && a && a.type==="FIN_LINHA" && n.lancFin!==s.lancFin){ var nJ = sincPixJaPagoFornecedor(s, n, a); if(nJ.lancFin===s.lancFin) return nJ; n = nJ; }   // 22/12/2026: Pix já pago em conta de fornecedor → Negociações
+  if(n && s && n!==s && a && a.type==="FIN_LINHA" && n.lancFin!==s.lancFin){ var nJ = sincPixJaPagoFornecedor(s, n, a); if(nJ.lancFin===s.lancFin) return nJ; n = ajustaPixJaPagoFamilia(s, nJ, a); }   // 22/12/2026: Pix já pago em conta de fornecedor → Negociações
   return n && s && n!==s && n.lancFin!==s.lancFin && n.pf ? sincMaqUnica(n) : n; }
 export { reducerComSinc as reducer, sincMaqUnica, sincPixJaPagoFamilia };

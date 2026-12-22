@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.650", data:"2026-12-22", titulo:"Pix já pago na conta de sócio entra na Família na hora", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar e Família › PIX revendedoras", txt:"O Pix já pago só aparecia na aba do sócio depois de confirmado no Direcionar (acerto 1170: R$ 161,00 na conta do Marco). Agora, quando o Financeiro escolhe a conta do sócio, o Pix entra na hora como Aguardando. Trocar a conta, mudar o valor ou reabrir acompanha. O que já foi conferido na Família não muda e o que foi lançado à mão não se repete (Lucas)."}]},
  {v:"0.21.649", data:"2026-12-22", titulo:"Contas pagas da Família: fim de semana e feriado não contam como atraso", itens:[
   {tipo:"melhoria", area:"Financeiro › Família › Contas pagas", txt:"Na coluna Observação, a conta que vence no sábado, domingo ou feriado e é paga até o próximo dia útil aparece como No dia. Paga depois disso, o atraso conta a partir desse dia útil. Conta que vence em dia útil segue como antes (Lucas)."}]},
  {v:"0.21.648", data:"2026-12-22", titulo:"Pix já pago entra sozinho no fornecedor", itens:[
