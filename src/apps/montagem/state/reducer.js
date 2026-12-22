@@ -185,6 +185,16 @@ function sincCompFornecedor(s){
 // PIX QUE NÃO CHEGOU EM NEGOCIAÇÕES (Lucas, 17/12/2026): confirmado no Direcionar antes da v0.21.572 (destino com nome diferente do cadastro), por isso não virou pagamento.
 // Entra uma vez pelo MESMO caminho da confirmação (pfReduz "pix_dir", que recusa o repetido e o já lançado à mão) e o comprovante vem do acerto. Lista fechada: só o que foi conferido um por um.
 var PONTE_ATRASADA = ["rpmxqckkep56i#0"];   // Suelen Chimim da Silva, R$ 510,60, Telma (16/12/2026)
+// DIRECIONAMENTO RECUSADO PELO SERVIDOR (22/12/2026, Lucas, acerto 001261). Confirmar um Pix cria na hora o lançamento em Negociações (pf) e o Pix ou repasse da Família (ff), que são gravados à parte.
+// Quando o servidor recusa o pedido (saldo do fornecedor, conta não elegível), ele devolve o pedido na fila. Os lançamentos que ESTA tela criou saem junto, com a mesma rotina do Reabrir.
+// Antes eles ficavam presos: reservavam o saldo do fornecedor e a mesma conta não podia mais ser usada. Só age em pedido que aqui estava direcionado e voltou sem direcionamento.
+var DP_VIVO = {direcionado:1, agendamento:1};
+function desfazRecusados(antes, s, conteudo){
+  Object.keys(conteudo||{}).forEach(function(k){ if(k.indexOf("dp_")!==0) return; var id = k.slice(3), v = conteudo[k], era = ((antes.dp && antes.dp.pix) || []).find(function(x){ return x.id===id; });
+    if(!era || !DP_VIVO[era.status] || (v && v.status!=="fila")) return;
+    if(s.pf){ var r1 = pfReduz(s, {op:"pix_dir_desfaz", id:id, por:"Recusado pelo servidor"}); if(r1.patch && r1.patch.pf) s = Object.assign({}, s, {pf:r1.patch.pf}); }
+    ["pix_dir_desfaz", "repasse_dir_desfaz"].forEach(function(op){ if(!s.ff) return; var r2 = ffReduz(s, {op:op, id:id}); if(r2.patch && r2.patch.ff) s = Object.assign({}, s, {ff:r2.patch.ff}); }); });
+  return s; }
 function recuperaPonte(s){
   if(!s.pf || !s.dp || !Array.isArray(s.dp.pix) || !s.cp || !Array.isArray(s.cp.destinos)) return s;
   var falta = PONTE_ATRASADA.filter(function(o){ return !(s.pf.lancamentos||[]).some(function(l){ return l.origemPix===o; }); }); if(!falta.length) return s;
@@ -530,7 +540,9 @@ function reducer(s, a){
         var poe = function(lista, it, id, frente){ var ix = lista.findIndex(function(x){ return x.id===id; }); if(it===null){ if(ix>=0) lista.splice(ix, 1); } else if(ix>=0) lista[ix] = it; else if(frente) lista.unshift(it); else lista.push(it); };
         Object.keys(a.conteudo||{}).forEach(function(k){ var v = a.conteudo[k];
           if(k.indexOf("lf_")===0) poe(lfP, v, k.slice(3), true); else if(k.indexOf("dp_")===0) poe(pixP, v, k.slice(3), false); else if(k.indexOf("kp_")===0) poe(kitsP, v, k.slice(3), false); });   // kp_ = pedido de kit novo (11/11/2026)
-        dpP.pix = corrigeDestinos(pixP); dpP.kits = kitsP; return recuperaPonte(sincCompFornecedor(Object.assign({}, s, {lancFin:lfP, dp:dpP}))); }   // o comprovante anexado por OUTRA pessoa chega aqui: libera o pagamento do fornecedor (revisão de 18/11/2026)
+        dpP.pix = corrigeDestinos(pixP); dpP.kits = kitsP; var sPg = Object.assign({}, s, {lancFin:lfP, dp:dpP});
+        if(a.devolvido) sPg = desfazRecusados(s, sPg, a.conteudo);   // 22/12/2026 (Lucas, acerto 001261): direcionamento recusado pelo servidor não deixa lançamento preso
+        return recuperaPonte(sincCompFornecedor(sPg)); }   // o comprovante anexado por OUTRA pessoa chega aqui: libera o pagamento do fornecedor (revisão de 18/11/2026)
       if(a.chave==="ri"){ var pRi = {}; if(a.conteudo && a.conteudo.revInternas) pRi.revInternas = a.conteudo.revInternas; if(a.conteudo && a.conteudo.comissaoFunc) pRi.comissaoFunc = a.conteudo.comissaoFunc; return Object.keys(pRi).length ? Object.assign({}, s, pRi) : s; }   // revendedoras do atendimento interno vindas do servidor
       if(a.chave==="fatdia" && a.conteudo && a.conteudo.diario){
         var fdm = Object.assign({}, s.faturamentoDiario);

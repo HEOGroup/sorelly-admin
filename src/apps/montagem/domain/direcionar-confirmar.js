@@ -8,6 +8,7 @@
 
 import { linhasAConfirmar } from "@/apps/montagem/domain/etapa-fila";
 import { dpReduz } from "@/apps/montagem/domain/direcionar-pix";
+import { limiteAoDirecionar } from "@/apps/montagem/domain/limite-fornecedor";
 import { faltaCarregar } from "@/apps/montagem/domain/direcionar-modulos";
 import { semIdentidadeAntiga } from "@/apps/montagem/lib/conta-identidade";
 
@@ -43,7 +44,8 @@ export function recusaAoDirecionar(s, id, divisoes, por){
   var s1 = Object.assign({}, s, {dp:r1.patch.dp}), r2 = dpReduz(s1, {type:"DP", op:"confirma", id:id, por:por});
   if(!(r2 && r2.patch && r2.patch.dp)) return (r2 && r2.msg) || "Não deu para direcionar este pedido.";
   var p = r2.patch.dp.pix.find(function(z){ return z.id===id; }), f = p && p.status==="direcionado" ? faltaCarregar(p, (s.cp && s.cp.destinos) || []) : null;
-  return f ? f.msg : ""; }
+  if(f) return f.msg;
+  return p && p.status==="direcionado" ? limiteAoDirecionar(s, p) : ""; }   // 22/12/2026 (Lucas, acerto 001261): valor acima do disponível do fornecedor ou prestador: a mesma regra do servidor, dita antes de enviar
 
 // RECUSA DE UMA AÇÃO (20/12/2026, rodada DIRECIONAR). A mesma conta do reducer (state/reducer.js, case "DP") para UMA ação, numa cópia, sem gravar nada:
 // o Direcionar recusa (pedido fora da fila, valor acima do saldo, data no futuro, conta que falta, isenção fora do brinde...) ou a ação fecha o pedido pelo saldo e falta ler um módulo do servidor.

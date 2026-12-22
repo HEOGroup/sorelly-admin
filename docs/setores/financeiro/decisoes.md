@@ -3,6 +3,14 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 22/12/2026 · Direcionar: Pix recusado não deixa lançamento preso (Lucas; v0.21.644)
+
+- **Problema (acerto 1261).** Um Pix de R$ 259,20 foi dividido em R$ 145,69 e R$ 113,51. A segunda prestadora só podia receber R$ 78,00. O servidor recusou o pedido (trava de saldo), mas os dois lançamentos e o ajuste "Diferença enviada a mais" ficaram gravados em Negociações, porque são de outro módulo. O disponível das duas ficou zerado e a tela pedia a conta de novo.
+- **Decisão 1: avisar antes.** `recusaAoDirecionar` faz também a conta do limite. A conta saiu do servidor para `domain/limite-fornecedor.js`, sem mudar: a tela e a trava usam a mesma. O aviso diz o nome, quanto pode receber e quanto foi mandado. O rascunho fica.
+- **Decisão 2: a recusa desfaz tudo.** Pedido que esta tela direcionou e o servidor devolveu para a fila (`SYNC_MODULO` com `devolvido`) retira os lançamentos de Negociações e da Família, com a mesma rotina do Reabrir. Leitura comum não limpa nada.
+- **Dado corrigido.** Acerto 1261: saíram os lançamentos 2232 e 2233 e o ajuste 470. Cópia em `logs/`.
+- Teste: `scripts/testar-recusa-nao-prende-lancamento.mjs` (também no CI).
+
 ## 21/12/2026 · Direcionar: tempo real, anexos, confirmações e recusas (v0.21.634; rodada DIRECIONAR, Marcus autorizou a publicação)
 
 - **Tempo real do Pagamentos (21/12/2026).** O módulo `pag` é lido a cada 1 s com a aba visível (0,5 s por 5 s depois de uma mudança) e enviado 30 ms depois da alteração. Resposta "igual" não traz conteúdo. Freio: `RITMO.ativo` e `RITMO.quente` em `lib/sync-modulos.js`. Medido em arnês (não é Vercel): no sentido representante → Financeiro, 57,3% chegam em até 1 s (antes 16,5%) e o p95 caiu de 2.532 para 1.347 ms.
