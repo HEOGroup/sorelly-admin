@@ -14,6 +14,7 @@ import { conferirBrindes, multaPendenteVale } from "@/apps/montagem/domain/consi
 import { GRUPOS_CONTA, grupoDaConta } from "@/apps/montagem/domain/contas-grupos";
 import { AGENDAMENTO, BIPADORAS, BIPA_RETORNO_PADRAO, FINANCEIRO, SUPERVISORA, nomeDe, papelDe, grupoDe, ENCOMENDAS_IDS, podeAgendar, podeBipRetorno, podeFinanceiro, veTotais } from "@/apps/montagem/domain/equipe";
 import { corDaFila, podeBiparRetorno, qtdFila } from "@/apps/montagem/domain/retornos";
+import { conferirCondNova, bipagemLiberada } from "@/apps/montagem/domain/cond-nova";
 import { BKC as BK, isoDia } from "@/apps/montagem/lib/format";
 import { buscarAnexo } from "@/apps/montagem/lib/anexo";
 import { pedeConta, pedidoDe, comissaoEfetiva } from "@/apps/montagem/domain/pagamento-rep";
@@ -424,11 +425,12 @@ function FichaConferencia(p){
   // BOTÕES DO CONTROLE (01/12/2026, Marcus): 10 px, peso 500, 20 px de altura, borda dourada fina, sem fundo forte, texto inteiro numa linha e largura do conteúdo; os três iguais.
   // 02/12/2026 (Marcus, "tela responsiva"): bloco estreito (menos de 400 px) mostra só o verbo ("Iniciar", "Terminar", "Desfazer"); a etapa já está na linha e o nome inteiro fica na dica.
   var btC = function(rot, o){ return e("div",{className:"flex w-full items-center justify-center"}, e("button",{type:"button", onClick:o.onClick, disabled:o.desab, title:o.dica || rot, "aria-label":rot, className:"inline-flex h-5 items-center justify-center whitespace-nowrap rounded-[3px] border px-1.5 text-[10px] font-medium leading-none "+(o.princ ? "border-[#C9A13B]/70 bg-[#C9A13B]/[.08] text-[#F0DFB7] hover:bg-[#C9A13B]/20" : "border-white/[.38] bg-transparent text-white/85 hover:bg-white/10")+(o.desab ? " opacity-50" : "")}, e("span",{className:"@min-[400px]:hidden"}, rot.split(" ")[0]), e("span",{className:"hidden @min-[400px]:inline"}, rot))); };
+  var bipLib = bipagemLiberada(r, rec);   // 22/12/2026: sem conferência e sem a condicional nova (quando há peças do próximo mês) a bipagem não fecha
   var linhasCt = [
     [etp("Conferência"), e("span",{className:ok ? "text-success" : "", title:rec.fimTs ? "Duração: "+tempoEntre(r, rec.fimTs) : ""}, ok ? "Conferido" : rodando ? "Em andamento" : "Não iniciada"), ok || rodando ? (rec.quem || Indis) : Nada, ok ? (dh(rec.fimTs) || Indis) : rodando ? (dh(rec.inicioTs) || Indis) : Nada,
       btC(ok ? "Desfazer conferência" : rodando ? "Terminar conferência" : "Iniciar conferência", {princ:!ok, desab:!agenda, onClick:p.onRelogio, dica:!agenda ? "Só o agendamento e a supervisão conferem" : ""})],
     [etp("Bipagem"), e("span",{className:rec.bip ? "text-success" : ""}, rec.bip ? "Bipado" : "Não iniciada"), rec.bip ? (rec.bip.por ? nome(rec.bip.por) : Indis) : Nada, rec.bip ? (dh(rec.bip.ts) || Indis) : Nada,
-      btC(rec.bip ? "Desfazer bipagem" : "Iniciar bipagem", {princ:!rec.bip, desab:!p.podeBip, onClick:p.onBipar, dica:!p.podeBip ? "Só quem bipa o retorno registra a bipagem" : ""})],
+      btC(rec.bip ? "Desfazer bipagem" : "Iniciar bipagem", {princ:!rec.bip, desab:!p.podeBip || (!rec.bip && !bipLib.ok), onClick:p.onBipar, dica:!p.podeBip ? "Só quem bipa o retorno registra a bipagem" : !rec.bip && !bipLib.ok ? bipLib.motivo : ""})],
     [etp("Faturamento"), e("span",{className:fatOk ? "text-success" : ""}, fatOk ? "Faturado" : "Não iniciado"), fatOk ? (fQuem ? nome(fQuem) : Indis) : Nada, fatOk ? (dh(fTs) || Indis) : Nada,
       btC(recFat ? "Desfazer faturamento" : "Iniciar faturamento", {princ:!fatOk, desab:!p.podeFat || fatSoFin, onClick:p.onFatura, dica:fatSoFin ? "Faturamento lançado pela conciliação do financeiro" : !p.podeFat ? "Só o financeiro e a supervisão registram o faturamento" : ""})]];
   var blocoConf = e(Bloco,{key:"conf", t:"Controle do atendimento"},
@@ -583,7 +585,19 @@ function PecasMini(p){
     chamar("GET", "/precos-pecas?codigos="+encodeURIComponent(chaveProx)).then(function(x){ if(vivo && x && x.itens) setPrecos(x.itens); }).catch(function(){});
     return function(){ vivo = false; }; }, [chaveProx]);
   var marca = function(cod){ if(!p.podeBip || !(rec.ok)) return; var o = Object.assign({}, ok); o[cod] = !o[cod]; p.receber(r.id, {pecasOk:o}); };
-  var salvaNova = function(){ if(numNova) p.receber(r.id, {condNova:{numero:numNova, por:p.usuario, em:new Date().toISOString()}}); };
+  // 22/12/2026 (Marcus): o número só vale depois que a DevMaster confirma as mesmas peças e o mesmo valor das peças do próximo mês
+  var cv = useState(null), confCond = cv[0], setConfCond = cv[1];
+  var salvaNova = function(){
+    if(!numNova || (confCond && confCond.carregando)) return;
+    if(!apiAtiva()){ setConfCond({erro:true, motivo:"Sem conexão com a DevMaster. Não dá para conferir agora."}); return; }
+    setConfCond({carregando:true});
+    chamar("GET", "/consolidado/pecas-condicionais?conds="+numNova).then(function(x){
+      var itens = (x && x.conds && x.conds[numNova]) || [], res = conferirCondNova(prox, Array.isArray(r.pecasProxValores) ? r.pecasProxValores : null, itens);
+      if(!res.ok){ setConfCond({erro:true, motivo:res.motivo}); return; }
+      setConfCond(null);
+      p.receber(r.id, {condNova:{numero:numNova, por:p.usuario, em:new Date().toISOString(), conferida:{pecas:res.pecas, valor:res.valorDm}}});
+    }).catch(function(){ setConfCond({erro:true, motivo:"Não consegui buscar a condicional na DevMaster. Tente de novo."}); });
+  };
   var somaDe = function(itens){ return r2(itens.reduce(function(t2,i){ return t2+(i.valor||0); }, 0)); };
   // células das tabelas de peças: Conferência (marca ✓), Código da peça, Origem e Valor, cada uma na sua coluna (Marcus, 26/11/2026: o código nunca vem junto com a origem)
   var btnConf = function(i){ var on = !!ok[i.codigo];
@@ -631,8 +645,10 @@ function PecasMini(p){
     rec.condNova ? e("div",{className:LIN}, e("b",{className:"tabular-nums text-success"}, "✓ "+rec.condNova.numero), p.podeProx && e(Botao,{onClick:function(){ p.receber(r.id, {condNova:null}); }}, "Desfazer"))
       : p.podeProx ? e("div",{className:"grid grid-cols-[minmax(0,1fr)_auto] items-stretch "+LINHA},
           e("div",{className:"flex items-center border-r border-white/[.18] px-2"}, e("input",{value:numNova, placeholder:"Nº da condicional nova", title:"Faça a nova bipagem na DevMaster e coloque aqui o número da condicional nova", "aria-label":"Número da condicional nova", className:CAMPO, onChange:function(ev){ setNumNova(ev.target.value.replace(/[^0-9]/g,"")); }, onKeyDown:function(ev){ if(ev.key==="Enter") salvaNova(); }})),
-          e("div",{className:"flex items-center px-2"}, e(Botao,{principal:true, desabilitado:!numNova, onClick:salvaNova}, "Salvar")))
-      : e("div",{className:MSG+" font-semibold text-white"}, "Aguardando quem faz a bipagem do retorno"));
+          e("div",{className:"flex items-center px-2"}, e(Botao,{principal:true, desabilitado:!numNova || !!(confCond && confCond.carregando), onClick:salvaNova}, confCond && confCond.carregando ? "Conferindo" : "Conferir e salvar")))
+      : e("div",{className:MSG+" font-semibold text-white"}, "Aguardando quem faz a bipagem do retorno"),
+    !rec.condNova && confCond && confCond.erro && e("div",{className:MSG+" font-semibold text-destructive"}, confCond.motivo),
+    rec.condNova && rec.condNova.conferida && e(Par,{t:"Conferida na DevMaster", v:rec.condNova.conferida.pecas+" peças · "+BK(rec.condNova.conferida.valor), cor:"text-success"}));
   // PEÇAS VENDIDAS (30/11/2026, Marcus, urgente): código, quantidade, valor unitário e valor total de cada peça vendida do acerto GRAVADO, por categoria (semijoias, bolsinhas, materiais de apoio).
   // Conta única em domain/pecas-vendidas.js (saiu menos voltou, a mesma da bipagem). Material de apoio é cobrança à parte (não entra no total vendido); brinde e troca só ganham marca.
   var pvx = itensCond===false ? {estado:"erro"} : pecasVendidasDoAcerto(r, itensCond), vendidas;
@@ -779,7 +795,9 @@ function AbaConsolidadoRep(){
     receber(l.r.id, Object.assign({ok:true, fimTs:agora(), quem:usuarioNome, por:s.usuario, entrega:isoDia(new Date())}, extra)); setSobraId(null); setPopId(null);   // terminou: fecha a ficha já atualizada (Marcus, 27/11/2026)
   };
 
-  var abre = function(l, inicia){ if(inicia && agenda && !l.rec.ok && !l.rec.inicioTs) relogio(l); setPopId(l.r.id); };   // Iniciar = começa a conferência e abre a ficha; clicar na linha só abre
+  // 22/12/2026 (Marcus): o agendamento só vê a prévia mínima do acerto (representante, revendedora, data) até clicar em Iniciar; o Iniciar começa a conferência e abre a ficha. Supervisão, bipadoras e financeiro seguem vendo tudo.
+  var trancado = function(l){ return papelDe(s.usuario)==="agendamento" && l.ac && !l.rec.inicioTs && !l.rec.ok && !l.rec.encDm; };
+  var abre = function(l, inicia){ if(trancado(l) && !inicia) return d({type:"AVISO", txt:"Clique em Iniciar para abrir o acerto", tom:"atencao"}); if(inicia && agenda && !l.rec.ok && !l.rec.inicioTs) relogio(l); setPopId(l.r.id); };   // Iniciar = começa a conferência e abre a ficha; clicar na linha só abre
   var exportar = function(){
     var lista = (filtradas.current || []).map(function(x){ return x.l; }).filter(Boolean);
     if(!filtradas.current) lista = linhas;
@@ -826,6 +844,7 @@ function AbaConsolidadoRep(){
       prox:!ac || prox.length===0 ? "" : rec.condNova ? "Condicional "+rec.condNova.numero : "Pendente"};
     estr.forEach(function(g){ g.contas.forEach(function(c2){ var v = somaConta(r, c2.k, c2.conta); o[c2.chave] = vc && v>0 ? v : ""; }); });
     fimCols.forEach(function(c2){ var v = somaConta(r, c2.k, null); o[c2.chave] = vc && v>0 ? v : ""; });
+    if(trancado(l)) Object.keys(o).forEach(function(k){ if(["id","l","conf","data","dia","hora","rep","rev"].indexOf(k)<0) o[k] = k==="multaPartes" ? [] : ""; });   // prévia mínima até o Iniciar
     return o; });
 
   // ───────── colunas, em 4 grupos: Agendamento · conferência | Vendas | Pagamentos | Peças e brindes ─────────
@@ -834,7 +853,7 @@ function AbaConsolidadoRep(){
   var g1 = (umaRep ? [] : [{k:"rep", t:"Representante"}]).concat([
     {k:"data", t:"Data", data:true, fmt:function(v){ return fmtData(v).slice(0,5); }, render:function(v, row){ return e("span",{className:"whitespace-nowrap", title:fmtData(v)+(row && row.hora ? " "+row.hora : "")}, fmtData(v).slice(0,5)); }},
     {k:"rev", t:"Revendedora", titulo:true},
-    {k:"conf", t:"Etapa atual", render:function(v, row){ var x = etapaDe(row.l); return e("button",{type:"button", title:x.dica, onClick:function(ev){ ev.stopPropagation(); abre(row.l, false); }, className:"whitespace-nowrap font-normal"}, e("span",{className:"whitespace-nowrap font-normal "+x.cor}, x.txt)); }},
+    {k:"conf", t:"Etapa atual", render:function(v, row){ if(trancado(row.l)) return e("button",{type:"button", title:"Começa a conferência e abre o acerto", onClick:function(ev){ ev.stopPropagation(); abre(row.l, true); }, className:"whitespace-nowrap font-semibold text-white underline"}, "Iniciar"); var x = etapaDe(row.l); return e("button",{type:"button", title:x.dica, onClick:function(ev){ ev.stopPropagation(); abre(row.l, false); }, className:"whitespace-nowrap font-normal"}, e("span",{className:"whitespace-nowrap font-normal "+x.cor}, x.txt)); }},
     {k:"status", t:"Tipo de atendimento", render:function(v, row){ return e("span",{className:"whitespace-nowrap font-normal "+corStatus(row.status)}, v); }},
     {k:"cond", t:"Condicional · assinatura", render:function(v, row){ if(v==="") return ""; var ce = condEstado(row.l); return e("span",{className:"font-semibold "+ce.cor}, ce.resumo); }},
     ]);   // quantas diferenças a bipadora registrou no card (26/11/2026)
@@ -979,7 +998,7 @@ function AbaConsolidadoRep(){
       onRelogio:function(){ relogio(lp); }, onSet:function(patch){ receber(lp.r.id, patch); },
       onDin:function(contado){ receber(lp.r.id, {din:{ok:true, contado:contado, ts:agora(), por:s.usuario}}); }, onDinDesfaz:function(){ receber(lp.r.id, {din:{ok:false}}); },
       kits:s.kits||[], usuarioNome:usuarioNome, onDif:function(item){ d({type:"RETORNO_DIF", id:lp.r.id, item:item}); }, onDifTira:function(id){ d({type:"RETORNO_DIF", id:lp.r.id, remover:id}); },
-      onBipar:function(){ if(!podeBip) return d({type:"AVISO", txt:"Só quem bipa o retorno registra a bipagem"}); if(lp.rec.bip) d({type:"RETORNO_BIPAR", id:lp.r.id, desfazer:true}); else d({type:"RETORNO_BIPAR", id:lp.r.id, por:nomeDe(s.usuario), porId:s.usuario}); },
+      onBipar:function(){ if(!podeBip) return d({type:"AVISO", txt:"Só quem bipa o retorno registra a bipagem"}); if(lp.rec.bip) d({type:"RETORNO_BIPAR", id:lp.r.id, desfazer:true}); else if(!bipagemLiberada(lp.r, lp.rec).ok) d({type:"AVISO", txt:bipagemLiberada(lp.r, lp.rec).motivo, tom:"atencao"}); else d({type:"RETORNO_BIPAR", id:lp.r.id, por:nomeDe(s.usuario), porId:s.usuario}); },
       onSyncPag:function(itens){ d({type:"SYNC_MODULO", chave:"pag", conteudo:itens}); }, aviso:function(txt){ d({type:"AVISO", txt:txt}); },   // troca da conta do Pix (09/12/2026)
       podeFat:podeFat, onFatura:function(){ if(!podeFat) return d({type:"AVISO", txt:"Só o financeiro e a supervisão registram o faturamento"}); if(lp.rec.fat) d({type:"RETORNO_FATURAR", id:lp.r.id, desfazer:true}); else d({type:"RETORNO_FATURAR", id:lp.r.id, por:nomeDe(s.usuario), porId:s.usuario}); }}),
     ls && e(MotivoExcedente,{key:"sobra_"+ls.r.id, devido:ls.devido, pago:ls.pago, fechar:function(){ setSobraId(null); }, confirmar:function(info){ relogio(ls, info); }}));

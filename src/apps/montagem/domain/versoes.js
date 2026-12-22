@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.651", data:"2026-12-22", titulo:"Consolidado: acerto só abre depois do Iniciar e bipagem só fecha com a condicional nova conferida", itens:[
+  {tipo:"melhoria", area:"Representantes › Consolidado", txt:"O agendamento só vê representante, data e revendedora do acerto até clicar em Iniciar; clicar na linha sem Iniciar mostra o aviso e não abre a ficha. O Iniciar começa a conferência e abre o acerto. Supervisão, bipadoras e financeiro seguem vendo tudo (Marcus)."},
+  {tipo:"melhoria", area:"Representantes › Consolidado", txt:"A bipagem do retorno só inicia depois da conferência terminada e, quando há peças do próximo mês, com o número da condicional nova. O sistema busca a condicional na DevMaster e só salva se as peças e o valor baterem com as peças do próximo mês do acerto."}]},
  {v:"0.21.650", data:"2026-12-22", titulo:"Pix já pago na conta de sócio entra na Família na hora", itens:[
   {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar e Família › PIX revendedoras", txt:"O Pix já pago só aparecia na aba do sócio depois de confirmado no Direcionar (acerto 1170: R$ 161,00 na conta do Marco). Agora, quando o Financeiro escolhe a conta do sócio, o Pix entra na hora como Aguardando. Trocar a conta, mudar o valor ou reabrir acompanha. O que já foi conferido na Família não muda e o que foi lançado à mão não se repete (Lucas)."}]},
  {v:"0.21.649", data:"2026-12-22", titulo:"Contas pagas da Família: fim de semana e feriado não contam como atraso", itens:[

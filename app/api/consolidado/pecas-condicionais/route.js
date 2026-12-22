@@ -31,7 +31,8 @@ export const GET = rota(async (req, { url }) => {
       if (igual) igual.qtd += q;
       else m.set(codigo.toUpperCase(), { codigo, desc: String(l.afj_descricao || "").trim(), valor: Number(l.afj_valorun) || 0, qtd: q });
     });
-    lote.forEach((n) => cache.set(n, { em: agora, itens: [...por.get(n).values()] }));
+    // 22/12/2026: condicional sem peças (recém-emitida ainda não vista) não fica guardada, para a conferência da condicional nova achar na hora
+    lote.forEach((n) => { const itens = [...por.get(n).values()]; if (itens.length) cache.set(n, { em: agora, itens }); else cache.delete(n); });
   }
   const saida = {}, vazias = [];
   nums.forEach((n) => { const it = (cache.get(n) || {}).itens || []; saida[n] = it; if (!it.length) vazias.push(n); });

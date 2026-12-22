@@ -3,6 +3,13 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 22/12/2026 · Consolidado: acerto só abre depois do Iniciar e bipagem só fecha com a condicional nova conferida (Marcus, v0.21.651)
+- **Pedido:** "tem que não poder fechar enquanto elas não colocarem o número da condicional e o sistema ver se bateu os valores" e "se não clicar em iniciar não pode olhar as informações do acerto (prévia mínima)". Em 22/12 havia 193 acertos com peças do próximo mês; 120 com condicional certa, 15 errada, 45 não gerada (R$ 18.430,00 em peças sem condicional, fora os acertos ainda sem retorno).
+- **Regra 1 (prévia mínima):** para o perfil Agendamento, acerto de representante ainda não iniciado (sem início de conferência, sem conferido, sem encerramento no DevMaster) mostra só representante, data e revendedora, com o botão Iniciar. Clicar na linha avisa "Clique em Iniciar para abrir o acerto". Supervisão, diretoria, bipadoras e financeiro veem tudo.
+- **Regra 2 (condicional nova):** "Iniciar bipagem" fica bloqueado até a conferência terminar e, havendo peças do próximo mês, até o número da condicional nova ser salvo. Ao salvar, o sistema lê a condicional na DevMaster (`dmafj`, só leitura) e exige as mesmas peças (código e quantidade) e o mesmo valor. Código: `domain/cond-nova.js`; teste: `scripts/testar-cond-nova.mjs`.
+- **Como achar quem fez o retorno:** a DevMaster não grava a bipagem em `dmafi`; o usuário do "Retorno Condicional" está no log `dmzbl` (tabela `dmafk`), com o nome em `dmzzx`.
+- **Fica como está:** as regras valem só na tela (sem conferência no servidor). Faturamento ainda não exige a bipagem. Os acertos antigos sem condicional seguem pendentes até alguém gerar e informar o número.
+
 ## 22/12/2026 · Pix já pago na conta de sócio entra na Família na hora (Lucas, v0.21.650)
 - **Caso:** acerto 1170. O Pix de R$ 161,00 tinha a conta do Marco Antonio, mas não aparecia na aba dele.
 - **Causa:** o Pix já pago só ia para a Família depois de confirmado no Direcionar. Em Conferência, ficava invisível para quem confere a aba do sócio.
