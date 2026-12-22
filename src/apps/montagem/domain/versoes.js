@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.651", data:"2026-12-22", titulo:"Pagamento dividido: cada comprovante no Pix do seu valor", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar e Conferência de pagamentos", txt:"Pagamento dividido em dois Pix, com dois comprovantes anexados pela representante, ficava com o mesmo comprovante nos dois (acerto 1294: Pix de R$ 217,37 aparecia como R$ 178,04). Agora os dois comprovantes são lidos e, quando alguém salva ou confirma o pagamento, cada Pix recebe o comprovante do seu valor. A Conferência não desconta mais um Pix do outro. Na dúvida (valor diferente ou sem leitura), nada muda. Valor, conta e confirmação não mudam (Lucas)."}]},
  {v:"0.21.650", data:"2026-12-22", titulo:"Pix já pago na conta de sócio entra na Família na hora", itens:[
   {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar e Família › PIX revendedoras", txt:"O Pix já pago só aparecia na aba do sócio depois de confirmado no Direcionar (acerto 1170: R$ 161,00 na conta do Marco). Agora, quando o Financeiro escolhe a conta do sócio, o Pix entra na hora como Aguardando. Trocar a conta, mudar o valor ou reabrir acompanha. O que já foi conferido na Família não muda e o que foi lançado à mão não se repete (Lucas)."}]},
  {v:"0.21.649", data:"2026-12-22", titulo:"Contas pagas da Família: fim de semana e feriado não contam como atraso", itens:[

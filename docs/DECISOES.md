@@ -3,6 +3,16 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 22/12/2026 · Pagamento dividido: cada comprovante no Pix do seu valor (Lucas, v0.21.651)
+- **Caso:** acerto 1294. Pagamento de R$ 256,70 em dois Pix (R$ 39,33 e R$ 217,37). A representante anexou os dois comprovantes, mas o de R$ 217,37 ficou nos dois Pix e o outro ficou só como extra. A Conferência mostrava R$ 178,04.
+- **Causa:** o comprovante principal vai para todas as partes sem arquivo, e o extra vai para a primeira parte. Ninguém comparava o valor.
+- **Regra:** com a leitura já guardada, cada parte recebe o comprovante do valor dela, igual ao centavo. Na dúvida, nada muda. Não mexe em parte já confirmada, em comprovante tratado pela direção nem em Pix único que paga várias partes.
+- **Quando:** dentro da gravação feita por uma pessoa (Financeiro ou representante). O robô continua SEM gravar em lançamento (decisão do Marcus, `gravarOficial`).
+- **Leitura:** em pagamento dividido, os comprovantes extras também são lidos. Pagamento de uma conta só continua sem esse custo.
+- **Tela:** o comprovante de um Pix não desconta mais o outro Pix do mesmo pagamento. O lançamento ainda não conferido em Negociações acompanha a troca.
+- **Sem retroativo:** os antigos só mudam quando alguém salvar o acerto e os dois comprovantes estiverem lidos.
+- **Código:** `domain/comprovantes-rep.js` (`distribuirPorValor`), `src/server/comprovante-por-valor.js`, `robo-comprovantes-gancho.js`, `estado-modulo.js`, `state/reducer.js`, `pages/pf/Lancamentos.js`. Teste: `scripts/testar-comprovante-por-valor.mjs`.
+
 ## 22/12/2026 · Pix já pago na conta de sócio entra na Família na hora (Lucas, v0.21.650)
 - **Caso:** acerto 1170. O Pix de R$ 161,00 tinha a conta do Marco Antonio, mas não aparecia na aba dele.
 - **Causa:** o Pix já pago só ia para a Família depois de confirmado no Direcionar. Em Conferência, ficava invisível para quem confere a aba do sócio.

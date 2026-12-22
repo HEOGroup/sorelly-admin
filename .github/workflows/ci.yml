@@ -51,6 +51,7 @@ jobs:
           node scripts/testar-anexo-comprovante-rep.mjs
           node scripts/testar-troca-comprovante-rep.mjs
           node scripts/testar-comprovante-pix-dividido.mjs
+          node scripts/testar-comprovante-por-valor.mjs
           node scripts/testar-recusa-nao-prende-lancamento.mjs
           node scripts/testar-direcionar-recusa-negociacoes.mjs
           node --import ./scripts/lib/alias-src.mjs scripts/testar-retirado-nao-volta.mjs

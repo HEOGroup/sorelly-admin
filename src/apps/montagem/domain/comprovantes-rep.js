@@ -28,6 +28,7 @@ export function comExtrasRep(l, lista){
   var ps = (l && Array.isArray(l.partes)) ? l.partes : [], alvo = ps.findIndex(function(q){ return q && !q.ok; });
   if(alvo<0) return l;
   var fixos = {}; ps.forEach(function(q){ if(q && q.ok) (q.extras || []).forEach(function(x){ if(x && x.url) fixos[x.url] = 1; }); });
+  if(ps.length>1) ps.forEach(function(q){ if(q && q.comprovante && q.comprovante.url) fixos[q.comprovante.url] = 1; });   // 22/12/2026: arquivo que já é o comprovante de uma parte não volta como extra
   var novos = (lista || []).filter(function(x){ return x && typeof x.url==="string" && x.url && !fixos[x.url]; }).slice(0, MAX_EXTRAS_REP)
     .map(function(x){ return {nome:String(x.nome || "Comprovante").slice(0, 120), url:x.url, rep:true}; });
   var mudou = false, partes = ps.map(function(q, j){
@@ -128,4 +129,32 @@ export function parteDoLancamento(l, li, nDiv){
   var p = m ? ps[Number(m[1])] : null;
   if(p && (igual(p) || /^LF:/.test(og) || nDiv===ps.length)) return p;
   var iguais = ps.filter(igual); return iguais.length===1 ? iguais[0] : null;
+}
+// CADA COMPROVANTE NO PIX DO SEU VALOR (Lucas, 22/12/2026, acerto 1294: R$ 39,33 + R$ 217,37). A representante anexa dois comprovantes no mesmo pagamento dividido: o principal ia para TODAS as partes
+// e o outro ficava só como extra. Com o valor lido de cada arquivo, a parte recebe o comprovante do valor dela. valorDe(url) = valor lido, ou null (sem leitura). antes = a linha guardada.
+// Só troca com certeza: valor igual ao centavo e um arquivo livre para cada parte daquele valor. Não mexe em parte já confirmada na linha guardada, em comprovante tratado pela direção (compHist)
+// nem em Pix único que paga várias partes (a soma delas é o valor lido). Muda só o arquivo: valor, conta e confirmação ficam. Nenhum arquivo some da linha. Devolve a mesma linha quando nada muda.
+export function distribuirPorValor(l, valorDe, antes, o){
+  var ps = (l && Array.isArray(l.partes)) ? l.partes : []; if(ps.length<2 || l.isento) return l;
+  var arqs = comprovantesDaLinha(l).filter(function(c){ return c.url; }); if(arqs.length<2) return l;
+  var cent = function(v){ return Math.round((Number(v)||0)*100); }, lido = function(u){ var v = u ? valorDe(u) : null; return typeof v==="number" && v>0 ? cent(v) : null; }, urlDe = function(q){ return (q && q.comprovante && q.comprovante.url) || ""; };
+  var soma = {}; ps.forEach(function(q){ var u = urlDe(q); if(u) soma[u] = (soma[u]||0)+cent(q.valor); });
+  var usado = {}, falta = [], velhas = (antes && antes.partes) || [];
+  ps.forEach(function(q, j){ if(!q) return; var u = urlDe(q), v0 = velhas[j];
+    var fixa = (q.ok && v0 && v0.ok) || (q.compHist && q.compHist.length) || (u && lido(u)===soma[u]) || (u && lido(u)===cent(q.valor) && !usado[u]);
+    if(fixa){ if(u) usado[u] = 1; } else falta.push(j); });
+  var vai = {};
+  falta.forEach(function(j){ var q = ps[j], u = urlDe(q), v = cent(q.valor); if(vai[j] || (u && lido(u)===null) || (!u && q.comprovante && q.comprovante.nome)) return;
+    var livres = arqs.filter(function(c){ return !usado[c.url] && lido(c.url)===v; }), iguais = falta.filter(function(k){ return cent(ps[k].valor)===v; });
+    if(!livres.length || livres.length!==iguais.length) return;
+    iguais.forEach(function(k, n){ vai[k] = livres[n]; }); livres.forEach(function(c){ usado[c.url] = 1; }); });
+  var js = Object.keys(vai); if(!js.length) return l;
+  var ts = (o && o.ts) || Date.now(), partes = ps.map(function(q, j){ if(!vai[j]) return q; var novo = limpo(vai[j]), n = Object.assign({}, q, {comprovante:novo});
+    if(q.comprovante && q.comprovante.nome) n.compTrocas = maisTroca(q.compTrocas, q.comprovante, novo, {ts:ts, por:"Sistema · comprovante do mesmo valor"});
+    return semLeituraDeOutroArquivo(n, novo, ts); });
+  var principal = {}; partes.forEach(function(q){ var u = urlDe(q); if(u) principal[u] = 1; });
+  partes = partes.map(function(q){ if(!q || !q.extras || !q.extras.some(function(x){ return x && principal[x.url]; })) return q; var f = q.extras.filter(function(x){ return !(x && principal[x.url]); }), n = Object.assign({}, q); if(f.length) n.extras = f; else delete n.extras; return n; });
+  var nova = Object.assign({}, l, {partes:partes}), tem = {}; comprovantesDaLinha(nova).forEach(function(c){ if(c.url) tem[c.url] = 1; });
+  var fora = arqs.filter(function(c){ return !tem[c.url]; }); if(fora.length){ var j0 = Number(js[0]); partes[j0] = Object.assign({}, partes[j0], {extras:(partes[j0].extras || []).concat(fora)}); }
+  return nova;
 }
