@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.660", data:"2026-12-22", titulo:"Contas pagas Sorelly: coluna Conta pagadora", itens:[
+  {tipo:"melhoria", area:"Financeiro › Contas a pagar", txt:"Contas pagas mostram a conta pagadora, igual às Contas pagas da Família. Conta paga na DevMaster traz o nome da conta bancária de onde saiu o pagamento (antes aparecia —). A coluna Conta de saída passou a se chamar Conta pagadora (Nayale)."}]},
  {v:"0.21.659", data:"2026-12-22", titulo:"Resumo geral: total do filtro e coluna Devmaster", itens:[
   {tipo:"correção", area:"Financeiro › Pagamentos › Resumo geral", txt:"O total de cada tabela soma só as linhas que passaram no filtro, em qualquer coluna. O bloco Sorelly + Família e a linha de total de cada fornecedor (vista Com total) seguem o mesmo filtro (Lucas)."},
   {tipo:"novo", area:"Financeiro › Pagamentos › Resumo geral", txt:"Coluna Devmaster ao lado de Saldo: caixa para marcar o que já foi conferido no admin e lançado na DevMaster. Linha marcada não abre; para abrir, desmarque. A coluna também filtra e guarda quem marcou e quando (Lucas)."}]},

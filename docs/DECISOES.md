@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 22/12/2026 · Contas pagas Sorelly: coluna Conta pagadora (Nayale, v0.21.660)
+- **Pedido:** "colocar a conta pagadora igual tem no contas da família", com o print das Contas pagas da Família como modelo.
+- **Causa do "—":** a coluna Conta de saída só mostrava a conta de pagamentos feitos no admin. Para contas pagas na DevMaster, o servidor (`src/server/contas-dm.js`) lia a conta bancária da baixa (dmabf + dmaap) só para achar o CNPJ e descartava o nome.
+- **Feito:** a linha paga leva o nome da conta bancária (posição 11, também no histórico por ano) e a tela mostra esse nome na coluna, agora chamada Conta pagadora, como na Família. Pagamento feito pelo admin continua mostrando a conta escolhida na janela de pagamento.
+
 ## 22/12/2026 · Resumo geral: total do filtro e coluna Devmaster (Lucas, v0.21.659)
 - **Pedido:** "em qualquer uma das colunas ao filtrar, precisa mostrar o total filtrado" e "uma coluna chamada Devmaster, um quadrado para marcar caso já tenha sido conferido no admin e lançado na devmaster. Quando selecionado conferido, não pode abrir sem desmarcar essa opção".
 - **Causa do total errado:** a tabela filtrava as linhas, mas o rodapé somava a lista inteira. Agora o rodapé, o bloco Sorelly + Família e a linha de total do fornecedor (vista Com total) somam só o que ficou no filtro.

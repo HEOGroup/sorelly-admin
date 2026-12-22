@@ -63,9 +63,9 @@ async function montar() {
   const pagas = [], diario = {};
   for (const b of baixas) {
     if (b.abf_estornado === "S") continue;
-    const d = dia(b.abf_datadebito || b.abf_datapgto), fil = cnpjDaConta(b.abf_banco, nomeConta.get([b.abf_banco, b.abf_agencia, b.abf_conta].join("|"))), valor = r2(b.abf_valorreais);
+    const d = dia(b.abf_datadebito || b.abf_datapgto), conta = String(nomeConta.get([b.abf_banco, b.abf_agencia, b.abf_conta].join("|")) || "").trim(), fil = cnpjDaConta(b.abf_banco, conta), valor = r2(b.abf_valorreais);
     const f = b.abf_tpclifor === "F" ? b.abf_clifor : "";
-    pagas.push([fil, b.abf_natureza, nomeNat.get(b.abf_natureza) || "", b.abf_prefixo, b.abf_numero, b.abf_parcela, f, nomeForn.get(f) || "", d, d, valor]);
+    pagas.push([fil, b.abf_natureza, nomeNat.get(b.abf_natureza) || "", b.abf_prefixo, b.abf_numero, b.abf_parcela, f, nomeForn.get(f) || "", d, d, valor, conta]);   // [11] = conta bancária de saída (nome no Contas bancárias da DevMaster)
     const x = (diario[d] = diario[d] || { cnpjs: {}, contasPorFora: 0 });
     if (fil === "fora") x.contasPorFora = r2(x.contasPorFora + valor); else x.cnpjs[fil] = r2((x.cnpjs[fil] || 0) + valor);
   }
@@ -116,9 +116,9 @@ export async function pagasDoAno(ano, { forcar = false } = {}) {
     const pagas = [];
     for (const b of baixas) {
       if (b.abf_estornado === "S") continue;
-      const d = dia(b.abf_datadebito || b.abf_datapgto), fil = cnpjDaConta(b.abf_banco, nomeConta.get([b.abf_banco, b.abf_agencia, b.abf_conta].join("|"))), valor = r2(b.abf_valorreais);
+      const d = dia(b.abf_datadebito || b.abf_datapgto), conta = String(nomeConta.get([b.abf_banco, b.abf_agencia, b.abf_conta].join("|")) || "").trim(), fil = cnpjDaConta(b.abf_banco, conta), valor = r2(b.abf_valorreais);
       const forn = b.abf_tpclifor === "F" ? b.abf_clifor : "";
-      pagas.push([fil, b.abf_natureza, nomeNat.get(b.abf_natureza) || "", b.abf_prefixo, b.abf_numero, b.abf_parcela, forn, nomeForn.get(forn) || "", d, d, valor]);
+      pagas.push([fil, b.abf_natureza, nomeNat.get(b.abf_natureza) || "", b.abf_prefixo, b.abf_numero, b.abf_parcela, forn, nomeForn.get(forn) || "", d, d, valor, conta]);
     }
     c.dados = { ano: n, geradoEm: new Date().toISOString(), segundos: Math.round((Date.now() - t0) / 100) / 10, pagas };
     c.em = Date.now();
