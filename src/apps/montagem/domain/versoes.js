@@ -3,9 +3,19 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
- {v:"0.21.658", data:"2026-12-22", titulo:"Consolidado: retorno e condicional nova conferidos sozinhos com a DevMaster", itens:[
+ {v:"0.21.662", data:"2026-12-22", titulo:"Consolidado: retorno e condicional nova conferidos sozinhos com a DevMaster", itens:[
   {tipo:"melhoria", area:"Representantes › Consolidado", txt:"O retorno bipado na DevMaster aparece sozinho como concluído (com quem fez e a data) e sai da fila de bipagem; conferência, faturamento e Próximo mês continuam separados. A bipagem tem início, andamento e conclusão, e o motivo de qualquer bloqueio aparece escrito na ficha."},
   {tipo:"melhoria", area:"Representantes › Consolidado", txt:"A condicional nova do próximo mês é procurada sozinha na DevMaster (mesma revendedora, peças, quantidades e valores em centavos, aberta ou fechada, emitida em qualquer dia depois do acerto). Número digitado é conferido no servidor e não grava sem comprovação. Sincronização no servidor a cada 15 minutos; nada é gravado no histórico sem autorização."}]},
+ {v:"0.21.661", data:"2026-12-22", titulo:"Editar acerto: diferença do brinde", itens:[
+  {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"O Editar acerto também corrige a diferença do brinde: forma, conta, valor, data e comprovante. O abatimento do fornecedor e a maquininha acompanham. Nada é confirmado."}]},
+ {v:"0.21.660", data:"2026-12-22", titulo:"Contas pagas Sorelly: coluna Conta pagadora", itens:[
+  {tipo:"melhoria", area:"Financeiro › Contas a pagar", txt:"Contas pagas mostram a conta pagadora, igual às Contas pagas da Família. Conta paga na DevMaster traz o nome da conta bancária de onde saiu o pagamento (antes aparecia —). A coluna Conta de saída passou a se chamar Conta pagadora (Nayale)."}]},
+ {v:"0.21.659", data:"2026-12-22", titulo:"Resumo geral: total do filtro e coluna Devmaster", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos › Resumo geral", txt:"O total de cada tabela soma só as linhas que passaram no filtro, em qualquer coluna. O bloco Sorelly + Família e a linha de total de cada fornecedor (vista Com total) seguem o mesmo filtro (Lucas)."},
+  {tipo:"novo", area:"Financeiro › Pagamentos › Resumo geral", txt:"Coluna Devmaster ao lado de Saldo: caixa para marcar o que já foi conferido no admin e lançado na DevMaster. Linha marcada não abre; para abrir, desmarque. A coluna também filtra e guarda quem marcou e quando (Lucas)."}]},
+ {v:"0.21.658", data:"2026-12-22", titulo:"Produção de peças: Pix a mais desconta na próxima parcela", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos", txt:"Quando o Pix para uma pessoa da Produção de peças passa do valor da conta, a diferença sai sozinha da próxima parcela, como já acontecia com os fornecedores. A data do Pix mostra o total enviado e a linha \"Diferença enviada a mais\" registra o desconto. Conta já paga não reabre. Vale para datas de dezembro/2026 em diante; novembro não muda (Lucas)."},
+  {tipo:"correção", area:"Financeiro › Direcionar", txt:"O valor a pagar da Produção de peças já aparece com o desconto (ex.: Graziella, R$ 741,30 menos R$ 22,35 = R$ 718,95)."}]},
  {v:"0.21.657", data:"2026-12-22", titulo:"Data alterada pelo ciclo de 30/45/60/90 dias não conta como remarcação", itens:[
   {tipo:"correção", area:"Atendimento Sorelly › Revendedoras internas e Calculadora do acerto", txt:"A anotação da DevMaster \"CLIENTE 45 DIAS - DATA ALTERADA\" (ou 30/60/90 dias, \"mais prazo\") era lida como remarcação e o acerto saía com multa (−5% de comissão e −15% de brinde). Agora ela é lida como ciclo da cliente, sem multa. Remarcação escrita (\"remarcado\", \"reagendado\", \"adiado\") continua com multa. Caso Heliton (Edna)."}]},
  {v:"0.21.656", data:"2026-12-22", titulo:"Conta trocada no Editar acerto chega à representante com a chave Pix", itens:[

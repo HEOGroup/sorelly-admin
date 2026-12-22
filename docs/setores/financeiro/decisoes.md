@@ -3,6 +3,30 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 22/12/2026 · Editar acerto: a diferença do brinde também se edita (Lucas, v0.21.661)
+- **Pedido (acerto 1312):** "a parte dos 12 reais, na realidade são 34 reais e a conta é Getnet · Pontual". O Editar acerto só mostrava pagamento comum; a linha do brinde não tinha como ser corrigida por ninguém.
+- **Agora:** a diferença do brinde ainda não confirmada aparece no Editar acerto e troca forma, conta, valor, data e comprovante. Não se junta, não se separa e não se exclui ali (para não cobrar existe o Isentar). Não vira dinheiro. Trocar de Pix para cartão pede a conta.
+- **Efeitos:** o pedido do Direcionar acompanha; o Pix que abatia o fornecedor fica retirado, com histórico; no cartão ou link do fornecedor da Maquininha Banho, a passada nasce, muda de valor ou sai sozinha, sem repetir. Nada é confirmado.
+- **Proteção:** tela aberta antes e reenvio do atendimento não devolvem o valor velho. A marca da edição fica dentro da parte (`edB`), porque o servidor junta o pedido campo a campo.
+- **Passadas antigas com o mesmo número:** mudar ou tirar passada pela edição confere também a origem, para não atingir outra revendedora.
+- Teste: `scripts/testar-editar-brinde.mjs` (também no CI).
+
+## 22/12/2026 · Resumo geral: total do filtro e coluna Devmaster (Lucas, v0.21.659)
+- **Pedido:** "em qualquer uma das colunas ao filtrar, precisa mostrar o total filtrado" e "uma coluna chamada Devmaster, um quadrado para marcar caso já tenha sido conferido no admin e lançado na devmaster. Quando selecionado conferido, não pode abrir sem desmarcar essa opção".
+- **Causa do total errado:** a tabela filtrava as linhas, mas o rodapé somava a lista inteira. Agora o rodapé, o bloco Sorelly + Família e a linha de total do fornecedor (vista Com total) somam só o que ficou no filtro.
+- **Devmaster:** caixa em cada linha das duas tabelas, depois de Saldo. Marca em `pf.devmaster["mês|linha"]` = {por, em, total, pago}. Vale por mês. Regra em `domain/pf-devmaster.js`.
+- **Vista "Só total":** a linha junta várias contas; marcar vale para todas. Se só parte está marcada, a caixa mostra um traço e a linha também não abre.
+- **Limite:** a trava é só desta tela. Pix lançado por outra tela em uma conta marcada continua entrando e a marca fica.
+- Teste: `scripts/testar-resumo-devmaster.mjs` (também no CI).
+## 22/12/2026 · Produção de peças: Pix a mais desconta na próxima parcela (Lucas, v0.21.658)
+- **Pedido:** "ao fazer o pagamento a mais, preciso que o saldo a mais já caia na próxima parcela. Todos os outros fornecedores estão com a regra já feita" e "Não mexe nos de novembro, casos a partir de dezembro".
+- **Causa:** a Produção de peças estava fora da regra "Diferença enviada a mais" (decisão de 26/11/2026: a sobra ia para o saldo da Produção, `pr.saldoExterna`). Desde 20/12/2026 a entrega vira conta direto no Financeiro e não lê esse saldo: a sobra ficava sem desconto.
+- **Regra (SUBSTITUI a exclusão de 26/11/2026 e a origem única do saldo de 08/12/2026):** data de 01/12/2026 em diante (`PROD_PASSA_DESDE`, `domain/pf.js`): a sobra aumenta a data do Pix e sai da próxima parcela em aberto. Sem parcela em aberto, fica registrada e desconta quando a parcela entrar.
+- **Diferença para os fornecedores:** o Pix não muda de data dentro do mês, então conta já paga não reabre. A sobra também cobre conta aberta mais antiga do mesmo mês (31/12 cobre 29/12).
+- **Sem desconto em dobro:** Negociações lê o crédito do próprio Financeiro (`creditoExterna`), não mais de `pr.saldoExterna`. O Direcionar conta o desconto como já pago (`linhasProducaoPf`).
+- **Não mudou:** novembro/2026, nenhum Pix, nenhuma parcela cadastrada. Os saldos em `pr.saldoExterna` continuam gravados e só aparecem nas telas da Produção.
+- Teste: `scripts/testar-pix-a-mais-producao.mjs` (também no CI).
+
 ## 22/12/2026 · Conta trocada no Editar acerto chega à representante com a chave Pix (Lucas, v0.21.656)
 - **Caso:** acerto 1309 (Sharon). O Pix de R$ 41,00 passou da Serenity para a Itaú Marco PJ pelo Editar acerto. A representante passou a ver "a conta não foi achada no cadastro".
 - **Causa:** o Editar acerto gravava o nome de exibição ("Itaú • Marco PJ") e retirava a identidade e a chave da conta antiga, sem pôr as da conta nova. Valia para as 19 contas da empresa oferecidas no editor.

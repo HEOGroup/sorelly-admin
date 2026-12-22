@@ -109,7 +109,7 @@ function historicoItens(){
   if(HIST_CACHE) return HIST_CACHE;
   var out = [], vistos = {};
   Object.keys(HIST).sort().forEach(function(ano){ HIST[ano].forEach(function(x, i){
-    var i2 = {id:"h"+ano+"-"+i, status:"pago", filial:x[0], nat:x[1], natNome:bonito(x[2]), pref:x[3], num:x[4], parc:x[5], forn:x[6], nome:bonito(x[7]) || "(sem fornecedor)", baixa:x[8], venc:x[9], valor:x[10], grupo:grupoDe(x[1], x[2], x[7]), pessoalPadrao:ehPessoal(x[1], x[2]), mes:ym(x[8]), outroMes:ym(x[9])!==ym(x[8])};
+    var i2 = {id:"h"+ano+"-"+i, status:"pago", filial:x[0], nat:x[1], natNome:bonito(x[2]), pref:x[3], num:x[4], parc:x[5], forn:x[6], nome:bonito(x[7]) || "(sem fornecedor)", baixa:x[8], venc:x[9], valor:x[10], saidaTxt:bonito(x[11]), grupo:grupoDe(x[1], x[2], x[7]), pessoalPadrao:ehPessoal(x[1], x[2]), mes:ym(x[8]), outroMes:ym(x[9])!==ym(x[8])};
     decora(i2);
     var base = ["h", i2.filial, i2.nat, i2.pref, i2.num, i2.parc, i2.forn, i2.valor.toFixed(2), i2.baixa].join("|"); vistos[base] = (vistos[base]||0)+1; i2.chave = base+"#"+vistos[base];
     out.push(i2);
@@ -119,7 +119,7 @@ function historicoItens(){
 function baseItens(){
   if(_cache) return _cache;
   var pagas = ((SERV && SERV.pagas) || ((ANO && ANO.itens) || []).concat((LOCAL && LOCAL.itens) || [])).map(function(x, i){
-    return {id:"p"+i, status:"pago", filial:x[0], nat:x[1], natNome:bonito(x[2]), pref:x[3], num:x[4], parc:x[5], forn:x[6], nome:bonito(x[7]), baixa:x[8], venc:x[9], valor:x[10], grupo:grupoDe(x[1], x[2], x[7]), pessoalPadrao:ehPessoal(x[1], x[2]), mes:ym(x[8]), outroMes:ym(x[9])!==ym(x[8])};
+    return {id:"p"+i, status:"pago", filial:x[0], nat:x[1], natNome:bonito(x[2]), pref:x[3], num:x[4], parc:x[5], forn:x[6], nome:bonito(x[7]), baixa:x[8], venc:x[9], valor:x[10], saidaTxt:bonito(x[11]), grupo:grupoDe(x[1], x[2], x[7]), pessoalPadrao:ehPessoal(x[1], x[2]), mes:ym(x[8]), outroMes:ym(x[9])!==ym(x[8])};
   });
   var mesRef = pagas.reduce(function(m, i){ return i.mes>m ? i.mes : m; }, "");
   // 10/11/2026 (Marcus: "dezembro está errado"): baixa com data de débito no futuro (ex.: dezembro) puxava o mês de referência para frente e TODAS as contas atrasadas (até de 2025) caíam em dezembro. O mês de referência nunca passa do mês de hoje.

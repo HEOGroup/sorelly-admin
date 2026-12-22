@@ -3,7 +3,7 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
-## 22/12/2026 · Consolidado: conciliação automática do retorno e da condicional nova com a DevMaster (Marcus, v0.21.658)
+## 22/12/2026 · Consolidado: conciliação automática do retorno e da condicional nova com a DevMaster (Marcus, v0.21.662)
 - **Decisão da direção:** retorno já bipado e comprovado na DevMaster aparece como concluído no Admin; ninguém registra duas vezes. Retorno comprovado = em toda condicional original, a soma de `dmafk` + peças vendidas fecha as peças da condicional; quem fez vem do log `dmzbl` (`dmzzx`). Código: `domain/conciliacao-retornos.js` (conta pura, centavos), `src/server/conciliacao-retornos.js` (lote, cache 5 min), rotas `/api/consolidado/conciliacao`, `/api/consolidado/cond-nova`, `/api/automatico/retornos-devmaster` (15 min). Teste: `scripts/testar-conciliacao-retornos.mjs`.
 - **Etapa num lugar só** (`etapaOperacional`): fila, tabela e ficha usam a mesma conta. Bipagem = início (`recebimento.bipIni`), andamento, conclusão (`bip`); só concluir exige a condicional nova. Próximo mês continua visível com o retorno feito.
 - **Condicional nova:** procurada sozinha (mesma cliente, abertas e fechadas, depois do acerto, peças+quantidades+valores em centavos). Nunca gera condicional. Número digitado é conferido no servidor; o PUT do `rpf` retira o `condNova` que não passa.
@@ -11,6 +11,35 @@ Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela t
 
 
 
+## 22/12/2026 · Editar acerto: a diferença do brinde também se edita (Lucas, v0.21.661)
+- **Pedido (acerto 1312):** "a parte dos 12 reais, na realidade são 34 reais e a conta é Getnet · Pontual". O Editar acerto só mostrava pagamento comum; a linha do brinde não tinha como ser corrigida por ninguém.
+- **Agora:** a diferença do brinde ainda não confirmada aparece no Editar acerto e troca forma, conta, valor, data e comprovante. Não se junta, não se separa e não se exclui ali (para não cobrar existe o Isentar). Não vira dinheiro. Trocar de Pix para cartão pede a conta.
+- **Efeitos:** o pedido do Direcionar acompanha; o Pix que abatia o fornecedor fica retirado, com histórico; no cartão ou link do fornecedor da Maquininha Banho, a passada nasce, muda de valor ou sai sozinha, sem repetir. Nada é confirmado.
+- **Proteção:** tela aberta antes e reenvio do atendimento não devolvem o valor velho. A marca da edição fica dentro da parte (`edB`), porque o servidor junta o pedido campo a campo.
+- **Passadas antigas com o mesmo número:** mudar ou tirar passada pela edição confere também a origem, para não atingir outra revendedora.
+- Teste: `scripts/testar-editar-brinde.mjs` (também no CI).
+
+## 22/12/2026 · Contas pagas Sorelly: coluna Conta pagadora (Nayale, v0.21.660)
+- **Pedido:** "colocar a conta pagadora igual tem no contas da família", com o print das Contas pagas da Família como modelo.
+- **Causa do "—":** a coluna Conta de saída só mostrava a conta de pagamentos feitos no admin. Para contas pagas na DevMaster, o servidor (`src/server/contas-dm.js`) lia a conta bancária da baixa (dmabf + dmaap) só para achar o CNPJ e descartava o nome.
+- **Feito:** a linha paga leva o nome da conta bancária (posição 11, também no histórico por ano) e a tela mostra esse nome na coluna, agora chamada Conta pagadora, como na Família. Pagamento feito pelo admin continua mostrando a conta escolhida na janela de pagamento.
+- **Foto de referência:** a foto de Contas a pagar (`tests/fotos`) mudou só pelo novo nome da coluna e foi aprovada de novo no mesmo dia.
+
+## 22/12/2026 · Resumo geral: total do filtro e coluna Devmaster (Lucas, v0.21.659)
+- **Pedido:** "em qualquer uma das colunas ao filtrar, precisa mostrar o total filtrado" e "uma coluna chamada Devmaster, um quadrado para marcar caso já tenha sido conferido no admin e lançado na devmaster. Quando selecionado conferido, não pode abrir sem desmarcar essa opção".
+- **Causa do total errado:** a tabela filtrava as linhas, mas o rodapé somava a lista inteira. Agora o rodapé, o bloco Sorelly + Família e a linha de total do fornecedor (vista Com total) somam só o que ficou no filtro.
+- **Devmaster:** caixa em cada linha das duas tabelas, depois de Saldo. Marca em `pf.devmaster["mês|linha"]` = {por, em, total, pago}. Vale por mês. Regra em `domain/pf-devmaster.js`.
+- **Vista "Só total":** a linha junta várias contas; marcar vale para todas. Se só parte está marcada, a caixa mostra um traço e a linha também não abre.
+- **Limite:** a trava é só desta tela. Pix lançado por outra tela em uma conta marcada continua entrando e a marca fica.
+- Teste: `scripts/testar-resumo-devmaster.mjs` (também no CI).
+## 22/12/2026 · Produção de peças: Pix a mais desconta na próxima parcela (Lucas, v0.21.658)
+- **Pedido:** "ao fazer o pagamento a mais, preciso que o saldo a mais já caia na próxima parcela. Todos os outros fornecedores estão com a regra já feita" e "Não mexe nos de novembro, casos a partir de dezembro".
+- **Causa:** a Produção de peças estava fora da regra "Diferença enviada a mais" (decisão de 26/11/2026: a sobra ia para o saldo da Produção, `pr.saldoExterna`). Desde 20/12/2026 a entrega vira conta direto no Financeiro e não lê esse saldo: a sobra ficava sem desconto.
+- **Regra (SUBSTITUI a exclusão de 26/11/2026 e a origem única do saldo de 08/12/2026):** data de 01/12/2026 em diante (`PROD_PASSA_DESDE`, `domain/pf.js`): a sobra aumenta a data do Pix e sai da próxima parcela em aberto. Sem parcela em aberto, fica registrada e desconta quando a parcela entrar.
+- **Diferença para os fornecedores:** o Pix não muda de data dentro do mês, então conta já paga não reabre. A sobra também cobre conta aberta mais antiga do mesmo mês (31/12 cobre 29/12).
+- **Sem desconto em dobro:** Negociações lê o crédito do próprio Financeiro (`creditoExterna`), não mais de `pr.saldoExterna`. O Direcionar conta o desconto como já pago (`linhasProducaoPf`).
+- **Não mudou:** novembro/2026, nenhum Pix, nenhuma parcela cadastrada. Os saldos em `pr.saldoExterna` continuam gravados e só aparecem nas telas da Produção.
+- Teste: `scripts/testar-pix-a-mais-producao.mjs` (também no CI).
 ## 22/12/2026 · Data alterada pelo ciclo de 30/45/60/90 dias não é remarcação (Edna, v0.21.657)
 - **Pedido:** acerto do Heliton (cliente de 45 dias) saiu com multa de remarcação (−5% de comissão e −15% de brinde), mas não houve remarcação.
 - **Causa:** a anotação da DevMaster "CLIENTE 45 DIAS - DATA ALTERADA" caía na regra "DATA ALTERADA = remarcado" antes da regra do ciclo.

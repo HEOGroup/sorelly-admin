@@ -668,8 +668,10 @@ var AJUSTE_NOME = "Diferença enviada a mais";
 function dmy(d){ d = String(d||""); return d.slice(8,10)+"/"+d.slice(5,7)+"/"+d.slice(0,4); }
 function ajusteDaChave(pf, chave){ return pf.pedidos.find(function(pd){ return pd.ajusteChave===chave; }) || null; }
 function ajusteValor(pd){ return pd ? r2(pd.parcelas.filter(function(p){ return p.valor>0; }).reduce(function(s, p){ return s+p.valor; }, 0)) : 0; }
-// Produção externa fica FORA (Marcus, 26/11/2026: "a diferença não precisa ser um pedido de entrada e saída, só ficar no registro do próximo pagamento"): o excesso vai para pr.saldoExterna e desconta da próxima semana na Produção.
-function ajustaExcesso(pf, chave){ var l = String(chave).split("|"), fo = pf.fornecedores.find(function(f){ return f.id===+l[0]; }); return +l[0]!==PT_FORN && !ehProdPecas(fo) && l[1]>=PASSA_DESDE && !(mqAplicado(pf, chave)>0.005); }
+// Produção de peças: entra na regra nas datas de DEZEMBRO/2026 em diante (Lucas, 22/12/2026; SUBSTITUI a exclusão de 26/11/2026). Desde 20/12 a entrega vira conta direto no Financeiro e não passa mais
+// por pr.saldoExterna: o Pix a mais ficava sem desconto. Novembro/2026 não muda (Lucas: "não mexe nos de novembro").
+var PROD_PASSA_DESDE = "2026-12-01";
+function ajustaExcesso(pf, chave){ var l = String(chave).split("|"), fo = pf.fornecedores.find(function(f){ return f.id===+l[0]; }); return +l[0]!==PT_FORN && l[1]>=(ehProdPecas(fo) ? PROD_PASSA_DESDE : PASSA_DESDE) && !(mqAplicado(pf, chave)>0.005); }
 // desconto que uma data recebeu de ajustes de datas anteriores: [{chave (de onde veio), limite, valor}]
 function descontoVeio(pf, j){ var out = []; j.itens.forEach(function(l){ if(l.pd.ajusteChave && l.pd.ajusteChave!==j.chave && l.p.valor<0) out.push({chave:l.pd.ajusteChave, valor:-l.p.valor}); }); return somaPorChave(out, "chave"); }
 function descontoSaiu(pf, j){ var aj = ajusteDaChave(pf, j.chave), fid = j.fornId, out = []; if(!aj) return [];
@@ -687,14 +689,14 @@ function ajustarExcessos(pf){
   pf.pedidos = pf.pedidos.filter(function(pd){ return !pd.ajusteChave; }); invalidar(pf);
   var novos = [], pares = [];
   pf.fornecedores.forEach(function(f){
-    var paresMes = {};
+    var paresMes = {}, prod = ehProdPecas(f);   // Produção de peças (22/12/2026): o Pix NÃO muda de data dentro do mês (conta já paga não reabre); só a sobra de verdade vira desconto (passo 3)
     if(f.id===PT_FORN) return;
     var js = janelasDoForn(pf, f.id), desc = {}, entra = {}, sai = {};   // desc = desconto de ajuste; entra/sai = pago passado entre datas do MESMO mês
     var totalDe = function(j){ return r2(j.total-(desc[j.chave]||0)); }, pagoDe = function(j){ return r2(pagoJanela(pf, j.chave)+(entra[j.chave]||0)-(sai[j.chave]||0)); };
     var abertoDe = function(j){ return r2(Math.max(0, totalDe(j)-pagoDe(j))); }, semMq = function(k){ return !(mqAplicado(pf, k.chave)>0.005); };
     // 2) o MÊS manda (Lucas, 19/11/2026: "se coloquei 2.000 em novembro, vai ser 2.000 em novembro"): tudo o que foi pago no mês quita primeiro a data MAIS ANTIGA
     //    do mês (regra da casa: o Pix quita a parcela aberta mais antiga), sem mudar nenhum valor cadastrado. O que sobra do mês fica na última data e vira o passo 3.
-    var porMes = {}; js.forEach(function(j){ if(ajustaExcesso(pf, j.chave)) (porMes[j.mes] = porMes[j.mes]||[]).push(j); });
+    var porMes = {}; js.forEach(function(j){ if(!prod && ajustaExcesso(pf, j.chave)) (porMes[j.mes] = porMes[j.mes]||[]).push(j); });
     // 21/12/2026 (Lucas, Office Graf): a conta do mês usa o total JÁ COM o desconto da data (totalDe). Antes usava o total cheio: uma data quitada com desconto reabria quando entrava Pix na data seguinte,
     // tomava parte desse Pix e o desconto pulava para a data nova. Quando um mês recebe desconto (passo 3), a conta dele é refeita.
     var fechaMes = function(mes){
@@ -731,7 +733,8 @@ function ajustarExcessos(pf){
       });
       // 3b) o que sobrar: próximas datas em aberto sem Maquininha (regra de antes)
       js.forEach(function(k){
-        if(resto<=0.005 || k.limite<=j.limite || !semMq(k)) return;
+        var antesNoMes = prod && k.mes===j.mes && k.limite<j.limite;   // Produção: a sobra de 31/12 também cobre a conta aberta de 29/12
+        if(resto<=0.005 || (k.limite<=j.limite && !antesNoMes) || !semMq(k)) return;
         var v = r2(Math.min(resto, aceita(j, k))); if(v>0.005) tira(k, v);
       });
       var pd = velhos[j.chave] || {id:pf.seq.P++};
@@ -1246,8 +1249,9 @@ function mqDistribuicao(pf, m){   // personalizada ou cascata automática (1ª d
 function excedenteJanela(pf, chave, total){ return Math.max(0, pagoJanela(pf, chave)-total); }
 // SALDO CREDOR DA PRODUÇÃO EXTERNA (08/12/2026, Marcus: "não limitar a dívida a zero nem perder o valor excedente"). Produção externa fica fora do ajuste "Diferença enviada a mais"
 // (ajustaExcesso); o Pix pago acima da data ficava só como excedente da janela e a coluna Falta mostrava zero. Aqui ele volta como crédito: Falta = dívida − crédito (negativa = saldo a favor).
+// 22/12/2026: só conta a data em que o ajuste automático NÃO vale (novembro/2026); de dezembro em diante a sobra já sai da próxima parcela e não pode virar crédito de novo.
 function creditoExterna(pf, f){ if(!ehProdPecas(f)) return 0; var c = 0;
-  janelasDoForn(pf, f.id).forEach(function(j){ if(j.limite<PASSA_DESDE) return; var tot = soma(j.itens, function(x){ return x.p.valor||0; }); c += excedenteJanela(pf, j.chave, tot); });
+  janelasDoForn(pf, f.id).forEach(function(j){ if(j.limite<PASSA_DESDE || ajustaExcesso(pf, j.chave)) return; var tot = soma(j.itens, function(x){ return x.p.valor||0; }); c += excedenteJanela(pf, j.chave, tot); });
   return r2(c); }
 function mqDistribuido(pf, m){ return soma(mqDistribuicao(pf, m), function(d){ return d.valor; }); }
 function mqSobra(pf, m){ return mqDisponivel(pf, m)-mqDistribuido(pf, m); }
@@ -1753,7 +1757,7 @@ function pfReduz(s, a){
 
     // ---- maquininha (salvarPassada / excluirPassada / salvarFechamento / limparFechamento / salvarDist / voltarAuto / salvarBaixa / estornarBaixa / setMqForn)
     case "mq_passada_add": case "mq_passada_set": {
-      var edit = a.op==="mq_passada_set", atual = edit ? pf.mqPassadas.find(function(x){ return x.id===a.id; }) : null;
+      var edit = a.op==="mq_passada_set", atual = edit ? pf.mqPassadas.find(function(x){ return x.id===a.id && (!a.origemPix || x.origemPix===a.origemPix); }) : null;   // 22/12/2026: há passadas antigas com o mesmo número; quem sabe a origem manda junto
       if(edit && !atual) return recusa("Passada não encontrada.");
       var src = Object.assign({}, atual||{}, edit ? (a.patch||{}) : a);
       var dados = {data:src.data, rev:String(src.rev||"").trim(), valor:num(src.valor), band:src.band||"MASTERCARD", parc:src.parc||"1x", maq:src.maq||MQ_MAQUINAS[0]};
@@ -1766,9 +1770,9 @@ function pfReduz(s, a){
       return ok(edit ? "Passada atualizada" : "Passada lançada — "+brl(dados.valor)+" · "+dados.rev);
     }
     case "mq_passada_del": {
-      var pp = pf.mqPassadas.find(function(x){ return x.id===a.id; }); if(!pp) return recusa("Passada não encontrada.");
+      var ehEsta = function(x){ return x.id===a.id && (!a.origemPix || x.origemPix===a.origemPix); }, pp = pf.mqPassadas.find(ehEsta); if(!pp) return recusa("Passada não encontrada.");
       var m3 = pp.data.slice(0,7), an = mqSomaPassadas(pf, m3);
-      pf.mqPassadas = pf.mqPassadas.filter(function(x){ return x.id!==a.id; }); mqSincronizarBruto(pf, m3, an);
+      pf.mqPassadas = pf.mqPassadas.filter(function(x){ return !ehEsta(x); }); mqSincronizarBruto(pf, m3, an);
       return ok("Passada excluída");
     }
     case "mq_fech_set": {

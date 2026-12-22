@@ -26,6 +26,18 @@ export function alvosPf(pf, cp, dp){
 
 // pf = módulo de Negociações; cp = contas (destinos); antes/depois = {idDoPedido: dp}; o = {por, data (AAAA-MM-DD)}.
 // Devolve {pf (novo objeto) , mud:[texto]} ; mud vazio = nada a fazer (pf é o mesmo objeto).
+// DIFERENÇA DO BRINDE NO CARTÃO (Lucas, 22/12/2026, acerto 1312): passadas que o pedido deve ter na Maquininha Banho: {n: {valor, via, conta, parc, data, li}}.
+// O mesmo critério da confirmação do Direcionar (reducer, itMq): cartão ou link, fornecedor dono da maquininha. Só a parte do brinde: o cartão comum segue o caminho dele.
+export function passadasDoBrinde(pf, cp, dp, lf){
+  var out = {}; if(!dp || dp.status==="cancelado" || dp.status==="fila" || !pf || pf.mqFornId==null) return out;
+  (dp.divisoes||[]).forEach(function(d, n){ var k = parseInt(String((d && d.parte)||"").split("#")[1], 10), pt = (dp.partes||[])[k]; if(!pt || !pt.brinde || !d.via || d.via==="pix") return;
+    var dest = ((cp && cp.destinos) || []).find(function(z){ return z.id===d.destinoId; }); if(!dest || dest.tipo!=="FORNECEDOR") return;
+    var fo = fornDoDestino(pf, dest.nome, dest.fornId); if(!fo || fo.id!==pf.mqFornId) return;
+    var li = (dp.linhas||[])[k], q = li!=null && lf && lf.linhas ? lf.linhas[li] : null, p0 = (q && (q.partes||[])[0]) || {};
+    out[n] = {valor:r2(d.valor), via:d.via, conta:d.conta||"", li:li, data:/^\d{4}-\d{2}-\d{2}$/.test(String(p0.dataPagamento||"")) ? p0.dataPagamento : "", parc:!q ? "" : q.forma==="debito" ? "DÉBITO" : q.forma==="credito" ? (Number(q.parcelas)||1)+"x" : "", band:q && q.bandeira ? String(q.bandeira).toUpperCase() : ""}; });
+  return out;
+}
+
 export function pfDaEdicao(pf, cp, antes, depois, o){
   if(!pf || !Array.isArray(pf.lancamentos)) return {pf:pf, mud:[]};
   var por = (o && o.por) || "", data = (o && o.data) || "", mud = [], itens = [], lancs = pf.lancamentos.map(function(x){ return x; }), mexeu = false;
@@ -76,11 +88,21 @@ export function pfDaEdicao(pf, cp, antes, depois, o){
   var tira = [], passadas = (pf.mqPassadas||[]).map(function(p){ var og = String(p.origemPix||""), i = lfId ? posDe(p) : null;
     if((i!=null && exI[i]) || cancelados.some(function(id){ return og.indexOf(id+"#")===0; })){ tira.push(p); return p; }
     if(moveu(i)){ mexeu = true; mud.push("Vínculo da maquininha atualizado"); return comPos(p, mapa[i]); } return p; });
-  if(!mexeu && !itens.length && !tira.length) return {pf:pf, mud:[]};
+  // diferença do brinde no cartão: a passada nasce, acompanha o valor ou sai. A mesma passada (origemPix) nunca entra duas vezes
+  var mqNovas = [], mqMuda = [];
+  Object.keys(depois||{}).forEach(function(id){ var dD = depois[id], dA = (antes||{})[id] || null; if(!dD || dD.status==="cancelado" || !(dD.partes||[]).some(function(z){ return z && z.brinde; })) return;
+    var quer = passadasDoBrinde(pf, cp, dD, o && o.lf), tinha = passadasDoBrinde(pf, cp, dA, o && o.lf);
+    Object.keys(tinha).forEach(function(n){ if(quer[n]) return; passadas.forEach(function(p){ if(p.origemPix===id+"#"+n && tira.indexOf(p)<0) tira.push(p); }); });
+    Object.keys(quer).forEach(function(n){ var w = quer[n], ja = passadas.filter(function(p){ return p.origemPix===id+"#"+n; })[0], parc = w.parc || (ja && ja.parc) || "A informar", dia = w.data || (ja && ja.data) || data;
+      if(!ja){ mqNovas.push({origemPix:id+"#"+n, lf:dD.internoId && w.li!=null ? {internoId:dD.internoId, li:w.li, k:0} : dD.pid && dD.kitId ? {repId:"LFR_P"+dD.kitId, pid:dD.pid} : null, rev:dD.revendedora||dD.quem||dD.repOrigem||"", valor:w.valor, data:dia, via:w.via, conta:w.conta, band:w.band, parc:w.parc}); return; }
+      if(Math.abs(r2(ja.valor)-w.valor)>0.004 || ja.parc!==parc || ja.data!==dia) mqMuda.push({id:ja.id, origemPix:ja.origemPix, de:r2(ja.valor), patch:{valor:w.valor, parc:parc, data:dia, band:w.band || ja.band}}); }); });
+  if(!mexeu && !itens.length && !tira.length && !mqNovas.length && !mqMuda.length) return {pf:pf, mud:[]};
   var base = Object.assign({}, pf, {lancamentos:lancs}, pf.mqPassadas ? {mqPassadas:passadas} : {});
-  tira.forEach(function(p){ var rm = pfReduz({pf:base}, {op:"mq_passada_del", id:p.id}); if(rm.patch && rm.patch.pf){ base = rm.patch.pf; mud.push("Passada "+p.maq+" de "+r2(p.valor).toFixed(2).replace(".", ",")+" retirada da maquininha"); } });
+  tira.forEach(function(p){ var rm = pfReduz({pf:base}, {op:"mq_passada_del", id:p.id, origemPix:p.origemPix}); if(rm.patch && rm.patch.pf){ base = rm.patch.pf; mud.push("Passada "+p.maq+" de "+r2(p.valor).toFixed(2).replace(".", ",")+" retirada da maquininha"); } });
+  mqMuda.forEach(function(x){ var rs = pfReduz({pf:base}, {op:"mq_passada_set", id:x.id, origemPix:x.origemPix, patch:x.patch}); if(rs.patch && rs.patch.pf){ base = rs.patch.pf; mud.push("Maquininha: diferença do brinde de "+x.de.toFixed(2).replace(".", ",")+" para "+x.patch.valor.toFixed(2).replace(".", ",")); } });
+  mqNovas.forEach(function(x){ mud.push("Maquininha: diferença do brinde de "+x.valor.toFixed(2).replace(".", ",")+" lançada"); });
   // pix_dir cria os novos (sem repetir) e, como toda ação de Negociações, refaz os ajustes e as parcelas pagas; "mut" só refaz
-  var r = itens.length ? pfReduz({pf:base}, {op:"pix_dir", itens:itens, mq:[]}) : pfReduz({pf:base}, {op:"mut", fn:function(){ return "Edição do acerto"; }});
+  var r = itens.length || mqNovas.length ? pfReduz({pf:base}, {op:"pix_dir", itens:itens, mq:mqNovas}) : pfReduz({pf:base}, {op:"mut", fn:function(){ return "Edição do acerto"; }});
   if(!r.patch || !r.patch.pf) r = pfReduz({pf:base}, {op:"mut", fn:function(){ return "Edição do acerto"; }});
-  return {pf:r.patch.pf, mud:mud};
+  return {pf:r.patch.pf, mud:mud, mq:mqNovas.length+mqMuda.length+tira.length>0};
 }

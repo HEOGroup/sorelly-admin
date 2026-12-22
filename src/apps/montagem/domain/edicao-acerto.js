@@ -32,6 +32,35 @@ export function parteEditavel(lf, i, j){
   var q = lf && lf.linhas && lf.linhas[i], p = q && Array.isArray(q.partes) ? q.partes[j] : null;
   return !!(q && p && q.tipo==="pagamento" && !q.isento && !p.ok);
 }
+// DIFERENÇA DO BRINDE (Lucas, 22/12/2026, acerto 1312: entrou como Pix de R$ 12,00 na Pontual e o comprovante é débito de R$ 34,00 na Getnet · Pontual).
+// A linha "brinde" ainda não confirmada também se edita: forma, conta, valor, data e comprovante. Ela NÃO se junta, separa nem exclui aqui (para não cobrar existe o Isentar),
+// e linha que a tela não mandou fica exatamente como está (tela aberta antes desta versão não conhece a linha e não pode retirá-la).
+export function brindeEditavel(lf, i, j){
+  var q = lf && lf.linhas && lf.linhas[i], ps = q && Array.isArray(q.partes) ? q.partes : [], p = ps[j];
+  return !!(q && p && q.tipo==="brinde" && !q.isento && !q.desconto && !p.ok && ps.length===1 && String(p.descricao||""));
+}
+var grupoForma = function(f){ return f==="credito" || f==="debito" ? "maquininha" : String(f||"pix"); };
+// pedido do Direcionar da linha: pelo código (representante) ou pela posição da linha (atendimento interno). pos = lugar da linha dentro do pedido.
+function pedidoDaLinha(lf, i, q, dps, doAcerto){
+  if(q.pid) return dps[q.pid] ? {pid:String(q.pid), dp:dps[q.pid], pos:0} : null;
+  var k = lf.internoId ? Object.keys(doAcerto||{}).filter(function(x){ var d = doAcerto[x]; return d && d.internoId===lf.internoId && d.status!=="cancelado" && Array.isArray(d.linhas) && d.linhas.indexOf(i)>=0; })[0] : null;
+  return k ? {chave:k, dp:doAcerto[k], pos:doAcerto[k].linhas.indexOf(i)} : null;
+}
+// pedido com a parte do brinde trocada. As divisões ficam na mesma posição da lista: Negociações e a maquininha acham o lançamento por ela.
+// edB = marca da edição DENTRO da parte: o servidor junta o pedido campo a campo, e uma marca solta no pedido sobreviveria ao lado do valor velho (ver protegerEdicaoAcerto).
+function pedidoComBrinde(ped, r, ts, por, corr){
+  var d = ped.dp, f = formaDp(r.forma), v = r.vc/100, ps = Array.isArray(d.partes) ? d.partes.slice() : [], de = ps[ped.pos] ? Number(ps[ped.pos].valor)||0 : Number(d.valor)||0, ds = (d.divisoes||[]).slice();
+  if(ps[ped.pos]) ps[ped.pos] = Object.assign({}, ps[ped.pos], {forma:f, valor:v, brinde:true, edB:ts}, ps[ped.pos].formaPedida ? {formaPedida:f} : null);
+  var ix = ds.findIndex(function(z){ return String((z && z.parte)||"").split("#")[1]===String(ped.pos); }); if(ix<0 && ds.length===1 && ps.length<=1) ix = 0;
+  var nova = r.div ? Object.assign({casa:""}, r.div, {via:f, valor:v, parte:f+"#"+ped.pos}) : ix>=0 ? Object.assign({}, ds[ix], {via:f, valor:v, parte:f+"#"+ped.pos}) : null;
+  if(nova){ if(ix>=0) ds[ix] = nova; else ds.push(nova); }
+  var n = Object.assign({}, d, {valor:r2((cent(d.valor)-cent(de)+r.vc)/100), forma:ps[0] && ps[0].forma ? ps[0].forma : f, divisoes:ds,
+    edAc:Object.assign({}, d.edAc, {hist:((d.edAc && d.edAc.hist) || []).concat([{ts:ts, por:por, de:{valor:d.valor, forma:d.forma, partes:d.partes||[], divisoes:d.divisoes||[]}}])})});
+  if(Array.isArray(d.partes)) n.partes = ps;
+  if(ped.pid && corr) n.corr = corr;
+  if(ped.pid){ n.modo = f==="maquininha" ? r.forma : ""; n.parcelas = r.parcelas; }
+  return n;
+}
 // soma em centavos dos pagamentos comuns do lançamento (para a tela mostrar a diferença em relação ao valor a pagar)
 export function somaPagamentos(lf){ var s = 0; ((lf && lf.linhas) || []).forEach(function(q){ if(q && q.tipo==="pagamento" && !q.isento) s += cent(q.valor); }); return s; }
 
@@ -47,11 +76,14 @@ export function aplicarEdicaoAcerto(lf, dps, pedido, o){
   // 1. conferência do pedido
   var R = rows.map(function(r, n){
     var de = (Array.isArray(r.de) ? r.de : []).map(function(d){ return {i:Number(d.i), j:Number(d.j)}; });
-    de.forEach(function(d){ var k = d.i+"|"+d.j; if(!parteEditavel(lf, d.i, d.j)) erro = erro || "Pagamento confirmado ou isento não se edita: reabra a conferência antes."; if(usados[k]) erro = erro || "O mesmo pagamento apareceu duas vezes na edição."; usados[k] = 1; });
+    var br = de.some(function(d){ return brindeEditavel(lf, d.i, d.j); }); if(br && de.length>1) erro = erro || "A diferença do brinde não se junta com outro pagamento.";
+    de.forEach(function(d){ var k = d.i+"|"+d.j; if(!parteEditavel(lf, d.i, d.j) && !brindeEditavel(lf, d.i, d.j)) erro = erro || "Pagamento confirmado ou isento não se edita: reabra a conferência antes."; if(usados[k]) erro = erro || "O mesmo pagamento apareceu duas vezes na edição."; usados[k] = 1; });
     if(r.manter){ if(de.length!==1) erro = erro || "Linha sem alteração precisa de uma origem só."; return {manter:true, de:de, n:n}; }
     var forma = String(r.forma||""), vc = Math.round(Number(r.valorCent));
     if(FORMAS.indexOf(forma)<0) erro = erro || "Forma de pagamento inválida.";
     if(!(vc>0)) erro = erro || "Valor inválido em um dos pagamentos.";
+    if(br && forma==="dinheiro") erro = erro || "A diferença do brinde não muda para dinheiro aqui.";
+    if(br && de.length===1 && !(r.conta && r.conta.rot) && grupoForma(forma)!==grupoForma(lf.linhas[de[0].i].forma)) erro = erro || "Escolha a conta da diferença do brinde na nova forma de pagamento.";
     var conta = r.conta && r.conta.rot ? {id:String(r.conta.id||""), cta:String(r.conta.cta||""), rot:String(r.conta.rot).slice(0, 160)} : null;
     var sep = r.sep && parteEditavel(lf, Number(r.sep.i), Number(r.sep.j)) ? {i:Number(r.sep.i), j:Number(r.sep.j)} : null;   // parte separada de outra: fica no mesmo pagamento e herda a conta (nunca o comprovante)
     if(forma==="dinheiro") conta = null;
@@ -94,7 +126,7 @@ export function aplicarEdicaoAcerto(lf, dps, pedido, o){
 
   // 3. monta as linhas do lançamento: cada linha antiga recebe as partes da sua casa com a mesma forma e as mesmas parcelas; o resto vira linha nova
   var mapa = {}, excluidas = [];   // EXCLUIR (10/12/2026): posição antiga → nova de cada linha (null = saiu) e as linhas excluídas
-  var chF = function(r){ return r.forma+"|"+r.parcelas; }, linhas = [], ndps = {}, retirados = Object.assign({}, (lf.edAcerto && lf.edAcerto.retirados) || {}), modelo = null;
+  var chF = function(r){ return r.forma+"|"+r.parcelas; }, linhas = [], ndps = {}, dpsChave = {}, brindes = [], retirados = Object.assign({}, (lf.edAcerto && lf.edAcerto.retirados) || {}), modelo = null;
   lf.linhas.forEach(function(q){ if(!modelo && q && q.tipo==="pagamento" && dps[q.pid]) modelo = dps[q.pid]; });
   var corrDe = function(q, para){ var de = cent(q.valor); if(de===para) return q.corr; var prev = q.corr && Array.isArray(q.corr.hist) ? q.corr : null;
     return {orig:prev ? prev.orig : de, atual:para, manual:true, revisadoPor:por, hist:(prev ? prev.hist : []).concat([{ts:ts, origem:"manual", por:por, de:de, para:para, lido:null, comp:"", motivo:MOTIVO_EDICAO}])}; };
@@ -109,6 +141,17 @@ export function aplicarEdicaoAcerto(lf, dps, pedido, o){
     dpNovo(pid, forma, parcelas, lista, valor); resumo.push("Pagamento novo de "+valor.toFixed(2).replace(".", ",")); };
   lf.linhas.forEach(function(q, i){
     mapa[i] = linhas.length;
+    var rb = q && q.tipo==="brinde" ? R.filter(function(r){ return r.casa===i && !r.manter; })[0] : null;
+    if(rb){   // DIFERENÇA DO BRINDE: a mesma linha, com os dados novos, e o pedido dela no Direcionar
+      var ped = pedidoDaLinha(lf, i, q, dps, o && o.pedidosDoAcerto);
+      if(ped && ped.dp.status==="fila") erro = erro || "A diferença do brinde ainda espera a conta: escolha a conta no Direcionar.";
+      if(ped && Array.isArray(ped.dp.recebimentos) && ped.dp.recebimentos.length) erro = erro || "Pagamento com recebimento registrado: reabra pelo mecanismo oficial antes de editar.";
+      var corrB = corrDe(q, rb.vc), nb = Object.assign({}, q, {forma:rb.forma==="pix" && !q.forma ? "" : rb.forma, valor:rb.vc/100, partes:[rb.parte], manual:true, edAc:ts});
+      if(rb.forma==="pix") delete nb.parcelas; else nb.parcelas = rb.parcelas;
+      if(corrB) nb.corr = corrB; linhas.push(nb); brindes.push(i);
+      if(ped){ var ndb = pedidoComBrinde(ped, rb, ts, por, corrB); if(ped.pid) ndps[ped.pid] = ndb; else dpsChave[ped.chave] = ndb; }
+      if(cent(q.valor)!==rb.vc) resumo.push("Diferença do brinde de "+(Number(q.valor)||0).toFixed(2).replace(".", ",")+" para "+(rb.vc/100).toFixed(2).replace(".", ","));
+      return; }
     if(!q || q.tipo!=="pagamento" || q.isento || !Array.isArray(q.partes)){ linhas.push(q); return; }
     var fixas = [], daCasa = R.filter(function(r){ return r.casa===i; }).sort(function(a, b){ return a.n-b.n; }), tinhaEditavel = false;
     q.partes.forEach(function(p, j){ if(parteEditavel(lf, i, j)) tinhaEditavel = true; else fixas.push({parte:p, div:divAnt(i, j), fixa:true}); });
@@ -149,11 +192,11 @@ export function aplicarEdicaoAcerto(lf, dps, pedido, o){
   // 10/12/2026: sem nenhuma linha só pode se o acerto ainda tiver outro pagamento (sobra de versão anterior, pedido solto); senão ele sumiria da tela
   if(!(o && o.outros>0) && !linhas.some(function(q){ return q && q.tipo==="pagamento" && !q.isento; })) return falha("O acerto não pode ficar sem nenhum pagamento. Use o Cancelar do pedido se for o caso.");
 
-  var antes = semDados(lf.linhas.filter(function(q, i){ return q && (q.partes||[]).some(function(p, j){ return parteEditavel(lf, i, j); }); }));
+  var antes = semDados(lf.linhas.filter(function(q, i){ return brindes.indexOf(i)>=0 || q && (q.partes||[]).some(function(p, j){ return parteEditavel(lf, i, j); }); }));
   var hist = ((lf.edAcerto && lf.edAcerto.hist) || []).concat([{ts:ts, por:por, resumo:resumo, antes:antes}]).slice(-30);
   var nlf = Object.assign({}, lf, {linhas:linhas, conferido:!!lf.conferido && linhas.every(function(q){ return !q || !Array.isArray(q.partes) || q.partes.every(function(p){ return !p || p.ok; }); }), edAcerto:Object.assign({}, lf.edAcerto, {retirados:retirados, hist:hist})});
   var auds = {}; linhas.forEach(function(q){ if(q && q.pid && q.corr && (ndps[q.pid] || q.edAc===ts)){ var a = montarAuditoria(nlf, ndps[q.pid] || dps[q.pid] || null, q.pid); if(a) auds[q.pid] = a; } });
-  return {ok:true, lf:nlf, dps:ndps, auds:auds, resumo:resumo, mapa:mapa, excluidas:excluidas};
+  return {ok:true, lf:nlf, dps:ndps, dpsChave:dpsChave, auds:auds, resumo:resumo, mapa:mapa, excluidas:excluidas};
 }
 
 // ---------- EXCLUIR UMA FORMA DE PAGAMENTO (Marcus, 10/12/2026) ----------
@@ -299,6 +342,9 @@ export function protegerEdicaoAcerto(guardado, novo, permitir){
       var pg2 = (v.pagos||[]).map(function(q){ return (q && edit[chavePago(q)]) || q; });
       if(JSON.stringify(pg2)!==JSON.stringify(v.pagos||[]) || JSON.stringify(v.pagosEditados||null)!==JSON.stringify(g.pagosEditados)){ v = novo[k] = Object.assign({}, v, {pagos:pg2, pagosEditados:g.pagosEditados}); n++; } }
     if(g.edFora && v.edFora!==g.edFora){ v = novo[k] = Object.assign({}, v, {valor:g.valor, forma:g.forma, modo:g.modo, parcelas:g.parcelas, divisoes:g.divisoes, partes:g.partes, dataPagamento:g.dataPagamento, comprovante:g.comprovante, edFora:g.edFora}); n++; }
+    // 22/12/2026: a diferença do brinde corrigida no pedido do atendimento interno não volta por tela aberta antes (a tela que já viu a edição traz a mesma marca edB e segue livre)
+    var mB = function(d){ return JSON.stringify((d.partes||[]).map(function(z){ return (z && z.edB) || 0; }).filter(Boolean)); };
+    if(g.status==="direcionado" && v.status!=="cancelado" && mB(g)!=="[]" && mB(v)!==mB(g)){ v = novo[k] = Object.assign({}, v, {valor:g.valor, forma:g.forma, partes:g.partes, divisoes:g.divisoes, status:g.status, edAc:g.edAc}); n++; }
     if(g.linhasExcluidas && Array.isArray(v.linhas) && Array.isArray(g.linhas) && v.linhas.length>g.linhas.length){ novo[k] = Object.assign({}, v, {linhas:g.linhas, partes:g.partes, valor:g.valor, divisoes:g.divisoes, linhasExcluidas:g.linhasExcluidas}); n++; }
   });
   Object.keys(novo).forEach(function(k){
@@ -314,6 +360,8 @@ export function protegerEdicaoAcerto(guardado, novo, permitir){
       if(igual && !l.partes.some(function(p, j){ return p.ok===true && a.partes[j].ok!==true; })) return Object.assign({}, l, {edAc:a.edAc});   // 20/12/2026: tela que ainda não viu a edição não confirma parte da linha editada
       return a; });
     g.linhas.forEach(function(a){ if(a && a.edAc && a.pid && !linhas.some(function(l){ return l && l.pid===a.pid; })){ linhas.push(a); mexeu = true; } });
+    // 22/12/2026: a diferença do brinde não tem código no atendimento interno: acha pelo tipo (é uma por acerto). Sem a marca da edição = tela antiga ou reenvio com o valor velho
+    g.linhas.forEach(function(a){ if(!a || a.pid || a.tipo!=="brinde" || !a.edAc) return; var x = linhas.findIndex(function(l){ return l && l.tipo==="brinde" && !l.pid; }); if(x<0){ linhas = linhas.concat([a]); mexeu = true; } else if(linhas[x].edAc!==a.edAc){ linhas = linhas.map(function(l, y){ return y===x ? a : l; }); mexeu = true; } });
     if(JSON.stringify(v.edAcerto||null)!==JSON.stringify(g.edAcerto)) mexeu = true;
     if(mexeu){ novo[k] = Object.assign({}, v, {linhas:linhas, edAcerto:g.edAcerto}); n++; }
   });

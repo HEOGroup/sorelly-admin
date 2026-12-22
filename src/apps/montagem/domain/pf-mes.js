@@ -124,8 +124,9 @@ function linhasProducaoPf(pf, cp){
   pf.fornecedores.forEach(function(f){
     if(!ehPrestador(f) || !ehProdPecas(f)) return;
     janelasDoForn(pf, f.id).forEach(function(j){
-      var left = Math.min(pagoJanela(pf, j.chave), j.total);
-      j.itens.slice().sort(function(a, b){ return String(a.p.venc).localeCompare(String(b.p.venc)) || (a.pd.id-b.pd.id) || (a.idx-b.idx); }).forEach(function(l){
+      // 22/12/2026: "Diferença enviada a mais" não é conta da pessoa. O desconto (parcela negativa) entra como já pago nas contas da data; sem isso o Direcionar mostraria o valor cheio.
+      var desconto = j.itens.reduce(function(t, l){ return l.pd.ajusteChave && l.p.valor<0 ? t-l.p.valor : t; }, 0), left = Math.round((Math.min(pagoJanela(pf, j.chave), j.total)+desconto)*100)/100;
+      j.itens.filter(function(l){ return !l.pd.ajusteChave; }).sort(function(a, b){ return String(a.p.venc).localeCompare(String(b.p.venc)) || (a.pd.id-b.pd.id) || (a.idx-b.idx); }).forEach(function(l){
         var v = l.p.valor, pg = Math.min(left, v), falta = Math.round((v-pg)*100)/100; left = Math.round((left-pg)*100)/100;
         var m = /Produ[çc][ãa]o externa\s*·\s*(.+?)\s*·\s*\d{2}\/\d{2}\/\d{4}/.exec(l.pd.numero||""), pessoa = (l.pd.prodCasa && l.pd.prodCasa.pessoa) || (m ? m[1] : f.nome), d = destinoDoPrestador(cp, pessoa), comp = /complemento/i.test(l.pd.numero||"");
         out.push({id:"pp"+l.pd.id+"-"+l.idx, nome:pessoa+SUF_PROD_PECAS+(comp ? " (comp)" : ""), aPagar:v, pago:Math.round(pg*100)/100, saldo:falta, ate:l.p.venc, obs:"", destinoId:d ? d.id : "", pontual:false,

@@ -9,7 +9,7 @@ import { BlocoPainel, PADRAO_BLOCOS } from "@/apps/montagem/components/bloco-pai
 import { menuMini } from "@/apps/montagem/pages/ContasReceberLista";
 import { FILTRO_PADRAO, FORMAS, FORN_CATS, addDias, addMeses, F_PER, F_SIT, F_TIPO, NF_LABEL, PT_FORN, acertoPreset, acertoPresetAtivo, acertoResumo, agregar, alertasDe, blocosDoMes, cicloLabel,
   coletar, dataValida, janelasDoForn, pagoJanela, dividirNF, diaISO, ehPrestador, ehRepresentante, expandirParcelas, pendentesPrestadores, forn, formasDoPedido, gerarParcelas, hojeIso, mesLabel, painelTotais, parcelaSituacao, pedidoDetalhe, pedidosSemParcela, pfReduz,
-  origemSaldoTxt, pixVale, ehProdPecas, SUF_PROD_PECAS, relacaoPorMes, resumoAlertas, resumoNegociacao, saldoParcela, tabelaJanelas, temOverride, ultDia, viewMatriz, viewTempo } from "@/apps/montagem/domain/pf";
+  origemSaldoTxt, pixVale, creditoExterna, ehProdPecas, SUF_PROD_PECAS, relacaoPorMes, resumoAlertas, resumoNegociacao, saldoParcela, tabelaJanelas, temOverride, ultDia, viewMatriz, viewTempo } from "@/apps/montagem/domain/pf";
 import { INPUT, MONO } from "@/apps/montagem/ui/input";
 import { Dinheiro } from "@/apps/montagem/components/padrao";
 import { consolidarProducaoPf, linhasProducaoPf } from "@/apps/montagem/domain/pf-mes";
@@ -18,8 +18,6 @@ import { abrirAnexo, enviarAnexo, lerArquivo as lerAnexo } from "@/apps/montagem
 import { abrirVisorAnexo } from "@/apps/montagem/components/visor-comprovante";   // comprovante abre num bloco com X (08/12/2026)
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { e, useEffect, useState } from "@/shared/react";
-import { use as useLoja } from "@/apps/montagem/state/context";
-import { creditoDaProducao } from "@/apps/montagem/domain/saldo-externa";
 import { apiAtiva, chamar, token } from "@/apps/montagem/lib/api";
 import { BotaoMini, COMPACTA } from "./Lancamentos";
 import { PointPainel } from "./Point";
@@ -159,7 +157,6 @@ function somaBoletosPoint(nf, mes){
 function AbaPfNeg(props){
   var visao = (props && props.visao) || "neg";
   var c = usePf(), pf = c.pf, ed = c.edita;
-  var prNeg = useLoja().state.pr;   // Produção: saldo da produção externa (pr.saldoExterna)
   var pnf = usePointNf();   // boletos da Point na DevMaster, ligados pela nota fiscal
   var sf = useState(FILTRO_PADRAO), filtro = sf[0], setFiltro = sf[1];
   var sfo = useState(""), fornF = sfo[0], setFornF = sfo[1];
@@ -312,7 +309,7 @@ function AbaPfNeg(props){
       if(ff && ff.nome==="Point" && pnf){ var bp = somaBoletosPoint(pnf, hj.slice(0,7)); abCom += bp.aberto; apC += bp.mesAP; pgC += bp.mesPg; dmAbat -= bp.aberto; }   // boletos com nota da Point (DevMaster, pela NF) entram no Com NF; dmAbat negativo soma ao Em aberto
       var lancMes = pf.lancamentos.filter(function(l){ return l.fornId===x.fornId && l.valor>0 && pixVale(l) && String(l.data).slice(0,7)===hj.slice(0,7); }).reduce(function(t, l){ return t+l.valor; }, 0);
       pgS = Math.min(apS, Math.max(pgS, lancMes));   // Pix já lançado no Admin conta como pago no mês, mesmo sem baixa na DevMaster (Marcus, 23/11/2026; caso Point)
-      var cred = ehProdPecas(ff) ? Math.max(0, creditoDaProducao(prNeg, ff.nome)) : 0;   // saldo credor: a ÚNICA origem é pr.saldoExterna (Produção), 08/12/2026
+      var cred = ehProdPecas(ff) ? creditoExterna(pf, ff) : 0;   // saldo credor: sai do próprio Financeiro (22/12/2026). De dezembro em diante a sobra já sai da próxima parcela; somar pr.saldoExterna descontaria duas vezes
       var dv = Math.round((Math.max(0, x.divida-dmAbat)-cred)*100)/100, sit2 = dv>0.005 ? "Em aberto" : dv<-0.005 ? "Saldo credor" : semP ? "Sem parcela" : parado>30 ? "Encerrado" : "Quitado";   // a baixa que a DevMaster já deu tira a parcela do aberto   // 08/12/2026: Pix pago a mais na Produção externa = saldo credor (Falta negativa)
       return Object.assign({}, x, {nome:ehProdPecas(ff) ? ff.nome+SUF_PROD_PECAS : x.nome, divida:dv, dmAbat:dmAbat, apC:apC, pgC:pgC, fC:apC-pgC, apS:apS, pgS:pgS, fS:apS-pgS, apT:apC+apS, pgT:pgC+pgS, fT:apC+apS-pgC-pgS, tipo:tipo, sit:sit2, ultimo:ultPed[x.fornId] || "", abCom:abCom, abSem:abSem, nAb:nAb, em7:em7, prox:prox});
     }).filter(function(x){
