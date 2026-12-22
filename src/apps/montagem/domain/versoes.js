@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.663", data:"2026-12-22", titulo:"Editar acerto: maquininha da Pontual", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"No Editar acerto, o cartão na maquininha da Pontual aparece e é gravado como Getnet · Pontual, e não mais como o Pix da Pontual."}]},
  {v:"0.21.662", data:"2026-12-22", titulo:"Consolidado: retorno e condicional nova conferidos sozinhos com a DevMaster", itens:[
   {tipo:"melhoria", area:"Representantes › Consolidado", txt:"O retorno bipado na DevMaster aparece sozinho como concluído (com quem fez e a data) e sai da fila de bipagem; conferência, faturamento e Próximo mês continuam separados. A bipagem tem início, andamento e conclusão, e o motivo de qualquer bloqueio aparece escrito na ficha."},
   {tipo:"melhoria", area:"Representantes › Consolidado", txt:"A condicional nova do próximo mês é procurada sozinha na DevMaster (mesma revendedora, peças, quantidades e valores em centavos, aberta ou fechada, emitida em qualquer dia depois do acerto). Número digitado é conferido no servidor e não grava sem comprovação. Sincronização no servidor a cada 15 minutos; nada é gravado no histórico sem autorização."}]},

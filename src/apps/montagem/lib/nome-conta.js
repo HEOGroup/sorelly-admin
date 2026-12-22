@@ -95,6 +95,9 @@ function nomeMaquininha(x){ var ehObj = !!x && typeof x==="object", t = ehObj ? 
   var bk = /\bitau\b/.test(w) ? "Itaú Empresa" : /\bsafra\b/.test(w) ? "Safra" : /\bbradesco\b/.test(w) ? "Bradesco" : /\bsicredi\b/.test(w) ? "Sicredi" : "";
   return bk ? bk+" "+cn : ""; }
 
+/** Conta escolhida no cartão ou link quando a máquina é da Pontual: "Maquininha · Getnet" → "Getnet · Pontual". Sem isso o destino vira "Sorelly · Pontual", que é o Pix da Pontual (Lucas, 22/12/2026, acerto 1312). Outra máquina devolve "". */
+function maquinaDaPontual(cta){ var n = nomeMaquininha(cta); return / · Pontual$/.test(n) ? n : ""; }
+
 /** Mesmo nome com a forma na frente, para listas de formas da DevMaster: "CRÉDITO - GETNET - P" → "Crédito · Getnet · Pontual". Texto que não é maquininha devolve "". */
 function rotuloMaquininha(txt){ var n = nomeMaquininha(txt); if(!n) return ""; var w = sem(txt); return (/\bcredito\b/.test(w) ? "Crédito · " : /\bdebito\b/.test(w) ? "Débito · " : "")+n; }
 
@@ -168,4 +171,4 @@ function contaUnica(txt){
   return null;
 }
 function mesmaConta(a, b){ var x = contaUnica(a), y = contaUnica(b); return !!x && !!y && x.id===y.id; }
-export { nomeMaquininha, rotuloMaquininha, nomeContaEmpresa, contaUnica, mesmaConta, formaPagamento, rotuloContaPadrao, contaRecebePix, rotuloContaCnpj, NOME_CURTO_CNPJ, bancoDeConta, nomeCurto, nomePropio, nomeRepPadrao, nomePessoa, rotuloMeio, numeroCnpj, rotuloCnpj, rotuloDestino, rotuloPrestadorFamilia, junta };
+export { nomeMaquininha, maquinaDaPontual, rotuloMaquininha, nomeContaEmpresa, contaUnica, mesmaConta, formaPagamento, rotuloContaPadrao, contaRecebePix, rotuloContaCnpj, NOME_CURTO_CNPJ, bancoDeConta, nomeCurto, nomePropio, nomeRepPadrao, nomePessoa, rotuloMeio, numeroCnpj, rotuloCnpj, rotuloDestino, rotuloPrestadorFamilia, junta };

@@ -78,6 +78,11 @@ t("tela com a cópia de antes não desfaz a troca", db.mod.pag.lf_LFR_PK1.linhas
 // 5. link e maquininha: só o texto, nunca chave; destino fora do cadastro: não inventa
 const lk = contaDoCadastro(estado(), { id: "d34", cta: "Maquininha · Um", rot: "Máquina da representante" }, "credito");
 t("maquininha: texto como veio e sem chave", lk.rot === "Máquina da representante" && lk.guarda === null, lk);
+const { maquinaDaPontual } = await import("@/apps/montagem/lib/nome-conta"), { contaOficial } = await import("@/apps/montagem/domain/conta-oficial");
+t("Getnet da Pontual: o servidor grava a máquina, nunca o Pix da Pontual", contaDoCadastro(estado(), { id: "d34", cta: "Maquininha · Getnet", rot: "Sorelly · Pontual" }, "debito").rot === "Getnet · Pontual");
+t("o mesmo no link", contaDoCadastro(estado(), { id: "d34", cta: "Link · Getnet", rot: "Sorelly · Pontual" }, "link").rot === "Getnet · Pontual");
+t("o texto gravado é reconhecido como maquininha", contaOficial("Getnet · Pontual", "debito").tipo === "maquininha");
+t("máquina que não é da Pontual não muda de nome", maquinaDaPontual("Maquininha · Safra · Ana") === "" && maquinaDaPontual("Maquininha · Sicredi 59 · Vera") === "" && maquinaDaPontual("Bradesco Cielo 59") === "" && maquinaDaPontual("") === "");
 t("destino fora do cadastro: nada é inventado", contaDoCadastro(estado(), { id: "nao-existe", cta: "x", rot: "x" }, "pix") === null);
 
 console.warn = aviso; console.log("conta do Editar acerto: " + ok + " OK, " + falha + " falha(s)"); process.exit(falha ? 1 : 0);

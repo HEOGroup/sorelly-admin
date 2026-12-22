@@ -11,6 +11,7 @@ import { SeletorConta } from "@/apps/montagem/components/seletor-conta";
 import { lerArquivo } from "@/apps/montagem/lib/anexo";
 import { chamar } from "@/apps/montagem/lib/api";
 import { BKC } from "@/apps/montagem/lib/format";
+import { maquinaDaPontual } from "@/apps/montagem/lib/nome-conta";
 import { parteEditavel, brindeEditavel } from "@/apps/montagem/domain/edicao-acerto";
 import { motivoParteTravada, marcaDoAcerto } from "@/apps/montagem/domain/permissao-editar-acerto";
 import { AvisoMini } from "@/apps/montagem/components/planilha-cheia";
@@ -134,7 +135,7 @@ export function EditorAcerto(p){
     if(ehMaq(r.forma) && maqs.length===1) return e("span",{className:m ? "rounded-md border border-[#f5c14b] px-1" : undefined, title:"Máquina do cadastro da representante"}, txt || curta(maqs[0].conta.rot));
     if(ehMaq(r.forma) && maqs.length>1){ var ix = -1; maqs.forEach(function(q, n){ if(ix<0 && (r.conta ? r.conta.rot===q.conta.rot : String(r.contaTxt||"").indexOf(q.nome)>=0)) ix = n; });
       return e("select",{value:String(ix), "aria-label":"Máquina", onChange:function(ev){ var q = maqs[Number(ev.target.value)]; if(q) muda(r.k, {conta:q.conta}); }, className:CP2+brd(m)}, ix<0 ? e("option",{value:"-1"}, txt || "Escolha a máquina") : null, maqs.map(function(q, n){ return e("option",{key:n, value:String(n)}, curta(q.conta.rot)); })); }
-    return e("div",{className:"w-full min-w-0 [&_button]:!h-[18px] [&_button]:!min-h-[18px] [&_button]:!text-[11px] [&_button]:!leading-none [&_button]:!rounded-sm [&_button]:!border-[#5b7db5]/70"+(m ? " rounded-sm ring-1 ring-[#f5c14b]" : "")}, e(SeletorConta,{nos:r.forma==="link" ? p.arvore("link").filter(function(g){ return /^link/i.test(g.nome); }) : p.arvore(r.forma==="pix" ? "pix" : "maquininha"), centro:true, larg:580, texto:txt || "Escolha a conta", rotulo:"Conta de destino", vazio:!txt, compacto:true, onEscolher:function(v, cta){ muda(r.k, {conta:{id:v, cta:cta || "", rot:r.forma==="link" && /getnet/i.test(cta || "") ? "Getnet · Pontual" : p.rotulo(v, cta || "")}}); }})); };
+    return e("div",{className:"w-full min-w-0 [&_button]:!h-[18px] [&_button]:!min-h-[18px] [&_button]:!text-[11px] [&_button]:!leading-none [&_button]:!rounded-sm [&_button]:!border-[#5b7db5]/70"+(m ? " rounded-sm ring-1 ring-[#f5c14b]" : "")}, e(SeletorConta,{nos:r.forma==="link" ? p.arvore("link").filter(function(g){ return /^link/i.test(g.nome); }) : p.arvore(r.forma==="pix" ? "pix" : "maquininha"), centro:true, larg:580, texto:txt || "Escolha a conta", rotulo:"Conta de destino", vazio:!txt, compacto:true, onEscolher:function(v, cta){ muda(r.k, {conta:{id:v, cta:cta || "", rot:(r.forma!=="pix" && maquinaDaPontual(cta || "")) || p.rotulo(v, cta || "")}}); }})); };
   var barra = e("div",{key:"barra", className:"col-span-full flex min-h-[24px] min-w-0 items-center justify-between gap-2 bg-[var(--bloco-colunas)] px-2 text-white", onClick:para},
     e("div",{className:"flex shrink-0 items-center gap-1"},
       e("button",{type:"button", disabled:selecionadas.length<2, onClick:juntar, title:"Junta os pagamentos marcados em um só. Os comprovantes seguem juntos", className:BB}, "Juntar"),

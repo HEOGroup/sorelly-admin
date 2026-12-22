@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 22/12/2026 · Editar acerto: maquininha da Pontual gravada com o nome certo (Lucas, v0.21.663)
+- **Achado ao corrigir o acerto 1312:** quem escolhia a Getnet no cartão via "Sorelly · Pontual", que é o Pix da Pontual. Nada foi salvo assim, e nenhum acerto gravado tinha esse erro.
+- **Regra:** cartão ou link na máquina da Pontual grava "Getnet · Pontual" (ou "Cielo · Pontual"), na tela e no servidor (`maquinaDaPontual`, `lib/nome-conta.js`). As outras máquinas não mudam.
+- Teste: `scripts/testar-conta-do-editar-acerto.mjs`.
+
 ## 22/12/2026 · Consolidado: conciliação automática do retorno e da condicional nova com a DevMaster (Marcus, v0.21.662)
 - **Decisão da direção:** retorno já bipado e comprovado na DevMaster aparece como concluído no Admin; ninguém registra duas vezes. Retorno comprovado = em toda condicional original, a soma de `dmafk` + peças vendidas fecha as peças da condicional; quem fez vem do log `dmzbl` (`dmzzx`). Código: `domain/conciliacao-retornos.js` (conta pura, centavos), `src/server/conciliacao-retornos.js` (lote, cache 5 min), rotas `/api/consolidado/conciliacao`, `/api/consolidado/cond-nova`, `/api/automatico/retornos-devmaster` (15 min). Teste: `scripts/testar-conciliacao-retornos.mjs`.
 - **Etapa num lugar só** (`etapaOperacional`): fila, tabela e ficha usam a mesma conta. Bipagem = início (`recebimento.bipIni`), andamento, conclusão (`bip`); só concluir exige a condicional nova. Próximo mês continua visível com o retorno feito.

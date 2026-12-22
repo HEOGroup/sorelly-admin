@@ -10,7 +10,7 @@ import { bancoBase, contaEscolhidaFamilia } from "@/apps/montagem/lib/conta-esco
 import { instrucaoVencida } from "@/apps/montagem/lib/conta-identidade";
 import { numerarioDoContexto, rotuloPixPadrao } from "@/apps/montagem/domain/elegibilidade-pix";
 import { identidadeDaConta } from "@/apps/montagem/lib/conta-identidade";
-import { rotuloDestino } from "@/apps/montagem/lib/nome-conta";
+import { rotuloDestino, maquinaDaPontual } from "@/apps/montagem/lib/nome-conta";
 import { descricaoDaConta } from "@/apps/montagem/domain/rep-rotulo-conta";
 
 var semAc = function(x){ return String(x||"").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim(); };
@@ -77,7 +77,7 @@ export function identidadeEInstrucao(s, descricao, d){
 export function contaDoCadastro(s, conta, forma){
   var d = conta && conta.id ? (((s && s.cp) || {}).destinos || []).filter(function(x){ return x && x.id===conta.id; })[0] : null; if(!d) return null;
   var cta = String(conta.cta || "");
-  if(forma!=="pix"){ var pad = rotuloPixPadrao(s, d, cta), rot = String(conta.rot || ""); return {rot:pad ? rot.split(pad).join(rotuloDestino(d, cta)) : rot, guarda:null}; }   // link e maquininha: só o texto, nunca chave
+  if(forma!=="pix"){ var pad = rotuloPixPadrao(s, d, cta), rot = String(conta.rot || ""), mqP = maquinaDaPontual(cta); if(mqP) return {rot:mqP, guarda:null}; return {rot:pad ? rot.split(pad).join(rotuloDestino(d, cta)) : rot, guarda:null}; }   // link e maquininha: só o texto, nunca chave
   var ident = identidadeDaConta(s, d, cta) || {}, dv = Object.assign({destinoId:d.id, conta:cta, via:"pix"}, ident);
   return {rot:descricaoDaConta(d.nome, cta), guarda:Object.assign({destinoId:d.id}, identidadeEInstrucao(s, cta ? d.nome+" · "+cta : d.nome, dv))};
 }

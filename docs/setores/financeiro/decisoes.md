@@ -3,6 +3,11 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 22/12/2026 · Editar acerto: maquininha da Pontual gravada com o nome certo (Lucas, v0.21.663)
+- **Achado ao corrigir o acerto 1312:** quem escolhia a Getnet no cartão via "Sorelly · Pontual", que é o Pix da Pontual. Nada foi salvo assim, e nenhum acerto gravado tinha esse erro.
+- **Regra:** cartão ou link na máquina da Pontual grava "Getnet · Pontual" (ou "Cielo · Pontual"), na tela e no servidor (`maquinaDaPontual`, `lib/nome-conta.js`). As outras máquinas não mudam.
+- Teste: `scripts/testar-conta-do-editar-acerto.mjs`.
+
 ## 22/12/2026 · Editar acerto: a diferença do brinde também se edita (Lucas, v0.21.661)
 - **Pedido (acerto 1312):** "a parte dos 12 reais, na realidade são 34 reais e a conta é Getnet · Pontual". O Editar acerto só mostrava pagamento comum; a linha do brinde não tinha como ser corrigida por ninguém.
 - **Agora:** a diferença do brinde ainda não confirmada aparece no Editar acerto e troca forma, conta, valor, data e comprovante. Não se junta, não se separa e não se exclui ali (para não cobrar existe o Isentar). Não vira dinheiro. Trocar de Pix para cartão pede a conta.
