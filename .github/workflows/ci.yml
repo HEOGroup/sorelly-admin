@@ -61,6 +61,7 @@ jobs:
           node scripts/testar-prazo-pagamento.mjs
           node --import ./scripts/lib/alias-src.mjs scripts/testar-conta-do-editar-acerto.mjs
           node scripts/testar-desconto-quinzena.mjs
+          node --import ./scripts/lib/alias-src.mjs scripts/testar-pix-a-mais-producao.mjs
 
       - name: Pedido da representante acima do total (o OK da tela chega ao financeiro)   # 16/12/2026: a mesma junção apagou este trecho
         run: node scripts/testar-pedido-acima-do-total.mjs

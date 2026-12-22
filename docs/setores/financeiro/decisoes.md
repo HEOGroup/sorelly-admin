@@ -3,6 +3,15 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 22/12/2026 · Produção de peças: Pix a mais desconta na próxima parcela (Lucas, v0.21.658)
+- **Pedido:** "ao fazer o pagamento a mais, preciso que o saldo a mais já caia na próxima parcela. Todos os outros fornecedores estão com a regra já feita" e "Não mexe nos de novembro, casos a partir de dezembro".
+- **Causa:** a Produção de peças estava fora da regra "Diferença enviada a mais" (decisão de 26/11/2026: a sobra ia para o saldo da Produção, `pr.saldoExterna`). Desde 20/12/2026 a entrega vira conta direto no Financeiro e não lê esse saldo: a sobra ficava sem desconto.
+- **Regra (SUBSTITUI a exclusão de 26/11/2026 e a origem única do saldo de 08/12/2026):** data de 01/12/2026 em diante (`PROD_PASSA_DESDE`, `domain/pf.js`): a sobra aumenta a data do Pix e sai da próxima parcela em aberto. Sem parcela em aberto, fica registrada e desconta quando a parcela entrar.
+- **Diferença para os fornecedores:** o Pix não muda de data dentro do mês, então conta já paga não reabre. A sobra também cobre conta aberta mais antiga do mesmo mês (31/12 cobre 29/12).
+- **Sem desconto em dobro:** Negociações lê o crédito do próprio Financeiro (`creditoExterna`), não mais de `pr.saldoExterna`. O Direcionar conta o desconto como já pago (`linhasProducaoPf`).
+- **Não mudou:** novembro/2026, nenhum Pix, nenhuma parcela cadastrada. Os saldos em `pr.saldoExterna` continuam gravados e só aparecem nas telas da Produção.
+- Teste: `scripts/testar-pix-a-mais-producao.mjs` (também no CI).
+
 ## 22/12/2026 · Conta trocada no Editar acerto chega à representante com a chave Pix (Lucas, v0.21.656)
 - **Caso:** acerto 1309 (Sharon). O Pix de R$ 41,00 passou da Serenity para a Itaú Marco PJ pelo Editar acerto. A representante passou a ver "a conta não foi achada no cadastro".
 - **Causa:** o Editar acerto gravava o nome de exibição ("Itaú • Marco PJ") e retirava a identidade e a chave da conta antiga, sem pôr as da conta nova. Valia para as 19 contas da empresa oferecidas no editor.

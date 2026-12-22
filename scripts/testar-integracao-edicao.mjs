@@ -89,7 +89,8 @@ t("3a sem lançamento repetido", rr.pf.lancamentos.filter((x) => x.origemPix && 
 const rr2 = pfDaEdicao(rr.pf, cp, { rPX: dpB }, { rPX: dpB }, { por: "Marcus Hess", data: "2026-12-08" });
 t("3b repetir não muda", rr2.mud.length === 0 && rr2.pf === rr.pf);
 const linha = (pf) => P.resumoNegociacao(pf).linhas.find((x) => x.fornId === 3);
-t("3c saldo credor 20", linha(rr.pf).excedente === 20 && Math.abs(linha(rr.pf).divida) < 0.005);
+const ajuste3 = (pf) => pf.pedidos.filter((p) => p.ajusteChave === "3|2026-12-08").reduce((s, p) => s + p.parcelas.filter((q) => q.valor > 0).reduce((u, q) => u + q.valor, 0), 0);
+t("3c os 20 a mais ficam registrados para descontar na próxima parcela (22/12/2026)", ajuste3(rr.pf) === 20 && linha(rr.pf).excedente === 0 && Math.abs(linha(rr.pf).divida) < 0.005);
 const dpC = Object.assign({}, dpA, { divisoes: [{ destinoId: "dItau", valor: 100, via: "pix" }] });
 const rr3 = pfDaEdicao(rr.pf, cp, { rPX: dpB }, { rPX: dpC }, { por: "Marcus Hess", data: "2026-12-08" });
 t("3d troca de conta: abatimento retirado (não apagado)", l40(rr3.pf).retirado === true && l40(rr3.pf).retiradoMotivo === "edição do acerto" && rr3.pf.lancamentos.length === rr.pf.lancamentos.length);
@@ -130,7 +131,7 @@ t("4d oficial mudou depois: não sobrescreve", rel.aplicados.length === 0 && rel
   t("5e lote local: grava 1 vez", DX.registrarSaldoPr([it]) === 1 && DX.registrarSaldoPr([it]) === 0);
   const v1 = DX.sobrepor("pr", pr0), v2 = DX.sobrepor("pr", v1);
   t("5f 3110 lê o saldo por cima do oficial, sem dobrar", v1.saldoExterna.Graziella === 22.35 && v2.saldoExterna.Graziella === 22.35 && pr0.saldoExterna.Graziella === 0);
-  t("5g pf não guarda crédito (sem dupla contagem)", !("credito" in linha(rr.pf)) && linha(rr.pf).excedente === 20);
+  t("5g pf não guarda crédito (sem dupla contagem)", !("credito" in linha(rr.pf)) && linha(rr.pf).excedente === 0 && ajuste3(rr.pf) === 20);
   t("5h impressão do oficial é estável", DX.hashEstado({ b: 1, a: [1, { c: 2 }] }) === DX.hashEstado({ a: [1, { c: 2 }], b: 1 }));
 }
 

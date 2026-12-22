@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.658", data:"2026-12-22", titulo:"Produção de peças: Pix a mais desconta na próxima parcela", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos", txt:"Quando o Pix para uma pessoa da Produção de peças passa do valor da conta, a diferença sai sozinha da próxima parcela, como já acontecia com os fornecedores. A data do Pix mostra o total enviado e a linha \"Diferença enviada a mais\" registra o desconto. Conta já paga não reabre. Vale para datas de dezembro/2026 em diante; novembro não muda (Lucas)."},
+  {tipo:"correção", area:"Financeiro › Direcionar", txt:"O valor a pagar da Produção de peças já aparece com o desconto (ex.: Graziella, R$ 741,30 menos R$ 22,35 = R$ 718,95)."}]},
  {v:"0.21.657", data:"2026-12-22", titulo:"Data alterada pelo ciclo de 30/45/60/90 dias não conta como remarcação", itens:[
   {tipo:"correção", area:"Atendimento Sorelly › Revendedoras internas e Calculadora do acerto", txt:"A anotação da DevMaster \"CLIENTE 45 DIAS - DATA ALTERADA\" (ou 30/60/90 dias, \"mais prazo\") era lida como remarcação e o acerto saía com multa (−5% de comissão e −15% de brinde). Agora ela é lida como ciclo da cliente, sem multa. Remarcação escrita (\"remarcado\", \"reagendado\", \"adiado\") continua com multa. Caso Heliton (Edna)."}]},
  {v:"0.21.656", data:"2026-12-22", titulo:"Conta trocada no Editar acerto chega à representante com a chave Pix", itens:[

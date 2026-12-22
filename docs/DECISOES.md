@@ -3,6 +3,14 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 22/12/2026 · Produção de peças: Pix a mais desconta na próxima parcela (Lucas, v0.21.658)
+- **Pedido:** "ao fazer o pagamento a mais, preciso que o saldo a mais já caia na próxima parcela. Todos os outros fornecedores estão com a regra já feita" e "Não mexe nos de novembro, casos a partir de dezembro".
+- **Causa:** a Produção de peças estava fora da regra "Diferença enviada a mais" (decisão de 26/11/2026: a sobra ia para o saldo da Produção, `pr.saldoExterna`). Desde 20/12/2026 a entrega vira conta direto no Financeiro e não lê esse saldo: a sobra ficava sem desconto.
+- **Regra (SUBSTITUI a exclusão de 26/11/2026 e a origem única do saldo de 08/12/2026):** data de 01/12/2026 em diante (`PROD_PASSA_DESDE`, `domain/pf.js`): a sobra aumenta a data do Pix e sai da próxima parcela em aberto. Sem parcela em aberto, fica registrada e desconta quando a parcela entrar.
+- **Diferença para os fornecedores:** o Pix não muda de data dentro do mês, então conta já paga não reabre. A sobra também cobre conta aberta mais antiga do mesmo mês (31/12 cobre 29/12).
+- **Sem desconto em dobro:** Negociações lê o crédito do próprio Financeiro (`creditoExterna`), não mais de `pr.saldoExterna`. O Direcionar conta o desconto como já pago (`linhasProducaoPf`).
+- **Não mudou:** novembro/2026, nenhum Pix, nenhuma parcela cadastrada. Os saldos em `pr.saldoExterna` continuam gravados e só aparecem nas telas da Produção.
+- Teste: `scripts/testar-pix-a-mais-producao.mjs` (também no CI).
 ## 22/12/2026 · Data alterada pelo ciclo de 30/45/60/90 dias não é remarcação (Edna, v0.21.657)
 - **Pedido:** acerto do Heliton (cliente de 45 dias) saiu com multa de remarcação (−5% de comissão e −15% de brinde), mas não houve remarcação.
 - **Causa:** a anotação da DevMaster "CLIENTE 45 DIAS - DATA ALTERADA" caía na regra "DATA ALTERADA = remarcado" antes da regra do ciclo.

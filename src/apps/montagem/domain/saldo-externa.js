@@ -2,6 +2,7 @@
 // SALDO CREDOR DA PRODUÇÃO EXTERNA (Marcus, 08/12/2026: "uma única origem financeira, sem contabilizar o crédito duas vezes").
 // A origem é UMA: pr.saldoExterna[nome] (Produção). Positivo = pagamos a mais (desconta da próxima semana na Produção).
 // O Pix pago a mais numa negociação da Produção externa entra lá pela operação oficial saldo_somar (prReduz), UMA vez por origem:
+// 22/12/2026 (Lucas): Negociações não lê mais este saldo. De dezembro/2026 em diante a sobra sai da próxima parcela no próprio Financeiro (ajustarExcessos, domain/pf.js).
 // pr.saldoOrigens[id] guarda o que já entrou. Repetir não soma de novo. Negociações só LÊ o saldo (creditoDaProducao).
 import { prReduz } from "@/apps/montagem/domain/producao";
 
