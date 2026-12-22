@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.654", data:"2026-12-22", titulo:"Contas a pagar: empresa e família separadas de vez", itens:[
+  {tipo:"melhoria", area:"Financeiro › Contas › A pagar / Pagas e Família › A pagar / Pagas", txt:"Contas › A pagar / Pagas mostra só as contas da empresa (Sorelly) e Família › A pagar / Pagas só as da família. O seletor Contas (Empresa, Família, Junto) saiu das duas telas, e a busca procura só dentro da tela aberta (Nayale)."}]},
  {v:"0.21.653", data:"2026-12-22", titulo:"Contas a pagar: a busca não mistura mais empresa e família", itens:[
   {tipo:"correção", area:"Financeiro › Contas › A pagar / Pagas e Família › A pagar / Pagas", txt:"Com algo digitado na busca, a lista mostrava as contas da empresa e da família juntas, mesmo com Contas = Empresa (ex.: a diarista da Casa Alphaville aparecia em Sorelly). Agora a busca respeita o Contas marcado: Empresa procura só na empresa, Família só na família e Junto nas duas (Nayale)."}]},
  {v:"0.21.652", data:"2026-12-22", titulo:"Consolidado: acerto só abre depois do Iniciar e bipagem só fecha com a condicional nova conferida", itens:[

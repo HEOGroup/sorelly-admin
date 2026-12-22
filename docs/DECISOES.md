@@ -6535,3 +6535,6 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 ## 22/12/2026 · Contas a pagar: a busca respeita Empresa / Família / Junto (Nayale, v0.21.653)
 - Pedido: "a Erlina não pode estar em Sorelly, só em Família". Ela é diarista da Casa Alphaville (conta da Família) e aparecia com Contas = Empresa só porque havia texto na busca: a busca procurava em tudo.
 - Decidido: a busca fica dentro do Contas marcado. Empresa = só empresa; Família = só família; Junto = as duas. Substitui a regra de 16/11/2026 "com algo digitado na busca, procura em TUDO". Código: `pages/ContasPagarLista.js` (filtro de `todas`).
+
+## 22/12/2026 · Contas a pagar: empresa e família separadas de vez (Nayale e Leonardo, v0.21.654)
+- Decidido: Contas › A pagar / Pagas mostra só a empresa; Família › A pagar / Pagas mostra só a família. O seletor Contas (Empresa / Família / Junto) de 16/11/2026 saiu das duas telas. A visão das duas juntas continua em outras telas (ex.: Relatórios › Resumo do grupo). Código: `quem` em `pages/ContasPagarLista.js` vem só da tela (`props.quem`).
