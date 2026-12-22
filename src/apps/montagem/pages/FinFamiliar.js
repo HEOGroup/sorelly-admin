@@ -8,6 +8,7 @@ import { nomeDe } from "@/apps/montagem/domain/equipe";
 import { CASAS_PIX, contaExtraPix, CASAS_DONOS, ehCasa, FAMILIA4, daPessoa, donosDe, paraQuemDe, parteDe, membrosFamilia, ACESSO_FF, FORMAS, FORMAS_REPASSE, MESES, TIPOS_REGRA, br, hojeIso, hojeYm, janela, liquidoDe, nomeMes, parcelasDe, baixaDividas, casaDe, pixCasa, pixDivisao, pixDoMes, relatorioMes, saldoPrestador, somaMes, totaisPersona, vigenciaEm, ultimoDia, r2 } from "@/apps/montagem/domain/financeiro-familiar";
 import { abrirAnexo, buscarAnexo, enviarAnexo, lerArquivo as lerAnexo } from "@/apps/montagem/lib/anexo";
 import { BKC as BK } from "@/apps/montagem/lib/format";
+import { prazoPag } from "@/apps/montagem/domain/prazo-pagamento";
 import { use } from "@/apps/montagem/state/context";
 import { Btn } from "@/apps/montagem/ui/button";
 import { INPUT, MONO } from "@/apps/montagem/ui/input";
@@ -716,13 +717,7 @@ function AbaFfContas(){
 }
 
 // ───────────────── Contas pagas ─────────────────
-// 18/12/2026 (Lucas): Observação das contas pagas = pago no dia do vencimento, adiantado ou atrasado (com os dias)
-function prazoPag(venc, em){
-  if(!venc || !em) return "—";
-  var d = Math.round((Date.parse(String(em).slice(0, 10)+"T12:00:00")-Date.parse(String(venc).slice(0, 10)+"T12:00:00"))/864e5);
-  if(isNaN(d)) return "—";
-  return d===0 ? "No dia" : (d>0 ? "Atrasado · " : "Adiantado · ")+Math.abs(d)+(Math.abs(d)===1 ? " dia" : " dias");
-}
+// Observação (no dia, adiantado ou atrasado, com fim de semana e feriado): domain/prazo-pagamento.js
 function AbaFfPagas(){
   var c = useFF(), ff = c.ff, es = useState({ym:hojeYm(), pessoa:"", cat:"", busca:""}), f = es[0], set = function(o){ es[1](Object.assign({}, f, o)); }, ed = useState(null), edit = ed[0], setEdit = ed[1];
   var q = f.busca.trim().toLowerCase();

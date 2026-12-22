@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.649", data:"2026-12-22", titulo:"Contas pagas da Família: fim de semana e feriado não contam como atraso", itens:[
+  {tipo:"melhoria", area:"Financeiro › Família › Contas pagas", txt:"Na coluna Observação, a conta que vence no sábado, domingo ou feriado e é paga até o próximo dia útil aparece como No dia. Paga depois disso, o atraso conta a partir desse dia útil. Conta que vence em dia útil segue como antes (Lucas)."}]},
  {v:"0.21.648", data:"2026-12-22", titulo:"Pix já pago entra sozinho no fornecedor", itens:[
   {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar e Conferência de pagamentos", txt:"O Pix que a representante manda já pago (com comprovante) não aparecia na relação do fornecedor ou prestador (acerto 1168: Pix de R$ 1.233,60 da Rafaela na Ellos). Agora, quando o Financeiro escolhe a conta, o pagamento entra sozinho em Conferência, com o comprovante, e passa para Confirmados quando é confirmado no Direcionar. Trocar a conta, mudar o valor ou reabrir acompanha. O que já foi lançado à mão não se repete (Lucas)."}]},
  {v:"0.21.647", data:"2026-12-22", titulo:"Admin das representantes: voltar do comprovante e excluir pagamento", itens:[

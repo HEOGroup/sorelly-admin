@@ -3,6 +3,13 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 22/12/2026 · Contas pagas da Família: fim de semana e feriado não contam como atraso (Lucas, v0.21.649)
+- **Pedido:** vencimento no sábado, domingo ou feriado, pago no próximo dia útil, é pagamento no dia.
+- **Regra:** o vencimento em dia não útil vale até o próximo dia útil. Pago até lá = "No dia". Pago depois = o atraso conta a partir desse dia útil. Adiantado conta do vencimento escrito na conta.
+- **Sem mudança:** vencimento em dia útil. O atraso continua em dias corridos.
+- **Feriados:** a lista do sistema (`domain/feriados.js`: nacionais, Paraná e Curitiba).
+- **Código:** `domain/prazo-pagamento.js`, usado em `pages/FinFamiliar.js`. Teste: `scripts/testar-prazo-pagamento.mjs`.
+
 ## 22/12/2026 · Pix já pago entra sozinho no fornecedor (Lucas, v0.21.648)
 - **Caso:** acerto 1168. O Pix de R$ 1.233,60 da Rafaela chegou já pago e o Financeiro escolheu a conta da Ellos, mas ele não aparecia na relação da Ellos. Antes, Pontual (acerto 737) e Point (749) foram lançados à mão.
 - **Causa:** o lançamento em Negociações nascia só da divisão do Direcionar. O Pix já pago é confirmado sozinho e não tem divisão.

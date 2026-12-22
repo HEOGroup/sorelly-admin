@@ -56,6 +56,7 @@ jobs:
           node --import ./scripts/lib/alias-src.mjs scripts/testar-retirado-nao-volta.mjs
           node scripts/testar-retirado-nao-volta-telas.mjs
           node scripts/testar-pix-ja-pago-fornecedor.mjs
+          node scripts/testar-prazo-pagamento.mjs
           node scripts/testar-desconto-quinzena.mjs
 
       - name: Pedido da representante acima do total (o OK da tela chega ao financeiro)   # 16/12/2026: a mesma junção apagou este trecho
