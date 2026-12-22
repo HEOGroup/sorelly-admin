@@ -8,8 +8,9 @@ var TELAS = [
   ["visao-geral", "Visão geral (modelo do padrão)"],
   ["previsao-de-faturamento", "Faturamento (referência do Financeiro)"],
   // 02/12/2026: o quarto item escolhe filtros antes da foto. No CI, "Empresa + A pagar" deixava a tabela vazia ("Nenhuma conta neste filtro"), e foto vazia não protege nada.
-  // "Junto + Todas" mostra as contas de exemplo do próprio CI (sem servidor de dados: nada real e nada gravado), em aberto e pagas, com a data fixa abaixo.
-  ["contas-a-pagar", "Contas a pagar (segunda referência do Financeiro)", null, { "Contas": "junto", "Situação": "todas" }],
+  // "Todas" mostra as contas de exemplo do próprio CI (sem servidor de dados: nada real e nada gravado), em aberto e pagas, com a data fixa abaixo.
+  // 22/12/2026 (v0.21.654): o seletor Contas (Empresa / Família / Junto) saiu; esta tela mostra só a empresa e a foto foi refeita.
+  ["contas-a-pagar", "Contas a pagar (segunda referência do Financeiro)", null, { "Situação": "todas" }],
   // Só a aba "Padrão visual" (as peças ao vivo). A outra aba mostra o texto inteiro dos documentos (PADRAO-VISUAL.md e PROMPT-MESTRE.md):
   // a foto mudaria a cada frase editada e o CI ficaria vermelho sem tela errada. O terceiro item é o botão a clicar antes da foto.
 ];
