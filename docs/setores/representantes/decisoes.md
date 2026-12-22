@@ -131,6 +131,11 @@ O texto é o original. Para a decisão completa, abra o diário na linha indicad
 - **Comprovante no formulário de novo pagamento (P0, 07/12/2026, 0.21.449).** Sem valor e com um pagamento lançado sem comprovante, o arquivo vai para esse pagamento. Caso Edlaine, acerto 467. Detalhes no diário geral.
 - **Diferença de brindes com pagamento parcial (diretoria, 07/12/2026, 0.21.441).** Com pagamento parcial, a diferença a cobrar é medida no direito cheio: pagar o que falta do acerto devolve o direito a 100%. O botão vira "OK, completar o pagamento" e o acerto só fecha quitado. Caso Jaqueline Thainara: R$ 71,60 em vez de R$ 229,60. Detalhes no diário geral (`docs/DECISOES.md`, 07/12/2026).
 
+## 22/12/2026 · Ficha do atendimento: coluna Ação sempre visível (Lucas, v0.21.664)
+- **Achado (Camila de Franca Pires):** a equipe não via o botão Iniciar faturamento. Desde a v0.21.656 a linha da Bipagem vinda da DevMaster traz "Retorno concluído", o nome completo e "data · DevMaster"; as células não quebravam linha e a coluna Ação saía do bloco.
+- **Regra:** no Controle do atendimento o texto comprido passa para a linha de baixo (`CEL_QUEBRA`), nunca empurra o botão. A data fica sozinha; a origem DevMaster fica na dica e no botão Sincronizado.
+- Só tela: valores, etapas e registros não mudam.
+
 ## 18/12/2026 · Direcionar, rodada 9: organização definitiva das contas do Pix (Marcus; v0.21.597)
 
 - Representante recebe pelo numerário RP, mesmo quando o cadastro dela é de prestador. Ela aparece no grupo Representantes do Direcionar.

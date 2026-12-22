@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.664", data:"2026-12-22", titulo:"Ficha do atendimento: coluna Ação sempre visível", itens:[
+  {tipo:"correção", area:"Representantes › Consolidado", txt:"No Controle do atendimento, nome comprido na bipagem vinda da DevMaster empurrava a coluna Ação para fora do bloco e o botão Iniciar faturamento sumia. Agora o texto comprido passa para a linha de baixo e os botões aparecem em qualquer largura. A data do retorno aparece sozinha; a origem DevMaster fica na dica."}]},
  {v:"0.21.663", data:"2026-12-22", titulo:"Editar acerto: maquininha da Pontual", itens:[
   {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"No Editar acerto, o cartão na maquininha da Pontual aparece e é gravado como Getnet · Pontual, e não mais como o Pix da Pontual."}]},
  {v:"0.21.662", data:"2026-12-22", titulo:"Consolidado: retorno e condicional nova conferidos sozinhos com a DevMaster", itens:[

@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 22/12/2026 · Ficha do atendimento: coluna Ação sempre visível (Lucas, v0.21.664)
+- **Achado (Camila de Franca Pires):** a equipe não via o botão Iniciar faturamento. Desde a v0.21.656 a linha da Bipagem vinda da DevMaster traz "Retorno concluído", o nome completo e "data · DevMaster"; as células não quebravam linha e a coluna Ação saía do bloco.
+- **Regra:** no Controle do atendimento o texto comprido passa para a linha de baixo (`CEL_QUEBRA`), nunca empurra o botão. A data fica sozinha; a origem DevMaster fica na dica e no botão Sincronizado.
+- Só tela: valores, etapas e registros não mudam.
+
 ## 22/12/2026 · Editar acerto: maquininha da Pontual gravada com o nome certo (Lucas, v0.21.663)
 - **Achado ao corrigir o acerto 1312:** quem escolhia a Getnet no cartão via "Sorelly · Pontual", que é o Pix da Pontual. Nada foi salvo assim, e nenhum acerto gravado tinha esse erro.
 - **Regra:** cartão ou link na máquina da Pontual grava "Getnet · Pontual" (ou "Cielo · Pontual"), na tela e no servidor (`maquinaDaPontual`, `lib/nome-conta.js`). As outras máquinas não mudam.

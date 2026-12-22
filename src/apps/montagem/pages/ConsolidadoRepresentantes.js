@@ -217,9 +217,11 @@ function mostraComp(url, mime){
 }
 function abreComp(u){ var c = typeof u==="string" && u.indexOf("an_")===0 ? buscarAnexo(u).then(function(r){ mostraComp(r.url, r.mime); }) : fetch(u).then(function(b){ return b.blob(); }).then(function(blob){ mostraComp(URL.createObjectURL(blob), blob.type); }); return c.catch(function(){}); }
 // tabela da ficha: cabeçalho + linhas; as colunas vêm em "cols" (modelo CSS) e todas as células seguem o mesmo padrão (altura, borda, uma linha só). A última coluna não tem linha vertical.
+// 22/12/2026 (Lucas, ficha da Camila): no Controle do atendimento o texto comprido passa para a linha de baixo; sem isso, nome comprido empurrava a coluna Ação para fora do bloco e o botão sumia.
+var CEL_QUEBRA = CEL.replace("whitespace-nowrap", "whitespace-normal leading-tight").replace("px-[6px]", "px-1");
 function GradeFicha(p){
   var n = p.cab.length, k = 0;
-  var cel = function(c, j, cab, alt, ult){ return e("div",{key:k++, className:(p.apert ? CEL.replace("px-[6px]", "px-[2px]") : p.junto ? CEL.replace("px-[6px]", "px-1") : CEL)+(cab ? " min-h-[26px]" : " min-h-6")+(ult && p.semFim ? "" : " border-b border-white/[.18]")+" text-center text-[11px]"+(j<n-1 ? " border-r" : "")+(cab ? " bg-[#25437A] font-medium sticky top-0 z-[1]" : alt ? " bg-[#1D3153]" : " bg-[#172643]")}, c); };
+  var cel = function(c, j, cab, alt, ult){ return e("div",{key:k++, className:(p.apert ? CEL.replace("px-[6px]", "px-[2px]") : p.junto ? CEL_QUEBRA : CEL)+(cab ? " min-h-[26px]" : " min-h-6")+(ult && p.semFim ? "" : " border-b border-white/[.18]")+" text-center text-[11px]"+(j<n-1 ? " border-r" : "")+(cab ? " bg-[#25437A] font-medium sticky top-0 z-[1]" : alt ? " bg-[#1D3153]" : " bg-[#172643]")}, c); };
   return e("div",{className:"grid", style:{gridTemplateColumns:p.cols}},
     p.cab.map(function(h, j){ return cel(h, j, true); }),
     p.linhas.map(function(ln, ri){ return ln.map(function(c, j){ return cel(c, j, false, ri%2===1, ri===p.linhas.length-1); }); }));
@@ -438,7 +440,7 @@ function FichaConferencia(p){
       btC(ok ? "Desfazer conferência" : rodando ? "Terminar conferência" : "Iniciar conferência", {princ:!ok, desab:!agenda, onClick:p.onRelogio, dica:!agenda ? "Só o agendamento e a supervisão conferem" : ""})],
     [etp("Bipagem"), e("span",{className:rec.bip || retDm ? "text-success" : ""}, rec.bip ? "Bipado" : retDm ? "Retorno concluído" : rec.bipIni ? "Em andamento" : "Não iniciada"),
       rec.bip ? (rec.bip.por ? nome(rec.bip.por) : Indis) : retDm ? (conc.ret.por ? nome(conc.ret.por) : "DevMaster") : rec.bipIni ? (rec.bipIni.por ? nome(rec.bipIni.por) : Indis) : Nada,
-      rec.bip ? (dh(rec.bip.ts) || Indis) : retDm ? e("span",{title:"Retorno bipado e comprovado peça por peça na DevMaster. Sincronizado automaticamente."}, (conc.ret.data ? fmtData(conc.ret.data) : "")+" · DevMaster") : rec.bipIni ? (dh(rec.bipIni.ts) || Indis) : Nada,
+      rec.bip ? (dh(rec.bip.ts) || Indis) : retDm ? e("span",{title:"Retorno bipado e comprovado peça por peça na DevMaster. Sincronizado automaticamente."}, conc.ret.data ? fmtData(conc.ret.data) : "DevMaster") : rec.bipIni ? (dh(rec.bipIni.ts) || Indis) : Nada,
       retDm ? btC("Sincronizado", {desab:true, dica:"O retorno já foi bipado na DevMaster. Não precisa bipar de novo."}) : btC(rec.bip ? "Desfazer bipagem" : rec.bipIni ? "Concluir bipagem" : "Iniciar bipagem", {princ:!rec.bip, desab:!p.podeBip || (!rec.bip && !rec.bipIni && !rec.ok) || (!!rec.bipIni && !rec.bip && !bipLib.ok), onClick:p.onBipar, dica:!p.podeBip ? "Só quem bipa o retorno registra a bipagem" : bipMsg})],
     [etp("Faturamento"), e("span",{className:fatOk ? "text-success" : ""}, fatOk ? "Faturado" : "Não iniciado"), fatOk ? (fQuem ? nome(fQuem) : Indis) : Nada, fatOk ? (dh(fTs) || Indis) : Nada,
       btC(recFat ? "Desfazer faturamento" : "Iniciar faturamento", {princ:!fatOk, desab:!p.podeFat || fatSoFin, onClick:p.onFatura, dica:fatSoFin ? "Faturamento lançado pela conciliação do financeiro" : !p.podeFat ? "Só o financeiro e a supervisão registram o faturamento" : ""})]];
