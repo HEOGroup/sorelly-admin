@@ -3,13 +3,16 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
-## 22/12/2026 · Consolidado: conciliação automática do retorno e da condicional nova com a DevMaster (Marcus, v0.21.656)
-- **Decisão da direção:** retorno já bipado e comprovado na DevMaster aparece como concluído no Admin; ninguém registra duas vezes. Retorno comprovado = em toda condicional original, a soma de `dmafk` + peças vendidas fecha as peças da condicional; quem fez vem do log `dmzbl` (`dmzzx`). Código: `domain/conciliacao-retornos.js` (conta pura, centavos), `src/server/conciliacao-retornos.js` (lote, cache 5 min), rotas `/api/consolidado/conciliacao`, `/api/consolidado/cond-nova`, `/api/automatico/retornos-devmaster` (15 min). Teste: `scripts/testar-conciliacao-retornos.mjs`.
-- **Etapa num lugar só** (`etapaOperacional`): fila, tabela e ficha usam a mesma conta. Bipagem = início (`recebimento.bipIni`), andamento, conclusão (`bip`); só concluir exige a condicional nova. Próximo mês continua visível com o retorno feito.
-- **Condicional nova:** procurada sozinha (mesma cliente, abertas e fechadas, depois do acerto, peças+quantidades+valores em centavos). Nunca gera condicional. Número digitado é conferido no servidor; o PUT do `rpf` retira o `condNova` que não passa.
-- **Não feito de propósito:** nada gravado no histórico. O carimbo `recebimento.retDm` só grava com `RETORNOS_DM_GRAVAR=1` e `RETORNOS_DM_CORTE`; o histórico passa pela prévia (`/api/consolidado/conciliacao?previa=1`) e pela autorização do Marcus.
+## 22/12/2026 · Conta trocada no Editar acerto chega à representante com a chave Pix (Lucas, v0.21.656)
+- **Caso:** acerto 1309 (Sharon). O Pix de R$ 41,00 passou da Serenity para a Itaú Marco PJ pelo Editar acerto. A representante passou a ver "a conta não foi achada no cadastro".
+- **Causa:** o Editar acerto gravava o nome de exibição ("Itaú • Marco PJ") e retirava a identidade e a chave da conta antiga, sem pôr as da conta nova. Valia para as 19 contas da empresa oferecidas no editor.
+- **Regra:** o nome com "•" é só para mostrar. O servidor grava o texto do cadastro, a identidade da conta e a instrução do Pix, as mesmas do Direcionar. A tela nunca manda chave.
+- **Vale para:** conta trocada, pagamento novo ou separado, pagamento fora do lançamento e a troca de conta da ficha do Consolidado.
+- **Segundo defeito:** a troca de conta da ficha do Consolidado dizia "Conta trocada", mas a trava da edição devolvia a conta antiga quando o acerto já tinha passado pelo Editar acerto. A rota oficial da troca agora passa por essa trava. Gravação comum continua sem desfazer a edição.
+- **Sem mudança:** valor, comprovante, confirmação, link e maquininha.
+- **Código:** `contaDoCadastro` em `lib/chave-da-parte.js`, `domain/edicao-acerto.js`, `server/edicao-acerto.js`. Teste: `scripts/testar-conta-do-editar-acerto.mjs`.
 
-## 22/12/2026 · Cobrança de funcionárias: lista de pagamentos fechada na janela Compras (Marcus, v0.21.656)
+## 22/12/2026 · Cobrança de funcionárias: lista de pagamentos fechada na janela Compras (Marcus, v0.21.655)
 - **Pedido:** "Tem como ocultar esses pagamentos? ... Não consigo ver as compras dela ... Só aparece os pagamentos ... Quando é pouco dá pra ver".
 - **Causa:** a janela encolhia os blocos para caber na altura da tela; a tabela de compras (com rolagem lateral) encolhia até sumir quando havia muitos pagamentos.
 - **Regra:** os blocos da janela não encolhem mais (a janela rola). A lista de pagamentos começa fechada, com quantidade e total no título, e abre no botão "Mostrar pagamentos".

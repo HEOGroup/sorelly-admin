@@ -3,6 +3,15 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 22/12/2026 · Conta trocada no Editar acerto chega à representante com a chave Pix (Lucas, v0.21.656)
+- **Caso:** acerto 1309 (Sharon). O Pix de R$ 41,00 passou da Serenity para a Itaú Marco PJ pelo Editar acerto. A representante passou a ver "a conta não foi achada no cadastro".
+- **Causa:** o Editar acerto gravava o nome de exibição ("Itaú • Marco PJ") e retirava a identidade e a chave da conta antiga, sem pôr as da conta nova. Valia para as 19 contas da empresa oferecidas no editor.
+- **Regra:** o nome com "•" é só para mostrar. O servidor grava o texto do cadastro, a identidade da conta e a instrução do Pix, as mesmas do Direcionar. A tela nunca manda chave.
+- **Vale para:** conta trocada, pagamento novo ou separado, pagamento fora do lançamento e a troca de conta da ficha do Consolidado.
+- **Segundo defeito:** a troca de conta da ficha do Consolidado dizia "Conta trocada", mas a trava da edição devolvia a conta antiga quando o acerto já tinha passado pelo Editar acerto. A rota oficial da troca agora passa por essa trava. Gravação comum continua sem desfazer a edição.
+- **Sem mudança:** valor, comprovante, confirmação, link e maquininha.
+- **Código:** `contaDoCadastro` em `lib/chave-da-parte.js`, `domain/edicao-acerto.js`, `server/edicao-acerto.js`. Teste: `scripts/testar-conta-do-editar-acerto.mjs`.
+
 ## 22/12/2026 · Contas pagas da Família: fim de semana e feriado não contam como atraso (Lucas, v0.21.649)
 - **Pedido:** vencimento no sábado, domingo ou feriado, pago no próximo dia útil, é pagamento no dia.
 - **Regra:** o vencimento em dia não útil vale até o próximo dia útil. Pago até lá = "No dia". Pago depois = o atraso conta a partir desse dia útil. Adiantado conta do vencimento escrito na conta.
