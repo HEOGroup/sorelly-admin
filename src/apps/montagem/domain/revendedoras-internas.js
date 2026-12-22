@@ -128,6 +128,8 @@ function classificarLinha(texto, dataIso){
   var multaTxt = /MULTA|\+ ?\d+ ?%/.test(t);
   if(/DESMARC|CANCEL/.test(t)) r.tipo = "desmarcado";
   else if(/NAO CONSEGU\w+ (VIR|CHEGAR|COMPARECER)|NAO (VEIO|COMPARECEU|VAI CONSEGUIR VIR|PODE VIR)|FALTOU|NAO APARECEU|NAO CONSEGUE VIR/.test(t) && !/REAGEND|REMARC/.test(t)) r.tipo = dh && /AGENDAD|AGENDAO|VEM NA EMPRESA/.test(t) ? "remarcado" : "nao_veio";
+  // 22/12/2026 (caso Heliton): "CLIENTE 45 DIAS - DATA ALTERADA" é a data mudada pelo ciclo da cliente (30/45/60/90 dias ou mais prazo), não remarcação: não tem multa
+  else if(/\b(30|45|60|90) DIAS\b|MAIS PRAZO|MAIOR PRAZO/.test(t) && /DATA ALTERADA|ALTERAD[OA] (A )?DATA|ALTERACAO DE DATA|MUDOU (A )?DATA/.test(t) && !/REAGEND|REMARC|ADIAD/.test(t)) r.tipo = "ciclo";
   else if(/REAGEND|REMARC|DATA ALTERADA|ALTERAD[OA] (A )?DATA|ALTERACAO DE DATA|MUDOU (A )?DATA|ADIAD|REAGENDAO/.test(t)) r.tipo = "remarcado";
   else if(/REP\.? (SOLICITOU|SOLITOU|PEDIU)|KIT COM A REP|REPRESENTANTE (VAI|FARA|INFORMOU)/.test(t)) r.tipo = "rep_kit";
   else if(/AGENDAD|AGENDAO|AGENDOU|VEM NA EMPRESA|VAI VIR|VEM HOJE|VEM AMANHA|\bAGENDAR\b/.test(t) && dh) r.tipo = "marcado";

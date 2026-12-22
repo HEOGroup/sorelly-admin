@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.657", data:"2026-12-22", titulo:"Data alterada pelo ciclo de 30/45/60/90 dias não conta como remarcação", itens:[
+  {tipo:"correção", area:"Atendimento Sorelly › Revendedoras internas e Calculadora do acerto", txt:"A anotação da DevMaster \"CLIENTE 45 DIAS - DATA ALTERADA\" (ou 30/60/90 dias, \"mais prazo\") era lida como remarcação e o acerto saía com multa (−5% de comissão e −15% de brinde). Agora ela é lida como ciclo da cliente, sem multa. Remarcação escrita (\"remarcado\", \"reagendado\", \"adiado\") continua com multa. Caso Heliton (Edna)."}]},
  {v:"0.21.656", data:"2026-12-22", titulo:"Conta trocada no Editar acerto chega à representante com a chave Pix", itens:[
   {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar (Editar acerto) e admin das representantes", txt:"Quem trocava a conta do Pix pelo Editar acerto gravava o nome que aparece na tela, e a representante via \"ela não foi achada no cadastro\" (acerto 1309: Pix de R$ 41,00 da Sharon na conta Itaú Marco PJ). Agora a edição grava o nome do cadastro, a conta escolhida e a chave Pix dela, igual ao Direcionar. Vale também para pagamento novo, pagamento separado e troca de conta na ficha do Consolidado. Valor, comprovante e confirmação não mudam (Lucas)."},
   {tipo:"correção", area:"Representantes & Kits › Consolidado (ficha do atendimento)", txt:"Trocar a conta do Pix na ficha não ficava gravado quando o acerto já tinha passado pelo Editar acerto: a tela dizia que trocou, mas a conta antiga voltava. Agora a troca fica (Lucas)."}]},

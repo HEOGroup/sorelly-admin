@@ -3,6 +3,13 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 22/12/2026 · Data alterada pelo ciclo de 30/45/60/90 dias não é remarcação (Edna, v0.21.657)
+- **Pedido:** acerto do Heliton (cliente de 45 dias) saiu com multa de remarcação (−5% de comissão e −15% de brinde), mas não houve remarcação.
+- **Causa:** a anotação da DevMaster "CLIENTE 45 DIAS - DATA ALTERADA" caía na regra "DATA ALTERADA = remarcado" antes da regra do ciclo.
+- **Regra:** linha que fala do ciclo (30, 45, 60 ou 90 dias, "mais prazo", "maior prazo") junto com "data alterada" é ciclo da cliente, sem multa. Se a linha também disser "remarcado", "reagendado" ou "adiado", continua remarcação.
+- **Dado corrigido:** a remarcação do Heliton ficou isenta na ficha e no atendimento (autorizado: Leonardo).
+- **Código:** `classificarLinha` em `domain/revendedoras-internas.js`.
+
 ## 22/12/2026 · Conta trocada no Editar acerto chega à representante com a chave Pix (Lucas, v0.21.656)
 - **Caso:** acerto 1309 (Sharon). O Pix de R$ 41,00 passou da Serenity para a Itaú Marco PJ pelo Editar acerto. A representante passou a ver "a conta não foi achada no cadastro".
 - **Causa:** o Editar acerto gravava o nome de exibição ("Itaú • Marco PJ") e retirava a identidade e a chave da conta antiga, sem pôr as da conta nova. Valia para as 19 contas da empresa oferecidas no editor.
