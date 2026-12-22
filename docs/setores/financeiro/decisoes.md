@@ -3,6 +3,14 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 22/12/2026 · Pix já pago entra sozinho no fornecedor (Lucas, v0.21.648)
+- **Caso:** acerto 1168. O Pix de R$ 1.233,60 da Rafaela chegou já pago e o Financeiro escolheu a conta da Ellos, mas ele não aparecia na relação da Ellos. Antes, Pontual (acerto 737) e Point (749) foram lançados à mão.
+- **Causa:** o lançamento em Negociações nascia só da divisão do Direcionar. O Pix já pago é confirmado sozinho e não tem divisão.
+- **Regra:** a conta escolhida no pagamento cria o lançamento no fornecedor ou prestador, em Conferência e com o comprovante. Confirmar no Direcionar passa para Confirmados. Trocar a conta, mudar o valor ou reabrir acompanha: o lançamento é retirado com histórico, nunca apagado.
+- **Sem dobro:** lançado à mão (mesmo fornecedor, valor, primeiro nome e até 5 dias) vale o manual. A representante fica de fora, porque o Pix dela já tem caminho próprio (`rep-creditos.js`). O sócio segue em `pix-ja-pago-familia.js`.
+- **Negociações sem carregar:** a tela avisa e não grava nada pela metade.
+- **Código:** `domain/pix-ja-pago-fornecedor.js` (tela e servidor), `edicao-pf.js`, `etapas-direcionar.js`, `direcionar-modulos.js`. Teste: `scripts/testar-pix-ja-pago-fornecedor.mjs`.
+
 ## 22/12/2026 · Negociações: lançamento retirado não volta (Lucas, v0.21.646)
 - **Caso:** acerto 1260. Os lançamentos errados na Marciane e na Thalita saíram às 08:50. Às 08:56 outra tela, com a lista antiga, completou o comprovante deles e gravou os dois de volta. O da Thalita (R$ 55,48) ficou.
 - **Causa:** a tela manda só os itens que mudou, e o servidor não sabia separar item criado de item alterado. Item alterado que não estava mais guardado entrava como novo.

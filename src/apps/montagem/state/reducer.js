@@ -33,7 +33,7 @@ import { rhReduz } from "@/apps/montagem/domain/rh";
 import { metasReduz } from "@/apps/montagem/domain/metas-setor";
 import { cpReduz } from "@/apps/montagem/domain/controle-pagamentos";
 import { dpReduz, dpDemo, dpPlanoMaqUnica, rotuloDestinoConta } from "@/apps/montagem/domain/direcionar-pix";
-import { destinoVaiParaNegociacoes, divisaoViraRepasseFamilia, divisaoViraPixFamilia, faltaCarregar } from "@/apps/montagem/domain/direcionar-modulos";   // 20/12/2026: o que o Pix confirmado precisa ter carregado
+import { destinoVaiParaNegociacoes, divisaoViraRepasseFamilia, divisaoViraPixFamilia, faltaCarregar, faltaParaPixJaPago } from "@/apps/montagem/domain/direcionar-modulos";   // 20/12/2026: o que o Pix confirmado precisa ter carregado
 import { repLigada } from "@/apps/montagem/domain/direcionamento-cnpj";
 import { ca2Ativa, ca2DestinoValido, cfgFaixa, diaSP, planoPixRep } from "@/apps/montagem/domain/contas-automaticas";
 import { hojeIsoCp } from "@/apps/montagem/domain/controle-pagamentos";
@@ -76,6 +76,7 @@ import { cpcDoServidor, cpcReduz } from "@/apps/montagem/domain/cadastro-pecas";
 import { ppReduz } from "@/apps/montagem/domain/pedidos-pecas";
 import { contaDePrestador, contaPrestadorDe, ffReduz } from "@/apps/montagem/domain/financeiro-familiar";
 import { pixJaPagoParaFamilia } from "@/apps/montagem/domain/pix-ja-pago-familia";   // 21/12/2026: Pix já pago em conta de sócio vai para a Família
+import { acertarPixJaPago } from "@/apps/montagem/domain/pix-ja-pago-fornecedor";   // 22/12/2026: Pix já pago em conta de fornecedor ou prestador vai para Negociações
 import { MODELO_PADRAO } from "@/apps/montagem/domain/condicional-modelo";
 import { CHAVE, ajustaDiv, com, kitDe, mapKit, novo, registroListagem } from "@/apps/montagem/state/store";
 import { ajustarRegistroMulta } from "@/apps/montagem/domain/multas-livres";
@@ -167,6 +168,14 @@ function sincPixJaPagoFamilia(s){
   var itens = pixJaPagoParaFamilia(s); if(!itens.length) return s;
   var sx = s; itens.forEach(function(it){ var r = ffReduz(sx, Object.assign({op:"pix_dir", por:"Automático · Pix já pago"}, it)); if(r.patch && r.patch.ff) sx = Object.assign({}, sx, {ff:r.patch.ff}); });
   return sx;
+}
+// PIX JÁ PAGO EM CONTA DE FORNECEDOR OU PRESTADOR (22/12/2026, Lucas, acerto 1168): a conta escolhida na parte cria, muda ou retira o lançamento de Negociações. Só o lançamento do acerto que a pessoa
+// acabou de mexer. Regra e chave em domain/pix-ja-pago-fornecedor.js. Negociações ainda sem ler do servidor: a ação inteira é recusada com aviso (igual ao Confirmar do Direcionar), senão o lançamento se perdia calado.
+function sincPixJaPagoFornecedor(antes, s, a){
+  if(!s || !s.pf || !s.cp || !s.dp || !Array.isArray(s.dp.pix)) return s;
+  var lf = (s.lancFin||[]).find(function(x){ return x && x.id===a.id; }); if(!lf) return s;
+  var falta = faltaParaPixJaPago(s.dp.pix, lf, s.cp.destinos||[]); if(falta) return com(antes, {}, falta, "atencao");
+  var r = acertarPixJaPago(s.pf, s.cp, s.dp.pix, lf, {por:a.por||"", data:dataLocalDe()}); return r.mud.length ? Object.assign({}, s, {pf:r.pf}) : s;
 }
 function sincCompFornecedor(s){
   s = sincMqBanho(s);
@@ -297,7 +306,8 @@ var DP_FECHA_PELO_SALDO = ["realizado", "isentar", "isenta_brinde_auto", "efetiv
 function faltaModuloDp(s, a, rDp){
   var depois = rDp.patch && rDp.patch.dp ? rDp.patch.dp.pix : null; if(!depois) return "";   // o Direcionar já recusou: nada seria gravado
   var dest = (s.cp && s.cp.destinos) || [], f = null, de = function(lista, id){ return (lista || []).find(function(x){ return x.id===id; }); };
-  if(a.op==="reabre"){ var pA = de(s.dp && s.dp.pix, a.id); if(pA && pA.status==="direcionado") f = faltaCarregar(pA, dest, "reabra"); }   // as divisões de ANTES de reabrir dizem o que foi lançado
+  if(a.op==="reabre"){ var pA = de(s.dp && s.dp.pix, a.id); if(pA && pA.status==="direcionado") f = faltaCarregar(pA, dest, "reabra");
+    if(!f && pA && pA.semDirecionamento){ var mJ = ""; (s.lancFin||[]).forEach(function(l){ mJ = mJ || faltaParaPixJaPago([pA], l, dest, "reabra"); }); if(mJ) return mJ; } }   // as divisões de ANTES de reabrir dizem o que foi lançado
   else if(a.op==="confirma"){ var pC = de(depois, a.id); if(pC && pC.status==="direcionado") f = faltaCarregar(pC, dest); }
   else if(DP_FECHA_PELO_SALDO.indexOf(a.op)>=0) ((a.ids && a.ids.length) ? a.ids : [a.id]).forEach(function(idz){ var pZ = f ? null : de(depois, idz); if(pZ && pZ.status==="direcionado" && pZ.fechadoPorSaldo) f = faltaCarregar(pZ, dest); });
   return f ? f.msg : "";
@@ -2262,5 +2272,6 @@ function reducerComSinc(s, a){ var n = reducer(s, a); if(n && s && n!==s && EVEN
   if(n && s && n!==s && (n.pf!==s.pf || n.cpe!==s.cpe)) n = garantirCharmeLinda(n);   // Charme e Linda (25/11/2026): o servidor pode devolver a lista antiga; o que faltar volta
   // 21/12/2026: Pix já pago em conta de sócio → Família. Só na ação de quem confirma ou mexe no pagamento (não na chegada de dados do servidor): dois navegadores abertos não lançam o mesmo Pix duas vezes.
   if(n && s && n!==s && n.ff && SINC_PIX_FAMILIA[a && a.type] && (n.lancFin!==s.lancFin || n.dp!==s.dp)) n = sincPixJaPagoFamilia(n);
+  if(n && s && n!==s && a && a.type==="FIN_LINHA" && n.lancFin!==s.lancFin){ var nJ = sincPixJaPagoFornecedor(s, n, a); if(nJ.lancFin===s.lancFin) return nJ; n = nJ; }   // 22/12/2026: Pix já pago em conta de fornecedor → Negociações
   return n && s && n!==s && n.lancFin!==s.lancFin && n.pf ? sincMaqUnica(n) : n; }
 export { reducerComSinc as reducer, sincMaqUnica, sincPixJaPagoFamilia };

@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.648", data:"2026-12-22", titulo:"Pix já pago entra sozinho no fornecedor", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar e Conferência de pagamentos", txt:"O Pix que a representante manda já pago (com comprovante) não aparecia na relação do fornecedor ou prestador (acerto 1168: Pix de R$ 1.233,60 da Rafaela na Ellos). Agora, quando o Financeiro escolhe a conta, o pagamento entra sozinho em Conferência, com o comprovante, e passa para Confirmados quando é confirmado no Direcionar. Trocar a conta, mudar o valor ou reabrir acompanha. O que já foi lançado à mão não se repete (Lucas)."}]},
  {v:"0.21.647", data:"2026-12-22", titulo:"Admin das representantes: voltar do comprovante e excluir pagamento", itens:[
   {tipo:"correção", area:"Admin das representantes › Acerto › Pagamentos", txt:"Com o comprovante aberto, o voltar do celular saía da tela do acerto (ou do admin instalado). Agora o voltar do celular e o botão novo \"← Voltar\" fecham só o comprovante (Fabila, Lucas)."},
   {tipo:"correção", area:"Admin das representantes › Acerto › Pagamentos", txt:"\"Excluir lançamento\" tirava da tela um pagamento que já tinha comprovante no Financeiro, mas ele continuava lá; a representante lançava de novo e o Pix ficava em dobro no Direcionar (acerto 1245). Agora a tela avisa e não exclui: arquivo errado se corrige no Trocar; pagamento errado, com o Financeiro. Os outros pedem confirmação antes de excluir."}]},

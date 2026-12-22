@@ -124,7 +124,7 @@ export function repExtraComprovante(lancFin, kitId, pid, a){
 // Sem parte certa devolve null: o lançamento segue "sem comprovante" para alguém anexar (nunca o arquivo de outro Pix).
 export function parteDoLancamento(l, li, nDiv){
   var ps = (li && li.partes) || []; if(ps.length<2) return ps[0] || null;
-  var og = String((l && l.origemPix) || ""), m = /^LF:.+\|\d+\.(\d+)$/.exec(og) || /#(\d+)(?:~\d+)?$/.exec(og), igual = function(p){ return !!p && Math.abs((Number(p.valor)||0)-(Number(l && l.valor)||0))<0.01; };
+  var og = String((l && l.origemPix) || ""), m = /^LF:.+\|\d+\.(\d+)$/.exec(og) || /#p\d+\.(\d+)$/.exec(og) || /#(\d+)(?:~\d+)?$/.exec(og), igual = function(p){ return !!p && Math.abs((Number(p.valor)||0)-(Number(l && l.valor)||0))<0.01; };
   var p = m ? ps[Number(m[1])] : null;
   if(p && (igual(p) || /^LF:/.test(og) || nDiv===ps.length)) return p;
   var iguais = ps.filter(igual); return iguais.length===1 ? iguais[0] : null;

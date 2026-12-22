@@ -7,6 +7,7 @@ import { ativo as simulando, overlayDe, registrarSaldoPr, sobrepor } from "@/ser
 import { creditoExterna, ehProdPecas } from "@/apps/montagem/domain/pf";
 import { aplicarSaldosPr } from "@/apps/montagem/domain/saldo-externa";
 import { pfDaEdicao } from "@/apps/montagem/domain/edicao-pf";
+import { acertarPixJaPago } from "@/apps/montagem/domain/pix-ja-pago-fornecedor";
 import { ehMarcus, NOME_MARCUS } from "@/apps/montagem/domain/correcao-valor";
 import { aplicarEdicaoAcerto, trocarContaParte, aplicarEdicaoFora, aplicarExclusoes, foraDoLancamento, semLancamento } from "@/apps/montagem/domain/edicao-acerto";
 import { rotuloDestino } from "@/apps/montagem/lib/nome-conta";
@@ -78,6 +79,8 @@ export async function sincNegociacoes(antesPorPid, depoisPorPid, ts, extraOuQuem
   let mud = [], saldos = [];
   await gravarModulo("pf", {}, "chaves", por + " · edição do acerto", (guardado, novo) => {
     const base = sobrepor("pf", guardado), r = pfDaEdicao(base, cp, A, D, Object.assign({ por, data: diaSP(ts) }, extra || {}));
+    const jp = extra && extra.lf ? acertarPixJaPago(r.pf, cp, Object.values(D), extra.lf, { por, data: diaSP(ts) }) : null;   // 22/12/2026: Pix já pago (sem divisão) acompanha a conta da parte
+    if (jp && jp.mud.length) { r.pf = jp.pf; r.mud = r.mud.concat(jp.mud); }
     mud = r.mud; if (!mud.length) return novo;
     // SALDO CREDOR DA PRODUÇÃO EXTERNA (08/12/2026): só o efeito DESTA edição (excedente depois − antes) vai para pr.saldoExterna, a única origem
     saldos = (r.pf.fornecedores || []).filter((f) => ehProdPecas(f)).map((f) => ({ f, d: Math.round((creditoExterna(r.pf, f) - creditoExterna(base, f)) * 100) / 100 }))
@@ -148,7 +151,7 @@ export async function editarAcerto(eu, b, segundaLeitura) {
   if (opAnt && opAnt.h === opH && opAnt.por === String(eu.id) && opAnt.res === resumoDe(c.lf.linhas || [])) {
     const itens = { [key]: c.lf }, tocados = {}; Object.keys(pedidosAc).forEach((k) => { itens[k] = pedidosAc[k]; if ((opAnt.dps || []).includes(k)) tocados[k] = pedidosAc[k]; });
     let neg = [];
-    try { neg = await sincNegociacoes({}, tocados, ts, { lfId: id, internoId: c.lf.internoId || "", excluidas: [], mapa: {}, por: NOME_EDITOR }); }
+    try { neg = await sincNegociacoes({}, tocados, ts, { lfId: id, internoId: c.lf.internoId || "", excluidas: [], mapa: {}, por: NOME_EDITOR, lf: c.lf }); }
     catch (e) { console.warn("[edição → Negociações] " + id + ": " + ((e && e.message) || e)); neg = ["Negociações NÃO foi atualizada (" + ((e && e.message) || e) + "): avise o financeiro."]; }
     let versaoAtual; try { versaoAtual = ((await consulta("select versao from sorelly.estado_modulo where modulo = 'pag'")).rows[0] || {}).versao; } catch (e) { /* a resposta segue sem a versão */ }
     return { ok: true, repetida: true, resumo: neg, itens, negociacoes: neg, versao: versaoAtual };
@@ -208,7 +211,7 @@ export async function editarAcerto(eu, b, segundaLeitura) {
   }
   const itens = {}; Object.keys(chegou).forEach((k) => { if (!k.startsWith("ac_")) itens[k] = (saida.devolver && k in saida.devolver) ? saida.devolver[k] : chegou[k]; });   // arquivo novo vira link /api/arquivo ao gravar
   let negociacoes = [];
-  try { negociacoes = await sincNegociacoes(dpsAntes, depois, ts, { lfId: id, internoId: c.lf.internoId || "", excluidas, mapa: r.mapa || {}, por: NOME_EDITOR }); }   // 20/12/2026: Negociações registra quem editou de verdade
+  try { negociacoes = await sincNegociacoes(dpsAntes, depois, ts, { lfId: id, internoId: c.lf.internoId || "", excluidas, mapa: r.mapa || {}, por: NOME_EDITOR, lf: itens[key] || r.lf }); }   // 20/12/2026: Negociações registra quem editou de verdade
   catch (e) { console.warn("[edição → Negociações] " + id + ": " + ((e && e.message) || e)); negociacoes = ["Negociações NÃO foi atualizada (" + ((e && e.message) || e) + "): avise o financeiro."]; }
   return { ok: true, resumo: r.resumo.concat(x.resumo, f.resumo, negociacoes), itens, negociacoes, versao };
 }
@@ -247,7 +250,7 @@ export async function trocarContaPagamento(eu, b) {
   // o Pix que abatia um fornecedor ou prestador acompanha a conta nova (mesmo caminho da edição do acerto); falha aqui não desfaz a troca
   let negociacoes = [];
   if (r.dp && c.dps[pid]) {
-    try { negociacoes = await sincNegociacoes({ [pid]: c.dps[pid] }, { [pid]: r.dp }, ts, por); }
+    try { negociacoes = await sincNegociacoes({ [pid]: c.dps[pid] }, { [pid]: r.dp }, ts, { por, lf: r.lf }); }
     catch (e) { console.warn("[troca de conta → Negociações] " + id + ": " + ((e && e.message) || e)); negociacoes = ["Negociações NÃO foi atualizada (" + ((e && e.message) || e) + "): avise a direção."]; }
   }
   return { ok: true, de: r.de, para: r.para, itens, negociacoes };

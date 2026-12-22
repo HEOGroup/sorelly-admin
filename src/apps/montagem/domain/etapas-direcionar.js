@@ -28,6 +28,10 @@ function etapasDirecionar(ctx){
       // (divergência nunca confirma sozinha), e sai sinalizada. Nunca rebaixa o que a regra de hoje já dá.
       if(!mp && v>0 && partes.length===1 && !usadas[partes[0].k] && (p.divisoes || []).filter(function(z){ return Number(z && z.valor)>0; }).length===1){
         usadas[partes[0].k] = true; var o1 = out[p.id+"#"+k]; o1.et = Math.max(o1.et, Math.min(2, etapaParte(partes[0].pt, lf, p))); o1.parteDiverge = {valorParte:Number(partes[0].pt.valor) || 0}; } }); });
+  // PIX JÁ PAGO (22/12/2026, Lucas): confirmado sozinho, sem divisão. O lançamento do fornecedor nasce da parte (origem "pedido#p<linha>.<parte>") e a etapa é a da parte
+  ((ctx && ctx.dp) || []).forEach(function(p){ if(!p || p.status!=="direcionado" || !p.semDirecionamento || (p.divisoes || []).length) return;
+    var lf = (p.kitId && lfRep[p.kitId]) || lfId[lfIdDoPedido(p.id)]; if(!lf) return;
+    partesDe(p, lf).forEach(function(x){ if(x.q.forma && x.q.forma!=="pix") return; out[p.id+"#p"+x.k.split("|")[1]] = {et:etapaParte(x.pt, lf, p), mao:!!(p.etapaManual && p.etapaManual.et>=0), valor:Number(x.pt.valor) || 0, conta:"", tipo:tp[x.pt.destinoId] || ""}; }); });
   // Pix de representante lançado pela própria parte do acerto (origemPix "LF:acerto|linha.parte", 10/12/2026): a etapa é a da parte
   ((ctx && ctx.lancFin) || []).forEach(function(lf){ if(!lf || lf.cancelado || lf.demo || !Array.isArray(lf.linhas)) return;
     lf.linhas.forEach(function(q, li){ (q && !q.isento ? q.partes || [] : []).forEach(function(pt, pj){ out["LF:"+lf.id+"|"+li+"."+pj] = {et:etapaParte(pt, lf, null), mao:false}; }); }); });

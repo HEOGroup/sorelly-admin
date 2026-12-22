@@ -34,9 +34,11 @@ export function pfDaEdicao(pf, cp, antes, depois, o){
   ((o && o.excluidas) || []).forEach(function(z){ exI[z.i] = 1; if(z.pid) exPid[z.pid] = 1; });
   var cancelados = Object.keys(depois||{}).filter(function(id){ return depois[id] && depois[id].status==="cancelado"; });
   var LF_L = /^LF:(.+)\|(\d+)\.(\d+)$/, LF_M = /^LF:(.+)#(\d+)$/;
-  var posDe = function(x){ var m = LF_L.exec(String(x.origemPix||"")) || LF_M.exec(String(x.origemPix||"")); if(m && m[1]===lfId) return +m[2]; return x.lf && intId && x.lf.internoId===intId && x.lf.li!=null ? x.lf.li : null; };
+  var JA_PAGO = /^(.+)#p(\d+)\.(\d+)$/;   // Pix já pago da representante: a posição da linha está na origem
+  var posDe = function(x){ var jp = JA_PAGO.exec(String(x.origemPix||"")); if(jp && x.lf && lfId && x.lf.repId===lfId) return +jp[2]; var m = LF_L.exec(String(x.origemPix||"")) || LF_M.exec(String(x.origemPix||"")); if(m && m[1]===lfId) return +m[2]; return x.lf && intId && x.lf.internoId===intId && x.lf.li!=null ? x.lf.li : null; };
   var moveu = function(i){ return i!=null && mapa[i]!=null && mapa[i]!==i; };
   var comPos = function(x, i){ var y = Object.assign({}, x), og = String(x.origemPix||""), m = LF_L.exec(og), mm = LF_M.exec(og);
+    var jp = JA_PAGO.exec(og); if(jp && x.lf && ((lfId && x.lf.repId===lfId) || (intId && x.lf.internoId===intId))) y.origemPix = jp[1]+"#p"+i+"."+jp[3];
     if(m && m[1]===lfId) y.origemPix = "LF:"+lfId+"|"+i+"."+m[3]; else if(mm && mm[1]===lfId) y.origemPix = "LF:"+lfId+"#"+i;
     if(y.lf && intId && y.lf.internoId===intId && y.lf.li!=null) y.lf = Object.assign({}, y.lf, {li:i}); return y; };
   var troca = function(i, patch, txt){ var x = Object.assign({}, lancs[i], patch); x.hist = (lancs[i].hist||[]).concat([{em:data, por:por, antes:txt}]); lancs[i] = x; mexeu = true; mud.push(txt); };
@@ -46,7 +48,14 @@ export function pfDaEdicao(pf, cp, antes, depois, o){
     var vistos = {};
     lancs.forEach(function(l, i){
       if(!l || !l.origemPix || l.origemPix.indexOf(pre)!==0) return;
-      var n = Number(l.origemPix.slice(pre.length)), a = alvo[n]; vistos[n] = true;
+      var n = Number(l.origemPix.slice(pre.length)), jp = /^p(\d+)\.(\d+)$/.exec(l.origemPix.slice(pre.length));
+      // PIX JÁ PAGO (22/12/2026): nasceu sem divisão ("#p<linha>.<parte>"). O pedido ganhou divisão nesta edição: se a conta é a mesma, o MESMO lançamento segue, agora ligado à divisão (não perde a conferência)
+      if(jp){ if(!Object.keys(alvo).length && !(dD.divisoes||[]).length && dD.status!=="cancelado") return;   // continua sem divisão: domain/pix-ja-pago-fornecedor.js acerta pela conta da parte
+        var livres = Object.keys(alvo).filter(function(k){ return !vistos[k] && alvo[k].fornId===l.fornId; });
+        n = l.retirado ? NaN : Number(livres.filter(function(k){ return +k===+jp[2]; })[0] || livres.filter(function(k){ return Math.abs(alvo[k].valor-r2(l.valor))<0.01; })[0] || (livres.length===1 ? livres[0] : NaN));
+        if(l.retirado) return;
+        if(!isNaN(n)){ l = lancs[i] = Object.assign({}, l, {origemPix:pre+n}); mexeu = true; } }
+      var a = alvo[n]; vistos[n] = true;
       if(l.retirado){
         if(a && a.fornId===l.fornId && l.retiradoMotivo===MOTIVO_EDICAO_PF){ var vt = r2(a.valor); troca(i, {retirado:false, retiradoEm:"", retiradoPor:"", retiradoMotivo:"", valor:vt}, "Edição do acerto: o Pix voltou para este prestador ("+vt.toFixed(2).replace(".", ",")+"); o mesmo lançamento volta a abater (nunca em dobro)"); }
         return;

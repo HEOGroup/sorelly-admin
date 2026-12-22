@@ -3,6 +3,14 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 22/12/2026 · Pix já pago entra sozinho no fornecedor (Lucas, v0.21.648)
+- **Caso:** acerto 1168. O Pix de R$ 1.233,60 da Rafaela chegou já pago e o Financeiro escolheu a conta da Ellos, mas ele não aparecia na relação da Ellos. Antes, Pontual (acerto 737) e Point (749) foram lançados à mão.
+- **Causa:** o lançamento em Negociações nascia só da divisão do Direcionar. O Pix já pago é confirmado sozinho e não tem divisão.
+- **Regra:** a conta escolhida no pagamento cria o lançamento no fornecedor ou prestador, em Conferência e com o comprovante. Confirmar no Direcionar passa para Confirmados. Trocar a conta, mudar o valor ou reabrir acompanha: o lançamento é retirado com histórico, nunca apagado.
+- **Sem dobro:** lançado à mão (mesmo fornecedor, valor, primeiro nome e até 5 dias) vale o manual. A representante fica de fora, porque o Pix dela já tem caminho próprio (`rep-creditos.js`). O sócio segue em `pix-ja-pago-familia.js`.
+- **Negociações sem carregar:** a tela avisa e não grava nada pela metade.
+- **Código:** `domain/pix-ja-pago-fornecedor.js` (tela e servidor), `edicao-pf.js`, `etapas-direcionar.js`, `direcionar-modulos.js`. Teste: `scripts/testar-pix-ja-pago-fornecedor.mjs`.
+
 ## 22/12/2026 · Admin das representantes: voltar do comprovante e excluir pagamento (Leonardo, v0.21.647)
 - **Caso:** Fabila (acerto 1245, Pix de R$ 504,00). Com o comprovante aberto, o voltar do celular saiu da tela. Ela usou "Excluir lançamento" num Pix que já tinha conta e comprovante: saiu só da tela dela, ela lançou de novo e o Pix ficou em dobro no Direcionar.
 - **Regra:** o visor de comprovante cria um passo no histórico ao abrir; o voltar do celular e o botão "← Voltar" fecham só o visor (`components/visor-comprovante.js`).
