@@ -6531,3 +6531,7 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 - **Casos:** Luana Marinelo Stempim (acerto 1252) e Alanis Dias Rodrigues (acerto 1247). A divisão do Pix cortou uma parte pequena (R$ 165,34 e R$ 169,52) para a conta do dia da representante. A regra 22 mandou essa parte para o Itaú Marco PJ, e o pagamento ficou com 2 contas e 1 comprovante. Os dois acertos foram corrigidos à mão (uma linha só no Itaú Marco PJ).
 - **Regra nova:** a regra 22 está desligada (`PIX_PEQUENO_ATIVO = false` em `domain/direcionar-pix.js`). Pix abaixo de R$ 200,00 segue as regras normais na sugestão, em `aplicaPixPequeno` e nas contas automáticas (`domain/contas-automaticas.js`). Em Pagamentos automáticos a regra aparece como "Desligada".
 - **Fica como está:** as divisões já gravadas com regra 22 não mudam. A divisão pela conta do dia continua igual. Para religar a regra: `PIX_PEQUENO_ATIVO = true`.
+
+## 22/12/2026 · Contas a pagar: a busca respeita Empresa / Família / Junto (Nayale, v0.21.653)
+- Pedido: "a Erlina não pode estar em Sorelly, só em Família". Ela é diarista da Casa Alphaville (conta da Família) e aparecia com Contas = Empresa só porque havia texto na busca: a busca procurava em tudo.
+- Decidido: a busca fica dentro do Contas marcado. Empresa = só empresa; Família = só família; Junto = as duas. Substitui a regra de 16/11/2026 "com algo digitado na busca, procura em TUDO". Código: `pages/ContasPagarLista.js` (filtro de `todas`).

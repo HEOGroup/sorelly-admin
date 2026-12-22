@@ -213,9 +213,9 @@ function TelaContas(props){
   var podePagar = temAutorizacao("pagamento_registra", s.usuario);
   var verFam = temAutorizacao("financeiro_familia", s.usuario), quem = verFam ? quemSel : "empresa";   // quem não tem a autorização só vê a empresa; as linhas da Família nem aparecem (Marcus, 16/11/2026)
   if(!temDados()) return e("p",{className:"rounded-lg border border-border px-4 py-6 text-center text-[13px] text-foreground"}, "Sem contas da empresa neste computador.");
-  var buscaTudo = String(busca || "").trim()!=="";   // com algo digitado na busca, procura em TUDO (Empresa, Família e DevMaster), qualquer que seja o botão marcado
-  var todas = filtrar("", "", "", "", "", "").concat(historicoItens()).filter(function(i){ return quem==="junto" || buscaTudo || (quem==="familia" ? ehFam(i) : !ehFam(i)); }).concat(verFam && (quem!=="empresa" || buscaTudo) ? itensFamiliaAdmin(s).concat(itensDividasPrestadores(s.ff, hojeIso())) : []), maximo = {};
-  if(verFam && (quem!=="empresa" || buscaTudo)) todas = pagoNoAdminPendenteDm(marcarPagasDm(juntarDuplicadas(todas)));
+  // BUSCA RESPEITA O "CONTAS" (Nayale, 22/12/2026: "a Erlina não pode estar em Sorelly, só em Família"): com Empresa marcada, a busca procura só nas contas da empresa; Família, só nas da família; Junto, nas duas. Antes a busca furava o Contas e misturava as duas.
+  var todas = filtrar("", "", "", "", "", "").concat(historicoItens()).filter(function(i){ return quem==="junto" || (quem==="familia" ? ehFam(i) : !ehFam(i)); }).concat(verFam && quem!=="empresa" ? itensFamiliaAdmin(s).concat(itensDividasPrestadores(s.ff, hojeIso())) : []), maximo = {};
+  if(verFam && quem!=="empresa") todas = pagoNoAdminPendenteDm(marcarPagasDm(juntarDuplicadas(todas)));
   todas.forEach(function(i){ if(!soNumero(i.parc)) return; var k = chaveTitulo(i), n0 = parseInt(i.parc, 10); if(n0>(maximo[k]||0)) maximo[k] = n0; });
   todas = faturaPelaFamilia(todas, s);
   var hoje0 = hojeIso(), ABERTO = escopo!=="pagas", PAGO = escopo!=="apagar", DESC = escopo==="pagas";   // escopo: A pagar, Pagas ou Todas, na MESMA tela (Marcus, 12/11/2026)

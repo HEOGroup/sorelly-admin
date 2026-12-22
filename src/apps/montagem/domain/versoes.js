@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.653", data:"2026-12-22", titulo:"Contas a pagar: a busca não mistura mais empresa e família", itens:[
+  {tipo:"correção", area:"Financeiro › Contas › A pagar / Pagas e Família › A pagar / Pagas", txt:"Com algo digitado na busca, a lista mostrava as contas da empresa e da família juntas, mesmo com Contas = Empresa (ex.: a diarista da Casa Alphaville aparecia em Sorelly). Agora a busca respeita o Contas marcado: Empresa procura só na empresa, Família só na família e Junto nas duas (Nayale)."}]},
  {v:"0.21.652", data:"2026-12-22", titulo:"Consolidado: acerto só abre depois do Iniciar e bipagem só fecha com a condicional nova conferida", itens:[
   {tipo:"melhoria", area:"Representantes › Consolidado", txt:"O agendamento só vê representante, data e revendedora do acerto até clicar em Iniciar; clicar na linha sem Iniciar mostra o aviso e não abre a ficha. O Iniciar começa a conferência e abre o acerto. Supervisão, bipadoras e financeiro seguem vendo tudo (Marcus)."},
   {tipo:"melhoria", area:"Representantes › Consolidado", txt:"A bipagem do retorno só inicia depois da conferência terminada e, quando há peças do próximo mês, com o número da condicional nova. O sistema busca a condicional na DevMaster e só salva se as peças e o valor baterem com as peças do próximo mês do acerto."}]},
