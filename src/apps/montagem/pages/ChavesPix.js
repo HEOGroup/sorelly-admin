@@ -51,7 +51,7 @@ function RepsContaFixa(p){
 
 function Maquininha(p){
   var X = p.X, m = X.px.maquininha || {};
-  return e(BlocoBarra,{cor:"azul", t:"Maquininha única", sub:"Cartão passado nela já entra como pago, sem pedir conta", compacto:true}, e("div",{className:"flex flex-wrap items-center justify-center gap-3 p-3 text-[13px]"},
+  return e(BlocoBarra,{cor:"azul", t:"Maquininha única", sub:"Cartão passado nela já entra com a conta certa; o Financeiro confirma com o comprovante", compacto:true}, e("div",{className:"flex flex-wrap items-center justify-center gap-3 p-3 text-[13px]"},
     e("label",{className:"flex cursor-pointer items-center gap-2 font-semibold"}, e("input",{type:"checkbox", checked:m.ativa!==false, disabled:!X.edita, className:"size-4", onChange:function(ev){ X.go("maq_set", {patch:{ativa:ev.target.checked}}); }}), "Usar uma só maquininha"),
     e("div",{className:"w-56"}, e(Txt,{k:m.nome, rot:"Código na DevMaster", value:m.nome||"", disabled:!X.edita, onChange:function(v){ X.go("maq_set", {patch:{nome:v.trim()}}); }})),
     e("span",{className:"text-white/60"}, (nomeMaquininha(m.nome) || "Getnet · Pontual")+". Desligue quando houver mais de uma.")));

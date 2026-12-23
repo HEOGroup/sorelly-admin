@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.669", data:"2026-12-23", titulo:"Maquininha: uma regra só de confirmação", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos › Conferência de pagamentos", txt:"Cartão passado na maquininha pelo atendimento interno não entra mais como Confirmado sozinho. Agora todo cartão segue o mesmo caminho: comprovante, Conferência e confirmação do Financeiro. A conta continua escolhida sozinha e o desconto na Maquininha Banho não muda. O que já estava confirmado fica como está."}]},
  {v:"0.21.668", data:"2026-12-23", titulo:"Materiais à parte no Atendimento Sorelly", itens:[
   {tipo:"melhoria", area:"Atendimento interno › Atendimento Sorelly › Vendas", txt:"Campo Materiais à parte (sem comissão): kit apoio de Natal, flanela e outros materiais cobrados à parte. O valor entra cheio no Valor do acerto e não muda venda, faixa, comissão, brinde nem meta. Assim o pagamento desses materiais não aparece mais como sobra."}]},
  {v:"0.21.667", data:"2026-12-23", titulo:"Sobra de link vira crédito no próximo acerto", itens:[

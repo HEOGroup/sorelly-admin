@@ -90,7 +90,7 @@ function pxAplicar(px, lf, todos){
   var mud = false, linhas = lf.linhas.map(function(l){
     if(l.tipo!=="pagamento" || !semConta(l)) return l;
     if(l.forma==="dinheiro"){ mud = true; return Object.assign({}, l, {partes:parte("DINHEIRO", l.valor, true), enviada:true, auto:"Dinheiro: já pago"}); }
-    if((l.forma==="credito" || l.forma==="debito") && px.maquininha && px.maquininha.ativa){ mud = true; return Object.assign({}, l, {partes:parte((l.forma==="credito" ? "CRÉDITO - " : "DÉBITO - ")+px.maquininha.nome, l.valor, true), enviada:true, auto:"Maquininha única: já pago"}); }
+    if((l.forma==="credito" || l.forma==="debito") && px.maquininha && px.maquininha.ativa){ mud = true; return Object.assign({}, l, {partes:parte((l.forma==="credito" ? "CRÉDITO - " : "DÉBITO - ")+px.maquininha.nome, l.valor, false), enviada:true, auto:"Maquininha única: já pago"}); }   // 23/12/2026 (Lucas): define a conta, NÃO confirma. Cartão segue a regra única: comprovante → Conferência → o Financeiro confirma (antes nascia confirmado, sem ninguém olhar comprovante nem valor)
     return l;
   });
   var base = Object.assign({}, lf, {linhas:linhas});

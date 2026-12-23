@@ -3,6 +3,13 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 23/12/2026 · Maquininha: uma regra só de confirmação (Lucas, v0.21.669)
+- **Achado:** o cartão lançado no atendimento interno nascia confirmado (`pxAplicar`, "Maquininha única: já pago"), sem ninguém olhar comprovante nem valor. O cartão que passa pelo Direcionar (diferença do brinde, troca de conta) e o das representantes nascem em Conferência. Por isso a mesma máquina mostrava as duas situações. Editar o acerto também devolve a parte para Conferência.
+- **Regra:** a maquininha única define a conta e NÃO confirma o recebimento (já era a regra escrita). Todo cartão: comprovante → Conferência → o Financeiro confirma. O atendimento só envia para conferência com o comprovante anexado.
+- **Servidor:** `trava-confirmar-sem-comprovante.js` devolve a pendente o cartão automático NOVO que chega confirmado (tela aberta com o código antigo).
+- **Não muda:** o que já estava confirmado, dinheiro, link do setor de links, conciliação e o lançamento na Maquininha Banho (nasce do cartão, não da confirmação).
+- **Teste:** `scripts/testar-maquininha-mesma-regra.mjs` (no CI).
+
 ## 23/12/2026 · Conferência acompanha a troca de comprovante do atendimento interno (Lucas, acerto 001361, v0.21.666)
 - **Caso:** o atendimento anexou no acerto da Sthefany (Pix R$ 1.081,30, Pontual) o comprovante da Kawany (débito Getnet R$ 705,10) e trocou um minuto depois. A Conferência copiava o arquivo só na primeira vez e seguiu mostrando Full Acessórios e R$ 705,10.
 - **Regra:** o lançamento de Negociações que veio do atendimento interno acompanha o comprovante da parte dele no acerto (`domain/comprovante-trocado-interno.js`, chamado em `sincCompFornecedor`). Muda só o arquivo.

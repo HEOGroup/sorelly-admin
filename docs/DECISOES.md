@@ -3,6 +3,13 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 23/12/2026 · Maquininha: uma regra só de confirmação (Lucas, v0.21.669)
+- **Achado:** o cartão lançado no atendimento interno nascia confirmado (`pxAplicar`, "Maquininha única: já pago"), sem ninguém olhar comprovante nem valor. O cartão que passa pelo Direcionar (diferença do brinde, troca de conta) e o das representantes nascem em Conferência. Por isso a mesma máquina mostrava as duas situações. Editar o acerto também devolve a parte para Conferência.
+- **Regra:** a maquininha única define a conta e NÃO confirma o recebimento (já era a regra escrita). Todo cartão: comprovante → Conferência → o Financeiro confirma. O atendimento só envia para conferência com o comprovante anexado.
+- **Servidor:** `trava-confirmar-sem-comprovante.js` devolve a pendente o cartão automático NOVO que chega confirmado (tela aberta com o código antigo).
+- **Não muda:** o que já estava confirmado, dinheiro, link do setor de links, conciliação e o lançamento na Maquininha Banho (nasce do cartão, não da confirmação).
+- **Teste:** `scripts/testar-maquininha-mesma-regra.mjs` (no CI).
+
 ## 23/12/2026 · Materiais à parte no Atendimento Sorelly (Leonardo, caso Nathalia, v0.21.668)
 - **Caso:** a revendedora pagou o acerto junto com o kit apoio de Natal (MP0063, R$ 10,00) e a flanela (MP0062, R$ 12,00). O Atendimento Sorelly não tinha onde cobrar esses materiais e mostrou "Sobrou R$ 22,00".
 - **Regra (Leonardo):** kit apoio e flanela são materiais cobrados à parte, pelo valor cheio, sem comissão. Não entram em Vendas.
