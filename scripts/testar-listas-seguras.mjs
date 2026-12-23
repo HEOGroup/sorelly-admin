@@ -275,6 +275,24 @@ c(25, "[nova] a leitura chega antes do envio: a edição que não entrou fica no
     const seguidas = v === vb && r.length === 0 && i > 2; if (r.length === 1 && r[0].fez.includes(String(perdeu[1]))) vistas++; else t("rodada " + i + ": quem perdeu a edição vê o painel uma vez", seguidas, [v, va, vb, r]); }
   t("a recusa apareceu com o valor digitado", vistas >= 3, vistas); t("as duas telas mostram o que o banco tem", pg(A).valor === pg({ s: { pf: pfB() } }).valor && pg(B).valor === pg(A).valor); await fecha(A, B);
 });
+c(26, "[nova] dois Pix na mesma data, telas diferentes: as parcelas ficam pagas e ninguém vê recusa falsa", async () => {
+  for (const [va, vb, paga] of [[1000, 3000, 2], [1000, 2000, 2], [2000, 1000, 2], [1000, 500, 1]]) { zerar(semRepetidos()); const A = await abrir("A", 0), B = await abrir("B", 1); await avancar(3000);
+    A.d({ type: "PF", op: "pedido_add", fornId: 1, numero: "DUAS", total: 3000, nfTipo: "sem", data: MES + "-20", linhas: [{ forma: "pix_revendedora", venc: "2026-12-31", valor: 1000, qtd: 1 }, { forma: "pix_revendedora", venc: "2026-12-31", valor: 2000, qtd: 1 }], forcar: true }); await avancar(4000); ler(B); await avancar(3000);
+    pixN(A, "Pix A", va); await avancar(1200); pixN(B, "Pix B", vb); await avancar(15000); ler(A); ler(B); await avancar(6000); const pg = (pf) => pf.pedidos.find((x) => x.numero === "DUAS").parcelas.filter((x) => x.status === "Pago").length, rec = A.sm.situacaoGravacao().recusas.concat(B.sm.situacaoGravacao().recusas), v = banco.modulos.pf.versao;
+    t(va + " + " + vb + ": os dois Pix entram, " + paga + " parcela(s) paga(s), sem recusa", pfB().lancamentos.filter((l) => !l.auto && /Pix [AB]/.test(l.revendedora)).length === 2 && pg(pfB()) === paga && pg(A.s.pf) === paga && pg(B.s.pf) === paga && rec.length === 0, [pg(pfB()), pg(A.s.pf), pg(B.s.pf), rec]);
+    await avancar(60000); t("depois disso nenhuma tela grava sozinha", banco.modulos.pf.versao === v, [v, banco.modulos.pf.versao]); await fecha(A, B); }
+});
+c(27, "[nova] Pix redirecionado de fornecedor enquanto o comprovante chegava", async () => {
+  const { diffLista, aplicarLista } = await import("@/apps/montagem/lib/lista-segura"), x = (o) => ({ id: 5, fornId: 1, origemPix: "P#0", valor: 100, data: MES + "-23", revendedora: "X", aguardaComp: true, arqData: "", ...o }), op = () => diffLista([x()], [x({ id: 6, fornId: 2 })], {});
+  let r = aplicarLista([x({ aguardaComp: false, arqData: "/api/arquivo/z" })], op()); t("fica no fornecedor novo, uma vez, com o comprovante", r.lista.length === 1 && r.lista[0].fornId === 2 && r.lista[0].arqData === "/api/arquivo/z" && r.lista[0].aguardaComp === false && !r.rel.recusados.length, r);
+  r = aplicarLista([x({ conferido: true })], op()); t("já conferido: não muda e avisa uma vez", r.lista.length === 1 && r.lista[0].fornId === 1 && r.rel.recusados.filter((q) => !q.auto).length === 1, r);
+  r = aplicarLista([x()], op()); t("sem mudança no meio: troca normal", r.lista.length === 1 && r.lista[0].fornId === 2 && !r.rel.recusados.length);
+  const s = { valor: 1, obs: "sem número" }, op2 = diffLista([s, x()], [s, x(), x({ id: 9, origemPix: "P#9" })], {}); r = aplicarLista([s, x()], op2); t("item antigo sem número não trava a lista", !!op2.$a && r.lista.length === 3 && !r.rel.recusados.length, op2);
+});
+c(28, "[nova] bruto ajustado à mão por outra pessoa não é coberto pela conta automática", async () => {
+  zerar({ ...semRepetidos(), mqFech: { [MES]: { bruto: 30, liquido: 28, parcelas: 2 } } }); const A = await abrir("A", 0), B = await abrir("B", 1); await avancar(3000); B.d({ type: "PF", op: "mq_fech_set", mes: MES, bruto: 200, liquido: 100, parcelas: 2 }); await avancar(1200); cartao(A, "Atrasado", 10); await avancar(6000);
+  t("o ajuste e o cartão ficam", pfB().mqFech[MES].bruto === 200 && de(pfB().mqPassadas, "Atrasado").length === 1, pfB().mqFech[MES]); ler(A); await avancar(3000); t("a tela atrasada passa a mostrar o ajuste", A.s.pf.mqFech[MES].bruto === 200); await fecha(A, B);
+});
 
 for (const x of cenarios) { if (SO && !SO.includes(x.n)) continue; if (/^\[nova\]/.test(x.titulo) && !novo) continue; console.log("\n" + x.n + ". " + x.titulo); try { servidor.interceptar = null; await x.fn(); } catch (e) { t("cenário " + x.n + " terminou sem erro", false, String((e && e.stack) || e).slice(0, 400)); } }
 if (errosDoRelogio().length) t("nenhum erro solto", false, errosDoRelogio().slice(0, 3).map((e) => String((e && e.stack) || e).slice(0, 300)));

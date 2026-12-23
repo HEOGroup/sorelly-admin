@@ -63,7 +63,8 @@ export function acertarDerivados(modulo, guardado0, novo, tela, vizinhos) {
   if (!tela || !obj(fechado) || !Array.isArray(passadas)) return [];
   const acertou = [];
   Object.keys(fechado).forEach((mes) => { const g = (guardado.mqFech || {})[mes], n = fechado[mes], disse = (tela.fech || {})[mes]; if (!n || n.bruto == null || disse === "mao") return;
-    if (disse !== "soma" && (!g || g.bruto == null || Math.abs(g.bruto - somaMes(guardado.mqPassadas, mes)) >= 0.005)) return;
+    if (disse !== "soma" && (!g || g.bruto == null || Math.abs(g.bruto - somaMes(guardado.mqPassadas, mes)) >= 0.005)) {   // outra pessoa ajustou o bruto à mão: a conta automática desta tela não passa por cima
+      if (tela.nova && g && g.bruto != null && Math.abs(n.bruto - g.bruto) >= 0.005) { novo.mqFech = { ...(novo.mqFech || fechado), [mes]: { ...n, bruto: g.bruto } }; acertou.push(mes); } return; }
     const s = somaMes(passadas, mes); if (Math.abs(n.bruto - s) >= 0.005) { novo.mqFech = { ...(novo.mqFech || fechado), [mes]: { ...n, bruto: s } }; acertou.push(mes); } });
   return acertou;
 }

@@ -1342,6 +1342,9 @@ function passadaAlvo(pf, a){ var R = a.ref, l = pf.mqPassadas.filter(function(x)
 // número que acabou de passar para outra pessoa (lib/lista-segura.js): a janela aberta antes da troca não mexe no item dela
 function deOutraPessoa(tr, a){ if(!tr) return false; var o = String(a.op||""), l = /^(pedido_(?!add)|limite_set|pt_toggle|pt_item_|pt_mes_del)/.test(o) ? "pedidos" : /^(lanc_(?!add|pedidos_lote)|saldo_)/.test(o) && !a.mq ? "lancamentos" : /^(forn_(?!add)|mq_forn_set)/.test(o) ? "fornecedores" : /^mq_baixa_del/.test(o) ? "mqBaixas" : "";
   return (l && trocadoAgora(tr, l, a.id)) || trocadoAgora(tr, "pedidos", a.pedId) || trocadoAgora(tr, "fornecedores", a.fornId) || (a.alocs||[]).some(function(x){ return x && trocadoAgora(tr, "pedidos", x.pedidoId); }); }
+// DEPOIS DE JUNTAR O QUE OUTRA PESSOA LANÇOU (23/12/2026): a mesma conta que toda ação de Negociações já faz (parcela paga ou pendente, ajuste da diferença). Sem ela a parcela ficava "Pendente" com o Pix das duas pessoas lá.
+function recalcularPf(pf){ var n = JSON.parse(JSON.stringify(pf)), r = pf; invalidar(n); ajustarExcessos(n); invalidar(n); sincronizarTudo(n);   // performance-ok: só na tela que acabou de lançar e recebeu mudança de outra pessoa
+  ["pedidos", "lancamentos", "seq"].forEach(function(k){ if(JSON.stringify(n[k])!==JSON.stringify(pf[k])){ if(r===pf) r = Object.assign({}, pf); r[k] = n[k]; } }); return r; }
 function pfReduz(s, a){
   var pf = JSON.parse(JSON.stringify(s.pf||pfVazio())), msgAviso = "";
   var recusa = function(t, confirmar){ return {patch:{}, msg:t, confirmar:!!confirmar}; };   // confirmar:true = repita com forcar:true se o usuário concordar
@@ -1352,7 +1355,7 @@ function pfReduz(s, a){
   if(pf.seq && Array.isArray(pf.pedidos)){ var maxP = pf.pedidos.reduce(function(m, p){ return Math.max(m, Number(p.id)||0); }, 0); if(!(pf.seq.P > maxP)) pf.seq.P = maxP+1; }
   // o mesmo para fornecedor, lançamento e pagamento (08/12/2026, Lucas): o seq.F ficou para trás e o João Guilherme nasceu com o mesmo número 49 da Nicole
   if(pf.seq){ [["F", "fornecedores"], ["L", "lancamentos"], ["Pg", "pagamentos"]].forEach(function(x){ if(!Array.isArray(pf[x[1]])) return; var mx = proxNumero(pf[x[1]]); if(!(pf.seq[x[0]] >= mx)) pf.seq[x[0]] = mx; }); }
-  if(deOutraPessoa(s.pfTrocas, a)) return recusa("Outra pessoa criou um item no mesmo instante e ele ficou com este número. Feche esta janela e abra o seu item de novo.");
+  if(deOutraPessoa(s.pfTrocas, a)) return recusa("Outra pessoa criou um item no mesmo instante e ele ficou com este número. Feche esta janela e abra o seu item de novo. Se quer mesmo mexer no item da outra pessoa, espere 3 minutos.");
   invalidar(pf);
   switch(a.op){
     case "mut": { var r = a.fn(pf); invalidar(pf); return ok(typeof r==="string" ? r : "Salvo"); }
@@ -1977,7 +1980,7 @@ export {
   pfVazio, pfInicial, pfDeDados, forn, eSem, cicloDe, cicloLabel, cicloCor, blocosDoMes, temOverride, distribuir, chipClasse,
   calcJanelasDoForn, janelasDoForn, lancDaJanela, pixVale, voltaDuplicata, pagoPix, pagoJanela, janelaPorChave, sincronizarJanela, sincronizarForn, sincronizarTudo, semearLancamentos, statusJanela,
   contaForn, chipDesc, statusConta, mesesComLanc, resumoMes, mqRefTxt, cartoesLancamento, normBusca, buscaValor, buscaTxt, filtrarLancamentos, lancDistribuir, ajustaExcesso, AJUSTE_NOME, adiarDestino, destinoSaldo, origemSaldoTxt, lancExcedente, tokenAcerto,
-  proxNumero, coletar, agregar, alertasDe, resumoAlertas, painelTotais, viewTempo, tabelaJanelas, viewMatriz, resumoNegociacao, parcelaSituacao, pedidosSemParcela, relacaoPorMes, pedidoDetalhe,
+  proxNumero, recalcularPf, coletar, agregar, alertasDe, resumoAlertas, painelTotais, viewTempo, tabelaJanelas, viewMatriz, resumoNegociacao, parcelaSituacao, pedidosSemParcela, relacaoPorMes, pedidoDetalhe,
   dividirNF, gerarParcelas, expandirParcelas, saldoParcela, formasDoPedido, acertoPreset, acertoPresetAtivo, acertoResumo, cortesDoPreset, previewCiclo, limpaCortes,
   mqPassadasDoMes, mqSomaPassadas, mqBruto, mqParcela, mqMesesDesconto, mqDescontoNoMes, mqOrigensDoMes, mqBaixasDoMes, mqBaixado, mqLinhas, mqColunas, mqMesesSel, semearBaixasMq,
   mqEhAuto, mqDisponivel, mqJanelasDoMes, mqOrdinal, mqManualNaJanela, mqDistribuicao, excedenteJanela, mqDistribuido, mqSobra, mqMesesComSaldo, mqMapaAplicado, mqAplicado, mqCandidatas,

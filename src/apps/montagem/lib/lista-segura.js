@@ -46,8 +46,15 @@ function origemDe(x){
 function ehAutomatico(x){ return !!(x && (x.ajusteChave || (x.auto && (x.paraChave || x.deChave)))); }
 function novoUid(){ var s = ""; try { var a = new Uint8Array(10); crypto.getRandomValues(a); a.forEach(function(n){ s += (n%36).toString(36)+((n>>3)%36).toString(36); }); } catch(e){ s = Math.random().toString(36).slice(2, 12)+Math.random().toString(36).slice(2, 12); } return s.slice(0, 16)+Date.now().toString(36); }
 // valor de antes do campo: curto vai inteiro; longo (comprovante, histórico) vai só a impressão
-function marca(v){ var t = txt(v); return t.length>200 ? {"#":impressao(t)} : (v===undefined ? null : v); }
-function igualMarca(m, v){ return ehObj(m) && tem(m, "#") && Object.keys(m).length===1 ? impressao(txt(v))===m["#"] : txt(m)===txt(v); }
+function marca(v, f){ var t = txt(v); return t.length>200 ? (f==="parcelas" && Array.isArray(v) ? {"#":impressao(t), st:v.map(function(p){ return (p && p.status) || ""; })} : {"#":impressao(t)}) : (v===undefined ? null : v); }
+function igualMarca(m, v){ return ehObj(m) && tem(m, "#") && Object.keys(m).every(function(k){ return k==="#" || k==="st"; }) ? impressao(txt(v))===m["#"] : txt(m)===txt(v); }
+
+// PARCELAS DO PEDIDO: Pago ou Pendente sai da soma dos Pix da data (domain/pf.js, sincronizarJanela). Duas pessoas que lançam Pix na mesma data mudam a situação das mesmas parcelas: não é conflito.
+// Junta parcela a parcela (vale quem mudou). Se mudou outra coisa (valor, vencimento, conta), devolve null e segue a regra comum.
+function juntaParcelas(m, y, x){
+  if(!Array.isArray(y) || !Array.isArray(x) || y.length!==x.length) return null; var st = Array.isArray(m) ? m.map(function(p){ return (p && p.status) || ""; }) : ehObj(m) ? m.st : null; if(!Array.isArray(st) || st.length!==y.length) return null;
+  var sem = function(p){ var o = Object.assign({}, p); delete o.status; return o; }; if(txt(y.map(sem))!==txt(x.map(sem))) return null;
+  return y.map(function(p, i){ return ((x[i] && x[i].status) || "")!==st[i] ? Object.assign({}, p, {status:x[i].status}) : p; }); }
 
 // REFERÊNCIAS. mapa = {fornecedores:{70:71}, pedidos:{411:412}}: número que a tela usou → número que ficou. Só passa por aqui o que a própria tela criou ou mudou (a operação dela), nunca o item dos outros.
 var CHAVE_DATA = /^((?:mq|pc)\|)?(\d+)(\|.*)$/;   // "7|2026-12-10" (fornecedor e data), "mq|7|2026-12-10"
@@ -95,13 +102,15 @@ function casar(base, atual){
 }
 // diferença de uma lista protegida. memo = {número: uid} dos itens criados nesta tela e ainda não confirmados (o reenvio usa o mesmo uid)
 function diffLista(base, atual, memo){
+  // item sem número (não deveria existir): se ele não mudou, fica como está no servidor e não trava a gravação dos outros
+  if(Array.isArray(base) && Array.isArray(atual) && (!listaDeItens(base) || !listaDeItens(atual))){ var semNum = function(l){ return l.filter(function(z){ return !ehItem(z); }); }; if(txt(semNum(base))===txt(semNum(atual))){ base = base.filter(ehItem); atual = atual.filter(ehItem); } }
   if(!listaDeItens(base) || !listaDeItens(atual)) return txt(base)===txt(atual) ? null : {$set:atual};
   memo = memo || {}; var c = casar(base, atual), u = [], b = [], n = [], p = [], velho = -1;
   atual.forEach(function(x, i){ var q = c.par[i];
     if(q===undefined){ var k = ch(x.id), m = memo[k]; if(!m) m = memo[k] = x.uid && Object.keys(memo).some(function(z){ return memo[z]===x.uid; }) ? x.uid : novoUid();   // item desfeito e refeito ganha código novo; item ainda esperando resposta mantém o dele
       u.push(x); b.push({t:m}); n.push(x.id); return; }
     if(velho<0) velho = i; if(c.texto(q, i)) return;
-    var y = base[q], cs = {}; Object.keys(y).concat(Object.keys(x)).forEach(function(f){ if(f==="id" || f==="uid" || tem(cs, f)) return; if(txt(y[f])!==txt(x[f])) cs[f] = marca(y[f]); });
+    var y = base[q], cs = {}; Object.keys(y).concat(Object.keys(x)).forEach(function(f){ if(f==="id" || f==="uid" || tem(cs, f)) return; if(txt(y[f])!==txt(x[f])) cs[f] = marca(y[f], f); });
     var g = {h:hashItem(y), c:cs}, t = x.uid || y.uid || memo[ch(x.id)]; if(t) g.t = t; u.push(x); b.push(g); });
   if(velho>0) atual.slice(0, velho).forEach(function(x, i){ if(c.par[i]===undefined) p.push(x.id); });
   var r = [], xs = []; base.forEach(function(y, i){ if(c.usado[i]) return; r.push(y.id); var g = {h:hashItem(y)}, t = y.uid || memo[ch(y.id)]; if(t) g.t = t; xs.push(g); });
@@ -137,14 +146,21 @@ function aplicarLista(guardado, op, ctx){
   // 1) confere tudo antes de mexer
   var fora = {}, planoU = [], planoR = [], pego = {}, grupo = function(x){ return x && x.par ? "par:"+x.par : ""; };
   var recusa = function(x, id, motivo, auto){ rel.recusados.push({id:id, motivo:motivo, auto:!!auto}); var g = grupo(x); if(g) fora[g] = 1; };
+  // PAGAMENTO REDIRECIONADO: no mesmo envio a tela tira o Pix de um fornecedor e cria no outro, com a mesma origem. Se nesse meio tempo só entrou o comprovante, a troca vale e o comprovante vai junto.
+  // Já conferido por alguém: nada muda e a pessoa é avisada uma vez.
+  var trocaDe = {}, travada = {}, novaDaOrigem = function(o){ return !!o && us.some(function(x, j){ return ehItem(x) && !(s.b[j] || {}).c && origemDe(x)===o; }); };
   rs.forEach(function(id, i){ var g = s.x[i], cand = (porId[ch(id)] || []).filter(function(k){ return !pego[k]; }), k = g.t && porUid[g.t]!==undefined ? porUid[g.t] : undefined;
     var exatos = cand.filter(function(q){ return hashItem(lista[q])===g.h; });
     if(exatos.length){ k = k!==undefined && exatos.indexOf(k)>=0 ? k : exatos[0]; pego[k] = 1; planoR.push({k:k, id:id, t:g.t || ""}); return; }
-    if(k!==undefined || cand.some(function(q){ return !(lista[q].uid && g.t && lista[q].uid!==g.t); }) && cand.length){ var v = lista[k!==undefined ? k : cand[0]]; recusa(v, id, "o item mudou depois que a tela leu; não foi excluído", ehAutomatico(v)); }
+    if(k!==undefined || cand.some(function(q){ return !(lista[q].uid && g.t && lista[q].uid!==g.t); }) && cand.length){ var kv = k!==undefined ? k : cand[0], v = lista[kv], ov = origemDe(v);
+      if(novaDaOrigem(ov)){ if(!v.conferido && !ehAutomatico(v)){ trocaDe[ov] = v; pego[kv] = 1; planoR.push({k:kv, id:id, t:g.t || ""}); return; } if(!ehAutomatico(v)){ travada[ov] = 1; recusa(v, id, "o pagamento já foi conferido em outra tela", true); return; } }
+      recusa(v, id, "o item mudou depois que a tela leu; não foi excluído", ehAutomatico(v)); }
   });   // nenhum candidato: outra pessoa já tinha excluído
   us.forEach(function(x, i){ if(!ehItem(x)) return; var g = s.b[i] || {}, cand = porId[ch(x.id)] || [];
     if(!g.c){   // item novo
       var o = origemDe(x), ja1 = g.t && porUid[g.t]!==undefined ? porUid[g.t] : x.uid && porUid[x.uid]!==undefined ? porUid[x.uid] : o && porOrigem[o]!==undefined && !pego[porOrigem[o]] ? porOrigem[o] : cand.find(function(q){ return !pego[q] && textoItem(lista[q])===textoItem(x); });
+      if(o && travada[o]){ recusa(x, x.id, "o pagamento já foi conferido em outra tela; não foi redirecionado"); return; }
+      if(o && trocaDe[o] && !x.arqData && !x.arqNome && !x.arqKey){ var vt = trocaDe[o]; x = Object.assign({}, x); ["arqNome", "arqTipo", "arqData", "arqKey", "arqId", "aguardaComp"].forEach(function(f){ if(vt[f]!==undefined) x[f] = vt[f]; }); }
       if(ja1!==undefined){ rel.repetidos.push({id:x.id}); if(lista[ja1].id!==x.id) mapa[x.id] = lista[ja1].id; return; }
       if(ctx.tumbas && g.t && ctx.tumbas[g.t]){ recusa(x, x.id, "já tinha sido excluído por outra pessoa"); return; }
       planoU.push({novo:true, x:x, t:g.t}); return; }
@@ -156,6 +172,7 @@ function aplicarLista(guardado, op, ctx){
     Object.keys(g.c).forEach(function(f){ if(f==="id" || f==="uid" || txt(y[f])===txt(x[f])) return;
       if(igualMarca(g.c[f], y[f])){ if(x[f]===undefined) delete novo[f]; else novo[f] = x[f]; mudou.push(f); return; }
       if(ANEXA[f] && Array.isArray(y[f]) && Array.isArray(x[f])){ var temL = {}; y[f].forEach(function(h){ temL[txt(h)] = 1; }); novo[f] = y[f].concat(x[f].filter(function(h){ return !temL[txt(h)]; })); mudou.push(f); return; }
+      var jp = f==="parcelas" ? juntaParcelas(g.c[f], y[f], x[f]) : null; if(jp){ if(txt(jp)!==txt(y[f])){ novo[f] = jp; mudou.push(f); } return; }
       choque = choque || f; });
     if(choque){ recusa(x, y.id, "outra pessoa mudou o campo "+choque+" antes", ehAutomatico(y)); return; }
     pego[k] = 1; if(mudou.length) planoU.push({k:k, x:novo, campos:mudou, g:grupo(x)}); });

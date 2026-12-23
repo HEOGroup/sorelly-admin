@@ -106,6 +106,9 @@ function recusasDaJuncao(c, k, op, rel, emVoo, lj){
   var l = rel.recusados.filter(function(x){ return !x.auto; }), as = ACOES[c] || []; if(!l.length || (as.length && as.every(function(x){ return x.indexOf("automático")===0; }))) return;
   if(emVoo!==undefined && lj!==undefined){ var o = null; try { o = diffLista(JSON.parse(emVoo), JSON.parse(lj), memoDe(c, k)); } catch(x){} var a = (o && o.$a) || {}, meus = (a.u || []).map(function(x){ return x.id; }).concat(a.r || []); l = l.filter(function(x){ return meus.indexOf(x.id)>=0; }); }
   if(l.length){ var pt = {}; pt[k] = op; guardaRecusas(c, pt, {recusas:l.map(function(x){ return {lista:k, id:x.id, motivo:x.motivo}; })}); } }
+// a pessoa lançou algo nesta tela há menos de 1 minuto: ao receber o que os outros lançaram, a tela refaz a conta das parcelas (domain/pf.js, recalcularPf). Só olha ação da pessoa: a conta automática não se repete sozinha
+function fezAgora(c, m){ return c==="pf" && (dePessoa(c) || Date.now()-(m.fezEm || 0)<60000); }
+function dePessoa(c){ return (ACOES[c] || []).some(function(x){ return x.indexOf("automático")!==0; }); }
 // {recusas:[{titulo, fez, motivo, em}], falhas:[{modulo, msg, perm}]}
 function situacaoGravacao(){ var mods = (VIVO && VIVO.mods) || {}; return {recusas:RECUSAS, falhas:Object.keys(LISTAS).filter(function(c){ var m = mods[c]; return m && m.erroEnvio && (m.erroEnvio.perm || (m.tentativas || 0)>=2); }).map(function(c){ return {modulo:c, msg:mods[c].erroEnvio.msg, perm:mods[c].erroEnvio.perm}; })}; }
 function fecharRecusas(){ RECUSAS = []; avisaGravacao(); }
@@ -430,7 +433,7 @@ function useSyncModulos(s, d){
       // troca de login na mesma aba: pagamento que ficou na memória da tela e que o servidor não entregou a esta conta sai da tela (e não é enviado: sem cópia confirmada, sairia como pedido novo)
       if(chave==="pag" && ref.current.herdado && ref.current.herdado.pag && !r.parcial){ delete ref.current.herdado.pag; Object.keys(local).forEach(function(k){ if(!(k in (r.conteudo || {}))) novas[k] = null; }); }
       if(Object.keys(mapaR).length){ trocaPendentes(chave, m.snaps, local, mapaR, r.conteudo||{}, novas); }
-      if(Object.keys(novas).length){ d({type:"SYNC_MODULO", chave:chave, conteudo:novas, trocados:Object.keys(mapaR).length ? mapaR : undefined, visto:LISTAS[chave] ? local : undefined}); m.aguarda = ref.current.s; trouxe = true; if(chave==="pag" && m.pronto) esquentarPag(); }
+      if(Object.keys(novas).length){ d({type:"SYNC_MODULO", chave:chave, conteudo:novas, juntou:m.pronto && fezAgora(chave, m), trocados:Object.keys(mapaR).length ? mapaR : undefined, visto:LISTAS[chave] ? local : undefined}); m.aguarda = ref.current.s; trouxe = true; if(chave==="pag" && m.pronto) esquentarPag(); }
       else if(!m.pronto && (chave==="rpo" || chave==="rpf") && !ref.current.s[chave==="rpo" ? "_rpoPronto" : "_rpfPronto"]){ d({type:"SYNC_MODULO", chave:chave, conteudo:{}}); m.aguarda = ref.current.s; trouxe = true; }   // 10/12/2026: app da representante sem nenhum item no servidor também fica "pronto" (senão o que ela faz nunca vira chave do app)
       m.versao = r.versao; if(r.versao>0) m.bloqueado = false;
       if(conflito) d({type:"AVISO", txt:"Este pagamento mudou no servidor antes de a sua alteração ser enviada. Confira o pagamento e, se precisar, refaça a alteração.", tom:"alerta"});
@@ -525,6 +528,7 @@ function useSyncModulos(s, d){
     // 20/12/2026: emVoo = o que está sendo enviado agora, chave por chave (a leitura que chega no meio não troca estas chaves; ver receber)
     var emVoo = {}, baseEnvio = {}; Object.keys(mudou).forEach(function(k){ emVoo[k] = json(mudou[k]); baseEnvio[k] = m.snaps[k]; }); m.emVoo = emVoo;
     if(chave==="pag"){ m.enviouEm = Date.now(); esquentarPag(); }
+    if(LISTAS[chave] && dePessoa(chave)) m.fezEm = Date.now();
     var fechAntes = chave==="pf" ? Object.assign({}, FECH) : {}, nAcoes = (ACOES[chave] || []).length, vAntes = m.versao, outraPessoaGravou = false, falha = null, ep = EPOCA;
     // envio de pagamento que não responde é cortado (30 s; 2 min quando leva arquivo grande) e entra na repetição abaixo. Antes ficava pendurado e nenhum outro pagamento saía deste aparelho até recarregar a página.
     var pesoPag = 0; if(chave==="pag") Object.keys(emVoo).forEach(function(k){ pesoPag += emVoo[k].length; });
@@ -554,7 +558,7 @@ function useSyncModulos(s, d){
           // 22/12/2026 (acerto 1260): a pessoa mexeu na lista no meio do envio: fica o que ela fez, mas o item que outra pessoa já tinha retirado sai (senão ele iria de novo, como se fosse novo)
           else { var rt = r.retirados && r.retirados[k]; if(rt && rt.length && Array.isArray(agora2[k])) aplica[k] = agora2[k].filter(function(x){ return !x || rt.indexOf(x.id)<0; }); } });
         if(LISTAS[chave] && Object.keys(mapaS).length){ trocaPendentes(chave, m.snaps, agora2, mapaS, r.devolver, aplica); }
-        if(Object.keys(aplica).length){ d({type:"SYNC_MODULO", chave:chave, conteudo:aplica, devolvido:true, trocados:LISTAS[chave] && Object.keys(mapaS).length ? mapaS : undefined, visto:LISTAS[chave] ? agora2 : undefined}); m.aguarda = ref.current.s; }   // devolvido (22/12/2026): resposta do servidor a um envio DESTA tela; em pag, o pedido recusado desfaz o que ele tinha criado em Negociações e na Família
+        if(Object.keys(aplica).length){ d({type:"SYNC_MODULO", chave:chave, conteudo:aplica, devolvido:true, juntou:fezAgora(chave, m), trocados:LISTAS[chave] && Object.keys(mapaS).length ? mapaS : undefined, visto:LISTAS[chave] ? agora2 : undefined}); m.aguarda = ref.current.s; }   // devolvido (22/12/2026): resposta do servidor a um envio DESTA tela; em pag, o pedido recusado desfaz o que ele tinha criado em Negociações e na Família
       }
       var fixo = LISTAS[chave] ? guardaRecusas(chave, patches, r) : 0, avs = (r.avisos || []).filter(function(x){ return !(fixo && /NÃO fo(i|ram) gravada/.test(x)); });   // o que não gravou fica no painel fixo, com o que a pessoa digitou
       if(avs.length) d({type:"AVISO", txt:avs.join(" "), tom:"alerta"});

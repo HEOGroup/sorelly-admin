@@ -10,6 +10,8 @@ Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela t
 - **Fornecedor com pedido novo de outra pessoa não é excluído.**
 - **Tela antiga** (sem atualizar) só inclui. Alteração e exclusão são recusadas, e ela recebe a lista certa.
 - **Bruto do mês da maquininha = soma das passadas**, conferido em toda gravação de tela. Só fica diferente quando a pessoa digita o retorno à mão.
+- **Dois Pix na mesma data, de duas pessoas:** as parcelas se juntam sem recusa e a tela que lançou refaz a conta de pago e pendente (`recalcularPf`).
+- **Pix redirecionado enquanto o comprovante chegava:** vai para o fornecedor novo com o comprovante. Se já foi conferido, nada muda e a pessoa é avisada.
 - **Recusa e falha ficam na tela** (`components/aviso-gravacao.js`) até a pessoa fechar. Repetir não duplica: cada item novo leva o próprio código.
 - **Trilha:** `sorelly.estado_modulo_log`, módulo `pf:auditoria` e `ff:auditoria` (gravada, parcial, recusada). Só números, campos e motivos. Conferir perdas: `scripts/vigiar-listas.mjs` (só leitura).
 - **Testes:** `scripts/testar-listas-seguras.mjs` e, com três processos em PostgreSQL isolado, `scripts/testar-listas-seguras-postgres.mjs` (fluxo "Listas financeiras" do GitHub).

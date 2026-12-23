@@ -66,17 +66,19 @@ const ehDela = (k, v, kits) => obj(v) && v.origem === "rep" && !!kits[kitDaChave
 async function desfazerLancamentos(ids, cod) {
   const de = (v) => ids.some((id) => String(v || "").indexOf(id + "#") === 0);
   const ler = async (m) => { const r = await consulta("select conteudo from sorelly.estado_modulo where modulo = $1", [m]); return (r.rows[0] && r.rows[0].conteudo) || null; };
-  const pf = await ler("pf");
-  if (pf && Array.isArray(pf.lancamentos)) {
+  // o item pode mudar entre a leitura e a gravação (ex.: chegou o comprovante): lê de novo e decide outra vez, até 3 vezes (23/12/2026)
+  const por = "rep:" + cod + " (pedido trocado)", grava = async (m, p) => { const s = {}; await gravarModulo(m, p, "patch", por, undefined, s); return !(s.recusas || []).length; };
+  for (let vez = 0; vez < 3; vez++) {
+    const pf = await ler("pf"); if (!pf || !Array.isArray(pf.lancamentos)) break;
     const novo = pf.lancamentos.filter((l) => !(de(l.origemPix) && l.aguardaComp));
-    const d = diffLista(pf.lancamentos, novo); if (d) await gravarModulo("pf", { lancamentos: d }, "patch", "rep:" + cod + " (pedido trocado)");
+    const d = diffLista(pf.lancamentos, novo); if (!d || await grava("pf", { lancamentos: d })) break;
   }
-  const ff = await ler("ff");
-  if (ff && Array.isArray(ff.pix)) {
+  for (let vez = 0; vez < 3; vez++) {
+    const ff = await ler("ff"); if (!ff || !Array.isArray(ff.pix)) break;
     const sai = {}; ff.pix.forEach((x) => { if (de(x.origemDirecionar)) sai[x.id] = 1; });
     const pix = ff.pix.filter((x) => !sai[x.id]), rps = (ff.repasses || []).filter((r) => !de(r.origemDirecionar) && !(r.origemPixLancId && sai[r.origemPixLancId]));
     const p = {}, d1 = diffLista(ff.pix, pix), d2 = diffLista(ff.repasses || [], rps); if (d1) p.pix = d1; if (d2) p.repasses = d2;
-    if (Object.keys(p).length) await gravarModulo("ff", p, "patch", "rep:" + cod + " (pedido trocado)");
+    if (!Object.keys(p).length || await grava("ff", p)) break;
   }
 }
 
