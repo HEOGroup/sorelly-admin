@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.672", data:"2026-12-23", titulo:"Aviso de pagamento não soma o Pix de um acerto anterior", itens:[
+  {tipo:"correção", area:"Admin das representantes › Calculadora de acertos › Pagamentos", txt:"O aviso \"Este acerto já tem R$ ... pedido ao financeiro\" e a trava contra pedido repetido contam só os pedidos desta visita (últimos 15 dias). Antes, quando o acerto do mês passado ficou sem registro no mesmo kit, os Pix dele entravam na conta e o Pix novo parecia passar do total (caso da Jessica: R$ 1.042,40 de 30/11 num acerto de R$ 1.298,40)."}]},
  {v:"0.21.671", data:"2026-12-23", titulo:"Acerto parado há semanas não traz condicional já fechada", itens:[
   {tipo:"correção", area:"Admin das representantes › Calculadora de acertos", txt:"A condicional fechada na DevMaster só continua na lista quando o acerto aberto foi mexido nos últimos 7 dias. Antes, um acerto começado no mês anterior e nunca finalizado trazia de volta a condicional já fechada, com a bipagem antiga. Agora esse acerto velho é limpo e a representante faz o acerto do mês do começo."}]},
  {v:"0.21.670", data:"2026-12-23", titulo:"Conferência de pagamentos: linha, total e resumo sempre iguais", itens:[

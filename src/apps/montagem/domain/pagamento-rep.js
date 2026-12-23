@@ -91,7 +91,15 @@ function pagamentosRecentes(pagamentos, hojeISO){
   lim.setDate(lim.getDate()-DIAS_PAG_ATENDIMENTO); var corte = lim.toISOString().slice(0, 10);
   return (pagamentos||[]).filter(function(p){ var dt = String((p && p.data) || ""); return !/^\d{4}-\d{2}-\d{2}/.test(dt) || dt.slice(0, 10)>=corte; });
 }
-// Mesma regra para as CONDICIONAIS: o acerto da Alessandra (30/11/2026) levou as 2 condicionais da Isabelly junto com a dela (095245) pelo mesmo rascunho. Uma condicional já registrada num acerto de OUTRO kit não entra de novo.
+// QUANTO JÁ FOI PEDIDO AO FINANCEIRO NESTE ATENDIMENTO (23/12/2026, Jessica, caso Lethicia Cordeiro Alves): o acerto de 30/11 ficou sem registro e o kit continuou aberto.
+// No acerto de 23/12, no mesmo kit, o aviso dizia "Este acerto já tem R$ 1.042,40 pedido ao financeiro" (os Pix de 30/11) e travava o pedido novo. Mesma regra de pagamentosRecentes:
+// pedido recebido há mais de 15 dias é de outra visita e não conta. Pedido sem data conta (como antes). Usado no aviso da tela e na trava do reducer (REP_PAG pedir).
+function jaPedidoNoAtendimento(dpPix, kitId, agoraMs){
+  var corte = (Number(agoraMs) || Date.now()) - DIAS_PAG_ATENDIMENTO*86400000;
+  return (dpPix||[]).filter(function(x){ return x && x.origem==="rep" && x.kitId===kitId && x.status!=="cancelado" && !(Number(x.recebidoEm)>0 && Number(x.recebidoEm)<corte); })
+    .reduce(function(t, x){ return t+(Number(x.valor)||0); }, 0);
+}
+// Mesma regra para as CONDICIONAIS:o acerto da Alessandra (30/11/2026) levou as 2 condicionais da Isabelly junto com a dela (095245) pelo mesmo rascunho. Uma condicional já registrada num acerto de OUTRO kit não entra de novo.
 function condicionaisDoProprioAtendimento(acertos, kitId, nums){
   var dono = {}; (acertos||[]).forEach(function(r){ if(!r || r.tipo!=="acerto" || String(r.kitId)===String(kitId)) return; (r.condicionaisSelecionadas||[]).forEach(function(n){ dono[n] = r.kitId; }); });
   var ls = nums||[]; return ls.some(function(n){ return dono[n]!=null; }) ? ls.filter(function(n){ return dono[n]==null; }) : ls;
@@ -161,4 +169,4 @@ function partesDasDivisoes(divisoes, valor, comp, nomeDestino, extra){
 function comissaoEfetiva(r, saldo){ var venda = Number(r && (r.vendaLiquida!=null ? r.vendaLiquida : r.vendaBruta))||0, c = Number(r && (r.comissaoFinal!=null ? r.comissaoFinal : r.comissao))||0;
   if(!(venda>0) || !(Math.abs(Number(saldo)||0)>=0.01)) return null; var v = Math.round((c+Number(saldo))*100)/100;
   return {v:v, pct:Math.round(v/venda*10000)/100, c:c, contrato:Number(r.comissaoPct)||0}; }
-export { comissaoEfetiva, partesDasDivisoes, pidEmOutroKit, novoPidPag, rotuloPixDaConta, pedeConta, idPedidoRep, pedidoDe, repPedirConta, repRemoverPedido, repCancelarPedido, estadoPagRep, pagamentosDoPedido, pagamentosDoProprioAtendimento, pagamentosRecentes, condicionaisDoProprioAtendimento, conflitosDeAtendimento, sincContasRep };
+export { comissaoEfetiva, partesDasDivisoes, pidEmOutroKit, novoPidPag, rotuloPixDaConta, pedeConta, idPedidoRep, pedidoDe, repPedirConta, repRemoverPedido, repCancelarPedido, estadoPagRep, pagamentosDoPedido, pagamentosDoProprioAtendimento, pagamentosRecentes, jaPedidoNoAtendimento, condicionaisDoProprioAtendimento, conflitosDeAtendimento, sincContasRep };

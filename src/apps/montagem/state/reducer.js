@@ -41,7 +41,7 @@ import { pxAplicar, pxReduz } from "@/apps/montagem/domain/pix-regras";
 import { nomePropio } from "@/apps/montagem/lib/nome-conta";   // 06/12/2026: o nome do lançamento nasce no padrão (o cadastro da DevMaster vem em caixa alta)
 import { identidadeEInstrucao } from "@/apps/montagem/lib/chave-da-parte";   // 11/12/2026: a conta escolhida determina a chave
 import { parteDoLancamento, repComprovante, repExtraComprovante } from "@/apps/montagem/domain/comprovantes-rep";
-import { idPedidoRep, partesDasDivisoes, pedeConta, pidEmOutroKit, repPedirConta, repRemoverPedido, repCancelarPedido, sincContasRep, conflitosDeAtendimento } from "@/apps/montagem/domain/pagamento-rep";
+import { idPedidoRep, partesDasDivisoes, pedeConta, pidEmOutroKit, repPedirConta, repRemoverPedido, repCancelarPedido, sincContasRep, conflitosDeAtendimento, jaPedidoNoAtendimento } from "@/apps/montagem/domain/pagamento-rep";
 import { garantirCharmeLinda } from "@/apps/montagem/domain/charme-linda";
 import { pfReduz, fornDoDestino, contaDoDestino, ehRepresentante, precisaCorrigirParcelas, corrigirParcelasAlteradas } from "@/apps/montagem/domain/pf";
 import { rotReduz } from "@/apps/montagem/domain/rotina";
@@ -1917,7 +1917,7 @@ function reducer(s, a){
         // trava de repetição (Marcus, 30/11/2026: a mesma revendedora apareceu 3 vezes no Direcionar, 3 pedidos de R$ 928,20 para um acerto de R$ 928,20): o que já foi pedido neste acerto, mais este pedido, não passa do "A pagar". Pedido repetido não entra de novo; pagar em duas partes continua valendo. Cancelado não conta.
         var apPed = a.ctx && a.ctx.aPagar>0 ? a.ctx.aPagar + (Number(a.ctx.dividaAnt)||0) : 0;   // 04/12/2026: com a dívida anterior em aberto o teto é acerto + dívida (o pedido leva a parte da dívida em "divida")
         if(apPed && !a.acima && !((s.dp && s.dp.pix) || []).some(function(x){ return x.pid===a.pid; })){   // a.acima: a pessoa confirmou na tela que o pedido passa do total (10/12/2026, Marcus). Sumiu na junção da v0.21.538 e voltou em 16/12; scripts/testar-pedido-acima-do-total.mjs roda no CI
-          var jaPed = ((s.dp && s.dp.pix) || []).filter(function(x){ return x.origem==="rep" && x.kitId===a.kitId && x.status!=="cancelado"; }).reduce(function(t, x){ return t+(Number(x.valor)||0); }, 0);
+          var jaPed = jaPedidoNoAtendimento(s.dp && s.dp.pix, a.kitId, agora);   // 23/12/2026: só os pedidos desta visita (Pix de um acerto anterior no mesmo kit não conta)
           if(jaPed + a.valor > apPed + 0.009) return com(s, {}, jaPed>0.009 ? "Esse acerto já tem pedido de pagamento. Nada foi enviado de novo." : "O valor passa do total a pagar do acerto. Nada foi enviado ao financeiro.", "atencao"); }
         var sPed = com(s, {lancFin:repPedirConta(s.lancFin, s.px, a, agora)});   // sem aviso de sucesso: o botão só vira "Aguardando" (Marcus, 27/11/2026)
         var fmL = {pix:"Pix", link:"Link de pagamento", credito:"Cartão de crédito", debito:"Cartão de débito"}[a.forma] || a.forma;

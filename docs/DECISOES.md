@@ -3,6 +3,12 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 23/12/2026 · Aviso de pagamento não soma o Pix de um acerto anterior (Leonardo, caso Jessica / Lethicia Cordeiro Alves, v0.21.672)
+- **Caso:** acerto de 30/11 feito, Pix de R$ 1.020,40 e R$ 22,00 enviados ao Financeiro, mas o acerto nunca foi registrado no app. O kit ficou aberto e o acerto de dezembro (cond 098372, a pagar R$ 1.298,40) abriu no mesmo kit. Ao lançar o Pix, o aviso dizia "Este acerto já tem R$ 1.042,40 pedido ao financeiro" e que o total passava do valor a pagar. A Jessica confirmou e finalizou o acerto às 14:02 com o Pix certo.
+- **Regra:** o aviso da tela e a trava contra pedido repetido (`REP_PAG pedir`) contam só os pedidos da mesma visita: recebidos nos últimos 15 dias (`jaPedidoNoAtendimento` em `domain/pagamento-rep.js`, mesma janela de `pagamentosRecentes`, regra de 18/12/2026). Pedido sem data conta como antes.
+- **Fica para decidir:** o kit que tem Pix de dois meses guarda os dois no mesmo pedido do Financeiro (lançamento `LFR_P`+kit). Nove kits estão assim (Lethicia e mais 8); o Financeiro confere cada um.
+- **Dados:** nenhum alterado.
+
 ## 23/12/2026 · Acerto parado há semanas não traz condicional já fechada (Leonardo, caso Tamara 009772 relatado pelo Lucas, v0.21.671)
 - **Caso:** a calculadora mostrava 3 condicionais (100437 kit novo, 098241 e 095529) e a 095529 vinha marcada, com 104 peças e 85 devolvidas. A 095529 está fechada na DevMaster. O acerto aberto era de 27/11 (rascunho nunca finalizado, com a 095529 marcada e bipada); a regra de 07/12/2026 (condicional fechada no meio do acerto continua na lista) trouxe ela de volta.
 - **Regra:** a condicional fechada só continua na lista quando o acerto aberto foi mexido nos últimos 7 dias (`app/api/representante/condicionais/route.js`). Rascunho mais velho: a fechada sai e a tela limpa o acerto velho (`condsDeOutra`), com aviso neutro (antes o aviso falava em "outra revendedora").

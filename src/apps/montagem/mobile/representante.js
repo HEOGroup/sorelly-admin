@@ -52,7 +52,7 @@ import { TelaRegrasComissoes } from "@/apps/montagem/mobile/regras-comissoes-app
 import { IPhone17ProMax } from "@/apps/montagem/mobile/iphone";
 import { plim } from "@/apps/montagem/components/aviso-pagamentos";
 import { minutosParaReabrir } from "@/apps/montagem/domain/reabrir-acerto";
-import { idPedidoRep, pedeConta, pidEmOutroKit, novoPidPag, estadoPagRep, pagamentosDoPedido, pagamentosDoProprioAtendimento, pagamentosRecentes, condicionaisDoProprioAtendimento } from "@/apps/montagem/domain/pagamento-rep";
+import { idPedidoRep, pedeConta, pidEmOutroKit, novoPidPag, estadoPagRep, pagamentosDoPedido, pagamentosDoProprioAtendimento, pagamentosRecentes, jaPedidoNoAtendimento, condicionaisDoProprioAtendimento } from "@/apps/montagem/domain/pagamento-rep";
 import { MAX_EXTRAS_REP, comprovantesDoPagamento, podeTrocarNoPagamento } from "@/apps/montagem/domain/comprovantes-rep";
 import { LinhaComprovante } from "@/apps/montagem/mobile/linha-comprovante";
 import { chavePixRep } from "@/apps/montagem/domain/pix-regras";
@@ -1313,7 +1313,7 @@ function AppRepresentante(p){
                         // a tela mostra quanto passa (e o que já foi pedido, para pegar pedido repetido) e lança se a pessoa confirmar. A diferença aparece no acerto como pago a mais.
                         var acimaL = false;
                         if(pedeCta && kitSel){ var ctxL = ctxPed(acertoForm.pagamentos.concat([novoPag])), apL = (ctxL.aPagar || 0) + (ctxL.aPagar>0 ? ctxL.dividaAnt || 0 : 0);   // 04/12/2026 (Anne): a dívida anterior entra no teto; um Pix pode pagar o acerto e a dívida juntos
-                          var jaL = ((s.dp && s.dp.pix) || []).filter(function(x){ return x.origem==="rep" && x.kitId===kitSel.id && x.status!=="cancelado"; }).reduce(function(t, x){ return t+(Number(x.valor)||0); }, 0);
+                          var jaL = jaPedidoNoAtendimento(s.dp && s.dp.pix, kitSel.id);   // 23/12/2026 (Jessica, caso Lethicia): Pix de um acerto anterior no mesmo kit não entra no aviso
                           if(apL>0 && jaL+(Number(lancForm.valor)||0) > apL+0.009){
                             var passaL = Math.round((jaL+(Number(lancForm.valor)||0)-apL)*100)/100;
                             if(!window.confirm((jaL>0.009 ? "Este acerto já tem "+BK(jaL)+" pedido ao financeiro. " : "")+"Com este "+formaDe(fm).label+" o total passa do valor a pagar do acerto ("+BK(apL)+") em "+BK(passaL)+".\n\nLançar assim mesmo? A diferença fica como pago a mais no acerto.")) return;
