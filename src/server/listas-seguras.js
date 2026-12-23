@@ -13,13 +13,14 @@ const curto = (v, n) => String(v === undefined || v === null ? "" : v).replace(/
 // o que a tela conta sobre a gravação (vem do navegador: só para registro, nunca decide permissão)
 export function metaDaTela(m) {
   const x = obj(m) ? m : {};
-  return { nova: !!x.v, base: Number.isInteger(x.base) ? x.base : null, aba: curto(x.aba, 24), pagina: curto(x.pagina, 80), envio: curto(x.envio, 40), acoes: (Array.isArray(x.acoes) ? x.acoes : []).slice(-6).map((a) => curto(a, 60)) };
+  const fech = {}; Object.keys(obj(x.fech) ? x.fech : {}).slice(0, 12).forEach((m) => { if (/^\d{4}-\d\d$/.test(m) && (x.fech[m] === "mao" || x.fech[m] === "soma")) fech[m] = x.fech[m]; });   // retorno da maquininha salvo pela pessoa agora: valor digitado ou a própria soma
+  return { nova: !!x.v, fech, base: Number.isInteger(x.base) ? x.base : null, aba: curto(x.aba, 24), pagina: curto(x.pagina, 80), envio: curto(x.envio, 40), acoes: (Array.isArray(x.acoes) ? x.acoes : []).slice(-6).map((a) => curto(a, 60)) };
 }
 export const temListaProtegida = (modulo, chegou) => Object.keys(chegou || {}).some((k) => listaProtegida(modulo, k));
 
 const somaMes = (l, mes) => Math.round((l || []).reduce((t, p) => t + (p && String(p.data || "").slice(0, 7) === mes ? Number(p.valor) || 0 : 0), 0) * 100) / 100;
 // a gravação lê só as chaves que chegaram; a exclusão de fornecedor precisa ver também os pedidos e pagamentos guardados
-export const chavesParaConferir = (modulo, chegou) => { const op = modulo === "pf" && chegou && chegou.fornecedores, a = obj(op) && op.$a; return a && a.s && (a.r || []).length ? ["pedidos", "pagamentos"].filter((k) => !(k in chegou)) : []; };
+export const chavesParaConferir = (modulo, chegou) => { if (modulo !== "pf" || !chegou) return []; const op = chegou.fornecedores, a = obj(op) && op.$a, l = a && a.s && (a.r || []).length ? ["pedidos", "pagamentos"] : []; if (chegou.mqPassadas || chegou.mqFech) l.push("mqPassadas", "mqFech"); return l.filter((k) => !(k in chegou)); };   // cartão e bruto do mês podem vir em gravações separadas
 // fornecedor que outra pessoa usou num pedido depois que esta tela leu: a exclusão dele não vale (o pedido ficaria sem dono)
 function segurarFornecedor(guardado, chegou) {
   const op = chegou.fornecedores, r = (op && op.$a && op.$a.s && op.$a.r) || []; if (!r.length) return { chegou, presos: [] };
@@ -54,13 +55,16 @@ export async function juntarListas(c, modulo, guardado, chegou0, modo, opc) {
   return { listas, resto, rel, recusada: antiga, renum, trocadas };
 }
 // depois de juntar: contador acima do maior número e total bruto da maquininha igual à soma das passadas (duas inclusões juntas gravavam só a soma de uma)
-export function acertarDerivados(modulo, guardado, novo, tela, versao) {
+export function acertarDerivados(modulo, guardado0, novo, tela, vizinhos) {
   if (modulo !== "pf") return;
   if (obj(novo.seq)) Object.keys(SEQ_DA_LISTA).forEach((k) => { if (!Array.isArray(novo[k])) return; const s = SEQ_DA_LISTA[k], mx = novo[k].reduce((m, x) => Math.max(m, Number(x && x.id) || 0), 0); if (!(novo.seq[s] > mx)) novo.seq = { ...novo.seq, [s]: mx + 1 }; });
-  if (!tela || tela.base === versao || !obj(guardado.mqFech) || !obj(novo.mqFech) || !Array.isArray(guardado.mqPassadas) || !Array.isArray(novo.mqPassadas)) return [];
+  // BRUTO DO MÊS = SOMA DAS PASSADAS, em toda gravação de tela. Só o retorno digitado à mão agora ("mao") fica como veio, e o mês que já não seguia a soma continua como está.
+  const guardado = { ...(vizinhos || {}), ...guardado0 }, passadas = novo.mqPassadas || guardado.mqPassadas, fechado = novo.mqFech || guardado.mqFech;
+  if (!tela || !obj(fechado) || !Array.isArray(passadas)) return [];
   const acertou = [];
-  Object.keys(novo.mqFech).forEach((mes) => { const g = guardado.mqFech[mes], n = novo.mqFech[mes]; if (!g || !n || g.bruto == null || Math.abs(g.bruto - somaMes(guardado.mqPassadas, mes)) >= 0.005) return;
-    const s = somaMes(novo.mqPassadas, mes); if (n.bruto !== s) { novo.mqFech = { ...novo.mqFech, [mes]: { ...n, bruto: s } }; acertou.push(mes); } });
+  Object.keys(fechado).forEach((mes) => { const g = (guardado.mqFech || {})[mes], n = fechado[mes], disse = (tela.fech || {})[mes]; if (!n || n.bruto == null || disse === "mao") return;
+    if (disse !== "soma" && (!g || g.bruto == null || Math.abs(g.bruto - somaMes(guardado.mqPassadas, mes)) >= 0.005)) return;
+    const s = somaMes(passadas, mes); if (Math.abs(n.bruto - s) >= 0.005) { novo.mqFech = { ...(novo.mqFech || fechado), [mes]: { ...n, bruto: s } }; acertou.push(mes); } });
   return acertou;
 }
 // o que a pessoa fez e não entrou: a tela mostra até ela fechar (components/aviso-gravacao.js). O que o sistema refaz sozinho não aparece

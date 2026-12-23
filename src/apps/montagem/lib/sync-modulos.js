@@ -99,7 +99,13 @@ function textoDaRecusa(k, op, id, motivo){
 function guardaRecusas(c, patches, r){
   var l = (r.recusas || []).map(function(x){ return textoDaRecusa(x.lista, patches[x.lista], x.id, x.motivo); });
   if(r.recusada && !l.length) l = [{titulo:c==="ff" ? "Financeiro da família" : "Negociações", fez:"Sua última alteração", motivo:"a página estava desatualizada"}];
-  if(l.length){ RECUSAS = RECUSAS.concat(l.map(function(x){ return Object.assign({em:Date.now()}, x); })).slice(-20); avisaGravacao(); } return l.length; }
+  var novas = l.filter(function(x){ return !RECUSAS.some(function(y){ return y.titulo===x.titulo && y.fez===x.fez; }); });   // a mesma recusa vista na leitura e na resposta aparece uma vez
+  if(novas.length){ RECUSAS = RECUSAS.concat(novas.map(function(x){ return Object.assign({em:Date.now()}, x); })).slice(-20); avisaGravacao(); } return l.length; }
+// A LEITURA CHEGOU ANTES DO ENVIO (23/12/2026): outra pessoa mudou o mesmo item e a edição daqui não entra. Antes ela sumia da tela sem aviso. O que está em voo fica de fora: quem responde por ele é o servidor.
+function recusasDaJuncao(c, k, op, rel, emVoo, lj){
+  var l = rel.recusados.filter(function(x){ return !x.auto; }), as = ACOES[c] || []; if(!l.length || (as.length && as.every(function(x){ return x.indexOf("automático")===0; }))) return;
+  if(emVoo!==undefined && lj!==undefined){ var o = null; try { o = diffLista(JSON.parse(emVoo), JSON.parse(lj), memoDe(c, k)); } catch(x){} var a = (o && o.$a) || {}, meus = (a.u || []).map(function(x){ return x.id; }).concat(a.r || []); l = l.filter(function(x){ return meus.indexOf(x.id)>=0; }); }
+  if(l.length){ var pt = {}; pt[k] = op; guardaRecusas(c, pt, {recusas:l.map(function(x){ return {lista:k, id:x.id, motivo:x.motivo}; })}); } }
 // {recusas:[{titulo, fez, motivo, em}], falhas:[{modulo, msg, perm}]}
 function situacaoGravacao(){ var mods = (VIVO && VIVO.mods) || {}; return {recusas:RECUSAS, falhas:Object.keys(LISTAS).filter(function(c){ var m = mods[c]; return m && m.erroEnvio && (m.erroEnvio.perm || (m.tentativas || 0)>=2); }).map(function(c){ return {modulo:c, msg:mods[c].erroEnvio.msg, perm:mods[c].erroEnvio.perm}; })}; }
 function fecharRecusas(){ RECUSAS = []; avisaGravacao(); }
@@ -108,7 +114,10 @@ function tentarDeNovo(){ if(!VIVO) return; if(VIVO.reenviar) VIVO.reenviar(); Ob
 function esqueceUids(c, k, lista){ if(!listaProtegida(c, k) || !Array.isArray(lista)) return; var m = memoDe(c, k), tem = {}; lista.forEach(function(x){ if(x && x.uid) tem[x.uid] = 1; }); Object.keys(m).forEach(function(id){ if(tem[m[id]]) delete m[id]; }); }
 // TRILHA (23/12/2026): o que a pessoa fez antes do envio. Vai junto da gravação e o servidor guarda (só o nome da ação, sem nome nem valor)
 var ACOES = {}, FEITAS = [], ABA = "";
-function registrarAcao(a){ if(!a || !a.type) return; FEITAS.push({c:a.type==="SYNC_MODULO" ? a.chave : "", nome:a.type==="SYNC_MODULO" ? "automático: "+a.chave+" atualizado" : a.type+(a.op ? " "+a.op : "")}); if(FEITAS.length>12) FEITAS.shift(); }
+// retorno da maquininha salvo pela pessoa e ainda não enviado: o servidor precisa saber se o bruto foi digitado ou se é a soma
+var FECH = {};
+function fechDoEnvio(s){ var r = {}, pf = (s && s.pf) || {}; Object.keys(FECH).forEach(function(m){ var f = pf.mqFech && pf.mqFech[m]; if(!f || f.bruto==null) return; var soma = (pf.mqPassadas || []).reduce(function(t, x){ return t+(x && String(x.data || "").slice(0, 7)===m ? Number(x.valor) || 0 : 0); }, 0); r[m] = Math.abs(f.bruto-soma)>=0.005 ? "mao" : "soma"; }); return r; }
+function registrarAcao(a){ if(!a || !a.type) return; if(a.type==="PF" && a.op==="mq_fech_set" && a.mes) FECH[a.mes] = (FECH[a.mes] || 0)+1; FEITAS.push({c:a.type==="SYNC_MODULO" ? a.chave : "", nome:a.type==="SYNC_MODULO" ? "automático: "+a.chave+" atualizado" : a.type+(a.op ? " "+a.op : "")}); if(FEITAS.length>12) FEITAS.shift(); }
 // só entra na trilha a ação que mudou o módulo de verdade (chamada a cada desenho da casca)
 function anotarAcoes(s, antes){ if(antes) Object.keys(LISTAS).forEach(function(c){ if(s[c]===antes[c]) return; var l = ACOES[c] = ACOES[c] || []; FEITAS.forEach(function(f){ if(f.c!==c && l[l.length-1]!==f.nome) l.push(f.nome); }); if(l.length>6) l.splice(0, l.length-6); }); FEITAS = []; }
 function metaDoEnvio(c, versao){ if(!ABA) ABA = novoUid().slice(0, 8); var l = (ACOES[c] || []).slice(), pessoa = l.filter(function(x){ return x.indexOf("automático")!==0; }); return {v:1, base:versao, aba:ABA, envio:ABA+"-"+Date.now().toString(36), pagina:typeof location!=="undefined" ? location.pathname : "", acoes:pessoa.length ? pessoa : l}; }
@@ -396,7 +405,8 @@ function useSyncModulos(s, d){
         // MUDANÇA AINDA NÃO ENVIADA (11/11/2026): a tela mexeu nesta chave e ainda não mandou. Antes o que vinha do servidor trocava tudo e o lançamento sumia.
         // Agora a mudança local é reaplicada em cima do que veio (a diferença entre a base e o que a tela tem) e segue para o servidor no próximo envio.
         if(porDif && m.pronto && base!==undefined && lj!==base){
-          var doBanco = v; try { v = reaplicar(k, v, trocaNoOp(k, diff(JSON.parse(base), JSON.parse(lj), chave, k), mapaR), chave); } catch(x){}
+          var doBanco = v; try { var opL = trocaNoOp(k, diff(JSON.parse(base), JSON.parse(lj), chave, k), mapaR);
+            if(listaProtegida(chave, k) && opL && opL.$a && opL.$a.s){ var apL = aplicarLista(v, opL); v = apL.lista; recusasDaJuncao(chave, k, opL, apL.rel, m.emVoo ? m.emVoo[k] : undefined, lj); } else v = reaplicar(k, v, opL, chave); } catch(x){}
           esqueceUids(chave, k, doBanco); if(json(v)===lj) return;
         }
         // MUDANÇA DESTA TELA AINDA NÃO ENVIADA × MUDANÇA DE OUTRA PESSOA NO MESMO PAGAMENTO (20/12/2026). A tela mexeu nesta chave (clique que ainda vai sair, ou envio que falhou e será repetido)
@@ -515,16 +525,16 @@ function useSyncModulos(s, d){
     // 20/12/2026: emVoo = o que está sendo enviado agora, chave por chave (a leitura que chega no meio não troca estas chaves; ver receber)
     var emVoo = {}, baseEnvio = {}; Object.keys(mudou).forEach(function(k){ emVoo[k] = json(mudou[k]); baseEnvio[k] = m.snaps[k]; }); m.emVoo = emVoo;
     if(chave==="pag"){ m.enviouEm = Date.now(); esquentarPag(); }
-    var nAcoes = (ACOES[chave] || []).length, vAntes = m.versao, outraPessoaGravou = false, falha = null, ep = EPOCA;
+    var fechAntes = chave==="pf" ? Object.assign({}, FECH) : {}, nAcoes = (ACOES[chave] || []).length, vAntes = m.versao, outraPessoaGravou = false, falha = null, ep = EPOCA;
     // envio de pagamento que não responde é cortado (30 s; 2 min quando leva arquivo grande) e entra na repetição abaixo. Antes ficava pendurado e nenhum outro pagamento saía deste aparelho até recarregar a página.
     var pesoPag = 0; if(chave==="pag") Object.keys(emVoo).forEach(function(k){ pesoPag += emVoo[k].length; });
-    return chamar("PUT", "/estado/"+chave, porDif ? (LISTAS[chave] ? {patches:patches, meta:metaDoEnvio(chave, vAntes)} : {patches:patches}) : {chaves:mudou}, chave==="pag" ? {limiteMs:pesoPag>200000 ? 120000 : 30000} : undefined).then(function(r){
+    return chamar("PUT", "/estado/"+chave, porDif ? (LISTAS[chave] ? {patches:patches, meta:Object.assign(metaDoEnvio(chave, vAntes), chave==="pf" ? {fech:fechDoEnvio(ref.current.s)} : null)} : {patches:patches}) : {chaves:mudou}, chave==="pag" ? {limiteMs:pesoPag>200000 ? 120000 : 30000} : undefined).then(function(r){
       if(ep!==EPOCA) return;   // o login trocou: a resposta é da conta anterior
       var snapAntes = {}; Object.keys(r.devolver || {}).forEach(function(k){ snapAntes[k] = m.snaps[k]; });
       // LISTAS FINANCEIRAS (23/12/2026): se uma leitura trouxe o lançamento de outra pessoa DURANTE o envio, a cópia confirmada é a dela mais o que foi enviado. Antes voltava a ser só a cópia enviada:
       // o lançamento da outra pessoa parecia criado aqui e um excluído por ela podia voltar.
       Object.keys(mudou).forEach(function(k){ var lida = m.snaps[k]; if(LISTAS[chave] && lida!==undefined && baseEnvio[k]!==undefined && lida!==baseEnvio[k]){ try { m.snaps[k] = json(aplicar(JSON.parse(lida), patches[k], chave, k)); return; } catch(x){} } m.snaps[k] = emVoo[k]; });
-      if(LISTAS[chave]) ACOES[chave] = (ACOES[chave] || []).slice(nAcoes);
+      if(LISTAS[chave]) ACOES[chave] = (ACOES[chave] || []).slice(nAcoes); Object.keys(fechAntes).forEach(function(x){ if(FECH[x]===fechAntes[x]) delete FECH[x]; });
       // conta de representante (rpo/rpf): o servidor devolve o que recusou ou carimbou; a tela fica igual ao que vale lá (23/11/2026)
       // 30/11/2026: nos outros módulos o servidor devolve as chaves em que trocou arquivo (data URL) por link /api/arquivo/... (src/server/arquivos-modulo.js).
       // Só entra na tela a chave que a pessoa não mexeu desde o envio; a que mudou no meio fica com o que a pessoa fez e segue no próximo envio (o servidor troca o arquivo de novo, mesmo link).
@@ -537,7 +547,7 @@ function useSyncModulos(s, d){
         cit.filter(function(k){ return k in r.devolver; }).concat(Object.keys(r.devolver).filter(function(k){ return cit.indexOf(k)<0; })).forEach(function(k){ m.snaps[k] = json(r.devolver[k]); var jA = porItemRep ? "" : json(agora2[k]);
           // lista financeira em que a pessoa mexeu DURANTE o envio (23/12/2026): o que ela fez no meio é reaplicado sobre o que o servidor devolveu
           if(LISTAS[chave] && jA!==undefined && emVoo[k]!==undefined && jA!==emVoo[k]){ try { var op2 = trocaNoOp(k, diff(JSON.parse(emVoo[k]), JSON.parse(jA), chave, k), mapaS), v2;
-              if(listaProtegida(chave, k) && op2 && op2.$a){ var ap = aplicarLista(r.devolver[k], op2); v2 = ap.lista; if(cit.indexOf(k)>=0 && Object.keys(ap.mapa).length){ var mk = {}; mk[k] = ap.mapa; mapaS = juntaMapa(mapaS, mk); } } else v2 = reaplicar(k, r.devolver[k], op2, chave);
+              if(listaProtegida(chave, k) && op2 && op2.$a){ var ap = aplicarLista(r.devolver[k], op2); v2 = ap.lista; recusasDaJuncao(chave, k, op2, ap.rel); if(cit.indexOf(k)>=0 && Object.keys(ap.mapa).length){ var mk = {}; mk[k] = ap.mapa; mapaS = juntaMapa(mapaS, mk); } } else v2 = reaplicar(k, r.devolver[k], op2, chave);
               esqueceUids(chave, k, r.devolver[k]); aplica[k] = v2; return; } catch(x){} }
           esqueceUids(chave, k, r.devolver[k]);
           if(porItemRep || agora2[k]===atual[k] || jA===emVoo[k] || (snapAntes[k]!==undefined && jA===snapAntes[k])) aplica[k] = r.devolver[k];

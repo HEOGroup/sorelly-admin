@@ -263,6 +263,18 @@ c(23, "[nova] falha de gravação aparece, o trabalho fica na tela e o reenvio n
   t("a tela mostra que não gravou", A.sm.situacaoGravacao().falhas.length === 1 && de(pfB().mqPassadas, "Preso").length === 0, A.sm.situacaoGravacao()); t("o lançamento continua na tela", de(A.s.pf.mqPassadas, "Preso").length === 1);
   cai = false; A.dentro(() => A.sm.tentarDeNovo()); await avancar(5000); t("tentar de novo grava uma vez e o aviso some", de(pfB().mqPassadas, "Preso").length === 1 && A.sm.situacaoGravacao().falhas.length === 0, A.sm.situacaoGravacao()); await fecha(A);
 });
+c(24, "[nova] cartão lançado enquanto o envio anterior espera resposta: o bruto do mês não fica para trás", async () => {
+  zerar({ ...semRepetidos(), mqFech: { [MES]: { bruto: 30, liquido: 28, parcelas: 2 } } }); const A = await abrir("A", 0), B = await abrir("B", 1); await avancar(3000); const certo = () => Math.round(pfB().mqFech[MES].bruto * 100) === cent(pfB().mqPassadas);
+  for (let i = 0; i < 4; i++) { A.amb.rede.regra = (q) => (q.metodo === "PUT" ? { atrasoVolta: 3000 + i * 2500 } : null); cartao(A, "Atrasada " + i, 5.05); await avancar(1500 + i * 400); cartao(B, "No meio " + i, 6.06); await avancar(700 * i); cartao(A, "Durante " + i, 4.04); await avancar(1500); ler(A); await avancar(16000); t("rodada " + i + ": bruto igual à soma", certo(), [pfB().mqFech[MES].bruto, cent(pfB().mqPassadas)]); }
+  A.amb.rede.regra = null; A.d({ type: "PF", op: "mq_fech_set", mes: MES, bruto: 999, liquido: 100, parcelas: 2, forcar: true }); cartao(B, "Junto", 1); await avancar(6000); t("bruto digitado à mão fica", pfB().mqFech[MES].bruto === 999, pfB().mqFech[MES]); cartao(A, "Depois", 2); await avancar(5000); t("e continua depois de outro cartão", pfB().mqFech[MES].bruto === 999);
+  ler(A); await avancar(3000); t("a tela mostra o mesmo bruto", A.s.pf.mqFech[MES].bruto === 999 && A.s.pf.mqPassadas.length === pfB().mqPassadas.length); await fecha(A, B);
+});
+c(25, "[nova] a leitura chega antes do envio: a edição que não entrou fica no painel", async () => {
+  zerar(semRepetidos()); const A = await abrir("A", 0), B = await abrir("B", 1); await avancar(3000); pixN(A, "Pix comum", 10); await avancar(3000); ler(B); await avancar(3000); const pg = (T) => T.s.pf.lancamentos.find((x) => x.revendedora === "Pix comum"), edita = (T, v) => T.d({ type: "PF", op: "lanc_set", id: pg(T).id, patch: { valor: v } });
+  let vistas = 0; for (let i = 0; i < 6; i++) { A.sm.fecharRecusas(); B.sm.fecharRecusas(); const va = 100 + i, vb = 200 + i; edita(A, va); await avancar(200 * i); edita(B, vb); await avancar(150 * i); ler(B); ler(A); await avancar(7000); const v = pg({ s: { pf: pfB() } }).valor, perdeu = v === va ? [B, vb] : [A, va], r = perdeu[0].sm.situacaoGravacao().recusas; ler(A); ler(B); await avancar(3000);
+    const seguidas = v === vb && r.length === 0 && i > 2; if (r.length === 1 && r[0].fez.includes(String(perdeu[1]))) vistas++; else t("rodada " + i + ": quem perdeu a edição vê o painel uma vez", seguidas, [v, va, vb, r]); }
+  t("a recusa apareceu com o valor digitado", vistas >= 3, vistas); t("as duas telas mostram o que o banco tem", pg(A).valor === pg({ s: { pf: pfB() } }).valor && pg(B).valor === pg(A).valor); await fecha(A, B);
+});
 
 for (const x of cenarios) { if (SO && !SO.includes(x.n)) continue; if (/^\[nova\]/.test(x.titulo) && !novo) continue; console.log("\n" + x.n + ". " + x.titulo); try { servidor.interceptar = null; await x.fn(); } catch (e) { t("cenário " + x.n + " terminou sem erro", false, String((e && e.stack) || e).slice(0, 400)); } }
 if (errosDoRelogio().length) t("nenhum erro solto", false, errosDoRelogio().slice(0, 3).map((e) => String((e && e.stack) || e).slice(0, 300)));

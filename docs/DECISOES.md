@@ -9,6 +9,7 @@ Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela t
 - **Número repetido:** o item novo recebe outro número, e tudo o que a mesma tela apontou para ele muda junto: Pix do pedido, link, data do fornecedor. Vale para o que já foi e para o que ainda não saiu da tela. A janela aberta antes da troca não mexe no item da outra pessoa.
 - **Fornecedor com pedido novo de outra pessoa não é excluído.**
 - **Tela antiga** (sem atualizar) só inclui. Alteração e exclusão são recusadas, e ela recebe a lista certa.
+- **Bruto do mês da maquininha = soma das passadas**, conferido em toda gravação de tela. Só fica diferente quando a pessoa digita o retorno à mão.
 - **Recusa e falha ficam na tela** (`components/aviso-gravacao.js`) até a pessoa fechar. Repetir não duplica: cada item novo leva o próprio código.
 - **Trilha:** `sorelly.estado_modulo_log`, módulo `pf:auditoria` e `ff:auditoria` (gravada, parcial, recusada). Só números, campos e motivos. Conferir perdas: `scripts/vigiar-listas.mjs` (só leitura).
 - **Testes:** `scripts/testar-listas-seguras.mjs` e, com três processos em PostgreSQL isolado, `scripts/testar-listas-seguras-postgres.mjs` (fluxo "Listas financeiras" do GitHub).
