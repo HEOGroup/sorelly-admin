@@ -3,6 +3,15 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 23/12/2026 · Cartão lançado não some da Maquininha Banho (v0.21.676, Lucas: "Corrigir e relançar")
+
+- **Problema:** 11 cartões (R$ 13.279,60, de 21 a 23/12) saíram da lista sem ninguém excluir.
+- **Causa 1:** desde 14/12 havia passadas com número repetido. Com repetição, a tela manda a lista inteira, e a cópia antiga de uma tela cobria os cartões lançados pelas outras.
+- **Causa 2:** duas telas lançando ao mesmo tempo davam o mesmo número a cartões diferentes. O segundo entrava no lugar do primeiro.
+- **Regra:** o servidor (`cartaoNaoSome`, `lib/estado-patch.js`) nunca troca a lista inteira. Só sai o cartão que a pessoa excluiu. Número repetido ganha número novo; nome, valor e data não mudam.
+- **Tela desatualizada:** recebe a lista certa e um aviso com o cartão que não entrou.
+- **Teste:** `scripts/testar-cartao-nao-some.mjs` (roda no CI).
+
 ## 23/12/2026 · Link expirado ou negado no admin reprova o pedido no app (Leonardo, caso Manuella Lays Alburquerque de Oliveira, v0.21.675)
 - **Caso:** S576 (R$ 444,00, 4x, pedido 2808 no app). O link venceu às 09:32 de 23/12 e o admin marcou Expirado, mas o app continuava "aguardando pagamento" com o link vencido. A regra de 21/12 não mandava Expirado nem Negada ao app (esperava a nova tentativa no mesmo pedido). Havia 7 pedidos assim: 5 expirados e 2 negados.
 - **Decisão (Leonardo):** Expirado e Negada (e as variantes Bloqueada, Antifraude e Abandonada, `ENCERRA_APP` em `src/server/links-app.js`) mandam `cancelado` ao app, com o motivo: "O link venceu sem pagamento.", "Pagamento negado pelo cartão[: motivo da equipe]." etc. O app mostra "Link de pagamento reprovado", avisa a revendedora e deixa pedir de novo; o pedido novo entra como solicitação nova (regra de 23/12, v0.21.673).

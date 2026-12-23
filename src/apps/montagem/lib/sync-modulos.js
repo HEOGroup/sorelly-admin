@@ -6,7 +6,7 @@ import { apiAtiva, chamar, token, repCodDaConta } from "@/apps/montagem/lib/api"
 import { inadFatia } from "@/apps/montagem/domain/inadimplencia";
 import { manterAnexoNaoEnviado } from "@/apps/montagem/domain/anexo-nao-enviado";
 import { useEffect, useRef } from "@/shared/react";
-import { diff, aplicar } from "@/apps/montagem/lib/estado-patch";
+import { diff, aplicar, numerosLivres } from "@/apps/montagem/lib/estado-patch";
 import { abaVisivel, aoVoltarParaAba } from "@/apps/montagem/lib/aba-visivel";
 
 // todos os módulos que têm estado próprio; o servidor devolve 403 para os que a pessoa não pode abrir (ignorado em silêncio)
@@ -77,6 +77,8 @@ try { localStorage.removeItem("sorelly_sync_modo"); } catch(x){}
 // Fica de fora quem já grava um registro por chave (fc, inad, pag, int, aci) e os módulos por item do app (rpo, rpf): esses seguem mandando as chaves.
 var POR_CHAVE = ["fc", "inad", "pag", "int", "aci", "rpo", "rpf"];
 var ehPorDiferenca = function(c){ return POR_CHAVE.indexOf(c)<0; };
+// mudança desta tela em cima do que veio do servidor. Cartão novo da Maquininha Banho com número que outra tela já usou ganha número livre (23/12/2026)
+var reaplicar = function(k, v, op){ return aplicar(v, k==="mqPassadas" ? numerosLivres(v, op) : op); };
 var json =function(v){ try { return JSON.stringify(v===undefined ? null : v); } catch(x){ return ""; } };
 
 // O QUE JÁ ESTÁ NO SERVIDOR NÃO É GUARDADO NO NAVEGADOR (Marcus, 02/11/2026): o sistema salva para todo mundo no servidor. O navegador guardava o estado inteiro (4 MB) e acabava o espaço ("Sem espaço para salvar neste navegador").
@@ -356,7 +358,7 @@ function useSyncModulos(s, d){
         // MUDANÇA AINDA NÃO ENVIADA (11/11/2026): a tela mexeu nesta chave e ainda não mandou. Antes o que vinha do servidor trocava tudo e o lançamento sumia.
         // Agora a mudança local é reaplicada em cima do que veio (a diferença entre a base e o que a tela tem) e segue para o servidor no próximo envio.
         if(porDif && m.pronto && base!==undefined && lj!==base){
-          try { v = aplicar(v, diff(JSON.parse(base), JSON.parse(lj))); } catch(x){}
+          try { v = reaplicar(k, v, diff(JSON.parse(base), JSON.parse(lj))); } catch(x){}
           if(json(v)===lj) return;
         }
         // MUDANÇA DESTA TELA AINDA NÃO ENVIADA × MUDANÇA DE OUTRA PESSOA NO MESMO PAGAMENTO (20/12/2026). A tela mexeu nesta chave (clique que ainda vai sair, ou envio que falhou e será repetido)
@@ -493,7 +495,9 @@ function useSyncModulos(s, d){
         Object.keys(r.devolver).forEach(function(k){ m.snaps[k] = json(r.devolver[k]); var jA = porItemRep ? "" : json(agora2[k]);
           if(porItemRep || agora2[k]===atual[k] || jA===emVoo[k] || (snapAntes[k]!==undefined && jA===snapAntes[k])) aplica[k] = r.devolver[k];
           // 22/12/2026 (acerto 1260): a pessoa mexeu na lista no meio do envio: fica o que ela fez, mas o item que outra pessoa já tinha retirado sai (senão ele iria de novo, como se fosse novo)
-          else { var rt = r.retirados && r.retirados[k]; if(rt && rt.length && Array.isArray(agora2[k])) aplica[k] = agora2[k].filter(function(x){ return !x || rt.indexOf(x.id)<0; }); } });
+          // 23/12/2026 (cartões que sumiam): a mudança feita no meio do envio é reaplicada em cima do que o servidor devolveu. Antes a tela ficava com a lista velha e o próximo envio apagava o que ela não tinha.
+          else { var meu = agora2[k]; if(k==="mqPassadas" && porDif && emVoo[k]!==undefined){ try { meu = aplica[k] = reaplicar(k, r.devolver[k], diff(JSON.parse(emVoo[k]), JSON.parse(jA))); } catch(x){} }
+            var rt = r.retirados && r.retirados[k]; if(rt && rt.length && Array.isArray(meu)) aplica[k] = meu.filter(function(x){ return !x || rt.indexOf(x.id)<0; }); } });
         if(Object.keys(aplica).length){ d({type:"SYNC_MODULO", chave:chave, conteudo:aplica, devolvido:true}); m.aguarda = ref.current.s; }   // devolvido (22/12/2026): resposta do servidor a um envio DESTA tela; em pag, o pedido recusado desfaz o que ele tinha criado em Negociações e na Família
       }
       if(r.avisos && r.avisos.length) d({type:"AVISO", txt:r.avisos.join(" "), tom:"alerta"});

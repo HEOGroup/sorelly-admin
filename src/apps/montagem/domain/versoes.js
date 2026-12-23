@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.676", data:"2026-12-23", titulo:"Cartão lançado não some da Maquininha Banho", itens:[
+  {tipo:"correção", area:"Financeiro › Fornecedores › Maquininha Banho", txt:"Cartão só sai da lista quando alguém exclui. Antes, a tela aberta de outra pessoa, com a lista antiga, gravava por cima e apagava os cartões novos."},
+  {tipo:"correção", area:"Financeiro › Fornecedores › Maquininha Banho", txt:"Duas pessoas lançando ao mesmo tempo não recebem mais o mesmo número. Tela desatualizada recebe a lista certa e um aviso com o cartão que não entrou."}]},
  {v:"0.21.675", data:"2026-12-23", titulo:"Link expirado ou negado no admin avisa a revendedora no app", itens:[
   {tipo:"correção", area:"Link de pagamento › Solicitações", txt:"Solicitação do app que fica Expirada, Negada, Bloqueada, Antifraude ou Abandonada passa o pedido do app para Reprovado, com o motivo (ex.: \"O link venceu sem pagamento.\"), 30 minutos depois. A revendedora recebe o aviso e pede de novo no app, e o pedido novo entra em Solicitações. Antes o app ficava \"aguardando pagamento\" com o link vencido (caso Manuella, R$ 444,00). Nova tentativa gerada nesses 30 minutos continua indo para o mesmo pedido do app."}]},
  {v:"0.21.674", data:"2026-12-23", titulo:"Pagamento conferido não volta sozinho para a fila", itens:[
