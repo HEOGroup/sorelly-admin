@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.677", data:"2026-12-23", titulo:"Condicional fechada aparece na calculadora para desmarcar", itens:[
+  {tipo:"correção", area:"Admin das representantes › Acerto › Condicionais e bipagem", txt:"Condicional marcada que já fechou na DevMaster aparece na lista com o aviso \"Fechada na DevMaster\" e pode ser desmarcada. Antes ela sumia da lista, mas continuava na bipagem e as peças dela contavam como vendidas."}]},
  {v:"0.21.676", data:"2026-12-23", titulo:"Cartão lançado não some da Maquininha Banho", itens:[
   {tipo:"correção", area:"Financeiro › Fornecedores › Maquininha Banho", txt:"Cartão só sai da lista quando alguém exclui. Antes, a tela aberta de outra pessoa, com a lista antiga, gravava por cima e apagava os cartões novos."},
   {tipo:"correção", area:"Financeiro › Fornecedores › Maquininha Banho", txt:"Duas pessoas lançando ao mesmo tempo não recebem mais o mesmo número. Tela desatualizada recebe a lista certa e um aviso com o cartão que não entrou."}]},

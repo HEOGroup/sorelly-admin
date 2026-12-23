@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 23/12/2026 · Condicional fechada aparece na calculadora para desmarcar (Leonardo, caso Silmara da Silva / Vanessa, v0.21.677)
+
+- **Problema:** o acerto de dezembro trazia, salvas desde novembro, as condicionais 095326, 095493 e 093867, já fechadas na DevMaster. A lista "Condicionais e bipagem" mostra só as abertas, então elas não apareciam. A bipagem (regra de 07/12/2026, caso Anne) mantém as fechadas que estão marcadas: 231 peças de novembro contavam como vendidas (Todas 523 contra 292 na calculadora).
+- **Correção:** a lista mostra também a condicional marcada que não está entre as abertas, com o aviso "Fechada na DevMaster · desmarque se não é deste acerto". A representante desmarca e a bipagem deixa de contar. Peças já bipadas continuam salvas. A regra de 07/12 continua: nada sai sozinho.
+
 ## 23/12/2026 · Cartão lançado não some da Maquininha Banho (v0.21.676, Lucas: "Corrigir e relançar")
 
 - **Problema:** 11 cartões (R$ 13.279,60, de 21 a 23/12) saíram da lista sem ninguém excluir.
