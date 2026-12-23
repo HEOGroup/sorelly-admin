@@ -3,6 +3,13 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 23/12/2026 · Link expirado ou negado no admin reprova o pedido no app (Leonardo, caso Manuella Lays Alburquerque de Oliveira, v0.21.675)
+- **Caso:** S576 (R$ 444,00, 4x, pedido 2808 no app). O link venceu às 09:32 de 23/12 e o admin marcou Expirado, mas o app continuava "aguardando pagamento" com o link vencido. A regra de 21/12 não mandava Expirado nem Negada ao app (esperava a nova tentativa no mesmo pedido). Havia 7 pedidos assim: 5 expirados e 2 negados.
+- **Decisão (Leonardo):** Expirado e Negada (e as variantes Bloqueada, Antifraude e Abandonada, `ENCERRA_APP` em `src/server/links-app.js`) mandam `cancelado` ao app, com o motivo: "O link venceu sem pagamento.", "Pagamento negado pelo cartão[: motivo da equipe]." etc. O app mostra "Link de pagamento reprovado", avisa a revendedora e deixa pedir de novo; o pedido novo entra como solicitação nova (regra de 23/12, v0.21.673).
+- **Espera de 30 min:** conta do registro do histórico em que a solicitação chegou à situação. Se nesse tempo a equipe gerar a nova tentativa da mesma compra (mesmo dia), o link novo vai para o mesmo pedido do app e nada é reprovado. Depois da reprovação, nova tentativa no admin não chega mais a esse pedido do app.
+- **Fica de fora:** app com link que o admin não conhece (Kommo) não é reprovado; fica em pendentes. Nenhum dos 7 pedidos tinha sido pago por outro link (conferido no banco antes de publicar).
+- **Teste:** `node scripts/testar-links-app-envio.mjs` (casos 8, 8b e 8c).
+
 ## 23/12/2026 · Pagamento conferido não volta sozinho para a fila (Lucas, v0.21.674)
 - **Achado:** de 16 a 23/12, 50 voltas em 36 pagamentos, sem clique em Desfazer. A tela de outra pessoa, ainda sem a conferência, completava o comprovante sozinha e gravava a cópia antiga inteira por cima.
 - **Regra:** Conferência de pagamentos e Resumo geral usam a mesma marca (`lancamentos[].conferido`). Ela só sai com Desfazer conferência, que deixa a linha no histórico. Cópia sem essa linha não tira a conferência (`conferidoNaoVolta`, `lib/estado-patch.js`, usada em `src/server/estado-modulo.js`). O resto da gravação entra.

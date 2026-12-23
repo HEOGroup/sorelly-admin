@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.675", data:"2026-12-23", titulo:"Link expirado ou negado no admin avisa a revendedora no app", itens:[
+  {tipo:"correção", area:"Link de pagamento › Solicitações", txt:"Solicitação do app que fica Expirada, Negada, Bloqueada, Antifraude ou Abandonada passa o pedido do app para Reprovado, com o motivo (ex.: \"O link venceu sem pagamento.\"), 30 minutos depois. A revendedora recebe o aviso e pede de novo no app, e o pedido novo entra em Solicitações. Antes o app ficava \"aguardando pagamento\" com o link vencido (caso Manuella, R$ 444,00). Nova tentativa gerada nesses 30 minutos continua indo para o mesmo pedido do app."}]},
  {v:"0.21.674", data:"2026-12-23", titulo:"Pagamento conferido não volta sozinho para a fila", itens:[
   {tipo:"correção", area:"Financeiro › Pagamentos › Conferência de pagamentos e Resumo geral", txt:"Pagamento conferido só sai de Conferido com o clique em Desfazer conferência, que fica no histórico com nome e data. Antes, a tela aberta de outra pessoa, ainda sem a conferência, gravava a cópia antiga por cima e o pagamento voltava para a fila. Valores e pagamentos não mudam."}]},
  {v:"0.21.673", data:"2026-12-23", titulo:"Pedido de link cancelado ou refeito no app chega ao admin", itens:[

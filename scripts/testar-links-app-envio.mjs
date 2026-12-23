@@ -27,8 +27,17 @@ const passos = (r, appId) => ((r.envios.find((v) => v.appId === appId) || {}).pa
 { const r = plano([sol("S1", { appId: "10", status: "cancelado", motivo: "Cliente desistiu" }), sol("S2", { appId: "11", status: "recusado", motivo: "x", criadoEm: "2026-12-20T11:00:00", valor: 50 })], [ped(10, "em_analise"), ped(11, "em_analise")]);
   certo("cancelado com motivo", passos(r, "10")[0].status === "cancelado" && passos(r, "10")[0].motivo === "Cliente desistiu", r);
   certo("recusado com motivo curto", passos(r, "11")[0].motivo === "Pedido cancelado pela Sorelly.", r); }
-// 8. negada ou expirado: nada (o app continua como está)
-{ const r = plano([sol("S1", { appId: "10", status: "expirado", linkUrl: L1 }), sol("S2", { appId: "11", status: "negada", linkUrl: L1, valor: 50 })], [ped(10, "aguardando_pagamento", L1), ped(11, "aguardando_pagamento", L1)]); certo("expirado/negada: nada", r.envios.length === 0, r); }
+// 8. negada ou expirado há mais de 30 min, sem nova tentativa: reprova no app com o motivo (23/12/2026, caso Manuella)
+{ const r = plano([sol("S1", { appId: "10", status: "expirado", linkUrl: L1 }), sol("S2", { appId: "11", status: "negada", linkUrl: L1, valor: 50, motivo: "sem saldo" }), sol("S3", { appId: "12", status: "antifraude", linkUrl: L1, valor: 70 })], [ped(10, "aguardando_pagamento", L1), ped(11, "aguardando_pagamento", L1), ped(12, "aguardando_pagamento", L1)]);
+  certo("expirado: reprova com motivo", JSON.stringify(passos(r, "10")) === JSON.stringify([{ status: "cancelado", motivo: "O link venceu sem pagamento." }]), r);
+  certo("negada com motivo da equipe", passos(r, "11")[0] && passos(r, "11")[0].motivo === "Pagamento negado pelo cartão: sem saldo.", r);
+  certo("antifraude: reprova", passos(r, "12")[0] && passos(r, "12")[0].motivo === "Pagamento recusado pela análise de segurança.", r); }
+// 8b. negada há menos de 30 min: espera a equipe gerar a nova tentativa; depois de 30 min, reprova
+{ const s = [sol("S1", { appId: "10", status: "negada", linkUrl: L1, historico: [{ por: "Ana", em: "2026-12-23T14:13:00", para: "negada" }] })], p = [ped(10, "aguardando_pagamento", L1)];
+  certo("negada há 10 min: espera", planejarEnvioApp(s, p, null, "2026-12-23T14:23:00").envios.length === 0);
+  certo("negada há 31 min: reprova", (planejarEnvioApp(s, p, null, "2026-12-23T14:44:00").envios[0] || { passos: [{}] }).passos[0].status === "cancelado"); }
+// 8c. expirado com link que o admin não conhece (Kommo): não reprova por cima, fica pendente
+{ const r = plano([sol("S1", { appId: "10", status: "expirado", linkUrl: L1 })], [ped(10, "aguardando_pagamento", L2)]); certo("expirado com link de fora: pendente", r.envios.length === 0 && r.pendentes.length === 1, r); }
 // 9. nova tentativa da mesma compra (sem appId) com link novo: o link novo vai para o pedido do app
 { const r = plano([sol("S1", { appId: "10", status: "expirado", linkUrl: L1 }), sol("S2", { status: "gerado", linkUrl: L2, criadoEm: "2026-12-20T15:00:00" })], [ped(10, "aguardando_pagamento", L1)]);
   certo("nova tentativa: link novo no mesmo pedido", passos(r, "10")[0] && passos(r, "10")[0].paymentLink === L2 && r.envios[0].solId === "S2", r); }

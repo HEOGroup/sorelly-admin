@@ -3,6 +3,9 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 23/12/2026 · Link expirado ou negado no admin reprova o pedido no app (Leonardo, caso Manuella Lays Alburquerque de Oliveira, v0.21.675)
+- **Regra:** solicitação do app Expirada, Negada, Bloqueada, Antifraude ou Abandonada manda "reprovado" ao app, com o motivo, 30 min depois. A revendedora é avisada e pede de novo. Nova tentativa gerada nesses 30 min vai para o mesmo pedido do app.
+
 ## 23/12/2026 · Pagamento conferido não volta sozinho para a fila (Lucas, v0.21.674)
 - **Achado:** de 16 a 23/12, 50 voltas em 36 pagamentos, sem clique em Desfazer. A tela de outra pessoa, ainda sem a conferência, completava o comprovante sozinha e gravava a cópia antiga inteira por cima.
 - **Regra:** Conferência de pagamentos e Resumo geral usam a mesma marca (`lancamentos[].conferido`). Ela só sai com Desfazer conferência, que deixa a linha no histórico. Cópia sem essa linha não tira a conferência (`conferidoNaoVolta`, `lib/estado-patch.js`, usada em `src/server/estado-modulo.js`). O resto da gravação entra.
