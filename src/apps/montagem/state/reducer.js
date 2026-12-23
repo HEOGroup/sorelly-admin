@@ -76,6 +76,7 @@ import { cpcDoServidor, cpcReduz } from "@/apps/montagem/domain/cadastro-pecas";
 import { ppReduz } from "@/apps/montagem/domain/pedidos-pecas";
 import { contaDePrestador, contaPrestadorDe, ffReduz } from "@/apps/montagem/domain/financeiro-familiar";
 import { ajustesPixJaPagoFamilia, pixJaPagoParaFamilia } from "@/apps/montagem/domain/pix-ja-pago-familia";   // 21/12/2026: Pix já pago em conta de sócio vai para a Família
+import { acompanharCompInterno } from "@/apps/montagem/domain/comprovante-trocado-interno";   // 23/12/2026: comprovante trocado no atendimento interno chega a Negociações
 import { acertarPixJaPago } from "@/apps/montagem/domain/pix-ja-pago-fornecedor";   // 22/12/2026: Pix já pago em conta de fornecedor ou prestador vai para Negociações
 import { MODELO_PADRAO } from "@/apps/montagem/domain/condicional-modelo";
 import { CHAVE, ajustaDiv, com, kitDe, mapKit, novo, registroListagem } from "@/apps/montagem/state/store";
@@ -195,8 +196,10 @@ function sincCompTrocado(s){
     troca[l.id] = cmp; n++; });
   return n ? Object.assign({}, s, {pf:Object.assign({}, s.pf, {lancamentos:s.pf.lancamentos.map(function(l){ var k = troca[l.id]; return k ? Object.assign({}, l, {arqData:k.url, arqNome:k.nome||"comprovante", arqTipo:""}) : l; })})}) : s;
 }
-function sincCompFornecedor(s){
+// antes = lancFin de antes desta mudança (23/12/2026, acerto 001361): serve à troca de comprovante do atendimento interno (domain/comprovante-trocado-interno.js)
+function sincCompFornecedor(s, antes){
   s = sincCompTrocado(sincMqBanho(s));
+  if(s.pf){ var pfTr = acompanharCompInterno(s.pf, s.lancFin, antes); if(pfTr!==s.pf) s = Object.assign({}, s, {pf:pfTr}); }
   if(!s.pf || !(s.pf.lancamentos||[]).some(function(l){ return l.aguardaComp && l.lf; })) return s;
   var sx = s;
   s.pf.lancamentos.filter(function(l){ return l.aguardaComp && l.lf; }).forEach(function(l){
@@ -579,7 +582,7 @@ function reducer(s, a){
           if(k.indexOf("lf_")===0) poe(lfP, v, k.slice(3), true); else if(k.indexOf("dp_")===0) poe(pixP, v, k.slice(3), false); else if(k.indexOf("kp_")===0) poe(kitsP, v, k.slice(3), false); });   // kp_ = pedido de kit novo (11/11/2026)
         dpP.pix = corrigeDestinos(pixP); dpP.kits = kitsP; var sPg = Object.assign({}, s, {lancFin:lfP, dp:dpP});
         if(a.devolvido) sPg = desfazRecusados(s, sPg, a.conteudo);   // 22/12/2026 (Lucas, acerto 001261): direcionamento recusado pelo servidor não deixa lançamento preso
-        return recuperaPonte(sincCompFornecedor(sPg)); }   // o comprovante anexado por OUTRA pessoa chega aqui: libera o pagamento do fornecedor (revisão de 18/11/2026)
+        return recuperaPonte(sincCompFornecedor(sPg, s.lancFin)); }   // o comprovante anexado por OUTRA pessoa chega aqui: libera o pagamento do fornecedor (revisão de 18/11/2026)
       if(a.chave==="ri"){ var pRi = {}; if(a.conteudo && a.conteudo.revInternas) pRi.revInternas = a.conteudo.revInternas; if(a.conteudo && a.conteudo.comissaoFunc) pRi.comissaoFunc = a.conteudo.comissaoFunc; return Object.keys(pRi).length ? Object.assign({}, s, pRi) : s; }   // revendedoras do atendimento interno vindas do servidor
       if(a.chave==="fatdia" && a.conteudo && a.conteudo.diario){
         var fdm = Object.assign({}, s.faturamentoDiario);
@@ -1903,7 +1906,7 @@ function reducer(s, a){
         x = pxAplicar(s.px, Object.assign({}, x, {linhas:linhas}), s.lancFin); linhas = x.linhas;   // definida a conta do link/cartão, o Pix da mesma venda se resolve sozinho
         if(x.origem==="rep" || x.origem==="func") linhas = linhas.map(function(l){ return l.tipo==="pagamento" && !l.isento && contasDefinidas(l) && !l.enviada ? Object.assign({}, l, {enviada:true}) : l; });   // pedido da representante: definiu a conta, ela já vê (sem o "OK, enviar")
         return Object.assign({}, x, {linhas:linhas, conferido:!!x.finalizado && lancamentoConferido(linhas), conferidoPor:a.por||x.conferidoPor});
-      })})));
+      })})), s.lancFin);
     }
     // Representante pede a conta de um pagamento do acerto (só forma + valor): sobe na hora no Controle de pagamentos, o app dela não espera
     case "REP_PAG": {

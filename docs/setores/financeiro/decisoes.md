@@ -3,6 +3,13 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 23/12/2026 · Conferência acompanha a troca de comprovante do atendimento interno (Lucas, acerto 001361, v0.21.666)
+- **Caso:** o atendimento anexou no acerto da Sthefany (Pix R$ 1.081,30, Pontual) o comprovante da Kawany (débito Getnet R$ 705,10) e trocou um minuto depois. A Conferência copiava o arquivo só na primeira vez e seguiu mostrando Full Acessórios e R$ 705,10.
+- **Regra:** o lançamento de Negociações que veio do atendimento interno acompanha o comprovante da parte dele no acerto (`domain/comprovante-trocado-interno.js`, chamado em `sincCompFornecedor`). Muda só o arquivo.
+- **Não muda:** já conferido, retirado, comprovante anexado direto pelo Financeiro, comprovante apagado sem outro no lugar, parte com valor diferente do lançamento. Representante segue a regra própria (`sincCompTrocado`).
+- **Tela atrasada não desfaz a troca:** o arquivo substituído fica em `compAntes`. Teste: `scripts/testar-comprovante-trocado-interno.mjs` (no CI).
+- **Dados:** nenhum pagamento foi alterado. Os R$ 705,10 já estavam certos na Maquininha Banho, no nome da Kawany.
+
 ## 22/12/2026 · Direcionar: link já confirmado não volta para Conferência (Lucas, v0.21.665)
 - **Achado:** ao abrir a página, os acertos das representantes e os lançamentos chegam em pedidos separados. Quando os acertos chegavam antes, a tela criava uma cópia sem confirmação de quase todos (`FIN_REP_SYNC`, `LFR_<acerto>`). Medido em 22/12: Conferência com 267 acertos no lugar de 209, e R$ 93.228,31 a mais.
 - **Regra:** a ligação dos acertos com os lançamentos só roda depois de os lançamentos (`pag`) chegarem (`quandoCarregar`, `lib/sync-modulos.js`, usado em `App.js`). A regra da ligação, os pagamentos e o banco não mudam. Conta sem acesso aos lançamentos, sem servidor ou sem login segue como antes.

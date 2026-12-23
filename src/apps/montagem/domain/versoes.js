@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.666", data:"2026-12-23", titulo:"Conferência de pagamentos acompanha a troca de comprovante do atendimento interno", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos › Conferência de pagamentos", txt:"Quando o atendimento interno troca o comprovante no acerto, a Conferência passa a mostrar o novo sozinha. Antes ela ficava com o primeiro (acerto 1361: a linha da Sthefany mostrava a conta e o valor do comprovante de outra revendedora). Só o arquivo muda: valor, conta e data ficam. Pagamento já conferido, retirado ou com comprovante anexado direto na Conferência não muda."}]},
  {v:"0.21.665", data:"2026-12-22", titulo:"Direcionar: link já confirmado não volta para Conferência", itens:[
   {tipo:"correção", area:"Financeiro › Pagamentos › Direcionar", txt:"Ao abrir a página, os acertos das representantes esperam os lançamentos chegarem. Antes, conforme a ordem de chegada, pagamentos já confirmados apareciam de novo em Conferência, com valor a mais. Nenhum pagamento gravado mudou."}]},
  {v:"0.21.664", data:"2026-12-22", titulo:"Ficha do atendimento: coluna Ação sempre visível", itens:[
