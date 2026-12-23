@@ -95,6 +95,20 @@ function retiradoNaoVolta(guardado, novo, chegou, listas){
   return fora;
 }
 
+// VALOR CORRIGIDO NÃO VOLTA (23/12/2026, Lucas, acerto 1288): "Editar acerto" mudou o lançamento de R$ 1.050,00 para R$ 1.000,00 e, 18 minutos depois, uma tela que não tinha recebido a mudança
+// gravou a cópia antiga inteira (só queria levar o comprovante) e o valor voltou. A mudança deixa a marca valorAntesEdicao: item que chega SEM a marca e com o valor de antes é cópia velha.
+// Fica o valor, a marca e o histórico guardados; o resto que a tela mandou entra. Muda `novo` (lista trocada por cópia) e devolve [{lista, id}].
+function valorEditadoNaoVolta(guardado, novo, lista){
+  var g = {}, volta = []; if(!guardado || !novo || !Array.isArray(guardado[lista]) || !Array.isArray(novo[lista]) || guardado[lista]===novo[lista]) return volta;
+  var cent = function(v){ return Math.round((Number(v)||0)*100); };
+  guardado[lista].forEach(function(x){ if(x && x.valorAntesEdicao!=null && cent(x.valor)!==cent(x.valorAntesEdicao)) g[chaveId(x.id)] = x; });
+  if(!Object.keys(g).length) return volta;
+  novo[lista] = novo[lista].map(function(x){ var v = x && g[chaveId(x.id)]; if(!v || x===v || x.valorAntesEdicao!=null || cent(x.valor)!==cent(v.valorAntesEdicao)) return x;
+    volta.push({lista:lista, id:x.id}); var tem = (v.hist||[]).map(js);
+    return Object.assign({}, x, {valor:v.valor, valorAntesEdicao:v.valorAntesEdicao, hist:(v.hist||[]).concat((x.hist||[]).filter(function(h){ return tem.indexOf(js(h))<0; }))}); });
+  return volta;
+}
+
 // Gravação de TELA ANTIGA (manda a chave inteira, {chaves:{...}}), até todas as telas serem atualizadas:
 // junta sem apagar. Lista de itens com id: os itens que chegaram valem e os que só o servidor tem continuam. Objeto: junta chave a chave.
 function juntarSemApagar(guardado, chegou){
@@ -125,4 +139,4 @@ function seqNuncaVolta(guardado, novo){
   return novo;
 }
 
-export { diff, aplicar, juntarSemApagar, seqNuncaVolta, ehListaIds, retiradoNaoVolta };
+export { diff, aplicar, juntarSemApagar, seqNuncaVolta, ehListaIds, retiradoNaoVolta, valorEditadoNaoVolta };

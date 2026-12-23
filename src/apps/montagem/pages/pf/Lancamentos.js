@@ -30,6 +30,7 @@ import { useAoAbrirEVoltar } from "@/apps/montagem/lib/aba-visivel";
 import { ACESSO_FF } from "@/apps/montagem/domain/financeiro-familiar";
 import { colsSocios, grupoSocio, linhasSocios, PagamentosSocio, rodapeSocios, TabelaCnpj, etapasDirecionar, avisosLanc, etapaLinha, etapasDoCiclo, COR_ET, FUNDO_ET, maquininhasPontual } from "@/apps/montagem/pages/pf/ConferenciaSocios";   // performance-ok: as duas visões são a mesma tela (Conferência de pagamentos)   // visão Sócios (08/12/2026), só consulta do Financeiro familiar
 import { listaBeneficiarios, reconhecerBeneficiario, destinoEhDoDono } from "@/apps/montagem/domain/beneficiarios-pix";   // cadastro ÚNICO de beneficiários (20/12/2026): o comprovante é conferido pelo mesmo reconhecimento do Direcionar e do robô
+import { arqDoLanc, arquivosDoLanc, avisosDeValor } from "@/apps/montagem/domain/auditoria-valor";
 import { normalizar } from "@/apps/montagem/domain/comprovante-conferir";
 import { nomeProprio } from "@/apps/montagem/domain/agendamento";   // nomes das revendedoras em escrita normal, só na tela (Marcus, 08/12/2026: "SIRLEI" = "Sirlei")
 import { BlocoPedidos, EscopoRelatorio, IdentPedidos, MarcaPedidos, ModalIdent, paraAcao } from "@/apps/montagem/pages/pf/PorPedido";   // controle por pedido (19/11/2026), só fornecedor com a opção ligada
@@ -151,7 +152,7 @@ function sitDe(l){ var rv = revDe(l); if(rv) return rv.txt; return l.retirado ? 
 var CP_ATUAL = null, PF_ATUAL = null;   // cadastro (cp.benef) e pf da renderização em curso: o beneficiário do comprovante é reconhecido pelo cadastro único
 var ETDIR_ATUAL = {};   // etapas do Direcionar da renderização em curso (20/12/2026): serve só para sinalizar divergência de valor ou conta no detalhe
 function SitConf(p){
-  var l = p.l, c = p.c, bn = benefDoLanc(l), av = avisosLanc(l, ETDIR_ATUAL, bn && bn.reconhecido && !bn.dono ? [{tipo:"beneficiario", txt:"Beneficiário do comprovante ("+bn.rec.benef.nome+") pertence a "+((bn.rec.benef.dono && bn.rec.benef.dono.nome) || "outro cadastro")}] : []);
+  var l = p.l, c = p.c, bn = benefDoLanc(l), av = avisosLanc(l, ETDIR_ATUAL, bn && bn.reconhecido && !bn.dono ? [{tipo:"beneficiario", txt:"Beneficiário do comprovante ("+bn.rec.benef.nome+") pertence a "+((bn.rec.benef.dono && bn.rec.benef.dono.nome) || "outro cadastro")}] : []).concat(avisosDeValor(PF_ATUAL || c.pf, l, LF_ATUAL, leituraDe));
   if(av.length){ var txtAv = av.map(function(a){ return a.txt; }).join(" · "), podeAv = !conferidoDe(l) && !l.auto && c.edita;
     return e("span",{role:podeAv ? "button" : undefined, tabIndex:podeAv ? 0 : undefined, className:"text-warning"+(podeAv ? " cursor-pointer underline-offset-2 hover:underline" : ""), title:txtAv+". Confira antes de confirmar; nada foi alterado.",
       onClick:podeAv ? function(ev){ ev.stopPropagation(); if(window.confirm("Divergência: "+txtAv+".\n\nConferir este pagamento mesmo assim?")) op(c, "lanc_conferido", {id:l.id, conferido:true}); } : undefined}, (conferidoDe(l) ? "Conferido" : "Conferir")+" · revisar"); }
@@ -176,9 +177,9 @@ var CLS_ABERTA = "[&_tr[aria-expanded=true]>td]:!pt-[8px] [&_tr[aria-expanded=tr
 // AUDITORIA DE CONTAS POR IA (08/12/2026, Marcus): SÓ VISUAL. Compara a Conta do Pix com o recebedor lido no comprovante
 // (leituras já guardadas; nenhuma chamada nova à IA). Nunca grava: a conta do registro fica como está.
 var LEIT = {}, LEIT_PEDIU = {};
-var arqLeitura = function(l){ var m = String(l.arqData||"").match(/(ar_[a-z0-9]+\.[a-z0-9]+)/i); return m ? m[1] : (/^an_/.test(l.arqKey||"") ? l.arqKey : ""); };
-function useLeituras(lancs){
-  var t = useState(0)[1], falta = lancs.map(arqLeitura).filter(function(a, i, v){ return a && !LEIT_PEDIU[a] && v.indexOf(a)===i; }).join(",");
+var arqLeitura = arqDoLanc;
+function useLeituras(lancs, lancFin){
+  var t = useState(0)[1], falta = [].concat.apply([], lancs.map(function(l){ return arquivosDoLanc(l, lancFin); })).filter(function(a, i, v){ return a && !LEIT_PEDIU[a] && v.indexOf(a)===i; }).join(",");
   useEffect(function(){ if(!falta) return; falta.split(",").forEach(function(a){ LEIT_PEDIU[a] = 1; });
     chamar("GET", "/comprovantes/leitura?arquivos="+falta).then(function(r){ var ls = r && r.leituras || {}; Object.keys(ls).forEach(function(a){ LEIT[a] = ls[a] && ls[a].leitura; }); t(function(n){ return n+1; }); }, function(){}); }, [falta, t]);
 }
@@ -211,21 +212,9 @@ function auditaConta(l){
   if(bn && bn.ok) return {tx:conta || (bn.rec.benef.dono && bn.rec.benef.dono.nome) || nomeLido(nome), cls:"", tip:cad+" · Comprovante: "+achou+" · Beneficiário cadastrado de "+((bn.rec.benef.dono && bn.rec.benef.dono.nome) || "este fornecedor")};
   return {tx:nomeLido(nome), cls:"text-destructive", tip:cad+" · Comprovante: "+achou+(conta ? " (conta divergente)" : " (sugestão de preenchimento)")};
 }
-// AUDITORIA DE VALORES POR IA (08/12/2026, Marcus): SÓ VISUAL, só fornecedores. Compara o valor lançado com o valor lido no comprovante (leituras guardadas).
-// Diverge (mais de R$ 0,01) = valor do comprovante em azul, com lançado, lido e diferença na dica. Sem leitura = valor lançado com "?". Nunca grava.
-function auditaValor(pf, l){
-  var f = (pf.fornecedores||[]).find(function(x){ return x.id===l.fornId; }); if(!f || f.tipo==="prestador" || /^Prestador/.test(f.cat||"")) return null;
-  var arq = arqLeitura(l), r = arq ? LEIT[arq] : null, lido = r && r.legivel!==false && typeof r.valor==="number" ? r.valor : null;
-  if(lido===null) return {pend:true, tip:"Valor lançado: "+brl(l.valor)+" · Comprovante: "+(!arq ? "ausente" : r===undefined ? "ainda não lido" : "leitura inconclusiva")};
-  // um comprovante pode pagar mais de um lançamento (ex.: Pix de R$ 1.426,40 lançado como R$ 1.424,40 + diferença de R$ 2,00): compara a SOMA dos lançamentos do mesmo comprovante
-  var irmaos = (pf.lancamentos||[]).filter(function(x){ return !x.retirado && !x.auto && arqLeitura(x)===arq; }), lanc = Math.round(irmaos.reduce(function(t, x){ return t+(Number(x.valor)||0); }, 0)*100)/100;
-  var dif = Math.round((lido-lanc)*100)/100; if(Math.abs(dif)<=0.01) return null;
-  // 22/12/2026 (Lucas, acerto 1294): pagamento dividido com o mesmo arquivo em dois Pix. O comprovante é do Pix que tem o valor dele: nada de descontar o outro (R$ 217,37 aparecia como R$ 178,04)
-  var doPag = l.lf && l.lf.pid && irmaos.length>1 && irmaos.every(function(x){ return x.lf && x.lf.pid===l.lf.pid; }) ? irmaos.filter(function(x){ return Math.abs(Number(x.valor)-lido)<=0.01; }) : [];
-  if(doPag.length===1) return doPag[0].id===l.id ? null : {pend:true, tip:"Valor lançado: "+brl(l.valor)+" · O comprovante é do outro Pix deste pagamento ("+brl(lido)+")"};
-  var mostra = Math.round((l.valor+dif)*100)/100;   // o valor desta linha que fecharia com o comprovante
-  return {div:true, lido:mostra, tip:"Valor lançado: "+brl(l.valor)+(irmaos.length>1 ? " (comprovante de "+irmaos.length+" lançamentos, soma "+brl(lanc)+")" : "")+" · Valor no comprovante: "+brl(lido)+" · Diferença: "+brl(Math.abs(dif))+(dif<0 ? " a menos" : " a mais")};
-}
+// VALOR (23/12/2026, Lucas): a linha mostra SEMPRE o valor lançado, o mesmo do resumo e do total. Comprovante ou acerto com outro valor = aviso "revisar" na Situação (domain/auditoria-valor.js).
+// Substitui a troca do número pelo valor lido na foto (08/12/2026).
+var LF_ATUAL = [], leituraDe = function(a){ return LEIT[a] || null; };
 // ───────────── link externo da negociação (Marcus, 08/12/2026; piloto Pontual): o fornecedor confirma ou informa divergência em /n/<código> ─────────────
 // A resposta aparece na Situação do pagamento; nada muda sozinho (valor, confirmação interna). Servidor: src/server/negociacao-externa.js
 var FX = {links:[], resp:{}}, fxOuv = [];
@@ -257,8 +246,8 @@ function ModalFx(p){
 }
 function ListaPagamentos(p){
   // 08/12/2026 (Marcus): p.cds = vários ciclos do mesmo fornecedor numa tabela só, com a coluna Ciclo (p.rotulo(cd)); p.cd = um ciclo, como antes
-  var c = p.c, pf = c.pf, cds = p.cds || [p.cd], multi = !!p.cds, linhas = []; CP_ATUAL = (c.s && c.s.cp) || null; PF_ATUAL = pf;
-  useLeituras(p.enxuto ? cds.reduce(function(t, cd){ return t.concat(cd.lancs||[]); }, []) : []);   // auditoria de contas (só no detalhe da Conferência)
+  var c = p.c, pf = c.pf, cds = p.cds || [p.cd], multi = !!p.cds, linhas = []; CP_ATUAL = (c.s && c.s.cp) || null; PF_ATUAL = pf; LF_ATUAL = (c.s && c.s.lancFin) || [];
+  useLeituras(p.enxuto ? cds.reduce(function(t, cd){ return t.concat(cd.lancs||[]); }, []) : [], LF_ATUAL);   // auditoria de contas (só no detalhe da Conferência)
   cds.forEach(function(cd){ var ini = linhas.length;
   var base = function(l){ return {l:l, data:dbr(l.data), rev:nomeProprio(l.revendedora)||"—", conta:l.conta||"—", chave:l.chavePix||"—", por:nomeProprio(p.enxuto ? (l.pagoPor || l.revendedora) : l.pagoPor) || "---", origem:origemDe(l),   // enxuto (08/12/2026): Pago por = a revendedora do acerto
     sit:sitDe(l), comp:l.arqKey || l.arqId || l.arqNome || l.aguardaComp ? "com" : "sem"}; };
@@ -282,18 +271,16 @@ function ListaPagamentos(p){
   var cols = (multi ? [{k:"ciclo", t:"Ciclo"}] : []).concat([{k:"data", t:"Data"}, {k:"rev", t:"Revendedora", cor:function(l){ var rv = l.l && revDe(l.l); return rv && rv.vermelho ? "text-destructive font-semibold" : ""; }}, {k:"conta", t:"Conta", render:p.enxuto ? function(v, l){ if(!l.l || l.l.auto) return v; var a = auditaConta(l.l); return e("span",{className:a.cls, title:a.tip}, a.tx); } : undefined}, {k:"chave", t:"Chave Pix"}, {k:"por", t:"Pago por"}, {k:"origem", t:"Origem"},
     {k:"comp", t:"Comprovante", render:function(v, l){ return l.l ? comprovanteEl(c, l.l) : "—"; }},
     {k:"sit", t:"Situação", render:p.enxuto ? function(v, l){ return l.l ? e("span",{className:"inline-flex items-center"}, e(SitConf,{c:c, l:l.l}), l.fxChave && e(SitFx,{chave:l.fxChave, id:l.fxId, fp:l.fxFp})) : "—"; } : undefined, cor:function(l){ var rv = l.l && revDe(l.l); return !l.l ? "" : rv && rv.vermelho ? "text-destructive font-semibold" : (conferidoDe(l.l) ? "text-success" : "text-warning"); }},
-    {k:"valor", t:"Valor", fmt:brl, render:p.enxuto ? function(v, l){ var av = l.l && !l.l.auto && !l.parte ? auditaValor(pf, l.l) : null; if(!av) return brl(v);
-        return av.div ? e("span",{className:"text-info", title:av.tip}, brl(av.lido)) : brl(v); } : undefined,
-      cor:function(l){ var fora = l.l && !pixVale(l.l); return Number(l.valor)<0 || fora ? "text-destructive"+(fora ? " line-through" : "") : "text-success"; }},   // 08/12/2026 (Marcus): valor do comprovante (IA) em azul só quando diverge; 09/12/2026 (Lucas): o retirado aparece riscado
+    {k:"valor", t:"Valor", fmt:brl,
+      cor:function(l){ var fora = l.l && !pixVale(l.l); return Number(l.valor)<0 || fora ? "text-destructive"+(fora ? " line-through" : "") : "text-success"; }},   // 09/12/2026 (Lucas): o retirado aparece riscado
     {k:"acoes", t:"", render:function(v, l){ return l.parte ? null : l.l ? e(AcoesLanc,{c:c, l:l.l}) : (l.acao || null); }}]);   // a parte "2/2" não tem Editar: edita-se o Pix na linha "1/2"
   var rodape0 = function(ls){ return (multi ? ["Total", ""] : ["Total"]).concat([String(new Set(ls.filter(function(x){ return x.l && !x.l.auto; }).map(function(x){ return x.l.id; })).size)+" Pix", "", "", "", "", "", aguard>0 ? aguard+" a conferir" : "", brl(ls.filter(function(x){ return !x.info && !(x.l && !pixVale(x.l)); }).reduce(function(t, x){ return t+Number(x.valor||0); }, 0)), ""]); };   // retirado (duplicidade ou confirmação retirada) aparece na lista, mas fica fora do total
   // enxuto (08/12/2026, detalhe da Conferência): sem Chave Pix e sem a coluna de ações; linha separando os registros. Só visual: as ações seguem no código.
   // 10/12/2026 (Marcus): Data, Revendedora, Conta, Direcionado, Conferência, Confirmados, Situação. Cada pagamento tem o valor só na coluna da etapa; com comprovante, o valor sublinhado abre o arquivo
   var colEt = function(et, k, t){ return {k:k, t:t, corFundo:FUNDO_ET[et], cor:function(l){ return l.l && l.et===et ? (!pixVale(l.l) ? "text-destructive line-through" : Number(l.valor)<0 ? "text-destructive" : COR_ET[et]) : ""; },
     render:function(v, l){ if(!l.l || l.et!==et) return "";
-      var av = !l.l.auto && !l.parte ? auditaValor(pf, l.l) : null, tx = brl(av && av.div ? av.lido : l.valor), abrir = abrirCompDe(c, l.l);   // valor lido no comprovante (IA) só quando diverge, com a explicação na dica
-      var el = abrir ? e("span",{role:"button", className:"cursor-pointer underline underline-offset-2", title:av && (av.div || /outro Pix/.test(av.tip)) ? av.tip : "Abrir o comprovante", onClick:function(ev){ ev.stopPropagation(); abrir(); }}, tx) : e("span",{title:av && av.div ? av.tip : undefined}, tx);
-      return av && av.div ? e("span",{className:"text-info"}, el) : el; }}; };
+      var tx = brl(l.valor), abrir = abrirCompDe(c, l.l);   // 23/12/2026: sempre o valor que o total e o resumo somam
+      return abrir ? e("span",{role:"button", className:"cursor-pointer underline underline-offset-2", title:"Abrir o comprovante", onClick:function(ev){ ev.stopPropagation(); abrir(); }}, tx) : e("span",null, tx); }}; };
   var sitEtapa = {k:"sit", t:"Situação", render:function(v, l){
     if(!l.l) return e("span",null, (l.id==="mq" || /#mq$/.test(l.id) ? "Abatido " : "")+brl(l.valor));   // abatimento ou saldo: não é pagamento, fica fora das três etapas
     return e("span",{className:"inline-flex items-center justify-center gap-2"},

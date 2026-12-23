@@ -3,6 +3,10 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.670", data:"2026-12-23", titulo:"Conferência de pagamentos: linha, total e resumo sempre iguais", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos › Conferência de pagamentos", txt:"A linha mostra sempre o valor lançado, o mesmo que o total e o resumo somam. Antes ela mostrava o valor lido na foto do comprovante. Comprovante ou acerto com outro valor agora aparece como aviso (revisar) na Situação, com os dois valores. Pagamento com dois comprovantes não dá mais diferença falsa."},
+  {tipo:"correção", area:"Atendimento Sorelly", txt:"Valor reduzido no atendimento depois de direcionado chega ao Direcionar, às Negociações e à Conferência, sem somar duas vezes. Conferido não muda."},
+  {tipo:"correção", area:"Financeiro › Pagamentos › Conferência de pagamentos", txt:"Valor corrigido pelo Editar acerto não volta mais ao antigo quando uma tela atrasada grava."}]},
  {v:"0.21.669", data:"2026-12-23", titulo:"Maquininha: uma regra só de confirmação", itens:[
   {tipo:"correção", area:"Financeiro › Pagamentos › Conferência de pagamentos", txt:"Cartão passado na maquininha pelo atendimento interno não entra mais como Confirmado sozinho. Agora todo cartão segue o mesmo caminho: comprovante, Conferência e confirmação do Financeiro. A conta continua escolhida sozinha e o desconto na Maquininha Banho não muda. O que já estava confirmado fica como está."}]},
  {v:"0.21.668", data:"2026-12-23", titulo:"Materiais à parte no Atendimento Sorelly", itens:[

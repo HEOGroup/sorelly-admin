@@ -76,6 +76,7 @@ import { cpcDoServidor, cpcReduz } from "@/apps/montagem/domain/cadastro-pecas";
 import { ppReduz } from "@/apps/montagem/domain/pedidos-pecas";
 import { contaDePrestador, contaPrestadorDe, ffReduz } from "@/apps/montagem/domain/financeiro-familiar";
 import { ajustesPixJaPagoFamilia, pixJaPagoParaFamilia } from "@/apps/montagem/domain/pix-ja-pago-familia";   // 21/12/2026: Pix já pago em conta de sócio vai para a Família
+import { seguirAjusteAtend } from "@/apps/montagem/domain/valor-atendimento";   // 23/12/2026: valor reduzido no atendimento chega a Negociações
 import { acompanharCompInterno } from "@/apps/montagem/domain/comprovante-trocado-interno";   // 23/12/2026: comprovante trocado no atendimento interno chega a Negociações
 import { acertarPixJaPago } from "@/apps/montagem/domain/pix-ja-pago-fornecedor";   // 22/12/2026: Pix já pago em conta de fornecedor ou prestador vai para Negociações
 import { MODELO_PADRAO } from "@/apps/montagem/domain/condicional-modelo";
@@ -199,6 +200,7 @@ function sincCompTrocado(s){
 // antes = lancFin de antes desta mudança (23/12/2026, acerto 001361): serve à troca de comprovante do atendimento interno (domain/comprovante-trocado-interno.js)
 function sincCompFornecedor(s, antes){
   s = sincCompTrocado(sincMqBanho(s));
+  if(s.pf){ var pfVa = seguirAjusteAtend(s.pf, (s.dp && s.dp.pix) || [], dataLocalDe()); if(pfVa!==s.pf){ try { var rVa = pfReduz(Object.assign({}, s, {pf:pfVa}), {op:"mut", fn:function(){ return ""; }}); if(rVa.patch && rVa.patch.pf) s = Object.assign({}, s, {pf:rVa.patch.pf}); } catch(eVa){ console.warn("[valor do atendimento] Negociações ainda incompletas nesta tela; tenta na próxima chegada", eVa); } } }   // "mut" só refaz saldos e parcelas; erro aqui nunca trava a chegada dos pagamentos
   if(s.pf){ var pfTr = acompanharCompInterno(s.pf, s.lancFin, antes); if(pfTr!==s.pf) s = Object.assign({}, s, {pf:pfTr}); }
   if(!s.pf || !(s.pf.lancamentos||[]).some(function(l){ return l.aguardaComp && l.lf; })) return s;
   var sx = s;

@@ -114,6 +114,7 @@ function consultaDe(dono) {
     if (/sorelly\.estado_modulo/.test(s)) {
       const qual = literal || (typeof p[0] === "string" ? p[0] : "");
       if (/for update/i.test(s) && dono) await travar(qual, dono);
+      if (/jsonb_agg\(e\.key\)/.test(s) && / as tem /.test(s)) return { rows: [{ tem: Object.keys((mod(qual) && mod(qual).conteudo) || {}).filter((k) => (p[0] || []).includes(k)) }] };   // atendimentos já gravados (pedido do atendimento interno)
       if (/select modulo, versao, atualizado_em/.test(s)) return { rows: p[0].filter(mod).map((m) => ({ modulo: m, versao: mod(m).versao, atualizado_em: mod(m).em })) };
       if (/select modulo, conteudo/.test(s)) return { rows: p[0].filter(mod).map((m) => ({ modulo: m, conteudo: copia(mod(m).conteudo), versao: mod(m).versao })) };
       if (/->'representantes'/.test(s)) return { rows: [{ reps: (mod("agend") && mod("agend").conteudo.config && mod("agend").conteudo.config.representantes) || [] }] };

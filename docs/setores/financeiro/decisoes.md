@@ -3,6 +3,14 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 23/12/2026 · Conferência de pagamentos: linha, total e resumo sempre iguais (Lucas, v0.21.670)
+- **Caso:** Office Graf, 16 a 31/12. Resumo R$ 790,40 e linha R$ 750,40 (Lucia Pasko Carneiro). O valor lançado sempre foi R$ 790,40; a linha mostrava o valor lido na foto pela IA. A foto está pequena e não deixa provar o algarismo (5 ou 9): o valor pago é conferido no extrato.
+- **Regra:** a linha mostra sempre o valor lançado. Comprovante ou acerto com outro valor vira aviso "revisar" na Situação, com os dois valores (`domain/auditoria-valor.js`). SUBSTITUI a troca do número pelo valor lido (08/12/2026). Dois comprovantes no mesmo pagamento: vale a soma; sem a leitura de todos, não afirma diferença. O já conferido não recebe o aviso do acerto.
+- **Valor reduzido no atendimento depois de direcionado (acerto 001363):** o pedido direcionado ficava com o valor antigo e a parte nova virava outro pedido (R$ 165,60 a mais). Agora o pedido acompanha a redução na mesma conta e deixa a marca `ajusteAtend`; Negociações segue a marca (`domain/valor-atendimento.js`). Aumento não entra sozinho: vira aviso. Conferido, retirado, dividido ou corrigido pela direção não mudam.
+- **Valor corrigido não volta (acerto 1288):** uma tela atrasada regravou R$ 1.050,00 por cima dos R$ 1.000,00 do Editar acerto. O servidor mantém o valor corrigido (`valorEditadoNaoVolta`, em `lib/estado-patch.js`).
+- **Verificação:** 130 negociações de novembro a janeiro desenhadas com os dados reais. Antes, 5 totais não fechavam com as linhas; depois, nenhum.
+- **Dados:** nenhum pagamento foi alterado. Teste: `scripts/testar-valor-conferencia.mjs` (no CI).
+
 ## 23/12/2026 · Maquininha: uma regra só de confirmação (Lucas, v0.21.669)
 - **Achado:** o cartão lançado no atendimento interno nascia confirmado (`pxAplicar`, "Maquininha única: já pago"), sem ninguém olhar comprovante nem valor. O cartão que passa pelo Direcionar (diferença do brinde, troca de conta) e o das representantes nascem em Conferência. Por isso a mesma máquina mostrava as duas situações. Editar o acerto também devolve a parte para Conferência.
 - **Regra:** a maquininha única define a conta e NÃO confirma o recebimento (já era a regra escrita). Todo cartão: comprovante → Conferência → o Financeiro confirma. O atendimento só envia para conferência com o comprovante anexado.

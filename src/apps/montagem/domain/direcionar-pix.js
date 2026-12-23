@@ -3,6 +3,7 @@
 // REPRESENTANTES (chegam do app). Cada pedido pode ser dividido em vários destinos. O sistema SUGERE com o motivo escrito; o Lucas CONFIRMA SEMPRE (até o sistema ficar bem feito, decisão do Marcus).
 // Regras em lista, na ordem de prioridade, com liga/desliga (s.dp.regras); texto em REGRAS-DE-PIX.md. Estado s.dp = {v, pix:[...], regras:[...]}.
 // DADOS DE TESTE: os pedidos internos vieram das mensagens que as atendentes mandaram ao Marcus em 23/10/2026 (sem CPF nem chave Pix).
+import { reduzirDirecionado } from "@/apps/montagem/domain/valor-atendimento";   // 23/12/2026: valor reduzido no atendimento depois de direcionado
 import { chavePago } from "@/apps/montagem/domain/edicao-acerto";
 import { nomeRepPadrao } from "@/apps/montagem/lib/nome-conta";
 import { identidadeDaConta } from "@/apps/montagem/lib/conta-identidade";
@@ -517,6 +518,7 @@ function dpReduz(s, a){
       // 02/12/2026 (Marcus: Bárbara voltou para a fila depois de direcionada): reenviar o acerto NUNCA apaga um direcionamento. O que já está direcionado fica como está;
       // só o que é novo (linha que o pedido direcionado não cobre, ex.: a diferença do brinde acrescentada depois) vira um pedido pendente à parte.
       if(pI && pI.status==="direcionado"){
+        var pR = reduzirDirecionado(pI, a.abertas, a.atendente||por, Date.now()); if(pR!==pI){ dp.pix = dp.pix.map(function(x){ return x.id===idI ? pR : x; }); pI = pR; }   // 23/12/2026 (Lucas, acerto 001363): o valor caiu no atendimento; conta e destino ficam
         var cobertas = Array.isArray(pI.linhas) ? pI.linhas : null, novas = (a.abertas||[]).filter(function(l){ return !cobertas || cobertas.indexOf(l.linha)<0; });
         if(!novas.length || !cobertas) return ok();
         var idN = idI+"~2", pN = pix(idN); if(pN && pN.status!=="fila") return ok();
