@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.668", data:"2026-12-23", titulo:"Materiais à parte no Atendimento Sorelly", itens:[
+  {tipo:"melhoria", area:"Atendimento interno › Atendimento Sorelly › Vendas", txt:"Campo Materiais à parte (sem comissão): kit apoio de Natal, flanela e outros materiais cobrados à parte. O valor entra cheio no Valor do acerto e não muda venda, faixa, comissão, brinde nem meta. Assim o pagamento desses materiais não aparece mais como sobra."}]},
  {v:"0.21.667", data:"2026-12-23", titulo:"Sobra de link vira crédito no próximo acerto", itens:[
   {tipo:"melhoria", area:"Financeiro › Link de pagamento › Descontados no acerto", txt:"Ao incluir ou corrigir um link lançado à mão, o setor de links informa o valor usado no acerto (vazio = link inteiro). O que sobra do link fica como crédito da revendedora e aparece na coluna Sobrou."},
   {tipo:"melhoria", area:"Admin das representantes › Calculadora de acertos", txt:"Sobra de link (cliente pagou a mais) aparece no acerto seguinte com o botão Usar crédito. A linha entra como Crédito (sobra de link), ligada ao link de origem e ao comprovante dele: não é dinheiro e não pede comprovante novo. Reduz só o valor a pagar; venda, comissão e brinde ficam como estão. O crédito não vence com os 60 dias dos links e não pode ser usado duas vezes."}]},

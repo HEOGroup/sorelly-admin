@@ -3,6 +3,12 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 23/12/2026 · Materiais à parte no Atendimento Sorelly (Leonardo, caso Nathalia, v0.21.668)
+- **Caso:** a revendedora pagou o acerto junto com o kit apoio de Natal (MP0063, R$ 10,00) e a flanela (MP0062, R$ 12,00). O Atendimento Sorelly não tinha onde cobrar esses materiais e mostrou "Sobrou R$ 22,00".
+- **Regra (Leonardo):** kit apoio e flanela são materiais cobrados à parte, pelo valor cheio, sem comissão. Não entram em Vendas.
+- **Tela:** etapa Vendas ganhou o campo "Materiais à parte" (pílula "Sem comissão"), gravado em `form.materiaisValor`. O motor (`acerto-derivado.js`) já somava esse campo no Valor do acerto como cobrança, fora de venda, faixa, comissão, brinde e meta (mesma conta do admin das representantes). A etapa Acerto mostra a linha quando há valor.
+- **Não fazer:** não usar "Guardar como crédito" para esse caso; isso daria crédito indevido no próximo acerto.
+
 ## 23/12/2026 · Sobra de link vira crédito no próximo acerto (Leonardo, caso Estefani, rep. Francieli, v0.21.667)
 - **Caso:** a cliente da revendedora pagou a mais no link (sobra de R$ 19,30 do acerto de novembro, lançado à mão). Sem campo de crédito, a representante lançou como Dinheiro no acerto de dezembro; o recebimento não achou o dinheiro e o brinde ficou em 80%.
 - **Regra (representante, confirmada pelo Leonardo):** a Sorelly não devolve dinheiro no acerto. O que a cliente paga a mais no link vira crédito para descontar no acerto seguinte.

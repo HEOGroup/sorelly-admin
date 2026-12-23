@@ -1017,6 +1017,8 @@ function AtendimentoInterno(){
     linhaKV("Peças vendidas", e("input",{value:totalVendidas>0 ? totalVendidas : "", disabled:jaFeito, inputMode:"numeric", placeholder:"0", "aria-label":"Quantidade de peças vendidas", className:CPT, onChange:function(ev){ d({type:"INT_ATUALIZAR", id:sel.id, patch:{vendidasTotal:Number(soDigitos(ev.target.value,4))||0}}); }}), {z:true}),
     form.vendaBruta>0 && !jaFeito && e("p",{key:"cc", className:"px-3 py-1 text-center text-[11px]"}, "Crédito do setor de Trocas: preencha só se o setor informar."),   // 19/11/2026 (Marcus): sem caixa, sem borda e sem botão
     form.vendaBruta>0 && linhaKV("Desconto de crédito", e(CampoDinheiro,{value:form.garantia, label:"Desconto de crédito (garantia)", className:CPT, onChange:function(v){ up({garantia:v||0}); }}), {z:true, pill:"Trocas"}),
+    // Materiais cobrados à parte (kit apoio, flanela): valor cheio, sem comissão, soma no Valor do acerto (23/12/2026, caso Nathalia)
+    form.vendaBruta>0 && linhaKV("Materiais à parte", e(CampoDinheiro,{value:form.materiaisValor, label:"Materiais cobrados à parte (kit apoio, flanela)", className:CPT, onChange:function(v){ up({materiaisValor:v||0}); }}), {pill:"Sem comissão"}),
     (ehPrata || dv.novas) && linhaKV(dv.novas ? "Dias úteis de atraso do acerto" : "Dias de atraso (Prata)", e("input",{type:"number", value:form.atrasoDias||0, disabled:true, readOnly:true, title:"Contado pelo sistema: dias úteis desde o primeiro dia marcado", "aria-label":"Dias úteis de atraso (contado pelo sistema)", className:CPT+" cursor-not-allowed opacity-60"}), {pill:"Sistema"}),
     e("div",{key:"svsp", className:"flex-1"}),
     // Não teve venda: discreto e lá embaixo, sem brilho (Marcus, 16/11/2026: "é 1 a cada 50, não é o foco")
@@ -1033,6 +1035,7 @@ function AtendimentoInterno(){
     linhaKV("Brinde select libera", n15(pa ? din(dv.libS) : "—"), {z:true}),
     e("div",{className:"flex-1"}),
     linhaKV("Comissão", n15(pa ? din(pa.comissao) : "—"), {pill:pa ? pa.comissaoPct+"%" : ""}),
+    form.materiaisValor>0 && linhaKV("Materiais à parte", n15(din(form.materiaisValor))),
     e("div",{className:LIN+" grid-cols-[minmax(0,1fr)_7.5rem] min-h-9 border-y border-primary bg-primary/15! font-semibold"}, e("span",null,"Valor do acerto"), e("b",{className:"text-[15px] font-semibold tabular-nums text-primary"}, pa ? din(dv.totalAPagar) : "—")),
     dv.restanteTotal>0.009 && pa && linhaKV("Falta pagar", e("b",{className:"text-[15px] font-semibold tabular-nums text-destructive"}, din(dv.restanteTotal))));
   var notasVendas = e("div",{className:"flex flex-col gap-1"},
