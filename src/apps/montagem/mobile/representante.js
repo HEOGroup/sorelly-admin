@@ -749,8 +749,12 @@ function AppRepresentante(p){
   var linkDaLinha = function(pg){ return pg.linkSolId ? lkPg.links.find(function(x){ return x.id===pg.linkSolId; }) || null : null; };
   var linksLivres = function(lista){ var ja = {}; (lista || acertoForm.pagamentos).forEach(function(q){ if(q.linkSolId) ja[q.linkSolId] = 1; }); return lkPg.links.filter(function(x){ return !ja[x.id] && !x.acertoId && x.saldo>0.009; }); };
   var contaDoLinkRep = function(x){ var lista = formaDe("link").descricoes || [], dsc = x.cnpjId ? lista.find(function(c){ return String(c).replace(/\s+/g, " ").endsWith(" - "+x.cnpjId); }) : null; return dsc || (lista.length===1 ? lista[0] : (x.meio || "LINK")); };
-  var linhaDoLink = function(x, valor){ return {forma:"link", descricao:contaDoLinkRep(x), parcelas:x.parcelas || 1, bandeira:x.bandeira || "", data:String(x.pagoEm || "").slice(0, 10) || isoDia(new Date()), valor:valor,
-    anexo:x.comprovante ? {nome:x.comprovante.nome, tipo:x.comprovante.mime, link:x.id} : null, linkSolId:x.id, jaPagoLink:true}; };
+  var linhaDoLink = function(x, valor){ return Object.assign({forma:"link", descricao:contaDoLinkRep(x), parcelas:x.parcelas || 1, bandeira:x.bandeira || "", data:String(x.pagoEm || "").slice(0, 10) || isoDia(new Date()), valor:valor,
+    anexo:x.comprovante ? {nome:x.comprovante.nome, tipo:x.comprovante.mime, link:x.id} : null, linkSolId:x.id, jaPagoLink:true}, x.sobra ? {creditoLink:true} : {}); };
+  // 23/12/2026 (Leonardo; caso Estefani, rep. Francieli): SOBRA DE LINK = CRÉDITO. A cliente pagou a mais no link e o setor de links registrou só o valor usado no acerto:
+  // a diferença aparece aqui como "crédito" para descontar neste acerto (não é dinheiro). A linha continua ligada ao link de origem (linkSolId), com o comprovante dele.
+  var sobrasLivres = function(){ return linksLivres().filter(function(x){ return x.sobra; }); };
+  var diaMes = function(v){ return String(v || "").slice(0, 10).split("-").reverse().slice(0, 2).join("/"); };
   // põe o link no acerto (no lugar de "trocar", se vier): valor = saldo do link, até o que falta pagar
   var usarLink = function(x, trocar){
     var resto = acertoForm.pagamentos.filter(function(q){ return q!==trocar; }), falta = Math.max(0, Math.round(((dv.restanteAcerto||0)+(trocar ? Number(trocar.valor)||0 : 0))*100)/100), valor = Math.min(x.saldo, falta);
@@ -1243,6 +1247,9 @@ function AppRepresentante(p){
                 e("span",{className:"grid size-5 shrink-0 place-items-center rounded-lg text-[12px] font-bold", style:{background:"#CA8A0426", color:"#CA8A04"}}, "+"),
                 e("b",{className:"min-w-0 flex-1 text-[12px]"}, "Lançar pagamento"),   // 07/12/2026: o mesmo nome no acerto e na dívida anterior
                 e(Icon,{n: lancAberto ? "chevrondown" : "chevron", s:15, className:"text-[#7A5D12]"})),
+              modo!=="divida" && restanteTotal>0.009 && sobrasLivres().length>0 && e("div",{className:"flex flex-col gap-1 border-t border-[#C9A13B]/40 p-1.5"},   // 23/12/2026: crédito de sobra de link (sem dinheiro, sem comprovante novo)
+                sobrasLivres().map(function(x){ return e("button",{key:"cr"+x.id, type:"button", onClick:function(){ usarLink(x); setLancAberto(false); setLancForm(LANC_VAZIO); }, className:"h-8 w-full rounded-lg text-[13px] font-bold ring-1 ring-[#15803D]", style:{background:"#DCFCE7", color:"#14532D"}},
+                  "Usar crédito de "+BK(x.saldo)+" · sobra do link de "+diaMes(x.pagoEm)); })),
               lancAberto && e("div",{className:"flex flex-col gap-2 border-t border-[#C9A13B]/40 p-1.5"},
                 pendAnexo.map(function(q){ return e("button",{key:"pa"+q.pid, onClick:function(){ setLancAberto(false); setLancForm(LANC_VAZIO); setPagAberto(q.pid); }, className:"flex h-8 w-full items-center justify-between gap-2 rounded-lg bg-white px-2.5 text-[13px] ring-1 ring-[#B45309]"},
                   e("span",{className:"min-w-0 text-left"}, formaDe(q.forma).label+" de "+BK(q.valor)+" já pedido"), e("b",{className:"shrink-0 text-[#B45309]"}, "Anexar comprovante")); }),   // 08/12/2026 (P0 Sabrina): leva ao cartão do pagamento, onde o comprovante se anexa
@@ -1271,7 +1278,7 @@ function AppRepresentante(p){
                         if(validas.length && Math.abs(soma-restanteTotal)<=0.01){ setBlocoAberto(6); setLancAberto(false); setLancForm(LANC_VAZIO); } }, className:"h-8 w-full rounded-lg text-[13px] font-bold "+BR2, style:{background:"#C9A13B"}}, "Salvar acordo"),
                     e("button",{onClick:function(){ setAcertoForm(Object.assign({}, acertoForm, {recusouNegociar:true, acordoParcelas:[], acordoSalvo:false})); setBlocoAberto(6); setLancAberto(false); setLancForm(LANC_VAZIO); }, className:"h-8 w-full rounded-lg text-[13px] font-bold "+BR2, style:{background:"#3F3F46"}}, "Não quis negociar")),
                   acertoForm.acordoSalvo && e("p",{className:"text-[13px] font-semibold"+(Math.abs(acordoSoma-restanteTotal)<=0.01 ? "" : " text-[#B91C1C]")}, Math.abs(acordoSoma-restanteTotal)<=0.01 ? "Acordo fecha o valor: libera o kit novo, não o brinde." : "As parcelas somam "+BK(acordoSoma)+" e falta "+BK(restanteTotal)+": ajuste para fechar o valor exato, senão o kit novo não sai.")),
-                fm==="link" && linksLivres().map(function(x){   // links pagos da revendedora: o valor vem do link, ela só toca (26/11/2026)
+                fm==="link" && linksLivres().filter(function(x){ return !x.sobra; }).map(function(x){   // links pagos da revendedora: o valor vem do link, ela só toca (26/11/2026); a sobra de link tem botão próprio (Usar crédito)
                   return e("button",{key:"lk"+x.id, type:"button", onClick:function(){ usarLink(x); setLancAberto(false); setLancForm(LANC_VAZIO); }, className:"h-8 w-full rounded-lg text-[13px] font-bold ring-1 ring-[#CA8A04]", style:{background:"#F6EFDF", color:"#7A5D12"}},
                     "Usar link pago de "+BK(x.saldo)+" · "+String(x.pagoEm||"").slice(0, 10).split("-").reverse().slice(0, 2).join("/")); }),
                 fm && fm!=="acerto_loja" ? e("div",{className:"flex flex-col gap-2"},

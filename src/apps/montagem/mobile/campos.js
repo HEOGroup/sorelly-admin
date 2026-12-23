@@ -58,6 +58,7 @@ function CampoReais(p){
 
 // "PIX - POINT" → "Pix Point" · "CRÉDITO - SAFRA - 46" (3x) → "Crédito Safra 46 3x"
 function rotuloPagamento(p){
+  if(p && p.creditoLink) return "Crédito (sobra de link)";   // 23/12/2026: sobra de link usada como crédito; a conta continua em p.descricao
   var t = String(p.descricao||"").toLowerCase().replace(/\s*-\s*/g," ").replace(/\s+/g," ").trim();
   t = t.replace(/(^|\s)([a-zà-ú0-9])/g, function(m, a, b){ return a + b.toUpperCase(); });
   return t + (p.forma==="credito" && p.parcelas>1 ? " "+p.parcelas+"x" : "");

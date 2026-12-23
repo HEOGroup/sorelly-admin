@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.667", data:"2026-12-23", titulo:"Sobra de link vira crédito no próximo acerto", itens:[
+  {tipo:"melhoria", area:"Financeiro › Link de pagamento › Descontados no acerto", txt:"Ao incluir ou corrigir um link lançado à mão, o setor de links informa o valor usado no acerto (vazio = link inteiro). O que sobra do link fica como crédito da revendedora e aparece na coluna Sobrou."},
+  {tipo:"melhoria", area:"Admin das representantes › Calculadora de acertos", txt:"Sobra de link (cliente pagou a mais) aparece no acerto seguinte com o botão Usar crédito. A linha entra como Crédito (sobra de link), ligada ao link de origem e ao comprovante dele: não é dinheiro e não pede comprovante novo. Reduz só o valor a pagar; venda, comissão e brinde ficam como estão. O crédito não vence com os 60 dias dos links e não pode ser usado duas vezes."}]},
  {v:"0.21.666", data:"2026-12-23", titulo:"Conferência de pagamentos acompanha a troca de comprovante do atendimento interno", itens:[
   {tipo:"correção", area:"Financeiro › Pagamentos › Conferência de pagamentos", txt:"Quando o atendimento interno troca o comprovante no acerto, a Conferência passa a mostrar o novo sozinha. Antes ela ficava com o primeiro (acerto 1361: a linha da Sthefany mostrava a conta e o valor do comprovante de outra revendedora). Só o arquivo muda: valor, conta e data ficam. Pagamento já conferido, retirado ou com comprovante anexado direto na Conferência não muda."}]},
  {v:"0.21.665", data:"2026-12-22", titulo:"Direcionar: link já confirmado não volta para Conferência", itens:[

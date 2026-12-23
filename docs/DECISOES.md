@@ -3,6 +3,14 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 23/12/2026 · Sobra de link vira crédito no próximo acerto (Leonardo, caso Estefani, rep. Francieli, v0.21.667)
+- **Caso:** a cliente da revendedora pagou a mais no link (sobra de R$ 19,30 do acerto de novembro, lançado à mão). Sem campo de crédito, a representante lançou como Dinheiro no acerto de dezembro; o recebimento não achou o dinheiro e o brinde ficou em 80%.
+- **Regra (representante, confirmada pelo Leonardo):** a Sorelly não devolve dinheiro no acerto. O que a cliente paga a mais no link vira crédito para descontar no acerto seguinte.
+- **Setor de links:** em Descontados no acerto, a janela de link lançado à mão tem o campo opcional "Valor usado no acerto" (vazio = link inteiro). A diferença vai para `excedente` e aparece na coluna Sobrou.
+- **Admin das representantes:** `/api/representante/links` devolve a sobra como saldo (`sobra:true`): sobra − o que acertos das representantes de depois do desconto já usaram do link. A calculadora mostra "Usar crédito de R$ X · sobra do link de dd/mm"; a linha é forma link, ligada ao link de origem (`linkSolId`, `creditoLink:true`), com o comprovante dele. Reduz só o valor a pagar. A sobra não vence com os 60 dias dos links.
+- **Não muda:** link sem valor usado informado continua inteiro (sem sobra); link usado pelo Atendimento Sorelly com sobra também passa a aparecer no admin das representantes. A sobra de link ainda não aparece na Calculadora do Atendimento interno.
+- **Dados:** nenhum dado foi alterado. A sobra da Estefani só aparece depois que o setor de links confirmar o valor e corrigir o desconto do link de novembro.
+
 ## 23/12/2026 · Conferência acompanha a troca de comprovante do atendimento interno (Lucas, acerto 001361, v0.21.666)
 - **Caso:** o atendimento anexou no acerto da Sthefany (Pix R$ 1.081,30, Pontual) o comprovante da Kawany (débito Getnet R$ 705,10) e trocou um minuto depois. A Conferência copiava o arquivo só na primeira vez e seguiu mostrando Full Acessórios e R$ 705,10.
 - **Regra:** o lançamento de Negociações que veio do atendimento interno acompanha o comprovante da parte dele no acerto (`domain/comprovante-trocado-interno.js`, chamado em `sincCompFornecedor`). Muda só o arquivo.
