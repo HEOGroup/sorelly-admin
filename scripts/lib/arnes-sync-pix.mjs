@@ -35,7 +35,7 @@ export const dormir = (ms) => new Promise((r) => globalThis.setTimeout(r, ms));
 // assim o trabalho de verdade do servidor (assinatura do login, leitura do corpo) termina antes de o tempo andar. Consultas em paralelo da mesma rota contam uma vez só.
 noServidor = new AsyncLocalStorage();
 async function esperaVirtual(f) { const rq = noServidor.getStore(); if (!rq) return f(); if (rq.esp++ === 0) rel.ocupado--; try { return await f(); } finally { if (--rq.esp === 0) rel.ocupado++; } }
-const pausaReal = () => new Promise((r) => imediatoReal(r));
+const pausaReal = () => new Promise((r) => (globalThis.__arnesPausa || imediatoReal)(r));   // __arnesPausa: banco de verdade (scripts/lib/banco-postgres.mjs) responde em milissegundos reais
 async function assentar() { let n = 0; do { await pausaReal(); await pausaReal(); if (++n > 20000) throw new Error("SERVIDOR PRESO: uma rota do servidor não terminou (espera que não depende do relógio do arnês). Em andamento: " + JSON.stringify(rel.emCurso)); } while (rel.ocupado > 0); }
 // anda o relógio até `cond()` valer ou até passar `maxMs`; devolve se valeu
 export async function ate(cond, maxMs) {
@@ -102,6 +102,8 @@ function consultaDe(dono) {
       return { rows: [] };
     }
     if (/^insert into sorelly\.estado_modulo_log/i.test(s)) { const l = { modulo: p[0], versao: p[1], dados: JSON.parse(p[3]) }; banco.log.push(l); if (dono && dono.tx) (dono.tx.desfazer = dono.tx.desfazer || []).push(() => { const i = banco.log.indexOf(l); if (i >= 0) banco.log.splice(i, 1); }); return { rows: [] }; }
+    if (/^select 1 from sorelly\.estado_modulo_log/i.test(s)) return { rows: [] };   // recusa repetida no mesmo minuto
+    if (/jsonb_exists\(dados, 'excluidos'\)/.test(s)) return { rows: banco.log.filter((l) => l.modulo === p[0] && l.dados && l.dados.excluidos).map((l) => ({ x: copia(l.dados.excluidos) })) };   // 23/12/2026: códigos já excluídos (src/server/listas-seguras.js)
     if (/from sorelly\.estado_modulo_log/.test(s)) { const ls = banco.log.filter((l) => l.modulo === p[0] && l.versao > p[1] && l.versao <= p[2]), ks = new Set(); ls.forEach((l) => Object.keys(l.dados || {}).forEach((k) => ks.add(k))); return { rows: [{ n: new Set(ls.map((l) => l.versao)).size, chaves: [...ks] }] }; }
     if (/^insert into sorelly\.estado_modulo \(/i.test(s)) { if (!mod(p[0])) banco.modulos[p[0]] = { conteudo: {}, versao: 0, em: null }; return { rows: [] }; }
     if (/^update sorelly\.estado_modulo set conteudo/i.test(s)) {

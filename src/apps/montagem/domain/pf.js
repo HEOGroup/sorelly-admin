@@ -1,3 +1,4 @@
+import { trocadoAgora } from "@/apps/montagem/lib/lista-segura";
 import { globLocal } from "@/lib/glob-local";
 // Sorelly Admin · montagem — domain/pf.js
 // Pagamentos a Fornecedores (portado do app HTML "PAG FORNECEDORES"): só cálculo e regras, nada de tela.
@@ -1335,6 +1336,12 @@ var DATA_OK = /^\d{4}-\d{2}-\d{2}$/;
 
 // próximo número livre de uma lista (maior id + 1)
 function proxNumero(lista){ return (lista || []).reduce(function(m, x){ return Math.max(m, Number(x && x.id)||0); }, 0)+1; }
+// QUAL passada: há números repetidos (até 23/12/2026). ref = {data, valor, rev, origemPix} de como a tela mostrou. Sem ref e com mais de uma igual, nada é mexido.
+function passadaAlvo(pf, a){ var R = a.ref, l = pf.mqPassadas.filter(function(x){ return x.id===a.id && (!a.origemPix || x.origemPix===a.origemPix) && (!R || (x.data===R.data && Math.abs(Number(x.valor)-Number(R.valor))<0.005 && String(x.origemPix||"")===String(R.origemPix||"") && (R.rev===undefined || String(x.rev||"")===String(R.rev||"")))); });
+  return l.length===1 ? {p:l[0]} : {p:null, erro:l.length ? "Há mais de uma passada com o número "+a.id+". Nada foi alterado." : "Passada não encontrada. Ela pode ter mudado em outra tela."}; }
+// número que acabou de passar para outra pessoa (lib/lista-segura.js): a janela aberta antes da troca não mexe no item dela
+function deOutraPessoa(tr, a){ if(!tr) return false; var o = String(a.op||""), l = /^(pedido_(?!add)|limite_set|pt_toggle|pt_item_|pt_mes_del)/.test(o) ? "pedidos" : /^(lanc_(?!add|pedidos_lote)|saldo_)/.test(o) && !a.mq ? "lancamentos" : /^(forn_(?!add)|mq_forn_set)/.test(o) ? "fornecedores" : /^mq_baixa_del/.test(o) ? "mqBaixas" : "";
+  return (l && trocadoAgora(tr, l, a.id)) || trocadoAgora(tr, "pedidos", a.pedId) || trocadoAgora(tr, "fornecedores", a.fornId) || (a.alocs||[]).some(function(x){ return x && trocadoAgora(tr, "pedidos", x.pedidoId); }); }
 function pfReduz(s, a){
   var pf = JSON.parse(JSON.stringify(s.pf||pfVazio())), msgAviso = "";
   var recusa = function(t, confirmar){ return {patch:{}, msg:t, confirmar:!!confirmar}; };   // confirmar:true = repita com forcar:true se o usuário concordar
@@ -1345,6 +1352,7 @@ function pfReduz(s, a){
   if(pf.seq && Array.isArray(pf.pedidos)){ var maxP = pf.pedidos.reduce(function(m, p){ return Math.max(m, Number(p.id)||0); }, 0); if(!(pf.seq.P > maxP)) pf.seq.P = maxP+1; }
   // o mesmo para fornecedor, lançamento e pagamento (08/12/2026, Lucas): o seq.F ficou para trás e o João Guilherme nasceu com o mesmo número 49 da Nicole
   if(pf.seq){ [["F", "fornecedores"], ["L", "lancamentos"], ["Pg", "pagamentos"]].forEach(function(x){ if(!Array.isArray(pf[x[1]])) return; var mx = proxNumero(pf[x[1]]); if(!(pf.seq[x[0]] >= mx)) pf.seq[x[0]] = mx; }); }
+  if(deOutraPessoa(s.pfTrocas, a)) return recusa("Outra pessoa criou um item no mesmo instante e ele ficou com este número. Feche esta janela e abra o seu item de novo.");
   invalidar(pf);
   switch(a.op){
     case "mut": { var r = a.fn(pf); invalidar(pf); return ok(typeof r==="string" ? r : "Salvo"); }
@@ -1410,7 +1418,7 @@ function pfReduz(s, a){
       pf.lancamentos = pf.lancamentos.filter(function(x){ return !(meuDir(x) && x.aguardaComp); });
       var nRet = 0; pf.lancamentos.forEach(function(x){ if(meuDir(x) && !x.aguardaComp && !x.retirado){ x.retirado = true; x.retiradoEm = hojeIso(); x.retiradoPor = a.por||""; x.retiradoMotivo = "reabertura"; (x.hist = x.hist||[]).push({em:hojeIso(), por:a.por||"", antes:txtDir+brl(x.valor)}); nRet++; } });   // 05/12/2026: com comprovante também sai do abatimento (antes ficava abatendo); o histórico e o comprovante ficam
       var tiraMq = pf.mqPassadas.filter(function(x){ return meuDir(x) && !(a.sobra && x.band && x.band!=="A informar"); });   // cartão que o Direcionar lançou na Maquininha Banho sai junto
-      tiraMq.forEach(function(p){ var mM = p.data.slice(0,7), anM = mqSomaPassadas(pf, mM); pf.mqPassadas = pf.mqPassadas.filter(function(x){ return x.id!==p.id; }); mqSincronizarBruto(pf, mM, anM); });
+      tiraMq.forEach(function(p){ var mM = p.data.slice(0,7), anM = mqSomaPassadas(pf, mM); pf.mqPassadas = pf.mqPassadas.filter(function(x){ return x!==p; }); mqSincronizarBruto(pf, mM, anM); });   // só ela, nunca pelo número (23/12/2026)
       if(pf.lancamentos.length===antes && !tiraMq.length && !nRet) return recusa(""); return ok("Pagamento do Direcionar retirado"); }
     // comprovante anexado: o pagamento passa a contar como pago
     case "lanc_comp": { var l3 = pf.lancamentos.find(function(x){ return x.id===a.id; }); if(!l3) return recusa("Pagamento não encontrado.");
@@ -1490,7 +1498,7 @@ function pfReduz(s, a){
       return ok("Pagamento alterado — "+brl(lE.valor)+" para "+lE.revendedora);
     }
     // REVISÃO DO LUCAS (Marcus, 06/12/2026): só marca que o Financeiro olhou o registro sinalizado em vermelho. Não cria abatimento, não muda valor nem a situação financeira
-    case "lanc_rev": { var lV = (a.mq ? pf.mqPassadas : pf.lancamentos).find(function(x){ return x.id===a.id; }); var cR = a.mq ? "revisao" : "rev"; if(!lV || !lV[cR] || typeof lV[cR]!=="object") return recusa("Registro sem revisão pendente.");
+    case "lanc_rev": { var lV = a.mq ? passadaAlvo(pf, a).p : pf.lancamentos.find(function(x){ return x.id===a.id; }); var cR = a.mq ? "revisao" : "rev"; if(!lV || !lV[cR] || typeof lV[cR]!=="object") return recusa("Registro sem revisão pendente.");
       lV[cR] = Object.assign({}, lV[cR], {ok:!lV[cR].ok, okPor:a.por||"", okEm:hojeIso()}); if(!a.mq) (lV.hist = lV.hist||[]).push({em:hojeIso(), por:a.por||"", antes:lV[cR].ok ? "Revisado pelo Financeiro: "+(REV_MOTIVOS[lV[cR].motivo]||"revisão") : "Revisão reaberta"});
       return ok(lV[cR].ok ? "Marcado como revisado" : "Revisão reaberta"); }
     case "lanc_conferido": { var l2 = pf.lancamentos.find(function(x){ return x.id===a.id; }); if(!l2) return recusa("Pagamento não encontrado.");
@@ -1757,8 +1765,8 @@ function pfReduz(s, a){
 
     // ---- maquininha (salvarPassada / excluirPassada / salvarFechamento / limparFechamento / salvarDist / voltarAuto / salvarBaixa / estornarBaixa / setMqForn)
     case "mq_passada_add": case "mq_passada_set": {
-      var edit = a.op==="mq_passada_set", atual = edit ? pf.mqPassadas.find(function(x){ return x.id===a.id && (!a.origemPix || x.origemPix===a.origemPix); }) : null;   // 22/12/2026: há passadas antigas com o mesmo número; quem sabe a origem manda junto
-      if(edit && !atual) return recusa("Passada não encontrada.");
+      var edit = a.op==="mq_passada_set", alE = edit ? passadaAlvo(pf, a) : null, atual = alE && alE.p;   // 22/12/2026: há passadas antigas com o mesmo número; quem sabe a origem manda junto. 23/12/2026: a tela manda também a data e o valor (ref)
+      if(edit && !atual) return recusa(alE.erro);
       var src = Object.assign({}, atual||{}, edit ? (a.patch||{}) : a);
       var dados = {data:src.data, rev:String(src.rev||"").trim(), valor:num(src.valor), band:src.band||"MASTERCARD", parc:src.parc||"1x", maq:src.maq||MQ_MAQUINAS[0]};
       if(!dados.data || !DATA_OK.test(dados.data)) return recusa("Informe a data.");
@@ -1770,9 +1778,9 @@ function pfReduz(s, a){
       return ok(edit ? "Passada atualizada" : "Passada lançada — "+brl(dados.valor)+" · "+dados.rev);
     }
     case "mq_passada_del": {
-      var ehEsta = function(x){ return x.id===a.id && (!a.origemPix || x.origemPix===a.origemPix); }, pp = pf.mqPassadas.find(ehEsta); if(!pp) return recusa("Passada não encontrada.");
+      var alD = passadaAlvo(pf, a), pp = alD.p; if(!pp) return recusa(alD.erro);
       var m3 = pp.data.slice(0,7), an = mqSomaPassadas(pf, m3);
-      pf.mqPassadas = pf.mqPassadas.filter(function(x){ return !ehEsta(x); }); mqSincronizarBruto(pf, m3, an);
+      pf.mqPassadas = pf.mqPassadas.filter(function(x){ return x!==pp; }); mqSincronizarBruto(pf, m3, an);   // só ela, nunca as outras com o mesmo número (23/12/2026)
       return ok("Passada excluída");
     }
     case "mq_fech_set": {

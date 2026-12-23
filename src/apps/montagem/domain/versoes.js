@@ -3,6 +3,10 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.677", data:"2026-12-23", titulo:"Uma tela atrasada não apaga mais o lançamento de outra pessoa", itens:[
+  {tipo:"correção", area:"Financeiro › Negociações, Maquininha e Financeiro da família", txt:"Pagamentos, pedidos, cartões da maquininha, fornecedores, Pix da família, repasses e dívidas são gravados item a item. A tela aberta há mais tempo não troca nem apaga o que outra pessoa lançou. Duas pessoas que lançam no mesmo instante ficam com os dois lançamentos, cada um com o seu número, e o Pix, a parcela e o link continuam no pedido certo."},
+  {tipo:"correção", area:"Financeiro › Pagamentos › Maquininha", txt:"Editar, excluir e marcar como revisado mexem só na venda em que a pessoa clicou, mesmo quando há duas com o mesmo número."},
+  {tipo:"novo", area:"Financeiro", txt:"O que não foi gravado fica em um aviso fixo na tela, com o que a pessoa tinha feito e o motivo. Dá para copiar ou tentar de novo, sem repetir o lançamento."}]},
  {v:"0.21.674", data:"2026-12-23", titulo:"Pagamento conferido não volta sozinho para a fila", itens:[
   {tipo:"correção", area:"Financeiro › Pagamentos › Conferência de pagamentos e Resumo geral", txt:"Pagamento conferido só sai de Conferido com o clique em Desfazer conferência, que fica no histórico com nome e data. Antes, a tela aberta de outra pessoa, ainda sem a conferência, gravava a cópia antiga por cima e o pagamento voltava para a fila. Valores e pagamentos não mudam."}]},
  {v:"0.21.673", data:"2026-12-23", titulo:"Pedido de link cancelado ou refeito no app chega ao admin", itens:[

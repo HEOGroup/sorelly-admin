@@ -1,0 +1,48 @@
+# LISTAS FINANCEIRAS (23/12/2026): prova que uma tela atrasada não apaga nem troca lançamento de outra pessoa, com três processos gravando ao mesmo tempo num PostgreSQL de verdade.
+# O banco nasce vazio neste serviço e some no fim. Nenhuma chave, nenhum dado real, nenhuma ligação com o banco oficial.
+name: Listas financeiras
+
+on:
+  push:
+    branches: [master, "listas-seguras-*"]
+  pull_request:
+
+concurrency:
+  group: listas-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  concorrencia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: teste
+          POSTGRES_PASSWORD: teste
+          POSTGRES_DB: listas_teste
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U teste -d listas_teste" --health-interval 3s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Instalar dependências
+        run: npm ci
+      - name: Preparar dados locais (nenhum no CI)
+        run: node scripts/gerar-locais.mjs
+      - name: Regras das listas (banco em memória)
+        run: node --no-warnings --import ./scripts/lib/alias-src.mjs scripts/testar-listas-seguras.mjs
+      - name: Sorteios com outras sementes
+        run: for s in 1 2 3 4 5; do SEMENTE=$s SO=16,17,18,19 node --no-warnings --import ./scripts/lib/alias-src.mjs scripts/testar-listas-seguras.mjs || exit 1; done
+      - name: Concorrência em PostgreSQL isolado
+        run: node --no-warnings --import ./scripts/lib/alias-src.mjs scripts/testar-listas-seguras-postgres.mjs
+        env:
+          PG_TESTE_URL: postgres://teste:teste@localhost:5432/listas_teste

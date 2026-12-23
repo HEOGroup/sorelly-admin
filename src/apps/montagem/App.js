@@ -13,7 +13,7 @@ import { aoVoltarParaAba } from "@/apps/montagem/lib/aba-visivel";
 import { definirSetoresInicio, registrarVisita } from "@/apps/montagem/lib/inicio-setores";
 import { setoresLigados, urlAdminAntigo } from "@/apps/montagem/lib/fase";
 import { definirFeriadosAgenda } from "@/apps/montagem/domain/revendedoras-internas";
-import { semDoServidor, soBanco, tudoNoBanco, useSyncModulos, haPendencias, quandoCarregar } from "@/apps/montagem/lib/sync-modulos";
+import { semDoServidor, soBanco, tudoNoBanco, useSyncModulos, registrarAcao, haPendencias, quandoCarregar } from "@/apps/montagem/lib/sync-modulos";
 import { ligarPonteViva } from "@/apps/montagem/lib/estado-comprimido";
 import { enviarAcaoInd, indAoVivo } from "@/apps/montagem/lib/indicacoes-servidor";
 import { useCondicionaisKits } from "@/apps/montagem/lib/condicionais-kits";
@@ -37,6 +37,7 @@ import "@/apps/montagem/styles/montagem.css";
 import { abaDoCaminho, caminhoDaAba, setorDaAba } from "@/apps/montagem/router/slugs";
 import { useRotaAba } from "@/router/use-rota-aba";
 import { Aviso } from "@/apps/montagem/components/aviso";
+import { AvisoGravacao } from "@/apps/montagem/components/aviso-gravacao";   // o que não foi gravado fica na tela (23/12/2026)
 import { definirAutorizacoes, temAutorizacao } from "@/apps/montagem/domain/autorizacoes";
 import { nr1Alertas, PESSOAS_CLIMA, PESSOAS_DENUNCIAS } from "@/apps/montagem/domain/nr1";
 import { PESSOAS_ATIVIDADES_FIN } from "@/apps/montagem/domain/atividades-fin";
@@ -168,7 +169,7 @@ function App(){
   var estreito = useTelaEstreita();
   // Indicações ao vivo (19/11/2026): com servidor e login, as ações {type:"IND"} vão para o servidor (app + banco) e voltam com o estado novo; o resto segue no reducer.
   // 25/11/2026: a junção de 22/11 tirou este desvio e "Já entrei em contato" (e agendar/retirar/cancelar) só mudava a tela, sem gravar. Não tirar.
-  var d = React.useMemo(function(){ return function(a){ if(a && a.type==="IND" && indAoVivo()) return enviarAcaoInd(a, dBase); return dBase(a); }; }, [dBase]);
+  var d = React.useMemo(function(){ return function(a){ if(a && a.type==="IND" && indAoVivo()) return enviarAcaoInd(a, dBase); registrarAcao(a); return dBase(a); }; }, [dBase]);   // registrarAcao (23/12/2026): a trilha das gravações diz qual ação levou ao envio
   // valor do contexto com memo (30/11/2026): só muda quando o estado muda. Antes era um objeto novo a cada render da casca (abrir menu, arrastar a borda...) e as ~200 telas que usam use() redesenhavam junto.
   var ctxValor = React.useMemo(function(){ return {state:s, dispatch:d}; }, [s, d]);
   if(typeof window!=="undefined") window.__sorellyAtuando = String(s.usuario);   // abas abertas e favoritas são de quem está usando (ou de quem o Marcus está "atuando como")
@@ -409,12 +410,12 @@ function App(){
     e("div",{className:"min-h-screen bg-background"},
       !permitidas && e("button",{onClick:function(){ navigate(caminhoDaAba("visaogeral")); }, className:"fixed left-3 top-3 z-50 rounded-full bg-white/10 px-3 py-1.5 text-[12px] font-semibold hover:bg-white/20"},"← Voltar ao admin"),
       e("main",{className:"flex flex-col gap-5 p-4 pt-12 md:p-6 md:pt-12"}, e(Outlet))),
-    e(Aviso), e(BloqueioSemConexao), e(AvisoSemEspaco,{on:semEspaco, liberar:liberarEspaco}), e(AvisoOutraJanela,{on:outraJanela, fechar:function(){ setOutraJanela(false); }}));
+    e(Aviso), e(AvisoGravacao), e(BloqueioSemConexao), e(AvisoSemEspaco,{on:semEspaco, liberar:liberarEspaco}), e(AvisoOutraJanela,{on:outraJanela, fechar:function(){ setOutraJanela(false); }}));
   // CONTA DE REPRESENTANTE (23/11/2026, Marcus: "100% a visão do app somente"): sem menu e sem as barras do Admin; só o app dela na tela inteira e o Sair.
   if(srv.repCodDaConta()) return e(Ctx.Provider,{value:ctxValor},
     // TRAVADO COMO APP (Marcus, 23/11/2026: "não pode quebrar para cima e para baixo"): a página não rola nem balança; só o miolo do app rola, o topo fica preso e o "Sair da conta" fica embaixo.
     e(CascaRepresentante),
-    e(Aviso));
+    e(Aviso), e(AvisoGravacao));
   // MONTADORA (conta real ou "Atuar como" da Diretoria): só o celular, sem a estrutura do Admin (04/12/2026)
   if(s.logado && usaCelular(s.usuario, estreito)) return e(Ctx.Provider,{value:ctxValor}, e(CascaMontadora), e(Aviso,{semSucesso:true}));
   // sem entrar, só a tela de usuário e senha (a senha é ignorada no protótipo)
@@ -488,7 +489,7 @@ function App(){
               return e("button",{key:t.nome+k, onClick:function(){ abrirTela(t); setAreaTopo(null); }, className:"flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2.5 py-1 text-left text-[13px] leading-tight "+(t.breve ? "opacity-55 " : "")+(on ? "bg-primary/15 font-semibold text-primary" : "hover:bg-white/5")},
                 t.ic ? e("span",{className:"grid size-6 shrink-0 place-items-center rounded-md", style:{background:t.icCor+"26", color:t.icCor, boxShadow:"inset 0 0 0 1px "+t.icCor+"55"}}, e(Icon,{n:t.ic, s:13, peso:"fill"})) : e(MarcaTela,{t:t}), e("span",{className:"min-w-0 flex-1"}, t.nome.replace(/\n/g," "))); }))); })(),
       e("main",{className:"flex flex-col gap-5 p-4 md:p-6"}, e(Outlet,{context: aba==="entradasetor" ? {entrada: entradaSt ? {nome:entradaSt.nome.replace(/\n/g," "), cor:entradaSt.cor, grupos:gruposDaEntrada(entradaSt), abrir:abrirMenu} : null} : aba==="linkconf" ? {abasPermitidas:abas.map(function(a){ return a[0]; })} : undefined}))),   // linkconf (19/12/2026): a Conferência de links precisa saber se a pessoa abre o Financeiro
-    e(Aviso), e(BloqueioSemConexao), e(AvisoSemEspaco,{on:semEspaco, liberar:liberarEspaco}), e(AvisoOutraJanela,{on:outraJanela, fechar:function(){ setOutraJanela(false); }}), e(BuscaTela),
+    e(Aviso), e(AvisoGravacao), e(BloqueioSemConexao), e(AvisoSemEspaco,{on:semEspaco, liberar:liberarEspaco}), e(AvisoOutraJanela,{on:outraJanela, fechar:function(){ setOutraJanela(false); }}), e(BuscaTela),
     visao!=="pontual" && chatBotao && aba!=="whats" && aba!=="apps" && e(ChatMini,{eu:euChat, direcao:ehDirecao(s.usuario), abrirCompleto:function(){ navigate(caminhoDaAba("whats")); setColArea(null); }}),
     visao!=="pontual" && e(ChatGlobal,{eu:euChat, abrir:function(){ if(aba!=="whats") efem({mini:true}); }}),
     // o aviso "pagamento para conferir" (components/aviso-pagamentos.js) está desligado a pedido do Marcus (14/10/2026); religar quando o assunto voltar

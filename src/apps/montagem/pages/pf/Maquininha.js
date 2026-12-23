@@ -45,12 +45,12 @@ function Linha(p){ return e("div",{className:"flex items-center justify-between 
 
 // ───────────────── janela: lançar / editar passada ─────────────────
 function ModalPassada(p){
-  var pf = p.pf, ed = p.id ? pf.mqPassadas.find(function(x){ return x.id===p.id; }) : null;
+  var ed = p.passada || null;   // a passada exata em que a pessoa clicou (23/12/2026): há números repetidos, então a ação leva também a data, o valor e a origem (ref)
   var st = useState({data:ed ? ed.data : (p.mes===mesAtual() ? hojeIso() : diaISO(p.mes,1)), rev:ed ? ed.rev : "", valor:ed ? String(ed.valor) : "", band:ed ? ed.band : "MASTERCARD", parc:ed ? ed.parc : "1x", maq:ed ? ed.maq : MQ_MAQUINAS[0]}), f = st[0], set = st[1];
   var up = function(k){ return function(v){ var n = Object.assign({}, f); n[k] = v; set(n); }; };
   var maqs = MQ_MAQUINAS.slice(); if(ed && ed.maq && maqs.indexOf(ed.maq)<0) maqs.push(ed.maq);
-  var salvar = function(){ tenta(p.c, ed ? "mq_passada_set" : "mq_passada_add", ed ? {id:ed.id, patch:f} : f, function(){ p.setMes(f.data.slice(0,7)); p.fechar(); }); };
-  var excluir = function(){ if(!window.confirm("Excluir a passada de "+brl(ed.valor)+" de "+ed.rev+"?")) return; tenta(p.c, "mq_passada_del", {id:ed.id}, p.fechar); };
+  var salvar = function(){ tenta(p.c, ed ? "mq_passada_set" : "mq_passada_add", ed ? {id:ed.id, ref:ed, patch:f} : f, function(){ p.setMes(f.data.slice(0,7)); p.fechar(); }); };
+  var excluir = function(){ if(!window.confirm("Excluir a passada de "+brl(ed.valor)+" de "+ed.rev+"?")) return; tenta(p.c, "mq_passada_del", {id:ed.id, ref:ed}, p.fechar); };
   return e(Modal,{t:ed ? "Editar passada" : "Lançar passada na maquininha", sub:ed ? "Competência de "+mesLabel(ed.data.slice(0,7)+"-01") : "Entra na competência de "+mesLabel(p.mes+"-01")+" conforme a data lançada", fechar:p.fechar},
     e("div",{className:"grid grid-cols-1 gap-3 md:grid-cols-2"},
       e(Campo,{rot:"Data"}, e(Txt,{type:"date", value:f.data, label:"Data", onChange:up("data")})),
@@ -204,7 +204,7 @@ function AbaPfMaq(){
   // Lucas, 23/11/2026: cada passada diz se foi Automático (veio do Direcionar) ou Manual
   // 02/12/2026 (Lucas: "filtragem nessa tela também"): a tabela das passadas virou tabela de planilha (filtro e ordem no nome de cada coluna); Ver = do mês ou todas, para achar um valor sem trocar de mês
   var listaPass = verPass==="todas" ? pf.mqPassadas.slice().sort(function(a, b){ return b.data.localeCompare(a.data); }) : mqPassadasDoMes(pf, mes);
-  var ps = listaPass.map(function(x){ return Object.assign({}, x, {rev:x.rev||"—", dataTxt:dbr(x.data), mesTxt:mesLabel(x.data.slice(0,7)+"-01"), origem:x.origemPix ? "Automático" : "Manual", band:x.band||"—", parc:x.parc||"—", maq:x.maq||"—", compTxt:x.comp && x.comp.url ? "Ver" : "—", ext:extratoMq(x), revTxt:revDe(x) ? revDe(x).txt : "—"}); }), todosMeses = mqMesesSel(pf, mes);
+  var ps = listaPass.map(function(x){ return Object.assign({}, x, {passada:x, kLinha:[x.id, x.data, x.valor, x.origemPix||"", x.rev||""].join("|"), rev:x.rev||"—", dataTxt:dbr(x.data), mesTxt:mesLabel(x.data.slice(0,7)+"-01"), origem:x.origemPix ? "Automático" : "Manual", band:x.band||"—", parc:x.parc||"—", maq:x.maq||"—", compTxt:x.comp && x.comp.url ? "Ver" : "—", ext:extratoMq(x), revTxt:revDe(x) ? revDe(x).txt : "—"}); }), todosMeses = mqMesesSel(pf, mes);
   var fechar = function(){ setMd(null); };
 
   var trocaForn = function(v){
@@ -281,10 +281,10 @@ function AbaPfMaq(){
   var colsPass = [{k:"dataTxt", t:"Data"}].concat(verPass==="todas" ? [{k:"mesTxt", t:"Mês"}] : [], [{k:"rev", t:"Revendedora", cor:function(x){ var rv = revDe(x); return rv && rv.vermelho ? "text-destructive font-semibold" : ""; }}, {k:"origem", t:"Origem"}, {k:"valor", t:"Valor", fmt:brl}, {k:"band", t:"Bandeira"}, {k:"parc", t:"Parcela"}, {k:"maq", t:"Maquininha"},
     {k:"compTxt", t:"Comprovante", render:function(v, x){ return x.comp && x.comp.url ? e("a",{href:x.comp.url, target:"_blank", rel:"noreferrer", title:x.comp.nome||"Comprovante", onClick:function(ev){ ev.stopPropagation(); }, className:"underline"}, "Ver") : "—"; }},
     {k:"ext", t:"Extrato", cor:function(x){ return x.ext==="Extrato localizado" ? "text-success" : x.ext==="Divergência" ? "text-destructive" : "text-warning"; }},   // 06/12/2026 (Marcus): extrato da adquirente é diferente do comprovante da revendedora
-    {k:"revTxt", t:"Revisão", cor:function(x){ var rv = revDe(x); return rv && rv.vermelho ? "text-destructive font-semibold" : ""; }, render:function(v, x){ var rv = revDe(x); return !rv ? "—" : e("span",{className:"inline-flex items-center gap-1"}, rv.txt, ed ? e("button",{type:"button", onClick:function(ev){ ev.stopPropagation(); tenta(c, "lanc_rev", {id:x.id, mq:true}); }, className:"h-6 rounded-md border border-border bg-card px-1.5 text-[11px] text-white hover:bg-white/10"}, x.revisao && x.revisao.ok ? "Reabrir" : "Revisado") : null); }}]);
+    {k:"revTxt", t:"Revisão", cor:function(x){ var rv = revDe(x); return rv && rv.vermelho ? "text-destructive font-semibold" : ""; }, render:function(v, x){ var rv = revDe(x); return !rv ? "—" : e("span",{className:"inline-flex items-center gap-1"}, rv.txt, ed ? e("button",{type:"button", onClick:function(ev){ ev.stopPropagation(); tenta(c, "lanc_rev", {id:x.id, ref:x.passada, mq:true}); }, className:"h-6 rounded-md border border-border bg-card px-1.5 text-[11px] text-white hover:bg-white/10"}, x.revisao && x.revisao.ok ? "Reabrir" : "Revisado") : null); }}]);
   var rodapePass = function(ls){ var r = ["Total", String(ls.length)+" passadas"]; if(verPass==="todas") r.push(""); return r.concat(["", brl(ls.reduce(function(s, x){ return s+(Number(x.valor)||0); }, 0)), "", "", "", "", "", ""]); };
-  var tabPass = e(TabelaPlanilha,{cols:colsPass, linhas:ps, chave:"id", grade:true, semMao:true, centro:true, semContagem:true, semLimpar:true, totalRodape:rodapePass,
-    vazio:verPass==="todas" ? "Nenhuma passada lançada." : "Nenhuma passada lançada em "+mesLabel(mes+"-01")+". Use “+ Lançar passada”.", aoClicar:ed ? function(x){ setMd({t:"passada", id:x.id}); } : undefined});
+  var tabPass = e(TabelaPlanilha,{cols:colsPass, linhas:ps, chave:"kLinha", grade:true, semMao:true, centro:true, semContagem:true, semLimpar:true, totalRodape:rodapePass,
+    vazio:verPass==="todas" ? "Nenhuma passada lançada." : "Nenhuma passada lançada em "+mesLabel(mes+"-01")+". Use “+ Lançar passada”.", aoClicar:ed ? function(x){ setMd({t:"passada", passada:x.passada}); } : undefined});
 
   return e("div",{className:"flex flex-col gap-4"},
     e("div",{className:"flex flex-wrap items-start justify-between gap-3"},
@@ -319,7 +319,7 @@ function AbaPfMaq(){
           ed && e("button",{type:"button", onClick:function(){ setMd({t:"passada", id:null}); }, className:PRIM}, e(Ph,{n:"plus", s:15}), "Lançar passada")),
         tabPass)),
 
-    md && md.t==="passada" && e(ModalPassada,{c:c, pf:pf, id:md.id, mes:mes, setMes:setMes, fechar:fechar}),
+    md && md.t==="passada" && e(ModalPassada,{c:c, passada:md.passada, mes:mes, setMes:setMes, fechar:fechar}),
     md && md.t==="fech" && e(ModalFech,{c:c, pf:pf, mes:md.mes, setMes:setMes, fechar:fechar}),
     md && md.t==="dist" && e(ModalDist,{c:c, pf:pf, mes:md.mes, fechar:fechar}),
     md && md.t==="baixa" && e(ModalBaixa,{c:c, pf:pf, mes:md.mes, setMes:setMes, setAberto:setAberto, fechar:fechar}),

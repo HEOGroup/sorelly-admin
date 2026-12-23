@@ -6,7 +6,8 @@ import { apiAtiva, chamar, token, repCodDaConta } from "@/apps/montagem/lib/api"
 import { inadFatia } from "@/apps/montagem/domain/inadimplencia";
 import { manterAnexoNaoEnviado } from "@/apps/montagem/domain/anexo-nao-enviado";
 import { useEffect, useRef } from "@/shared/react";
-import { diff, aplicar } from "@/apps/montagem/lib/estado-patch";
+import { diff as diffGeral, aplicar as aplicarGeral } from "@/apps/montagem/lib/estado-patch";
+import { LISTAS, CITADAS, listaProtegida, diffLista, aplicarLista, novoUid, trocaNoOp, juntaMapa } from "@/apps/montagem/lib/lista-segura";
 import { abaVisivel, aoVoltarParaAba } from "@/apps/montagem/lib/aba-visivel";
 
 // todos os módulos que têm estado próprio; o servidor devolve 403 para os que a pessoa não pode abrir (ignorado em silêncio)
@@ -75,6 +76,42 @@ function modulosLigados(){
 try { localStorage.removeItem("sorelly_sync_modo"); } catch(x){}
 // GRAVAÇÃO POR DIFERENÇA (11/11/2026, lib/estado-patch.js): a tela manda só o que mudou e o servidor aplica no que está guardado.
 // Fica de fora quem já grava um registro por chave (fc, inad, pag, int, aci) e os módulos por item do app (rpo, rpf): esses seguem mandando as chaves.
+// LISTAS FINANCEIRAS (23/12/2026, lib/lista-segura.js): pagamentos, pedidos, maquininha e Família vão item a item, com a impressão do que esta tela leu. As outras chaves seguem como eram.
+var UIDS = {};   // {módulo.chave: {número: código}}: item criado aqui e ainda não visto na resposta do servidor; o reenvio usa o mesmo código e não repete o lançamento
+function memoDe(c, k){ var n = c+"."+k; return UIDS[n] || (UIDS[n] = {}); }
+function diff(base, atual, c, k){ return c && listaProtegida(c, k) ? diffLista(base, atual, memoDe(c, k)) : diffGeral(base, atual); }
+function aplicar(valor, op, c, k){ return c && listaProtegida(c, k) && op && op.$a ? aplicarLista(valor, op).lista : aplicarGeral(valor, op); }
+// NÚMERO TROCADO (23/12/2026): duas telas criaram um pedido (ou fornecedor) com o mesmo número e o desta tela recebeu outro. O que ela ainda não mandou e aponta para ele passa a apontar para o número novo.
+function mapaDaLeitura(c, conteudo, snaps, local){ var mapa = {}; (CITADAS[c] || []).forEach(function(k){ if(!Array.isArray(conteudo[k]) || snaps[k]===undefined || json(local[k])===snaps[k]) return;
+  try { var op = trocaNoOp(k, diff(JSON.parse(snaps[k]), JSON.parse(json(local[k])), c, k), mapa), mp = op ? aplicarLista(conteudo[k], op).mapa : {}; if(Object.keys(mp).length) mapa[k] = mp; } catch(x){} }); return mapa; }
+function trocaPendentes(c, snaps, local, mapa, pular, novas){ if(!Object.keys(mapa).length) return; Object.keys(local).forEach(function(k){ if(k in pular || snaps[k]===undefined) return; var lj = json(local[k]); if(lj===undefined || lj===snaps[k]) return;
+  try { var b = JSON.parse(snaps[k]), op = diff(b, JSON.parse(lj), c, k), op2 = trocaNoOp(k, op, mapa); if(op && json(op)!==json(op2)) novas[k] = aplicar(b, op2, c, k); } catch(x){} }); }
+// O QUE NÃO FOI GRAVADO fica na tela até a pessoa fechar (components/aviso-gravacao.js). O aviso comum some em 3 segundos.
+var RECUSAS = [], OUVE_GRAV = [], NOME_LISTA = {lancamentos:"Pagamento", pagamentos:"Pagamento", pedidos:"Pedido", mqPassadas:"Cartão", mqBaixas:"Baixa da maquininha", fornecedores:"Fornecedor", pix:"Pix da família", repasses:"Repasse", dividas:"Dívida"};
+var NOME_CAMPO = {valor:"valor", total:"total", data:"data", conta:"conta", revendedora:"revendedora", rev:"revendedora", numero:"número", nome:"nome", conferido:"conferência", obs:"observação", parcelas:"parcelas", cnpj:"CNPJ", nfNum:"nota", band:"bandeira", parc:"parcela", maq:"maquininha", arqNome:"comprovante", retirado:"retirada", alocs:"pedido do pagamento", divId:"dívida", descricao:"descrição"};
+function avisaGravacao(){ OUVE_GRAV.slice().forEach(function(f){ try { f(); } catch(x){} }); }
+function ouvirGravacao(f){ OUVE_GRAV.push(f); return function(){ OUVE_GRAV = OUVE_GRAV.filter(function(x){ return x!==f; }); }; }
+function textoDaRecusa(k, op, id, motivo){
+  var a = (op && op.$a) || {}, i = (a.u || []).findIndex(function(x){ return x && x.id===id; }), x = i>=0 ? a.u[i] : null, g = x && a.s && a.s.b[i], quem = x ? (x.revendedora || x.rev || x.nome || x.numero || x.titulo || x.descricao || "") : "", v = x ? (x.valor!==undefined ? x.valor : x.total) : undefined;
+  var brl = function(n){ return Number(n).toLocaleString("pt-BR", {style:"currency", currency:"BRL"}); }, dt = function(d){ return /^\d{4}-\d\d-\d\d$/.test(d) ? d.split("-").reverse().join("/") : String(d); };
+  var campos = g && g.c ? Object.keys(g.c).filter(function(f){ return NOME_CAMPO[f]; }).map(function(f){ var z = x[f]; return NOME_CAMPO[f]+(f==="valor" || f==="total" ? " "+brl(z) : f==="conferido" || f==="retirado" ? (z ? " feita" : " desfeita") : typeof z==="string" && z ? " "+dt(z) : ""); }) : [];
+  return {titulo:[NOME_LISTA[k] || k, quem, v!==undefined ? brl(v) : "", x && x.data ? dt(x.data) : ""].filter(Boolean).join(" · "), fez:x ? (campos.length ? "Você mudou: "+campos.join(", ") : g && !g.c ? "Você criou" : "Você alterou") : "Você excluiu"+(id!=null ? " (número "+id+")" : ""), motivo:motivo}; }
+function guardaRecusas(c, patches, r){
+  var l = (r.recusas || []).map(function(x){ return textoDaRecusa(x.lista, patches[x.lista], x.id, x.motivo); });
+  if(r.recusada && !l.length) l = [{titulo:c==="ff" ? "Financeiro da família" : "Negociações", fez:"Sua última alteração", motivo:"a página estava desatualizada"}];
+  if(l.length){ RECUSAS = RECUSAS.concat(l.map(function(x){ return Object.assign({em:Date.now()}, x); })).slice(-20); avisaGravacao(); } return l.length; }
+// {recusas:[{titulo, fez, motivo, em}], falhas:[{modulo, msg, perm}]}
+function situacaoGravacao(){ var mods = (VIVO && VIVO.mods) || {}; return {recusas:RECUSAS, falhas:Object.keys(LISTAS).filter(function(c){ var m = mods[c]; return m && m.erroEnvio && (m.erroEnvio.perm || (m.tentativas || 0)>=2); }).map(function(c){ return {modulo:c, msg:mods[c].erroEnvio.msg, perm:mods[c].erroEnvio.perm}; })}; }
+function fecharRecusas(){ RECUSAS = []; avisaGravacao(); }
+function tentarDeNovo(){ if(!VIVO) return; if(VIVO.reenviar) VIVO.reenviar(); Object.keys(LISTAS).forEach(function(c){ var m = VIVO.mods[c]; if(m && m.erroEnvio && m.erroEnvio.perm && VIVO.empurrar) VIVO.empurrar(c); }); }
+// o item já veio do servidor com o código dele: o número volta a valer sozinho
+function esqueceUids(c, k, lista){ if(!listaProtegida(c, k) || !Array.isArray(lista)) return; var m = memoDe(c, k), tem = {}; lista.forEach(function(x){ if(x && x.uid) tem[x.uid] = 1; }); Object.keys(m).forEach(function(id){ if(tem[m[id]]) delete m[id]; }); }
+// TRILHA (23/12/2026): o que a pessoa fez antes do envio. Vai junto da gravação e o servidor guarda (só o nome da ação, sem nome nem valor)
+var ACOES = {}, FEITAS = [], ABA = "";
+function registrarAcao(a){ if(!a || !a.type) return; FEITAS.push({c:a.type==="SYNC_MODULO" ? a.chave : "", nome:a.type==="SYNC_MODULO" ? "automático: "+a.chave+" atualizado" : a.type+(a.op ? " "+a.op : "")}); if(FEITAS.length>12) FEITAS.shift(); }
+// só entra na trilha a ação que mudou o módulo de verdade (chamada a cada desenho da casca)
+function anotarAcoes(s, antes){ if(antes) Object.keys(LISTAS).forEach(function(c){ if(s[c]===antes[c]) return; var l = ACOES[c] = ACOES[c] || []; FEITAS.forEach(function(f){ if(f.c!==c && l[l.length-1]!==f.nome) l.push(f.nome); }); if(l.length>6) l.splice(0, l.length-6); }); FEITAS = []; }
+function metaDoEnvio(c, versao){ if(!ABA) ABA = novoUid().slice(0, 8); var l = (ACOES[c] || []).slice(), pessoa = l.filter(function(x){ return x.indexOf("automático")!==0; }); return {v:1, base:versao, aba:ABA, envio:ABA+"-"+Date.now().toString(36), pagina:typeof location!=="undefined" ? location.pathname : "", acoes:pessoa.length ? pessoa : l}; }
 var POR_CHAVE = ["fc", "inad", "pag", "int", "aci", "rpo", "rpf"];
 var ehPorDiferenca = function(c){ return POR_CHAVE.indexOf(c)<0; };
 var json =function(v){ try { return JSON.stringify(v===undefined ? null : v); } catch(x){ return ""; } };
@@ -297,7 +334,7 @@ function useSyncModulos(s, d){
   var modo = apiAtiva() && tk ? "servidor" : null;   // com servidor e login, sincroniza sempre
   var ativo = !!modo && s.logado!==false;
   var ref = useRef({mods:{}, s:s});   // por módulo: {versao, snaps:{chave: json}, pronto}
-  ref.current.s = s; VIVO = ref.current;
+  if(ref.current.s!==s){ anotarAcoes(s, ref.current.s); } ref.current.s = s; VIVO = ref.current;
   // TROCA DE LOGIN NA MESMA ABA (20/12/2026): sair e entrar com outra conta não recarrega a página. O que a sincronização sabia (versões, o que o banco confirmou, leitura em voo, envio pendente)
   // era da conta anterior: tudo é esquecido, a resposta que ainda estava voltando é descartada (EPOCA) e a conta nova lê do zero. Os pagamentos que ficaram na memória da tela e que o servidor
   // não entrega à conta nova saem da tela na primeira leitura (herdado) e nunca são enviados com o login dela.
@@ -343,7 +380,7 @@ function useSyncModulos(s, d){
     var trouxe = false, conflito = false;
     // r.parcial = módulo por item (rpo/rpf): veio só o que mudou, inclusive gravação atrasada com versão menor; sempre processa (compara pelo conteúdo)
     if(r.versao>m.versao || !m.pronto || r.parcial || regresso){
-      var novas = {}, local = fatia(ref.current.s, chave) || {}, porDif = ehPorDiferenca(chave);
+      var novas = {}, local = fatia(ref.current.s, chave) || {}, porDif = ehPorDiferenca(chave), mapaR = LISTAS[chave] && m.pronto ? mapaDaLeitura(chave, r.conteudo||{}, m.snaps, local) : {};
       Object.keys(r.conteudo||{}).forEach(function(k){
         var v = r.conteudo[k], j = json(v), base = m.snaps[k], lj = json(local[k]);
         // CHAVE EM ENVIO (20/12/2026): esta tela está enviando esta chave agora e a leitura trouxe outro valor (outra pessoa gravou a mesma chave, ou a leitura saiu antes da gravação).
@@ -356,8 +393,8 @@ function useSyncModulos(s, d){
         // MUDANÇA AINDA NÃO ENVIADA (11/11/2026): a tela mexeu nesta chave e ainda não mandou. Antes o que vinha do servidor trocava tudo e o lançamento sumia.
         // Agora a mudança local é reaplicada em cima do que veio (a diferença entre a base e o que a tela tem) e segue para o servidor no próximo envio.
         if(porDif && m.pronto && base!==undefined && lj!==base){
-          try { v = aplicar(v, diff(JSON.parse(base), JSON.parse(lj))); } catch(x){}
-          if(json(v)===lj) return;
+          var doBanco = v; try { v = aplicar(v, trocaNoOp(k, diff(JSON.parse(base), JSON.parse(lj), chave, k), mapaR), chave, k); } catch(x){}
+          esqueceUids(chave, k, doBanco); if(json(v)===lj) return;
         }
         // MUDANÇA DESTA TELA AINDA NÃO ENVIADA × MUDANÇA DE OUTRA PESSOA NO MESMO PAGAMENTO (20/12/2026). A tela mexeu nesta chave (clique que ainda vai sair, ou envio que falhou e será repetido)
         // e o servidor já tem outro valor. Vale o servidor: a tela nunca grava um pagamento inteiro por cima do que outra pessoa acabou de mudar. Antes a alteração da pessoa sumia em silêncio;
@@ -379,7 +416,8 @@ function useSyncModulos(s, d){
       });
       // troca de login na mesma aba: pagamento que ficou na memória da tela e que o servidor não entregou a esta conta sai da tela (e não é enviado: sem cópia confirmada, sairia como pedido novo)
       if(chave==="pag" && ref.current.herdado && ref.current.herdado.pag && !r.parcial){ delete ref.current.herdado.pag; Object.keys(local).forEach(function(k){ if(!(k in (r.conteudo || {}))) novas[k] = null; }); }
-      if(Object.keys(novas).length){ d({type:"SYNC_MODULO", chave:chave, conteudo:novas}); m.aguarda = ref.current.s; trouxe = true; if(chave==="pag" && m.pronto) esquentarPag(); }
+      if(Object.keys(mapaR).length){ trocaPendentes(chave, m.snaps, local, mapaR, r.conteudo||{}, novas); }
+      if(Object.keys(novas).length){ d({type:"SYNC_MODULO", chave:chave, conteudo:novas, trocados:Object.keys(mapaR).length ? mapaR : undefined, visto:LISTAS[chave] ? local : undefined}); m.aguarda = ref.current.s; trouxe = true; if(chave==="pag" && m.pronto) esquentarPag(); }
       else if(!m.pronto && (chave==="rpo" || chave==="rpf") && !ref.current.s[chave==="rpo" ? "_rpoPronto" : "_rpfPronto"]){ d({type:"SYNC_MODULO", chave:chave, conteudo:{}}); m.aguarda = ref.current.s; trouxe = true; }   // 10/12/2026: app da representante sem nenhum item no servidor também fica "pronto" (senão o que ela faz nunca vira chave do app)
       m.versao = r.versao; if(r.versao>0) m.bloqueado = false;
       if(conflito) d({type:"AVISO", txt:"Este pagamento mudou no servidor antes de a sua alteração ser enviada. Confira o pagamento e, se precisar, refaça a alteração.", tom:"alerta"});
@@ -461,7 +499,7 @@ function useSyncModulos(s, d){
       var j = json(atual[k]); if(j===m.snaps[k]) return;
       if(m.snaps[k]!==undefined && j.length===m.snaps[k].length && mesmaOrdemLivre(j, m.snaps[k])){ m.snaps[k] = j; return; }   // só a ordem dos campos mudou (o banco reordena): nada a gravar (Lucas, 26/11/2026)
       mudou[k] = atual[k]; n++;
-      if(porDif){ var op = null; try { op = m.snaps[k]===undefined ? {$set:JSON.parse(j)} : diff(JSON.parse(m.snaps[k]), JSON.parse(j)); } catch(x){ op = {$set:atual[k]}; } if(op) patches[k] = op; }
+      if(porDif){ var op = null; try { op = m.snaps[k]===undefined ? {$set:JSON.parse(j)} : diff(JSON.parse(m.snaps[k]), JSON.parse(j), chave, k); } catch(x){ op = {$set:atual[k]}; } if(op) patches[k] = op; }
     });
     if(chave==="fc") Object.keys(m.snaps).forEach(function(k){ if(k.indexOf("c_")===0 && !(k in atual) && m.snaps[k]!=="null"){ mudou[k] = null; n++; } });   // código excluído aqui: apaga para todos
     if(chave==="pag") Object.keys(m.snaps).forEach(function(k){ if(!(k in atual) && m.snaps[k]!=="null"){ mudou[k] = null; n++; } });
@@ -472,31 +510,41 @@ function useSyncModulos(s, d){
       return Promise.resolve(); }
     m.enviando = true;
     // 20/12/2026: emVoo = o que está sendo enviado agora, chave por chave (a leitura que chega no meio não troca estas chaves; ver receber)
-    var emVoo = {}; Object.keys(mudou).forEach(function(k){ emVoo[k] = json(mudou[k]); }); m.emVoo = emVoo;
+    var emVoo = {}, baseEnvio = {}; Object.keys(mudou).forEach(function(k){ emVoo[k] = json(mudou[k]); baseEnvio[k] = m.snaps[k]; }); m.emVoo = emVoo;
     if(chave==="pag"){ m.enviouEm = Date.now(); esquentarPag(); }
-    var vAntes = m.versao, outraPessoaGravou = false, falha = null, ep = EPOCA;
+    var nAcoes = (ACOES[chave] || []).length, vAntes = m.versao, outraPessoaGravou = false, falha = null, ep = EPOCA;
     // envio de pagamento que não responde é cortado (30 s; 2 min quando leva arquivo grande) e entra na repetição abaixo. Antes ficava pendurado e nenhum outro pagamento saía deste aparelho até recarregar a página.
     var pesoPag = 0; if(chave==="pag") Object.keys(emVoo).forEach(function(k){ pesoPag += emVoo[k].length; });
-    return chamar("PUT", "/estado/"+chave, porDif ? {patches:patches} : {chaves:mudou}, chave==="pag" ? {limiteMs:pesoPag>200000 ? 120000 : 30000} : undefined).then(function(r){
+    return chamar("PUT", "/estado/"+chave, porDif ? (LISTAS[chave] ? {patches:patches, meta:metaDoEnvio(chave, vAntes)} : {patches:patches}) : {chaves:mudou}, chave==="pag" ? {limiteMs:pesoPag>200000 ? 120000 : 30000} : undefined).then(function(r){
       if(ep!==EPOCA) return;   // o login trocou: a resposta é da conta anterior
       var snapAntes = {}; Object.keys(r.devolver || {}).forEach(function(k){ snapAntes[k] = m.snaps[k]; });
-      Object.keys(mudou).forEach(function(k){ m.snaps[k] = emVoo[k]; });
+      // LISTAS FINANCEIRAS (23/12/2026): se uma leitura trouxe o lançamento de outra pessoa DURANTE o envio, a cópia confirmada é a dela mais o que foi enviado. Antes voltava a ser só a cópia enviada:
+      // o lançamento da outra pessoa parecia criado aqui e um excluído por ela podia voltar.
+      Object.keys(mudou).forEach(function(k){ var lida = m.snaps[k]; if(LISTAS[chave] && lida!==undefined && baseEnvio[k]!==undefined && lida!==baseEnvio[k]){ try { m.snaps[k] = json(aplicar(JSON.parse(lida), patches[k], chave, k)); return; } catch(x){} } m.snaps[k] = emVoo[k]; });
+      if(LISTAS[chave]) ACOES[chave] = (ACOES[chave] || []).slice(nAcoes);
       // conta de representante (rpo/rpf): o servidor devolve o que recusou ou carimbou; a tela fica igual ao que vale lá (23/11/2026)
       // 30/11/2026: nos outros módulos o servidor devolve as chaves em que trocou arquivo (data URL) por link /api/arquivo/... (src/server/arquivos-modulo.js).
       // Só entra na tela a chave que a pessoa não mexeu desde o envio; a que mudou no meio fica com o que a pessoa fez e segue no próximo envio (o servidor troca o arquivo de novo, mesmo link).
       if(r.devolver && Object.keys(r.devolver).length){
         // 17/12/2026: o PUT da equipe em rpo/rpf também devolve (foto virou link). Só a conta da representante (resposta com "aceitas") aplica sem conferir.
-        var porItemRep = (chave==="rpo" || chave==="rpf") && r.aceitas!==undefined, agora2 = porItemRep ? null : (fatia(ref.current.s, chave) || {}), aplica = {};
+        var porItemRep = (chave==="rpo" || chave==="rpf") && r.aceitas!==undefined, agora2 = porItemRep ? null : (fatia(ref.current.s, chave) || {}), aplica = {}, mapaS = r.renumerados || {}, cit = CITADAS[chave] || [];
         // 20/12/2026: o que o servidor devolveu (recusa de uma trava, arquivo que virou link, regra aplicada na chegada) entra na tela se a pessoa não mexeu na chave desde o envio.
         // A conferência é pelo CONTEÚDO (igual ao que foi enviado, ou ao que o banco já tinha confirmado). Antes era pela identidade do objeto: toda ação do Direcionar recria os pedidos na memória,
         // então a recusa não entrava, a tela reenviava o valor recusado e o aviso se repetia a cada envio.
-        Object.keys(r.devolver).forEach(function(k){ m.snaps[k] = json(r.devolver[k]); var jA = porItemRep ? "" : json(agora2[k]);
+        cit.filter(function(k){ return k in r.devolver; }).concat(Object.keys(r.devolver).filter(function(k){ return cit.indexOf(k)<0; })).forEach(function(k){ m.snaps[k] = json(r.devolver[k]); var jA = porItemRep ? "" : json(agora2[k]);
+          // lista financeira em que a pessoa mexeu DURANTE o envio (23/12/2026): o que ela fez no meio é reaplicado sobre o que o servidor devolveu
+          if(LISTAS[chave] && jA!==undefined && emVoo[k]!==undefined && jA!==emVoo[k]){ try { var op2 = trocaNoOp(k, diff(JSON.parse(emVoo[k]), JSON.parse(jA), chave, k), mapaS), v2;
+              if(listaProtegida(chave, k) && op2 && op2.$a){ var ap = aplicarLista(r.devolver[k], op2); v2 = ap.lista; if(cit.indexOf(k)>=0 && Object.keys(ap.mapa).length){ var mk = {}; mk[k] = ap.mapa; mapaS = juntaMapa(mapaS, mk); } } else v2 = aplicar(r.devolver[k], op2, chave, k);
+              esqueceUids(chave, k, r.devolver[k]); aplica[k] = v2; return; } catch(x){} }
+          esqueceUids(chave, k, r.devolver[k]);
           if(porItemRep || agora2[k]===atual[k] || jA===emVoo[k] || (snapAntes[k]!==undefined && jA===snapAntes[k])) aplica[k] = r.devolver[k];
           // 22/12/2026 (acerto 1260): a pessoa mexeu na lista no meio do envio: fica o que ela fez, mas o item que outra pessoa já tinha retirado sai (senão ele iria de novo, como se fosse novo)
           else { var rt = r.retirados && r.retirados[k]; if(rt && rt.length && Array.isArray(agora2[k])) aplica[k] = agora2[k].filter(function(x){ return !x || rt.indexOf(x.id)<0; }); } });
-        if(Object.keys(aplica).length){ d({type:"SYNC_MODULO", chave:chave, conteudo:aplica, devolvido:true}); m.aguarda = ref.current.s; }   // devolvido (22/12/2026): resposta do servidor a um envio DESTA tela; em pag, o pedido recusado desfaz o que ele tinha criado em Negociações e na Família
+        if(LISTAS[chave] && Object.keys(mapaS).length){ trocaPendentes(chave, m.snaps, agora2, mapaS, r.devolver, aplica); }
+        if(Object.keys(aplica).length){ d({type:"SYNC_MODULO", chave:chave, conteudo:aplica, devolvido:true, trocados:LISTAS[chave] && Object.keys(mapaS).length ? mapaS : undefined, visto:LISTAS[chave] ? agora2 : undefined}); m.aguarda = ref.current.s; }   // devolvido (22/12/2026): resposta do servidor a um envio DESTA tela; em pag, o pedido recusado desfaz o que ele tinha criado em Negociações e na Família
       }
-      if(r.avisos && r.avisos.length) d({type:"AVISO", txt:r.avisos.join(" "), tom:"alerta"});
+      var fixo = LISTAS[chave] ? guardaRecusas(chave, patches, r) : 0, avs = (r.avisos || []).filter(function(x){ return !(fixo && /NÃO fo(i|ram) gravada/.test(x)); });   // o que não gravou fica no painel fixo, com o que a pessoa digitou
+      if(avs.length) d({type:"AVISO", txt:avs.join(" "), tom:"alerta"});
       // Só avança a versão se ninguém mais gravou no meio (versao+1) ou se nada mudou no servidor (mesma versão).
       // Se outra pessoa gravou no meio, lê na hora só o que mudou desde a versão que a tela tinha (30/11/2026: sem consulta a cada 20 s, é assim que o trabalho dos outros chega).
       // Módulos por item do app (rpo/rpf) seguem a regra deles: a versão é o seq da tabela estado_item.
@@ -504,6 +552,7 @@ function useSyncModulos(s, d){
       var porItemMod = chave==="rpo" || chave==="rpf", vBase = Math.max(vAntes, m.versao);
       if(!porItemMod && typeof r.versao==="number" && r.versao > (m.topo || 0)){ m.topo = r.versao; m.topoSeq = ++SEQ; }
       if(porItemMod) m.versao = r.versao;
+      else if(r.semGravar){ if(r.versao>vBase) outraPessoaGravou = true; }   // 23/12/2026: este envio não gravou nada; versão maior é gravação de OUTRA pessoa. Antes a tela avançava a versão e nunca lia essa gravação
       else if(r.versao===vBase+1 || r.versao<=vBase){ if(r.versao>m.versao) m.versao = r.versao; }
       else if(r.versao>vBase) outraPessoaGravou = true;
       if(chave==="fc") m.ultFc = fcAgora; if(chave==="inad") m.ultInad = inAgora;
@@ -520,6 +569,7 @@ function useSyncModulos(s, d){
           m.naoEnviadas = Object.assign(m.naoEnviadas || {}, emVoo);
           if(perm){ m.tentativas = 0; if(m.tReenvio){ clearTimeout(m.tReenvio); m.tReenvio = null; } } else { m.tentativas = (m.tentativas || 0)+1; agendarReenvio(chave, falha); }
         } else { m.tentativas = 0; m.erroEnvio = null; m.naoEnviadas = null; if(m.tReenvio){ clearTimeout(m.tReenvio); m.tReenvio = null; } }
+        if(LISTAS[chave]) avisaGravacao();
         if(adiadas && m.versao>vAntes) m.versao = vAntes;   // uma leitura no meio do envio deixou de fora as chaves em envio: relê desde a versão de antes para não perder a mudança da outra pessoa
         if(m.deNovo){ m.deNovo = false; if(!falha || m.erroEnvio.perm) empurrar(chave); }
         if(outraPessoaGravou || adiadas) puxar([chave], {forcar:true});
@@ -586,4 +636,4 @@ function useSyncModulos(s, d){
   }, [ativo]);
   return modo;
 }
-export { estadoModulo, ouvirModulos, quandoCarregar, recarregarModulos, vigiarPagamentos, semDoServidor, CHAVES_SINCRONIZADAS, useSyncModulos, modulosLigados, fatia as fatiaDoModulo, CHAVES_DPC, soNaoConfirmados, FORA_DO_NAV, TELA as TELA_DO_ESTADO, soBanco, tudoNoBanco, confirmarNoBanco, pendentesNoBanco, haPendencias };
+export { registrarAcao, ouvirGravacao, situacaoGravacao, fecharRecusas, tentarDeNovo, estadoModulo, ouvirModulos, quandoCarregar, recarregarModulos, vigiarPagamentos, semDoServidor, CHAVES_SINCRONIZADAS, useSyncModulos, modulosLigados, fatia as fatiaDoModulo, CHAVES_DPC, soNaoConfirmados, FORA_DO_NAV, TELA as TELA_DO_ESTADO, soBanco, tudoNoBanco, confirmarNoBanco, pendentesNoBanco, haPendencias };

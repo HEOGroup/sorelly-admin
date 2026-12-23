@@ -29,6 +29,7 @@ import { travarConfirmacaoAnexoInexistente } from "./trava-confirmar-anexo.js"; 
 import { comprovantePorValor } from "./comprovante-por-valor.js";   // 22/12/2026: cada comprovante no Pix do seu valor
 import { devolverLfDosRecusados } from "./devolver-lf-recusado.js";   // 20/12/2026: pedido recusado pelas travas = a linha do lançamento volta sem a conta recusada
 
+import { chavesParaConferir, temListaProtegida, juntarListas, acertarDerivados, avisoDosRecusados, recusasDaTela, registrarAuditoria, AVISO_ANTIGA } from "./listas-seguras.js";   // 23/12/2026: lista financeira nunca é trocada inteira por uma tela
 let pronta = null;
 export function garantirTabelas() {
   if (!pronta) pronta = (async () => {
@@ -93,7 +94,7 @@ export async function gravarModulo(modulo, chegou, modo, por, ajustar, saida, an
   try {
     versao = await gravarComCliente(c, modulo, chegou, modo, por, ajustar, s2, antes);
     // limpeza de vez em quando, por módulo (usa o índice (modulo, em); a limpeza da tabela inteira por data varria 36 GB)
-    if (Math.random() < 0.005) consulta("delete from sorelly.estado_modulo_log where modulo = $1 and em < now() - interval '45 days'", [modulo]).catch(() => {});
+    if (Math.random() < 0.005) consulta("delete from sorelly.estado_modulo_log where modulo = any($1::text[]) and em < now() - interval '45 days'", [[modulo, modulo + ":auditoria"]]).catch(() => {});
   } finally {
     c.release();
   }
@@ -115,16 +116,27 @@ export async function gravarComCliente(c, modulo, chegou, modo, por, ajustar, sa
       await c.query("select versao from sorelly.estado_modulo where modulo = $1 for update", [modulo]);   // trava a linha do módulo ANTES de conferir
       await antes((sql, params) => c.query(sql, params));
     }
-    const chaves = Object.keys(chegou);
+    const chaves = Object.keys(chegou), confere = modo === "patch" ? chavesParaConferir(modulo, chegou) : [];   // confere: chaves lidas só para a conferência da exclusão de fornecedor (23/12/2026)
     const at = ajustar
       ? await c.query("select conteudo as parte, versao from sorelly.estado_modulo where modulo = $1 for update", [modulo])
-      : await c.query("select (select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) from jsonb_each(conteudo) e where e.key = any($2::text[])) as parte, versao from sorelly.estado_modulo where modulo = $1 for update", [modulo, chaves]);
+      : await c.query("select (select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) from jsonb_each(conteudo) e where e.key = any($2::text[])) as parte, versao from sorelly.estado_modulo where modulo = $1 for update", [modulo, chaves.concat(confere)]);
     const guardado = (at.rows[0] && at.rows[0].parte) || {};
+    const vizinhos = {}; confere.forEach((k) => { vizinhos[k] = guardado[k]; if (!ajustar) delete guardado[k]; });
     const oficialCru = decisoesAtivo(modulo) ? { ...guardado } : null;   // 3110: o banco como está, antes das decisões locais
     if (decisoesAtivo(modulo)) { reconciliar(modulo, oficialCru); const ov = overlayDe(modulo); Object.keys(ov).forEach((k) => { if (ajustar || chaves.includes(k)) guardado[k] = baseDaGravacao(modulo, k, guardado[k], ov[k]); }); }   // 3110: a base é o que o Marcus já decidiu
     const cadCru = cadastroAtivo(modulo) ? { ...guardado } : null;   // 3110 · cadastro (11/12/2026, cadastro-3110.js): o oficial cru das coleções de cadastro; a base da gravação é o oficial com os ajustes locais
     if (cadCru) Object.assign(guardado, cadastroNaGravacao(modulo, guardado, chaves, !!ajustar));
-    let novo = juntar(guardado, chegou, modo);
+    // LISTAS FINANCEIRAS (23/12/2026, src/server/listas-seguras.js): item a item, com a impressão do que a tela leu; tela antiga não troca, não altera e não exclui.
+    const tela = saida && saida.tela, versaoAntes = at.rows[0] ? at.rows[0].versao : 0, seg = temListaProtegida(modulo, chegou) ? await juntarListas(c, modulo, guardado, chegou, modo, { tela, vizinhos }) : null;
+    if (seg && seg.recusada) {
+      console.warn("[lista segura] gravação de " + por + " em " + modulo + " recusada: tela desatualizada (" + chaves.filter((k) => seg.rel[k] && seg.rel[k].recusados.length).join(", ") + ")");
+      saida.recusada = true; saida.recusas = recusasDaTela(seg.rel, tela); saida.avisos = (saida.avisos || []).concat([AVISO_ANTIGA]); chaves.forEach((k) => { if (guardado[k] !== undefined) (saida.devolver = saida.devolver || {})[k] = guardado[k]; });
+      await registrarAuditoria(c, modulo, por, tela, seg.rel, versaoAntes, versaoAntes, "recusada");
+      saida.semGravar = true; await c.query("commit"); return versaoAntes;
+    }
+    let novo = juntar(guardado, seg ? seg.resto : chegou, modo);
+    if (seg) { Object.assign(novo, seg.listas); const ac = acertarDerivados(modulo, guardado, novo, tela, versaoAntes);
+      if (saida) { if (ac && ac.length) (saida.devolver = saida.devolver || {}).mqFech = novo.mqFech; Object.keys(seg.rel).forEach((k) => { if (seg.rel[k].devolver) (saida.devolver = saida.devolver || {})[k] = novo[k]; }); seg.trocadas.forEach((k) => { (saida.devolver = saida.devolver || {})[k] = novo[k]; }); if (Object.keys(seg.renum).length) saida.renumerados = seg.renum; saida.recusas = recusasDaTela(seg.rel, tela); const av = avisoDosRecusados(seg.rel, tela); if (av) saida.avisos = (saida.avisos || []).concat([av]); } }
     if (modulo === "pf" && modo === "patch") { const rv = retiradoNaoVolta(guardado, novo, chegou, ["lancamentos", "pedidos", "mqPassadas"]); if (rv.length) { console.warn("[retirado não volta] gravação de " + por + " trazia de volta em Negociações: " + rv.map((x) => x.lista + " " + x.id).join(", ")); if (saida) rv.forEach((x) => { (saida.devolver = saida.devolver || {})[x.lista] = novo[x.lista]; (saida.retirados = saida.retirados || {})[x.lista] = (saida.retirados[x.lista] || []).concat([x.id]); }); } }   // 22/12/2026 (Lucas, acerto 1260)
     if (modulo === "pf") { const ve = valorEditadoNaoVolta(guardado, novo, "lancamentos"); if (ve.length) { console.warn("[valor corrigido não volta] gravação de " + por + " trazia o valor antigo em Negociações: " + ve.map((x) => x.id).join(", ")); if (saida) (saida.devolver = saida.devolver || {}).lancamentos = novo.lancamentos; } }   // 23/12/2026 (Lucas, acerto 1288)
     if (modulo === "pf" && !(saida && saida.correcaoServidor)) { const cv = conferidoNaoVolta(guardado, novo, "lancamentos"); if (cv.length) { console.warn("[conferido não volta] gravação de " + por + " trazia sem conferir em Negociações: " + cv.map((x) => x.id).join(", ")); if (saida) (saida.devolver = saida.devolver || {}).lancamentos = novo.lancamentos; } }   // 23/12/2026 (Lucas): só o botão Desfazer conferência tira a conferência
@@ -203,15 +215,17 @@ export async function gravarComCliente(c, modulo, chegou, modo, por, ajustar, sa
     await gravarArquivos(c, modulo, achados, por);
     const mudou = {};
     Object.keys(novo).forEach((k) => { if (novo[k] !== undefined && (!(k in guardado) || !mesmoValor(guardado[k], novo[k]))) mudou[k] = novo[k]; });
-    if (!Object.keys(mudou).length) { await c.query("commit"); return at.rows[0] ? at.rows[0].versao : 0; }
+    const resultado = seg && Object.keys(seg.rel).some((k) => seg.rel[k].recusados.some((x) => !x.auto)) ? "parcial" : "gravada";
+    if (!Object.keys(mudou).length) { if (resultado === "parcial") await registrarAuditoria(c, modulo, por, tela, seg.rel, versaoAntes, versaoAntes, "recusada"); if (saida) saida.semGravar = true; await c.query("commit"); return at.rows[0] ? at.rows[0].versao : 0; }
     if (modulo === "pag" && saida) { try { saida.arqsNovos = arqsNovosDe(guardado, mudou); } catch (x) { /* o gancho nunca derruba a gravação */ } }
     if (modulo === "pag" && saida) { try { const bm = internosComBrindeMudado(guardado, mudou); if (bm.length) saida.brindeMudou = (saida.brindeMudou || []).concat(bm); } catch (e) { console.warn("[brinde à parte] " + ((e && e.message) || e)); } }
-    if (decisoesAtivo(modulo)) registrarDecisao(modulo, mudou, guardado, por, chegou, oficialCru);   // 3110: guarda a decisão no registro local (o banco volta atrás)
+    if (decisoesAtivo(modulo)) registrarDecisao(modulo, mudou, guardado, por, seg && seg.rel.lancamentos && chegou.lancamentos.$a ? { ...chegou, lancamentos: { $a: { ...chegou.lancamentos.$a, u: chegou.lancamentos.$a.u.concat(seg.rel.lancamentos.novos.map((id) => ({ id }))) } } } : chegou, oficialCru);   // 3110: guarda a decisão no registro local (o banco volta atrás)
     if (cadCru) { try { registrarCadastro(modulo, mudou, cadCru, por); } catch (e) { console.warn("[cadastro 3110] ajuste não guardado: " + ((e && e.message) || e)); } }   // 3110: ajuste de cadastro fica no arquivo local e volta nas leituras
     const r = await c.query("update sorelly.estado_modulo set conteudo = conteudo || $2::jsonb, versao = versao + 1, atualizado_por = $3, atualizado_em = now() where modulo = $1 returning versao", [modulo, JSON.stringify(mudou), por]);
     const versao = r.rows[0].versao;
     const registro = {}; Object.keys(mudou).forEach((k) => { registro[k] = semArquivos(k in chegou ? chegou[k] : mudou[k]); });
     await c.query("insert into sorelly.estado_modulo_log (modulo, versao, tipo, dados, por) values ($1, $2, $3, $4::jsonb, $5)", [modulo, versao, modo, JSON.stringify(registro), por]);
+    if (seg) await registrarAuditoria(c, modulo, por, tela, seg.rel, versaoAntes, versao, resultado);
     await c.query("commit");
     return versao;
   } catch (e) {

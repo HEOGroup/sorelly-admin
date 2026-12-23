@@ -3,6 +3,17 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 23/12/2026 · Listas financeiras: uma tela atrasada não apaga mais o lançamento de outra pessoa (Marcus, v0.21.677)
+- **Defeito:** a lista de cartões da maquininha tinha números repetidos. Com isso a tela mandava a lista INTEIRA, e uma tela aberta há mais tempo gravava a cópia antiga por cima. Em qualquer lista, duas telas também criavam itens com o mesmo número e o segundo tomava o lugar do primeiro.
+- **Regra:** nas listas de Negociações (fornecedores, pedidos, cartões, pagamentos, baixas) e da Família (Pix, repasses, dívidas) a gravação é item a item. Cada alteração leva a impressão do que a tela tinha lido, e o servidor confere dentro da transação. Código: `lib/lista-segura.js` e `src/server/listas-seguras.js`.
+- **Número repetido:** o item novo recebe outro número, e tudo o que a mesma tela apontou para ele muda junto: Pix do pedido, link, data do fornecedor. Vale para o que já foi e para o que ainda não saiu da tela. A janela aberta antes da troca não mexe no item da outra pessoa.
+- **Fornecedor com pedido novo de outra pessoa não é excluído.**
+- **Tela antiga** (sem atualizar) só inclui. Alteração e exclusão são recusadas, e ela recebe a lista certa.
+- **Recusa e falha ficam na tela** (`components/aviso-gravacao.js`) até a pessoa fechar. Repetir não duplica: cada item novo leva o próprio código.
+- **Trilha:** `sorelly.estado_modulo_log`, módulo `pf:auditoria` e `ff:auditoria` (gravada, parcial, recusada). Só números, campos e motivos. Conferir perdas: `scripts/vigiar-listas.mjs` (só leitura).
+- **Testes:** `scripts/testar-listas-seguras.mjs` e, com três processos em PostgreSQL isolado, `scripts/testar-listas-seguras-postgres.mjs` (fluxo "Listas financeiras" do GitHub).
+- Dados históricos não foram alterados por esta mudança.
+
 ## 23/12/2026 · Pagamento conferido não volta sozinho para a fila (Lucas, v0.21.674)
 - **Achado:** de 16 a 23/12, 50 voltas em 36 pagamentos, sem clique em Desfazer. A tela de outra pessoa, ainda sem a conferência, completava o comprovante sozinha e gravava a cópia antiga inteira por cima.
 - **Regra:** Conferência de pagamentos e Resumo geral usam a mesma marca (`lancamentos[].conferido`). Ela só sai com Desfazer conferência, que deixa a linha no histórico. Cópia sem essa linha não tira a conferência (`conferidoNaoVolta`, `lib/estado-patch.js`, usada em `src/server/estado-modulo.js`). O resto da gravação entra.

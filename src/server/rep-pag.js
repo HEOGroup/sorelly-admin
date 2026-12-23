@@ -14,7 +14,7 @@ import { levarAnexosAoLancamento, pagamentosDaOrigem } from "../apps/montagem/do
 import { ondeJaEsta } from "../apps/montagem/domain/rep-integridade.js";
 import { destinoMaqRep } from "../apps/montagem/domain/maquininha-rep.js";
 import { instrucaoVencida } from "../apps/montagem/lib/conta-identidade.js";
-import { diff } from "../apps/montagem/lib/estado-patch.js";
+import { diffLista } from "../apps/montagem/lib/lista-segura.js";   // 23/12/2026: exclusão só do item exato (número + impressão)
 import { nomeRepPadrao, nomePropio } from "../apps/montagem/lib/nome-conta.js";
 
 const obj = (v) => v && typeof v === "object" && !Array.isArray(v);
@@ -69,13 +69,13 @@ async function desfazerLancamentos(ids, cod) {
   const pf = await ler("pf");
   if (pf && Array.isArray(pf.lancamentos)) {
     const novo = pf.lancamentos.filter((l) => !(de(l.origemPix) && l.aguardaComp));
-    const d = diff(pf.lancamentos, novo); if (d) await gravarModulo("pf", { lancamentos: d }, "patch", "rep:" + cod + " (pedido trocado)");
+    const d = diffLista(pf.lancamentos, novo); if (d) await gravarModulo("pf", { lancamentos: d }, "patch", "rep:" + cod + " (pedido trocado)");
   }
   const ff = await ler("ff");
   if (ff && Array.isArray(ff.pix)) {
     const sai = {}; ff.pix.forEach((x) => { if (de(x.origemDirecionar)) sai[x.id] = 1; });
     const pix = ff.pix.filter((x) => !sai[x.id]), rps = (ff.repasses || []).filter((r) => !de(r.origemDirecionar) && !(r.origemPixLancId && sai[r.origemPixLancId]));
-    const p = {}, d1 = diff(ff.pix, pix), d2 = diff(ff.repasses || [], rps); if (d1) p.pix = d1; if (d2) p.repasses = d2;
+    const p = {}, d1 = diffLista(ff.pix, pix), d2 = diffLista(ff.repasses || [], rps); if (d1) p.pix = d1; if (d2) p.repasses = d2;
     if (Object.keys(p).length) await gravarModulo("ff", p, "patch", "rep:" + cod + " (pedido trocado)");
   }
 }

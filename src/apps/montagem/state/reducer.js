@@ -43,6 +43,7 @@ import { identidadeEInstrucao } from "@/apps/montagem/lib/chave-da-parte";   // 
 import { parteDoLancamento, repComprovante, repExtraComprovante } from "@/apps/montagem/domain/comprovantes-rep";
 import { idPedidoRep, partesDasDivisoes, pedeConta, pidEmOutroKit, repPedirConta, repRemoverPedido, repCancelarPedido, sincContasRep, conflitosDeAtendimento, jaPedidoNoAtendimento } from "@/apps/montagem/domain/pagamento-rep";
 import { garantirCharmeLinda } from "@/apps/montagem/domain/charme-linda";
+import { LISTAS, marcarTrocados, rebasear } from "@/apps/montagem/lib/lista-segura";
 import { pfReduz, fornDoDestino, contaDoDestino, ehRepresentante, precisaCorrigirParcelas, corrigirParcelasAlteradas } from "@/apps/montagem/domain/pf";
 import { rotReduz } from "@/apps/montagem/domain/rotina";
 import { CF_NO_FINANCEIRO, cfReduz , lancFinDoPagamento } from "@/apps/montagem/domain/cobranca-func";
@@ -133,7 +134,7 @@ function sincMqBanho(s){
     if(p.lf.repId){ x = (s.lancFin||[]).find(function(z){ return z.id===p.lf.repId; }); li = x && (x.linhas||[]).find(function(z){ return z.pid===p.lf.pid; }); pt = li && (li.partes||[])[0]; }
     else { x = (s.lancFin||[]).find(function(z){ return z.internoId===p.lf.internoId; }); li = x && (x.linhas||[])[p.lf.li]; pt = li && (li.partes||[])[p.lf.k]; }
     if(!pt || !pt.band || !pt.parc) return;
-    var r = pfReduz(sx, {op:"mq_passada_set", id:p.id, patch:{band:pt.band, parc:pt.parc}});
+    var r = pfReduz(sx, {op:"mq_passada_set", id:p.id, origemPix:p.origemPix, ref:p, patch:{band:pt.band, parc:pt.parc}});
     if(r.patch && r.patch.pf) sx = Object.assign({}, sx, {pf:r.patch.pf}); });
   return sx;
 }
@@ -509,6 +510,7 @@ function reducer(s, a){
       return mudouDm ? Object.assign({}, s, {contasPagasDiario:cdm}) : s;
     }
     case "SYNC_MODULO": {
+      if(a.trocados) s = Object.assign({}, s, {pfTrocas:marcarTrocados(s.pfTrocas, a.trocados)});   // número que passou para o item de outra pessoa (23/12/2026)
       if(a.chave==="nav") return Object.assign({}, s, a.conteudo);   // módulo nav (25/11/2026): cada chave do banco é uma chave do estado (o que antes ficava só no navegador)
       if(a.chave==="mav") return Object.assign({}, s, {mav:Object.assign({}, s.mav, a.conteudo)});   // montagens avulsas: o servidor manda só as chaves que mudaram; aqui só junta
       if(a.chave==="mr") return Object.assign({}, s, {mr:Object.assign({}, s.mr, a.conteudo)});   // Marketing › Relatório diário: o servidor manda só o que mudou; aqui só junta
@@ -616,6 +618,8 @@ function reducer(s, a){
       if(a.chave==="ex"){ var mEx = Object.assign({}, s.ex, a.conteudo); mEx.importVersao = a.conteudo ? a.conteudo.importVersao : undefined; return Object.assign({}, s, {ex:exMigrar(mEx)}); }
       if(a.chave==="er"){ var mEr = Object.assign({}, s.er, a.conteudo); mEr.historicoVersao = a.conteudo ? a.conteudo.historicoVersao : undefined; mEr.top50Lista = a.conteudo ? a.conteudo.top50Lista : undefined; return Object.assign({}, s, {er:erMigrar(mEr)}); }
       // Pagamentos (pf) vindos do servidor: a correção das parcelas (Lucas, 16/12/2026) roda AQUI, nos dados do banco; no início da tela ainda não há dados. Só copia e corrige quando há o que corrigir.
+      // LISTAS FINANCEIRAS (23/12/2026): o valor foi calculado com a tela de um instante atrás (a.visto). Se a pessoa lançou algo nesse meio tempo, o lançamento dela é reaplicado; antes ele era trocado e sumia.
+      if(a.visto && LISTAS[a.chave]){ var ctV = null; LISTAS[a.chave].forEach(function(k){ if(Array.isArray(a.conteudo[k]) && s[a.chave] && Array.isArray(s[a.chave][k]) && s[a.chave][k]!==a.visto[k]){ ctV = ctV || Object.assign({}, a.conteudo); ctV[k] = rebasear(a.conteudo[k], a.visto[k], s[a.chave][k]); } }); if(ctV) a = Object.assign({}, a, {conteudo:ctV}); }
       if(a.chave==="pf"){ var mPf = Object.assign({}, s.pf, a.conteudo); if(precisaCorrigirParcelas(mPf)){ mPf.pedidos = JSON.parse(JSON.stringify(mPf.pedidos)); corrigirParcelasAlteradas(mPf); }   // performance-ok: cópia só dos pedidos e só quando há correção pendente (uma vez)
         return recuperaPonte(Object.assign({}, s, {pf:mPf})); }
       if(a.chave==="cp") return recuperaPonte(Object.assign({}, s, {cp:Object.assign({}, s.cp, a.conteudo)}));

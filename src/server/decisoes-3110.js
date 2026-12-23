@@ -97,7 +97,7 @@ function comLotePf(conteudo) {
   if (Object.keys(ped).length && Array.isArray(pf.pedidos)) { pf = { ...pf, pedidos: pf.pedidos.map((p) => (p && ped[p.id] ? { ...p, ...ped[p.id] } : p)) }; mexeu = true; }
   // MAQUININHA (10/12/2026, Excluir forma de pagamento): passada retirada ou reposicionada na 3110 sai pela operação oficial (refaz o bruto do mês)
   const mq = dec.mq || {};
-  (mq.fora || []).forEach((z) => { const p = (pf.mqPassadas || []).find((x) => x.id === z.id && String(x.origemPix || "") === z.origemPix); if (!p) return; const r = pfReduz({ pf }, { op: "mq_passada_del", id: p.id }); if (r.patch && r.patch.pf) pf = r.patch.pf; });
+  (mq.fora || []).forEach((z) => { const p = (pf.mqPassadas || []).find((x) => x.id === z.id && String(x.origemPix || "") === z.origemPix); if (!p) return; const r = pfReduz({ pf }, { op: "mq_passada_del", id: p.id, origemPix: p.origemPix, ref: p }); if (r.patch && r.patch.pf) pf = r.patch.pf; });
   if (mq.troca && Array.isArray(pf.mqPassadas)) pf = { ...pf, mqPassadas: pf.mqPassadas.map((p) => (mq.troca[p.id] && String(p.origemPix || "") === mq.troca[p.id].de ? { ...p, ...mq.troca[p.id].set } : p)) };
   if (mexeu) pf = ressinc(pf);
   return pf;

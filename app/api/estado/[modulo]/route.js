@@ -30,6 +30,7 @@ import { gravarPagRep, respostaPagRep } from "@/server/rep-pag";
 import { respostaKnRep } from "@/server/app-rep/kits-novos-rep";
 import { entregarAvisos } from "@/server/compras-chat";
 import { nomeDeQuemGrava, protegerBeneficiarios, tirarBenefSemPermissao } from "@/server/trava-beneficiarios";
+import { metaDaTela } from "@/server/listas-seguras";
 
 const MODULO = /^[a-z][a-zA-Z0-9_]{0,29}$/;
 const nega = () => erro("Você não tem acesso a este módulo.", 403);
@@ -184,6 +185,7 @@ export const PUT = rota(async (req, { eu, params }) => {
   }
   const saida = modulo === "pag" && !ehMarcus(eu) ? { naoMarcus: true, soMarcusConfirma: true } : {};   // 3110: só o Marcus confirma (trava-confirmar-marcus.js)   // 08/12/2026: etapa manual do Direcionar só na conta do Marcus (src/server/trava-etapa-isencao.js)
  //   // 30/11/2026: chaves em que o servidor trocou arquivo (data URL) por link /api/arquivo/... voltam para a tela em `devolver`
+  if (modulo === "pf" || modulo === "ff") saida.tela = metaDaTela(b.meta);   // 23/12/2026: gravação de tela nas listas financeiras (src/server/listas-seguras.js)
   let versao = b.patches ? await gravarModulo(modulo, b.patches, "patch", eu.id, ajustar2, saida, antesAci) : await gravarModulo(modulo, b.chaves, "chaves", eu.id, ajustar2, saida, antesAci);
   if (acertosRepetidos.length) console.warn("[trava aci] gravação de " + eu.id + " repetia o acerto de " + acertosRepetidos.length + " atendimento(s): " + acertosRepetidos.map((x) => (x.internoId || x.chave) + ": " + x.ja).join("; "));
   // AVISOS DAS COMPRAS NO SORELLYCHAT (18/11/2026, src/server/compras-chat.js): DEPOIS de gravar, entrega os avisos novos dos pedidos. Nunca duplica (id fixo) e
@@ -215,7 +217,8 @@ export const PUT = rota(async (req, { eu, params }) => {
       } catch (e) { console.warn("[regras na chegada] não rodou para " + internosFila.join(", ") + ": " + ((e && e.message) || e)); }
     }
   }
-  const avisos = saida.avisos && saida.avisos.length ? { avisos: saida.avisos } : {};   // 07/12/2026: recusa do servidor chega à tela como aviso (lib/sync-modulos.js mostra r.avisos)
+  if (saida.recusada) return json({ ok: false, recusada: true, semGravar: true, versao, devolver: saida.devolver || {}, recusas: saida.recusas, avisos: saida.avisos });   // 23/12/2026: gravação recusada nunca responde "ok"
+  const avisos = { ...(saida.avisos && saida.avisos.length ? { avisos: saida.avisos } : {}), ...(saida.recusas && saida.recusas.length ? { recusas: saida.recusas } : {}), ...(saida.renumerados ? { renumerados: saida.renumerados } : {}), ...(saida.semGravar ? { semGravar: true } : {}) };   // 07/12/2026: recusa do servidor chega à tela como aviso (lib/sync-modulos.js mostra r.avisos)
   if (acertosRepetidos.length) return json({ ok: true, versao, ...(saida.devolver ? { devolver: saida.devolver } : {}), ...avisos, ignoradas: acertosRepetidos.map((x) => x.chave) });
   return json(saida.devolver ? { ok: true, versao, devolver: saida.devolver, ...(saida.retirados ? { retirados: saida.retirados } : {}), ...avisos } : { ok: true, versao, ...avisos });
 });
