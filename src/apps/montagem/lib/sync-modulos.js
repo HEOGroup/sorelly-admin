@@ -6,7 +6,7 @@ import { apiAtiva, chamar, token, repCodDaConta } from "@/apps/montagem/lib/api"
 import { inadFatia } from "@/apps/montagem/domain/inadimplencia";
 import { manterAnexoNaoEnviado } from "@/apps/montagem/domain/anexo-nao-enviado";
 import { useEffect, useRef } from "@/shared/react";
-import { diff as diffGeral, aplicar as aplicarGeral } from "@/apps/montagem/lib/estado-patch";
+import { diff as diffGeral, aplicar as aplicarGeral, numerosLivres } from "@/apps/montagem/lib/estado-patch";
 import { LISTAS, CITADAS, listaProtegida, diffLista, aplicarLista, novoUid, trocaNoOp, juntaMapa } from "@/apps/montagem/lib/lista-segura";
 import { abaVisivel, aoVoltarParaAba } from "@/apps/montagem/lib/aba-visivel";
 
@@ -114,6 +114,9 @@ function anotarAcoes(s, antes){ if(antes) Object.keys(LISTAS).forEach(function(c
 function metaDoEnvio(c, versao){ if(!ABA) ABA = novoUid().slice(0, 8); var l = (ACOES[c] || []).slice(), pessoa = l.filter(function(x){ return x.indexOf("automático")!==0; }); return {v:1, base:versao, aba:ABA, envio:ABA+"-"+Date.now().toString(36), pagina:typeof location!=="undefined" ? location.pathname : "", acoes:pessoa.length ? pessoa : l}; }
 var POR_CHAVE = ["fc", "inad", "pag", "int", "aci", "rpo", "rpf"];
 var ehPorDiferenca = function(c){ return POR_CHAVE.indexOf(c)<0; };
+// mudança desta tela em cima do que veio do servidor. Cartão novo da Maquininha Banho com número que outra tela já usou ganha número livre (23/12/2026)
+// 0.21.677: com a impressão dos itens (lib/lista-segura.js) quem escolhe o número livre é a própria junção; sem ela vale numerosLivres
+var reaplicar = function(k, v, op, c){ return aplicar(v, k==="mqPassadas" && !(op && op.$a && op.$a.s) ? numerosLivres(v, op) : op, c, k); };
 var json =function(v){ try { return JSON.stringify(v===undefined ? null : v); } catch(x){ return ""; } };
 
 // O QUE JÁ ESTÁ NO SERVIDOR NÃO É GUARDADO NO NAVEGADOR (Marcus, 02/11/2026): o sistema salva para todo mundo no servidor. O navegador guardava o estado inteiro (4 MB) e acabava o espaço ("Sem espaço para salvar neste navegador").
@@ -393,7 +396,7 @@ function useSyncModulos(s, d){
         // MUDANÇA AINDA NÃO ENVIADA (11/11/2026): a tela mexeu nesta chave e ainda não mandou. Antes o que vinha do servidor trocava tudo e o lançamento sumia.
         // Agora a mudança local é reaplicada em cima do que veio (a diferença entre a base e o que a tela tem) e segue para o servidor no próximo envio.
         if(porDif && m.pronto && base!==undefined && lj!==base){
-          var doBanco = v; try { v = aplicar(v, trocaNoOp(k, diff(JSON.parse(base), JSON.parse(lj), chave, k), mapaR), chave, k); } catch(x){}
+          var doBanco = v; try { v = reaplicar(k, v, trocaNoOp(k, diff(JSON.parse(base), JSON.parse(lj), chave, k), mapaR), chave); } catch(x){}
           esqueceUids(chave, k, doBanco); if(json(v)===lj) return;
         }
         // MUDANÇA DESTA TELA AINDA NÃO ENVIADA × MUDANÇA DE OUTRA PESSOA NO MESMO PAGAMENTO (20/12/2026). A tela mexeu nesta chave (clique que ainda vai sair, ou envio que falhou e será repetido)
@@ -534,7 +537,7 @@ function useSyncModulos(s, d){
         cit.filter(function(k){ return k in r.devolver; }).concat(Object.keys(r.devolver).filter(function(k){ return cit.indexOf(k)<0; })).forEach(function(k){ m.snaps[k] = json(r.devolver[k]); var jA = porItemRep ? "" : json(agora2[k]);
           // lista financeira em que a pessoa mexeu DURANTE o envio (23/12/2026): o que ela fez no meio é reaplicado sobre o que o servidor devolveu
           if(LISTAS[chave] && jA!==undefined && emVoo[k]!==undefined && jA!==emVoo[k]){ try { var op2 = trocaNoOp(k, diff(JSON.parse(emVoo[k]), JSON.parse(jA), chave, k), mapaS), v2;
-              if(listaProtegida(chave, k) && op2 && op2.$a){ var ap = aplicarLista(r.devolver[k], op2); v2 = ap.lista; if(cit.indexOf(k)>=0 && Object.keys(ap.mapa).length){ var mk = {}; mk[k] = ap.mapa; mapaS = juntaMapa(mapaS, mk); } } else v2 = aplicar(r.devolver[k], op2, chave, k);
+              if(listaProtegida(chave, k) && op2 && op2.$a){ var ap = aplicarLista(r.devolver[k], op2); v2 = ap.lista; if(cit.indexOf(k)>=0 && Object.keys(ap.mapa).length){ var mk = {}; mk[k] = ap.mapa; mapaS = juntaMapa(mapaS, mk); } } else v2 = reaplicar(k, r.devolver[k], op2, chave);
               esqueceUids(chave, k, r.devolver[k]); aplica[k] = v2; return; } catch(x){} }
           esqueceUids(chave, k, r.devolver[k]);
           if(porItemRep || agora2[k]===atual[k] || jA===emVoo[k] || (snapAntes[k]!==undefined && jA===snapAntes[k])) aplica[k] = r.devolver[k];

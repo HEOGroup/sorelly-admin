@@ -112,16 +112,25 @@ function aplicarCancelados(lp, canc, agora) {
 //   Link gerado (com o endereço colado)  → "aguardando_pagamento" com o link (a revendedora vê o link no app e recebe aviso)
 //   Pago                                 → "pago" (o app finaliza o pedido e as garantias)
 //   Cancelado, recusado ou desistiu      → "cancelado" com o motivo
-//   Negada, expirado, bloqueada...       → nada (o app continua com o link antigo); se a equipe gerar uma NOVA TENTATIVA da mesma compra, o link novo vai para o mesmo pedido do app.
+//   Negada, expirado, bloqueada, antifraude, abandonada → "cancelado" (reprovado) com o motivo, 30 min depois de a solicitação chegar a essa situação (ENCERRA_APP, abaixo).
+//     Se nesses 30 min a equipe gerar uma NOVA TENTATIVA da mesma compra (mesmo dia), o link novo vai para o mesmo pedido do app e nada é cancelado.
+//     23/12/2026 (Leonardo, caso Manuella, S576): antes o app ficava "aguardando pagamento" com o link vencido ou negado, sem a revendedora saber.
+//     Agora ela recebe o aviso "Link de pagamento reprovado", com o motivo, e pede de novo no app; o pedido novo entra no admin como solicitação nova.
 // Sempre compara com a situação REAL do app (lida na hora): repetir não manda nada duas vezes, e uma tela velha que regravar a solicitação não desfaz o envio.
 const ABERTO_APP = { em_analise: 1, gerado: 1, aguardando_pagamento: 1 };
 const CANCELA_APP = { cancelado: 1, recusado: 1, desistiu: 1 };
+const ENCERRA_APP = { expirado: "O link venceu sem pagamento.", negada: "Pagamento negado pelo cartão.", bloqueada: "Pagamento bloqueado.", antifraude: "Pagamento recusado pela análise de segurança.", abandonada: "A cliente não concluiu o pagamento." };
+const ESPERA_ENCERRA = 30 * 60e3;   // tempo para a equipe gerar a nova tentativa antes de o pedido do app ser reprovado
+// quando a solicitação chegou à situação atual (último registro do histórico com essa situação; sem registro, a validade ou a criação)
+const desdeQuando = (x) => { const h = (x && x.historico) || []; for (let i = h.length - 1; i >= 0; i--) if (h[i] && h[i].para === x.status && h[i].em) return String(h[i].em); return String((x && (x.expiraEm || x.criadoEm)) || ""); };
+const motivoEncerra = (x) => { const m = String(x.motivo || "").trim(); return (m.length >= 3 && x.status !== "expirado" ? (ENCERRA_APP[x.status] || "").replace(/\.$/, "") + ": " + m.replace(/\.$/, "") + "." : ENCERRA_APP[x.status]).slice(0, 300); };
 const linkOk = (u) => /^https?:\/\/\S+$/i.test(String(u || "").trim());
 const ultimoPor = (x) => { const h = (x && x.historico) || []; for (let i = h.length - 1; i >= 0; i--) if (h[i] && h[i].por && h[i].por !== "App da revendedora") return String(h[i].por); return String((x && x.geradoPor) || "Admin"); };
 
 // Plano puro: o que mandar a cada pedido do app. Não grava nada. sols = solicitações do lp; pedidos = lista do app (GET).
 // Devolve [{appId, solId, passos:[{status, paymentLink?, motivo?}], operador}] e, em `pendentes`, os que não dá para mandar (ex.: link gerado sem endereço).
-export function planejarEnvioApp(sols, pedidos, so) {
+export function planejarEnvioApp(sols, pedidos, so, agora) {
+  const tAgora = Date.parse(String(agora || agoraSP()).slice(0, 19) + "Z");   // horários de São Paulo sem fuso: os dois lados lidos do mesmo jeito
   const porId = new Map((pedidos || []).map((p) => [String(p && p.id || ""), p])), envios = [], pendentes = [];
   const grupos = agruparTentativas(sols || []), filtro = so && so.length ? new Set(so.map(String)) : null;
   for (const g of grupos) {
@@ -135,7 +144,7 @@ export function planejarEnvioApp(sols, pedidos, so) {
       const linkApp = String(p.link || "").trim(), operador = ultimoPor(alvo).slice(0, 80), passos = [];
       // link que o admin não conhece (colado na Kommo): o admin não troca nem cancela por cima; fica pendente para a equipe ver
       const deFora = !!linkApp && !minhas.some((y) => String(y.linkUrl || "").trim() === linkApp || (y.appLinks || []).includes(linkApp));   // appLinks = links que o próprio admin já mandou
-      if (deFora && !foiPago(alvo)) { if (alvo.status === "gerado" || CANCELA_APP[alvo.status]) pendentes.push({ appId, solId: alvo.id, motivo: "o app já tem um link que não está no admin" }); return; }
+      if (deFora && !foiPago(alvo)) { if (alvo.status === "gerado" || CANCELA_APP[alvo.status] || ENCERRA_APP[alvo.status]) pendentes.push({ appId, solId: alvo.id, motivo: "o app já tem um link que não está no admin" }); return; }
       if (foiPago(alvo)) {
         if (p.status === "em_analise") { if (!link) { pendentes.push({ appId, solId: alvo.id, motivo: "pago sem endereço do link" }); return; } passos.push({ status: "aguardando_pagamento", paymentLink: String(link).trim() }); }
         passos.push({ status: "pago" });
@@ -145,6 +154,10 @@ export function planejarEnvioApp(sols, pedidos, so) {
       } else if (CANCELA_APP[alvo.status]) {
         const m = String(alvo.motivo || "").trim();
         passos.push({ status: "cancelado", motivo: m.length >= 3 ? m.slice(0, 300) : "Pedido cancelado pela Sorelly." });
+      } else if (ENCERRA_APP[alvo.status]) {
+        const t = Date.parse(desdeQuando(alvo).slice(0, 19) + "Z");
+        if (Number.isFinite(t) && Number.isFinite(tAgora) && tAgora - t < ESPERA_ENCERRA) return;   // ainda dá tempo de a equipe gerar a nova tentativa
+        passos.push({ status: "cancelado", motivo: motivoEncerra(alvo) });
       }
       if (passos.length) envios.push({ appId, solId: alvo.id, origemId: x.id, passos, operador });
     });

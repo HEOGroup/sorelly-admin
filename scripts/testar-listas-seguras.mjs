@@ -144,6 +144,8 @@ c(11, "[defeito] tela antiga manda a lista inteira ($set), a chave inteira ou ex
     t(nome + ": a resposta não diz que gravou, avisa e devolve a lista certa", !!r && r.j.ok === false && r.j.recusada === true && /NÃO foi gravada/.test((r.j.avisos || []).join()) && r.j.devolver.mqPassadas.length === 6, r && { ok: r.j.ok, avisos: r.j.avisos }); }
   const r2 = await putCru(B, "pf", { patches: { mqPassadas: { $a: { u: [passada(655, "So inclusao", 7)], n: [655] } } } });
   t("inclusão pura da tela antiga entra com número próprio", r2.j.ok === true && de(pfB().mqPassadas, "So inclusao").length === 1 && de(pfB().mqPassadas, "Protegido").length === 1 && de(pfB().mqPassadas, "So inclusao")[0].id !== de(pfB().mqPassadas, "Protegido")[0].id);
+  t("tela antiga com a lista inteira fica sabendo qual cartão não entrou", /Da tela antiga R\$ 9,00 não entrou/.test(((await putCru(B, "pf", { patches: { mqPassadas: { $set: velha } } })).j.avisos || []).join()));
+  t("os números repetidos antigos foram consertados na gravação", new Set(pfB().mqPassadas.map((x) => x.id)).size === pfB().mqPassadas.length);
   await fecha(A, B);
 });
 c(12, "pagamento dividido em duas partes ligadas", async () => {
@@ -254,7 +256,7 @@ c(22, "[nova] editar e excluir na Maquininha com número repetido acerta só a p
   zerar(pfBase()); const A = await abrir("A", 0); await avancar(3000); const x = A.s.pf.mqPassadas.find((q) => q.rev === "Cartao C");
   A.d({ type: "PF", op: "mq_passada_set", id: x.id, patch: { valor: 1 } }); await avancar(3000); t("sem dizer qual, nada muda", cent(pfB().mqPassadas) === 15000);
   A.d({ type: "PF", op: "mq_passada_set", id: x.id, ref: x, patch: { valor: 31, parc: "2x" } }); await avancar(4000); const v = (r) => de(pfB().mqPassadas, r)[0].valor; t("só a clicada mudou", v("Cartao B") === 20 && v("Cartao C") === 31 && pfB().mqPassadas.length === 5, pfB().mqPassadas.map((q) => [q.rev, q.valor]));
-  A.d({ type: "PF", op: "mq_passada_del", id: 653, ref: A.s.pf.mqPassadas.find((q) => q.rev === "Cartao B") }); await avancar(4000); t("só a clicada saiu", de(pfB().mqPassadas, "Cartao B").length === 0 && v("Cartao C") === 31 && pfB().mqPassadas.length === 4); await fecha(A);
+  A.d({ type: "PF", op: "mq_passada_del", id: de(A.s.pf.mqPassadas, "Cartao B")[0].id, ref: de(A.s.pf.mqPassadas, "Cartao B")[0] }); await avancar(4000); t("só a clicada saiu", de(pfB().mqPassadas, "Cartao B").length === 0 && v("Cartao C") === 31 && pfB().mqPassadas.length === 4); await fecha(A);
 });
 c(23, "[nova] falha de gravação aparece, o trabalho fica na tela e o reenvio não duplica", async () => {
   zerar(pfBase()); const A = await abrir("A", 0); await avancar(3000); let cai = true; A.amb.rede.regra = (p) => (cai && p.metodo === "PUT" ? { status: 403 } : null); cartao(A, "Preso", 12.34); await avancar(8000);

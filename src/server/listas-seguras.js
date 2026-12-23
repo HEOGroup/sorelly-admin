@@ -4,6 +4,7 @@
 //   - escrita interna do servidor (sem saida.tela) continua como era, a não ser que ela mesma mande a impressão.
 // TRILHA: linhas em sorelly.estado_modulo_log com modulo = "<módulo>:auditoria" (o nome diferente deixa a leitura por diferença do módulo intacta). Só números, campos e motivos:
 // nenhum nome, valor, chave Pix ou comprovante.
+import { semNumeroRepetido } from "../apps/montagem/lib/estado-patch.js";
 import { CITADAS, SEQ_DA_LISTA, aplicarLista, listaProtegida, trocaNoOp } from "../apps/montagem/lib/lista-segura.js";
 
 const obj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -45,6 +46,7 @@ export async function juntarListas(c, modulo, guardado, chegou0, modo, opc) {
     }
     const seq = obj(guardado.seq) ? Number(guardado.seq[SEQ_DA_LISTA[k]]) || 0 : 0, a = aplicarLista(guardado[k], op, { tumbas: tumbas || {}, seq });
     listas[k] = a.lista; rel[k] = a.rel; if (a.antiga) antiga = true;
+    if (k === "mqPassadas" && !a.antiga) { const s = semNumeroRepetido(a.lista); if (s !== a.lista) { listas[k] = s; rel[k].devolver = true; } }   // regra do Lucas (0.21.676): dois cartões nunca dividem o mesmo número
     if (k === "fornecedores") presos.forEach((id) => a.rel.recusados.push({ id, motivo: "o fornecedor já tem pedido lançado por outra pessoa; não foi excluído" }));
     if (a.mudouPedido || trocadas.includes(k) || (presos.length && (k === "fornecedores" || k === "pagamentos"))) rel[k].devolver = true;
     if (Object.keys(a.mapa).length) { renum[k] = a.mapa; if (citadas.includes(k)) mapa = { ...mapa, [k]: a.mapa }; }
@@ -64,6 +66,11 @@ export function acertarDerivados(modulo, guardado, novo, tela, versao) {
 // o que a pessoa fez e não entrou: a tela mostra até ela fechar (components/aviso-gravacao.js). O que o sistema refaz sozinho não aparece
 export const recusasDaTela = (rel, tela) => tela && tela.acoes.length && tela.acoes.every((a) => AUTOMATICA.test(a)) ? [] : Object.keys(rel).flatMap((k) => rel[k].recusados.filter((x) => !x.auto).map((x) => ({ lista: k, id: x.id, motivo: x.motivo })));
 export const AVISO_ANTIGA = "Esta página está desatualizada. A última alteração NÃO foi gravada, para não apagar o lançamento de outra pessoa. Atualize a página e refaça.";
+// tela antiga que mandou a lista inteira da maquininha: diz quais cartões lançados à mão não entraram (regra do Lucas, 0.21.676)
+export function cartoesDeFora(cartaoNaoSome, guardado, chegou) {
+  if (!chegou.mqPassadas || !Array.isArray(guardado.mqPassadas)) return ""; const mao = cartaoNaoSome(guardado, { mqPassadas: guardado.mqPassadas }, chegou).fora.filter((x) => !x.origemPix); if (!mao.length) return "";
+  return " Confira a Maquininha Banho: " + mao.slice(0, 5).map((x) => (x.rev || "Sem nome") + " R$ " + (Number(x.valor) || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })).join(", ") + (mao.length > 5 ? " e mais " + (mao.length - 5) : "") + " não entrou por esta tela. Se faltar na lista, lance de novo.";
+}
 export function avisoDosRecusados(rel, tela) {
   if (tela && tela.acoes.length && tela.acoes.every((a) => AUTOMATICA.test(a))) return null;
   const n = Object.keys(rel).reduce((t, k) => t + rel[k].recusados.filter((x) => !x.auto).length, 0);

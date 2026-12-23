@@ -10,7 +10,7 @@
 import { consulta, pool } from "./db.js";
 import { ativo as decisoesAtivo, baseDaGravacao, overlayDe, registrar as registrarDecisao, reconciliar } from "./decisoes-3110.js";
 import { cadastroAtivo, cadastroNaGravacao, registrarCadastro } from "./cadastro-3110.js";
-import { aplicar, juntarSemApagar, seqNuncaVolta, retiradoNaoVolta, valorEditadoNaoVolta, conferidoNaoVolta } from "../apps/montagem/lib/estado-patch.js";
+import { aplicar, juntarSemApagar, seqNuncaVolta, retiradoNaoVolta, valorEditadoNaoVolta, conferidoNaoVolta, cartaoNaoSome } from "../apps/montagem/lib/estado-patch.js";
 import { protegerCorrecoes } from "@/apps/montagem/domain/correcao-valor";
 import { protegerEdicaoAcerto, protegerTrocaConta } from "@/apps/montagem/domain/edicao-acerto";
 import { protegerComprovantes, protegerComprovanteRecebido } from "@/apps/montagem/domain/comprovantes-direcao";   // 07/12/2026: comprovante tratado pela direção só muda pela rota do Marcus   // 05/12/2026: valor corrigido e histórico só mudam pela rota do servidor
@@ -29,7 +29,7 @@ import { travarConfirmacaoAnexoInexistente } from "./trava-confirmar-anexo.js"; 
 import { comprovantePorValor } from "./comprovante-por-valor.js";   // 22/12/2026: cada comprovante no Pix do seu valor
 import { devolverLfDosRecusados } from "./devolver-lf-recusado.js";   // 20/12/2026: pedido recusado pelas travas = a linha do lançamento volta sem a conta recusada
 
-import { chavesParaConferir, temListaProtegida, juntarListas, acertarDerivados, avisoDosRecusados, recusasDaTela, registrarAuditoria, AVISO_ANTIGA } from "./listas-seguras.js";   // 23/12/2026: lista financeira nunca é trocada inteira por uma tela
+import { cartoesDeFora, chavesParaConferir, temListaProtegida, juntarListas, acertarDerivados, avisoDosRecusados, recusasDaTela, registrarAuditoria, AVISO_ANTIGA } from "./listas-seguras.js";   // 23/12/2026: lista financeira nunca é trocada inteira por uma tela
 let pronta = null;
 export function garantirTabelas() {
   if (!pronta) pronta = (async () => {
@@ -130,13 +130,14 @@ export async function gravarComCliente(c, modulo, chegou, modo, por, ajustar, sa
     const tela = saida && saida.tela, versaoAntes = at.rows[0] ? at.rows[0].versao : 0, seg = temListaProtegida(modulo, chegou) ? await juntarListas(c, modulo, guardado, chegou, modo, { tela, vizinhos }) : null;
     if (seg && seg.recusada) {
       console.warn("[lista segura] gravação de " + por + " em " + modulo + " recusada: tela desatualizada (" + chaves.filter((k) => seg.rel[k] && seg.rel[k].recusados.length).join(", ") + ")");
-      saida.recusada = true; saida.recusas = recusasDaTela(seg.rel, tela); saida.avisos = (saida.avisos || []).concat([AVISO_ANTIGA]); chaves.forEach((k) => { if (guardado[k] !== undefined) (saida.devolver = saida.devolver || {})[k] = guardado[k]; });
+      saida.recusada = true; saida.recusas = recusasDaTela(seg.rel, tela); saida.avisos = (saida.avisos || []).concat([AVISO_ANTIGA + cartoesDeFora(cartaoNaoSome, guardado, chegou)]); chaves.forEach((k) => { if (guardado[k] !== undefined) (saida.devolver = saida.devolver || {})[k] = guardado[k]; });
       await registrarAuditoria(c, modulo, por, tela, seg.rel, versaoAntes, versaoAntes, "recusada");
       saida.semGravar = true; await c.query("commit"); return versaoAntes;
     }
     let novo = juntar(guardado, seg ? seg.resto : chegou, modo);
     if (seg) { Object.assign(novo, seg.listas); const ac = acertarDerivados(modulo, guardado, novo, tela, versaoAntes);
       if (saida) { if (ac && ac.length) (saida.devolver = saida.devolver || {}).mqFech = novo.mqFech; Object.keys(seg.rel).forEach((k) => { if (seg.rel[k].devolver) (saida.devolver = saida.devolver || {})[k] = novo[k]; }); seg.trocadas.forEach((k) => { (saida.devolver = saida.devolver || {})[k] = novo[k]; }); if (Object.keys(seg.renum).length) saida.renumerados = seg.renum; saida.recusas = recusasDaTela(seg.rel, tela); const av = avisoDosRecusados(seg.rel, tela); if (av) saida.avisos = (saida.avisos || []).concat([av]); } }
+    if (modulo === "pf" && !(seg && seg.listas.mqPassadas) && !(saida && saida.correcaoServidor)) { const cs = cartaoNaoSome(guardado, novo, chegou); if (cs.corrigiu) { console.warn("[cartão não some] gravação de " + por + " corrigida na Maquininha Banho" + (cs.fora.length ? "; fora: " + cs.fora.map((x) => x.id).join(", ") : "")); if (saida) { saida.devolver = saida.devolver || {}; saida.devolver.mqPassadas = novo.mqPassadas; if (cs.fech) saida.devolver.mqFech = novo.mqFech; const mao = cs.fora.filter((x) => !x.origemPix); if (mao.length) saida.avisos = (saida.avisos || []).concat("Sua tela estava desatualizada e já foi atualizada. Confira a Maquininha Banho: " + mao.slice(0, 5).map((x) => (x.rev || "Sem nome") + " R$ " + (Number(x.valor) || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })).join(", ") + (mao.length > 5 ? " e mais " + (mao.length - 5) : "") + " não entrou por esta tela. Se faltar na lista, lance de novo."); } } }   // 23/12/2026 (Lucas): cópia atrasada não apaga cartão e dois cartões nunca dividem o mesmo número. Gravação de tela já foi conferida item a item acima (0.21.677): refazer por número desfaria a conferência
     if (modulo === "pf" && modo === "patch") { const rv = retiradoNaoVolta(guardado, novo, chegou, ["lancamentos", "pedidos", "mqPassadas"]); if (rv.length) { console.warn("[retirado não volta] gravação de " + por + " trazia de volta em Negociações: " + rv.map((x) => x.lista + " " + x.id).join(", ")); if (saida) rv.forEach((x) => { (saida.devolver = saida.devolver || {})[x.lista] = novo[x.lista]; (saida.retirados = saida.retirados || {})[x.lista] = (saida.retirados[x.lista] || []).concat([x.id]); }); } }   // 22/12/2026 (Lucas, acerto 1260)
     if (modulo === "pf") { const ve = valorEditadoNaoVolta(guardado, novo, "lancamentos"); if (ve.length) { console.warn("[valor corrigido não volta] gravação de " + por + " trazia o valor antigo em Negociações: " + ve.map((x) => x.id).join(", ")); if (saida) (saida.devolver = saida.devolver || {}).lancamentos = novo.lancamentos; } }   // 23/12/2026 (Lucas, acerto 1288)
     if (modulo === "pf" && !(saida && saida.correcaoServidor)) { const cv = conferidoNaoVolta(guardado, novo, "lancamentos"); if (cv.length) { console.warn("[conferido não volta] gravação de " + por + " trazia sem conferir em Negociações: " + cv.map((x) => x.id).join(", ")); if (saida) (saida.devolver = saida.devolver || {}).lancamentos = novo.lancamentos; } }   // 23/12/2026 (Lucas): só o botão Desfazer conferência tira a conferência

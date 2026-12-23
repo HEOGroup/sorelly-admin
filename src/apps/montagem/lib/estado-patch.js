@@ -125,6 +125,56 @@ function conferidoNaoVolta(guardado, novo, lista){
   return volta;
 }
 
+// CARTÃO NÃO SOME (23/12/2026, Lucas): 11 cartões da Maquininha Banho (R$ 13.279,60) sumiram da lista (pf.mqPassadas) sem ninguém apagar. Duas causas:
+//  1) desde 14/12 havia passadas com número repetido. Lista com número repetido não é gravada item a item: a tela manda a lista INTEIRA ($set) e a cópia atrasada cobria os cartões dos outros;
+//  2) duas telas lançando ao mesmo tempo davam o mesmo número a cartões diferentes, e o segundo entrava no lugar do primeiro.
+var rNome = function(x){ return String((x && x.rev)||"").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim(); };
+var centP = function(x){ return Math.round((Number(x && x.valor)||0)*100); };
+var chaveCartao = function(x){ return [rNome(x), centP(x), (x && x.data)||"", (x && x.origemPix)||""].join("|"); };
+var maiorNumero = function(ls){ return (ls||[]).reduce(function(m, x){ var id = idDe(x); return typeof id==="number" && id>m ? id : m; }, 0); };
+// número repetido: o primeiro da lista fica com o número, os outros recebem um novo. Nenhum outro dado muda. Sem repetição, devolve a mesma lista.
+function semNumeroRepetido(lista){
+  if(!Array.isArray(lista)) return lista;
+  var vistos = {}, prox = maiorNumero(lista), mudou = false;
+  var r = lista.map(function(x){ var id = idDe(x); if(id===undefined) return x; var k = chaveId(id); if(!vistos[k]){ vistos[k] = 1; return x; } mudou = true; prox++; vistos[chaveId(prox)] = 1; return Object.assign({}, x, {id:prox}); });
+  return mudou ? r : lista;
+}
+// cartão novo da tela com número que já é de OUTRO cartão ganha número livre. Cartão que a tela não marcou como novo só é "outro" quando a revendedora E o valor são diferentes (editar um cartão muda um dos dois).
+function numerosLivres(lista, op){
+  var a = op && op.$a; if(!a || !Array.isArray(a.u) || !Array.isArray(lista)) return op;
+  var tem = {}, novos = {}, troca = {}, prox = Math.max(maiorNumero(lista), maiorNumero(a.u)), n = 0;
+  lista.forEach(function(x){ var id = idDe(x); if(id!==undefined) tem[chaveId(id)] = x; }); (a.n||[]).forEach(function(id){ novos[chaveId(id)] = 1; });
+  var u = a.u.map(function(x){ var id = idDe(x), k = chaveId(id), g = id===undefined ? null : tem[k]; if(!g || jsc(g)===jsc(x)) return x;
+    if(!(novos[k] || (rNome(g)!==rNome(x) && centP(g)!==centP(x)))) return x;
+    prox++; n++; troca[k] = prox; return Object.assign({}, x, {id:prox}); });
+  if(!n) return op;
+  var t = function(id){ return troca[chaveId(id)] || id; }, r = Object.assign({}, a, {u:u});
+  if(a.n) r.n = a.n.map(t).concat(Object.keys(troca).filter(function(k){ return !novos[k]; }).map(function(k){ return troca[k]; })); if(a.p) r.p = a.p.map(t);
+  return {$a:r};
+}
+// No servidor. Muda `novo` (mqPassadas; e mqFech.bruto do mês que acompanhava a soma, se ele veio na gravação) e devolve {corrigiu, fora}.
+// fora = cartões que só a lista inteira de uma tela atrasada trazia: não entram (podem ter sido apagados ou corrigidos por outra pessoa) e a tela avisa quais são, para a pessoa conferir.
+function cartaoNaoSome(guardado, novo, chegou){
+  var g0 = guardado && guardado.mqPassadas, op = chegou && chegou.mqPassadas, res = {corrigiu:false, fora:[]};
+  if(!op || !Array.isArray(novo && novo.mqPassadas)) return res;
+  var antes = novo.mqPassadas, inteira = Array.isArray(op) ? op : ehObj(op) && Array.isArray(op.$set) ? op.$set : null;
+  if(!Array.isArray(g0) || !g0.length){ novo.mqPassadas = semNumeroRepetido(antes); res.corrigiu = novo.mqPassadas!==antes; return res; }
+  var g = semNumeroRepetido(g0);
+  if(inteira){
+    var falta = {}; g.forEach(function(x){ var k = chaveCartao(x); falta[k] = (falta[k]||0)+1; });
+    inteira.forEach(function(x){ if(!ehObj(x)) return; var k = chaveCartao(x); if(falta[k]>0) falta[k]--; else res.fora.push(x); });
+    novo.mqPassadas = g;
+  } else novo.mqPassadas = semNumeroRepetido(aplicar(g, numerosLivres(g, op)));
+  res.corrigiu = jsc(novo.mqPassadas)!==jsc(antes);
+  if(res.corrigiu && ehObj(novo.mqFech) && ehObj(guardado.mqFech)){
+    var somaM = function(ls, m){ return ls.reduce(function(s, x){ return s+(String((x && x.data)||"").slice(0, 7)===m ? centP(x) : 0); }, 0); }, f = null;
+    Object.keys(novo.mqFech).forEach(function(m){ var fg = guardado.mqFech[m], fn = novo.mqFech[m]; if(!ehObj(fg) || !ehObj(fn) || Math.round((Number(fg.bruto)||0)*100)!==somaM(g0, m)) return;
+      var certo = somaM(novo.mqPassadas, m); if(Math.round((Number(fn.bruto)||0)*100)!==certo && Math.round((Number(fn.bruto)||0)*100)===somaM(inteira || antes, m)){ f = f || Object.assign({}, novo.mqFech); f[m] = Object.assign({}, fn, {bruto:certo/100}); } });
+    if(f){ novo.mqFech = f; res.fech = true; }
+  }
+  return res;
+}
+
 // Gravação de TELA ANTIGA (manda a chave inteira, {chaves:{...}}), até todas as telas serem atualizadas:
 // junta sem apagar. Lista de itens com id: os itens que chegaram valem e os que só o servidor tem continuam. Objeto: junta chave a chave.
 function juntarSemApagar(guardado, chegou){
@@ -155,4 +205,4 @@ function seqNuncaVolta(guardado, novo){
   return novo;
 }
 
-export { diff, aplicar, juntarSemApagar, seqNuncaVolta, ehListaIds, retiradoNaoVolta, valorEditadoNaoVolta, conferidoNaoVolta };
+export { diff, aplicar, juntarSemApagar, seqNuncaVolta, ehListaIds, retiradoNaoVolta, valorEditadoNaoVolta, conferidoNaoVolta, cartaoNaoSome, numerosLivres, semNumeroRepetido };

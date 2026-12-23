@@ -12,7 +12,24 @@ Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela t
 - **Recusa e falha ficam na tela** (`components/aviso-gravacao.js`) até a pessoa fechar. Repetir não duplica: cada item novo leva o próprio código.
 - **Trilha:** `sorelly.estado_modulo_log`, módulo `pf:auditoria` e `ff:auditoria` (gravada, parcial, recusada). Só números, campos e motivos. Conferir perdas: `scripts/vigiar-listas.mjs` (só leitura).
 - **Testes:** `scripts/testar-listas-seguras.mjs` e, com três processos em PostgreSQL isolado, `scripts/testar-listas-seguras-postgres.mjs` (fluxo "Listas financeiras" do GitHub).
+- **Junção com a v0.21.676 (Lucas):** na tela nova vale a conferência item a item, e o número repetido da maquininha continua sendo consertado na gravação (`semNumeroRepetido`). A tela antiga é recusada e vê a lista dos cartões que não entraram. A escrita interna do servidor segue `cartaoNaoSome` como estava.
 - Dados históricos não foram alterados por esta mudança.
+
+## 23/12/2026 · Cartão lançado não some da Maquininha Banho (v0.21.676, Lucas: "Corrigir e relançar")
+
+- **Problema:** 11 cartões (R$ 13.279,60, de 21 a 23/12) saíram da lista sem ninguém excluir.
+- **Causa 1:** desde 14/12 havia passadas com número repetido. Com repetição, a tela manda a lista inteira, e a cópia antiga de uma tela cobria os cartões lançados pelas outras.
+- **Causa 2:** duas telas lançando ao mesmo tempo davam o mesmo número a cartões diferentes. O segundo entrava no lugar do primeiro.
+- **Regra:** o servidor (`cartaoNaoSome`, `lib/estado-patch.js`) nunca troca a lista inteira. Só sai o cartão que a pessoa excluiu. Número repetido ganha número novo; nome, valor e data não mudam.
+- **Tela desatualizada:** recebe a lista certa e um aviso com o cartão que não entrou.
+- **Teste:** `scripts/testar-cartao-nao-some.mjs` (roda no CI).
+
+## 23/12/2026 · Link expirado ou negado no admin reprova o pedido no app (Leonardo, caso Manuella Lays Alburquerque de Oliveira, v0.21.675)
+- **Caso:** S576 (R$ 444,00, 4x, pedido 2808 no app). O link venceu às 09:32 de 23/12 e o admin marcou Expirado, mas o app continuava "aguardando pagamento" com o link vencido. A regra de 21/12 não mandava Expirado nem Negada ao app (esperava a nova tentativa no mesmo pedido). Havia 7 pedidos assim: 5 expirados e 2 negados.
+- **Decisão (Leonardo):** Expirado e Negada (e as variantes Bloqueada, Antifraude e Abandonada, `ENCERRA_APP` em `src/server/links-app.js`) mandam `cancelado` ao app, com o motivo: "O link venceu sem pagamento.", "Pagamento negado pelo cartão[: motivo da equipe]." etc. O app mostra "Link de pagamento reprovado", avisa a revendedora e deixa pedir de novo; o pedido novo entra como solicitação nova (regra de 23/12, v0.21.673).
+- **Espera de 30 min:** conta do registro do histórico em que a solicitação chegou à situação. Se nesse tempo a equipe gerar a nova tentativa da mesma compra (mesmo dia), o link novo vai para o mesmo pedido do app e nada é reprovado. Depois da reprovação, nova tentativa no admin não chega mais a esse pedido do app.
+- **Fica de fora:** app com link que o admin não conhece (Kommo) não é reprovado; fica em pendentes. Nenhum dos 7 pedidos tinha sido pago por outro link (conferido no banco antes de publicar).
+- **Teste:** `node scripts/testar-links-app-envio.mjs` (casos 8, 8b e 8c).
 
 ## 23/12/2026 · Pagamento conferido não volta sozinho para a fila (Lucas, v0.21.674)
 - **Achado:** de 16 a 23/12, 50 voltas em 36 pagamentos, sem clique em Desfazer. A tela de outra pessoa, ainda sem a conferência, completava o comprovante sozinha e gravava a cópia antiga inteira por cima.
