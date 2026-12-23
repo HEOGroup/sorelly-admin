@@ -862,9 +862,10 @@ function AppRepresentante(p){
     else if(!jaAcertado && acertoForm.garantia!==0) setAcertoForm(function(f0){ return Object.assign({}, f0, {garantia:0}); });   // não confirmado: nada abate da venda
   }, [credGarantia, selId, tela, acertoForm.garantiaConf, acertoForm.garantiaParcial]); // eslint-disable-line react-hooks/exhaustive-deps
   // 04/12/2026: acerto que já estava contaminado antes da correção (rascunho sem dono): as condicionais marcadas não são de nenhuma condicional aberta desta revendedora → limpa e avisa
+  // 23/12/2026: também limpa o rascunho velho (parado há mais de 7 dias) com condicional já fechada na DevMaster (rota /api/representante/condicionais)
   useEffect(function(){ if(!sel || !kitSel || jaAcertado || !condicionaisRev.length || !condsDeOutra(acertoForm, condicionaisRev)) return;
     setAcertoForm(Object.assign({}, FORM_ACERTO_VAZIO)); setBrindeIn(BRINDE_IN_VAZIO);
-    d({type:"AVISO", txt:"O acerto aberto tinha peças de outra revendedora e foi limpo. Faça o acerto de "+sel.rev+" do começo.", tom:"alerta"}); }, [selId, condicionaisRev.map(function(c){ return c.numero; }).join(",")]);   // eslint-disable-line react-hooks/exhaustive-deps
+    d({type:"AVISO", txt:"O acerto aberto era de condicionais que não estão mais abertas para esta revendedora e foi limpo. Faça o acerto de "+sel.rev+" do começo.", tom:"alerta"}); }, [selId, condicionaisRev.map(function(c){ return c.numero; }).join(",")]);   // eslint-disable-line react-hooks/exhaustive-deps
   // 17/12/2026 (Marcus: "tudo que começa com MU ou MP não pode somar na comissão do acerto"): bipagem de devolução gravada antes da regra da flanela (16/12/2026)
   // trazia MP/MU nas vendidas. Acerto ainda aberto: o material sai da venda (e da comissão) e passa para os materiais cobrados à parte. Acerto finalizado fica como foi gravado.
   useEffect(function(){ if(jaAcertado) return; var bip = acertoForm.devolucaoBip, cx = resumoSemMaterialNaVenda(bip && bip.resumo); if(!cx) return;

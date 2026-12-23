@@ -3,6 +3,7 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam de representantes, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+- **23/12/2026** (Leonardo, diário geral, v0.21.671): **acerto parado há semanas não traz condicional já fechada.** A condicional fechada na DevMaster só continua na calculadora quando o acerto aberto foi mexido nos últimos 7 dias; rascunho mais velho é limpo e a representante faz o acerto do começo.
 - **23/12/2026** (Leonardo, diário geral, v0.21.667): **sobra de link vira crédito no próximo acerto.** O setor de links informa o valor usado no acerto (Descontados no acerto); a diferença aparece na calculadora da representante como "Usar crédito de R$ X · sobra do link". Não é dinheiro: reduz só o valor a pagar.
 - **22/12/2026** (Lucas, diário geral, v0.21.656): **conta do Pix trocada pelo Financeiro no Editar acerto chega ao admin das representantes com a chave certa.** Antes aparecia "ela não foi achada no cadastro". Caso: Sharon, acerto 1309, R$ 41,00 na Itaú Marco PJ.
 - **22/12/2026** (Leonardo, diário geral, v0.21.647): **no admin das representantes, o voltar do celular fecha só o comprovante aberto (e há o botão "← Voltar"), e pagamento com comprovante no Financeiro ou confirmado não sai pelo "Excluir lançamento".** Arquivo errado se corrige no Trocar; pagamento errado, com o Financeiro. Caso: Fabila, acerto 1245, Pix em dobro no Direcionar.

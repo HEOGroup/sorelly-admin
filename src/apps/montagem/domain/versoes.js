@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.671", data:"2026-12-23", titulo:"Acerto parado há semanas não traz condicional já fechada", itens:[
+  {tipo:"correção", area:"Admin das representantes › Calculadora de acertos", txt:"A condicional fechada na DevMaster só continua na lista quando o acerto aberto foi mexido nos últimos 7 dias. Antes, um acerto começado no mês anterior e nunca finalizado trazia de volta a condicional já fechada, com a bipagem antiga. Agora esse acerto velho é limpo e a representante faz o acerto do mês do começo."}]},
  {v:"0.21.670", data:"2026-12-23", titulo:"Conferência de pagamentos: linha, total e resumo sempre iguais", itens:[
   {tipo:"correção", area:"Financeiro › Pagamentos › Conferência de pagamentos", txt:"A linha mostra sempre o valor lançado, o mesmo que o total e o resumo somam. Antes ela mostrava o valor lido na foto do comprovante. Comprovante ou acerto com outro valor agora aparece como aviso (revisar) na Situação, com os dois valores. Pagamento com dois comprovantes não dá mais diferença falsa."},
   {tipo:"correção", area:"Atendimento Sorelly", txt:"Valor reduzido no atendimento depois de direcionado chega ao Direcionar, às Negociações e à Conferência, sem somar duas vezes. Conferido não muda."},

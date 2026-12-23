@@ -40,8 +40,10 @@ export const GET = rota(async (req, { eu, url }) => {
   catch (e) { const b = await baseDoCliente(cod).catch(() => null); if (!b || !b.em) throw e; cods = b.cabs; daBase = b.em; }
   // CONDICIONAL FECHADA NO MEIO DO ACERTO (07/12/2026, Anne: Tatiane 095845 e Luana 096243 fechadas na DevMaster antes de ela finalizar; a condicional sumia e o acerto travava):
   // a condicional escolhida num atendimento ainda ABERTO desta revendedora continua na lista, mesmo fechada (status F) na DevMaster. Só leitura.
+  // 23/12/2026 (Lucas, Tamara 009772): só vale para atendimento mexido nos últimos 7 dias. Um rascunho de 27/11 nunca finalizado trazia de volta a 095529 (fechada
+  // na DevMaster) com a bipagem velha. Rascunho parado há mais tempo: a fechada sai da lista e a tela limpa o acerto velho (condsDeOutra).
   const doAtend = (await consulta(`select distinct jsonb_array_elements_text(coalesce(r.dados->'acertoForm'->'condicionaisSelecionadas', '[]'::jsonb)) as n from sorelly.rascunho_rep r
-    join sorelly.estado_item k on k.modulo = 'rpo' and k.chave = 'k_' || r.kit_id where r.finalizado_em is null and k.valor->>'codRev' = $1`, [cod]).catch(() => ({ rows: [] }))).rows.map((x) => String(x.n)).filter((n) => /^\d{1,10}$/.test(n) && !cods.some((c) => String(c.afi_codigo).trim() === n));
+    join sorelly.estado_item k on k.modulo = 'rpo' and k.chave = 'k_' || r.kit_id where r.finalizado_em is null and r.atualizado_em > now() - interval '7 days' and k.valor->>'codRev' = $1`, [cod]).catch(() => ({ rows: [] }))).rows.map((x) => String(x.n)).filter((n) => /^\d{1,10}$/.test(n) && !cods.some((c) => String(c.afi_codigo).trim() === n));
   if (doAtend.length) {
     const fech = daBase ? [] : await todasAsPaginas("dmafi", { filtro: { afi_codigo: { in: doAtend } }, campos: CAMPOS_CAB }).catch(() => []);
     fech.filter((c) => String(c.afi_cliente || "").trim() === cod && c.afi_status === "F").forEach((c) => cods.push(c));

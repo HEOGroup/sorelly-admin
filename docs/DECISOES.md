@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 23/12/2026 · Acerto parado há semanas não traz condicional já fechada (Leonardo, caso Tamara 009772 relatado pelo Lucas, v0.21.671)
+- **Caso:** a calculadora mostrava 3 condicionais (100437 kit novo, 098241 e 095529) e a 095529 vinha marcada, com 104 peças e 85 devolvidas. A 095529 está fechada na DevMaster. O acerto aberto era de 27/11 (rascunho nunca finalizado, com a 095529 marcada e bipada); a regra de 07/12/2026 (condicional fechada no meio do acerto continua na lista) trouxe ela de volta.
+- **Regra:** a condicional fechada só continua na lista quando o acerto aberto foi mexido nos últimos 7 dias (`app/api/representante/condicionais/route.js`). Rascunho mais velho: a fechada sai e a tela limpa o acerto velho (`condsDeOutra`), com aviso neutro (antes o aviso falava em "outra revendedora").
+- **Dados:** nenhum alterado.
+
 ## 23/12/2026 · Conferência de pagamentos: linha, total e resumo sempre iguais (Lucas, v0.21.670)
 - **Caso:** Office Graf, 16 a 31/12. Resumo R$ 790,40 e linha R$ 750,40 (Lucia Pasko Carneiro). O valor lançado sempre foi R$ 790,40; a linha mostrava o valor lido na foto pela IA. A foto está pequena e não deixa provar o algarismo (5 ou 9): o valor pago é conferido no extrato.
 - **Regra:** a linha mostra sempre o valor lançado. Comprovante ou acerto com outro valor vira aviso "revisar" na Situação, com os dois valores (`domain/auditoria-valor.js`). SUBSTITUI a troca do número pelo valor lido (08/12/2026). Dois comprovantes no mesmo pagamento: vale a soma; sem a leitura de todos, não afirma diferença. O já conferido não recebe o aviso do acerto.
