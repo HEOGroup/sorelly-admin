@@ -3,6 +3,12 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 23/12/2026 · Pagamento conferido não volta sozinho para a fila (Lucas, v0.21.674)
+- **Achado:** de 16 a 23/12, 50 voltas em 36 pagamentos, sem clique em Desfazer. A tela de outra pessoa, ainda sem a conferência, completava o comprovante sozinha e gravava a cópia antiga inteira por cima.
+- **Regra:** Conferência de pagamentos e Resumo geral usam a mesma marca (`lancamentos[].conferido`). Ela só sai com Desfazer conferência, que deixa a linha no histórico. Cópia sem essa linha não tira a conferência (`conferidoNaoVolta`, `lib/estado-patch.js`, usada em `src/server/estado-modulo.js`). O resto da gravação entra.
+- **Fica de fora:** crédito automático, outro pagamento que tomou o mesmo número e a conferência do Direcionar (só o Marcus confirma). Nenhum pagamento foi alterado.
+- Teste: `scripts/testar-conferido-nao-volta.mjs` (também no CI).
+
 ## 23/12/2026 · Pedido de link cancelado ou refeito no app chega ao admin (Leonardo, caso Amanda Mendes Fante, v0.21.673)
 - **Regra 1:** pedido novo do app só é barrado como repetido por solicitação SEM pedido do app (lançada à mão ou pelo e-SiTef) e que não morreu (negada, cancelada, expirada...). Antes, a revendedora cancelava e pedia de novo, e o pedido novo nunca entrava.
 - **Regra 2:** pedido apagado no app (a revendedora cancelou) com a solicitação ainda em Solicitado ou Link gerado vira Cancelado, motivo "Cancelado pela revendedora no app". Se a cliente pagar mesmo assim, o e-SiTef passa para Pago.

@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.674", data:"2026-12-23", titulo:"Pagamento conferido não volta sozinho para a fila", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos › Conferência de pagamentos e Resumo geral", txt:"Pagamento conferido só sai de Conferido com o clique em Desfazer conferência, que fica no histórico com nome e data. Antes, a tela aberta de outra pessoa, ainda sem a conferência, gravava a cópia antiga por cima e o pagamento voltava para a fila. Valores e pagamentos não mudam."}]},
  {v:"0.21.673", data:"2026-12-23", titulo:"Pedido de link cancelado ou refeito no app chega ao admin", itens:[
   {tipo:"correção", area:"Link de pagamento › Solicitações", txt:"Quando a revendedora cancela o pedido de link no app, a solicitação aberta no admin (Solicitado ou Link gerado) passa sozinha para Cancelado, com o motivo \"Cancelado pela revendedora no app\". Antes o app apagava o pedido e o admin nunca sabia."},
   {tipo:"correção", area:"Link de pagamento › Solicitações", txt:"O pedido novo que a revendedora faz no app depois de cancelar entra no admin, mesmo com uma solicitação negada ou cancelada do mesmo valor no dia. Antes ele era tratado como repetido: o app ficava \"em análise\" e o admin mostrava só a negada (caso Amanda Mendes Fante, R$ 224,00)."}]},

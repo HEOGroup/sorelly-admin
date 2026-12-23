@@ -109,6 +109,22 @@ function valorEditadoNaoVolta(guardado, novo, lista){
   return volta;
 }
 
+// CONFERIDO NÃO VOLTA (23/12/2026, Lucas): o pagamento conferido voltava sozinho para a Conferência. Uma tela que ainda não tinha recebido a conferência completava o comprovante
+// e gravava a cópia antiga inteira por cima (50 voltas em 36 pagamentos, de 16 a 23/12). O botão Desfazer conferência (lanc_conferido) sempre deixa a linha "Conferência desfeita" no histórico.
+// Item conferido que chega sem conferir e SEM uma linha dessas a mais é cópia velha: ficam a conferência, a data e o histórico guardados; o resto que a tela mandou entra.
+// Não vale para lançamento automático (crédito que o sistema refaz) nem para outro pagamento que tomou o mesmo número. Muda `novo` (lista trocada por cópia) e devolve [{lista, id}].
+var desfeitas = function(x){ return ((x && x.hist)||[]).filter(function(h){ return /^Conferência desfeita/.test(String((h && h.antes)||"")); }).length; };
+function conferidoNaoVolta(guardado, novo, lista){
+  var g = {}, volta = []; if(!guardado || !novo || !Array.isArray(guardado[lista]) || !Array.isArray(novo[lista]) || guardado[lista]===novo[lista]) return volta;
+  guardado[lista].forEach(function(x){ if(x && x.conferido===true && !x.auto) g[chaveId(x.id)] = x; });
+  var mesmo = function(a, b){ return a.origemPix || b.origemPix ? a.origemPix===b.origemPix : a.fornId===b.fornId || a.revendedora===b.revendedora; };
+  var ls = novo[lista].map(function(x){ var v = x && g[chaveId(x.id)]; if(!v || x===v || x.conferido===true || x.auto || !mesmo(v, x) || desfeitas(x)>desfeitas(v)) return x;
+    volta.push({lista:lista, id:x.id}); var tem = (v.hist||[]).map(jsc), h2 = (v.hist||[]).concat((x.hist||[]).filter(function(h){ return tem.indexOf(jsc(h))<0; })), r = Object.assign({}, x, {conferido:true, conferidoEm:v.conferidoEm || ""});
+    if(h2.length) r.hist = h2; return r; });
+  if(volta.length) novo[lista] = ls;
+  return volta;
+}
+
 // Gravação de TELA ANTIGA (manda a chave inteira, {chaves:{...}}), até todas as telas serem atualizadas:
 // junta sem apagar. Lista de itens com id: os itens que chegaram valem e os que só o servidor tem continuam. Objeto: junta chave a chave.
 function juntarSemApagar(guardado, chegou){
@@ -139,4 +155,4 @@ function seqNuncaVolta(guardado, novo){
   return novo;
 }
 
-export { diff, aplicar, juntarSemApagar, seqNuncaVolta, ehListaIds, retiradoNaoVolta, valorEditadoNaoVolta };
+export { diff, aplicar, juntarSemApagar, seqNuncaVolta, ehListaIds, retiradoNaoVolta, valorEditadoNaoVolta, conferidoNaoVolta };

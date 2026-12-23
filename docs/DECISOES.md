@@ -3,6 +3,12 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 23/12/2026 · Pagamento conferido não volta sozinho para a fila (Lucas, v0.21.674)
+- **Achado:** de 16 a 23/12, 50 voltas em 36 pagamentos, sem clique em Desfazer. A tela de outra pessoa, ainda sem a conferência, completava o comprovante sozinha e gravava a cópia antiga inteira por cima.
+- **Regra:** Conferência de pagamentos e Resumo geral usam a mesma marca (`lancamentos[].conferido`). Ela só sai com Desfazer conferência, que deixa a linha no histórico. Cópia sem essa linha não tira a conferência (`conferidoNaoVolta`, `lib/estado-patch.js`, usada em `src/server/estado-modulo.js`). O resto da gravação entra.
+- **Fica de fora:** crédito automático, outro pagamento que tomou o mesmo número e a conferência do Direcionar (só o Marcus confirma). Nenhum pagamento foi alterado.
+- Teste: `scripts/testar-conferido-nao-volta.mjs` (também no CI).
+
 ## 23/12/2026 · Pedido de link cancelado ou refeito no app chega ao admin (Leonardo, caso Amanda Mendes Fante, v0.21.673)
 - **Caso:** S615 (R$ 224,00, 4x, pedido 2837 no app). A Helen gerou o link às 13:57 e o admin mandou ao app às 13:58. Às 14:09 a revendedora cancelou no app e pediu de novo (pedido 2841). Às 14:13 a Helen marcou a S615 como Negada. O pedido 2841 nunca entrou no admin: a regra "solicitação parecida (mesma revendedora, mesmo valor, mesmo dia) não entra" achava a S615 negada. O app ficou "em análise" e o admin mostrava só a negada.
 - **Regra 1:** só conta como parecida a solicitação SEM pedido do app (lançada à mão ou pelo e-SiTef) e que não morreu (`MORTOS_LINK`: negada, cancelada, expirada...). Pedido de outro `appId` nunca bloqueia (`planejarLinksApp` em `src/server/links-app.js`).

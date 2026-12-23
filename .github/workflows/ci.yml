@@ -68,6 +68,7 @@ jobs:
           node --import ./scripts/lib/alias-src.mjs scripts/testar-comprovante-trocado-interno.mjs
           node --import ./scripts/lib/alias-src.mjs scripts/testar-maquininha-mesma-regra.mjs
           node --import ./scripts/lib/alias-src.mjs scripts/testar-valor-conferencia.mjs
+          node --import ./scripts/lib/alias-src.mjs scripts/testar-conferido-nao-volta.mjs
 
       - name: Pedido da representante acima do total (o OK da tela chega ao financeiro)   # 16/12/2026: a mesma junção apagou este trecho
         run: node scripts/testar-pedido-acima-do-total.mjs
