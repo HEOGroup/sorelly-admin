@@ -49,6 +49,9 @@ function novoUid(){ var s = ""; try { var a = new Uint8Array(10); crypto.getRand
 function marca(v, f){ var t = txt(v); return t.length>200 ? (f==="parcelas" && Array.isArray(v) ? {"#":impressao(t), st:v.map(function(p){ return (p && p.status) || ""; })} : {"#":impressao(t)}) : (v===undefined ? null : v); }
 function igualMarca(m, v){ return ehObj(m) && tem(m, "#") && Object.keys(m).every(function(k){ return k==="#" || k==="st"; }) ? impressao(txt(v))===m["#"] : txt(m)===txt(v); }
 
+// para onde o dinheiro vai e quanto: vai junto da exclusão de um pagamento com origem, para a troca de fornecedor conferir se outra pessoa mexeu nisso
+var DESTINO = ["fornId", "personaId", "prestId", "valor", "data", "chave"];
+var mesmoDestino = function(a, b, campos){ return campos.every(function(f){ return txt(a[f])===txt(b[f]); }); };
 // PARCELAS DO PEDIDO: Pago ou Pendente sai da soma dos Pix da data (domain/pf.js, sincronizarJanela). Duas pessoas que lançam Pix na mesma data mudam a situação das mesmas parcelas: não é conflito.
 // Junta parcela a parcela (vale quem mudou). Se mudou outra coisa (valor, vencimento, conta), devolve null e segue a regra comum.
 function juntaParcelas(m, y, x){
@@ -113,7 +116,7 @@ function diffLista(base, atual, memo){
     var y = base[q], cs = {}; Object.keys(y).concat(Object.keys(x)).forEach(function(f){ if(f==="id" || f==="uid" || tem(cs, f)) return; if(txt(y[f])!==txt(x[f])) cs[f] = marca(y[f], f); });
     var g = {h:hashItem(y), c:cs}, t = x.uid || y.uid || memo[ch(x.id)]; if(t) g.t = t; u.push(x); b.push(g); });
   if(velho>0) atual.slice(0, velho).forEach(function(x, i){ if(c.par[i]===undefined) p.push(x.id); });
-  var r = [], xs = []; base.forEach(function(y, i){ if(c.usado[i]) return; r.push(y.id); var g = {h:hashItem(y)}, t = y.uid || memo[ch(y.id)]; if(t) g.t = t; xs.push(g); });
+  var r = [], xs = []; base.forEach(function(y, i){ if(c.usado[i]) return; r.push(y.id); var g = {h:hashItem(y)}, t = y.uid || memo[ch(y.id)]; if(t) g.t = t; if(origemDe(y) && !ehAutomatico(y)){ g.q = {o:origemDe(y)}; DESTINO.forEach(function(f){ if(y[f]!==undefined) g.q[f] = y[f]; }); } xs.push(g); });
   if(!u.length && !r.length) return null;
   var a = {u:u, n:n, s:{b:b, x:xs}}; if(r.length) a.r = r; if(p.length) a.p = p; return {$a:a};
 }
@@ -147,19 +150,21 @@ function aplicarLista(guardado, op, ctx){
   var fora = {}, planoU = [], planoR = [], pego = {}, grupo = function(x){ return x && x.par ? "par:"+x.par : ""; };
   var recusa = function(x, id, motivo, auto){ rel.recusados.push({id:id, motivo:motivo, auto:!!auto}); var g = grupo(x); if(g) fora[g] = 1; };
   // PAGAMENTO REDIRECIONADO: no mesmo envio a tela tira o Pix de um fornecedor e cria no outro, com a mesma origem. Se nesse meio tempo só entrou o comprovante, a troca vale e o comprovante vai junto.
-  // Já conferido por alguém: nada muda e a pessoa é avisada uma vez.
-  var trocaDe = {}, travada = {}, novaDaOrigem = function(o){ return !!o && us.some(function(x, j){ return ehItem(x) && !(s.b[j] || {}).c && origemDe(x)===o; }); };
-  rs.forEach(function(id, i){ var g = s.x[i], cand = (porId[ch(id)] || []).filter(function(k){ return !pego[k]; }), k = g.t && porUid[g.t]!==undefined ? porUid[g.t] : undefined;
+  // Outra pessoa conferiu, corrigiu o valor ou já mandou para outro fornecedor: nada muda e a pessoa é avisada uma vez.
+  var MUDOU_TROCA = "outra pessoa conferiu, corrigiu ou redirecionou este pagamento antes; não foi redirecionado";
+  var trocaDe = {}, travada = {}, redir = {}, novaDaOrigem = function(o){ return !!o && us.some(function(x, j){ return ehItem(x) && !(s.b[j] || {}).c && origemDe(x)===o; }); };
+  rs.forEach(function(id, i){ if(s.x[i].q && novaDaOrigem(s.x[i].q.o)) redir[s.x[i].q.o] = 1; var g = s.x[i], cand = (porId[ch(id)] || []).filter(function(k){ return !pego[k]; }), k = g.t && porUid[g.t]!==undefined ? porUid[g.t] : undefined;
     var exatos = cand.filter(function(q){ return hashItem(lista[q])===g.h; });
     if(exatos.length){ k = k!==undefined && exatos.indexOf(k)>=0 ? k : exatos[0]; pego[k] = 1; planoR.push({k:k, id:id, t:g.t || ""}); return; }
     if(k!==undefined || cand.some(function(q){ return !(lista[q].uid && g.t && lista[q].uid!==g.t); }) && cand.length){ var kv = k!==undefined ? k : cand[0], v = lista[kv], ov = origemDe(v);
-      if(novaDaOrigem(ov)){ if(!v.conferido && !ehAutomatico(v)){ trocaDe[ov] = v; pego[kv] = 1; planoR.push({k:kv, id:id, t:g.t || ""}); return; } if(!ehAutomatico(v)){ travada[ov] = 1; recusa(v, id, "o pagamento já foi conferido em outra tela", true); return; } }
+      if(novaDaOrigem(ov)){ if(!v.conferido && !ehAutomatico(v) && g.q && mesmoDestino(g.q, v, DESTINO)){ trocaDe[ov] = v; pego[kv] = 1; planoR.push({k:kv, id:id, t:g.t || ""}); return; } if(!ehAutomatico(v)){ travada[ov] = 1; recusa(v, id, MUDOU_TROCA, true); return; } }
       recusa(v, id, "o item mudou depois que a tela leu; não foi excluído", ehAutomatico(v)); }
   });   // nenhum candidato: outra pessoa já tinha excluído
   us.forEach(function(x, i){ if(!ehItem(x)) return; var g = s.b[i] || {}, cand = porId[ch(x.id)] || [];
     if(!g.c){   // item novo
       var o = origemDe(x), ja1 = g.t && porUid[g.t]!==undefined ? porUid[g.t] : x.uid && porUid[x.uid]!==undefined ? porUid[x.uid] : o && porOrigem[o]!==undefined && !pego[porOrigem[o]] ? porOrigem[o] : cand.find(function(q){ return !pego[q] && textoItem(lista[q])===textoItem(x); });
-      if(o && travada[o]){ recusa(x, x.id, "o pagamento já foi conferido em outra tela; não foi redirecionado"); return; }
+      if(o && travada[o]){ recusa(x, x.id, MUDOU_TROCA); return; }
+      if(o && redir[o] && ja1!==undefined && !(g.t && porUid[g.t]!==undefined) && !mesmoDestino(x, lista[ja1], ["fornId", "personaId", "prestId", "valor"])){ recusa(x, x.id, MUDOU_TROCA); return; }
       if(o && trocaDe[o] && !x.arqData && !x.arqNome && !x.arqKey){ var vt = trocaDe[o]; x = Object.assign({}, x); ["arqNome", "arqTipo", "arqData", "arqKey", "arqId", "aguardaComp"].forEach(function(f){ if(vt[f]!==undefined) x[f] = vt[f]; }); }
       if(ja1!==undefined){ rel.repetidos.push({id:x.id}); if(lista[ja1].id!==x.id) mapa[x.id] = lista[ja1].id; return; }
       if(ctx.tumbas && g.t && ctx.tumbas[g.t]){ recusa(x, x.id, "já tinha sido excluído por outra pessoa"); return; }

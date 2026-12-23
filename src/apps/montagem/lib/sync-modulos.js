@@ -104,8 +104,9 @@ function guardaRecusas(c, patches, r){
 // A LEITURA CHEGOU ANTES DO ENVIO (23/12/2026): outra pessoa mudou o mesmo item e a edição daqui não entra. Antes ela sumia da tela sem aviso. O que está em voo fica de fora: quem responde por ele é o servidor.
 function recusasDaJuncao(c, k, op, rel, emVoo, lj){
   var l = rel.recusados.filter(function(x){ return !x.auto; }), as = ACOES[c] || []; if(!l.length || (as.length && as.every(function(x){ return x.indexOf("automático")===0; }))) return;
-  if(emVoo!==undefined && lj!==undefined){ var o = null; try { o = diffLista(JSON.parse(emVoo), JSON.parse(lj), memoDe(c, k)); } catch(x){} var a = (o && o.$a) || {}, meus = (a.u || []).map(function(x){ return x.id; }).concat(a.r || []); l = l.filter(function(x){ return meus.indexOf(x.id)>=0; }); }
-  if(l.length){ var pt = {}; pt[k] = op; guardaRecusas(c, pt, {recusas:l.map(function(x){ return {lista:k, id:x.id, motivo:x.motivo}; })}); } }
+  var presas = null; if(emVoo!==undefined && lj!==undefined){ var o = null; try { o = diffLista(JSON.parse(emVoo), JSON.parse(lj), memoDe(c, k)); } catch(x){} var a = (o && o.$a) || {}, meus = (a.u || []).map(function(x){ return x.id; }).concat(a.r || []); presas = l.filter(function(x){ return meus.indexOf(x.id)<0; }); l = l.filter(function(x){ return meus.indexOf(x.id)>=0; }); }
+  var pt = {}, para = function(z){ return {recusas:z.map(function(x){ return {lista:k, id:x.id, motivo:x.motivo}; })}; }; pt[k] = op; if(l.length) guardaRecusas(c, pt, para(l));
+  return presas && presas.length ? {patches:pt, r:para(presas)} : null; }   // presas = do que está em voo: aparecem se o envio não chegar ao servidor
 // a pessoa lançou algo nesta tela há menos de 1 minuto: ao receber o que os outros lançaram, a tela refaz a conta das parcelas (domain/pf.js, recalcularPf). Só olha ação da pessoa: a conta automática não se repete sozinha
 function fezAgora(c, m){ return c==="pf" && (dePessoa(c) || Date.now()-(m.fezEm || 0)<60000); }
 function dePessoa(c){ return (ACOES[c] || []).some(function(x){ return x.indexOf("automático")!==0; }); }
@@ -409,7 +410,7 @@ function useSyncModulos(s, d){
         // Agora a mudança local é reaplicada em cima do que veio (a diferença entre a base e o que a tela tem) e segue para o servidor no próximo envio.
         if(porDif && m.pronto && base!==undefined && lj!==base){
           var doBanco = v; try { var opL = trocaNoOp(k, diff(JSON.parse(base), JSON.parse(lj), chave, k), mapaR);
-            if(listaProtegida(chave, k) && opL && opL.$a && opL.$a.s){ var apL = aplicarLista(v, opL); v = apL.lista; recusasDaJuncao(chave, k, opL, apL.rel, m.emVoo ? m.emVoo[k] : undefined, lj); } else v = reaplicar(k, v, opL, chave); } catch(x){}
+            if(listaProtegida(chave, k) && opL && opL.$a && opL.$a.s){ var apL = aplicarLista(v, opL); v = apL.lista; var preso = recusasDaJuncao(chave, k, opL, apL.rel, m.emVoo ? m.emVoo[k] : undefined, lj); if(preso) (m.presas = m.presas || []).push(preso); } else v = reaplicar(k, v, opL, chave); } catch(x){}
           esqueceUids(chave, k, doBanco); if(json(v)===lj) return;
         }
         // MUDANÇA DESTA TELA AINDA NÃO ENVIADA × MUDANÇA DE OUTRA PESSOA NO MESMO PAGAMENTO (20/12/2026). A tela mexeu nesta chave (clique que ainda vai sair, ou envio que falhou e será repetido)
@@ -586,6 +587,8 @@ function useSyncModulos(s, d){
           m.naoEnviadas = Object.assign(m.naoEnviadas || {}, emVoo);
           if(perm){ m.tentativas = 0; if(m.tReenvio){ clearTimeout(m.tReenvio); m.tReenvio = null; } } else { m.tentativas = (m.tentativas || 0)+1; agendarReenvio(chave, falha); }
         } else { m.tentativas = 0; m.erroEnvio = null; m.naoEnviadas = null; if(m.tReenvio){ clearTimeout(m.tReenvio); m.tReenvio = null; } }
+        // o envio não chegou e, no meio, a leitura já trocou o valor pelo de outra pessoa: sem isto a edição sumia calada (não há mais nada a reenviar)
+        if(m.presas){ if(falha) m.presas.forEach(function(x){ guardaRecusas(chave, x.patches, x.r); }); m.presas = null; }
         if(LISTAS[chave]) avisaGravacao();
         if(adiadas && m.versao>vAntes) m.versao = vAntes;   // uma leitura no meio do envio deixou de fora as chaves em envio: relê desde a versão de antes para não perder a mudança da outra pessoa
         if(m.deNovo){ m.deNovo = false; if(!falha || m.erroEnvio.perm) empurrar(chave); }

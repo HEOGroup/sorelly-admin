@@ -286,12 +286,20 @@ c(27, "[nova] Pix redirecionado de fornecedor enquanto o comprovante chegava", a
   const { diffLista, aplicarLista } = await import("@/apps/montagem/lib/lista-segura"), x = (o) => ({ id: 5, fornId: 1, origemPix: "P#0", valor: 100, data: MES + "-23", revendedora: "X", aguardaComp: true, arqData: "", ...o }), op = () => diffLista([x()], [x({ id: 6, fornId: 2 })], {});
   let r = aplicarLista([x({ aguardaComp: false, arqData: "/api/arquivo/z" })], op()); t("fica no fornecedor novo, uma vez, com o comprovante", r.lista.length === 1 && r.lista[0].fornId === 2 && r.lista[0].arqData === "/api/arquivo/z" && r.lista[0].aguardaComp === false && !r.rel.recusados.length, r);
   r = aplicarLista([x({ conferido: true })], op()); t("já conferido: não muda e avisa uma vez", r.lista.length === 1 && r.lista[0].fornId === 1 && r.rel.recusados.filter((q) => !q.auto).length === 1, r);
+  r = aplicarLista([x({ valor: 150 })], op()); t("outra pessoa corrigiu o valor: o valor dela fica e há aviso", r.lista.length === 1 && r.lista[0].valor === 150 && r.lista[0].fornId === 1 && r.rel.recusados.filter((q) => !q.auto).length === 1, r);
+  r = aplicarLista([x({ id: 6, fornId: 3 })], op()); t("outra pessoa já redirecionou: fica o dela e há aviso", r.lista.length === 1 && r.lista[0].fornId === 3 && r.rel.recusados.filter((q) => !q.auto).length === 1, r);
+  r = aplicarLista([x({ id: 6, fornId: 2 })], op()); t("reenvio da própria troca: nada repete e nada avisa", r.lista.length === 1 && r.lista[0].fornId === 2 && !r.rel.recusados.length, r);
   r = aplicarLista([x()], op()); t("sem mudança no meio: troca normal", r.lista.length === 1 && r.lista[0].fornId === 2 && !r.rel.recusados.length);
   const s = { valor: 1, obs: "sem número" }, op2 = diffLista([s, x()], [s, x(), x({ id: 9, origemPix: "P#9" })], {}); r = aplicarLista([s, x()], op2); t("item antigo sem número não trava a lista", !!op2.$a && r.lista.length === 3 && !r.rel.recusados.length, op2);
 });
 c(28, "[nova] bruto ajustado à mão por outra pessoa não é coberto pela conta automática", async () => {
   zerar({ ...semRepetidos(), mqFech: { [MES]: { bruto: 30, liquido: 28, parcelas: 2 } } }); const A = await abrir("A", 0), B = await abrir("B", 1); await avancar(3000); B.d({ type: "PF", op: "mq_fech_set", mes: MES, bruto: 200, liquido: 100, parcelas: 2 }); await avancar(1200); cartao(A, "Atrasado", 10); await avancar(6000);
   t("o ajuste e o cartão ficam", pfB().mqFech[MES].bruto === 200 && de(pfB().mqPassadas, "Atrasado").length === 1, pfB().mqFech[MES]); ler(A); await avancar(3000); t("a tela atrasada passa a mostrar o ajuste", A.s.pf.mqFech[MES].bruto === 200); await fecha(A, B);
+});
+c(29, "[nova] o envio cai depois que a mudança de outra pessoa chegou: a edição aparece no painel", async () => {
+  zerar(semRepetidos()); const A = await abrir("A", 0), B = await abrir("B", 1); await avancar(3000); pixN(A, "Pix comum", 100); await avancar(3000); ler(B); await avancar(3000); const pg = (T) => T.s.pf.lancamentos.find((x) => x.revendedora === "Pix comum"), edita = (T, v) => T.d({ type: "PF", op: "lanc_set", id: pg(T).id, patch: { valor: v } });
+  let cai = true; A.amb.rede.regra = (q) => (cai && q.metodo === "PUT" ? { atrasoIda: 6000, erro: "rede" } : null); edita(A, 110); await avancar(1500); edita(B, 120); await avancar(2500); ler(A); await avancar(8000); cai = false; await avancar(20000); const v = pg({ s: { pf: pfB() } }).valor, r = A.sm.situacaoGravacao().recusas;
+  t("vale um valor só, igual nas telas, e quem perdeu vê o que digitou uma vez", v === 120 && pg(A).valor === 120 && r.length === 1 && /110/.test(r[0].fez), [v, pg(A).valor, r]); await fecha(A, B);
 });
 
 for (const x of cenarios) { if (SO && !SO.includes(x.n)) continue; if (/^\[nova\]/.test(x.titulo) && !novo) continue; console.log("\n" + x.n + ". " + x.titulo); try { servidor.interceptar = null; await x.fn(); } catch (e) { t("cenário " + x.n + " terminou sem erro", false, String((e && e.stack) || e).slice(0, 400)); } }
