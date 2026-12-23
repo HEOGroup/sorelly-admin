@@ -7,11 +7,15 @@
 //   - Entra só o pedido "em_analise" (a revendedora ainda espera o link). Os outros já foram atendidos e chegam pelo e-SiTef.
 //   - Cada pedido do app vira UMA solicitação (canal "app", status "solicitado"), com appId = id do pedido no app: nunca entra duas vezes.
 //   - Pedido do app que já tem solicitação parecida (mesma revendedora, mesmo valor, do mesmo dia em diante) não entra: a equipe já lançou à mão ou pelo e-SiTef.
+//     23/12/2026 (Leonardo, caso Amanda Mendes Fante): só conta como parecida a solicitação SEM pedido do app (lançada à mão ou pelo e-SiTef) e que não morreu (negada, cancelada, expirada...).
+//     Antes, a revendedora cancelava e pedia de novo no app, e o pedido novo nunca entrava: o app ficava "em análise" e o admin mostrava só a negada.
+//   - Pedido que SUMIU do app (a revendedora tocou em cancelar: o app apaga o pedido) com a solicitação ainda aberta no admin (solicitado ou link gerado) vira "Cancelado",
+//     com o motivo "Cancelado pela revendedora no app" (planejarCanceladosApp). Se a cliente pagar o link mesmo assim, o e-SiTef ainda passa a solicitação para Pago.
 //   - Depois de entrar, a situação muda só no Admin (gerar link, e-SiTef confirma o pagamento). O e-SiTef acha a solicitação pelo nome, valor e dia (esitefPlanejar).
 // Chamado pelo agendador da Vercel (/api/automatico/links-app, a cada 2 minutos) e pela equipe do Link de pagamento.
 import { consulta } from "@/server/db";
 import { gravarModulo } from "@/server/estado-modulo";
-import { agoraSP, agruparTentativas, foiPago, nomeParecido, nomeProprio, repDaRevendedora } from "@/apps/montagem/domain/link-pagamento";
+import { agoraSP, agruparTentativas, foiPago, MORTOS_LINK, nomeParecido, nomeProprio, repDaRevendedora } from "@/apps/montagem/domain/link-pagamento";
 
 const DESDE = "2026-12-01";   // pedidos antigos do app ficam de fora (já foram tratados à mão)
 const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -55,7 +59,7 @@ export function planejarLinksApp(lp, pedidos, reps) {
   for (const p of pedidos || []) {
     const appId = String(p && p.id || ""), nome = nomeProprio(p && p.revendedora && p.revendedora.nome), quando = isoSP(p && p.solicitadoEm), valor = r2(p && p.valor);
     if (!appId || jaTem.has(appId) || p.status !== "em_analise" || !nome || !quando || quando.slice(0, 10) < DESDE || !(valor > 0)) continue;
-    const parecida = sols.some((s) => r2(s.valor) === valor && String(s.criadoEm || "").slice(0, 10) >= quando.slice(0, 10) && nomeParecido(s.revendedora || "", nome));
+    const parecida = sols.some((s) => !s.appId && !MORTOS_LINK[s.status] && r2(s.valor) === valor && String(s.criadoEm || "").slice(0, 10) >= quando.slice(0, 10) && nomeParecido(s.revendedora || "", nome));
     if (parecida) continue;
     const rep = repDaRevendedora(lp, nome) || (reps && reps.get(norm(nome))) || "";
     novos.push({ appId, nome, quando, valor, parcelas: Math.max(1, Math.round(Number(p.parcelas) || 1)), bandeira: BANDEIRAS[norm(p.bandeira)] || (p.bandeira ? "Outras" : ""),
@@ -65,6 +69,7 @@ export function planejarLinksApp(lp, pedidos, reps) {
 }
 
 function aplicar(lp, novos, agora) {
+  if (!novos.length) return lp;
   const c = JSON.parse(JSON.stringify(lp)), ja = new Set(c.solicitacoes.map((s) => String(s.appId || "")).filter(Boolean));
   c.seq = Number(c.seq) || 0;
   for (const n of novos) {
@@ -76,6 +81,30 @@ function aplicar(lp, novos, agora) {
     if (n.rep && !repDaRevendedora(c, n.nome)) c.revendedoras.push({ id: "R" + (++c.seq), nome: n.nome, representante: n.rep });
   }
   return c;
+}
+
+// PEDIDO CANCELADO NO APP (23/12/2026, Leonardo): quando a revendedora cancela, o app APAGA o pedido (cancelPaymentRequest no backend). Plano puro, não grava nada.
+// Só vale com a lista do app lida (não vazia) e para solicitação criada nos últimos 25 dias: a leitura traz os abertos sempre e os fechados dos últimos 30 dias,
+// então um pedido recente que não veio na lista foi apagado. Devolve [{solId, appId}].
+const JANELA_CANCELADO = 25;
+export function planejarCanceladosApp(sols, pedidos, agora) {
+  if (!Array.isArray(pedidos) || !pedidos.length) return [];
+  const t = Date.parse(String(agora || "").slice(0, 10) + "T00:00:00Z"); if (!Number.isFinite(t)) return [];
+  const desde = new Date(t - JANELA_CANCELADO * 864e5).toISOString().slice(0, 10), noApp = new Set(pedidos.map((p) => String(p && p.id || "")));
+  return (sols || []).filter((s) => s && s.appId && (s.status === "solicitado" || s.status === "gerado") && String(s.criadoEm || "").slice(0, 10) >= desde && !noApp.has(String(s.appId)))
+    .map((s) => ({ solId: s.id, appId: String(s.appId) }));
+}
+
+function aplicarCancelados(lp, canc, agora) {
+  const c = JSON.parse(JSON.stringify(lp)); let mudou = false;
+  for (const k of canc) {
+    const x = (c.solicitacoes || []).find((y) => y.id === k.solId);
+    if (!x || String(x.appId || "") !== k.appId || (x.status !== "solicitado" && x.status !== "gerado")) continue;   // a equipe mexeu no meio tempo
+    const de = x.status; x.status = "cancelado"; x.motivo = "Cancelado pela revendedora no app";
+    (x.historico = x.historico || []).push({ em: agora, por: "App da revendedora", de, para: "cancelado", nota: "A revendedora cancelou o pedido no app (pedido " + k.appId + " no app)" });
+    mudou = true;
+  }
+  return mudou ? c : lp;
 }
 
 // ---------- ADMIN → APP (21/12/2026, Leonardo) ----------
@@ -172,12 +201,11 @@ export async function enviarLinksApp({ so = null, pedidos = null, ensaio = false
 export async function sincronizarLinksApp({ ensaio = false } = {}) {
   const [pedidos, reps, r0] = await Promise.all([lerPedidosApp(30), repsDaBase(), consulta("select conteudo from sorelly.estado_modulo where modulo = 'lp'")]);
   const lp0 = r0.rows[0] && r0.rows[0].conteudo; if (!lp0) return { lidos: pedidos.length, novos: 0, itens: [] };
-  const plano = planejarLinksApp(lp0, pedidos, reps);
-  const resumo = { lidos: pedidos.length, emAnalise: pedidos.filter((p) => p.status === "em_analise").length, novos: plano.length, itens: plano.map((n) => ({ appId: n.appId, valor: n.valor, quando: n.quando })) };
-  if (!ensaio && plano.length) {
-    const agora = agoraSP();
-    // dentro da trava do módulo: refaz o plano com o lp do momento (a equipe pode ter lançado à mão no meio tempo)
-    resumo.versao = await gravarModulo("lp", {}, "chaves", "App da revendedora", (atual) => aplicar(atual, planejarLinksApp(atual, pedidos, reps), agora));
+  const agora = agoraSP(), plano = planejarLinksApp(lp0, pedidos, reps), canc = planejarCanceladosApp(lp0.solicitacoes, pedidos, agora);
+  const resumo = { lidos: pedidos.length, emAnalise: pedidos.filter((p) => p.status === "em_analise").length, novos: plano.length, itens: plano.map((n) => ({ appId: n.appId, valor: n.valor, quando: n.quando })), canceladosNoApp: canc };
+  if (!ensaio && (plano.length || canc.length)) {
+    // dentro da trava do módulo: refaz os planos com o lp do momento (a equipe pode ter lançado ou mexido no meio tempo)
+    resumo.versao = await gravarModulo("lp", {}, "chaves", "App da revendedora", (atual) => aplicarCancelados(aplicar(atual, planejarLinksApp(atual, pedidos, reps), agora), planejarCanceladosApp(atual.solicitacoes, pedidos, agora), agora));
   }
   try { resumo.envio = await enviarLinksApp({ pedidos, ensaio }); }
   catch (e) { resumo.envio = { erro: (e && e.message) || String(e) }; console.warn("[links-app envio] " + resumo.envio.erro); }

@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.673", data:"2026-12-23", titulo:"Pedido de link cancelado ou refeito no app chega ao admin", itens:[
+  {tipo:"correção", area:"Link de pagamento › Solicitações", txt:"Quando a revendedora cancela o pedido de link no app, a solicitação aberta no admin (Solicitado ou Link gerado) passa sozinha para Cancelado, com o motivo \"Cancelado pela revendedora no app\". Antes o app apagava o pedido e o admin nunca sabia."},
+  {tipo:"correção", area:"Link de pagamento › Solicitações", txt:"O pedido novo que a revendedora faz no app depois de cancelar entra no admin, mesmo com uma solicitação negada ou cancelada do mesmo valor no dia. Antes ele era tratado como repetido: o app ficava \"em análise\" e o admin mostrava só a negada (caso Amanda Mendes Fante, R$ 224,00)."}]},
  {v:"0.21.672", data:"2026-12-23", titulo:"Aviso de pagamento não soma o Pix de um acerto anterior", itens:[
   {tipo:"correção", area:"Admin das representantes › Calculadora de acertos › Pagamentos", txt:"O aviso \"Este acerto já tem R$ ... pedido ao financeiro\" e a trava contra pedido repetido contam só os pedidos desta visita (últimos 15 dias). Antes, quando o acerto do mês passado ficou sem registro no mesmo kit, os Pix dele entravam na conta e o Pix novo parecia passar do total (caso da Jessica: R$ 1.042,40 de 30/11 num acerto de R$ 1.298,40)."}]},
  {v:"0.21.671", data:"2026-12-23", titulo:"Acerto parado há semanas não traz condicional já fechada", itens:[

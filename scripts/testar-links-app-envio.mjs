@@ -47,5 +47,20 @@ const passos = (r, appId) => ((r.envios.find((v) => v.appId === appId) || {}).pa
 { const r = plano([sol("S1", { appId: "10", status: "cancelado", motivo: "Sem bandeira" }), sol("S2", { appId: "11", status: "gerado", linkUrl: L1, valor: 50 }), sol("S3", { appId: "12", status: "pago", linkUrl: L1, valor: 70 })], [ped(10, "aguardando_pagamento", L2), ped(11, "aguardando_pagamento", L2), ped(12, "aguardando_pagamento", L2)]);
   certo("link de fora: não cancela nem troca", !passos(r, "10").length && !passos(r, "11").length && r.pendentes.length === 2, r); certo("link de fora: pago passa", passos(r, "12").map((p) => p.status).join(",") === "pago", r); }
 
+// 16 a 20 (23/12/2026, caso Amanda Mendes Fante): pedido novo do app depois de cancelar, e pedido apagado no app
+const { planejarLinksApp, planejarCanceladosApp } = await jiti.import(path.join(raiz, "src/server/links-app.js"));
+const pedNovo = (id, valor) => ({ id, status: "em_analise", valor, parcelas: 4, solicitadoEm: "2026-12-23T17:09:30.000Z", revendedora: { nome: "MARIA TESTE" } });
+const lpCom = (s) => ({ solicitacoes: s, revendedoras: [] });
+{ const r = planejarLinksApp(lpCom([sol("S1", { appId: "10", status: "negada", valor: 224, criadoEm: "2026-12-23T11:32:42" })]), [pedNovo(11, "224.00")], new Map());
+  certo("pedido novo depois da negada (outro pedido do app) entra", r.length === 1 && r[0].appId === "11", r); }
+{ const r = planejarLinksApp(lpCom([sol("S1", { status: "gerado", valor: 224, criadoEm: "2026-12-23T11:32:42" })]), [pedNovo(11, "224.00")], new Map());
+  certo("lançada à mão e aberta: não entra de novo", r.length === 0, r); }
+{ const r = planejarLinksApp(lpCom([sol("S1", { status: "negada", valor: 224, criadoEm: "2026-12-23T11:32:42" })]), [pedNovo(11, "224.00")], new Map());
+  certo("lançada à mão e negada: o pedido novo entra", r.length === 1, r); }
+{ const sols = [sol("S1", { appId: "10", status: "gerado", linkUrl: L1, criadoEm: "2026-12-23T11:00:00" }), sol("S2", { appId: "11", status: "solicitado", criadoEm: "2026-12-23T12:00:00" }), sol("S3", { appId: "12", status: "negada", criadoEm: "2026-12-23T12:00:00" }), sol("S4", { appId: "13", status: "gerado", criadoEm: "2026-11-01T12:00:00" }), sol("S5", { appId: "14", status: "gerado", criadoEm: "2026-12-23T12:00:00" })];
+  const r = planejarCanceladosApp(sols, [ped(14, "em_analise")], "2026-12-23T15:00:00");
+  certo("apagado no app: só os abertos e recentes viram cancelado", r.map((k) => k.solId).join(",") === "S1,S2", r);
+  certo("lista do app vazia: não cancela nada", planejarCanceladosApp(sols, [], "2026-12-23T15:00:00").length === 0); }
+
 console.log(ruim ? ruim + " FALHA(S), " + ok + " certo(s)" : "OK: " + ok + " conferências");
 process.exit(ruim ? 1 : 0);

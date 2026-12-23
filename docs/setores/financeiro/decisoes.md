@@ -3,6 +3,10 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 23/12/2026 · Pedido de link cancelado ou refeito no app chega ao admin (Leonardo, caso Amanda Mendes Fante, v0.21.673)
+- **Regra 1:** pedido novo do app só é barrado como repetido por solicitação SEM pedido do app (lançada à mão ou pelo e-SiTef) e que não morreu (negada, cancelada, expirada...). Antes, a revendedora cancelava e pedia de novo, e o pedido novo nunca entrava.
+- **Regra 2:** pedido apagado no app (a revendedora cancelou) com a solicitação ainda em Solicitado ou Link gerado vira Cancelado, motivo "Cancelado pela revendedora no app". Se a cliente pagar mesmo assim, o e-SiTef passa para Pago.
+
 ## 23/12/2026 · Conferência de pagamentos: linha, total e resumo sempre iguais (Lucas, v0.21.670)
 - **Caso:** Office Graf, 16 a 31/12. Resumo R$ 790,40 e linha R$ 750,40 (Lucia Pasko Carneiro). O valor lançado sempre foi R$ 790,40; a linha mostrava o valor lido na foto pela IA. A foto está pequena e não deixa provar o algarismo (5 ou 9): o valor pago é conferido no extrato.
 - **Regra:** a linha mostra sempre o valor lançado. Comprovante ou acerto com outro valor vira aviso "revisar" na Situação, com os dois valores (`domain/auditoria-valor.js`). SUBSTITUI a troca do número pelo valor lido (08/12/2026). Dois comprovantes no mesmo pagamento: vale a soma; sem a leitura de todos, não afirma diferença. O já conferido não recebe o aviso do acerto.
