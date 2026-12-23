@@ -128,7 +128,7 @@ function metaDoEnvio(c, versao){ if(!ABA) ABA = novoUid().slice(0, 8); var l = (
 var POR_CHAVE = ["fc", "inad", "pag", "int", "aci", "rpo", "rpf"];
 var ehPorDiferenca = function(c){ return POR_CHAVE.indexOf(c)<0; };
 // mudança desta tela em cima do que veio do servidor. Cartão novo da Maquininha Banho com número que outra tela já usou ganha número livre (23/12/2026)
-// 0.21.677: com a impressão dos itens (lib/lista-segura.js) quem escolhe o número livre é a própria junção; sem ela vale numerosLivres
+// 0.21.678: com a impressão dos itens (lib/lista-segura.js) quem escolhe o número livre é a própria junção; sem ela vale numerosLivres
 var reaplicar = function(k, v, op, c){ return aplicar(v, k==="mqPassadas" && !(op && op.$a && op.$a.s) ? numerosLivres(v, op) : op, c, k); };
 var json =function(v){ try { return JSON.stringify(v===undefined ? null : v); } catch(x){ return ""; } };
 

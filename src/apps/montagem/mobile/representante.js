@@ -1439,6 +1439,15 @@ function AppRepresentante(p){
                 e("span",{className:"min-w-0 flex-1 leading-tight"}, e("b",{className:MONO+" font-semibold"}, c.numero),   // 06/12/2026 (Marcus): o título do bloco já diz "Condicional"; número e devolução na mesma linha. 04/12/2026 (Thalita): a devolução marca qual é o kit novo
                   pv.length===3 && e("span",{className:"ml-2 text-[11px] "+(proxC ? "font-semibold text-[#B45309]" : "text-[#6B7280]")}, (proxC ? "Kit novo · " : "")+"Devolução "+pv[2]+"/"+pv[1]+(proxC ? " · não volta neste acerto" : ""))),
                 e("span",{className:MONO+" shrink-0 whitespace-nowrap text-right"}, c.pecas+" peças")); }),
+        // 23/12/2026 (Vanessa, Silmara): condicional marcada que JÁ FECHOU na DevMaster sai da lista de abertas, mas continua no acerto e entra na bipagem
+        // (fica de propósito, regra de 07/12/2026). Sem aparecer aqui, não dava para desmarcar: 095326 e 095493 de novembro entraram como 231 peças vendidas.
+        // Agora ela aparece marcada, com aviso, e pode ser desmarcada.
+        acertoForm.condicionaisSelecionadas.filter(function(n){ return !condicionaisRev.some(function(c){ return String(c.numero)===String(n); }); }).map(function(n){
+          return e("label",{key:"fx"+n, className:"flex min-h-7 cursor-pointer items-center gap-2 border-t border-[#C9A13B]/40 px-2.5 py-0.5 text-[13px]"},
+            e("input",{type:"checkbox", className:"sr-only", checked:true, onChange:function(){ toggleCondicional(n); }}),
+            e("span",{className:"relative h-4 w-7 shrink-0 rounded-full bg-[#C9A13B] transition-colors"}, e("span",{className:"absolute left-[14px] top-0.5 size-3 rounded-full bg-white transition-all"})),
+            e("span",{className:"min-w-0 flex-1 leading-tight"}, e("b",{className:MONO+" font-semibold"}, n),
+              e("span",{className:"ml-2 text-[11px] font-semibold text-[#B45309]"}, "Fechada na DevMaster · desmarque se não é deste acerto"))); }),
         e("div",{className:"flex min-h-8 items-center justify-between gap-2 border-t border-[#C9A13B]/60 bg-[#F8F3E8] px-2.5 text-[13px] font-semibold"}, e("span",null,"Total selecionado"), e("span",{className:MONO}, pecasCondSelecionadas+" peças"))),
         // Conferência da bipagem (30/11/2026, Marcus): Total, Devolvidas e Não devolvidas. "Vendidas" só aparece depois, em Vendas e pagamentos.
         acertoForm.devolucaoBip && acertoForm.devolucaoBip.resumo && e("div",{key:"cres", className:"grid grid-cols-3 overflow-hidden rounded-lg border border-[#C9A13B]/60 bg-white text-center text-[#111827]"}, [["Total", acertoForm.devolucaoBip.resumo.saiu],["Devolvidas", acertoForm.devolucaoBip.resumo.voltaram],["Não devolvidas", acertoForm.devolucaoBip.resumo.saiu-acertoForm.devolucaoBip.resumo.voltaram]].map(function(c, k){
