@@ -9,6 +9,11 @@ Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela t
 - **Correção:** pagamento sem data vale o dia em que foi lançado, lido do próprio pid (`dataDoPag` em `domain/pagamento-rep.js`). A regra dos 15 dias continua a mesma.
 - **Fica com o Financeiro:** o acerto de 26/11 da Maria Luiza segue sem registro, como os 9 kits de 23/12 (caso Lethicia).
 
+## 24/12/2026 · Condicional antiga já fechada na DevMaster não aparece no acerto (Leonardo, caso Luzia 001509, v0.21.679)
+
+- **Problema:** o acerto de dezembro da Luzia mostrava 094845 e 095217, fechadas na DevMaster em 27/11. A rota `/api/representante/condicionais` devolvia toda fechada marcada em qualquer rascunho aberto da revendedora mexido nos últimos 7 dias (regra de 07/12). Um rascunho de novembro, nunca finalizado, foi aberto hoje e trouxe as duas de volta.
+- **Regra (Leonardo: "condicional antiga que já foi fechada na DevMaster nem deveria aparecer"):** a fechada só fica se fechou no dia em que o rascunho começou ou depois (`afi_dtfechamento` >= `criado_em` do rascunho). A tela do acerto manda `?kit=` e só conta o rascunho do próprio kit. A marcada que a DevMaster não devolve mais sai sozinha da seleção (a lista precisa ter vindo da DevMaster, não da cópia). O caso Anne (fechou durante o acerto) continua valendo.
+
 ## 23/12/2026 · Condicional fechada aparece na calculadora para desmarcar (Leonardo, caso Silmara da Silva / Vanessa, v0.21.677)
 
 - **Problema:** o acerto de dezembro trazia, salvas desde novembro, as condicionais 095326, 095493 e 093867, já fechadas na DevMaster. A lista "Condicionais e bipagem" mostra só as abertas, então elas não apareciam. A bipagem (regra de 07/12/2026, caso Anne) mantém as fechadas que estão marcadas: 231 peças de novembro contavam como vendidas (Todas 523 contra 292 na calculadora).

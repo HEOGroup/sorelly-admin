@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.679", data:"2026-12-24", titulo:"Condicional antiga já fechada na DevMaster não aparece no acerto", itens:[
+  {tipo:"correção", area:"Admin das representantes › Acerto › Condicionais e bipagem", txt:"Condicional que fechou na DevMaster antes do acerto começar não aparece mais na lista e sai sozinha da seleção. Antes, um rascunho antigo aberto de novo trazia de volta condicionais de meses passados. A condicional que fecha durante o acerto continua aparecendo."}]},
  {v:"0.21.678", data:"2026-12-23", titulo:"Link de pagamento do mês anterior não volta no acerto", itens:[
   {tipo:"correção", area:"Admin das representantes › Acerto › Pagamentos", txt:"Link de pagamento lançado há mais de 15 dias no mesmo kit não volta mais para o acerto novo. O link é gravado sem data e passava pela regra dos 15 dias: no acerto de 23/12 da Maria Luiza Costa Maciel voltaram os 2 links de 26/11 (R$ 1.400,00 e R$ 115,60, já confirmados). Agora vale o dia em que o pagamento foi lançado."}]},
  {v:"0.21.677", data:"2026-12-23", titulo:"Condicional fechada aparece na calculadora para desmarcar", itens:[

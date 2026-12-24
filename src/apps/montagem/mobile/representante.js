@@ -492,7 +492,7 @@ function AppRepresentante(p){
   // 05/11/2026 (Marcus): as condicionais que VOLTAM no acerto vêm da DevMaster (condicionais abertas da revendedora), não do cadastro local. Só Acerto + kit de revendedora da carteira real (tem código).
   // Entram todas as abertas (kit principal e reposição). As digitadas à mão ("+ Condicional") continuam.
   // 14/12/2026 (caso Vanessa Miranda, Leticia): vale para todo atendimento com acerto (Acerto + kit, + expositor, + condicional, + saiu). Antes só Acerto + kit, e no "Acerto + condicional" a lista ficava vazia.
-  var codDm = kitSel ? (kitSel.codRev || (sel && sel.cod) || "") : "", condCarregada = useRef({});
+  var codDm = kitSel ? (kitSel.codRev || (sel && sel.cod) || "") : "", condCarregada = useRef({}), cfrS = useState(null), condFresca = cfrS[0], setCondFresca = cfrS[1];
   // RETIRADA DE EXPOSITORES (07/12/2026): sem novo kit, busca na DevMaster os expositores cedidos que estão com a revendedora (só leitura). Já registrada = não busca de novo.
   var regExp = kitSel ? (s.acertosConsignado||[]).find(function(r0){ return r0.kitId===kitSel.id && r0.tipo==="acerto" && !r0.cancelado; }) : null;
   var precisaExp = !!(regExp && regExp.semNovoKit && !regExp.entregaKit && !kitSel.kitNovoEntregue && (tela==="proxkit" || tela==="fechamento"));
@@ -507,11 +507,13 @@ function AppRepresentante(p){
     if(!sel || !kitSel || !codDm || !apiAtiva() || !TIPOS_COM_ACERTO[kitSel.tipoKit] || condCarregada.current[kitSel.id]) return;
     if((s.acertosConsignado||[]).some(function(r){ return r.kitId===kitSel.id && r.tipo==="acerto"; })) return;   // acerto já feito: não mexe
     condCarregada.current[kitSel.id] = true; var nomeRev = sel.rev;
-    chamar("GET", "/representante/condicionais?resumo=1&produto="+KIT_APOIO.codigo+"&cod="+encodeURIComponent(codDm)).then(function(r){
+    var kidC = kitSel.id;
+    chamar("GET", "/representante/condicionais?resumo=1&produto="+KIT_APOIO.codigo+"&cod="+encodeURIComponent(codDm)+"&kit="+encodeURIComponent(kidC)).then(function(r){
       var abertas = (r.condicionais||[]).slice();   // todas as abertas (kit e reposição; expositor e encomenda a rota já tira). O kit novo só é emitido na DevMaster depois do acerto.
       var reais = abertas.map(function(c){ return {numero:c.numero, pecas:c.pecas, valor:c.valor, previsao:c.previsao, emissao:c.emissao||"", apoioQtd:c.produtoQtd||0, devmaster:true}; });
       var manuais = ((s.perfisRev[nomeRev]||{}).condicionaisAbertas||[]).filter(function(c){ return c.manual && !reais.some(function(x){ return x.numero===c.numero; }); });
       d({type:"REV_COND_DEFINIR", rev:nomeRev, lista:reais.concat(manuais)});
+      if(!r.daBase) setCondFresca({kit:kidC, nums:reais.concat(manuais).map(function(c){ return String(c.numero); })});   // 24/12/2026: lista conferida agora na DevMaster (com a DevMaster fora, não desmarca nada)
     }).catch(function(){ condCarregada.current[kitSel.id] = false; });
   }, [kitSel && kitSel.id, codDm, !!(kitSel && (s.acertosConsignado||[]).some(function(r){ return r.kitId===kitSel.id && r.tipo==="acerto"; }))]);   // 05/12/2026: acerto reaberto volta a carregar as condicionais
   // Depois de registrado, o acerto deste kit NÃO conta como dívida anterior (senão o pendente é contado duas vezes e a mensagem de fechamento sai errada)
@@ -872,6 +874,12 @@ function AppRepresentante(p){
     setAcertoForm(function(f){ var b0 = f.devolucaoBip, c0 = resumoSemMaterialNaVenda(b0 && b0.resumo); if(!c0) return f;
       var vb = f.vendaBruta==null ? f.vendaBruta : Math.max(0, Math.round(((Number(f.vendaBruta)||0)-c0.movido)*100)/100);
       return Object.assign({}, f, {devolucaoBip:Object.assign({}, b0, {resumo:c0.resumo}), vendaBruta:vb, materiaisValor:c0.resumo.materiais}); }); }, [acertoForm.devolucaoBip, jaAcertado]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // 24/12/2026 (Leonardo, Luzia: "condicional antiga que já foi fechada na DevMaster nem deveria aparecer"): marcada que a DevMaster não devolve mais (fechou antes deste acerto) sai da seleção sozinha,
+  // como se a representante desmarcasse; a bipagem deixa de contar. A fechada DURANTE o acerto a rota continua devolvendo (regra de 07/12/2026). Nenhuma aberta marcada = o efeito acima limpa o acerto inteiro.
+  useEffect(function(){ if(!kitSel || jaAcertado || !condFresca || condFresca.kit!==kitSel.id) return;
+    var marc = acertoForm.condicionaisSelecionadas||[], ok = function(n){ return condFresca.nums.indexOf(String(n))>=0; }, fora = marc.filter(function(n){ return !ok(n); });
+    if(!fora.length || fora.length===marc.length) return;
+    setAcertoForm(function(f){ return Object.assign({}, f, {condicionaisSelecionadas:(f.condicionaisSelecionadas||[]).filter(ok)}); }); }, [condFresca, kitSel && kitSel.id, jaAcertado, (acertoForm.condicionaisSelecionadas||[]).join(",")]);   // eslint-disable-line react-hooks/exhaustive-deps
   var autoSelRef = useRef({});   // 30/11/2026 (Marcus): todas as condicionais elegíveis já nascem selecionadas; roda uma vez por acerto e nunca desfaz escolha da representante
   useEffect(function(){ if(!kitSel || jaAcertado || !condicionaisRev.length || autoSelRef.current[kitSel.id]) return; autoSelRef.current[kitSel.id] = true;
     var prox = condProximoCiclo(condicionaisRev);   // 04/12/2026: a condicional do kit novo (já emitida, devolução no próximo ciclo) NÃO nasce marcada
@@ -1001,7 +1009,7 @@ function AppRepresentante(p){
   useEffect(function(){
     if(!revCodBrinde || !apiAtiva()){ setPecasCondAtivas(null); return; }
     var vivo = true, espera = null; condCarregando.current = true;
-    chamar("GET", "/representante/condicionais?cod="+encodeURIComponent(revCodBrinde)).then(function(r){
+    chamar("GET", "/representante/condicionais?cod="+encodeURIComponent(revCodBrinde)+(kitSel ? "&kit="+encodeURIComponent(kitSel.id) : "")).then(function(r){
       condCarregando.current = false;
       if(!vivo) return; var m = {};
       indexar(r.condicionais);
@@ -1213,7 +1221,7 @@ function AppRepresentante(p){
     if(!codDm || pecasCarga.est==="carregando") return;   // clique duplicado não dispara outra consulta
     if(pecasCarga.dados && pecasCarga.cod===codDm){ setTela("confdev"); return; }   // já carregadas: reaproveita
     var cod = codDm; setPecasCarga({cod:cod, est:"carregando", dados:null, msg:""});
-    chamar("GET", "/representante/condicionais?cod="+encodeURIComponent(cod)).then(function(r){ setPecasCarga({cod:cod, est:"ok", dados:r.condicionais || [], msg:""}); setTela("confdev");
+    chamar("GET", "/representante/condicionais?cod="+encodeURIComponent(cod)+(kitSel ? "&kit="+encodeURIComponent(kitSel.id) : "")).then(function(r){ setPecasCarga({cod:cod, est:"ok", dados:r.condicionais || [], msg:""}); setTela("confdev");
       if(r && r.daBase) d({type:"AVISO", txt:"A DevMaster não respondeu: peças da cópia das "+new Date(r.daBase).toTimeString().slice(0,5)+". Confira antes de finalizar.", tom:"atencao"}); })   // 04/12/2026: base própria das condicionais
       .catch(function(x){ setPecasCarga({cod:cod, est:"erro", dados:null, msg:(x && x.message) || "Não consegui buscar as peças na DevMaster."}); });
   };
