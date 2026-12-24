@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.680", data:"2026-12-24", titulo:"Crédito de garantia manual aceita várias peças", itens:[
+  {tipo:"correção", area:"Admin das representantes › Acerto › Crédito de garantia", txt:"O \"Lançar crédito manual\" aceita várias peças no mesmo acerto, inclusive duas com a mesma referência e o mesmo valor. Antes, a segunda peça igual era recusada (\"Este crédito já está lançado.\") e o formulário fechava a cada peça. Agora ele fica aberto e limpo para a próxima, com o aviso do valor lançado. Lançou errado: \"Excluir\" na linha."}]},
  {v:"0.21.679", data:"2026-12-24", titulo:"Condicional antiga já fechada na DevMaster não aparece no acerto", itens:[
   {tipo:"correção", area:"Admin das representantes › Acerto › Condicionais e bipagem", txt:"Condicional que fechou na DevMaster antes do acerto começar não aparece mais na lista e sai sozinha da seleção. Antes, um rascunho antigo aberto de novo trazia de volta condicionais de meses passados. A condicional que fecha durante o acerto continua aparecendo."}]},
  {v:"0.21.678", data:"2026-12-23", titulo:"Link de pagamento do mês anterior não volta no acerto", itens:[

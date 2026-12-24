@@ -3,6 +3,12 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 24/12/2026 · Crédito de garantia manual aceita várias peças (Leonardo, caso Ana Claudia, v0.21.680)
+
+- **Problema:** no acerto, o "+ Lançar crédito manual" recusava a segunda peça com a mesma referência e o mesmo valor ("Este crédito já está lançado.") e fechava o formulário a cada peça. A representante não conseguia lançar todas as peças da garantia para fechar o valor em aberto da cliente.
+- **Correção:** sem a trava de referência e valor iguais. Depois de lançar, o formulário fica aberto e limpo (o motivo continua), com o aviso do valor lançado. Peça lançada errada sai pelo "Excluir" da linha.
+- **Atenção (não mudou):** na conta de representante, o crédito manual fica só no aparelho até finalizar o acerto (o módulo `gr` é do setor Garantia). Recarregar a página no meio do acerto pode apagar os créditos manuais (a conferir).
+
 ## 23/12/2026 · Link de pagamento do mês anterior não volta no acerto (Leonardo, caso Maria Luiza Costa Maciel / Jessica Castro, v0.21.678)
 
 - **Problema:** o acerto de 26/11 (kit U1795732015156) nunca foi registrado e o kit ficou aberto. No acerto de 23/12, no mesmo kit, voltaram os 2 links de 26/11 (R$ 1.400,00 e R$ 115,60, confirmados pelo Financeiro em 27/11). Total pago R$ 3.079,00 num acerto de R$ 1.563,40; ao finalizar, os R$ 1.515,60 virariam crédito falso. A regra dos 15 dias (18/12/2026, caso Beatriz) não pegava: link é gravado sem data, e pagamento sem data ficava.

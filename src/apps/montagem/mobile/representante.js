@@ -1489,9 +1489,9 @@ function AppRepresentante(p){
       [(function(){ var todosC = credsDaRev(), lista = todosC.filter(function(c){ var sd = typeof c.saldo==="number" ? c.saldo : c.valor; return !c.usado && !c.cancelado && sd>0; }), vlDisp = function(c){ return typeof c.saldo==="number" ? c.saldo : c.valor; }, CEL = "flex min-h-8 min-w-0 items-center bg-white px-2 text-[13px]", CAB = "flex h-7 items-center justify-center bg-[#F3EAD3] px-2 text-[11px] font-semibold text-[#8A6A12]", CI = "h-8 min-w-0 rounded-lg bg-[#F4F5F7] px-2 text-[13px] text-[#111827] outline-none ring-1 ring-[#C9A13B]/50";
         var ajusta = function(v){ setAcertoForm(function(f){ return Object.assign({}, f, {garantia:Math.max(0, Math.round(((f.garantia||0)+v)*100)/100)}); }); };
         var lancar = function(){ var v = Math.round((gm.valor||0)*100)/100, cod = gm.cod.trim().toUpperCase(), mot = gm.motivo.trim();
-          if(!cod || !(v>0) || !mot){ setGm(Object.assign({}, gm, {erro:"Preencha referência, valor e motivo."})); return; }
-          if(lista.some(function(c){ return String(c.cod||"").toUpperCase()===cod && c.valor===v; })){ setGm(Object.assign({}, gm, {erro:"Este crédito já está lançado."})); return; }
-          d({type:"GR", op:"credito_add", revendedora:sel.rev, cod:cod, valor:v, obs:mot, origem:"Manual", por:l.rep||"Representante"}); ajusta(v); setGm({aberto:false, cod:"", valor:null, motivo:"", erro:""}); };
+          if(!cod || !(v>0) || !mot){ setGm(Object.assign({}, gm, {erro:"Preencha referência, valor e motivo.", ok:""})); return; }
+          // 24/12/2026 (Leonardo, caso Ana Claudia): várias peças no mesmo acerto, inclusive duas iguais (mesma referência e valor). O formulário fica aberto e limpo para a próxima peça; lançou errado = "Excluir" na linha.
+          d({type:"GR", op:"credito_add", revendedora:sel.rev, cod:cod, valor:v, obs:mot, origem:"Manual", por:l.rep||"Representante"}); ajusta(v); setGm({aberto:true, cod:"", valor:null, motivo:mot, erro:"", ok:"Crédito de "+BK(v)+" lançado. Lance a próxima peça, se tiver."}); };
         return e("div",{key:"g1", className:"flex flex-col gap-1.5"},
           e("div",{className:"grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)] gap-px overflow-hidden rounded-lg border border-[#C9A13B]/60 bg-[#C9A13B]/40"},
             e("span",{className:CAB+" !justify-start"}, "Referência"), e("span",{className:CAB}, "Origem"), e("span",{className:CAB+" !justify-end"}, "Valor"),
@@ -1513,12 +1513,13 @@ function AppRepresentante(p){
                 e(CampoReaisAuto,{value:garUsarDe(acertoForm), label:"Valor do crédito a usar neste acerto", onChange:function(v){ setAcertoForm(function(f){ return Object.assign({}, f, {garantiaParcial:Math.min(Math.max(Number(v)||0, 0), credGarantia)}); }); }, className:CI+" text-right"})),
               garUsarDe(acertoForm)<credGarantia && e("p",{className:"text-[13px] text-[#8A6A12]"}, "Fica guardado para o próximo acerto: "+BK(Math.round((credGarantia-garUsarDe(acertoForm))*100)/100)))
             : e("button",{type:"button", onClick:function(){ setAcertoForm(function(f){ return Object.assign({}, f, {garantiaConf:true, garantiaNaoUsar:false, garantia:credGarantia, garantiaParcial:null, garantiaOferecida:0}); }); }, className:"h-8 w-full rounded-lg bg-[#C9A13B] text-[13px] font-semibold text-[#1F1B0E]"}, "Confirmar uso do crédito · "+BK(credGarantia)+(lista.length>1 ? " ("+lista.length+" créditos)" : ""))),   // 06/12/2026 (Marcus): só abate da venda depois de confirmar; "Não utilizar" desfaz na hora
-          e("button",{type:"button", "aria-expanded":gm.aberto, onClick:function(){ setGm(Object.assign({}, gm, {aberto:!gm.aberto, erro:""})); }, className:"flex h-8 w-full items-center justify-center rounded-lg border border-dashed border-[#C9A13B] text-[13px] font-semibold text-[#8A6A12]"}, "+ Lançar crédito manual"),
+          e("button",{type:"button", "aria-expanded":gm.aberto, onClick:function(){ setGm(Object.assign({}, gm, {aberto:!gm.aberto, erro:"", ok:""})); }, className:"flex h-8 w-full items-center justify-center rounded-lg border border-dashed border-[#C9A13B] text-[13px] font-semibold text-[#8A6A12]"}, "+ Lançar crédito manual"),
           gm.aberto && e("div",{className:"grid grid-cols-2 gap-[6px]"},
-            e("input",{value:gm.cod, placeholder:"Código ou referência", "aria-label":"Código ou referência da peça", onChange:function(ev){ setGm(Object.assign({}, gm, {cod:ev.target.value, erro:""})); }, className:CI}),
+            e("input",{value:gm.cod, placeholder:"Código ou referência", "aria-label":"Código ou referência da peça", onChange:function(ev){ setGm(Object.assign({}, gm, {cod:ev.target.value, erro:"", ok:""})); }, className:CI}),
             e(CampoReaisAuto,{value:gm.valor, label:"Valor do crédito", onChange:function(v){ setGm(Object.assign({}, gm, {valor:v, erro:""})); }, className:CI+" text-right"}),
             e("input",{value:gm.motivo, placeholder:"Motivo do lançamento", "aria-label":"Motivo do lançamento", onChange:function(ev){ setGm(Object.assign({}, gm, {motivo:ev.target.value, erro:""})); }, className:CI+" col-span-2"}),
             gm.erro && e("p",{className:"col-span-2 text-[13px] text-[#B91C1C]"}, gm.erro),
+            !gm.erro && gm.ok && e("p",{className:"col-span-2 text-[13px] font-semibold text-[#15803D]"}, gm.ok),
             e("button",{type:"button", onClick:lancar, className:"col-span-2 h-8 rounded-lg bg-[#C9A13B] text-[13px] font-semibold text-[#1F1B0E]"}, "Lançar crédito"))); })()]),
     // Trocas, layout 1 (aprovado pelo Marcus em 02/11/2026): lista das trocas lançadas, "+ Troca" abre um formulário em 3 passos (tipo → peça quebrada → peça nova) com a conta ao vivo.
     blocoAcordeao(8, "undo", "#EA580C", "Trocas",
