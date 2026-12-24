@@ -3,6 +3,12 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 23/12/2026 · Link de pagamento do mês anterior não volta no acerto (Leonardo, caso Maria Luiza Costa Maciel / Jessica Castro, v0.21.678)
+
+- **Problema:** o acerto de 26/11 (kit U1795732015156) nunca foi registrado e o kit ficou aberto. No acerto de 23/12, no mesmo kit, voltaram os 2 links de 26/11 (R$ 1.400,00 e R$ 115,60, confirmados pelo Financeiro em 27/11). Total pago R$ 3.079,00 num acerto de R$ 1.563,40; ao finalizar, os R$ 1.515,60 virariam crédito falso. A regra dos 15 dias (18/12/2026, caso Beatriz) não pegava: link é gravado sem data, e pagamento sem data ficava.
+- **Correção:** pagamento sem data vale o dia em que foi lançado, lido do próprio pid (`dataDoPag` em `domain/pagamento-rep.js`). A regra dos 15 dias continua a mesma.
+- **Fica com o Financeiro:** o acerto de 26/11 da Maria Luiza segue sem registro, como os 9 kits de 23/12 (caso Lethicia).
+
 ## 23/12/2026 · Condicional fechada aparece na calculadora para desmarcar (Leonardo, caso Silmara da Silva / Vanessa, v0.21.677)
 
 - **Problema:** o acerto de dezembro trazia, salvas desde novembro, as condicionais 095326, 095493 e 093867, já fechadas na DevMaster. A lista "Condicionais e bipagem" mostra só as abertas, então elas não apareciam. A bipagem (regra de 07/12/2026, caso Anne) mantém as fechadas que estão marcadas: 231 peças de novembro contavam como vendidas (Todas 523 contra 292 na calculadora).
