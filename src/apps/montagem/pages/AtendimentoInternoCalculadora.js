@@ -563,7 +563,7 @@ function AtendimentoInterno(){
       e("p",{className:"text-[13px] font-semibold text-destructive"}, "Multa de "+din(pa.multaPendente)+(pa.multaAtrasoQuitacao>0 ? " + "+din(pa.multaAtrasoQuitacao)+" de atraso" : "")+" sobre "+din(pa.pendente)+" pendente. Próximo kit só depois de quitar.")),
     pa && (pa.descontoRemarcacao.comissaoPct>0 || pa.descontoRemarcacao.brindePct>0 || pa.atrasoPct>0) && e("p",{className:"text-center text-[13px] font-semibold text-destructive"},
       "Comissão −"+(pa.descontoRemarcacao.comissaoPct+pa.atrasoPct)+"%"+(pa.descontoRemarcacao.brindePct>0 ? " · brinde −"+pa.descontoRemarcacao.brindePct+"%" : "")),
-    pa && pa.semFaixa && e(Aviso,null,"Abaixo de "+din(versao.gerais.minRenovar)+" de venda: sem comissão."+(ehPrata ? " Kit 100% Prata não renova." : "")));
+    pa && pa.semFaixa && e(Aviso,null,"Abaixo de "+din(versao.gerais.minRenovar)+" de venda: sem comissão."));
   // pagamento: só a FORMA e o VALOR exato (ex.: pix 7.000, ou dois pix); a conta o financeiro divide na Visão geral
   var cartaoPag = !dv.previaBase ? null : e("div",{className:"flex flex-col gap-2 rounded-xl bg-black/20 p-3"},
     !jaFeito && e("div",{role:"group", "aria-label":"Forma de pagamento", className:"flex flex-wrap gap-1.5"}, formas.map(function(f){ var on = lancForm.forma===f.k;
@@ -1042,7 +1042,7 @@ function AtendimentoInterno(){
     especialRev && especialRev._origem==="funcionaria" && e("p",{className:"text-center text-[13px] font-semibold text-primary"}, "Funcionária: comissão da tabela "+especialRev._nome+"."),
     avisoDivida && e("p",{className:"text-center text-[13px] font-semibold text-destructive"}, avisoDivida),
     dv.novas && pa && (form.atrasoDias||0)>0 && e("p",{className:"text-center text-[13px] font-semibold text-destructive"}, pa.juridico ? "60 dias ou mais: perde toda a comissão e todo o brinde. Vai para o jurídico." : "Atraso: perde "+pa.atrasoPct+"% da comissão e "+(pa.atrasoBrindePct||0)+"% do brinde."),
-    pa && pa.semFaixa && e(Aviso,null,"Abaixo de "+din(versao.gerais.minRenovar)+" de venda: sem comissão."+(ehPrata ? " Kit 100% Prata não renova." : "")));
+    pa && pa.semFaixa && e(Aviso,null,"Abaixo de "+din(versao.gerais.minRenovar)+" de venda: sem comissão."));
 
   jaFeito = travaPag;   // estação 2 (pagamentos): abre quando o Financeiro reabriu
   // ── estação 2: pagamentos (forma e valor; o financeiro define as contas) ──

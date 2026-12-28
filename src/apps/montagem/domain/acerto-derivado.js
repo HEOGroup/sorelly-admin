@@ -120,7 +120,7 @@ function derivarAcerto(p){
   var faixaMinBrinde = versao ? Math.min.apply(null, versao.faixas.filter(function(f){return f.bn+f.bb>0;}).map(function(f){return f.min;}).concat([Infinity])) : 500;
   var brindeBloqueio = !previaAcerto ? null
     : previaAcerto.vendaLiquida < faixaMinBrinde ? {curto:"Venda abaixo de "+BK(faixaMinBrinde), frase:"Venda líquida abaixo de "+BK(faixaMinBrinde)+" não tem brinde."}
-    : recusaVale ? {curto:"Bloqueado — sem negociação", frase:"Revendedora não quis negociar o valor em aberto. Sem brinde. Sem kit novo. O caso vai para o setor de Inadimplência; sem negociação em 48 horas depois do aviso final, a nota promissória vai para execução no valor pendente."}
+    : recusaVale ? {curto:"Bloqueado — sem negociação", frase:"Revendedora não quis negociar o valor em aberto. Sem brinde. O caso vai para o setor de Inadimplência; sem negociação em 48 horas depois do aviso final, a nota promissória vai para execução no valor pendente."}
     : !form.pagamentos.length && !(creditoInformado>0.004) && !acordoValido ? {porPagamento:true, aguardando:true, curto:"Aguardando pagamento", frase:"O brinde só é liberado depois do pagamento do acerto. Lance os pagamentos ou feche a negociação."}
     : previaAcerto.fatorPagamento===0 ? {porPagamento:true, curto: ehPrata ? "Bloqueado — só com pagamento integral" : "Bloqueado — falta mais de "+tetoFalta+"%", frase: ehPrata
         ? "No Kit 100% Prata o brinde só sai depois do pagamento integral. Falta pagar para liberar."
@@ -193,12 +193,18 @@ function derivarAcerto(p){
   // regra de 11/11/2026: faltou pagar e não negociou na hora = kit novo não sai
   if(regraNova && previaBase && faltaAtual>0.009 && !acordoFechado && kitNovoLiberado){ kitNovoLiberado = false; kitNovoRegra = {liberado:false, motivo:"negociar", texto:acordoFora ? "Negociação fora da regra: "+acordoFora.replace(/\.$/, "") : "Falta negociar o valor pendente na hora: sem negociação o kit novo não sai"}; }
   if(blocoDivida){ kitNovoLiberado = false; kitNovoRegra = {liberado:false, motivo:"divida", texto:blocoDivida.replace(/\.$/, "")}; }
+  // KIT NOVO SEMPRE LIBERADO (28/12/2026, Marcus: "Coloca pra liberar 100% os kits novos. Sempre"; caso Angela Cristiane Armstrong). Nenhuma regra trava mais o kit novo:
+  // % pago, média de vendas, vendas mínimas do Prata, falta negociar e dívida anterior. A conta das regras continua só como registro (kitNovoPelasRegras / kitNovoAvisoRegras);
+  // a tela mostra "Liberado" e o botão de entregar. A nova chance deixa de ser oferecida (não há mais o que liberar) e não gasta a única vez da revendedora.
+  var kitNovoPelasRegras = kitNovoLiberado, kitNovoAvisoRegras = !kitNovoLiberado ? ((kitNovoRegra && kitNovoRegra.texto) || "Pelas regras antigas o kit novo não sairia") : "";
+  kitNovoLiberado = true; blocoDivida = ""; novaChanceDisponivel = false;
+  if(kitNovoRegra) kitNovoRegra = {liberado:true, motivo:"sempre", texto:"", pelasRegras:kitNovoPelasRegras, avisoRegras:kitNovoAvisoRegras};
 
   // Peças liberadas para o próximo mês (quantidade pelo valor da venda, reduzida pelo % em aberto)
   var pecasProx = previaBase ? pecasProximoMes(previaBase.vendaLiquida, baseAcerto, faltaAtual, versao.pecasProx, dataAcerto) : null;   // data do acerto: a faixa de 100 peças (07/12/2026) não volta para acertos antigos
   return {kitApoio:kitApoio, tagsValor:tagsValor, valorTag:valorTag, trocasAjuste:trocasAjuste, vendaEfetiva:vendaEfetiva, nTrocasMes:nTrocasMes, nTrocasAnt:nTrocasAnt, pecasProx:pecasProx, versao:versao, gerais:gerais, ehPrata:ehPrata, totalPagoAtual:totalPagoAtual, acordoSoma:acordoSoma, previaBase:previaBase, faltaAtual:faltaAtual, quitado:quitado,
     acordoExistente:acordoExistente, acordoValido:acordoValido, acordoFora:acordoFora, acordoFechado:acordoFechado, previaAcerto:previaAcerto, pecasCondSelecionadas:pecasCondSelecionadas, pecasADevolver:pecasADevolver,
-    kitNovoMin:kitNovoMin, pctPagoAcerto:pctPagoAcerto, kitNovoLiberado:kitNovoLiberado, pagamentoParcial:pagamentoParcial, tetoFalta:tetoFalta, faixaMinBrinde:faixaMinBrinde,
+    kitNovoMin:kitNovoMin, pctPagoAcerto:pctPagoAcerto, kitNovoLiberado:kitNovoLiberado, kitNovoPelasRegras:kitNovoPelasRegras, kitNovoAvisoRegras:kitNovoAvisoRegras, pagamentoParcial:pagamentoParcial, tetoFalta:tetoFalta, faixaMinBrinde:faixaMinBrinde,
     brindeBloqueio:brindeBloqueio, brindeLiberado:brindeLiberado, escolhaProvisoria:escolhaProvisoria, brindeAviso:brindeAviso, brindeSemDireito:brindeSemDireito, brindeCheioN:cheioN, brindeCheioS:cheioS, libN:libN, libS:libS, confBrinde:confBrinde, excedenteBrinde:excedenteBrinde, excedenteNormal:excedenteNormal, excedenteSelect:excedenteSelect, materiaisValor:materiaisValor, multasSoma:multasSoma, multaAuto:multaAuto, multaEditada:multaEditada, brindeSeparado:!brindeCompensa, restanteBruto:restanteBruto, restanteAcerto:restanteAcerto, restanteAcertoBruto:restanteAcertoBruto,
     brindeAcimaDoPago:brindeAcimaDoPago, totalAPagar:totalAPagar, multaAplica:multaAplica, restanteTotal:restanteTotal, libNAuto:libNAuto, libSAuto:libSAuto, dividaAnterior:dividaAnt, dividaManualAtiva:dividaManualAtiva, abateDivida:abateDivida, blocoDivida:blocoDivida, novas:novas, minimo:minimo, kitNovoRegra:kitNovoRegra,
     creditoPagamento:{informado:creditoInformado, aplicado:creditoAplicado, itens:creditoItens}, garantiaRecusada:garantiaFora && garantiaOferta(form)>0, garantiaDisponivel:garantiaOferta(form),

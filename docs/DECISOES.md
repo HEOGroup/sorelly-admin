@@ -3,6 +3,12 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 28/12/2026 · Kit novo sempre liberado (Marcus, via Leonardo, v0.21.685)
+- **Pedido:** "Coloca pra liberar 100% os kits novos. Sempre." Veio logo depois do caso Angela Cristiane Armstrong (kit travado por "dívida anterior", entregue à mão).
+- **Regra:** o kit novo sai sempre liberado, no admin das representantes e no Atendimento interno. Não travam mais: 80% do acerto pago, média de vendas mínima, vendas mínimas do Kit 100% Prata (R$ 300,00), falta negociar o pendente na hora e dívida anterior ("devendo duas vezes").
+- **Código:** `derivarAcerto` (`domain/acerto-derivado.js`) devolve sempre `kitNovoLiberado = true` e `blocoDivida = ""`. A conta das regras antigas fica só como registro em `kitNovoPelasRegras` e `kitNovoAvisoRegras`. A nova chance deixa de ser oferecida (`novaChanceDisponivel = false`), para não gastar a única vez da revendedora.
+- **Não muda:** brinde, multa, comissão, dívida e Inadimplência seguem as regras de sempre. A representante ainda pode escolher "Não entregar novo kit". Os textos das regras escritas (termo e tela Regras) ainda falam em 80%: trocar só com o ok do Marcus.
+
 ## 28/12/2026 · Correção de valor aceita pela direção, sem cobrança, não vira dívida (Leonardo, caso Angela Cristiane Armstrong, v0.21.684)
 
 - **Problema:** a direção corrigiu para baixo o valor de um pagamento e aceitou a diferença sem nova cobrança (ex.: Angela, R$ 166,60 em 06/12). O acerto continuava devendo a diferença, a Inadimplência mantinha a dívida e o app da representante travou o kit novo ("não pode ficar devendo duas vezes seguidas"). Além disso, a Inadimplência calculava o pendente às vezes com o valor gravado do pagamento e às vezes com o valor corrigido: 7 dívidas trocavam de valor sem parar (mais de 1.000 notas automáticas cada).
