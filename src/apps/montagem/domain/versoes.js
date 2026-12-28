@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.683", data:"2026-12-28", titulo:"Atendimento Sorelly: remarcação de mês anterior não vale no acerto", itens:[
+  {tipo:"correção", area:"Atendimento Sorelly › Calculadora", txt:"Atendimento agendado de novo depois de uma venda não traz mais a remarcação do ciclo anterior (−5% de comissão e −15% de brinde). Vale na tela e na hora de finalizar o acerto. Remarcação do mês atual continua contando."}]},
  {v:"0.21.682", data:"2026-12-28", titulo:"Resumo de pagamentos: meses de 2027 no campo Mês", itens:[
   {tipo:"correção", area:"Financeiro › Pagamentos a fornecedores › Resumo", txt:"O campo Mês mostra também os meses depois de 2026 que têm lançamento (Janeiro/2027 em diante). Antes a lista parava em Dezembro/2026."}]},
  {v:"0.21.681", data:"2026-12-28", titulo:"Comissões: pagamento de janeiro visível em dezembro", itens:[

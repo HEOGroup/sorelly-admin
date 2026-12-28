@@ -20,7 +20,7 @@ import { calculoMediaKitComInformada, sugerido, primeiroCicloPendente } from "@/
 import { destinosDe } from "@/apps/montagem/domain/avisos";
 import { acaoDoKitExcluido, listagensDoDia, passouPrazo, prazoDaListagem, tituloDoDia } from "@/apps/montagem/domain/listagem-regras";
 import { validarInclusao } from "@/apps/montagem/domain/listagem-inclusao";
-import { condsDaDevmaster, internoDeAgendada, idAtendimentoDoDia, semInicioAntigo, separarDoDia, parseObs, agendadoDe, situacaoDoRegistro, remarcacoesDoCiclo, motivoNaoMarcar, isoDe as isoDeRI, primeiroMarcado, tipoContaPrazo, remarcacaoLivre, cicloDe } from "@/apps/montagem/domain/revendedoras-internas";
+import { condsDaDevmaster, internoDeAgendada, idAtendimentoDoDia, semInicioAntigo, separarDoDia, parseObs, agendadoDe, situacaoDoRegistro, remarcacoesDoCiclo, remarcacoesDoAtendimento, motivoNaoMarcar, isoDe as isoDeRI, primeiroMarcado, tipoContaPrazo, remarcacaoLivre, cicloDe } from "@/apps/montagem/domain/revendedoras-internas";
 import { passoAtual, TOTAL_PASSOS } from "@/apps/montagem/domain/kit-novo-entrega";
 import { aplicarAppNoEstado } from "@/apps/montagem/domain/app-rep";
 import { repCodDaConta } from "@/apps/montagem/lib/api";
@@ -1973,17 +1973,18 @@ function reducer(s, a){
       var modI = a.modalidade || modalidadeDe(s, it.nome), antigaI = !!a.regraAntiga && modI!=="prata";   // comissão antiga: a revendedora questionou (Marcus, 16/11/2026); vale só neste acerto
       var vEf = versaoEfetiva(antigaI ? versaoComissaoAntiga(vBase) : vBase, modI, comissaoEspecialDe(s, it.nome));   // comissão especial da revendedora (Edna, 09/11/2026)
       var abI = abaterDividas(s, it.nome, a.pagamentos, null);
+      var remI = remarcacoesDoAtendimento(it, s.revInternas);   // 28/12/2026 (caso Kauane): as mesmas remarcações que a tela mostra (sem as de ciclo já fechado)
       // CÁLCULO ÚNICO (Marcus, 28/11/2026): mesma conta da tela do Atendimento Sorelly (sem taxa de deslocamento, com o desconto de brinde por atraso de chegada). Sem formulário, vale a conta de antes.
-      var ctI = a.formSnapshot ? contaDoRegistro({regraAntiga:antigaI, brindeFator:a.brindeFator, versaoBase:vBase, modalidade:modI, especial:comissaoEspecialDe(s, it.nome), vez:vezCobravel(it.remarcacoesLista), form:a.formSnapshot, condicionais:[], semTaxa:true, novaChanceUsada:novaChanceUsada(s.acertosConsignado, it.nome),
+      var ctI = a.formSnapshot ? contaDoRegistro({regraAntiga:antigaI, brindeFator:a.brindeFator, versaoBase:vBase, modalidade:modI, especial:comissaoEspecialDe(s, it.nome), vez:vezCobravel(remI), form:a.formSnapshot, condicionais:[], semTaxa:true, novaChanceUsada:novaChanceUsada(s.acertosConsignado, it.nome),
         dividaAnterior:dividasAnteriores(s.acertosConsignado, it.nome).reduce(function(t, x){ return t+x.falta; }, 0)}) : null;
       if(ctI && ctI.bloqueio) return com(s, {}, ctI.bloqueio, "alerta");   // 28/11/2026: brinde escolhido sem direito não fecha o acerto
       var vUsoI = ctI && ctI.versao ? ctI.versao : vEf; if(vUsoI.condicoes===2) antigaI = false;   // versão aplicada na data do acerto; a comissão antiga não existe nas condições de 28/11/2026
-      var resI = ctI ? ctI.res : calcularAcerto({vendaBruta:a.vendaBruta, devolvida:0, garantia:a.garantia||0, vez:vezCobravel(it.remarcacoesLista),
+      var resI = ctI ? ctI.res : calcularAcerto({vendaBruta:a.vendaBruta, devolvida:0, garantia:a.garantia||0, vez:vezCobravel(remI),
         valorPago:(a.valorPago||0) > abI.pago+0.009 ? a.valorPago : Math.max(0, (a.valorPago||0)-abI.total), atrasoDias:(modI==="prata" || vEf.novas) ? (a.atrasoDias||0) : 0, diasQuitacao:a.diasQuitacao||0, semTaxa:true}, vEf);
       if(a.recusouNegociar) resI = Object.assign({}, resI, {brindeNormal:0, brindeSelect:0, fatorPagamento:0});
       var regI = Object.assign({id:"AC"+agora, internoId:it.id, rev:it.nome, rep:"Atendimento interno", origem:"interno", tipo:"acerto",
         data:isoDia(new Date(agora)), regrasVersaoId:vUsoI.id, regrasCondicoes:vUsoI.condicoes||1, regraAntiga:antigaI, modalidade:modI, atrasoDias:a.atrasoDias||0, diasQuitacao:a.diasQuitacao||0, abatidoDivida:abI.total, regrasNovas:vUsoI.novas ? copiaNovas(vUsoI.novas) : null, hora:new Date(agora).toTimeString().slice(0,5), vendaBruta:a.vendaBruta, garantia:a.garantia||0, pecasCond:a.pecasCond||0,
-        reagendamentos:(it.remarcacoesLista||[]).length, formSnapshot:a.formSnapshot||null, recebimento:null,
+        reagendamentos:remI.length, formSnapshot:a.formSnapshot||null, recebimento:null,
         pecasVendidas:a.pecasVendidas||null, pecasBrinde:a.pecasBrinde||null, pecasTrocas:a.pecasTrocas||null, pecasADevolver:a.pecasADevolver!=null ? a.pecasADevolver : null,
         condicionaisSelecionadas:a.condicionaisSelecionadas||[], pagamentos:a.pagamentos||[], acordo:a.acordo||null, recusouNegociar:!!a.recusouNegociar,
         brindesLancados:ctI && ctI.brindeBloqueado ? [] : (a.brindesLancados||[]), excedenteBrinde:ctI ? ctI.excedenteBrinde : (a.excedenteBrinde||0), contaUnica:!!ctI, totalAPagar:ctI ? ctI.totalAPagar : null, cobrancasAParte:ctI ? ctI.cobrancasAParte : null,

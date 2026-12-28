@@ -213,6 +213,9 @@ function remarcacoesDoAtendimento(it, revInternas){
   var r = (revInternas||[]).find(function(x){ return x.id===it.revIntId || (!!x.internoId && x.internoId===it.id); });
   if(!r) return guardada;
   var dia = it.data || isoDe(new Date()), ant = (r.hist||[]).filter(function(h){ return h && h.data && h.data<dia; })[0];
+  // 28/12/2026 (caso Kauane Belizario): o atendimento criado em outubro, nunca finalizado no admin, foi reaproveitado em dezembro e trazia a remarcação de 27/10 (−5% e −15%).
+  // Remarcação guardada de antes da última venda é de um ciclo que já fechou: não vale neste acerto.
+  if(ant) guardada = guardada.filter(function(g){ return !(g && g.em>0) || g.em >= Date.parse(ant.data+"T00:00:00"); });
   var lista = remarcacoesDoCiclo(r.registro, ant ? ant.data : null, dia).map(function(c){ return {isenta:!!c.isenta, motivo:c.isenta ? (c.motivo||c.autorizado||"autorizada") : "", em:Date.parse((c.data||dia)+"T12:00:00"), origem:c.origem||""}; });
   return lista.length>=guardada.length ? lista : guardada;   // nunca perde uma remarcação que já estava no atendimento
 }
