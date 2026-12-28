@@ -170,7 +170,16 @@ function brindeAParteDe(r){
 function pagoDe(r){ return r2(pagoBruto(r) + brindeAParteDe(r).pago); }
 // 28/11/2026 (Marcus): TUDO que foi cobrado no acerto e não foi pago é dívida: joias, taxa, multas, brinde a mais, tags e materiais (apoio, uso geral, maleta, expositor).
 // As cobranças à parte (tags + materiais) ficam em r.cobrancasAParte, gravadas pela conta única. Acerto antigo não tem esse campo e fica como sempre foi: registro finalizado não é recalculado.
-function devidoBruto(r){ return r2((r.valorDevido!=null ? r.valorDevido : r.valorAcerto||0) + (r.excedenteBrinde||0) - isencaoBrindeDe(r) + (r.multas||0) + (r.contaUnica ? (r.cobrancasAParte||0) : 0)); }   // multas: regras de 27/10/2026 (10% do valor pendente), somam no que ela deve
+function devidoBase(r){ return r2((r.valorDevido!=null ? r.valorDevido : r.valorAcerto||0) + (r.excedenteBrinde||0) - isencaoBrindeDe(r) + (r.multas||0) + (r.contaUnica ? (r.cobrancasAParte||0) : 0)); }   // multas: regras de 27/10/2026 (10% do valor pendente), somam no que ela deve
+// CORREÇÃO DE VALOR ACEITA PELA DIREÇÃO, SEM COBRANÇA (28/12/2026, caso Angela Armstrong, ok do Leonardo): o Financeiro baixou o valor de um pagamento para o do comprovante
+// (corr do lançamento, domain/correcao-valor.js) e o motivo diz que a direção aceitou (ou tolerância, ou "sem nova cobrança"). Essa diferença NÃO é dívida: sai do devido.
+// Antes ela virava "dívida anterior" de R$ 166,60 e travava o kit novo no admin das representantes, e a Inadimplência trocava de valor sem parar (com e sem a correção aplicada).
+// Teto: nunca passa do que ainda falta (devido − pago), então não cria crédito, pagamento a mais, venda nem comissão. Sem corr no pagamento (valor gravado original), a conta é a de sempre.
+var MOTIVO_SEM_COBRANCA = /dire[çc][ãa]o|toler[âa]ncia|sem (nova )?cobran[çc]a/i;
+function reducaoAceitaDe(r){ return r2((r.pagamentos||[]).reduce(function(t, p){ var c = p && p.corr, h = c && c.hist && c.hist[c.hist.length-1];
+  if(!c || !(Number(c.orig)>Number(c.atual)) || !h || !MOTIVO_SEM_COBRANCA.test(String(h.motivo||""))) return t; return t+(Number(c.orig)-Number(c.atual))/100; }, 0)); }
+function isencaoCorrecaoDe(r){ var b = r ? reducaoAceitaDe(r) : 0; if(!(b>0.004)) return 0; return r2(Math.min(b, Math.max(0, r2(devidoBase(r)-pagoBruto(r))))); }
+function devidoBruto(r){ return r2(devidoBase(r) - isencaoCorrecaoDe(r)); }
 function devidoDe(r){ return r2(devidoBruto(r) - brindeAParteDe(r).isento); }
 // Prazo de 15 dias para quitar o pendente (regras de 27/10/2026): dias desde o acerto, dias de atraso e % de multa de atraso (1% ao dia, teto 10%). Acerto de regras antigas: null.
 function prazoPendente(r, hoje){
@@ -345,4 +354,4 @@ function dataHora(x){ var t = typeof x==="number" ? x : tsIso(x); return t ? new
 function fmtDataBR(iso){ return iso ? iso.split("-").reverse().join("/") : ""; }
 
 export { unico, nfDe, nfPrimeiros, taxaDe, relatorioTaxas, remessaPorData, janelaDe, valorLinha, ehLoja, chaveKmDia, resumoKmDia, quemNome, dataHora, fmtDataBR, COMIS0, STATUS_LISTA, statusDe, comisEfetiva, repsEfetivas, pctDaRep, pctRepNoAcerto, pctDoAcerto, nomeRepDoCodigo, grupoDaRep, corteDe, remessaDe, datasDoGrupo, datasDoMes, proximasDatas,
-  pagoDe, devidoDe, faltaDe, creditoUsadoDe, isencaoBrindeDe, brindeAParteDe, brindeConcedidoDe, prazoPendente, dividasAnteriores, totalDividaAnterior, analisar, itensComissao, semVendaVinculada, registrosSemVenda, chaveFech, resumoSituacao, ehInterno, tsDe, r2 };
+  pagoDe, devidoDe, faltaDe, creditoUsadoDe, isencaoBrindeDe, isencaoCorrecaoDe, brindeAParteDe, brindeConcedidoDe, prazoPendente, dividasAnteriores, totalDividaAnterior, analisar, itensComissao, semVendaVinculada, registrosSemVenda, chaveFech, resumoSituacao, ehInterno, tsDe, r2 };

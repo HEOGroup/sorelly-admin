@@ -86,10 +86,18 @@ function pagamentosDoProprioAtendimento(acertos, kitId, pagamentos){
 // PAGAMENTO DE ATENDIMENTO ANTERIOR (18/12/2026, Bruna, caso Beatriz de Mello Aparicio): o acerto de 25/11 ficou sem registro e o kit continuou aberto. No acerto de 18/12, no mesmo kit,
 // o Pix de 25/11 (R$ 454,50, já confirmado) voltou sozinho para a tela, cobriu o valor novo e ela não conseguiu pedir a conta. Pagamento com data de mais de 15 dias antes do acerto é de outra visita: não volta para o formulário.
 var DIAS_PAG_ATENDIMENTO = 15;
+// 23/12/2026 (Jessica Castro, caso Maria Luiza Costa Maciel): link de pagamento é gravado SEM data. Os 2 links de 26/11 (R$ 1.400,00 e R$ 115,60, já confirmados)
+// passavam pelo filtro e voltavam no acerto de 23/12. Sem data, vale o dia em que o pagamento foi lançado, que está no próprio pid ("p" + Date.now() em base 36, novoPidPag).
+function dataDoPag(p){
+  var dt = String((p && p.data) || ""); if(/^\d{4}-\d{2}-\d{2}/.test(dt)) return dt.slice(0, 10);
+  var m = /^p([0-9a-z]{8})/.exec(String((p && p.pid) || "")); if(!m) return "";
+  var ts = parseInt(m[1], 36); if(!(ts>Date.UTC(2025, 0, 1)) || ts>Date.now()+86400000) return "";
+  return new Date(ts).toISOString().slice(0, 10);
+}
 function pagamentosRecentes(pagamentos, hojeISO){
   var lim = new Date(String(hojeISO||"")+"T12:00:00"); if(isNaN(lim)) return pagamentos||[];
   lim.setDate(lim.getDate()-DIAS_PAG_ATENDIMENTO); var corte = lim.toISOString().slice(0, 10);
-  return (pagamentos||[]).filter(function(p){ var dt = String((p && p.data) || ""); return !/^\d{4}-\d{2}-\d{2}/.test(dt) || dt.slice(0, 10)>=corte; });
+  return (pagamentos||[]).filter(function(p){ var dt = dataDoPag(p); return !dt || dt>=corte; });
 }
 // QUANTO JÁ FOI PEDIDO AO FINANCEIRO NESTE ATENDIMENTO (23/12/2026, Jessica, caso Lethicia Cordeiro Alves): o acerto de 30/11 ficou sem registro e o kit continuou aberto.
 // No acerto de 23/12, no mesmo kit, o aviso dizia "Este acerto já tem R$ 1.042,40 pedido ao financeiro" (os Pix de 30/11) e travava o pedido novo. Mesma regra de pagamentosRecentes:

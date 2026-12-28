@@ -134,6 +134,12 @@ O texto é o original. Para a decisão completa, abra o diário na linha indicad
 - **Comprovante no formulário de novo pagamento (P0, 07/12/2026, 0.21.449).** Sem valor e com um pagamento lançado sem comprovante, o arquivo vai para esse pagamento. Caso Edlaine, acerto 467. Detalhes no diário geral.
 - **Diferença de brindes com pagamento parcial (diretoria, 07/12/2026, 0.21.441).** Com pagamento parcial, a diferença a cobrar é medida no direito cheio: pagar o que falta do acerto devolve o direito a 100%. O botão vira "OK, completar o pagamento" e o acerto só fecha quitado. Caso Jaqueline Thainara: R$ 71,60 em vez de R$ 229,60. Detalhes no diário geral (`docs/DECISOES.md`, 07/12/2026).
 
+## 28/12/2026 · Kit novo sempre liberado (Marcus, via Leonardo, v0.21.685)
+- **Pedido:** "Coloca pra liberar 100% os kits novos. Sempre." Veio logo depois do caso Angela Cristiane Armstrong (kit travado por "dívida anterior", entregue à mão).
+- **Regra:** o kit novo sai sempre liberado, no admin das representantes e no Atendimento interno. Não travam mais: 80% do acerto pago, média de vendas mínima, vendas mínimas do Kit 100% Prata (R$ 300,00), falta negociar o pendente na hora e dívida anterior ("devendo duas vezes").
+- **Código:** `derivarAcerto` (`domain/acerto-derivado.js`) devolve sempre `kitNovoLiberado = true` e `blocoDivida = ""`. A conta das regras antigas fica só como registro em `kitNovoPelasRegras` e `kitNovoAvisoRegras`. A nova chance deixa de ser oferecida (`novaChanceDisponivel = false`), para não gastar a única vez da revendedora.
+- **Não muda:** brinde, multa, comissão, dívida e Inadimplência seguem as regras de sempre. A representante ainda pode escolher "Não entregar novo kit". Os textos das regras escritas (termo e tela Regras) ainda falam em 80%: trocar só com o ok do Marcus.
+
 ## 22/12/2026 · Ficha do atendimento: coluna Ação sempre visível (Lucas, v0.21.664)
 - **Achado (Camila de Franca Pires):** a equipe não via o botão Iniciar faturamento. Desde a v0.21.656 a linha da Bipagem vinda da DevMaster traz "Retorno concluído", o nome completo e "data · DevMaster"; as células não quebravam linha e a coluna Ação saía do bloco.
 - **Regra:** no Controle do atendimento o texto comprido passa para a linha de baixo (`CEL_QUEBRA`), nunca empurra o botão. A data fica sozinha; a origem DevMaster fica na dica e no botão Sincronizado.

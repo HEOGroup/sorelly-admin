@@ -3,10 +3,29 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
- {v:"0.21.678", data:"2026-12-23", titulo:"Uma tela atrasada não apaga mais o lançamento de outra pessoa", itens:[
+ {v:"0.21.687", data:"2026-12-28", titulo:"Uma tela atrasada não apaga mais o lançamento de outra pessoa", itens:[
   {tipo:"correção", area:"Financeiro › Negociações, Maquininha e Financeiro da família", txt:"Pagamentos, pedidos, cartões da maquininha, fornecedores, Pix da família, repasses e dívidas são gravados item a item. A tela aberta há mais tempo não troca nem apaga o que outra pessoa lançou. Duas pessoas que lançam no mesmo instante ficam com os dois lançamentos, cada um com o seu número, e o Pix, a parcela e o link continuam no pedido certo."},
   {tipo:"correção", area:"Financeiro › Pagamentos › Maquininha", txt:"Editar, excluir e marcar como revisado mexem só na venda em que a pessoa clicou, mesmo quando há duas com o mesmo número."},
   {tipo:"novo", area:"Financeiro", txt:"O que não foi gravado fica em um aviso fixo na tela, com o que a pessoa tinha feito e o motivo. Dá para copiar ou tentar de novo, sem repetir o lançamento."}]},
+ {v:"0.21.686", data:"2026-12-28", titulo:"SorellyChat: conta nova aparece com o nome da pessoa", itens:[
+  {tipo:"correção", area:"SorellyChat", txt:"Quem entrou depois da lista de pessoas do chat (ex.: as bipadoras Paula Souza Dias e Maria Vitoria Krefta da Silva) aparecia como \"Contato\" para os outros. Agora aparece com o nome da conta e o setor, e pode ser achada na busca de nova conversa."}]},
+ {v:"0.21.685", data:"2026-12-28", titulo:"Kit novo sempre liberado", itens:[
+  {tipo:"melhoria", area:"Representantes › Acerto e Atendimento interno", txt:"Ordem do Marcus: o kit novo sai sempre liberado. Nenhuma regra trava mais a entrega: % pago, média de vendas, vendas mínimas do Kit 100% Prata, falta negociar e dívida anterior. A tela mostra Liberado e o botão de entregar; o aviso vermelho Kit não liberado pelas regras não aparece mais. A nova chance deixa de ser oferecida."}]},
+ {v:"0.21.684", data:"2026-12-28", titulo:"Inadimplência: diferença aceita pela direção não vira dívida", itens:[
+  {tipo:"correção", area:"Financeiro › Inadimplência", txt:"Quando a direção corrige para baixo o valor de um pagamento e aceita a diferença sem nova cobrança, a diferença é isenção do acerto e não dívida. A revendedora não fica com dívida anterior e o kit novo não trava por isso. Correção com outro motivo continua como dívida."},
+  {tipo:"correção", area:"Financeiro › Inadimplência", txt:"Dívidas não trocam mais de valor sozinhas. O pendente do acerto usa sempre o valor corrigido do pagamento. Antes, 7 dívidas mudavam de valor sem parar e enchiam o histórico de notas automáticas."}]},
+ {v:"0.21.683", data:"2026-12-28", titulo:"Atendimento Sorelly: remarcação de mês anterior não vale no acerto", itens:[
+  {tipo:"correção", area:"Atendimento Sorelly › Calculadora", txt:"Atendimento agendado de novo depois de uma venda não traz mais a remarcação do ciclo anterior (−5% de comissão e −15% de brinde). Vale na tela e na hora de finalizar o acerto. Remarcação do mês atual continua contando."}]},
+ {v:"0.21.682", data:"2026-12-28", titulo:"Resumo de pagamentos: meses de 2027 no campo Mês", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos a fornecedores › Resumo", txt:"O campo Mês mostra também os meses depois de 2026 que têm lançamento (Janeiro/2027 em diante). Antes a lista parava em Dezembro/2026."}]},
+ {v:"0.21.681", data:"2026-12-28", titulo:"Comissões: pagamento de janeiro visível em dezembro", itens:[
+  {tipo:"correção", area:"Financeiro › Representantes › Comissões", txt:"O menu Ano mostra também o ano do mês que vem. Em dezembro já dá para escolher Janeiro/2027 e ver o pagamento do Dia 01/01 (atendimentos de dezembro). Antes o ano novo só aparecia depois do primeiro acerto dele."}]},
+ {v:"0.21.680", data:"2026-12-24", titulo:"Crédito de garantia manual aceita várias peças", itens:[
+  {tipo:"correção", area:"Admin das representantes › Acerto › Crédito de garantia", txt:"O \"Lançar crédito manual\" aceita várias peças no mesmo acerto, inclusive duas com a mesma referência e o mesmo valor. Antes, a segunda peça igual era recusada (\"Este crédito já está lançado.\") e o formulário fechava a cada peça. Agora ele fica aberto e limpo para a próxima, com o aviso do valor lançado. Lançou errado: \"Excluir\" na linha."}]},
+ {v:"0.21.679", data:"2026-12-24", titulo:"Condicional antiga já fechada na DevMaster não aparece no acerto", itens:[
+  {tipo:"correção", area:"Admin das representantes › Acerto › Condicionais e bipagem", txt:"Condicional que fechou na DevMaster antes do acerto começar não aparece mais na lista e sai sozinha da seleção. Antes, um rascunho antigo aberto de novo trazia de volta condicionais de meses passados. A condicional que fecha durante o acerto continua aparecendo."}]},
+ {v:"0.21.678", data:"2026-12-23", titulo:"Link de pagamento do mês anterior não volta no acerto", itens:[
+  {tipo:"correção", area:"Admin das representantes › Acerto › Pagamentos", txt:"Link de pagamento lançado há mais de 15 dias no mesmo kit não volta mais para o acerto novo. O link é gravado sem data e passava pela regra dos 15 dias: no acerto de 23/12 da Maria Luiza Costa Maciel voltaram os 2 links de 26/11 (R$ 1.400,00 e R$ 115,60, já confirmados). Agora vale o dia em que o pagamento foi lançado."}]},
  {v:"0.21.677", data:"2026-12-23", titulo:"Condicional fechada aparece na calculadora para desmarcar", itens:[
   {tipo:"correção", area:"Admin das representantes › Acerto › Condicionais e bipagem", txt:"Condicional marcada que já fechou na DevMaster aparece na lista com o aviso \"Fechada na DevMaster\" e pode ser desmarcada. Antes ela sumia da lista, mas continuava na bipagem e as peças dela contavam como vendidas."}]},
  {v:"0.21.676", data:"2026-12-23", titulo:"Cartão lançado não some da Maquininha Banho", itens:[

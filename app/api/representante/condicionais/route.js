@@ -42,11 +42,18 @@ export const GET = rota(async (req, { eu, url }) => {
   // a condicional escolhida num atendimento ainda ABERTO desta revendedora continua na lista, mesmo fechada (status F) na DevMaster. Só leitura.
   // 23/12/2026 (Lucas, Tamara 009772): só vale para atendimento mexido nos últimos 7 dias. Um rascunho de 27/11 nunca finalizado trazia de volta a 095529 (fechada
   // na DevMaster) com a bipagem velha. Rascunho parado há mais tempo: a fechada sai da lista e a tela limpa o acerto velho (condsDeOutra).
-  const doAtend = (await consulta(`select distinct jsonb_array_elements_text(coalesce(r.dados->'acertoForm'->'condicionaisSelecionadas', '[]'::jsonb)) as n from sorelly.rascunho_rep r
-    join sorelly.estado_item k on k.modulo = 'rpo' and k.chave = 'k_' || r.kit_id where r.finalizado_em is null and r.atualizado_em > now() - interval '7 days' and k.valor->>'codRev' = $1`, [cod]).catch(() => ({ rows: [] }))).rows.map((x) => String(x.n)).filter((n) => /^\d{1,10}$/.test(n) && !cods.some((c) => String(c.afi_codigo).trim() === n));
+  // 24/12/2026 (Leonardo, Luzia 001509: "condicional antiga que já foi fechada na DevMaster nem deveria aparecer"): a fechada só fica se FECHOU durante o acerto,
+  // ou seja, no dia em que o rascunho começou ou depois (afi_dtfechamento >= criado_em). 094845 e 095217 fecharam em 27/11 e voltavam no acerto de 24/12 porque
+  // um rascunho de novembro, nunca finalizado, foi aberto de novo. ?kit=<id> (a tela do acerto manda): só conta o rascunho desse kit. Sem ?kit=, vale o rascunho mais novo.
+  const kitQ = String(url.searchParams.get("kit") || "").trim(), kitOk = /^[A-Za-z0-9_-]{3,40}$/.test(kitQ) ? kitQ : "";
+  const doAtend = (await consulta(`select x.n, to_char(max(x.desde), 'YYYY-MM-DD') as desde from (select jsonb_array_elements_text(coalesce(r.dados->'acertoForm'->'condicionaisSelecionadas', '[]'::jsonb)) as n,
+    (r.criado_em at time zone 'America/Sao_Paulo')::date as desde from sorelly.rascunho_rep r join sorelly.estado_item k on k.modulo = 'rpo' and k.chave = 'k_' || r.kit_id
+    where r.finalizado_em is null and r.atualizado_em > now() - interval '7 days' and k.valor->>'codRev' = $1 and ($2 = '' or r.kit_id = $2)) x group by x.n`, [cod, kitOk]).catch(() => ({ rows: [] }))).rows
+    .map((x) => ({ n: String(x.n), desde: String(x.desde || "") })).filter((x) => /^\d{1,10}$/.test(x.n) && /^\d{4}-\d{2}-\d{2}$/.test(x.desde) && !cods.some((c) => String(c.afi_codigo).trim() === x.n));
   if (doAtend.length) {
-    const fech = daBase ? [] : await todasAsPaginas("dmafi", { filtro: { afi_codigo: { in: doAtend } }, campos: CAMPOS_CAB }).catch(() => []);
-    fech.filter((c) => String(c.afi_cliente || "").trim() === cod && c.afi_status === "F").forEach((c) => cods.push(c));
+    const fech = daBase ? [] : await todasAsPaginas("dmafi", { filtro: { afi_codigo: { in: doAtend.map((x) => x.n) } }, campos: CAMPOS_CAB }).catch(() => []);
+    fech.filter((c) => { const a = doAtend.find((x) => x.n === String(c.afi_codigo).trim());
+      return a && String(c.afi_cliente || "").trim() === cod && c.afi_status === "F" && d10(c.afi_dtfechamento) >= a.desde; }).forEach((c) => cods.push(c));
   }
   const kits = cods.filter((x) => x.afi_vendedor !== "04" && x.afi_vendedor !== "91" && Number(String(x.afi_prevdevol || "0").slice(0, 4)) < 2100);
   const mapa = await vendedores().catch((e) => { if (daBase) return new Map(); throw e; });

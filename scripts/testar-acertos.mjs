@@ -102,7 +102,7 @@ titulo("7. Dívida anterior e pagamento conjunto");
 d = derivarAcerto(base(V2, {vendaBruta:2000, pagamentos:[pg(1500)]}, {dividaAnterior:300}));
 confere("pagamento único quita a dívida antiga primeiro", d.abateDivida, 300); confere("o resto paga o acerto: brinde cheio", d.libN, 196); confere("nada falta", d.restanteTotal, 0);
 d = derivarAcerto(base(V2, {vendaBruta:2000, pagamentos:[pg(1300)]}, {dividaAnterior:300}));
-confere("dinheiro da dívida antiga não conta no acerto atual", d.libN, 0); confere("falta do acerto atual", d.faltaAtual, 200); confere("devendo duas vezes: sem kit novo", d.kitNovoLiberado, false);
+confere("dinheiro da dívida antiga não conta no acerto atual", d.libN, 0); confere("falta do acerto atual", d.faltaAtual, 200); confere("devendo duas vezes: pelas regras antigas não sairia", d.kitNovoPelasRegras, false); confere("28/12/2026: kit novo sempre liberado, mesmo devendo duas vezes", d.kitNovoLiberado, true); confere("sem aviso de dívida travando o kit", d.blocoDivida, "");
 
 titulo("8. Remarcações, atraso em dias úteis, isenções e feriados de Curitiba");
 const pen = (vez, dias) => C.calcularAcerto({vendaBruta:1000, vez, atrasoDias:dias}, V2);
@@ -122,15 +122,15 @@ confere("sem pré-acerto conferido", O.preAcertoConferido({}), false); confere("
 
 titulo("9. Venda mínima, nova chance e renovação");
 const med = (ants, venda, extra, v) => derivarAcerto(base(v || V1, {vendaBruta:venda, vendasAnteriores:ants, pagamentos:[pg(99999)]}, extra));
-d = med([400, 450, 300], 480); confere("média de 4 vendas", d.minimo.media, 407.5); confere("média abaixo de R$ 500,00 bloqueia o kit novo", d.kitNovoLiberado, false); confere("motivo do bloqueio", d.kitNovoRegra.motivo, "media"); confere("nova chance disponível", d.novaChanceDisponivel, true);
+d = med([400, 450, 300], 480); confere("média de 4 vendas", d.minimo.media, 407.5); confere("média abaixo de R$ 500,00: pelas regras antigas bloquearia", d.kitNovoPelasRegras, false); confere("28/12/2026: kit novo sempre liberado", d.kitNovoLiberado, true); confere("motivo guardado só como registro", d.kitNovoAvisoRegras.indexOf("Média das vendas abaixo")===0, true); confere("nova chance não é mais oferecida", d.novaChanceDisponivel, false);
 d = derivarAcerto(base(V1, {vendaBruta:480, vendasAnteriores:[400, 450, 300], novaChance:true, pagamentos:[pg(99999)]})); confere("nova chance libera o kit", d.kitNovoLiberado, true); confere("nova chance fica marcada", d.novaChanceAplicada, true);
-d = derivarAcerto(base(V1, {vendaBruta:480, vendasAnteriores:[400, 450, 300], novaChance:true, pagamentos:[pg(99999)]}, {novaChanceUsada:true})); confere("segunda nova chance não existe", d.kitNovoLiberado, false);
+d = derivarAcerto(base(V1, {vendaBruta:480, vendasAnteriores:[400, 450, 300], novaChance:true, pagamentos:[pg(99999)]}, {novaChanceUsada:true})); confere("segunda nova chance não existe (pelas regras antigas)", d.kitNovoPelasRegras, false); confere("mesmo assim o kit novo sai", d.kitNovoLiberado, true);
 confere("nova chance usada vem do acerto gravado", novaChanceUsada([{rev:"Ana", tipo:"acerto", novaChance:true}, {rev:"Bia", tipo:"acerto"}], "Ana"), true); confere("outra revendedora não usou", novaChanceUsada([{rev:"Ana", tipo:"acerto", novaChance:true}], "Bia"), false);
 d = med([0, 900, 900], 600); confere("venda zero entra na média", d.minimo.media, 600); confere("média de R$ 600,00 libera", d.kitNovoLiberado, true);
-d = med([], 480); confere("menos de 4 vendas: usa as que existem", d.minimo.qtd, 1); confere("uma venda de R$ 480,00 bloqueia", d.kitNovoLiberado, false);
-d = med([650], 700, {semTaxa:true}); confere("atendimento interno: referência R$ 700,00", d.minimo.ref, 700); confere("média R$ 675,00 bloqueia no interno", d.kitNovoLiberado, false);
+d = med([], 480); confere("menos de 4 vendas: usa as que existem", d.minimo.qtd, 1); confere("uma venda de R$ 480,00 bloquearia pelas regras antigas", d.kitNovoPelasRegras, false);
+d = med([650], 700, {semTaxa:true}); confere("atendimento interno: referência R$ 700,00", d.minimo.ref, 700); confere("média R$ 675,00 bloquearia no interno pelas regras antigas", d.kitNovoPelasRegras, false); confere("interno: kit novo sempre liberado", d.kitNovoLiberado, true);
 d = med([650], 700); confere("representante: referência R$ 500,00", d.minimo.ref, 500); confere("média R$ 675,00 libera com representante", d.kitNovoLiberado, true);
-d = derivarAcerto(base(V2, {vendaBruta:2000, vendasAnteriores:[2000, 2000, 2000], pagamentos:[pg(950)]})); confere("menos de 80% pago: kit novo só com o financeiro", d.kitNovoRegra.motivo, "pagamento");
+d = derivarAcerto(base(V2, {vendaBruta:2000, vendasAnteriores:[2000, 2000, 2000], pagamentos:[pg(950)]})); confere("menos de 80% pago: registro das regras antigas", d.kitNovoAvisoRegras.indexOf("Pagou menos de 80%")===0, true); confere("menos de 80% pago: kit novo sai igual", d.kitNovoLiberado, true);
 
 titulo("10. Peças para o próximo mês");
 const pc = (v, venda, acerto, aberto, dia) => C.pecasProximoMes(venda, acerto, aberto, v.pecasProx, dia || "2026-12-06").liberadas;   // regra antiga (antes de 07/12/2026); a de 100 peças fica em testar-pecas-prox-100.mjs

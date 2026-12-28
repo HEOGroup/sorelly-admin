@@ -3,7 +3,7 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
-## 23/12/2026 · Listas financeiras: uma tela atrasada não apaga mais o lançamento de outra pessoa (Marcus, v0.21.678)
+## 28/12/2026 · Listas financeiras: uma tela atrasada não apaga mais o lançamento de outra pessoa (Marcus, v0.21.687)
 - **Defeito:** a lista de cartões da maquininha tinha números repetidos. Com isso a tela mandava a lista INTEIRA, e uma tela aberta há mais tempo gravava a cópia antiga por cima. Em qualquer lista, duas telas também criavam itens com o mesmo número e o segundo tomava o lugar do primeiro.
 - **Regra:** nas listas de Negociações (fornecedores, pedidos, cartões, pagamentos, baixas) e da Família (Pix, repasses, dívidas) a gravação é item a item. Cada alteração leva a impressão do que a tela tinha lido, e o servidor confere dentro da transação. Código: `lib/lista-segura.js` e `src/server/listas-seguras.js`.
 - **Número repetido:** o item novo recebe outro número, e tudo o que a mesma tela apontou para ele muda junto: Pix do pedido, link, data do fornecedor. Vale para o que já foi e para o que ainda não saiu da tela. A janela aberta antes da troca não mexe no item da outra pessoa.
@@ -17,6 +17,41 @@ Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela t
 - **Testes:** `scripts/testar-listas-seguras.mjs` e, com três processos em PostgreSQL isolado, `scripts/testar-listas-seguras-postgres.mjs` (fluxo "Listas financeiras" do GitHub).
 - **Junção com a v0.21.676 (Lucas):** na tela nova vale a conferência item a item, e o número repetido da maquininha continua sendo consertado na gravação (`semNumeroRepetido`). A tela antiga é recusada e vê a lista dos cartões que não entraram. A escrita interna do servidor segue `cartaoNaoSome` como estava.
 - Dados históricos não foram alterados por esta mudança.
+
+## 28/12/2026 · SorellyChat: conta nova aparece com o nome da pessoa (Leonardo, caso Paula Souza Dias, v0.21.686)
+- **Caso:** a Paula Souza Dias (bipadora, conta 66) mandou mensagem e a Amanda via "Contato" no lugar do nome. O mesmo valia para as outras contas com contato do chat fora da lista de `domain/pessoas.js` (Maria Vitoria Krefta, Francieli Lapola, Thaynne Koppen, Gabrielle Dalagnol e outras).
+- **Causa:** o nome do contato vinha sÃ³ da lista fixa de pessoas; o `cid` da conta (`sorelly.conta.cid`) sem par na lista caÃ­a no "Contato" de `contato()`.
+- **Regra:** na carga inicial, `/api/chat/sync` manda `contas` (cid, nome e grupo das contas ativas) e `registrarContas` (`domain/chat-contatos.js`) cria o contato com o nome da conta e o setor do grupo. Quem jÃ¡ estÃ¡ na lista nÃ£o muda.
+
+## 28/12/2026 · Kit novo sempre liberado (Marcus, via Leonardo, v0.21.685)
+- **Pedido:** "Coloca pra liberar 100% os kits novos. Sempre." Veio logo depois do caso Angela Cristiane Armstrong (kit travado por "dívida anterior", entregue à mão).
+- **Regra:** o kit novo sai sempre liberado, no admin das representantes e no Atendimento interno. Não travam mais: 80% do acerto pago, média de vendas mínima, vendas mínimas do Kit 100% Prata (R$ 300,00), falta negociar o pendente na hora e dívida anterior ("devendo duas vezes").
+- **Código:** `derivarAcerto` (`domain/acerto-derivado.js`) devolve sempre `kitNovoLiberado = true` e `blocoDivida = ""`. A conta das regras antigas fica só como registro em `kitNovoPelasRegras` e `kitNovoAvisoRegras`. A nova chance deixa de ser oferecida (`novaChanceDisponivel = false`), para não gastar a única vez da revendedora.
+- **Não muda:** brinde, multa, comissão, dívida e Inadimplência seguem as regras de sempre. A representante ainda pode escolher "Não entregar novo kit". Os textos das regras escritas (termo e tela Regras) ainda falam em 80%: trocar só com o ok do Marcus.
+
+## 28/12/2026 · Correção de valor aceita pela direção, sem cobrança, não vira dívida (Leonardo, caso Angela Cristiane Armstrong, v0.21.684)
+
+- **Problema:** a direção corrigiu para baixo o valor de um pagamento e aceitou a diferença sem nova cobrança (ex.: Angela, R$ 166,60 em 06/12). O acerto continuava devendo a diferença, a Inadimplência mantinha a dívida e o app da representante travou o kit novo ("não pode ficar devendo duas vezes seguidas"). Além disso, a Inadimplência calculava o pendente às vezes com o valor gravado do pagamento e às vezes com o valor corrigido: 7 dívidas trocavam de valor sem parar (mais de 1.000 notas automáticas cada).
+- **Regra:** quando a última correção de um pagamento baixa o valor e o motivo cita a direção, a tolerância ou "sem (nova) cobrança", a diferença é isenção do acerto (`isencaoCorrecaoDe` em `domain/comissoes.js`): sai do devido, até o limite do que faltava. Não é pagamento nem recebimento. Correção com outro motivo (ex.: "Valor do comprovante diferente do informado", "Editar acerto") continua como dívida.
+- **Loop:** a conta da Inadimplência usa sempre os acertos com as correções do lançamento (`sincContasRep`), e só depois que os lançamentos chegaram (`App.js`). A nota automática diz "Diferença aceita pela direção..." quando a queda veio da isenção.
+- **Efeito nos dados (conferido com os dados reais):** zeram Angela (R$ 166,60), Anna Karolyna (R$ 24,00), Eliza Domingues Massaneiro (R$ 15,75), Flavia (R$ 3,00), Nicole (R$ 0,40) e Luciane (R$ 0,25). Gabrieli, Jessica Kauane, Luana de Oliveira e Juliana da Luz continuam com a dívida.
+
+## 24/12/2026 · Crédito de garantia manual aceita várias peças (Leonardo, caso Ana Claudia, v0.21.680)
+
+- **Problema:** no acerto, o "+ Lançar crédito manual" recusava a segunda peça com a mesma referência e o mesmo valor ("Este crédito já está lançado.") e fechava o formulário a cada peça. A representante não conseguia lançar todas as peças da garantia para fechar o valor em aberto da cliente.
+- **Correção:** sem a trava de referência e valor iguais. Depois de lançar, o formulário fica aberto e limpo (o motivo continua), com o aviso do valor lançado. Peça lançada errada sai pelo "Excluir" da linha.
+- **Atenção (não mudou):** na conta de representante, o crédito manual fica só no aparelho até finalizar o acerto (o módulo `gr` é do setor Garantia). Recarregar a página no meio do acerto pode apagar os créditos manuais (a conferir).
+
+## 23/12/2026 · Link de pagamento do mês anterior não volta no acerto (Leonardo, caso Maria Luiza Costa Maciel / Jessica Castro, v0.21.678)
+
+- **Problema:** o acerto de 26/11 (kit U1795732015156) nunca foi registrado e o kit ficou aberto. No acerto de 23/12, no mesmo kit, voltaram os 2 links de 26/11 (R$ 1.400,00 e R$ 115,60, confirmados pelo Financeiro em 27/11). Total pago R$ 3.079,00 num acerto de R$ 1.563,40; ao finalizar, os R$ 1.515,60 virariam crédito falso. A regra dos 15 dias (18/12/2026, caso Beatriz) não pegava: link é gravado sem data, e pagamento sem data ficava.
+- **Correção:** pagamento sem data vale o dia em que foi lançado, lido do próprio pid (`dataDoPag` em `domain/pagamento-rep.js`). A regra dos 15 dias continua a mesma.
+- **Fica com o Financeiro:** o acerto de 26/11 da Maria Luiza segue sem registro, como os 9 kits de 23/12 (caso Lethicia).
+
+## 24/12/2026 · Condicional antiga já fechada na DevMaster não aparece no acerto (Leonardo, caso Luzia 001509, v0.21.679)
+
+- **Problema:** o acerto de dezembro da Luzia mostrava 094845 e 095217, fechadas na DevMaster em 27/11. A rota `/api/representante/condicionais` devolvia toda fechada marcada em qualquer rascunho aberto da revendedora mexido nos últimos 7 dias (regra de 07/12). Um rascunho de novembro, nunca finalizado, foi aberto hoje e trouxe as duas de volta.
+- **Regra (Leonardo: "condicional antiga que já foi fechada na DevMaster nem deveria aparecer"):** a fechada só fica se fechou no dia em que o rascunho começou ou depois (`afi_dtfechamento` >= `criado_em` do rascunho). A tela do acerto manda `?kit=` e só conta o rascunho do próprio kit. A marcada que a DevMaster não devolve mais sai sozinha da seleção (a lista precisa ter vindo da DevMaster, não da cópia). O caso Anne (fechou durante o acerto) continua valendo.
 
 ## 23/12/2026 · Condicional fechada aparece na calculadora para desmarcar (Leonardo, caso Silmara da Silva / Vanessa, v0.21.677)
 

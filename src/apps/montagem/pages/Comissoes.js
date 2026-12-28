@@ -415,7 +415,9 @@ function AbaComissoesBase(p){
   var mudaVisao = function(v){ if(v!=="resumo" && mesN==="") setMesN(mesAtual.slice(5)); setVisao(v); };
   var bz = useState(""), busca = bz[0], setBusca = bz[1], sz = useState(""), sitSel = sz[0], setSitSel = sz[1];
   var contas = []; (s.formasPagamento||[]).forEach(function(f){ f.descricoes.forEach(function(x){ if(contas.indexOf(x)<0) contas.push(x); }); });
-  var anos = (s.acertosConsignado||[]).map(function(r){ return (r.data||"").slice(0,4); }).concat([mesAtual.slice(0,4)]).filter(function(a,i,x){ return a && x.indexOf(a)===i; }).sort().reverse();
+  // o ano do mês que vem também aparece: em dezembro o pagamento de 01/01 já fica visível (28/12/2026, Nayale não achava o 01/01/2027)
+  var anoProx = String(new Date(hoje.getFullYear(), hoje.getMonth()+1, 1).getFullYear());
+  var anos = (s.acertosConsignado||[]).map(function(r){ return (r.data||"").slice(0,4); }).concat([mesAtual.slice(0,4), anoProx]).filter(function(a,i,x){ return a && x.indexOf(a)===i; }).sort().reverse();
 
   // ── visão Pagar (Opção A): as datas de pagamento do mês e, na data escolhida, um bloco por representante que tem algo nessa data ──
   var ymSel = anoSel+"-"+(mesN || mesAtual.slice(5)), hojeIso = isoDia(hoje), gruposDaData = {};

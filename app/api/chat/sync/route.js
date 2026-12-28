@@ -54,5 +54,7 @@ export const GET = rota(async (req, { eu, url }) => {
   const seq = mais && msgs.length ? Number(msgs[msgs.length - 1].seq) : Math.max(desde, ...convs.map((x) => Number(x.seq)), ...msgs.map((m) => Number(m.seq)));
   const corpo = { seq, cid, convs: convs.map((x) => x.dados), msgs: msgs.map((m) => ({ conv: m.conv, dados: m.dados })) };
   if (mais) corpo.mais = true;
+  // na carga inicial: nome das contas ligadas ao chat (a tela usa para quem não está na lista de pessoas; antes aparecia "Contato"), 28/12/2026
+  if (desde === 0) corpo.contas = (await consulta("select cid, nome, grupo from sorelly.conta where status = 'ativo' and cid is not null and nome is not null")).rows;
   return json(corpo);
 });

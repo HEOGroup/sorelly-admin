@@ -5,7 +5,7 @@
 // Regras do setor: docs/negocio/INADIMPLENCIA-REGRAS-DO-SETOR.md. O que é automático: saldo após pagamento confirmado, Verificar com parcela vencida, Quitada com saldo zero.
 // O que NUNCA é automático: multa, juros, Serasa, Jurídico, cancelar acordo.
 
-import { devidoDe } from "@/apps/montagem/domain/comissoes";
+import { devidoDe, isencaoCorrecaoDe } from "@/apps/montagem/domain/comissoes";
 import { faltaOperacional } from "@/apps/montagem/domain/tolerancia-acerto";   // 05/12/2026: diferença de até R$ 10,00 não vira dívida (vigência até 31/12/2026)
 
 var r2 = function(v){ return Math.round((Number(v)||0)*100)/100; };
@@ -139,7 +139,7 @@ function pendenciasDoAcerto(inad, acertos){
     if(!r || r.tipo!=="acerto" || r.demo || !r.rev || !r.data || r.data<NASCE_DESDE) return;
     var interno = r.origem==="interno" && !!r.internoId; if(!interno && r.origem!=="app") return;
     var falta = faltaOperacional(r), d = porAcerto[r.id];
-    if(d){ if(Math.abs((d.acertoFalta||0)-falta)>0.009) out.atualizar.push({id:d.id, falta:falta}); return; }
+    if(d){ if(Math.abs((d.acertoFalta||0)-falta)>0.009) out.atualizar.push({id:d.id, falta:falta, isento:isencaoCorrecaoDe(r)}); return; }
     var nome = String(r.rev).trim().toUpperCase(); if(falta<=0.009 || porNome[nome+"|"+r.data]) return;
     out.criar.push({id:"ac_"+r.id, acertoId:r.id, novo:true, data:r.data, mes:r.data.slice(0, 7), ano:+r.data.slice(0, 4), nome:nome, rep:interno ? "Sorelly" : trim(r.rep), cobra:interno ? "Setor" : "Representante",
       valor:falta, faltaBase:falta, acertoFalta:falta, pagoBase:0, sit:"Verificar", etapa:"1º contato", nota:"Verificar", contatos:[],
@@ -235,7 +235,8 @@ function inadReduz(s, a){
       (a.criar||[]).forEach(function(n){ if(inad.dividas.some(function(x){ return x.id===n.id || x.acertoId===n.acertoId; })) return; var c = Object.assign({}, n); delete c.devidoAcerto;
         c.hist = [{em:agora, por:"Automático", txt:"Dívida criada pelo acerto: faltou pagar "+din(n.valor)+" de "+din(n.devidoAcerto)+"."}]; inad.dividas = [c].concat(inad.dividas); fez++; });
       (a.atualizar||[]).forEach(function(u){ if(troca("dividas", u.id, function(d){ var delta = r2((d.acertoFalta||0)-u.falta); d.faltaBase = Math.max(0, r2((d.faltaBase||0)-delta)); d.acertoFalta = u.falta;
-        d.hist = (d.hist||[]).concat([{em:agora, por:"Automático", txt:delta>0 ? "Pagamento de "+din(delta)+" lançado no acerto." : "O valor pendente do acerto subiu "+din(-delta)+"."}]);
+        var aceita = delta>0 && (u.isento||0)>=delta-0.009;   // 28/12/2026: a queda veio da correção de valor aceita pela direção (sem cobrança), não de pagamento
+        d.hist = (d.hist||[]).concat([{em:agora, por:"Automático", txt:aceita ? "Diferença de "+din(delta)+" aceita pela direção na correção de valor do pagamento (sem cobrança)." : delta>0 ? "Pagamento de "+din(delta)+" lançado no acerto." : "O valor pendente do acerto subiu "+din(-delta)+"."}]);
         if(d.faltaBase<=0.005 && saldoDe(d, indicePagos(inad))<=0.005){ d.sit = d.sit==="Negativada" ? "Pedir a baixa" : "Quitada"; d.etapa = d.sit==="Quitada" ? "Concluído" : "Baixa"; d.quitadaEm = hojeIso(); }
         return d; })) fez++; });
       return fez ? {patch:{inad:inad}} : {patch:{}};
