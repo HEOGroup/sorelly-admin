@@ -4,7 +4,7 @@
 // Quando o servidor existir, só o corpo das funções de `api` troca (HTTP + WebSocket); as telas não mudam.
 // Tabelas previstas no banco: users, conversations, conversation_members, messages, attachments, reactions, pins, mentions, work_sessions.
 import { React } from "@/shared/react";
-import { CONTATOS, contato, contatoDoLogin, podeCriarGrupo, pessoaDoContato, ehDirecaoCid, idPorNome, hash, presenca, registrarRevendedora, sem } from "@/apps/montagem/domain/chat-contatos";
+import { CONTATOS, contato, contatoDoLogin, podeCriarGrupo, pessoaDoContato, ehDirecaoCid, idPorNome, hash, presenca, registrarRevendedora, registrarContas, sem } from "@/apps/montagem/domain/chat-contatos";
 import { enviarFotoPessoa, fotoDoServidor, minhaSituacao } from "@/apps/montagem/lib/perfil";
 import { horariosParaChat } from "@/apps/montagem/domain/rh";
 import { tocar } from "@/apps/montagem/lib/sons";
@@ -1007,6 +1007,7 @@ function sincronizar(){
   var desde = seqServidor, carga = cargaInicial, conta = eu;
   sincronizando = chamar("GET", "/chat/sync?desde="+desde).then(function(r){
     if(r.semContato || conta!==eu || desde!==seqServidor) return;   // trocou de conta no meio da busca: descarta
+    if(r.contas) registrarContas(r.contas);   // nome das contas fora da lista de pessoas (antes apareciam como "Contato")
     var entrei = aplicarServidor(r, carga);
     seqServidor = Math.max(seqServidor, Number(r.seq)||0);
     entrei.forEach(function(id){ buscarHistorico(id, desde); });

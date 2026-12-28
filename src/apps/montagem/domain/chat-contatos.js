@@ -75,10 +75,18 @@ function contatoDaRepresentante(nome){ var q = sem(nome); var c = CONTATOS.find(
 function rotuloCurto(id){ var c = POR_ID[id]; if(!c) return "?"; var t = c.completo.split(" "); return primeiros[t[0]]>1 && t[1] ? t[0]+" "+t[1] : t[0]; }
 // a revendedora do app vira contato do chat (id v_nome) para poder conversar com os setores
 function registrarRevendedora(nome){ var idc = "v_"+sem(nome).replace(/ /g,""); if(!POR_ID[idc]){ var c = {id:idc, nome:nome, completo:nome, setor:"Revendedoras", funcao:"Revendedora", tipo:"rev", cor:CORES[hash(idc)%CORES.length], setorCurto:"Revendedora", titulo:nome+" - Revendedora"}; CONTATOS.push(c); POR_ID[idc] = c; } return idc; }
+// conta ligada ao chat com contato que não está na lista de pessoas (ex.: bipadoras contratadas depois, como a Paula Souza Dias): o servidor manda
+// [{cid, nome, grupo}] das contas ativas e a pessoa vira contato com o nome da conta, em vez de "Contato" (28/12/2026)
+var SETOR_DO_GRUPO = {bipadora:"Bipagem", agendamento:"Agendamento", montadora:"Montagem", financeiro:"Financeiro", inadimplencia:"Inadimplência", linkcadastro:"Cadastro", cadastropecas:"Cadastro de peças", listagens:"Listagens"};
+function registrarContas(lista){ var mudou = false;
+  (lista||[]).forEach(function(x){ var completo = String((x && x.nome)||"").trim(); if(!x || !x.cid || POR_ID[x.cid] || !completo) return;
+    var st = SETOR_DO_GRUPO[x.grupo]||"", p = completo.split(/\s+/)[0], c = {id:x.cid, nome:curto(completo, nomesTodos), completo:completo, setor:st, funcao:"", tipo:/^r_/.test(x.cid) ? "rep" : "func", cor:CORES[hash(x.cid)%CORES.length], setorCurto:st};
+    c.titulo = (primeiros[p] ? c.nome : p)+(st ? " - "+st : ""); primeiros[p] = (primeiros[p]||0)+1; CONTATOS.push(c); POR_ID[x.cid] = c; mudou = true; });
+  return mudou; }
 function contato(id){ if(id==="sistema") return {id:id, nome:"Aviso automático", titulo:"Aviso automático", completo:"Aviso automático", setor:"", setorCurto:"", tipo:"sistema", cor:"#3B82F6"};   // avisos automáticos (Compras, 18/11/2026)
   return POR_ID[id] || {id:id, nome:"Contato", titulo:"Contato", completo:"Contato", setor:"", setorCurto:"", tipo:"func", cor:"#8696A0"}; }
 function iniciais(nome){ var p = String(nome||"?").split(/\s+/).filter(Boolean); return ((p[0]||"?")[0] + (p.length>1 ? p[p.length-1][0] : "")).toUpperCase(); }
 // presença de demonstração: estável por pessoa; em produção virá do servidor (WebSocket)
 function presenca(id){ var h = hash(id); return {online: h%100 < 58, visto: Date.now() - (h%420)*60000}; }
 var id = function(parte){ var c = CONTATOS.find(function(x){ return sem(x.completo).indexOf(sem(parte))===0; }); return c ? c.id : null; };
-export { podeCriarGrupo, pessoaDoContato, definirCidConta, registrarRevendedora, CONTATOS, rotuloCurto, contato, contatoDaRepresentante, contatoDoLogin, ehDirecao, ehDirecaoCid, ehDono, podeEditarFotos, iniciais, presenca, id as idPorNome, hash, sem };
+export { podeCriarGrupo, pessoaDoContato, definirCidConta, registrarRevendedora, registrarContas, CONTATOS, rotuloCurto, contato, contatoDaRepresentante, contatoDoLogin, ehDirecao, ehDirecaoCid, ehDono, podeEditarFotos, iniciais, presenca, id as idPorNome, hash, sem };

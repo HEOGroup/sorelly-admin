@@ -3,6 +3,11 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 28/12/2026 · SorellyChat: conta nova aparece com o nome da pessoa (Leonardo, caso Paula Souza Dias, v0.21.686)
+- **Caso:** a Paula Souza Dias (bipadora, conta 66) mandou mensagem e a Amanda via "Contato" no lugar do nome. O mesmo valia para as outras contas com contato do chat fora da lista de `domain/pessoas.js` (Maria Vitoria Krefta, Francieli Lapola, Thaynne Koppen, Gabrielle Dalagnol e outras).
+- **Causa:** o nome do contato vinha sÃ³ da lista fixa de pessoas; o `cid` da conta (`sorelly.conta.cid`) sem par na lista caÃ­a no "Contato" de `contato()`.
+- **Regra:** na carga inicial, `/api/chat/sync` manda `contas` (cid, nome e grupo das contas ativas) e `registrarContas` (`domain/chat-contatos.js`) cria o contato com o nome da conta e o setor do grupo. Quem jÃ¡ estÃ¡ na lista nÃ£o muda.
+
 ## 28/12/2026 · Kit novo sempre liberado (Marcus, via Leonardo, v0.21.685)
 - **Pedido:** "Coloca pra liberar 100% os kits novos. Sempre." Veio logo depois do caso Angela Cristiane Armstrong (kit travado por "dívida anterior", entregue à mão).
 - **Regra:** o kit novo sai sempre liberado, no admin das representantes e no Atendimento interno. Não travam mais: 80% do acerto pago, média de vendas mínima, vendas mínimas do Kit 100% Prata (R$ 300,00), falta negociar o pendente na hora e dívida anterior ("devendo duas vezes").

@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.686", data:"2026-12-28", titulo:"SorellyChat: conta nova aparece com o nome da pessoa", itens:[
+  {tipo:"correção", area:"SorellyChat", txt:"Quem entrou depois da lista de pessoas do chat (ex.: as bipadoras Paula Souza Dias e Maria Vitoria Krefta da Silva) aparecia como \"Contato\" para os outros. Agora aparece com o nome da conta e o setor, e pode ser achada na busca de nova conversa."}]},
  {v:"0.21.685", data:"2026-12-28", titulo:"Kit novo sempre liberado", itens:[
   {tipo:"melhoria", area:"Representantes › Acerto e Atendimento interno", txt:"Ordem do Marcus: o kit novo sai sempre liberado. Nenhuma regra trava mais a entrega: % pago, média de vendas, vendas mínimas do Kit 100% Prata, falta negociar e dívida anterior. A tela mostra Liberado e o botão de entregar; o aviso vermelho Kit não liberado pelas regras não aparece mais. A nova chance deixa de ser oferecida."}]},
  {v:"0.21.684", data:"2026-12-28", titulo:"Inadimplência: diferença aceita pela direção não vira dívida", itens:[
