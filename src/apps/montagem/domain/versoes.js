@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.684", data:"2026-12-28", titulo:"Inadimplência: diferença aceita pela direção não vira dívida", itens:[
+  {tipo:"correção", area:"Financeiro › Inadimplência", txt:"Quando a direção corrige para baixo o valor de um pagamento e aceita a diferença sem nova cobrança, a diferença é isenção do acerto e não dívida. A revendedora não fica com dívida anterior e o kit novo não trava por isso. Correção com outro motivo continua como dívida."},
+  {tipo:"correção", area:"Financeiro › Inadimplência", txt:"Dívidas não trocam mais de valor sozinhas. O pendente do acerto usa sempre o valor corrigido do pagamento. Antes, 7 dívidas mudavam de valor sem parar e enchiam o histórico de notas automáticas."}]},
  {v:"0.21.683", data:"2026-12-28", titulo:"Atendimento Sorelly: remarcação de mês anterior não vale no acerto", itens:[
   {tipo:"correção", area:"Atendimento Sorelly › Calculadora", txt:"Atendimento agendado de novo depois de uma venda não traz mais a remarcação do ciclo anterior (−5% de comissão e −15% de brinde). Vale na tela e na hora de finalizar o acerto. Remarcação do mês atual continua contando."}]},
  {v:"0.21.682", data:"2026-12-28", titulo:"Resumo de pagamentos: meses de 2027 no campo Mês", itens:[

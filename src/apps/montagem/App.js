@@ -18,6 +18,7 @@ import { ligarPonteViva } from "@/apps/montagem/lib/estado-comprimido";
 import { enviarAcaoInd, indAoVivo } from "@/apps/montagem/lib/indicacoes-servidor";
 import { useCondicionaisKits } from "@/apps/montagem/lib/condicionais-kits";
 import { pendenciasDoAcerto } from "@/apps/montagem/domain/inadimplencia";
+import { sincContasRep } from "@/apps/montagem/domain/pagamento-rep";
 import { textoDoEstado } from "@/apps/montagem/lib/estado-comprimido";
 import { useContasDm } from "@/apps/montagem/lib/contas-dm";
 import { definirPfMes } from "@/apps/montagem/domain/pf-mes";
@@ -187,7 +188,9 @@ function App(){
   useSyncModulos(s, d);   // módulos que ficam no servidor: sincroniza sempre que há servidor e login (o servidor manda)
   // 30/11/2026: a cópia diária do navegador para o banco (fase 1 de "tudo no banco", 17/11/2026) saiu: agora nada de dado fica só no navegador.
   // Inadimplência ligada ao acerto (11/11/2026): acerto real com valor pendente vira dívida sozinho, e o pendente do acerto atualiza a dívida
-  useEffect(function(){ if(!s.logado || !s.inad || !s.inad.doServidor) return; var pIn = pendenciasDoAcerto(s.inad, s.acertosConsignado); if(pIn.criar.length || pIn.atualizar.length) d({type:"INAD", op:"do_acerto", criar:pIn.criar, atualizar:pIn.atualizar}); }, [s.logado, s.inad, s.acertosConsignado]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // LOOP DA INADIMPLÊNCIA (28/12/2026): o pendente era calculado às vezes com o valor gravado do pagamento e às vezes com o valor corrigido do lançamento (sincContasRep),
+  // e 7 dívidas trocavam de valor sem parar (mais de 1.000 notas cada). Agora a conta usa sempre os acertos com as correções do lançamento, e só depois que os lançamentos chegaram.
+  useEffect(function(){ if(!s.logado || !s.inad || !s.inad.doServidor || !(s.lancFin||[]).length) return; var pIn = pendenciasDoAcerto(s.inad, sincContasRep(s).acertosConsignado); if(pIn.criar.length || pIn.atualizar.length) d({type:"INAD", op:"do_acerto", criar:pIn.criar, atualizar:pIn.atualizar}); }, [s.logado, s.inad, s.acertosConsignado, s.lancFin]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(function(){ sons.iniciar(); iniciarAtalhos(); }, []);   // sons, arrastar para o lado e Ctrl+F valem em todas as telas
   // pagamentos do atendimento interno para conferir viram um cartão no grupo "Atendimento Interno"; confirmar lá confirma aqui (e vice-versa)
   useEffect(function(){ (s.lancFin||[]).forEach(function(lf){ api.syncPayment(lf); }); }, [s.lancFin]);

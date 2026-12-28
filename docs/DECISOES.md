@@ -3,6 +3,13 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 28/12/2026 · Correção de valor aceita pela direção, sem cobrança, não vira dívida (Leonardo, caso Angela Cristiane Armstrong, v0.21.684)
+
+- **Problema:** a direção corrigiu para baixo o valor de um pagamento e aceitou a diferença sem nova cobrança (ex.: Angela, R$ 166,60 em 06/12). O acerto continuava devendo a diferença, a Inadimplência mantinha a dívida e o app da representante travou o kit novo ("não pode ficar devendo duas vezes seguidas"). Além disso, a Inadimplência calculava o pendente às vezes com o valor gravado do pagamento e às vezes com o valor corrigido: 7 dívidas trocavam de valor sem parar (mais de 1.000 notas automáticas cada).
+- **Regra:** quando a última correção de um pagamento baixa o valor e o motivo cita a direção, a tolerância ou "sem (nova) cobrança", a diferença é isenção do acerto (`isencaoCorrecaoDe` em `domain/comissoes.js`): sai do devido, até o limite do que faltava. Não é pagamento nem recebimento. Correção com outro motivo (ex.: "Valor do comprovante diferente do informado", "Editar acerto") continua como dívida.
+- **Loop:** a conta da Inadimplência usa sempre os acertos com as correções do lançamento (`sincContasRep`), e só depois que os lançamentos chegaram (`App.js`). A nota automática diz "Diferença aceita pela direção..." quando a queda veio da isenção.
+- **Efeito nos dados (conferido com os dados reais):** zeram Angela (R$ 166,60), Anna Karolyna (R$ 24,00), Eliza Domingues Massaneiro (R$ 15,75), Flavia (R$ 3,00), Nicole (R$ 0,40) e Luciane (R$ 0,25). Gabrieli, Jessica Kauane, Luana de Oliveira e Juliana da Luz continuam com a dívida.
+
 ## 24/12/2026 · Crédito de garantia manual aceita várias peças (Leonardo, caso Ana Claudia, v0.21.680)
 
 - **Problema:** no acerto, o "+ Lançar crédito manual" recusava a segunda peça com a mesma referência e o mesmo valor ("Este crédito já está lançado.") e fechava o formulário a cada peça. A representante não conseguia lançar todas as peças da garantia para fechar o valor em aberto da cliente.
