@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.682", data:"2026-12-28", titulo:"Resumo de pagamentos: meses de 2027 no campo Mês", itens:[
+  {tipo:"correção", area:"Financeiro › Pagamentos a fornecedores › Resumo", txt:"O campo Mês mostra também os meses depois de 2026 que têm lançamento (Janeiro/2027 em diante). Antes a lista parava em Dezembro/2026."}]},
  {v:"0.21.681", data:"2026-12-28", titulo:"Comissões: pagamento de janeiro visível em dezembro", itens:[
   {tipo:"correção", area:"Financeiro › Representantes › Comissões", txt:"O menu Ano mostra também o ano do mês que vem. Em dezembro já dá para escolher Janeiro/2027 e ver o pagamento do Dia 01/01 (atendimentos de dezembro). Antes o ano novo só aparecia depois do primeiro acerto dele."}]},
  {v:"0.21.680", data:"2026-12-24", titulo:"Crédito de garantia manual aceita várias peças", itens:[

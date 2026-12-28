@@ -659,7 +659,10 @@ function ResumoGeral(){
         e("p",{className:"mb-1 shrink-0 text-[10px] font-semibold uppercase"}, l.pessoa ? "Pix recebidos no mês" : "Pagamentos"),   // padrao-ok: letra de 10 px, igual à Contas a receber (Marcus, 20/11/2026)
         e("div",{className:"min-h-0 flex-1 overflow-y-auto bg-card [&_table]:!border-separate [&_table]:![border-spacing:0] [&_table_td]:!border-l-0 [&_table_th]:!border-l-0 [&_table]:!border-y-0 [&_thead_th]:!border-t [&_thead_th]:!border-t-white [&_tfoot_td]:!border-b [&_tfoot_td]:!border-b-white [&_.overflow-x-auto]:!overflow-visible [&_thead_th]:!sticky [&_thead_th]:!top-0 [&_thead_th]:!z-[5] [&_tfoot_td]:!sticky [&_tfoot_td]:!bottom-0 [&_tfoot_td]:!z-[5]"}, e(TabelaPlanilha,{key:"d"+l.id, cols:cols2, linhas:lista, chave:"id", grade:true, semCaixaAlta:true, semContagem:true, semLimpar:true, semFiltro:true, semMao:true, vazio:"Nenhum Pix lançado.", totalRodape:lista.length ? function(){ return ["Total", "", brl(tot), "", "", ""]; } : undefined}))));
   };
+  // MESES DO ANO SEGUINTE (Nickolas, 28/12/2026): além dos 12 meses de 2026, entram o mês de hoje e todo mês depois de 2026 que tem lançamento (vencimento em 2027 já aparece no campo Mês)
   var meses = []; for(var mm = 1; mm<=12; mm++) meses.push(ANO+"-"+String(mm).padStart(2, "0"));
+  [mesAtual(), mes].concat([].concat.apply([], pf.fornecedores.map(function(f){ return janelasDoForn(pf, f.id).map(function(j){ return j.mes; }); }))).forEach(function(m){ if(m && m>ANO+"-12" && meses.indexOf(m)<0) meses.push(m); });
+  meses.sort();
   var tabela = function(chaveBloco, lista, comTipo, rotuloTotal, fam){
     // TOTAL DO FILTRO (Lucas, 22/12/2026): o rodapé recebe da tabela só as linhas que passaram no filtro de qualquer coluna; o bloco Sorelly + Família usa as mesmas linhas
     var rodape = function(ls){ var t0 = somaLinhas(soFiltradas(ls, null)); return (comTipo ? [""] : []).concat([rotuloTotal, brl(t0.total), brl(t0.pago), brl(t0.aberto), "", ""]); };
