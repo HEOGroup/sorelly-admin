@@ -3,6 +3,12 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 29/12/2026 · Maquininha Getnet validada como da Pontual (Marcus)
+
+- O estabelecimento 57.771.337 (maquininha GETNET) é da Pontual. O cartão nela abate a Pontual.
+- O mesmo CNPJ é o Pix da Mega Sul no cadastro de chaves. Pix segue a chave; só o cartão Getnet vai para a Pontual.
+- Código: `ESTAB_GETNET_VALIDADO = true` em `domain/comprovante-conferir.js`.
+
 ## 29/12/2026 · Recebido oficial por acerto, chave PF x PJ e trava de comprovante (Marcus, v0.21.703)
 
 - O Direcionar é a fonte oficial do valor recebido. A comissão é calculada na frente do Consolidado, pela leitura `recebidosOficiais` (contrato em `docs/CONTRATO-RECEBIDO-OFICIAL.md`). A leitura não grava.

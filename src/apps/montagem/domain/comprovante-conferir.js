@@ -31,8 +31,9 @@ var CONTAS = [
   {n:"DS", nome:"Maquininha Safra débito", raiz:"59146403", banco:"SAFRA", tipo:"debito"},
   {n:"PSA", nome:"Sicredi Axis 67", raiz:"67702461", banco:"SICREDI", tipo:"pix"}];
 // Getnet (decisão do Marcus, 05/12/2026): a maquininha Getnet recebe pagamentos destinados à PONTUAL, para abater o que a Sorelly deve ao fornecedor.
-// Não é conta da Sorelly. Vale só se o estabelecimento beneficiário (CNPJ) for um destes. CONFIRMAR com o Financeiro que 57.771.337 é o estabelecimento da Pontual.
-var ESTAB_GETNET = {"57771337":"Full Acessórios da Moda (Getnet · Pontual)"}, ESTAB_GETNET_VALIDADO = false;   // false = deduzido da leitura, NÃO validado: Getnet cai em revisão
+// Não é conta da Sorelly. Vale só se o estabelecimento beneficiário (CNPJ) for um destes. 57.771.337 = maquininha da Pontual, CONFIRMADO pelo Marcus em 29/12/2026.
+// O mesmo CNPJ é o Pix da Mega Sul no cadastro de chaves: Pix segue a chave (Mega Sul); só o cartão Getnet abate a Pontual.
+var ESTAB_GETNET = {"57771337":"Full Acessórios da Moda (Getnet · Pontual)"}, ESTAB_GETNET_VALIDADO = true;
 // BENEFICIÁRIOS (20/12/2026): fornecedor, prestador e familiar não têm mais lista fixa aqui. Quem recebe em nome de quem está no cadastro único de beneficiários Pix
 // (domain/beneficiarios-pix.js: cp.benef + LEGADO com os aprovados pela direção em 05 e 06/12/2026). O motor só pergunta ao cadastro; a regra de decisão está no cabeçalho daquele arquivo.
 // CONTAS DE VÍNCULO EXATO (20/12/2026, rodada 3): numerários que existem no catálogo oficial (tabela dmacd da DevMaster) e no cadastro de maquininhas, mas que o motor não conhecia.
