@@ -8,7 +8,7 @@ import { Botao } from "@/apps/montagem/components/padrao-fin";
 import { Dinheiro, Janela } from "@/apps/montagem/components/padrao";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { pagoPix, pfReduz } from "@/apps/montagem/domain/pf";
-import { situacaoDoReconhecimento } from "@/apps/montagem/domain/producao-obrigacao";
+import { reconciliarProducaoCasa } from "@/apps/montagem/domain/producao-reconciliar";
 import { NUMERARIO_PRODUCAO } from "@/apps/montagem/lib/numerarios";   // Pix Produção de Peças (Marcus, 26/11/2026)
 import { LIMITE_EXCEDENTE, diaDaSemana, eCasa, formatarDia, formatarInteiro, formatarReais, hojeSP, pagamentosDaProducao, periodoCasa, pessoaDaProducao, somaDias, valorDiaCasa } from "@/apps/montagem/domain/producao";
 import { Painel } from "@/apps/montagem/pages/compras/visualCompras";
@@ -41,12 +41,13 @@ function AbaProdPagamentos(props){
     // PRODUÇÃO CASA (Marcus, 20/12/2026): a entrega lançada já é obrigação disponível. Sem esperar fechamento, conferência ou liberação, cada entrega ainda não reconhecida entra UMA vez na obrigação da pessoa no ciclo
     // (pedido do ciclo no Financeiro; parcela nova a cada reconhecimento). A origem de cada entrega fica na parcela: rodar de novo não acrescenta nada. A marca de pago de pr.diasPagos não decide mais isso.
     if(x.pr && cf.pf){
-      var sit = situacaoDoReconhecimento(x.pr, cf.pf, {fornDe:function(func){ var fo0 = prestadorDe(func); return fo0 ? fo0.id : null; }});
-      sit.acoes.forEach(function(ac){
-        var chaveRec = "rec|"+ac.fornId+"|"+ac.ciclo+"|"+ac.origens.map(function(o){ return o.k+":"+o.valor; }).join(","); if(TENTOU[chaveRec]) return; TENTOU[chaveRec] = 1;
-        var fo1 = ((cf.pf && cf.pf.fornecedores) || []).filter(function(g){ return g.id===ac.fornId; })[0]; if(!fo1) return;
-        var a1 = {type:"PF", op:"prod_casa_reconhecer", por:cf.por, fornId:ac.fornId, ciclo:ac.ciclo, venc:ac.venc, origens:ac.origens, pessoa:ac.pessoa, pessoaId:ac.pessoaId, data:hoje}, r1 = pfReduz(cf.s, a1);
-        if(!(r1.patch && r1.patch.pf)) return; cf.d(a1); garantirDestino(fo1); });
+      // 29/12/2026: a conta é a peça pura domain/producao-reconciliar.js (a MESMA do servidor, src/server/producao-reconhecer.js): só o vínculo gravado em pr.pessoasCasa (nunca nome parecido),
+      // comparação por quantidade (tarifa nova não reprecifica o que já foi reconhecido) e ajuste rastreável quando a entrega diminui ou é cancelada (ciclo fechado ou valor pago = pendência, nada muda).
+      reconciliarProducaoCasa(x.pr, cf.pf, {hoje:hoje, por:cf.por}).ops.forEach(function(a1){
+        var chaveRec = "rec|"+a1.op+"|"+a1.fornId+"|"+(a1.ciclo || a1.k)+"|"+(a1.origens ? a1.origens.map(function(o){ return o.k+":"+o.valor; }).join(",") : a1.valor); if(TENTOU[chaveRec]) return; TENTOU[chaveRec] = 1;
+        var fo1 = ((cf.pf && cf.pf.fornecedores) || []).filter(function(g){ return g.id===a1.fornId; })[0]; if(!fo1) return;
+        var r1 = pfReduz(cf.s, a1);
+        if(!(r1.patch && r1.patch.pf)) return; cf.d(a1); if(a1.op==="prod_casa_reconhecer") garantirDestino(fo1); });
     }
     lista.forEach(function(p){
       if(!ehInt(p)) return;   // a domiciliar (externa) não passa mais pelo envio por pagamento: vale o reconhecimento por entrega acima

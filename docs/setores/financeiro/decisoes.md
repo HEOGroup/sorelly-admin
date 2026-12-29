@@ -3,6 +3,19 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 29/12/2026 · Fechamento financeiro: passadas, Pix lançado à mão, Point e Produção Casa (Marcus, v0.21.705)
+
+- Passada da maquininha única: a identidade é a linha do acerto, não a posição (`domain/passada-identidade.js`). A origem mantém o formato `LF:<acerto>#<posição ou pid>` e acompanha a linha, com histórico.
+- Só nasce passada com destino de maquininha ativa da Pontual no cadastro de meios. Nunca mais "não é Cielo, então é Getnet".
+- Passada automática nova sem linha, em mês aberto, sai da lista e fica em `pf.mqRetiradas`. Passada lançada à mão, passada antiga, mês fechado ou caso ambíguo: nada é criado nem apagado; campo `revisar` com o motivo.
+- `mq_passada_add`: mesma autorização/NSU + adquirente + data recusa; mesmo arquivo pede confirmação; nome + valor + data só avisa. Valor igual no mesmo dia não é prova de cópia.
+- Identidade do Pix no `pix_dir` (`domain/pix-identidade.js`): ordem arquivo, identificador do Pix, indício fraco. Forte com mesmo cadastro e mesmo valor liga ao lançamento que existe, sem criar nem apagar. Forte com outro valor ou cadastro, ou indício fraco (mesmo valor e nome inteiro em até 45 dias), vira exceção em `pf.pixRevisar`: não cria e não liga sozinho.
+- A posição do fornecedor (`posicao-estado.js`) conta a origem ligada (`origensVinculadas`) como vínculo. A exceção em revisão continua reservando o saldo: o dinheiro saiu e nunca some da conta.
+- Conta corrente da Point (`domain/point-conta.js`): crédito = lançado menos a parcela do mês. Nunca abate sozinho; só por `pt_credito_usar` (chave, mês de origem, destino, valor, autor), soma dos usos menor ou igual ao crédito. Compra do Cadastro de peças não vira dívida sozinha: `comprasSemContaCorrente` só avisa.
+- Produção Casa: a conta do reconhecimento virou peça pura (`domain/producao-reconciliar.js`), a mesma no navegador e no servidor (`src/server/producao-reconhecer.js`, ainda não ligado na rota de gravação). Identidade da entrega: pessoa + dia. Tarifa da data da entrega. Entrega corrigida para baixo ou cancelada: `prod_casa_ajustar` com antes, depois e motivo; ciclo fechado ou valor pago vira pendência. Sem vínculo gravado não nasce obrigação.
+- Trava de saldo da Produção Casa pronta no domínio (`domain/limite-producao-casa.js`); a ligação na tela e no servidor fica com a frente do Direcionar.
+- Pendente da direção: entrada oficial da entrega da Produção Casa (grade da Produção ou planilha), onde abater o crédito da Point e a tela de revisão das exceções.
+
 ## 29/12/2026 · REGRA PERMANENTE: o comprovante é do pagamento (Diretoria; 0.21.699)
 - O comprovante aparece em todas as telas autorizadas do mesmo pagamento. Peças: `domain/comprovantes-pagamento.js` e `components/comprovante-botao.js`. Vínculo só por identificador; sem certeza, "Revisar". Não muda saldo nem confirmação. Texto completo no diário geral.
 

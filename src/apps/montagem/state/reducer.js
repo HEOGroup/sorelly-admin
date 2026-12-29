@@ -37,6 +37,7 @@ import { rhReduz } from "@/apps/montagem/domain/rh";
 import { metasReduz } from "@/apps/montagem/domain/metas-setor";
 import { cpReduz } from "@/apps/montagem/domain/controle-pagamentos";
 import { dpReduz, dpDemo, dpPlanoMaqUnica, rotuloDestinoConta } from "@/apps/montagem/domain/direcionar-pix";
+import { planoMaqUnica } from "@/apps/montagem/domain/passada-identidade";
 import { destinoVaiParaNegociacoes, divisaoViraRepasseFamilia, divisaoViraPixFamilia, faltaCarregar, faltaParaPixJaPago } from "@/apps/montagem/domain/direcionar-modulos";   // 20/12/2026: o que o Pix confirmado precisa ter carregado
 import { repLigada } from "@/apps/montagem/domain/direcionamento-cnpj";
 import { ca2Ativa, ca2DestinoValido, cfgFaixa, diaSP, planoPixRep } from "@/apps/montagem/domain/contas-automaticas";
@@ -149,24 +150,16 @@ var MQ_UNICA_DESDE = "2026-11-01";
 // bandeira e parcela que a funcionária informou no pagamento, no formato da Maquininha Banho (MASTERCARD · 3x · DÉBITO); link só leva a bandeira
 function bandMqDe(l){ return l && l.bandeira ? String(l.bandeira).toUpperCase() : ""; }
 function parcMqDe(l){ if(!l || !l.bandeira) return ""; return l.forma==="debito" ? "DÉBITO" : l.forma==="credito" ? (l.parcelas || 1)+"x" : ""; }
-function sincMaqUnica(s){
+// 29/12/2026: a passada é casada com a LINHA (não com a posição): mover, apagar ou editar linhas não cria outra passada; só destino da Pontual gera passada (domain/passada-identidade.js).
+// a = ação que mudou o Controle de pagamentos. Na chegada de dados do servidor (tela que pode estar atrasada) só cria o que falta; mover, corrigir valor, retirar e marcar ficam para a ação de quem mexeu.
+function sincMaqUnica(s, a, antes){
   if(!s.pf || !Array.isArray(s.pf.mqPassadas) || !Array.isArray(s.lancFin)) return s;
-  var nmQ = function(t){ return String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim(); }, prim = function(t){ return nmQ(t).split(/\s+/)[0]; };
-  var diasQ = function(a, b){ return Math.abs((Date.parse(a+"T12:00:00")-Date.parse(b+"T12:00:00"))/864e5); };
-  var feitas = {}; s.pf.mqPassadas.forEach(function(p){ if(p.origemPix) feitas[p.origemPix] = 1; });
-  var itens = [];
-  s.lancFin.forEach(function(x){ if(!x || x.cancelado || /\bteste\b/i.test(x.nome||"")) return; /* lançamento de teste não entra */ (x.linhas||[]).forEach(function(l, li){
-    if(l.auto!=="Maquininha única: já pago" || l.isento || !(l.valor>0) || (l.forma!=="credito" && l.forma!=="debito")) return;
-    if(l.enviada===false || (l.partes||[]).some(function(q){ return q.pend; })) return;   // linha alterada e ainda pendente (não enviada) espera
-    var chave = "LF:"+x.id+"#"+(l.pid || li); if(feitas[chave]) return;
-    var data = /^\d{4}-\d{2}-\d{2}$/.test(l.data||"") ? l.data : dataLocalDe(x.finalizadoTs || x.enviadoTs); if(data<MQ_UNICA_DESDE) return;
-    var manual = s.pf.mqPassadas.some(function(p){ return !p.origemPix && prim(p.rev)===prim(x.nome) && Math.abs(p.valor-l.valor)<=0.15 && diasQ(p.data, data)<=3; }); if(manual) return;
-    var pt = (l.partes||[])[0] || {};
-    itens.push({origemPix:chave, lf:x.origem==="rep" && l.pid ? {repId:x.id, pid:l.pid} : x.internoId ? {internoId:x.internoId, li:li, k:0} : null, rev:x.nome, valor:l.valor, data:data, via:"maquininha", conta:pt.descricao||"",
-      band:pt.band || bandMqDe(l), parc:pt.parc || parcMqDe(l) || (l.forma==="debito" ? "DÉBITO" : "")}); }); });
-  if(!itens.length) return s;
-  var r = pfReduz(s, {op:"pix_dir", itens:[], mq:itens});
-  return r.patch && r.patch.pf ? Object.assign({}, s, {pf:r.patch.pf}) : s;
+  var plano = planoMaqUnica({passadas:s.pf.mqPassadas, lancFin:s.lancFin, meios:(s.lp && s.lp.meios) || null, desde:MQ_UNICA_DESDE, dataDe:function(x){ return dataLocalDe(x.finalizadoTs || x.enviadoTs); },
+    fechado:function(mes){ return !!(s.pf.mqFech && s.pf.mqFech[mes]); }, bandDe:bandMqDe, parcDe:parcMqDe, soCriar:!!(a && (a.type==="SYNC_MODULO" || a.type==="FIN_REP_SYNC")), mudou:antes ? function(x){ return antes.indexOf(x)<0; } : null});
+  var sx = s;
+  if(plano.reconc){ var r0 = pfReduz(sx, Object.assign({op:"mq_passada_reconc"}, plano.reconc)); if(r0.patch && r0.patch.pf) sx = Object.assign({}, sx, {pf:r0.patch.pf}); }
+  if(plano.criar.length){ var r = pfReduz(sx, {op:"pix_dir", itens:[], mq:plano.criar}); if(r.patch && r.patch.pf) sx = Object.assign({}, sx, {pf:r.patch.pf}); }
+  return sx;
 }
 // PIX JÁ PAGO EM CONTA DE SÓCIO (21/12/2026, Lucas, acerto 867): confirmado sem Direcionar, entra em Família › PIX revendedoras pelo mesmo caminho da confirmação (ffReduz "pix_dir": não repete).
 // Critério e chave em domain/pix-ja-pago-familia.js. Sem a Família ou as Contas carregadas, não faz nada: roda de novo na próxima mudança.
@@ -2388,5 +2381,5 @@ function reducerComSinc(s, a){ var n = reducer(s, a); if(n && s && n!==s && EVEN
   // 21/12/2026: Pix já pago em conta de sócio → Família. Só na ação de quem confirma ou mexe no pagamento (não na chegada de dados do servidor): dois navegadores abertos não lançam o mesmo Pix duas vezes.
   if(n && s && n!==s && n.ff && SINC_PIX_FAMILIA[a && a.type] && (n.lancFin!==s.lancFin || n.dp!==s.dp)) n = sincPixJaPagoFamilia(n);
   if(n && s && n!==s && a && a.type==="FIN_LINHA" && n.lancFin!==s.lancFin){ var nJ = sincPixJaPagoFornecedor(s, n, a); if(nJ.lancFin===s.lancFin) return nJ; n = ajustaPixJaPagoFamilia(s, nJ, a); }   // 22/12/2026: Pix já pago em conta de fornecedor → Negociações
-  return n && s && n!==s && n.lancFin!==s.lancFin && n.pf ? sincMaqUnica(n) : n; }
+  return n && s && n!==s && n.lancFin!==s.lancFin && n.pf ? sincMaqUnica(n, a, s.lancFin) : n; }
 export { reducerComSinc as reducer, sincMaqUnica, sincPixJaPagoFamilia };

@@ -10,7 +10,10 @@ import { globLocal } from "@/lib/glob-local";
 import { impactoPedido, motivoImpacto, pendenteReal } from "@/apps/montagem/domain/pf-limite";
 import { temAutorizacao } from "@/apps/montagem/domain/autorizacoes";
 import { ehArquivo } from "@/apps/montagem/lib/arquivo";
+import { aplicarReconcPassadas, conferirNovaPassada, extrasPassada, marcaDoItem, passadaRepetida } from "@/apps/montagem/domain/passada-identidade";
 import { cicloMensal } from "@/apps/montagem/domain/producao-ciclo";
+import { contaPoint, validarUsoCredito } from "@/apps/montagem/domain/point-conta";
+import { procurarMesmoPagamento, cadastroExiste, vincularPagamento, registrarExcecao } from "@/apps/montagem/domain/pix-identidade";
 
 // pagamentos novos que estão na planilha "Pag. Fornecedores Nova 2026" e ainda não estavam no sistema (arquivo local gitignored)
 var ATU_PF = (function(){ try { var m = globLocal("apps/montagem/domain/pf-atualizacao.local.js"); var k = Object.keys(m)[0]; return k ? m[k].default : null; } catch(e){ return null; } })();
@@ -1312,7 +1315,8 @@ function ptDados(pf){   // cálculo do renderPoint: bloco de pedidos (saldo) e b
     return {id:pd.id, mes:mes, data:pd.data, pix:x, venc:p.venc, status:p.status, boleto:bol, saldo:saldo};
   });
   return {saldoIni:pf.ptSaldoIni, pedidos:ped, totaisPedidos:{soma:tPed, nItens:nPed, saldo:acum}, pix:pix, totaisPix:{pix:tPix, boleto:tBol, pago:tPago, aberto:tAberto, saldo:saldo},
-    jaPago:tPago+tBol, nMeses:lista.length, nPendentes:lista.filter(function(pd){ return pd.parcelas[0] && pd.parcelas[0].status!=="Pago"; }).length};
+    jaPago:tPago+tBol, nMeses:lista.length, nPendentes:lista.filter(function(pd){ return pd.parcelas[0] && pd.parcelas[0].status!=="Pago"; }).length,
+    conta:contaPoint(pf, PT_FORN, {hoje:hojeIso()})};   // 29/12/2026: pagamento real, pago a mais e crédito (domain/point-conta.js); os campos antigos não mudam
 }
 
 // ---------- ações (mutam o pf copiado; chamadas só pelo pfReduz) ----------
@@ -1380,7 +1384,7 @@ function pfReduz(s, a){
       return ok("Pagamento lançado — "+brl(v)+" para "+rev+txtExc+(a.arqNome ? " · comprovante anexado" : ""));
     }
     // Pix confirmado no Direcionar vira pagamento do fornecedor (17/11/2026). a.itens = [{origemPix (id#n, evita duplicar), fornId, valor, data, revendedora, conta, por}]
-    case "pix_dir": { var nNovos = 0;
+    case "pix_dir": { var nNovos = 0, nVinc = 0, nRev = 0;
       (a.itens||[]).forEach(function(it){
         var mesmoF = function(x){ return String(x.fornId)===String(it.fornId); };
         var jaP = it.origemPix ? (pf.lancamentos.find(function(x){ return x.origemPix===it.origemPix && mesmoF(x); }) || pf.lancamentos.find(function(x){ return x.origemPix===it.origemPix; })) : null;
@@ -1391,8 +1395,12 @@ function pfReduz(s, a){
         if(jaP && jaP.retirado && jaP.retiradoMotivo==="reabertura" && leChaveDoCiclo(it.chave)){ pf.lancamentos.forEach(function(x){ if(x.origemPix && mesmoF(x) && (x.origemPix===it.origemPix || x.origemPix.indexOf(it.origemPix+"~")===0) && x.retirado && x.retiradoMotivo==="reabertura"){ delete x.retirado; (x.hist = x.hist||[]).push({em:hojeIso(), por:it.por||"", antes:"Pix confirmado de novo no Direcionar: o mesmo lançamento volta a abater (nunca em dobro)"}); } }); nNovos++; return; }
         if(jaP && jaP.retirado && jaP.retiradoMotivo==="reabertura"){ delete jaP.retirado; if(!jaP.conferido && it.valor>0 && Math.abs(jaP.valor-it.valor)>0.005){ (jaP.hist = jaP.hist||[]).push({em:hojeIso(), por:it.por||"", antes:"Direcionado de novo com outro valor: "+brl(jaP.valor)+" → "+brl(it.valor)}); jaP.valor = r2(it.valor); } /* 22/12/2026: volta com o valor da escolha de agora */ (jaP.hist = jaP.hist||[]).push({em:hojeIso(), por:it.por||"", antes:"Pix confirmado de novo no Direcionar: o mesmo lançamento volta a abater (nunca em dobro)"}); nNovos++; return; }   // 05/12/2026: reabertura e nova confirmação não duplicam o abatimento
         if(!it.origemPix || !(it.valor>0) || jaP) return;
+        if(!cadastroExiste(pf, it.fornId)) return;   // destino que não é cadastro de Negociações (repasse da família, conta da empresa): nunca vira lançamento de fornecedor
+        // IDENTIDADE DO PAGAMENTO (29/12/2026, domain/pix-identidade.js): mesmo arquivo ou mesmo E2E de um lançamento que já existe = liga a origem a ele (nada novo); indício fraco = exceção para revisão (não cria, não vincula)
+        var mesmoPg = procurarMesmoPagamento(pf, it, {leituras:a.leituras, hoje:hojeIso()});
+        if(mesmoPg){ if(mesmoPg.tipo==="excecao"){ if(registrarExcecao(pf, it, mesmoPg, hojeIso())) nRev++; } else if(vincularPagamento(mesmoPg.lanc, it, mesmoPg, hojeIso())) nVinc++; return; }
         var primD = function(t){ return normBusca(t).split(" ")[0]; }, diasD = function(a, b){ return Math.abs((Date.parse(a+"T12:00:00")-Date.parse(b+"T12:00:00"))/864e5); };
-        if(pf.lancamentos.some(function(x){ return !x.origemPix && x.fornId===it.fornId && Math.round(x.valor*100)===Math.round(it.valor*100) && diasD(x.data, it.data||hojeIso())<=5 && primD(x.revendedora)===primD(it.revendedora); })) return;   // já lançado à mão: vale o manual (Lucas, 26/11/2026)
+        if(!it.liberado && pf.lancamentos.some(function(x){ return (x.retirado || x.auto) && !x.origemPix && x.fornId===it.fornId && Math.round(x.valor*100)===Math.round(it.valor*100) && diasD(x.data, it.data||hojeIso())<=5 && primD(x.revendedora)===primD(it.revendedora); })) return;   // já lançado à mão: vale o manual (Lucas, 26/11/2026). 29/12/2026: o manual que vale (não retirado) é visto acima, pela identidade do pagamento, e vira exceção para revisão; esta linha segue segurando o retirado e o automático
         // Pix de representante já usado pela parte do acerto (origemPix "LF:…", domain/rep-creditos): a confirmação no Direcionar não repete (10/12/2026)
         if(it.lf && it.lf.pid && pf.lancamentos.some(function(x){ return /^LF:/.test(x.origemPix||"") && !x.retirado && x.fornId===it.fornId && Math.abs(x.valor-it.valor)<0.01 && x.lf && x.lf.pid===it.lf.pid; })) return;
         var kc = leChaveDoCiclo(it.chave);
@@ -1408,12 +1416,13 @@ function pfReduz(s, a){
         if(it.hist) pf.lancamentos[pf.lancamentos.length-1].hist = [{em:hojeIso(), por:it.por||"", antes:it.hist+" · "+brl(it.valor)}];
         nNovos++; invalidar(pf); });
       // cartão ou link direcionado ao fornecedor da maquininha (23/11/2026, Lucas): vira passada na Maquininha Banho; bandeira e parcela ficam "A informar" para o financeiro completar
-      var nMq = 0; (a.mq||[]).forEach(function(it){ if(!it.origemPix || !(it.valor>0) || !DATA_OK.test(it.data||"") || pf.mqPassadas.some(function(x){ return x.origemPix===it.origemPix; })) return;
-        var tx = String(it.conta||"").toLowerCase(), marca = tx.indexOf("cielo")>=0 ? "Cielo" : "Getnet", mesMq = it.data.slice(0,7), antesMq = mqSomaPassadas(pf, mesMq);
-        pf.mqPassadas.push({id:proxIdPassada(pf), data:it.data, rev:String(it.rev||"").trim()||"Direcionar", valor:r2(it.valor), band:it.band||"A informar", parc:it.parc||"A informar", maq:it.via==="link" ? "Link de pagamento "+marca : marca, origemPix:it.origemPix, lf:it.lf||null});
+      var nMq = 0; (a.mq||[]).forEach(function(it){ if(!it.origemPix || !(it.valor>0) || !DATA_OK.test(it.data||"") || passadaRepetida(pf.mqPassadas, it)) return;   // 29/12/2026: mesma origem OU mesma autorização/NSU + adquirente + data não entra de novo (domain/passada-identidade.js)
+        var mI = marcaDoItem(it); if(!mI) return;   // destino de outra empresa não vira passada da Pontual (antes: "não é Cielo, então é Getnet")
+        var marca = mI.marca, mesMq = it.data.slice(0,7), antesMq = mqSomaPassadas(pf, mesMq);
+        pf.mqPassadas.push(Object.assign({id:proxIdPassada(pf), data:it.data, rev:String(it.rev||"").trim()||"Direcionar", valor:r2(it.valor), band:it.band||"A informar", parc:it.parc||"A informar", maq:it.via==="link" ? "Link de pagamento "+marca : marca, origemPix:it.origemPix, lf:it.lf||null}, extrasPassada(it, mI)));
         mqSincronizarBruto(pf, mesMq, antesMq); nMq++; });
-      if(!nNovos && !nMq) return recusa("");
-      return ok([nNovos ? nNovos+" Pix confirmado(s) · já abate(m) o saldo; o comprovante pode vir depois" : "", nMq ? nMq+" cartão(ões) lançado(s) na Maquininha Banho" : ""].filter(Boolean).join(" · ")); }
+      if(!nNovos && !nMq && !nVinc && !nRev) return recusa("");
+      return ok([nNovos ? nNovos+" Pix confirmado(s) · já abate(m) o saldo; o comprovante pode vir depois" : "", nVinc ? nVinc+" Pix ligado(s) ao lançamento que já existia" : "", nRev ? nRev+" Pix para revisão: pode ser pagamento já lançado" : "", nMq ? nMq+" cartão(ões) lançado(s) na Maquininha Banho" : ""].filter(Boolean).join(" · ")); }
     // Pix reaberto no Direcionar: o pagamento que ainda não tem comprovante sai da lista
     // a.sobra (22/12/2026, Lucas, acerto 1260): limpa o que sobrou de um direcionamento que NÃO ficou gravado (o servidor recusou). O que o Financeiro já conferiu não muda.
     case "pix_dir_desfaz": { var antes = pf.lancamentos.length, meuDir = function(x){ return !!x.origemPix && x.origemPix.indexOf(a.id+"#")===0 && !(a.sobra && x.conferido); };
@@ -1709,6 +1718,22 @@ function pfReduz(s, a){
       else { pf.pedidos.push({id:pf.seq.P++, fornId:fidC, numero:"Produção externa · "+(a.pessoa||fC.nome)+" · ciclo "+a.ciclo.slice(5)+"/"+a.ciclo.slice(0, 4), ref:"", fornBruto:"", notaForn:"", nfArq:null, cpcId:"", data:a.data||hojeIso(), total:totC, nfTipo:"sem", comNF:0, semNF:totC, cnpj:"Sem NF", nfNum:"", parcelas:[parcC], limite:a.venc, pixMin:totC,
         descricao:"Produção Casa · reconhecida pelas entregas lançadas na Produção (uma parcela por reconhecimento)", prodCasa:{ciclo:a.ciclo, pessoaId:a.pessoaId||"", pessoa:a.pessoa||fC.nome, vencimento:a.venc, criadoPor:a.por||""}}); }
       return ok("Produção Casa reconhecida — "+brl(totC)+" em "+fC.nome); }
+    // AJUSTE DA PRODUÇÃO CASA (29/12/2026; domain/producao-reconciliar.js decide quando cabe): a entrega já reconhecida diminuiu ou foi cancelada na Produção. O registro original NÃO é apagado:
+    // entra uma origem NEGATIVA ("<origem>+n", ajuste:true) na parcela ainda aberta do mesmo pedido, e o pedido guarda o histórico (antes, depois, motivo, quem, quando) em prodCasa.ajustes.
+    // Idempotente e seguro com duas execuções: a chave do ajuste entra uma vez só e o valor reconhecido hoje tem de ser o `antes` que a conta leu; parcela paga nunca é mexida (recusa e fica pendente).
+    case "prod_casa_ajustar": {
+      var fidA = parseInt(a.fornId), fA = F(fidA), baseA = String(a.origem||""), kA = String(a.k||""), vA = r2(num(a.valor)), qA = num(a.qtd);
+      if(!fA || !baseA || kA.indexOf(baseA+"+")!==0 || !(vA<-0.004)) return recusa("Ajuste da Produção Casa inválido.");
+      var regA = 0, jaA = false, pdA = null, pzA = null;
+      pf.pedidos.forEach(function(pdz){ if(pdz.fornId!==fidA || !pdz.prodCasa) return; (pdz.parcelas||[]).forEach(function(pz){ (pz.orig||[]).forEach(function(o){
+        if(o.k===kA) jaA = true; if(o.k!==baseA && String(o.k).indexOf(baseA+"+")!==0) return; regA = r2(regA+num(o.valor)); if(o.k===baseA){ pdA = pdz; pzA = pz; } }); }); });
+      if(jaA || !pdA || Math.abs(regA-r2(num(a.antes && a.antes.valor)))>0.005) return recusa("");   // já aplicado, ou o estado mudou depois da leitura: a conta é refeita na próxima execução
+      var alvoA = [pzA].concat(pdA.parcelas).filter(function(pz){ return pz.status!=="Pago" && (pz.orig||[]).length && r2(num(pz.valor)+vA)>-0.005; })[0];
+      if(!alvoA) return recusa("Entrega já paga: o ajuste fica pendente para decisão.");
+      alvoA.valor = r2(num(alvoA.valor)+vA); alvoA.orig.push({k:kA, dia:a.dia||"", qtd:qA, valor:vA, ajuste:true});
+      pdA.total = r2(pdA.total+vA); pdA.semNF = r2(num(pdA.semNF)+vA); pdA.pixMin = pdA.total;
+      (pdA.prodCasa.ajustes = pdA.prodCasa.ajustes||[]).push({k:kA, origem:baseA, dia:a.dia||"", antes:a.antes||null, depois:a.depois||null, motivo:String(a.motivo||""), em:a.data||hojeIso(), por:a.por||""});
+      return ok("Produção Casa ajustada — "+brl(vA)+" em "+fA.nome); }
     case "parcela_add": {
       var pd2 = ped(a.pedId); if(!pd2) return recusa("Pedido não encontrado.");
       var forma = a.forma, Fm = FORMAS[forma]; if(!Fm) return recusa("Escolha a forma de pagamento.");
@@ -1775,10 +1800,17 @@ function pfReduz(s, a){
       if(!dados.data || !DATA_OK.test(dados.data)) return recusa("Informe a data.");
       if(!dados.rev) return recusa("Informe o nome da revendedora.");
       if(!(dados.valor>0)) return recusa("Informe o valor passado.");
-      var mes = dados.data.slice(0,7), antes = mqSomaPassadas(pf, mes);
-      if(edit) Object.assign(atual, dados); else pf.mqPassadas.push(Object.assign({id:proxIdPassada(pf)}, dados));
-      mqSincronizarBruto(pf, mes, antes);
-      return ok(edit ? "Passada atualizada" : "Passada lançada — "+brl(dados.valor)+" · "+dados.rev);
+      // 29/12/2026: lançamento à mão com a mesma autorização/NSU + adquirente + data é recusado; mesmo comprovante pede confirmação; só nome, valor e data iguais NÃO bloqueia (grava o aviso)
+      var cfP = edit ? {} : conferirNovaPassada(pf.mqPassadas, dados, a); if(cfP.recusa) return recusa(cfP.recusa, cfP.confirmar);
+      var mes = dados.data.slice(0,7), antes = mqSomaPassadas(pf, mes), mesAnt = edit && atual.data ? atual.data.slice(0,7) : mes, antesAnt = mesAnt!==mes ? mqSomaPassadas(pf, mesAnt) : 0;
+      if(edit) Object.assign(atual, dados); else pf.mqPassadas.push(Object.assign({id:proxIdPassada(pf)}, dados, cfP.idf && cfP.idf.length ? {idf:cfP.idf} : {}, cfP.aviso ? {aviso:cfP.aviso} : {}));
+      mqSincronizarBruto(pf, mes, antes); if(mesAnt!==mes) mqSincronizarBruto(pf, mesAnt, antesAnt);
+      return ok(edit ? "Passada atualizada" : "Passada lançada — "+brl(dados.valor)+" · "+dados.rev+(cfP.aviso ? " · atenção: "+cfP.aviso : ""));
+    }
+    // reconciliação da maquininha única (29/12/2026, domain/passada-identidade.js): a passada acompanha a linha do acerto; nunca mexe em passada lançada à mão
+    case "mq_passada_reconc": {
+      var rRec = aplicarReconcPassadas(pf, a, {hoje:hojeIso(), soma:mqSomaPassadas, sincBruto:mqSincronizarBruto});
+      return rRec.n ? ok(rRec.msg) : recusa("");
     }
     case "mq_passada_del": {
       var alD = passadaAlvo(pf, a), pp = alD.p; if(!pp) return recusa(alD.erro);
@@ -1828,6 +1860,12 @@ function pfReduz(s, a){
     case "pt_ini_set": { pf.ptSaldoIni = r2(a.valor); return ok("Saldo de abertura salvo"); }
     case "pt_boleto_set": { if(!a.mes) return recusa("Escolha o mês."); pf.ptBoleto[a.mes] = r2(a.valor); return ok("Boleto do mês salvo"); }
     case "pt_toggle": { pf.ptAberto[a.id] = !pf.ptAberto[a.id]; return ok(""); }
+    // CRÉDITO DA POINT (29/12/2026): o pago a mais só é consumido por registro explícito {chave, deMes, paraMes ("AAAA-MM" ou "saldo"), valor, por, obs}. Mesma chave = não repete; soma dos usos nunca passa do crédito do mês.
+    case "pt_credito_usar": { var vU = validarUsoCredito(pf, PT_FORN, a, {hoje:hojeIso()}); if(!vU.ok) return recusa(vU.motivo); if(vU.repetido) return recusa("");
+      (pf.ptCreditoUsos = Array.isArray(pf.ptCreditoUsos) ? pf.ptCreditoUsos : []).push({chave:String(a.chave), deMes:a.deMes, paraMes:a.paraMes, valor:r2(a.valor), por:String(a.por).trim(), em:hojeIso(), obs:String(a.obs||"").trim()});
+      return ok("Crédito de "+brl(r2(a.valor))+" de "+mesLabel(a.deMes+"-01")+" registrado em "+(a.paraMes==="saldo" ? "saldo da conta corrente" : mesLabel(a.paraMes+"-01"))); }
+    case "pt_credito_desfaz": { var uD = (pf.ptCreditoUsos||[]).find(function(x){ return x.chave===a.chave && !x.desfeito; }); if(!uD) return recusa(""); if(!String(a.por||"").trim()) return recusa("Falta quem desfez o uso do crédito.");
+      uD.desfeito = true; uD.desfeitoEm = hojeIso(); uD.desfeitoPor = String(a.por).trim(); return ok("Uso do crédito desfeito: "+brl(uD.valor)+" voltou a ficar disponível"); }
     case "pt_acerto_set": {   // campo: valor | venc | status
       var pdp = ped(a.id); if(!pdp || pdp.fornId!==PT_FORN) return recusa("Mês da Point não encontrado.");
       if(!pdp.parcelas.length) ptSync(pdp);

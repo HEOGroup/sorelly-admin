@@ -22,7 +22,7 @@ export function posicoesPorChave(est, linhas){
   var out = {}, pf = est && est.pf; if(!pf || !pf.fornecedores || !pf.lancamentos) return out;
   var meses = {}; (linhas || []).forEach(function(x){ chavesDaLinha(x).forEach(function(k){ var lim = String(k).split("|")[1] || ""; if(lim.length>=7){ meses[lim.slice(0, 7)] = 1; var a = Number(lim.slice(0, 4)), mm = Number(lim.slice(5, 7))-1; meses[(mm<1 ? (a-1)+"-12" : a+"-"+String(mm).padStart(2, "0"))] = 1; } }); });
   var nMes = Object.keys(meses); if(!nMes.length) return out;
-  var vinc = {}; pf.lancamentos.forEach(function(l){ if(l && !l.retirado && l.origemPix) vinc[l.origemPix] = 1; });
+  var vinc = {}; pf.lancamentos.forEach(function(l){ if(l && !l.retirado && l.origemPix) vinc[l.origemPix] = 1; if(l && !l.retirado) (l.origensVinculadas || []).forEach(function(o){ vinc[o] = 1; }); });   // 29/12/2026: origem ligada a lançamento que já existia (pix-identidade.js) também é vínculo
   var dp = est.dp || [];
   var etD = etapasDirecionar({vinc:vinc, dp:dp, destinos:(est.cp && est.cp.destinos) || [], lancFin:est.lancFin || [], meios:est.meios || [], contas:est.contas || [], mq:pf.mqPassadas || []});
   nMes.forEach(function(mes){ cartoesLancamento(pf, mes).grupos.forEach(function(g){ g.cards.forEach(function(cd){ if(out[cd.chave]) return;
@@ -55,7 +55,7 @@ var ehPixDiv = function(d, p){ return String((d && d.via) || (p && p.forma) || "
 var diaDe = function(v){ if(!v) return ""; if(typeof v==="string" && /^\d{4}-\d{2}-\d{2}/.test(v)) return v.slice(0, 10); var t = new Date(v); return isNaN(t) ? "" : new Date(t.getTime()-3*3600e3).toISOString().slice(0, 10); };   // dia em Brasília
 var diasEntre = function(a, b){ return Math.abs((Date.parse(a+"T12:00:00Z")-Date.parse(b+"T12:00:00Z"))/864e5); };
 function etapasDoEstado(est){
-  var pf = est.pf || {}, vinc = {}; (pf.lancamentos || []).forEach(function(l){ if(l && !l.retirado && l.origemPix) vinc[l.origemPix] = 1; });
+  var pf = est.pf || {}, vinc = {}; (pf.lancamentos || []).forEach(function(l){ if(l && !l.retirado && l.origemPix) vinc[l.origemPix] = 1; if(l && !l.retirado) (l.origensVinculadas || []).forEach(function(o){ vinc[o] = 1; }); });
   return etapasDirecionar({vinc:vinc, dp:est.dp || [], destinos:(est.cp && est.cp.destinos) || [], lancFin:est.lancFin || [], meios:est.meios || [], contas:est.contas || [], mq:pf.mqPassadas || []});
 }
 // cadastro do pf ligado ao destino: a MESMA ligação da ponte do Direcionar (state/reducer.js: fornDoDestino para FORNECEDOR, contaDoDestino para prestador e representante)
@@ -72,7 +72,7 @@ export function destinosDoCadastro(est, destinoId){
 }
 // lista das reservas sem vínculo do cadastro do destino: [{valor, janela, origem, confirmado}]
 export function reservasSemVinculo(est, destinoId){
-  var pf = est && est.pf, vinc = {}, out = []; ((pf && pf.lancamentos) || []).forEach(function(l){ if(l && !l.retirado && l.origemPix) vinc[String(l.origemPix).split("~")[0]] = 1; });
+  var pf = est && est.pf, vinc = {}, out = []; ((pf && pf.lancamentos) || []).forEach(function(l){ if(l && !l.retirado && l.origemPix) vinc[String(l.origemPix).split("~")[0]] = 1; if(l && !l.retirado) (l.origensVinculadas || []).forEach(function(o){ vinc[String(o).split("~")[0]] = 1; }); });
   var ids = {}, f = cadastroDoDestino(est, destinoId); destinosDoCadastro(est, destinoId).forEach(function(id){ ids[id] = 1; });
   var manuais = f ? ((pf && pf.lancamentos) || []).filter(function(l){ return l && !l.retirado && !l.origemPix && !l.auto && l.fornId===f.id; }) : [], usado = {};
   var coberto = function(valor, dia){ var c = manuais.filter(function(l){ return !usado[l.id] && Math.round((Number(l.valor) || 0)*100)===Math.round(valor*100) && (!dia || !l.data || diasEntre(String(l.data).slice(0, 10), dia)<=5); })[0]; if(c) usado[c.id] = 1; return !!c; };
