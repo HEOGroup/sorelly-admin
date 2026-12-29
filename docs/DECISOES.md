@@ -3,6 +3,14 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 29/12/2026 · Robô: conta de fornecedor provada e parcelas pelo comprovante (Marcus; ainda não publicado)
+
+- Pagamento Pix sem conta, com comprovante que identifica o fornecedor por chave ou documento: o robô escreve a conta e confirma.
+- Baixa já lançada à mão em Negociações (mesmo fornecedor, mesmo valor, até 5 dias, uma só, sem pedido ligado): não abate de novo. Sem baixa: a conta entra pela função oficial do Editar acerto, que cria o abatimento. Mais de uma baixa igual: fica para a pessoa.
+- Sem os dados de Negociações o robô não mexe em conta de fornecedor.
+- Parcelas diferentes: vale o comprovante, pela função oficial do Editar acerto, só quando conta, valor e beneficiário também conferem. Link de pagamento sem CNPJ no comprovante continua pendente.
+- Diferença de brinde é cobrada; o robô nunca isenta.
+
 ## 29/12/2026 · Maquininha Getnet validada como da Pontual (Marcus)
 
 - O estabelecimento 57.771.337 (maquininha GETNET) é da Pontual. O cartão nela abate a Pontual.
