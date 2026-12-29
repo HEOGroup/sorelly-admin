@@ -2,7 +2,8 @@
 // LIMITE DO PIX PARA FORNECEDOR E PRESTADOR (22/12/2026, Lucas, acerto 001261). Peça PURA: sem tela e sem banco. Saiu de src/server/trava-saldo-fornecedor.js, sem mudar a conta,
 // para a TELA perguntar antes de enviar com a MESMA regra que o servidor usa na gravação (dentro da transação do módulo pag).
 import { disponivelDoDestino, cadastroDoDestino } from "@/apps/montagem/domain/posicao-estado";
-import { aplicarLimiteFamilia } from "@/apps/montagem/domain/limite-prestador-familia";   // 29/12/2026: prestador da família também tem limite
+import { aplicarLimiteFamilia } from "@/apps/montagem/domain/limite-prestador-familia";
+import { excessosDaProducaoCasa } from "@/apps/montagem/domain/limite-producao-casa";   // 29/12/2026: Produção Casa (cadastro de Produção de peças) também tem limite   // 29/12/2026: prestador da família também tem limite
 
 const VIVO = { direcionado: 1, agendamento: 1 };
 export const TIPOS = { FORNECEDOR: 1, PRESTADOR: 1 };
@@ -72,6 +73,7 @@ export function aplicarLimite(est, guardado, novo, chaves, opc) {
     a.chaves.forEach((k) => voltar(novo, guardado, k));
     fora.push({ destino: id, nome, pedidos: a.chaves, aumento: a.aumento, disponivel: mostra, motivo: a.autorizado ? "autorização só da direção" : "acima do disponível" });
   });
+  excessosDaProducaoCasa(est, guardado, novo, chaves, o).forEach((x) => { x.pedidos.forEach((k) => voltar(novo, guardado, k)); fora.push(x); });   // Produção Casa: a trava acima deixa esse cadastro de fora (posicao-estado.js); a conta dele é reconhecido − pago − reservado (limite-producao-casa.js)
   return fora.concat(aplicarLimiteFamilia(est, guardado, novo, chaves, o));   // prestador da família (conta dele na lista do sócio ou destino próprio)
 }
 
@@ -82,7 +84,7 @@ export const textoAviso = (x) => "Pix de " + x.nome + " NÃO foi direcionado: " 
 export function limiteAoDirecionar(s, p) {
   if (!s || !s.pf || !s.cp || !p) return "";
   const k = "dp_" + p.id, lista = (s.dp && s.dp.pix) || [], antes = lista.find((x) => x && x.id === p.id);
-  const est = { pf: s.pf, cp: s.cp, ff: s.ff, dp: lista, lancFin: s.lancFin || [], meios: (s.lp && s.lp.meios) || [], contas: (s.saldosContas && s.saldosContas.contas) || [] };
+  const est = { pf: s.pf, cp: s.cp, ff: s.ff, pr: s.pr, dp: lista, lancFin: s.lancFin || [], meios: (s.lp && s.lp.meios) || [], contas: (s.saldosContas && s.saldosContas.contas) || [] };
   const fora = aplicarLimite(est, antes ? { [k]: antes } : {}, { [k]: p }, [k], { direcao: true, disponivelDe: (e, id, j) => { const d = disponivelDoDestino(e, id, j); return d.naoCarregado ? { semPosicao: true } : d; } });
   return fora.map((x) => (x.disponivel == null ? "Pix de " + x.nome + " não pode ser direcionado: " + x.motivo + "." : x.nome + " só pode receber " + reais(x.disponivel) + " e este Pix manda " + reais(x.aumento) + ". Diminua o valor e mande o resto para outra conta.")).join(" ");
 }

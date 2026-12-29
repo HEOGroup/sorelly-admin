@@ -14,6 +14,7 @@ import { aplicarReconcPassadas, conferirNovaPassada, extrasPassada, marcaDoItem,
 import { cicloMensal } from "@/apps/montagem/domain/producao-ciclo";
 import { contaPoint, validarUsoCredito } from "@/apps/montagem/domain/point-conta";
 import { procurarMesmoPagamento, cadastroExiste, vincularPagamento, registrarExcecao } from "@/apps/montagem/domain/pix-identidade";
+import { aplicarRevisao } from "@/apps/montagem/domain/revisao-financeira";
 
 // pagamentos novos que estão na planilha "Pag. Fornecedores Nova 2026" e ainda não estavam no sistema (arquivo local gitignored)
 var ATU_PF = (function(){ try { var m = globLocal("apps/montagem/domain/pf-atualizacao.local.js"); var k = Object.keys(m)[0]; return k ? m[k].default : null; } catch(e){ return null; } })();
@@ -1811,6 +1812,11 @@ function pfReduz(s, a){
     case "mq_passada_reconc": {
       var rRec = aplicarReconcPassadas(pf, a, {hoje:hojeIso(), soma:mqSomaPassadas, sincBruto:mqSincronizarBruto});
       return rRec.n ? ok(rRec.msg) : recusa("");
+    }
+    // REVISÃO DO FINANCEIRO (29/12/2026, domain/revisao-financeira.js): resolver o que as travas de duplicidade seguraram. Permissão, alvo, histórico e desfazer ficam lá
+    case "rev_passada_manter": case "rev_passada_manter_desfaz": case "rev_passada_restaurar": case "rev_passada_restaurar_desfaz": case "rev_pix_mesmo": case "rev_pix_outro": case "rev_pix_desfaz": {
+      var rRv = aplicarRevisao(pf, s, a, {hoje:hojeIso(), soma:mqSomaPassadas, sincBruto:mqSincronizarBruto, proxId:proxIdPassada, brl:brl});
+      return rRv.erro ? recusa(rRv.erro) : ok(rRv.msg);
     }
     case "mq_passada_del": {
       var alD = passadaAlvo(pf, a), pp = alD.p; if(!pp) return recusa(alD.erro);

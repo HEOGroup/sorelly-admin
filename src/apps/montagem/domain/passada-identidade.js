@@ -63,6 +63,7 @@ function fortesDe(o){
   if(!o) return [];
   if(Array.isArray(o.idf)) return o.idf.slice();
   var out = [], adq = norm(o.adquirente || o.maq).replace("link de pagamento ", ""), data = ISO.test(o.data || "") ? o.data : "";
+  if(!adq && (o.aut || o.nsu) && o.origemPix && !o.id){ var mO = marcaDoItem(o); if(mO) adq = norm(mO.marca); }   // item do Direcionar com autorização/NSU da origem (rodada 2): a adquirente é a mesma que a passada vai receber
   [o.aut, o.nsu].forEach(function(c){ var k = norm(c).replace(/[^a-z0-9]/g, ""); if(k && adq && data && out.indexOf("aut:"+adq+":"+data+":"+k)<0) out.push("aut:"+adq+":"+data+":"+k); });
   var arq = arquivoDe(o.arq || o.arqData || o.arqNome); if(arq) out.push("arq:"+arq);
   return out;
@@ -104,7 +105,7 @@ function planoMaqUnica(o){
   var criar = [], mover = [], mudar = [], retirar = [], revisar = [], limpar = [], porAcerto = {};
   passadas.forEach(function(p){ var m = RE_LF.exec(String((p && p.origemPix) || "")); if(m) (porAcerto[m[1]] = porAcerto[m[1]] || []).push({p:p, pos:m[2], cent:cent(p.valor), legado:!p.idt}); });
   var ref = function(p){ return {id:p.id, origemPix:p.origemPix, valor:p.valor, data:p.data}; };
-  var marcar = function(z, motivo){ if(z.p.revisar!==motivo) revisar.push(Object.assign(ref(z.p), {motivo:motivo})); };
+  var marcar = function(z, motivo){ var okR = z.p.revOk && z.p.revOk.revisar; if(okR && okR.valor===motivo) return;   /* conferida e mantida na Revisão: não marca de novo pelo mesmo motivo */ if(z.p.revisar!==motivo) revisar.push(Object.assign(ref(z.p), {motivo:motivo})); };
   (o.lancFin || []).forEach(function(x){
     if(!x || !x.id || /\bteste\b/i.test(x.nome || "")) return;   // lançamento de teste não entra
     var P = porAcerto[x.id] || [], L = [], espera = false, outraEmp = {};
@@ -144,7 +145,7 @@ function planoMaqUnica(o){
         band:a.pt.band || (o.bandDe ? o.bandDe(a.l) : ""), parc:a.pt.parc || (o.parcDe ? o.parcDe(a.l) : "") || (a.l.forma==="debito" ? "DÉBITO" : "")}); });
     if(espera) return;   // há linha em edição neste acerto: as passadas sem linha esperam
     livreP.forEach(function(z){ var mes = String(z.p.data || "").slice(0, 7), motivo = x.cancelado ? REV.cancelado : outraEmp[z.pos] ? REV.outra : REV.orfa;
-      if(z.legado || fechado(mes) || (o.mudou && !o.mudou(x))) marcar(z, motivo); else retirar.push(Object.assign(ref(z.p), {motivo:motivo})); });
+      if(z.p.mantida) return;   /* restaurada por uma pessoa na Revisão: não sai de novo sozinha */ if(z.legado || fechado(mes) || (o.mudou && !o.mudou(x))) marcar(z, motivo); else retirar.push(Object.assign(ref(z.p), {motivo:motivo})); });
   });
   if(o.soCriar) return {criar:criar, reconc:null};   // chegada de dados do servidor: tela atrasada não mexe no que já existe
   var n = mover.length+mudar.length+retirar.length+revisar.length+limpar.length;

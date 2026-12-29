@@ -9,7 +9,7 @@
 //   disponível  = máx(0, reconhecido − pago − crédito − reservado)      (a conta é a de posicaoCiclo, a mesma dos fornecedores)
 // Entrega sem vínculo financeiro não entra em "reconhecido": sem obrigação reconhecida, o disponível é zero.
 import { posicaoCiclo } from "@/apps/montagem/domain/posicao-fornecedor";
-import { cicloDoPedido, janelasDoCiclo, pagoJanela } from "@/apps/montagem/domain/pf";
+import { cicloDoPedido, ehProdPecas, janelasDoCiclo, janelasDoForn, pagoJanela } from "@/apps/montagem/domain/pf";
 import { SEM_VINCULO_CONFIRMADO_DESDE } from "@/apps/montagem/domain/posicao-estado";
 
 var r2 = function(n){ return Math.round((Number(n)||0)*100)/100; };
@@ -53,19 +53,20 @@ function ciclosDaProdutora(pf, fornId){ var cs = {}; lista(pf.pedidos).forEach(f
 
 /**
  * posicaoProducaoCasa(est, fornId, {ignorar})   est = {pf, cp, dp, pr?}
- * → {fornId, reconhecido, pago, credito, reservado, saldoDevedor, disponivel, ciclos:[{ciclo, venc, reconhecido, pago, saldo, credito}], reservas, semObrigacao} ou {naoCarregado:[…], disponivel:0}
+ * → {fornId, reconhecido, pago, credito, reservado, saldoDevedor, disponivel, ciclos:[{ciclo, venc, reconhecido, pago, saldo}], reservas, semObrigacao} ou {naoCarregado:[…], disponivel:0}
+ * A conta usa TODAS as janelas do cadastro em Negociações (ciclo mensal, ciclo antigo e o que mais estiver lançado para a pessoa), com os ajustes de Pix a mais que Negociações já faz:
+ * o disponível é o que falta pagar de verdade menos a reserva. `ciclos` é só o detalhe por ciclo mensal.
  */
 function posicaoProducaoCasa(est, fornId, opc){
   var falta = naoCarregados(est); if(falta.length) return {fornId:fornId, naoCarregado:falta, disponivel:0, reconhecido:0, pago:0, reservado:0, saldoDevedor:0};
-  var pf = est.pf, fid = Number(fornId), ciclos = ciclosDaProdutora(pf, fid).map(function(c){
-    var rec = 0, pago = 0, cred = 0, venc = "";
-    janelasDoCiclo(pf, fid, c).forEach(function(x){ var pj = pagoJanela(pf, x.j.chave), aberto = Math.max(0, x.j.total-pj), sal = Math.min(x.valor, aberto);
-      rec = r2(rec+x.valor); pago = r2(pago+(x.valor-sal)); cred = r2(cred+Math.max(0, pj-x.j.total)); if(x.j.limite>venc) venc = x.j.limite; });
-    return {ciclo:c, venc:venc, reconhecido:rec, pago:pago, saldo:r2(rec-pago), credito:cred}; });
-  var rec = 0, pago = 0, cred = 0; ciclos.forEach(function(c){ rec = r2(rec+c.reconhecido); pago = r2(pago+c.pago); cred = r2(cred+c.credito); });
+  var pf = est.pf, fid = Number(fornId), rec = 0, pago = 0, cred = 0, js = janelasDoForn(pf, fid);
+  js.forEach(function(j){ var pj = pagoJanela(pf, j.chave); rec = r2(rec+j.total); pago = r2(pago+Math.min(pj, j.total)); cred = r2(cred+Math.max(0, pj-j.total)); });
+  var ciclos = ciclosDaProdutora(pf, fid).map(function(c){ var rc = 0, pg = 0, venc = "";
+    janelasDoCiclo(pf, fid, c).forEach(function(x){ var sal = Math.min(x.valor, Math.max(0, x.j.total-pagoJanela(pf, x.j.chave))); rc = r2(rc+x.valor); pg = r2(pg+(x.valor-sal)); if(x.j.limite>venc) venc = x.j.limite; });
+    return {ciclo:c, venc:venc, reconhecido:rc, pago:pg, saldo:r2(rc-pg)}; });
   var reservas = reservasDaProdutora(est, fid, opc && opc.ignorar), resv = r2(reservas.reduce(function(t, x){ return t+x.valor; }, 0));
   var pos = posicaoCiclo({negociado:rec, ajustes:0, maquininha:0, direcionados:resv, conferencia:0, confirmados:r2(pago+cred)});
-  return {fornId:fid, reconhecido:rec, pago:pago, credito:cred, reservado:resv, saldoDevedor:pos.saldoDevedor, disponivel:pos.disponivel, acimaDoSaldo:pos.acimaDoSaldo, ciclos:ciclos, reservas:reservas, semObrigacao:!ciclos.length};
+  return {fornId:fid, reconhecido:rec, pago:pago, credito:cred, reservado:resv, saldoDevedor:pos.saldoDevedor, disponivel:pos.disponivel, acimaDoSaldo:pos.acimaDoSaldo, ciclos:ciclos, reservas:reservas, semObrigacao:!js.length};
 }
 
 /** Pode direcionar `valor` para a produtora? Acima do disponível só com autorização explícita da direção (opc.autorizado). → {ok, motivo, max, excesso, mensagem, posicao} */
@@ -80,32 +81,36 @@ function avaliarDirecionamentoCasa(est, fornId, valor, opc){
     mensagem:pos.semObrigacao ? "Sem produção reconhecida para "+nome+". Nada disponível para direcionar." : "Disponível para "+nome+": "+reais(pos.disponivel)+" (reconhecido "+reais(pos.reconhecido)+", pago "+reais(r2(pos.pago+pos.credito))+", reservado "+reais(pos.reservado)+"). O valor passa em "+reais(exc)+"."};
 }
 
-/** Posição de TODAS as produtoras com obrigação de ciclo ou com cadastro em pr.pessoasCasa. → [{fornId, nome, …posição}] */
+/** Cadastros de Produção de peças (a categoria que a trava dos fornecedores deixa de fora): é para eles, e só para eles, que esta trava vale. */
+function cadastrosDaCasa(pf){ var o = {}; lista(pf.fornecedores).forEach(function(f){ if(f && ehProdPecas(f)) o[f.id] = f; }); return o; }
+/** Posição de TODAS as produtoras (cadastros de Produção de peças). → [{fornId, nome, …posição}] */
 function posicoesProducaoCasa(est){
   if(naoCarregados(est).length) return [];
-  var ids = {}; lista(est.pf.pedidos).forEach(function(pd){ if(pd && cicloDoPedido(pd)) ids[pd.fornId] = 1; });
-  lista(est.pr && est.pr.pessoasCasa).forEach(function(p){ if(p && p.fornId!=="" && p.fornId!=null && Number(p.fornId)>0) ids[Number(p.fornId)] = 1; });
-  var nome = {}; est.pf.fornecedores.forEach(function(f){ if(f) nome[f.id] = f.nome; });
-  return Object.keys(ids).map(Number).filter(function(id){ return nome[id]!==undefined; }).sort(function(a, b){ return a-b; }).map(function(id){ return Object.assign({nome:nome[id]}, posicaoProducaoCasa(est, id)); });
+  var cad = cadastrosDaCasa(est.pf);
+  return Object.keys(cad).map(Number).sort(function(a, b){ return a-b; }).map(function(id){ return Object.assign({nome:cad[id].nome}, posicaoProducaoCasa(est, id)); });
 }
 
-/** Formato de trava de gravação (o mesmo de aplicarLimiteFamilia): confere cada pedido do Direcionar que chegou (chaves "dp_…") e devolve os que passam do disponível.
- *  NÃO altera `novo`: quem chama (limite-fornecedor.js / trava-saldo-fornecedor.js, da frente DIRECIONAR) decide voltar o pedido ao guardado. → [{destino, fornId, nome, pedidos, aumento, disponivel, motivo}] */
+/** TRAVA DE GRAVAÇÃO (mesmo formato de aplicarLimiteFamilia; chamada por aplicarLimite em limite-fornecedor.js, que devolve o pedido ao guardado): confere cada pedido do Direcionar que chegou ("dp_…")
+ *  e devolve os que AUMENTAM o Pix de uma produtora acima do disponível. Divisão que já estava gravada com o mesmo valor ou menor não é mexida. Acima do disponível só com a divisão marcada
+ *  acimaDoSaldo E a gravação da direção (opc.direcao), como nos fornecedores. NÃO altera `novo`. → [{destino, fornId, nome, pedidos, aumento, disponivel, motivo}] */
 function excessosDaProducaoCasa(est, guardado, novo, chaves, opc){
   if(naoCarregados(est).length) return [];
-  var porForn = {}, fornDoDest = {}; lista(est.cp.destinos).forEach(function(z){ if(z && Number(z.fornId)>0) fornDoDest[z.id] = Number(z.fornId); });
-  lista(est.pr && est.pr.pessoasCasa).forEach(function(p){ if(p && p.destinoId && Number(p.fornId)>0) fornDoDest[p.destinoId] = Number(p.fornId); });
-  var ehCasa = {}; lista(est.pf.pedidos).forEach(function(pd){ if(pd && cicloDoPedido(pd)) ehCasa[pd.fornId] = 1; }); lista(est.pr && est.pr.pessoasCasa).forEach(function(p){ if(p && Number(p.fornId)>0) ehCasa[Number(p.fornId)] = 1; });
-  var soma = function(p, fid){ return !p || !VIVO[p.status] ? 0 : lista(p.divisoes).reduce(function(t, d){ return t+(d && fornDoDest[d.destinoId]===fid && String(d.via || p.forma || "pix")==="pix" ? Number(d.valor) || 0 : 0); }, 0); };
-  lista(chaves).filter(function(k){ return String(k).indexOf("dp_")===0; }).forEach(function(k){ var p = novo[k]; if(!p || !VIVO[p.status]) return;
-    lista(p.divisoes).forEach(function(d){ var fid = d && fornDoDest[d.destinoId]; if(!fid || !ehCasa[fid]) return; var g = porForn[fid] || (porForn[fid] = {fornId:fid, destino:d.destinoId, pedidos:[], aumento:0});
+  var o = opc || {}, cad = cadastrosDaCasa(est.pf), porForn = {}, fornDoDest = {};
+  lista(est.cp.destinos).forEach(function(z){ if(z && !z.prestFamId && cad[Number(z.fornId)]) fornDoDest[z.id] = Number(z.fornId); });
+  lista(est.pr && est.pr.pessoasCasa).forEach(function(p){ if(p && p.destinoId && cad[Number(p.fornId)]) fornDoDest[p.destinoId] = Number(p.fornId); });
+  var ehPix = function(d, p){ return String((d && d.via) || (p && p.forma) || "pix")==="pix"; };
+  var soma = function(p, fid){ return !p || !VIVO[p.status] ? 0 : lista(p.divisoes).reduce(function(t, d){ return t+(d && fornDoDest[d.destinoId]===fid && ehPix(d, p) ? Number(d.valor) || 0 : 0); }, 0); };
+  lista(chaves).filter(function(k){ return String(k).indexOf("dp_")===0; }).forEach(function(k){ var p = novo[k]; if(!p || p.exemplo || p.demo || !VIVO[p.status]) return;
+    lista(p.divisoes).forEach(function(d){ var fid = d && ehPix(d, p) ? fornDoDest[d.destinoId] : 0; if(!fid) return; var g = porForn[fid] || (porForn[fid] = {fornId:fid, destino:d.destinoId, pedidos:[], aumento:0, autorizado:true});
+      if(!d.acimaDoSaldo) g.autorizado = false;
       if(g.pedidos.indexOf(k)<0){ g.pedidos.push(k); g.aumento = r2(g.aumento+soma(novo[k], fid)-soma(guardado && guardado[k], fid)); } }); });
   // posição ANTES desta gravação: os pedidos que chegaram saem da lista e entram como estavam guardados (o aumento é comparado com o disponível de antes)
   var semNovos = function(g){ var ids = g.pedidos.map(function(k){ return (novo[k] || {}).id; }), antes = g.pedidos.map(function(k){ return guardado && guardado[k]; }).filter(Boolean);
     return posicaoProducaoCasa(Object.assign({}, est, {dp:lista(est.dp).filter(function(p){ return !p || ids.indexOf(p.id)<0; }).concat(antes)}), g.fornId); };
   return Object.keys(porForn).map(function(k){ return porForn[k]; }).filter(function(g){ return g.aumento>0.005; }).map(function(g){
-    var pos = semNovos(g), nome = (est.pf.fornecedores.filter(function(f){ return f && f.id===g.fornId; })[0] || {}).nome || "";
-    return g.aumento<=pos.disponivel+0.005 || (opc && opc.autorizado) ? null : {destino:g.destino, fornId:g.fornId, nome:nome, pedidos:g.pedidos, aumento:g.aumento, disponivel:pos.disponivel, motivo:"produção casa: "+reais(g.aumento)+" acima do disponível de "+reais(pos.disponivel)};
+    var pos = semNovos(g);
+    if(g.aumento<=pos.disponivel+0.005 || o.autorizado || (g.autorizado && o.direcao)) return null;
+    return {destino:g.destino, fornId:g.fornId, nome:cad[g.fornId].nome || "produtora", pedidos:g.pedidos, aumento:g.aumento, disponivel:pos.disponivel, motivo:g.autorizado ? "autorização só da direção" : pos.semObrigacao ? "sem produção reconhecida" : "acima do disponível da Produção Casa"};
   }).filter(Boolean);
 }
 

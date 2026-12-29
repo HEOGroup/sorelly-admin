@@ -11,6 +11,8 @@
 // Dois Pix com E2E conhecidos e diferentes são pagamentos diferentes: nunca viram exceção um do outro.
 // Só cálculo: nada aqui grava. Quem grava é o pfReduz (vincularPagamento e registrarExcecao mudam o pf COPIADO que ele entrega).
 
+import { parteDoLancamento } from "@/apps/montagem/domain/comprovantes-rep";
+
 var DIAS_FRACO = 5;            // a mesma janela da regra "já lançado à mão: vale o manual" (Lucas, 26/11/2026)
 var DIAS_FRACO_NOME = 45;      // nome inteiro igual e mesmo valor em centavos: a confirmação no Direcionar pode vir semanas depois do lançamento manual
 
@@ -50,7 +52,9 @@ function identidadeDe(x, leituras){
 function procurarMesmoPagamento(pf, it, o){
   o = o || {};
   var leit = o.leituras || null, idI = identidadeDe(it, leit), cI = cent(it.valor), dI = String(it.data || o.hoje || "").slice(0, 10), bI = base(it.origemPix);
-  var vivos = ((pf && pf.lancamentos) || []).filter(function(l){ return l && !l.retirado && !(l.auto && (l.paraChave || l.deChave)) && !(l.origemPix && base(l.origemPix) === bI); });
+  // PAGAMENTO REPARTIDO (rodada 2): as divisões "<pedido>#0", "<pedido>#1" do MESMO pedido usam o mesmo comprovante por desenho. Uma nunca é "o mesmo pagamento" da outra.
+  var dvI = divisaoDe(it.origemPix), irma = function(l){ var d = dvI && divisaoDe(l.origemPix); return !!d && d.ped === dvI.ped && d.n !== dvI.n; };
+  var vivos = ((pf && pf.lancamentos) || []).filter(function(l){ return l && !l.retirado && !(l.auto && (l.paraChave || l.deChave)) && !(l.origemPix && base(l.origemPix) === bI) && !irma(l); });
   var prova = {};   // id do lançamento → identidade (calculada uma vez)
   var idDe = function(l){ return prova[l.id] || (prova[l.id] = identidadeDe(l, leit)); };
   var mesmoArq = function(l){ var a = idDe(l).arqs; return idI.arqs.some(function(x){ return a.indexOf(x) >= 0; }); };
@@ -65,7 +69,7 @@ function procurarMesmoPagamento(pf, it, o){
     return {tipo:"excecao", motivo:outroForn ? "mesmo-comprovante-outro-cadastro" : "mesmo-comprovante-outro-valor", lancs:fortes.map(function(l){ return l.id; }),
       txt:(por(f0) === "arquivo" ? "O mesmo arquivo de comprovante" : "O mesmo identificador do Pix")+" já está no lançamento nº "+f0.id+(outroForn ? " de outro cadastro" : " com outro valor")+": revisar antes de lançar"};
   }
-  if(it.liberado) return null;
+  if(it.liberado || ((pf && pf.pixRevisar) || []).some(function(x){ return x && x.liberado && base(x.origemPix) === bI; })) return null;   // liberado na Revisão ("é outro pagamento", domain/revisao-financeira.js): pula só o indício fraco
   // 3) indício fraco: só contra lançamento MANUAL (sem origem do Direcionar) do mesmo cadastro
   var manuais = vivos.filter(function(l){ return !l.origemPix && !l.auto && String(l.fornId) === String(it.fornId) && !outroE2E(l); });
   var p1 = primeiro(it.revendedora), nI = normNome(it.revendedora), perto = function(l, n){ return dias(l.data, dI) <= n; };
@@ -77,6 +81,36 @@ function procurarMesmoPagamento(pf, it, o){
   if(grupo.length >= 2 && cobre(grupo.map(function(l){ return cent(l.valor); }), cI)) return {tipo:"excecao", motivo:"coberto-por-manuais", lancs:grupo.map(function(l){ return l.id; }), txt:"O valor já está coberto por "+grupo.length+" lançamentos manuais da mesma revendedora: revisar antes de lançar"};
   return null;
 }
+function divisaoDe(o){ var m = /^(.+)#(\d+)(?:~\d+)?$/.exec(String(o || "")); return m ? {ped:m[1], n:m[2]} : null; }
+
+// PROVA QUE VEM DA ORIGEM (29/12/2026, rodada 2). A parte do acerto (lancFin › linha › parte) guarda o arquivo do comprovante (comprovante.url) e, quando alguém conferiu
+// pela leitura, o identificador lido (confLeitura = {arq, txid, valor}). leituras = {arquivo:{leitura:{txid, valor}}} (GET /comprovantes/leitura), opcional.
+// A prova só segue quando o comprovante é DESTE valor: leitura conhecida e valor lido igual, em centavos, ao valor do item. Comprovante de lote, comprovante sem leitura
+// ou de outro valor (um Pix que cobre dois acertos, um Pix repartido) não identifica o item sozinho: nada segue e vale o caminho de sempre (exceção para revisão, sem criar).
+// Autorização e NSU do cartão seguem quando a parte tem (aut, nsu ou ia.autorizacao / ia.nsu). Só cálculo.
+function provaDaParte(pt, valor, leituras){
+  var vazio = {pix:{}, mq:{}}; if(!pt) return vazio;
+  var ia = pt.ia || {}, aut = String(pt.aut || ia.autorizacao || ia.aut || "").trim(), nsu = String(pt.nsu || ia.nsu || "").trim(), mq = {}; if(aut) mq.aut = aut; if(nsu) mq.nsu = nsu;
+  var c = pt.comprovante, url = c && !pt.comprovanteLote && typeof c.url === "string" && c.url.indexOf("/api/arquivo/") >= 0 ? c.url : "", arq = url ? arquivosDe({arquivo:url})[0] : "";
+  if(!arq) return {pix:{}, mq:mq};
+  var cl = pt.confLeitura, lida = cl && (!cl.arq || arquivosDe({arquivo:cl.arq})[0] === arq) ? cl : null;
+  if(!lida && leituras){ var k = Object.keys(leituras).filter(function(n){ return String(n).toLowerCase().indexOf(arq) === 0; })[0], l = k && leituras[k]; lida = l ? (l.leitura || l) : null; }
+  if(!lida || lida.valor == null || cent(lida.valor) !== cent(valor)) return {pix:{}, mq:mq};
+  var e2e = e2eDe(lida.txid || lida.e2e), pix = {arquivos:[url]}; if(e2e) pix.e2e = e2e;
+  return {pix:pix, mq:mq};
+}
+// a parte do acerto de onde o item vem. lf = {repId, pid} (representante) ou {internoId, li, k} (atendimento interno); it = {origemPix, valor}; nDiv = divisões do pedido no Direcionar
+function parteDaOrigem(lancFin, lf, it, nDiv){
+  if(!lf || !Array.isArray(lancFin)) return null; var x, li;
+  if(lf.repId){ x = lancFin.filter(function(z){ return z && z.id === lf.repId; })[0]; li = x && (x.linhas || []).filter(function(z){ return z && z.pid === lf.pid; })[0]; return li ? parteDoLancamento(it, li, nDiv) : null; }
+  if(lf.internoId != null){ x = lancFin.filter(function(z){ return z && z.internoId === lf.internoId; })[0]; li = x && (x.linhas || [])[lf.li]; return (li && (li.partes || [])[lf.k]) || null; }
+  return null;
+}
+// porta única dos pontos de chamada: {pix:{arquivos, e2e} | {}, mq:{aut, nsu} | {}} para juntar no item (Object.assign). Nunca troca campo que o item já tem.
+function provaDaOrigem(lancFin, lf, it, nDiv, leituras){
+  try { return provaDaParte(parteDaOrigem(lancFin, lf, it, nDiv), it && it.valor, leituras); } catch(x){ return {pix:{}, mq:{}}; }
+}
+
 // algum subconjunto dos valores (centavos) soma exatamente o alvo? (grupos pequenos: até 12 lançamentos)
 function cobre(vals, alvo){ if(vals.length > 12) return vals.reduce(function(s, v){ return s+v; }, 0) === alvo; var poss = {0:1}; vals.forEach(function(v){ Object.keys(poss).forEach(function(k){ var n = +k+v; if(n <= alvo) poss[n] = 1; }); }); return !!poss[alvo]; }
 
@@ -109,4 +143,4 @@ function excecoesPix(pf){
   return ((pf && pf.pixRevisar) || []).filter(function(x){ return x && !x.resolvido && !tem[base(x.origemPix)]; });
 }
 
-export { e2eDe, arquivosDe, identidadeDe, procurarMesmoPagamento, cadastroExiste, vincularPagamento, registrarExcecao, excecoesPix, DIAS_FRACO, DIAS_FRACO_NOME };
+export { provaDaParte, parteDaOrigem, provaDaOrigem, e2eDe, arquivosDe, identidadeDe, procurarMesmoPagamento, cadastroExiste, vincularPagamento, registrarExcecao, excecoesPix, DIAS_FRACO, DIAS_FRACO_NOME };

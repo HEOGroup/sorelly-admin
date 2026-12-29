@@ -17,7 +17,14 @@ function reais(c){ return Math.round(c)/100; }
 function mesDe(l){ var m = String((l && (l.mes || l.limite || l.data)) || ""); return /^\d{4}-\d{2}/.test(m) ? m.slice(0, 7) : ""; }
 function temArquivo(l){ return !l.aguardaComp && !!(l.arqKey || l.arqId || l.arqNome || (typeof l.arqData === "string" && l.arqData.indexOf("/api/arquivo/") >= 0)); }
 function somaItens(pd){ return ((pd && pd.itens) || []).reduce(function(s, i){ return s+cent(i.valor); }, 0); }
-function usosDe(pf){ return (Array.isArray(pf && pf.ptCreditoUsos) ? pf.ptCreditoUsos : []).filter(function(u){ return u && !u.desfeito; }); }
+// a mesma chave conta UMA vez (duas gravações juntadas com o mesmo registro não dobram o uso); ordem fixa (data, chave) para o resultado não depender da ordem da lista
+function usosDe(pf){ var visto = {}; return (Array.isArray(pf && pf.ptCreditoUsos) ? pf.ptCreditoUsos : []).filter(function(u){ return u && !u.desfeito; })
+  .sort(function(a, b){ return String(a.em || "").localeCompare(String(b.em || "")) || String(a.chave || "").localeCompare(String(b.chave || "")); })
+  .filter(function(u){ var k = String(u.chave || ""); if(k && visto[k]) return false; visto[k] = 1; return true; }); }
+// CRÉDITO AUDITADO (29/12/2026): só o pago a mais de mês de origem já auditado pode ser usado. Mês fora desta lista fica BLOQUEADO até a auditoria (entra aqui depois dela, por decisão da direção).
+var MESES_CREDITO_AUDITADO = ["2026-11"];
+function creditoAuditado(mes){ return MESES_CREDITO_AUDITADO.indexOf(String(mes || "")) >= 0; }
+var mesBr = function(m){ return String(m).slice(5, 7)+"/"+String(m).slice(0, 4); };
 
 /**
  * pf = Negociações; fornId = cadastro da conta corrente (PT_FORN); o = {leituras:{arquivo:{valor}}, hoje:"AAAA-MM-DD"}.
@@ -77,6 +84,7 @@ function validarUsoCredito(pf, fornId, uso, o){
   if(igual){ if(!igual.desfeito && igual.deMes === u.deMes && igual.paraMes === u.paraMes && cent(igual.valor) === v) return {ok:true, repetido:true}; return {ok:false, motivo:"Esta chave já foi usada em outro registro de crédito."}; }
   var c = contaPoint(pf, fornId, o), de = c.meses.filter(function(m){ return m.mes === u.deMes; })[0];
   if(!de || !(de.creditoGerado > 0)) return {ok:false, motivo:"O mês de origem não tem pagamento a mais."};
+  if(!creditoAuditado(u.deMes)) return {ok:false, motivo:"O crédito de "+mesBr(u.deMes)+" ainda não foi auditado: fica bloqueado até a auditoria."};
   if(v > cent(de.creditoDisponivel)) return {ok:false, motivo:"Crédito insuficiente: disponível R$ "+de.creditoDisponivel.toFixed(2).replace(".", ",")+"."};
   if(u.paraMes !== DESTINO_SALDO){
     if(u.paraMes === u.deMes) return {ok:false, motivo:"O crédito não abate o mesmo mês em que nasceu."};
@@ -111,4 +119,42 @@ function comprasSemContaCorrente(pf, cpc, fornId, o){
     .sort(function(a, b){ return String(a.data).localeCompare(String(b.data)) || String(a.id).localeCompare(String(b.id)); });
 }
 
-export { contaPoint, validarUsoCredito, comprasSemContaCorrente, DESTINO_SALDO };
+// CRÉDITO QUE VALE NA OBRIGAÇÃO (29/12/2026). A ÚNICA leitura de pf.ptCreditoUsos para a posição do fornecedor (domain/posicao-estado.js: a tela do Direcionar e a trava do servidor passam por ela).
+// Vale: uso não desfeito, de chave única, de mês de origem AUDITADO, enquanto a soma dos usos do mês de origem não passa do crédito gerado nele. O que não vale fica em `ignorados` (nunca some) e NÃO abate.
+// Crédito não utilizado não aparece aqui: nunca abate sozinho. Devolve {porMes:{mês da parcela de destino: reais}, porVenc:{mês do vencimento da parcela: reais}, noSaldo, total, aplicados, ignorados}.
+function creditoAplicado(pf, fornId, o){
+  var c = contaPoint(pf, fornId, o), linha = {}; c.meses.forEach(function(m){ linha[m.mes] = m; });
+  var somaDe = {}, porMes = {}, porVenc = {}, noSaldo = 0, total = 0, aplicados = [], ignorados = [];
+  c.usos.forEach(function(u){ var v = cent(u.valor), de = linha[u.deMes], gerado = de ? cent(de.creditoGerado) : 0, para = u.paraMes === DESTINO_SALDO ? null : linha[u.paraMes];
+    var motivo = !(v > 0) ? "sem-valor" : !creditoAuditado(u.deMes) ? "mes-nao-auditado" : (somaDe[u.deMes] || 0)+v > gerado ? "acima-do-credito" : (u.paraMes !== DESTINO_SALDO && !para) ? "destino-inexistente" : "";
+    if(motivo){ ignorados.push({chave:u.chave, deMes:u.deMes, paraMes:u.paraMes, valor:reais(v), motivo:motivo}); return; }
+    somaDe[u.deMes] = (somaDe[u.deMes] || 0)+v; total += v; aplicados.push({chave:u.chave, deMes:u.deMes, paraMes:u.paraMes, valor:reais(v)});
+    if(!para){ noSaldo += v; return; }
+    porMes[u.paraMes] = (porMes[u.paraMes] || 0)+v; var mv = String(para.venc || "").slice(0, 7) || u.paraMes; porVenc[mv] = (porVenc[mv] || 0)+v; });
+  var emReais = function(m){ var x = {}; Object.keys(m).forEach(function(k){ x[k] = reais(m[k]); }); return x; };
+  return {porMes:emReais(porMes), porVenc:emReais(porVenc), noSaldo:reais(noSaldo), total:reais(total), aplicados:aplicados, ignorados:ignorados, conta:c};
+}
+
+// RESUMO NOMEADO DO MÊS (para a tela ler, sem recalcular). o = {hoje, mes ("AAAA-MM"), posicao (posicaoCiclo do mês, quando quem chama tem o estado do Direcionar)}.
+//   dividaAcumulada   = conta corrente real (abertura + pedidos − pago − boleto);   negociacaoMensal = parcela Pix do mês no Admin;   pagoNoMes = lançamentos que valem no mês;
+//   creditoDisponivel = pago a mais de mês AUDITADO ainda não usado;   creditoBloqueado = pago a mais de mês sem auditoria;   creditoUtilizado = usos que valem (total) e creditoUtilizadoNoMes (neste mês);
+//   aindaDirecionavel = disponível da posição do mês (com as reservas do Direcionar) ou, sem posição, negociação − crédito utilizado no mês − pago no mês.
+function resumoPoint(pf, fornId, o){
+  o = o || {};
+  var ap = creditoAplicado(pf, fornId, o), c = ap.conta, mes = String(o.mes || o.hoje || "").slice(0, 7), m = c.meses.filter(function(x){ return x.mes === mes; })[0] || null;
+  var usadoDe = {}; ap.aplicados.forEach(function(u){ usadoDe[u.deMes] = (usadoDe[u.deMes] || 0)+cent(u.valor); });
+  var disp = 0, bloq = 0; c.meses.forEach(function(x){ var g = cent(x.creditoGerado); if(!(g > 0)) return; if(creditoAuditado(x.mes)) disp += Math.max(0, g-(usadoDe[x.mes] || 0)); else bloq += g; });
+  var neg = m ? cent(m.negociado) : 0, pago = m ? cent(m.pago) : 0, noMes = cent(ap.porMes[mes]), p = o.posicao || null;
+  return {mes:mes, temMes:!!m, dividaAcumulada:c.total.dividaEfetiva, negociacaoMensal:reais(neg), pagoNoMes:reais(pago), creditoDisponivel:reais(disp), creditoBloqueado:reais(bloq),
+    creditoUtilizado:ap.total, creditoUtilizadoNoMes:reais(noMes), creditoNoSaldo:ap.noSaldo, obrigacaoDoMes:reais(Math.max(0, neg-noMes)),
+    aindaDirecionavel:p ? p.disponivel : reais(Math.max(0, neg-noMes-pago)), comPosicao:!!p, ignorados:ap.ignorados, pendencias:c.pendencias};
+}
+
+// DIVERGÊNCIA ENTRE O ADMIN E O TÍTULO DA DEVMASTER (29/12/2026). Só SINAL: não escolhe valor e não muda limite. titulo = null/undefined quando o dado não chegou (nada é presumido).
+function divergenciaNegociacao(valorAdmin, valorTitulo){
+  var a = cent(valorAdmin), tem = valorTitulo != null && valorTitulo !== "" && !isNaN(Number(valorTitulo)), t = tem ? cent(valorTitulo) : null;
+  var comp = [{nome:"Negociação no Admin", valor:reais(a)}]; if(tem) comp.push({nome:"Título na DevMaster", valor:reais(t)}, {nome:"Diferença", valor:reais(a-t)});
+  return {admin:reais(a), titulo:tem ? reais(t) : null, temTitulo:tem, diferenca:tem ? reais(a-t) : null, diverge:tem && a !== t, composicao:comp};
+}
+
+export { contaPoint, validarUsoCredito, comprasSemContaCorrente, DESTINO_SALDO, MESES_CREDITO_AUDITADO, creditoAuditado, creditoAplicado, resumoPoint, divergenciaNegociacao };

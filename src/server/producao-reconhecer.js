@@ -12,7 +12,14 @@
 // LIGAÇÃO (uma linha, em app/api/estado/[modulo]/route.js, depois de gravar com sucesso; arquivo compartilhado, por isso NÃO foi ligada por esta frente):
 //   if (modulo === "pr") reconhecerProducaoCasaNoServidor({ por: "Produção Casa (automático)" }).catch(() => {});
 import { pfReduz } from "@/apps/montagem/domain/pf";
-import { aplicarReconciliacao, reconciliarProducaoCasa } from "@/apps/montagem/domain/producao-reconciliar";
+import { PRODUCAO_CASA_AUTO_DESDE, aplicarReconciliacao, reconciliarProducaoCasa } from "@/apps/montagem/domain/producao-reconciliar";
+
+// CHAVE (29/12/2026): a rota de gravação do módulo pr já chama esta peça, mas a gravação automática do pf só acontece com PRODUCAO_CASA_AUTO_SERVIDOR=1 no ambiente do servidor.
+// Sem a chave, a chamada roda em MODO OBSERVAÇÃO: lê, calcula e registra no log do servidor o que gravaria, sem gravar. Motivo: a gravação real (gravarModulo do pf pelo servidor)
+// ainda não foi exercitada num banco isolado; os testes usam leitura e gravação simuladas. Ligar = pôr a variável e reiniciar; desligar = tirar.
+// UM AUTOR SÓ: ligar junto NEXT_PUBLIC_PRODUCAO_CASA_AUTO_SERVIDOR=1 (desliga o reconhecimento do navegador em pages/producao/ProdPagamentos.js). Os dois ligados ao mesmo tempo podem criar o mesmo pedido duas vezes
+// (a lista de pedidos do pf é protegida item a item: dois itens novos com a mesma origem não se fundem).
+export const producaoCasaServidorLigado = () => String(process.env.PRODUCAO_CASA_AUTO_SERVIDOR || "").trim() === "1";
 
 const TENTATIVAS = 3;
 const hojeSP = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);   // dia em Brasília
@@ -37,19 +44,20 @@ async function dependenciasReais() {
  * → {ok, mudou, aplicadas, tentativas, versao?, total:{reconhecer, ajustar}, pendencias, semVinculo, erro?}
  */
 export async function reconhecerProducaoCasaNoServidor(opc, dependencias) {
-  const o = opc || {}, por = o.por || "Produção Casa (automático)", hoje = o.hoje || hojeSP();
+  const o = opc || {}, por = o.por || "Produção Casa (automático)", hoje = o.hoje || hojeSP(), desde = o.desde === undefined ? PRODUCAO_CASA_AUTO_DESDE : o.desde, soObservar = o.gravar === undefined ? !producaoCasaServidorLigado() : !o.gravar;
   let tentativas = 0;
   try {
     const dep = dependencias || (await dependenciasReais());
     for (;;) {
       tentativas++;
       const [pr, pf] = await Promise.all([dep.ler("pr"), dep.ler("pf")]);
-      const rec = reconciliarProducaoCasa(pr.conteudo, pf.conteudo, { hoje, por });
-      const base = { ok: true, tentativas, total: rec.total, pendencias: rec.pendencias.length, semVinculo: rec.semVinculo.length };
+      const rec = reconciliarProducaoCasa(pr.conteudo, pf.conteudo, { hoje, por, desde });
+      const base = { ok: true, tentativas, total: rec.total, pendencias: rec.pendencias.length, semVinculo: rec.semVinculo.length, antesDoCorte: (rec.antesDoCorte || []).length, operacoes: rec.ops.length };
       if (rec.naoCarregado || !rec.ops.length) return { ...base, mudou: false, aplicadas: 0 };
       const ap = aplicarReconciliacao(pf.conteudo, rec.ops, pfReduz);
       const chaves = {}; Object.keys(ap.pf).forEach((k) => { if (!igual(ap.pf[k], pf.conteudo[k])) chaves[k] = ap.pf[k]; });
       if (!ap.aplicadas || !Object.keys(chaves).length) return { ...base, mudou: false, aplicadas: 0, semEfeito: ap.semEfeito };
+      if (soObservar) { console.warn("[produção casa] modo observação (PRODUCAO_CASA_AUTO_SERVIDOR desligada): " + ap.aplicadas + " operação(ões) NÃO gravada(s), reconhecer R$ " + rec.total.reconhecer.toFixed(2) + ", ajustar R$ " + rec.total.ajustar.toFixed(2)); return { ...base, mudou: false, aplicadas: 0, observacao: true, gravaria: ap.aplicadas, chaves: Object.keys(chaves) }; }
       try {
         const versao = await dep.gravar("pf", chaves, pf.versao, por);
         return { ...base, mudou: true, aplicadas: ap.aplicadas, versao, chaves: Object.keys(chaves) };

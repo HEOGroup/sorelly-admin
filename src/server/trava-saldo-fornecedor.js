@@ -38,7 +38,8 @@ export async function travarSaldoFornecedor(c, guardado, novo, chaves, opc) {
     const pag = sobrepor("pag", pagAtual) || pagAtual;
     const dp = [], lancFin = []; Object.keys(pag).forEach((k) => { if (k.startsWith("dp_") && pag[k]) dp.push(pag[k]); else if (k.startsWith("lf_") && pag[k]) lancFin.push(pag[k]); });
     const sc = m.sc || {};
-    const est = { pf: m.pf ? sobrepor("pf", m.pf) : null, ff, cp: comCadastro("cp", sobrepor("cp", m.cp), true), dp, lancFin, meios: (m.lp && m.lp.meios) || [], contas: ((sc.saldosContas || sc).contas) || [] };
+    const rc = await ler("select conteudo->'pessoasCasa' as pc from sorelly.estado_modulo where modulo = 'pr'");   // 29/12/2026: ligação pessoa → destino da Produção Casa (limite-producao-casa.js); só essa chave do pr
+    const est = { pr: { pessoasCasa: (rc.rows[0] && rc.rows[0].pc) || [] }, pf: m.pf ? sobrepor("pf", m.pf) : null, ff, cp: comCadastro("cp", sobrepor("cp", m.cp), true), dp, lancFin, meios: (m.lp && m.lp.meios) || [], contas: ((sc.saldosContas || sc).contas) || [] };
     const fora = aplicarLimite(est, guardado, novo, chaves, opc);
     await soltar();
     return fora;

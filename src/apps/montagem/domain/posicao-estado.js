@@ -5,7 +5,8 @@
 //   linha = linha do bloco Fornecedores e prestadores (fornecedoresDoMesPf / prestadoresServicoPf): {id, destinoId, saldo, itens?}
 // Disponível da linha = mínimo entre o disponível da posição (saldo devedor − conferência − direcionados) e o que falta (saldo da linha).
 // Pix já direcionado e que ainda NÃO virou lançamento no pf ("sem vínculo") também reserva: sem isso, dois operadores direcionando ao mesmo tempo usariam o mesmo saldo.
-import { cartoesLancamento, fornDoDestino, contaDoDestino, janelasDoForn, mesAtual, mesMais, ehProdPecas } from "@/apps/montagem/domain/pf";
+import { cartoesLancamento, fornDoDestino, contaDoDestino, janelasDoForn, mesAtual, mesMais, ehProdPecas, PT_FORN } from "@/apps/montagem/domain/pf";
+import { creditoAplicado, resumoPoint } from "@/apps/montagem/domain/point-conta";   // 29/12/2026: crédito UTILIZADO da conta corrente da Point abate a obrigação do mês de destino
 import { DIAS_FORN, fornecedoresDoMesPf, prestadoresServicoPf, limiteFornecedor } from "@/apps/montagem/domain/pf-mes";
 import { etapasDirecionar, etapasDoCiclo } from "@/apps/montagem/domain/etapas-direcionar";
 import { posicaoCiclo, somarPosicoes } from "@/apps/montagem/domain/posicao-fornecedor";
@@ -25,9 +26,18 @@ export function posicoesPorChave(est, linhas){
   var vinc = {}; pf.lancamentos.forEach(function(l){ if(l && !l.retirado && l.origemPix) vinc[l.origemPix] = 1; if(l && !l.retirado) (l.origensVinculadas || []).forEach(function(o){ vinc[o] = 1; }); });   // 29/12/2026: origem ligada a lançamento que já existia (pix-identidade.js) também é vínculo
   var dp = est.dp || [];
   var etD = etapasDirecionar({vinc:vinc, dp:dp, destinos:(est.cp && est.cp.destinos) || [], lancFin:est.lancFin || [], meios:est.meios || [], contas:est.contas || [], mq:pf.mqPassadas || []});
+  // crédito utilizado da Point (pf.ptCreditoUsos): só lê quando há registro; sem registro a conta é exatamente a de antes. Cada mês de destino abate UMA obrigação (a primeira janela do mês).
+  var credChave = creditoPorChave(pf);
   nMes.forEach(function(mes){ cartoesLancamento(pf, mes).grupos.forEach(function(g){ g.cards.forEach(function(cd){ if(out[cd.chave]) return;
-    var v = etapasDoCiclo(pf, cd, dp, etD), ds = (cd.descSaiu || []).reduce(function(t, y){ return t+y.valor; }, 0);
-    out[cd.chave] = posicaoCiclo({negociado:cd.total, ajustes:Math.max(0, (cd.ajuste || 0)-ds), maquininha:cd.mq, direcionados:v.vDir, conferencia:v.vConf, confirmados:v.vOk}); }); }); });
+    var v = etapasDoCiclo(pf, cd, dp, etD), ds = (cd.descSaiu || []).reduce(function(t, y){ return t+y.valor; }, 0), cu = credChave[cd.chave] || 0;
+    out[cd.chave] = posicaoCiclo({negociado:cd.total, ajustes:Math.max(0, (cd.ajuste || 0)-ds), maquininha:cd.mq, direcionados:v.vDir, conferencia:v.vConf, confirmados:v.vOk, creditoUsado:cu}); }); }); });
+  return out;
+}
+// {chave da janela: crédito utilizado em reais} da Point. Lista vazia ou ausente = {} (nenhuma leitura a mais, nenhuma mudança).
+export function creditoPorChave(pf){
+  var out = {}; if(!pf || !Array.isArray(pf.ptCreditoUsos) || !pf.ptCreditoUsos.length) return out;
+  var porVenc = creditoAplicado(pf, PT_FORN).porVenc, js = janelasDoForn(pf, PT_FORN);
+  Object.keys(porVenc).forEach(function(mes){ var j = js.filter(function(x){ return x.mes===mes; }).sort(function(a, b){ return String(a.limite).localeCompare(String(b.limite)); })[0]; if(j && porVenc[mes]>0) out[j.chave] = porVenc[mes]; });
   return out;
 }
 export function posDeLinha(posPorChave, x){ var ps = chavesDaLinha(x).map(function(k){ return posPorChave[k]; }).filter(Boolean); return ps.length ? somarPosicoes(ps) : null; }
@@ -135,4 +145,13 @@ function reservadasDoForn(est, fornId){
   var dentro = {}; falsas.forEach(function(x){ chavesDaLinha(x).forEach(function(k){ dentro[k] = 1; }); });   // posicoesPorChave devolve o mês inteiro: só as janelas do horizonte contam
   Object.keys(pos).forEach(function(k){ if(!dentro[k]) return; var p = pos[k]; if(!(p.reservado>0.005)) return; n++; disp += p.disponivel; saldo += Math.max(0, p.saldoDevedor); });
   return n ? {disponivel:r2(disp), saldo:r2(saldo)} : null;
+}
+
+// POINT (29/12/2026): os números NOMEADOS do mês com a MESMA posição que a coluna Disponível e a trava do servidor usam. est como acima; mes = "AAAA-MM" (mês da parcela na conta corrente).
+// Devolve o resumoPoint (dívida acumulada, negociação mensal, pago no mês, crédito disponível, crédito utilizado, ainda direcionável) + posicao (posicaoCiclo da janela do mês, ou null).
+export function posicaoPoint(est, mes, o){
+  var pf = est && est.pf; if(!pf || !Array.isArray(pf.fornecedores) || !Array.isArray(pf.pedidos) || !Array.isArray(pf.lancamentos)) return null;
+  var js = janelasDoForn(pf, PT_FORN).filter(function(j){ return j.mes===mes; }).sort(function(a, b){ return String(a.limite).localeCompare(String(b.limite)); });
+  var pos = js.length ? posDeLinha(posicoesPorChave(est, js.map(function(j){ return {id:"fp"+PT_FORN+"-"+j.limite, saldo:0}; })), {itens:js.map(function(j){ return {janela:j.chave}; })}) : null;
+  return Object.assign(resumoPoint(pf, PT_FORN, {hoje:(o && o.hoje) || "", mes:mes, posicao:pos}), {posicao:pos});
 }

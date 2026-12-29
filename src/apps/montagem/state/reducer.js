@@ -38,6 +38,8 @@ import { metasReduz } from "@/apps/montagem/domain/metas-setor";
 import { cpReduz } from "@/apps/montagem/domain/controle-pagamentos";
 import { dpReduz, dpDemo, dpPlanoMaqUnica, rotuloDestinoConta } from "@/apps/montagem/domain/direcionar-pix";
 import { planoMaqUnica } from "@/apps/montagem/domain/passada-identidade";
+import { provaDaOrigem } from "@/apps/montagem/domain/pix-identidade";
+import { leiturasGuardadas } from "@/apps/montagem/lib/leituras-guardadas";
 import { destinoVaiParaNegociacoes, divisaoViraRepasseFamilia, divisaoViraPixFamilia, faltaCarregar, faltaParaPixJaPago } from "@/apps/montagem/domain/direcionar-modulos";   // 20/12/2026: o que o Pix confirmado precisa ter carregado
 import { repLigada } from "@/apps/montagem/domain/direcionamento-cnpj";
 import { ca2Ativa, ca2DestinoValido, cfgFaixa, diaSP, planoPixRep } from "@/apps/montagem/domain/contas-automaticas";
@@ -241,7 +243,8 @@ function recuperaPonte(s){
   falta.forEach(function(o){ var id = o.split("#")[0], n = +o.split("#")[1], px = s.dp.pix.find(function(x){ return x.id===id; }); if(!px || px.status!=="direcionado") return;
     var d = (px.divisoes||[])[n], dest = d && s.cp.destinos.find(function(z){ return z.id===d.destinoId; }); if(!dest || (d.via && d.via!=="pix")) return;
     var fo = dest.tipo==="FORNECEDOR" ? fornDoDestino(s.pf, dest.nome, dest.fornId) : contaDoDestino(s.pf, dest.nome, dest.fornId); if(!fo) return;
-    itens.push({origemPix:o, lf:px.pid && px.kitId ? {repId:idPedidoRep(px.kitId), pid:px.pid} : null, fornId:fo.id, chave:d.janela||"", valor:d.valor, data:dataLocalDe(px.confirmadoEm), revendedora:px.revendedora||px.quem||px.repOrigem||"", conta:d.conta||"", por:px.confirmadoPor||"", hist:"Pix do Direcionar recuperado (confirmado antes da v0.21.572)"}); });
+    var lfR = px.pid && px.kitId ? {repId:idPedidoRep(px.kitId), pid:px.pid} : null;
+    itens.push(Object.assign({origemPix:o, lf:lfR, fornId:fo.id, chave:d.janela||"", valor:d.valor, data:dataLocalDe(px.confirmadoEm), revendedora:px.revendedora||px.quem||px.repOrigem||"", conta:d.conta||"", por:px.confirmadoPor||"", hist:"Pix do Direcionar recuperado (confirmado antes da v0.21.572)"}, provaDaOrigem(s.lancFin, lfR, {origemPix:o, valor:d.valor}, (px.divisoes||[]).length).pix)); });   // 29/12/2026: arquivo e E2E da parte do acerto seguem com o item (domain/pix-identidade.js)
   if(!itens.length) return s;
   var rR = pfReduz(s, {op:"pix_dir", itens:itens, mq:[]}); if(!(rR.patch && rR.patch.pf)) return s;
   return sincCompFornecedor(Object.assign({}, s, {pf:rR.patch.pf}));
@@ -736,9 +739,10 @@ function reducer(s, a){
             var lfFo = null; if(pFo.pid && pFo.kitId) lfFo = {repId:idPedidoRep(pFo.kitId), pid:pFo.pid};   // representante: o comprovante vem da calculadora de acerto (lancFin do acerto, linha do pagamento)
             if(pFo.internoId && d.parte){ var nP = parseInt(String(d.parte).split("#")[1]), liP = (pFo.linhas||[])[nP], kP = (pFo.divisoes||[]).filter(function(z){ return z.parte===d.parte; }).indexOf(d); if(liP!=null && kP>=0) lfFo = {internoId:pFo.internoId, li:liP, k:kP}; }   // onde o comprovante do atendimento interno vai aparecer
             // 23/11/2026 (Lucas): cartão ou link NÃO vira Pix do fornecedor; se o fornecedor é o da Maquininha Banho, vira passada na maquininha (bandeira e parcelas vêm do comprovante da funcionária)
-            if(d.via && d.via!=="pix"){ if(fo.id===sDp.pf.mqFornId) itMq.push({origemPix:pFo.id+"#"+n, lf:lfFo, rev:pFo.revendedora||pFo.quem||pFo.repOrigem||"", valor:d.valor, data:dataLocalDe(pFo.confirmadoEm), via:d.via, conta:d.conta||""}); return; }
-            itFo.push({origemPix:pFo.id+"#"+n, lf:lfFo, fornId:fo.id, chave:d.janela||"", valor:d.valor, data:dataLocalDe(pFo.confirmadoEm), revendedora:pFo.revendedora||pFo.quem||pFo.repOrigem||"", conta:d.conta||"", por:pFo.confirmadoPor||""}); });
-          if(itFo.length || itMq.length){ var rPx2 = pfReduz(sDp, {op:"pix_dir", itens:itFo, mq:itMq}); if(rPx2.patch && rPx2.patch.pf) sDp = Object.assign({}, sDp, {pf:rPx2.patch.pf}); sDp = sincCompFornecedor(sDp); } } }   // comprovante já anexado na hora: entra direto como Pago (30/11/2026)
+            var prFo = provaDaOrigem(sDp.lancFin, lfFo, {origemPix:pFo.id+"#"+n, valor:d.valor}, (pFo.divisoes||[]).length, a.leituras || leiturasGuardadas());   // 29/12/2026: identificadores fortes da origem (arquivo e E2E do Pix; autorização e NSU do cartão) seguem com o item; sem prova do mesmo valor, nada muda
+            if(d.via && d.via!=="pix"){ if(fo.id===sDp.pf.mqFornId) itMq.push(Object.assign({origemPix:pFo.id+"#"+n, lf:lfFo, rev:pFo.revendedora||pFo.quem||pFo.repOrigem||"", valor:d.valor, data:dataLocalDe(pFo.confirmadoEm), via:d.via, conta:d.conta||""}, prFo.mq)); return; }
+            itFo.push(Object.assign({origemPix:pFo.id+"#"+n, lf:lfFo, fornId:fo.id, chave:d.janela||"", valor:d.valor, data:dataLocalDe(pFo.confirmadoEm), revendedora:pFo.revendedora||pFo.quem||pFo.repOrigem||"", conta:d.conta||"", por:pFo.confirmadoPor||""}, prFo.pix)); });
+          if(itFo.length || itMq.length){ var rPx2 = pfReduz(sDp, {op:"pix_dir", itens:itFo, mq:itMq, leituras:a.leituras || leiturasGuardadas()}); if(rPx2.patch && rPx2.patch.pf) sDp = Object.assign({}, sDp, {pf:rPx2.patch.pf}); sDp = sincCompFornecedor(sDp); } } }   // comprovante já anexado na hora: entra direto como Pago (30/11/2026)
       if(a.op==="reabre" && sDp.pf){ var rPx3 = pfReduz(sDp, {op:"pix_dir_desfaz", id:a.id, por:a.por}); if(rPx3.patch && rPx3.patch.pf) sDp = Object.assign({}, sDp, {pf:rPx3.patch.pf}); }
       // 18/11/2026 (Marcus): Pix confirmado para um PRESTADOR DA FAMÍLIA vira repasse no Financeiro familiar sozinho e abate a dívida dele (conta corrente). Reabrir retira.
       if(a.op==="confirma" && rDp.patch.dp && sDp.ff){ var pFa = rDp.patch.dp.pix.find(function(x){ return x.id===a.id; });

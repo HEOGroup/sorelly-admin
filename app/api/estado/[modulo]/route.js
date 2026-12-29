@@ -36,6 +36,7 @@ import { respostaKnRep } from "@/server/app-rep/kits-novos-rep";
 import { entregarAvisos } from "@/server/compras-chat";
 import { nomeDeQuemGrava, protegerBeneficiarios, tirarBenefSemPermissao } from "@/server/trava-beneficiarios";
 import { metaDaTela } from "@/server/listas-seguras";
+import { reconhecerProducaoCasaNoServidor } from "@/server/producao-reconhecer";   // 29/12/2026: entrega gravada na Produção vira obrigação sem depender de tela aberta
 import { aplicar as aplicarPatch } from "@/apps/montagem/lib/estado-patch";
 import { comImportados, gravarItens as gravarImportados, itemImportado, ligado as importacaoLigada, precisaMandar, sobreporAci } from "@/server/importacao-acertos";
 
@@ -226,6 +227,9 @@ export const PUT = rota(async (req, { eu, params }) => {
  //   // 30/11/2026: chaves em que o servidor trocou arquivo (data URL) por link /api/arquivo/... voltam para a tela em `devolver`
   if (modulo === "pf" || modulo === "ff") saida.tela = metaDaTela(b.meta);   // 23/12/2026: gravação de tela nas listas financeiras (src/server/listas-seguras.js)
   let versao = b.patches ? await gravarModulo(modulo, b.patches, "patch", eu.id, ajustar2, saida, antesAci) : await gravarModulo(modulo, b.chaves, "chaves", eu.id, ajustar2, saida, antesAci);
+  // PRODUÇÃO CASA (29/12/2026, src/server/producao-reconhecer.js): DEPOIS de gravar o pr, o servidor reconhece a obrigação em Negociações com a mesma conta da tela. Não espera (a resposta do pr não atrasa) e
+  // nunca derruba nem desfaz a gravação do pr: a falha fica no log do servidor e a próxima gravação refaz a conta. Sem PRODUCAO_CASA_AUTO_SERVIDOR=1 só observa (não grava o pf).
+  if (modulo === "pr" && !saida.semGravar) reconhecerProducaoCasaNoServidor({ por: "Produção Casa (automático)" }).then((r) => { if (r && (r.mudou || r.observacao || !r.ok)) console.warn("[produção casa] depois da gravação de " + eu.id + ": " + JSON.stringify({ ok: r.ok, mudou: r.mudou, aplicadas: r.aplicadas, gravaria: r.gravaria, tentativas: r.tentativas, versao: r.versao, erro: r.erro })); }).catch(() => {});
   if (modulo === "aci" && importacaoLigada()) { const im = {}; Object.keys(chegouAci || {}).forEach((k) => { const a = itemImportado(k), v = chegouAci[k]; if (a && v && typeof v === "object") im[k] = modoAci === "patch" ? aplicarPatch(a, v) : v; }); if (Object.keys(im).length) gravarImportados(im); }   // 3110: correção de um lançamento da planilha fica no arquivo local
   if (acertosRepetidos.length) console.warn("[trava aci] gravação de " + eu.id + " repetia o acerto de " + acertosRepetidos.length + " atendimento(s): " + acertosRepetidos.map((x) => (x.internoId || x.chave) + ": " + x.ja).join("; "));
   // AVISOS DAS COMPRAS NO SORELLYCHAT (18/11/2026, src/server/compras-chat.js): DEPOIS de gravar, entrega os avisos novos dos pedidos. Nunca duplica (id fixo) e

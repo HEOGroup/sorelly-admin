@@ -3,6 +3,7 @@
 // e os das REPRESENTANTES (chegam do app), divide cada um em vários destinos e CONFIRMA sempre. O sistema sugere com o motivo escrito (regras em lista, com liga/desliga). Lógica em domain/direcionar-pix.js.
 // Quando um destino tem orientação aberta (aba Orientações), confirmar também lança o Pix nela.
 import { BlocoBarra } from "@/apps/montagem/components/equipe-blocos";
+import { guardarLeituras } from "@/apps/montagem/lib/leituras-guardadas";
 import { BlocoPainel, PADRAO_BLOCOS } from "@/apps/montagem/components/bloco-painel";
 import { GRUPOS_CONTA } from "@/apps/montagem/domain/contas-grupos";
 import { extrasSeed } from "@/apps/montagem/domain/pix-regras";
@@ -665,7 +666,7 @@ function AbaDirecionarReal(){
   var arqsComp = []; lancs.forEach(function(l){ (l.linhas||[]).forEach(function(q){ (q.partes||[]).forEach(function(p){ var u = p.comprovante && p.comprovante.url; if(/^\/api\/arquivo\/ar_/.test(u||"")) arqsComp.push(String(u).split("/").pop()); }); }); });
   var chaveArq = arqsComp.length+"|"+arqsComp[0]+"|"+arqsComp[arqsComp.length-1];
   var recarregaLeit = function(vivo){ if(!arqsComp.length) return;   // uma chamada só: devolve tudo que já foi lido (cache, sem custo) e a lista dos casos de homologação (só 3110)
-    chamar("GET", "/comprovantes/leitura?todas=1").then(function(r){ if(vivo && !vivo.on) return; setLeit(r && r.leituras || {}); setIaLigada(!!(r && r.iaLigada)); setHom(r && r.homologacao || []); }).catch(function(){}); };
+    chamar("GET", "/comprovantes/leitura?todas=1").then(function(r){ if(vivo && !vivo.on) return; setLeit(r && r.leituras || {}); guardarLeituras(r && r.leituras || null); setIaLigada(!!(r && r.iaLigada)); setHom(r && r.homologacao || []); }).catch(function(){}); };
   useEffect(function(){ var vivo = {on:true}; recarregaLeit(vivo); return function(){ vivo.on = false; }; }, [chaveArq]);   // eslint-disable-line react-hooks/exhaustive-deps
   // CORREÇÃO AUTOMÁTICA DE VALOR (Marcus, 05/12/2026): quando a leitura do comprovante mostra valor diferente do informado, pede ao SERVIDOR que avalie. Quem decide e grava é o servidor (autorização própria, leitura guardada,
   // só o valor divergindo, sem agrupado/duplicado/confirmado). A tela só pede, uma vez por pagamento, e mostra o que voltou. Não confirma nada.

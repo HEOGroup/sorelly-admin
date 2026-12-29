@@ -6,7 +6,10 @@ import { AbaPfNeg } from "@/apps/montagem/pages/pf/Negociacoes";
 import { Geral } from "@/apps/montagem/pages/pf/Resumo";
 import { LimiteMes } from "@/apps/montagem/pages/pf/Limite";
 import { usePf } from "@/apps/montagem/pages/pf/ui";
-import { e, useState } from "@/shared/react";
+import { e, React, useState } from "@/shared/react";
+
+// Aba Revisão carregada só quando é aberta (docs/PERFORMANCE.md, P4): o pacote dela não pesa nas outras abas.
+var Revisao = React.lazy(function(){ return import("@/apps/montagem/pages/pf/Revisao").then(function(m){ return {default:m.Revisao}; }); });
 
 function LimiteECalendario(){
   var c = usePf(), pf = c.pf, sm = useState(mesAtual()), mes = sm[0], setMes = sm[1], meses = [];
@@ -17,7 +20,7 @@ function LimiteECalendario(){
     e(LimiteMes,{key:mes, pf:pf, mes:mes}));
 }
 
-var ABAS_NEG = [["neg", "Negociações"], ["mes", "Visão por mês"], ["meses", "Meses e dezenas"], ["limite", "Limite e calendário"]];
+var ABAS_NEG = [["neg", "Negociações"], ["mes", "Visão por mês"], ["meses", "Meses e dezenas"], ["limite", "Limite e calendário"], ["rev", "Revisão"]];   // Revisão (29/12/2026): o que as travas de duplicidade seguraram (pages/pf/Revisao.js)
 // 1ª linha = nome da tela com as abas na ponta direita (Marcus, 20/11/2026)
 function AbaPfNegAbas(){
   var sa = useState("neg"), aba = sa[0], setAba = sa[1];
@@ -29,6 +32,6 @@ function AbaPfNegAbas(){
       e(BlocoPainel,{titulo:"Negociações", compacto:true, cls:"[&_h2]:!py-1"}, e("div",{className:"h-[3px] bg-white"}))),
     aba==="neg" ? e(AbaPfNeg, {abasEl:abasEl}) : aba==="mes" ? e(AbaPfNeg, {visao:"mes", abasEl:abasEl}) : e("div",null,
       e("div",{className:"-mx-4 flex flex-wrap items-center border-b-2 border-white/30 bg-[#2d5190] px-2 py-1 md:-mx-6"}, abasEl),
-      e("div",{className:"pt-2"}, aba==="meses" ? e(Geral, null) : e(LimiteECalendario, null))));
+      e("div",{className:"pt-2"}, aba==="meses" ? e(Geral, null) : aba==="rev" ? e(React.Suspense,{fallback:e("p",{className:"p-6"}, "Carregando…")}, e(Revisao, null)) : e(LimiteECalendario, null))));
 }
 export { AbaPfNegAbas };

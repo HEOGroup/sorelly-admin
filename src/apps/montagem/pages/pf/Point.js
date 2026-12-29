@@ -5,9 +5,11 @@
 // Contas em domain/pf.js (ptDados); aqui só desenha e chama as ações pt_*.
 import { BlocoPainel } from "@/apps/montagem/components/bloco-painel";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
-import { mesLabel, ptDados } from "@/apps/montagem/domain/pf";
+import { mesLabel, ptDados, PT_FORN, hojeIso } from "@/apps/montagem/domain/pf";
+import { comprasSemContaCorrente, divergenciaNegociacao } from "@/apps/montagem/domain/point-conta";
+import { posicaoPoint } from "@/apps/montagem/domain/posicao-estado";
 import { INPUT } from "@/apps/montagem/ui/input";
-import { e } from "@/shared/react";
+import { e, useMemo } from "@/shared/react";
 import { BotaoMini, COMPACTA } from "./Lancamentos";
 import { brl, op, opc } from "./ui";
 
@@ -25,8 +27,17 @@ var AZ = "!bg-[#17284e] [&_input]:!rounded-md [&_select]:!rounded-md [&_input]:!
 var TJ = {escura:true, grade:true, semMao:true, centro:true, semContagem:true, semLimpar:true, semFiltro:true};
 var sep = function(k){ return e("div",{key:k, className:"h-[3px] bg-white"}); };
 
+// mês da composição: a primeira parcela em aberto a partir do mês atual (sem nenhuma, o mês atual)
+function mesDaComposicao(conta, hoje){ var m = String(hoje).slice(0, 7), ab = ((conta && conta.meses) || []).filter(function(x){ return x.mes>=m && x.faltaParcela>0.005; })[0]; return ab ? ab.mes : m; }
+
 function PointPainel(p){
-  var c = p.c, pf = c.pf, pt = pf && pf.fornecedores ? ptDados(pf) : null;
+  var c = p.c, pf = c.pf, pt = pf && pf.fornecedores ? ptDados(pf) : null, s = c.s || null, hoje = hojeIso();
+  // composição do mês: a MESMA posição da coluna Disponível do Direcionar e da trava do servidor (domain/posicao-estado.js); a tela só mostra
+  var comp = useMemo(function(){ if(!pt) return null;
+    try { var mes = mesDaComposicao(pt.conta, hoje);
+      return {rs:posicaoPoint({pf:pf, cp:s && s.cp, ff:s && s.ff, dp:(s && s.dp && s.dp.pix) || [], lancFin:(s && s.lancFin) || [], meios:(s && s.lp && s.lp.meios) || [], contas:(s && s.saldosContas && s.saldosContas.contas) || []}, mes, {hoje:hoje}),
+        fora:comprasSemContaCorrente(pf, (s && s.cpc) || null, PT_FORN, {hoje:hoje})}; } catch(x){ return null; }
+  }, [pf, s && s.cp, s && s.dp, s && s.cpc, s && s.lancFin, hoje]);   // eslint-disable-line react-hooks/exhaustive-deps
   if(!pt) return null;
   var ed = c.edita, tp = pt.totaisPedidos, tx = pt.totaisPix;
   var LK = function(txt, fn, cls){ return e("a",{href:"#", role:"button", className:"underline "+(cls || "text-[#7DD3FC]"), onClick:function(ev){ ev.preventDefault(); ev.stopPropagation(); fn(); }}, txt); };
@@ -38,6 +49,19 @@ function PointPainel(p){
       {k:"ini", t:"Saldo devedor de abertura", render:function(){ return e(Num,{k:"ini", valor:pt.saldoIni, label:"Saldo devedor de abertura", grava:function(v){ if(ed) op(c, "pt_ini_set", {valor:v}); }}); }},
       {k:"saldoPed", t:"Saldo total dos pedidos", fmt:brl, cor:function(){ return "text-warning"; }}, {k:"pedidos", t:"Pedidos lançados ("+tp.nItens+" em "+pt.nMeses+" meses)", fmt:brl},
       {k:"pago", t:"Já pago", fmt:brl, cor:function(){ return "text-success"; }}, {k:"devedor", t:"Saldo devedor atual", fmt:brl, cor:function(){ return "text-destructive"; }}]}));
+
+  // ---- composição do mês (29/12/2026): negociação no Admin, título da DevMaster (só quando o dado chega: p.tituloDevmaster), crédito e o que ainda pode ser direcionado
+  var rs = comp && comp.rs, dv = rs ? divergenciaNegociacao(rs.negociacaoMensal, p.tituloDevmaster) : null;
+  var composicao = rs && rs.temMes ? e(BlocoPainel,{titulo:"Composição · "+mesLabel(rs.mes+"-01"), dir:brl(rs.aindaDirecionavel), compacto:true, cls:AZ},
+    tab({chave:"id", linhas:[{id:"c", neg:rs.negociacaoMensal, tit:dv.titulo, dif:dv.diferenca, pago:rs.pagoNoMes, disp:rs.creditoDisponivel, aud:rs.creditoBloqueado, usado:rs.creditoUtilizado, dir:rs.aindaDirecionavel, div:rs.dividaAcumulada}], cols:[
+      {k:"neg", t:"Negociação no Admin", fmt:brl}].concat(dv.temTitulo ? [{k:"tit", t:"Título na DevMaster", fmt:brl}, {k:"dif", t:"Diferença", fmt:brl, cor:function(){ return dv.diverge ? "text-destructive" : ""; }}] : []).concat([
+      {k:"pago", t:"Pago no mês", fmt:brl, cor:function(){ return "text-success"; }}, {k:"disp", t:"Crédito disponível", fmt:brl}]).concat(rs.creditoBloqueado>0.005 ? [{k:"aud", t:"Crédito em auditoria", fmt:brl, cor:function(){ return "text-warning"; }}] : []).concat([
+      {k:"usado", t:"Crédito utilizado", fmt:brl}, {k:"dir", t:"Ainda direcionável", fmt:brl, cor:function(){ return "text-warning"; }}, {k:"div", t:"Dívida acumulada", fmt:brl, cor:function(){ return "text-destructive"; }}])})) : null;
+  var foraCc = (comp && comp.fora) || [], totFora = foraCc.reduce(function(t, x){ return t+Math.round(x.pagar*100); }, 0)/100;
+  var compras = foraCc.length ? e(BlocoPainel,{titulo:"Compras fora da conta corrente", dir:brl(totFora), compacto:true, cls:AZ},
+    tab({chave:"id", linhas:foraCc, cols:[{k:"data", t:"Data", fmt:function(v){ return String(v).slice(8, 10)+"/"+String(v).slice(5, 7)+"/"+String(v).slice(0, 4); }}, {k:"romaneio", t:"Romaneio"}, {k:"bruto", t:"Valor", fmt:brl},
+      {k:"desconto", t:"Desconto", fmt:function(v){ return (Number(v) || 0)+"%"; }}, {k:"pagar", t:"A pagar", fmt:brl, cor:function(){ return "text-destructive"; }}, {k:"status", t:"Situação"}, {k:"dias", t:"Dias"}],
+      totalRodape:function(){ return ["Total", String(foraCc.length), "", "", brl(totFora), "", ""]; }})) : null;
 
   // ---- bloco 1: pedidos do mês; clicar no mês abre os pedidos (código, data e valor)
   var itensDe = function(l){
@@ -69,6 +93,7 @@ function PointPainel(p){
       {k:"saldo", t:"Saldo após o mês", fmt:brl, cor:function(){ return ""; }}],
       totalRodape:function(){ return ["Total", brl(tx.pix), brl(tx.pago)+" pago", brl(tx.aberto)+" em aberto", brl(tx.boleto), brl(tx.saldo)]; }}));
 
-  return e("div",{className:"flex flex-col gap-0"}, e("div",{key:"a"}, resumo), sep("s1"), e("div",{key:"b"}, pedidos), sep("s2"), e("div",{key:"c"}, pix));
+  return e("div",{className:"flex flex-col gap-0"}, e("div",{key:"a"}, resumo), composicao && sep("s0"), composicao && e("div",{key:"k"}, composicao), compras && sep("s00"), compras && e("div",{key:"f"}, compras),
+    sep("s1"), e("div",{key:"b"}, pedidos), sep("s2"), e("div",{key:"c"}, pix));
 }
 export { PointPainel };

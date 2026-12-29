@@ -8,17 +8,18 @@
 // Só LÊ: nada é gravado. Cancelar, desfazer ou trocar destino muda as etapas e a reserva é recalculada por esta mesma conta.
 var r2 = function(n){ return Math.round((Number(n) || 0)*100)/100; };
 
-// o = {negociado, ajustes, maquininha, direcionados, conferencia, confirmados}
+// o = {negociado, ajustes, maquininha, direcionados, conferencia, confirmados, creditoUsado}
+// creditoUsado (29/12/2026) = crédito de pago a mais REGISTRADO como usado nesta obrigação (conta corrente da Point): abate a dívida uma vez, como os ajustes, com nome próprio. Sem registro = 0 = a conta de sempre.
 export function posicaoCiclo(o){
   o = o || {};
-  var neg = r2(o.negociado), aj = r2(o.ajustes), mq = r2(o.maquininha), d = r2(o.direcionados), c = r2(o.conferencia), ok = r2(o.confirmados);
-  var divida = r2(neg-aj-mq), saldo = r2(divida-ok), disp = r2(Math.max(0, saldo-c-d));
-  return {negociado:neg, ajustes:aj, maquininha:mq, divida:divida, direcionados:d, conferencia:c, confirmados:ok, saldoDevedor:saldo, credito:saldo<-0.005 ? r2(-saldo) : 0, reservado:r2(c+d), disponivel:disp,
+  var neg = r2(o.negociado), aj = r2(o.ajustes), mq = r2(o.maquininha), d = r2(o.direcionados), c = r2(o.conferencia), ok = r2(o.confirmados), cu = r2(Math.max(0, o.creditoUsado));
+  var divida = r2(neg-aj-mq-cu), saldo = r2(divida-ok), disp = r2(Math.max(0, saldo-c-d));
+  return {negociado:neg, ajustes:aj, maquininha:mq, creditoUsado:cu, divida:divida, direcionados:d, conferencia:c, confirmados:ok, saldoDevedor:saldo, credito:saldo<-0.005 ? r2(-saldo) : 0, reservado:r2(c+d), disponivel:disp,
     reservadoAlem: r2(Math.max(0, r2(c+d)-Math.max(0, saldo))),   // quanto da reserva passa do saldo devedor (sempre mostrado; nunca some no "disponível 0")
     acimaDoSaldo: r2(c+d) > Math.max(0, saldo)+0.005};   // reservou mais do que a dívida: precisa de revisão
 }
 export function somarPosicoes(lista){
-  var t = {negociado:0, ajustes:0, maquininha:0, direcionados:0, conferencia:0, confirmados:0};
+  var t = {negociado:0, ajustes:0, maquininha:0, direcionados:0, conferencia:0, confirmados:0, creditoUsado:0};
   (lista || []).forEach(function(p){ if(!p) return; Object.keys(t).forEach(function(k){ t[k] += Number(p[k]) || 0; }); });
   return posicaoCiclo(t);
 }
@@ -28,6 +29,7 @@ export function composicaoTexto(p){
   var l = ["Negociado "+m(p.negociado)];
   if(p.ajustes > 0.005) l.push("Ajustes −"+m(p.ajustes));
   if(p.maquininha > 0.005) l.push("Maquininha −"+m(p.maquininha));
+  if(p.creditoUsado > 0.005) l.push("Crédito utilizado −"+m(p.creditoUsado));
   l.push("Dívida "+m(p.divida), "Confirmados −"+m(p.confirmados), "Saldo devedor "+m(p.saldoDevedor), "Conferência −"+m(p.conferencia), "Direcionados −"+m(p.direcionados), "Disponível para direcionar "+m(p.disponivel));
   if(p.reservadoAlem > 0.005) l.push("Reservado além do saldo "+m(p.reservadoAlem));
   if(p.credito > 0.005) l.push("Crédito (pago a mais) "+m(p.credito));

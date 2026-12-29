@@ -141,25 +141,25 @@ t("12. data já citada em pedido manual quitado: zero operações, dezembro não
 lanca("2026-12-03", "Produtora Alfa", 40, "Z9"); r = reconcilia("2026-12-23");
 t("12b. peças a mais na mesma data entram só pela diferença (40 peças, R$ 12,00), sem mexer no pedido manual", r.aplicadas === 1 && r.total.reconhecer === 12 && pf.pedidos.find((p) => !p.prodCasa).total === 30 && pf.pedidos.find((p) => p.prodCasa).total === 12, r.total);
 
-console.log("\n13 · servidor: roda sem tela, confere a versão e não duplica");
+console.log("\n13 · servidor: roda sem tela, confere a versão e não duplica (desde vazio = sem o corte de 22/12/2026, para usar datas de dezembro; gravar ligado)");
 pr = novoPr(); pf.pedidos = []; pf.lancamentos = []; lanca("2026-12-10", "Produtora Beta", 100);
 const banco = { pr: { versao: 5, conteudo: J(pr) }, pf: { versao: 40, conteudo: J(pf) } }; let gravacoes = 0, conflitos = 0;
 const dep = (interferir) => ({
   ler: async (m) => J(banco[m]),
   gravar: async (m, chaves, versaoLida, por) => { if (interferir && interferir()) { banco.pf.versao++; } if (banco[m].versao !== versaoLida) { conflitos++; const e = new Error("versão mudou"); e.conflito = true; throw e; } Object.assign(banco[m].conteudo, J(chaves)); banco[m].versao++; gravacoes++; return banco[m].versao; } });
-let s1 = await reconhecerProducaoCasaNoServidor({ por: "servidor", hoje: "2026-12-10" }, dep());
+let s1 = await reconhecerProducaoCasaNoServidor({ desde: "", gravar: true, por: "servidor", hoje: "2026-12-10" }, dep());
 t("13. primeira execução grava a obrigação (R$ 30,00) com a versão conferida", s1.mudou === true && s1.aplicadas === 1 && gravacoes === 1 && banco.pf.versao === 41 && banco.pf.conteudo.pedidos.find((p) => p.fornId === F_B).total === 30, s1);
-let s2 = await reconhecerProducaoCasaNoServidor({ por: "servidor", hoje: "2026-12-10" }, dep());
+let s2 = await reconhecerProducaoCasaNoServidor({ desde: "", gravar: true, por: "servidor", hoje: "2026-12-10" }, dep());
 t("13b. segunda execução: nada a fazer, nada gravado", s2.mudou === false && gravacoes === 1 && banco.pf.versao === 41);
 banco.pr.conteudo.lancamentos["2026-12-11"] = [{ func: "Produtora Beta", qtd: 10, unidade: "CASA", codigo: "N1" }];
-let vezes = 0; const s3 = await reconhecerProducaoCasaNoServidor({ por: "servidor", hoje: "2026-12-11" }, dep(() => ++vezes === 1));   // outra gravação entra no meio da primeira tentativa
+let vezes = 0; const s3 = await reconhecerProducaoCasaNoServidor({ desde: "", gravar: true, por: "servidor", hoje: "2026-12-11" }, dep(() => ++vezes === 1));   // outra gravação entra no meio da primeira tentativa
 t("13c. versão mudou no meio: relê, recalcula e grava uma vez só (R$ 33,00)", s3.mudou === true && conflitos === 1 && s3.tentativas === 2 && banco.pf.conteudo.pedidos.find((p) => p.fornId === F_B).total === 33, { s3, conflitos });
-const [p1, p2] = await Promise.all([reconhecerProducaoCasaNoServidor({ por: "a", hoje: "2026-12-11" }, dep()), reconhecerProducaoCasaNoServidor({ por: "b", hoje: "2026-12-11" }, dep())]);
+const [p1, p2] = await Promise.all([reconhecerProducaoCasaNoServidor({ desde: "", gravar: true, por: "a", hoje: "2026-12-11" }, dep()), reconhecerProducaoCasaNoServidor({ desde: "", gravar: true, por: "b", hoje: "2026-12-11" }, dep())]);
 t("13d. duas chamadas ao mesmo tempo com tudo reconhecido: nenhuma grava", !p1.mudou && !p2.mudou && banco.pf.conteudo.pedidos.filter((p) => p.fornId === F_B).length === 1);
 banco.pr.conteudo.lancamentos["2026-12-12"] = [{ func: "Produtora Beta", qtd: 10, unidade: "CASA", codigo: "N2" }];
-const [q1, q2] = await Promise.all([reconhecerProducaoCasaNoServidor({ por: "a", hoje: "2026-12-12" }, dep()), reconhecerProducaoCasaNoServidor({ por: "b", hoje: "2026-12-12" }, dep())]);
+const [q1, q2] = await Promise.all([reconhecerProducaoCasaNoServidor({ desde: "", gravar: true, por: "a", hoje: "2026-12-12" }, dep()), reconhecerProducaoCasaNoServidor({ desde: "", gravar: true, por: "b", hoje: "2026-12-12" }, dep())]);
 t("13e. duas chamadas ao mesmo tempo com entrega nova: entra UMA vez (R$ 36,00)", banco.pf.conteudo.pedidos.find((p) => p.fornId === F_B).total === 36 && [q1, q2].filter((x) => x.mudou).length === 1, [q1, q2].map((x) => ({ mudou: x.mudou, tentativas: x.tentativas })));
-const s4 = await reconhecerProducaoCasaNoServidor({ por: "servidor", hoje: "2026-12-12" }, { ler: async () => { throw new Error("banco fora"); }, gravar: async () => 0 });
+const s4 = await reconhecerProducaoCasaNoServidor({ desde: "", gravar: true, por: "servidor", hoje: "2026-12-12" }, { ler: async () => { throw new Error("banco fora"); }, gravar: async () => 0 });
 t("13f. falha de leitura não grava e sai dita (ok:false)", s4.ok === false && s4.mudou === false && /banco fora/.test(s4.erro));
 
 console.log("\n" + (falha ? "FALHOU " + falha + " de " + (ok + falha) : "PASSOU " + ok + " de " + ok));

@@ -8,7 +8,7 @@ import { Botao } from "@/apps/montagem/components/padrao-fin";
 import { Dinheiro, Janela } from "@/apps/montagem/components/padrao";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { pagoPix, pfReduz } from "@/apps/montagem/domain/pf";
-import { reconciliarProducaoCasa } from "@/apps/montagem/domain/producao-reconciliar";
+import { PRODUCAO_CASA_AUTO_DESDE, reconciliarProducaoCasa, sinalEntregasCasa } from "@/apps/montagem/domain/producao-reconciliar";
 import { NUMERARIO_PRODUCAO } from "@/apps/montagem/lib/numerarios";   // Pix Produção de Peças (Marcus, 26/11/2026)
 import { LIMITE_EXCEDENTE, diaDaSemana, eCasa, formatarDia, formatarInteiro, formatarReais, hojeSP, pagamentosDaProducao, periodoCasa, pessoaDaProducao, somaDias, valorDiaCasa } from "@/apps/montagem/domain/producao";
 import { Painel } from "@/apps/montagem/pages/compras/visualCompras";
@@ -40,10 +40,12 @@ function AbaProdPagamentos(props){
     if(!(props && props.auto) || !x.admin || !cf.pf || !(cf.s.cpe && cf.s.cpe.lanc) || typeof lista==="undefined") return;
     // PRODUÇÃO CASA (Marcus, 20/12/2026): a entrega lançada já é obrigação disponível. Sem esperar fechamento, conferência ou liberação, cada entrega ainda não reconhecida entra UMA vez na obrigação da pessoa no ciclo
     // (pedido do ciclo no Financeiro; parcela nova a cada reconhecimento). A origem de cada entrega fica na parcela: rodar de novo não acrescenta nada. A marca de pago de pr.diasPagos não decide mais isso.
-    if(x.pr && cf.pf){
+    // UM AUTOR SÓ (29/12/2026): com o servidor ligado (PRODUCAO_CASA_AUTO_SERVIDOR=1 e NEXT_PUBLIC_PRODUCAO_CASA_AUTO_SERVIDOR=1, as duas juntas), quem grava a obrigação é o servidor e a tela só recebe o pf pela sincronização.
+    // Navegador e servidor criando o mesmo pedido ao mesmo tempo viram dois itens na lista protegida de pedidos (lib/lista-segura.js): por isso nunca os dois.
+    if(x.pr && cf.pf && process.env.NEXT_PUBLIC_PRODUCAO_CASA_AUTO_SERVIDOR!=="1"){
       // 29/12/2026: a conta é a peça pura domain/producao-reconciliar.js (a MESMA do servidor, src/server/producao-reconhecer.js): só o vínculo gravado em pr.pessoasCasa (nunca nome parecido),
       // comparação por quantidade (tarifa nova não reprecifica o que já foi reconhecido) e ajuste rastreável quando a entrega diminui ou é cancelada (ciclo fechado ou valor pago = pendência, nada muda).
-      reconciliarProducaoCasa(x.pr, cf.pf, {hoje:hoje, por:cf.por}).ops.forEach(function(a1){
+      reconciliarProducaoCasa(x.pr, cf.pf, {hoje:hoje, por:cf.por, desde:PRODUCAO_CASA_AUTO_DESDE}).ops.forEach(function(a1){
         var chaveRec = "rec|"+a1.op+"|"+a1.fornId+"|"+(a1.ciclo || a1.k)+"|"+(a1.origens ? a1.origens.map(function(o){ return o.k+":"+o.valor; }).join(",") : a1.valor); if(TENTOU[chaveRec]) return; TENTOU[chaveRec] = 1;
         var fo1 = ((cf.pf && cf.pf.fornecedores) || []).filter(function(g){ return g.id===a1.fornId; })[0]; if(!fo1) return;
         var r1 = pfReduz(cf.s, a1);
@@ -185,7 +187,7 @@ function AbaProdPagamentos(props){
   }
   if(props && props.auto) return null;   // montada em segundo plano (AutoProducao): só roda o efeito acima
   return casca(props && props.semRaiz,
-    e(BlocoPainel,{titulo:(props && props.titulo) || "Pagamentos da produção", dir:(props && props.interna) ? "Em dinheiro · dia 12" : "Toda quinta-feira", compacto:true},
+    e(BlocoPainel,{titulo:(props && props.titulo) || "Pagamentos da produção", dir:(props && props.interna) ? "Em dinheiro · dia 12" : (sinalEntregasCasa(x.pr, hoje).texto || "Toda quinta-feira"), compacto:true},   // 29/12/2026: a grade da casa parada aparece aqui (domain/producao-reconciliar.js, sinalEntregasCasa); sem entrega na grade não nasce obrigação
       e(TabelaPlanilha,{key:"pag", fina:true, cols:cols, linhas:linhas, chave:"id", grade:true, semContagem:true, semLimpar:true, totalRodape:totalRodape, vazio:"Nenhum pagamento a fazer."})),
     jan, jp);
 }
