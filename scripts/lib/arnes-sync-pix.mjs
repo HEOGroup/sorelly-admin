@@ -36,7 +36,8 @@ export const dormir = (ms) => new Promise((r) => globalThis.setTimeout(r, ms));
 noServidor = new AsyncLocalStorage();
 async function esperaVirtual(f) { const rq = noServidor.getStore(); if (!rq) return f(); if (rq.esp++ === 0) rel.ocupado--; try { return await f(); } finally { if (--rq.esp === 0) rel.ocupado++; } }
 const pausaReal = () => new Promise((r) => (globalThis.__arnesPausa || imediatoReal)(r));   // __arnesPausa: banco de verdade (scripts/lib/banco-postgres.mjs) responde em milissegundos reais
-async function assentar() { let n = 0; do { await pausaReal(); await pausaReal(); if (++n > 20000) throw new Error("SERVIDOR PRESO: uma rota do servidor não terminou (espera que não depende do relógio do arnês). Em andamento: " + JSON.stringify(rel.emCurso)); } while (rel.ocupado > 0); }
+// 28/12/2026: desiste por TEMPO real (15 s), não só por voltas. No GitHub as 20.000 voltas acabam em ~0,16 s, e a rota que carrega a leitura de comprovantes leva quase isso: o CI acusava "servidor preso" sem travamento.
+async function assentar() { let n = 0; const ini = DataReal.now(); do { await pausaReal(); await pausaReal(); if (++n > 20000 && DataReal.now() - ini > 15000) throw new Error("SERVIDOR PRESO: uma rota do servidor não terminou (espera que não depende do relógio do arnês). Em andamento: " + JSON.stringify(rel.emCurso)); } while (rel.ocupado > 0); }
 // anda o relógio até `cond()` valer ou até passar `maxMs`; devolve se valeu
 export async function ate(cond, maxMs) {
   const fim = rel.agora + maxMs; let parado = 0, antes = rel.agora;
