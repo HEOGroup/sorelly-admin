@@ -31,6 +31,8 @@ import { createPortal } from "react-dom";
 import { temAutorizacao } from "@/apps/montagem/domain/autorizacoes";
 import { e, useEffect, useRef, useState } from "@/shared/react";
 import React from "react";
+import { comprovantesDe } from "@/apps/montagem/domain/comprovantes-pagamento";   // 29/12/2026: comprovante é da transação (busca central)
+import { comprovanteBotao } from "@/apps/montagem/components/comprovante-botao";
 
 var int = function(v){ return Math.round(v||0).toLocaleString("pt-BR"); };
 var num = function(t){ var n = Number(String(t||"").replace(/\./g,"").replace(",",".")); return isNaN(n) ? 0 : n; };
@@ -1114,17 +1116,19 @@ function DetPrest(p){   // o prestador escolhido: barra, ações, resumo e as ab
 
   var subirComp = function(l, arq){ if(!arq) return; lerAnexo(arq).then(function(a){ return enviarAnexo("ff", a); }).then(function(sv){ acao(c, l.pixId ? "pix_comp" : "repasse_comp", {id:l.pixId || l.id, key:sv.key, nome:arq.name, tipo:arq.type}); }, function(err){ c.d({type:"AVISO", txt:((err && err.message) ? err.message+" " : "")+"Não consegui anexar o comprovante."}); }); };
   var abrirComp = function(l){ buscarAnexo(l.compKey).then(function(a){ if(a.mime==="application/pdf") return abrirAnexo(l.compKey); vr[1]({l:l, nome:a.nome || "", url:a.url}); }).catch(function(){ c.d({type:"AVISO", txt:"Não consegui abrir o comprovante."}); }); };
-  var celComp = function(v, l){ return l.compKey ? e("button",{type:"button", className:BTN, "aria-label":"Abrir o comprovante de "+BK(l.valor), onClick:function(ev){ ev.stopPropagation(); abrirComp(l); }}, "Ver")
-    : l.id ? e("label",{className:"cursor-pointer underline decoration-dotted underline-offset-2", title:"Anexar foto ou PDF", onClick:function(ev){ ev.stopPropagation(); }}, "Anexar", e("input",{type:"file", accept:"image/*,application/pdf", "aria-label":"Anexar comprovante de "+BK(l.valor), className:"hidden", onChange:function(ev){ var f = ev.target.files && ev.target.files[0]; ev.target.value = ""; subirComp(l, f); }})) : "—"; };
+  var celComp = function(v, l){ var res = l.cr || comprovantesDe(c.s, "repasse", l);
+    if(res.estado==="ver" && res.arqs.length===1 && l.compKey && res.arqs[0].key===l.compKey && !res.rateio) return e("button",{type:"button", className:BTN, "data-comp":"ver", "aria-label":"Abrir o comprovante de "+BK(l.valor), onClick:function(ev){ ev.stopPropagation(); abrirComp(l); }}, "Ver");
+    return comprovanteBotao(res, {cls:res.estado==="ver" ? BTN : "", valor:l.valor, pode:!!l.id, anexar:function(f){ subirComp(l, f); }}); };
 
   var linhasRp = k.rp.slice().sort(function(a, b){ return maisAntigo(b, a); }).map(function(y){
     var auto = !!y.origemPixLancId, dir = !!y.origemDirecionar, q = auto ? pixPorId[y.origemPixLancId] || null : null, fonte = q || y, usado = q && (ff.pixUsados || {})[q.id];
+    var cr = comprovantesDe(c.s, "repasse", y);
     var ds = destinos[y.id] || [], semD = r2(y.valor-somaValor(ds, "v")), aud = k.aud(y);
     var tipo = auto ? "Revendedora" : dir ? "Direcionar" : y.externo ? "Externo" : "À mão", forma = y.forma && y.forma!=="PIX" ? y.forma : "";
     var origemLonga = (auto ? "Pix de revendedora" : dir ? "Direcionar" : y.externo ? "Pagamento externo" : "Lançado à mão")+(forma ? " · "+forma : "")+(ds.length>1 ? " · repartido" : "");
     var sobrou = semD>0.005, vinc = !ds.length ? "Sem destino" : ds.length===1 && !sobrou ? rotuloDivida(dvPorId[ds[0].id]) : ds.length+(ds.length===1 ? " dívida" : " dívidas")+(sobrou ? " e sem destino" : "");
     return {id:y.id, pixId:q ? q.id : "", data:br(y.data), dataIso:y.data, quem:((y.origem==="PIX revendedora" ? (q || {}).origem : "") || y.origem || "—"), tipo:tipo, origem:forma ? tipo+" · "+forma : tipo, origemLonga:origemLonga,
-      vinc:vinc, ds:ds, semD:semD, valor:y.valor, comp:fonte.compKey ? "Anexado" : "Sem anexo", compKey:fonte.compKey || "",
+      vinc:vinc, ds:ds, semD:semD, valor:y.valor, comp:{ver:"Anexado", revisar:"Revisar", indisponivel:"Indisponível", sem:"Sem anexo"}[cr.estado], compKey:fonte.compKey || "", cr:cr,
       conf:aud ? ROT_AUD[aud] || aud : "Só registrado", aud:aud, antes:q && q.valorOriginal && Math.abs(q.valorOriginal-y.valor)>0.005 ? q.valorOriginal : 0, externo:!!y.externo, obs:y.obs || "", trava:auto || dir, usado:usado ? (usado.rev || "revendedora") : ""};
   });
   var porRid = porIdDe(linhasRp);
@@ -1178,7 +1182,7 @@ function DetPrest(p){   // o prestador escolhido: barra, ações, resumo e as ab
   var janelaDv = function(l){
     var linhas = bx.porId[l.id].cred.slice().sort(function(a, b){ return String(a.d).localeCompare(String(b.d)); }).map(function(cr, i){
       var rl = porRid[cr.rid], dc = cr.tipo==="desc" ? k.neg.filter(function(z){ return z.id===cr.rid; })[0] : null;
-      return {chv:cr.rid+"-"+i, id:rl ? rl.id : "", pixId:rl ? rl.pixId : "", compKey:rl ? rl.compKey : "", data:cr.d ? br(cr.d) : "—", quem:rl ? rl.quem : (dc ? dc.descricao || "Desconto" : "Desconto"), tipo:rl ? rl.origem : (dc && dc.fechamento ? "Baixa manual" : "Desconto"),
+      return {chv:cr.rid+"-"+i, id:rl ? rl.id : "", pixId:rl ? rl.pixId : "", compKey:rl ? rl.compKey : "", cr:rl ? rl.cr : null, data:cr.d ? br(cr.d) : "—", quem:rl ? rl.quem : (dc ? dc.descricao || "Desconto" : "Desconto"), tipo:rl ? rl.origem : (dc && dc.fechamento ? "Baixa manual" : "Desconto"),
         valor:rl ? rl.valor : cr.v, usado:cr.v, sit:rl ? rl.conf : "Abatido", aud:rl ? rl.aud : ""}; });
     return e(JanelaPrest,{t:"Pagamentos da dívida", sub:nomePropio(x.nome)+" · "+nomeDivida(l.y)+" · "+l.data, esq:janela.esq, travaEsc:!!ver, fechar:fecharJanela},
       e("div",{"data-pagamentos-da-divida":""}, caixaJanela({chave:"chv", semFiltro:true, linhas:linhas, vazio:"Nenhum pagamento nem desconto nesta dívida.",

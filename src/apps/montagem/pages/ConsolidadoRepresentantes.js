@@ -36,6 +36,8 @@ import { JanelaAcertoManual } from "@/apps/montagem/components/acerto-manual";
 import { GRUPOS_MANUAL, etapaManual } from "@/apps/montagem/domain/acerto-manual";
 import { ValorCorrigido } from "@/apps/montagem/components/valor-corrigido";
 import { toleranciaDe, fmtDifTol } from "@/apps/montagem/domain/tolerancia-acerto";
+import { comprovantesDe } from "@/apps/montagem/domain/comprovantes-pagamento";   // 29/12/2026: comprovante é da transação (busca central)
+import { comprovanteBotao } from "@/apps/montagem/components/comprovante-botao";
 
 var semAcento = function(t){ return String(t||"").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); };
 var r2 = function(n){ return Math.round(n*100)/100; };
@@ -405,7 +407,9 @@ function FichaConferencia(p){
       numsDir = lnh ? (lnh.partes||[]).map(function(q){ var x = q.descricao ? dadosDaConta(p.estado, q.descricao, q) : null; return x && x.numerario ? x.numerario : ""; }).filter(Boolean) : [], sis = numsDir.length ? numsDir.join(" + ") : sis,
       dtIso = (lnh ? (lnh.partes||[]).map(function(q){ return q.dataPagamento; }).filter(Boolean)[0] : "") || pg.dataPagamento || "", dtPag = /^[0-9]{4}-[0-9]{2}-[0-9]{2}/.test(dtIso) ? dtIso.slice(8,10)+"/"+dtIso.slice(5,7)+"/"+dtIso.slice(0,4) : "—",   // data em que o dinheiro saiu (comprovante ou extrato); desconhecida = traço, nunca a de hoje
       cmp = lnh ? (lnh.partes||[]).map(function(q){ return q.comprovante; }).filter(Boolean)[0] : null, u = (cmp && cmp.url) || (an && an.dados) || null,   // 16/12/2026: primeiro o do lançamento, que é o que vale depois de uma troca; comprovante anexado pela representante no admin dela (Marcus, 26/11/2026)
-      cel = pg.forma==="dinheiro" ? celDin(pg) : pg.mesmoComp ? e("span",{className:"font-bold text-success", title:"Uma transferência só de "+BK(pg.transferido||0)+", ligada às duas partes"}, "Mesmo comprovante") : !pedeConta(pg.forma) ? "—" : u ? e("button",{type:"button", onClick:function(){ abreComp(u); }, className:"font-bold text-success underline"}, "Ver comprovante") : (an || cmp) ? "Anexado" : e("span",{className:"text-destructive"}, "Sem comprovante");
+      // 29/12/2026: todos os arquivos do pagamento (partes, extras, outros setores), pela busca central
+      rc = lnh ? comprovantesDe(p.estado, "linha", lnh) : null,
+      cel = rc && rc.estado==="ver" && !pg.mesmoComp && pg.forma!=="dinheiro" && pedeConta(pg.forma) ? comprovanteBotao(rc, {cls:"font-bold text-success underline", rotVer:"Ver comprovante"}) : pg.forma==="dinheiro" ? celDin(pg) : pg.mesmoComp ? e("span",{className:"font-bold text-success", title:"Uma transferência só de "+BK(pg.transferido||0)+", ligada às duas partes"}, "Mesmo comprovante") : !pedeConta(pg.forma) ? "—" : u ? e("button",{type:"button", onClick:function(){ abreComp(u); }, className:"font-bold text-success underline"}, "Ver comprovante") : (an || cmp) ? "Anexado" : e("span",{className:"text-destructive"}, "Sem comprovante");
     // conta trocada pelo Financeiro: a ficha mostra a conta do lançamento (a certa), em dourado, com a troca na dica
     var pt1 = lnh && (lnh.partes||[]).length===1 ? lnh.partes[0] : null, hT = pt1 && pt1.contaHist && pt1.contaHist.length ? pt1.contaHist[pt1.contaHist.length-1] : null;
     if(hT && pt1.descricao){ var cT = rotuloConta(pt1.descricao, false); conta = cT && cT.toLowerCase()!==String(f).toLowerCase() ? f+" · "+cT : f; }

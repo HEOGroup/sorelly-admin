@@ -5,6 +5,7 @@ import { brl, dbr, forn, janelaPorChave, lancDaJanela, mesAtual, mqAplicado, pag
 import { esc, htmlExtrato } from "@/apps/montagem/lib/pf-extrato-html";
 import { obterArquivo } from "@/apps/montagem/lib/arquivos";
 import { dataUrlDoArquivo, ehLinkArquivo } from "@/apps/montagem/lib/arquivo";
+import { buscarAnexo } from "@/apps/montagem/lib/anexo";
 import { chamar } from "@/apps/montagem/lib/api";
 import { useEffect, useState } from "@/shared/react";
 
@@ -26,8 +27,9 @@ function blobParaUri(blob){ return new Promise(function(ok){ var fr = new FileRe
 // comprovantes anexados (guardados no navegador) viram data URI para o extrato ficar autocontido, como no HTML original
 function uriDosComprovantes(pf, chave){
   var mapa = {};
-  return Promise.all(lancDaJanela(pf, chave).filter(function(l){ return l.arqId || ehLinkArquivo(l.arqData); }).map(function(l){
-    var pr = l.arqId ? obterArquivo(l.arqId).then(function(b){ return b ? blobParaUri(b) : ""; }) : dataUrlDoArquivo(l.arqData);   // link /api/arquivo/... vira data URL: o HTML baixado abre sem login (30/11/2026)
+  return Promise.all(lancDaJanela(pf, chave).filter(function(l){ return l.arqKey || l.arqId || ehLinkArquivo(l.arqData); }).map(function(l){
+    // 29/12/2026: o comprovante guardado pela chave do servidor (arqKey) também entra no extrato
+    var pr = l.arqKey ? buscarAnexo(l.arqKey).then(function(r){ return !r || !r.url ? "" : ehLinkArquivo(r.url) ? dataUrlDoArquivo(r.url) : r.url; }) : l.arqId ? obterArquivo(l.arqId).then(function(b){ return b ? blobParaUri(b) : ""; }) : dataUrlDoArquivo(l.arqData);   // link /api/arquivo/... vira data URL: o HTML baixado abre sem login (30/11/2026)
     return pr.catch(function(){ return ""; }).then(function(u){ mapa[l.id] = u; });
   })).then(function(){ return mapa; });
 }

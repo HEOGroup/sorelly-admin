@@ -11,6 +11,7 @@ import { Icon } from "@/apps/montagem/ui/icon";
 import { MONO } from "@/apps/montagem/ui/input";
 import * as sons from "@/apps/montagem/lib/sons";
 import { e, useEffect, useRef, useState } from "@/shared/react";
+import { comprovantesDe } from "@/apps/montagem/domain/comprovantes-pagamento";   // 29/12/2026: comprovante é da transação (busca central)
 
 // sons feitos pelo próprio navegador (não precisa de arquivo)
 function tocar(notas, tipo, volume){
@@ -37,8 +38,8 @@ function AvisoPagamentos(p){
     total = itens.reduce(function(t,x){ return t+x.linhas.reduce(function(a,l){ return l.isento ? a : a+l.valor; }, 0); }, 0);
   } else if(modo==="bip"){
     // contas já definidas pelo financeiro, falta o comprovante: valor em aberto
-    itens = lancs.filter(function(x){ return x.origem!=="rep" && x.linhas.some(function(l){ return statusLinhaFin(l)==="conta" && (l.partes||[]).some(function(q){ return q.descricao && !q.comprovante; }); }); });
-    total = itens.reduce(function(t,x){ return t+x.linhas.reduce(function(a,l){ return a+(l.isento ? 0 : (l.partes||[]).reduce(function(b,q){ return b+(q.descricao && !q.comprovante ? (q.valor||0) : 0); }, 0)); }, 0); }, 0);
+    itens = lancs.filter(function(x){ return x.origem!=="rep" && x.linhas.some(function(l){ return statusLinhaFin(l)==="conta" && (l.partes||[]).some(function(q){ return q.descricao && !q.comprovante && comprovantesDe(s, "parte", q).estado!=="ver"; }); }); });
+    total = itens.reduce(function(t,x){ return t+x.linhas.reduce(function(a,l){ return a+(l.isento ? 0 : (l.partes||[]).reduce(function(b,q){ return b+(q.descricao && !q.comprovante && comprovantesDe(s, "parte", q).estado!=="ver" ? (q.valor||0) : 0); }, 0)); }, 0); }, 0);
   } else { itens = []; total = 0; }
   var usuarioRef = useRef(null);
   var vistos = useRef(null);                        // quantos já foram avisados para este usuário

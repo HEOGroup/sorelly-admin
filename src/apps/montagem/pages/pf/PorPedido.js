@@ -12,6 +12,7 @@ import { CampoSel, MenuMulti, Segmentado } from "@/apps/montagem/components/padr
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { acertoPorPedido, alocado, lerAlocs, novoCodigoLink, pagosDoPedido, pedidosDoForn, pfReduz, pixVale, resumoPedidoPf, semIdent, sugerirDivisao, textoAlocs } from "@/apps/montagem/domain/pf";
 import { buscarAnexo } from "@/apps/montagem/lib/anexo";
+import { dataUrlDoArquivo, ehArquivo, ehLinkArquivo } from "@/apps/montagem/lib/arquivo";
 import { htmlPedidos, msgPedidos } from "@/apps/montagem/lib/relatorio-pedidos-pf";
 import { INPUT } from "@/apps/montagem/ui/input";
 import { e, useState } from "@/shared/react";
@@ -148,8 +149,10 @@ function EscopoRelatorio(p){
   var link = function(){ var t = Object.keys(pf.linksPedido || {}).find(function(k){ var x = pf.linksPedido[k]; return x.fornId===fid && x.pedidos.join(",")===ids.slice().map(Number).sort(function(m, n){ return m-n; }).join(",") && !!x.boleto===boleto; }); return t ? window.location.origin+"/acerto/"+t : ""; };
   var lk = ids.length ? link() : "";
   var comprovantes = function(){
-    var ls = []; ids.forEach(function(id){ pagosDoPedido(pf, Number(id)).forEach(function(x){ if(x.l.arqKey && ls.indexOf(x.l)<0) ls.push(x.l); }); });
-    var mapa = {}; return Promise.all(ls.map(function(l){ return buscarAnexo(l.arqKey).then(function(r){ mapa[l.id] = r && r.url || ""; }, function(){ mapa[l.id] = ""; }); })).then(function(){ return mapa; });
+    var ls = []; ids.forEach(function(id){ pagosDoPedido(pf, Number(id)).forEach(function(x){ if((x.l.arqKey || ehArquivo(x.l.arqData)) && ls.indexOf(x.l)<0) ls.push(x.l); }); });
+    // 29/12/2026: link /api/arquivo vira data URL; o HTML baixado ou enviado abre sem login
+    var emDados = function(u){ return u && ehLinkArquivo(u) ? dataUrlDoArquivo(u) : u || ""; };
+    var mapa = {}; return Promise.all(ls.map(function(l){ return (l.arqKey ? buscarAnexo(l.arqKey).then(function(r){ return emDados(r && r.url); }) : Promise.resolve().then(function(){ return emDados(l.arqData); })).then(function(u){ mapa[l.id] = u; }, function(){ mapa[l.id] = ""; }); })).then(function(){ return mapa; });
   };
   var montar = function(){ return comprovantes().then(function(m){ return htmlPedidos(pf, fid, ids.map(Number), function(l){ return m[l.id] || ""; }, {geradoEm:new Date().toISOString().slice(0, 10), boleto:boleto}); }); };
   var ver = function(){ var w = window.open("", "_blank"); montar().then(function(h){ var u = URL.createObjectURL(new Blob([h], {type:"text/html"})); if(w) w.location.href = u; else window.open(u, "_blank"); setTimeout(function(){ URL.revokeObjectURL(u); }, 60000); }); };

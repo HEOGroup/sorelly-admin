@@ -6,6 +6,7 @@ import { lerComp } from "@/apps/montagem/components/pagamento-conta";
 import { CampoDinheiro } from "@/apps/montagem/mobile/campos";   // performance-ok: DirecionarPix.js já importa o mesmo CampoDinheiro (nenhum peso novo)
 import { saldoPedido, vivos } from "@/apps/montagem/domain/direcionar-pix";
 import { BKC } from "@/apps/montagem/lib/format";
+import { abrirComprovantes } from "@/apps/montagem/components/visor-comprovante";
 import { e, useState } from "@/shared/react";
 
 var BTN = "h-6 w-full whitespace-nowrap rounded-md border border-border bg-card px-3 text-[13px] leading-none hover:bg-white/10";
@@ -49,7 +50,8 @@ function RealizadoIsentar(p){
   return e("div",{className:"flex w-full flex-col gap-1"},
     tem ? e("div",{className:"flex w-full flex-col gap-0.5 border-b border-border pb-1"}, linha("Devido", BKC(sd.devido)), linha("Recebido", BKC(sd.recebido), "var(--positivo)"), linha("Isentado", BKC(sd.isentado)), linha("Saldo", BKC(sd.saldo), sd.saldo>0.009 ? "#f5c14b" : "var(--positivo)")) : null,
     rec.map(function(z){ return e("div",{key:z.id, className:"flex flex-wrap items-center justify-between gap-1 text-[13px]"},
-      e("span",null, "Recebido "+BKC(z.valor)+" · "+dm(z.data)+" · "+p.rotuloConta(z.destinoId, z.conta)+(z.comprovante ? " · comprovante" : "")),
+      e("span",null, "Recebido "+BKC(z.valor)+" · "+dm(z.data)+" · "+p.rotuloConta(z.destinoId, z.conta)),
+      z.comprovante && (z.comprovante.url || z.comprovante.key) ? e("button",{type:"button", className:"underline", onClick:function(ev){ ev.stopPropagation(); abrirComprovantes({estado:"ver", arqs:[z.comprovante]}); }}, "Ver comprovante") : z.comprovante ? e("span",null, "Comprovante indisponível") : null,
       p.edita ? e("button",{type:"button", className:BTN_MINI, title:"Estorna este recebimento: o valor volta ao saldo e o histórico fica guardado", onClick:function(){ p.d({type:"DP", op:"estorna_recebimento", id:sel.id, rid:z.id, motivo:"Estornado no Direcionar", por:p.por}); }}, "Estornar") : null); }),
     isn.map(function(z){ return e("div",{key:z.id, className:"flex flex-wrap items-center justify-between gap-1 text-[13px]"},
       e("span",null, "Isento "+BKC(z.valor)+" · "+z.motivo+" · "+z.por),

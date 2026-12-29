@@ -28,6 +28,9 @@ import { BKC } from "@/apps/montagem/lib/format";
 import { use } from "@/apps/montagem/state/context";
 import { createPortal } from "react-dom";
 import { e, useEffect, useRef, useState } from "@/shared/react";
+import { comprovantesDe } from "@/apps/montagem/domain/comprovantes-pagamento";   // 29/12/2026: comprovante é da transação (busca central)
+import { comprovanteBotao } from "@/apps/montagem/components/comprovante-botao";
+var temArq = function(r){ return r.estado==="ver" || r.estado==="revisar"; };
 
 var r2 = function(n){ return Math.round((n||0)*100)/100; };
 var NOME_FORMA = {pix:"Pix", dinheiro:"Dinheiro", credito:"Crédito", debito:"Débito", link:"Link"};   // forma do recebimento (Marcus, 24/11/2026)
@@ -184,13 +187,16 @@ function AbaCtaReceber(){
   var linhas = ls.map(function(x){
     var c = comps[x.rid] || null, ehPix = /pix/i.test(x.forma || ""), ck = [x.cod, x.nota, x.parc, x.d, x.forma, x.valor].join("|");
     return {id:x.rid, it:x, comp:c, ck:ck, sit:sitDe(x), acerto:acertoDe(x), rec:x.aberto ? "—" : dm(x.d), venc:dm(x.venc), nome:x.rev, pagador:x.ant ? (x.ant.tipo==="pedido" ? "—" : (x.ant.pagador || "A própria revendedora")) : "—", valor:x.aberto ? x.saldo : x.valor, orig:x.valor, forma:x.grupo || "—", conta:(function(c){ return nomeMaquininha(c) || c; })(x.ant ? x.ant.conta : x.cz ? x.cz.conta : contaDm(x)), dmtit:tituloDm(x), cruz:cruzDe(x), dife:difDe(x), cnpj:x.ant ? (x.ant.destino==="socio" ? "Sócio" : "Empresa") : donoDe(x), rep:doisNomes(x.rep), repCheio:x.rep, nota:x.nota || "—", parc:x.partes && x.partes.length>1 ? x.partes.length+"x" : (x.parc || "—"),
-      compro:x.fam ? "—" : x.ant ? (x.ant.compKey ? "Ver" : "Anexar") : c || cmap[ck] ? "Ver" : (!x.aberto && ehPix) ? "Anexar" : "—", abrir:"Abrir"}; });   // só o Pix do Atendimento interno (representante "Sorelly") tem comprovante lá; o das representantes não passa pelo Atendimento
+      compro:x.fam ? (temArq(comprovantesDe(s, "ffPix", x.fam)) ? "Ver" : "—") : x.ant ? (temArq(comprovantesDe(s, "antecipado", x.ant)) ? "Ver" : "Anexar") : c || cmap[ck] ? "Ver" : (!x.aberto && ehPix) ? "Anexar" : "—", abrir:"Abrir"}; });   // só o Pix do Atendimento interno (representante "Sorelly") tem comprovante lá; o das representantes não passa pelo Atendimento
   var corCruz = function(l){ return l.cruz==="Certo" ? "text-success" : l.cruz==="Lendo" || l.cruz==="—" ? "" : "text-warning"; };   // verde = par certo; amarelo = precisa de olho (provável, valor diferente, sem par)
   var corSit = function(l){ return l.it.fam ? "text-warning" : l.it.ant ? (l.it.ant.tipo==="pedido" ? "text-warning" : l.it.ant.uso ? "text-success" : "") : l.it.aberto ? (atrasoDe(l.it)>0 ? "text-warning" : "") : "text-success"; };
   var corAcerto = function(l){ return l.it.ant && l.it.ant.uso ? "text-success" : ""; };
   var botaoAnexarAnt = function(a){ return e("label",{className:"cursor-pointer underline", title:"Anexar o comprovante (foto ou PDF)", onClick:function(ev){ ev.stopPropagation(); }}, "Anexar", e("input",{type:"file", accept:"image/*,application/pdf", "aria-label":"Anexar comprovante de "+BKC(a.valor), className:"hidden", onChange:function(ev){ var f = ev.target.files && ev.target.files[0]; ev.target.value = ""; anexarAnt(a, f); }})); };
   var botaoAbrir = function(v, l){ return e("button",{type:"button", onClick:function(ev){ ev.stopPropagation(); setAberta(l.it); }, className:"cursor-pointer text-[11px] font-semibold underline hover:text-primary"}, "Abrir"); };
-  var verComp = function(v, l){ if(l.it.ant){ var a0 = l.it.ant; return v==="Ver" ? e("button",{type:"button", title:"Abrir o comprovante deste Pix", onClick:function(ev){ ev.stopPropagation(); abrirAnexo(a0.compKey).catch(function(){ window.alert("Não consegui abrir o comprovante."); }); }, className:"cursor-pointer underline"}, "Ver") : botaoAnexarAnt(a0); }
+  var fichaComp = function(x){ var r = x.fam ? comprovantesDe(s, "ffPix", x.fam) : x.ant ? comprovantesDe(s, "antecipado", x.ant) : null; return r && temArq(r) ? r : null; };   // 29/12/2026: a ficha usa a mesma busca da lista
+  var verComp = function(v, l){ var daFonte = l.it.fam ? comprovantesDe(s, "ffPix", l.it.fam) : l.it.ant ? comprovantesDe(s, "antecipado", l.it.ant) : null;
+    if(v==="Ver" && daFonte && temArq(daFonte)) return comprovanteBotao(daFonte, {cls:"cursor-pointer underline"});
+    if(l.it.ant){ var a0 = l.it.ant; return v==="Ver" ? e("button",{type:"button", title:"Abrir o comprovante deste Pix", onClick:function(ev){ ev.stopPropagation(); abrirAnexo(a0.compKey).catch(function(){ window.alert("Não consegui abrir o comprovante."); }); }, className:"cursor-pointer underline"}, "Ver") : botaoAnexarAnt(a0); }
     if(v==="Ver" && !l.comp && cmap[l.ck]) return e("button",{type:"button", title:cmap[l.ck].nome || "Comprovante", onClick:function(ev){ ev.stopPropagation(); abrirAnexo(cmap[l.ck].key).catch(function(){ window.alert("Não consegui abrir o comprovante."); }); }, className:"cursor-pointer underline"}, "Ver");
     if(v==="Anexar") return e("label",{className:"cursor-pointer underline text-warning", title:"Anexar o comprovante (foto ou PDF)", onClick:function(ev){ ev.stopPropagation(); }}, "Anexar", e("input",{type:"file", accept:"image/*,application/pdf", "aria-label":"Anexar comprovante de "+BKC(l.it.valor), className:"hidden", onChange:function(ev){ var f0 = ev.target.files && ev.target.files[0]; ev.target.value = ""; anexarRec(l.ck, f0); }}));
     if(v==="Ver" && l.comp) return e("button",{type:"button", title:l.comp.nome, onClick:function(ev){ ev.stopPropagation(); abrirComp(l.comp); }, className:"cursor-pointer underline"}, "Ver"); return v==="Falta anexar" ? e("span",{className:"text-warning"}, v) : v; };
@@ -231,7 +237,7 @@ function AbaCtaReceber(){
 
   return e(Pagina,{className:PADRAO_BLOCOS+" -mx-4 -mb-4 -mt-4 md:-mx-6 md:-mb-6 md:-mt-6 [&>section]:!rounded-none [&>section]:!border-l-[4px] [&>section]:!border-t-0 [&>section]:!border-r-[4px] [&>section]:!border-b-[4px]"},
     aberta && createPortal(e(Ficha,{key:aberta.rid, x:aberta, c:comps[aberta.rid] || null, sit:sitDe(aberta), fechar:function(){ setAberta(null); },
-      compNode:aberta.ant ? (aberta.ant.compKey ? e("button",{type:"button", onClick:function(){ abrirAnexo(aberta.ant.compKey).catch(function(){ window.alert("Não consegui abrir o comprovante."); }); }, className:"cursor-pointer underline hover:bg-white/10"}, "Ver") : botaoAnexarAnt(aberta.ant)) : null,
+      compNode:fichaComp(aberta) ? comprovanteBotao(fichaComp(aberta), {cls:"cursor-pointer underline hover:bg-white/10"}) : aberta.ant ? (aberta.ant.compKey ? e("button",{type:"button", onClick:function(){ abrirAnexo(aberta.ant.compKey).catch(function(){ window.alert("Não consegui abrir o comprovante."); }); }, className:"cursor-pointer underline hover:bg-white/10"}, "Ver") : botaoAnexarAnt(aberta.ant)) : null,
       completar:aberta.ant && aberta.ant.tipo==="pedido" && aberta.ant.pedidoDest ? function(){ setCompletando(aberta.ant); setAberta(null); } : null,
       apagar:aberta.ant && aberta.ant.fonte==="rcb" && !aberta.ant.uso ? function(){ apagarAnt(aberta.ant); } : null}), document.body),
     completando && e(LancarPix,{key:"c"+completando.id, pedido:completando, destinos:ant.destinos, verFf:ant.verFf, fechar:function(){ setCompletando(null); }, depois:recarregarAnt, aoLancar:function(nome){ setEscopo("todas"); setBusca(nome); }}),

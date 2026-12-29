@@ -2,6 +2,8 @@
 // Aqui só se adaptam os dados do Financeiro familiar (domain/ff-conferencia.js) ao formato dela: o sócio é o agrupador (como FORNECEDORES),
 // cada conta ou prestador é uma linha e o detalhe é a mesma subtabela de pagamentos da Pontual. SÓ CONSULTA: nada é gravado aqui.
 import { e, useState } from "@/shared/react";
+import { comprovantesDe } from "@/apps/montagem/domain/comprovantes-pagamento";   // 29/12/2026: comprovante é da transação (busca central)
+import { abrirComprovantes } from "@/apps/montagem/components/visor-comprovante";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { hojeIso } from "@/apps/montagem/domain/financeiro-familiar";
 import { sociosConferencia } from "@/apps/montagem/domain/ff-conferencia";
@@ -35,6 +37,11 @@ var PROV = {marcus:[/nubank/i, "Nubank"], anamaria:[/nubank/i, "Nubank"], marco:
 var semAc = function(t){ return String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim(); };
 var p2 = function(n){ return String(n).padStart(2, "0"); };
 function diaDe(ts){ var d = new Date(ts); return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate()); }
+// o arquivo de cada pagamento da tabela vem da busca central (ctx.s = estado da tela). Só mostra: não muda etapa nem valor.
+var arqDe = function(ctx, tipo, x){ if(!ctx || !ctx.s) return null; var r = comprovantesDe(ctx.s, tipo, x); return r.estado==="ver" ? r : null; };
+var comArq = function(pg, r){ if(r){ pg.compKey = r.arqs[0].url || r.arqs[0].key; pg.compRes = r; } return pg; };
+var urlDe = function(r){ return r ? r.arqs[0].url || r.arqs[0].key : ""; };
+
 function linhasSocios(ff, mes, fSit, ctx){
   var out = [], nm = nomesContas(ff), nc = function(t){ return nm[t] || t; }, contas = ff.contasBanc || [];
   var ctId = {}, ctNome = {}; contas.forEach(function(c){ ctId[c.id] = c; if(c.ativo!==false) ctNome[semAc(c.nome)] = c; });
@@ -59,7 +66,9 @@ function linhasSocios(ff, mes, fSit, ctx){
     return k==="r" && !px ? 3 : 2; };   // repasse lançado à mão não tem passo de conferência: segue confirmado, como já contava
   sociosConferencia(ff, mes, hoje).forEach(function(s, i){
     var nome = NOMES[s.socio] || s.nome, rows = [], porId = {};
-    s.filhos.forEach(function(f){ if(FORA_DA_TELA[String(f.id).replace(/^pr\|/, "")]) return; var r = Object.assign({}, f, {pags:f.pags.slice()}); rows.push(r); porId[r.id] = r; });
+    var doSocio = function(pg){ var k0 = String(pg.id).charAt(0), id = String(pg.id).slice(1), reg = k0==="r" ? (ff.repasses || []).filter(function(z){ return z.id===id; })[0] : k0==="p" ? (ff.pix || []).filter(function(z){ return z.id===id; })[0] : null;
+      return reg ? comArq(Object.assign({}, pg), arqDe(ctx, k0==="r" ? "repasse" : "ffPix", reg)) : pg; };
+    s.filhos.forEach(function(f){ if(FORA_DA_TELA[String(f.id).replace(/^pr\|/, "")]) return; var r = Object.assign({}, f, {pags:f.pags.map(doSocio)}); rows.push(r); porId[r.id] = r; });
     var pv = PROV[s.socio], cProv = pv ? contas.filter(function(c){ return c.personaId===s.socio && c.ativo!==false && !c.prestadorId && !ruim(c) && (pv[0].test(c.banco || "") || pv[0].test(c.nome)); })[0] : null;
     var rotProv = pv ? pv[1]+" · "+nome+" · PF" : "";
     var linhaConta = function(c, prov){ var id = c ? "ct|"+s.socio+"|"+c.id : "ct|"+s.socio+"|prov";
@@ -79,7 +88,7 @@ function linhasSocios(ff, mes, fSit, ctx){
     extras.filter(function(x){ return x.socio===s.socio; }).forEach(function(x){
       var cd = x.d.conta ? ctNome[semAc(x.d.conta)] : null, prRow = x.de.tipo==="PRESTADOR" ? porId["pr|"+x.de.prestFamId] || rows.filter(function(r){ return r.tipo==="Prestador" && semAc(r.nome)===semAc(x.de.nome); })[0] : null;
       var alvo = prRow || (cd && cd.prestadorId && porId["pr|"+cd.prestadorId]) || (cd && !ruim(cd) ? linhaConta(cd) : alvoProv()); if(!alvo) return;
-      alvo.pags.push({id:"x"+x.sid, data:x.dia, origem:x.rev, conta:x.d.conta || "—", valor:Number(x.d.valor), compKey:"", sit:"Só no Direcionar", extra:1}); });
+      alvo.pags.push(comArq({id:"x"+x.sid, data:x.dia, origem:x.rev, conta:x.d.conta || "—", valor:Number(x.d.valor), compKey:"", sit:"Só no Direcionar", extra:1}, arqDe(ctx, "origem", x.sid))); });
     var visto = {};
     rows.forEach(function(f){
       f.pags = f.pags.filter(function(x){ if(visto[x.id]) return false; visto[x.id] = 1; return true; });   // o mesmo pagamento nunca aparece em duas linhas
@@ -121,7 +130,7 @@ function PagamentosSocio(p){
     sit:x.et===3 ? "Confirmado" : x.sit==="Desconto" ? "Desconto "+brl(x.valor) : x.fora ? x.sit+" "+brl(x.valor) : SIT[x.sit] || x.sit}; });
   var colEt = function(et, k, t){ return {k:k, t:t, corFundo:FUNDO_ET[et], cor:function(l){ return l.et!==et ? "" : l.x.extra ? "text-warning" : COR_ET[et]; },
     render:function(v, l){ if(l.et!==et) return ""; var tx = brl(l.valor);
-      return l.x.compKey ? e("span",{role:"button", className:"cursor-pointer underline underline-offset-2", title:"Abrir o comprovante", onClick:function(ev){ ev.stopPropagation(); p.abrirComp(l.x.compKey, l.x.compNome); }}, tx) : tx; }}; };
+      return l.x.compKey ? e("span",{role:"button", className:"cursor-pointer underline underline-offset-2", title:"Abrir o comprovante", onClick:function(ev){ ev.stopPropagation(); if(l.x.compRes) abrirComprovantes(l.x.compRes); else p.abrirComp(l.x.compKey, l.x.compNome); }}, tx) : tx; }}; };
   var cols = [{k:"data", t:"Data"}, {k:"rev", t:"Revendedora"}, {k:"conta", t:"Conta"}, colEt(1, "vDir", "Direcionado"), colEt(2, "vConf", "Conferência"), colEt(3, "vOk", "Confirmados"),
     {k:"sit", t:"Situação", cor:function(l){ return l.x.fora ? "text-destructive" : l.et===3 || l.sit.indexOf("Desconto")===0 ? "text-success" : "text-warning"; }}];
   var somaEt = function(ls, et){ return brl(r2(ls.reduce(function(t, l){ return t+(l.et===et && !l.x.extra ? l.valor : 0); }, 0))); };
@@ -211,9 +220,9 @@ function linhasCnpj(ctx, mes){
     var chD = [og, x.maq, v, String(x.data).slice(0, 10)].join("|"); if(visto[chD]) return; visto[chD] = true;   // mesma ligação + máquina + valor + dia = a mesma passada lançada duas vezes
     if(/^LF:/.test(og)){ var lfA = lfId[og.slice(3).split("#")[0]], liA = Number(og.split("#")[1]), mA = achaParte(partesLf(lfA), v, isNaN(liA) ? null : liA);
       var pdp = isNaN(liA) ? pidDp[og.split("#")[1]] : null, kd = -1; if(pdp) (pdp.divisoes || []).forEach(function(dv, j){ if(kd<0 && !pedUsado[pdp.id+"#"+j] && Math.abs((Number(dv.valor) || 0)-v)<0.01) kd = j; }); if(kd>=0){ pedUsado[pdp.id+"#"+kd] = true; idP = pdp.id+"#"+kd; }
-      if(lfA){ et = etapaParte(mA ? mA.pt : null, lfA, kd>=0 ? pdp : null); if(mA && mA.pt.comprovante) comp = comp || mA.pt.comprovante.url || ""; } else sit = "Acerto não encontrado"; }
+      if(lfA){ et = etapaParte(mA ? mA.pt : null, lfA, kd>=0 ? pdp : null); comp = comp || urlDe(arqDe(ctx, "origem", og)); } else sit = "Acerto não encontrado"; }
     else { var pid = og.split("#")[0], p = dpId[pid], lfP = p ? lfDoPed(p) : null;
-      if(p && p.status!=="cancelado"){ pedUsado[og] = true; idP = og; var mP = achaParte(partesLf(lfP), v, lfL); et = etapaParte(mP ? mP.pt : null, lfP, p); if(mP && mP.pt.comprovante) comp = comp || mP.pt.comprovante.url || ""; }
+      if(p && p.status!=="cancelado"){ pedUsado[og] = true; idP = og; var mP = achaParte(partesLf(lfP), v, lfL); et = etapaParte(mP ? mP.pt : null, lfP, p); comp = comp || urlDe(arqDe(ctx, "origem", og)); }
       else sit = p ? "Pedido cancelado no Direcionar" : "Pedido não encontrado"; }
     empurra(eq, x, idP, et, sit, comp, v); });
   // 2ª passada: passada lançada à mão (sem ligação). Se existe no Controle de pagamentos uma parte livre da MESMA máquina, mesma revendedora (1º nome) e mesmo valor, é o mesmo
@@ -221,7 +230,7 @@ function linhasCnpj(ctx, mes){
   var livresMq = []; (ctx.lancFin || []).forEach(function(lf){ if(!lf || lf.cancelado || lf.demo) return; partesLf(lf).forEach(function(z){ var mq = maqMq(String(z.pt.descricao || "")+" "+(z.q.conta || ""));
     if(mq && !usadas[z.k]) livresMq.push(Object.assign({lf:lf, mq:mq}, z)); }); });
   semLig.forEach(function(s){ var x = s.x, mq = maqMq(x.maq), m = livresMq.filter(function(z){ return !usadas[z.k] && z.mq===mq && Math.abs((Number(z.pt.valor) || 0)-s.v)<0.01 && primeiro(z.lf.nome)===primeiro(x.rev); })[0];
-    if(m){ usadas[m.k] = true; var et = etapaParte(m.pt, m.lf, null); empurra(s.eq, x, "mq|"+x.id, et, ETAPAS[et]+" · passada manual", (m.pt.comprovante && m.pt.comprovante.url) || "", s.v); }
+    if(m){ usadas[m.k] = true; var et = etapaParte(m.pt, m.lf, null); empurra(s.eq, x, "mq|"+x.id, et, ETAPAS[et]+" · passada manual", (x.comp && x.comp.url) || "", s.v); }
     else empurra(s.eq, x, "mq|"+x.id, 3, ETAPAS[3], (x.comp && x.comp.url) || "", s.v); });   // 18/12/2026 (Lucas): passada lançada à mão = Confirmado, igual às automáticas
   // PEDIDO SEM DIVISÃO (09/12/2026): o Direcionar tem pedido confirmado/agendado sem divisão (a direção confirmou por inteiro). O destino vem da parte do Controle de pagamentos
   // (descrição da conta, ex.: "CNPJ 59 · Serenity · Link · Link 59"). Parte sem CNPJ e sem ligação no Empresa/Sócios = Sem vínculo; sem conta informada = Destino não identificado. Dinheiro e Getnet/Cielo ficam de fora (Getnet/Cielo entram pelo laço do Controle de pagamentos).
@@ -235,8 +244,8 @@ function linhasCnpj(ctx, mes){
       var lig = ctx.vinc && (ctx.vinc[x.k] || (q.pid && ctx.vinc["pid:"+q.pid])), nome = tx.split("·")[0].trim();
       var alvo = (de.cnpjId ? destino(de, {conta:tx, via:q.forma==="link" ? "link" : "pix"}) : null) || (lig || !ctx.vinc ? null : (!nome || /n[aã]o informada/i.test(nome) ? naoIdent("") : semVinc({nome:nome})));
       if(!alvo) return; usadas[x.k] = true; var et = etapaParte(pt, lf, p);
-      alvo.pags.push({id:x.k, parte:x.k, data:dia, origem:p.revendedora || p.quem || "—", conta:tx, via:q.forma || "", valor:r2(v), compKey:(pt.comprovante && pt.comprovante.url) || "", compNome:"Comprovante",
-        et:et, sit:ETAPAS[et]+(p.status==="agendamento" ? " · agendado" : ""), fonte:"Direcionar (pedido sem divisão)"}); }); };
+      alvo.pags.push(comArq({id:x.k, parte:x.k, data:dia, origem:p.revendedora || p.quem || "—", conta:tx, via:q.forma || "", valor:r2(v), compKey:(pt.comprovante && pt.comprovante.url) || "", compNome:"Comprovante",
+        et:et, sit:ETAPAS[et]+(p.status==="agendamento" ? " · agendado" : ""), fonte:"Direcionar (pedido sem divisão)"}, arqDe(ctx, "parte", pt))); }); };
   (ctx.dp || []).forEach(function(p){
     if(!p || (p.status!=="direcionado" && p.status!=="agendamento")) return; var dia = diaDe(p.confirmadoEm || p.recebidoEm); if(dia.slice(0, 7)!==mes) return;
     var lf = (p.kitId && lfRep[p.kitId]) || lfId[lfIdDoPedido(p.id)], partes = partesDe(p, lf);
@@ -250,8 +259,8 @@ function linhasCnpj(ctx, mes){
       var reg = d.via==="maquininha" && !d.conta && pt ? maqs.filter(function(m){ var nm = semAc(m.nome), txt = semAc(String(pt.descricao || "")); return txt===nm || txt.indexOf(nm+" · ")===0; })[0] : null, dd = reg ? Object.assign({}, d, {conta:reg.nome}) : d;
       var alvo = destino(de, dd) || (ctx.vinc && !ctx.vinc[p.id+"#"+k] ? semVinc(de) : null); if(!alvo) return; if(mp) usadas[mp.k] = true;
       var comp = (pt && pt.comprovante && pt.comprovante.url) || (p.comprovante && (p.comprovante.url || p.comprovante.key)) || "", et = etapaParte(pt, lf, p);
-      alvo.pags.push({id:p.id+"#"+k, parte:mp ? mp.k : "", data:dia, origem:p.revendedora || p.quem || "—", conta:dd.conta || "", via:d.via || "", destinoId:d.destinoId || "", valor:v, compKey:comp, compNome:"Comprovante",
-        et:et, sit:ETAPAS[et]+(p.status==="agendamento" ? " · agendado" : ""), fonte:"Direcionar"}); });
+      alvo.pags.push(comArq({id:p.id+"#"+k, parte:mp ? mp.k : "", data:dia, origem:p.revendedora || p.quem || "—", conta:dd.conta || "", via:d.via || "", destinoId:d.destinoId || "", valor:v, compKey:comp, compNome:"Comprovante",
+        et:et, sit:ETAPAS[et]+(p.status==="agendamento" ? " · agendado" : ""), fonte:"Direcionar"}, arqDe(ctx, "divisao", {id:p.id, n:k}))); });
     semDivisao(p, lf, partes, dia); });
   // CONFIRMADO SEM PEDIDO NO DIRECIONAR (10/12/2026, Samira 590): link já pago no acerto não vai à fila; confirmado, entra no link do CNPJ. O mesmo vale para o Pix
   // confirmado no Itaú PJ do Marco (Anny 688). Linha coberta por qualquer
@@ -265,15 +274,15 @@ function linhasCnpj(ctx, mes){
       if(usadas[k] || pt.brinde || !(v>0) || etapaParte(pt, lf, null)!==3) return; var dia = diaPt(pt, q, lf); if(dia.slice(0, 7)!==mes) return;
       var tx = String(pt.descricao || q.conta || ""), cn = cnDe(tx);
       var alvo = q.forma==="link" ? links[cn] || naoIdent(cn) : /ita[uú][\s·-]*(pj[\s·-]*marco|marco[\s·-]*pj)/i.test(tx) ? itm : null; if(!alvo) return; usadas[k] = true;
-      alvo.pags.push({id:k, parte:k, data:dia, origem:lf.nome || "—", conta:tx, via:q.forma, valor:r2(v), compKey:(pt.comprovante && pt.comprovante.url) || "", compNome:"Comprovante",
-        et:3, sit:ETAPAS[3], fonte:"Controle de pagamentos"}); }); }); });
+      alvo.pags.push(comArq({id:k, parte:k, data:dia, origem:lf.nome || "—", conta:tx, via:q.forma, valor:r2(v), compKey:(pt.comprovante && pt.comprovante.url) || "", compNome:"Comprovante",
+        et:3, sit:ETAPAS[3], fonte:"Controle de pagamentos"}, arqDe(ctx, "parte", pt))); }); }); });
   // PILOTO: partes da Getnet e da Cielo no Controle de pagamentos que não vieram de uma divisão do Direcionar (acertos antigos, maquininha lançada no acerto)
   (ctx.lancFin || []).forEach(function(lf){ if(!lf || lf.cancelado || lf.demo || !Array.isArray(lf.linhas)) return;
     lf.linhas.forEach(function(q, li){ if(!q || q.isento) return; (q.partes || []).forEach(function(pt, pj){ var k = lf.id+"|"+li+"."+pj; if(usadas[k]) return;
       var eq = pontEq[nomeMaquininha(String(pt.descricao || "")+" "+(q.conta || ""))]; if(!eq || !(Number(pt.valor)>0)) return;
       var dia = diaPt(pt, q, lf); if(dia.slice(0, 7)!==mes) return; usadas[k] = true; var et = etapaParte(pt, lf, null);
-      eq.pags.push({id:k, parte:k, data:dia, origem:lf.nome || "—", conta:pt.descricao || "", via:q.forma || "", valor:r2(Number(pt.valor)), compKey:(pt.comprovante && pt.comprovante.url) || "", compNome:"Comprovante",
-        et:et, sit:ETAPAS[et], fonte:"Controle de pagamentos"}); }); }); });
+      eq.pags.push(comArq({id:k, parte:k, data:dia, origem:lf.nome || "—", conta:pt.descricao || "", via:q.forma || "", valor:r2(Number(pt.valor)), compKey:(pt.comprovante && pt.comprovante.url) || "", compNome:"Comprovante",
+        et:et, sit:ETAPAS[et], fonte:"Controle de pagamentos"}, arqDe(ctx, "parte", pt))); }); }); });
   // valores: cada pagamento soma em UMA coluna (a da etapa); o grupo de maquininhas soma os equipamentos (o detalhe não soma de novo)
   var soma = function(ls, et){ return r2(ls.filter(function(x){ return x.et===et; }).reduce(function(t, x){ return t+x.valor; }, 0)); };
   var fecha = function(r){ r.pags.sort(function(a, b){ return String(b.data).localeCompare(String(a.data)); }); r.vDir = soma(r.pags, 1); r.vConf = soma(r.pags, 2); r.vOk = soma(r.pags, 3); r.f = r; return r; };
@@ -291,7 +300,7 @@ function colsCnpj(ab, abrir){
   var val = function(et, k){ return function(v, l, aberta){
     if(l.nivel==="cab") return ["", "", "Direcionado", "Conferência", "Confirmados"][et+1];
     if(l.nivel==="pag"){ if(l.x.et!==et) return ""; var tx = brl(l.x.valor);
-      return l.x.compKey ? e("span",{role:"button", className:"cursor-pointer underline underline-offset-2", title:"Abrir o comprovante", onClick:function(ev){ ev.stopPropagation(); abrir(l.x.compKey, l.x.compNome); }}, tx) : tx; }
+      return l.x.compKey ? e("span",{role:"button", className:"cursor-pointer underline underline-offset-2", title:"Abrir o comprovante", onClick:function(ev){ ev.stopPropagation(); if(l.x.compRes) abrirComprovantes(l.x.compRes); else abrir(l.x.compKey, l.x.compNome); }}, tx) : tx; }
     var n = Number(l[k]) || 0; if(l.nivel==="tot" || !ab || !(n>0)) return brl(n);
     return e("span",{className:"cursor-pointer underline-offset-2 hover:underline"+((l.eqs ? l.gAberta : aberta) && l.etSel===et ? " underline font-bold" : ""), title:"Ver só os pagamentos em "+ETAPAS[et], onClick:function(ev){ ab(l, et, aberta, ev); }}, brl(n)); }; };
   var cor = function(et, k){ return function(l){ return l.nivel==="cab" ? "" : l.nivel==="pag" ? (l.x.et===et ? COR_ET[et] : "") : (Number(l[k])>0 ? COR_ET[et] : ""); }; };

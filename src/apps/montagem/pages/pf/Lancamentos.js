@@ -10,7 +10,9 @@ import { cartoesLancamento, conferidoDe, ehRepresentante, temComprovante, filtra
 import { comprovantesDosRecebidos } from "@/apps/montagem/domain/comprovantes-receber";
 import { apagarArquivo, baixarArquivo, obterArquivo } from "@/apps/montagem/lib/arquivos";
 import { abrirAnexo, enviarAnexo, lerArquivo as lerAnexo } from "@/apps/montagem/lib/anexo";
-import { abrirVisor, abrirVisorAnexo } from "@/apps/montagem/components/visor-comprovante";   // comprovante abre num bloco com X (08/12/2026)
+import { abrirComprovantes, abrirVisor, abrirVisorAnexo } from "@/apps/montagem/components/visor-comprovante";   // comprovante abre num bloco com X (08/12/2026)
+import { comprovantesDe } from "@/apps/montagem/domain/comprovantes-pagamento";
+import { comprovanteBotao } from "@/apps/montagem/components/comprovante-botao";
 import { ehArquivo, mimeDoArquivo } from "@/apps/montagem/lib/arquivo";
 import { copiar, msgWhatsApp, nomeArquivoExtrato, useLinkConferencia, useMesLanc } from "@/apps/montagem/pages/pf/extrato";
 import { Dinheiro } from "@/apps/montagem/components/padrao";
@@ -89,7 +91,15 @@ function ModalEditar(p){
 
 // ───────────── comprovante de um Pix (abrir, baixar ou anexar) ─────────────
 var BTN_COMP = "inline-flex !h-[14px] !min-h-0 items-center gap-1 !border-0 !border-b !border-[#38BDF8]/70 !bg-transparent !px-0.5 !py-0 !text-[10px] font-medium leading-none !text-[#7DD3FC] hover:!text-white";   // padrao-ok: link com linha embaixo, menor
+var botaoAnexarPf = function(c, l){ return e("label",{title:l.aguardaComp ? "Pix confirmado por "+(l.direcionadoPor||"Financeiro")+" no Direcionar. Anexe o comprovante para contar como pago." : "Escolha a foto ou o PDF do comprovante: ele sobe para o servidor e abre em qualquer computador", className:BTN_COMP+" cursor-pointer !border-warning/70 !text-warning", onClick:function(ev){ ev.stopPropagation(); }}, e(Ph,{n:"paperclip", s:10}), "Anexar",
+    e("input",{type:"file", accept:"image/*,application/pdf", className:"hidden", onChange:function(ev){ var arq = ev.target.files && ev.target.files[0]; if(!arq) return;
+      lerAnexo(arq).then(function(a){ return enviarAnexo("pf", a); }).then(function(sv){ op(c, "lanc_comp", {id:l.id, arqNome:arq.name, arqTipo:arq.type, arqKey:sv.key}); }, function(err){ aviso(c, ((err && err.message) ? err.message+" " : "")+"Não consegui enviar o comprovante.", "alerta"); }); }})); };
 function comprovanteEl(c, l){
+  // 29/12/2026 (comprovante é da transação): o que veio do acerto, do Direcionar ou de outro setor também aparece aqui
+  var res = comprovantesDe(c.s, "pf", l);
+  var soProprio = res.estado==="ver" && res.arqs.length===1 && !res.rateio && (res.arqs[0].key===l.arqKey || res.arqs[0].url===l.arqData);
+  if(res.estado==="revisar" || (res.estado==="ver" && !soProprio)){ var bt = comprovanteBotao(res, {cls:BTN_COMP, valor:l.valor, rotVer:"Comprovante"});
+    return l.aguardaComp ? e("span",{className:"inline-flex items-center gap-2"}, bt, botaoAnexarPf(c, l)) : bt; }   // esperando o comprovante: o "Anexar" continua
   var comp = l.arqKey
     ? e("a",{href:"#", role:"button", title:l.arqNome, onClick:function(ev){ ev.preventDefault(); ev.stopPropagation(); abrirVisorAnexo(l.arqKey); }, className:BTN_COMP}, e(Ph,{n:"paperclip", s:10}), "Comprovante")
     : l.arqId
@@ -100,14 +110,14 @@ function comprovanteEl(c, l){
       : e("span",null, "Sem comprovante");
   // Pix vindo do Direcionar (17/11/2026): só conta como pago depois de anexar o comprovante
   var semArquivo = !l.arqKey && !l.arqId && !ehArquivo(l.arqData);   // só o nome, sem o arquivo: anexa de novo e sobe para o servidor
-  if(l.aguardaComp || (semArquivo && c.edita)) comp = e("label",{title:l.aguardaComp ? "Pix confirmado por "+(l.direcionadoPor||"Financeiro")+" no Direcionar. Anexe o comprovante para contar como pago." : "Escolha a foto ou o PDF do comprovante: ele sobe para o servidor e abre em qualquer computador", className:BTN_COMP+" cursor-pointer !border-warning/70 !text-warning", onClick:function(ev){ ev.stopPropagation(); }}, e(Ph,{n:"paperclip", s:10}), "Anexar",
-    e("input",{type:"file", accept:"image/*,application/pdf", className:"hidden", onChange:function(ev){ var arq = ev.target.files && ev.target.files[0]; if(!arq) return;
-      lerAnexo(arq).then(function(a){ return enviarAnexo("pf", a); }).then(function(sv){ op(c, "lanc_comp", {id:l.id, arqNome:arq.name, arqTipo:arq.type, arqKey:sv.key}); }, function(err){ aviso(c, ((err && err.message) ? err.message+" " : "")+"Não consegui enviar o comprovante.", "alerta"); }); }}));
+  if(l.aguardaComp || (semArquivo && c.edita)) comp = botaoAnexarPf(c, l);
   return comp;
 }
 
 // abre o comprovante de um Pix (10/12/2026: o valor sublinhado é o acesso, como na visão CNPJ); null = sem arquivo para abrir
 function abrirCompDe(c, l){
+  var res = comprovantesDe(c.s, "pf", l);
+  if(res.estado==="ver" || res.estado==="revisar") return function(){ abrirComprovantes(res); };
   if(l.arqKey) return function(){ abrirVisorAnexo(l.arqKey); };
   if(l.arqId) return function(){ baixarArquivo(l.arqId, l.arqNome||"comprovante").catch(function(){ aviso(c, "Não achei o arquivo neste computador.", "alerta"); }); };
   if(ehArquivo(l.arqData)) return function(){ abrirVisor({url:l.arqData, nome:l.arqNome}); };
@@ -458,7 +468,7 @@ function AbaPfLanc(){
   // ids do Direcionar (pedido#divisão) já ligados a um lançamento da Empresa (origemPix) ou do Financeiro familiar (origemDirecionar); lançamento retirado não conta como ligação
   var vincDir = {}; ((pf && pf.lancamentos) || []).forEach(function(l){ if(!l || l.retirado) return; if(l.origemPix) vincDir[l.origemPix] = 1; if(l.lf && l.lf.internoId!=null) vincDir["LF"+l.lf.internoId+"|"+l.lf.li+"."+l.lf.k] = 1; else if(l.lf && l.lf.pid) vincDir["pid:"+l.lf.pid] = 1; });
   ["dividas", "pix", "repasses"].forEach(function(k){ ((c.s.ff && c.s.ff[k]) || []).forEach(function(x){ if(x && x.origemDirecionar && !x.removido) vincDir[x.origemDirecionar] = 1; }); });
-  var ctxDir = {vinc:vincDir, dp:(c.s.dp && c.s.dp.pix) || [], destinos:(c.s.cp && c.s.cp.destinos) || [], lancFin:c.s.lancFin || [], meios:(c.s.lp && c.s.lp.meios) || [], contas:(c.s.saldosContas && c.s.saldosContas.contas) || [], mq:(c.pf && c.pf.mqPassadas) || []};   // Direcionar: pedidos, destinos e conferência (só leitura)
+  var ctxDir = {s:c.s, vinc:vincDir, dp:(c.s.dp && c.s.dp.pix) || [], destinos:(c.s.cp && c.s.cp.destinos) || [], lancFin:c.s.lancFin || [], meios:(c.s.lp && c.s.lp.meios) || [], contas:(c.s.saldosContas && c.s.saldosContas.contas) || [], mq:(c.pf && c.pf.mqPassadas) || []};   // Direcionar: pedidos, destinos e conferência (só leitura)
   ctxDir.repDe = function(nome){ return repDe(pf, ctxDir.destinos, nome); };
   // ETAPAS (10/12/2026, Marcus): Pago = só confirmados. Falta = A pagar − desconto da maquininha − confirmados. Direcionado e em conferência não abatem.
   var etDir = etapasDirecionar(ctxDir); ETDIR_ATUAL = etDir; var pixDp = (c.s.dp && c.s.dp.pix) || [], porCiclo = {};

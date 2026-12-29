@@ -3,6 +3,9 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 29/12/2026 · REGRA PERMANENTE: o comprovante é do pagamento (Diretoria; 0.21.699)
+- O comprovante aparece em todas as telas autorizadas do mesmo pagamento. Peças: `domain/comprovantes-pagamento.js` e `components/comprovante-botao.js`. Vínculo só por identificador; sem certeza, "Revisar". Não muda saldo nem confirmação. Texto completo no diário geral.
+
 ## 28/12/2026 · Cadastro de prestadores refeito (Marcus, v0.21.691)
 - Nenhum cálculo novo: falta, sobra e o que cada pagamento quitou saem de `baixaDividas`. "Aguardando conferência" = auditoria do Pix ligado ao repasse; repasse sem Pix ligado aparece como "Só registrado".
 - Uma tabela e, embaixo, um bloco de largura inteira com abas. A aba "Cadastro e Pix" é a MESMA ficha da Central (`components/ficha-prestador.js`), sem cadastro paralelo.

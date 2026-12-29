@@ -2,6 +2,11 @@
 
 Fonte de verdade das regras. Números ficam no Configurador, não dentro de tela. Itens "(a confirmar)" não foram decididos: pergunte ao Marcus antes de implementar.
 
+## Comprovante de pagamento (regra permanente, 29/12/2026)
+- O comprovante é do pagamento, não da tela. Tela que mostra pagamento usa `comprovantesDe` (`comprovantes-pagamento.js`) e `components/comprovante-botao.js`.
+- Vínculo só por identificador. Nunca por valor, nome ou data. Sem certeza: "Revisar". Não muda saldo nem confirmação. Não criar segundo armazenamento.
+- Ao mexer: `node scripts/testar-comprovantes-pagamento.mjs`.
+
 ## Faturamento (quem lança: Amanda, todo dia)
 - Ela lança: faturamento do dia, acertos (total ACUMULADO do mês, não o do dia: dia 1 = 10, dia 2 = 30 → o sistema calcula 20 no dia 2) e quantidade de revendedoras até o dia anterior.
 - Visão geral: só o gráfico de crescimento de revendedoras (janela até 90 dias, barras diárias, rolagem embaixo, tooltip com data, quantidade e variação).

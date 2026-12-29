@@ -34,6 +34,8 @@ import { LIMITE_ISENCAO_AUTO } from "@/apps/montagem/domain/direcionar-pix";
 import { DESCONTO_BRINDE_ATRASO, TOLERANCIA_CHEGADA_MIN, tempoMaxEscolhaMin, textoAntesEscolha, textoFimEscolha } from "@/apps/montagem/domain/atendimento-interno";
 import { e as eBase, useEffect, useRef, useState } from "@/shared/react";
 import React from "react";
+import { comprovantesDe } from "@/apps/montagem/domain/comprovantes-pagamento";   // 29/12/2026: comprovante é da transação (busca central)
+import { comprovanteDeFora } from "@/apps/montagem/components/comprovante-botao";
 
 // Kit 100% Prata: tudo que é dourado nesta tela vira prata. O `e` daqui troca as cores douradas pelas prateadas
 // (classes e estilos) enquanto PRATA estiver ligado; as cores do tema (text-primary, bg-primary…) mudam pelas variáveis do tema.
@@ -681,6 +683,7 @@ function AtendimentoInterno(){
               p.comprovante ? "✓ Trocar comprovante" : "Anexar comprovante",
               e("input",{type:"file", accept:"image/*,application/pdf", className:"sr-only", "aria-label":"Anexar comprovante", onChange:function(ev){ lerComprovante(ev.target.files[0], function(cmp){ trocaParte(i, j, {comprovante:cmp}); }); ev.target.value = ""; }})),
             p.comprovante && e("a",{href:p.comprovante.url, target:"_blank", rel:"noreferrer", className:"text-[13px] font-semibold text-primary underline"},(p.extras||[]).length ? "ver 1" : "ver"),
+            comprovanteDeFora(comprovantesDe(s, "parte", p), p, {cls:"text-[13px] font-semibold text-primary underline"}),
             // 17/11/2026 (Natasha e Edna: "mais de 1 comprovante"): a mesma conta pode ter vários comprovantes (a revendedora pagou em duas vezes)
             (p.extras||[]).map(function(x, k){ return e("a",{key:"x"+k, href:x.url, target:"_blank", rel:"noreferrer", className:"text-[13px] font-semibold text-primary underline"}, "ver "+(k+2)); }),
             p.comprovante && !p.ok && !lancFin.finalizado && e("label",{className:"inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md bg-white/10 px-2 text-[13px] font-semibold hover:bg-white/15"}, "+ Outro comprovante",

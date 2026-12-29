@@ -16,6 +16,8 @@ import { BK } from "@/apps/montagem/lib/format";
 import { use } from "@/apps/montagem/state/context";
 import { e } from "@/shared/react";
 import React from "react";
+import { comprovantesDe } from "@/apps/montagem/domain/comprovantes-pagamento";   // 29/12/2026: comprovante é da transação (busca central)
+import { comprovanteDeFora } from "@/apps/montagem/components/comprovante-botao";
 
 // ── Pagamentos do atendimento interno para conferir: a diretoria e a Ana Maria definem a conta de cada pagamento, esperam o comprovante e confirmam ──
 var hm = function(ts){ var n = new Date(ts); return String(n.getHours()).padStart(2,"0")+":"+String(n.getMinutes()).padStart(2,"0"); };
@@ -88,6 +90,7 @@ function PagamentosAConferir(p){
             : e("div",{className:"flex min-w-0 flex-wrap items-center gap-2"},
               e("b",{className:"min-w-0 flex-1 text-[13px]"}, q.descricao), e("b",{className:MONO+" text-[14px] text-primary"}, BK(q.valor)),
               q.comprovante && e("a",{href:q.comprovante.url, target:"_blank", rel:"noreferrer", className:"text-[13px] font-semibold text-primary underline"},(q.extras||[]).length ? "Ver comprovante 1" : "Ver comprovante"),
+              comprovanteDeFora(comprovantesDe(s, "parte", q), q, {cls:"text-[13px] font-semibold text-primary underline"}),
               (q.extras||[]).map(function(x, k){ return e("a",{key:"x"+k, href:x.url, target:"_blank", rel:"noreferrer", className:"text-[13px] font-semibold text-primary underline"}, "Ver comprovante "+(k+2)); }),
               fechado ? (q.ok ? e(React.Fragment,null, e("span",{className:"font-bold text-success"},"✓ Conferido"), !ro && e("button",{onClick:function(){ partePatch(j, {ok:false}); }, className:"rounded-md bg-white/10 px-2 py-0.5 text-[12px] font-semibold hover:bg-white/15"},"Desfazer")) : null)
               : e(React.Fragment,null,

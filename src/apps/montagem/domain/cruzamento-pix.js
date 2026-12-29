@@ -106,7 +106,7 @@ function cruzarPix(titulos, ff){
   passada(3, function(gap, forca, socio){ return socio && gap>=-10 && gap<=10 ? "Só valor, sócio e data (quem pagou tem outro nome)" : ""; });
   passada(4, function(gap, forca, socio){ return forca>=2 && socio && gap>=-10 && gap<=10 ? "Mesmo Pix com valor diferente" : ""; }, true);
   passada(5, function(gap, forca){ return forca>=2 && gap>=-120 && gap<=90 ? "O Pix está na Família, mas a DevMaster lançou como outra forma" : ""; });
-  var semTitulo = pix.filter(function(b){ return !b.usado; }).map(function(b){ return {pixId:b.p.id, data:b.p.data, valor:r2(b.p.valor), rev:b.p.origem || "", conta:nomeDaConta(b.p), dono:donoDe(b.p), temComp:!!b.p.compKey, auditoria:b.p.auditoria || ""}; });
+  var semTitulo = pix.filter(function(b){ return !b.usado; }).map(function(b){ return {pixId:b.p.id, data:b.p.data, valor:r2(b.p.valor), rev:b.p.origem || "", conta:nomeDaConta(b.p), dono:donoDe(b.p), temComp:!!b.p.compKey, compKey:b.p.compKey || "", compNome:b.p.compNome || "", origemDirecionar:b.p.origemDirecionar || "", auditoria:b.p.auditoria || ""}; });
   return {mapa:mapa, semTitulo:semTitulo};
 }
 

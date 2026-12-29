@@ -3,6 +3,15 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 29/12/2026 · REGRA PERMANENTE: o comprovante é do pagamento (Diretoria; 0.21.699)
+- Todo comprovante anexado a um pagamento aparece em TODAS as telas autorizadas que mostram o mesmo pagamento. Vale para qualquer tela, pessoa, origem, data e etapa, também para o passado.
+- Fonte única: o arquivo fica onde foi anexado. Nada de cópia nova. A busca é `domain/comprovantes-pagamento.js` (`comprovantesDe`) e os botões são `components/comprovante-botao.js`. **Tela nova que mostra pagamento usa essas duas peças**; não lê o campo `comprovante` direto para decidir entre Ver e Anexar.
+- Vínculo só por identificador (pedido, lançamento, parte, divisão, origem do Pix). Nunca por coincidência de valor, nome, beneficiário ou data. Sem certeza: "Revisar". Arquivo de um fornecedor nunca aparece em outro.
+- Arquivo substituído ou retirado não volta como principal. Comprovante não confirma nem altera saldo, dívida ou acerto. Permissões de acesso continuam as mesmas.
+- "Anexar" só quando não existe arquivo e a pessoa pode anexar; enquanto os dados carregam: "Carregando".
+- Teste obrigatório ao mexer: `node scripts/testar-comprovantes-pagamento.mjs`.
+- Falta decisão: Contas a receber ainda liga o comprovante da DevMaster ao acerto por par único de valor, nome e dia (regra de 19/11).
+
 ## 29/12/2026 · Atendimentos: coluna DevMaster para marcar o acerto lançado (Leonardo, v0.21.696)
 - **Pedido:** a mesma caixa de marcar "Devmaster" do Resumo de pagamentos, agora em Representantes › Consolidado › Atendimentos.
 - **Regra:** marcada = acerto já lançado na DevMaster. Grava em `recebimento.dm` {por, porId, em} do próprio atendimento (chave `ax_` no servidor, que o app não sobrescreve). Passar o mouse mostra quem marcou e quando. Filtro da coluna: Lançado / Não lançado.

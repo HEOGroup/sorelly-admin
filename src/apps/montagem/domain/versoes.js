@@ -3,7 +3,12 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
- {v:"0.21.697", data:"2026-12-29", titulo:"Direcionar: Financeiro confirma pagamento, fornecedores até o fim do mês seguinte e coluna Comprovante simples", itens:[
+ {v:"0.21.699", data:"2026-12-29", titulo:"Comprovante é do pagamento: aparece em todas as telas", itens:[
+    {tipo:"correção", area:"Financeiro · comprovantes", txt:"Comprovante anexado no acerto ou no Direcionar aparece na Família, nas Negociações, no Direcionar, nos Consolidados, no atendimento interno, em Contas a pagar e a receber e no admin das representantes."},
+    {tipo:"melhoria", area:"Financeiro · comprovantes", txt:"Botão único: Ver, Ver (2), Anexar, Revisar, Indisponível. O visor mostra foto ou PDF com zoom, a divisão e o valor aplicado."},
+    {tipo:"correção", area:"Financeiro · comprovantes", txt:"Pix repartido leva só o arquivo da parte certa. Arquivo trocado ou retirado não volta como principal. Nenhum saldo ou confirmação muda."}
+  ]},
+  {v:"0.21.697", data:"2026-12-29", titulo:"Direcionar: Financeiro confirma pagamento, fornecedores até o fim do mês seguinte e coluna Comprovante simples", itens:[
     "Confirmar pagamento: direção, equipe do Financeiro e toda conta com o setor Financeiro. Quem não é o Marcus só confirma o acerto que assumiu; o servidor confere a vez, guarda quem, quando e a origem, e recusa sem a vez ou com o acerto na mão de outra pessoa",
     "Continua só do Marcus: reabrir a Conferência, excluir, isentar, corrigir valor, mover etapa à mão, trocar comprovante e alterar pagamento conciliado",
     "Coluna Comprovante: um botão só (vários arquivos abrem juntos); o selo da leitura só aparece com divergência real (conta, valor, parcelas, duplicidade, beneficiário); o resto fica dentro da visualização",

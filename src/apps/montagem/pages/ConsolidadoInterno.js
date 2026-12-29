@@ -9,6 +9,8 @@ import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { BK, N1, isoDia } from "@/apps/montagem/lib/format";
 import { use } from "@/apps/montagem/state/context";
 import { e, useState } from "@/shared/react";
+import { comprovantesDe } from "@/apps/montagem/domain/comprovantes-pagamento";   // 29/12/2026: comprovante é da transação (busca central)
+import { abrirComprovantes } from "@/apps/montagem/components/visor-comprovante";
 // DATA DO PAGAMENTO (Marcus, 06/12/2026): datas distintas dos pagamentos do lançamento (comprovante ou extrato); sem data conhecida = traço
 function datasPagTxt(lf){ var m = {}; ((lf && lf.linhas) || []).forEach(function(q){ (q.partes||[]).forEach(function(p){ if(/^[0-9]{4}-[0-9]{2}-[0-9]{2}/.test(p.dataPagamento||"")) m[p.dataPagamento.slice(0, 10)] = 1; }); }); var ds = Object.keys(m).sort(); if(!ds.length) return "—"; var br = function(d){ return d.slice(8, 10)+"/"+d.slice(5, 7)+"/"+d.slice(0, 4); }; if(ds.length===1) return br(ds[0]); var u = br(ds[ds.length-1]); return ds.slice(0, -1).map(function(d){ return d.slice(0, 4)===u.slice(6) ? br(d).slice(0, 5) : br(d); }).join(", ")+" e "+u; }
 
@@ -43,7 +45,7 @@ function AbaConsolidadoInterno(){
     .sort(function(a,c){ return (c.x.data+(c.x.hora||"")).localeCompare(a.x.data+(a.x.hora||"")); });
   var somaForma = function(r, k){ var v = (r.pagamentos||[]).filter(function(p){ return p.forma===k; }).reduce(function(t,p){ return t+(p.valor||0); }, 0); return v>0 ? v : null; };
   var linhas = doMes.map(function(f){ var x = f.x, r = f.r, lf = f.lf;
-    var links = []; if(lf) lf.linhas.forEach(function(l){ (l.partes||[]).forEach(function(q){ if(q.comprovante) links.push({c:q.descricao||"Comprovante", u:q.comprovante.url}); (q.extras||[]).forEach(function(x,k){ links.push({c:(q.descricao||"Comprovante")+" "+(k+2), u:x.url}); }); }); });
+    var links = [], jaLink = {}; if(lf) lf.linhas.forEach(function(l){ (l.partes||[]).forEach(function(q){ comprovantesDe(s, "parte", q).arqs.forEach(function(a, k){ var id = a.url || a.key; if(jaLink[id]) return; jaLink[id] = 1; links.push({c:(q.descricao||"Comprovante")+(k ? " "+(k+1) : ""), a:a}); }); }); });
     // só acerto com valor a pagar precisa de lançamento no financeiro; reposição, brinde e novo kit não têm pagamento ("Não se aplica") e não são erro
     var tp = x.tipo || "acerto", precisa = tp==="acerto" && (r.valorAcerto||0)>0.009;
     var fin = lf ? (lf.conferido ? "Conferido" : "Em conferência") : precisa ? "Sem lançamento" : "Não se aplica";
@@ -60,7 +62,7 @@ function AbaConsolidadoInterno(){
     ].concat(FORMAS.map(function(fm){ return {k:"f_"+fm[0], t:fm[1], fmt:din, render:din}; }), [
     {k:"dtPag", t:"Data do pagamento"},
     {k:"fin", t:"Financeiro", render:function(v){ return selo(v, COR_FIN[v]); }},
-    {k:"_links", t:"Comprovantes", fmt:function(v){ return v && v.length ? v.length+" anexado"+(v.length>1 ? "s" : "") : "—"; }, render:function(v){ return v && v.length ? e("span",{className:"flex flex-wrap items-center justify-center gap-x-2"}, v.map(function(k, i){ return e("a",{key:i, href:k.u, target:"_blank", rel:"noreferrer", title:k.c, onClick:function(ev){ ev.stopPropagation(); }, className:"underline"}, "Ver "+(i+1)); })) : "—"; }},
+    {k:"_links", t:"Comprovantes", fmt:function(v){ return v && v.length ? v.length+" anexado"+(v.length>1 ? "s" : "") : "—"; }, render:function(v){ return v && v.length ? e("span",{className:"flex flex-wrap items-center justify-center gap-x-2"}, v.map(function(k, i){ return e("button",{key:i, type:"button", title:k.c, onClick:function(ev){ ev.stopPropagation(); abrirComprovantes({estado:"ver", arqs:[k.a]}); }, className:"underline"}, "Ver "+(i+1)); })) : "—"; }},
     {k:"bipou", t:"Quem bipou"}, {k:"atendeu", t:"Quem atendeu"}, {k:"kit", t:"Levou kit novo"},
     {k:"continua", t:"Continua?"},
     {k:"inicio", t:"Início"}, {k:"fim", t:"Fim (bipagem)"}, {k:"dur", t:"Duração", fmt:function(v){ return v==null ? "—" : v+" min"; }, render:function(v){ return v==null ? "—" : v+" min"; }}]);
