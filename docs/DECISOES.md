@@ -3,6 +3,12 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 29/12/2026 · Atendimentos: coluna DevMaster para marcar o acerto lançado (Leonardo, v0.21.696)
+- **Pedido:** a mesma caixa de marcar "Devmaster" do Resumo de pagamentos, agora em Representantes › Consolidado › Atendimentos.
+- **Regra:** marcada = acerto já lançado na DevMaster. Grava em `recebimento.dm` {por, porId, em} do próprio atendimento (chave `ax_` no servidor, que o app não sobrescreve). Passar o mouse mostra quem marcou e quando. Filtro da coluna: Lançado / Não lançado.
+- **Quem marca:** agendamento, quem bipa o retorno e o financeiro. Não trava a linha (diferente do Resumo de pagamentos), para não atrapalhar conferência e bipagem.
+- **Onde:** na vista Resumo é a última coluna; na vista Completa fica no fim do grupo Agendamento · conferência.
+
 ## 28/12/2026 · Listas financeiras: uma tela atrasada não apaga mais o lançamento de outra pessoa (Marcus, v0.21.687)
 - **Defeito:** a lista de cartões da maquininha tinha números repetidos. Com isso a tela mandava a lista INTEIRA, e uma tela aberta há mais tempo gravava a cópia antiga por cima. Em qualquer lista, duas telas também criavam itens com o mesmo número e o segundo tomava o lugar do primeiro.
 - **Regra:** nas listas de Negociações (fornecedores, pedidos, cartões, pagamentos, baixas) e da Família (Pix, repasses, dívidas) a gravação é item a item. Cada alteração leva a impressão do que a tela tinha lido, e o servidor confere dentro da transação. Código: `lib/lista-segura.js` e `src/server/listas-seguras.js`.

@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.696", data:"2026-12-29", titulo:"Atendimentos: coluna DevMaster para marcar o acerto lançado", itens:[
+  {tipo:"novo", area:"Representantes › Consolidado › Atendimentos", txt:"Coluna DevMaster com caixa de marcar em cada atendimento, igual à do Resumo de pagamentos. Marcada = acerto já lançado na DevMaster. Passar o mouse mostra quem marcou e quando. O filtro da coluna separa Lançado e Não lançado."}]},
  {v:"0.21.695", data:"2026-12-29", titulo:"Kits novos: observação curta no cartão do quadro", itens:[
   {tipo:"melhoria", area:"Kits novos › Quadro e ficha da revendedora", txt:"Novo campo \"Observação no cartão (aparece no quadro)\" na ficha da revendedora, com sugestões (Em contato, sem data definida; Kit com a representante, entrega não concluída; Aguardando retorno da revendedora) ou texto livre. Enquanto o kit está em aberto, a observação aparece no cartão do quadro, na coluna Observação da planilha e em Alertas na tela de Pendências. Apagar o texto tira a observação do cartão."}]},
  {v:"0.21.694", data:"2026-12-29", titulo:"Direcionar: fornecedores até o fim do mês seguinte, linhas normais e total no rodapé", itens:[
