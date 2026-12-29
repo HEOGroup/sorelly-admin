@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.695", data:"2026-12-29", titulo:"Kits novos: observação curta no cartão do quadro", itens:[
+  {tipo:"melhoria", area:"Kits novos › Quadro e ficha da revendedora", txt:"Novo campo \"Observação no cartão (aparece no quadro)\" na ficha da revendedora, com sugestões (Em contato, sem data definida; Kit com a representante, entrega não concluída; Aguardando retorno da revendedora) ou texto livre. Enquanto o kit está em aberto, a observação aparece no cartão do quadro, na coluna Observação da planilha e em Alertas na tela de Pendências. Apagar o texto tira a observação do cartão."}]},
  {v:"0.21.694", data:"2026-12-29", titulo:"Direcionar: fornecedores até o fim do mês seguinte, linhas normais e total no rodapé", itens:[
     "Fornecedores e prestadores: do dia 20 em diante a lista sobe até o fim do mês seguinte e sempre mostra, no mínimo, 10 dívidas em aberto à frente; cada mês novo começa com uma linha de outra cor",
     "Além do horizonte do Pix (do dia 20 em diante, até o dia 10 do mês seguinte) a linha é só de leitura; as travas de saldo do servidor não mudaram",

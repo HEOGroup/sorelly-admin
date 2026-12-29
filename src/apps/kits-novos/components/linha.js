@@ -19,6 +19,7 @@ function Linha(p){
   var sit = c.st==="cancelado" ? "Cancelado" : et.nome, sitCor = (c.st==="entregue" || c.st==="devolvido") ? "text-success" : (c.st==="cancelado" || atr) ? "text-destructive" : "";
   var al = []; if((c.desm||0)>0) al.push(c.desm+(c.desm>1 ? " desmarcações" : " desmarcação")); if(c.tipo==="Retornando") al.push("Retornando"); if(/^Sorelly/.test(c.rep||"")) al.push("Vem na empresa");
   if(c.obs && /EXPOSITOR/i.test(c.obs)) al.push("Expositor"); if(c.obs && /FALTA LIGAR/i.test(c.obs) && aberto(c)) al.push("Falta ligar");
+  if(c.nota && aberto(c)) al.push(c.nota);   // 29/12/2026: "Observação no cartão" da ficha também aparece aqui
   // a coluna Contatos (1, 2, 3) saiu da tabela (pedido da Michele, 29/10/2026): os contatos de referência ficam só no detalhe da revendedora, para o Cadastro
   // passar o mouse numa etapa mostra o tempo dela: quanto levou desde a etapa anterior (e o prazo), ou há quantos dias está parada nela
   var tempo = function(x){

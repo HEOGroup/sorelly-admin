@@ -82,6 +82,8 @@ function Linha2(p){
         c.obs && e("span",{className:"text-[12px] text-muted-foreground"}, c.obs.split("|").pop().trim())))] : []));
 }
 // De onde veio e o que o app respondeu (25/11/2026): lead da Kommo (etapa no funil Aprovadas), resposta da representante no app e recusas.
+// sugestões da "Observação no cartão" (29/12/2026, pedido do setor de Kits novos); dá para escrever qualquer outro texto
+var NOTAS = ["Em contato, sem data definida", "Kit com a representante, entrega não concluída", "Aguardando retorno da revendedora"];
 var DIA_BR = function(i){ return i ? String(i).slice(0, 10).split("-").reverse().join("/") : ""; };
 function BlocoOrigem(p){
   var c = p.c, a = c.app, li = function(r, v, cor){ return e("div",{key:r, className:"flex items-center justify-between gap-2 text-[13px]"}, e("span",null, r), e("b",{className:cor||""}, v)); };
@@ -94,7 +96,7 @@ function BlocoOrigem(p){
 }
 function DlgDetalhe(p){
   var cx = use(), s = cx.state, d = cx.dispatch, c = p.c, listas = p.listas;
-  var st = useState({rep:c.rep, mod:c.mod, val:c.val||0, retirada:c.retirada, disp:c.disp, obs:c.obs, obs2:c.obs2, tipo:c.tipo, ent:c.ent, entId:c.entId, bai:c.bai, cid:c.cid, prof:c.prof, trab:c.trab, trabEnd:c.trabEnd, tel:c.tel, end:c.end,
+  var st = useState({rep:c.rep, mod:c.mod, val:c.val||0, retirada:c.retirada, disp:c.disp, nota:c.nota, obs:c.obs, obs2:c.obs2, tipo:c.tipo, ent:c.ent, entId:c.entId, bai:c.bai, cid:c.cid, prof:c.prof, trab:c.trab, trabEnd:c.trabEnd, tel:c.tel, end:c.end,
     cad:c.cad, lib:c.lib, sol:c.sol, ace:c.ace, con:c.con, age:c.age, bip:c.bip, rtd:c.rtd, agDia:c.agDia, agPer:c.agPer, jan:c.jan,
     c1:c.c1, c2:c.c2, c3:c.c3, c1n:c.c1n, c1t:c.c1t, c1r:c.c1r, c2n:c.c2n, c2t:c.c2t, c2r:c.c2r, c3n:c.c3n, c3t:c.c3t, c3r:c.c3r});
   var f = st[0], set = st[1], up = function(k,v){ var n = Object.assign({}, f); n[k]=v; set(n); };
@@ -152,6 +154,10 @@ function DlgDetalhe(p){
           c.st==="cancelado" && e(Btn,{v:"success", ic:"refresh", className:abtn, onClick:function(){d({type:"REATIVAR", id:c.id});}},"Reativar"),
           (ehAdmin() || s.usuario==="nickolas") && e(Btn,{v:"destructive", ic:"trash", className:abtn, onClick:function(){ if(!window.confirm("Excluir "+c.nome+" dos Kits novos? Isso não pode ser desfeito.")) return; situacaoNoApp(c, "excluida"); excluirNoServidor(c, quem(s)); d({type:"EXCLUIR", id:c.id});}},"Excluir")),
         e(Sec,{t:"Observações", ic:"message"},
+          // 29/12/2026 (Kits novos): aparece no cartão do quadro e na coluna Alertas; apagar o texto tira do cartão
+          e(Cp,{l:"Observação no cartão (aparece no quadro)"}, e("div",{className:"flex flex-col"},
+            inp("nota", {list:"kn-notas", maxLength:80, autoComplete:"off", placeholder:"Ex.: em contato, sem data definida"}),
+            e("datalist",{id:"kn-notas"}, NOTAS.map(function(n){ return e("option",{key:n, value:n}); })))),
           e(Cp,{l:"Disponibilidade"}, area("disp")), e(Cp,{l:"Observação"}, area("obs")), e(Cp,{l:"Indicação / origem"}, area("obs2"))),
         (c.hist||[]).length>0 && e(Sec,{t:"Histórico no sistema", ic:"history", aberta:false},
           e("ol",{className:"ml-1 flex flex-col gap-1 border-l-2 border-primary pl-3"}, c.hist.slice().reverse().map(function(h,i){ return e("li",{key:i, className:"text-[13px]"}, e("span",{className:MONO+" text-muted-foreground"}, new Date(h.em).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})), " ", e("b",null,h.quem), " ", h.txt); }))))));
