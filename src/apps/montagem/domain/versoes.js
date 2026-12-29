@@ -3,6 +3,26 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.692", data:"2026-12-29", titulo:"Cadastro de prestadores: visual no padrão do Consolidado", itens:[
+    "A tela ocupa a janela. Os filtros não ficam mais atrás do menu. Cabeçalho e total ficam presos.",
+    "Escolher um prestador recolhe a lista. Há botões para voltar, expandir a lista, anterior, próximo e trocar.",
+    "Resumo em uma linha, ações em uma barra só, Excluir dentro do menu. Dívidas abrem nas pendentes.",
+    "Correção: o valor Direcionado não conta mais pedido já confirmado.",
+    "Acabamento: menus suspensos no lugar dos grupos de botões, linhas da mesma altura e filtros dos repasses num painel.",
+    "Padrão único da tela: tudo centralizado, grade fechada, um rodapé só, e janelas para os pagamentos da dívida, a distribuição do pagamento e o resumo por sócio.",
+    "Fundo azul até o fim da janela, barra de cima enxuta, filtros num menu e Leitura da dívida (descrição inteira, ordem de serviço e copiar) logo abaixo da linha."]},
+  {v:"0.21.691", data:"2026-12-28", titulo:"Cadastro de prestadores: tela refeita", itens:[
+  {tipo:"melhoria", area:"Financeiro › Família › Cadastro de prestadores", txt:"Uma tabela com filtros (Ativos, A pagar, Saldo zero, Com sobra, Finalizados), busca, sócio e total por coluna. O prestador abre embaixo em um bloco só, com as abas Dívidas, Repasses, Abatimentos e Cadastro e Pix."},
+  {tipo:"melhoria", area:"Financeiro › Família › Cadastro de prestadores", txt:"Dívida abre e mostra os pagamentos que a quitaram. Os Pix aguardando conferência e com divergência aparecem no prestador e filtram os repasses. Situação financeira separada de prestador finalizado."}
+ ]},
+ {v:"0.21.690", data:"2026-12-28", titulo:"Pessoas e empresas: ficha nova e numerário igual ao do Direcionar", itens:[
+  {tipo:"melhoria", area:"Financeiro › Pessoas e empresas", txt:"Ficha no centro da área útil, com os dados principais compactos e o resto recolhido. Uma tabela só para conta, Pix e beneficiário: chave inteira na tela e botão Copiar ao lado (CPF e CNPJ copiam só os números)."},
+  {tipo:"correção", area:"Financeiro › Pessoas e empresas e Cadastro de prestadores", txt:"O numerário do prestador da família é o do sócio responsável, como no Direcionar. Antes aparecia vazio quando não estava escrito na conta."}
+ ]},
+ {v:"0.21.689", data:"2026-12-28", titulo:"Prestador da família: botão + Pagamento externo e dados cadastrais na Central", itens:[
+  {tipo:"novo", area:"Financeiro › Cadastro de prestadores", txt:"Pagamento feito fora do sistema abate a dívida do prestador: botão + Pagamento externo na ficha e Pagar em cada dívida aberta. Mostra o saldo, o que falta depois e o valor já direcionado e não pago. Não gera movimento da empresa nem cobrança entre sócios."},
+  {tipo:"melhoria", area:"Financeiro › Pessoas e empresas", txt:"Nome completo, CPF e e-mail do prestador da família aparecem na ficha e têm o botão Editar dados. CPF só para quem já vê CPF. A conta em nome de outra pessoa mostra quem é a titular."}
+ ]},
  {v:"0.21.688", data:"2026-12-28", titulo:"Consolidado dos representantes: acerto lançado à mão", itens:[
     "Botão Lançar acerto na barra de Atendimentos: acerto, acerto + saiu, kit novo e reposição de quem não usa o admin das representantes, sem peças",
     "Entra em Comissões na data certa. Libera com a promissória assinada e o OK do Financeiro. Condicional repetida é recusada"]},

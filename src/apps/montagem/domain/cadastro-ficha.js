@@ -2,6 +2,7 @@
 // CENTRAL DE CADASTROS 2.0 (15/12/2026, Marcus): o que a listagem e a ficha de Pessoas e empresas MOSTRAM. Peça pura, SÓ DE LEITURA.
 // Recebe a ficha pronta (domain/cadastro-central.js) e o estado; separa identidade, vínculo, conta e negociação. Não junta pessoas, não grava e não cria saldo:
 // os valores vêm das mesmas funções das telas donas (contaForn em Negociações, baixaDividas no Financeiro familiar, chavesDoDestino no Direcionar).
+import { numerarioDoContexto } from "@/apps/montagem/domain/elegibilidade-pix";
 import { chaveComparavel, docValido, normNome } from "@/apps/montagem/domain/cadastro-central";
 import { baixaDividas } from "@/apps/montagem/domain/financeiro-familiar";
 import { contaForn, pedidosDoForn } from "@/apps/montagem/domain/pf";
@@ -111,7 +112,7 @@ function contasDaFicha(f, ix, vs){
     var titular = (k && k.titular) || (c && c.titular) || "", terceiro = !!titular && !f.empresa && !daPessoa(f, titular), tc = c && c.tipo, emp = f.empresa || tc==="PJ" || tc==="Conta da empresa" || (c && c.pessoal===false) || (k && tipoDaChave(k)==="CNPJ") || docValido(f.doc).length===14;
     var encerrada = ctx.length>0 && ctx.every(function(x){ return fechado[x]===true; }), banco = instituicao((k && k.banco) || (c && c.banco), c && c.nome);
     return {id:k ? "k|"+n : "c|"+c.id, k:k || null, c:c || null, banco:banco || "Não informado", titular:titular || "Não informado", terceiro:terceiro, tipoConta:terceiro ? "De terceiro" : emp ? "Empresarial" : tc==="PF" || (k && tipoDaChave(k)==="CPF") || f.tipo==="PF" ? "Pessoal" : "Não informado", conta:c ? c.nome : "Não informada",
-      tipo:k ? tipoDaChave(k) : "—", chave:k ? k.valor : "", regra:(k && k.regra) || "", numerarios:unicos(conhecido.concat(ds.map(function(d){ return d.numerario; }))), contextos:ctx.map(function(x){ return x+(fechado[x]===true ? " (encerrado)" : ""); }),
+      tipo:k ? tipoDaChave(k) : "—", chave:k ? k.valor : "", regra:(k && k.regra) || "", numerarios:unicos(conhecido.concat(ds.map(function(d){ return numerarioDoContexto(ix.s, d).cod; }))), contextos:ctx.map(function(x){ return x+(fechado[x]===true ? " (encerrado)" : ""); }),
       situacao:c && c.inativa ? "Inativa" : k ? "Ativa" : c.semPix ? "Não recebe Pix" : c.pessoal===false ? "Fora das contas pessoais" : encerrada || f.chaves.length ? "Sem chave" : "Chave pendente",
       editar:k ? k.editar || null : c.editar || null};
   };
@@ -122,9 +123,9 @@ var contaDisponivel = function(c){ return c.situacao!=="Inativa" && c.situacao!=
 // numerários por contexto, só os ligados por código (destino ou conta)
 function numerariosDaFicha(f, ix){
   return f.numerarios.map(function(n){
-    var d = f.fontes.filter(function(x){ return x.rid.indexOf("cp.destinos:")===0; }).map(function(x){ return ix.destino[x.id] || {}; }).filter(function(x){ return x.numerario===n.cod && "Destino "+x.nome===n.ligadoA; }).sort(function(a, b){ return (a.ativo===false)-(b.ativo===false); })[0];   // dois destinos de mesmo nome: vale o ativo
+    var d = f.fontes.filter(function(x){ return x.rid.indexOf("cp.destinos:")===0; }).map(function(x){ return ix.destino[x.id] || {}; }).filter(function(x){ return numerarioDoContexto(ix.s, x).cod===n.cod && "Destino "+x.nome===n.ligadoA; }).sort(function(a, b){ return (a.ativo===false)-(b.ativo===false); })[0];   // dois destinos de mesmo nome: vale o ativo
     var b = !d && f.contas.filter(function(c){ return "Conta "+((ix.conta[c.id] || c).nome)===n.ligadoA; })[0];
-    return {cod:n.cod, nome:n.nome || "", onde:n.ligadoA.replace(/^Conta Conta /, "Conta "), contexto:d ? contextoDoRid(ix, f, "cp.destinos:"+d.id) : b ? contextoDoRid(ix, f, b.rid) : "Não informado", ativo:d ? d.ativo!==false : b ? !b.inativa : true};
+    return {cod:n.cod, nome:n.nome || "", onde:n.ligadoA.replace(/^Conta Conta /, "Conta "), contexto:d ? contextoDoRid(ix, f, "cp.destinos:"+d.id) : b ? contextoDoRid(ix, f, b.rid) : n.ligadoA.indexOf("Prestador ")===0 ? "Família" : "Não informado", ativo:d ? d.ativo!==false : b ? !b.inativa : true};
   });
 }
 
@@ -158,7 +159,7 @@ function projetarFicha(f, ix){
   return {f:f, vinculos:vs, contas:contas, numerarios:nums, pendencias:pend, conferir:pend.some(function(p){ return PRECISA_CONFERIR[p.grupo]; }), situacao:f.situacao==="Não informada" ? "Não informado" : f.situacao,
     txVinculos:resumoVinculos(vs), txBanco:bancos.length>1 ? bancos.length+" bancos" : bancos[0] || "—", txContas:usaveis.length ? usaveis.length+(usaveis.length===1 ? " conta" : " contas") : "—",
     txChaves:chaves.length>1 ? chaves.length+" chaves" : tipos[0] || (pend.some(function(p){ return p.texto==="Chave Pix pendente"; }) ? "Pendente" : usaveis.length && usaveis.every(function(c){ return c.situacao==="Não recebe Pix"; }) ? "Não se aplica" : "—"),
-    txNumerario:cods.length>2 ? cods.length+" códigos" : cods.join(" e ") || "—", txPendencias:pend.length ? pend[0].texto+(pend.length>1 ? " · mais "+(pend.length-1) : "") : "—"};
+    txNumerario:cods.length>2 ? cods.length+" numerários" : cods.map(function(c){ var n = nums.filter(function(x){ return x.cod===c && x.nome; })[0]; return n ? n.nome : c; }).join(" e ") || "—", txPendencias:pend.length ? pend[0].texto+(pend.length>1 ? " · mais "+(pend.length-1) : "") : "—"};
 }
 
 // ── NEGOCIAÇÕES: só o que está ligado por código à identidade. Cada responsável fica no seu bloco; nada é somado entre blocos.
@@ -201,7 +202,7 @@ function historicoDaFicha(f, ix){
 function contatosDaFicha(f, ix, colabs){
   var rhs = f.fontes.filter(function(x){ return x.rid.indexOf("rh.colab:")===0; }).map(function(x){ return (colabs || []).filter(function(c){ return c.id===x.id; })[0] || {}; });
   var obs = f.fontes.map(function(x){ var p = partes(x.rid), r = p[0]==="cp.destinos" ? ix.destino[p[1]] : p[0]==="ff.prest" ? ix.prest[p[1]] : null; return r && r.obs ? String(r.obs) : ""; });
-  return {telefone:unicos(rhs.map(function(c){ return c.telefone || ""; })).join(" · "), email:unicos(rhs.map(function(c){ return c.email || ""; })).join(" · "), obs:unicos(obs).join(" · ")};
+  return {telefone:unicos(rhs.map(function(c){ return c.telefone || ""; })).join(" · "), email:unicos(rhs.map(function(c){ return c.email || ""; }).concat(f.fontes.map(function(x){ var p = partes(x.rid); return p[0]==="ff.prest" && ix.prest[p[1]] ? String(ix.prest[p[1]].email || "") : ""; }))).join(" · "), obs:unicos(obs).join(" · ")};
 }
 
 export { indiceDoEstado, projetarFicha, negociacoesDaFicha, historicoDaFicha, contatosDaFicha, contaDisponivel, abertos, tipoDaChave, UM };

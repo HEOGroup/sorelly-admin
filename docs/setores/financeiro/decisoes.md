@@ -3,6 +3,25 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 28/12/2026 · Cadastro de prestadores refeito (Marcus, v0.21.691)
+- Nenhum cálculo novo: falta, sobra e o que cada pagamento quitou saem de `baixaDividas`. "Aguardando conferência" = auditoria do Pix ligado ao repasse; repasse sem Pix ligado aparece como "Só registrado".
+- Uma tabela e, embaixo, um bloco de largura inteira com abas. A aba "Cadastro e Pix" é a MESMA ficha da Central (`components/ficha-prestador.js`), sem cadastro paralelo.
+- Situação financeira (A pagar, Saldo zero, Com sobra) é separada do cadastro (Finalizado). Saldo zero não finaliza ninguém. Sobra e falta no mesmo prestador = "pendência de alocação"; o sistema não compensa sozinho.
+- Valores alinhados à direita SÓ nesta tela (pedido do Marcus; exceção à regra de 02/11/2026).
+- Ulisses: registrada no oficial a dívida "Processos" de R$ 3.000,00 (22/12). Retirada a cópia local da 3110 e a baixa repetida de R$ 0,25 da 68 Gang (só arquivo local).
+
+## 28/12/2026 · Numerário e ficha de Pessoas e empresas (Marcus, v0.21.690)
+- Um motor só de numerário: `numerarioDaContaFamilia` e `numerarioDoContexto` (domain/elegibilidade-pix.js). Direcionar, Central e Cadastro de prestadores usam os mesmos. Numerário próprio, exceção marcada e pendência marcada continuam valendo.
+- Chave Pix sempre inteira para quem vê o cadastro (decisão da Diretoria): sem máscara, com Copiar ao lado; CPF e CNPJ copiam só os números.
+- A ficha junta conta e beneficiário na mesma linha só quando a CHAVE é a mesma. Situação da conta e do beneficiário continuam independentes.
+- Janelas da Central ficam no centro da área útil (sem o menu lateral).
+- Truck Plaza: registradas no oficial duas compras de pneus (20/10 e 10/12, R$ 2.100,00 cada). Sobra de R$ 1.231,00 dos Pix de 12/12 e 14/12, a investigar. Nenhum pagamento foi criado ou alterado.
+
+## 28/12/2026 · Prestador da família: + Pagamento externo e dados na Central (Marcus, v0.21.689)
+- Pagamento externo é um repasse com `externo:true`: abate uma dívida escolhida; não aceita Pix de revendedora nem origem do Direcionar; recusa a mesma chave duas vezes; acima do que falta só com confirmação. Não cria movimento da empresa nem sócio devedor.
+- A janela mostra o que o Direcionar já reservou para o prestador e ainda não foi pago.
+- Central de Pessoas e empresas: nome completo, CPF e e-mail do prestador ficam no próprio `ff.prest` (sem cadastro paralelo). Edita quem já vê CPF. Campo em branco não apaga. Conta com titular próprio mostra esse titular.
+
 ## 23/12/2026 · Cartão lançado não some da Maquininha Banho (v0.21.676, Lucas: "Corrigir e relançar")
 
 - **Problema:** 11 cartões (R$ 13.279,60, de 21 a 23/12) saíram da lista sem ninguém excluir.
@@ -1277,3 +1296,19 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 - **Casos:** Luana Marinelo Stempim (acerto 1252) e Alanis Dias Rodrigues (acerto 1247). A divisão do Pix cortou uma parte pequena (R$ 165,34 e R$ 169,52) para a conta do dia da representante. A regra 22 mandou essa parte para o Itaú Marco PJ, e o pagamento ficou com 2 contas e 1 comprovante. Os dois acertos foram corrigidos à mão (uma linha só no Itaú Marco PJ).
 - **Regra nova:** a regra 22 está desligada (`PIX_PEQUENO_ATIVO = false` em `domain/direcionar-pix.js`). Pix abaixo de R$ 200,00 segue as regras normais na sugestão, em `aplicaPixPequeno` e nas contas automáticas (`domain/contas-automaticas.js`). Em Pagamentos automáticos a regra aparece como "Desligada".
 - **Fica como está:** as divisões já gravadas com regra 22 não mudam. A divisão pela conta do dia continua igual. Para religar a regra: `PIX_PEQUENO_ATIVO = true`.
+## 29/12/2026 · Mauro cadastrado como prestador da família (Marcus)
+
+- Gravado no oficial (ff 1817): prestador, conta XP própria e dívida de R$ 500,00 (vence 30/12). Sem pagamento e sem repasse.
+- Numerário PXM herdado do sócio Marcus. Chave Pix do tipo telefone: o Marcus digita; até lá o Direcionar mostra pendência.
+
+## 29/12/2026 · Cadastro de prestadores: visual refeito (v0.21.692, sem publicar)
+- A Diretoria reprovou o visual anterior. Referência: Consolidado de Acertos e Direcionar.
+- A tela ocupa a janela: só as tabelas rolam. Cabeçalho azul e total presos.
+- Lista ordenada pela maior dívida, depois sobras, depois zerados. Os contadores de saldo valem só para a situação escolhida (Ativos, Finalizados ou Todos).
+- Escolher um prestador recolhe a lista; filtros, ordem, rolagem e seleção voltam como estavam.
+- Resumo: Dívidas, Abatimentos, Repasses, Direcionado, Conferência, Confirmado, Falta e Sobra (motor oficial).
+- Direcionado = pedido do Direcionar com a conta do prestador e ainda não confirmado. Pedido "direcionado" já é pago e não conta de novo.
+- Só apresentação: nenhum dado do banco mudou.
+- 29/12 (2ª rodada, só visual): menus suspensos (Sócio, Situação, Saldo, Visualizar, Novo lançamento, Ações, Filtros); linhas de 24 px; texto longo com reticências e dica (exceção ao padrão pedida pelo Marcus, só nesta tela); repasse repartido abre em detalhe; chave Pix sempre inteira.
+- 29/12 (3ª rodada, só visual, pedido da Diretoria): padrão local da tela (linha 26 px, cabeçalho 30, controle 24; tudo centralizado, inclusive dinheiro; zero em tom neutro). Nada de tabela dentro de tabela: pagamentos da dívida e distribuição do pagamento abrem em janela. Um rodapé só (na lista, "Total de N prestadores"; resumo por sócio em janela). Opções novas e desligadas por padrão: TabelaPlanilha totalRodape {span,t}; JanelaJ area e x.
+- 29/12 (referência da 68 Gang, só visual; vale sobre a 3ª rodada): fundo azul-marinho até o fim da janela; título do resumo Conferência sem contadores (quantidade e divergência ficam na dica do valor, no menu Visualizar e nos repasses); barra única Visualizar + Filtros + Ver N quitadas; descrição da dívida abre logo abaixo da linha (só texto; uma dívida com complemento já abre); clique em Pago continua abrindo a janela dos pagamentos. Opções novas, desligadas por padrão: TabelaPlanilha semCliqueDetalhe.

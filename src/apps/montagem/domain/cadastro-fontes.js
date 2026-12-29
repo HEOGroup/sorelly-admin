@@ -5,6 +5,7 @@
 // a tela usa a operação do cadastro dono do dado (func_set, chave_set, prest_set, cb_set, forn_set). Nenhuma chave é copiada para outra base.
 // Valores de chave: mesma regra das telas atuais (Chaves Pix e Direcionar), inclusive o arquivo local que completa o que o estado ainda não tem.
 // `tem(modulo)` = o módulo veio do servidor para esta pessoa. Sem isso a fonte é pulada (o padrão do navegador não é dado real).
+import { numerarioDaContaFamilia, numerarioDoContexto } from "@/apps/montagem/domain/elegibilidade-pix";
 import { colaboradoresRh } from "@/apps/montagem/domain/rh";
 import { REPRESENTANTES, funcionarios } from "@/apps/montagem/domain/pessoas";
 import { cnpjsDe } from "@/apps/montagem/domain/cnpjs";
@@ -153,6 +154,7 @@ function fontesDoEstado(s, o){
   var PREST_FORN_ALIAS = {"cmtbjgb9g000002jj433itaoa":6};
   (ff.prest || []).forEach(function(x){
     var r = add({rid:"ff.prest:"+x.id, ordem:50, fonte:"Financeiro familiar", entidade:"Prestador familiar", idOriginal:x.id, nome:x.nome,
+      nomeCompleto:x.nomeCompleto || "", doc:o.verCpf ? (x.doc || "") : "", docRestrito:!o.verCpf && !!x.doc,   // 28/12/2026: dados cadastrais do prestador da família, com a mesma regra de CPF
       papel:{categoria:"Prestadores familiares", vinculo:x.servico || "Prestador da família", contexto:"Família", responsavel:nomePersona(x.responsavelId), situacao:x.ativo===false ? "Inativo" : "Ativo"}});
     if(x.identidade) liga(r.rid, x.identidade, "Negociação aberta para um cadastro que já existia");
     var edPrest = {pri:2, op:"prest_set", id:x.id, onde:"Prestadores da família"}, doCadastro = function(v){ return chaveValida(x.chavePix) && String(v || "").replace(/[^a-z0-9]/gi, "").toLowerCase()===String(x.chavePix).replace(/[^a-z0-9]/gi, "").toLowerCase(); };
@@ -160,6 +162,8 @@ function fontesDoEstado(s, o){
     if(!k) r.novaChave = edPrest;
     if(PREST_FORN_ALIAS[x.id] && porRid["pf.fornecedores:"+PREST_FORN_ALIAS[x.id]]) liga(r.rid, "pf.fornecedores:"+PREST_FORN_ALIAS[x.id], "Confirmado pelo Marcus: mesma empresa (prestador familiar inativo)");
     var ficha = fichaPorGrupoNome["ffp|"+normNome(x.nome)]; if(ficha) liga(r.rid, ficha, "Chaves Pix guarda a chave do prestador por este nome");
+    // prestador ativo sem conta cadastrada: o numerário é o do sócio responsável
+    if(x.ativo!==false && !(ff.contasBanc || []).some(function(b){ return b.prestadorId===x.id && b.ativo!==false; })){ var np = numerarioDaContaFamilia(s, null, {personaId:x.responsavelId, prestadorId:x.id}); if(np.cod) r.numerarios.push(num(np.cod, np.nome, "Prestador "+x.nome, "Financeiro familiar")); }
   });
   var apelidosDe = {}; (ff.contasBanc || []).forEach(function(b){ if(b.aliasDe) (apelidosDe[b.aliasDe] = apelidosDe[b.aliasDe] || []).push(b.nome); });   // outro nome da MESMA conta (ex.: "Pix rev. Anamaria" = conta Santander)
   (ff.contasBanc || []).forEach(function(b){
@@ -175,10 +179,12 @@ function fontesDoEstado(s, o){
     var kk = b.semPix ? null : fRef && chaveValida(fRef.chave)
       ? chave(fRef.chave, fRef.chaveTipo, b.banco || fRef.banco, fRef.favorecido, "Chaves Pix (ficha ligada à conta)", {contaId:principal, editar:{pri:1, op:"chave_set", id:b.chaveRef, onde:"Chaves Pix"}})
       : chave(b.chavePix, b.chavePixTipo, b.banco, "", "Contas da família", {contaId:principal, editar:edConta});
-    if(!b.aliasDe) r.contas.push({id:b.id, nome:b.nome+(apelidosDe[b.id] ? " (também: "+apelidosDe[b.id].join(", ")+")" : ""), banco:b.banco, titular:dono ? porRid[dono].nome : "", tipo:b.tipo || "", temChave:!!kk, inativa:b.ativo===false, semPix:!!b.semPix, pessoal:b.contaPessoal, editar:!kk && !b.semPix && b.contaPessoal!==false && b.ativo!==false ? edConta : null});
+    if(!b.aliasDe) r.contas.push({id:b.id, nome:b.nome+(apelidosDe[b.id] ? " (também: "+apelidosDe[b.id].join(", ")+")" : ""), banco:b.banco, titular:b.titular || (dono ? porRid[dono].nome : ""), tipo:b.tipo || "", temChave:!!kk, inativa:b.ativo===false, semPix:!!b.semPix, pessoal:b.contaPessoal, editar:!kk && !b.semPix && b.contaPessoal!==false && b.ativo!==false ? edConta : null});
     poe(r, kk);
     if(b.numerarioPendente && b.ativo!==false) r.alertas.push({grupo:"vinculo", texto:"Conta sem numerário na DevMaster", evidencia:b.nome});
-    if(b.numerario) r.numerarios.push(num(b.numerario, "", "Conta "+b.nome, "Contas da família"));
+    // 29/12/2026: o mesmo numerário do Direcionar (o da conta; sem ele, o do sócio responsável). Conta inativa ou sem Pix só mostra o que estiver gravado nela.
+    var nc = b.ativo===false || b.semPix ? {cod:b.numerario || "", nome:b.numerarioNome || ""} : numerarioDaContaFamilia(s, null, b);
+    if(nc.cod) r.numerarios.push(num(nc.cod, nc.nome, "Conta "+b.nome, "Contas da família"));
     if(daFicha) liga(r.rid, daFicha, "Conta guarda a ficha de Chaves Pix");
     if(dono) liga(r.rid, dono, b.prestadorId && dono==="ff.prest:"+b.prestadorId ? "Conta guardada com o código do prestador" : "Conta guardada com o código da pessoa");
   });
@@ -214,9 +220,10 @@ function fontesDoEstado(s, o){
     if(d.colabId) une("rh.colab:"+d.colabId, "Destino guarda o código do funcionário no RH");
     if(d.duplicadoDe){ ligado = true; duplicados.push([r.rid, "cp.destinos:"+d.duplicadoDe]); }
     if(d.chaveRef && !une("cp.chaves:"+d.chaveRef, "Destino guarda a ficha de Chaves Pix")) r.alertas.push({grupo:"vinculo", texto:"Destino aponta para uma ficha de chave que não existe", evidencia:d.chaveRef});
-    if(d.numerario) r.numerarios.push(num(d.numerario, d.numerarioNome, "Destino "+d.nome, "Destinos de pagamento"));
+    var nd = numerarioDoContexto(s, d);   // 29/12/2026: numerário pelo contexto, como no Direcionar
+    if(nd.cod) r.numerarios.push(num(nd.cod, nd.nome, "Destino "+d.nome, "Destinos de pagamento"));
     if(d.ativo!==false && d.tipo!=="CNPJ"){
-      if(!d.numerario) r.alertas.push({grupo:"vinculo", texto:"Destino sem numerário", evidencia:d.nome});
+      if(!nd.cod) r.alertas.push({grupo:"vinculo", texto:"Destino sem numerário", evidencia:d.nome});
       if(!ligado) r.alertas.push({grupo:"vinculo", texto:"Destino sem ligação guardada com o cadastro (a chave é procurada pelo nome)", evidencia:d.nome});
     }
   });

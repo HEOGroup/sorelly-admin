@@ -15,6 +15,7 @@ import { beneficiariosPendentes, donoSugerido, mostrarDoc } from "@/apps/montage
 import { BKC } from "@/apps/montagem/lib/format";
 import { montarCentral, filtrarFichas, formatarDoc } from "@/apps/montagem/domain/cadastro-central";
 import { indiceDoEstado, projetarFicha } from "@/apps/montagem/domain/cadastro-ficha";
+import { acoesDaChave } from "@/apps/montagem/domain/cadastro-chave";
 import { fontesDoEstado, CATEGORIAS } from "@/apps/montagem/domain/cadastro-fontes";
 import { temAutorizacao } from "@/apps/montagem/domain/autorizacoes";
 import { DIRETORIA, nomeDe } from "@/apps/montagem/domain/equipe";
@@ -52,21 +53,7 @@ var lerPref = function(u){ try{ var l = JSON.parse(localStorage.getItem(chavePre
 var CLS_GRUPO = "!h-[24px] !bg-[#1F3358] !text-[10px] !font-bold !text-white";   // a mesma faixa dos blocos do Resumo de pagamentos
 var CLS_LISTA = CLS_FINA_ESPACO+" [&_.overflow-x-auto]:!bg-[#0f1729] [&_tbody_tr>td]:!bg-transparent [&_tbody_tr:hover]:!bg-[#1e2d4c] [&_tbody_tr]:!cursor-pointer [&_tbody_tr>td]:!cursor-pointer [&_tbody_tr>td[colspan]]:!h-[24px] [&_tbody_tr>td[colspan]]:!bg-[#1F3358] [&_th:first-child]:!w-[26%] [&_th:first-child_button]:!justify-start [&_th_button[title*=Categoria]]:!justify-start [&_th_button[title*=nculos]]:!justify-start [&_th_button[title*=ncias]]:!justify-start [&_tbody_td_button]:!justify-start [&_tbody_td_button]:!bg-transparent [&_tbody_td_button]:!text-inherit [&_tfoot_td:first-child]:!text-left";
 
-// ── EDIÇÃO DA CHAVE (11/12/2026): cada alvo diz qual cadastro é o dono da chave; a gravação usa a operação que esse cadastro já tem. Os consumidores (Direcionar, Chaves Pix, Produção, Família) leem o mesmo dado.
-export function acoesDaChave(alvo, tipo, valor, eu){
-  var pt = {chave:valor, chaveTipo:tipo, chaveEm:Date.now(), chavePor:eu};
-  if(alvo.op==="func_set") return [{type:"CP", op:"func_set", nome:alvo.nome, colabId:alvo.colabId || undefined, por:eu, patch:pt}];
-  if(alvo.op==="chave_set") return [{type:"CP", op:"chave_set", id:alvo.id, por:eu, base:alvo.base || {}, patch:pt}];
-  if(alvo.op==="prest_set") return [{type:"FF", op:"prest_set", id:alvo.id, por:eu, patch:{chavePix:valor, chavePixTipo:tipo}}];
-  if(alvo.op==="cb_set") return [{type:"FF", op:"cb_set", id:alvo.id, por:eu, patch:{chavePix:valor, chavePixTipo:tipo}}];
-  if(alvo.op==="forn_set") return [{type:"PF", op:"forn_set", id:alvo.id, por:eu, patch:{chavePix:valor}}];
-  if(alvo.op==="externo"){   // produtora externa (sem ficha no RH): a chave fica numa ficha de Chaves Pix › Prestadores de serviço, apontada pelo destino e pela Produção
-    var ref = alvo.chaveRef || "prest|"+alvo.nome;
-    return [{type:"CP", op:"chave_set", id:ref, por:eu, base:{grupo:"prest", nome:alvo.nome, banco:"", servico:"Produção de peças (externa)"}, patch:pt}]
-      .concat(alvo.destinoId ? [{type:"CP", op:"destino_set", id:alvo.destinoId, por:eu, patch:{chaveRef:ref}}] : [], [{type:"PR", op:"casa_pessoa_set", id:alvo.casaId, por:eu, chaveRef:ref}]);
-  }
-  return [];
-}
+export { acoesDaChave };
 
 var LEITURAS = null;   // leituras de comprovante já feitas (GET /comprovantes/leitura?todas=1, sem custo): só para a visão Beneficiários pendentes
 var OPS_VISAO = [["cadastros", "Cadastros"], ["pendentes", "Beneficiários pendentes"]];
@@ -179,6 +166,7 @@ export function AbaCadastroPessoas(){
     vincular ? e(JanelaVincularBeneficiario,{sugestao:vincular.sugestao, donoSugerido:vincular.dono, donos:donos, exemplos:vincular.exemplos, origem:"beneficiários pendentes", aoFechar:function(){ svi[1](null); }}) : null,
     aberta ? e(FichaCadastro,{key:abertaId, l:aberta, ix:ix, verDoc:verCpf, podeEditar:podeEditar, rotulo:rotuloCategoria, veAba:veAba, fechar:function(){ abrir(""); }, irPara:function(aba){ cx.dispatch({type:"ABA", aba:aba}); },
       eu:eu, podeBenef:podeBenef, aoBenef:function(a){ cx.dispatch(Object.assign({type:"CP", por:eu}, a)); },
+      aoDados:function(id, patch){ cx.dispatch({type:"FF", op:"prest_set", id:id, por:eu, patch:patch}); },
       aoSalvar:function(alvo, tipo, valor){ acoesDaChave(alvo, tipo, valor, eu).forEach(function(a){ cx.dispatch(a); }); }}) : null,
     janelaNova ? e(JanelaCentral,{rotulo:"Nova produtora externa", titulo:"Nova produtora externa", larg:420, fechar:function(){ sjn[1](false); }},
       e("form",{className:"flex flex-col gap-2 p-3", onSubmit:function(ev){ ev.preventDefault(); novaExterna(); }},

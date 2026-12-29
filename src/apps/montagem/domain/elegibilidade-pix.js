@@ -76,6 +76,15 @@ function nomeContaFamiliaPix(s, d, cb){
   if(pr) return nomePropio(String(d.nome || "").replace(/\s+PF$/i, ""))+SEP+nomePrestCurto(pr, d);
   var banco = bancoDeConta(cb.banco) || bancoDeConta(cb.nome); return banco ? banco+SEP+nomePersona(d) : String(cb.nome || "");
 }
+/** numerário que vale para uma conta da família: {cod, nome, origem}. O da própria conta; sem ele, o do sócio responsável (d = destino FAMILIA; sem d, acha pelo personaId). Pendência marcada e conta pessoal de outro banco ficam sem numerário. Usada pelo Direcionar e pela Central de Cadastros. */
+function numerarioDaContaFamilia(s, d, cb){
+  if(!cb) return {cod:"", nome:"", origem:""};
+  if(cb.numerario) return {cod:cb.numerario, nome:cb.numerarioNome || "", origem:"conta"};
+  var soc = d || socioDe(s, cb.personaId);
+  if(cb.numerarioPendente || !soc || !soc.numerario) return {cod:"", nome:"", origem:""};
+  if(!cb.prestadorId){ var bn = bancoDeConta(soc.numerarioNome || ""), bc = bancoDeConta(cb.banco) || bancoDeConta(cb.nome); if(bn && bc && bn!==bc) return {cod:"", nome:"", origem:""}; }
+  return {cod:soc.numerario, nome:soc.numerarioNome || "", origem:"sócio responsável: "+soc.nome};
+}
 /** conta da família pode receber Pix novo? d = destino FAMILIA do sócio. {ok, motivo, numerario, chave, prestador} */
 function contaFamiliaPix(s, d, cb, nums){
   var nao = function(m, x){ return Object.assign({ok:false, motivo:m, numerario:""}, x); };
@@ -85,7 +94,7 @@ function contaFamiliaPix(s, d, cb, nums){
   if(/rotativ|garantida|cart[aã]o de cr[eé]d/i.test(String(cb.nome || ""))) return nao("Conta de controle financeiro");
   var pr = prestDe(s, cb.prestadorId);
   if(cb.prestadorId && !prestAtivo(pr)) return nao("Prestador encerrado");
-  var cod = cb.numerario || (cb.numerarioPendente ? "" : d.numerario) || "", nomeNum = cb.numerarioNome || (cb.numerarioPendente ? "" : d.numerarioNome) || "";
+  var cod = numerarioDaContaFamilia(s, d, cb).cod, nomeNum = cb.numerarioNome || (cb.numerarioPendente ? "" : d.numerarioNome) || "";
   // conta PESSOAL sem numerário próprio: o numerário herdado do sócio fala de outro banco (Itaú da Anamaria com "Pix - Santander - Anamaria"). Prestador da família herda o do sócio: banco diferente não é divergência.
   if(!cb.prestadorId && !cb.numerario){ var bn = bancoDeConta(nomeNum), bc = bancoDeConta(cb.banco) || bancoDeConta(cb.nome); if(bn && bc && bn!==bc) return nao("Sem numerário próprio ("+bc+")", {numerario:""}); }
   var en = numerarioOk(cod, nums); if(en) return nao(en, {numerario:cod});
@@ -209,5 +218,5 @@ function rotuloPixPadrao(s, d, conta){
   return "";
 }
 
-export { definirNumerariosPix, rotuloPixPadrao, SEP, mapaNumerarios, numerarioOk, nomeContaEmpresaPix, contaEmpresaPix, contaEmpresaPixPorNome, nomeContaFamiliaPix, nomePrestCurto, contaFamiliaPix, contasPessoaisDoSocio,
+export { definirNumerariosPix, rotuloPixPadrao, SEP, mapaNumerarios, numerarioOk, nomeContaEmpresaPix, contaEmpresaPix, contaEmpresaPixPorNome, nomeContaFamiliaPix, numerarioDaContaFamilia, nomePrestCurto, contaFamiliaPix, contasPessoaisDoSocio,
   contextoDoDestino, GRUPO_DO_CONTEXTO, numerarioDoContexto, destinoPix, prestFamDoDestinoPix, proximoMesLiberado, dividaNaJanela, divisaoPixElegivel, NUM_REP, NUM_PROD, NUM_PREST };

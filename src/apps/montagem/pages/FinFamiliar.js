@@ -5,7 +5,7 @@ import { BlocoBarra } from "@/apps/montagem/components/equipe-blocos";
 import { bancoDeConta, junta, nomePropio, rotuloPrestadorFamilia } from "@/apps/montagem/lib/nome-conta";
 import { Ph } from "@/apps/montagem/components/chat/chat-ui";
 import { nomeDe } from "@/apps/montagem/domain/equipe";
-import { CASAS_PIX, contaExtraPix, CASAS_DONOS, ehCasa, FAMILIA4, daPessoa, donosDe, paraQuemDe, parteDe, membrosFamilia, ACESSO_FF, FORMAS, FORMAS_REPASSE, MESES, TIPOS_REGRA, br, hojeIso, hojeYm, janela, liquidoDe, nomeMes, parcelasDe, baixaDividas, casaDe, pixCasa, pixDivisao, pixDoMes, relatorioMes, saldoPrestador, somaMes, totaisPersona, vigenciaEm, ultimoDia, r2 } from "@/apps/montagem/domain/financeiro-familiar";
+import { CASAS_PIX, contaExtraPix, CASAS_DONOS, ehCasa, FAMILIA4, daPessoa, donosDe, paraQuemDe, parteDe, membrosFamilia, ACESSO_FF, FORMAS, FORMAS_REPASSE, MESES, TIPOS_REGRA, br, hojeIso, hojeYm, janela, liquidoDe, nomeMes, parcelasDe, baixaDividas, casaDe, pixCasa, pixDivisao, pixDoMes, relatorioMes, saldoPrestador, somaMes, totaisPersona, vigenciaEm, ultimoDia, r2, contaPrestadorDe } from "@/apps/montagem/domain/financeiro-familiar";
 import { abrirAnexo, buscarAnexo, enviarAnexo, lerArquivo as lerAnexo } from "@/apps/montagem/lib/anexo";
 import { BKC as BK } from "@/apps/montagem/lib/format";
 import { prazoPag } from "@/apps/montagem/domain/prazo-pagamento";
@@ -22,9 +22,14 @@ import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
 import { CaixaEscolha } from "@/apps/montagem/components/caixa-escolha";
 import { PAGINA_CHEIA, CLS_FINA_ESPACO, BarraTabela, CelulaBarra, CampoMini, BuscaMini, refCheia } from "@/apps/montagem/components/planilha-cheia";
 import { CampoCadastro, abrirNaFamilia, useFichasCadastro } from "@/apps/montagem/components/campo-cadastro";
-import { chavesParaGravar } from "@/apps/montagem/lib/chave-do-destino";
+import { chaveDoPrestFam, chavesParaGravar } from "@/apps/montagem/lib/chave-do-destino";
+import { numerarioDaContaFamilia } from "@/apps/montagem/domain/elegibilidade-pix";
+import { FichaDoPrestador } from "@/apps/montagem/components/ficha-prestador";
+import { MenuAcoesLinha } from "@/apps/montagem/components/menu-acoes-linha";
+import { prazoDaDivida } from "@/apps/montagem/domain/financeiro-familiar";
+import { createPortal } from "react-dom";
 import { temAutorizacao } from "@/apps/montagem/domain/autorizacoes";
-import { e, useState } from "@/shared/react";
+import { e, useEffect, useRef, useState } from "@/shared/react";
 import React from "react";
 
 var int = function(v){ return Math.round(v||0).toLocaleString("pt-BR"); };
@@ -561,9 +566,9 @@ function BlocoJ(p){ return e("div",{className:"mx-1.5 mt-1.5 rounded-md border-2
 function SelJ(p){ return e(CaixaEscolha,{rot:p.label, valor:p.value, ops:p.opcoes, vazio:"Escolha", aoMudar:p.onChange, cls:CAMPO_J, estilo:ALTO_J, fundo:FUNDO_J, campoCls:CAMPO_J}); }   // lista azul no lugar do menu nativo (que abre preto)
 function TxtJ(p){ return e("input",{value:p.value, type:p.type || "text", placeholder:p.ph || "", "aria-label":p.label, style:ALTO_J, className:CAMPO_J, onChange:function(ev){ p.onChange(ev.target.value); }}); }
 function JanelaJ(p){
-  return e("div",{role:"dialog", "aria-modal":"true", "aria-label":p.t, onMouseDown:function(ev){ if(ev.target===ev.currentTarget) p.fechar(); }, className:"fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"},
+  return e("div",{role:"dialog", "aria-modal":"true", "aria-label":p.t, onMouseDown:function(ev){ if(ev.target===ev.currentTarget) p.fechar(); }, className:"fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4", style:p.area},
     e("div",{className:"flex max-h-[92vh] w-full "+(p.larga==="g" ? "max-w-4xl" : p.larga ? "max-w-3xl" : "max-w-md")+" flex-col rounded-lg border-2 pb-1.5 text-center text-white shadow-xl", style:{background:FUNDO_J, borderColor:AZ_J}},
-      e("div",{className:"relative flex items-center justify-center rounded-t-md px-2 py-1 text-white", style:{background:AZ_J}}, e("b",{className:"text-[11px]"}, p.t), e("button",{type:"button", "aria-label":"Fechar", onClick:p.fechar, className:"absolute right-1 rounded px-1 text-[11px] font-semibold underline hover:bg-white/20 active:bg-white/30"}, "Fechar")),   // padrao-ok: título de 11 px e botão de 11 px
+      e("div",{className:"relative flex items-center justify-center rounded-t-md px-2 py-1 text-white", style:{background:AZ_J}}, e("b",{className:"text-[11px]"}, p.t), e("button",{type:"button", "aria-label":"Fechar", autoFocus:p.x, onClick:p.fechar, className:"absolute right-1 rounded px-1 text-[11px] font-semibold hover:bg-white/20 active:bg-white/30"+(p.x ? "" : " underline")}, p.x ? "✕" : "Fechar")),   // padrao-ok: título de 11 px e botão de 11 px
       p.sub && e("div",{className:"px-2 pt-1 text-center text-[11px] text-white"}, p.sub),   // padrao-ok: subtítulo de 11 px
       p.children));
 }
@@ -941,194 +946,493 @@ function DescTip(p){   // 4 primeiras palavras; passar o mouse mostra o texto co
     curto,
     pos && e("span",{role:"tooltip", style:Object.assign({position:"fixed", width:300, left:Math.max(8, Math.min(pos.x-150, window.innerWidth-308))}, pos.cima ? {bottom:pos.acima} : {top:pos.abaixo}), className:"pointer-events-none z-[100] block whitespace-normal rounded-lg border border-[#6a81b4] bg-gradient-to-b from-[#2f5aa8] to-[#0f1729] px-3 py-2 text-left text-[11px] font-medium leading-[15px] text-white shadow-xl"}, p.v));
 }
-function DetPrest(p){   // o que abre embaixo da linha do prestador (Prestadores › tabela): sócio, chave Pix, dívidas e repasses
-  var c = p.c, ff = c.ff, x = p.x, nd = useState({data:hojeIso(), valor:"", prazo:"", descricao:""}), d = nd[0], setD = nd[1];
-  var nr = useState({data:hojeIso(), valor:"", origem:"", forma:"PIX", contaTxt:"", pixRev:false}), r = nr[0], setR = nr[1];
-  var ed = useState(false), editando = ed[0], dr = useState(null), rasc = dr[0], aD = useState(false), aberD = aD[0], aR = useState(false), aberR = aR[0];   // formulários de lançar: fechados até clicar em + Lançar
-  var irCartao = function(id){ setTimeout(function(){ var el = document.getElementById(id); if(el && el.scrollIntoView) el.scrollIntoView({behavior:"smooth", block:"nearest"}); }, 80); };   // o cartão de lançar fica embaixo das colunas: a tela desce até ele
-  var vr = useState(null), ver = vr[0];   // comprovante aberto no cartão: {l, nome, url}
-  var cf = useState(null), conf = cf[0], pedir = function(msg, fn){ cf[1]({msg:msg, fn:fn}); };   // "Tem certeza?" antes de excluir (Marcus, 18/11/2026: a dívida da Truck Plaza foi apagada sem aviso)
-  var recente = function(a, b){ return a.data.localeCompare(b.data); };   // do mais antigo (em cima) para o mais novo (embaixo) (Marcus, 18/11/2026)
-  var bx = baixaDividas(ff, x.id), sd = saldoPrestador(ff, x.id), socios = ff.personas.filter(function(q){ return q.tipo==="SOCIO"; });
-  var cbp = (ff.contasBanc||[]).filter(function(z){ return z.prestadorId===x.id && z.ativo!==false; })[0];
+// + Pagamento externo (28/12/2026, Marcus): pagamento a prestador da família feito por fora, na conta pessoal de alguém. Registra e abate a dívida; não mexe em Pix de revendedora, meta, pró-labore nem acerto entre sócios.
+function ModalPagExterno(p){
+  var c = p.c, ff = c.ff, x = p.prest, r = p.repasseId ? ff.repasses.filter(function(q){ return q.id===p.repasseId; })[0] : null;
+  var bx = baixaDividas(ff, x.id), faltaDe = function(id){ var b = bx.porId[id]; return r2((b ? Math.max(0, b.falta) : 0) + (r && r.divId===id ? r.valor : 0)); };
+  var abertas = bx.lista.filter(function(d){ return faltaDe(d.id)>0.005; });
+  var socios = ff.personas.filter(function(q){ return q.tipo==="SOCIO" && q.id!=="sorelly"; }), ehSocio = !!r && socios.some(function(q){ return q.nome===r.origem; });
+  var st = useState({divId:r ? r.divId : (p.divId || (abertas[0] || {}).id || ""), data:r ? r.data : hojeIso(), valor:r ? fmtN(r.valor) : "", quem:r ? (ehSocio ? r.origem : "__outro") : "", outro:r && !ehSocio ? r.origem : "", forma:r ? (r.forma || "PIX") : "PIX", obs:r ? (r.obs || "") : "", excedente:false, arq:null, enviando:false, erro:""});
+  var f = st[0], set = function(o){ st[1](function(a){ return Object.assign({}, a, o); }); };
+  var chave = React.useRef("pe-"+Date.now().toString(36)+Math.random().toString(36).slice(2,8)), travado = React.useRef(false);
+  var reservado = reservadoDoPrest(c.s, ff, x);   // o que o Direcionar já mandou pagar a este prestador e ainda não virou pago
+  var valor = num(f.valor), quem = String(f.quem==="__outro" ? f.outro : f.quem).trim(), atual = faltaDe(f.divId), resta = r2(atual-valor), excede = valor>atual+0.005;
+  var pode = !!f.divId && valor>0 && !!quem && !!f.data && (!excede || f.excedente) && !f.enviando;
+  var salvar = function(){ if(!pode || travado.current) return; travado.current = true; set({enviando:true, erro:""});
+    var gravar = function(comp){
+      if(r){ acao(c, "repasse_set", {id:r.id, excedenteOk:f.excedente, patch:{data:f.data, valor:valor, origem:quem, forma:f.forma, obs:f.obs, divId:f.divId}}); if(comp) acao(c, "repasse_comp", {id:r.id, key:comp.compKey, nome:comp.compNome, tipo:comp.compTipo}); }
+      else acao(c, "repasse_add", Object.assign({prestId:x.id, divId:f.divId, data:f.data, valor:valor, origem:quem, forma:f.forma, obs:f.obs, externo:true, excedenteOk:f.excedente, chave:chave.current}, comp || {}));
+      p.fechar(); };
+    if(!f.arq) return gravar(null);
+    lerAnexo(f.arq).then(function(a){ return enviarAnexo("ff", a); }).then(function(sv){ gravar({compKey:sv.key, compNome:f.arq.name, compTipo:f.arq.type}); }, function(){ travado.current = false; set({enviando:false, erro:"Não consegui anexar o comprovante. Tente de novo ou registre sem ele."}); }); };
+  var opDiv = abertas.map(function(d){ return [d.id, br(d.data)+" · "+(d.titulo || d.descricao || d.codigo || "Dívida")+" · falta "+BK(faltaDe(d.id))]; });
+  var fixo = function(t){ return e("span",{className:"flex min-h-[22px] items-center justify-center text-[11px] font-semibold"}, t); };
+  return e(JanelaJ,{t:r ? "Editar pagamento externo" : "Pagamento externo", fechar:p.fechar},
+    !abertas.length ? e("p",{className:"p-3 text-[11px] font-semibold"}, "Não há dívida em aberto. Lance a dívida antes.") : e(React.Fragment,null,
+      e(BlocoJ,{t:"Dívida"},
+        e("div",{className:"grid w-full grid-cols-2 gap-1.5"}, e(CampoJ,{rot:"Prestador"}, fixo(nomePropio(x.nome))), e(CampoJ,{rot:"Saldo atual"}, fixo(BK(atual)))),
+        reservado>0.005 ? e("p",{className:"text-[11px] font-semibold text-warning"}, "Já direcionado e ainda não pago: "+BK(reservado)) : null,
+        e(CampoJ,{rot:"Dívida", cls:"w-full"}, e(SelJ,{label:"Dívida", value:f.divId, opcoes:opDiv, onChange:function(v){ set({divId:v, excedente:false}); }}))),
+      e(BlocoJ,{t:"Pagamento"},
+        e("div",{className:"grid w-full grid-cols-2 gap-1.5"},
+          e(CampoJ,{rot:"Data"}, e(TxtJ,{label:"Data", type:"date", value:f.data, onChange:function(v){ set({data:v}); }})),
+          e(CampoJ,{rot:"Valor (R$)"}, e(TxtJ,{label:"Valor", value:f.valor, onChange:function(v){ set({valor:v.replace(/[^\d,.]/g,""), excedente:false}); }})),
+          e(CampoJ,{rot:"Quem pagou"}, e(SelJ,{label:"Quem pagou", value:f.quem, opcoes:socios.map(function(q){ return [q.nome, q.nome]; }).concat([["__outro", "Outra pessoa"]]), onChange:function(v){ set({quem:v}); }})),
+          e(CampoJ,{rot:"Forma"}, e(SelJ,{label:"Forma", value:f.forma, opcoes:FORMAS_REPASSE.map(function(k){ return [k, k]; }), onChange:function(v){ set({forma:v}); }}))),
+        f.quem==="__outro" ? e(CampoJ,{rot:"Nome de quem pagou", cls:"w-full"}, e(TxtJ,{label:"Nome de quem pagou", value:f.outro, onChange:function(v){ set({outro:v}); }})) : null,
+        e(CampoJ,{rot:"Comprovante (opcional)", cls:"w-full"}, e("input",{type:"file", accept:"image/*,application/pdf", "aria-label":"Comprovante", className:CAMPO_J, style:ALTO_J, onChange:function(ev){ set({arq:(ev.target.files && ev.target.files[0]) || null}); }})),
+        e(CampoJ,{rot:"Observação (opcional)", cls:"w-full"}, e(TxtJ,{label:"Observação", value:f.obs, onChange:function(v){ set({obs:v}); }}))),
+      e("p",{className:"px-2 pt-1.5 text-[11px] font-semibold "+(resta>0.005 ? "text-destructive" : "text-success")}, excede ? "Passa do saldo em "+BK(r2(valor-atual)) : "Saldo restante "+BK(Math.max(0, resta))),
+      excede ? e("label",{className:"flex items-center justify-center gap-1.5 px-2 text-[11px] font-semibold"}, e("input",{type:"checkbox", checked:f.excedente, onChange:function(ev){ set({excedente:ev.target.checked}); }}), "Registrar o excedente como crédito desta dívida") : null,
+      f.erro ? e("p",{className:"px-2 text-[11px] font-semibold text-destructive"}, f.erro) : null,
+      e("div",{className:"flex justify-center gap-2 px-2 pt-1.5"}, e(Botao,{principal:true, desabilitado:!pode, onClick:salvar}, f.enviando ? "Registrando" : r ? "Salvar" : "Registrar pagamento"), e(Botao,{onClick:p.fechar}, "Cancelar"))));
+}
+// ───────────────── Cadastro de prestadores ─────────────────
+// 28 e 29/12/2026 (Marcus): padrão do Consolidado dos representantes e do Direcionar. A tela ocupa a janela (rola só dentro das tabelas),
+// a lista recolhe quando um prestador é escolhido e o resumo dele é uma linha de cabeçalho e uma de valores. Só apresentação:
+// os números saem do motor oficial (baixaDividas) e os botões fazem as mesmas ações de antes. Nenhum cálculo novo de dinheiro.
+var ROT_AUD = {CONFIRMADO:"Confirmado", PENDENTE:"Aguardando", NAOIDENT:"Não identificado", DIVERG:"Divergência", REJEITADO:"Rejeitado"};
+var COR_AUD = {CONFIRMADO:"text-success", PENDENTE:"text-warning", DIVERG:"text-warning", NAOIDENT:"text-destructive", REJEITADO:"text-destructive"};
+// ───── padrão visual local desta tela (29/12/2026): altura, borda, fundo, cor e alinhamento num lugar só ─────
+// Linha 26 px, cabeçalho 30 px, controle 24 px; fonte 10 px e os azuis do Consolidado e do Direcionar. Tudo centralizado, dinheiro também.
+var PV_BORDA = "border-white/30";
+var PV_CAB = "bg-[var(--bloco-colunas)]";
+var PV_FOCO = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+var PV_ZERO = "text-white/60";   // padrao-ok: zero em tom neutro, para não disputar com valor de verdade (pedido da Diretoria, 29/12/2026)
+var BTN = "inline-flex h-6 cursor-pointer items-center justify-center whitespace-nowrap rounded border border-white/30 bg-white/10 px-2.5 text-[10px] font-semibold leading-none text-white hover:bg-white/20 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-white/10 "+PV_FOCO;
+var BTN_OURO = BTN+" !border-primary !bg-primary !text-[#1a1306] hover:brightness-110";
+var PV_FUNDO = "bg-[#142240]";   // azul-marinho contínuo da tela, até o fim da janela
+var BTN_NAV = "inline-flex h-6 cursor-pointer items-center justify-center whitespace-nowrap rounded px-2 text-[11px] font-semibold leading-none text-white hover:bg-white/15 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent "+PV_FOCO;
+var PV_LINK = "cursor-pointer rounded underline decoration-white/50 underline-offset-2 hover:decoration-white "+PV_FOCO;
+var cel = function(t, cls){ return e("span",{className:"block w-full whitespace-nowrap text-center tabular-nums "+(cls || "")}, t); };
+var dinheiro = function(v, cor){ return cel(BK(v), Math.abs(v)<0.005 ? PV_ZERO : cor); };
+var colBK = function(k, t, cor){ return {k:k, t:t, fmt:BK, render:function(v, l){ return dinheiro(v, cor ? cor(v, l) : ""); }}; };
+var larguras = function(cols, w){ return cols.map(function(c, i){ return Object.assign({}, c, {w:w[i]}); }); };
+// ícone de apoio preso na borda direita da célula: não desloca o centro do texto
+var comApoio = function(texto, apoio){ return e("span",{className:"relative block w-full px-4 text-center"}, texto, apoio ? e("span",{className:"absolute inset-y-0 right-0 flex items-center"}, apoio) : null); };
+var icone = function(dica, abre, cor){ return e("button",{type:"button", className:"cursor-pointer rounded px-0.5 text-[11px] leading-none "+(cor || "text-white")+" "+PV_FOCO, "aria-label":dica, title:dica, onClick:function(ev){ ev.stopPropagation(); abre(ev); }}, "ⓘ"); };
+// planilha que rola por dentro, com cabeçalho e total presos, no azul do sistema
+var ROLAGEM = "[&>div]:min-h-0 [&>div]:!gap-0 [&>div>div]:flex [&>div>div]:min-h-0 [&>div>div]:flex-col [&>div>div>div]:min-h-0 [&>div>div>div]:!overflow-auto [&>div>div>div>table>thead>tr>th]:!sticky [&>div>div>div>table>thead>tr>th]:!top-0 [&>div>div>div>table>thead>tr>th]:!z-30 [&>div>div>div>table>tfoot>tr>td]:!sticky [&>div>div>div>table>tfoot>tr>td]:!bottom-0 [&>div>div>div>table>tfoot>tr>td]:!z-10";
+var AZUL = "[&_thead_th]:!bg-[var(--bloco-colunas)] [&_tfoot_td]:!bg-[var(--bloco-colunas)] [&_table]:!bg-transparent [&_.overflow-x-auto]:!rounded-none [&_.overflow-x-auto]:!border-0";
+var PV_TAB = "[--lh:26px] [&_table]:tabular-nums [&_table_thead_th]:!h-[30px] [&_table_thead_th>button]:!h-[29px] [&_table_thead_th>button]:!cursor-pointer [&_table_thead_th>div]:!h-[29px] [&_table_tfoot_td]:!h-[28px] [&_table_tbody_tr:hover>td]:bg-white/10 [&_.overflow-x-auto]:!cursor-default [&_table_tbody_td[colspan]]:!h-auto [&_[class*=bg-black]]:!bg-transparent [&_[class*=bg-black]]:!p-0 [&_.overflow-hidden.rounded-lg]:!rounded-none [&_.overflow-hidden.rounded-lg]:!bg-[#142240] [&_table_thead_th]:!border-0 [&_table_thead_th]:!shadow-[inset_-1px_0_0_rgba(255,255,255,0.28),inset_0_-1px_0_rgba(255,255,255,0.3)] [&_table_tfoot_td]:!border-0 [&_table_tfoot_td]:!shadow-[inset_-1px_0_0_rgba(255,255,255,0.28),inset_0_1px_0_rgba(255,255,255,0.45)]";   // padrao-ok: linha 26, cabeçalho 30 e rodapé 28 px só nesta tela (pedido da Diretoria, 29/12/2026)
+var planilha = function(props){ return e(TabelaPlanilha, Object.assign({fina:true, grade:true, semCaixaAlta:true, semContagem:true, semLimpar:true, semMao:true, centro:true, chave:"id"}, props)); };
+var caixaPlanilha = function(props, cls){ return e("div",{className:PV_TAB+" "+CLS_FINA_ESPACO+" "+AZUL+" "+ROLAGEM+" min-w-0 "+(cls || ""), "data-sem-arrastar":""}, planilha(props)); };
+// planilha dentro de janela: altura do conteúdo; só rola quando a lista é longa, com cabeçalho preso
+var caixaJanela = function(props){ return e("div",{className:PV_TAB+" "+CLS_FINA_ESPACO+" "+AZUL+" !block max-h-[56vh] !flex-none overflow-y-auto border-t border-white/30 [&_.overflow-x-auto]:!overflow-visible [&_table_thead_th]:!sticky [&_table_thead_th]:!top-0 [&_table_thead_th]:!z-30", "data-sem-arrastar":""}, planilha(props)); };
+// texto de uma linha só: o que não cabe termina em reticências e aparece inteiro ao passar o mouse
+var corta = function(txt, larg, dica){ return e("span",{className:"mx-auto block sm:truncate "+larg, title:dica || txt}, txt); };   // padrao-ok: reticências pedidas pelo Marcus (29/12/2026)
+var semAcento = function(t){ return String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); };
+var maisAntigo = function(a, b){ return String(a.data || "").localeCompare(String(b.data || "")); };
+var somaValor = function(l, k){ return r2(l.reduce(function(t, y){ return t+(Number(y[k || "valor"]) || 0); }, 0)); };
+var nomeDivida = function(y){ return y.titulo || y.descricao || y.codigo || "Dívida"; };
+var rotuloDivida = function(y){ return br(y.data)+" · "+nomeDivida(y); };
+// a conta de um prestador, do jeito que o sistema já calcula: brutas, abatimentos, repasses, falta, sobra e a situação do Pix de cada repasse
+function contaPrest(ff, x, pixPorId){
+  var bx = baixaDividas(ff, x.id), dv = ff.dividas.filter(function(y){ return y.prestId===x.id; }), rp = ff.repasses.filter(function(y){ return y.prestId===x.id; });
+  var pos = dv.filter(function(y){ return y.valor>0; }).sort(maisAntigo), neg = dv.filter(function(y){ return y.valor<0; }).sort(maisAntigo);
+  var aud = function(r){ var q = r.origemPixLancId ? pixPorId[r.origemPixLancId] : null; return q ? (q.auditoria || "PENDENTE") : ""; };
+  return {bx:bx, pos:pos, neg:neg, rp:rp, aud:aud, brutas:somaValor(pos), abat:r2(-somaValor(neg)), repasses:somaValor(rp), falta:bx.falta, sobra:bx.sobra};
+}
+// reservado: pedido do Direcionar com a conta deste prestador e ainda NÃO confirmado. Confirmado (direcionado) já é pago no Financeiro familiar: não conta de novo.
+function reservadoDoPrest(s, ff, x){
+  var destinos = ((s || {}).cp || {}).destinos || [], jaPago = {};
+  ff.repasses.concat(ff.pix || []).forEach(function(q){ if(q.origemDirecionar) jaPago[q.origemDirecionar] = 1; });
+  var dp = (s || {}).dp, pedidos = Array.isArray(dp) ? dp : ((dp || {}).pix || []);   // no estado da tela os pedidos ficam em dp.pix
+  return r2(pedidos.reduce(function(t, pd){ if(!pd || pd.status==="cancelado" || pd.confirmadoEm || pd.fechadoPorSaldo) return t;
+    return t+(pd.divisoes || []).reduce(function(u, dv, k){ var dd = destinos.filter(function(z){ return z.id===dv.destinoId; })[0], cbR = dd && dd.personaId ? contaPrestadorDe(ff, dd.personaId, dv.conta) : null;
+      return u+(cbR && (cbR.prestadorId===x.id || cbR.id===x.id) && !jaPago[pd.id+"#"+k] ? Number(dv.valor) || 0 : 0); }, 0); }, 0));
+}
+var porIdDe = function(lista){ var m = {}; (lista || []).forEach(function(q){ m[q.id] = q; }); return m; };
+var situacaoFin = function(k){ return k.falta>0.005 ? (k.sobra>0.005 ? "A pagar e com sobra" : "A pagar") : k.sobra>0.005 ? "Com sobra" : "Saldo zero"; };
+var corFin = function(t){ return t==="A pagar" ? "text-destructive" : t==="Saldo zero" ? "text-success" : "text-warning"; };
+var contaDoPrest = function(ff, x){ return (ff.contasBanc || []).filter(function(z){ return z.prestadorId===x.id && z.ativo!==false; })[0] || null; };
+var menuLinha = function(itens, perigo){ return itens.length+perigo.length ? e("span",{className:"inline-flex w-6 justify-center [&>button]:!h-6 [&>button]:!w-6 [&>button]:!border-0 [&>button]:!bg-transparent [&>button]:!text-[13px] [&>button:hover]:!bg-white/15"}, e(MenuAcoesLinha,{itens:itens, perigo:perigo})) : null; };
+var menuBarra = function(rot, itens, perigo){ return e("span",{className:"inline-flex [&>button]:!h-6 [&>button]:!min-w-[8rem] [&>button]:!rounded [&>button]:!border-white/30 [&>button]:!bg-white/10 [&>button]:!text-[10px] [&>button]:!font-semibold"}, e(MenuAcoesLinha,{rot:rot, itens:itens, perigo:perigo || []})); };
+// barra em forma de grade: título centralizado em cima, controle de 24 px embaixo, contorno fechado
+var celula = function(rot, el, peso){ return e("div",{key:rot, className:"flex min-w-[8rem] flex-col border-b border-r "+PV_BORDA, style:{flex:(peso || 1)+" 1 0%"}},
+  e("span",{className:"flex h-5 items-center justify-center whitespace-nowrap border-b px-2 text-[10px] font-semibold "+PV_BORDA+" "+PV_CAB}, rot),
+  e("span",{className:"flex h-8 items-center justify-center bg-[var(--bloco-titulo)] px-1.5 [&>input]:!h-6 [&>input]:!w-full [&>select]:!h-6 [&>select]:!w-full"}, el)); };
+var faixaCelulas = function(nome, filhos, cls){ var o = {className:"flex shrink-0 flex-wrap border-l border-t "+PV_BORDA+" "+(cls || "")}; o[nome] = ""; return e("div", o, filhos); };
+// rodapé financeiro das janelas: células de mesma largura
+var rodapeJanela = function(itens){ return e("div",{className:"grid shrink-0 border-l border-t "+PV_BORDA, style:{gridTemplateColumns:"repeat("+itens.length+", minmax(0, 1fr))"}, "data-rodape-janela":""}, itens.map(function(v){ return e("div",{key:v[0], className:"flex min-w-0 flex-col border-b border-r "+PV_BORDA},
+  e("span",{className:"flex h-5 items-center justify-center border-b text-[10px] font-semibold "+PV_BORDA+" "+PV_CAB}, v[0]),
+  e("span",{className:"flex h-7 items-center justify-center whitespace-nowrap bg-[#1b2a4a] text-[11px] font-bold tabular-nums "+(Math.abs(v[1])<0.005 ? PV_ZERO : v[2])}, BK(v[1]))); })); };
+// onde a tela começa: a janela centraliza na área útil, não na janela do navegador com o menu
+var esquerdaDaTela = function(el){ var tela = el && el.closest ? el.closest("[data-tela-prestadores]") : null; return tela ? Math.max(0, tela.getBoundingClientRect().left) : 0; };
+// janela desta tela: a JanelaJ do Financeiro, com ✕, Esc e altura do conteúdo
+function JanelaPrest(p){
+  useEffect(function(){
+    var esc = function(ev){ if(ev.key==="Escape" && !p.travaEsc) p.fechar(); };
+    window.addEventListener("keydown", esc); return function(){ window.removeEventListener("keydown", esc); };
+  });
+  return e(JanelaJ,{t:p.t, sub:p.sub, larga:"g", x:true, area:{paddingLeft:p.esq+16}, fechar:p.fechar}, e("div",{className:"flex min-h-0 flex-col gap-1.5 px-1.5 pt-1.5"}, p.children));
+}
+
+function BotaoCopiar(p){
+  var st = useState(""), aviso = st[0], setAviso = st[1];
+  var diz = function(txt){ setAviso(txt); setTimeout(function(){ setAviso(""); }, 1500); };
+  return e("button",{type:"button", className:BTN+" shrink-0", "aria-label":p.rotulo, onClick:function(ev){ ev.stopPropagation(); try{ navigator.clipboard.writeText(p.texto).then(function(){ diz("Copiado"); }, function(){ diz("Não copiou"); }); }catch(x){ diz("Não copiou"); } }}, aviso || p.curto || p.rotulo);
+}
+function MenuFiltros(p){   // filtros dos repasses num painel por cima de tudo (não é cortado pela rolagem da tabela)
+  var st = useState(null), pos = st[0], setPos = st[1];
+  useEffect(function(){
+    if(!pos) return;
+    var fecha = function(){ setPos(null); }, esc = function(ev){ if(ev.key==="Escape") fecha(); };
+    window.addEventListener("keydown", esc); window.addEventListener("resize", fecha);
+    return function(){ window.removeEventListener("keydown", esc); window.removeEventListener("resize", fecha); };
+  }, [pos, setPos]);
+  var abre = function(ev){ if(pos) return setPos(null); var r = ev.currentTarget.getBoundingClientRect(), larg = Math.min(380, window.innerWidth-16); setPos({left:Math.max(8, Math.min(r.left, window.innerWidth-larg-8)), top:r.bottom+3, width:larg}); };
+  return e(React.Fragment,null,
+    e("button",{type:"button", className:BTN+" min-w-[7rem]", "aria-haspopup":"dialog", "aria-expanded":!!pos, onClick:abre}, "Filtros"+(p.n ? " ("+p.n+")" : "")+" ▾"),
+    pos ? createPortal(e(React.Fragment,null,
+      e("div",{className:"fixed inset-0 z-[90]", onClick:function(){ setPos(null); }}),
+      e("div",{role:"dialog", "aria-label":p.rotulo, className:"fixed z-[95] flex flex-col gap-1.5 rounded-md border border-[#6f8fbf] bg-[#15213a] p-2 text-white shadow-lg", style:pos}, p.campos,
+        e("div",{className:"flex justify-between gap-2 border-t border-white/20 pt-1.5"}, e("button",{type:"button", className:BTN, disabled:!p.n, onClick:p.limpar}, "Limpar filtros"), e("button",{type:"button", className:BTN, onClick:function(){ setPos(null); }}, "Fechar")))), document.body) : null);
+}
+
+function DetPrest(p){   // o prestador escolhido: barra, ações, resumo e as abas
+  var c = p.c, ff = c.ff, x = p.x, aba = p.aba, nd = useState({data:hojeIso(), valor:"", prazo:"", descricao:""}), d = nd[0], setD = nd[1];
+  var nr = useState({data:hojeIso(), valor:"", origem:"", forma:"PIX", contaTxt:"", pixRev:true}), r = nr[0], setR = nr[1];
+  var pe = useState(null), pag = pe[0], setPag = pe[1];
+  var ed = useState(false), editando = ed[0], dr = useState(null), rasc = dr[0], aD = useState(false), aberD = aD[0], aR = useState(false), aberR = aR[0];
+  var vr = useState(null), ver = vr[0];
+  var jn = useState(null), janela = jn[0], deOnde = useRef(null), abD = useState({}), abertas = abD[0], setAbertas = abD[1];
+  var abrirJanela = function(tipo, id, ev){ deOnde.current = ev.currentTarget; jn[1]({tipo:tipo, id:id, esq:esquerdaDaTela(ev.currentTarget)}); };
+  var fecharJanela = function(){ jn[1](null); var el = deOnde.current; setTimeout(function(){ if(el && el.isConnected) el.focus({preventScroll:true}); }, 0); };   // o foco volta para quem abriu
+  useEffect(function(){ if(!ver) return; var esc = function(ev){ if(ev.key==="Escape") vr[1](null); }; window.addEventListener("keydown", esc); return function(){ window.removeEventListener("keydown", esc); }; }, [ver, vr]);
+  var cf = useState(null), conf = cf[0], pedir = function(msg, fn){ cf[1]({msg:msg, fn:fn}); };
+  var frs = useState({div:"", conf:"", mes:"", tipo:"", quem:""}), fr = frs[0], mudaFr = function(o){ frs[1](Object.assign({}, fr, o)); }, pz = useState(""), prazoEd = pz[0];
+  var pixPorId = porIdDe(ff.pix), k = contaPrest(ff, x, pixPorId), bx = k.bx, socios = ff.personas.filter(function(q){ return q.tipo==="SOCIO"; }), cbp = contaDoPrest(ff, x);
+  var fin = situacaoFin(k), dvPorId = porIdDe(k.pos), hj = hojeIso(), reservado = reservadoDoPrest(c.s, ff, x);
+  var sfd = useState(k.falta>0.005 ? "abertas" : "todas"), filtroDv = sfd[0];
   var lancarDivida = function(){ if(!(num(d.valor)>0)) return; acao(c, "divida_add", {prestId:x.id, data:d.data, valor:num(d.valor), prazo:d.prazo, descricao:d.descricao}); setD(Object.assign({}, d, {valor:"", descricao:""})); aD[1](false); };
   var lancarRepasse = function(){ if(!(num(r.valor)>0) || !r.origem.trim()) return; acao(c, "repasse_add", {prestId:x.id, data:r.data, valor:num(r.valor), origem:r.origem, forma:r.forma, contaTxt:r.contaTxt, pixRevendedora:r.pixRev}); setR(Object.assign({}, r, {valor:"", origem:""})); aR[1](false); };
+  var excluir = function(l, oQue, opn, data){ return {rot:"Excluir "+oQue, onClick:function(){ pedir(oQue+" de "+BK(Math.abs(l.valor))+" de "+data, function(){ acao(c, opn, {id:l.id}); }); }}; };
 
-  var linhasDv = ff.dividas.filter(function(y){ return y.prestId===x.id; }).sort(recente).map(function(y){ var b = bx.porId[y.id];
-    return {id:y.id, y:y, data:br(y.data), mes:mesTxt(y.data), desc:[y.titulo, y.descricao, y.codigo].filter(Boolean).join(" · ") || "—", prazo:y.prazo || "", valor:y.valor, pago:b ? b.pago : "", falta:b ? Math.max(0, b.falta) : "", acao:"Excluir"}; });
-  var colsDv = [{k:"data", t:"Data", w:"4.5rem"}, {k:"desc", t:"Descrição", render:function(v){ return e(DescTip,{v:v, n:3}); }},   // descrição longa quebra em linhas (nada cortado e a tabela não rola para o lado)
-    {k:"prazo", t:"Prazo", w:"6rem", render:function(v, l){ return l.y.valor>0 ? e("input",{type:"date", key:l.id+"|"+l.y.prazo, defaultValue:l.y.prazo || "", "aria-label":"Prazo da dívida", title:"Prazo de pagamento. Sem prazo, vale o último dia do mês.", className:"h-[18px] w-[5.25rem] rounded border border-white/20 bg-transparent px-1 text-[11px] text-white [color-scheme:dark]", onClick:function(ev){ ev.stopPropagation(); }, onBlur:function(ev){ if(ev.target.value!==(l.y.prazo||"")) acao(c, "divida_set", {id:l.id, patch:{prazo:ev.target.value}}); }}) : "—"; }},
-    {k:"valor", t:"Dívida", w:"5.25rem", fmt:BK, cor:function(){ return "text-destructive"; }}, {k:"pago", t:"Pago", w:"5.25rem", fmt:BK, cor:function(){ return "text-success"; }}, {k:"falta", t:"Falta", w:"4.75rem", fmt:BK, cor:function(l){ return l.falta>0.005 ? "text-destructive" : "text-success"; }},
-    {k:"acao", t:"Excluir", w:"4.75rem", render:function(v, l){ return botaoLinha("Excluir", "Excluir dívida", function(){ pedir("a dívida de "+BK(l.valor)+" de "+l.data, function(){ acao(c, "divida_del", {id:l.id}); }); }); }}];
+  // para onde cada repasse e cada desconto foi (créditos calculados por baixaDividas)
+  var destinos = {}; k.pos.forEach(function(y){ bx.porId[y.id].cred.forEach(function(cr){ var ds = destinos[cr.rid] || (destinos[cr.rid] = []), j = ds.filter(function(z){ return z.id===y.id; })[0]; if(j) j.v = r2(j.v+cr.v); else ds.push({id:y.id, v:cr.v}); }); });
 
-  // COMPROVANTE (Marcus, 19/11/2026): o Pix automático guarda o comprovante no próprio PIX (ff.pix); pago lançado à mão ou vindo do Direcionar guarda no repasse. A imagem fica no servidor (/api/anexos, módulo ff).
-  var linhasRp = ff.repasses.filter(function(y){ return y.prestId===x.id; }).sort(recente).map(function(y){ var auto = !!y.origemPixLancId, dir = !!y.origemDirecionar, rot = auto ? "PIX automático" : dir ? "Direcionar" : "Lançado à mão";
-    var px = auto ? ((ff.pix || []).filter(function(q){ return q.id===y.origemPixLancId; })[0] || null) : null, fonte = px || y, usado = px && (ff.pixUsados || {})[px.id];
-    return {id:y.id, pixId:px ? px.id : "", data:br(y.data), forma:y.forma || "—", quem:((y.origem==="PIX revendedora" ? (px || {}).origem : "") || y.origem || "—"), origem:(y.forma && y.forma!=="PIX" ? y.forma+" · " : "")+rot, valor:y.valor, trava:auto || dir, acao:auto ? "Automático" : dir ? "Direcionar" : "Excluir", compKey:fonte.compKey || "", usado:usado ? (usado.rev || "revendedora") : ""}; });
   var subirComp = function(l, arq){ if(!arq) return; lerAnexo(arq).then(function(a){ return enviarAnexo("ff", a); }).then(function(sv){ acao(c, l.pixId ? "pix_comp" : "repasse_comp", {id:l.pixId || l.id, key:sv.key, nome:arq.name, tipo:arq.type}); }, function(err){ c.d({type:"AVISO", txt:((err && err.message) ? err.message+" " : "")+"Não consegui anexar o comprovante."}); }); };
-  // O PRÓPRIO VALOR é o link do comprovante (Marcus, 19/11/2026): com comprovante o valor fica sublinhado e abre o comprovante num cartão (um clique fecha); sem comprovante o valor é normal e o clique oferece anexar (foto ou PDF).
-  var abrirComp = function(l){ buscarAnexo(l.compKey).then(function(r){ if(r.mime==="application/pdf") return abrirAnexo(l.compKey); vr[1]({l:l, nome:r.nome || "", url:r.url}); }).catch(function(){ c.d({type:"AVISO", txt:"Não consegui abrir o comprovante."}); }); };
-  var celValor = function(v, l){ return l.compKey
-    ? e("button",{type:"button", title:"Abrir o comprovante deste pagamento", "aria-label":"Abrir o comprovante de "+BK(v), onClick:function(ev){ ev.stopPropagation(); abrirComp(l); }, className:"cursor-pointer font-semibold underline decoration-1 underline-offset-2 hover:opacity-80"}, BK(v))
-    : e("label",{title:"Sem comprovante. Clique para anexar (foto ou PDF).", onClick:function(ev){ ev.stopPropagation(); }, className:"cursor-pointer hover:underline hover:decoration-dotted hover:underline-offset-2"}, BK(v),
-        e("input",{type:"file", accept:"image/*,application/pdf", "aria-label":"Anexar comprovante de "+BK(v), className:"hidden", onChange:function(ev){ var f = ev.target.files && ev.target.files[0]; ev.target.value = ""; subirComp(l, f); }})); };
-  var quebra = function(v){ return e("span",{className:"inline-block whitespace-normal break-words leading-[13px]"}, v); };   // nome e origem quebram em linhas em vez de empurrar a tabela para o lado
-  var colsRp = [{k:"data", t:"Data", w:"4.5rem"}, {k:"quem", t:"Quem pagou", render:function(v, l){ return e(React.Fragment,null, e(DescTip,{v:v, n:2}), l.usado ? e("span",{className:"block text-[11px] font-semibold leading-[13px] text-primary", title:"Este PIX já foi usado no acerto de "+l.usado+": não entra de novo."}, "usado no acerto") : null); }}, {k:"valor", t:"Pago", w:"5.25rem", fmt:BK, cor:function(){ return "text-success"; }, render:function(v, l){ return celValor(v, l); }},
-    {k:"acao", t:"Excluir", w:"4.75rem", render:function(v, l){ if(l.usado) return botaoLinha("Soltar", "Soltar o PIX do acerto de "+l.usado+" (só se o acerto foi cancelado)", function(){ if(window.confirm("Soltar este PIX do acerto de "+l.usado+"?\n\nSó solte se o acerto foi cancelado. Se o acerto já foi concluído, o mesmo valor entra duas vezes.")) acao(c, "pix_soltar", {id:l.pixId}); });
-      return l.trava ? e("span",{className:"cursor-help", title:l.origem+" · não se exclui aqui."}, v) : botaoLinha("Excluir", "Excluir repasse", function(){ pedir("o pago de "+BK(l.valor)+" de "+l.data, function(){ acao(c, "repasse_del", {id:l.id}); }); }); }}];
+  var abrirComp = function(l){ buscarAnexo(l.compKey).then(function(a){ if(a.mime==="application/pdf") return abrirAnexo(l.compKey); vr[1]({l:l, nome:a.nome || "", url:a.url}); }).catch(function(){ c.d({type:"AVISO", txt:"Não consegui abrir o comprovante."}); }); };
+  var celComp = function(v, l){ return l.compKey ? e("button",{type:"button", className:BTN, "aria-label":"Abrir o comprovante de "+BK(l.valor), onClick:function(ev){ ev.stopPropagation(); abrirComp(l); }}, "Ver")
+    : l.id ? e("label",{className:"cursor-pointer underline decoration-dotted underline-offset-2", title:"Anexar foto ou PDF", onClick:function(ev){ ev.stopPropagation(); }}, "Anexar", e("input",{type:"file", accept:"image/*,application/pdf", "aria-label":"Anexar comprovante de "+BK(l.valor), className:"hidden", onChange:function(ev){ var f = ev.target.files && ev.target.files[0]; ev.target.value = ""; subirComp(l, f); }})) : "—"; };
 
+  var linhasRp = k.rp.slice().sort(function(a, b){ return maisAntigo(b, a); }).map(function(y){
+    var auto = !!y.origemPixLancId, dir = !!y.origemDirecionar, q = auto ? pixPorId[y.origemPixLancId] || null : null, fonte = q || y, usado = q && (ff.pixUsados || {})[q.id];
+    var ds = destinos[y.id] || [], semD = r2(y.valor-somaValor(ds, "v")), aud = k.aud(y);
+    var tipo = auto ? "Revendedora" : dir ? "Direcionar" : y.externo ? "Externo" : "À mão", forma = y.forma && y.forma!=="PIX" ? y.forma : "";
+    var origemLonga = (auto ? "Pix de revendedora" : dir ? "Direcionar" : y.externo ? "Pagamento externo" : "Lançado à mão")+(forma ? " · "+forma : "")+(ds.length>1 ? " · repartido" : "");
+    var sobrou = semD>0.005, vinc = !ds.length ? "Sem destino" : ds.length===1 && !sobrou ? rotuloDivida(dvPorId[ds[0].id]) : ds.length+(ds.length===1 ? " dívida" : " dívidas")+(sobrou ? " e sem destino" : "");
+    return {id:y.id, pixId:q ? q.id : "", data:br(y.data), dataIso:y.data, quem:((y.origem==="PIX revendedora" ? (q || {}).origem : "") || y.origem || "—"), tipo:tipo, origem:forma ? tipo+" · "+forma : tipo, origemLonga:origemLonga,
+      vinc:vinc, ds:ds, semD:semD, valor:y.valor, comp:fonte.compKey ? "Anexado" : "Sem anexo", compKey:fonte.compKey || "",
+      conf:aud ? ROT_AUD[aud] || aud : "Só registrado", aud:aud, antes:q && q.valorOriginal && Math.abs(q.valorOriginal-y.valor)>0.005 ? q.valorOriginal : 0, externo:!!y.externo, obs:y.obs || "", trava:auto || dir, usado:usado ? (usado.rev || "revendedora") : ""};
+  });
+  var porRid = porIdDe(linhasRp);
+  var doAud = function(a){ return linhasRp.filter(function(l){ return l.aud===a; }); };
+  var aguardando = doAud("PENDENTE"), confirmados = doAud("CONFIRMADO");
+  var verConf = function(a){ p.setAba("repasses"); frs[1]({div:"", conf:a, mes:"", tipo:"", quem:""}); };
 
-  // os totais ficam todos na MESMA linha do fundo do bloco, nas quatro colunas (Marcus, 18/11/2026: "o total fica na linha lá no fundo")
-  var totDv = somaDe(linhasDv, "valor"), totDvPago = somaDe(linhasDv, "pago"), totDvFalta = somaDe(linhasDv, "falta"), totRp = somaDe(linhasRp, "valor");
-  var dvPos = ff.dividas.filter(function(y){ return y.prestId===x.id && y.valor>0; }).sort(recente);
-  var totDv4 = somaDe(dvPos, "valor"), totPago4 = r2(Object.keys(bx.porId).reduce(function(t, k){ return t+bx.porId[k].pago; }, 0)+bx.sobra), falta4 = bx.falta;
-  var nomeCred = function(cr){ if(cr.tipo==="pix"){ var rp = ff.repasses.find(function(q){ return q.id===cr.rid; }); return rp && rp.origem ? rp.origem : "Repasse"; } return "Desconto"; };
-  var COL = "flex min-w-0 flex-col border-t border-[#5b74ad] bg-[#1b2a4a] @min-[1155px]:border-t-0 @min-[1155px]:border-l";
-  var CAB = "flex h-8 shrink-0 items-center justify-between gap-2 border-b border-[#5b74ad] bg-[#2b4170] px-2 text-[11px] font-bold uppercase";
-  var RODA = "mt-auto flex h-10 shrink-0 items-center justify-between gap-2 border-t-2 border-[#7f98cf] bg-[#2b4170] px-2 text-[13px] font-semibold";   // a linha de total: mt-auto empurra para o fundo e as quatro colunas têm a mesma altura
-  var BTN_RODA = "h-8 min-w-0 flex-1 rounded-md border border-white/25 px-2 text-[11px] font-semibold hover:bg-white/10";
-  var RODA_G = "mt-auto grid h-10 shrink-0 items-stretch border-t-2 border-[#7f98cf] bg-[#2b4170] text-[11px] font-semibold";   // linha de total em grade: cada célula cai debaixo da sua coluna, com traço entre elas
-  var celT = function(txt, cls){ return e("span",{className:"flex items-center justify-center border-l border-[#5b74ad] px-1 first:border-l-0 "+(cls || "")}, txt); };
-  var MINI = "h-6 shrink-0 rounded border border-white/25 px-2 text-[11px] font-semibold hover:bg-white/10";
-  var Stk = function(t, el, cls){ return e("label",{className:"flex min-w-0 flex-col gap-0.5 text-[11px] font-medium uppercase tracking-[.05em] "+(cls||"")}, t, el); };
-  var LIN = "grid grid-cols-[5rem_minmax(0,1fr)] border-b border-[#3d5086] text-[11px]";
-  var LIN_T = "flex min-h-[24px] items-center whitespace-nowrap border-r border-[#3d5086] bg-[#22365e] px-1.5 font-semibold uppercase tracking-[.05em]";
-  var LIN_V = "flex min-h-[24px] min-w-0 items-center break-words px-2 text-[11px] ";
-  var Lin = function(t, v, cor){ return e("div",{className:LIN}, e("span",{className:LIN_T}, t), e("span",{className:LIN_V+(cor||"")}, v)); };   // uma linha de tabela: rótulo | valor
-  var LinCtl = function(t, ctl){ return e("div",{className:LIN}, e("span",{className:LIN_T}, t), e("span",{className:"flex min-w-0 items-center p-0.5"}, ctl)); };   // o mesmo, com campo para editar
-  var inp = function(id, v, fn, tipo, extra){ return e("input",{id:id, value:v, type:tipo||"text", className:CAMPO+" w-full"+(tipo==="date" ? " [color-scheme:dark]" : ""), onChange:function(ev){ fn(ev.target.value); }, onKeyDown:extra ? function(ev){ if(ev.key==="Enter") extra(); } : undefined}); };
-  var rolagem = function(el, mw){ return e("div",{className:"min-w-0 flex-1 overflow-x-auto [&_td]:!h-[22px] [&_td]:!px-1.5 [&_td]:!py-0.5 [&_td]:!text-[11px] [&_td]:!leading-[14px] [&_th]:!h-6 [&_th]:!px-0 [&_th]:!text-[11px] [&_th_button]:!gap-0.5 [&_th_button]:!px-1.5 [&_tbody_tr:last-child_td]:!border-b-2 [&_tbody_tr:last-child_td]:!border-b-white/40", "data-sem-arrastar":""}, mw ? e("div",{style:{minWidth:mw}}, el) : el); };   // letra de 11 px e células justas: as quatro colunas cabem sem rolar para o lado
+  // ── aba Dívidas ──
+  var creditos = function(b, t){ return r2(b.cred.reduce(function(s, cr){ return s+(cr.tipo===t ? cr.v : 0); }, 0)); };
+  var todasDv = k.pos.map(function(y){ var b = bx.porId[y.id], abat = creditos(b, "desc"), rep = creditos(b, "pix"), falta = Math.max(0, b.falta), venc = prazoDaDivida(y, hj);
+    return {id:y.id, y:y, data:br(y.data), dataIso:y.data, desc:nomeDivida(y), venc:y.prazo ? br(y.prazo) : "Sem prazo", vencIso:venc, vencida:falta>0.005 && venc<hj,
+      valor:y.valor, abat:abat, rep:rep, falta:falta, sit:falta<=0.005 ? "Quitada" : abat+rep>0.005 ? "Parcial" : "Em aberto",
+      estado:falta<=0.005 ? "Quitada" : venc<hj ? "⚠ Vencida"+(abat+rep>0.005 ? " · parcial" : "") : abat+rep>0.005 ? "Parcial" : "Em aberto"}; })
+    .sort(function(a, b){ var qa = a.falta<=0.005 ? 1 : 0, qb = b.falta<=0.005 ? 1 : 0;   // abertas primeiro (vencidas e vencimento mais próximo); quitadas, da mais nova para a mais antiga
+      return qa-qb || (qa ? String(b.dataIso).localeCompare(String(a.dataIso)) : String(a.vencIso).localeCompare(String(b.vencIso)) || String(a.dataIso).localeCompare(String(b.dataIso))); });
+  var FILTROS_DV = [["abertas", "Em aberto", function(l){ return l.falta>0.005; }], ["parciais", "Parciais", function(l){ return l.sit==="Parcial"; }], ["quitadas", "Quitadas", function(l){ return l.falta<=0.005; }], ["todas", "Todas", function(){ return true; }]];
+  var filtroDvOk = FILTROS_DV.filter(function(o){ return o[0]===filtroDv; })[0] || FILTROS_DV[3];
+  var linhasDv = todasDv.filter(filtroDvOk[2]);
+  var celVenc = function(v, l){
+    if(prazoEd===l.id) return e("input",{type:"date", autoFocus:true, defaultValue:l.y.prazo || "", "aria-label":"Prazo da dívida", className:"h-6 w-[7.5rem] rounded border border-white/40 bg-[#1e2d4c] px-1 text-center text-[10px] text-white [color-scheme:dark]", onClick:function(ev){ ev.stopPropagation(); }, onKeyDown:function(ev){ if(ev.key==="Enter") ev.target.blur(); }, onBlur:function(ev){ if(ev.target.value!==(l.y.prazo || "")) acao(c, "divida_set", {id:l.id, patch:{prazo:ev.target.value}}); pz[1](""); }});
+    var cls = l.vencida ? "font-semibold text-destructive" : l.y.prazo ? "" : PV_ZERO, dica = l.vencida ? "Vencida" : "";
+    return c.pode ? e("button",{type:"button", className:"w-full cursor-pointer rounded underline-offset-2 hover:underline "+PV_FOCO+" "+cls, title:(dica ? dica+". " : "")+"Clique para mudar o prazo. Sem prazo, vale o último dia do mês.", onClick:function(ev){ ev.stopPropagation(); pz[1](l.id); }}, v) : cel(v, cls);
+  };
+  // o que a dívida tem além do título (descrição, observação, número da OS): abre logo abaixo da linha
+  var temTexto = function(y){ return !!(y.descricao || y.codigo || y.obs); }, temMais = function(y){ return !!((y.titulo && y.descricao) || y.codigo || y.obs); };
+  var estaAberta = function(l){ return temTexto(l.y) && (abertas[l.id]!==undefined ? abertas[l.id] : linhasDv.length===1 && temMais(l.y)); };   // uma dívida só: já nasce aberta
+  var rot = function(txt){ return e("p",{className:"text-[11px] font-bold leading-4"}, txt); };
+  var paragrafo = function(txt){ return e("p",{className:"whitespace-pre-wrap text-[13px] leading-5 [overflow-wrap:anywhere]"}, txt); };
+  var leitura = function(l){ var y = l.y, texto = y.descricao || nomeDivida(y);
+    return e("div",{className:"flex flex-col gap-2 whitespace-normal border-l-4 border-[#6ea8ff] bg-[#1d3058] px-3 py-2 text-left sm:flex-row sm:items-start sm:gap-6", "data-descricao-da-divida":"", onClick:function(ev){ ev.stopPropagation(); }},
+      e("div",{className:"min-w-0 flex-1"}, rot("Descrição completa"), paragrafo(texto), y.obs ? e("div",{className:"mt-1.5"}, rot("Observação"), paragrafo(y.obs)) : null),
+      y.codigo ? e("div",{className:"shrink-0"}, rot("Ordem de serviço"), e("div",{className:"flex items-center gap-2"}, e("span",{className:"text-[13px] font-semibold leading-5 tabular-nums"}, y.codigo), e(BotaoCopiar,{texto:y.codigo, rotulo:"Copiar o número da ordem de serviço", curto:"Copiar"}))) : null,
+      e(BotaoCopiar,{texto:texto, rotulo:"Copiar descrição"}));
+  };
+  var colsDv = larguras([{k:"data", t:"Data", render:function(v){ return cel(v); }},
+    {k:"desc", t:"Descrição", render:function(v, l){ if(!temTexto(l.y)) return corta(v, "max-w-full");
+      var ab = estaAberta(l); return e("button",{type:"button", className:"relative flex h-6 w-full cursor-pointer items-center justify-center rounded px-4 "+PV_FOCO, "aria-expanded":ab, "aria-label":v+(ab ? ": recolher a descrição" : ": ler a descrição completa"), onClick:function(ev){ ev.stopPropagation(); var o = Object.assign({}, abertas); o[l.id] = !ab; setAbertas(o); }},
+        e("span",{className:"min-w-0 flex-1"}, corta(v, "max-w-full")), e("span",{"aria-hidden":true, className:"absolute right-0.5"}, ab ? "▾" : "▸")); }},
+    {k:"venc", t:"Vencimento", render:celVenc},
+    colBK("valor", "Valor"), colBK("abat", "Abatimentos"),
+    {k:"rep", t:"Pago", fmt:BK, render:function(v, l){ return e("button",{type:"button", className:"w-full tabular-nums "+PV_LINK+" "+(v>0.005 ? "text-success" : PV_ZERO), "aria-label":"Pago "+BK(v)+": ver os pagamentos da dívida", title:"Ver os pagamentos desta dívida", onClick:function(ev){ ev.stopPropagation(); abrirJanela("dv", l.id, ev); }}, BK(v)); }},
+    colBK("falta", "Falta", function(){ return "text-destructive"; }),
+    {k:"estado", t:"Situação", cor:function(l){ return l.sit==="Quitada" ? "text-success" : l.vencida ? "font-semibold text-destructive" : l.sit==="Parcial" ? "text-warning" : ""; }},
+    {k:"acao", t:"Ações", semFiltro:true, render:function(v, l){ return c.pode ? e("span",{className:"flex items-center justify-center gap-1"},
+      e("span",{className:"inline-flex w-9 justify-center"}, l.falta>0.005 ? e("button",{type:"button", className:"text-[10px] font-semibold "+PV_LINK, title:"Pagamento externo desta dívida", onClick:function(ev){ ev.stopPropagation(); setPag({divId:l.id}); }}, "Pagar") : null),
+      menuLinha([{rot:"Mudar o prazo", onClick:function(){ pz[1](l.id); }}], [excluir(l, "a dívida", "divida_del", l.data)])) : null; }}],
+    ["9%", "23%", "11%", "10%", "9%", "10%", "10%", "11%", "7%"]);
+  var tabDividas = caixaPlanilha({cols:colsDv, linhas:linhasDv, detalhe:function(l){ return estaAberta(l) ? leitura(l) : null; }, detAberto:function(){ return true; }, semCliqueDetalhe:true, linhaCls:function(l){ return estaAberta(l) ? "[&>td]:!bg-[#24396a] [&>td:first-child]:!shadow-[inset_3px_0_0_#6ea8ff]" : ""; }, vazio:filtroDv==="abertas" ? "Nenhuma dívida em aberto." : "Nenhuma dívida neste filtro.",
+    totalRodape:linhasDv.length>1 ? function(ls){ return ["Total", ls.length+(ls.length===1 ? " dívida" : " dívidas"), "", dinheiro(somaValor(ls)), dinheiro(somaValor(ls, "abat")), dinheiro(somaValor(ls, "rep"), "text-success"), dinheiro(somaValor(ls, "falta"), "text-destructive"), "", ""]; } : undefined}, "flex flex-col");
+  // janela dos pagamentos de uma dívida: a tabela de dívidas continua limpa
+  var janelaDv = function(l){
+    var linhas = bx.porId[l.id].cred.slice().sort(function(a, b){ return String(a.d).localeCompare(String(b.d)); }).map(function(cr, i){
+      var rl = porRid[cr.rid], dc = cr.tipo==="desc" ? k.neg.filter(function(z){ return z.id===cr.rid; })[0] : null;
+      return {chv:cr.rid+"-"+i, id:rl ? rl.id : "", pixId:rl ? rl.pixId : "", compKey:rl ? rl.compKey : "", data:cr.d ? br(cr.d) : "—", quem:rl ? rl.quem : (dc ? dc.descricao || "Desconto" : "Desconto"), tipo:rl ? rl.origem : (dc && dc.fechamento ? "Baixa manual" : "Desconto"),
+        valor:rl ? rl.valor : cr.v, usado:cr.v, sit:rl ? rl.conf : "Abatido", aud:rl ? rl.aud : ""}; });
+    return e(JanelaPrest,{t:"Pagamentos da dívida", sub:nomePropio(x.nome)+" · "+nomeDivida(l.y)+" · "+l.data, esq:janela.esq, travaEsc:!!ver, fechar:fecharJanela},
+      e("div",{"data-pagamentos-da-divida":""}, caixaJanela({chave:"chv", semFiltro:true, linhas:linhas, vazio:"Nenhum pagamento nem desconto nesta dívida.",
+        cols:larguras([{k:"data", t:"Data"}, {k:"quem", t:"Quem pagou", render:function(v){ return corta(v, "max-w-full"); }}, {k:"tipo", t:"Origem"},
+          {k:"usado", t:"Aplicado à dívida", fmt:BK, render:function(v, z){ var parte = Math.abs(z.valor-v)>0.005; return e("span",{className:"block w-full whitespace-nowrap tabular-nums", title:parte ? "Pagamento de "+BK(z.valor)+"; "+BK(v)+" nesta dívida." : undefined}, e("b",{className:"text-success"}, BK(v)), parte ? " de "+BK(z.valor) : ""); }},
+          {k:"compKey", t:"Comprovante", render:celComp}, {k:"sit", t:"Situação", cor:function(z){ return COR_AUD[z.aud] || ""; }}],
+          ["11%", "27%", "13%", "23%", "12%", "14%"])})),
+      rodapeJanela([["Dívida", l.valor, ""], l.abat>0.005 ? ["Abatido", l.abat, ""] : null, ["Pago", l.rep, "text-success"], ["Falta", l.falta, "text-destructive"]].filter(Boolean)));
+  };
 
-  var grade = e("div",{className:"grid min-w-0 grid-cols-1 bg-[#1b2a4a] @min-[1155px]:grid-cols-[12rem_minmax(38.5rem,2.6fr)_minmax(22rem,1fr)]"},
-    ver && e("div",{role:"dialog", "aria-label":"Comprovante do pagamento", className:"fixed inset-0 z-[100] grid cursor-pointer place-items-center bg-black/70 p-4", onClick:function(){ vr[1](null); }},
-      e("div",{className:"flex max-h-[92vh] max-w-[92vw] cursor-default flex-col gap-2 rounded-lg border border-white/25 bg-[#0a1226] p-2", onClick:function(ev){ ev.stopPropagation(); }},
-        e("div",{className:"flex h-8 items-center justify-between gap-3 px-1 text-[13px] font-semibold"}, e("span",null, "Comprovante · "+BK(ver.l.valor)+" · "+ver.l.data),
-          e("span",{className:"flex gap-1"},
-            e("label",{className:MINI+" inline-flex cursor-pointer items-center", title:"Trocar o comprovante (foto ou PDF)"}, "Trocar", e("input",{type:"file", accept:"image/*,application/pdf", "aria-label":"Trocar comprovante", className:"hidden", onChange:function(ev){ var f = ev.target.files && ev.target.files[0]; ev.target.value = ""; vr[1](null); subirComp(ver.l, f); }})),
-            e("button",{type:"button", className:MINI, onClick:function(){ vr[1](null); }}, "Fechar"))),
-        e("img",{src:ver.url, alt:"Comprovante de "+BK(ver.l.valor), className:"max-h-[82vh] max-w-full rounded object-contain"}))),
-    conf && e("div",{role:"alertdialog", className:"col-span-full flex flex-wrap items-center justify-center gap-3 border-b-2 border-destructive bg-[#431616] px-2 py-1.5 text-[13px] font-semibold"},
-      e("span",null, "Tem certeza que quer excluir "+conf.msg+"?"),
-      e(Botao,{principal:true, onClick:function(){ var fn = conf.fn; cf[1](null); fn(); }}, "Sim"),
-      e(Botao,{onClick:function(){ cf[1](null); }}, "Não")),
-    e("div",{className:COL+" @min-[1155px]:border-l-0"},
-      e("div",{className:CAB}, e("span",null, "Prestador"), e("span",{className:"flex gap-1"}, e("button",{type:"button", className:MINI, onClick:function(){ if(!editando){ dr[1]({nome:x.nome || "", servico:x.servico || "", chavePix:x.chavePix || "", banco:cbp ? (cbp.banco || "") : "", responsavelId:x.responsavelId || ""}); irCartao("cartao-e-"+x.id); } ed[1](!editando); }}, editando ? "Cancelar" : "Editar"), p.fechar && e("button",{type:"button", className:MINI, onClick:p.fechar}, "Fechar"))),
-      e("div",{className:"m-2 overflow-hidden rounded-md border border-[#3d5086] [&>div:last-child]:border-b-0"},
-        e(React.Fragment,null,
-          Lin("Sócio", x.responsavelId ? pessoaNome(ff, x.responsavelId) : "Sem sócio"),
-          Lin("Prestador", nomePropio(x.nome)),
-          Lin("Chave PIX", x.chavePix || "Sem chave"),
-          Lin("Banco", cbp ? (cbp.banco || cbp.nome) : "—")),
-        Lin("Serviço", x.servico || "—"),
-        Lin("Situação", x.ativo ? "Em aberto" : "Finalizado", x.ativo ? "text-warning" : "text-success")),
-      e("div",{className:RODA},
-        e("button",{type:"button", className:BTN_RODA, onClick:function(){ acao(c, "prest_set", {id:x.id, patch:{ativo:!x.ativo}}); }}, x.ativo ? "Finalizar" : "Reabrir"),
-        e("button",{type:"button", className:BTN_RODA+" text-destructive", onClick:function(){ pedir("o prestador "+x.nome+" com todas as dívidas e pagos", function(){ acao(c, "prest_del", {id:x.id}); }); }}, "Excluir"))),
+  // ── aba Repasses ──
+  var porDivida = !!fr.div && fr.div!=="__sem";
+  var filtradas = linhasRp.filter(function(l){
+    if(fr.div==="__sem" && !(l.semD>0.005)) return false;
+    if(porDivida && !l.ds.some(function(z){ return z.id===fr.div; })) return false;
+    if(fr.mes && String(l.dataIso).slice(0, 7)!==fr.mes) return false;
+    if(fr.tipo && l.tipo!==fr.tipo) return false;
+    if(fr.quem && l.quem!==fr.quem) return false;
+    if(fr.conf==="__reg") return !l.aud;
+    return !fr.conf || l.aud===fr.conf;
+  }).map(function(l){ return Object.assign({}, l, {destinado:porDivida ? somaValor(l.ds.filter(function(z){ return z.id===fr.div; }), "v") : fr.div==="__sem" ? l.semD : l.valor}); });
+  var distintos = function(f){ var m = {}; linhasRp.forEach(function(l){ m[f(l)] = 1; }); return Object.keys(m).sort(); };
+  var semDestino = linhasRp.some(function(l){ return l.semD>0.005; });
+  var colsRp = larguras([{k:"data", t:"Data"},
+    {k:"quem", t:"Pagador", render:function(v, l){ return comApoio(corta(v, "max-w-full", l.obs ? v+" · "+l.obs : v), l.usado ? icone("Usado no acerto de "+l.usado+": não entra de novo.", function(ev){ abrirJanela("rp", l.id, ev); }, "text-warning") : null); }},
+    {k:"origem", t:"Origem", render:function(v, l){ return corta(v, "max-w-full", l.origemLonga); }},
+    {k:"vinc", t:"Dívida vinculada", render:function(v, l){ var varias = l.ds.length>1 || (l.ds.length && l.semD>0.005);
+      return e("button",{type:"button", className:"block w-full cursor-pointer rounded underline-offset-2 "+PV_FOCO+" "+(varias ? "font-semibold underline decoration-white/50" : "hover:underline")+(l.ds.length ? "" : " text-warning"), "aria-label":v+": ver a distribuição do pagamento", onClick:function(ev){ ev.stopPropagation(); abrirJanela("rp", l.id, ev); }}, corta(v, "max-w-full", l.ds.length ? v+": ver a distribuição" : "Sem destino: "+BK(l.semD))); }},
+    colBK("valor", "Valor", function(){ return "text-success"; })].concat(fr.div ? [colBK("destinado", fr.div==="__sem" ? "Sem destino" : "Nesta dívida", function(){ return "text-success"; })] : [], [
+    {k:"comp", t:"Comprovante", render:celComp},
+    {k:"conf", t:"Situação", cor:function(l){ return COR_AUD[l.aud] || ""; }, render:function(v, l){ return comApoio(e("span",{className:"font-semibold"}, v), l.antes ? icone("Valor antes da conferência: "+BK(l.antes)+".", function(ev){ abrirJanela("rp", l.id, ev); }, "text-warning") : null); }},
+    {k:"acao", t:"Ações", semFiltro:true, render:function(v, l){
+      if(!c.pode) return null;
+      if(l.usado) return menuLinha([{rot:"Soltar do acerto", onClick:function(){ if(window.confirm("Soltar este PIX do acerto de "+l.usado+"?\n\nSó solte se o acerto foi cancelado. Se o acerto já foi concluído, o mesmo valor entra duas vezes.")) acao(c, "pix_soltar", {id:l.pixId}); }}], []);
+      if(l.trava) return e("span",{className:"cursor-help "+PV_ZERO, title:l.origemLonga+" · lançado pelo sistema, não se exclui aqui."}, "Automático");
+      return menuLinha(l.externo ? [{rot:"Editar", onClick:function(){ setPag({repasseId:l.id}); }}] : [], [excluir(l, "o pago", "repasse_del", l.data)]); }}]),
+    fr.div ? ["9%", "18%", "9%", "21%", "10%", "10%", "8%", "9%", "6%"] : ["9%", "23%", "10%", "24%", "10%", "8%", "10%", "6%"]);
+  // janela da distribuição de um pagamento entre as dívidas
+  var janelaRp = function(l){
+    var linhas = l.ds.map(function(z){ var y = dvPorId[z.id]; return {chv:z.id, data:br(y.data), desc:[y.titulo, y.descricao, y.codigo].filter(Boolean).join(" · ") || "Dívida", divida:y.valor, usado:z.v}; }).concat(l.semD>0.005 ? [{chv:"sem", data:"—", desc:"Sem destino", divida:null, usado:l.semD}] : []);
+    var dados = [["Origem", l.origemLonga], l.usado ? ["Usado no acerto", l.usado+" (não entra de novo)"] : null, l.antes ? ["Valor antes da conferência", BK(l.antes)] : null, l.obs ? ["Observação", l.obs] : null].filter(Boolean);
+    return e(JanelaPrest,{t:"Distribuição do pagamento", sub:nomePropio(x.nome)+" · "+l.quem+" · "+l.data, esq:janela.esq, travaEsc:!!ver, fechar:fecharJanela},
+      e("div",{className:"flex flex-wrap justify-center gap-x-4 text-[10px]"}, dados.map(function(d){ return e("span",{key:d[0]}, d[0]+": ", e("b",null, d[1])); })),
+      e("div",{"data-destinos-do-pago":""}, caixaJanela({chave:"chv", semFiltro:true, linhas:linhas, vazio:"Este pagamento não está ligado a nenhuma dívida.",
+        cols:larguras([{k:"data", t:"Data"}, {k:"desc", t:"Dívida", render:function(v){ return corta(v, "max-w-full"); }}, {k:"divida", t:"Valor da dívida", render:function(v){ return v===null ? cel("—") : dinheiro(v); }}, colBK("usado", "Valor aplicado", function(){ return "text-success"; })], ["14%", "46%", "20%", "20%"])})),
+      rodapeJanela([["Pagamento", l.valor, ""], ["Distribuído", somaValor(l.ds, "v"), "text-success"], ["Sem destino", l.semD>0.005 ? l.semD : 0, "text-warning"]]));
+  };
+  var mudouFr = ["mes", "conf", "tipo", "quem", "div"].filter(function(q){ return fr[q]; }).length, limparFr = function(){ frs[1]({div:"", conf:"", mes:"", tipo:"", quem:""}); };
+  var campoFr = function(rotulo, campo, ops){ return e("label",{key:campo, className:"flex items-center gap-2 text-[10px] font-semibold"}, e("span",{className:"w-16 shrink-0"}, rotulo), e("span",{className:"min-w-0 flex-1 [&>select]:!h-6 [&>select]:!w-full"}, e(CampoMini,{rotulo:"Filtrar por "+rotulo.toLowerCase(), valor:fr[campo], aoMudar:function(v){ var o = {}; o[campo] = v; mudaFr(o); }, ops:ops}))); };
+  var camposFr = [
+    campoFr("Período", "mes", [["", "Tudo"]].concat(distintos(function(l){ return String(l.dataIso).slice(0, 7); }).reverse().map(function(m){ return [m, m.slice(5)+"/"+m.slice(0, 4)]; }))),
+    campoFr("Situação", "conf", [["", "Todas"], ["PENDENTE", "Aguardando"], ["DIVERG", "Divergência"], ["NAOIDENT", "Não identificado"], ["CONFIRMADO", "Confirmado"], ["REJEITADO", "Rejeitado"], ["__reg", "Só registrado"]]),
+    campoFr("Origem", "tipo", [["", "Todas"]].concat(distintos(function(l){ return l.tipo; }).map(function(t){ return [t, t]; }))),
+    campoFr("Pagador", "quem", [["", "Todos"]].concat(distintos(function(l){ return l.quem; }).map(function(t){ return [t, t]; }))),
+    campoFr("Dívida", "div", [["", "Todas"]].concat(k.pos.map(function(y){ return [y.id, rotuloDivida(y)+" · "+BK(y.valor)]; }), semDestino || fr.div==="__sem" ? [["__sem", "Sem destino"]] : []))];
+  var tabRepasses = caixaPlanilha({cols:colsRp, linhas:filtradas, vazio:"Nenhum repasse neste filtro.",
+    totalRodape:function(ls){ return [{span:4, t:"Total de "+ls.length+(ls.length===1 ? " pagamento" : " pagamentos")}, dinheiro(somaValor(ls), "text-success")].concat(fr.div ? [dinheiro(somaValor(ls, "destinado"), "text-success")] : [], ["", "", ""]); }}, "flex flex-col");
 
-    e("div",{className:COL},
-      e("div",{className:CAB, title:"O que se deve ao prestador. O saldo é a soma das dívidas menos os repasses, de todas as datas."}, e("span",null, "Dívidas"), e("button",{type:"button", className:MINI, onClick:function(){ aD[1](!aberD); if(!aberD) irCartao("cartao-d-"+x.id); }}, aberD ? "Fechar" : "+ Lançar")),
-      rolagem(e(TabelaPlanilha,{cols:colsDv, linhas:linhasDv, chave:"id", alturaMax:"22rem", grade:true, semMao:true, centro:true, semContagem:true, semLimpar:true, vazio:"Nenhuma dívida lançada."}), "34rem"),
-      e("div",{className:RODA_G, style:{gridTemplateColumns:"4.5rem minmax(0,1fr) 6rem 5.25rem 5.25rem 4.75rem 4.75rem"}}, celT("Total"), celT(""), celT(""), celT(BK(totDv), "text-destructive"), celT(BK(totDvPago), "text-success"), celT(BK(totDvFalta), totDvFalta>0.005 ? "text-destructive" : "text-success"), celT(""))),
+  // ── aba Abatimentos ──
+  var linhasAb = k.neg.map(function(y){ var alvo = dvPorId[y.alvo || y.divId], ds = destinos[y.id] || [];
+    return {id:y.id, data:y.data ? br(y.data) : "—", desc:y.descricao || "—", dv:alvo ? rotuloDivida(alvo) : ds.map(function(z){ return rotuloDivida(dvPorId[z.id]); }).join(" e ") || "—", valor:-y.valor, origem:y.fechamento ? "Baixa manual" : "Desconto"}; });
+  var tabAbat = caixaPlanilha({cols:larguras([{k:"data", t:"Data"}, {k:"desc", t:"Descrição", render:function(v){ return corta(v, "max-w-full"); }}, {k:"dv", t:"Dívida relacionada", render:function(v){ return corta(v, "max-w-full"); }}, colBK("valor", "Valor"), {k:"origem", t:"Origem"}, {k:"acao", t:"Ações", semFiltro:true, render:function(v, l){ return c.pode ? menuLinha([], [excluir(l, "o abatimento", "divida_del", l.data)]) : null; }}], ["10%", "28%", "30%", "12%", "13%", "7%"]),
+    linhas:linhasAb, vazio:"Nenhum desconto nem baixa.", totalRodape:linhasAb.length>1 ? function(ls){ return [{span:3, t:"Total de "+ls.length+" abatimentos"}, dinheiro(somaValor(ls)), "", ""]; } : undefined}, "flex flex-col");
 
-    e("div",{className:COL},
-      e("div",{className:CAB, title:"O que já foi pago ao prestador. O repasse liquida a dívida mais antiga primeiro."}, e("span",null, "Pago"), e("button",{type:"button", className:MINI, onClick:function(){ aR[1](!aberR); if(!aberR) irCartao("cartao-r-"+x.id); }}, aberR ? "Fechar" : "+ Lançar")),
-      rolagem(e(TabelaPlanilha,{cols:colsRp, linhas:linhasRp, chave:"id", grade:true, semMao:true, centro:true, semContagem:true, semLimpar:true, alturaMax:"22rem", vazio:"Nenhum pago lançado."})),
-      e("div",{className:RODA_G, style:{gridTemplateColumns:"4.5rem minmax(0,1fr) 5.25rem 4.75rem"}}, celT("Total"), celT(""), celT(BK(totRp), "text-success"), celT(""))));
-  // cartão de lançar: um bloco à parte DENTRO do bloco do prestador, embaixo das quatro colunas (Marcus, 18/11/2026: "mais um cardzinho para lançar nova dívida")
-  var cartao = function(id, titulo, fecha, campos, botao){ return e("div",{id:id, className:"m-2 rounded-lg border border-white/25 bg-[#0a1226]"},
-    e("div",{className:"flex h-8 items-center justify-between border-b border-[#3d4f77] px-2 text-[11px] font-bold uppercase"}, e("span",null, titulo), e("button",{type:"button", className:MINI, onClick:fecha}, "Fechar")),
-    e("div",{className:"flex flex-wrap items-end gap-x-3 gap-y-1.5 p-2"}, campos, botao)); };
-  // Editar: cartão à parte com tudo do prestador. O sócio só muda enquanto não há dívida nem pago lançado (Marcus, 18/11/2026).
-  var temMov = ff.dividas.some(function(y){ return y.prestId===x.id; }) || ff.repasses.some(function(y){ return y.prestId===x.id; });
-  var mudaRasc = function(k, v){ var o = Object.assign({}, rasc); o[k] = v; dr[1](o); };
+  // ── cartões de lançar e editar (mesmos campos de antes) ──
+  var Stk = function(t, el, cls){ return e("label",{className:"flex min-w-0 flex-col gap-0.5 text-[11px] font-medium "+(cls || "")}, t, el); };
+  var inp = function(id, v, fn, tipo, enter){ return e("input",{id:id, value:v, type:tipo || "text", className:CAMPO+" w-full"+(tipo==="date" ? " [color-scheme:dark]" : ""), onChange:function(ev){ fn(ev.target.value); }, onKeyDown:enter ? function(ev){ if(ev.key==="Enter") enter(); } : undefined}); };
+  var cartao = function(id, titulo, fecha, campos, botao){ return e("div",{id:id, className:"shrink-0 border-b border-white/30 bg-[#0a1226]"},
+    e("div",{className:"flex min-h-6 items-center justify-between gap-2 border-b border-white/25 px-2 text-[11px] font-bold"}, e("span",null, titulo), e("button",{type:"button", className:BTN, onClick:fecha}, "Fechar")),
+    e("div",{className:"flex flex-wrap items-end gap-x-3 gap-y-1.5 p-2"}, campos.map(function(el, i){ return e(React.Fragment,{key:i}, el); }), botao)); };
+  var temMov = k.pos.length+k.neg.length+k.rp.length>0;
+  var mudaRasc = function(campo, v){ var o = Object.assign({}, rasc); o[campo] = v; dr[1](o); };
   var salvarEd = function(){ if(!rasc || !rasc.nome.trim()) return; var patch = {nome:rasc.nome.trim(), servico:rasc.servico.trim(), chavePix:rasc.chavePix.trim()}; if(!temMov) patch.responsavelId = rasc.responsavelId; acao(c, "prest_set", {id:x.id, patch:patch}); if(cbp && rasc.banco!==(cbp.banco || "")) acao(c, "cb_set", {id:cbp.id, patch:{banco:rasc.banco.trim()}}); else if(!cbp && rasc.banco.trim()) acao(c, "cb_add", {nome:"Conta "+rasc.nome.trim(), banco:rasc.banco.trim(), chavePix:rasc.chavePix.trim(), personaId:(temMov ? x.responsavelId : rasc.responsavelId) || "", prestadorId:x.id}); ed[1](false); };
   var cartaoE = editando && rasc && cartao("cartao-e-"+x.id, "Editar prestador · "+nomePropio(x.nome), function(){ ed[1](false); }, [
     Stk("Nome", inp("ed-nome-"+x.id, rasc.nome, function(v){ mudaRasc("nome", v); }, "text", salvarEd), "min-w-[12rem] flex-1"),
     Stk("Serviço", inp("ed-serv-"+x.id, rasc.servico, function(v){ mudaRasc("servico", v); }, "text", salvarEd), "min-w-[10rem] flex-1"),
-    Stk("Chave PIX", inp("ed-chave-"+x.id, rasc.chavePix, function(v){ mudaRasc("chavePix", v); }, "text", salvarEd), "min-w-[12rem] flex-1"),
-    Stk("Banco", e("input",{id:"ed-banco-"+x.id, value:rasc.banco, title:cbp ? "" : "Sem conta ligada: ao salvar com o banco preenchido, a conta é criada e o Pix que cair nela vira pagamento do prestador sozinho", className:CAMPO+" w-full", onChange:function(ev){ mudaRasc("banco", ev.target.value); }, onKeyDown:function(ev){ if(ev.key==="Enter") salvarEd(); }}), "w-40"),
+    Stk("Chave Pix", inp("ed-chave-"+x.id, rasc.chavePix, function(v){ mudaRasc("chavePix", v); }, "text", salvarEd), "min-w-[12rem] flex-1"),
+    Stk("Banco", inp("ed-banco-"+x.id, rasc.banco, function(v){ mudaRasc("banco", v); }, "text", salvarEd), "w-40"),
     Stk(temMov ? "Sócio (travado)" : "Sócio", e("select",{id:"ed-socio-"+x.id, value:rasc.responsavelId, disabled:temMov, title:temMov ? "Travado: este prestador já tem dívida ou pago lançado" : "", className:SEL_AZUL+" disabled:opacity-50", onChange:function(ev){ mudaRasc("responsavelId", ev.target.value); }}, [["", "Nenhum"]].concat(socios.map(function(q){ return [q.id, q.nome]; })).map(function(o){ return e("option",{key:o[0], value:o[0]}, o[1]); })), "w-40")
-  ].map(function(el, i){ return e(React.Fragment,{key:i}, el); }), e(Botao,{principal:true, desabilitado:!rasc.nome.trim(), onClick:salvarEd}, "Salvar"));
+  ], e(Botao,{principal:true, desabilitado:!rasc.nome.trim(), onClick:salvarEd}, "Salvar"));
   var cartaoD = aberD && cartao("cartao-d-"+x.id, "Nova dívida · "+nomePropio(x.nome), function(){ aD[1](false); }, [
     Stk("Data", inp("dv-data-"+x.id, d.data, function(v){ setD(Object.assign({}, d, {data:v})); }, "date"), "w-44"),
     Stk("Valor (R$)", inp("dv-valor-"+x.id, d.valor, function(v){ setD(Object.assign({}, d, {valor:v.replace(/[^\d,.]/g, "")})); }, "text", lancarDivida), "w-36"),
     Stk("Prazo", inp("dv-prazo-"+x.id, d.prazo, function(v){ setD(Object.assign({}, d, {prazo:v})); }, "date"), "w-44"),
     Stk("Descrição", inp("dv-desc-"+x.id, d.descricao, function(v){ setD(Object.assign({}, d, {descricao:v})); }, "text", lancarDivida), "min-w-[14rem] flex-1")
-  ].map(function(el, i){ return e(React.Fragment,{key:i}, el); }), e(Botao,{principal:true, desabilitado:!(num(d.valor)>0), onClick:lancarDivida}, "Lançar dívida"));
-  var cartaoR = aberR && cartao("cartao-r-"+x.id, "Novo pago · "+nomePropio(x.nome), function(){ aR[1](false); }, [
+  ], e(Botao,{principal:true, desabilitado:!(num(d.valor)>0), onClick:lancarDivida}, "Lançar dívida"));
+  var cartaoR = aberR && cartao("cartao-r-"+x.id, "Novo Pix de revendedora · "+nomePropio(x.nome), function(){ aR[1](false); }, [
     Stk("Data", inp("rp-data-"+x.id, r.data, function(v){ setR(Object.assign({}, r, {data:v})); }, "date"), "w-44"),
     Stk("Valor (R$)", inp("rp-valor-"+x.id, r.valor, function(v){ setR(Object.assign({}, r, {valor:v.replace(/[^\d,.]/g, "")})); }, "text", lancarRepasse), "w-36"),
-    Stk("Quem pagou", inp("rp-quem-"+x.id, r.origem, function(v){ setR(Object.assign({}, r, {origem:v})); }, "text", lancarRepasse), "min-w-[14rem] flex-1"),
-    Stk("Forma", e("select",{id:"rp-forma-"+x.id, value:r.forma, className:SEL_AZUL, onChange:function(ev){ setR(Object.assign({}, r, {forma:ev.target.value})); }}, FORMAS_REPASSE.map(function(k){ return e("option",{key:k, value:k}, k); })), "w-32"),
-    e("label",{key:"pr", className:"flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap text-[13px]", title:"Marque quando o repasse veio de um PIX de revendedora: ele conta como PIX do sócio responsável."}, e("input",{type:"checkbox", checked:r.pixRev, className:"size-4", onChange:function(ev){ setR(Object.assign({}, r, {pixRev:ev.target.checked})); }}), "PIX de revendedora")
-  ].map(function(el, i){ return e(React.Fragment,{key:i}, el); }), e(Botao,{principal:true, desabilitado:!(num(r.valor)>0) || !r.origem.trim(), onClick:lancarRepasse}, "Lançar pago"));
-  return e("div",{className:"@container flex min-w-0 flex-col overflow-hidden rounded-b-lg border-2 border-[#5b74ad] bg-[#1b2a4a]"}, grade, cartaoE, cartaoD, cartaoR);
-}
-function AbaFfPrest(){
-  var c = useFF(), ff = c.ff, nf = useState({nome:"", servico:"", chavePix:"", responsavelId:""}), f = nf[0], setF = nf[1], ncb = useState({nome:"", banco:"", chavePix:"", prestadorId:""}), cb = ncb[0], setCb = ncb[1];
-  var am = useState({}), abMap = am[0], nv = useState(false), novoAberto = nv[0], sel = useState(""), selId = sel[0], cc = useState(null), confC = cc[0], vf = useState(false), verFin = vf[0], sfc = useState(null), fichaC = sfc[0], fichasC = useFichasCadastro(c.s, novoAberto && c.pode);   // prestador escolhido na tabela: os dados dele abrem num bloco separado embaixo (Marcus, 18/11/2026)
-  if(!c.pode) return e(Guarda,{c:c});
-  // chaves Pix que o prestador ainda não tem no cadastro mas existem por outro caminho (arquivo local, conta ligada, Greicy universal): um clique grava no servidor e o Direcionar e o Atendimento passam a puxar (Marcus, 18/11/2026)
-  var paraGravar = chavesParaGravar(c.s);
-  var gravarChaves = function(){ paraGravar.forEach(function(k){ acao(c, "prest_set", {id:k.id, patch:{chavePix:k.chave, chavePixTipo:k.tipo, chavePixEm:Date.now(), chavePixPor:c.por}}); }); };
-  var socios = ff.personas.filter(function(q){ return q.tipo==="SOCIO"; });
-  var abertos = ff.prest.filter(function(x){ return x.ativo; }), porResp = {};
-  abertos.forEach(function(x){ var k = x.responsavelId || "—", g = porResp[k] || (porResp[k] = {n:0, saldo:0}); g.n++; g.saldo = r2(g.saldo+saldoPrestador(ff, x.id)); });
-  // resumo em tabela larga de 2 linhas (Marcus, 18/11/2026: "outro layout"): uma coluna por sócio e o total; sem bloco vazio ao lado
-  var chavesResp = Object.keys(porResp).sort(function(x, y){ return porResp[y].saldo-porResp[x].saldo; });
-  var nomeResp = function(k){ return k==="—" ? "Sem responsável" : pessoaNome(ff, k); };
-  var totN = chavesResp.reduce(function(s, k){ return s+porResp[k].n; }, 0), totS = r2(chavesResp.reduce(function(s, k){ return s+porResp[k].saldo; }, 0));
-  var colsResumo = [{k:"ind", t:"Resumo"}].concat(chavesResp.map(function(k){ return {k:"r"+k, t:nomeResp(k), fmt:function(v, l){ return l.id==="saldo" ? BK(v) : String(v); }, cor:function(l){ return l.id==="saldo" ? "text-destructive" : ""; }}; }), [{k:"total", t:"Total", fmt:function(v, l){ return l.id==="saldo" ? BK(v) : String(v); }, cor:function(l){ return l.id==="saldo" ? "text-destructive" : ""; }}]);
-  var lnAberto = {id:"aberto", ind:"Em aberto", total:totN}, lnSaldo = {id:"saldo", ind:"Saldo devedor", total:totS};
-  chavesResp.forEach(function(k){ lnAberto["r"+k] = porResp[k].n; lnSaldo["r"+k] = porResp[k].saldo; });
-  var linhasResumo = [lnAberto, lnSaldo];
-  var criar = function(){ if(!f.nome.trim() || !abrirNaFamilia(c.s, fichasC, fichaC, f, function(op2, dados){ acao(c, op2, dados); })) return; sfc[1](null); setF({nome:"", servico:"", chavePix:"", responsavelId:""}); nv[1](false); };
-  var criarConta = function(){ if(!cb.nome.trim() || !cb.prestadorId) return; acao(c, "cb_add", cb); setCb({nome:"", banco:"", chavePix:"", prestadorId:""}); };
-  var linhasContas = ff.contasBanc.filter(function(b){ if(!b.prestadorId) return false; var pp = ff.prest.find(function(x){ return x.id===b.prestadorId; }); return !pp || pp.ativo!==false || verFin; }).map(function(b){ return {id:b.id, conta:b.nome || "—", banco:b.banco || "—", chave:b.chavePix || "Sem chave", prest:(ff.prest.find(function(x){ return x.id===b.prestadorId; }) || {}).nome || "—", acao:"Excluir"}; });
-  var colsContas = [{k:"conta", t:"Conta"}, {k:"banco", t:"Banco"}, {k:"chave", t:"Chave PIX"}, {k:"prest", t:"Prestador"}, {k:"acao", t:"Excluir", render:function(v, l){ return botaoLinha("Excluir", "Excluir conta", function(){ cc[1]({id:l.id, nome:l.conta}); }); }}];
-  var ordenados = ff.prest.slice().sort(function(a, b){ return (b.ativo ? 1 : 0)-(a.ativo ? 1 : 0) || a.nome.localeCompare(b.nome); });
-  // UMA tabela de prestadores, uma linha por prestador (Marcus, 18/11/2026: "não quero essas barras"): clicar na linha abre o detalhe embaixo; filtro e ordem em cada coluna
-  var nFin = ff.prest.filter(function(x){ return !x.ativo; }).length;
-  var linhasPrest = ordenados.filter(function(x){ return x.ativo || verFin || x.id===selId; }).map(function(x){ var cbp = (ff.contasBanc||[]).filter(function(z){ return z.prestadorId===x.id && z.ativo!==false; })[0];
-    var dv = ff.dividas.filter(function(y){ return y.prestId===x.id && y.valor>0; }), rp = ff.repasses.filter(function(y){ return y.prestId===x.id; });
-    return {id:x.id, x:x, socio:x.responsavelId ? pessoaNome(ff, x.responsavelId) : "Sem responsável", prest:nomePropio(x.nome), serv:x.servico || "—", banco:cbp ? (cbp.banco || cbp.nome) : "—", sit:x.ativo ? "Em aberto" : "Finalizado", dividas:somaDe(dv, "valor"), repasses:somaDe(rp, "valor"), saldo:saldoPrestador(ff, x.id), sobra:baixaDividas(ff, x.id).sobra}; });
-  var colsPrest = [{k:"socio", t:"Sócio"}, {k:"prest", t:"Prestador"}, {k:"serv", t:"Serviço"}, {k:"banco", t:"Banco"}, {k:"sit", t:"Situação", cor:function(l){ return l.x.ativo ? "" : "text-muted-foreground"; }},
-    {k:"dividas", t:"Dívidas", fmt:BK}, {k:"repasses", t:"Repasses", fmt:BK, cor:function(){ return "text-success"; }}, {k:"saldo", t:"Saldo", fmt:function(v, l){ return l.sobra>0.005 ? "Pago a mais "+BK(l.sobra) : BK(v); }, cor:function(l){ return l.sobra>0.005 ? "text-warning" : l.saldo>0.005 ? "text-destructive" : "text-success"; }}];   // "Pago a mais": os repasses passam das dívidas (falta lançar uma dívida ou o repasse é de outro prestador)
-  var rodapePrest = function(ls){ return ["Total", String(ls.length)+" prestadores", "", "", "", BK(somaDe(ls, "dividas")), BK(somaDe(ls, "repasses")), BK(somaDe(ls, "saldo"))]; };
-  var FUNDO = "!bg-[#0f1729] [&_tbody_tr:hover]:!bg-[#1e2d4c] [&_tbody_tr[aria-expanded=true]]:!bg-[#26385c] [&_tbody_tr:not([aria-expanded])>td[colspan]]:!bg-[#1a2540]";   // fundo azul-marinho (Marcus, 18/11/2026: "uma cor de fundo melhor"): a linha aberta fica mais clara e o detalhe numa faixa marinho
-  var COMPACTA = FUNDO+" [&_td]:!h-[22px] [&_td]:!px-2 [&_td]:!py-0 [&_td]:!leading-[14px] [&_td]:!text-[11px] [&_th]:!h-6 [&_td[colspan]]:!p-0";   // linhas de 26 px e letra de 11 px na tabela de prestadores (sem mexer nos campos do detalhe)
-  var escolhido = ff.prest.find(function(x){ return x.id===selId; }), cbEsc = escolhido ? (ff.contasBanc||[]).filter(function(z){ return z.prestadorId===escolhido.id && z.ativo!==false; })[0] : null;
-  var tituloEsc = escolhido ? nomePropio(escolhido.nome)+(escolhido.servico ? " · "+escolhido.servico : "") : "";   // título curto: sócio e conta já estão na coluna Prestador (nada se sobrepõe em janela estreita)
-  var dirEsc = escolhido ? "Saldo "+BK(saldoPrestador(ff, escolhido.id)) : "";
-  return e("div",{className:PADRAO_BLOCOS+" -mb-2 -ml-3 -mr-2 -mt-5 flex flex-col gap-1.5 pl-0 md:-mb-3 md:-ml-5 md:-mr-3 md:pl-0"},
-    e("div",{title:"Quem presta serviço e recebe dos sócios: o que se deve (dívidas), o que já foi pago (repasses) e o saldo."},
-      e(BlocoPainel,{titulo:"Prestadores em aberto", compacto:true, cls:FUNDO},
-        e(TabelaPlanilha,{cols:colsResumo, linhas:linhasResumo, chave:"id", grade:true, semMao:true, centro:true, semFiltro:true, semContagem:true, semLimpar:true, vazio:"Nenhum prestador em aberto."}))),
-    e("div",{key:"barra", className:"flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#5b74ad] bg-[#1b2a4a] px-2 py-1"},
-      e("span",{className:"text-[11px] font-bold uppercase tracking-[.05em]", title:"Clique numa linha da tabela para ver os dados do prestador embaixo."}, ff.prest.length+" prestadores · "+abertos.length+" em aberto"),
-      e("span",{className:"flex items-center gap-2"},
-        paraGravar.length>0 && e("button",{type:"button", className:BTN_BARRA, title:"Grava no servidor a chave Pix de: "+paraGravar.map(function(k){ return k.nome; }).join(", "), onClick:gravarChaves}, "Gravar "+paraGravar.length+" chaves Pix"),
-        nFin>0 && e("button",{type:"button", className:BTN_BARRA, title:"Prestadores finalizados ficam fechados. Lançar uma dívida nova num deles reabre sozinho.", onClick:function(){ vf[1](!verFin); }}, verFin ? "Ocultar finalizados" : "Finalizados ("+nFin+")"),
-        e(Botao,{principal:!novoAberto, onClick:function(){ nv[1](!novoAberto); }}, novoAberto ? "Fechar novo prestador" : "Novo prestador"))),
-    novoAberto && e("div",{className:"rounded-lg border border-border bg-card/60"},
-      e("div",{className:FORM_PREST+" border-b-0"},
-        e("div",{className:"flex min-w-0 items-center gap-1.5"}, e("label",{htmlFor:"np-cad", className:"shrink-0 whitespace-nowrap text-[11px] font-medium"}, "Cadastro"), e(CampoCadastro,{id:"np-cad", className:SEL_AZUL, fichas:fichasC, valor:fichaC ? fichaC.id : "", aoMudar:function(x){ sfc[1](x); setF(Object.assign({}, f, {nome:x ? x.nome : ""})); }})),   // 15/12/2026: quem já tem cadastro é escolhido aqui; não vira outra pessoa
-        e(CampoTxt,{t:"Nome", cls:"min-w-[12rem] flex-1", id:"np-nome", value:f.nome, onChange:function(v){ setF(Object.assign({}, f, {nome:v})); }, onEnter:criar}),
-        e(CampoTxt,{t:"Serviço", cls:"min-w-[10rem] flex-1", id:"np-serv", value:f.servico, onChange:function(v){ setF(Object.assign({}, f, {servico:v})); }, onEnter:criar}),
-        e(CampoTxt,{t:"Chave PIX", cls:"w-72", id:"np-chave", value:f.chavePix, onChange:function(v){ setF(Object.assign({}, f, {chavePix:v})); }, onEnter:criar}),
-        e(CampoSelI,{t:"Responsável", cls:"w-60", id:"np-resp", value:f.responsavelId, onChange:function(v){ setF(Object.assign({}, f, {responsavelId:v})); }, opcoes:[["", "Nenhum"]].concat(socios.map(function(q){ return [q.id, q.nome]; }))}),
-        fixo(e(Botao,{principal:true, desabilitado:!f.nome.trim(), onClick:criar}, "Criar prestador")))),
-    ff.prest.length===0 ? e("p",{className:"rounded-lg border-2 border-[var(--bloco-titulo)] bg-card/60 px-3 py-4 text-center text-[13px]"}, "Nenhum prestador ainda.") :
-      e(BlocoPainel,{titulo:"Prestadores", compacto:false, cls:COMPACTA},
-        e(TabelaPlanilha,{cols:colsPrest, linhas:linhasPrest, chave:"id", grade:true, semMao:true, centro:true, semContagem:true, semLimpar:true, totalRodape:rodapePrest, vazio:"Nenhum prestador.",
-          aoClicar:function(l){ sel[1](l.id); setTimeout(function(){ var el = document.getElementById("prest-detalhe"); if(el && el.scrollIntoView) el.scrollIntoView({behavior:"smooth", block:"nearest"}); }, 60); },
-          linhaCls:function(l){ return l.id===selId ? "!bg-[#26385c]" : ""; }})),
-    e("div",{id:"prest-detalhe", key:"detalhe"},
-      escolhido ? e(BlocoPainel,{titulo:tituloEsc, compacto:false, cls:FUNDO, dir:dirEsc},
-        e("div",{className:"w-0 min-w-full overflow-x-auto", "data-sem-arrastar":""}, e(DetPrest,{key:escolhido.id, c:c, x:escolhido, fechar:function(){ sel[1](""); }}))) :
-      ordenados.length>0 && e("p",{className:"rounded-lg border border-border bg-[#0f1729] px-3 py-3 text-center text-[13px]"}, "Escolha um prestador na tabela para ver todos os dados dele aqui.")));
+    Stk("Revendedora", inp("rp-quem-"+x.id, r.origem, function(v){ setR(Object.assign({}, r, {origem:v})); }, "text", lancarRepasse), "min-w-[14rem] flex-1"),
+    Stk("Forma", e("select",{id:"rp-forma-"+x.id, value:r.forma, className:SEL_AZUL, onChange:function(ev){ setR(Object.assign({}, r, {forma:ev.target.value})); }}, FORMAS_REPASSE.map(function(f){ return e("option",{key:f, value:f}, f); })), "w-32")
+  ], e(Botao,{principal:true, desabilitado:!(num(r.valor)>0) || !r.origem.trim(), onClick:lancarRepasse}, "Lançar Pix"));
+
+  // ── barra do prestador, ações e resumo ──
+  var abrirEdicao = function(){ dr[1]({nome:x.nome || "", servico:x.servico || "", chavePix:x.chavePix || "", banco:cbp ? (cbp.banco || "") : "", responsavelId:x.responsavelId || ""}); ed[1](true); };
+  var n = p.nav;
+  var lancar = [{rot:"Dívida", onClick:function(){ aR[1](false); aD[1](true); }}, {rot:"Pagamento externo", onClick:function(){ setPag({}); }}, {rot:"Pix de revendedora", onClick:function(){ aD[1](false); aR[1](true); }}];
+  var maisAcoes = [{rot:"Editar prestador", onClick:abrirEdicao}, {rot:x.ativo ? "Finalizar" : "Reabrir", onClick:function(){ acao(c, "prest_set", {id:x.id, patch:{ativo:!x.ativo}}); }}];
+  var socioDe = x.responsavelId ? pessoaNome(ff, x.responsavelId) : "sem sócio", bancoDe = cbp ? (cbp.banco || cbp.nome) : "—";
+  var barra = e("div",{className:"flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-t border-white/30 bg-[var(--bloco-titulo)] px-1.5 py-1", "data-barra-prestador":""},
+    e("div",{className:"flex flex-wrap items-center gap-0.5"},
+      e("button",{type:"button", className:BTN_NAV, "aria-label":"Voltar à lista", onClick:n.voltar}, "← Lista"),
+      e("button",{type:"button", className:BTN_NAV, "aria-pressed":n.listaAberta, "aria-label":n.listaAberta ? "Recolher a lista" : "Expandir a lista", onClick:n.alternarLista}, n.listaAberta ? "Recolher" : "Expandir"),
+      e("button",{type:"button", className:BTN_NAV+" w-6 !px-0 !text-[13px]", disabled:!n.anterior, "aria-label":"Prestador anterior", title:"Prestador anterior", onClick:function(){ n.trocar(n.anterior); }}, "‹"),
+      e("span",{className:"inline-flex [&>select]:!h-6 [&>select]:!w-[15rem] [&>select]:!border-0 [&>select]:!bg-transparent [&>select]:!text-[13px] [&>select]:!font-bold [&>select:hover]:!bg-white/10"}, e(CampoMini,{rotulo:"Trocar de prestador", valor:x.id, aoMudar:n.trocar, ops:n.opcoes})),
+      e("button",{type:"button", className:BTN_NAV+" w-6 !px-0 !text-[13px]", disabled:!n.proximo, "aria-label":"Próximo prestador", title:"Próximo prestador", onClick:function(){ n.trocar(n.proximo); }}, "›")),
+    e("span",{className:"w-full min-w-0 text-center text-[11px] font-semibold sm:w-auto sm:flex-1 sm:truncate", title:"Sócio: "+socioDe+" · Serviço: "+(x.servico || "—")+" · Banco: "+bancoDe, "data-dados-prestador":""}, socioDe+" / "+(x.servico || "—")+" / "+bancoDe, x.ativo ? null : e("b",{className:"text-warning"}, " · Finalizado")),   // padrao-ok: reticências com o texto inteiro na dica (Marcus, 29/12/2026)
+    c.pode ? e("div",{className:"flex flex-wrap items-center gap-1", role:"toolbar", "aria-label":"Ações do prestador"},
+      menuBarra("Novo lançamento", lancar),
+      menuBarra("Ações", maisAcoes, [{rot:"Excluir prestador", onClick:function(){ pedir("o prestador "+x.nome+" com todas as dívidas e pagos", function(){ acao(c, "prest_del", {id:x.id}); }); }}])) : null);
+  // a quantidade, as divergências e o resto ficam na dica do valor da conferência, no menu e nos repasses
+  var plural = function(q, um, varios){ return q+" "+(q===1 ? um : varios); };
+  var PENDENCIAS = [["DIVERG", "divergência", "divergências"], ["NAOIDENT", "não identificado", "não identificados"], ["REJEITADO", "rejeitado", "rejeitados"]].map(function(o){ return {a:o[0], q:doAud(o[0]).length, um:o[1], varios:o[2]}; }).filter(function(o){ return o.q; });
+  var dicaConf = [aguardando.length ? plural(aguardando.length, "Pix aguardando", "Pix aguardando") : "Nenhum Pix aguardando"].concat(PENDENCIAS.map(function(o){ return plural(o.q, o.um, o.varios); })).join(" · ");
+  var abreConf = aguardando.length ? "PENDENTE" : PENDENCIAS.length ? PENDENCIAS[0].a : "";
+  var RES = [
+    ["Dívidas", k.brutas, ""], ["Abatimentos", k.abat, ""], ["Repasses", k.repasses, "text-success"],
+    ["Direcionado", reservado, "text-warning", "Reservado no Direcionar e ainda não pago. Não abate a dívida."],
+    ["Conferência", somaValor(aguardando), "text-warning", "Pix que ainda espera a conferência no banco. "+dicaConf+".", abreConf],
+    ["Confirmado", somaValor(confirmados), "text-success", "Pix já conferido no banco. Pagamento só registrado não entra aqui."],
+    ["Falta", k.falta, "text-destructive"], ["Sobra", k.sobra, "text-warning"]];
+  var resumo = e("div",{className:"grid shrink-0 grid-cols-2 border-l border-t border-white/30 @min-[520px]:grid-cols-4 @min-[880px]:grid-cols-8", "data-resumo":""},
+    RES.map(function(v){ return e("div",{key:v[0], title:v[3], className:"flex min-w-0 flex-col border-b border-r border-white/30"},
+      e("span",{className:"flex h-[22px] items-center justify-center border-b border-white/30 px-1 text-[10px] font-bold "+PV_CAB}, v[0]),
+      v[4] ? e("button",{type:"button", className:"flex h-[26px] w-full cursor-pointer items-center justify-center whitespace-nowrap bg-[#1b2c52] px-1 text-[11px] font-bold tabular-nums underline-offset-2 hover:underline "+PV_FOCO+" "+(Math.abs(v[1])<0.005 ? PV_ZERO : v[2]), "aria-label":"Conferência "+BK(v[1])+": "+dicaConf+". Ver nos repasses", title:dicaConf+". Clique para ver nos repasses.", onClick:function(){ verConf(v[4]); }}, BK(v[1]))   // padrao-ok: valor do resumo com 26 px nesta tela (pedido da Diretoria, 29/12/2026)
+        : e("span",{className:"flex h-[26px] items-center justify-center whitespace-nowrap bg-[#1b2c52] px-1 text-[11px] font-bold tabular-nums "+(Math.abs(v[1])<0.005 ? PV_ZERO : v[2])}, BK(v[1]))); }));   // padrao-ok: título 22 e valor 26 px no resumo desta tela
+
+  var ABAS = [["dividas", "Dívidas"], ["repasses", "Repasses"+(PENDENCIAS.length ? " · "+PENDENCIAS.map(function(o){ return plural(o.q, o.um, o.varios); }).join(", ") : "")], ["abat", "Abatimentos"], ["cadastro", "Cadastro e Pix"]];
+  var padraoDv = k.falta>0.005 ? "abertas" : "todas", nQuit = todasDv.filter(function(l){ return l.falta<=0.005; }).length;
+  var atalho = function(txt, fn){ return e("button",{key:txt, type:"button", className:BTN_NAV+" !text-[11px]", onClick:fn}, txt); };
+  var atalhos = aba==="dividas" ? [
+      filtroDv!=="abertas" && k.falta>0.005 ? atalho("‹ Voltar às pendentes", function(){ sfd[1]("abertas"); }) : null,
+      nQuit && filtroDv!=="quitadas" && filtroDv!=="todas" ? atalho("Ver "+plural(nQuit, "quitada", "quitadas")+" ›", function(){ sfd[1]("quitadas"); }) : null]
+    : aba==="repasses" ? [mudouFr ? atalho("‹ Limpar filtros", limparFr) : null].concat(PENDENCIAS.filter(function(o){ return fr.conf!==o.a; }).map(function(o){ return atalho("Ver "+plural(o.q, o.um, o.varios)+" ›", function(){ verConf(o.a); }); })) : [];
+  var barraVisao = e("div",{className:"flex shrink-0 flex-wrap items-center gap-2 border-b border-white/30 bg-[var(--bloco-titulo)] px-1.5 py-1", "data-barra-visao":""},
+    e("span",{className:"inline-flex [&>select]:!h-6 [&>select]:!w-[10rem] [&>select]:!font-semibold"}, e(CampoMini,{rotulo:"Visualizar", valor:aba, aoMudar:p.setAba, ops:ABAS})),
+    aba==="dividas" ? e(MenuFiltros,{rotulo:"Filtros das dívidas", n:filtroDv!==padraoDv ? 1 : 0, limpar:function(){ sfd[1](padraoDv); }, campos:[e("label",{key:"sit", className:"flex items-center gap-2 text-[10px] font-semibold"}, e("span",{className:"w-16 shrink-0"}, "Situação"), e("span",{className:"min-w-0 flex-1 [&>select]:!h-6 [&>select]:!w-full"}, e(CampoMini,{rotulo:"Situação das dívidas", valor:filtroDv, aoMudar:sfd[1], ops:FILTROS_DV.map(function(o){ return [o[0], o[1]+" ("+todasDv.filter(o[2]).length+")"]; })})))]}) : null,
+    aba==="repasses" ? e(MenuFiltros,{rotulo:"Filtros dos repasses", n:mudouFr, limpar:limparFr, campos:camposFr}) : null,
+    e("span",{className:"ml-auto flex flex-wrap items-center gap-1", "data-atalhos":""}, atalhos));
+
+  return e("div",{className:"@container flex min-h-0 min-w-0 flex-1 flex-col", "data-detalhe":""},
+    ver && e("div",{role:"dialog", "aria-label":"Comprovante do pagamento", className:"fixed inset-0 z-[100] grid cursor-pointer place-items-center bg-black/70 p-4", onClick:function(){ vr[1](null); }},
+      e("div",{className:"flex max-h-[92vh] max-w-[92vw] cursor-default flex-col gap-2 rounded-lg border border-white/25 bg-[#0a1226] p-2", onClick:function(ev){ ev.stopPropagation(); }},
+        e("div",{className:"flex min-h-8 items-center justify-between gap-3 px-1 text-[13px] font-semibold"}, e("span",null, "Comprovante · "+BK(ver.l.valor)+" · "+ver.l.data),
+          e("span",{className:"flex gap-1"},
+            e("label",{className:BTN, title:"Trocar o comprovante (foto ou PDF)"}, "Trocar", e("input",{type:"file", accept:"image/*,application/pdf", "aria-label":"Trocar comprovante", className:"hidden", onChange:function(ev){ var f = ev.target.files && ev.target.files[0]; ev.target.value = ""; vr[1](null); subirComp(ver.l, f); }})),
+            e("button",{type:"button", className:BTN, onClick:function(){ vr[1](null); }}, "Fechar"))),
+        e("img",{src:ver.url, loading:"lazy", decoding:"async", alt:"Comprovante de "+BK(ver.l.valor), className:"max-h-[82vh] max-w-full rounded object-contain"}))),
+    barra,
+    conf && e("div",{role:"alertdialog", className:"flex shrink-0 flex-wrap items-center justify-center gap-3 border-b-2 border-destructive bg-[#431616] px-2 py-1.5 text-[13px] font-semibold"},
+      e("span",null, "Tem certeza que quer excluir "+conf.msg+"?"),
+      e(Botao,{principal:true, onClick:function(){ var fn = conf.fn; cf[1](null); fn(); }}, "Sim"),
+      e(Botao,{onClick:function(){ cf[1](null); }}, "Não")),
+    cartaoE, cartaoD, cartaoR,
+    resumo,
+    fin==="A pagar e com sobra" ? e("p",{role:"status", className:"shrink-0 border-b border-white/30 px-2 py-0.5 text-center text-[11px] font-semibold text-warning"}, "Pendência de alocação: há "+BK(k.falta)+" a pagar numa dívida e "+BK(k.sobra)+" de sobra em outra. O sistema não compensa sozinho.") : null,
+    barraVisao,
+    e("div",{role:"tabpanel", className:"flex min-h-[4rem] min-w-0 flex-1 flex-col"+(aba==="cadastro" ? " overflow-auto [&_table_tbody_td]:!h-[26px] [&_table_thead_th]:!h-[30px] [&_table_tbody_td]:!text-center [&_table_thead_th]:!text-center [&_table_tbody_td>*]:!justify-center [&_table_tbody_td>span]:!mx-auto" : "")}, aba==="dividas" ? tabDividas : aba==="repasses" ? tabRepasses : aba==="abat" ? tabAbat : e(FichaDoPrestador,{key:x.id, prestId:x.id})),   // padrao-ok: linha 26 e cabeçalho 30 px na ficha desta tela (pedido da Diretoria, 29/12/2026)
+    janela && janela.tipo==="dv" ? todasDv.filter(function(l){ return l.id===janela.id; }).map(function(l){ return e(React.Fragment,{key:l.id}, janelaDv(l)); }) : null,
+    janela && janela.tipo==="rp" ? linhasRp.filter(function(l){ return l.id===janela.id; }).map(function(l){ return e(React.Fragment,{key:l.id}, janelaRp(l)); }) : null,
+    pag ? e(ModalPagExterno,{key:pag.repasseId || pag.divId || "novo", c:c, prest:x, divId:pag.divId, repasseId:pag.repasseId, fechar:function(){ setPag(null); }}) : null);
 }
 
+var SITUACOES_PREST = [["ativos", "Ativos", function(l){ return l.x.ativo; }], ["fin", "Finalizados", function(l){ return !l.x.ativo; }], ["todos", "Todos", function(){ return true; }]];
+var SALDOS_PREST = [["todos", "Todos", function(){ return true; }], ["apagar", "A pagar", function(l){ return l.apagar>0.005; }], ["zero", "Saldo zero", function(l){ return l.fin==="Saldo zero"; }], ["sobra", "Com sobra", function(l){ return l.sobra>0.005; }]];
+var acha = function(lista, v){ return lista.filter(function(o){ return o[0]===v; })[0] || lista[0]; };
+// a tela nunca passa do fim da janela: quem rola são as tabelas, então nada se esconde atrás do menu (no celular, a página rola)
+function useAlturaDaJanela(){
+  var ref = useRef(null);
+  useEffect(function(){
+    var ajusta = function(){ var el = ref.current; if(!el) return; var h = Math.floor(window.innerHeight-(el.getBoundingClientRect().top+window.scrollY));
+      if(window.innerWidth<640){ el.style.height = ""; el.style.maxHeight = ""; el.style.minHeight = Math.max(0, h)+"px"; return; }
+      h = Math.max(420, h); el.style.minHeight = ""; el.style.height = h+"px"; el.style.maxHeight = h+"px"; };
+    ajusta(); var t = setTimeout(ajusta, 200); window.addEventListener("resize", ajusta);
+    return function(){ clearTimeout(t); window.removeEventListener("resize", ajusta); };
+  });
+  return ref;
+}
+
+function AbaFfPrest(){
+  var c = useFF(), ff = c.ff, nf = useState({nome:"", servico:"", chavePix:"", responsavelId:""}), f = nf[0], setF = nf[1];
+  var nv = useState(false), novoAberto = nv[0], sel = useState(""), selId = sel[0], bs = useState(""), busca = bs[0], so = useState(""), socio = so[0], sfc = useState(null), fichaC = sfc[0], fichasC = useFichasCadastro(c.s, novoAberto && c.pode);
+  var ssit = useState("ativos"), sit = ssit[0], ssal = useState("todos"), saldo = ssal[0], smd = useState("lista"), modo = smd[0], sab = useState("dividas");
+  var js = useState(null), janSocio = js[0], deSocio = useRef(null), vis = useState([]), ordemTabela = vis[0], rolagem = useRef(0), caixaLista = useRef(null), raiz = useAlturaDaJanela();
+  useEffect(function(){ var el = caixaLista.current && caixaLista.current.querySelector(".overflow-x-auto"); if(el && modo!=="detalhe") el.scrollTop = rolagem.current; }, [modo]);
+  if(!c.pode) return e(Guarda,{c:c});
+  // chaves Pix que o prestador ainda não tem no cadastro mas existem por outro caminho: um clique grava no servidor (Marcus, 18/11/2026)
+  var paraGravar = chavesParaGravar(c.s);
+  var gravarChaves = function(){ paraGravar.forEach(function(k){ acao(c, "prest_set", {id:k.id, patch:{chavePix:k.chave, chavePixTipo:k.tipo, chavePixEm:Date.now(), chavePixPor:c.por}}); }); };
+  var socios = ff.personas.filter(function(q){ return q.tipo==="SOCIO"; }), pixPorId = porIdDe(ff.pix);
+  var ordemDe = function(l){ return l.apagar>0.005 ? 0 : l.sobra>0.005 ? 1 : 2; };
+  var base = ff.prest.map(function(x){ var k = contaPrest(ff, x, pixPorId), cbp = contaDoPrest(ff, x), fin = situacaoFin(k);
+    return {id:x.id, x:x, prest:nomePropio(x.nome), socio:x.responsavelId ? pessoaNome(ff, x.responsavelId) : "Sem sócio", sid:x.responsavelId || "", serv:x.servico || "—", banco:cbp ? (cbp.banco || cbp.nome) : "—",
+      dividas:k.brutas, abat:k.abat, repasses:k.repasses, apagar:k.falta, sobra:k.sobra, fin:fin, sit:(x.ativo ? "" : "Finalizado · ")+fin}; })
+    .sort(function(a, b){ return ordemDe(a)-ordemDe(b) || b.apagar-a.apagar || b.sobra-a.sobra || a.prest.localeCompare(b.prest); });   // maior dívida em aberto, depois sobras, depois zerados
+  var q = semAcento(busca).trim();
+  var vistos = base.filter(function(l){ return (!q || semAcento(l.x.nome+" "+l.serv).indexOf(q)>=0) && (!socio || l.sid===socio); });
+  var universo = vistos.filter(acha(SITUACOES_PREST, sit)[2]), linhas = universo.filter(acha(SALDOS_PREST, saldo)[2]);
+  var guardarRolagem = function(){ var el = caixaLista.current && caixaLista.current.querySelector(".overflow-x-auto"); if(el && modo!=="detalhe") rolagem.current = el.scrollTop; };
+  var escolhido = ff.prest.find(function(x){ return x.id===selId; });
+  var aberto = escolhido ? modo : "lista";
+  // anterior e próximo seguem a ordem e os filtros que estão na tabela
+  var fila = ordemTabela.filter(function(id){ return linhas.some(function(l){ return l.id===id; }); }); if(fila.indexOf(selId)<0) fila = (fila.length ? fila : linhas.map(function(l){ return l.id; }));
+  var pos = fila.indexOf(selId), porId = porIdDe(base);
+  var nav = {voltar:function(){ smd[1]("lista"); }, listaAberta:aberto==="dividido", alternarLista:function(){ guardarRolagem(); smd[1](aberto==="dividido" ? "detalhe" : "dividido"); }, trocar:function(id){ if(id) sel[1](id); },
+    anterior:pos>0 ? fila[pos-1] : "", proximo:pos<0 ? (fila[0] || "") : (fila[pos+1] || ""),
+    opcoes:(fila.indexOf(selId)<0 && selId ? [selId] : []).concat(fila).map(function(id){ return [id, porId[id] ? porId[id].prest : id]; })};
+  var cols = larguras([{k:"prest", t:"Prestador"}, {k:"socio", t:"Sócio"}, {k:"serv", t:"Serviço", render:function(v){ return corta(v, "max-w-full"); }}, {k:"banco", t:"Banco"},
+    colBK("dividas", "Dívidas"), colBK("abat", "Abatimentos"), colBK("repasses", "Repasses", function(){ return "text-success"; }),
+    colBK("apagar", "A pagar", function(){ return "text-destructive"; }), colBK("sobra", "Sobra", function(){ return "text-warning"; }),
+    {k:"sit", t:"Situação", render:function(v, l){ return e("span",{className:"font-semibold "+(l.fin==="Saldo zero" ? "" : corFin(l.fin)), title:l.fin==="A pagar e com sobra" ? "Pendência de alocação" : undefined}, l.x.ativo ? l.fin : "Finalizado · "+l.fin); }}],
+    ["14%", "8%", "14%", "10%", "9%", "8%", "9%", "9%", "8%", "11%"]);
+  var rodape = function(ls){ return [{span:4, t:"Total de "+ls.length+(ls.length===1 ? " prestador" : " prestadores")}, dinheiro(somaValor(ls, "dividas")), dinheiro(somaValor(ls, "abat")), dinheiro(somaValor(ls, "repasses"), "text-success"),
+    dinheiro(somaValor(ls, "apagar"), "text-destructive"), dinheiro(somaValor(ls, "sobra"), "text-warning"), ""]; };
+  // resumo por sócio: as mesmas linhas que estão na tabela, agrupadas
+  var janelaSocio = function(){
+    var naTela = ordemTabela.length ? linhas.filter(function(l){ return ordemTabela.indexOf(l.id)>=0; }) : linhas, grupos = {};
+    naTela.forEach(function(l){ (grupos[l.socio] || (grupos[l.socio] = [])).push(l); });
+    var lin = Object.keys(grupos).sort().map(function(nome){ var g = grupos[nome]; return {id:nome, socio:nome, n:g.length, dividas:somaValor(g, "dividas"), abat:somaValor(g, "abat"), repasses:somaValor(g, "repasses"), apagar:somaValor(g, "apagar"), sobra:somaValor(g, "sobra")}; });
+    var fecha = function(){ js[1](null); var el = deSocio.current; setTimeout(function(){ if(el && el.isConnected) el.focus({preventScroll:true}); }, 0); };
+    return e(JanelaPrest,{t:"Resumo por sócio", sub:"Os prestadores que estão na tabela, com os filtros de agora.", esq:janSocio.esq, fechar:fecha},
+      e("div",{"data-resumo-socio":""}, caixaJanela({linhas:lin, semFiltro:true, vazio:"Nenhum prestador neste filtro.",
+        cols:larguras([{k:"socio", t:"Sócio"}, {k:"n", t:"Prestadores"}, colBK("dividas", "Dívidas"), colBK("abat", "Abatimentos"), colBK("repasses", "Repasses", function(){ return "text-success"; }), colBK("apagar", "A pagar", function(){ return "text-destructive"; }), colBK("sobra", "Sobra", function(){ return "text-warning"; })], ["18%", "11%", "15%", "14%", "15%", "14%", "13%"]),
+        totalRodape:function(ls){ return ["Total", String(ls.reduce(function(s2, l){ return s2+l.n; }, 0)), dinheiro(somaValor(ls, "dividas")), dinheiro(somaValor(ls, "abat")), dinheiro(somaValor(ls, "repasses"), "text-success"), dinheiro(somaValor(ls, "apagar"), "text-destructive"), dinheiro(somaValor(ls, "sobra"), "text-warning")]; }})));
+  };
+  var criar = function(){ if(!f.nome.trim() || !abrirNaFamilia(c.s, fichasC, fichaC, f, function(op2, dados){ acao(c, op2, dados); })) return; sfc[1](null); setF({nome:"", servico:"", chavePix:"", responsavelId:""}); nv[1](false); };
+  var conta = function(ops, lista){ return ops.map(function(o){ return [o[0], o[1]+" ("+lista.filter(o[2]).length+")"]; }); };
+
+  return e("div",{ref:raiz, className:PADRAO_BLOCOS+" -mx-4 -mb-4 -mt-4 flex min-h-0 min-w-0 flex-col overflow-hidden border-x-4 border-b-4 border-[var(--bloco-titulo)] "+PV_FUNDO+" md:-mx-6 md:-mb-6 md:-mt-6 [&_*]:!normal-case", "data-tela-prestadores":""},
+    aberto!=="detalhe" ? e("div",{className:"flex h-7 shrink-0 items-center justify-center bg-[var(--bloco-titulo)]"}, e("h2",{className:"text-[13px] font-bold"}, "Cadastro de prestadores")) : null,
+    aberto!=="detalhe" ? faixaCelulas("data-barra-lista", [
+      celula("Buscar prestador", e(BuscaMini,{valor:busca, aoMudar:bs[1], ph:"Nome ou serviço", rotulo:"Buscar prestador", larg:"w-full"}), 1.6),
+      celula("Sócio", e(CampoMini,{valor:socio, aoMudar:so[1], rotulo:"Filtrar por sócio", ops:[["", "Todos"]].concat(socios.map(function(s){ return [s.id, s.nome]; }))})),
+      celula("Situação", e(CampoMini,{rotulo:"Situação do cadastro", valor:sit, aoMudar:ssit[1], ops:conta(SITUACOES_PREST, vistos)})),
+      celula("Saldo", e(CampoMini,{rotulo:"Saldo", valor:saldo, aoMudar:ssal[1], ops:conta(SALDOS_PREST, universo)})),
+      celula("Resumo", e("button",{type:"button", className:BTN+" w-full", "aria-haspopup":"dialog", onClick:function(ev){ deSocio.current = ev.currentTarget; js[1]({esq:esquerdaDaTela(ev.currentTarget)}); }}, "Ver por sócio")),
+      paraGravar.length ? celula("Chave pendente", e("button",{type:"button", className:BTN+" w-full", title:"Grava no cadastro a chave Pix de: "+paraGravar.map(function(k){ return k.nome; }).join(", "), onClick:gravarChaves}, "Gravar "+paraGravar.length+(paraGravar.length===1 ? " chave Pix" : " chaves Pix"))) : null,
+      celula("Cadastro", e("button",{type:"button", className:BTN_OURO+" w-full", onClick:function(){ nv[1](!novoAberto); }}, novoAberto ? "Fechar" : "Novo prestador"))]) : null,
+    aberto!=="detalhe" && novoAberto ? e("div",{className:FORM_PREST+" shrink-0"},
+      e("div",{className:"flex min-w-0 items-center gap-1.5"}, e("label",{htmlFor:"np-cad", className:"shrink-0 whitespace-nowrap text-[11px] font-medium"}, "Cadastro"), e(CampoCadastro,{id:"np-cad", className:SEL_AZUL, fichas:fichasC, valor:fichaC ? fichaC.id : "", aoMudar:function(x){ sfc[1](x); setF(Object.assign({}, f, {nome:x ? x.nome : ""})); }})),
+      e(CampoTxt,{t:"Nome", cls:"min-w-[12rem] flex-1", id:"np-nome", value:f.nome, onChange:function(v){ setF(Object.assign({}, f, {nome:v})); }, onEnter:criar}),
+      e(CampoTxt,{t:"Serviço", cls:"min-w-[10rem] flex-1", id:"np-serv", value:f.servico, onChange:function(v){ setF(Object.assign({}, f, {servico:v})); }, onEnter:criar}),
+      e(CampoTxt,{t:"Chave Pix", cls:"w-72", id:"np-chave", value:f.chavePix, onChange:function(v){ setF(Object.assign({}, f, {chavePix:v})); }, onEnter:criar}),
+      e(CampoSelI,{t:"Responsável", cls:"w-60", id:"np-resp", value:f.responsavelId, onChange:function(v){ setF(Object.assign({}, f, {responsavelId:v})); }, opcoes:[["", "Nenhum"]].concat(socios.map(function(s){ return [s.id, s.nome]; }))}),
+      e("div",{className:"shrink-0"}, e(Botao,{principal:true, desabilitado:!f.nome.trim(), onClick:criar}, "Criar prestador"))) : null,
+    // a lista fica montada mesmo recolhida: filtro, ordem, rolagem e seleção voltam como estavam
+    e("div",{ref:caixaLista, "data-lista":"", className:(aberto==="detalhe" ? "hidden" : "flex min-h-0 flex-col")+(aberto==="dividido" ? " max-h-[34vh] shrink-0 border-b-4 border-[var(--bloco-titulo)]" : "")},
+      caixaPlanilha({cols:cols, linhas:linhas, totalRodape:rodape, vazio:"Nenhum prestador neste filtro.",
+        onFiltradas:function(l){ var ids = l.map(function(z){ return z.id; }); if(ids.join()!==ordemTabela.join()) vis[1](ids); },
+        aoClicar:function(l){ guardarRolagem(); sel[1](l.id); if(l.id!==selId) sab[1]("dividas"); if(modo==="lista" || !escolhido) smd[1]("detalhe"); },
+        linhaCls:function(l){ return l.id===selId ? "[&>td]:!bg-[#2f4a7a] [&>td:first-child]:!shadow-[inset_3px_0_0_var(--primary)]" : ""; }}, "flex flex-col")),
+    aberto!=="lista" ? e(DetPrest,{key:escolhido.id, c:c, x:escolhido, aba:sab[0], setAba:sab[1], nav:nav}) : null,
+    janSocio ? janelaSocio() : null);
+}
 // ───────────────── Pró-labores ─────────────────
 // REFEITA em 22/11/2026 (Marcus: "somente uma linha com o pró-labore de cada sócio"): uma tabela, uma linha por sócio, no mesmo desenho das Negociações e da Contas a pagar. "Editar" abre a janela azul com a empresa, a nova vigência e as vigências antigas. O botão do canto gera as contas do mês.
 function EditarProlab(p){
