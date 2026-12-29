@@ -106,6 +106,8 @@ export function relancarLinhasDaOrigem(lf, pagamentos, o){
     return ehPagamento(l) && !naOrigem[String(l.pid)] && !!d && d.status==="cancelado" && !l.edAc && !l.edPag
       && !l.partes.some(function(q){ return q && (q.ok || (q.comprovante && q.comprovante.nome) || (q.extras || []).length || (q.compHist || []).length); }); };
   var saem = lf.linhas.filter(morta), linhas = lf.linhas.filter(function(l){ return saem.indexOf(l)<0; });
+  // TRAVA: só SUBSTITUI. Sem linha morta para sair (lançamento já conferido, pagamento juntado ou editado pela direção), nada entra: linha nova ali reabriria acerto confirmado e poderia contar o dinheiro duas vezes.
+  if(!saem.length || lf.conferido) return {lf:lf, feitos:feitos};
   novos.forEach(function(pid){ var d = dps[pid], p = naOrigem[pid];
     linhas.push({tipo:"pagamento", forma:String(d.forma || p.forma || "pix"), valor:Number(d.valor), isento:false, pid:pid, parcelas:Math.max(1, Math.floor(Number(d.parcelas) || 1)), data:String(p.data || d.data || ""),
       pedidoTs:d.pedidoTs || d.ts || ts, enviada:false, relancada:{ts:ts, de:saem.map(function(l){ return String(l.pid); })}, partes:[{descricao:"", valor:Number(d.valor), comprovante:null, ok:false}]});

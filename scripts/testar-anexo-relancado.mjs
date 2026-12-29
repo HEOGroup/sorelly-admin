@@ -39,7 +39,11 @@ console.log("2. linha com dinheiro nunca sai");
   const l0 = lf([linha("p1", [parte({ comprovante: arq("a1") })]), linha("p3", [parte({ ok: true })])]);
   const dps = { p1: dp("p1", { status: "cancelado" }), p3: dp("p3", { status: "cancelado" }), p2: dp("p2") };
   const { r } = leva(l0, [{ pid: "p2", valor: 100, anexo: anexo("n2") }], dps);
-  t("linha com arquivo e linha confirmada ficam", r.lf.linhas.length === 3 && r.feitos[0].saiu.length === 0, r.feitos);
+  t("linha com arquivo e linha confirmada ficam; sem linha morta nada entra", r.lf === l0 && r.feitos.length === 0, r.feitos);
+  const l2 = Object.assign(lf([linha("p1", [parte()]), linha("p3", [parte({ ok: true })])]), { conferido: true });
+  t("lançamento conferido não é reaberto", relancarLinhasDaOrigem(l2, [{ pid: "p2", valor: 100 }], { de: "acerto", dps }).lf === l2);
+  const l3 = lf([linha("p3", [parte({ ok: true })])]);
+  t("pedido ativo sem linha em lançamento todo confirmado não cria linha", relancarLinhasDaOrigem(l3, [{ pid: "p2", valor: 100 }], { de: "acerto", dps }).lf === l3);
 }
 console.log("3. sem pedido ativo, rascunho, ou código retirado pela direção: nada entra");
 {
