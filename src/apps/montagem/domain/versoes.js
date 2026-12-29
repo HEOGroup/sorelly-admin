@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.700", data:"2026-12-29", titulo:"Link de pagamento: acesso completo para a Bruna", itens:[
+  {tipo:"melhoria", area:"Financeiro › Link de pagamento", txt:"A Bruna (Financeiro) abre todas as telas do Link de pagamento, inclusive Taxas e recebimentos, que antes era só da Diretoria (Nickolas)."}]},
  {v:"0.21.699", data:"2026-12-29", titulo:"Comprovante é do pagamento: aparece em todas as telas", itens:[
     {tipo:"correção", area:"Financeiro · comprovantes", txt:"Comprovante anexado no acerto ou no Direcionar aparece na Família, nas Negociações, no Direcionar, nos Consolidados, no atendimento interno, em Contas a pagar e a receber e no admin das representantes."},
     {tipo:"melhoria", area:"Financeiro · comprovantes", txt:"Botão único: Ver, Ver (2), Anexar, Revisar, Indisponível. O visor mostra foto ou PDF com zoom, a divisão e o valor aplicado."},

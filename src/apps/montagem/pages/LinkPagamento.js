@@ -42,7 +42,7 @@ function AbaLinkDescontados(){ return e(Raiz,null, e(AbaLpDescontados,null)); }
 function AbaLinkHistorico(){ return e(AbaLinkPagamento,null); }
 function AbaLinkAnalises(){ return e(Raiz,null, e(AbaLpAnalises,null)); }
 function AbaLinkTaxas(){
-  var cx = use(), diretoria = DIRETORIA.some(function(x){ return x.id===cx.state.usuario; });   // Taxas e recebimentos é só da Diretoria (Hellen, 03/11/2026)
+  var cx = use(), diretoria = DIRETORIA.some(function(x){ return x.id===cx.state.usuario; }) || cx.state.usuario===36;   // Taxas e recebimentos é só da Diretoria (Hellen, 03/11/2026); Bruna (36, Financeiro) liberada pelo Nickolas em 29/12/2026
   return diretoria ? e(Raiz,null, e(AbaLpTaxas,null)) : e(Moldura,{titulo:"Taxas e recebimentos dos links"}, e("p",{className:"py-6 text-center text-[13px]"}, "Esta tela é só da Diretoria."));
 }
 function AbaLinkMeios(){ return e(Raiz,null, e(AbaLpMeios,null)); }
