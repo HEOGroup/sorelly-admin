@@ -211,11 +211,11 @@ var DIAS_FORN = 10;
 function hojeSP(){ try { return new Intl.DateTimeFormat("en-CA", {timeZone:"America/Sao_Paulo", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date()); } catch(x){ return hojeIso(); } }
 function limiteFornecedor(hoje){
   var h = hoje || hojeSP(), a = h.split("-").map(Number), fim = a[0]+"-"+String(a[1]).padStart(2, "0")+"-"+String(new Date(a[0], a[1], 0).getDate()).padStart(2, "0"), mais = addDias(h, DIAS_FORN);
-  // 29/12/2026 (Marcus): do dia 20 em diante já entram as contas do mês seguinte até o dia 10 (inclusive). Dia 29/12 vai até 10/01.
-  var dez = "";
-  if(a[2]>=20){ var m2 = a[1]===12 ? 1 : a[1]+1, a2 = a[1]===12 ? a[0]+1 : a[0]; dez = a2+"-"+String(m2).padStart(2, "0")+"-10"; }
+  // 29/12/2026 (Marcus): do dia 20 em diante o horizonte do Pix sobe até o FIM do mês seguinte (29/12 vai até 31/01); a tela, a posição e a trava do servidor usam esta mesma função.
+  var fimSeg = "";
+  if(a[2]>=20){ var m2 = a[1]===12 ? 1 : a[1]+1, a2 = a[1]===12 ? a[0]+1 : a[0]; fimSeg = a2+"-"+String(m2).padStart(2, "0")+"-"+String(new Date(a2, m2, 0).getDate()).padStart(2, "0"); }
   var lim = mais>fim ? mais : fim;
-  return dez>lim ? dez : lim;
+  return fimSeg>lim ? fimSeg : lim;
 }
 // LISTA DE LEITURA do bloco "Fornecedores e prestadores" (Marcus, 29/12/2026): do dia 20 em diante a lista sobe até o FIM do mês seguinte (29/12 vai até 31/01); antes do dia 20 vai até o fim do mês atual.
 // Nunca fica abaixo do horizonte do Pix (limiteFornecedor). Além do horizonte a linha é só para ler: o Pix dessas datas segue pelo Adiantar próximo mês.

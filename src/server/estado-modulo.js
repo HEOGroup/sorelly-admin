@@ -23,6 +23,7 @@ import { carimbarBrindeAParte, manterMarcaGuardada, internosComBrindeMudado, mar
 import { protegerIdentidadeAcerto, tirarPartesRepetidas, protegerAbatimentoUnico, protegerConfirmados, tirarSemVinculo, ORIGEM_FF } from "./identidade-acerto.js";   // 06/12/2026: um acerto, uma identidade (o kit); parte e abatimento nunca em dobro; confirmado não volta sozinho; pagamento sem vínculo não entra
 import { travarEtapaEIsencao } from "./trava-etapa-isencao.js";
 import { travarConfirmacaoSoMarcus } from "./trava-confirmar-marcus.js";
+import { travarConfirmacaoEquipe } from "./trava-confirmar-equipe.js";
 import { arqsNovosDe, agendarLeituraImediata } from "./robo-comprovantes-gancho.js";   // 20/12/2026: comprovante anexado ou trocado é lido na hora (em segundo plano)
 import { travarConfirmacaoSemComprovante } from "./trava-confirmar-sem-comprovante.js";   // 20/12/2026: Pix, cartão e link só confirmam com comprovante   // 08/12/2026: Conferência → Confirmados só na conta do Marcus   // 08/12/2026: etapa manual só do Marcus; isenção só na diferença do brinde
 import { travarConfirmacaoAnexoInexistente } from "./trava-confirmar-anexo.js";   // 20/12/2026: confirmar exige que o arquivo do comprovante exista
@@ -180,6 +181,10 @@ export async function gravarComCliente(c, modulo, chegou, modo, por, ajustar, sa
                 : "O pedido de pagamento" + (nome ? " de " + nome : "") + " NÃO foi para o Financeiro: o atendimento ainda não estava gravado no sistema. Espere alguns segundos e clique em Reenviar ao financeiro."; })); }
           // 08/12/2026 (Marcus): Conferência → Confirmados só na conta do Marcus (src/server/trava-confirmar-marcus.js); a tela recebe de volta o que ficou valendo
           if (saida && saida.soMarcusConfirma) { const sm = travarConfirmacaoSoMarcus(guardado, novo, chaves); if (sm.length) { console.warn("[só Marcus confirma] gravação de " + por + " confirmava pagamento: " + sm.map((x) => x.chave).join("; ") + "; devolvido"); sm.forEach((x) => { (saida.devolver = saida.devolver || {})[x.chave] = novo[x.chave]; }); } }
+          // 29/12/2026 (Marcus): a equipe autorizada confirma, mas só o acerto que assumiu; o servidor carimba quem, quando e a origem (src/server/trava-confirmar-equipe.js)
+          if (saida && saida.confirmador) { const te = await travarConfirmacaoEquipe((sql, params) => c.query(sql, params), guardado, novo, chaves, saida.confirmador);
+            if (te.recusadas.length) { console.warn("[confirmar pela equipe] gravação de " + por + " recusada em: " + te.recusadas.map((x) => x.chave + " (" + x.motivo + ")").join("; ")); te.recusadas.forEach((x) => { (saida.devolver = saida.devolver || {})[x.chave] = novo[x.chave]; }); saida.avisos = (saida.avisos || []).concat([...new Set(te.recusadas.map((x) => x.motivo))]); }
+            if (te.carimbadas.length) { te.carimbadas.forEach((x) => { (saida.devolver = saida.devolver || {})[x.chave] = novo[x.chave]; }); } }
           const conf = protegerConfirmados(guardado, novo, chaves, { por }), velhas = conf.filter((x) => x.velha);
           if (velhas.length) console.warn("[confirmado não volta] gravação de " + por + " vinha de cópia velha: " + velhas.map((x) => x.chave + " (" + x.motivo + ")").join("; "));
           if (saida) conf.forEach((x) => { (saida.devolver = saida.devolver || {})[x.chave] = novo[x.chave]; });

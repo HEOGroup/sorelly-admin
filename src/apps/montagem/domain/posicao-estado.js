@@ -92,7 +92,7 @@ export function reservaSemVinculo(est, destinoId){ return r2(reservasSemVinculo(
 // linhas do bloco Fornecedores e prestadores (sem Produção Casa, que tem regra própria) — as mesmas que a tela mostra no modo padrão
 export function linhasDoDestino(est, destinoId){
   var pf = est && est.pf; if(!pf || !pf.fornecedores || !pf.pedidos) return [];
-  return fornecedoresDoMesPf(pf, est.cp, false, DIAS_FORN).concat(prestadoresServicoPf(pf, est.cp, false)).filter(function(x){ return x.destinoId===destinoId; });
+  return fornecedoresDoMesPf(pf, est.cp, false, DIAS_FORN).concat(prestadoresServicoPf(pf, est.cp, false, limiteFornecedor().slice(0, 7))).filter(function(x){ return x.destinoId===destinoId; });
 }
 // disponível do destino: soma das linhas abertas do CADASTRO menos a reserva sem vínculo. semPosicao = o destino não tem negociação aberta (a trava não se aplica).
 // janelasExtra = janelas ("cadastro|AAAA-MM-DD") que a própria gravação escolheu (Adiantar próximo mês): entram mesmo fora do horizonte das linhas, senão o adiantamento legítimo era recusado.
@@ -106,7 +106,7 @@ export function disponivelDoDestino(est, destinoId, janelasExtra){
   var linhas = linhasDoDestino(est, destinoId), f = fornDoDest(est, destinoId);
   // destino ligado ao cadastro pelo código (fornId) com NOME diferente, ou inativo: a ponte que cria o lançamento acha o cadastro pelo código, então a trava também acha
   if(f){ var re = new RegExp("^(?:fp|ps)"+f.id+"-"), tem = {}; linhas.forEach(function(x){ tem[x.id] = 1; });
-    fornecedoresDoMesPf(pf, est.cp, false, DIAS_FORN).concat(prestadoresServicoPf(pf, est.cp, false)).forEach(function(x){ if(re.test(x.id) && !tem[x.id]){ tem[x.id] = 1; linhas.push(x); } }); }
+    fornecedoresDoMesPf(pf, est.cp, false, DIAS_FORN).concat(prestadoresServicoPf(pf, est.cp, false, limiteFornecedor().slice(0, 7))).forEach(function(x){ if(re.test(x.id) && !tem[x.id]){ tem[x.id] = 1; linhas.push(x); } }); }
   // janelas cobertas pelas linhas e as escolhidas pela gravação (só do próprio cadastro, depois do horizonte)
   var ate = limiteFornecedor(), coberta = {}; linhas.forEach(function(x){ chavesDaLinha(x).forEach(function(k){ coberta[k] = 1; }); });
   var extras = []; (f ? janelasExtra || [] : []).forEach(function(k){ var m = /^(\d+)\|(\d{4}-\d{2}-\d{2})$/.exec(String(k || "")); if(!m || Number(m[1])!==Number(f.id) || coberta[k] || m[2]<=ate) return; coberta[k] = 1; extras.push({id:"fp"+f.id+"-"+m[2], saldo:0, chave:k}); });

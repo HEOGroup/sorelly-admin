@@ -3,6 +3,12 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.697", data:"2026-12-29", titulo:"Direcionar: Financeiro confirma pagamento, fornecedores até o fim do mês seguinte e coluna Comprovante simples", itens:[
+    "Confirmar pagamento: direção, equipe do Financeiro e toda conta com o setor Financeiro. Quem não é o Marcus só confirma o acerto que assumiu; o servidor confere a vez, guarda quem, quando e a origem, e recusa sem a vez ou com o acerto na mão de outra pessoa",
+    "Continua só do Marcus: reabrir a Conferência, excluir, isentar, corrigir valor, mover etapa à mão, trocar comprovante e alterar pagamento conciliado",
+    "Coluna Comprovante: um botão só (vários arquivos abrem juntos); o selo da leitura só aparece com divergência real (conta, valor, parcelas, duplicidade, beneficiário); o resto fica dentro da visualização",
+    "Fornecedores: do dia 20 em diante o Pix vale até o fim do mês seguinte; dívida visível depois disso vai com a própria data (como no Adiantar), sem sair do Direcionar; as travas de saldo, reserva e dois operadores seguem iguais",
+    "Leitura do comprovante: Pix com conta ambígua não usa mais o texto de conta de link; pede banco ou chave Pix"]},
  {v:"0.21.696", data:"2026-12-29", titulo:"Atendimentos: coluna DevMaster para marcar o acerto lançado", itens:[
   {tipo:"novo", area:"Representantes › Consolidado › Atendimentos", txt:"Coluna DevMaster com caixa de marcar em cada atendimento, igual à do Resumo de pagamentos. Marcada = acerto já lançado na DevMaster. Passar o mouse mostra quem marcou e quando. O filtro da coluna separa Lançado e Não lançado."}]},
  {v:"0.21.695", data:"2026-12-29", titulo:"Kits novos: observação curta no cartão do quadro", itens:[
