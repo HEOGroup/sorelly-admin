@@ -12,5 +12,10 @@ export async function cpDoServidor() {
   const oficial = (r.rows[0] && r.rows[0].conteudo) || {};
   return comCadastro("cp", sobrepor("cp", oficial), true) || {};
 }
+/** contas Pix da empresa (módulo px): a chave CPF ou CNPJ delas identifica a conta quando a pessoa tem PF e PJ no mesmo banco (29/12/2026) */
+async function pxDoServidor() {
+  const r = await consulta("select conteudo from sorelly.estado_modulo where modulo = 'px'");
+  return sobrepor("px", (r.rows[0] && r.rows[0].conteudo) || {}) || {};
+}
 /** {benef, destinos} para domain/comprovante-conferir.conferir(adm, leitura, grupo, vistos, opc) */
-export async function opcoesConferirDoServidor() { return opcoesConferir(await cpDoServidor()); }
+export async function opcoesConferirDoServidor() { return opcoesConferir(await cpDoServidor(), await pxDoServidor().catch(() => null)); }

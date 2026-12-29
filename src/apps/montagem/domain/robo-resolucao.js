@@ -8,10 +8,11 @@
 // RODADA DIR-20261220 (21/12/2026): (1) linha de diferença de brinde com parte pendente NÃO é linha resolvida (a regra é a da tela: domain/atendimento-interno.js › statusLinhaFin);
 // (2) finalizar regrava finalizadoTs (como o botão Conferir); (3) prestador não se confirma nem se finaliza só pelo comprovante; (4) dinheiro nunca pede imagem;
 // (5) o plano só marca "resolve" depois de aplicar as próprias ações numa cópia e ver o acerto fechar; (6) cada ação diz o que depende da outra frente (`encaminhar`).
-import { conferir } from "@/apps/montagem/domain/comprovante-conferir";
+import { conferir, normalizar, contasDoAdmin } from "@/apps/montagem/domain/comprovante-conferir";
+import { aplicarEdicaoAcerto, trocarContaParte, parteEditavel } from "@/apps/montagem/domain/edicao-acerto";
 import { statusLinhaFin } from "@/apps/montagem/domain/atendimento-interno";
 import { formaExigeComprovante } from "@/apps/montagem/domain/comprovante-vinculo";
-import { opcoesConferir } from "@/apps/montagem/domain/beneficiarios-pix";
+import { opcoesConferir, destinoDaDescricao } from "@/apps/montagem/domain/beneficiarios-pix";
 import { avaliarAuto, aplicarCorrecao, NOME_IA } from "@/apps/montagem/domain/correcao-valor";
 import { arqDoComprovante, NOME_ROBO, rotulosOficiais } from "@/apps/montagem/domain/robo-comprovantes";
 
@@ -80,9 +81,67 @@ export function pagoXDevido(lf, dpDoPid, pid, paraCent) {
   return { devidoCent, pagoCent, excedenteCent: Math.max(0, pagoCent - devidoCent), saldoCent: Math.max(0, devidoCent - pagoCent), classe: pagoCent > devidoCent ? "excedente" : pagoCent < devidoCent ? "saldo" : "igual" };
 }
 
+// PIX ÚNICO LANÇADO EM VÁRIAS LINHAS (Marcus, 29/12/2026): o acerto é lido inteiro. Um Pix real que virou dois ou mais lançamentos é juntado pela função oficial (Editar acerto).
+// Dois Pix verdadeiros (transações diferentes) nunca se juntam. Confirmação feita por pessoa, parte conciliada e comprovante usado em outro acerto impedem a junção.
+const txDe = (leituras, arq) => { const L = leituras && leituras[arq] && leituras[arq].leitura, t = L && normalizar(L).txid; return t ? "tx:" + String(t).replace(/\s/g, "") : "arq:" + arq; };
+const conciliada = (p) => !!(p && p.conc && (p.conc.em || p.conc === true));
+const soDoRobo = (p) => !p.ok || p.confOrigem === "robo";
+const PIX_JUNTOU = "Pagamentos agrupados pela IA";
+/** Grupos de partes Pix do MESMO lançamento pagas por um único Pix. usos = {transação: quantas partes de QUALQUER lançamento a usam}. */
+export function pixDividido(lf, leituras, usos) {
+  const ps = [];
+  ((lf && lf.linhas) || []).forEach((l, li) => { if (!linhaPaga(l) || l.forma !== "pix") return; (l.partes || []).forEach((p, pj) => { if (!p || conciliada(p) || !soDoRobo(p)) return; const arq = compValido(p.comprovante) ? arqDoComprovante(p.comprovante) : "";
+    ps.push({ linha: li, parte: pj, pid: String(l.pid || ""), valorCent: cent(p.valor), arq, tx: arq ? txDe(leituras, arq) : "", ok: !!p.ok, temComp: !!p.comprovante, descricao: String(p.descricao || ""), destinoId: p.destinoId || "", data: String(p.dataPagamento || l.data || "").slice(0, 10) }); }); });
+  if (ps.length < 2) return [];
+  const lido = (arq) => { const L = leituras && leituras[arq] && leituras[arq].leitura; if (!L) return 0; const N = normalizar(L); return N.legivel && N.modalidade === "pix" && (!N.situacao || N.situacao === "aprovado") ? N.valorCent : 0; };
+  const out = [], usada = new Set(), monta = (partes, arq) => { partes.forEach((x) => usada.add(x)); out.push({ partes, arq, totalCent: partes.reduce((t, x) => t + x.valorCent, 0) }); };
+  // 1) a mesma transação (ou o mesmo arquivo) em duas ou mais partes, e o valor lido é a soma delas
+  const porTx = {}; ps.forEach((x) => { if (x.tx) (porTx[x.tx] = porTx[x.tx] || []).push(x); });
+  Object.keys(porTx).forEach((t) => { const g = porTx[t]; if (g.length < 2 || (usos && usos[t] > g.length)) return; const v = lido(g[0].arq); if (v && g.every((x) => lido(x.arq) === v) && g.reduce((s, x) => s + x.valorCent, 0) === v) monta(g, g[0].arq); });
+  // 2) um comprovante maior que a parte dele, e a sobra é exatamente UMA combinação de partes sem comprovante, na mesma conta ou sem conta
+  ps.forEach((x) => { if (usada.has(x) || !x.arq || (usos && usos[x.tx] > 1)) return; const v = lido(x.arq), sobra = v - x.valorCent; if (!(sobra > 0)) return;
+    const livres = ps.filter((y) => y !== x && !usada.has(y) && !y.temComp && !y.ok && (!y.descricao || y.descricao === x.descricao)).slice(0, 8), achadas = [];
+    for (let m = 1; m < 1 << livres.length; m++) { const c = livres.filter((_, i) => m & (1 << i)); if (c.reduce((s, y) => s + y.valorCent, 0) === sobra) achadas.push(c); }
+    if (achadas.length === 1) monta([x].concat(achadas[0]), x.arq); });
+  return out;
+}
+
+/**
+ * JUNTAR pela função oficial do Editar acerto, sobre CÓPIAS. Só desfaz confirmação do PRÓPRIO robô, junta e confirma de novo. Devolve {ok, lf, dps:{pid}} ou {ok:false, erro}.
+ * Não cria valor corrigido (junção não é correção): o registro é "Pagamentos agrupados pela IA" na parte e no histórico do acerto.
+ */
+export function juntarPagamentos(lf, dps, a, { agora, acionadoPor }) {
+  const nao = (erro) => ({ ok: false, erro }), base = JSON.parse(JSON.stringify(lf)), chaves = new Set();   // performance-ok: um lançamento por vez
+  for (const x of a.partes) {
+    const l = base.linhas[x.linha], p = l && l.partes && l.partes[x.parte];
+    if (!p || String(l.pid || "") !== x.pid || cent(p.valor) !== x.valorCent || (x.arq && arqDoComprovante(p.comprovante) !== x.arq)) return nao("Pagamento mudou");
+    if (conciliada(p) || !soDoRobo(p)) return nao("Parte conciliada ou confirmada por pessoa");
+    if (!l.pid && Object.keys(dps || {}).length) return nao("Acerto sem código de pagamento com pedido no Direcionar: juntar pela tela");
+    ["ok", "confPor", "confEm", "confTs", "confOrigem", "confId", "confPessoaId", "confIa"].forEach((c) => delete p[c]); chaves.add(x.linha + "|" + x.parte);
+  }
+  base.conferido = false;
+  const linhas = [{ de: a.partes.map((x) => ({ i: x.linha, j: x.parte })), forma: "pix", parcelas: 1, valorCent: a.valorCent, conta: null }];
+  base.linhas.forEach((l, i) => (l && Array.isArray(l.partes) ? l.partes : []).forEach((p, j) => { if (!chaves.has(i + "|" + j) && parteEditavel(base, i, j)) linhas.push({ manter: true, de: [{ i, j }] }); }));
+  const r = aplicarEdicaoAcerto(base, dps || {}, { linhas }, { por: NOME_ROBO, ts: agora });
+  if (!r.ok || r.igual) return nao(r.erro || "A junção não mudou nada");
+  const i0 = r.mapa[a.partes[0].linha]; if (i0 == null) return nao("O pagamento principal saiu do acerto");
+  const antigaL = base.linhas[a.partes[0].linha], nl = Object.assign({}, r.lf.linhas[i0]);
+  if (antigaL.corr) nl.corr = antigaL.corr; else delete nl.corr;
+  const pj = nl.partes.findIndex((p) => cent(p.valor) === a.valorCent && arqDoComprovante(p.comprovante) === a.arq); if (pj < 0) return nao("O pagamento juntado não apareceu");
+  const marca = Object.assign({ em: agora, por: NOME_ROBO, origem: "ia", tipo: "juntar", motivo: PIX_JUNTOU, arq: a.arq, valorCent: a.valorCent, antes: a.partes.map((x) => ({ pid: x.pid, valorCent: x.valorCent })) }, acionadoPor ? { acionadoPor } : {});
+  const p0 = Object.assign({}, nl.partes[pj], { ok: true, confPor: NOME_ROBO, confEm: agora, confOrigem: "robo", confIa: { estado: "compativel", achados: [a.motivo], agrupado: false, grupoTotalCent: null, grupoPartes: null }, ia: marca });
+  p0.iaHist = (p0.iaHist || []).concat([marca]); if (a.rotulo && a.rotulo !== p0.descricao) { p0.iaConta = { em: agora, por: NOME_ROBO, arq: a.arq }; if (p0.descricao) { p0.contaHist = (p0.contaHist || []).concat([{ ts: agora, por: NOME_ROBO, de: p0.descricao, para: a.rotulo, onde: PIX_JUNTOU }]); if (!("contaOriginal" in p0)) p0.contaOriginal = p0.descricao; } p0.descricao = a.rotulo; }
+  nl.partes = nl.partes.map((p, k) => (k === pj ? p0 : p));
+  const nlf = Object.assign({}, r.lf, { linhas: r.lf.linhas.map((l, k) => (k === i0 ? nl : l)) });
+  const h = nlf.edAcerto.hist.slice(); h[h.length - 1] = Object.assign({}, h[h.length - 1], { resumo: [PIX_JUNTOU].concat(h[h.length - 1].resumo || []) }); nlf.edAcerto = Object.assign({}, nlf.edAcerto, { hist: h });
+  const ndps = {}; Object.keys(r.dps || {}).forEach((pid) => { const d = Object.assign({}, r.dps[pid]), ant = dps[pid]; if (pid === nl.pid) { if (ant && ant.corr) d.corr = ant.corr; else delete d.corr; } ndps[pid] = d; });
+  return { ok: true, lf: nlf, dps: ndps };
+}
+
 /**
  * PLANO DE RESOLUÇÃO. lfs = {lf_<id>: lançamento}; dps = {dp_<id>: pedido} (para a correção de valor); leituras = {arquivo: {leitura}}; cp = módulo cp.
  * escopo(lf) opcional: quais lançamentos entram (padrão: todos os não conferidos). Nada é gravado.
+ * revisar = true: entram também os acertos finalizados pelo PRÓPRIO robô, só para juntar o Pix dividido.
  * Devolve {ensaio:true, acertos:[{lfKey, lfId, numero, nome, acoes, pendencias, resolve}], resumo:{acertos, resolvidos, comPendencia, confirmar, corrigir, finalizar, porGrupo:{grupo:{partes, acertos, valorCent}}}}.
  * acoes: {tipo:"conta", linha, parte, n, rotulo, arq} | {tipo:"corrigir_valor", linha, pid, dpId, deCent, paraCent, difCent, arq, motivo, classe, devidoCent, pagoCent, excedenteCent, saldoCent, destino, destinoTipo, destinoId, encaminhar}
  *        | {tipo:"confirmar", linha, parte, valorCent, arq, agrupado, grupoTotalCent, grupoPartes, motivo, destino, destinoTipo, destinoId, encaminhar} | {tipo:"finalizar"}.
@@ -91,9 +150,11 @@ export function pagoXDevido(lf, dpDoPid, pid, paraCent) {
  *   "lancamento_fornecedor" = o valor corrigido é de Pix para fornecedor, prestador, familiar ou representante: o lançamento que este Pix gerou em Negociações guarda o valor antigo;
  *   "confirmacao_fora_da_empresa" = a confirmação é de pagamento que não entrou em conta da empresa (muda o que Negociações lê como confirmado).
  */
-export function planejarResolucao({ lfs, dps, leituras, cp, escopo }) {
-  const opc = opcoesConferir(cp), todos = Object.keys(lfs || {}).map((k) => ({ k, lf: lfs[k] })).filter((x) => x.lf && Array.isArray(x.lf.linhas));
-  const alvo = todos.filter((x) => !x.lf.conferido && (!escopo || escopo(x.lf)));
+export function planejarResolucao({ lfs, dps, leituras, cp, px, escopo, revisar }) {
+  const opc = opcoesConferir(cp, px), todos = Object.keys(lfs || {}).map((k) => ({ k, lf: lfs[k] })).filter((x) => x.lf && Array.isArray(x.lf.linhas));
+  const doRobo = (lf) => !!(lf.ia && lf.ia.por === NOME_ROBO && lf.ia.tipo === "finalizacao");
+  const alvo = todos.filter((x) => (!x.lf.conferido || (revisar && doRobo(x.lf))) && (!escopo || escopo(x.lf)));
+  const usos = {}; todos.forEach(({ lf }) => lf.linhas.forEach((l) => (l && l.partes ? l.partes : []).forEach((p) => { if (p && compValido(p.comprovante)) { const t = txDe(leituras, arqDoComprovante(p.comprovante)); usos[t] = (usos[t] || 0) + 1; } })));
   // grupo do comprovante = TODAS as partes que usam o arquivo, confirmadas ou não, de qualquer lançamento: é o que impede contar o mesmo recebimento duas vezes
   const grupos = {}, vistos = {}, dpDoPid = {};
   todos.forEach(({ k, lf }) => lf.linhas.forEach((l, li) => { if (!linhaPaga(l)) return; (l.partes || []).forEach((p, pj) => { const a = p && compValido(p.comprovante) ? arqDoComprovante(p.comprovante) : ""; if (a) (grupos[a] = grupos[a] || []).push({ id: k + ":" + li + ":" + pj, valorCent: cent(p.valor), ok: !!p.ok, lf: k, numero: lf.numeroAcerto || "" }); }); }));
@@ -103,6 +164,23 @@ export function planejarResolucao({ lfs, dps, leituras, cp, escopo }) {
   const resumo = { acertos: 0, resolvidos: 0, comPendencia: 0, confirmar: 0, corrigir: 0, conta: 0, finalizar: 0, corrigirMais: 0, corrigirMenos: 0, excedenteCent: 0, saldoCent: 0, negociacoes: 0, encaminhar: {}, porGrupo: {} }, acertos = [];
   alvo.forEach(({ k, lf }) => {
     const acoes = [], pendencias = [], resolvida = lf.linhas.map((l) => linhaResolvida(l));
+    // PIX ÚNICO DIVIDIDO: avaliado antes, com o acerto inteiro. As partes juntadas saem da análise linha a linha.
+    const juntadas = new Set();
+    pixDividido(lf, leituras, usos).forEach((g) => {
+      if (lf.conferido && !g.partes.every((x) => x.ok)) return;
+      if (lf.linhas.some((l) => l && l.tipo === "brinde" && (l.partes || []).some((p) => p && compValido(p.comprovante) && txDe(leituras, arqDoComprovante(p.comprovante)) === txDe(leituras, g.arq)))) return;   // diferença do brinde não se junta (regra da função oficial): segue como Pix agrupado
+      const L = leituras[g.arq].leitura, x0 = g.partes[0], tx = normalizar(L).txid, semEste = Object.assign({}, vistos); if (tx) delete semEste[String(tx).replace(/\s/g, "")];
+      const tenta = (descricao) => conferir({ id: k + ":" + x0.linha + ":" + x0.parte, valorCent: g.totalCent, forma: "pix", descricao, destinoId: descricao === x0.descricao ? x0.destinoId : "", parcelas: 1, arq: g.arq, data: x0.data }, L, [], semEste, opc);
+      let rot = null, r = null, primeiro = null;
+      for (const d of [...new Set(g.partes.map((x) => x.descricao).filter(Boolean))]) { const t = tenta(d); primeiro = primeiro || t; if (t.estado === "compativel") { rot = d; r = t; break; } }
+      if (rot == null) { const t = primeiro || tenta(""), alt = t.contaSug && rotulos[t.contaSug]; if (alt) { const t2 = tenta(alt); if (t2.estado === "compativel") { rot = alt; r = t2; } } primeiro = t; }
+      g.partes.forEach((x) => juntadas.add(x.linha + "|" + x.parte));
+      if (rot == null || (r.admDestino && r.admDestino.tipo === "PRESTADOR")) { if (!lf.conferido) g.partes.forEach((x) => { resolvida[x.linha] = false; pendencias.push({ linha: x.linha, parte: x.parte, valorCent: x.valorCent, grupo: "valor_grupo", motivo: "Um único Pix de " + brl(g.totalCent) + " cobre estes pagamentos, mas a conta não confere: " + (((primeiro && primeiro.achados) || [])[0] || {}).t, resolver: "Confira a conta do comprovante e junte os pagamentos." }); }); return; }
+      const dz = r.admDestino || null;
+      acoes.push({ tipo: "juntar", linha: x0.linha, parte: x0.parte, partes: g.partes.map((x) => ({ linha: x.linha, parte: x.parte, pid: x.pid, valorCent: x.valorCent, arq: x.arq })), arq: g.arq, valorCent: g.totalCent, rotulo: rot, refazer: !!lf.conferido, motivo: "Um único Pix de " + brl(g.totalCent) + " cobre os " + g.partes.length + " pagamentos", destino: dz && dz.tipo !== "CNPJ" ? dz.nome || "" : "", destinoTipo: dz ? dz.tipo || "" : "CNPJ", destinoId: dz ? dz.id : "", encaminhar: [] });
+      g.partes.forEach((x) => { resolvida[x.linha] = true; });
+    });
+    if (lf.conferido && !acoes.length) return;   // revisão: acerto finalizado só entra quando há o que juntar
     lf.linhas.forEach((l, li) => {
       if (!linhaPaga(l)) {
         // linha que não é pagamento a conferir (diferença de brinde, desconto, outro tipo): o robô NÃO confirma nem isenta. Se ela ainda não está resolvida pela regra da tela, o acerto não fecha e a pendência fica escrita.
@@ -114,7 +192,7 @@ export function planejarResolucao({ lfs, dps, leituras, cp, escopo }) {
       let faltam = 0;
       if (!(l.partes || []).length) { pendencias.push({ linha: li, parte: -1, valorCent: cent(l.valor), grupo: "sem_conta", motivo: "Pagamento ainda sem conta definida", resolver: "Escolha a conta do pagamento." }); return; }
       (l.partes || []).forEach((p, pj) => {
-        if (!p || p.ok) return; const valorCent = cent(p.valor), pend = (grupo, motivo, resolver) => { faltam++; pendencias.push({ linha: li, parte: pj, valorCent, grupo, motivo, resolver: resolver || "" }); };
+        if (!p || p.ok || juntadas.has(li + "|" + pj)) return; const valorCent = cent(p.valor), pend = (grupo, motivo, resolver) => { faltam++; pendencias.push({ linha: li, parte: pj, valorCent, grupo, motivo, resolver: resolver || "" }); };
         // DINHEIRO (regra de 19/12/2026): não exige comprovante e o robô nunca pede imagem. Quem diz que o dinheiro entrou é quem recebeu: o robô não confirma sem prova e não inventa pendência de anexo.
         if (!formaExigeComprovante(l.forma)) return pend("dinheiro", "Dinheiro: falta a confirmação de quem recebeu (não precisa de comprovante)", "Confirme o recebimento em dinheiro na tela.");
         if (p.pend === true) return pend("sem_conta", "Conta do pagamento ainda não confirmada pelo Financeiro", "Confirme a conta do pagamento.");
@@ -144,9 +222,22 @@ export function planejarResolucao({ lfs, dps, leituras, cp, escopo }) {
           const r2 = conferir(Object.assign({}, adm, { descricao: rotulos[r.contaSug] }), L, g, vistos, opc);
           if (r2.estado === "compativel") { acoes.push({ tipo: "conta", linha: li, parte: pj, arq, n: r.contaSug, rotulo: rotulos[r.contaSug], motivo: txt.join(" | ") }); return confirmar({ depoisDaConta: true, motivo: (r2.achados || []).map((x) => x.t).join(" | ") || "Conta da empresa, valor e parcelas conferem" }, r2); }
         }
+        // CONTA COMPROVADAMENTE ERRADA (Marcus, 29/12/2026): o comprovante é de outra conta DA EMPRESA e, com ela, tudo confere. Só troca entre contas da empresa (fornecedor, família e representante mexem em Negociações).
+        if (r.estado === "conta_divergente" && !vazia && l.forma === "pix" && !agrup && l.pid && r.contaSug && rotulos[r.contaSug] && rotulos[r.contaSug] !== p.descricao && (contasDoAdmin(l.forma, p.descricao) || []).length) {
+          const r2 = conferir(Object.assign({}, adm, { descricao: rotulos[r.contaSug], destinoId: "" }), L, g, vistos, opc), dz = destinoDaDescricao((cp && cp.destinos) || [], rotulos[r.contaSug]);
+          if (r2.estado === "compativel" && dz) { acoes.push({ tipo: "trocar_conta", linha: li, parte: pj, pid: l.pid, arq, n: r.contaSug, rotulo: rotulos[r.contaSug], de: String(p.descricao), destinoId: dz.id, motivo: txt.join(" | ") }); return confirmar({ depoisDaConta: true, motivo: "Conta corrigida pelo comprovante; valor e parcelas conferem" }, r2); }
+        }
         if (r.estado === "valor_divergente") {
-          const c = avaliarAuto({ lf, pid: l.pid, dp: dpDoPid[l.pid] || null, leitura: L, arq, grupoQtd: g.length, vistos, opc });
+          // SEM CONTA e valor digitado errado (29/12/2026): o mesmo comprovante prova a conta da empresa e o valor. Preenche a conta e corrige o valor.
+          let lfC = lf, contaN = "";
+          if (vazia && !agrup && l.forma === "pix" && r.leitura && r.leitura.valorCent > 0) {
+            const s2 = conferir(Object.assign({}, adm, { valorCent: r.leitura.valorCent }), L, g, vistos, opc);
+            if (s2.estado === "conta_sugerida" && s2.contaSug && rotulos[s2.contaSug]) { contaN = s2.contaSug; lfC = Object.assign({}, lf, { linhas: lf.linhas.map((q, i) => (i !== li ? q : Object.assign({}, q, { partes: q.partes.map((z, j) => (j !== pj ? z : Object.assign({}, z, { descricao: rotulos[contaN] }))) }))) }); }
+          }
+          const c = avaliarAuto({ lf: lfC, pid: l.pid, dp: dpDoPid[l.pid] || null, leitura: L, arq, grupoQtd: g.length, vistos, opc });
           if (c.ok && ehPrestador(r)) return pendPrestador(r, true);
+          // a diferença igual a outro pagamento ainda aberto do acerto (brinde ou parte sem comprovante) não é erro de digitação: pode ser o mesmo Pix
+          if (c.ok && lf.linhas.some((q, i) => i !== li && q && !q.isento && !q.desconto && (q.partes || []).some((z) => z && !z.ok && !compValido(z.comprovante) && cent(z.valor) === c.paraCent - c.de))) return pend("valor_grupo", "A diferença do comprovante é igual a outro pagamento aberto do acerto: pode ser um Pix só", "Junte os pagamentos ou anexe o comprovante do outro.");
           if (c.ok) {
             const dif = c.paraCent - c.de, x = pagoXDevido(lf, dpDoPid, l.pid, c.paraCent);
             const porque = !x ? "Valor informado " + brl(c.de) + "; comprovante " + brl(c.paraCent)
@@ -154,9 +245,10 @@ export function planejarResolucao({ lfs, dps, leituras, cp, escopo }) {
               : x.classe === "saldo" ? "Pagou " + brl(x.saldoCent) + " a menos que o valor devido do acerto (" + brl(x.devidoCent) + "). O saldo continua em aberto"
               : "Valor informado " + brl(c.de) + "; o comprovante é do valor devido do acerto (" + brl(x.devidoCent) + ")";
             // destino fora das contas da empresa (fornecedor, prestador, familiar): o pagamento que este Pix gerou em Negociações guarda o valor antigo. O robô só avisa (ponto de integração); quem acerta o saldo é a outra frente.
-            const comValor = conferir(Object.assign({}, adm, { valorCent: c.paraCent }), L, [], vistos, opc), dd = destDe(comValor), destino = dd.destino, dpX = dpDoPid[l.pid] || null;
+            const comValor = conferir(Object.assign({}, adm, { valorCent: c.paraCent }, contaN ? { descricao: rotulos[contaN] } : {}), L, [], vistos, opc), dd = destDe(comValor), destino = dd.destino, dpX = dpDoPid[l.pid] || null;
             // encaminhar: só AVISA a outra frente. O crédito do pagamento a mais e o saldo do pagamento a menos nascem da conta do acerto (devido preservado); o lançamento do fornecedor é de Negociações.
             const encaminhar = [].concat(x && x.classe === "excedente" ? ["credito"] : [], x && x.classe === "saldo" ? ["saldo"] : [], destino ? ["lancamento_fornecedor"] : []);
+            if (contaN) acoes.push({ tipo: "conta", linha: li, parte: pj, arq, n: contaN, rotulo: rotulos[contaN], motivo: "Conta da empresa identificada pelo comprovante" });
             acoes.push(Object.assign({ tipo: "corrigir_valor", linha: li, pid: l.pid, dpId: dpX ? dpX.id || "" : "", deCent: c.de, paraCent: c.paraCent, difCent: dif, arq, motivo: porque, classe: x ? x.classe : "", destino, destinoTipo: dd.destinoTipo, destinoId: dd.destinoId, encaminhar }, x ? { devidoCent: x.devidoCent, pagoCent: x.pagoCent, excedenteCent: x.excedenteCent, saldoCent: x.saldoCent } : {}));
             return confirmar({ valorCent: c.paraCent, depoisDaCorrecao: true, motivo: "Com o valor do comprovante, conta, beneficiário e parcelas conferem" }, comValor);
           }
@@ -174,12 +266,14 @@ export function planejarResolucao({ lfs, dps, leituras, cp, escopo }) {
     if (resolve) {
       // PROVA DO PRÓPRIO PLANO: aplica as ações numa cópia e só marca "resolve" se o acerto fecha de verdade pela regra da tela. Uma parte pendente nunca some por causa da confirmação de outra.
       const dpsLf = {}; acoes.forEach((a) => { if (a.tipo === "corrigir_valor" && dpDoPid[a.pid]) dpsLf[a.pid] = dpDoPid[a.pid]; });
-      const prova = aplicarResolucao(lf, dpsLf, acoes.concat([{ tipo: "finalizar" }]), { agora: 0 });
-      if (prova.lf.conferido === true && !prova.puladas.length) acoes.push({ tipo: "finalizar" });
+      acoes.filter((a) => a.tipo === "juntar" || a.tipo === "trocar_conta").forEach((a) => (a.partes || [a]).forEach((x) => { const pid = lf.linhas[x.linha].pid; if (pid && dpDoPid[pid]) dpsLf[pid] = dpDoPid[pid]; }));
+      const fim = lf.conferido ? { tipo: "finalizar", refazer: true } : { tipo: "finalizar" };
+      const prova = aplicarResolucao(lf, dpsLf, acoes.concat([fim]), { agora: 0 });
+      if (prova.lf.conferido === true && !prova.puladas.length) acoes.push(fim);
       else { resolve = false; const pm = prova.puladas[0]; pendencias.push({ linha: pm && pm.linha != null ? pm.linha : -1, parte: pm && pm.parte != null ? pm.parte : -1, valorCent: 0, grupo: "revisao", motivo: "O acerto não fecha depois das ações do robô: " + ((pm && pm.motivo) || "há linha sem confirmação"), resolver: "Confira as contas e as partes do acerto na tela." }); }
     }
     resumo.acertos++; if (resolve) resumo.resolvidos++; if (pendencias.length) resumo.comPendencia++;
-    acoes.forEach((a) => { if (a.tipo === "confirmar") resumo.confirmar++; else if (a.tipo === "corrigir_valor") { resumo.corrigir++; if (a.difCent > 0) resumo.corrigirMais++; else resumo.corrigirMenos++; resumo.excedenteCent += a.excedenteCent || 0; resumo.saldoCent += a.saldoCent || 0; if (a.destino) resumo.negociacoes++; } else if (a.tipo === "conta") resumo.conta++; else resumo.finalizar++;
+    acoes.forEach((a) => { if (a.tipo === "juntar") resumo.juntar = (resumo.juntar || 0) + 1; else if (a.tipo === "trocar_conta") resumo.trocarConta = (resumo.trocarConta || 0) + 1; else if (a.tipo === "confirmar") resumo.confirmar++; else if (a.tipo === "corrigir_valor") { resumo.corrigir++; if (a.difCent > 0) resumo.corrigirMais++; else resumo.corrigirMenos++; resumo.excedenteCent += a.excedenteCent || 0; resumo.saldoCent += a.saldoCent || 0; if (a.destino) resumo.negociacoes++; } else if (a.tipo === "conta") resumo.conta++; else resumo.finalizar++;
       (a.encaminhar || []).forEach((e) => { resumo.encaminhar[e] = (resumo.encaminhar[e] || 0) + 1; }); });
     const vistosG = {}; pendencias.forEach((p) => { const o = (resumo.porGrupo[p.grupo] = resumo.porGrupo[p.grupo] || { partes: 0, acertos: 0, valorCent: 0 }); o.partes++; o.valorCent += p.valorCent; if (!vistosG[p.grupo]) { vistosG[p.grupo] = 1; o.acertos++; } });
     const cor = acoes.filter((a) => a.tipo === "corrigir_valor"), exc = cor.reduce((t, a) => Math.max(t, a.excedenteCent || 0), 0), sal = cor.reduce((t, a) => Math.max(t, a.saldoCent || 0), 0);   // o excedente e o saldo são do ACERTO (um devido só): não se somam por pagamento
@@ -200,7 +294,9 @@ export function aplicarResolucao(lf, dps, acoes, { agora, por }) {
   // histórico: nunca reescreve o que já estava. Marca antiga (de execução anterior, sem histórico) entra primeiro, para não se perder quando `ia` passa a mostrar a ação nova.
   const velhas = new Map(), guardaVelha = (alvo) => { if (!velhas.has(alvo)) velhas.set(alvo, alvo.ia && alvo.ia.em !== agora && !Array.isArray(alvo.iaHist) ? Object.assign({}, alvo.ia) : null); };
   const hist = (alvo, m) => { const v = velhas.get(alvo); alvo.iaHist = (Array.isArray(alvo.iaHist) ? alvo.iaHist : v ? [v] : []).concat([m]); };
-  if (novo.conferido) return { lf, dps: {}, feitas, puladas: (acoes || []).map((a) => Object.assign({}, a, { motivo: "Acerto já conferido" })), auditorias };
+  // acerto já conferido: só a revisão do próprio robô (juntar um Pix dividido) reabre, e a mesma gravação confirma e finaliza de novo
+  const revisao = !!novo.conferido && !!(novo.ia && novo.ia.por === NOME_ROBO) && (acoes || []).some((a) => a.tipo === "juntar" && a.refazer);
+  if (novo.conferido && !revisao) return { lf, dps: {}, feitas, puladas: (acoes || []).map((a) => Object.assign({}, a, { motivo: "Acerto já conferido" })), auditorias };
   (acoes || []).filter((a) => a.tipo === "corrigir_valor").forEach((a) => {
     const l = novo.linhas[a.linha]; if (!l || l.pid !== a.pid || cent(l.valor) !== a.deCent) return pula(a, "Pagamento mudou");
     const dp0 = (dps && dps[a.pid]) || outDp[a.pid] || null;
@@ -220,6 +316,14 @@ export function aplicarResolucao(lf, dps, acoes, { agora, por }) {
     guardaVelha(p); p.descricao = a.rotulo; p.iaConta = { em: agora, por: quem, n: a.n, arq: a.arq }; p.ia = marca("conta", { arq: a.arq, conta: a.rotulo, motivo: a.motivo || "Conta da empresa identificada pelo comprovante" });
     hist(p, Object.assign({}, p.ia)); feitas.push(a);
   });
+  (acoes || []).filter((a) => a.tipo === "trocar_conta").forEach((a) => {
+    const l = novo.linhas[a.linha], p = l && l.partes && l.partes[a.parte];
+    if (!p || p.ok || l.pid !== a.pid || arqDoComprovante(p.comprovante) !== a.arq || String(p.descricao || "") !== a.de) return pula(a, "Pagamento mudou");
+    const dp0 = outDp[a.pid] || (dps && dps[a.pid]) || null, t = trocarContaParte(novo, dp0, { pid: a.pid, j: a.parte }, { id: a.destinoId, cta: "", rot: a.rotulo }, { por: NOME_ROBO, ts: agora });
+    if (!t.ok || t.igual) return pula(a, t.erro || "A conta já está certa");
+    novo = t.lf; if (t.dp) outDp[a.pid] = t.dp;
+    const np = novo.linhas[a.linha].partes[a.parte]; guardaVelha(np); np.iaConta = { em: agora, por: quem, n: a.n, arq: a.arq }; np.ia = marca("conta", { arq: a.arq, conta: a.rotulo, contaAntes: a.de, motivo: a.motivo }); hist(np, Object.assign({}, np.ia)); feitas.push(a);
+  });
   (acoes || []).filter((a) => a.tipo === "confirmar").forEach((a) => {
     const l = novo.linhas[a.linha], p = l && l.partes && l.partes[a.parte];
     if (!p || p.ok || arqDoComprovante(p.comprovante) !== a.arq || cent(p.valor) !== a.valorCent) return pula(a, "Pagamento mudou");
@@ -229,13 +333,20 @@ export function aplicarResolucao(lf, dps, acoes, { agora, por }) {
     p.ia = Object.assign({}, daRodada || {}, marca(daRodada ? daRodada.tipo + "+confirmacao" : "confirmacao", { arq: a.arq }), daRodada ? {} : { motivo: String(a.motivo || "") });
     hist(p, marca("confirmacao", { arq: a.arq, valorCent: a.valorCent, motivo: String(a.motivo || "") })); feitas.push(a);
   });
+  // a junção vem depois das outras ações (ela muda a posição das linhas) e uma por vez
+  (acoes || []).filter((a) => a.tipo === "juntar").sort((x, y) => y.partes[0].linha - x.partes[0].linha).forEach((a) => {
+    const atuais = Object.assign({}, dps || {}, outDp), partes = a.partes.map((x) => { const i = x.pid ? novo.linhas.findIndex((l) => l && String(l.pid || "") === x.pid) : x.linha; return Object.assign({}, x, { linha: i }); });
+    const r = juntarPagamentos(novo, atuais, Object.assign({}, a, { partes }), { agora, acionadoPor });
+    if (!r.ok) return pula(a, r.erro);
+    novo = r.lf; Object.assign(outDp, r.dps); feitas.push(a);
+  });
   (acoes || []).filter((a) => a.tipo === "finalizar").forEach((a) => {
     if (!novo.linhas.length || !novo.linhas.every(linhaResolvida)) return pula(a, "Há pagamento sem confirmação");
     // MESMO CAMINHO DO BOTÃO CONFERIR (DirecionarPix.js: etapaComprovantes + finalizado + finalizadoTs de AGORA; viaConfere só quando o acerto ainda não estava finalizado).
     // finalizadoTs é o que ordena e filtra o bloco Confirmados: sem regravar, o acerto confirmado hoje aparecia na data antiga (ou fora do período). O valor anterior fica guardado na marca.
     guardaVelha(novo); const tsAntes = novo.finalizado ? (novo.finalizadoTs == null ? null : novo.finalizadoTs) : undefined;
     if (!novo.finalizado) novo.viaConfere = true;
-    novo.finalizado = true; novo.finalizadoTs = agora; novo.etapaComprovantes = true;
+    novo.finalizado = true; if (!a.refazer) novo.finalizadoTs = agora; novo.etapaComprovantes = true;
     novo.conferido = true; novo.conferidoPor = quem; novo.ia = marca("finalizacao", Object.assign({ motivo: "Todos os pagamentos do acerto estão confirmados" }, tsAntes !== undefined ? { finalizadoTsAntes: tsAntes } : {}));
     const marcas = novo.linhas.map((l) => ((l.partes || [])[0] || {}).ia).filter((m) => m && m.devidoCent != null), exc = marcas.reduce((t, m) => Math.max(t, m.excedenteCent || 0), 0), sal = marcas.reduce((t, m) => Math.max(t, m.saldoCent || 0), 0);
     if (exc) novo.ia.excedenteCent = exc; if (sal) novo.ia.saldoCent = sal;

@@ -3,6 +3,11 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.703", data:"2026-12-29", titulo:"Robô de comprovantes: junta o Pix dividido, corrige o valor digitado e a conta errada", itens:[
+    "Leitura única do recebido por acerto, para o Consolidado (só lê; contrato em docs/CONTRATO-RECEBIDO-OFICIAL.md)",
+    "Pessoa com conta PF e PJ no mesmo banco: a chave CPF do cadastro de contas da empresa identifica a conta",
+    "Comprovante que a troca automática passou para outra parte do acerto não é mais sobreposto no salvamento seguinte",
+  {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Um Pix lançado em várias linhas vira um pagamento só (Pagamentos agrupados pela IA); valor digitado errado passa a ser o do comprovante, em vermelho, com a dica Valor informado errado"}]},
   {v:"0.21.702", data:"2026-12-29", titulo:"Direcionar: limite de saldo para prestador da família e titular certo da conta", itens:[
     "Prestador da família não recebe Pix acima do que ainda tem a receber, na tela e no servidor. Sem chave Pix válida, o Direcionar não envia. Conta no nome de outra pessoa mostra o titular."]},
   {v:"0.21.701", data:"2026-12-29", titulo:"Comissões representantes e Consolidado: nova tela de pagamento, lançamento manual completo e etapas com responsável", itens:[

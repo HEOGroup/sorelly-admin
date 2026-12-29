@@ -192,9 +192,19 @@ function derivadosDasChaves(cp){ var c = cp || {}, ch = c.chaves || {}, fu = c.f
 var mesmoDono = function(a, b){ var x = a.dono || {}, y = b.dono || {}; return (!!x.destinoId && x.destinoId===y.destinoId) || (x.fornId!=null && x.fornId!=="" && y.fornId!=null && y.fornId!=="" && String(x.fornId)===String(y.fornId)) || (!!x.nome && semAcento(x.nome)===semAcento(y.nome)); };
 // O que cada chamador passa ao motor de conferência: a lista única de beneficiários e os destinos do cadastro. cp = módulo cp (estado da tela ou lido do banco).
 // A lista = vínculos do cadastro (cp.benef) + legado + titulares das chaves oficiais. Se o cadastro já tem o mesmo beneficiário para o mesmo dono, vale o do cadastro (inclusive quando ele desligou o reconhecimento).
-function opcoesConferir(cp){ var meus = listaBeneficiarios(cp), todosCad = Object.keys((cp && cp.benef) || {}).map(function(id){ return cp.benef[id]; }).filter(Boolean).concat(meus);
+// CHAVES DAS CONTAS DA EMPRESA NO CADASTRO DE CONTAS PIX (px.contas, 29/12/2026): a mesma pessoa pode ter duas contas no mesmo banco (PF e PJ); o nome e o documento servem às duas e só a chave decide.
+// Vale só conta marcada como "empresa", com chave CPF ou CNPJ, cujo nome (sem o "PIX - ") é o de um destino do cadastro. Chave que também está numa conta de outro nome não vale (não decide). Lista montada na hora.
+function derivadosDasContasPix(cp, px){ var destinos = (cp && cp.destinos) || [], cs = (px && px.contas) || [], out = [];
+  var rotulo = function(c){ return String((c && (c.label || c.id)) || "").replace(/^\s*PIX\s*-\s*/i, ""); };
+  cs.forEach(function(c){ if(!c || semAcento(c.tipo)!=="EMPRESA" || !c.chave) return; var tipo = c.chaveTipo || c.tipoChave || ""; if(!/CPF|CNPJ/.test(semAcento(tipo))) return;
+    var d = destinos.find(function(x){ return x && x.id && nomeIgual(x.nome, rotulo(c)); }); if(!d) return;
+    var k = digitos(c.chave), meus = palavras(rotulo(c)); if(cs.some(function(o){ return o && o!==c && digitos(o.chave)===k && (/\bPF\b/.test(semAcento(rotulo(o))) || !palavras(rotulo(o)).some(function(w){ return meus.indexOf(w)>=0; })); })) return;
+    out.push({id:"px_"+d.id, nome:d.nome, outrosNomes:[], doc:k, banco:c.banco || (/ITA/.test(semAcento(d.nome)) ? "Itaú" : ""), agencia:"", conta:"", chaveTipo:tipo, chave:"", confereChave:function(lt, lc){ return chaveConfere(tipo, c.chave, lt, lc); },
+      dono:{ficha:"", fornId:d.fornId!=null ? d.fornId : "", destinoId:d.id, nome:d.nome, apelidos:[semParenteses(d.nome).trim()]}, validado:true, direcionar:false, reconhecer:true, origem:"Chaves Pix (contas da empresa)"}); });
+  return out; }
+function opcoesConferir(cp, px){ var meus = listaBeneficiarios(cp), todosCad = Object.keys((cp && cp.benef) || {}).map(function(id){ return cp.benef[id]; }).filter(Boolean).concat(meus);
   var extra = derivadosDasChaves(cp).filter(function(d){ return !todosCad.some(function(b){ return mesmoDono(b, d) && [b.nome].concat(b.outrosNomes || []).some(function(n){ return nomeConfere(n, d.nome); }); }); });
-  return {benef:meus.concat(extra), destinos:(cp && cp.destinos) || []}; }
+  return {benef:meus.concat(extra, derivadosDasContasPix(cp, px)), destinos:(cp && cp.destinos) || []}; }
 
 // O destino escrito no Admin é o dono deste beneficiário? adm = {descricao, fornId, destinoId}. Vale o identificador; sem ele, o nome ou um apelido do dono dentro da descrição.
 // Com identificador dos dois lados o nome NÃO decide: "Fulano" e "Fulano (portaria)" são destinos diferentes da mesma pessoa.

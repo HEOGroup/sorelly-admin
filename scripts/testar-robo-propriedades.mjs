@@ -65,7 +65,7 @@ const confirmadoPorArq = (lfs, soRobo) => { const o = {}; Object.values(lfs).for
 for (let n = 1; n <= CASOS; n++) {
   const c = gerar(n), antes = JSON.stringify(c), plano = R.planejarResolucao({ lfs: c.lfs, dps: c.dps, leituras: c.leituras, cp });
   exige(n, "P1 plano não altera a entrada", JSON.stringify(c) === antes);
-  plano.acertos.forEach((a) => { cob.acertos++; if (a.resolve) cob.resolvidos++; a.acoes.forEach((x) => { if (x.tipo === "confirmar") { cob.confirmar++; if (x.agrupado) cob.agrupadas++; } if (x.tipo === "corrigir_valor") { cob.corrigir++; if (x.excedenteCent > 0) cob.excedente++; if (x.saldoCent > 0) cob.saldo++; } }); a.pendencias.forEach((p) => { if (cob[p.grupo] !== undefined) cob[p.grupo]++; }); });
+  plano.acertos.forEach((a) => { cob.acertos++; if (a.resolve) cob.resolvidos++; a.acoes.forEach((x) => { if (x.tipo === "confirmar") { cob.confirmar++; if (x.agrupado) cob.agrupadas++; } if (x.tipo === "juntar") cob.agrupadas++; if (x.tipo === "corrigir_valor") { cob.corrigir++; if (x.excedenteCent > 0) cob.excedente++; if (x.saldoCent > 0) cob.saldo++; } }); a.pendencias.forEach((p) => { if (cob[p.grupo] !== undefined) cob[p.grupo]++; }); });
   const d1 = aplicarTudo(c, plano, 5000);
   exige(n, "P1 aplicar não altera a entrada", JSON.stringify(c) === antes);
   // P2 · por transação
@@ -76,15 +76,20 @@ for (let n = 1; n <= CASOS; n++) {
   const txVistos = {}; let teto = 0; Object.keys(porArq).forEach((a) => { const tx = c.trans[a].txid; if (!txVistos[tx]) { txVistos[tx] = 1; teto += c.trans[a].valorCent; } });
   exige(n, "P3 confirmado ≤ soma das transações distintas", Object.values(porArq).reduce((s, v) => s + v, 0) <= teto, { porArq, teto });
   const usoArq = {}; Object.values(c.lfs).forEach((lf) => { const vist = new Set(); lf.linhas.forEach((l) => (l.partes || []).forEach((p) => { const a = arqDe(p); if (a) vist.add(a); })); vist.forEach((a) => { usoArq[a] = (usoArq[a] || 0) + 1; }); });
-  plano.acertos.forEach((a) => a.acoes.filter((x) => x.tipo === "confirmar").forEach((x) => exige(n, "P3 arquivo usado em dois acertos nunca é confirmado", usoArq[x.arq] === 1, x)));
+  plano.acertos.forEach((a) => a.acoes.filter((x) => x.tipo === "confirmar" || x.tipo === "juntar").forEach((x) => exige(n, "P3 arquivo usado em dois acertos nunca é confirmado", usoArq[x.arq] === 1, x)));
   // P4 · devido, venda, comissão, desconto e a estrutura das linhas
   Object.keys(c.dps).forEach((k) => exige(n, "P4 o devido do pedido não muda", d1.dps[k].aPagar === c.dps[k].aPagar, { antes: c.dps[k].aPagar, depois: d1.dps[k].aPagar }));
   Object.keys(c.lfs).forEach((k) => { const a = c.lfs[k], b = d1.lfs[k];
     exige(n, "P4 venda, comissão e desconto intocados", Object.keys(SENT).every((s) => b[s] === a[s]));
-    exige(n, "P4 nenhuma linha nasce, some, vira isenta ou desconto", b.linhas.length === a.linhas.length && b.linhas.every((l, i) => l.tipo === a.linhas[i].tipo && !!l.isento === !!a.linhas[i].isento && !!l.desconto === !!a.linhas[i].desconto && (l.partes || []).length === (a.linhas[i].partes || []).length));
+    // a junção de um Pix dividido é a ÚNICA coisa que tira linha: o esperado é o lançamento original com essas linhas somadas na principal
+    const juntas = ((plano.acertos.find((x) => x.lfKey === k) || {}).acoes || []).filter((x) => x.tipo === "juntar"), a2 = JSON.parse(JSON.stringify(a)), sai = new Set(), jc = new Set();
+    juntas.forEach((x) => { const alvo = a2.linhas[x.partes[0].linha]; alvo.valor = reais(x.valorCent); alvo.partes[0].valor = reais(x.valorCent); jc.add(alvo.pid); x.partes.slice(1).forEach((q) => sai.add(q.linha)); });
+    const idx = a.linhas.map((_, i) => i).filter((i) => !sai.has(i)); a2.linhas = idx.map((i) => a2.linhas[i]);
+    exige(n, "P4 nenhuma linha nasce, some (fora a junção), vira isenta ou desconto", b.linhas.length === a2.linhas.length && b.linhas.every((l, i) => l.tipo === a2.linhas[i].tipo && !!l.isento === !!a2.linhas[i].isento && !!l.desconto === !!a2.linhas[i].desconto && (l.partes || []).length === (a2.linhas[i].partes || []).length));
+    if (juntas.length) exige(n, "P10 juntar não cria nem some dinheiro", juntas.every((x) => x.partes.reduce((s, q) => s + q.valorCent, 0) === x.valorCent && x.valorCent === c.trans[x.arq].valorCent), juntas);
     // P8 · parte pendente nunca some
     const pl = plano.acertos.find((x) => x.lfKey === k), conf = new Set(((pl && pl.acoes) || []).filter((x) => x.tipo === "confirmar").map((x) => x.linha + ":" + x.parte));
-    b.linhas.forEach((l, i) => (l.partes || []).forEach((p, j) => { const era = !!a.linhas[i].partes[j].ok; exige(n, "P8 só confirma a parte que teve ação de confirmar", era ? p.ok === true : p.ok === conf.has(i + ":" + j), { linha: i, parte: j, era, ficou: p.ok }); }));
+    b.linhas.forEach((l, i) => (l.partes || []).forEach((p, j) => { const era = !!a2.linhas[i].partes[j].ok; exige(n, "P8 só confirma a parte que teve ação de confirmar", era ? p.ok === true : p.ok === (conf.has(idx[i] + ":" + j) || jc.has(a2.linhas[i].pid)), { linha: i, parte: j, era, ficou: p.ok }); }));
     exige(n, "P8 o acerto só fecha quando a regra da tela diz que fechou", !!b.conferido === (!!(pl && pl.resolve)) && (!b.conferido || lancamentoConferido(b.linhas)), { conferido: b.conferido, tela: lancamentoConferido(b.linhas), resolve: pl && pl.resolve });
     if (b.conferido) exige(n, "P8 acerto fechado pelo robô tem a data de agora e a autoria do robô", b.finalizadoTs === 5000 && b.finalizado === true && b.ia.origem === "ia" && (!a.finalizado || b.ia.finalizadoTsAntes === a.finalizadoTs));
     // P9
@@ -127,7 +132,7 @@ for (let n = 1; n <= Math.max(50, Math.floor(CASOS / 4)); n++) {
   exige("J" + n, "P10 desmembrar: cada parte com o seu comprovante apropria o mesmo total", separado.conferido && separado.total === T, { total: separado.total, T });
   exige("J" + n, "P10 juntar de novo restaura a composição, sem dinheiro a mais", volta.total === junto.total && volta.pl.acoes.length === junto.pl.acoes.length);
   const copL = {}; partes.forEach((v, j) => { copL["an_cop" + n + "x" + j] = lei(tit, T, "txj" + n); }); const copias = roda(partes.map((v, j) => "an_cop" + n + "x" + j), copL);
-  exige("J" + n, "P10 cópias da mesma transação (uma por parte) não apropriam nada", copias.total === 0 && !copias.conferido && copias.pl.pendencias.every((p) => p.grupo === "duplicidade" || p.grupo === "valor" || p.grupo === "valor_grupo"), { total: copias.total, g: copias.pl.pendencias.map((p) => p.grupo) });
+  exige("J" + n, "P10 cópias da mesma transação, somando o valor dela: um Pix só, apropriado UMA vez (junta)", copias.total === T && copias.conferido && copias.pl.acoes[0].tipo === "juntar", { total: copias.total, T });
   const falta = roda(partes.map(() => "an_fal" + n), { ["an_fal" + n]: lei(tit, T - 1, "txf" + n) });
   exige("J" + n, "P10 grupo com 1 centavo de diferença não confirma nada (sem tolerância)", falta.total === 0 && !falta.conferido, { total: falta.total });
 }

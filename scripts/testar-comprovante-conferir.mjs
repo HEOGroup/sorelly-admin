@@ -54,6 +54,9 @@ const adm = { id: "a", arq: "a.jpg", valorCent: 10000, forma: "pix", descricao: 
 // CNPJ sozinho não escolhe conta: 59 tem várias contas
 const so = conferir({ id: "a", valorCent: 10000, forma: "pix", descricao: "" }, { valor: 100, beneficiario: { doc: D["59"] }, situacao: "aprovado" }, null, {});
 t("CNPJ 59 sem banco nem modalidade = revisão, sem conta sugerida", so.estado === "revisao" && !so.contaSug && so.contas.length > 3, so.estado + " " + so.contas.length);
+// 29/12/2026: cooperativa nunca é o Safra. CNPJ 34 + "Cooperativa de Crédito" + conta vazia sugere o Sicredi Sorelly 34
+const coop = conferir({ id: "k", valorCent: 10000, forma: "pix", descricao: "" }, { valor: 100, modalidade: "pix", situacao: "aprovado", beneficiario: { doc: D["34"], nome: "Sorelly", banco: "Coop de Cred, Poup e Inv Campos Gerais" } }, null, {});
+t("cooperativa no CNPJ 34 sugere o Sicredi, não o Safra", coop.estado === "conta_sugerida" && coop.contaSug === "PIX", JSON.stringify([coop.estado, coop.contaSug]));
 t("situação agendada = revisão", conferir(adm, { ...base, situacao: "agendado" }, null, {}).estado === "revisao");
 t("comprovante ilegível = revisão", conferir(adm, { legivel: false }, null, {}).estado === "revisao");
 t("valor em texto brasileiro vira centavos", normalizar({ valor: "1.506,00" }).valorCent === 150600);

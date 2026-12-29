@@ -102,8 +102,10 @@ export function protegerComprovanteRecebido(guardado, novo, permitir){
           var j = mv.length===1 ? mv[0] : partes.findIndex(function(p){ return p && !temComp(p.comprovante); }); if(j<0) return;
           partes[j] = Object.assign({}, partes[j], {comprovante:c}); mudou = true; }); }
       // 16/12/2026 (Leonardo): arquivo TROCADO pela representante (compTrocas na parte). Tela aberta antes da troca que grava o arquivo antigo: fica o novo e o histórico.
-      a.partes.forEach(function(gp){ var t = (gp && gp.compTrocas) || [], at = gp && gp.comprovante; if(!t.length) return;
-        partes = partes.map(function(p){ if(!p) return p; var velho = temComp(at) && temComp(p.comprovante) && !igual(p.comprovante, at) && t.some(function(x){ return igual(x.de, p.comprovante); });
+      // 29/12/2026: a troca automática "comprovante do mesmo valor" pode levar o arquivo de uma parte para OUTRA. Arquivo que hoje é de outra parte guardada não é arquivo velho: não se sobrepõe.
+      a.partes.forEach(function(gp, ig){ var t = (gp && gp.compTrocas) || [], at = gp && gp.comprovante; if(!t.length) return;
+        partes = partes.map(function(p, ip){ if(!p) return p; var deOutra = ip!==ig && a.partes.some(function(o){ return o && o!==gp && temComp(o.comprovante) && igual(o.comprovante, p.comprovante); });
+          var velho = !deOutra && temComp(at) && temComp(p.comprovante) && !igual(p.comprovante, at) && t.some(function(x){ return igual(x.de, p.comprovante); });
           if(!velho && (p.compTrocas || !igual(p.comprovante, at))) return p; mudou = true; return Object.assign({}, p, {comprovante:at, compTrocas:t}); }); });
       if(!mudou) return l; n++; mexeu = true; return Object.assign({}, l, {partes:partes});
     });

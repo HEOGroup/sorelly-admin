@@ -3,6 +3,21 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 29/12/2026 · Recebido oficial por acerto, chave PF x PJ e trava de comprovante (Marcus, v0.21.703)
+
+- O Direcionar é a fonte oficial do valor recebido. A comissão é calculada na frente do Consolidado, pela leitura `recebidosOficiais` (contrato em `docs/CONTRATO-RECEBIDO-OFICIAL.md`). A leitura não grava.
+- Sem registro de venda do acerto, o devido é o que foi lançado; a leitura avisa (`devido_sem_registro_de_venda`).
+- Conta PF x PJ no mesmo banco: a conta do Admin não basta. Vale a chave Pix do comprovante igual à chave CPF da conta da empresa no cadastro de contas.
+- Trava de comprovante recebido: arquivo que a troca automática levou para outra parte não é arquivo velho.
+
+
+## 29/12/2026 · Robô de comprovantes: juntar o Pix dividido e corrigir o valor digitado (Marcus, v0.21.703)
+- O acerto é analisado inteiro. Um Pix real lançado em várias linhas é juntado pela função oficial do Editar acerto, com o histórico "Pagamentos agrupados pela IA". Transações diferentes ficam separadas.
+- Valor digitado errado: vale o valor do comprovante, maior ou menor. O anterior fica só no histórico. Diferença real contra o devido segue a regra oficial (excedente ou saldo).
+- Conta errada entre contas da empresa: troca quando o comprovante prova a outra conta.
+- Nunca desfaz confirmação feita por pessoa, nunca junta a diferença do brinde, nunca mexe em parte conciliada. Acerto finalizado pelo próprio robô pode ser revisado só para juntar.
+- O robô do servidor continua desligado. A regra roda hoje pelo executor privado.
+
 ## 29/12/2026 · Direcionar: prestador da família com trava de saldo e favorecido certo (v0.21.702)
 
 - Prestador da família tem o mesmo limite dos fornecedores: falta das dívidas na janela do Direcionar menos o pago a mais e menos o que está direcionado, agendado ou já recebido sem baixa. Cada Pix conta uma vez (pela origem do pedido).

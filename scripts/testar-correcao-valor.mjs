@@ -32,7 +32,7 @@ const c3 = r3.lf.linhas[0].corr;
 t("manual segunda", r3.ok && c3.hist.length === 2 && c3.orig === 68250 && c3.manual && c3.revisadoPor === "Marcus Hess" && c3.hist[0].origem === "ia" && c3.hist[1].de === 68450 && c3.hist[1].para === 68000 && r3.lf.linhas[0].valor === 680);
 const rs = resumoCorr(c3, "Letícia"); t("resumo", rs.titulo === "Corrigido por Marcus Hess" && rs.teveIA && !rs.porIA && rs.dif === -250);
 t("tooltip", linhasTooltip(rs).some((l) => l === "Valor informado: R$ 682,50") && linhasTooltip(rs).some((l) => l === "Diferença: - R$ 2,50") && linhasTooltip(rs).some((l) => l.startsWith("Informado por: Letícia")));
-t("tooltip IA", linhasTooltip(resumoCorr(r.lf.linhas[0].corr, "Letícia"))[0] === "Corrigido pela IA" && linhasTooltip(resumoCorr(r.lf.linhas[0].corr, "Letícia")).includes("Diferença: + R$ 2,00"));
+const tipIA = linhasTooltip(resumoCorr(r.lf.linhas[0].corr, "Letícia")); t("tooltip IA", tipIA[0] === "Valor informado errado" && tipIA.includes("Valor anterior: R$ 682,50") && tipIA.includes("Valor corrigido: R$ 684,50") && tipIA[3] === "Editado pela IA" && tipIA[4].startsWith("Data e horário: "));
 // 4. recusas
 t("fracionado", !aplicarCorrecao(Object.assign({}, lf, { linhas: [Object.assign({}, lf.linhas[0], { partes: [lf.linhas[0].partes[0], lf.linhas[0].partes[0]] })] }), null, { pid: "p1", paraCent: 100, origem: "manual", por: "M" }).ok);
 t("isento", !aplicarCorrecao(lfDe("p9", 10, { isento: true }), null, { pid: "p9", paraCent: 100, origem: "manual", por: "M" }).ok);
