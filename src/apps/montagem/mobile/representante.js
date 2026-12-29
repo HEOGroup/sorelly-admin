@@ -948,7 +948,13 @@ function AppRepresentante(p){
   var kitNovoMin = dv.kitNovoMin, pctPagoAcerto = dv.pctPagoAcerto, kitNovoLiberado = dv.kitNovoLiberado, pagamentoParcial = dv.pagamentoParcial;
   var tetoFalta = dv.tetoFalta, faixaMinBrinde = dv.faixaMinBrinde, brindeBloqueio = dv.brindeBloqueio, brindeLiberado = dv.brindeLiberado,
     libN = dv.libN, libS = dv.libS, confBrinde = dv.confBrinde, excedenteBrinde = dv.excedenteBrinde, totalAPagar = dv.totalAPagar, restanteTotal = dv.restanteAcerto;   // 30/11/2026: "falta" do ACERTO ATUAL (a dívida anterior tem a conta dela)
-  var irPagar = function(){ pidLanc.current = null; setLancForm(Object.assign({}, LANC_VAZIO, {valor: restanteTotal>0.009 ? Math.round(restanteTotal*100)/100 : null})); setLancAberto(true); setBlocoAberto(3); };   // volta aos pagamentos com o valor da diferença já preenchido
+  // 29/12/2026 (Thalita, caso Juliana Francisca Florentino): com valor pendente o excedente do brinde não existe (semExcedenteComPendencia), então o "falta" de antes do pagamento vinha sem ele.
+  // O valor sugerido (R$ 304,40) pagava o acerto, o excedente (R$ 16,00) aparecia só depois e o Pix ficava R$ 16,00 abaixo do total. Agora a sugestão já é o valor que QUITA o acerto, com o excedente.
+  var sugQuita = function(r){ r = Math.round((Number(r)||0)*100)/100; if(!(r>0.009)) return null;
+    for(var i = 0; i<3; i++){ var ddQ = derivarForm(Object.assign({}, formBase, {pagamentos:acertoForm.pagamentos.concat([{forma:"pix", valor:r, data:"", divida:0}])})), faltaQ = Number(ddQ.restanteAcerto)||0;
+      if(!(faltaQ>0.009)) break; r = Math.round((r+faltaQ)*100)/100; }
+    return r; };
+  var irPagar = function(){ pidLanc.current = null; setLancForm(Object.assign({}, LANC_VAZIO, {valor:sugQuita(restanteTotal)})); setLancAberto(true); setBlocoAberto(3); };   // volta aos pagamentos com o valor da diferença já preenchido
   // 06/12/2026 (Marcus): a tolerância de fechamento vigente (até R$ 10,00, domain/tolerancia-acerto.js, só com pagamento lançado e dentro da vigência) também vale aqui: resto de até R$ 10,00 não trava o acerto por diferença de brinde
   var tolFech = hojeIso()>=TOLERANCIA_ACERTO.inicio && hojeIso()<=TOLERANCIA_ACERTO.fim && (acertoForm.pagamentos||[]).some(function(q){ return (Number(q.valor)||0)>0; }) ? TOLERANCIA_ACERTO.limiteCent/100 : 0;
   // brindeAcimaDoPago: brinde acima do direito de AGORA (pagamento parcial) só fecha com o acerto quitado, sem tolerância: assim o acerto gravado sempre tem direito cheio ou brinde dentro do direito (Consolidado igual à calculadora)
@@ -1247,6 +1253,7 @@ function AppRepresentante(p){
                 // 08/12/2026 (P0 Sabrina): valor já pedido (Pix, link ou cartão) e ainda sem comprovante não volta inteiro no formulário; parcial legítimo continua com o que falta
                 var compr = Math.round(pendAnexo.reduce(function(t, q){ return t+(Number(q.valor)||0); }, 0)*100)/100, sug = restanteTotal>0.009 ? Math.round(restanteTotal*100)/100 : null;
                 if(sug && compr>0.009 && Math.abs(sug-(Number(totalAPagar)||0))<0.01 && compr>=sug-0.009) sug = null;
+                if(sug) sug = sugQuita(sug);   // 29/12/2026: inclui o excedente do brinde que só aparece com o acerto pago (caso Juliana)
                 setLancForm(Object.assign({}, LANC_VAZIO, {valor:sug})); setLancAberto(true); } };
             // ordem e nomes das formas do layout aprovado; qualquer outra forma cadastrada continua disponível, no fim da lista
             var ORD = [["pix","Pix"],["credito","Maquininha · crédito"],["debito","Maquininha · débito"],["dinheiro","Dinheiro"],["link","Link Representante"]];

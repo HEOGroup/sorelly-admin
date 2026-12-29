@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.704", data:"2026-12-29", titulo:"Admin das representantes: valor sugerido do pagamento já inclui a diferença de brinde", itens:[
+  {tipo:"correção", area:"Admin das representantes › Calculadora de acertos › Pagamentos", txt:"Com brinde acima do direito, o valor já preenchido em Lançar pagamento vinha sem a diferença do brinde (ela só aparece com o acerto pago). O Pix pedido ficava abaixo do total e sobrava Falta pagar (caso Juliana Francisca Florentino, da Thalita: Pix de R$ 304,40 e faltavam R$ 16,00). Agora o valor sugerido já quita o acerto com a diferença do brinde."}]},
  {v:"0.21.703", data:"2026-12-29", titulo:"Robô de comprovantes: junta o Pix dividido, corrige o valor digitado e a conta errada", itens:[
     "Leitura única do recebido por acerto, para o Consolidado (só lê; contrato em docs/CONTRATO-RECEBIDO-OFICIAL.md)",
     "Pessoa com conta PF e PJ no mesmo banco: a chave CPF do cadastro de contas da empresa identifica a conta",
