@@ -3,7 +3,7 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
-## 29/12/2026 · Comissões representantes, lançamento manual e fluxo do Consolidado publicados (v0.21.700)
+## 29/12/2026 · Comissões representantes, lançamento manual e fluxo do Consolidado publicados (v0.21.701)
 - Ordem do Marcus: publicar a versão da 3110. Comissões: visão Pagar; resumo no topo do detalhe; gasolina e histórico em janela; conferência na linha; o que a DevMaster paga até 21/12 não é registrado de novo.
 - Lançar acerto: revendedora e condicionais vêm da DevMaster; o servidor confere antes de gravar.
 - Consolidado: conferência e bipagem têm responsável; o servidor recusa quem não está com a etapa; faturar exige conferência, retorno e Próximo mês em ordem. Valores em uso: 30 minutos para assumir etapa parada e conferência peça por peça a partir de 23/12.

@@ -3,10 +3,12 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
-  {v:"0.21.700", data:"2026-12-29", titulo:"Comissões representantes e Consolidado: nova tela de pagamento, lançamento manual completo e etapas com responsável", itens:[
+  {v:"0.21.701", data:"2026-12-29", titulo:"Comissões representantes e Consolidado: nova tela de pagamento, lançamento manual completo e etapas com responsável", itens:[
     "Comissões representantes: visão Pagar com data, período e corte; resumo no topo do detalhe; gasolina e histórico em janela; conferência na linha do atendimento; o que a DevMaster já pagou não é registrado de novo",
     "Lançar acerto: cinco modalidades, revendedora e condicionais da DevMaster, pagamentos em tabela com total e saldo; o servidor confere tudo antes de gravar",
     "Consolidado: conferência e bipagem com responsável, peça por peça, barra da próxima ação e trava do Próximo mês"]},
+ {v:"0.21.700", data:"2026-12-29", titulo:"Link de pagamento: acesso completo para a Bruna", itens:[
+  {tipo:"melhoria", area:"Financeiro › Link de pagamento", txt:"A Bruna (Financeiro) abre todas as telas do Link de pagamento, inclusive Taxas e recebimentos, que antes era só da Diretoria (Nickolas)."}]},
  {v:"0.21.699", data:"2026-12-29", titulo:"Comprovante é do pagamento: aparece em todas as telas", itens:[
     {tipo:"correção", area:"Financeiro · comprovantes", txt:"Comprovante anexado no acerto ou no Direcionar aparece na Família, nas Negociações, no Direcionar, nos Consolidados, no atendimento interno, em Contas a pagar e a receber e no admin das representantes."},
     {tipo:"melhoria", area:"Financeiro · comprovantes", txt:"Botão único: Ver, Ver (2), Anexar, Revisar, Indisponível. O visor mostra foto ou PDF com zoom, a divisão e o valor aplicado."},

@@ -135,7 +135,7 @@ O texto é o original. Para a decisão completa, abra o diário na linha indicad
 - **Comprovante no formulário de novo pagamento (P0, 07/12/2026, 0.21.449).** Sem valor e com um pagamento lançado sem comprovante, o arquivo vai para esse pagamento. Caso Edlaine, acerto 467. Detalhes no diário geral.
 - **Diferença de brindes com pagamento parcial (diretoria, 07/12/2026, 0.21.441).** Com pagamento parcial, a diferença a cobrar é medida no direito cheio: pagar o que falta do acerto devolve o direito a 100%. O botão vira "OK, completar o pagamento" e o acerto só fecha quitado. Caso Jaqueline Thainara: R$ 71,60 em vez de R$ 229,60. Detalhes no diário geral (`docs/DECISOES.md`, 07/12/2026).
 
-## 29/12/2026 · Comissões representantes, lançamento manual e fluxo do Consolidado publicados (v0.21.700)
+## 29/12/2026 · Comissões representantes, lançamento manual e fluxo do Consolidado publicados (v0.21.701)
 - Ordem do Marcus: publicar a versão da 3110. Comissões: visão Pagar; resumo no topo do detalhe; gasolina e histórico em janela; conferência na linha; o que a DevMaster paga até 21/12 não é registrado de novo.
 - Lançar acerto: revendedora e condicionais vêm da DevMaster; o servidor confere antes de gravar.
 - Consolidado: conferência e bipagem têm responsável; o servidor recusa quem não está com a etapa; faturar exige conferência, retorno e Próximo mês em ordem. Valores em uso: 30 minutos para assumir etapa parada e conferência peça por peça a partir de 23/12.
