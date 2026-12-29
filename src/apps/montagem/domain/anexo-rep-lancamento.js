@@ -88,6 +88,30 @@ export function levarAnexosAoLancamento(lf, pagamentos, o){
   });
   return {lf:feitos.length ? Object.assign({}, lf, {linhas:linhas}) : lf, dps:dpsNovos, feitos:feitos, pulados:pulados};
 }
+// PAGAMENTO EXCLUÍDO E LANÇADO DE NOVO (29/12/2026). A representante exclui o pagamento e lança outro no lugar (código novo, com o anexo) depois do lançamento finalizado.
+// O pedido novo nasce no Direcionar, mas a linha dele não entra no lançamento; a linha antiga fica apontando para o pedido cancelado. Aqui, só a partir do ACERTO GRAVADO:
+//   · pagamento da origem com pedido ativo (fila ou direcionado) e sem linha no lançamento ganha a linha (valor, forma e parcelas do PEDIDO; o arquivo entra depois por levarAnexosAoLancamento);
+//   · linha morta sai: pedido cancelado, código fora da origem, sem parte confirmada, sem arquivo, sem extra, sem edição da direção. Linha com dinheiro ou confirmação nunca sai;
+//   · reprocessar não duplica (a linha já existe). o = {de:"acerto", dps:{pid: pedido} dos códigos da origem E das linhas, ts}
+export function relancarLinhasDaOrigem(lf, pagamentos, o){
+  o = o || {}; var ts = o.ts || Date.now(), dps = o.dps || {}, feitos = [];
+  if(o.de!=="acerto" || !lf || lf._apagado || lf.cancelado || !Array.isArray(lf.linhas)) return {lf:lf, feitos:feitos};
+  var naOrigem = {}, noLf = {}, ret = (lf.edAcerto && lf.edAcerto.retirados) || {};
+  (pagamentos || []).forEach(function(p){ if(p && p.pid) naOrigem[String(p.pid)] = p; });
+  lf.linhas.forEach(function(l){ if(l && l.pid) noLf[String(l.pid)] = 1; });
+  var novos = Object.keys(naOrigem).filter(function(pid){ var d = dps[pid];
+    return !noLf[pid] && !ret[pid] && d && d.origem==="rep" && !d._apagado && (d.status==="fila" || d.status==="direcionado") && Number(d.valor)>0; });
+  if(!novos.length) return {lf:lf, feitos:feitos};
+  var morta = function(l){ var d = l && l.pid ? dps[String(l.pid)] : null;
+    return ehPagamento(l) && !naOrigem[String(l.pid)] && !!d && d.status==="cancelado" && !l.edAc && !l.edPag
+      && !l.partes.some(function(q){ return q && (q.ok || (q.comprovante && q.comprovante.nome) || (q.extras || []).length || (q.compHist || []).length); }); };
+  var saem = lf.linhas.filter(morta), linhas = lf.linhas.filter(function(l){ return saem.indexOf(l)<0; });
+  novos.forEach(function(pid){ var d = dps[pid], p = naOrigem[pid];
+    linhas.push({tipo:"pagamento", forma:String(d.forma || p.forma || "pix"), valor:Number(d.valor), isento:false, pid:pid, parcelas:Math.max(1, Math.floor(Number(d.parcelas) || 1)), data:String(p.data || d.data || ""),
+      pedidoTs:d.pedidoTs || d.ts || ts, enviada:false, relancada:{ts:ts, de:saem.map(function(l){ return String(l.pid); })}, partes:[{descricao:"", valor:Number(d.valor), comprovante:null, ok:false}]});
+    feitos.push({pid:pid, tipo:"relancado", saiu:saem.map(function(l){ return String(l.pid); })}); });
+  return {lf:Object.assign({}, lf, {linhas:linhas}), feitos:feitos};
+}
 // DETECTOR (só leitura): o que a origem tem e o lançamento não. Mesma regra de levarAnexosAoLancamento, sem aplicar. Serve à auditoria dos casos antigos.
 export function anexosPresosNaOrigem(lf, pagamentos, o){
   var r = levarAnexosAoLancamento(lf, pagamentos, o);
