@@ -34,7 +34,9 @@ function CartaoKit(p){
     e("div",{className:"flex w-0 min-w-full items-center justify-between gap-2 text-[10px] leading-[13px] text-white/80"},
       e("span",null, linha2 || "Sem bairro e cidade"),
       c.st==="cadastrada" && c.cad && e("span",{className:"shrink-0 tabular-nums", title:"Data do cadastro"}, "Cadastro "+String(c.cad).slice(8, 10)+"/"+String(c.cad).slice(5, 7))),   // Marcus, 26/11/2026: na Cadastrada aparece o dia e o mês do cadastro
-    p.resp && e(SeloApp,{r:p.resp}));
+    p.resp && e(SeloApp,{r:p.resp}),
+    // 29/12/2026 (Kits novos): observação curta escrita na ficha ("Observação no cartão"), à vista no quadro enquanto o kit está em aberto (ex.: em contato, sem data)
+    aberto(c) && c.nota && e("span",{title:"Observação no cartão", className:"rounded-sm bg-warning/15 px-1 text-[10px] font-semibold leading-[13px] text-warning"}, "Obs: "+c.nota));
 }
 // O QUE APARECE NO CARTÃO EM CADA ETAPA (Marcus, 26/11/2026: cartão compacto): antes de ter representante só bairro e cidade; do Solicitado em diante entra a representante.
 function infoDaEtapa(c){

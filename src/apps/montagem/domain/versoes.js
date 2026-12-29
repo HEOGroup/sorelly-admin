@@ -3,6 +3,21 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.697", data:"2026-12-29", titulo:"Direcionar: Financeiro confirma pagamento, fornecedores até o fim do mês seguinte e coluna Comprovante simples", itens:[
+    "Confirmar pagamento: direção, equipe do Financeiro e toda conta com o setor Financeiro. Quem não é o Marcus só confirma o acerto que assumiu; o servidor confere a vez, guarda quem, quando e a origem, e recusa sem a vez ou com o acerto na mão de outra pessoa",
+    "Continua só do Marcus: reabrir a Conferência, excluir, isentar, corrigir valor, mover etapa à mão, trocar comprovante e alterar pagamento conciliado",
+    "Coluna Comprovante: um botão só (vários arquivos abrem juntos); o selo da leitura só aparece com divergência real (conta, valor, parcelas, duplicidade, beneficiário); o resto fica dentro da visualização",
+    "Fornecedores: do dia 20 em diante o Pix vale até o fim do mês seguinte; dívida visível depois disso vai com a própria data (como no Adiantar), sem sair do Direcionar; as travas de saldo, reserva e dois operadores seguem iguais",
+    "Leitura do comprovante: Pix com conta ambígua não usa mais o texto de conta de link; pede banco ou chave Pix"]},
+ {v:"0.21.696", data:"2026-12-29", titulo:"Atendimentos: coluna DevMaster para marcar o acerto lançado", itens:[
+  {tipo:"novo", area:"Representantes › Consolidado › Atendimentos", txt:"Coluna DevMaster com caixa de marcar em cada atendimento, igual à do Resumo de pagamentos. Marcada = acerto já lançado na DevMaster. Passar o mouse mostra quem marcou e quando. O filtro da coluna separa Lançado e Não lançado."}]},
+ {v:"0.21.695", data:"2026-12-29", titulo:"Kits novos: observação curta no cartão do quadro", itens:[
+  {tipo:"melhoria", area:"Kits novos › Quadro e ficha da revendedora", txt:"Novo campo \"Observação no cartão (aparece no quadro)\" na ficha da revendedora, com sugestões (Em contato, sem data definida; Kit com a representante, entrega não concluída; Aguardando retorno da revendedora) ou texto livre. Enquanto o kit está em aberto, a observação aparece no cartão do quadro, na coluna Observação da planilha e em Alertas na tela de Pendências. Apagar o texto tira a observação do cartão."}]},
+ {v:"0.21.694", data:"2026-12-29", titulo:"Direcionar: fornecedores até o fim do mês seguinte, linhas normais e total no rodapé", itens:[
+    "Fornecedores e prestadores: do dia 20 em diante a lista sobe até o fim do mês seguinte e sempre mostra, no mínimo, 10 dívidas em aberto à frente; cada mês novo começa com uma linha de outra cor",
+    "Além do horizonte do Pix (do dia 20 em diante, até o dia 10 do mês seguinte) a linha é só de leitura; as travas de saldo do servidor não mudaram",
+    "Fornecedores e prestadores e Contas negativas: linhas no tamanho normal e Total fixo no fim do bloco; lista vazia diz Nenhuma dívida de fornecedor em aberto",
+    "Produção Casa: o desconto da Diferença enviada a mais abate a conta da pessoa (ajuste de 22/12)"]},
  {v:"0.21.692", data:"2026-12-29", titulo:"Cadastro de prestadores: visual no padrão do Consolidado", itens:[
     "A tela ocupa a janela. Os filtros não ficam mais atrás do menu. Cabeçalho e total ficam presos.",
     "Escolher um prestador recolhe a lista. Há botões para voltar, expandir a lista, anterior, próximo e trocar.",

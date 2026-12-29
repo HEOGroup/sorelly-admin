@@ -866,10 +866,11 @@ function AbaConsolidadoRep(){
       bNormal:vc && ac ? (r.brindeNormal||0) : "", bSelect:vc && ac ? (r.brindeSelect||0) : "", rNormal:vc && ac && l.brindes.lancadoNormal>0 ? l.brindes.lancadoNormal : "", rSelect:vc && ac && l.brindes.lancadoSelect>0 ? l.brindes.lancadoSelect : "",
       exced2:vc && r.excedenteBrinde>0 ? r.excedenteBrinde : "",
       brindes:!ac || lanc.length+nTr<=0 ? "" : (lanc.length>0 && lanc.every(function(b2){ return okp[b2.codigo]; })) ? "Conferido" : "Conferir",
-      prox:!ac || prox.length===0 ? "" : textoProxMes(rec, conciliacaoDe(r.id))};
+      prox:!ac || prox.length===0 ? "" : textoProxMes(rec, conciliacaoDe(r.id)),
+      dm:rec.dm ? "Lançado" : "Não lançado"};   // DEVMASTER (Leonardo, 29/12/2026): caixa de marcar = acerto já lançado na DevMaster; fica em recebimento.dm {por, porId, em}
     estr.forEach(function(g){ g.contas.forEach(function(c2){ var v = somaConta(r, c2.k, c2.conta); o[c2.chave] = vc && v>0 ? v : ""; }); });
     fimCols.forEach(function(c2){ var v = somaConta(r, c2.k, null); o[c2.chave] = vc && v>0 ? v : ""; });
-    if(trancado(l)) Object.keys(o).forEach(function(k){ if(["id","l","conf","data","dia","hora","rep","rev"].indexOf(k)<0) o[k] = k==="multaPartes" ? [] : ""; });   // prévia mínima até o Iniciar
+    if(trancado(l)) Object.keys(o).forEach(function(k){ if(["id","l","conf","data","dia","hora","rep","rev","dm"].indexOf(k)<0) o[k] = k==="multaPartes" ? [] : ""; });   // prévia mínima até o Iniciar
     return o; });
 
   // ───────── colunas, em 4 grupos: Agendamento · conferência | Vendas | Pagamentos | Peças e brindes ─────────
@@ -899,7 +900,14 @@ function AbaConsolidadoRep(){
   [g2, g3, g4].forEach(function(g){ g[0] = Object.assign({}, g[0], {sep:true}); });
   // Resumo (padrão, Marcus 26/11/2026): tabela curta, o detalhe está dentro do card. Completo: todas as colunas de antes (vendas, pagamentos, peças), para o financeiro.
   var completo = colunasModo==="completo";
-  var cols = (completo ? g1.concat(g2, g3, g4) : g1.filter(function(c2){ return c2.k!=="cond"; }).concat(g2.filter(function(c2){ return c2.k==="venda" || c2.k==="comissao" || c2.k==="acerto"; }))).filter(function(c2){ return podeBip || c2.k!=="dif"; });   // agendamento não vê Diferenças (só quem bipa)
+  // DEVMASTER (Leonardo, 29/12/2026): igual à coluna Devmaster do Resumo de pagamentos. Marcar = acerto já lançado na DevMaster; passar o mouse mostra quem marcou e quando. Não trava a linha.
+  var podeDm = agenda || podeFat || podeBip;
+  var mudaDm = function(row, marcado){ if(!podeDm) return d({type:"AVISO", txt:"Só o agendamento, quem bipa e o financeiro marcam a DevMaster"}); d({type:"CONSREP_RECEBER", id:row.l.r.id, patch:{dm:marcado ? {por:usuarioNome || nomeDe(s.usuario), porId:s.usuario, em:new Date().toISOString()} : null}}); };
+  var colDm = {k:"dm", t:"DevMaster", render:function(v, row){ var m = row.l.rec.dm, quando = m && m.em ? new Date(m.em) : null;
+    return e("label",{onClick:function(ev){ ev.stopPropagation(); }, title:m ? "Lançado na DevMaster por "+(m.por || "—")+(quando ? " em "+quando.toLocaleString("pt-BR", {day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit"}) : "") : "Marcar como lançado na DevMaster", className:"flex w-full items-center justify-center "+(podeDm ? "cursor-pointer" : "cursor-default")},
+      e("input",{type:"checkbox", checked:!!m, disabled:!podeDm, "aria-label":"DevMaster: "+row.rev, onChange:function(ev){ mudaDm(row, ev.target.checked); }, className:"size-3 cursor-[inherit] accent-[#E8B84B] focus-visible:ring-2 focus-visible:ring-primary"})); }};
+  if(completo) g1.push(colDm);
+  var cols = (completo ? g1.concat(g2, g3, g4) : g1.filter(function(c2){ return c2.k!=="cond"; }).concat(g2.filter(function(c2){ return c2.k==="venda" || c2.k==="comissao" || c2.k==="acerto"; }), [colDm])).filter(function(c2){ return podeBip || c2.k!=="dif"; });   // agendamento não vê Diferenças (só quem bipa)
   var cabAcima = [[{t:"Agendamento · conferência", span:g1.length}, {t:"Vendas", span:g2.length, sep:true}, {t:"Pagamentos", span:g3.length, sep:true}, {t:"Peças e brindes", span:g4.length, sep:true}]];
   if(estr.length) cabAcima.push([{t:"", span:g1.length+g2.length+2}].concat(estr.map(function(x){ return {t:x.g.nome, span:x.contas.length, sep:true}; }), [{t:"", span:fimCols.length+g4.length, sep:true}]));
   if(!completo) cabAcima = undefined;
