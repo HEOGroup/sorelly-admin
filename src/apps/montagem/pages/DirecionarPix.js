@@ -71,6 +71,7 @@ import { CabFiltro, passaTexto, passaValor } from "@/apps/montagem/components/ca
 import { e, Fragment, useEffect, useRef, useState } from "@/shared/react";
 import { useNumerariosDados } from "@/apps/montagem/lib/numerarios";
 import { chaveDaContaFamilia } from "@/apps/montagem/lib/conta-escolhida";
+import { posicaoPrestFam } from "@/apps/montagem/domain/limite-prestador-familia";
 import { contaEmpresaPix, contasPessoaisDoSocio, contextoDoDestino, definirNumerariosPix, destinoPix, dividaNaJanela, mapaNumerarios, nomeContaEmpresaPix, nomePrestCurto, prestFamDoDestinoPix, proximoMesLiberado, rotuloPixPadrao, SEP as SEP_PIX } from "@/apps/montagem/domain/elegibilidade-pix";   // 18/12/2026 (rodada 9): elegibilidade, nomes e grupos do Pix novo, uma regra só
 import { comprovantesDe } from "@/apps/montagem/domain/comprovantes-pagamento";   // 29/12/2026: comprovante é da transação (busca central)
 
@@ -869,7 +870,7 @@ function AbaDirecionarReal(){
         var dispTd = function(xx, TD0){ var p0 = posDe(xx), dv = dispDe(xx); return e("td",{title:p0 ? composicaoTexto(p0) : "Sem composição: fornecedor ainda sem janela de pagamento ligada", className:TD0+"c-val tabular-nums "+(xx.saldo<=0.005 ? "" : dv>0.005 ? "text-success" : "text-warning")}, xx.saldo>0.005 ? (dv>0.005 ? BKC(dv) : "R$ 0,00") : "—"); };
         var limite = e("td",{title:x.obs||undefined, className:TDF.replace("border-r ", "")+"tabular-nums "+corX}, x.ate ? x.ate.slice(8,10)+"/"+x.ate.slice(5,7) : (x.obs ? "ver" : "—"));
         var linhaF = e(Tr,{key:x.id, cls:viraMes ? "[&>td]:!border-t-2 [&>td]:!border-t-[#2DD4BF]" : "", apagado:x.saldo<=0.005, onClick:pode ? function(){ var dv = dispDe(x), v = Math.min(restPix(), x.saldo);   // 20/12/2026: acima do disponível só com autorização explícita
-            var acima = null; if(dv>0.005) v = Math.min(v, dv); else if(!window.confirm("Disponível para direcionar: R$ 0,00. O saldo de "+x.nome+" já está reservado em Conferência ou Direcionados.\n\nDirecionar "+BKC(v)+" mesmo assim?")) return; else acima = {acimaDoSaldo:{por:s.usuario || "", em:Date.now()}};   // o servidor só aceita a autorização da direção
+            var acima = null; if(dv>0.005) v = Math.min(v, dv); else { if(!souMarcus){ window.alert("Disponível para direcionar: R$ 0,00. Só a direção autoriza passar do saldo."); return; } var mot = String(window.prompt("Disponível para direcionar: R$ 0,00 ("+x.nome+").\n\nPara mandar "+BKC(v)+" mesmo assim, escreva o motivo:") || "").trim(); if(mot.length<3) return; acima = {acimaDoSaldo:{por:s.usuario || "", em:Date.now(), motivo:mot}}; }   // o servidor só aceita a autorização da direção
             addDest(x.destinoId, v, 0, "", "Conta a pagar · falta "+BKC(x.saldo)+" · disponível "+BKC(dv), "pix", janelaExtra ? Object.assign({}, acima || {}, {janela:janelaExtra}) : acima); } : undefined, title:pode ? "Adicionar "+x.nome+" como destino do Pix aberto" : foraHorizonte ? "Só leitura: produção e serviço desta data ainda não entram no Pix." : undefined},
           e("td",{title:partesForn(x)[2], className:TDF+"c-nome "+corX}, partesForn(x)[0]), e("td",{title:partesForn(x)[1], className:TDF+"c-nome "+corX}, partesForn(x)[1]), modoForn==="mes" && e("td",{className:TDF+"c-val tabular-nums"}, BKC(x.aPagar)), modoForn==="mes" && e("td",{className:TDF+"c-val tabular-nums "+(x.pago>0.005 ? "text-success" : "")}, BKC(x.pago)), falta, resTd(x, TDF), dispTd(x, TDF), limite);
         return linhaF; })))
@@ -950,6 +951,7 @@ function AbaDirecionarReal(){
         // 18/12/2026 (rodada 9): atrasadas (todas) e do mês; o próximo mês só nos últimos 10 dias do mês atual. Nome: sócio responsável • prestador. Sem chave: aparece com o aviso.
         var bx = baixaDividas(ff, pr.id), abertas = (ff.dividas||[]).filter(function(dv){ var b = bx.porId[dv.id]; return dv.valor>0 && b && b.falta>0.005 && dividaNaJanela(dv.prazo || "", hojeIsoCp()); });
         var falta = r2(abertas.reduce(function(tt, dv){ return tt+bx.porId[dv.id].falta; }, 0)); if(!(falta>0.005)) return null;
+        falta = posicaoPrestFam(ff, (s.dp && s.dp.pix) || [], cp.destinos, pr.id, {hoje:hojeIsoCp()}).disponivel; if(!(falta>0.005)) return null;   // 29/12/2026: o valor mostrado é o que ainda pode ser direcionado (a mesma conta da trava); zerado sai da lista
         var prazo = abertas.filter(function(dv){ return dv.prazo; }).map(function(dv){ return dv.prazo; }).sort()[0] || "";
         var cb = (ff.contasBanc||[]).filter(function(c){ return c.prestadorId===pr.id && c.ativo!==false; })[0];
         var chF = chaveDaContaFamilia(s, d, cb ? {contaId:cb.id, contaOrigem:"ff.cb"} : {contaId:pr.id, contaOrigem:"ff.prest"}), semCh = !chF || !!chF.semChave;

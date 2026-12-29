@@ -170,7 +170,12 @@ console.log("\nREVISÃO INDEPENDENTE (furos e recusas indevidas achados na segun
   // R3 prestador da família: a ponte lança no Financeiro familiar, então a dívida da empresa não limita esse Pix
   { const { m } = par([["2026-12-31", cent(300)]]); m.cp = { destinos: m.cp.destinos.concat([{ id: "dfam", nome: "Fornecedor Sintetico Alfa", tipo: "PRESTADOR", ativo: true, prestFamId: "pfam1" }]) };
     const f = await m.gravar(ped1("RF", [["dfam", 2000]]), false);
-    confere("R3", "Pix de R$ 2.000,00 para o destino de prestador da família, com dívida de R$ 300,00 na empresa: fora desta trava", f.length === 0, "aceito", f.length ? "recusado: " + f[0].motivo : "aceito", ""); }
+    confere("R3", "Pix de R$ 2.000,00 para o destino de prestador da família, com dívida de R$ 300,00 na empresa e nenhuma na família: a dívida da empresa não limita", f.length === 0, "aceito", f.length ? "recusado: " + f[0].motivo : "aceito", ""); }
+  // 29/12/2026: o prestador da família tem limite próprio, pela dívida dele no Financeiro familiar
+  { const { m } = par([["2026-12-31", cent(300)]]); m.cp = { destinos: m.cp.destinos.concat([{ id: "dfam", nome: "Fornecedor Sintetico Alfa", tipo: "PRESTADOR", ativo: true, prestFamId: "pfam1" }]) };
+    m.ff = { prest: [{ id: "pfam1", nome: "Prestador Sintetico", ativo: true, chavePix: "11900000001" }], contasBanc: [], dividas: [{ id: "dv1", prestId: "pfam1", valor: 300, data: "2026-12-01", prazo: "2026-12-01" }], repasses: [], pix: [] };
+    const f = await m.gravar(ped1("RF2", [["dfam", 2000]]), false);
+    confere("R3b", "Pix de R$ 2.000,00 para prestador da família que só tem R$ 300,00 a receber: recusado", f.length === 1, "recusado", f.length ? "recusado" : "ACEITO", ""); }
   // R5 "Pagamento já realizado" parcial: o dinheiro já saiu e o pedido ainda está na fila
   { const { m } = par([["2026-12-31", cent(1000)]]); m.dp.dp_RG = { id: "RG", status: "fila", revendedora: "Bia Sintetica", divisoes: [], recebimentos: [{ id: "rc1", valor: 600, destinoId: D, via: "pix", data: "2026-12-20" }, { id: "rc2", valor: 50, destinoId: D, via: "pix", data: "2026-12-20", estornadoEm: 1 }] };
     const d = M.disponivelDoDestino(m.est(), D), f = await m.gravar(ped1("RH", [[D, 1000]]), false), f2 = await m.gravar(ped1("RH2", [[D, 400]]), false);

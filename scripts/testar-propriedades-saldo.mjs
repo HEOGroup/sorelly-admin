@@ -49,7 +49,7 @@ export class Mundo {
   gravar(chegou, direcao) {
     const exec = this.fila.then(async () => {
       const c = { query: async (sql) => {
-        if (/estado_modulo where modulo = any/.test(sql)) return { rows: [["pf", this.pf], ["cp", this.cp], ["sc", {}], ["lp", {}]].filter((x) => this.ausente[x[0]] !== "linha").map(([m, v]) => ({ modulo: m, conteudo: this.ausente[m] === "nulo" ? null : this.ausente[m] === "vazio" ? {} : v })) };
+        if (/estado_modulo where modulo = any/.test(sql)) return { rows: [["pf", this.pf], ["cp", this.cp], ["sc", {}], ["lp", {}], ["ff", this.ff || { prest: [], contasBanc: [], dividas: [], repasses: [], pix: [] }]].filter((x) => this.ausente[x[0]] !== "linha").map(([m, v]) => ({ modulo: m, conteudo: this.ausente[m] === "nulo" ? null : this.ausente[m] === "vazio" ? {} : v })) };
         if (/jsonb_each/.test(sql)) return { rows: Object.keys(this.dp).filter((k) => this.dp[k]).map((k) => ({ k, v: this.dp[k] })) };
         return { rows: [] }; } };
       const guardado = {}; Object.keys(chegou).forEach((k) => { if (this.dp[k]) guardado[k] = this.dp[k]; });

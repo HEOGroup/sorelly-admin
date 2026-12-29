@@ -3,6 +3,16 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 29/12/2026 · Direcionar: prestador da família com trava de saldo e favorecido certo (v0.21.702)
+
+- Prestador da família tem o mesmo limite dos fornecedores: falta das dívidas na janela do Direcionar menos o pago a mais e menos o que está direcionado, agendado ou já recebido sem baixa. Cada Pix conta uma vez (pela origem do pedido).
+- Peça única: domain/limite-prestador-familia.js, usada pela tela e pelo servidor (dentro da transação do módulo pag).
+- Sem chave Pix válida, conta inativa, prestador encerrado ou mais de uma conta sem escolha: não direciona. Autorização de saldo não libera isso.
+- Conta de terceiro: o favorecido é o titular escrito na conta. O nome do prestador segue como nome público.
+- Passar do saldo (fornecedor, pela tabela): só a direção, com motivo escrito. Prestador da família não tem exceção na tela.
+- Fora desta trava: produtoras da Produção Casa.
+- Teste: node scripts/testar-limite-prestador-familia.mjs.
+
 ## 29/12/2026 · Comissões representantes, lançamento manual e fluxo do Consolidado publicados (v0.21.701)
 - Ordem do Marcus: publicar a versão da 3110. Comissões: visão Pagar; resumo no topo do detalhe; gasolina e histórico em janela; conferência na linha; o que a DevMaster paga até 21/12 não é registrado de novo.
 - Lançar acerto: revendedora e condicionais vêm da DevMaster; o servidor confere antes de gravar.

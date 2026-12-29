@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+  {v:"0.21.702", data:"2026-12-29", titulo:"Direcionar: limite de saldo para prestador da família e titular certo da conta", itens:[
+    "Prestador da família não recebe Pix acima do que ainda tem a receber, na tela e no servidor. Sem chave Pix válida, o Direcionar não envia. Conta no nome de outra pessoa mostra o titular."]},
   {v:"0.21.701", data:"2026-12-29", titulo:"Comissões representantes e Consolidado: nova tela de pagamento, lançamento manual completo e etapas com responsável", itens:[
     "Comissões representantes: visão Pagar com data, período e corte; resumo no topo do detalhe; gasolina e histórico em janela; conferência na linha do atendimento; o que a DevMaster já pagou não é registrado de novo",
     "Lançar acerto: cinco modalidades, revendedora e condicionais da DevMaster, pagamentos em tabela com total e saldo; o servidor confere tudo antes de gravar",
