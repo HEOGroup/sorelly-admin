@@ -15,6 +15,8 @@ var fmt = function(c){ return "R$ "+(Math.abs(c)/100).toFixed(2).replace(".", ",
 export var fmtCent = fmt;
 export var fmtDif = function(c){ return (c<0 ? "- " : "+ ")+fmt(c); };
 
+// Registro feito pela IA ou pelo robô (22/12/2026): confirmação e leitura NÃO são correção; só entra aqui o histórico de troca (contaHist, edPag) assinado pela IA.
+export var ehPorIA = function(por){ return /^\s*(IA\b|ia:|Robô|Robo)/i.test(String(por||"")); };
 // Dados para o tooltip e para a janela de edição. null = pagamento nunca corrigido.
 export function resumoCorr(corr, informadoPor){
   if(!corr || !Array.isArray(corr.hist) || !corr.hist.length) return null;
@@ -27,6 +29,8 @@ export function dataHora(ts){ try { return new Date(ts).toLocaleString("pt-BR", 
 export function linhasTooltip(r){
   if(!r) return [];
   var u = r.ultima, o = [r.titulo];
+  // 29/12/2026 (Marcus): valor digitado errado e trocado pelo do comprovante tem texto próprio e curto
+  if(r.porIA) return ["Valor informado errado", "Valor anterior: "+fmt(r.orig), "Valor corrigido: "+fmt(r.atual), "Editado pela IA", "Data e horário: "+dataHora(u.ts)];
   o.push("Valor informado: "+fmt(r.orig));
   if(r.teveIA && !r.porIA){ var h = r.hist.filter(function(x){ return x.origem==="ia"; })[0]; o.push("Corrigido pela IA para: "+fmt(h.para)); }
   var hl = r.hist.filter(function(x){ return x.origem==="ia" && x.lido!=null; })[0]; if(hl) o.push("Valor identificado pela IA: "+fmt(hl.lido));

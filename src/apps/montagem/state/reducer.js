@@ -1,14 +1,15 @@
 // Sorelly Admin · montagem e bipagem — state/reducer.js
 // Extraído de sorelly_admin_montagem_bipagem.html sem alterar o corpo das funções.
 var MESES_LONGO_R = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+import { PAGA_DM_ATE } from "@/apps/montagem/domain/comissao-devmaster";
 import { aplicaFdFixos } from "@/apps/montagem/state/fd-patches";
 import { ehArquivo } from "@/apps/montagem/lib/arquivo";
-import { GRUPOS_MANUAL, faltasDoManual, registroManual, repetidoDoManual, temOkFinanceiro } from "@/apps/montagem/domain/acerto-manual";
 import { abaterNaContaNova } from "@/apps/montagem/domain/rep-creditos";
 import { aplicaAgendPatches } from "@/apps/montagem/state/agend-patches";
 import { acumularFaturamento } from "@/apps/montagem/domain/saldos-contas";
 import { condNums, condOk, condVisiveisPre } from "@/apps/montagem/domain/condicionais";
 import { dividasAnteriores, pctRepNoAcerto } from "@/apps/montagem/domain/comissoes";
+import { GRUPOS_MANUAL, faltasDoManual, registroManual, repetidoDoManual, temOkFinanceiro } from "@/apps/montagem/domain/acerto-manual";
 import { contaDoRegistro, novaChanceUsada } from "@/apps/montagem/domain/acerto-derivado";
 import { aplicadasParaConta } from "@/apps/montagem/domain/pre-acerto-sugestao";
 import { calcularAcerto, vezCobravel, versaoDoKit, versaoCondicoes2, versaoVigente, versaoEfetiva, versaoComissaoAntiga, comissaoEspecialDe, modalidadeDe, versaoDaRevendedora, versaoDaEntrega, hojeIso, limitarPecasProx } from "@/apps/montagem/domain/consignado";
@@ -25,7 +26,9 @@ import { condsDaDevmaster, internoDeAgendada, idAtendimentoDoDia, semInicioAntig
 import { passoAtual, TOTAL_PASSOS } from "@/apps/montagem/domain/kit-novo-entrega";
 import { aplicarAppNoEstado } from "@/apps/montagem/domain/app-rep";
 import { repCodDaConta } from "@/apps/montagem/lib/api";
+import { acaoEtapa, comEvento, encerrarPosse, supervisionaFluxo, tocar } from "@/apps/montagem/domain/fluxo-acerto";
 import { aplicaFila, codigoRetirada } from "@/apps/montagem/domain/retornos";
+import { conciliacaoDe, faturamentoLiberado, proxMesPendente } from "@/apps/montagem/domain/conciliacao-retornos";
 import { bipar as biparConf, condicionaisDoKit, condicionaisConf, totaisDe, resultado as resultadoConf } from "@/apps/montagem/domain/conferencia-pecas";
 import { BK, N1, hora, isoDia } from "@/apps/montagem/lib/format";
 import { agendReduz, sincPrevistosAcertos } from "@/apps/montagem/domain/agendamento";
@@ -363,6 +366,8 @@ function reducer(s, a){
     case "ACESSO_SET": { var ac = Object.assign({}, s.acessos); if(a.abas) ac[a.papel] = a.abas; else delete ac[a.papel]; return com(s, {acessos:ac}, a.abas ? "Acessos salvos" : "Acessos voltaram ao padrão"); }
     case "ACESSO_BLOCO": { var ab = Object.assign({}, s.acessosBlocos); if(a.grupos) ab[a.chave] = a.grupos; else delete ab[a.chave]; return com(s, {acessosBlocos:ab}); }
     case "ABA": return com(s, {aba:a.aba, breveNome: a.breve || s.breveNome});
+    // abre a ficha de um acerto no Consolidado dos representantes (vindo de Comissões, 22/12/2026); id nulo = já abriu
+    case "ABRIR_ACERTO": return com(s, a.id ? {aba:"consrep", abrirAcerto:a.id} : {abrirAcerto:null});
     case "VISAO_MENU": return com(s, {visaoMenu:a.v});
     case "VER_FIN": return com(s, {verFinanceiro:a.v});
     // Lançamento diário do faturamento: sempre referente ao dia anterior. "revendedoras" é o total absoluto naquele dia —
@@ -1532,7 +1537,7 @@ function reducer(s, a){
     case "ACERTO_MANUAL_EXCLUIR": {
       if(GRUPOS_MANUAL.indexOf(grupoDe(s.usuario))<0) return s;
       return com(s, {acertosConsignado:(s.acertosConsignado||[]).map(function(r){ if(r.id!==a.id || !r.manual || temOkFinanceiro(r)) return r;
-        return Object.assign({}, r, {tipo:"manual_excluido", cancelado:{por:nomeDe(s.usuario), porId:s.usuario, em:new Date(agora).toISOString()}}); })}, "Lançamento excluído");   // sai de todas as contas e telas; o registro fica guardado com quem excluiu
+        return Object.assign({}, r, {tipo:"manual_excluido", cancelado:{por:nomeDe(s.usuario), porId:s.usuario, em:new Date(agora).toISOString()}, manual:Object.assign({}, r.manual, {hist:(r.manual.hist||[]).concat([{em:new Date(agora).toISOString(), por:nomeDe(s.usuario), porId:s.usuario, mudou:[["Lançamento", "Ativo", "Excluído"]]}])})}); })}, "Lançamento excluído");   // sai de todas as contas e telas; o registro fica guardado com quem excluiu
     }
     case "CONSREP_RECEBER": {
       return aplicaFila(com(s, {acertosConsignado:(s.acertosConsignado||[]).map(function(r){
@@ -1540,6 +1545,12 @@ function reducer(s, a){
         var atual = r.recebimento || {};
         var novo = Object.assign({}, atual, a.patch||{});
         if(a.patch && a.patch.ok===true && !atual.ok) novo.em = new Date(agora).toISOString();
+        // 22/12/2026 (fluxo de responsabilidades): toda conclusão, volta e vínculo entra no histórico com quem fez; o mesmo registro protege contra cópia velha (servidor)
+        var evR = function(k, ac, mais){ novo = comEvento(novo, Object.assign({ts:new Date(agora).toISOString(), k:k, a:ac, porId:s.usuario, por:nomeDe(s.usuario)}, mais||{})); };
+        if(a.patch && a.patch.ok===true && !atual.ok){ novo = encerrarPosse(novo, "conf"); evR("conf", "concluiu"); }
+        else if(a.patch && a.patch.ok===false && atual.ok) evR("conf", "desfez");
+        else if(a.patch && "condNova" in a.patch) evR("prox", a.patch.condNova ? "vinculou" : "desfez", {cod:(a.patch.condNova || atual.condNova || {}).numero || ""});
+        else novo = tocar(novo, s.usuario, new Date(agora).toISOString());
         if(a.patch && a.patch.ok===false){ novo.em = null; }   // 01/12/2026 (Marcus): as 3 etapas do Controle do atendimento são independentes; desfazer a conferência não apaga a bipagem
         return Object.assign({}, r, {recebimento:novo});
       })}, null));   // sem aviso ao terminar a conferência (Marcus, 27/11/2026)
@@ -1551,8 +1562,9 @@ function reducer(s, a){
         if(r.id!==a.id) return r;
         var rcB = r.recebimento || {};
         if(!a.desfazer && rcB.bip) return r;
+        if(!a.desfazer && proxMesPendente(r, conciliacaoDe(r.id)).pendente) return r;   // 22/12/2026: Próximo mês pendente não deixa concluir a bipagem (a tela mostra o motivo; o servidor também recusa)
         // 22/12/2026: concluir limpa o "em andamento"; desfazer limpa a conclusão e o andamento
-        return Object.assign({}, r, {recebimento:Object.assign({}, rcB, {bip:a.desfazer ? null : {por:a.por, porId:a.porId||null, ts:agora}, bipIni:null})});
+        return Object.assign({}, r, {recebimento:comEvento(encerrarPosse(Object.assign({}, rcB, {bip:a.desfazer ? null : {por:a.por, porId:a.porId||null, ts:agora}, bipIni:null}), "bip"), {ts:new Date(agora).toISOString(), k:"bip", a:a.desfazer ? "desfez" : "concluiu", porId:a.porId!=null ? a.porId : s.usuario, por:a.por || nomeDe(s.usuario)})});
       })}, a.desfazer ? null : "Retorno bipado por "+a.por));
     }
     // Início da bipagem (22/12/2026, Marcus): só registra quem começou e quando (recebimento.bipIni). Não conclui o retorno e não sai da fila. Um 2º clique não troca quem começou.
@@ -1561,8 +1573,52 @@ function reducer(s, a){
         if(r.id!==a.id) return r;
         var rcI = r.recebimento || {};
         if(rcI.bip || rcI.bipIni) return r;
-        return Object.assign({}, r, {recebimento:Object.assign({}, rcI, {bipIni:{por:a.por, porId:a.porId||null, ts:agora}})});
+        var xI = acaoEtapa(rcI, {k:"bip", a:"iniciou", porId:a.porId||null, por:a.por, ts:new Date(agora).toISOString()});
+        return xI.erro ? r : Object.assign({}, r, {recebimento:xI.rec});
       })}, "Bipagem iniciada por "+a.por));
+    }
+    // FLUXO DE RESPONSABILIDADES (22/12/2026, Marcus): iniciar, pausar, assumir, retomar, transferir e receber o kit. As regras moram em domain/fluxo-acerto.js (as mesmas do servidor); ação que não pode não muda nada.
+    case "FLUXO_ETAPA": {
+      var msgF = "", listaF = (s.acertosConsignado||[]).map(function(r){
+        if(r.id!==a.id) return r;
+        var xF = acaoEtapa(r.recebimento || {}, {k:a.k, a:a.a, porId:s.usuario, por:nomeDe(s.usuario), ts:new Date(agora).toISOString(), sup:supervisionaFluxo(s.usuario), paraId:a.paraId, para:a.para, motivo:a.motivo});
+        if(xF.erro){ msgF = xF.erro; return r; }
+        return Object.assign({}, r, {recebimento:xF.rec}); });
+      return msgF ? com(s, {}, msgF) : aplicaFila(com(s, {acertosConsignado:listaF}, a.msg || null));
+    }
+    // conferência manual de UMA unidade (a.ch = "<aba>|<CÓDIGO>|<n>"); desmarcar tira a marca e fica no histórico
+    case "FLUXO_PECA": {
+      return com(s, {acertosConsignado:(s.acertosConsignado||[]).map(function(r){
+        if(r.id!==a.id) return r;
+        var rcP = r.recebimento || {}, chs = Object.assign({}, rcP.checks || {}), tsP = new Date(agora).toISOString(), velhas = rcP.pecasOk, codP = String(a.ch).split("|")[1];
+        if(a.on) chs[a.ch] = {porId:s.usuario, por:nomeDe(s.usuario), ts:tsP}; else { delete chs[a.ch]; if(velhas && velhas[codP]){ velhas = Object.assign({}, velhas); delete velhas[codP]; } }
+        return Object.assign({}, r, {recebimento:comEvento(tocar(Object.assign({}, rcP, {checks:chs}, velhas!==rcP.pecasOk ? {pecasOk:velhas} : {}), s.usuario, tsP), {ts:tsP, k:"pecas", a:a.on ? "conferiu" : "desmarcou", porId:s.usuario, por:nomeDe(s.usuario), cod:a.ch})});
+      })});
+    }
+    case "FLUXO_PECAS_FIM": {
+      return com(s, {acertosConsignado:(s.acertosConsignado||[]).map(function(r){
+        if(r.id!==a.id) return r;
+        var tsQ = new Date(agora).toISOString();
+        return Object.assign({}, r, {recebimento:comEvento(Object.assign({}, r.recebimento || {}, {pecasFim:a.desfazer ? null : {ts:tsQ, porId:s.usuario, por:nomeDe(s.usuario), resumo:a.resumo || null}}), {ts:tsQ, k:"pecas", a:a.desfazer ? "desfez" : "concluiu", porId:s.usuario, por:nomeDe(s.usuario)})});
+      })}, a.desfazer ? null : "Conferência das peças terminada");
+    }
+    // saiu da ficha com o Próximo mês pendente: a justificativa fica gravada e a etapa fica pausada. NÃO conclui nada.
+    // lista do Próximo mês preparada no Admin (revendedora, peças e valores originais). Não gera condicional e não mexe em estoque.
+    case "FLUXO_PROX_PREP": {
+      return com(s, {acertosConsignado:(s.acertosConsignado||[]).map(function(r){
+        if(r.id!==a.id) return r;
+        var tsE = new Date(agora).toISOString();
+        return Object.assign({}, r, {recebimento:comEvento(Object.assign({}, r.recebimento || {}, {proxPrep:Object.assign({}, a.prep, {ts:tsE, porId:s.usuario, por:nomeDe(s.usuario), rev:r.rev})}), {ts:tsE, k:"prox", a:"preparou", porId:s.usuario, por:nomeDe(s.usuario)})});
+      })}, "Lançamento preparado. A condicional ainda precisa ser gerada na DevMaster.");
+    }
+    case "FLUXO_PROX_PEND": {
+      return com(s, {acertosConsignado:(s.acertosConsignado||[]).map(function(r){
+        if(r.id!==a.id) return r;
+        var tsJ = new Date(agora).toISOString(), rcJ = Object.assign({}, r.recebimento || {}, {proxPend:{ts:tsJ, porId:s.usuario, por:nomeDe(s.usuario), motivo:a.motivo, obs:a.obs || ""}});
+        rcJ = comEvento(rcJ, {ts:tsJ, k:"prox", a:"justificou", porId:s.usuario, por:nomeDe(s.usuario), motivo:a.motivo+(a.obs ? " · "+a.obs : "")});
+        var xJ = acaoEtapa(rcJ, {k:"bip", a:"pausou", porId:s.usuario, por:nomeDe(s.usuario), ts:tsJ, sup:true, motivo:"Próximo mês pendente"});
+        return Object.assign({}, r, {recebimento:xJ.erro ? rcJ : xJ.rec});
+      })}, "Pendência registrada. A bipagem continua aberta.");
     }
     // Conciliação com a DevMaster carregada (22/12/2026): só avisa a tela e recalcula a fila e os alertas; o resultado fica na memória (domain/conciliacao-retornos.js).
     case "CONCIL_DM_SET": return aplicaFila(Object.assign({}, s, {conciliacaoDmEm:a.em||null}));
@@ -1572,7 +1628,8 @@ function reducer(s, a){
         if(r.id!==a.id) return r;
         var rcF = r.recebimento || {};
         if(!a.desfazer && rcF.fat) return r;
-        return Object.assign({}, r, {recebimento:Object.assign({}, rcF, {fat:a.desfazer ? null : {por:a.por, porId:a.porId||null, ts:new Date(agora).toISOString()}})});
+        if(!a.desfazer && !faturamentoLiberado(r, conciliacaoDe(r.id)).ok) return r;   // 22/12/2026: faturar só com conferência, retorno e Próximo mês em ordem
+        return Object.assign({}, r, {recebimento:comEvento(Object.assign({}, rcF, {fat:a.desfazer ? null : {por:a.por, porId:a.porId||null, ts:new Date(agora).toISOString()}}), {ts:new Date(agora).toISOString(), k:"fat", a:a.desfazer ? "desfez" : "concluiu", porId:a.porId!=null ? a.porId : s.usuario, por:a.por || nomeDe(s.usuario)})});
       })}, a.desfazer ? null : "Faturamento registrado por "+a.por);
     }
     // Diferenças do retorno (Marcus, 26/11/2026): a bipadora registra no card o que achou de diferente (peça, valor, brinde, rifa...). Fica em recebimento.dif; sem regra por enquanto, só registro.
@@ -1618,6 +1675,7 @@ function reducer(s, a){
       return com(s, {comis:Object.assign({}, s.comis, {kmDia:kd})}, a.aviso || null);
     }
     case "COMIS_FECH_PAG": {
+      if(a.del==null && String(a.key||"").slice(0, 10)<=PAGA_DM_ATE) return com(s, {}, "Este pagamento já foi feito pela DevMaster. Nada foi registrado.");   // 29/12/2026
       var fp = Object.assign({}, (s.comis||{}).fech||{}), at = fp[a.key] || {}, lp = (at.pagamentos||[]).slice();
       if(a.del!=null) lp.splice(a.del,1); else lp.push(Object.assign({}, a.pag, {por:a.por, ts:new Date(agora).toISOString()}));
       fp[a.key] = Object.assign({}, at, {pagamentos:lp});

@@ -135,6 +135,12 @@ O texto é o original. Para a decisão completa, abra o diário na linha indicad
 - **Comprovante no formulário de novo pagamento (P0, 07/12/2026, 0.21.449).** Sem valor e com um pagamento lançado sem comprovante, o arquivo vai para esse pagamento. Caso Edlaine, acerto 467. Detalhes no diário geral.
 - **Diferença de brindes com pagamento parcial (diretoria, 07/12/2026, 0.21.441).** Com pagamento parcial, a diferença a cobrar é medida no direito cheio: pagar o que falta do acerto devolve o direito a 100%. O botão vira "OK, completar o pagamento" e o acerto só fecha quitado. Caso Jaqueline Thainara: R$ 71,60 em vez de R$ 229,60. Detalhes no diário geral (`docs/DECISOES.md`, 07/12/2026).
 
+## 29/12/2026 · Comissões representantes, lançamento manual e fluxo do Consolidado publicados (v0.21.700)
+- Ordem do Marcus: publicar a versão da 3110. Comissões: visão Pagar; resumo no topo do detalhe; gasolina e histórico em janela; conferência na linha; o que a DevMaster paga até 21/12 não é registrado de novo.
+- Lançar acerto: revendedora e condicionais vêm da DevMaster; o servidor confere antes de gravar.
+- Consolidado: conferência e bipagem têm responsável; o servidor recusa quem não está com a etapa; faturar exige conferência, retorno e Próximo mês em ordem. Valores em uso: 30 minutos para assumir etapa parada e conferência peça por peça a partir de 23/12.
+- A planilha importada na simulação não foi para o banco. Nenhum pagamento foi registrado.
+
 ## 28/12/2026 · Kit novo sempre liberado (Marcus, via Leonardo, v0.21.685)
 - **Pedido:** "Coloca pra liberar 100% os kits novos. Sempre." Veio logo depois do caso Angela Cristiane Armstrong (kit travado por "dívida anterior", entregue à mão).
 - **Regra:** o kit novo sai sempre liberado, no admin das representantes e no Atendimento interno. Não travam mais: 80% do acerto pago, média de vendas mínima, vendas mínimas do Kit 100% Prata (R$ 300,00), falta negociar o pendente na hora e dívida anterior ("devendo duas vezes").

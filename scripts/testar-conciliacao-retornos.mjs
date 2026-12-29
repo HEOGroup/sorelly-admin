@@ -1,5 +1,5 @@
 // Teste da conciliação determinística de retornos e Próximo mês (22/12/2026). Uso: node scripts/testar-conciliacao-retornos.mjs
-import { retornoDoAcerto, condNovaDoAcerto, etapaOperacional, bipagemLiberada, centavos } from "../src/apps/montagem/domain/conciliacao-retornos.js";
+import { retornoDoAcerto, condNovaDoAcerto, etapaOperacional, bipagemLiberada, centavos, proxMesPendente, faturamentoLiberado, travaProxMes, categoriaProx } from "../src/apps/montagem/domain/conciliacao-retornos.js";
 let falhas = 0;
 const t = (nome, cond) => { if (!cond) { falhas++; console.log("FALHOU:", nome); } else console.log("ok:", nome); };
 const kit = { codRev: "000123" }, it = (codigo, qtd, valor) => ({ codigo, qtd, valor });
@@ -49,5 +49,34 @@ t("condicional localizada pelo sistema: libera sem digitar", bipagemLiberada(ac(
 t("divergente: bloqueia", !bipagemLiberada(ac(), { ok: true }, { prox: { estado: "divergente" } }).ok);
 t("sem peças de próximo mês: libera", bipagemLiberada(ac({ pecasProxCodigos: [] }), { ok: true }, null).ok);
 t("retorno já comprovado na DevMaster: não precisa bipar", bipagemLiberada(ac(), { ok: true }, conc).jaFeito === true);
+// 22/12/2026: TRAVA DE PRÓXIMO MÊS (decisão da direção)
+const loc = { ret: { estado: "comprovado", por: "Nicole" }, prox: { estado: "localizada", numero: "100779" } }, inc = { ret: { estado: "comprovado" }, prox: { estado: "incerta", numero: "100779" } }, pend = { ret: { estado: "comprovado" }, prox: { estado: "pendente", motivos: ["Nenhuma condicional da revendedora com essas peças"] } };
+t("incerta NÃO libera a bipagem", !bipagemLiberada(ac(), { ok: true }, inc).ok);
+t("incerta é pendente de Próximo mês", proxMesPendente(ac(), inc).pendente === true && proxMesPendente(ac(), loc).pendente === false);
+t("DevMaster fora (sem consulta) = pendente com retomada", proxMesPendente(ac(), null).dmFora === true && !bipagemLiberada(ac(), { ok: true }, null).ok);
+t("acerto anterior a 23/10 fica de fora", proxMesPendente(ac({ data: "2026-09-30" }), null).pendente === false);
+t("sem peças de próximo mês nunca pendente", proxMesPendente(ac({ pecasProxCodigos: [] }), pend).pendente === false);
+t("retorno sincronizado NÃO avança com Próximo mês pendente", etapaOperacional(ac(), pend).etapa === "Aguardando condicional nova");
+t("retorno sincronizado + condicional correta avança", etapaOperacional(ac(), loc).etapa === "Aguardando faturamento");
+t("número antigo gravado não libera sem validação atual", etapaOperacional(ac({ recebimento: { ok: true, condNova: { numero: "090000" } } }), pend).etapa === "Aguardando condicional nova");
+t("incerta segura a etapa", etapaOperacional(ac(), inc).proxMes.ok === false);
+t("fica na fila enquanto o Próximo mês está pendente", etapaOperacional(ac(), pend).naFila === true && etapaOperacional(ac(), loc).naFila === false);
+t("faturar exige conferência", !faturamentoLiberado(ac({ recebimento: {} }), loc).ok);
+t("faturar exige retorno", !faturamentoLiberado(ac(), { ret: { estado: "nao" }, prox: { estado: "localizada" } }).ok);
+t("faturar exige Próximo mês válido", !faturamentoLiberado(ac(), pend).ok && !faturamentoLiberado(ac(), inc).ok);
+t("faturar libera com tudo em ordem", faturamentoLiberado(ac(), loc).ok);
+const emBip = ac({ recebimento: { ok: true, bipIni: { por: "Nicole", porId: "U7", ts: 1 } } });
+t("ficha trava para quem iniciou a bipagem", travaProxMes(emBip, pend, "U7").travada === true);
+t("ficha não trava para outra pessoa", travaProxMes(emBip, pend, "U8").travada === false);
+t("ficha destrava com a condicional correta", travaProxMes(emBip, loc, "U7").travada === false);
+t("DevMaster fora não prende a funcionária (fica pendente)", travaProxMes(emBip, null, "U7").travada === false && travaProxMes(emBip, null, "U7").dmFora === true);
+t("sem bipagem iniciada não trava", travaProxMes(ac(), pend, "U7").travada === false);
+t("regularização histórica vale só para a etapa", etapaOperacional(ac({ recebimento: { regHist: { conferencia: true }, bip: { por: "A", ts: 1 } }, pecasProxCodigos: [] }), null).conferido === true);
+t("categoria do filtro", categoriaProx(ac(), loc) === "Condicional correta" && categoriaProx(ac(), pend) === "Sem condicional" && categoriaProx(ac(), inc) === "Divergente" && categoriaProx(ac(), { prox: { estado: "duplicidade" } }) === "Duplicidade" && categoriaProx(ac(), { prox: { estado: "sem-retorno" } }) === "Aguardando retorno" && categoriaProx(ac({ pecasProxCodigos: [] }), null) === "Não se aplica");
+// valor da peça tirado da condicional ORIGINAL quando o acerto não registrou
+t("valor ausente no acerto + base da original igual = localizada", condNovaDoAcerto(ac({ pecasProxValores: null }), kit, [cand("100779", [it("A2379023", 1, 58)])], { valoresBase: { A2379023: 5800 } }).estado === "localizada");
+t("valor ausente + base diferente = divergente", condNovaDoAcerto(ac({ pecasProxValores: null }), kit, [cand("100779", [it("A2379023", 1, 60)])], { valoresBase: { A2379023: 5800 } }).estado === "divergente");
+t("resultado traz ok e o esperado", (function(){ const r = condNovaDoAcerto(ac(), kit, [cand("100779", [it("A2379023", 1, 58)])]); return r.ok === true && r.esperado.pecas === 1 && r.esperado.valor === 5800; })());
+t("incerta nunca é ok", condNovaDoAcerto(ac({ pecasProxValores: null }), kit, [cand("100779", [it("A2379023", 1, 58)])]).ok === false);
 console.log(falhas ? falhas + " FALHA(S)" : "TUDO OK");
 process.exit(falhas ? 1 : 0);

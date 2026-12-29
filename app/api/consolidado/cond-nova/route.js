@@ -9,6 +9,6 @@ import { validarCondNova } from "@/server/conciliacao-retornos";
 export const POST = rota(async (req) => {
   const b = await corpo(req);
   const id = String((b && b.id) || ""), numero = String((b && b.numero) || "").trim();
-  if (!/^[A-Za-z0-9_-]{3,40}$/.test(id) || !numero) return erro("Informe o acerto e o número da condicional.", 400);
+  if (!/^[A-Za-z0-9_-]{3,40}$/.test(id)) return erro("Informe o acerto.", 400);   // número vazio = o servidor procura sozinho a condicional nova da revendedora
   return json(await validarCondNova(id, numero));
 });

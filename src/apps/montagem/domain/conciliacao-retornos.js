@@ -11,10 +11,13 @@ function chave(c){ return String(c||"").trim().toUpperCase(); }
 function dia(x){ return String(x||"").slice(0,10); }
 
 // lista de peças esperadas do acerto: [{k:código, c:centavos|null}] (uma por peça; o código pode repetir)
-export function pecasEsperadas(r){
+// base = {CÓDIGO: centavos} tirado da condicional ORIGINAL na DevMaster; só preenche a peça cujo valor o acerto não registrou (o = "acerto" | "original")
+export function pecasEsperadas(r, base){
   var cod = (r && r.pecasProxCodigos) || [], val = (r && r.pecasProxValores) || [];
   var temVal = Array.isArray(val) && val.length===cod.length;
-  return cod.map(function(c, i){ return {k:chave(c), c: temVal ? centavos(val[i]) : null}; }).filter(function(x){ return x.k; });
+  return cod.map(function(c, i){ var k = chave(c), v = temVal ? centavos(val[i]) : null, o = "acerto";
+    if(v==null && base && base[k]!=null){ v = base[k]; o = "original"; }
+    return {k:k, c:v, o:o}; }).filter(function(x){ return x.k; });
 }
 // peças de uma condicional da DevMaster: itens=[{codigo, qtd, valor}] -> [{k, c}] uma por unidade (valor unitário em centavos, SEM agrupar por primeiro preço)
 export function pecasDaCond(itens){
@@ -75,9 +78,25 @@ export function retornoDoAcerto(r, kit, dmi){
 // outras = {numero: [ids dos outros acertos que já usam esse número como condicional nova]}
 // informada = {numero, itens, cliente} (número digitado/gravado em rec.condNova.numero, lido na DevMaster sem filtrar cliente) ou null
 // estados: "nao-aplica" | "localizada" | "incerta" | "duplicidade" | "divergente" | "distribuida" | "pendente" | "sem-retorno" | "aguardando"
+// COMPARAÇÃO PEÇA POR PEÇA (22/12/2026, lançamento manual): esp = pecasEsperadas(r, base); itens = itens da condicional [{codigo, qtd, valor}].
+// Uma linha por unidade: {codigo, lancado, dm (centavos), sit:"igual"|"valor"|"falta"|"mais"|"sem-valor"}. Primeiro casa código + valor igual; depois o mesmo código com valor diferente.
+export function compararLancamento(esp, itens){
+  var dm = pecasDaCond(itens).map(function(x){ return {k:x.k, c:x.c, u:false}; }), o = esp.map(function(x){ return {codigo:x.k, lancado:x.c, dm:null, sit:""}; });
+  var casa = function(l, f){ var d = dm.filter(function(y){ return !y.u && y.k===l.codigo && f(y); })[0]; if(!d) return false; d.u = true; l.dm = d.c; return true; };
+  o.forEach(function(l){ if(l.lancado!=null && casa(l, function(y){ return y.c===l.lancado; })) l.sit = "igual"; });
+  o.forEach(function(l){ if(!l.sit) l.sit = casa(l, function(){ return true; }) ? (l.lancado==null ? "sem-valor" : "valor") : "falta"; });
+  return o.concat(dm.filter(function(y){ return !y.u; }).map(function(y){ return {codigo:y.k, lancado:null, dm:y.c, sit:"mais"}; }));
+}
 export function condNovaDoAcerto(r, kit, cands, opc){
+  var res = condNovaInterna(r, kit, cands, opc), esp = pecasEsperadas(r, opc && opc.valoresBase);
+  if(res.estado==="nao-aplica"){ res.ok = true; return res; }
+  res.ok = res.estado==="localizada";   // 22/12/2026: SÓ "localizada" vale. "incerta" (valor não comprovado) bloqueia como qualquer divergência
+  res.esperado = {pecas:esp.length, valor: esp.length && esp.every(function(x){ return x.c!=null; }) ? soma(esp) : null, base: esp.some(function(x){ return x.o==="original"; }) ? "condicional original" : "acerto", codigos:esp.map(function(x){ return x.k; })};
+  return res;
+}
+function condNovaInterna(r, kit, cands, opc){
   opc = opc || {};
-  var esp = pecasEsperadas(r), cod = String((kit && kit.codRev)||"").trim(), outras = opc.outras || {};
+  var esp = pecasEsperadas(r, opc.valoresBase), cod = String((kit && kit.codRev)||"").trim(), outras = opc.outras || {};
   if(!esp.length) return {estado:"nao-aplica"};
   if(opc.semDm) return {estado:"aguardando", motivos:["Aguardando consulta à DevMaster"]};
   var motivos = [], inf = opc.informada || null;
@@ -121,30 +140,61 @@ export function condNovaDoAcerto(r, kit, cands, opc){
   return {estado:"pendente", candidatas:[], motivos:["Nenhuma condicional da revendedora com essas peças"]};
 }
 
+// ---------- 2B) FATURAMENTO (22/12/2026) ----------
+// vendas = vendas da DevMaster (dmach) ligadas às condicionais ORIGINAIS deste acerto: [{venda, cliente, situacao, data, nota, serie, valor, cond}] (elo: ach_codorigem ou a condicional de cada item da venda, o mesmo de Vendas e Notas fiscais).
+// Situação da venda: F = faturada (com documento), A = aberta no ponto de venda (NÃO é faturamento), C = cancelada.
+// estados: "faturado" | "aberto" | "cancelado" | "nao" | "varias" | "divergente" | "estornado" | "aguardando"
+export function faturamentoDoAcerto(r, kit, vendas){
+  if(!vendas) return {estado:"aguardando", motivos:["Aguardando consulta à DevMaster"]};
+  var cod = String((kit && kit.codRev)||"").trim(), rec = (r && r.recebimento) || {}, ja = rec.fatDm || null, d0 = dia(r && r.data), motivos = [];
+  var minhas = vendas.filter(function(v){ return !cod || !v.cliente || String(v.cliente).trim()===cod; });
+  if(vendas.length && !minhas.length) return {estado:"divergente", venda:vendas[0].venda, motivos:["A venda "+vendas[0].venda+" da condicional é de outra cliente na DevMaster"]};
+  // venda anterior ao acerto é venda avulsa da mesma condicional: não é o faturamento deste acerto
+  var l = minhas.filter(function(v){ return !v.data || dia(v.data)>=d0; }), F = l.filter(function(v){ return v.situacao==="F"; }), A = l.filter(function(v){ return v.situacao==="A"; }), C = l.filter(function(v){ return v.situacao==="C"; });
+  var doc = function(v){ return v.nota ? (v.serie==="ORC" ? "Orçamento " : "Nota fiscal ")+v.nota : ""; };
+  var sai = function(estado, v, m){ return Object.assign({estado:estado, motivos:m||[]}, v ? {venda:v.venda, data:dia(v.data), doc:doc(v), fiscal:!!(v.nota && v.serie!=="ORC"), valor:centavos(v.valor), idLog:v.idLog} : {}); };
+  if(F.length>1) return sai("varias", F[0], ["Mais de uma venda faturada para este acerto: "+F.map(function(v){ return v.venda; }).join(", ")]);
+  if(F.length===1){ var o = sai("faturado", F[0]), av = []; if(A.length) av.push("Há outra venda aberta na DevMaster: "+A.map(function(v){ return v.venda; }).join(", "));
+    var vb = centavos(r && r.vendaBruta); if(vb!=null && o.valor!=null && o.valor<vb) av.push("A venda "+F[0].venda+" vale menos que o vendido no acerto (trocas, garantia ou faturamento parcial)."); if(av.length) o.avisos = av; return o; }
+  if(ja) return sai("estornado", C[0] || A[0] || null, ["O faturamento reconhecido em "+dia(ja.data).split("-").reverse().join("/")+" (venda "+ja.venda+") foi "+(C.length ? "cancelado" : A.length ? "reaberto" : "desfeito")+" na DevMaster."]);
+  if(A.length) return sai("aberto", A[0], ["Venda aberta na DevMaster"]);
+  if(C.length) return sai("cancelado", C[0], ["A venda "+C[0].venda+" foi cancelada na DevMaster."]);
+  return {estado:"nao", motivos:motivos};
+}
+
 // ---------- 3) ETAPA OPERACIONAL (um lugar só) ----------
 // conc = {ret:{estado,data,por,...}, prox:{estado,numero,...}} (derivado da DevMaster) ou null
 // Mantém SEPARADOS: conferência, bipagem (início/andamento/conclusão), retorno, faturamento e próximo mês. Nunca mexe em valores nem em estoque.
+export var COBERTURA_DESDE = "2026-10-23";
 export function etapaOperacional(r, conc){
   var rec = (r && r.recebimento) || {}, fin = r && r.fin;
+  // regularização histórica (22/12/2026): conferência reconhecida por evidência da DevMaster; vale só para a ETAPA operacional, nunca para pagamento, crédito ou comissão (que continuam lendo conf)
+  var conf = !!(rec.ok || (rec.regHist && rec.regHist.conferencia));
   var ret = (conc && conc.ret) || null, prox = (conc && conc.prox) || null;
-  var faturado = !!(rec.fat || (fin && (fin.k || (typeof fin==="object" && Object.keys(fin).some(function(k){ return !!fin[k]; })))));
+  // 22/12/2026: a DevMaster diz se a venda foi faturada (conc.fat). A conciliação do financeiro (fin) só vale como faturado quando a DevMaster não respondeu ou não tem o vínculo: pagamento conferido não é venda faturada.
+  var cf = (conc && conc.fat) || null, finOk = !!(fin && (fin.k || (typeof fin==="object" && Object.keys(fin).some(function(k){ return !!fin[k]; })))), negado = !!cf && ["aberto","cancelado","estornado"].indexOf(cf.estado)>=0;
+  var semVendaDm = !!cf && cf.estado==="nao" && (Number(r && r.pecasVendidas)>0 || Number(r && r.vendaBruta)>0);
+  var faturado = !!(rec.fat && !(cf && cf.estado==="estornado")) || !!(cf && cf.estado==="faturado") || !!(rec.fatDm && !negado && !semVendaDm) || (finOk && !negado && !semVendaDm);
   var retDm = !!(ret && ret.estado==="comprovado") || !!rec.retDm;   // rec.retDm = carimbo gravado pela sincronização
   var bipConcl = !!rec.bip, bipIni = !!rec.bipIni && !bipConcl;
   var retornoFeito = bipConcl || retDm || !!rec.encDm;
   var temProx = ((r && r.pecasProxCodigos)||[]).length>0;
-  var proxOk = !temProx || (prox ? (prox.estado==="localizada" || prox.estado==="incerta") : !!(rec.condNova && rec.condNova.numero));
+  // 22/12/2026 (decisão da direção): SÓ vale condicional nova "localizada" na DevMaster agora. Número antigo gravado e estado "incerta" não liberam nada.
+  // Acerto anterior à conciliação (antes de 23/10/2026) não entra na regra: não há como conferir.
+  var proxOk = !temProx || (prox ? prox.estado==="localizada" : String((r && r.data)||"")<COBERTURA_DESDE);
   var etapa;
   if(rec.encDm) etapa = "Finalizado";
   else if(faturado) etapa = "Faturado";
-  else if(bipConcl || (retDm && rec.ok)) etapa = "Aguardando faturamento";   // retorno comprovado na DevMaster sem conferência continua em conferência: as etapas são separadas
+  else if((bipConcl || (retDm && conf)) && !proxOk) etapa = "Aguardando condicional nova";   // o retorno sincronizado NÃO avança com o Próximo mês pendente
+  else if(bipConcl || (retDm && conf)) etapa = "Aguardando faturamento";   // retorno comprovado na DevMaster sem conferência continua em conferência: as etapas são separadas
   else if(bipIni) etapa = "Bipagem em andamento";
-  else if(rec.ok) etapa = "Aguardando bipagem";
+  else if(conf) etapa = "Aguardando bipagem";
   else if(rec.inicioTs) etapa = "Em conferência";
   else etapa = "Aguardando conferência";
-  return {etapa:etapa, conferido:!!rec.ok, faturado:faturado,
+  return {etapa:etapa, conferido:conf, faturado:faturado,
     retorno:{feito:retornoFeito, origem: bipConcl ? "admin" : retDm ? "devmaster" : rec.encDm ? "devmaster" : "", por: bipConcl ? (rec.bip.por||"") : retDm ? ((ret && ret.por) || (rec.retDm && rec.retDm.por) || "") : "", data: bipConcl ? String(rec.bip.ts||"").slice(0,10) : retDm ? ((ret && ret.data) || (rec.retDm && rec.retDm.data) || "") : (rec.encDm && rec.encDm.fechamento) || "", sincronizado: !bipConcl && retornoFeito, andamento:bipIni},
     proxMes:{aplica:temProx, estado: temProx ? (prox ? prox.estado : (rec.condNova && rec.condNova.numero ? "localizada" : "pendente")) : "nao-aplica", numero: (prox && prox.numero) || (rec.condNova && rec.condNova.numero) || "", ok:proxOk},
-    naFila: !!(r && r.origem!=="interno" && rec.ok && !retornoFeito)};
+    naFila: !!(r && r.origem!=="interno" && conf && (!retornoFeito || (!proxOk && !faturado && !rec.encDm)))};
 }
 
 // bipagem pode CONCLUIR? (retorno comprovado na DevMaster dispensa a bipagem manual; o Próximo mês continua separado)
@@ -155,22 +205,67 @@ export function bipagemLiberada(r, rec, conc){
   if(!rec || !rec.ok) return {ok:false, motivo:"Termine a conferência antes de bipar o retorno"};
   if(prox.length>0){
     var p = conc && conc.prox, st = p && p.estado;
-    if(st==="localizada" || st==="incerta") return {ok:true, motivo:""};
-    if(rec.condNova && rec.condNova.numero && rec.condNova.conferida) return {ok:true, motivo:""};
+    if(st==="localizada") return {ok:true, motivo:""};
+    if(!p || st==="aguardando") return {ok:false, motivo:"Não deu para consultar a DevMaster agora. O processo fica pendente e continua quando ela voltar", dmFora:true};
+    if(st==="incerta") return {ok:false, motivo:"As peças batem, mas o valor delas não está registrado no acerto. Não dá para comprovar em centavos: avise a Diretoria"};
+    if(st==="sem-retorno" && rec.condNova && rec.condNova.numero) return {ok:false, motivo:"Falta o retorno na DevMaster. A condicional nova "+rec.condNova.numero+" já está vinculada. O sistema reconhece o retorno sozinho"};
     return {ok:false, motivo: st==="sem-retorno" ? "Faça o retorno na DevMaster e gere a condicional nova com as peças do próximo mês. O sistema reconhece sozinho" : st==="divergente" ? "A condicional nova não bate com as peças do próximo mês. Veja a aba Próximo mês" : st==="duplicidade" ? "Há mais de uma condicional com essas peças. Veja a aba Próximo mês" : "Gere a condicional nova na DevMaster. O sistema a reconhece sozinho; se não aparecer, digite o número na aba Próximo mês"};
   }
   return {ok:true, motivo:""};
 }
 
+// Próximo mês pendente? (acerto com peças do próximo mês e sem condicional nova LOCALIZADA na DevMaster). Acerto anterior a 23/10/2026 fica de fora. Sem consulta (DevMaster fora) = pendente, com retomada.
+export function proxMesPendente(r, conc){
+  if(!r || !((r.pecasProxCodigos)||[]).length) return {pendente:false, motivo:""};
+  if(String(r.data||"") < COBERTURA_DESDE) return {pendente:false, motivo:""};
+  var p = conc && conc.prox, st = p && p.estado;
+  if(st==="localizada") return {pendente:false, motivo:""};
+  if(!p || st==="aguardando") return {pendente:true, dmFora:true, motivo:"A DevMaster não respondeu agora. O processo fica pendente e continua quando ela voltar."};
+  return {pendente:true, estado:st, motivo: st==="incerta" ? "As peças batem, mas o valor não foi comprovado em centavos. Avise a Diretoria." : (p.motivos||[]).join(" ") || "Falta a condicional nova do Próximo mês, comprovada na DevMaster."};
+}
+// FATURAR só com conferência, retorno concluído e Próximo mês válido (22/12/2026). Vale na tela, no reducer e no servidor.
+export function faturamentoLiberado(r, conc){
+  var e = etapaOperacional(r, conc);
+  if(!e.conferido) return {ok:false, motivo:"Termine a conferência antes de faturar"};
+  if(!e.retorno.feito) return {ok:false, motivo:"Falta o retorno (bipagem ou comprovação na DevMaster) antes de faturar"};
+  if(!e.proxMes.ok) return {ok:false, motivo:"Falta a condicional nova do Próximo mês, comprovada na DevMaster, antes de faturar"};
+  return {ok:true, motivo:""};
+}
+// TRAVA DA FICHA (22/12/2026, decisão definitiva da direção): quem INICIOU a bipagem de um acerto com peças de Próximo mês não conclui nem sai da ficha
+// (X, clique fora, Escape, fechamento automático) enquanto não houver condicional nova válida na DevMaster. DevMaster fora do ar: o processo fica pendente e a saída é liberada.
+export function travaProxMes(r, conc, usuario){
+  var rec = (r && r.recebimento) || {}, temProx = ((r && r.pecasProxCodigos)||[]).length>0;
+  if(!temProx || rec.bip || !rec.bipIni) return {travada:false};
+  if(usuario==null || String(rec.bipIni.porId)!==String(usuario)) return {travada:false};
+  var p = conc && conc.prox, st = p && p.estado;
+  if(st==="localizada") return {travada:false, ok:true};
+  if(!p || st==="aguardando") return {travada:false, dmFora:true, motivo:"A DevMaster não respondeu. O processo fica pendente e retoma quando ela voltar."};
+  return {travada:true, estado:st, motivo:"Falta a condicional nova do Próximo mês, comprovada na DevMaster. Gere na DevMaster (o sistema reconhece sozinho) ou digite o número na aba Próximo mês."};
+}
+
+// categoria do filtro "Próximo mês" da listagem permanente (22/12/2026)
+export var CATEGORIAS_PROX = ["Condicional correta", "Sem condicional", "Divergente", "Duplicidade", "Aguardando retorno", "Não se aplica"];
+export function categoriaProx(r, conc){
+  if(!r || !((r.pecasProxCodigos)||[]).length) return "Não se aplica";
+  var st = conc && conc.prox && conc.prox.estado;
+  if(st==="localizada") return "Condicional correta";
+  if(st==="duplicidade") return "Duplicidade";
+  if(st==="divergente" || st==="incerta" || st==="distribuida") return "Divergente";
+  if(st==="pendente") return "Sem condicional";
+  return "Aguardando retorno";   // sem-retorno, aguardando ou ainda sem consulta
+}
+
 // ---------- ÚLTIMA CONSULTA (memória da aba; a tela carrega de /api/consolidado/conciliacao e a fila lê daqui) ----------
 var ATUAL = {};
 export function setConciliacao(m){ ATUAL = m || {}; }
+export function juntarConciliacao(id, c){ ATUAL = Object.assign({}, ATUAL); ATUAL[id] = Object.assign({}, ATUAL[id] || {}, c); }
 export function conciliacaoDe(id){ return ATUAL[id] || null; }
 // texto curto do Próximo mês para a tabela e a ficha
 export function textoProxMes(rec, conc){
   var p = conc && conc.prox ? conc.prox : null, st = p && p.estado;
   if(st==="localizada") return "Condicional "+p.numero;
-  if(st==="incerta") return "Condicional "+p.numero+" · confirmar valor";
+  if(st==="pendente") return "Sem condicional";
+  if(st==="incerta") return "Valor não comprovado";
   if(st==="divergente") return "Divergente";
   if(st==="duplicidade") return "Possível duplicidade";
   if(st==="distribuida") return "Em várias condicionais";

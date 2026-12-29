@@ -32,7 +32,7 @@ export function decidir(kit, clientesDoNome, condicionaisPorCliente) {
 }
 
 let clientesCache = null;
-async function clientesPorNome() {
+export async function clientesPorNome() {
   if (clientesCache && Date.now() - clientesCache.em < 3600000) return clientesCache.v;
   const todos = await todasAsPaginas("dmaam", { campos: ["aam_codigo", "aam_nome"] }, 400);
   const v = new Map();

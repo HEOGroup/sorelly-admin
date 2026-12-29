@@ -12,6 +12,7 @@ import { respostaPagRep } from "@/server/rep-pag";
 import { respostaKnRep } from "@/server/app-rep/kits-novos-rep";
 import { diferencaModulo } from "@/server/estado-modulo";
 import { sobrepor, sobreporOficial } from "@/server/decisoes-3110";
+import { ligado as importacaoLigada, precisaMandar, sobreporAci } from "@/server/importacao-acertos";
 import { comCadastro } from "@/server/cadastro-3110";
 
 const MODULO = /^[a-z][a-zA-Z0-9_]{0,29}$/;
@@ -51,6 +52,10 @@ export const GET = rota(async (req, { eu, url }) => {
       r.rows.forEach((l) => { modulos[l.modulo] = { versao: l.versao, conteudo: l.conteudo || {} }; });
     }
     Object.keys(modulos).forEach((m) => { if (emMod[m]) modulos[m].em = emMod[m]; });
+  }
+  if (!eu.repCod && modulos.aci && importacaoLigada()) {   // 3110 (29/12/2026): lote da planilha de acertos, só no arquivo local
+    const x = modulos.aci, novo = precisaMandar();
+    if (x.igual) { if (novo) modulos.aci = { versao: x.versao, parcial: true, conteudo: sobreporAci({}, false), em: x.em }; } else if (x.conteudo) x.conteudo = sobreporAci(x.conteudo, !x.parcial);
   }
   if (!eu.repCod && modulos.mav && modulos.mav.conteudo) modulos.mav.conteudo = sobrepor("mav", modulos.mav.conteudo);   // 3110: montagens avulsas de teste ficam em arquivo local
   if (!eu.repCod && modulos.pag && modulos.pag.conteudo) modulos.pag.conteudo = sobreporOficial("pag", modulos.pag.conteudo);

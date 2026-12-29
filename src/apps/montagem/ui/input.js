@@ -8,6 +8,7 @@ function brl(n){ return new Intl.NumberFormat("pt-BR",{style:"currency", currenc
 function MoneyInput(p){
   return e("input",{inputMode:"numeric", value:brl(p.value||0), autoFocus:p.autoFocus, "aria-label":p.label, disabled:p.disabled,
     className:INPUT+" text-right "+MONO+(p.sm?" h-8! text-sm! px-2!":"")+(p.disabled?" opacity-60":"")+" "+(p.className||""),
+    onClick:p.noFim ? function(ev){ var x = ev.target; if(x.selectionStart===x.selectionEnd) x.setSelectionRange(x.value.length, x.value.length); } : undefined,   // noFim: clicar no meio do valor não coloca os dígitos antes do "0,00"
     onChange:function(ev){ var d = ev.target.value.replace(/\D/g,"").slice(0,11); p.onChange(Number(d||0)/100); }});
 }
 function NumInput(p){

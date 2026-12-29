@@ -8,12 +8,15 @@
 // Em cada data: combustível (km × gasolina do dia), ajuste do fechamento anterior e o pagamento, tudo ali do lado.
 // VISUAL (23/11/2026, padrão da Contas a pagar): bloco azul (BlocoPainel), menus na barra (BarraTabela + CampoMini), toda tabela é a TabelaPlanilha (filtro no nome da coluna),
 // total na última linha da tabela, letra de 11 e 13 px e nada em caixa alta. As regras e os valores continuam vindo do domínio (domain/comissoes.js): esta tela só desenha.
-import { unico, relatorioTaxas, chaveFech, comisEfetiva, corteDe, datasDoMes, dataHora, faltaDe, janelaDe, fmtDataBR, grupoDaRep, itensComissao, pagoDe, pctDaRep, quemNome, r2, repsEfetivas, resumoSituacao } from "@/apps/montagem/domain/comissoes";
+import { unico, relatorioTaxas, remessaPorData, chaveFech, comisEfetiva, corteDe, datasDoMes, dataHora, faltaDe, janelaDe, fmtDataBR, grupoDaRep, itensComissao, pagoDe, pctDaRep, quemNome, r2, repsEfetivas, resumoSituacao } from "@/apps/montagem/domain/comissoes";
 import { podeConfigComissao, podeFinanceiro } from "@/apps/montagem/domain/equipe";
 import { AbaConfigComissoes } from "@/apps/montagem/pages/ConfigComissoes";
 import { ComissoesKitNovo } from "@/apps/montagem/pages/ComissoesKitNovo";
+import { FecharRepresentantes, useComissoesDm } from "@/apps/montagem/components/fechar-representantes";
+import { compararRemessa, pagaNaDevmaster, SIT_DM } from "@/apps/montagem/domain/comissao-devmaster";
 import { CAMPO } from "@/apps/montagem/components/padrao-fin";
 import { BlocoPainel, PADRAO_BLOCOS } from "@/apps/montagem/components/bloco-painel";
+import { JanelaCentral } from "@/apps/montagem/components/ficha-cadastro";
 import { nomePropio } from "@/apps/montagem/lib/nome-conta";
 import { BarraTabela, BuscaMini, CampoMini, CelulaBarra, CLS_FINA_ESPACO } from "@/apps/montagem/components/planilha-cheia";
 import { TabelaPlanilha } from "@/apps/montagem/components/tabela-planilha";
@@ -54,13 +57,13 @@ function BlocoGasolina(p){
   var atual = !!g.em && isoDia(new Date(g.em))===isoDia(new Date());
   var linhas = hist.map(function(h, i){ return {id:i, em:dataHora(h.em), por:quemNome(h.por), valor:h.valor}; });
   var campo = [{id:"g"}];
-  return e(BlocoPainel,{titulo:"Gasolina PR (ANP)", compacto:true, dir:g.em ? BK(g.valor)+" por litro" : "Ainda não informada"},
-    tabela({semFiltro:true, linhas:campo, cols:[
+  return e(JanelaCentral,{titulo:"Gasolina PR (ANP)", rotulo:"Atualizar gasolina", sub:(g.em ? BK(g.valor)+" por litro" : "Ainda não informada")+" · combustível = km ÷ "+c.kmPorLitro+" km por litro × preço", larg:760, fechar:p.fechar},
+    e("div",{className:"min-h-0 overflow-auto "+RAIZ_PIX}, tabela({semFiltro:true, linhas:campo, cols:[
       {k:"sit", t:"Situação", render:function(){ return atual ? "Atualizada em "+dataHora(g.em)+" · "+quemNome(g.por) : g.em ? "Desatualizado desde "+dataHora(g.em) : "Ainda não informada"; }, cor:function(){ return atual ? "" : "text-[#FBBF24]"; }},
       {k:"anp", t:"Painel da ANP", render:function(){ return e("a",{href:LINK_ANP, target:"_blank", rel:"noreferrer", className:LINK, title:"Semana mais recente › planilha Preços médios semanais › Paraná › Gasolina comum › Preço médio de revenda"}, "Abrir o painel da ANP"); }},
       {k:"preco", t:"Preço médio PR (R$ por litro)", render:function(){ return e(MoneyInput,{value:v, sm:true, label:"Preço médio da gasolina comum no Paraná", className:"w-28", disabled:!fin, onChange:setV}); }},
       {k:"acao", t:"Atualizar", render:function(){ var off = !fin || !(v>0) || v===g.valor; return e("button",{type:"button", disabled:off, className:LINK+(off ? " opacity-50" : ""), title:"O combustível de cada representante: km ÷ "+c.kmPorLitro+" km por litro × preço do litro", onClick:function(){ d({type:"COMIS_GAS", valor:v, por:s.usuario, corteHora:c.corteHora, kmPorLitro:c.kmPorLitro}); }}, "Atualizar"); }}]}),
-    tabela({cols:[{k:"em", t:"Data e hora"}, {k:"por", t:"Quem atualizou"}, {k:"valor", t:"Preço por litro", fmt:BK}], linhas:linhas, vazio:"Nenhuma atualização ainda."}));
+    tabela({cols:[{k:"em", t:"Data e hora"}, {k:"por", t:"Quem atualizou"}, {k:"valor", t:"Preço por litro", fmt:BK}], linhas:linhas, vazio:"Nenhuma atualização ainda."})));
 }
 
 
@@ -167,22 +170,20 @@ function PagarTabelas(p){
     : rs.km>0 ? arred(rs.km)+" km · "+(rs.preco>0 ? arred(rs.litros)+" litros × "+BK(rs.preco) : "falta o preço da gasolina")
     : "km não enviado";
   var corteTxt = new Date(rs.corte).toLocaleString("pt-BR",{day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"});
-  var mostraForm = fin && rs.aPagar>0.009 && !rs.paga && rs.aposCorte;
+  var mostraForm = !p.fechada && fin && rs.aPagar>0.009 && !rs.paga && rs.aposCorte;
   var kt = useState(rs.kmTotal ? String(rs.kmTotal) : ""), kmV = kt[0], setKmV = kt[1], kmN = parseFloat(String(kmV).replace(",", "."))||0;
-  var para = function(ev){ ev.stopPropagation(); };
+  var para = function(ev){ ev.stopPropagation(); }, mj = useState(""), jan_ = mj[0], setJan = mj[1];
   var muda = function(patch){ setF(Object.assign({}, f, patch)); };
   var faltaConf = et.n===1, antesCorte = rs.aPagar>0.009 && !rs.paga && !rs.aposCorte;
-  var sit = faltaConf ? (et.falta===1 ? "Falta 1 conferência" : "Faltam "+et.falta+" conferências")+" para liberar tudo" : antesCorte ? "O pagamento libera depois do corte: "+corteTxt : et.txt;
-  var resumo = [{id:"res", atend:fmtDataBR(jan.ini).slice(0,5)+" a "+fmtDataBR(jan.fim).slice(0,5), comb:(rs.comb>0.009 ? BK(rs.comb)+" · " : "")+kmTxt, aPagar:rs.aPagar, pago:rs.pagos, rest:rs.falta, sit:sit}];
-  var colsRes = [{k:"atend", t:"Atendimentos de"}, {k:"comb", t:"Combustível"}, {k:"aPagar", t:"A pagar", fmt:BK}, {k:"pago", t:"Pago", fmt:BK, cor:function(l){ return l.pago>0.009 ? "" : ""; }},
-    {k:"rest", t:"Restante", render:function(v){ return v<-0.009 ? "Pago a mais "+BK(-v) : BK(Math.max(0, v)); }, cor:function(l){ return l.rest>0.009 ? "text-[#F87171]" : ""; }},
-    {k:"sit", t:"Situação", cor:function(){ return faltaConf || antesCorte ? "text-[#FBBF24]" : ""; }}];
-  if(fin && rs.itens.length>0) colsRes.splice(2, 0,
+  var resumo = [{id:"res", atend:fmtDataBR(jan.ini).slice(0,5)+" a "+fmtDataBR(jan.fim).slice(0,5), comb:(rs.comb>0.009 ? BK(rs.comb)+" · " : "")+kmTxt, aPagar:rs.aPagar, pago:rs.pagos, rest:rs.falta}];
+  var colsRes = [{k:"atend", t:"Atendimentos de"}, {k:"comb", t:"Combustível"}, {k:"aPagar", t:"Liberado no Admin", fmt:BK}, {k:"pago", t:"Pago no Admin", fmt:BK},
+    {k:"rest", t:"Falta do liberado", render:function(v){ return v<-0.009 ? "Pago a mais "+BK(-v) : BK(Math.max(0, v)); }, cor:function(l){ return l.rest>0.009 ? "text-[#F87171]" : ""; }}];
+  if(fin && rs.itens.length>0 && !p.fechada) colsRes.splice(2, 0,
     {k:"km", t:"Km do período", semFiltro:true, render:function(){ return e("input",{type:"number", inputMode:"decimal", min:0, step:"0.1", value:kmV, placeholder:"Ex.: 110", "aria-label":"Km total do período", onClick:para, className:CAMPO+" w-24! border-0 bg-transparent text-center", onChange:function(ev){ setKmV(ev.target.value); }}); }},
     {k:"lanca", t:"Lançar km", semFiltro:true, render:function(){ var off = !(kmN>0) || kmN===rs.kmTotal; return e("button",{type:"button", disabled:off, title:(rs.kmTs ? "Km enviado em "+dataHora(rs.kmTs)+". " : "Km ainda não enviado. ")+"O financeiro lança ou corrige aqui; vale como enviado no prazo", className:LINK+(off ? " opacity-50" : ""), onClick:function(){ d({type:"COMIS_FECH", key:key, patch:{km:kmN, kmPor:"admin", kmTs:new Date().toISOString(), kmModo:"total"}}); }}, rs.kmTotal ? "Atualizar km" : "Lançar km"); }});
-  var feitos = rs.diretos.map(function(it){ return {id:"d"+it.id, pag:"Pix direto de "+np(it.rev), conta:"—", data:it.data, valor:it.valorPago, por:"—", i:-1}; })
-    .concat(rs.lista.map(function(g, i){ return {id:"p"+i, pag:(formas.find(function(x){ return x.k===g.forma; })||{}).label||g.forma, conta:np(g.conta), data:g.data, valor:g.valor, por:quemNome(g.por), i:i}; }));
-  var colsFeitos = [{k:"pag", t:"Pagamento feito"}, {k:"conta", t:"Conta"}, {k:"data", t:"Data", fmt:fmtDataBR}, {k:"valor", t:"Valor", fmt:BK, cor:function(){ return ""; }}, {k:"por", t:"Quem"},
+  var feitos = (p.dmFeitos||[]).concat(rs.diretos.map(function(it){ return {id:"d"+it.id, pag:"Pix direto de "+np(it.rev), conta:"—", data:it.data, valor:it.valorPago, por:"—", i:-1}; })
+    .concat(rs.lista.map(function(g, i){ return {id:"p"+i, pag:(formas.find(function(x){ return x.k===g.forma; })||{}).label||g.forma, conta:np(g.conta), data:g.data, valor:g.valor, por:quemNome(g.por), i:i}; })));
+  var colsFeitos = [{k:"pag", t:"Pagamento feito"}, {k:"conta", t:"Conta"}, {k:"data", t:"Data efetiva", fmt:function(v){ return v ? fmtDataBR(v) : "—"; }}, {k:"valor", t:"Valor", fmt:BK, cor:function(){ return ""; }}, {k:"por", t:"Responsável"},
     {k:"acao", t:"Desfazer", semFiltro:true, render:function(v, l){ return fin && l.i>=0 ? e("button",{type:"button", onClick:function(){ d({type:"COMIS_FECH_PAG", key:key, del:l.i}); }, "aria-label":"Desfazer pagamento", title:"Desfazer pagamento", className:LINK}, "Desfazer") : "—"; }}];
   var colsForm = [
     {k:"forma", t:"Forma", semFiltro:true, render:function(){ return e("select",{value:f.forma, "aria-label":"Forma do pagamento", onClick:para, className:CAMPO+" cursor-pointer border-0 bg-transparent text-center", onChange:function(ev){ muda({forma:ev.target.value, conta:""}); }},
@@ -194,14 +195,45 @@ function PagarTabelas(p){
     {k:"acao", t:"Registrar", semFiltro:true, render:function(){ return e("span",{className:"inline-flex "+(p.brilha && f.conta ? "comis-brilha" : "")},
       e("button",{type:"button", disabled:!podeAdd, title:!f.conta ? "Escolha a conta de saída" : "Registrar pagamento", className:LINK+(podeAdd ? "" : " opacity-50"),
         onClick:function(){ d({type:"COMIS_FECH_PAG", key:key, por:s.usuario, pag:{forma:f.forma, conta:f.conta, data:f.data, valor:valor}}); muda({valor:0}); }}, "Registrar pagamento")); }}];
+  if(p.linha){
+    var l = p.linha, lib = Math.max(0, r2(l.R.calc-l.R.retida)), din = function(v){ return BK(v); };
+    var motivo = p.fechada ? "Remessa já paga pela DevMaster" : !fin ? "Só o financeiro registra pagamento" : !(rs.aPagar>0.009) ? "Ainda não há comissão liberada" : rs.paga ? "O liberado já foi registrado" : !rs.aposCorte ? "Libera depois do corte: "+corteTxt : "";
+    var botao = function(txt, off, dica, aoClicar){ return e("span",{title:dica, className:"inline-flex"}, e("button",{type:"button", disabled:off, className:BTN_TITULO+(off ? " opacity-50" : ""), onClick:aoClicar}, txt)); };
+    var colsFin = [{k:"total", t:"Comissão total", fmt:din}, {k:"lib", t:"Comissão liberada", fmt:din}, {k:"comb", t:"Combustível", fmt:din}, {k:"aPagar", t:"Total a pagar", fmt:din},
+      {k:"pago", t:"Pago", fmt:din, cor:function(x){ return x.pago>0.009 ? "text-[#4ADE80]" : ""; }},
+      {k:"rest", t:"Restante", render:function(v){ return v<-0.009 ? "Pago a mais "+BK(-v) : BK(v); }, cor:function(x){ return x.rest>0.009 ? "text-[#F87171]" : ""; }}];
+    var colsAc = colsRes.filter(function(x){ return !p.fechada && (x.k==="km" || x.k==="lanca"); });
+    if(!p.fechada) colsAc.unshift({k:"quil", t:"Quilometragem", render:function(){ return kmTxt; }});
+    colsAc.push({k:"reg", t:"Pagamento", semFiltro:true, render:function(){ return botao("Registrar pagamento", !mostraForm, motivo || "Registrar pagamento desta remessa", function(){ setJan("pagar"); }); }},
+      {k:"his", t:"Histórico", semFiltro:true, render:function(){ return botao("Histórico de pagamentos ("+feitos.length+")", false, "Ver os pagamentos desta remessa", function(){ setJan("hist"); }); }});
+    var janela = function(titulo, filho){ return e(JanelaCentral,{titulo:titulo, rotulo:titulo, sub:np(p.rep)+" · pagamento de "+fmtDataBR(p.data), larg:860, fechar:function(){ setJan(""); }}, e("div",{className:"min-h-0 overflow-auto "+RAIZ_PIX}, filho)); };
+    return e(React.Fragment,null,
+      tabela({cols:colsFin, linhas:[{id:"fin", total:l.comissao, lib:lib, comb:l.comb, aPagar:l.total, pago:l.pago, rest:rs.falta<-0.009 ? rs.falta : l.rest}], semFiltro:true}),
+      tabela({cols:colsAc, linhas:[{id:"ac"}], semFiltro:true}),
+      jan_==="hist" && janela("Histórico de pagamentos", tabela({cols:colsFeitos, linhas:feitos, semFiltro:true, vazio:"Nenhum pagamento registrado nesta data."})),
+      jan_==="pagar" && mostraForm && janela("Registrar pagamento", e(React.Fragment,null, tabela({cols:colsRes.filter(function(x){ return x.k==="aPagar" || x.k==="pago" || x.k==="rest"; }), linhas:resumo, semFiltro:true}), tabela({cols:colsForm, linhas:[{id:"form"}], semFiltro:true}))));
+  }
   return e(React.Fragment,null,
-    tabela({cols:colsRes, linhas:resumo, semFiltro:true}),
-    feitos.length>0 && tabela({cols:colsFeitos, linhas:feitos, semFiltro:true}),
+    !p.fechada && tabela({cols:colsRes, linhas:resumo, semFiltro:true}),
+    subTitulo("Histórico de pagamentos"),
+    tabela({cols:colsFeitos, linhas:feitos, semFiltro:true, vazio:"Nenhum pagamento registrado nesta data."}),
     mostraForm && tabela({cols:colsForm, linhas:[{id:"form"}], semFiltro:true}));
 }
 
 // O corpo da representante numa data de pagamento (tudo em tabela): as revendedoras (uma linha por acerto, total na última linha), a divergência, o resumo, os pagamentos e o formulário de pagar.
 // É usado no bloco da visão Pagar e abre para baixo, dentro da linha, na visão Pix representante.
+function confTxt(it){ return it.pixRep ? "Pix direto · entra em Pago" : it.loja ? "Sem pagamento · Inadimplência" : it.confirmado ? "Conferido" : it.motivo ? it.motivo.replace("Aguardando o agendamento conferir", "Aguardando o agendamento") : "Falta conferir"; }
+function celConferencia(it, o){
+  var d = o.d, fin = o.fin, travada = o.travada;
+  var para = function(ev){ ev.stopPropagation(); };
+  var confirma = function(x, conta){ if(!fin) return d({type:"AVISO", txt:"Só o financeiro e a supervisão fazem a conciliação"}); d({type:"COMIS_FIN", id:x.r.id, idx:x.chave, conta:conta, por:o.s.usuario}); };
+    if(it.pixRep || it.loja || (it.motivo && !it.confirmado)) return e("span",{style:{color:it.pixRep ? COR_OK : it.loja ? COR_RUIM : COR_FALTA}}, confTxt(it));
+    if(it.confirmado) return e("label",{onClick:para, className:"inline-flex items-center gap-2", style:{color:COR_OK}},
+      e("input",{type:"checkbox", checked:true, disabled:!fin || travada, className:"size-4 cursor-pointer accent-primary", "aria-label":"Desfazer conferência de "+it.rev, title:travada ? "Já tem pagamento registrado nesta data" : "Desfazer",
+        onChange:function(){ d({type:"COMIS_FIN", id:it.r.id, idx:it.chave, ok:false}); }}), quemNome(it.fin.por)+" · "+dataHora(it.fin.ts));
+    return e("label",{onClick:para, className:"inline-flex items-center gap-2", style:{color:COR_FALTA}},
+      e("span",{className:"inline-flex "+(o.brilhaId===it.id ? "comis-brilha" : "")}, e("input",{type:"checkbox", checked:false, disabled:!fin, className:"size-4 cursor-pointer accent-primary", "aria-label":"Conferir o pagamento de "+it.rev,
+        onChange:function(){ var el = document.getElementById("conta-"+it.id); confirma(it, el ? el.value : it.conta); }})), "Falta conferir"); };
 function CorpoRep(p){
   var s = p.s, d = p.d, c = p.c, rs = p.rs, fin = p.fin, et = p.et, dv = useState(null), divAb = dv[0], setDivAb = dv[1];
   var formas = s.formasPagamento||[], travada = (rs.lista||[]).length>0, pct = pctDaRep(c, p.rep);
@@ -214,18 +246,10 @@ function CorpoRep(p){
   var para = function(ev){ ev.stopPropagation(); };
   var cx = function(larg, filho, brilha){ return e("span",{className:"inline-flex items-center justify-center gap-2 "+larg+(brilha ? " comis-brilha" : "")}, filho); };
   var contaTxt = function(it){ return it.tipo!=="pag" ? it.status+" · comissão fixa" : it.pixRep ? "Pix para "+(it.dest ? np(it.dest) : "a representante") : np(it.fin ? it.fin.conta : it.conta)+(it.extra ? " · pago depois" : ""); };
-  var confTxt = function(it){ return it.pixRep ? "Pix direto · entra em Pago" : it.loja ? "Sem pagamento · Inadimplência" : it.confirmado ? "Conferido" : it.motivo ? it.motivo.replace("Aguardando o agendamento conferir", "Aguardando o agendamento") : "Falta conferir"; };
   // a forma não tem coluna: o nome da conta já diz (PIX, LINK, DINHEIRO)
   var contaCel = function(it){ var pode = fin && marcavel(it) && it.tipo==="pag";
     return pode ? e("select",{id:"conta-"+it.id, defaultValue:it.conta, onClick:para, "aria-label":"Conta em que entrou", className:CAMPO+" cursor-pointer border-0 bg-transparent text-center"}, contasDe(it.forma, it.conta).map(function(x){ return e("option",{key:x, value:x}, x); })) : contaTxt(it); };
-  var confCel = function(it){
-    if(it.pixRep || it.loja || (it.motivo && !it.confirmado)) return e("span",{style:{color:it.pixRep ? COR_OK : it.loja ? COR_RUIM : COR_FALTA}}, confTxt(it));
-    if(it.confirmado) return e("label",{onClick:para, className:"inline-flex items-center gap-2", style:{color:COR_OK}},
-      e("input",{type:"checkbox", checked:true, disabled:!fin || travada, className:"size-4 cursor-pointer accent-primary", "aria-label":"Desfazer conferência de "+it.rev, title:travada ? "Já tem pagamento registrado nesta data" : "Desfazer",
-        onChange:function(){ d({type:"COMIS_FIN", id:it.r.id, idx:it.chave, ok:false}); }}), quemNome(it.fin.por)+" · "+dataHora(it.fin.ts));
-    return e("label",{onClick:para, className:"inline-flex items-center gap-2", style:{color:COR_FALTA}},
-      e("span",{className:"inline-flex "+(p.brilhaId===it.id ? "comis-brilha" : "")}, e("input",{type:"checkbox", checked:false, disabled:!fin, className:"size-4 cursor-pointer accent-primary", "aria-label":"Conferir o pagamento de "+it.rev,
-        onChange:function(){ var el = document.getElementById("conta-"+it.id); confirma(it, el ? el.value : it.conta); }})), "Falta conferir"); };
+  var confCel = function(it){ return celConferencia(it, {d:d, s:s, fin:fin, travada:travada, brilhaId:p.brilhaId}); };
   var divCel = function(it){ return e("span",{onClick:para, className:"inline-flex"}, e(Divergencia,{it:it, d:d, fin:fin, aberto:divAb===it.id, abrir:function(){ setDivAb(divAb===it.id ? null : it.id); }})); };
   var grupos = {}, ordemAc = []; itens.forEach(function(it){ if(!grupos[it.r.id]){ grupos[it.r.id] = []; ordemAc.push(it.r.id); } grupos[it.r.id].push(it); });
   var linhas = ordemAc.map(function(id){ var its = grupos[id], um = its.length===1 ? its[0] : null, normais = its.filter(function(i){ return !i.loja && !i.pixRep; }), ok = normais.filter(function(i){ return i.confirmado; }).length;
@@ -235,13 +259,15 @@ function CorpoRep(p){
       conf:um ? confTxt(um) : its.some(marcavel) || !bloq ? ok+" de "+normais.length+" conferidos" : confTxt(bloq), okTudo:normais.length>0 && ok===normais.length, falta:its.some(marcavel),
       div:um ? (um.div ? (um.div.tipo==="valor" ? "Valor corrigido" : um.div.tipo==="conta" ? "Conta corrigida" : "Não identificado") : "") : nDiv ? nDiv+(nDiv===1 ? " divergência" : " divergências") : ""}; });
   var cols = [
-    {k:"rev", t:"Revendedora", render:function(v, l, ab2){ return cx("min-w-[17rem]", (l.um ? "" : ab2 ? "▾ " : "▸ ")+v); }},
+    // 23/12/2026 (Marcus): o nome abre a ficha do acerto no Consolidado dos representantes (sem coluna a mais: a tabela já ocupa a tela toda em 1366 px)
+    {k:"rev", t:"Revendedora", render:function(v, l, ab2){ var seta = l.um ? "" : ab2 ? "▾ " : "▸ "; return cx("min-w-[17rem]", l.its[0].r.tipo!=="acerto" || p.simulando ? seta+v : e(React.Fragment,null, seta, e("button",{type:"button", title:"Abrir a ficha do acerto", "aria-label":"Abrir a ficha de "+v, className:"underline underline-offset-2 hover:text-[#F0DFB7]", onClick:function(ev){ ev.stopPropagation(); d({type:"ABRIR_ACERTO", id:l.id}); }}, v))); }},
     {k:"data", t:"Data", render:function(v){ return cx("min-w-[3rem]", v); }},
-    {k:"conta", t:"Conta em que entrou", render:function(v, l){ return cx("min-w-[15rem]", l.um ? contaCel(l.um) : e("b",null, v)); }},
+    {k:"conta", t:"Conta em que entrou", render:function(v, l, ab2){ return cx("min-w-[15rem]", l.um ? contaCel(l.um) : e("b",null, (p.soLinhas ? (ab2 ? "▾ " : "▸ ") : "")+v)); }},
     {k:"valor", t:"Valor", render:function(v){ return cx("min-w-[6rem] tabular-nums", v==="" ? "—" : BK(v)); }},
     {k:"comissao", t:"Comissão "+pct+"%", render:function(v){ return cx("min-w-[6rem] tabular-nums text-[#F3D98B]", v==="" ? "—" : BK(v)); }},
     {k:"conf", t:"Conferido", render:function(v, l, ab2){ return cx("min-w-[13rem]", l.um ? confCel(l.um) : e("span",{style:{color:l.okTudo ? COR_OK : COR_FALTA}}, v), !l.um && !ab2 && l.its.some(function(i){ return i.id===p.brilhaId; })); }},
     {k:"div", t:"Divergência", render:function(v, l){ return cx("min-w-[7rem]", l.um ? divCel(l.um) : (v ? e("span",{style:{color:COR_FALTA}}, v) : "—")); }}];
+  if(p.soLinhas) cols = cols.slice(2);   // dentro do detalhe da representante a revendedora e a data já estão na linha de cima: a tabela cabe na largura
   // os pagamentos de quem tem mais de um: abrem embaixo da linha da revendedora, na mesma peça de tabela (sem filtro: são 2 a 4 linhas)
   var colsDet = [
     {k:"n", t:"Pagamento"},
@@ -257,10 +283,10 @@ function CorpoRep(p){
     return ["Total · "+nRev+(nRev===1 ? " revendedora" : " revendedoras"), "", "", BK(somaValor), BK(rs.comissaoTotal), nTot ? nOk+" de "+nTot+(nTot===1 ? " conferido" : " conferidos") : "—", ""]; };
   var itDiv = divAb ? itens.filter(function(i){ return i.id===divAb; })[0] : null;
   return e(React.Fragment,null,
-    e("div",{className:p.cheia ? "flex min-h-0 flex-1 flex-col" : ""}, tabela({cols:cols, linhas:linhas, cheia:!!p.cheia, vazio:"Nenhum atendimento nesta data.", detalhe:detalhe, totalRodape:rodape,
+    e("div",{className:p.cheia ? "flex min-h-0 flex-1 flex-col" : ""}, tabela({cols:cols, linhas:linhas, cheia:!!p.cheia, vazio:"Nenhum atendimento nesta data.", detalhe:detalhe, totalRodape:p.soLinhas ? undefined : rodape,
       linhaCls:function(l){ return l.falta ? "bg-[#FBBF24]/10" : ""; }})),
     itDiv && e(EditorDiv,{it:itDiv, d:d, s:s, contas:contasDe(itDiv.forma, itDiv.conta), fechar:function(){ setDivAb(null); }}),
-    e(PagarTabelas,{s:s, d:d, rs:rs, fin:fin, et:et, rep:p.rep, data:p.data, jan:p.jan, brilha:p.brilhaPagar}));
+    p.soLinhas ? null : p.pagaDm ? subTitulo("Paga pela DevMaster") : e(PagarTabelas,{s:s, d:d, rs:rs, fin:fin, et:et, rep:p.rep, data:p.data, jan:p.jan, brilha:p.brilhaPagar}));
 }
 
 // PIX REPRESENTANTE (23/11/2026, pedido do Marcus: "exatamente igual a tela do Resumo geral"): a mesma tela do Pagamentos › Resumo geral, no lugar dos fornecedores e prestadores ficam as representantes.
@@ -305,7 +331,7 @@ function PixRepresentante(p){
   var colsRes = [{k:"tipo", t:"Tipo", w:"6.5rem"}, {k:"nome", t:"Nome", w:"15rem"}, {k:"periodo", t:"Período", w:"9rem", render:function(v){ return v || "—"; }}, {k:"total", t:"A pagar", w:"8rem", fmt:BK}, {k:"pago", t:"Pago", w:"8rem", fmt:BK, cor:function(l){ return l.pago>0.005 ? "" : ""; }},
     {k:"aberto", t:"Saldo", w:"8rem", fmt:BK, cor:function(l){ return l.aberto>0.005 ? "text-red-400" : ""; }}, {k:"data", t:"Data", w:"4.5rem", fmt:ddmm, cor:function(l){ return l.data && l.data<hoje && l.aberto>0.005 ? "text-warning" : ""; }}];
   var detalhe = function(l){
-    if(l.rs) return e(React.Fragment,null, e(CorpoRep,{s:s, d:d, c:c, rs:l.rs, et:l.et, fin:fin, contas:p.contas, rep:l.rep, data:l.data, jan:l.jan, brilhaId:null, brilhaPagar:false, cheia:false}));
+    if(l.rs) return e(React.Fragment,null, e(CorpoRep,{s:s, d:d, c:c, rs:l.rs, et:l.et, fin:fin, contas:p.contas, rep:l.rep, data:l.data, pagaDm:pagaNaDevmaster(null, l.data), jan:l.jan, brilhaId:null, brilhaPagar:false, cheia:false}));
     if(l.it) return e(React.Fragment,null, e(TabelaPlanilha,{cols:colsPix, linhas:[linhaDoPix(l.it)], chave:"id", fina:true, grade:true, semContagem:true, semLimpar:true, semCaixaAlta:true, semFiltro:true}));
     return null;
   };
@@ -396,6 +422,67 @@ function ResumoMes(p){
       e("div",{className:"flex flex-col gap-3 p-3"}, e(AbaRegrasRepresentantes))));
 }
 
+// VISÃO PAGAR (29/12/2026, Marcus): a tabela anterior de volta como principal, com o que a DevMaster paga. Comissão = cálculo do Admin · Pago = efetivamente pago (baixa na DevMaster + pagamento registrado no Admin)
+// Restante = o que ainda falta dos atendimentos não pagos · Total a pagar = Pago + Restante. Os detalhes técnicos (retida, sem título, diferença) ficam na visão Auditoria DevMaster.
+var SIT_PAG = {paga:["Paga", "text-[#4ADE80]"], parcial:["Parcialmente paga", "text-[#FBBF24]"], conf:["Em conferência", "text-[#FBBF24]"], pend:["Pendente", "text-[#F87171]"], lib:["Liberada", ""], nada:["—", ""]};
+var EM_CONFERENCIA = /OK do Financeiro|OK do Pix|agendamento conferir/;
+function sitDaLinha(l){ var soDm = l.sit==="so" || l.sit==="outro"; return l.sit==="paga" || (soDm && l.pago>0.009 && l.pago>=l.dm-0.009) ? "paga" : l.pago>0.009 ? "parcial" : soDm ? "pend" : !l.motivo ? "lib" : EM_CONFERENCIA.test(l.motivo) ? "conf" : "pend"; }
+function linhasDoPagamento(p){
+  var c = p.c, dm = p.dm, D = p.data, ontem = isoDia(new Date(p.agora-86400000)), porRep = {};
+  if(!D || !dm) return [];
+  compararRemessa({c:c, s:p.s, itens:p.itens, dm:dm, data:D, hoje:p.hoje, proximaDe:function(r){ return remessaPorData(c, grupoDaRep(c, r), ontem); }}).reps.forEach(function(R){ porRep[R.rep] = R; });
+  var doDia = {}; p.todasReps.forEach(function(n){ var rs = resumoSituacao(c, p.itens, n, D, p.agora); doDia[n] = rs; if((rs.comb>0.009 || rs.pagos>0.009) && !porRep[n]) porRep[n] = {rep:n, acertos:0, kits:0, repos:0, recebido:0, calc:0, retida:0, linhas:[], titulos:[]}; });
+  var fechada = pagaNaDevmaster(dm, D);
+  return Object.keys(porRep).sort(function(a, b){ return a.localeCompare(b, "pt-BR"); }).map(function(n){
+    var R = porRep[n], rs = doDia[n] || resumoSituacao(c, p.itens, n, D, p.agora), comb = rs.comb>0.009 ? rs.comb : 0;
+    var pagoDm = r2((R.titulos||[]).reduce(function(t, k){ var x = dm.titulos[k]; return t+Math.max(0, x.valor-x.saldo); }, 0)), pago = r2(pagoDm+rs.pagos);
+    var aberto = R.linhas.reduce(function(t, l){ return t+(l.regId && l.sit!=="paga" ? l.calc : 0); }, 0), rest = fechada ? 0 : Math.max(0, r2(aberto+comb-rs.pagos));
+    var porSit = {}; R.linhas.forEach(function(l){ var k = sitDaLinha(l); porSit[k] = (porSit[k]||0)+1; });
+    var sit = fechada || (rest<=0.009 && pago>0.009) ? "paga" : pago>0.009 ? "parcial" : porSit.conf ? "conf" : porSit.pend && rest>0.009 ? "pend" : rest>0.009 ? "lib" : "nada";
+    var dica = ["conf", "pend", "lib", "paga"].filter(function(k){ return porSit[k]; }).map(function(k){ return porSit[k]+" "+SIT_PAG[k][0].toLowerCase(); }).join(" · ")+" · Liberado no Admin: "+BK(Math.max(0, r2(R.calc-R.retida)));
+    return {id:"p|"+D+"|"+n, rep:n, nome:np(n), acertos:R.acertos, kits:R.kits, repos:R.repos, recebido:R.recebido, comissao:R.calc, comb:comb, total:r2(pago+rest), pago:pago, rest:rest, sit:SIT_PAG[sit][0], sitK:sit, dica:dica, R:R, rs:rs, pagoDm:pagoDm};
+  });
+}
+// o detalhe da representante: os atendimentos deste pagamento; abrir um atendimento mostra os pagamentos, o motivo, a conferência e a divergência
+function DetalheRep(p){
+  var s = p.s, d = p.d, l = p.l, R = l.R, D = p.data, baixas = (p.dm && p.dm.baixas) || [];
+  var itensDe = function(x){ return p.itens.filter(function(i){ return x.regId && i.r.id===x.regId && i.dest===l.rep; }); };
+  var linhas = R.linhas.map(function(x){ var k = sitDaLinha(x);
+    return {id:x.id, x:x, data:x.data<"2001" ? "" : x.data, rev:np(x.rev), atend:x.tipo||"—", recebido:x.regId ? x.rec : "", comissao:x.regId ? x.calc : "", sit:SIT_PAG[k][0], sitK:k,
+      dica:[x.regId ? x.motivo : "Só na DevMaster: sem atendimento no Admin", SIT_DM[x.sit], x.atrasado ? "Atrasada" : ""].filter(Boolean).join(" · ")}; });
+  var cols = [{k:"data", t:"Data", fmt:function(v){ return v ? fmtDataBR(v).slice(0,5) : "Venda antiga"; }},
+    {k:"rev", t:"Revendedora", render:function(v, y){ return y.x.regId && !p.simulando ? e("button",{type:"button", title:"Abrir a ficha do acerto", className:"underline underline-offset-2 hover:text-[#F0DFB7]", onClick:function(ev){ ev.stopPropagation(); d({type:"ABRIR_ACERTO", id:y.x.regId}); }}, v) : v; }},
+    {k:"atend", t:"Atendimento"}, {k:"recebido", t:"Recebido", render:function(v){ return v==="" ? "—" : BK(v); }}, {k:"comissao", t:"Comissão", render:function(v){ return v==="" ? "—" : BK(v); }},
+    {k:"sit", t:"Situação", render:function(v, y){ return e("span",{title:y.dica}, v); }, cor:function(y){ return SIT_PAG[y.sitK][1]; }},
+    {k:"conf", t:"Conferência", semFiltro:true, render:function(v, y){ return conferencia(y); }}];
+  var doAdmin = function(its){ return its.filter(function(i){ return !i.loja && !i.pixRep; }); };
+  var travadaDe = function(it){ return (((p.c.fech||{})[chaveFech(it.dataRem, l.rep)]||{}).pagamentos||[]).length>0; };
+  var conferencia = function(y){ var its = itensDe(y.x), n = doAdmin(its);
+    if(!its.length) return "—";
+    if(its.length>1 && n.length) return n.filter(function(i){ return i.confirmado; }).length+" de "+n.length+" conferidos";
+    var it = its[0], cel = celConferencia(it, {d:d, s:s, fin:p.fin, travada:travadaDe(it)});
+    var semConta = it.tipo!=="pag" || it.confirmado || it.motivo || it.loja || it.pixRep;   // em tela estreita o texto desce para a segunda linha, nada é cortado
+    return e("span",{className:"inline-flex flex-wrap items-center justify-center gap-x-2 whitespace-normal max-w-[8rem] min-[1280px]:max-w-none"}, cel, semConta ? null : e("span",null, np(it.conta))); };
+  var abre = function(y){ var its = itensDe(y.x); if(!its.length) return e("div",{className:"py-1 text-center text-[11px]"}, y.dica);
+    var normais = its.filter(function(i){ return !i.loja && !i.pixRep; });
+    return e(React.Fragment,null, e("div",{className:"py-1 text-center text-[11px] font-semibold"}, y.dica),
+      e(CorpoRep,{s:s, d:d, c:p.c, rs:{itens:its, lista:((p.c.fech||{})[chaveFech(its[0].dataRem, l.rep)]||{}).pagamentos||[], comissaoTotal:r2(normais.reduce(function(t, i){ return t+i.comissao; }, 0))}, fin:p.fin, contas:p.contas, rep:l.rep, data:D, soLinhas:true, simulando:p.simulando})); };
+  var rodape = function(ls){ var soma = function(k){ return ls.reduce(function(t, y){ return t+(y[k]||0); }, 0); }; return ["Total · "+ls.length+(ls.length===1 ? " atendimento" : " atendimentos"), "", "", BK(soma("recebido")), BK(soma("comissao")), "", (function(){ var n = []; ls.forEach(function(y){ n = n.concat(doAdmin(itensDe(y.x))); }); return n.length ? n.filter(function(i){ return i.confirmado; }).length+" de "+n.length+" conferidos" : "—"; })()]; };
+  // histórico: as baixas dos títulos desta data (DevMaster) e, abaixo, o que foi registrado no Admin
+  var doRep = baixas.filter(function(b){ return (R.titulos||[]).indexOf(b.titulo)>=0; }), junta = {}, ordem = [];
+  doRep.forEach(function(b){ var k = b.data+"|"+b.conta+"|"+b.por; if(!junta[k]){ junta[k] = {id:"dm"+k, pag:"DevMaster", conta:b.conta, data:b.data, valor:0, por:np(b.por), i:-1}; ordem.push(k); } junta[k].valor = r2(junta[k].valor+b.valor); });
+  var feitosDm = ordem.sort().map(function(k){ return junta[k]; }), falta = r2(l.pagoDm-doRep.reduce(function(t, b){ return t+b.valor; }, 0));
+  if(falta>0.01) feitosDm.push({id:"dmx", pag:"DevMaster", conta:"Baixa sem detalhe", data:"", valor:falta, por:"—", i:-1});
+  return e(React.Fragment,null,
+    e(PagarTabelas,{s:s, d:d, rs:l.rs, fin:p.fin, et:etapaDe(l.rs), rep:l.rep, data:D, jan:janelaDe(p.c, grupoDaRep(p.c, l.rep), D), brilha:false, fechada:p.fechada, dmFeitos:feitosDm, linha:l}),
+    tabela({cols:cols, linhas:linhas, vazio:"Nenhum atendimento neste pagamento.", detalhe:abre, totalRodape:rodape}));
+}
+
+// cabeçalho da visão Pagar (29/12/2026, Marcus): controles à esquerda e dados do pagamento à direita, duas linhas de cada lado; em tela estreita um bloco desce para baixo do outro
+var CAB_BLOCO = " min-w-0 [&>div]:!grid [&>div]:h-full [&>div]:[grid-auto-rows:1fr] [&>div]:!border-b-0 [&>div>div]:min-w-0 [&>div>div]:border-b [&>div>div]:border-white/25 ";
+var CAB_PAGAR = "flex flex-wrap items-stretch border-b-2 border-[var(--bloco-titulo)] bg-[var(--bloco-titulo)]";
+var CAB_ESQ = "flex-1 basis-[430px]"+CAB_BLOCO+"[&>div]:grid-cols-[repeat(4,minmax(max-content,1fr))] [&>div>div:nth-child(7)]:col-span-2";
+var CAB_DIR = "flex-1 basis-[430px]"+CAB_BLOCO+"[&>div]:grid-cols-[repeat(3,minmax(max-content,1fr))]";
 function AbaComissoesBase(p){
   var cx = use(), real = cx.state, fin = podeFinanceiro(real.usuario);
   var sl0 = useState(null), selId = sl0[0], setSelId = sl0[1];
@@ -407,17 +494,18 @@ function AbaComissoesBase(p){
     return {c:c0, agora:ag, itens:itensComissao(c0, s, ag), todasReps:repsEfetivas(s).map(function(x){ return x.nome; })}; }, [s, relogio]);
   var c = base.c, agora = base.agora, itens = base.itens, todasReps = base.todasReps;
   var hoje = new Date(agora), mesAtual = isoDia(hoje).slice(0,7);
-  var ya = useState(mesAtual.slice(0,4)), anoSel = ya[0], setAnoSel = ya[1];
+  var prox = remessaPorData(c, "A", isoDia(new Date(agora-86400000))) || "";   // abre no próximo pagamento (29/12/2026)
+  var ya = useState((prox || mesAtual).slice(0,4)), anoSel = ya[0], setAnoSel = ya[1];
   // "" = o ano todo (só no Resumo do mês)
-  var mm = useState(mesAtual.slice(5)), mesN = mm[0], setMesN = mm[1];
+  var mm = useState((prox || mesAtual).slice(5,7)), mesN = mm[0], setMesN = mm[1];
   var rotuloPeriodo = mesN==="" ? "Ano "+anoSel : MESES[+mesN-1]+"/"+anoSel;
-  var vz = useState("pagar"), visao = vz[0], setVisao = vz[1], dz = useState(""), dataSel = dz[0], setDataSel = dz[1], gz = useState(false), gasAberto = gz[0], setGasAberto = gz[1];
-  var mudaVisao = function(v){ if(v!=="resumo" && mesN==="") setMesN(mesAtual.slice(5)); setVisao(v); };
+  var vz = useState("pagar"), visao = vz[0], setVisao = vz[1], dz = useState(prox), dataSel = dz[0], setDataSel = dz[1], gz = useState(false), gasAberto = gz[0], setGasAberto = gz[1];
+  var mudaVisao = function(v){ if((v==="resumo" || v==="pix") && dataSel===prox){ setAnoSel(mesAtual.slice(0,4)); setMesN(mesAtual.slice(5)); setDataSel(""); return setVisao(v); } if(v!=="resumo" && mesN==="") setMesN(mesAtual.slice(5)); setVisao(v); };
   var bz = useState(""), busca = bz[0], setBusca = bz[1], sz = useState(""), sitSel = sz[0], setSitSel = sz[1];
   var contas = []; (s.formasPagamento||[]).forEach(function(f){ f.descricoes.forEach(function(x){ if(contas.indexOf(x)<0) contas.push(x); }); });
   // o ano do mês que vem também aparece: em dezembro o pagamento de 01/01 já fica visível (28/12/2026, Nayale não achava o 01/01/2027)
   var anoProx = String(new Date(hoje.getFullYear(), hoje.getMonth()+1, 1).getFullYear());
-  var anos = (s.acertosConsignado||[]).map(function(r){ return (r.data||"").slice(0,4); }).concat([mesAtual.slice(0,4), anoProx]).filter(function(a,i,x){ return a && x.indexOf(a)===i; }).sort().reverse();
+  var anos = (s.acertosConsignado||[]).map(function(r){ return (r.data||"").slice(0,4); }).concat(itens.map(function(i){ return (i.dataRem||"").slice(0,4); }), [mesAtual.slice(0,4), anoProx]).filter(function(a,i,x){ return a && x.indexOf(a)===i; }).sort().reverse();
 
   // ── visão Pagar (Opção A): as datas de pagamento do mês e, na data escolhida, um bloco por representante que tem algo nessa data ──
   var ymSel = anoSel+"-"+(mesN || mesAtual.slice(5)), hojeIso = isoDia(hoje), gruposDaData = {};
@@ -430,46 +518,63 @@ function AbaComissoesBase(p){
   var comTrabalho = datasMes.filter(function(dt){ return (porData[dt]||[]).some(function(x){ return x.et.n===1 || x.et.n===2; }); });
   var passadas = datasMes.filter(function(dt){ return dt<=hojeIso; });
   var dataAtual = datasMes.indexOf(dataSel)>=0 ? dataSel : comTrabalho[0] || passadas[passadas.length-1] || datasMes[0] || "";
-  var ordemEt = function(x){ return x.et.n===1 || x.et.n===2 ? 0 : x.et.n===0 ? 1 : 2; };
-  var linhasPag = (porData[dataAtual]||[]).slice().sort(function(a, b){ return ordemEt(a)-ordemEt(b); });
-  var guia = fin ? linhasPag.filter(function(x){ return ordemEt(x)===0; })[0] : null, guiaItem = guia ? guia.rs.itens.slice().sort(function(x, y){ return x.r.data.localeCompare(y.r.data) || x.r.id.localeCompare(y.r.id); }).filter(marcavel)[0] : null;
+  var dm = useComissoesDm(!simulando && (visao==="fechar" || visao==="pagar") ? dataAtual : "");   // 29/12/2026: comissões e títulos da DevMaster desta data
   // visão Pix representante: uma linha por representante em cada data de pagamento do mês (igual às janelas do Resumo geral)
   var linhasPix = []; if(visao==="pix") datasMes.forEach(function(dt){ (porData[dt]||[]).forEach(function(x){ var tot = r2(x.rs.comissaoTotal+(x.rs.comb>0.009 ? x.rs.comb : 0));
     linhasPix.push({id:"r|"+dt+"|"+x.nome, tipo:"Representante", nome:np(x.nome), periodo:ddmm(janelaDe(c, grupoDaRep(c, x.nome), dt).ini)+" à "+ddmm(janelaDe(c, grupoDaRep(c, x.nome), dt).fim), total:tot, pago:x.rs.pagos, aberto:Math.max(0, r2(tot-x.rs.pagos)), data:dt, rep:x.nome, rs:x.rs, et:x.et, jan:janelaDe(c, grupoDaRep(c, x.nome), dt)}); }); });
-  var conta = function(k){ return linhasPag.filter(function(x){ return x.et.n===k; }).length; }, plural = function(k){ return k+(k===1 ? " representante" : " representantes"); };
-  var etapaAgora = guia ? guia.et.n : 0, gas = c.gasolinaPR || {}, gasAtual = gas.em && isoDia(new Date(gas.em))===hojeIso;
+  var gas = c.gasolinaPR || {}, gasAtual = gas.em && isoDia(new Date(gas.em))===hojeIso;
   var opDatas = datasMes.map(function(dt){ return [dt, "Dia "+fmtDataBR(dt).slice(0,5)+(variosGrupos ? " · Grupo "+gruposDaData[dt].join(" e ") : "")]; });
   var opMes = (visao==="resumo" ? [["", "Ano todo"]] : []).concat(MESES.map(function(m, i){ return [String(i+1).padStart(2,"0"), m]; }));
-  // VISÃO PAGAR (23/11/2026, pedido do Marcus: "igual à Contas a pagar", sem passo a passo): UMA tabela com uma linha por representante na data escolhida; clicar abre para baixo (uma por vez) a conferência, a divergência, o km e o pagamento.
-  var linhasPagTab = visao==="pagar" ? linhasPag.map(function(x){
-    var nRev = x.rs.itens.map(function(i){ return i.r.id; }).filter(function(v, i, a){ return a.indexOf(v)===i; }).length;
-    return {id:"p|"+dataAtual+"|"+x.nome, nome:np(x.nome), revs:nRev, comissao:x.rs.comissaoTotal, comb:x.rs.comb>0.009 ? x.rs.comb : 0, aPagar:x.rs.aPagar, pago:x.rs.pagos, rest:x.rs.falta, sit:x.et.txt, n:x.et.n, rs:x.rs, et:x.et, rep:x.nome, jan:janelaDe(c, grupoDaRep(c, x.nome), dataAtual)}; }) : [];
-  var colsPagar = [{k:"nome", t:"Representante"}, {k:"revs", t:"Revendedoras"}, {k:"comissao", t:"Comissão", fmt:BK}, {k:"comb", t:"Combustível", fmt:BK}, {k:"aPagar", t:"A pagar", fmt:BK}, {k:"pago", t:"Pago", fmt:BK},
-    {k:"rest", t:"Restante", render:function(v){ return v<-0.009 ? "Pago a mais "+BK(-v) : BK(Math.max(0, v)); }, cor:function(l){ return l.rest>0.009 ? "text-[#F87171]" : ""; }},
-    {k:"sit", t:"Situação", cor:function(l){ return l.n===1 ? "text-[#FBBF24]" : l.n===2 ? "text-[#F87171]" : ""; }}];
+  var dmEf = simulando ? {titulos:{}, grupos:[], clientes:{}} : dm.dados, fechada = !!dataAtual && !!dmEf && pagaNaDevmaster(dmEf, dataAtual);
+  var linhasPagTab = useMemo(function(){ return visao==="pagar" ? linhasDoPagamento({c:c, s:s, itens:itens, dm:dmEf, data:dataAtual, hoje:hojeIso, agora:agora, todasReps:todasReps}) : []; }, [visao, c, s, itens, simulando, dm.dados, dataAtual, hojeIso, agora, todasReps]);
   var somaP = function(ls, k){ return ls.reduce(function(a, l){ return a+l[k]; }, 0); };
-  var tabelaPagar = tabela({key:dataAtual+ymSel, cols:colsPagar, linhas:linhasPagTab, vazio:"Nenhuma comissão nesta data.",
+  var colsPagar = [{k:"nome", t:"Representante"}, {k:"acertos", t:"Acertos"}, {k:"kits", t:"Kits"}, {k:"repos", t:"Reposições"}, {k:"recebido", t:"Recebido", fmt:BK}, {k:"comissao", t:"Comissão", fmt:BK}, {k:"comb", t:"Combustível", fmt:BK},
+    {k:"total", t:"Total a pagar", fmt:BK}, {k:"pago", t:"Pago", fmt:BK, cor:function(l){ return l.pago>0.009 ? "text-[#4ADE80]" : ""; }}, {k:"rest", t:"Restante", fmt:BK, cor:function(l){ return l.rest>0.009 ? "text-[#F87171]" : ""; }},
+    {k:"sit", t:"Situação", render:function(v, l){ return e("span",{title:l.dica}, v); }, cor:function(l){ return SIT_PAG[l.sitK][1]; }}];
+  var tabelaPagar = tabela({key:dataAtual+ymSel, cols:colsPagar, linhas:linhasPagTab, vazio:!simulando && !dm.dados ? (dm.carregando ? "Consultando a DevMaster" : dm.erro || "Sem leitura da DevMaster") : "Nenhuma comissão nesta data.",
     aoClicar:function(l){ setSelId(selId===l.id ? null : l.id); }, linhaCls:function(l){ return l.id===selId ? "rg-sel font-bold !cursor-pointer" : "!cursor-pointer"; },
-    totalRodape:function(ls){ return ["Total · "+ls.length+(ls.length===1 ? " representante" : " representantes"), somaP(ls, "revs"), BK(somaP(ls, "comissao")), BK(somaP(ls, "comb")), BK(somaP(ls, "aPagar")), BK(somaP(ls, "pago")), BK(somaP(ls, "rest")), ""]; }});
+    totalRodape:function(ls){ return ["Total · "+ls.length+(ls.length===1 ? " representante" : " representantes"), somaP(ls, "acertos"), somaP(ls, "kits"), somaP(ls, "repos"), BK(somaP(ls, "recebido")), BK(somaP(ls, "comissao")), BK(somaP(ls, "comb")), BK(somaP(ls, "total")), BK(somaP(ls, "pago")), BK(somaP(ls, "rest")), ""]; }});
   var linhaSelP = visao==="pagar" && selId ? linhasPagTab.find(function(l){ return l.id===selId; }) : null;
+  // cabeçalho do pagamento escolhido: ciclo, período e corte; setas andam pelos pagamentos, inclusive de outros meses
+  var grpData = (gruposDaData[dataAtual]||["A"]), jan0 = dataAtual ? janelaDe(c, grpData[0], dataAtual) : null, corte0 = dataAtual ? new Date(corteDe(c, dataAtual)) : null;
+  var diasCiclo = grpData.map(function(g){ return "Grupo "+g+" · dias "+datasDoMes(c, g, ymSel).map(function(x){ return x.slice(8); }).join(", "); }).join(" · ");
+  var datasDe = function(ym){ var o = {}; todasReps.forEach(function(n){ datasDoMes(c, grupoDaRep(c, n), ym).forEach(function(x){ o[x] = 1; }); }); return Object.keys(o).sort(); };
+  var andar = function(passo){ var ix = datasMes.indexOf(dataAtual)+passo, a = +ymSel.slice(0,4), m = +ymSel.slice(5); setSelId(null);
+    if(datasMes[ix]) return setDataSel(datasMes[ix]);
+    m += passo; if(m<1){ m = 12; a--; } if(m>12){ m = 1; a++; }
+    var mm2 = String(m).padStart(2, "0"), l2 = datasDe(a+"-"+mm2); setAnoSel(String(a)); setMesN(mm2); setDataSel((passo>0 ? l2[0] : l2[l2.length-1]) || ""); };
+  var seta = function(txt, passo, rot){ return e("button",{type:"button", onClick:function(){ andar(passo); }, "aria-label":rot, title:rot, className:"px-1.5 font-bold text-white hover:text-[#F0DFB7]"}, txt); };
+  var info = function(rotulo, texto, cor){ return e(CelulaBarra,{key:rotulo, rotulo:rotulo}, e("b",{className:"px-1 text-[11px] whitespace-nowrap "+(cor||"")}, texto)); };
+  if(anos.indexOf(anoSel)<0) anos = [anoSel].concat(anos);
   return e("div",{className:BLOCOS+" "+RAIZ_PIX},
     e("style",null, ESTILO_BRILHO),
-    e(BlocoPainel,{titulo:"Comissões dos representantes", compacto:true, dir:simulando ? "Simulação: nada é gravado" : !fin ? "Só consulta" : undefined},
-      e(BarraTabela,null,
+    e(BlocoPainel,{titulo:"Comissões representantes", compacto:true, dir:simulando ? "Simulação: nada é gravado" : !fin ? "Só consulta" : undefined},
+      e("div",{className:visao==="pagar" ? CAB_PAGAR : "contents"},
+      e("div",{className:visao==="pagar" ? CAB_ESQ : "contents"}, e(BarraTabela,null,
         p.troca,
         visao==="pix" && e(CelulaBarra,{rotulo:"Buscar"}, e(BuscaMini,{valor:busca, aoMudar:setBusca, ph:"Nome, data, valor...", rotulo:"Buscar no resumo"})),
         e(CelulaBarra,{rotulo:"Dados"}, e(CampoMini,{valor:simulando ? "sim" : "real", aoMudar:function(v){ if(v==="sim"){ setSimS(montaSimulacao(real)); setSimulando(true); } else setSimulando(false); }, rotulo:"Dados", ops:[["real", "Reais"], ["sim", "Simulação"]]})),
-        e(CelulaBarra,{rotulo:"Visão"}, e(CampoMini,{valor:visao, aoMudar:mudaVisao, rotulo:"Visão", ops:[["pagar", "Pagar"], ["resumo", "Resumo do mês"], ["pix", "Pix representante"]]})),
-        visao==="pagar" && opDatas.length>0 && e(CelulaBarra,{rotulo:"Pagamento"}, e(CampoMini,{valor:dataAtual, aoMudar:setDataSel, rotulo:"Data de pagamento", ops:opDatas})),
+        e(CelulaBarra,{rotulo:"Visão"}, e(CampoMini,{valor:visao, aoMudar:mudaVisao, rotulo:"Visão", ops:[["pagar", "Pagar"], ["resumo", "Resumo do mês"], ["pix", "Pix representante"], ["fechar", "Auditoria DevMaster"]]})),
+        (visao==="pagar" || visao==="fechar") && opDatas.length>0 && e(CelulaBarra,{rotulo:"Pagamento"}, e("span",{className:"inline-flex items-center"}, seta("‹", -1, "Pagamento anterior"), e(CampoMini,{valor:dataAtual, aoMudar:function(v){ setSelId(null); setDataSel(v); }, rotulo:"Data de pagamento", ops:opDatas}), seta("›", 1, "Próximo pagamento"))),
         e(CelulaBarra,{rotulo:"Mês"}, e(CampoMini,{valor:mesN, aoMudar:function(v){ setMesN(v); setDataSel(""); }, rotulo:"Mês", ops:opMes})),
         e(CelulaBarra,{rotulo:"Ano"}, e(CampoMini,{valor:anoSel, aoMudar:function(v){ setAnoSel(v); setDataSel(""); }, rotulo:"Ano", ops:anos.map(function(a){ return [a, a]; })})),
         visao==="pix" && e(CelulaBarra,{rotulo:"Situação"}, e(CampoMini,{valor:sitSel, aoMudar:setSitSel, rotulo:"Situação", ops:[["", "Todas"], ["aberto", "Em aberto"], ["atraso", "Em atraso"], ["quitado", "Quitadas"]]})),
         visao==="pagar" && e(CelulaBarra,{rotulo:"Gasolina"}, e(BotaoBarra,{alerta:!gasAtual, onClick:function(){ setGasAberto(!gasAberto); }, title:gasAtual ? "Preço da gasolina de hoje" : "Preço desatualizado: confira a ANP antes de pagar"}, gasAtual ? BK(gas.valor) : "Atualizar gasolina")),
-        podeConfigComissao(s.usuario) && e(CelulaBarra,{rotulo:"Regras"}, e(BotaoBarra,{onClick:p.aoConfig, title:"Configurar comissões dos representantes"}, "Configurar"))),
-      visao==="pagar" && tabelaPagar),
-    visao==="pagar" && gasAberto && e(BlocoGasolina,{s:s, d:d, c:c, fin:fin}),
-    linhaSelP && e(BlocoPainel,{titulo:linhaSelP.nome+" · "+fmtDataBR(linhaSelP.jan.ini).slice(0, 5)+" a "+fmtDataBR(linhaSelP.jan.fim).slice(0, 5)+" · "+linhaSelP.revs+(linhaSelP.revs===1 ? " revendedora" : " revendedoras"), compacto:true, cls:"preenche", dir:e("button",{type:"button", onClick:function(){ setSelId(null); }, className:BTN_TITULO}, "Fechar")},
-      e(CorpoRep,{s:s, d:d, c:c, rs:linhaSelP.rs, et:linhaSelP.et, fin:fin, contas:contas, rep:linhaSelP.rep, data:dataAtual, jan:linhaSelP.jan, brilhaId:null, brilhaPagar:false, cheia:false})),
+        visao==="fechar" && dm.dados && e(CelulaBarra,{rotulo:"Situação"}, e("b",{className:"px-1 text-[11px]"}, pagaNaDevmaster(dm.dados, dataAtual) ? "Paga pela DevMaster" : "Em aberto")),
+        visao==="fechar" && e(CelulaBarra,{rotulo:"DevMaster"}, e(BotaoBarra,{alerta:!!dm.erro, onClick:dm.reler, title:"Ler de novo na DevMaster"}, dm.carregando ? "Consultando" : !dm.dados ? dm.erro || "Sem leitura" : "Lida às "+new Date(dm.dados.em).toLocaleTimeString("pt-BR", {hour:"2-digit", minute:"2-digit"}))),
+        podeConfigComissao(s.usuario) && e(CelulaBarra,{rotulo:"Regras"}, e(BotaoBarra,{onClick:p.aoConfig, title:"Configurar comissões dos representantes"}, "Configurar")))),
+      visao==="pagar" && dataAtual && e("div",{className:CAB_DIR}, e(BarraTabela,null,
+        info("Data do pagamento", fmtDataBR(dataAtual), "text-[#F3D98B]"), info("Ciclo", diasCiclo),
+        info("Período dos atendimentos", fmtDataBR(jan0.ini)+" a "+fmtDataBR(jan0.fim)),
+        info("Corte", fmtDataBR(isoDia(corte0))+" às "+String(corte0.getHours()).padStart(2,"0")+"h"+String(corte0.getMinutes()).padStart(2,"0")),
+        info("Situação do pagamento", !dmEf ? "Consultando" : fechada ? "Pago pela DevMaster" : "Em aberto", fechada ? "text-[#4ADE80]" : ""),
+        e(CelulaBarra,{rotulo:"DevMaster"}, e(BotaoBarra,{alerta:!!dm.erro, onClick:dm.reler, title:"Ler de novo na DevMaster"}, dm.carregando ? "Consultando" : !dm.dados ? dm.erro || "Sem leitura" : "Lida às "+new Date(dm.dados.em).toLocaleTimeString("pt-BR", {hour:"2-digit", minute:"2-digit"})))))),
+      visao==="fechar" && e(FecharRepresentantes,{s:s, d:d, c:c, itens:itens, data:dataAtual, hoje:hojeIso, dm:dm, tabela:tabela, clsTitulo:BTN_TITULO}),
+      visao==="pagar" && e("div",{className:(linhaSelP ? "[&_div:has(>table)]:!max-h-[30vh]" : "[&_div:has(>table)]:!max-h-[calc(100vh-190px)]")+" [&_div:has(>table)]:!overflow-auto [&_thead_th]:!sticky [&_thead_th]:!top-0 [&_thead_th]:z-10 [&_tfoot_td]:!sticky [&_tfoot_td]:!bottom-0"}, tabelaPagar)),
+    visao==="pagar" && gasAberto && e(BlocoGasolina,{s:s, d:d, c:c, fin:fin, fechar:function(){ setGasAberto(false); }}),
+    linhaSelP && e("div",{key:"div", "aria-hidden":true, className:"h-2 shrink-0 border-b-2 border-white bg-[#0f1729]"}),
+    linhaSelP && e(BlocoPainel,{key:linhaSelP.id, titulo:linhaSelP.nome+" · Pagamento de "+fmtDataBR(dataAtual), compacto:true, cls:"preenche", dir:e("button",{type:"button", onClick:function(){ setSelId(null); }, className:BTN_TITULO}, "Fechar")},
+      e(DetalheRep,{s:s, d:d, c:c, itens:itens, l:linhaSelP, dm:dmEf, data:dataAtual, fin:fin, contas:contas, fechada:fechada, simulando:simulando})),
     visao==="resumo" && e(ResumoMes,{s:s, c:c, itens:itens, agora:agora, todasReps:todasReps, anoSel:anoSel, mesN:mesN, mesAtual:mesAtual, rotulo:rotuloPeriodo, aoConfig:p.aoConfig}),
     visao==="pix" && e(PixRepresentante,{s:s, d:d, c:c, agora:agora, fin:fin, itens:itens, nomes:todasReps, linhas:linhasPix, contas:contas, ym:ymSel, rotulo:MESES[+ymSel.slice(5, 7)-1]+"/"+ymSel.slice(0, 4), busca:busca, sit:sitSel}));
 }
