@@ -59,9 +59,9 @@ function fornecedoresDoMes(cp, todos){   // todos = true: também os já pagos d
 // AO VIVO (12/11/2026, chamado do Marcus: o Direcionar mostrava outubro vencido e nenhum fornecedor de novembro): a lista de Contas a pagar sai dos pedidos e pagamentos do próprio sistema (pf), a mesma conta da tela Pagamentos a fornecedores. O resumo da planilha (acima) fica só como reserva quando o pf ainda não chegou.
 // Mostra as janelas do mês atual e as dos 3 meses anteriores que ainda têm saldo (atrasadas). todos = true: também as já pagas do mês atual.
 // 30/11/2026 (Marcus): ateDias (ex.: 15) troca o corte por mês pelo corte por DATA da Negociações: tudo que já venceu e ainda falta + o que vence de hoje até hoje+ateDias (inclusive); só o saldo que falta de cada janela
-function fornecedoresDoMesPf(pf, cp, todos, ateDias){
+function fornecedoresDoMesPf(pf, cp, todos, ateDias, limiteExtra){
   if(!pf || !pf.fornecedores || !pf.pedidos) return fornecedoresDoMes(cp, todos);
-  var atual = mesAtual(), desde = mesMais(atual, -3), out = [], porData = typeof ateDias==="number", limiteIso = porData ? limiteFornecedor() : "";   // 01/12/2026: porData usa a regra "fim do mês ou hoje + 10 dias, o que for mais distante"
+  var atual = mesAtual(), desde = mesMais(atual, -3), out = [], porData = typeof ateDias==="number", limiteIso = porData ? (limiteExtra || limiteFornecedor()) : "";   // limiteExtra (29/12/2026): só a lista de leitura do Direcionar vai além do horizonte do Pix   // 01/12/2026: porData usa a regra "fim do mês ou hoje + 10 dias, o que for mais distante"
   pf.fornecedores.forEach(function(f){
     if(f.tipo!=="fornecedor" || ehPrestador(f)) return;
     var al = ALIAS.filter(function(a){ return a[0].test(f.nome); })[0], base = al ? al[1] : f.nome, dest = cp && cp.destinos ? cp.destinos.filter(function(z){ return z.ativo && z.nome.toLowerCase().indexOf(base.toLowerCase())===0; })[0] : null;
@@ -159,14 +159,14 @@ function prestadoresProducaoPf(pf, cp, todos){
 // PRESTADORES DE SERVIÇO NA ABA PAGAMENTOS DO DIRECIONAR (Lucas, 01/12/2026: "não aparece todos com conta em aberto para dezembro"): os prestadores que NÃO são da Produção externa
 // (segurança, serviço pontual, outros) entram com uma linha por data de pagamento (janela), com o que falta. Mesmo período dos fornecedores: mês atual e 3 meses antes.
 // janela = chave da data, para o Pix abater essa data (Higor tem 06/12 e 20/12). Destino PRESTADOR achado pelo nome (destinoDoPrestador; sem ele, pelo primeiro nome).
-function prestadoresServicoPf(pf, cp, todos){
+function prestadoresServicoPf(pf, cp, todos, mesAte){
   if(!pf || !pf.fornecedores || !pf.pedidos) return [];
-  var atual = mesAtual(), desde = mesMais(atual, -3), out = [];
+  var atual = mesAtual(), desde = mesMais(atual, -3), out = [], topo = mesAte || atual;   // mesAte (29/12/2026): a lista de leitura do Direcionar também mostra os meses seguintes
   pf.fornecedores.forEach(function(f){
     if(!ehPrestador(f) || ehProdPecas(f)) return;
     var d = destinoPrestadorOuPrimeiro(cp, f.nome, ehRepresentante(f));
     janelasDoForn(pf, f.id).forEach(function(j){
-      if(j.mes>atual || j.mes<desde) return;
+      if(j.mes>topo || j.mes<desde) return;
       var pago = Math.min(pagoJanela(pf, j.chave), j.total), falta = Math.round(Math.max(0, j.total-pago)*100)/100;
       if(!(falta>0.005) && !(todos && j.mes===atual)) return;
       out.push({id:"ps"+f.id+"-"+j.limite, nome:f.nome, nomePainel:nomeCurtoPessoa(f.nome), nomeCompleto:f.nome, tipoPainel:tipoObrigacao(pf, f.id, j), aPagar:j.total, pago:pago, saldo:falta, ate:j.limite, obs:"", destinoId:d ? d.id : "", pontual:false, janela:j.chave, prestador:true, representante:ehRepresentante(f)});   // representante: bloco próprio no seletor (Lucas, 02/12/2026)
@@ -211,6 +211,20 @@ var DIAS_FORN = 10;
 function hojeSP(){ try { return new Intl.DateTimeFormat("en-CA", {timeZone:"America/Sao_Paulo", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date()); } catch(x){ return hojeIso(); } }
 function limiteFornecedor(hoje){
   var h = hoje || hojeSP(), a = h.split("-").map(Number), fim = a[0]+"-"+String(a[1]).padStart(2, "0")+"-"+String(new Date(a[0], a[1], 0).getDate()).padStart(2, "0"), mais = addDias(h, DIAS_FORN);
-  return mais>fim ? mais : fim;
+  // 29/12/2026 (Marcus): do dia 20 em diante já entram as contas do mês seguinte até o dia 10 (inclusive). Dia 29/12 vai até 10/01.
+  var dez = "";
+  if(a[2]>=20){ var m2 = a[1]===12 ? 1 : a[1]+1, a2 = a[1]===12 ? a[0]+1 : a[0]; dez = a2+"-"+String(m2).padStart(2, "0")+"-10"; }
+  var lim = mais>fim ? mais : fim;
+  return dez>lim ? dez : lim;
 }
-export { nomeCurtoPessoa, adiantaveisPf, DIAS_FORN, hojeSP, limiteFornecedor, nomeJanela, prestadoresProducaoPf, consolidarProducaoPf, linhasProducaoPf, prestadoresServicoPf, definirPfMes, devedoresDoMes, fornecedoresDoMes, fornecedoresDoMesPf, prestadoresAbertosPf, descontoCartao, mesDosDados, geradoEm };
+// LISTA DE LEITURA do bloco "Fornecedores e prestadores" (Marcus, 29/12/2026): do dia 20 em diante a lista sobe até o FIM do mês seguinte (29/12 vai até 31/01); antes do dia 20 vai até o fim do mês atual.
+// Nunca fica abaixo do horizonte do Pix (limiteFornecedor). Além do horizonte a linha é só para ler: o Pix dessas datas segue pelo Adiantar próximo mês.
+// MIN_ADIANTE: a lista sempre mostra pelo menos 10 dívidas em aberto à frente; se faltar, entram as próximas por data (até 4 meses).
+var MIN_ADIANTE = 10;
+function limiteListaFornecedor(hoje){
+  var h = hoje || hojeSP(), a = h.split("-").map(Number), p2 = function(n){ return String(n).padStart(2, "0"); };
+  var mesFim = a[2]>=20 ? (a[1]===12 ? [a[0]+1, 1] : [a[0], a[1]+1]) : [a[0], a[1]], fim = mesFim[0]+"-"+p2(mesFim[1])+"-"+p2(new Date(mesFim[0], mesFim[1], 0).getDate()), base = limiteFornecedor(h);
+  return fim>base ? fim : base;
+}
+function fimDoMes(iso, mais){ var a = iso.split("-").map(Number), d = new Date(a[0], a[1]+mais, 0); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2, "0")+"-"+String(d.getDate()).padStart(2, "0"); }
+export { MIN_ADIANTE, limiteListaFornecedor, fimDoMes, nomeCurtoPessoa, adiantaveisPf, DIAS_FORN, hojeSP, limiteFornecedor, nomeJanela, prestadoresProducaoPf, consolidarProducaoPf, linhasProducaoPf, prestadoresServicoPf, definirPfMes, devedoresDoMes, fornecedoresDoMes, fornecedoresDoMesPf, prestadoresAbertosPf, descontoCartao, mesDosDados, geradoEm };

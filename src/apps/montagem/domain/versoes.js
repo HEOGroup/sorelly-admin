@@ -3,6 +3,11 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.694", data:"2026-12-29", titulo:"Direcionar: fornecedores até o fim do mês seguinte, linhas normais e total no rodapé", itens:[
+    "Fornecedores e prestadores: do dia 20 em diante a lista sobe até o fim do mês seguinte e sempre mostra, no mínimo, 10 dívidas em aberto à frente; cada mês novo começa com uma linha de outra cor",
+    "Além do horizonte do Pix (do dia 20 em diante, até o dia 10 do mês seguinte) a linha é só de leitura; as travas de saldo do servidor não mudaram",
+    "Fornecedores e prestadores e Contas negativas: linhas no tamanho normal e Total fixo no fim do bloco; lista vazia diz Nenhuma dívida de fornecedor em aberto",
+    "Produção Casa: o desconto da Diferença enviada a mais abate a conta da pessoa (ajuste de 22/12)"]},
  {v:"0.21.688", data:"2026-12-28", titulo:"Consolidado dos representantes: acerto lançado à mão", itens:[
     "Botão Lançar acerto na barra de Atendimentos: acerto, acerto + saiu, kit novo e reposição de quem não usa o admin das representantes, sem peças",
     "Entra em Comissões na data certa. Libera com a promissória assinada e o OK do Financeiro. Condicional repetida é recusada"]},
