@@ -20,6 +20,7 @@ import { protegerAvulsas } from "@/server/trava-avulsas";
 import { protegerFichasRepetidas } from "@/server/trava-revint";
 import { veValoresMontagem } from "@/server/valores-montagem";
 import { protegerAcertosRepetidos } from "@/server/trava-acertos";
+import { protegerManual } from "@/server/trava-manual";
 import { protegerCreditoAci } from "@/server/trava-creditos";
 import { ehMarcus } from "@/apps/montagem/domain/correcao-valor";
 import { dadosCa2, protegerCa2 } from "@/server/trava-ca2";
@@ -169,10 +170,11 @@ export const PUT = rota(async (req, { eu, params }) => {
   const ajustar2 = ajustar || ajustarCe || ajustarLst || ajustarDpc || ajustarMav || ajustarRi || ajustarCp;
   // Trava dos acertos repetidos (05/12/2026, src/server/trava-acertos.js): o mesmo atendimento interno não ganha um segundo registro de acerto. Não apaga nem muda o que já está guardado.
   // ATÔMICA (05/12/2026): a conferência roda DENTRO da transação da gravação, com o módulo travado (`antes` de gravarModulo). Duas gravações no mesmo instante passam uma de cada vez.
-  let acertosRepetidos = [];
+  let acertosRepetidos = [], manuaisFora = [];
   const chegouAci = b.patches || b.chaves, modoAci = b.patches ? "patch" : "chaves";
   const antesAci = modulo === "aci" ? async (consultaTravada) => {
     acertosRepetidos = await protegerAcertosRepetidos(chegouAci, modoAci, consultaTravada);
+    manuaisFora = await protegerManual(chegouAci, modoAci, consultaTravada, eu);   // 28/12/2026: acerto lançado à mão (src/server/trava-manual.js): quem pode, autor e condicional repetida
     // crédito de pagamento a mais (src/server/trava-creditos.js): o mesmo crédito não é usado por dois acertos, nem com duas telas ao mesmo tempo
     const cred = await protegerCreditoAci(chegouAci, modoAci, consultaTravada);
     if (cred.length) console.warn("[trava crédito] gravação de " + eu.id + ": " + cred.map((x) => x.chave + " (" + x.motivo + (x.recusado ? ", R$ " + x.recusado.toFixed(2) : "") + ")").join("; "));
@@ -217,6 +219,7 @@ export const PUT = rota(async (req, { eu, params }) => {
       } catch (e) { console.warn("[regras na chegada] não rodou para " + internosFila.join(", ") + ": " + ((e && e.message) || e)); }
     }
   }
+  if (manuaisFora.length) { saida.devolver = Object.assign({}, saida.devolver); manuaisFora.forEach((x) => { saida.devolver[x.chave] = x.valorBanco; }); saida.avisos = (saida.avisos || []).concat(manuaisFora.map((x) => x.motivo)); }   // 28/12/2026: acerto manual recusado volta para a tela com o aviso
   if (saida.recusada) return json({ ok: false, recusada: true, semGravar: true, versao, devolver: saida.devolver || {}, recusas: saida.recusas, avisos: saida.avisos });   // 23/12/2026: gravação recusada nunca responde "ok"
   const avisos = { ...(saida.avisos && saida.avisos.length ? { avisos: saida.avisos } : {}), ...(saida.recusas && saida.recusas.length ? { recusas: saida.recusas } : {}), ...(saida.renumerados ? { renumerados: saida.renumerados } : {}), ...(saida.semGravar ? { semGravar: true } : {}) };   // 07/12/2026: recusa do servidor chega à tela como aviso (lib/sync-modulos.js mostra r.avisos)
   if (acertosRepetidos.length) return json({ ok: true, versao, ...(saida.devolver ? { devolver: saida.devolver } : {}), ...avisos, ignoradas: acertosRepetidos.map((x) => x.chave) });

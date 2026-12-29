@@ -13,7 +13,7 @@ function corDaFila(qtd){ var n = nivelDe(qtd); return n<0 ? (qtd>0 ? "#4ADE80" :
 // acertos que chegaram (OK do agendamento) e ainda não tiveram o retorno bipado; atendimento interno não entra (a revendedora veio até a empresa)
 function filaRetornos(s){
   // 22/12/2026: a fila usa a MESMA etapa da tela (bipado no Admin, retorno comprovado na DevMaster ou encerrado pela sincronização saem da fila)
-  return (s.acertosConsignado||[]).filter(function(r){ return r.recebimento && etapaOperacional(r, conciliacaoDe(r.id)).naFila; });
+  return (s.acertosConsignado||[]).filter(function(r){ return r.recebimento && !r.manual && etapaOperacional(r, conciliacaoDe(r.id)).naFila; });
 }
 // quem bipa os retornos (marcado no Configurador geral)
 function quemBipa(s, ids){ var l = s.bipaRetorno; return (l ? l : ids).slice(); }

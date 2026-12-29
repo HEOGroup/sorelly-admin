@@ -32,6 +32,8 @@ import { e, useEffect, useRef, useState } from "@/shared/react";
 import { apiAtiva, chamar } from "@/apps/montagem/lib/api";
 import { useAoAbrirEVoltar } from "@/apps/montagem/lib/aba-visivel";
 import { BlocoEmAndamento } from "@/apps/montagem/components/consolidado-andamento";
+import { JanelaAcertoManual } from "@/apps/montagem/components/acerto-manual";
+import { GRUPOS_MANUAL, etapaManual } from "@/apps/montagem/domain/acerto-manual";
 import { ValorCorrigido } from "@/apps/montagem/components/valor-corrigido";
 import { toleranciaDe, fmtDifTol } from "@/apps/montagem/domain/tolerancia-acerto";
 
@@ -58,7 +60,7 @@ function linha(r, c){
   var dinTot = r2((r.pagamentos||[]).filter(function(p){ return p.forma==="dinheiro"; }).reduce(function(t,p){ return t+(p.valor||0); }, 0)), din = rec.din || {};
   var repDinOk = !!(rec.rep && rec.rep.din && rec.rep.din.ok);
   var contaB = conferirBrindes(r.brindesLancados || (r.formSnapshot||{}).brindes, r.brindeNormal||0, r.brindeSelect||0, !(r.memoria && r.memoria.brindeSeparado)), tx = taxaDe(r);   // mesma função e mesma regra da calculadora (03/12/2026); só acerto gravado pela 0.21.284 segue a conta separada
-  return {r:r, ac:ac, repos:repos, condNec:condNec, condOk:condOk, dinTot:dinTot, din:din, repDinOk:repDinOk, brindes:contaB, tx:tx, status:statusDe(r), pago:pago, devido:devido, falta:falta, tol:tol, rec:rec, an:an};
+  return {r:r, ac:ac, repos:repos, condNec:condNec, condOk:condOk, dinTot:dinTot, din:din, repDinOk:repDinOk, brindes:contaB, tx:tx, status:statusDe(r), pago:pago, devido:devido, falta:falta, tol:tol, rec:rec, an:an, c:c};
 }
 
 // Nome da coluna de cada conta de pagamento: forma + banco ("Pix · Safra"); o CNPJ já está na faixa de cima da coluna
@@ -94,6 +96,7 @@ function Relogio(p){
 
 // Etapa atual do atendimento, só com registros reais (Marcus, 27/11/2026): conferência (recebimento), bipagem (retorno) e faturamento (conciliação). "Com a representante" e "Em bipagem" ainda não têm registro próprio.
 function etapaDe(l){
+  if(l.r.manual){ var tm = etapaManual(l.c, l.r, !!(l.c && l.c.termos && l.c.termos[l.r.id])); return {txt:tm, cor:tm==="Finalizado" ? "text-green-300" : tm==="Aguardando o Financeiro" ? "text-violet-200" : "text-orange-200", dica:"Lançado à mão por "+nome(l.r.manual.por)}; }   // 28/12/2026: lançamento manual não tem bipagem nem peças
   var rec = l.rec, fat = rec.fat || (l.r.fin && l.r.fin.k) || (l.an && l.an.linhas && l.an.linhas.some(function(x){ return x.fin; }));
   var conc = conciliacaoDe(l.r.id), x = etapaOperacional(Object.assign({}, l.r, {recebimento:rec}), conc), txt = x.etapa;   // 22/12/2026: UMA conta só (domain/conciliacao-retornos.js), a mesma da fila de bipagem
   if(txt!=="Finalizado" && fat) txt = "Faturado";
@@ -794,6 +797,7 @@ function AbaConsolidadoRep(){
   var somaForma = function(l, k){ return (l.r.pagamentos||[]).filter(function(p){ return p.forma===k; }).reduce(function(t,p){ return t+(p.valor||0); }, 0); };
   var kn = itensComissao(c, s, Date.now()).filter(function(i){ return i.tipo==="kitnovo" && (i.data||"").slice(0,7)===mes && daRep(i); }).sort(function(a,b2){ return b2.ts-a.ts; });
 
+  var mnS = useState(false), manual = mnS[0], setManual = mnS[1], podeManual = GRUPOS_MANUAL.indexOf(grupoDe(s.usuario))>=0;   // acerto lançado à mão (28/12/2026)
   var pessoasRecebem = BIPADORAS.concat([SUPERVISORA], AGENDAMENTO, FINANCEIRO);
   var usuarioNome = (pessoasRecebem.find(function(x){ return x.id===s.usuario; })||{}).nome || (nomeDe(s.usuario)!=="\u2014" ? nomeDe(s.usuario) : "");   // 08/12/2026: Majorry (Agendamento) fora das listas também aparece como quem conferiu   // quem confere é quem está logada (cada uma tem seu login)
   var podeBip = podeBiparRetorno(s, s.usuario, BIPA_RETORNO_PADRAO(), papelDe(s.usuario)==="supervisao" || papelDe(s.usuario)==="agendamento");   // quem bipa (Configurador geral), a diretoria e o setor Agendamento (Marcus, 08/12/2026: o agendamento recebe os kits e também bipa; substitui a regra de 26/11/2026)
@@ -853,7 +857,7 @@ function AbaConsolidadoRep(){
       conf:etapaDe(l).txt, data:r.data||"", dia:"d"+String(99999999-(parseInt(String(r.data||"").replace(/-/g,""),10)||0)), hora:r.hora||"", recebido:rec.fimTs ? isoDia(new Date(rec.fimTs)) : "", rep:nome(r.rep)||"—", rev:nome(r.rev), status:l.status,
       cond:(l.repos || saiu) ? "" : !nums.length ? "Sem número" : ass.every(function(a){ return a===true; }) ? "Assinada" : ass.some(function(a){ return a===false; }) ? "Não assinada" : "A conferir",
       retorno:!rec.ok ? "Aguarda recebimento" : rec.bip ? "Bipado por "+rec.bip.por : "Falta bipar",
-      garantia:vc && ac && r.garantia>0 ? r.garantia : "", venda:vc && ac ? (r.vendaLiquida||0) : "", comissao:vc && ac ? r.comissaoPct : "", acerto:vc && ac ? (r.valorAcerto||0) : "",
+      garantia:vc && ac && r.garantia>0 ? r.garantia : "", venda:vc && ac && !r.manual ? (r.vendaLiquida||0) : "", comissao:vc && ac && !r.manual ? r.comissaoPct : "", acerto:vc && ac ? (r.valorAcerto||0) : "",
       taxa:vc && x.taxa>0 ? BK(x.taxa)+(x.paga ? " · paga" : " · não paga") : "", excedente:vc && ac && r.excedenteBrinde>0 ? r.excedenteBrinde : "", tags:vc && ac && r.tagsValor>0 ? r.tagsValor : "", materiais:vc && ac && (r.memoria||{}).materiais>0 ? r.memoria.materiais : "",
       devido:vc && ac ? l.devido : "", pago:vc && ac ? l.pago : "", multa:multa.map(function(m){ return m.t; }).join(" · "), falta:vc && l.falta>0.009 ? l.falta : "",
       din:l.dinTot<=0 ? "" : !l.din.ok ? "Falta receber" : (l.din.contado!=null && Math.abs(l.din.contado-l.dinTot)>0.009) ? "Divergente" : "Recebido",   // 08/12/2026 (Marcus): sem "Aguarda representante"; vale o Recebido do agendamento
@@ -952,6 +956,7 @@ function AbaConsolidadoRep(){
     [{k:"faltou", t:"Faltou"}, {k:"sobras", t:"Peça que não é do kit"}, {k:"conds", t:"Condicionais"}, {k:"conferidas", t:"Peças conferidas"}, {k:"montadora", t:"Montado por"}]);
 
   var fila = qtdFila(s), lp = popId ? linhas.find(function(x){ return x.r.id===popId; }) : null;
+  var manAb = lp && lp.r.manual ? lp.r : null; if(manAb) lp = null;   // lançamento manual abre a janela própria, sem ficha de peças
   var rSobra = sobraId ? todos.find(function(x){ return x.id===sobraId; }) : null, ls = rSobra ? linha(rSobra, c) : null;   // janela do motivo do valor a mais
   var etapaOps = [["", "Todas"]].concat(linhasTab.map(function(x){ return etapaDe(x.l).txt; }).filter(function(t, k, a){ return a.indexOf(t)===k; }).sort().map(function(t){ return [t, t]; }));
   var diasOps = [["", "Todos os dias"]].concat(linhasTab.map(function(x){ return x.data; }).filter(function(d, k, a){ return d && a.indexOf(d)===k; }).sort().reverse().map(function(d){ return [d, fmtData(d).slice(0,5)]; }));
@@ -1008,7 +1013,7 @@ function AbaConsolidadoRep(){
         rot("Etapa", e(SelConsolidado,{valor:etapaSel, aoMudar:setEtapaSel, rotulo:"Etapa", ops:etapaOps})),
         rot("DevMaster", e("span",{className:"px-1 text-[11px] "+(concSt.aviso ? "font-semibold text-warning" : ""), title:"Retornos e condicionais do próximo mês conferidos automaticamente com a DevMaster"}, concSt.carregando ? "Consultando" : concSt.aviso || "Sincronizado às "+new Date(concSt.em).toLocaleTimeString("pt-BR",{hour:"2-digit", minute:"2-digit"})))),
       repTop!=="__geral__" && e("div",{className:CLS_FINA_ESPACO+TAB_PAL+" [&_.overflow-x-auto]:!max-h-[30vh]", style:{"--lh":"22px"}}, tabelaRep))),
-    e(BlocoPainel,{titulo:"Atendimentos · "+(umaRep ? repIni : "geral"), compacto:true},
+    e(BlocoPainel,{titulo:"Atendimentos · "+(umaRep ? repIni : "geral"), compacto:true, acao:podeManual ? e("button",{type:"button", onClick:function(){ setManual(true); }, className:"h-[18px] whitespace-nowrap rounded border border-white/45 bg-white/10 px-2 text-[10px] font-semibold leading-none text-white hover:bg-white/20"}, "Lançar acerto") : null},
       e("div",{ref:refAj(), className:CLS_FINA_ESPACO+TAB_PAL, style:{"--lh":"22px"}}, tabelaLista))),
     e(BlocoEmAndamento,{rep:umaRep ? repIni : "", finalizados:kitsComAcerto}),   // 05/12/2026: o que a representante já lançou e ainda não finalizou (provisório, fora dos totais)
     (vista==="rep" || !!repIni) && kn.length>0 && e(BlocoPainel,{titulo:"Kits novos · termo assinado · "+kn.length, compacto:true, aoTitulo:function(){ setKnAberto(!knAberto); }, fechado:!knAberto, dir:semTermo>0 ? e("span",{className:"text-[11px] text-white"}, semTermo+" sem termo") : null},
@@ -1028,6 +1033,8 @@ function AbaConsolidadoRep(){
         d({type:"RETORNO_BIPAR", id:lp.r.id, por:nomeDe(s.usuario), porId:s.usuario}); },
       onSyncPag:function(itens){ d({type:"SYNC_MODULO", chave:"pag", conteudo:itens}); }, aviso:function(txt){ d({type:"AVISO", txt:txt}); },   // troca da conta do Pix (09/12/2026)
       podeFat:podeFat, onFatura:function(){ if(!podeFat) return d({type:"AVISO", txt:"Só o financeiro e a supervisão registram o faturamento"}); if(lp.rec.fat) d({type:"RETORNO_FATURAR", id:lp.r.id, desfazer:true}); else d({type:"RETORNO_FATURAR", id:lp.r.id, por:nomeDe(s.usuario), porId:s.usuario}); }}),
+    (manual || manAb) && e(JanelaAcertoManual,{key:"man"+(manAb ? manAb.id : "novo"), r:manAb, estado:s, usuario:s.usuario, pode:podeManual, vc:vc, reps:cadReps, pessoas:pessoasRecebem, fechar:function(){ setManual(false); setPopId(null); },
+      salvar:function(f, ciente){ d({type:"ACERTO_MANUAL_SALVAR", id:manAb ? manAb.id : null, f:f, ciente:ciente}); setMes(f.data.slice(0,7)); setManual(false); setPopId(null); }, excluir:function(){ d({type:"ACERTO_MANUAL_EXCLUIR", id:manAb.id}); setPopId(null); }}),
     ls && e(MotivoExcedente,{key:"sobra_"+ls.r.id, devido:ls.devido, pago:ls.pago, fechar:function(){ setSobraId(null); }, confirmar:function(info){ relogio(ls, info); }}));
 }
 

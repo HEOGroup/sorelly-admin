@@ -3,6 +3,7 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam de representantes, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+- **28/12/2026** (Marcus, diário geral, v0.21.688): **acerto lançado à mão no Consolidado (botão Lançar acerto)** para as representantes que não usam o admin das representantes. Sem peças; entra em Comissões na data certa e só libera com promissória e OK do Financeiro. Comissões de 01, 11 e 21/12/2026 já pagas pela DevMaster.
 - **23/12/2026** (Leonardo, diário geral, v0.21.672): **aviso de pagamento não soma o Pix de um acerto anterior.** O aviso "Este acerto já tem R$ ... pedido ao financeiro" e a trava contra pedido repetido contam só os pedidos dos últimos 15 dias (mesma visita). Caso Jessica / Lethicia: os Pix de 30/11 apareciam no acerto de dezembro do mesmo kit.
 - **23/12/2026** (Leonardo, diário geral, v0.21.671): **acerto parado há semanas não traz condicional já fechada.** A condicional fechada na DevMaster só continua na calculadora quando o acerto aberto foi mexido nos últimos 7 dias; rascunho mais velho é limpo e a representante faz o acerto do começo.
 - **23/12/2026** (Leonardo, diário geral, v0.21.667): **sobra de link vira crédito no próximo acerto.** O setor de links informa o valor usado no acerto (Descontados no acerto); a diferença aparece na calculadora da representante como "Usar crédito de R$ X · sobra do link". Não é dinheiro: reduz só o valor a pagar.

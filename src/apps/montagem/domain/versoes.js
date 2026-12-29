@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.688", data:"2026-12-28", titulo:"Consolidado dos representantes: acerto lançado à mão", itens:[
+    "Botão Lançar acerto na barra de Atendimentos: acerto, acerto + saiu, kit novo e reposição de quem não usa o admin das representantes, sem peças",
+    "Entra em Comissões na data certa. Libera com a promissória assinada e o OK do Financeiro. Condicional repetida é recusada"]},
  {v:"0.21.687", data:"2026-12-28", titulo:"Uma tela atrasada não apaga mais o lançamento de outra pessoa", itens:[
   {tipo:"correção", area:"Financeiro › Negociações, Maquininha e Financeiro da família", txt:"Pagamentos, pedidos, cartões da maquininha, fornecedores, Pix da família, repasses e dívidas são gravados item a item. A tela aberta há mais tempo não troca nem apaga o que outra pessoa lançou. Duas pessoas que lançam no mesmo instante ficam com os dois lançamentos, cada um com o seu número, e o Pix, a parcela e o link continuam no pedido certo."},
   {tipo:"correção", area:"Financeiro › Pagamentos › Maquininha", txt:"Editar, excluir e marcar como revisado mexem só na venda em que a pessoa clicou, mesmo quando há duas com o mesmo número."},

@@ -6744,3 +6744,14 @@ Pedido do Marcus ("DIRECIONAR — ÚLTIMAS REGULARIZAÇÕES E NÚMERO DO ACERTO"
 ## 22/12/2026 · Contas a pagar: empresa e família separadas de vez (Nayale e Leonardo, v0.21.654)
 - Decidido: Contas › A pagar / Pagas mostra só a empresa; Família › A pagar / Pagas mostra só a família. O seletor Contas (Empresa / Família / Junto) de 16/11/2026 saiu das duas telas. A visão das duas juntas continua em outras telas (ex.: Relatórios › Resumo do grupo). Código: `quem` em `pages/ContasPagarLista.js` vem só da tela (`props.quem`).
 - Foto de referência `tests/fotos/referencia/contas-a-pagar-linux.png` refeita no mesmo dia (workflow Fotos de referência, commit 33daf078): a foto antiga tinha o seletor Contas = Junto, que saiu.
+
+## 28/12/2026 · Consolidado dos representantes: acerto lançado à mão (Marcus, v0.21.688)
+- Pedido: ter TODOS os acertos no Consolidado, até os das representantes que não usam o admin das representantes. Sem peças; o foco é o dinheiro e a comissão.
+- Campos (só estes): entrega do kit na Sorelly, quem recebeu, representante, revendedora, tipo (Acerto, Acerto + saiu, Kit novo, Reposição), condicional do acerto, condicional nova, promissória, valor do acerto e forma de pagamento (pode dividir).
+- Tela: botão "Lançar acerto" na barra de Atendimentos. As 8 colunas não mudaram. Clicar na linha abre o lançamento para corrigir ou excluir.
+- Quem lança: Agendamento, Financeiro, supervisão e Diretoria. Quem recebeu o kit fica separado de quem lançou; o autor é a conta que gravou.
+- Comissão: mesma conta de sempre (`domain/comissoes.js`). Só libera com promissória assinada e o OK do Financeiro em Comissões. A data de entrega define a data de pagamento. Kit novo ainda pede o termo assinado.
+- Fora: bipagem, Próximo mês, Inadimplência e pedido em Pagamentos (o Financeiro dá o OK direto em Comissões).
+- Repetido: a mesma condicional é recusada; a mesma revendedora a até 5 dias pede confirmação. Com OK do Financeiro, não corrige nem exclui.
+- Onde: módulo `aci` (`a_<id>`, marca `manual`), `domain/acerto-manual.js`, `components/acerto-manual.js`, `src/server/trava-manual.js`. Teste: `scripts/testar-acerto-manual.mjs` (37).
+- Pagamentos de dezembro: o Marcus confirmou que as comissões de 01, 11 e 21/12 já foram pagas pela DevMaster. Não pagar de novo pelo Admin.

@@ -3,6 +3,7 @@
 var MESES_LONGO_R = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
 import { aplicaFdFixos } from "@/apps/montagem/state/fd-patches";
 import { ehArquivo } from "@/apps/montagem/lib/arquivo";
+import { GRUPOS_MANUAL, faltasDoManual, registroManual, repetidoDoManual, temOkFinanceiro } from "@/apps/montagem/domain/acerto-manual";
 import { abaterNaContaNova } from "@/apps/montagem/domain/rep-creditos";
 import { aplicaAgendPatches } from "@/apps/montagem/state/agend-patches";
 import { acumularFaturamento } from "@/apps/montagem/domain/saldos-contas";
@@ -12,7 +13,7 @@ import { contaDoRegistro, novaChanceUsada } from "@/apps/montagem/domain/acerto-
 import { aplicadasParaConta } from "@/apps/montagem/domain/pre-acerto-sugestao";
 import { calcularAcerto, vezCobravel, versaoDoKit, versaoCondicoes2, versaoVigente, versaoEfetiva, versaoComissaoAntiga, comissaoEspecialDe, modalidadeDe, versaoDaRevendedora, versaoDaEntrega, hojeIso, limitarPecasProx } from "@/apps/montagem/domain/consignado";
 import { lancamentoConferido, contasDefinidas, vaiAoDirecionar } from "@/apps/montagem/domain/atendimento-interno";
-import { BIPADORAS, DIRETORIA, KITNOVO, SUPERVISORA, montadorValido, podeMontarKit, nomeDe, papelDe } from "@/apps/montagem/domain/equipe";
+import { BIPADORAS, DIRETORIA, KITNOVO, SUPERVISORA, montadorValido, podeMontarKit, grupoDe, nomeDe, papelDe } from "@/apps/montagem/domain/equipe";
 import { dataPagamento, ehAtencao, motivoNaoMonta, nomeMes, resumoBipadora, resumoMontadora, soEncomendas } from "@/apps/montagem/domain/regras";
 import { kit } from "@/apps/montagem/domain/seed";
 import { SEM_KIT } from "@/apps/montagem/domain/status";
@@ -1500,7 +1501,7 @@ function reducer(s, a){
     case "FIN_REP_SYNC": {
       var lfsR = s.lancFin || [], idsR = {}, acR = {}; lfsR.forEach(function(x){ idsR[x.id] = 1; if(x && x.repAcertoId) acR[x.repAcertoId] = 1; }); var novosR = [], vincR = {};   // acR (18/12/2026): acerto já ligado a um lançamento não ganha cópia LFR_<acerto>
       (s.acertosConsignado || []).forEach(function(r){
-        if(r.origem==="interno" || r.tipo!=="acerto" || idsR["LFR_"+r.id] || acR[r.id] || r.demo || r._apagado || r.teste19 || /^ACD[0-9]+$/.test(String(r.id))) return;   // 06/12/2026: demonstração, teste e acerto apagado nunca viram lançamento financeiro
+        if(r.origem==="interno" || r.manual || r.tipo!=="acerto" || idsR["LFR_"+r.id] || acR[r.id] || r.demo || r._apagado || r.teste19 || /^ACD[0-9]+$/.test(String(r.id))) return;   // 06/12/2026: demonstração, teste e acerto apagado nunca viram lançamento financeiro
         if(idsR[idPedidoRep(r.kitId)]){ vincR[idPedidoRep(r.kitId)] = r.id; return; }   // a representante já pediu as contas pelo app: é o MESMO lançamento, só liga ao acerto
         var ps = (r.pagamentos || []).map(function(p, i){ return {p:p, i:i}; }).filter(function(x){ return ["pix","link","credito","debito"].indexOf(x.p.forma)>=0 && x.p.valor>0; }); if(!ps.length) return;
         var ok = function(i){ return !!(r.fin && r.fin[i]); };
@@ -1517,6 +1518,21 @@ function reducer(s, a){
       var patchD = {dinheiroFluxo:fxD};
       if(a.etapa===1 && a.id.charAt(0)==="R"){ var ridD = a.id.slice(1); patchD.acertosConsignado = (s.acertosConsignado||[]).map(function(r){ if(r.id!==ridD) return r; var recD = Object.assign({}, r.recebimento||{}); recD.din = {ok:true, contado:a.valor, ts:tsD, por:a.por}; return Object.assign({}, r, {recebimento:recD}); }); }
       return com(s, patchD, a.etapa===1 ? "Dinheiro recebido pelo agendamento" : "Dinheiro recebido pelo financeiro");
+    }
+    // ACERTO LANÇADO À MÃO (28/12/2026, Marcus): representantes que não usam o admin das representantes. Regras em domain/acerto-manual.js; o servidor repete em src/server/trava-manual.js.
+    case "ACERTO_MANUAL_SALVAR": {
+      if(GRUPOS_MANUAL.indexOf(grupoDe(s.usuario))<0) return com(s, {}, "Só o Agendamento, o Financeiro e a supervisão lançam acerto manual", "alerta");
+      var antM = a.id ? (s.acertosConsignado||[]).find(function(r){ return r.id===a.id && r.manual; }) : null; if(a.id && !antM) return s;
+      if(antM && temOkFinanceiro(antM)) return com(s, {}, "O Financeiro já deu o OK. Desfaça o OK em Comissões antes de corrigir", "alerta");
+      var fxM = faltasDoManual(a.f, isoDia(new Date(agora))); if(fxM.length) return com(s, {}, fxM[0], "alerta");
+      var rpM = repetidoDoManual(s.acertosConsignado, a.f, a.id); if(rpM && (rpM.bloqueia || !a.ciente)) return com(s, {}, rpM.txt, "alerta");
+      var nvM = registroManual(s, a.f, {id:s.usuario, nome:nomeDe(s.usuario)}, agora, antM); if(!antM && (s.acertosConsignado||[]).some(function(r){ return r.id===nvM.id; })) return s;   // dois cliques no mesmo instante
+      return com(s, {acertosConsignado:antM ? s.acertosConsignado.map(function(r){ return r.id===a.id ? nvM : r; }) : [nvM].concat(s.acertosConsignado||[])}, (antM ? "Lançamento corrigido: " : "Lançado: ")+nvM.rev);
+    }
+    case "ACERTO_MANUAL_EXCLUIR": {
+      if(GRUPOS_MANUAL.indexOf(grupoDe(s.usuario))<0) return s;
+      return com(s, {acertosConsignado:(s.acertosConsignado||[]).map(function(r){ if(r.id!==a.id || !r.manual || temOkFinanceiro(r)) return r;
+        return Object.assign({}, r, {tipo:"manual_excluido", cancelado:{por:nomeDe(s.usuario), porId:s.usuario, em:new Date(agora).toISOString()}}); })}, "Lançamento excluído");   // sai de todas as contas e telas; o registro fica guardado com quem excluiu
     }
     case "CONSREP_RECEBER": {
       return aplicaFila(com(s, {acertosConsignado:(s.acertosConsignado||[]).map(function(r){
