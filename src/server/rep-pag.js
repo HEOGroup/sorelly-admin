@@ -10,7 +10,7 @@ import { garantirNumeros } from "./numero-acerto.js";
 import { nomeDaRep } from "./rep-filtro.js";
 import { vivo } from "../apps/montagem/domain/app-rep.js";
 import { aceitaTroca, comExtrasRep, comprovantePrincipal, extrasRepDaLinha, maisTroca, mesmoArq, trocarPrincipal } from "../apps/montagem/domain/comprovantes-rep.js";
-import { levarAnexosAoLancamento, pagamentosDaOrigem } from "../apps/montagem/domain/anexo-rep-lancamento.js";
+import { comprovanteParaPedido, levarAnexosAoLancamento, marcarPedidosComArquivo, pagamentosDaOrigem, relancarLinhasDaOrigem } from "../apps/montagem/domain/anexo-rep-lancamento.js";
 import { ondeJaEsta } from "../apps/montagem/domain/rep-integridade.js";
 import { destinoMaqRep } from "../apps/montagem/domain/maquininha-rep.js";
 import { instrucaoVencida } from "../apps/montagem/lib/conta-identidade.js";
@@ -181,7 +181,10 @@ async function gravarPagRepUmaVez(chaves, eu, opc) {
       if (existe && String(existe.kitId || "") !== kitId) { nega(k); avisos.push("Esse pagamento ficou com o código de outro acerto e não foi enviado. Exclua e lance de novo."); continue; }   // 02/12/2026: nunca troca o pedido de outro acerto
       if (existe && existe.status !== "fila") {   // o Financeiro já direcionou: vale o dele; da tela dela só entra o comprovante
         // 07/12/2026 (Marcus): comprovante que chega depois do direcionamento leva o pagamento para Conferência; comprovanteEm = hora da entrada lá (ordem da tabela). Conta, valor e número ficam.
-        const novo = existe.comprovante || !v.comprovante ? existe : Object.assign({}, existe, { comprovante: v.comprovante, comprovanteEm: Date.now() });
+        // 29/12/2026: só o nome não vale. O comprovante entra no pedido quando o arquivo veio junto, no pedido ou na linha do mesmo pagamento (enviada agora ou já gravada).
+        const kLp = "lf_LFR_P" + kitId, daLinha = (lfx) => (obj(lfx) && Array.isArray(lfx.linhas) ? lfx.linhas.find((l) => obj(l) && String(l.pid || "") === String(existe.pid || "")) : null) || null;
+        const cPed = existe.comprovante ? null : comprovanteParaPedido(v.comprovante, daLinha(chaves[kLp])) || comprovanteParaPedido(v.comprovante, daLinha(at[kLp]));
+        const novo = !cPed ? existe : Object.assign({}, existe, { comprovante: cPed, comprovanteEm: Date.now() });
         if (novo !== existe) gravar[k] = novo; else devolver[k] = existe; continue;
       }
       if (!(Number(v.valor) > 0) || !v.pid) { nega(k); continue; }
@@ -234,6 +237,15 @@ async function gravarPagRepUmaVez(chaves, eu, opc) {
         enviadoTs: (existe && existe.enviadoTs) || v.enviadoTs || Date.now(), ...(existe && existe.edAcerto ? { edAcerto: existe.edAcerto } : {}), etapaComprovantes: true, finalizado: true, conferido: !!(existe && existe.conferido) && linhas.every((l) => (l.partes || []).every((q) => q.ok)), linhas };
     }
   }
+  // 29/12/2026 (pedido que espera um documento já enviado): a linha final do pagamento tem o arquivo e o pedido ativo dela ficou sem o nome. O pedido ganha o nome na MESMA gravação
+  // (domain/anexo-rep-lancamento.js › marcarPedidosComArquivo). Só pedido dela, do mesmo acerto; pedido cancelado, com nome ou com o arquivo marcado como incorreto não muda.
+  Object.keys(gravar).forEach((kL) => {
+    const lfF = gravar[kL]; if (!kL.startsWith("lf_LFR_P") || !obj(lfF) || !Array.isArray(lfF.linhas)) return;
+    const idK = kL.slice(8), dpsK = {};
+    lfF.linhas.forEach((l) => { const kD = l && l.pid ? "dp_r" + String(l.pid) : "", d = kD ? (kD in gravar ? gravar[kD] : at[kD]) : null; if (obj(d) && ehDela(kD, d, kits) && String(d.kitId || "") === idK) dpsK[l.pid] = d; });
+    const mp = marcarPedidosComArquivo(lfF, dpsK, { ts: Date.now() });
+    Object.keys(mp.dps).forEach((pid) => { gravar["dp_r" + pid] = mp.dps[pid]; delete devolver["dp_r" + pid]; });
+  });
   // 16/12/2026: arquivo trocado: o pedido do Direcionar passa a ter o nome do novo. Conta, valor, divisão, situação e hora de entrada na Conferência ficam.
   Object.keys(trocados).forEach((pid) => {
     const k = "dp_r" + pid, d = gravar[k] || at[k], c = trocados[pid];
@@ -263,7 +275,7 @@ async function gravarPagRepUmaVez(chaves, eu, opc) {
       const ts = Date.now();
       if (d.status === "cancelado") {
         if (!linha || !veioAgora || d.canceladoPor !== CANC_EXCLUIDO) continue;
-        const comp = comprovantePrincipal(linha), maqV = d.forma === "maquininha", pixV = (d.forma || "pix") === "pix" && !!comp;
+        const comp0 = comprovantePrincipal(linha), comp = comp0 && comp0.nome && (comp0.url || comp0.dados) ? comp0 : null, maqV = d.forma === "maquininha", pixV = (d.forma || "pix") === "pix" && !!comp;
         const volta = Object.assign({}, d, { status: maqV || pixV ? "direcionado" : "fila", valor: Number(linha.valor) || d.valor, divisoes: [], comprovante: comp ? { nome: comp.nome } : null, reabertoEm: ts, reabertoPor: "Automático · pagamento lançado de novo",
           historico: (d.historico || []).concat([{ ts, por: "Automático", acao: "reabriu", motivo: "O pagamento voltou ao acerto com o mesmo código (representante " + nome + ")", canceladoEm: d.canceladoEm || null }]) },
           maqV ? { semDirecionamento: true, confirmadoPor: "Automático · maquininha já paga", confirmadoEm: ts } : pixV ? { semDirecionamento: true, confirmadoPor: "Automático · Pix já pago (comprovante enviado)", confirmadoEm: ts, comprovanteEm: ts } : {});
@@ -383,13 +395,24 @@ async function levarAnexosUmaVez(kits, quem, opc) {
   const r = await consulta("select (select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) from jsonb_each(conteudo) e where e.key = any($1::text[])) as conteudo, versao from sorelly.estado_modulo where modulo = 'pag'", [pedir]);
   const at = (r.rows[0] && r.rows[0].conteudo) || {};
   const lido = {}; pedir.forEach((k) => { lido[k] = at[k] === undefined ? null : at[k]; });
+  // 29/12/2026: os pedidos das linhas que já estão no lançamento (para achar a linha morta de um pagamento excluído e lançado de novo)
+  const pedirL = []; comAnexo.forEach((id) => { const l0 = at["lf_LFR_P" + id]; ((obj(l0) && l0.linhas) || []).forEach((l) => { const kk = l && l.pid ? "dp_r" + String(l.pid) : ""; if (kk && !pedir.includes(kk) && !pedirL.includes(kk)) pedirL.push(kk); }); });
+  if (pedirL.length) {
+    const r2 = await consulta("select (select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) from jsonb_each(conteudo) e where e.key = any($1::text[])) as conteudo from sorelly.estado_modulo where modulo = 'pag'", [pedirL]);
+    const a2 = (r2.rows[0] && r2.rows[0].conteudo) || {}; pedirL.forEach((k) => { if (a2[k] !== undefined) at[k] = a2[k]; pedir.push(k); });
+  }
   { const ov = overlayDe("pag"); Object.keys(ov).forEach((k) => { if (pedir.includes(k)) at[k] = ov[k]; }); }   // 3110 (simulação): a base é a decisão local
   const gravar = {}, feitos = [], pulados = [], ts = Date.now();
   comAnexo.forEach((id) => {
     const kL = "lf_LFR_P" + id, lf = at[kL]; if (!obj(lf) || lf.origem !== "rep") return;
     const dps = {}; origem[id].lista.forEach((p) => { const d = at["dp_r" + p.pid]; if (obj(d) && d.origem === "rep" && String(d.kitId || "") === id) dps[p.pid] = d; });
-    const x = levarAnexosAoLancamento(lf, origem[id].lista, { de: origem[id].de, dps, ts, por: quem.nome || "" });
+    // 29/12/2026: pagamento excluído e lançado de novo depois do lançamento finalizado: a linha do código novo entra e a linha morta (pedido cancelado, sem dinheiro) sai
+    const dpsL = Object.assign({}, dps); (lf.linhas || []).forEach((l) => { const d = l && l.pid ? at["dp_r" + l.pid] : null; if (obj(d) && d.origem === "rep" && String(d.kitId || "") === id) dpsL[l.pid] = d; });
+    const rl = relancarLinhasDaOrigem(lf, origem[id].lista, { de: origem[id].de, dps: dpsL, ts });
+    const x = levarAnexosAoLancamento(rl.lf, origem[id].lista, { de: origem[id].de, dps, ts, por: quem.nome || "" });
     x.pulados.forEach((p) => pulados.push(Object.assign({ kitId: id }, p)));
+    rl.feitos.forEach((f) => feitos.push(Object.assign({ kitId: id }, f)));
+    if (!x.feitos.length && rl.feitos.length) gravar[kL] = rl.lf;
     if (!x.feitos.length) return;
     x.feitos.forEach((f) => feitos.push(Object.assign({ kitId: id }, f)));
     gravar[kL] = x.lf; Object.keys(x.dps).forEach((pid) => { gravar["dp_r" + pid] = x.dps[pid]; });
