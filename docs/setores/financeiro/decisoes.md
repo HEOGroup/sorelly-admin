@@ -3,6 +3,30 @@
 Cópia fiel das decisões do diário geral (`docs/DECISOES.md`) que falam deste setor, da mais nova para a mais antiga.
 O texto é o original. Para a decisão completa, abra o diário na linha indicada. Decisão nova entra no diário geral E aqui, no mesmo dia.
 
+## 29/12/2026 · Direcionar: prestador com lançamento conferido, comprovante da representante que não se perde e tela que atualiza sozinha (Marcus, v0.21.706)
+
+- Prestador da empresa (decisão do Marcus em 29/12/2026): pagamento com comprovante válido de transação efetivada, favorecido e valor comprovados, e lançamento do PRÓPRIO pagamento já conferido em Negociações (`pf.lancamentos`, origem do pedido + vínculo do lançamento), sem repetição do arquivo, confirma a parte pendente. Não cria repasse, não lança baixa e não abate de novo. A falta de Pix pendente no Financeiro familiar não bloqueia sozinha. Prestador da família (destino com `prestFamId`) continua pela regra antiga. Código: `domain/robo-resolucao.js` (`vinculoPrestador`).
+- Sem vínculo, vínculo não conferido, valor diferente, dois lançamentos iguais ou mesmo arquivo em outro pagamento: continua pendente, com o motivo escrito.
+- Maquininha com documento do estabelecimento lido sem o primeiro dígito: o robô recompõe pelo dígito verificador, só quando existe uma única conta possível (`domain/comprovante-conferir.js`). Pix nunca é recomposto.
+- Comprovante da representante (admin das representantes → Direcionar): pagamento excluído e lançado de novo ganha a linha (só substitui linha morta; nunca reabre lançamento conferido); comprovante só vale com arquivo (nome sem arquivo não conta); a linha que recebe o arquivo marca o pedido na mesma gravação, e o pedido deixa de esperar documento já enviado; juntar pedidos não apaga mais o comprovante da linha. Código: `domain/anexo-rep-lancamento.js`, `src/server/rep-pag.js`, `state/reducer.js`.
+- Varredura dos anexos antigos (`scripts/varrer-anexos-origem.mjs`): só ensaio; a gravação é de uma pessoa, caso a caso, com prova de mesmo kit e mesmo pagamento. Nunca por nome ou valor.
+- Ambiente de simulação: a resposta de uma gravação simulada não vira versão da tela (`lib/sync-modulos.js`, campo `simulado` da rota de estado). Antes, a confirmação feita por outra sessão podia só aparecer depois de recarregar. Em produção a conta da versão já estava certa.
+- Pendente da direção: link de pagamento sem a empresa escrita no comprovante; Pix em conta da empresa sem documento legível; favorecido fora do cadastro validado.
+
+## 29/12/2026 · Robô: conta de fornecedor provada e parcelas pelo comprovante (Marcus, v0.21.706)
+
+- Pagamento Pix sem conta, com comprovante que identifica o fornecedor por chave ou documento: o robô escreve a conta e confirma.
+- Baixa já lançada à mão em Negociações (mesmo fornecedor, mesmo valor, até 5 dias, uma só, sem pedido ligado): não abate de novo. Sem baixa: a conta entra pela função oficial do Editar acerto, que cria o abatimento. Mais de uma baixa igual: fica para a pessoa.
+- Sem os dados de Negociações o robô não mexe em conta de fornecedor.
+- Parcelas diferentes: vale o comprovante, pela função oficial do Editar acerto, só quando conta, valor e beneficiário também conferem. Link de pagamento sem CNPJ no comprovante continua pendente.
+- Diferença de brinde é cobrada; o robô nunca isenta.
+
+## 29/12/2026 · Maquininha Getnet validada como da Pontual (Marcus, v0.21.706)
+
+- O estabelecimento validado da maquininha Getnet é da Pontual. O cartão nela abate a Pontual.
+- O mesmo CNPJ é o Pix da Mega Sul no cadastro de chaves. Pix segue a chave; só o cartão Getnet vai para a Pontual.
+- Código: `ESTAB_GETNET_VALIDADO = true` em `domain/comprovante-conferir.js`.
+
 ## 29/12/2026 · Fechamento financeiro: passadas, Pix lançado à mão, Point e Produção Casa (Marcus, v0.21.705)
 
 - Passada da maquininha única: a identidade é a linha do acerto, não a posição (`domain/passada-identidade.js`). A origem mantém o formato `LF:<acerto>#<posição ou pid>` e acompanha a linha, com histórico.

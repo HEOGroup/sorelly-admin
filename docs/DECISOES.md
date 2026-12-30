@@ -3,6 +3,16 @@
 Uma linha por decisÃ£o, em ordem de data (mais novas em cima). Serve para lembrar **por que** o sistema Ã© como Ã© e para o Claude (e os desenvolvedores) fazerem do jeito dele sem perguntar de novo.
 Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela tambÃ©m estÃ¡ em `design/PADRAO-VISUAL.md`; regras de negÃ³cio em `CLAUDE.md` (raiz do projeto), nos `CLAUDE.md` das pastas e em `negocio/`.
 
+## 29/12/2026 · Direcionar: prestador com lançamento conferido, comprovante da representante que não se perde e tela que atualiza sozinha (Marcus, v0.21.706)
+
+- Prestador da empresa (decisão do Marcus em 29/12/2026): pagamento com comprovante válido de transação efetivada, favorecido e valor comprovados, e lançamento do PRÓPRIO pagamento já conferido em Negociações (`pf.lancamentos`, origem do pedido + vínculo do lançamento), sem repetição do arquivo, confirma a parte pendente. Não cria repasse, não lança baixa e não abate de novo. A falta de Pix pendente no Financeiro familiar não bloqueia sozinha. Prestador da família (destino com `prestFamId`) continua pela regra antiga. Código: `domain/robo-resolucao.js` (`vinculoPrestador`).
+- Sem vínculo, vínculo não conferido, valor diferente, dois lançamentos iguais ou mesmo arquivo em outro pagamento: continua pendente, com o motivo escrito.
+- Maquininha com documento do estabelecimento lido sem o primeiro dígito: o robô recompõe pelo dígito verificador, só quando existe uma única conta possível (`domain/comprovante-conferir.js`). Pix nunca é recomposto.
+- Comprovante da representante (admin das representantes → Direcionar): pagamento excluído e lançado de novo ganha a linha (só substitui linha morta; nunca reabre lançamento conferido); comprovante só vale com arquivo (nome sem arquivo não conta); a linha que recebe o arquivo marca o pedido na mesma gravação, e o pedido deixa de esperar documento já enviado; juntar pedidos não apaga mais o comprovante da linha. Código: `domain/anexo-rep-lancamento.js`, `src/server/rep-pag.js`, `state/reducer.js`.
+- Varredura dos anexos antigos (`scripts/varrer-anexos-origem.mjs`): só ensaio; a gravação é de uma pessoa, caso a caso, com prova de mesmo kit e mesmo pagamento. Nunca por nome ou valor.
+- Ambiente de simulação: a resposta de uma gravação simulada não vira versão da tela (`lib/sync-modulos.js`, campo `simulado` da rota de estado). Antes, a confirmação feita por outra sessão podia só aparecer depois de recarregar. Em produção a conta da versão já estava certa.
+- Pendente da direção: link de pagamento sem a empresa escrita no comprovante; Pix em conta da empresa sem documento legível; favorecido fora do cadastro validado.
+
 ## 29/12/2026 · Fechamento financeiro: passadas, Pix lançado à mão, Point e Produção Casa (Marcus, v0.21.705)
 
 - Passada da maquininha única: a identidade é a linha do acerto, não a posição (`domain/passada-identidade.js`). A origem mantém o formato `LF:<acerto>#<posição ou pid>` e acompanha a linha, com histórico.
