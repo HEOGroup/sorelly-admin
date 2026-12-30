@@ -7,7 +7,7 @@ import { createJiti } from "jiti";
 import path from "node:path";
 const raiz = process.cwd();
 const jiti = createJiti(path.join(raiz, "x.js"), { alias: { "@": path.join(raiz, "src") }, interopDefault: true });
-const { levarAnexosAoLancamento, comArquivo, comprovanteParaPedido, marcarPedidosComArquivo, pagamentosDeNegociacoes } = await jiti.import("@/apps/montagem/domain/anexo-rep-lancamento");
+const { levarAnexosAoLancamento, comArquivo, comprovanteParaPedido, marcarPedidosComArquivo, pagamentosDeNegociacoes, partesSemConta } = await jiti.import("@/apps/montagem/domain/anexo-rep-lancamento");
 
 let ok = 0, falha = 0;
 const t = (nome, cond, extra) => { if (cond) { ok++; console.log("  ok    " + nome); } else { falha++; console.log("  FALHA " + nome + (extra === undefined ? "" : "  → " + JSON.stringify(extra))); } };
@@ -125,6 +125,18 @@ console.log("10. reprocessamento sem duplicidade (tudo de novo, duas vezes)");
   const x2 = leva(x1.lf, pags, dps), m2 = marcarPedidosComArquivo(x2.lf, Object.assign({}, dps, x2.dps), { ts: 3 });
   t("segunda passada idêntica", x2.lf === x1.lf && x2.feitos.length === 0 && m2.feitos.length === 0 && JSON.stringify([x2.lf, Object.assign({}, dps, x2.dps, m2.dps)]) === foto);
   t("nenhuma linha nem parte a mais", x2.lf.linhas.length === 2 && x2.lf.linhas[1].partes.length === 2);
+}
+console.log("11. edição interna que deixava a linha sem parte: o arquivo já enviado fica");
+{
+  const l0 = linha("p1", [parte({ descricao: "Conta A", comprovante: arq("a1"), extras: [arq("x1")], compTrocas: [{ de: arq("a0"), para: arq("a1"), ts: 1 }] })]);
+  const ps = partesSemConta(l0, 150);
+  t("uma parte pendente, sem conta, com o valor somado e o mesmo arquivo", ps.length === 1 && ps[0].descricao === "" && ps[0].valor === 150 && ps[0].ok === false && ps[0].comprovante.url === "/api/arquivo/ar_a1.jpg", ps);
+  t("extras e histórico de troca ficam", ps[0].extras.length === 1 && ps[0].compTrocas.length === 1);
+  t("linha sem arquivo continua sem parte", partesSemConta(linha("p1", [parte({ descricao: "Conta A" })]), 150).length === 0 && partesSemConta(linha("p1", []), 150).length === 0);
+  t("só o nome não vira parte com comprovante", partesSemConta(linha("p1", [parte({ comprovante: { nome: "so-nome.jpg" } })]), 150).length === 0);
+  t("a entrada não muda", l0.partes.length === 1 && l0.partes[0].descricao === "Conta A");
+  const depois = lf([Object.assign({}, l0, { valor: 150, partes: ps })]);
+  t("o arquivo que ficou não é levado de novo", leva(depois, [{ pid: "p1", anexo: anexo("a1") }], { p1: dp("p1") }).lf === depois);
 }
 console.log("\n" + ok + " ok, " + falha + " falha(s)");
 process.exit(falha ? 1 : 0);

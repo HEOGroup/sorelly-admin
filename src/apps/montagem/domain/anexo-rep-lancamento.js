@@ -116,6 +116,19 @@ export function relancarLinhasDaOrigem(lf, pagamentos, o){
 }
 // REFERÊNCIA COM ARQUIVO (29/12/2026). Um comprovante só vale quando aponta para um arquivo (endereço ou conteúdo). Só o nome não prova que o arquivo chegou.
 export function comArquivo(c){ return !!(c && typeof c==="object" && c.nome && (c.url || c.dados)); }
+// LINHA SEM CONTA NÃO PERDE O ARQUIVO (29/12/2026). Quando o pagamento fica de novo sem conta (pedidos juntados com o principal ainda na fila), as partes eram zeradas e o comprovante
+// que a representante já tinha enviado sumia da linha. A linha fica com UMA parte pendente, sem conta, com o arquivo (os extras e o histórico de troca) da primeira parte que tinha arquivo.
+// Sem arquivo nenhum: nenhuma parte, como antes. Nada é confirmado aqui.
+export function partesSemConta(linha, valor){
+  var ps = (linha && Array.isArray(linha.partes) ? linha.partes : []).filter(Boolean);
+  var q = ps.filter(function(p){ return comArquivo(p.comprovante); })[0];
+  if(!q) return [];
+  var nova = {descricao:"", valor:Number(valor) || 0, comprovante:q.comprovante, ok:false};
+  if((q.extras || []).length) nova.extras = q.extras;
+  if((q.compTrocas || []).length) nova.compTrocas = q.compTrocas;
+  if(q.compOrigem) nova.compOrigem = q.compOrigem;
+  return [nova];
+}
 // Pedido já direcionado que recebe o comprovante pela tela da representante: o nome só entra quando o arquivo veio junto, no pedido ou na linha do MESMO pagamento.
 // Devolve o comprovante a gravar no pedido, ou null (o pedido continua esperando; a linha com arquivo marca o pedido depois, por marcarPedidosComArquivo).
 export function comprovanteParaPedido(compPedido, linha){
