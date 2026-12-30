@@ -151,7 +151,7 @@ function isencaoBrindeDe(r){ var i = r && r.isencaoBrinde; return i && i.valor>0
 // Brinde do acerto para o Consolidado e para a auditoria: direito pela tabela, isenção (separada) e direito efetivo = direito + isenção. Diferença a pagar = diferença do acerto − isenção.
 function brindeConcedidoDe(r){
   var m = (r && r.memoria) || {}, dirN = m.brindeNormal!=null ? m.brindeNormal : (r.brindeNormal||0), dirB = m.brindeSelect!=null ? m.brindeSelect : (r.brindeSelect||0), direito = r2(dirN+dirB);
-  var usado = r2((r.brindesLancados||[]).reduce(function(t, b){ return t+(Number(b.valor)||0); }, 0)), ise = r2(isencaoBrindeDe(r)+brindeAParteDe(r).isento);   // 07/12/2026: a isenção dada no Direcionar (linha do brinde do atendimento interno) também é brinde concedido
+  var usado = r2((r.brindesLancados||[]).reduce(function(t, b){ return t+(Number(b.valor)||0); }, 0)), ise = r2(isencaoBrindeDe(r)+brindeAParteDe(r).isento+isencaoBrindeAutoDe(r));   // 30/12/2026: + diferença até R$ 10,00 isenta automática · 07/12/2026: a isenção dada no Direcionar (linha do brinde do atendimento interno) também é brinde concedido
   return {direito:direito, utilizado:usado, isencao:ise, direitoEfetivo:r2(direito+ise), diferenca:r2(r.excedenteBrinde||0), diferencaAPagar:r2(Math.max(0, (r.excedenteBrinde||0)-ise))};
 }
 function pagoBruto(r){ return Math.max(0, r2((r.pagamentos||[]).reduce(function(t,p,i){ return ehLoja(r, p) ? t : t+valorLinha(r, i); }, 0) - (r.abatidoDivida||0) + creditoUsadoDe(r))); }
@@ -180,7 +180,18 @@ function reducaoAceitaDe(r){ return r2((r.pagamentos||[]).reduce(function(t, p){
   if(!c || !(Number(c.orig)>Number(c.atual)) || !h || !MOTIVO_SEM_COBRANCA.test(String(h.motivo||""))) return t; return t+(Number(c.orig)-Number(c.atual))/100; }, 0)); }
 function isencaoCorrecaoDe(r){ var b = r ? reducaoAceitaDe(r) : 0; if(!(b>0.004)) return 0; return r2(Math.min(b, Math.max(0, r2(devidoBase(r)-pagoBruto(r))))); }
 function devidoBruto(r){ return r2(devidoBase(r) - isencaoCorrecaoDe(r)); }
-function devidoDe(r){ return r2(devidoBruto(r) - brindeAParteDe(r).isento); }
+// DIFERENÇA DE BRINDE ATÉ R$ 10,00 NÃO É DÍVIDA (30/12/2026, caso Fabiana Vaz, ok do Leonardo). Regra da direção: diferença de brinde até R$ 10,00 é isenta (05/12 e 07/12/2026).
+// A isenção automática só era gravada no pedido do Direcionar quando ele chegava; diferença incluída no pedido depois, que nunca entrou no pedido ou de pedido anterior a 07/12
+// ficava como "falta" e voltava como "Dívida anterior de R$ 4,00" no acerto seguinte. Agora a parte da diferença (até R$ 10,00) que ninguém pagou nem isentou sai do devido aqui,
+// para todas as telas (calculadora, Inadimplência, app das representantes). Teto: nunca passa do que ainda falta, então não cria crédito, pagamento a mais, venda nem comissão;
+// se ela pagar a diferença depois, a isenção diminui sozinha. Diferença acima de R$ 10,00 continua cobrada inteira.
+var LIMITE_BRINDE_AUTO = 10;
+function isencaoBrindeAutoDe(r){
+  var dif = r2((r && r.excedenteBrinde)||0); if(!(dif>0.004) || dif>LIMITE_BRINDE_AUTO+0.004) return 0;
+  var b = brindeAParteDe(r), resto = r2(dif - isencaoBrindeDe(r) - b.isento - b.pago); if(!(resto>0.004)) return 0;
+  return r2(Math.min(resto, Math.max(0, r2(devidoBruto(r) - b.isento - pagoDe(r)))));
+}
+function devidoDe(r){ return r2(devidoBruto(r) - brindeAParteDe(r).isento - isencaoBrindeAutoDe(r)); }
 // Prazo de 15 dias para quitar o pendente (regras de 27/10/2026): dias desde o acerto, dias de atraso e % de multa de atraso (1% ao dia, teto 10%). Acerto de regras antigas: null.
 function prazoPendente(r, hoje){
   var N = r.regrasNovas; if(!N || !r.data) return null;
@@ -354,4 +365,4 @@ function dataHora(x){ var t = typeof x==="number" ? x : tsIso(x); return t ? new
 function fmtDataBR(iso){ return iso ? iso.split("-").reverse().join("/") : ""; }
 
 export { unico, nfDe, nfPrimeiros, taxaDe, relatorioTaxas, remessaPorData, janelaDe, valorLinha, ehLoja, chaveKmDia, resumoKmDia, quemNome, dataHora, fmtDataBR, COMIS0, STATUS_LISTA, statusDe, comisEfetiva, repsEfetivas, pctDaRep, pctRepNoAcerto, pctDoAcerto, nomeRepDoCodigo, grupoDaRep, corteDe, remessaDe, datasDoGrupo, datasDoMes, proximasDatas,
-  pagoDe, devidoDe, faltaDe, creditoUsadoDe, isencaoBrindeDe, isencaoCorrecaoDe, brindeAParteDe, brindeConcedidoDe, prazoPendente, dividasAnteriores, totalDividaAnterior, analisar, itensComissao, semVendaVinculada, registrosSemVenda, chaveFech, resumoSituacao, ehInterno, tsDe, r2 };
+  pagoDe, devidoDe, faltaDe, creditoUsadoDe, isencaoBrindeDe, isencaoBrindeAutoDe, isencaoCorrecaoDe, brindeAParteDe, brindeConcedidoDe, prazoPendente, dividasAnteriores, totalDividaAnterior, analisar, itensComissao, semVendaVinculada, registrosSemVenda, chaveFech, resumoSituacao, ehInterno, tsDe, r2 };

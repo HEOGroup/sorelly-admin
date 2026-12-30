@@ -236,9 +236,12 @@ async function vendasAnteriores(revCod) {
   }
 }
 // quanto ficou em aberto nos acertos anteriores (mesma conta da Inadimplência, devidoDe em domain/comissoes.js: valor devido + excedente + multas + cobranças à parte da conta única − pago)
+// 30/12/2026: diferença de brinde de até R$ 10,00 não paga não é dívida (regra da direção, igual a isencaoBrindeAutoDe em domain/comissoes.js); acima de R$ 10,00 segue cobrada inteira
 function faltaDe(r) {
   const pago = lista(r.pagamentos).filter((p) => p.forma !== "acerto_loja").reduce((t, p) => t + (Number(p.valor) || 0), 0);
-  return r2(Math.max(0, (r.valorDevido || r.valorAcerto || 0) + (r.excedenteBrinde || 0) + (r.multas || 0) + (r.contaUnica ? (r.cobrancasAParte || 0) : 0) - pago - (r.abatidoDivida || 0)));
+  const exc = r2(r.excedenteBrinde || 0);
+  const bruto = r2(Math.max(0, (r.valorDevido || r.valorAcerto || 0) + exc + (r.multas || 0) + (r.contaUnica ? (r.cobrancasAParte || 0) : 0) - pago - (r.abatidoDivida || 0)));
+  return exc > 0.004 && exc <= 10.004 ? r2(Math.max(0, bruto - exc)) : bruto;
 }
 
 export async function contextoAcerto(rep, revCod) {
