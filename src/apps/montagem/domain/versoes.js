@@ -3,6 +3,9 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.710", data:"2026-12-30", titulo:"Kits novos: nome completo da revendedora no cartão (editável e pela ficha da DevMaster)", itens:[
+  {tipo:"melhoria", area:"Kits novos › Detalhe da revendedora", txt:"O nome da revendedora agora pode ser corrigido no cartão (campo Nome completo). Antes não havia onde mudar, e o cartão que veio da Kommo ficava com o nome curto (\"Aline Costa\") ou até \"Lead #...\"."},
+  {tipo:"melhoria", area:"Kits novos › Nova revendedora", txt:"Quando a revendedora escolhida em Buscar na DevMaster já tem cartão em andamento, aparece o botão Completar com a DevMaster: o cartão recebe o nome completo e o código da DevMaster (endereço e telefone só se estavam vazios), sem mudar etapa, representante nem datas. Com o código, o kit passa a ser reconhecido na DevMaster e no app da representante (caso Francisca Aline Costa Ferreira, 30/12)."}]},
  {v:"0.21.709", data:"2026-12-30", titulo:"Kits novos: a busca do quadro acha a revendedora pelo nome inteiro, fora de ordem ou pelo telefone formatado", itens:[
   {tipo:"melhoria", area:"Kits novos › Quadro (Buscar)", txt:"A busca do quadro, da planilha e dos Entregues ficou mais fácil: acha pelas palavras do nome em qualquer ordem (\"costa aline\"), pelo telefone escrito de qualquer jeito (\"(41) 98533-5640\") e pelo código da DevMaster. Quando ninguém tem o nome digitado, mostra o cartão com o nome curto que veio da Kommo: \"Francisca Aline Costa Ferreira\" acha o cartão \"Aline Costa\" (caso de 30/12, em que a busca mostrava 0 cartões e o cadastro avisava que ela já estava nos Kits novos)."}]},
  {v:"0.21.708", data:"2026-12-30", titulo:"Revendedoras internas: visita de reposição ou indicação marcada na ficha não gera mais atraso no acerto", itens:[

@@ -75,6 +75,16 @@ function reducer(s, a){
       if(d.dmCod) n.dm = {cod:String(d.dmCod), em:hojeISO()};   // Buscar na DevMaster (30/11/2026): o código liga o kit à DevMaster (Bipado sozinho, trava de duplicada)
       return com(s, {dados:[n].concat(s.dados), dialogo:null}, n.nome+" cadastrada");
     }
+    // COMPLETAR COM A DEVMASTER (30/12/2026): o cartão que já existe (veio da Kommo com nome curto, ex.: "Aline Costa") recebe o nome completo e o código
+    // da ficha escolhida em Nova revendedora; telefone, endereço, bairro e cidade só entram se estavam vazios. Etapa, representante e datas não mudam.
+    case "COMPLETAR_DM": {
+      c = s.dados.find(function(x){return x.id===a.id;}); var dc = a.dados || {}; if(!c || !dc.dmCod) return s;
+      var nomeDm = String(dc.nome||"").replace(/\s+/g, " ").trim() || c.nome;
+      return com(s, {dados:mapC(s, a.id, function(x){
+        var p = {nome:nomeDm, dm:Object.assign({}, x.dm, {cod:String(dc.dmCod), em:hojeISO()})};
+        [["tel", String(dc.tel||"").replace(/\D/g, "")], ["end", dc.end], ["bai", dc.bai], ["cid", dc.cid]].forEach(function(k){ if(!x[k[0]] && k[1]) p[k[0]] = k[1]; });
+        return Object.assign(p, reg(x, s, "Completado com a DevMaster (cód. "+dc.dmCod+")"+(nomeDm!==x.nome ? ": nome \""+x.nome+"\" virou \""+nomeDm+"\"" : ""))); }), dialogo:null}, nomeDm+" completada com a DevMaster");
+    }
     // Representante recusou a revendedora (WhatsApp): tira a representante e mantém a etapa; a recusa em si é gravada pelo diálogo (lib/bridge-montagem)
     case "RECUSOU": {
       c = s.dados.find(function(x){return x.id===a.id;}); if(!c || !c.rep) return s;

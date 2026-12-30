@@ -96,7 +96,7 @@ function BlocoOrigem(p){
 }
 function DlgDetalhe(p){
   var cx = use(), s = cx.state, d = cx.dispatch, c = p.c, listas = p.listas;
-  var st = useState({rep:c.rep, mod:c.mod, val:c.val||0, retirada:c.retirada, disp:c.disp, nota:c.nota, obs:c.obs, obs2:c.obs2, tipo:c.tipo, ent:c.ent, entId:c.entId, bai:c.bai, cid:c.cid, prof:c.prof, trab:c.trab, trabEnd:c.trabEnd, tel:c.tel, end:c.end,
+  var st = useState({nome:c.nome, rep:c.rep, mod:c.mod, val:c.val||0, retirada:c.retirada, disp:c.disp, nota:c.nota, obs:c.obs, obs2:c.obs2, tipo:c.tipo, ent:c.ent, entId:c.entId, bai:c.bai, cid:c.cid, prof:c.prof, trab:c.trab, trabEnd:c.trabEnd, tel:c.tel, end:c.end,
     cad:c.cad, lib:c.lib, sol:c.sol, ace:c.ace, con:c.con, age:c.age, bip:c.bip, rtd:c.rtd, agDia:c.agDia, agPer:c.agPer, jan:c.jan,
     c1:c.c1, c2:c.c2, c3:c.c3, c1n:c.c1n, c1t:c.c1t, c1r:c.c1r, c2n:c.c2n, c2t:c.c2t, c2r:c.c2r, c3n:c.c3n, c3t:c.c3t, c3r:c.c3r});
   var f = st[0], set = st[1], up = function(k,v){ var n = Object.assign({}, f); n[k]=v; set(n); };
@@ -111,13 +111,15 @@ function DlgDetalhe(p){
       onConfirmar:function(){
         // trocou a representante de um kit já solicitado: o kit vai para o app da nova (como no admin antigo, só a troca reenvia)
         if(c.st==="solicitado" && f.rep && f.rep!==c.rep){ if(/^Sorelly/.test(f.rep)) direcionarParaSorelly(Object.assign({}, c, f)); else direcionarParaRepresentante(Object.assign({}, c, f), f.rep); }
-        d({type:"SALVAR", id:c.id, campos:Object.assign({}, f, {tel:String(f.tel||"").replace(/\D/g, "")})}); }},
+        d({type:"SALVAR", id:c.id, campos:Object.assign({}, f, {nome:String(f.nome||"").replace(/\s+/g, " ").trim() || c.nome, tel:String(f.tel||"").replace(/\D/g, "")})}); }},
     e("div",{className:"flex flex-wrap items-center gap-1.5"}, e(StBadge,{c:c}), e(EntBadge,{c:c}), e(Etiquetas,{c:c}), aberto(c) && badge(diasNaEtapa(c)+" dias na etapa","muted","clock")),
     e("div",{className:"grid grid-cols-1 items-start gap-3 lg:grid-cols-3"},
       // Coluna da esquerda: quem é a revendedora e os contatos.
       e("div",{className:"flex flex-col gap-3"},
         e(Sec,{t:"Revendedora", ic:"user"},
           e("div",{className:"grid grid-cols-2 gap-2"},
+            // Nome editável (30/12/2026, Leonardo): o cartão da Kommo vinha com o nome curto ("Aline Costa", "Lead #...") e não havia onde completar
+            e(Cp,{l:"Nome completo", className:"col-span-2"}, inp("nome")),
             e(Cp,{l:"Representante", className:"col-span-2"}, selecao("rep", listas.reps)),
             bloqRep && e("p",{className:"col-span-2 text-[13px] text-destructive"}, f.rep+" está bloqueada para novos kits (recusas ou bloqueio no Configurador)."),
             e(Cp,{l:"Telefone"}, inp("tel", {placeholder:"41999998888"})),
@@ -239,6 +241,8 @@ function mesmaPessoa(dados, nome, tel, cod){
   if(!n && !t && !cd) return [];
   return dados.filter(function(c){ return !c.excluido && ((t && fim8(c.tel)===t) || (n && semAcento(c.nome)===n) || (cd && c.dm && String(c.dm.cod||"").replace(/^0+/, "")===cd)); }).slice(0, 4);
 }
+// o cartão existente tem algo a ganhar com a ficha escolhida na DevMaster? (nome diferente ou sem o código)
+function completa(c, f){ return !!(f.dmCod && (semAcento(c.nome)!==semAcento(f.nome) || !(c.dm && c.dm.cod))); }
 // BUSCAR NA DEVMASTER (30/11/2026, Leonardo): nome, código, telefone ou CPF -> escolhe a revendedora -> o formulário se preenche com a ficha da DevMaster
 // (rota /api/clientes-busca, só leitura). Profissão, trabalho e 1º contato vêm do kit anterior dela, se houver (a DevMaster não guarda esses campos).
 function BuscaDevMaster(p){
@@ -295,10 +299,14 @@ function DlgNova(p){
   return e(Modal,{open:true, medio:true, titulo:"Nova revendedora", sub:"Entra como Cadastrada com a data de hoje", confirmar:"Cadastrar", icone:"plus", desabilitado:!f.nome.trim() || emAndamento.length>0, onClose:p.fechar, onConfirmar:function(){ d({type:"NOVA", dados:f}); }},
     e(BuscaDevMaster,{escolhida:fx, aoEscolher:daDevMaster, aoLimpar:limparDm}),
     iguais.length>0 && e("div",{className:"flex flex-col gap-1.5 rounded-lg border p-3 "+(emAndamento.length ? "border-destructive/60 bg-destructive/10" : "border-warning/60 bg-warning/10")},
-      e("span",{className:"text-[13px] font-semibold"}, emAndamento.length ? "J\u00e1 est\u00e1 nos Kits novos. Abra o cart\u00e3o dela." : "J\u00e1 teve kit novo. Cadastre s\u00f3 se for uma nova tentativa."),
-      iguais.map(function(c){ var et = etapaDe(c); return e("div",{key:c.id, className:"flex items-center justify-between gap-2 text-[13px]"},
+      e("span",{className:"text-[13px] font-semibold"}, emAndamento.length ? "J\u00e1 est\u00e1 nos Kits novos. Abra o cart\u00e3o dela"+(fx ? " ou complete com a ficha da DevMaster." : ".") : "J\u00e1 teve kit novo. Cadastre s\u00f3 se for uma nova tentativa."),
+      iguais.map(function(c){ var et = etapaDe(c), podeCompletar = fx && emAndamento.indexOf(c)>=0 && completa(c, f);
+        return e("div",{key:c.id, className:"flex items-center justify-between gap-2 text-[13px]"},
         e("span",null, c.nome+" \u00b7 "+(et ? et.nome : c.st)+" \u00b7 cadastro "+dataBR(c.cad)+(c.kId ? " \u00b7 Kommo" : "")),
-        e(Btn,{ic:"arrowright", onClick:function(){ d({type:"DIALOGO", d:{tipo:"detalhe", id:c.id}}); }}, "Abrir")); })),
+        e("div",{className:"flex shrink-0 gap-1.5"},
+          // COMPLETAR (30/12/2026, caso Francisca Aline x cartão "Aline Costa"): o cartão que veio da Kommo ganha o nome completo e o código da DevMaster, na mesma etapa
+          podeCompletar && e(Btn,{ic:"check", onClick:function(){ d({type:"COMPLETAR_DM", id:c.id, dados:f}); }}, "Completar com a DevMaster"),
+          e(Btn,{ic:"arrowright", onClick:function(){ d({type:"DIALOGO", d:{tipo:"detalhe", id:c.id}}); }}, "Abrir"))); })),
     // 30/11/2026 (Leonardo: "deixe menor a altura do modal"): 4 colunas, campo de 32 px e rótulo pequeno, como a janela de detalhe
     e("div",{className:"grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-4"},
       e(Cp,{l:"Nome", className:"sm:col-span-2"}, e("input",{className:IN8, value:f.nome, onChange:function(ev){up("nome", ev.target.value);}})),
