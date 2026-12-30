@@ -9,6 +9,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { consulta } from "./db.js";
 import { bytesDoArquivo, idDoLink } from "./arquivos-modulo.js";
 import { chaveAnexoValida } from "./anexos.js";
+import { formaDaResposta, objetoDaResposta } from "./json-da-ia.js";
 
 export const garantirTabelaLeitura = () => garantirTabela();
 export const VERSAO_LEITURA = 1;   // subir quando o texto do pedido ou o formato mudar: as leituras antigas deixam de valer
@@ -116,9 +117,11 @@ export async function lerBytesComIa(bytes, mime, pedido) {
   const bloco = mime === "application/pdf" ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: b64 } } : { type: "image", source: { type: "base64", media_type: mime, data: b64 } };
   const r = await clienteIa().messages.create({ model: MODELO, max_tokens: 1500, messages: [{ role: "user", content: [bloco, { type: "text", text: pedido || PEDIDO }] }] });
   const texto = (r.content || []).filter((x) => x.type === "text").map((x) => x.text).join("");
-  let obj = null; try { obj = JSON.parse(texto.slice(texto.indexOf("{"), texto.lastIndexOf("}") + 1)); } catch (x) { /* fora do formato */ }
+  // 29/12/2026: a resposta vale quando tem UM objeto JSON, mesmo com texto em volta, quebra de linha dentro de um valor ou vírgula sobrando (src/server/json-da-ia.js).
+  // Quando não serve, o erro leva a FORMA da resposta (parada, tamanho, quantos objetos), sem o conteúdo: fica gravado na fila e o caso não precisa ser reproduzido.
+  const lido = objetoDaResposta(texto), obj = lido.obj;
   const usoR = r.usage ? { entrada: r.usage.input_tokens, saida: r.usage.output_tokens } : null;
-  if (!obj || typeof obj !== "object") throw Object.assign(new Error("A IA respondeu fora do formato."), { statusCode: 503, uso: usoR });   // a resposta fora do formato também foi cobrada: o uso segue no erro para entrar no teto do mês
+  if (!obj || typeof obj !== "object") throw Object.assign(new Error("A IA respondeu fora do formato."), { statusCode: 503, uso: usoR, detalhe: formaDaResposta(texto, r.stop_reason, lido) });   // a resposta fora do formato também foi cobrada: o uso segue no erro para entrar no teto do mês
   return { obj, uso: r.usage ? { entrada: r.usage.input_tokens, saida: r.usage.output_tokens } : null };
 }
 
