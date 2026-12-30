@@ -114,6 +114,45 @@ export function relancarLinhasDaOrigem(lf, pagamentos, o){
     feitos.push({pid:pid, tipo:"relancado", saiu:saem.map(function(l){ return String(l.pid); })}); });
   return {lf:Object.assign({}, lf, {linhas:linhas}), feitos:feitos};
 }
+// REFERÊNCIA COM ARQUIVO (29/12/2026). Um comprovante só vale quando aponta para um arquivo (endereço ou conteúdo). Só o nome não prova que o arquivo chegou.
+export function comArquivo(c){ return !!(c && typeof c==="object" && c.nome && (c.url || c.dados)); }
+// Pedido já direcionado que recebe o comprovante pela tela da representante: o nome só entra quando o arquivo veio junto, no pedido ou na linha do MESMO pagamento.
+// Devolve o comprovante a gravar no pedido, ou null (o pedido continua esperando; a linha com arquivo marca o pedido depois, por marcarPedidosComArquivo).
+export function comprovanteParaPedido(compPedido, linha){
+  if(!compPedido || typeof compPedido!=="object" || !compPedido.nome) return null;
+  if(comArquivo(compPedido)) return compPedido;
+  var p = linha && Array.isArray(linha.partes) ? comprovantePrincipal(linha) : null;
+  return p && comArquivo(p) && p.nome===compPedido.nome ? compPedido : null;
+}
+// PEDIDO QUE ESPERA UM DOCUMENTO JÁ ENVIADO (29/12/2026). A linha do pagamento tem o arquivo e o pedido do Direcionar (ativo, do mesmo código) ficou sem o nome:
+// o pedido ganha o nome e a hora de entrada na Conferência (mesma regra de pedidoComArquivo). Nunca troca nome que o pedido já tem, nunca toca em pedido cancelado
+// e nunca repõe arquivo marcado como incorreto. dps = {pid: pedido}. Devolve {dps:{pid: pedido mudado}, feitos:[{pid, tipo:"pedido"}]}. Reprocessar não muda nada.
+export function marcarPedidosComArquivo(lf, dps, o){
+  o = o || {}; var ts = o.ts || Date.now(), novos = {}, feitos = [];
+  if(!lf || lf._apagado || lf.cancelado || !Array.isArray(lf.linhas)) return {dps:novos, feitos:feitos};
+  lf.linhas.forEach(function(l){
+    if(!ehPagamento(l)) return;
+    var d = (dps || {})[l.pid], c = comprovantePrincipal(l);
+    if(!d || typeof d!=="object" || d._apagado || !comArquivo(c) || (d.status!=="fila" && d.status!=="direcionado") || (d.comprovante && d.comprovante.nome)) return;
+    if(d.comprovanteIncorreto && d.comprovanteIncorreto.nome===c.nome) return;
+    var d2 = pedidoComArquivo(d, c, ts, false); if(d2!==d){ novos[l.pid] = d2; feitos.push({pid:l.pid, tipo:"pedido"}); }
+  });
+  return {dps:novos, feitos:feitos};
+}
+// DOCUMENTO QUE SÓ ESTÁ EM NEGOCIAÇÕES (29/12/2026). O lançamento de Negociações nascido do pedido (origemPix = "r<código do pagamento>#<parte>") guarda o arquivo (arqKey).
+// Monta a lista no formato da origem, para levarAnexosAoLancamento com de:"negociacoes": só preenche parte SEM arquivo (nunca troca).
+// arquivoDaChave(arqKey) devolve {nome, url} ou null (quem chama lê o arquivo). Pedido com dois arquivos DIFERENTES em Negociações fica de fora: não dá para saber qual é o do pagamento.
+export function pagamentosDeNegociacoes(lancamentos, arquivoDaChave){
+  var porPid = {}, fora = {};
+  (lancamentos || []).forEach(function(x){
+    var m = x && !x._apagado && x.arqKey ? /^r([A-Za-z0-9]+)#\d+$/.exec(String(x.origemPix || "")) : null; if(!m) return;
+    var a = arquivoDaChave ? arquivoDaChave(x.arqKey) : null; if(!a || !a.nome || !a.url) return;
+    var pid = m[1], ja = porPid[pid];
+    if(ja && ja.anexo.url!==a.url){ fora[pid] = 1; return; }
+    if(!ja) porPid[pid] = {pid:pid, valor:Number(x.valor) || 0, anexo:{nome:String(a.nome).slice(0, 200), url:a.url}, pfId:x.id};
+  });
+  return Object.keys(porPid).filter(function(pid){ return !fora[pid]; }).map(function(pid){ return porPid[pid]; });
+}
 // DETECTOR (só leitura): o que a origem tem e o lançamento não. Mesma regra de levarAnexosAoLancamento, sem aplicar. Serve à auditoria dos casos antigos.
 export function anexosPresosNaOrigem(lf, pagamentos, o){
   var r = levarAnexosAoLancamento(lf, pagamentos, o);

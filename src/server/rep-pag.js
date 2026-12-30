@@ -10,7 +10,7 @@ import { garantirNumeros } from "./numero-acerto.js";
 import { nomeDaRep } from "./rep-filtro.js";
 import { vivo } from "../apps/montagem/domain/app-rep.js";
 import { aceitaTroca, comExtrasRep, comprovantePrincipal, extrasRepDaLinha, maisTroca, mesmoArq, trocarPrincipal } from "../apps/montagem/domain/comprovantes-rep.js";
-import { levarAnexosAoLancamento, pagamentosDaOrigem, relancarLinhasDaOrigem } from "../apps/montagem/domain/anexo-rep-lancamento.js";
+import { comprovanteParaPedido, levarAnexosAoLancamento, marcarPedidosComArquivo, pagamentosDaOrigem, relancarLinhasDaOrigem } from "../apps/montagem/domain/anexo-rep-lancamento.js";
 import { ondeJaEsta } from "../apps/montagem/domain/rep-integridade.js";
 import { destinoMaqRep } from "../apps/montagem/domain/maquininha-rep.js";
 import { instrucaoVencida } from "../apps/montagem/lib/conta-identidade.js";
@@ -181,7 +181,10 @@ async function gravarPagRepUmaVez(chaves, eu, opc) {
       if (existe && String(existe.kitId || "") !== kitId) { nega(k); avisos.push("Esse pagamento ficou com o código de outro acerto e não foi enviado. Exclua e lance de novo."); continue; }   // 02/12/2026: nunca troca o pedido de outro acerto
       if (existe && existe.status !== "fila") {   // o Financeiro já direcionou: vale o dele; da tela dela só entra o comprovante
         // 07/12/2026 (Marcus): comprovante que chega depois do direcionamento leva o pagamento para Conferência; comprovanteEm = hora da entrada lá (ordem da tabela). Conta, valor e número ficam.
-        const novo = existe.comprovante || !v.comprovante ? existe : Object.assign({}, existe, { comprovante: v.comprovante, comprovanteEm: Date.now() });
+        // 29/12/2026: só o nome não vale. O comprovante entra no pedido quando o arquivo veio junto, no pedido ou na linha do mesmo pagamento (enviada agora ou já gravada).
+        const kLp = "lf_LFR_P" + kitId, daLinha = (lfx) => (obj(lfx) && Array.isArray(lfx.linhas) ? lfx.linhas.find((l) => obj(l) && String(l.pid || "") === String(existe.pid || "")) : null) || null;
+        const cPed = existe.comprovante ? null : comprovanteParaPedido(v.comprovante, daLinha(chaves[kLp])) || comprovanteParaPedido(v.comprovante, daLinha(at[kLp]));
+        const novo = !cPed ? existe : Object.assign({}, existe, { comprovante: cPed, comprovanteEm: Date.now() });
         if (novo !== existe) gravar[k] = novo; else devolver[k] = existe; continue;
       }
       if (!(Number(v.valor) > 0) || !v.pid) { nega(k); continue; }
@@ -234,6 +237,15 @@ async function gravarPagRepUmaVez(chaves, eu, opc) {
         enviadoTs: (existe && existe.enviadoTs) || v.enviadoTs || Date.now(), ...(existe && existe.edAcerto ? { edAcerto: existe.edAcerto } : {}), etapaComprovantes: true, finalizado: true, conferido: !!(existe && existe.conferido) && linhas.every((l) => (l.partes || []).every((q) => q.ok)), linhas };
     }
   }
+  // 29/12/2026 (pedido que espera um documento já enviado): a linha final do pagamento tem o arquivo e o pedido ativo dela ficou sem o nome. O pedido ganha o nome na MESMA gravação
+  // (domain/anexo-rep-lancamento.js › marcarPedidosComArquivo). Só pedido dela, do mesmo acerto; pedido cancelado, com nome ou com o arquivo marcado como incorreto não muda.
+  Object.keys(gravar).forEach((kL) => {
+    const lfF = gravar[kL]; if (!kL.startsWith("lf_LFR_P") || !obj(lfF) || !Array.isArray(lfF.linhas)) return;
+    const idK = kL.slice(8), dpsK = {};
+    lfF.linhas.forEach((l) => { const kD = l && l.pid ? "dp_r" + String(l.pid) : "", d = kD ? (kD in gravar ? gravar[kD] : at[kD]) : null; if (obj(d) && ehDela(kD, d, kits) && String(d.kitId || "") === idK) dpsK[l.pid] = d; });
+    const mp = marcarPedidosComArquivo(lfF, dpsK, { ts: Date.now() });
+    Object.keys(mp.dps).forEach((pid) => { gravar["dp_r" + pid] = mp.dps[pid]; delete devolver["dp_r" + pid]; });
+  });
   // 16/12/2026: arquivo trocado: o pedido do Direcionar passa a ter o nome do novo. Conta, valor, divisão, situação e hora de entrada na Conferência ficam.
   Object.keys(trocados).forEach((pid) => {
     const k = "dp_r" + pid, d = gravar[k] || at[k], c = trocados[pid];
