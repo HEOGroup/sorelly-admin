@@ -13,10 +13,34 @@ function anoDe(c){ var d = c.cad || c.lib || c.sol || c.bip || c.ret || ""; retu
 function regiaoDe(c){ return c.reg || REGIOES[0]; }
 // busca sem acento e sem diferença de maiúscula (como no admin antigo); também acha pelo telefone
 var semAc = function(t){ return String(t||"").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); };
-function filtrar(s){ var f = s.filtro, b = semAc(f.busca);
+// BUSCA FÁCIL (30/12/2026, Leonardo): acha a revendedora mesmo com o nome inteiro digitado quando o cartão tem o nome curto
+// (ex.: "Francisca Aline Costa Ferreira" acha o cartão "Aline Costa", que veio assim da Kommo). Vale qualquer uma:
+// 1) o texto todo aparece no cartão (como antes); 2) cada palavra digitada é começo de uma palavra do nome, em qualquer ordem ("costa aline", "aline ferr");
+// 3) telefone com qualquer formatação (últimos 8 dígitos) ou código da DevMaster;
+// 4) só se nada bater pelas regras 1-3: todas as palavras do nome do cartão (2 ou mais) estão entre as digitadas (nome curto da Kommo).
+var LIGA = {de:1, da:1, do:1, dos:1, das:1, e:1};
+var palavras = function(t){ return semAc(t).replace(/[^a-z0-9]+/g, " ").split(" ").filter(function(w){ return w && !LIGA[w]; }); };
+var digitos = function(t){ return String(t||"").replace(/\D/g, ""); };
+// solto = true liga a regra 4 (o filtrar só usa quando a busca normal não achou nenhum cartão)
+function bateBusca(c, busca, solto){
+  var b = semAc(busca).trim(); if(!b) return true;
+  var cod = c.dm && c.dm.cod ? String(c.dm.cod) : "";
+  var texto = semAc([c.nome, c.bai, c.cid, c.prof, c.rep, c.tel, cod].join(" "));
+  if(texto.indexOf(b)>=0) return true;
+  var pb = palavras(b); if(!pb.length) return false;
+  var pt = " " + palavras(c.nome).join(" ");   // só no nome: misturar com a representante ("Jessica dos Santos" x rep Jessica) trazia cartão errado
+  if(pb.every(function(w){ return pt.indexOf(" " + w)>=0; })) return true;
+  var db = digitos(b), dt = digitos(c.tel);
+  if(db.length>=8 && dt.length>=8 && dt.slice(-8)===db.slice(-8)) return true;
+  if(cod && db.length>=4 && db.length<8 && db.replace(/^0+/, "")===digitos(cod).replace(/^0+/, "")) return true;
+  if(solto){ var pn = palavras(c.nome); if(pn.length>=2 && pn.every(function(w){ return pb.indexOf(w)>=0; })) return true; }
+  return false;
+}
+function filtrar(s){ var f = s.filtro;
+  var solto = !!(f.busca && !s.dados.some(function(c){ return bateBusca(c, f.busca); }));
   return s.dados.filter(function(c){
     if(f.ids && f.ids.indexOf(String(c.id))<0) return false;   // aberto pelo resumo do topo (clique numa quantidade)
-    if(b && semAc(c.nome+" "+c.bai+" "+c.cid+" "+(c.prof||"")+" "+c.rep+" "+(c.tel||"")).indexOf(b)<0) return false;
+    if(f.busca && !bateBusca(c, f.busca, solto)) return false;
     if(f.st==="aguardando"){ if(!seguro(c)) return false; } else if(f.st && (c.st!==f.st || seguro(c))) return false; if(f.reg && regiaoDe(c)!==f.reg) return false; if(f.rep && c.rep!==f.rep) return false; if(f.cid && c.cid!==f.cid) return false;
     if(f.ano && anoDe(c)!==String(f.ano)) return false;
     if(f.mes && mesDe(c)!==f.mes) return false; if(f.ent && c.ent!==f.ent) return false;
@@ -46,4 +70,4 @@ function Filtros(p){
       p.fim && e("div",{className:"ml-auto"}, p.fim)));
 }
 
-export { anoDe, filtrar, Filtros, REGIOES, regiaoDe };
+export { anoDe, bateBusca, filtrar, Filtros, REGIOES, regiaoDe };

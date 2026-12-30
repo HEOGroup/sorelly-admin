@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.709", data:"2026-12-30", titulo:"Kits novos: a busca do quadro acha a revendedora pelo nome inteiro, fora de ordem ou pelo telefone formatado", itens:[
+  {tipo:"melhoria", area:"Kits novos › Quadro (Buscar)", txt:"A busca do quadro, da planilha e dos Entregues ficou mais fácil: acha pelas palavras do nome em qualquer ordem (\"costa aline\"), pelo telefone escrito de qualquer jeito (\"(41) 98533-5640\") e pelo código da DevMaster. Quando ninguém tem o nome digitado, mostra o cartão com o nome curto que veio da Kommo: \"Francisca Aline Costa Ferreira\" acha o cartão \"Aline Costa\" (caso de 30/12, em que a busca mostrava 0 cartões e o cadastro avisava que ela já estava nos Kits novos)."}]},
  {v:"0.21.708", data:"2026-12-30", titulo:"Revendedoras internas: visita de reposição ou indicação marcada na ficha não gera mais atraso no acerto", itens:[
   {tipo:"correção", area:"Revendedoras internas › Prazo do acerto", txt:"Registrar \"marcado\" na ficha para uma visita de reposição, indicação ou kit novo não conta mais como o dia marcado do acerto. O prazo de 5 dias úteis começava nesse dia e o Atendimento interno cobrava multa de atraso que não existia (caso Evellyn, −9%). A correção de 14/12 (caso Maria Luysa) valia só para o agendamento; agora vale também para o registro feito na ficha."}]},
  {v:"0.21.707", data:"2026-12-30", titulo:"Kits novos: conferência no Consolidado volta a marcar o kit como Entregue sozinho", itens:[
