@@ -182,5 +182,29 @@ tf("77 prestador da FAMÍLIA (destino com prestFamId) não muda: o comprovante s
 tf("78 acerto interno: o vínculo é {internoId, li, k}; a parte certa confirma e a outra parte (conta da empresa sem comprovante) continua pendente", () => { const lf = { id:"PI", internoId:"INT9", nome:"Revendedora I", numeroAcerto:73, linhas:[linha("", 420, [parte(300, "Zeca (portaria)", "an_z1"), parte(120, "Fornecedor Delta", "")])] };
   const p = plP(lf, [lanc(907, 22, 300, "INT9x#0", { internoId:"INT9", li:0, k:0 })]); return p.acoes.map((a) => a.tipo).join()==="confirmar" && p.acoes[0].parte===0 && p.resolve===false && p.pendencias.some((x) => x.grupo==="sem_comprovante") || p; });
 tf("79 sem Negociações carregado (pf ausente): regra antiga, nada confirma", () => { const p = R.planejarResolucao({ lfs:{ lf_PN:lfZ("PN", 300) }, dps:{}, leituras:leiP, cp:cpP }).acertos[0]; return p.acoes.length===0 && /sozinho não confirma nem finaliza/.test(p.pendencias[0].motivo) || p; });
+
+// 80 a 85 · FORNECEDOR SEM CONTA com a baixa gerada pelo PRÓPRIO pagamento (29/12/2026). Dados FICTÍCIOS.
+// O lançamento de Negociações nasceu deste pagamento (origemPix + lf), é do fornecedor que o comprovante identifica pela chave, tem o mesmo valor e está conferido: o robô escreve a conta e confirma. Nunca abate de novo.
+const leiF = Object.assign({}, leiP, { an_fc: lei("Dona Titular da Chave", 700, { beneficiario:{ nome:"Dona Titular da Chave", doc:"", banco:"Banco Fictício", chave:"(00) 90000-0000", chave_tipo:"TELEFONE" } }) });
+const lfF = (extra) => Object.assign({ id:"FI", internoId:"INTF", nome:"Revendedora Interna", numeroAcerto:80, linhas:[Object.assign(linha("", 700, [parte(700, "", "an_fc")]), { pid:undefined })] }, extra || {});
+const plF = (lf, lancamentos) => R.planejarResolucao({ lfs:{ ["lf_"+lf.id]: lf }, dps:{}, leituras:leiF, cp:cpP, pf:pfP(lancamentos) }).acertos[0];
+const vincF = (extra) => lanc(950, 21, 700, "PIINTF#0", { internoId:"INTF", li:0, k:0 }, extra);
+tf("80 fornecedor sem conta, acerto interno (sem pid), lançamento do próprio pagamento conferido: escreve a conta, confirma e finaliza; guarda o vínculo; nada a encaminhar", () => { const lf = lfF(), p = plF(lf, [vincF()]), ct = p.acoes.find((a) => a.tipo==="conta"), c = p.acoes.find((a) => a.tipo==="confirmar");
+  return p.acoes.map((a) => a.tipo).join()==="conta,confirmar,finalizar" && ct.rotulo==="Fornecedor Delta" && ct.pfId===950 && c.vinculoPf.join()==="950" && c.encaminhar.length===0 && c.destinoTipo==="FORNECEDOR" && !p.acoes.some((a) => a.tipo==="juntar") || p; });
+tf("81 aplicar: a parte ganha a conta e a confirmação do robô; nenhuma junção, correção ou auditoria (nada vai para Negociações)", () => { const lf = lfF(), p = plF(lf, [vincF()]), r = R.aplicarResolucao(lf, {}, p.acoes, { agora: 9000 }), pt = r.lf.linhas[0].partes[0];
+  return r.puladas.length===0 && pt.descricao==="Fornecedor Delta" && pt.ok===true && pt.confPor===NOME_ROBO && r.lf.conferido===true && Object.keys(r.dps).length===0 && r.auditorias.length===0 || r; });
+tf("82 lançamento do próprio pagamento NÃO conferido: não escreve conta nem confirma", () => { const p = plF(lfF(), [vincF({ conferido:false })]); return p.acoes.length===0 && p.resolve===false || p; });
+tf("83 lançamento com outro valor, retirado ou de outro fornecedor: não escreve conta nem confirma", () => [vincF({ valor:650 }), vincF({ retirado:true }), vincF({ fornId:23 })].every((q) => { const p = plF(lfF(), [q]); return p.acoes.length===0 && p.resolve===false; }));
+tf("84 sem lançamento nenhum em acerto interno: continua pendente (a regra antiga exige pid para lançar a baixa)", () => { const p = plF(lfF(), []); return p.acoes.length===0 && p.pendencias[0].grupo==="sem_conta" || p; });
+tf("85 o mesmo lançamento não responde por duas partes: duas partes iguais sem conta na mesma linha ficam para a pessoa", () => { const lf = lfF({ linhas:[linha("", 1400, [parte(700, "", "an_fc"), parte(700, "", "an_fc")])] }), p = plF(lf, [vincF()]); return !p.acoes.some((a) => a.tipo==="confirmar") || p; });
+
+// 86 a 89 · MESMA PESSOA EM DOIS CADASTROS, o vínculo conferido de prestador desempata (29/12/2026). Dados FICTÍCIOS.
+const cpT = { destinos: cpP.destinos.concat([{ id:"d_zfam", nome:"Conta Pessoal Zeca", tipo:"FAMILIA", ativo:true, chaveRef:"fam|Zeca Pessoal" }]), chaves: Object.assign({}, cpP.chaves, { "fam|Zeca Pessoal": { nome:"Zeca Pessoal", grupo:"fam", banco:"Banco Fictício", chaveTipo:"EMAIL", chave:"zeca@exemplo.invalid", favorecido:"Zeca Modelo dos Santos" } }) };
+const plT = (lf, lancamentos) => R.planejarResolucao({ lfs:{ ["lf_"+lf.id]: lf }, dps:{}, leituras:leiP, cp:cpT, pf:pfP(lancamentos) }).acertos[0];
+tf("86 fixture: sem vínculo, o titular com duas contas fica na pendência de mesmo titular (nada confirma)", () => { const p = plT(lfZ("T0", 300), []); return p.acoes.length===0 && p.pendencias[0].grupo==="mesmo_titular" || p; });
+tf("87 mesmo titular em dois cadastros + lançamento conferido de prestador gerado por este pagamento: confirma e finaliza; marca mesmoTitularVinculo", () => { const lf = lfZ("T1", 300), p = plT(lf, [vinc(lf)]), c = p.acoes.find((a) => a.tipo==="confirmar");
+  return p.acoes.map((a) => a.tipo).join()==="confirmar,finalizar" && c.mesmoTitularVinculo===true && c.vinculoPf.join()==="901" && c.encaminhar.length===0 || p; });
+tf("88 mesmo titular + lançamento NÃO conferido, de outro valor ou retirado: não confirma", () => { const lf = lfZ("T2", 300); return [vinc(lf, { conferido:false }), vinc(lf, { valor:290 }), vinc(lf, { retirado:true })].every((q) => plT(lf, [q]).acoes.length===0); });
+tf("89 mesmo titular + vínculo, mas o comprovante é de outro valor: não confirma", () => { const lf = lfZ("T3", 300, "an_z2"), p = plT(lf, [vinc(lf)]); return p.acoes.length===0 || p; });
 console.log(falha ? "FALHOU: "+falha+" de "+(ok+falha) : "robô · resolução em ensaio: "+ok+" OK, 0 falha(s)");
 process.exit(falha ? 1 : 0);

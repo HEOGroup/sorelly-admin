@@ -166,9 +166,10 @@ export function planejarResolucao({ lfs, dps, leituras, cp, px, pf, escopo, revi
     return fo && fo.tipo === "prestador" ? fo : null; };
   // vínculo da PARTE com Negociações: lançamentos vivos (não retirados) que este pagamento gerou (lf {repId, pid} ou {internoId, li, k}), do mesmo prestador, agrupados pela origem "<pedido>#<n>" (fatia de ciclo "~k" soma na mesma origem).
   // Devolve {ok, ids, motivo}. ok só com UMA origem que fecha o valor da parte, TODA conferida, ainda não usada por outra parte, e uma única parte igual na linha (nada de escolher entre duas).
-  const vinculoPrestador = (lf, l, li, pj, valorCent, destinoId) => {
+  const vinculoPrestador = (lf, l, li, pj, valorCent, destinoId) => vinculoDaParte(lf, l, li, pj, valorCent, prestDe(destinoId));
+  const vinculoDaParte = (lf, l, li, pj, valorCent, fo) => {
     const conta = String(((l.partes || [])[pj] || {}).descricao || "");
-    const fo = prestDe(destinoId); if (!fo) return { ok: false, semCadastro: true, motivo: "" };
+    if (!fo) return { ok: false, semCadastro: true, motivo: "" };
     const daParte = (q) => { const v = q.lf, m = ORIGEM_DP.exec(String(q.origemPix || "")); if (!v || !m) return false; return v.repId ? String(v.repId) === String(lf.id) && !!l.pid && v.pid === l.pid : !!lf.internoId && v.internoId === lf.internoId && Number(v.li) === li && Number(v.k) === pj; };
     const porOrigem = {}; pfLs.forEach((q) => { if (q && !q.retirado && String(q.fornId) === String(fo.id) && daParte(q)) { const m = ORIGEM_DP.exec(String(q.origemPix)); (porOrigem[m[1] + "#" + m[2]] = porOrigem[m[1] + "#" + m[2]] || []).push(q); } });
     const origens = Object.keys(porOrigem); if (!origens.length) return { ok: false, motivo: "não há lançamento deste pagamento em Negociações" };
@@ -300,6 +301,17 @@ export function planejarResolucao({ lfs, dps, leituras, cp, px, pf, escopo, revi
         // FORNECEDOR SEM CONTA (Marcus, 29/12/2026): o comprovante identifica o fornecedor sem dúvida (chave Pix ou documento).
         // Baixa já lançada à mão em Negociações (mesmo fornecedor, mesmo valor, até 5 dias, sem pedido ligado, uma só): o robô só escreve a conta e confirma; NUNCA abate de novo.
         // Sem baixa: a conta entra pela função oficial do Editar acerto, que leva o abatimento para Negociações. Mais de uma baixa igual: fica para a pessoa.
+        // FORNECEDOR SEM CONTA COM A BAIXA GERADA POR ESTE PAGAMENTO (Marcus, 29/12/2026): o lançamento de Negociações nasceu deste mesmo pagamento (vínculo oficial origemPix + lf), é do fornecedor que o comprovante
+        // identifica, tem o mesmo valor e já foi conferido. O robô só escreve a conta e confirma; NUNCA abate de novo. Vale também para acerto interno (não depende do pid).
+        if (vazia && !agrup && l.forma === "pix" && pfLs) {
+          const rbV = quemRecebeu(opc, L, { data: adm.data }), dnV = rbV.estado === "reconhecido" && rbV.autorizado ? rbV.dono : null, dzV = dnV ? ((cp && cp.destinos) || []).find((d) => d.id === dnV.destinoId) : null;
+          if (dzV && dzV.tipo === "FORNECEDOR" && dzV.ativo !== false && /^(chave|doc|doc-parcial|conta)$/.test(rbV.forca || "")) {
+            const foV = fornDe(dzV), vf = foV.length === 1 ? vinculoDaParte(lf, l, li, pj, valorCent, foV[0]) : null;
+            if (vf && vf.ok) { const rV = conferir(Object.assign({}, adm, { descricao: dzV.nome, destinoId: dzV.id }), L, g, vistos, opc);
+              if (rV.estado === "compativel") { pfUsados["prest:" + vf.origem] = 1; acoes.push({ tipo: "conta", linha: li, parte: pj, arq, n: "", rotulo: dzV.nome, pfId: vf.ids[0], motivo: "Conta do fornecedor identificada pelo comprovante; a baixa em Negociações nasceu deste pagamento e já está conferida" });
+                return confirmar({ depoisDaConta: true, vinculoPf: vf.ids, destino: dzV.nome, destinoTipo: "FORNECEDOR", destinoId: dzV.id, encaminhar: [], motivo: "Comprovante de " + ((rbV.benef && rbV.benef.nome) || dzV.nome) + " (" + dzV.nome + "), reconhecido por " + rbV.forca + "; valor confere; lançamento " + vf.ids.join(", ") + " de Negociações já conferido; sem baixa nova" }, rV); } }
+          }
+        }
         if (vazia && um && l.forma === "pix" && pfLs) {
           const rb = quemRecebeu(opc, L, { data: adm.data }), dn = rb.estado === "reconhecido" && rb.autorizado ? rb.dono : null, dz = dn ? ((cp && cp.destinos) || []).find((d) => d.id === dn.destinoId) : null;
           if (dz && dz.tipo === "FORNECEDOR" && dz.ativo !== false && /^(chave|doc|doc-parcial|conta)$/.test(rb.forca || "")) {
@@ -309,6 +321,15 @@ export function planejarResolucao({ lfs, dps, leituras, cp, px, pf, escopo, revi
             if (r2.estado === "compativel" && fo.length === 1 && ja.length === 1) { pfUsados[ja[0].id] = 1; acoes.push({ tipo: "conta", linha: li, parte: pj, arq, n: "", rotulo: dz.nome, pfId: ja[0].id, motivo: "Conta do fornecedor identificada pelo comprovante; a baixa em Negociações já existe" }); return confirmar({ depoisDaConta: true, destino: dz.nome, destinoTipo: "FORNECEDOR", destinoId: dz.id, encaminhar: [], motivo: "Comprovante de " + ((rb.benef && rb.benef.nome) || dz.nome) + " (" + dz.nome + "), reconhecido por " + rb.forca + "; valor confere; baixa já lançada em Negociações" }, r2); }
             if (r2.estado === "compativel" && fo.length === 1 && ja.length > 1) return pend("sem_conta", "Há mais de uma baixa igual em Negociações para " + dz.nome + ": não dá para saber qual é a deste pagamento", "Escolha a conta pelo Direcionar.");
             if (r2.estado === "compativel" && fo.length === 1) return editar({ sub: "conta", titulo: "Conta do fornecedor identificada pela IA", parcelas: 1, conta: { id: dz.id, cta: "", rot: dz.nome }, rotulo: dz.nome, destino: dz.nome, destinoTipo: "FORNECEDOR", destinoId: dz.id, encaminhar: ["lancamento_fornecedor"], motivo: "Comprovante de " + (rb.benef.nome || dz.nome) + " (" + dz.nome + "), reconhecido por " + rb.forca + "; valor confere" });
+          }
+        }
+        // MESMA PESSOA EM DOIS CADASTROS (Marcus, 29/12/2026): o comprovante é do titular, mas ele tem duas contas no mesmo banco (ex.: a de prestador e a de representante) e o comprovante não diz qual.
+        // Quando a conta do Admin é a de PRESTADOR da empresa, é uma das possíveis, e o lançamento que este pagamento gerou em Negociações já está conferido, o vínculo oficial desempata: confirma a parte, sem repasse nem baixa nova.
+        if (!vazia && !agrup && l.forma === "pix" && r.estado === "revisao" && ehPrestador(r) && (r.achados || []).length === 1 && r.achados[0].k === "conta" && usos[txDe(leituras, arq)] === 1) {
+          const qT = quemRecebeu(opc, L, { descricao: adm.descricao, destinoId: adm.destinoId, data: adm.data }), N = normalizar(L);
+          if (qT.estado === "mesmo_titular" && (qT.titulares || []).some((d) => (d.destinoId && d.destinoId === r.admDestino.id) || (d.nome && d.nome === r.admDestino.nome)) && N.valorCent === valorCent && N.modalidade === "pix" && N.situacao === "aprovado") {
+            const vp = vinculoPrestador(lf, l, li, pj, valorCent, r.admDestino.id);
+            if (vp.ok) { pfUsados["prest:" + vp.origem] = 1; return confirmar({ vinculoPf: vp.ids, mesmoTitularVinculo: true, encaminhar: [], motivo: "Titular com duas contas no cadastro; a conta do Admin (" + (r.admDestino.nome || "prestador") + ") é uma delas e o lançamento " + vp.ids.join(", ") + " de Negociações, gerado por este pagamento, já está conferido; valor confere; sem repasse nem baixa nova" }); }
           }
         }
         return pend(grupoDe(r, vazia), txt.filter((t) => !/^Comprovante cobre/.test(t))[0] || txt[0] || r.rotulo || r.estado, r.resolver);

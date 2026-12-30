@@ -195,7 +195,7 @@ function quemRecebeu(opc, raw, ctx){ var o = opc || {}, a = Object.assign({descr
   var rb = reconhecerNoCadastro(o, L, cp, admB);
   if(!rb) return Object.assign(base, L.adquirente || docEmpresa || (cp.lista.length && !cp.externo) ? {estado:"empresa", contaEmpresa:cp.lista.length===1 ? cp.lista[0].n : "", motivo:cp.lista.length===1 ? "Conta da empresa: "+cp.lista[0].nome : "Conta da empresa não identificada só pelo comprovante"} : {estado:"desconhecido", motivo:"Ninguém do cadastro de beneficiários recebe por este comprovante"});
   var b = rb.benef, res = Object.assign(base, {benef:{id:b.id, nome:b.nome, forca:rb.forca}, dono:b.dono || null, forca:rb.forca});
-  if(rb.mesmoTitular){ res.estado = "mesmo_titular"; res.falta = L.chaveDest ? [] : faltaDaConta(L); res.motivo = "O titular tem mais de uma conta no mesmo banco"; return res; }
+  if(rb.mesmoTitular){ res.estado = "mesmo_titular"; res.falta = L.chaveDest ? [] : faltaDaConta(L); res.motivo = "O titular tem mais de uma conta no mesmo banco"; res.titulares = rb.mesmoTitular.map(function(x){ return x.dono || null; }).filter(Boolean); return res; }
   if(rb.ambiguo){ res.estado = "varios_donos"; res.motivo = "Beneficiário ligado a mais de um cadastro"; return res; }
   if(!rb.vigente){ res.estado = "fora_da_vigencia"; res.motivo = "Vínculo fora da vigência na data do pagamento"; return res; }
   if(rb.bancoDiverge){ res.estado = "banco_diferente"; res.motivo = "Banco do comprovante diferente do banco do cadastro"; return res; }
