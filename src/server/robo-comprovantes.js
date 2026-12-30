@@ -123,7 +123,7 @@ async function lerLista(arquivos, por, cfgBruta, deps) {
       out.feitos.add(a); if (r.deCache) { out.deCache++; return; } out.lidos++; if (r.uso) { out.entrada += r.uso.entrada || 0; out.saida += r.uso.saida || 0; }
     }).catch((e) => {
       if (e && e.uso) { out.entrada += e.uso.entrada || 0; out.saida += e.uso.saida || 0; out.falhasEntrada += e.uso.entrada || 0; out.falhasSaida += e.uso.saida || 0; out.falhasCobradas++; }
-      out.erros.push({ arquivo: a, erro: String((e && e.message) || e).slice(0, 120) });
+      out.erros.push({ arquivo: a, erro: String((e && e.message) || e).slice(0, 120) + (e && e.detalhe ? " [" + String(e.detalhe).slice(0, 76) + "]" : "") });   // 29/12/2026: a forma da resposta que não serviu fica no erro da fila
     })));
     if (out.falhasEntrada || out.falhasSaida) { await somarFalhas(out.falhasEntrada, out.falhasSaida, out.falhasCobradas, Date.now()).catch(() => {}); out.falhasEntrada = 0; out.falhasSaida = 0; out.falhasCobradas = 0; }
   }
