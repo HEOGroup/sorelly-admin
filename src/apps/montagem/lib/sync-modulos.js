@@ -567,9 +567,13 @@ function useSyncModulos(s, d){
       // Se outra pessoa gravou no meio, lê na hora só o que mudou desde a versão que a tela tinha (30/11/2026: sem consulta a cada 20 s, é assim que o trabalho dos outros chega).
       // Módulos por item do app (rpo/rpf) seguem a regra deles: a versão é o seq da tabela estado_item.
       // 20/12/2026: a conta parte da versão que a tela tem AGORA (uma leitura pode ter avançado durante o envio) e a versão nunca anda para trás; a versão que o envio revelou fica em m.topo (ver receber).
-      var porItemMod = chave==="rpo" || chave==="rpf", vBase = Math.max(vAntes, m.versao);
-      if(!porItemMod && typeof r.versao==="number" && r.versao > (m.topo || 0)){ m.topo = r.versao; m.topoSeq = ++SEQ; }
+      // 29/12/2026 (Direcionar: confirmação feita por outra sessão só aparecia depois de recarregar a página). No ambiente de simulação o servidor desfaz a gravação e devolve "versão + 1":
+      // essa versão NÃO existe no banco. A tela a guardava; se a próxima gravação de verdade (outra pessoa, robô) recebesse esse mesmo número, a pergunta "tenho a versão N" voltava "igual"
+      // e a mudança nunca chegava. Agora a resposta simulada (r.simulado) nunca vira versão da tela: o módulo é lido de novo, inteiro, como já acontecia na leitura seguinte.
+      var porItemMod = chave==="rpo" || chave==="rpf", vBase = Math.max(vAntes, m.versao), simulado = !porItemMod && !!r.simulado;
+      if(!porItemMod && !simulado && typeof r.versao==="number" && r.versao > (m.topo || 0)){ m.topo = r.versao; m.topoSeq = ++SEQ; }
       if(porItemMod) m.versao = r.versao;
+      else if(simulado){ m.versao = 0; m.topo = 0; outraPessoaGravou = true; }
       else if(r.semGravar){ if(r.versao>vBase) outraPessoaGravou = true; }   // 23/12/2026: este envio não gravou nada; versão maior é gravação de OUTRA pessoa. Antes a tela avançava a versão e nunca lia essa gravação
       else if(r.versao===vBase+1 || r.versao<=vBase){ if(r.versao>m.versao) m.versao = r.versao; }
       else if(r.versao>vBase) outraPessoaGravou = true;
