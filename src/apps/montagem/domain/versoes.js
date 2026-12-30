@@ -3,6 +3,8 @@
 // Regra: quem mexer no sistema (pessoa ou Claude) acrescenta uma entrada NO TOPO ao terminar. Aparece em Tecnologia → Versões.
 // area = módulo/tela principal; tipo = "novo" | "melhoria" | "correção".
 var VERSOES = [
+ {v:"0.21.707", data:"2026-12-30", titulo:"Kits novos: conferência no Consolidado volta a marcar o kit como Entregue sozinho", itens:[
+  {tipo:"correção", area:"Kits novos › Quadro da Michele", txt:"Quando o agendamento confere a condicional do kit novo no Consolidado dos representantes (condicional assinada recebida ou conferência terminada), o kit volta a mudar sozinho para Entregue no quadro, com a data que a representante informou no Entreguei, e o histórico mostra quem conferiu. Isso foi feito em 09/12 (v0.21.516), mas a ligação saiu sem querer na v0.21.538 (11/12) e, desde então, a Michele avançava à mão (caso Amanda Martinha, 30/12). Kit já Entregue, Devolvido ou Cancelado não muda."}]},
  {v:"0.21.706", data:"2026-12-29", titulo:"Direcionar: prestador com lançamento conferido confirma, comprovante da representante não se perde e a tela atualiza sozinha", itens:[
   {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Robô de comprovantes: pagamento a prestador da empresa com comprovante válido e lançamento do próprio pagamento já conferido em Negociações confirma a parte, sem repasse nem baixa nova. Prestador da família não muda. Sem vínculo conferido, valor diferente ou arquivo repetido, continua pendente com o motivo"},
   {tipo:"melhoria", area:"Financeiro › Pagamentos › Direcionar", txt:"Robô de comprovantes: conta de fornecedor provada pelo comprovante (sem abater em dobro quando a baixa já existe), parcelas pelo comprovante e maquininha com documento lido sem o primeiro dígito"},

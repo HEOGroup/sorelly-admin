@@ -33,6 +33,7 @@ import { conciliarRetornos, conferirFimDasPecas, validarCondNova } from "@/serve
 import { travaFluxo } from "@/server/trava-fluxo";
 import { gravarPagRep, respostaPagRep } from "@/server/rep-pag";
 import { respostaKnRep } from "@/server/app-rep/kits-novos-rep";
+import { conferenciaDeKitNovo } from "@/server/kn-condicional";
 import { entregarAvisos } from "@/server/compras-chat";
 import { nomeDeQuemGrava, protegerBeneficiarios, tirarBenefSemPermissao } from "@/server/trava-beneficiarios";
 import { metaDaTela } from "@/server/listas-seguras";
@@ -98,6 +99,11 @@ async function putItens(modulo, chaves, eu) {
         return Object.keys(doAdmin).length ? gravarItens(modulo, doAdmin, "admin", eu.id, cli) : versaoItens(modulo);
       });
   if (ativo3110(modulo) && Object.keys(doAdmin).length) registrarDecisao(modulo, doAdmin, {}, String(eu.id));   // 3110: guarda a decisão (só ax_)
+  // KIT NOVO (09/12/2026, src/server/kn-condicional.js): o agendamento conferiu a condicional de um kit novo = Entregue no quadro da Michele.
+  // 30/12/2026: chamada religada (tinha saído sem querer na v0.21.538, em 11/12; desde então a Michele avançava à mão). Só as chaves gravadas; erro aqui não desfaz a gravação.
+  if (modulo === "rpf" && !ativo3110(modulo) && Object.keys(doAdmin).length) {
+    try { await conferenciaDeKitNovo(doAdmin, (eu && (eu.nome || eu.login)) || "Agendamento"); } catch (e) { console.warn("[kn-condicional] " + ((e && e.message) || e)); }
+  }
   // 17/12/2026: foto/assinatura que virou link no servidor volta para a tela já como link (a tela troca a cópia pesada pela leve)
   const devolver = { ...voltam }; Object.keys(doAdmin).forEach((k) => { if (doAdmin[k] !== antes[k]) devolver[k] = doAdmin[k]; });
   const extra = barradas.length ? { barradas, avisos: avisosG } : {};
