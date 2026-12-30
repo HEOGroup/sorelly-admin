@@ -97,6 +97,7 @@ export function criarBanco(modulos) {
     if (q.startsWith("insert into sorelly.estado_modulo_log (modulo, versao, tipo, dados, por) values")) { const l = { modulo: p[0], versao: p[1], tipo: p[2], dados: JSON.parse(p[3]), por: p[4], em: db.relogio.t }; if (con.logPend) con.logPend.push(l); else db.log.push(l); return linhas([]); }
     if (q.startsWith("delete from sorelly.estado_modulo_log where")) return linhas([]);
     if (q === "select conteudo->$1 as v from sorelly.estado_modulo where modulo = 'pag'") { const c = conteudo(con, "pag") || {}; return linhas([{ v: p[0] in c ? copia(c[p[0]]) : null }]); }
+    if (q === "select conteudo->'pessoascasa' as pc from sorelly.estado_modulo where modulo = 'pr'") { const c = conteudo(con, "pr"); return linhas(c ? [{ pc: copia(c.pessoasCasa || null) }] : []); }   // 29/12/2026: trava de disponível da Produção Casa (src/server/trava-saldo-fornecedor.js)
     if (q === "select versao from sorelly.estado_modulo where modulo = 'pag'") return linhas([{ versao: versaoDe(con, "pag") || 0 }]);
     let m = /^select conteudo from sorelly\.estado_modulo where modulo = '([a-z_]+)'$/.exec(q);
     if (m) { const c = conteudo(con, m[1]); return linhas(c ? [{ conteudo: copia(c) }] : []); }
