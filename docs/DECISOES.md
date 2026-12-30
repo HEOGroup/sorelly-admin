@@ -22,6 +22,20 @@ Regra: toda decisÃ£o nova entra aqui no mesmo dia. O que virou regra de tela t
 - Publicar não muda saldo: sem ação de uma pessoa, as contas de todos os fornecedores ficam idênticas (8.662 janelas comparadas, zero diferença). As regularizações históricas (maquininhas, faturas, compras da Point, crédito, entregas antigas da Produção Casa, boletos) continuam em ensaio.
 - Pendente da direção: entrada oficial da entrega da Produção Casa (grade da Produção ou planilha), onde abater o crédito da Point e a tela de revisão das exceções.
 
+## 29/12/2026 · Robô: conta de fornecedor provada e parcelas pelo comprovante (Marcus, v0.21.706)
+
+- Pagamento Pix sem conta, com comprovante que identifica o fornecedor por chave ou documento: o robô escreve a conta e confirma.
+- Baixa já lançada à mão em Negociações (mesmo fornecedor, mesmo valor, até 5 dias, uma só, sem pedido ligado): não abate de novo. Sem baixa: a conta entra pela função oficial do Editar acerto, que cria o abatimento. Mais de uma baixa igual: fica para a pessoa.
+- Sem os dados de Negociações o robô não mexe em conta de fornecedor.
+- Parcelas diferentes: vale o comprovante, pela função oficial do Editar acerto, só quando conta, valor e beneficiário também conferem. Link de pagamento sem CNPJ no comprovante continua pendente.
+- Diferença de brinde é cobrada; o robô nunca isenta.
+
+## 29/12/2026 · Maquininha Getnet validada como da Pontual (Marcus, v0.21.706)
+
+- O estabelecimento validado da maquininha Getnet é da Pontual. O cartão nela abate a Pontual.
+- O mesmo CNPJ é o Pix da Mega Sul no cadastro de chaves. Pix segue a chave; só o cartão Getnet vai para a Pontual.
+- Código: `ESTAB_GETNET_VALIDADO = true` em `domain/comprovante-conferir.js`.
+
 ## 29/12/2026 · Recebido oficial por acerto, chave PF x PJ e trava de comprovante (Marcus, v0.21.703)
 
 - O Direcionar é a fonte oficial do valor recebido. A comissão é calculada na frente do Consolidado, pela leitura `recebidosOficiais` (contrato em `docs/CONTRATO-RECEBIDO-OFICIAL.md`). A leitura não grava.

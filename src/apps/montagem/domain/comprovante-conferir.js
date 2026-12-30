@@ -9,6 +9,7 @@ import { bancoChave, chavePadrao, contaLidaConfere, destinoDaDescricao, destinoE
 var cent = function(v){ if(v===null || v===undefined || v==="") return null; if(typeof v==="string") v = v.replace(/[^0-9,.-]/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", "."); var n = Math.round(Number(v)*100); return isFinite(n) ? n : null; };
 var semAcento = function(t){ return String(t||"").toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); };
 var digitos = function(t){ return String(t||"").replace(/\D/g, ""); };
+function cnpjInteiroValido(d){ if(d.length!==14 || /^(\d)\1+$/.test(d)) return false; var c = function(n){ var p = n-7, s = 0; for(var i = 0; i<n; i++){ s += Number(d[i])*p--; if(p<2) p = 9; } var r = s%11; return r<2 ? 0 : 11-r; }; return c(12)===Number(d[12]) && c(13)===Number(d[13]); }
 
 // Contas da empresa (numerário DevMaster). raiz = 8 primeiros dígitos do CNPJ. Várias contas e maquininhas dividem o mesmo CNPJ:
 // por isso o CNPJ sozinho NUNCA escolhe a conta; só junto com banco/adquirente e modalidade, e só se sobrar uma.
@@ -31,8 +32,9 @@ var CONTAS = [
   {n:"DS", nome:"Maquininha Safra débito", raiz:"59146403", banco:"SAFRA", tipo:"debito"},
   {n:"PSA", nome:"Sicredi Axis 67", raiz:"67702461", banco:"SICREDI", tipo:"pix"}];
 // Getnet (decisão do Marcus, 05/12/2026): a maquininha Getnet recebe pagamentos destinados à PONTUAL, para abater o que a Sorelly deve ao fornecedor.
-// Não é conta da Sorelly. Vale só se o estabelecimento beneficiário (CNPJ) for um destes. CONFIRMAR com o Financeiro que 57.771.337 é o estabelecimento da Pontual.
-var ESTAB_GETNET = {"57771337":"Full Acessórios da Moda (Getnet · Pontual)"}, ESTAB_GETNET_VALIDADO = false;   // false = deduzido da leitura, NÃO validado: Getnet cai em revisão
+// Não é conta da Sorelly. Vale só se o estabelecimento beneficiário (CNPJ) for um destes. 57.771.337 = maquininha da Pontual, CONFIRMADO pelo Marcus em 29/12/2026.
+// O mesmo CNPJ é o Pix da Mega Sul no cadastro de chaves: Pix segue a chave (Mega Sul); só o cartão Getnet abate a Pontual.
+var ESTAB_GETNET = {"57771337":"Full Acessórios da Moda (Getnet · Pontual)"}, ESTAB_GETNET_VALIDADO = true;
 // BENEFICIÁRIOS (20/12/2026): fornecedor, prestador e familiar não têm mais lista fixa aqui. Quem recebe em nome de quem está no cadastro único de beneficiários Pix
 // (domain/beneficiarios-pix.js: cp.benef + LEGADO com os aprovados pela direção em 05 e 06/12/2026). O motor só pergunta ao cadastro; a regra de decisão está no cabeçalho daquele arquivo.
 // CONTAS DE VÍNCULO EXATO (20/12/2026, rodada 3): numerários que existem no catálogo oficial (tabela dmacd da DevMaster) e no cadastro de maquininhas, mas que o motor não conhecia.
@@ -98,6 +100,8 @@ function ehTitularMarco(L){ var n = semAcento(L.nomeDest).replace(/\s+/g, " ").t
 var TIPO_CHAVE = {telefone:"telefone", cpf:"CPF", cnpj:"CNPJ", email:"e-mail", aleatoria:"aleatória"};
 function contasPossiveis(L){
   var lista = TODAS.slice(), motivo = [], d = L.docDest;
+  // 29/12/2026: a leitura da maquininha às vezes perde o PRIMEIRO dígito do CNPJ (13 dígitos). Só recompõe quando sobra UM CNPJ válido (dígitos verificadores) de uma das empresas; fora isso, segue como estava.
+  if(d.length===13 && L.adquirente){ var rec = []; TODAS.forEach(function(c){ var x = c.raiz[0]+d; if(x.slice(0, 8)===c.raiz && cnpjInteiroValido(x) && rec.indexOf(x)<0) rec.push(x); }); if(rec.length===1) d = rec[0]; }
   if(d.length===11) return {lista:[], motivo:["CPF"], externo:"pf"};
   if(d.length!==14 && ehTitularMarco(L)) return {lista:[], motivo:["titular"], externo:"pf", titular:"marco"};   // conta pessoal do Marco (documento mascarado): nunca é a Itaú 59 da empresa
   if(d.length===14){ var raiz = d.slice(0, 8); lista = lista.filter(function(c){ return c.raiz===raiz; }); motivo.push("CNPJ"); if(!lista.length) return {lista:[], motivo:["CNPJ de fora"], externo:"cnpj"}; }

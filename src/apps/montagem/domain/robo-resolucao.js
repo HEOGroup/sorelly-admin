@@ -8,7 +8,9 @@
 // RODADA DIR-20261220 (21/12/2026): (1) linha de diferença de brinde com parte pendente NÃO é linha resolvida (a regra é a da tela: domain/atendimento-interno.js › statusLinhaFin);
 // (2) finalizar regrava finalizadoTs (como o botão Conferir); (3) prestador não se confirma nem se finaliza só pelo comprovante; (4) dinheiro nunca pede imagem;
 // (5) o plano só marca "resolve" depois de aplicar as próprias ações numa cópia e ver o acerto fechar; (6) cada ação diz o que depende da outra frente (`encaminhar`).
-import { conferir, normalizar, contasDoAdmin } from "@/apps/montagem/domain/comprovante-conferir";
+// PRESTADOR DA EMPRESA (Marcus, 29/12/2026, vale sobre o item 3 acima): com o lançamento que o próprio Pix gerou em Negociações JÁ CONFERIDO (vínculo oficial: pf.lancamentos, origemPix + lf),
+// do mesmo prestador e do mesmo valor, o robô confirma a parte. Não cria repasse, não lança baixa e não abate de novo: o abatimento já existe. Sem esse vínculo, e para o prestador da família, vale o item 3.
+import { conferir, normalizar, contasDoAdmin, quemRecebeu } from "@/apps/montagem/domain/comprovante-conferir";
 import { aplicarEdicaoAcerto, trocarContaParte, parteEditavel } from "@/apps/montagem/domain/edicao-acerto";
 import { statusLinhaFin } from "@/apps/montagem/domain/atendimento-interno";
 import { formaExigeComprovante } from "@/apps/montagem/domain/comprovante-vinculo";
@@ -26,6 +28,7 @@ const linhaDoAcerto = (l) => !!l && (l.tipo === "pagamento" || l.tipo === "brind
  * linha resolvida = a regra da tela (lancamentoConferido): isenta, ou com as contas definidas e TODAS as partes confirmadas.
  * Até 20/12/2026 só a linha "pagamento" era olhada: a diferença de brinde com parte pendente passava por resolvida e o acerto era finalizado com uma parte sem confirmação.
  */
+const ORIGEM_DP = /^(.+)#(\d+)(?:~(\d+))?$/;   // origem do lançamento de Negociações: "<pedido do Direcionar>#<divisão>" e, em fatia de ciclo, "~k"
 export const linhaResolvida = (l) => { if (!linhaDoAcerto(l)) return true; const st = statusLinhaFin(l); return st === "ok" || st === "isento"; };
 
 // Grupo do problema (o que a pendência precisa para andar). A ordem é a da leitura do Marcus: primeiro o que o cadastro resolve, depois o que só ele decide.
@@ -120,20 +123,21 @@ export function juntarPagamentos(lf, dps, a, { agora, acionadoPor }) {
     ["ok", "confPor", "confEm", "confTs", "confOrigem", "confId", "confPessoaId", "confIa"].forEach((c) => delete p[c]); chaves.add(x.linha + "|" + x.parte);
   }
   base.conferido = false;
-  const linhas = [{ de: a.partes.map((x) => ({ i: x.linha, j: x.parte })), forma: "pix", parcelas: 1, valorCent: a.valorCent, conta: null }];
+  const titulo = a.sub ? a.titulo : PIX_JUNTOU;   // sub (29/12/2026): a mesma edição oficial corrige as parcelas ("parcelas") ou põe a conta do fornecedor provado ("conta") em UM pagamento
+  const linhas = [{ de: a.partes.map((x) => ({ i: x.linha, j: x.parte })), forma: a.forma || "pix", parcelas: a.parcelas || 1, valorCent: a.valorCent, conta: a.conta || null }];
   base.linhas.forEach((l, i) => (l && Array.isArray(l.partes) ? l.partes : []).forEach((p, j) => { if (!chaves.has(i + "|" + j) && parteEditavel(base, i, j)) linhas.push({ manter: true, de: [{ i, j }] }); }));
   const r = aplicarEdicaoAcerto(base, dps || {}, { linhas }, { por: NOME_ROBO, ts: agora });
-  if (!r.ok || r.igual) return nao(r.erro || "A junção não mudou nada");
+  if (!r.ok || r.igual) return nao(r.erro || "A edição não mudou nada");
   const i0 = r.mapa[a.partes[0].linha]; if (i0 == null) return nao("O pagamento principal saiu do acerto");
   const antigaL = base.linhas[a.partes[0].linha], nl = Object.assign({}, r.lf.linhas[i0]);
   if (antigaL.corr) nl.corr = antigaL.corr; else delete nl.corr;
   const pj = nl.partes.findIndex((p) => cent(p.valor) === a.valorCent && arqDoComprovante(p.comprovante) === a.arq); if (pj < 0) return nao("O pagamento juntado não apareceu");
-  const marca = Object.assign({ em: agora, por: NOME_ROBO, origem: "ia", tipo: "juntar", motivo: PIX_JUNTOU, arq: a.arq, valorCent: a.valorCent, antes: a.partes.map((x) => ({ pid: x.pid, valorCent: x.valorCent })) }, acionadoPor ? { acionadoPor } : {});
+  const marca = Object.assign({ em: agora, por: NOME_ROBO, origem: "ia", tipo: a.sub || "juntar", motivo: titulo, arq: a.arq, valorCent: a.valorCent, antes: a.partes.map((x) => ({ pid: x.pid, valorCent: x.valorCent })) }, acionadoPor ? { acionadoPor } : {});
   const p0 = Object.assign({}, nl.partes[pj], { ok: true, confPor: NOME_ROBO, confEm: agora, confOrigem: "robo", confIa: { estado: "compativel", achados: [a.motivo], agrupado: false, grupoTotalCent: null, grupoPartes: null }, ia: marca });
-  p0.iaHist = (p0.iaHist || []).concat([marca]); if (a.rotulo && a.rotulo !== p0.descricao) { p0.iaConta = { em: agora, por: NOME_ROBO, arq: a.arq }; if (p0.descricao) { p0.contaHist = (p0.contaHist || []).concat([{ ts: agora, por: NOME_ROBO, de: p0.descricao, para: a.rotulo, onde: PIX_JUNTOU }]); if (!("contaOriginal" in p0)) p0.contaOriginal = p0.descricao; } p0.descricao = a.rotulo; }
+  p0.iaHist = (p0.iaHist || []).concat([marca]); if (a.rotulo && a.rotulo !== p0.descricao) { p0.iaConta = { em: agora, por: NOME_ROBO, arq: a.arq }; if (p0.descricao) { p0.contaHist = (p0.contaHist || []).concat([{ ts: agora, por: NOME_ROBO, de: p0.descricao, para: a.rotulo, onde: titulo }]); if (!("contaOriginal" in p0)) p0.contaOriginal = p0.descricao; } p0.descricao = a.rotulo; }
   nl.partes = nl.partes.map((p, k) => (k === pj ? p0 : p));
   const nlf = Object.assign({}, r.lf, { linhas: r.lf.linhas.map((l, k) => (k === i0 ? nl : l)) });
-  const h = nlf.edAcerto.hist.slice(); h[h.length - 1] = Object.assign({}, h[h.length - 1], { resumo: [PIX_JUNTOU].concat(h[h.length - 1].resumo || []) }); nlf.edAcerto = Object.assign({}, nlf.edAcerto, { hist: h });
+  const h = nlf.edAcerto.hist.slice(); h[h.length - 1] = Object.assign({}, h[h.length - 1], { resumo: [titulo].concat(h[h.length - 1].resumo || []) }); nlf.edAcerto = Object.assign({}, nlf.edAcerto, { hist: h });
   const ndps = {}; Object.keys(r.dps || {}).forEach((pid) => { const d = Object.assign({}, r.dps[pid]), ant = dps[pid]; if (pid === nl.pid) { if (ant && ant.corr) d.corr = ant.corr; else delete d.corr; } ndps[pid] = d; });
   return { ok: true, lf: nlf, dps: ndps };
 }
@@ -150,7 +154,33 @@ export function juntarPagamentos(lf, dps, a, { agora, acionadoPor }) {
  *   "lancamento_fornecedor" = o valor corrigido é de Pix para fornecedor, prestador, familiar ou representante: o lançamento que este Pix gerou em Negociações guarda o valor antigo;
  *   "confirmacao_fora_da_empresa" = a confirmação é de pagamento que não entrou em conta da empresa (muda o que Negociações lê como confirmado).
  */
-export function planejarResolucao({ lfs, dps, leituras, cp, px, escopo, revisar }) {
+export function planejarResolucao({ lfs, dps, leituras, cp, px, pf, escopo, revisar }) {
+  // pf (29/12/2026) = Negociações (só leitura): sem ele o robô não põe conta de fornecedor, porque não sabe se a baixa já foi lançada à mão.
+  const pfLs = pf && Array.isArray(pf.lancamentos) && Array.isArray(pf.fornecedores) ? pf.lancamentos : null, pfUsados = {}, semAc = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const fornDe = (dz) => (pfLs ? pf.fornecedores.filter((f) => f && f.tipo !== "prestador" && ((dz.fornId != null && dz.fornId !== "" && String(f.id) === String(dz.fornId)) || semAc(f.nome) === semAc(dz.nome))) : []);
+  const dias = (a, b) => Math.abs((Date.parse(String(a).slice(0, 10)) - Date.parse(String(b).slice(0, 10))) / 86400000);
+  // PRESTADOR DA EMPRESA: cadastro de Negociações que o destino aponta (a mesma leitura de pf.js › contaDoDestino: código ligado, depois nome). Destino com prestFamId é prestador da família: fica fora.
+  const prestDe = (destinoId) => { const d = ((cp && cp.destinos) || []).find((z) => z && z.id === destinoId); if (!pfLs || !d || d.tipo !== "PRESTADOR" || d.prestFamId) return null;
+    const lista = pf.fornecedores.filter(Boolean), porId = Number(d.fornId) > 0 ? lista.find((x) => x.id === Number(d.fornId)) : null, n = semAc(d.nome).replace(/\s+/g, " ");
+    const fo = porId || (n ? lista.find((x) => semAc(x.nome).replace(/\s+/g, " ") === n) || lista.find((x) => { const m = semAc(x.nome).replace(/\s+/g, " "); return m && (m.indexOf(n + " ") === 0 || n.indexOf(m + " ") === 0); }) : null);
+    return fo && fo.tipo === "prestador" ? fo : null; };
+  // vínculo da PARTE com Negociações: lançamentos vivos (não retirados) que este pagamento gerou (lf {repId, pid} ou {internoId, li, k}), do mesmo prestador, agrupados pela origem "<pedido>#<n>" (fatia de ciclo "~k" soma na mesma origem).
+  // Devolve {ok, ids, motivo}. ok só com UMA origem que fecha o valor da parte, TODA conferida, ainda não usada por outra parte, e uma única parte igual na linha (nada de escolher entre duas).
+  const vinculoPrestador = (lf, l, li, pj, valorCent, destinoId) => {
+    const conta = String(((l.partes || [])[pj] || {}).descricao || "");
+    const fo = prestDe(destinoId); if (!fo) return { ok: false, semCadastro: true, motivo: "" };
+    const daParte = (q) => { const v = q.lf, m = ORIGEM_DP.exec(String(q.origemPix || "")); if (!v || !m) return false; return v.repId ? String(v.repId) === String(lf.id) && !!l.pid && v.pid === l.pid : !!lf.internoId && v.internoId === lf.internoId && Number(v.li) === li && Number(v.k) === pj; };
+    const porOrigem = {}; pfLs.forEach((q) => { if (q && !q.retirado && String(q.fornId) === String(fo.id) && daParte(q)) { const m = ORIGEM_DP.exec(String(q.origemPix)); (porOrigem[m[1] + "#" + m[2]] = porOrigem[m[1] + "#" + m[2]] || []).push(q); } });
+    const origens = Object.keys(porOrigem); if (!origens.length) return { ok: false, motivo: "não há lançamento deste pagamento em Negociações" };
+    const fecham = origens.filter((o) => porOrigem[o].reduce((t, q) => t + cent(q.valor), 0) === valorCent);
+    if (!fecham.length) return { ok: false, motivo: "o lançamento em Negociações tem outro valor" };
+    const iguais = (l.partes || []).filter((z) => z && String(z.descricao || "") === conta && cent(z.valor) === valorCent).length;
+    if (fecham.length !== 1 || iguais > 1) return { ok: false, motivo: "há mais de um lançamento igual em Negociações: não dá para saber qual é o desta parte" };
+    const o = fecham[0], ls = porOrigem[o];
+    if (pfUsados["prest:" + o]) return { ok: false, motivo: "o lançamento em Negociações já responde por outra parte" };
+    if (!ls.every((q) => q.conferido === true)) return { ok: false, motivo: "o lançamento em Negociações ainda não foi conferido pelo Financeiro" };
+    return { ok: true, origem: o, ids: ls.map((q) => q.id), nome: fo.nome };
+  };
   const opc = opcoesConferir(cp, px), todos = Object.keys(lfs || {}).map((k) => ({ k, lf: lfs[k] })).filter((x) => x.lf && Array.isArray(x.lf.linhas));
   const doRobo = (lf) => !!(lf.ia && lf.ia.por === NOME_ROBO && lf.ia.tipo === "finalizacao");
   const alvo = todos.filter((x) => (!x.lf.conferido || (revisar && doRobo(x.lf))) && (!escopo || escopo(x.lf)));
@@ -213,7 +243,13 @@ export function planejarResolucao({ lfs, dps, leituras, cp, px, escopo, revisar 
         const ehPrestador = (x) => !!(x.admDestino && x.admDestino.tipo === "PRESTADOR");
         const pendPrestador = (x, comValor) => pend("prestador", "Pagamento a prestador (" + (x.admDestino.nome || "prestador") + "): " + (comValor ? "com o valor do comprovante, " : "") + "o comprovante confere, mas ele sozinho não confirma nem finaliza", "Vincule o pagamento à obrigação do prestador e confirme pela regra do prestador.");
         if (r.estado === "compativel") {
-          if (ehPrestador(r)) return pendPrestador(r, false);
+          if (ehPrestador(r)) {
+            // PRESTADOR DA EMPRESA com vínculo oficial conferido em Negociações: confirma só a parte. O abatimento já existe (nada de repasse nem baixa nova); por isso não há o que encaminhar.
+            const vp = !agrup ? vinculoPrestador(lf, l, li, pj, valorCent, r.admDestino.id) : { ok: false, semCadastro: true };
+            if (vp.ok) { pfUsados["prest:" + vp.origem] = 1; return confirmar({ vinculoPf: vp.ids, encaminhar: [], motivo: txt.concat(["Prestador: lançamento " + vp.ids.join(", ") + " de Negociações já conferido (" + vp.nome + "); sem repasse nem baixa nova"]).join(" | ") }); }
+            if (!vp.semCadastro) return pend("prestador", "Pagamento a prestador (" + (r.admDestino.nome || "prestador") + "): o comprovante confere, mas " + vp.motivo, "Confira o lançamento do pagamento em Negociações.");
+            return pendPrestador(r, false);
+          }
           // Pix agrupado: só confirma quando TODAS as partes do comprovante estão no plano ou já confirmadas (o motor já provou que a soma fecha com o comprovante)
           return confirmar();
         }
@@ -253,6 +289,27 @@ export function planejarResolucao({ lfs, dps, leituras, cp, px, escopo, revisar 
             return confirmar({ valorCent: c.paraCent, depoisDaCorrecao: true, motivo: "Com o valor do comprovante, conta, beneficiário e parcelas conferem" }, comValor);
           }
           return pend(grupoDe(r, vazia, c.motivo), (txt[0] || "Valor diferente") + ". " + c.motivo, r.resolver);
+        }
+        const um = !agrup && !!l.pid && (l.partes || []).length === 1, editar = (extra) => { acoes.push(Object.assign({ tipo: "juntar", linha: li, parte: pj, partes: [{ linha: li, parte: pj, pid: String(l.pid), valorCent, arq }], arq, valorCent, forma: l.forma, parcelas: adm.parcelas || 1, rotulo: "", refazer: false }, extra)); };
+        // PARCELAS (Marcus, 29/12/2026): parcelamento digitado errado vale o do comprovante. Entra pela função oficial do Editar acerto; o resto (valor, conta, beneficiário) tem de conferir.
+        const parcL = Number(r.leitura && r.leitura.parcelas) || Number(L.parcelas) || 0;
+        if (r.estado === "parcelas_divergente" && um && parcL > 0 && parcL !== adm.parcelas) {
+          const r2 = conferir(Object.assign({}, adm, { parcelas: parcL }), L, g, vistos, opc);
+          if (r2.estado === "compativel" && !ehPrestador(r2)) return editar({ sub: "parcelas", titulo: "Parcelas corrigidas pela IA", parcelas: parcL, parcelasDe: adm.parcelas, motivo: "Parcelas: comprovante " + parcL + "x, informado " + adm.parcelas + "x. Vale o comprovante" });
+        }
+        // FORNECEDOR SEM CONTA (Marcus, 29/12/2026): o comprovante identifica o fornecedor sem dúvida (chave Pix ou documento).
+        // Baixa já lançada à mão em Negociações (mesmo fornecedor, mesmo valor, até 5 dias, sem pedido ligado, uma só): o robô só escreve a conta e confirma; NUNCA abate de novo.
+        // Sem baixa: a conta entra pela função oficial do Editar acerto, que leva o abatimento para Negociações. Mais de uma baixa igual: fica para a pessoa.
+        if (vazia && um && l.forma === "pix" && pfLs) {
+          const rb = quemRecebeu(opc, L, { data: adm.data }), dn = rb.estado === "reconhecido" && rb.autorizado ? rb.dono : null, dz = dn ? ((cp && cp.destinos) || []).find((d) => d.id === dn.destinoId) : null;
+          if (dz && dz.tipo === "FORNECEDOR" && dz.ativo !== false && /^(chave|doc|doc-parcial|conta)$/.test(rb.forca || "")) {
+            const r2 = conferir(Object.assign({}, adm, { descricao: dz.nome, destinoId: dz.id }), L, g, vistos, opc);
+            const fo = fornDe(dz), dC = String((r.leitura && r.leitura.data) || L.data || adm.data || "").slice(0, 10);
+            const ja = fo.length === 1 && dC ? pfLs.filter((x) => x && !x.retirado && !x.origemPix && String(x.fornId) === String(fo[0].id) && cent(x.valor) === valorCent && dias(x.data, dC) <= 5 && !pfUsados[x.id]) : [];
+            if (r2.estado === "compativel" && fo.length === 1 && ja.length === 1) { pfUsados[ja[0].id] = 1; acoes.push({ tipo: "conta", linha: li, parte: pj, arq, n: "", rotulo: dz.nome, pfId: ja[0].id, motivo: "Conta do fornecedor identificada pelo comprovante; a baixa em Negociações já existe" }); return confirmar({ depoisDaConta: true, destino: dz.nome, destinoTipo: "FORNECEDOR", destinoId: dz.id, encaminhar: [], motivo: "Comprovante de " + ((rb.benef && rb.benef.nome) || dz.nome) + " (" + dz.nome + "), reconhecido por " + rb.forca + "; valor confere; baixa já lançada em Negociações" }, r2); }
+            if (r2.estado === "compativel" && fo.length === 1 && ja.length > 1) return pend("sem_conta", "Há mais de uma baixa igual em Negociações para " + dz.nome + ": não dá para saber qual é a deste pagamento", "Escolha a conta pelo Direcionar.");
+            if (r2.estado === "compativel" && fo.length === 1) return editar({ sub: "conta", titulo: "Conta do fornecedor identificada pela IA", parcelas: 1, conta: { id: dz.id, cta: "", rot: dz.nome }, rotulo: dz.nome, destino: dz.nome, destinoTipo: "FORNECEDOR", destinoId: dz.id, encaminhar: ["lancamento_fornecedor"], motivo: "Comprovante de " + (rb.benef.nome || dz.nome) + " (" + dz.nome + "), reconhecido por " + rb.forca + "; valor confere" });
+          }
         }
         return pend(grupoDe(r, vazia), txt.filter((t) => !/^Comprovante cobre/.test(t))[0] || txt[0] || r.rotulo || r.estado, r.resolver);
       });
