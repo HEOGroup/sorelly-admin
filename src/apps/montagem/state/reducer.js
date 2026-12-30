@@ -1787,7 +1787,10 @@ function reducer(s, a){
       var patchRg = {registro:[ent].concat(rg.registro||[])}, intsRg = s.internos||[], exRg = intsRg.find(function(x){ return x.id===rg.internoId && x.status!=="acertado" && x.status!=="cancelado"; });
       if(!exRg && rg.internoId && intsRg.some(function(x){ return x.id===rg.internoId && x.status==="cancelado"; })) patchRg.internoId = null;   // 17/12/2026: ficha presa a atendimento cancelado se solta; a data nova ganha atendimento próprio
       var comecouRg = function(x){ return !!x.inicioTs || (s.lancFin||[]).some(function(l){ return l.internoId===x.id; }); };   // 08/12/2026: atendimento já começado não muda de dia; o dia novo ganha atendimento próprio
-      if(comDia && !primeiroMarcado(rg)) patchRg.primeira = {dia:ent.dia, desde:cicloDe(rg)};   // primeiro dia marcado do ciclo: é dele que o prazo de 5 dias úteis conta
+      // 30/12/2026 (caso Evellyn): o "marcado" de uma visita de reposição/indicação (atendimento aberto do mesmo dia, ou o tipo agendado na ficha) guarda o tipo e não vira o primeiro dia
+      // marcado do acerto. Antes só o Agendar respeitava isso (14/12, caso Maria Luysa) e o registro na ficha gravava o dia da reposição: o acerto contava atraso desde ela (−9% indevido).
+      if(comDia){ ent.atend = (exRg && exRg.data===ent.dia && exRg.tipo) || rg.tipoAtend || "acerto"; patchRg.registro = [ent].concat(rg.registro||[]); }
+      if(comDia && tipoContaPrazo(ent.atend) && !primeiroMarcado(rg)) patchRg.primeira = {dia:ent.dia, desde:cicloDe(rg)};   // primeiro dia marcado do ciclo: é dele que o prazo de 5 dias úteis conta
       if(comDia){ patchRg.agend = {data:ent.dia, hora:ent.hora}; patchRg.situacao = "agendada"; if(exRg && comecouRg(exRg) && exRg.data!==ent.dia){ patchRg.internoId = null; exRg = null; }
         if(exRg) intsRg = intsRg.map(function(x){ return x.id!==exRg.id ? x : Object.assign({}, x.data!==ent.dia ? semInicioAntigo(x, ent.dia, agoraRg) : x, {data:ent.dia, hora:ent.hora}); }); }   // 08/12/2026: o começo marcado em outro dia não passa para o dia novo
       if(a.tipo==="nao_veio" || a.tipo==="desmarcado"){

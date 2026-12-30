@@ -276,8 +276,9 @@ function kitDesde(r){ var c = (r.conds||[]).filter(function(x){ return x.t!=="Ex
 function cicloDe(r){ var h = (r.hist && r.hist[0] && r.hist[0].data) || "", k = kitDesde(r); return k>h ? k : h; }
 // primeiro dia marcado deste ciclo: o guardado (r.primeira), senão o registro mais antigo com data marcada, senão o que está agendado agora
 function primeiroMarcado(r){
-  var desde = cicloDe(r); if(r.primeira && r.primeira.dia && (r.primeira.desde||"")===desde && r.primeira.dia>desde) return r.primeira.dia;   // só vale data marcada DEPOIS do começo do ciclo
-  var l = (r.registro||[]).filter(function(c){ return (c.tipo==="marcado" || c.tipo==="remarcado") && c.dia && c.dia>desde && (c.data||"")>=desde; }).sort(function(a, b){ return (a.data||"").localeCompare(b.data||"") || (a.ts||0)-(b.ts||0); });
+  // 30/12/2026 (caso Evellyn): "marcado" registrado na ficha para visita de reposição/indicação guarda o tipo (atend) e não conta como dia marcado do acerto
+  var desde = cicloDe(r); if(r.primeira && r.primeira.dia && (r.primeira.desde||"")===desde && r.primeira.dia>desde && (!r.primeira.atend || tipoContaPrazo(r.primeira.atend))) return r.primeira.dia;   // só vale data marcada DEPOIS do começo do ciclo
+  var l = (r.registro||[]).filter(function(c){ return (c.tipo==="marcado" || c.tipo==="remarcado") && c.dia && c.dia>desde && (c.data||"")>=desde && (!c.atend || tipoContaPrazo(c.atend)); }).sort(function(a, b){ return (a.data||"").localeCompare(b.data||"") || (a.ts||0)-(b.ts||0); });
   return l.length ? l[0].dia : (r.agend && r.agend.data && r.agend.data>desde && tipoContaPrazo(r.tipoAtend) ? r.agend.data : "");   // 14/12/2026: visita de reposição/indicação agendada não é dia marcado de acerto
 }
 // 14/12/2026 (caso Maria Luysa): só atendimento que acerta o kit conta como dia marcado do prazo. Reposição, indicação, kit novo, troca e atacado não.
